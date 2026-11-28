@@ -125,7 +125,7 @@ object WatchSchedules:
           kindOf(s),
           GoalSchedule.Cron(m.cron.fold("")(_.value)),
           enabled = (if m.cron.isDefined then GoalSchedule.Enabled.Enabled else GoalSchedule.Enabled.Disabled),
-          m.config.budgetUsd.map(b => GoalSchedule.BudgetUsd(b.value)),
+          m.config.budgetUsd.map(b => b),
           m.nextTickAt.map(t => GoalSchedule.NextRunAt(t.value)),
           it.filter(_.runId.isDefined).map(i => GoalSchedule.LastRunAt(i.updatedAt.value)),
           it.flatMap(_.runId).map(r => GoalSchedule.LastRun(r.value)),

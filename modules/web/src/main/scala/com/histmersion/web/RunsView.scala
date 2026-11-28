@@ -537,7 +537,7 @@ object RunsView:
         div(
           cls := "job-subject",
           WinLink(
-            WindowKey.Run(WindowKey.Run.Id(r.id.value)),
+            WindowKey.Run(r.id),
             title := s"Open this run (${r.pipeline})",
             pipelineLabel(r.pipeline).value
           ),
@@ -616,7 +616,7 @@ object RunsView:
       QueueView.ofJob(JobInfo.Id(id.value)),
       run.item.changes.collect { case Some(d) => d.run.pipeline } --> (pl =>
         WindowManager.retitle(
-          WindowKey.Run(WindowKey.Run.Id(id.value)),
+          WindowKey.Run(id),
           Text(shown"Agent run · ${pipelineLabel(pl)}")
         )
       )
@@ -656,7 +656,7 @@ object RunsView:
         p(
           cls := "muted",
           "For the goal ",
-          WinLink(WindowKey.Goal(WindowKey.Goal.Slug(g.value)), title := g, Wording.humanize(g.wordingId))
+          WinLink(WindowKey.Goal(g), title := g, Wording.humanize(g.wordingId))
         )
       ),
       r.error

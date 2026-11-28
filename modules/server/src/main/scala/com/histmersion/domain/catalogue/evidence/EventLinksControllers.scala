@@ -436,7 +436,7 @@ final class EventLinksControllers(
       .leadOf(id, CatalogMerge.Tolerance.Km(ec.leads.km.value), CatalogMerge.Tolerance.Years(ec.leads.years.value))
       .flatMap(leadOf)
     d.modify(_.tier)
-      .setTo(EventGeo.Tier(tier.value))
+      .setTo(tier)
       .modify(_.names)
       .setTo(names.filterNot(_.value == d.event.label.value))
       .modify(_.catalogue)
@@ -494,7 +494,7 @@ final class EventLinksControllers(
       .fold(Nil)(candidateLimit =>
         leadFacts.articleCandidates(
           citekeys,
-          period.map(p => (SignedYear(p.start.value), SignedYear(p.end.value))),
+          period.map(p => (p.start, p.end)),
           CatalogMerge.Tolerance.Km(ec.leads.articleKm.value),
           CatalogRecord.Vei(ec.leads.largeVei.value),
           CatalogRecord.Magnitude(ec.leads.largeMagnitude.value),
@@ -508,11 +508,11 @@ final class EventLinksControllers(
       .map((id, label, kind, ts, _, vei, mag, n, prov) =>
         ArticleEventLead(
           com.histmersion.api.catalogue.Event.Id(id.value),
-          ArticleEventLead.Label(label.value),
+          label,
           ArticleEventLead.Kind(EventTaxonomy.canonical(kind.summary).value),
           EventLeads.years(ts),
           EventLeads
-            .size(vei.map(v => LeadFacts.Vei(v.value)), mag.map(m => LeadFacts.Magnitude(m.value)))
+            .size(vei.map(v => v), mag.map(m => m))
             .map(ArticleEventLead.Size(_)),
           n,
           ArticleEventLead.Provider(info(prov).fold(prov.value)(_.title.value))

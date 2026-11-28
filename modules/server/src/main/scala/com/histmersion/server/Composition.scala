@@ -451,7 +451,7 @@ object Composition:
       case Nil  => "acquire: no source fetcher is registered — every fetch is a miss"
       case plan => s"acquire: chain ${plan.map(_._1).mkString(" → ")}")
     // CORE's search with the key the oa-core plugin resolved (its secret reference), on the same budget
-    val coreKey = Plugins.coreKey(plugins, cfg.core.key.map(k => Plugins.CoreKey(k.value)))
+    val coreKey = Plugins.coreKey(plugins, cfg.core.key.map(k => k))
     val (indexes, alerts) = Indexes.of(cfg, http, coreKey, core)
     val generation = FetcherGeneration.of(chain.plan, plugins.report.plugins, cfg.contact.isDefined, coreKey.isDefined)
     AcquireClients(

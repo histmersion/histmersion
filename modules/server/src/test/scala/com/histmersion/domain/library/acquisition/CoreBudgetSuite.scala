@@ -149,7 +149,7 @@ class CoreBudgetSuite extends munit.FunSuite:
       .of(
         cfg,
         SttpHttp(cfg, tries = PolicyHttp.Tries(1), clock = () => java.time.Instant.now(java.time.Clock.systemUTC())),
-        Plugins.coreKey(g, cfg.core.key.map(k => Plugins.CoreKey(k.value))),
+        Plugins.coreKey(g, cfg.core.key.map(k => k)),
         budget
       )
       ._1
@@ -311,7 +311,7 @@ class CoreBudgetSuite extends munit.FunSuite:
       val g = generation(cfg, budget, extra = List(MakerPlugin()))
       assert(g.report.ok, g.report.toString)
       assertEquals(
-        Plugins.coreKey(g, cfg.config.acquire.core.key.map(k => Plugins.CoreKey(k.value))),
+        Plugins.coreKey(g, cfg.config.acquire.core.key.map(k => k)),
         Some("v(Work/Histmersion/CORE#password)")
       )
       lookup(g)

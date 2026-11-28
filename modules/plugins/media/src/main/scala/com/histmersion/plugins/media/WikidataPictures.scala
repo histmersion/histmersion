@@ -65,7 +65,7 @@ final class WikidataPictures(media: MediaSettings, licences: LicenceReader) exte
     val answers = targets.map(_.qid).distinct.grouped(media.wikidata.batch.value.max(1)).toList.map { ids =>
       val asked = WikidataEntities.url(
         WikidataEntities.Api(media.wikidata.apiUrl.value),
-        ids.map(i => WikidataItem.Id(i.value)),
+        ids.map(i => i),
         WikidataEntities.Maxlag(media.wikidata.maxlag.value)
       )
       ids -> http
@@ -75,7 +75,7 @@ final class WikidataPictures(media: MediaSettings, licences: LicenceReader) exte
     val items = answers.flatMap(_._2.toOption).flatMap(_.toList).toMap
     val unanswered = answers.collect { case (ids, Left(_)) => ids }.flatten.toSet
     val found = targets.flatMap { t =>
-      items.get(WikidataItem.Id(t.qid.value)).toList.flatMap { item =>
+      items.get(t.qid).toList.flatMap { item =>
         t.roles.flatMap { (prop, r) =>
           WikidataStatement
             .best(
@@ -112,7 +112,7 @@ final class WikidataPictures(media: MediaSettings, licences: LicenceReader) exte
         .filter(_.target.kind == MediaTarget.Places)
         .flatMap(t =>
           items
-            .get(WikidataItem.Id(t.qid.value))
+            .get(t.qid)
             .flatMap(_.commonsCategory)
             .map(c => (MediaFound.Category.Target(t.target.id.value), MediaFound.Category.Name(c.value)))
         )

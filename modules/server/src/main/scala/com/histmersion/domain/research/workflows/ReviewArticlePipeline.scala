@@ -169,8 +169,7 @@ final class ReviewArticlePipeline(
   private def domainBody(b: ReviewArticle.Fix.Body): domain.research.Article.Body =
     domain.research.Article.Body(b.value)
 
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  private def apiBody(b: ReviewArticle.Fix.Body): Article.Body = Article.Body(b.value)
+  private def apiBody(b: ReviewArticle.Fix.Body): Article.Body = b
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def checked[O](r: Either[List[Problem], (O, List[String])]): Either[List[Problem], Checked[O]] =
@@ -526,7 +525,7 @@ final class ReviewArticlePipeline(
           Snapshot(
             canonical,
             Title(a.title.value),
-            Snapshot.Kind(a.kind.value),
+            a.kind,
             text,
             a.updatedAt.map(u => Snapshot.UpdatedAt(u.value)),
             (if cut then Snapshot.Truncated.Truncated else Snapshot.Truncated.Whole),

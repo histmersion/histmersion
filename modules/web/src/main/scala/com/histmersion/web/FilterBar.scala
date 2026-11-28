@@ -138,7 +138,7 @@ object FilterBar:
       onChange = values => UiState.set(c.state := values.map(_.value))(),
       onPreview = v =>
         UiState.setPreview(
-          v.map(x => UiState.Preview(UiState.Preview.Key(c.state.key.value), UiState.Preview.Value(x.value)))
+          v.map(x => UiState.Preview(c.state.key, UiState.Preview.Value(x.value)))
         ),
       // a status reads as the status code: its mark and its word
       display =

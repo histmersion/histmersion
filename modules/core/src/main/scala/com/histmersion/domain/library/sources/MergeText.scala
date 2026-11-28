@@ -58,12 +58,12 @@ object MergeText:
   /** Lower case, diacritics removed (`Güterbock` → `guterbock`, `López` → `lopez`): [[Fingerprint.fold]]. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  def fold(s: Text): Folded = Folded(Fingerprint.fold(Fingerprint.FoldS(s.value)).value)
+  def fold(s: Text): Folded = Fingerprint.fold(Fingerprint.FoldS(s.value))
 
   /** Folded alphanumeric tokens, in order. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  def tokens(s: Text): List[Token] = Fingerprint.tokens(Fingerprint.TokensS(s.value)).map(t => Token(t.value))
+  def tokens(s: Text): List[Token] = Fingerprint.tokens(Fingerprint.TokensS(s.value)).map(t => t)
 
   /** The folded words of a text, joined by single spaces. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")

@@ -33,7 +33,7 @@ final class BitwardenPlugin extends Plugin:
             Secret.Vault.Name(info.id.value),
             exe,
             session,
-            Vaults.Field(c.field.value),
+            c.field,
             Vaults.timeout(c.timeoutSeconds.value)
           )
         )

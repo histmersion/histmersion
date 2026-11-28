@@ -78,8 +78,8 @@ final class FindingPlan(in: MergePlanner.Input) extends PlanRun:
           Bundle.Kind.Finding,
           List(rf.uid),
           List(lf.uid),
-          BundlePlan.Ledger.ForeignRev(questions.rightRev(rf.uid).value),
-          BundlePlan.Local.Rev(questions.localRev(lf.uid).value)
+          questions.rightRev(rf.uid),
+          questions.localRev(lf.uid)
         )
         nearIssue(rf.uid) = id
         questions.ask(

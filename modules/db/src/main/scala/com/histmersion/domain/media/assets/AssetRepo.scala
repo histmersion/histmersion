@@ -251,8 +251,8 @@ private[assets] object AssetRepo:
       RangeSql
         .merge(
           storedBounds,
-          p.periodStart.map(y => DeepTime.SignedYear(y.value)),
-          p.periodEnd.map(y => DeepTime.SignedYear(y.value)),
+          p.periodStart.map(y => y),
+          p.periodEnd.map(y => y),
           s"asset '${citekey.value}/${name.value}'"
         )
         .getOrElse(Right(storedBounds))

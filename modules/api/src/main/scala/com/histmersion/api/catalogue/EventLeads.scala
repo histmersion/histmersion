@@ -85,7 +85,7 @@ object EventLeads:
         EventLead(
           f.eventId,
           label,
-          EventLead.Kind(EventTaxonomy.canonical(kind).value),
+          EventTaxonomy.canonical(kind),
           f.tier,
           yrs,
           EventLead.Text(text),

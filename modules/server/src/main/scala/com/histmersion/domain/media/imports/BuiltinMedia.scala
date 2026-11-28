@@ -187,7 +187,7 @@ object BuiltinMedia:
     * pictures under (a plugin's pictures would be taken for theirs).
     */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  val reserved: Set[ReservedName] = entries.map(e => ReservedName(e.name.value)).toSet ++ aliases.keySet.map(a =>
+  val reserved: Set[ReservedName] = entries.map(e => e.name).toSet ++ aliases.keySet.map(a =>
     ReservedName(a.value)
   ) ++ MediaProvider.all.map(p => ReservedName(p.value)) ++
     Set(MediaProvider.CommonsDepicts, MediaProvider.Pleiades).map(ReservedName(_))
@@ -217,7 +217,7 @@ object BuiltinMedia:
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def providerOf(name: ProviderOfName): Provider =
-    entry(name).fold(Provider(name.value))(e => Provider(e.provider.value))
+    entry(name).fold(Provider(name.value))(e => e.provider)
 
   /** The allowlist a collection is judged by: a first-party one's own `media.<provider>.licences`, a plugin's
     * `media.collections` (its `per-collection` entry, else the default).

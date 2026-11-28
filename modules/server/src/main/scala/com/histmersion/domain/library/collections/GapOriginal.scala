@@ -44,11 +44,11 @@ object GapOriginal:
       g.doi,
       g.year,
       g.venue,
-      g.summary.map(x => CollectionGapRow.Summary(x.value)),
-      g.topics.map(t => CollectionGapRow.Topics(t.value)),
-      g.provenance.map(p => CollectionGapRow.Provenance(p.value)),
+      g.summary.map(x => x),
+      g.topics.map(t => t),
+      g.provenance.map(p => p),
       g.calibreId,
-      g.isbn.map(i => CollectionGapRow.Isbn(i.value)),
+      g.isbn.map(i => i),
       g.storedOriginal.map(s =>
         (if s.storedOriginal then CollectionGapRow.StoredOriginal.Stored else CollectionGapRow.StoredOriginal.Missing)
       ),

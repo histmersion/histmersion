@@ -132,10 +132,10 @@ final class EventImports(
     var seen = Set.empty[Event.Id]
     var report =
       EventImportReport(
-        EventImportReport.Provider(provider.value),
+        provider,
         (if dryRun then EventImportReport.DryRun.DryRun else EventImportReport.DryRun.Apply),
-        licence = info.fold(EventImportReport.Licence(""))(i => EventImportReport.Licence(i.licence.value)),
-        citation = info.fold(EventImportReport.Citation(""))(i => EventImportReport.Citation(i.citation.value))
+        licence = info.fold(EventImportReport.Licence(""))(i => i.licence),
+        citation = info.fold(EventImportReport.Citation(""))(i => i.citation)
       )
     val clients = scala.collection.mutable.ListBuffer.empty[Polite]
     def client(ms: MediaConfig.RequestIntervalMs): Polite = { val p = polite(ms); clients += p; p }
@@ -223,7 +223,7 @@ final class EventImports(
           report = EventImportReport.combine(
             report,
             EventImportReport(
-              EventImportReport.Provider(provider.value),
+              provider,
               (if dryRun then EventImportReport.DryRun.DryRun else EventImportReport.DryRun.Apply),
               EventImportReport.Records(recs.size),
               EventImportReport.Kept(kept.size),
@@ -320,7 +320,7 @@ final class EventImports(
   )(using WritePermit)(using Creator.New): EventRederiveReport =
     val (rows, undecodable) = store.records(provider)
     val present = presentYear()
-    def prec(r: CatalogRecord) = EventPrecision.of(r.timeSpan, r.plusMinus.map(p => EventSummary.PlusMinus(p.value)))
+    def prec(r: CatalogRecord) = EventPrecision.of(r.timeSpan, r.plusMinus.map(p => p))
     val again = rows.map { (eventId, eventKind, r) =>
       // read again by its catalogue where it re-reads (from the catalogue's own record), else derived from the
       // stored one as at the import
@@ -365,8 +365,8 @@ final class EventImports(
       def years(r: CatalogRecord) = r.timeSpan.outer.fold("undated")((x, y) => s"${YearFmt(x)}…${YearFmt(y)}")
       s"$id: ${years(a)} → ${years(b)}${EventPrecision
           .note(
-            b.central.map(c => EventSummary.Central(c.value)),
-            b.plusMinus.map(p => EventSummary.PlusMinus(p.value)),
+            b.central.map(c => c),
+            b.plusMinus.map(p => p),
             b.datingMethod.map(m => EventSummary.DatingMethod(m.value))
           )
           .fold("")(n => s" ($n)")}, ${prec(b)}"

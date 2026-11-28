@@ -39,7 +39,7 @@ object StorageLocations:
         Some(
           UserPaths.basemapDir(
             UserPaths.BasemapDir(cfg.basemap.dir.value),
-            RuntimeConfig.DataDir(cfg.init.dataDir.value),
+            cfg.init.dataDir,
             env
           )
         )
@@ -116,7 +116,7 @@ object StorageLocations:
         Some(
           UserPaths.basemapDir(
             UserPaths.BasemapDir(cfg.basemap.dir.value),
-            RuntimeConfig.DataDir(cfg.init.dataDir.value),
+            cfg.init.dataDir,
             env
           )
         )

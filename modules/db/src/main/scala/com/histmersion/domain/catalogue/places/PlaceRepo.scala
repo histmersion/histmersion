@@ -132,8 +132,7 @@ private[places] object PlaceRepo:
   /** Every alternate name of `p`, comma-joined — the `names` column of a [[PlaceSummary]]. */
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
-  @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
-  private def signed(y: Year): DeepTime.SignedYear = DeepTime.SignedYear(y.value)
+  private def signed(y: Year): DeepTime.SignedYear = y
 
   private def bounds(b: (Option[Year], Option[Year])): String =
     RangeSql.bounds(b._1.map(signed), b._2.map(signed))

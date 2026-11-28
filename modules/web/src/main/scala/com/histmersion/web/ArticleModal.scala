@@ -37,9 +37,8 @@ object ArticleModal:
     WindowManager.open(WindowKey.Source(id))
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def openSlug(slug: Article.Slug, opts: Map[String, String] = Map.empty): Unit =
-    WindowManager.open(WindowKey.Article(WindowKey.Article.Slug(slug.value)))
+    WindowManager.open(WindowKey.Article(slug))
 
   def close(): Unit = ()
 

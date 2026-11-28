@@ -24,7 +24,7 @@ final class Draft:
     .now()
     .toList
     .sortBy(_._1.value)
-    .map((k, v) => ConfigEdit.Change(ConfigEdit.Change.Key(k.value), v.map(t => ConfigEdit.Change.Value(t.value))))
+    .map((k, v) => ConfigEdit.Change(k, v.map(t => ConfigEdit.Change.Value(t.value))))
 
   /** What the form shows for `f`: the change held, else what the file says, else what applies. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")

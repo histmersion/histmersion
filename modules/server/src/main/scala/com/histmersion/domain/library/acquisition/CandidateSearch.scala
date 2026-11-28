@@ -144,7 +144,7 @@ final class CandidateSearch(
               got
         val read = (base ++ authorWatches).map { w =>
           val since = Candidates.since(
-            w.watermark.map(m => Candidates.Watermark(m.value)),
+            w.watermark.map(m => m),
             now,
             Candidates.Lookback(c.lookbackDays.value)
           )

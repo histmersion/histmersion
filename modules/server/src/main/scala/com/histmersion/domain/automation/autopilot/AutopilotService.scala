@@ -307,7 +307,7 @@ final class AutopilotService(
             .foreach(sw =>
               agents.managerStore.upsert(
                 id,
-                ManagerItem.Kind(sw.itemKind.value),
+                sw.itemKind,
                 itemOf(goal),
                 ItemOrigin.Selection,
                 ManagerItem.Priority(0),
@@ -630,7 +630,7 @@ final class AutopilotService(
       val mentions = arts.getOrElse(g.slug.value, Nil)
       GoalProgress(
         GoalProgress.Slug(g.slug.value),
-        GoalProgress.Title(g.title.value),
+        g.title,
         GoalProgress.Status(g.status.value),
         g.parentSlug.map(parent => GoalProgress.Parent(parent.value)),
         mine.map(brief),

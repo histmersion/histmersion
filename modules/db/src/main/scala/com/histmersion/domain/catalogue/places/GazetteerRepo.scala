@@ -79,7 +79,6 @@ private[places] object GazetteerRepo:
 
   /** Record a finished import: what was read, and what it now holds in the store. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
-  @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def recordSource(
       key: GazetteerSourceRow.Key,
       kind: Gazetteer.Kind,
@@ -92,8 +91,8 @@ private[places] object GazetteerRepo:
       citation: Option[GazetteerSourceRow.Citation],
       span: Span
   )(using DbCon): Unit =
-    val lo = span.from.map(y => DeepTime.SignedYear(y.value))
-    val hi = span.to.map(y => DeepTime.SignedYear(y.value))
+    val lo = span.from.map(y => y)
+    val hi = span.to.map(y => y)
     Unused(
       sql"""INSERT INTO gazetteer_sources (key, kind, title, version, sha256, file, url, licence, citation, period,
                     places, names, links, imported_at)

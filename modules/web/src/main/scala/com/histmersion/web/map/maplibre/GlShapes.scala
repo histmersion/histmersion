@@ -152,9 +152,8 @@ final private[maplibre] class GlShapes(gl: GlMap, val id: NoMap.Shapes.Id, val l
   private var sent = 0
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   override def uploads: ShapeSet.UploadCount = ShapeSet.UploadCount(sent)
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   override def styleOf(k: ShapeFeature.Id): Option[(ShapeStyle.Colour, ShapeFeature.Alpha)] =
-    drawn.get(k).map(d => (ShapeStyle.Colour(d.colour.value), d.alpha))
+    drawn.get(k).map(d => (d.colour, d.alpha))
 
   /** The shapes under map point `at` (screen point `p`), topmost (last drawn) first: an area that holds it, a point
     * within its circle.

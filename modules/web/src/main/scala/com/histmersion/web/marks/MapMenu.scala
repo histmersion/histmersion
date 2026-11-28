@@ -112,7 +112,7 @@ object MapMenu:
       .save(
         StartPlace
           .changes(c)
-          .map((k, v) => ConfigEdit.Change(ConfigEdit.Change.Key(k.value), Some(v)))
+          .map((k, v) => ConfigEdit.Change(k, Some(v)))
       )
       .onComplete(r =>
         Flash.say(

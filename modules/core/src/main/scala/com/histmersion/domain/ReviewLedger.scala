@@ -353,7 +353,7 @@ object ReviewLedger:
               status = Status.Fixed,
               claimed = Entry.Claimed.Open,
               notFixed = None,
-              closed = Some(Closure(r.wire, round, run, Closure.Note(c.note.value), c.quote))
+              closed = Some(Closure(r.wire, round, run, c.note, c.quote))
             )
           else
             e.copy(

@@ -486,7 +486,7 @@ class MergePlanOracleSuite extends munit.FunSuite with Bounded:
   private def edgeSketches: Map[Bundle.Source.BodySha256, MinHash] =
     List(bodyA, bodyB, bodyC)
       .map(t =>
-        Bundle.Source.BodySha256(BundleFormat.sha256Hex(t).value) -> MinHash
+        BundleFormat.sha256Hex(t) -> MinHash
           .of(MinHash.Text(t), MinHash.Size(cfg.minhashSize.value))
       )
       .toMap

@@ -348,8 +348,7 @@ final class AgentDefinitions(prompts: Prompts, val roster: AgentRoster):
           )
         )
       )
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  def agent(s: StepAgent): Either[Problem, AgentDef] = agent(AgentDef.Name(s.wire.value))
+  def agent(s: StepAgent): Either[Problem, AgentDef] = agent(s.wire)
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def skill(name: SkillDef.Name): Either[Problem, SkillDef] =
     prompts

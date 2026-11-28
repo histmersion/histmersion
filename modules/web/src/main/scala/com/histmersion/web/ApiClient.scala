@@ -229,7 +229,7 @@ object ApiClient:
       asOf: Option[Api.AggregateQuery.AsOf],
       limit: Option[Paging.Limit]
   ): Future[List[Place.Hit]] =
-    call(Api.places)((q.map(t => Place.Kind.Wire(t.value)), asOf, limit.map(l => Api.PlacesGeoQuery.Limit(l.value))))
+    call(Api.places)((q.map(t => Place.Kind.Wire(t.value)), asOf, limit.map(l => l)))
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def place(
       id: Place.Id,
@@ -252,18 +252,17 @@ object ApiClient:
 
   @tolerated(LintRule.BooleanParam, "pending ADR 0027 (a state is an enum, not a Boolean)")
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
-  @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def queueList(list: Queue.Kind.Label, all: Boolean = false): Future[QueueListing] =
-    call(OpsApi.queueList)((Queue.Wire(list.value), all, None, None))
+    call(OpsApi.queueList)((list, all, None, None))
   @tolerated(LintRule.BooleanParam, "pending ADR 0027 (a state is an enum, not a Boolean)")
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def queueForGoal(list: Queue.Kind.Label, goal: Goal.Slug, all: Boolean = false): Future[QueueListing] =
-    call(OpsApi.queueList)((Queue.Wire(list.value), all, Some(Queue.Wire(goal.value)), None))
+    call(OpsApi.queueList)((list, all, Some(Queue.Wire(goal.value)), None))
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def queueOfJob(list: Queue.Kind.Label, job: JobInfo.Id): Future[QueueListing] =
-    call(OpsApi.queueList)((Queue.Wire(list.value), true, None, Some(Queue.Wire(job.value))))
+    call(OpsApi.queueList)((list, true, None, Some(Queue.Wire(job.value))))
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def activity(
       show: Option[Activity.Show.Wire],
@@ -276,8 +275,8 @@ object ApiClient:
       show.map(s => Activity.Kind(s.value)),
       since,
       goal.map(g => Activity.Subject(g.value)),
-      limit.map(l => Activity.Limit(l.value)),
-      before.map(c => Activity.Cursor(c.value))
+      limit.map(l => l),
+      before.map(c => c)
     )
   )
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
@@ -350,9 +349,8 @@ object ApiClient:
   def queuePatch(id: Queue.QueueItem.Id, p: Queue.QueuePatch): Future[Queue.QueueItem] =
     call(OpsApi.queuePatch)((Queue.Id(id.value), p))
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
-  @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def queueAdd(list: Queue.Kind.Label, in: Queue.QueueAdd): Future[Queue.QueueItem] =
-    call(OpsApi.queueAdd)((Queue.Wire(list.value), in))
+    call(OpsApi.queueAdd)((list, in))
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def queueDelete(id: Queue.QueueItem.Id): Future[Queue.QueueItem] =
@@ -398,7 +396,7 @@ object ApiClient:
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def discover(q: Api.Search.Text, limit: Paging.Limit): Future[DiscoverResult] =
-    call(AcquireApi.discover)((AcquireApi.Query(q.value), None, None, Some(AcquireApi.Limit(limit.value)), true))
+    call(AcquireApi.discover)((AcquireApi.Query(q.value), None, None, Some(limit), true))
 
   /** One page of the jobs that match `f` ([[Paging]]): `before` = older than that job, `upTo` = down to it. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
@@ -412,7 +410,7 @@ object ApiClient:
     call(Api.jobs)(
       (
         f,
-        limit.map(l => Api.Jobs.Limit(l.value)),
+        limit.map(l => l),
         before.map(c => Api.Jobs.Status(c.value)),
         upTo.map(c => Jobs.Filter(c.value))
       )
@@ -496,9 +494,8 @@ object ApiClient:
 
   // ── goals: the list, one goal's view, its links and schedules ───────────────────────────────────
 
-  @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def goals(limit: Option[Paging.Limit]): Future[Goal.List] =
-    call(Api.goals)(Api.GoalQuery(None, limit.map(l => Api.GoalQuery.Limit(l.value)), None))
+    call(Api.goals)(Api.GoalQuery(None, limit.map(l => l), None))
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def goalView(slug: Goal.Slug): Future[Goal.Plans.GoalView] = call(AgentsApi.goalView)(ReviewGoal.Slug(slug.value))
@@ -587,9 +584,8 @@ object ApiClient:
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def mergeApply(req: MergeApplyRequest): Future[MergeApplyJob] = call(Api.mergeApply)(req)
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
-  @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def mergeApplyStatus(job: MergeApplyJob.Job): Future[MergeApplyJob] =
-    call(Api.mergeApplyStatus)(Api.Merge.Id(job.value))
+    call(Api.mergeApplyStatus)(job)
 
   /** `POST /api/bundle/upload`, with upload progress — a bundle can be large; through `XMLHttpRequest` for the same
     * reason as [[ingest]].
@@ -646,9 +642,8 @@ object ApiClient:
     call(ManagersApi.setFocus)(Autopilot.FocusSet(action, goal, value, Some(Autopilot.FocusSet.By("web"))))
 
   /** The central scheduler: its status and queue (`limit` waiting items), a live strategy switch, one item's why. */
-  @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def scheduler(limit: Option[Paging.Limit] = None): Future[AgentScheduler.SchedulerStatus] =
-    call(ManagersApi.scheduler)(limit.map(l => Managers.Scheduler.Limit(l.value)))
+    call(ManagersApi.scheduler)(limit.map(l => l))
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def setScheduler(strategy: AgentScheduler.SchedulerSet.Strategy): Future[AgentScheduler.SchedulerStatus] =
     call(ManagersApi.setScheduler)(AgentScheduler.SchedulerSet(strategy, Some(AgentScheduler.SchedulerSet.By("web"))))
@@ -706,13 +701,12 @@ object ApiClient:
   def managerRemoveHint(id: Managers.ManagerInfo.Id, hint: Managers.ManagerHint.Id): Future[Goal.Plans.Removed] =
     call(ManagersApi.removeHint)((id, hint))
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
-  @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def managerEvents(
       id: Managers.ManagerInfo.Id,
       before: Option[Managers.EventPage.Before],
       limit: Paging.Limit
   ): Future[Managers.EventPage] =
-    call(ManagersApi.events)((id, before, Some(Managers.EventPage.Limit(limit.value))))
+    call(ManagersApi.events)((id, before, Some(limit)))
 
   /** A page button — Review, Extend, Enrich (an article or a goal), Extend a goal (`seed`): the target goes to the
     * manager of its kind, first in line.

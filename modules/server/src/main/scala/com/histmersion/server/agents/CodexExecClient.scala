@@ -119,7 +119,7 @@ final class CodexExecClient(val model: ModelRef, cfg: CodexConfig, rt: CliRuntim
               o,
               call.user,
               call.schema,
-              Some(ClaudeCode.ModelId(model.model.value))
+              Some(model.model)
             )
       finally grant.foreach(g => rt.tokens.revoke(g.token))
     }

@@ -40,7 +40,6 @@ object EventMarkers:
     * and its sort left out, which every tile of a span shares.
     */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def query(
       filter: Filter,
       tiles: (Year, Year),
@@ -62,8 +61,8 @@ object EventMarkers:
         .setTo(Filter.Offset(0))
         .modify(_.sort)
         .setTo(Filter().sort),
-      kind = kind.map(k => TilesApi.TileQuery.Kind(k.value)),
-      tier = tier.map(t => TilesApi.TileQuery.Tier(t.value)),
+      kind = kind.map(k => k),
+      tier = tier.map(t => t),
       context = Some(TilesApi.TileQuery.Context.Context),
       undated = Option.when(undated.undated)(TilesApi.TileQuery.Undated.Undated)
     )

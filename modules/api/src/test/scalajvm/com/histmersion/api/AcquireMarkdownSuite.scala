@@ -194,9 +194,7 @@ class AcquireMarkdownSuite extends munit.FunSuite:
       ),
       flagged = Assessment.Flagged.Flagged,
       verdict = Acquire.Verdicts.Retracted,
-      recommendation = Assessment.Recommendation(
-        Acquire.recommendation(Acquire.Verdicts.Retracted, Some(Acquire.CitedByCount(3))).value
-      )
+      recommendation = Acquire.recommendation(Acquire.Verdicts.Retracted, Some(Acquire.CitedByCount(3)))
     )
     val md = AcquireMarkdown.assessment(a)
     assert(md.contains("⛔ RETRACTED"))

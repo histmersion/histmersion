@@ -61,9 +61,8 @@ object RangeSql:
   /** [[bounds]] of an optional closed period: `(,)` when there is none — a place, name or relation without a dating
     * holds at every year.
     */
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def always(p: Option[Period]): String =
-    bounds(p.map(x => DeepTime.SignedYear(x.start.value)), p.map(x => DeepTime.SignedYear(x.end.value)))
+    bounds(p.map(x => x.start), p.map(x => x.end))
 
   /** [[bounds]], or `None` (SQL NULL: no period) when neither bound is given. */
   @tolerated(LintRule.G47Self, "pending G47 (no FQN noise)")
@@ -71,9 +70,8 @@ object RangeSql:
     Option.when(start.isDefined || end.isDefined)(bounds(start, end))
 
   /** [[literal]] of an optional closed period. */
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def literal(p: Option[Period]): Option[String] =
-    p.flatMap(x => literal(Some(DeepTime.SignedYear(x.start.value)), Some(DeepTime.SignedYear(x.end.value))))
+    p.flatMap(x => literal(Some(x.start), Some(x.end)))
 
   /** The model's period (`values.Period`) as the same literal. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")

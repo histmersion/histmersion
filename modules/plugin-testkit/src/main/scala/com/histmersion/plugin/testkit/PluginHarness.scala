@@ -322,7 +322,7 @@ final class PluginHarness private (
                           val d = PluginEvents.derive(r, limits)
                           val ts = d.timeSpan
                           def year(y: Option[api.catalogue.Year]) =
-                            y.flatMap(v => SpiValues.year(DeepTime.SignedYear(v.value)))
+                            y.flatMap(v => SpiValues.year(v))
                           accepted += AcceptedEvent(
                             e,
                             d.kind,

@@ -139,7 +139,7 @@ private[places] object PlaceOverrideRepo:
             // a side not given keeps what the override had (open, the first time)
             val hasPeriod = period.isDefined
             val range = period.map((lo, hi) =>
-              RangeSql.bounds(lo.map(y => DeepTime.SignedYear(y.value)), hi.map(y => DeepTime.SignedYear(y.value)))
+              RangeSql.bounds(lo.map(y => y), hi.map(y => y))
             )
             val hasLo = period.flatMap(_._1).isDefined
             val hasHi = period.flatMap(_._2).isDefined

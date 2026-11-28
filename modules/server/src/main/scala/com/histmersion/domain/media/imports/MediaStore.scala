@@ -77,9 +77,8 @@ object MediaStore:
 
   /** The import's store over media's services: its pictures and their links, its checks and the map's facts. */
   def apply(assets: AssetService, imports: ImportService): MediaStore = new MediaStore:
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def known(provider: ImportService.Provider, keys: List[AssetService.ProviderKey]) =
-      assets.known(AssetService.Provider(provider.value), keys)
+      assets.known(provider, keys)
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def save(a: ProviderAsset, firstTarget: (ImportService.TargetType, ImportService.TargetId))(using
         WritePermit
@@ -99,7 +98,7 @@ object MediaStore:
       assets.link(
         uid,
         AssetService.TargetType(targetType.value),
-        AssetService.TargetId(targetId.value),
+        targetId,
         role,
         property,
         item,
@@ -132,7 +131,7 @@ object MediaStore:
       assets.link(
         uid,
         AssetService.TargetType(targetType.value),
-        AssetService.TargetId(targetId.value),
+        targetId,
         role,
         property,
         item,

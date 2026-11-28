@@ -75,8 +75,8 @@ final class PeriodPlan(in: MergePlanner.Input) extends PlanRun:
             Bundle.Kind.Period,
             List(f),
             List(o.uid),
-            BundlePlan.Ledger.ForeignRev(q.rightRev(f).value),
-            BundlePlan.Local.Rev(q.localRev(o.uid).value)
+            q.rightRev(f),
+            q.localRev(o.uid)
           )
           q.ask(
             MergeIssue(

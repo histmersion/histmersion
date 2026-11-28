@@ -157,7 +157,7 @@ object TreeTab:
       else Plural.count(Plural.CountN(roots.value.toLong), Plural.CountSingular("period"))
     ResultsPaging.countLine(
       Paging.Shown(data.total.value),
-      Paging.Page.Total(data.total.value),
+      data.total,
       Plural.Noun.Singular("source"),
       extras = List(
         UiLabels.Text(groups.value),
@@ -323,7 +323,7 @@ object TreeTab:
             Api.AggregateQuery.By("region"),
             narrowed,
             depth = Some(Api.AggregateQuery.Depth(cfg.treeDepth.value)),
-            asOf = data.asOf.map(a => Api.AggregateQuery.AsOf(a.value)),
+            asOf = data.asOf.map(a => a),
             samples = Some(Api.AggregateQuery.Samples(cfg.treeSamples.value))
           )
       )

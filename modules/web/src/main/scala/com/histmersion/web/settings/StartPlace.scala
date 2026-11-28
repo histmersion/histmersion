@@ -97,7 +97,7 @@ object StartPlace:
                 .modify(_.zoom)
                 .setTo(MapStartConfig.Zoom(zoom.value))
                 .modify(_.label)
-                .setTo(MapStartConfig.Label(h.label.value))
+                .setTo(h.label)
             )
             problem.set(None); hits.set(Nil); query.set(h.label.value)
           case None => problem.set(Some(shown"${h.label} has no location on the map; choose another place."))

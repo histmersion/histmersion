@@ -393,7 +393,7 @@ final class MapLibreSurface(
     val at = unproject(p)
     shapeSets.values.toSeq.reverse
       .filter(_.look.interactive.interactive)
-      .flatMap(set => set.under(at, p, this).map(fid => ShapeHit(ShapeHit.Set(set.id.value), ShapeHit.Id(fid.value))))
+      .flatMap(set => set.under(at, p, this).map(fid => ShapeHit(ShapeHit.Set(set.id.value), fid)))
 
   // ── point layers from the server's tiles ─────────────────────────────────────────────────────
 

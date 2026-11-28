@@ -515,7 +515,7 @@ final class AcquisitionControllers(
           crossrefUpdates = updates,
           flagged = (if Acquire.flagged(verdict) then Assessment.Flagged.Flagged else Assessment.Flagged.Clear),
           verdict = verdict,
-          recommendation = Assessment.Recommendation(Acquire.recommendation(verdict, citedCount).value),
+          recommendation = Acquire.recommendation(verdict, citedCount),
           applied = applied.map(w => Assessment.Applied(w.value)),
           checkedAt = checkedAt.map(c => Assessment.CheckedAt(c.value)),
           kept = kept

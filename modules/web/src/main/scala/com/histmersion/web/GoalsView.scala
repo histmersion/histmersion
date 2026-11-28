@@ -247,7 +247,7 @@ object GoalsView:
                   cls := "goal-row",
                   styleAttr := s"--depth:$depth",
                   badge(g.status),
-                  WinLink(WindowKey.Goal(WindowKey.Goal.Slug(g.slug.value)), g.title.value, title := g.slug)
+                  WinLink(WindowKey.Goal(g.slug), g.title.value, title := g.slug)
                 )
               )
             )
@@ -325,7 +325,7 @@ object GoalsView:
             if r.isSuccess then
               name.set(""); slug.set(""); notes.set(""); tags.set(""); watch.set(false); ingest.set(false);
               perDay.set("")
-              WindowManager.open(WindowKey.Goal(WindowKey.Goal.Slug(a.slug.value)))
+              WindowManager.open(WindowKey.Goal(a.slug))
             refresh()
           }
     htmlTag("details")(
@@ -445,7 +445,7 @@ object GoalsView:
             run => {
               failure.set(None)
               message.set(Some("The planner is running; its plan will wait here for your approval."))
-              WindowManager.open(WindowKey.Run(WindowKey.Run.Id(run.id.value)))
+              WindowManager.open(WindowKey.Run(run.id))
             }
           )
           refresh()
@@ -456,7 +456,7 @@ object GoalsView:
       onMountCallback(_ => refresh()),
       ApprovalsView.changed.events --> (_ => refresh()),
       view.signal.changes.collect { case Some(v) if v.goal.title.value.trim.nonEmpty => v.goal.title } --> (t =>
-        WindowManager.retitle(WindowKey.Goal(WindowKey.Goal.Slug(slug.value)), UiLabels.Text(shown"Goal · $t"))
+        WindowManager.retitle(WindowKey.Goal(slug), UiLabels.Text(shown"Goal · $t"))
       ),
       child.maybe <-- failure.signal.map(_.map(m => p(cls := "form-error", role := "alert", m))),
       child.maybe <-- message.signal.map(_.map(m => p(cls := "form-ok", m))),
@@ -484,7 +484,7 @@ object GoalsView:
                 .toList
                 .flatten,
               v.goal.parentSlug.toList.flatMap(ps =>
-                List(dt("part of"), dd(WinLink(WindowKey.Goal(WindowKey.Goal.Slug(ps.value)), ps.value)))
+                List(dt("part of"), dd(WinLink(WindowKey.Goal(ps), ps.value)))
               ),
               v.budgetUsd.toList.flatMap(b => List(dt("run cap"), dd(s"${AgentsMarkdown.usd(b.value)} USD")))
             ),
@@ -495,7 +495,7 @@ object GoalsView:
                 h4("Sub-goals"),
                 ul(
                   v.children.map(c =>
-                    li(WinLink(WindowKey.Goal(WindowKey.Goal.Slug(c.slug.value)), c.title.value), " ", badge(c.status))
+                    li(WinLink(WindowKey.Goal(c.slug), c.title.value), " ", badge(c.status))
                   )
                 )
               )
@@ -773,7 +773,7 @@ object GoalsView:
                 li(
                   span(cls := s"job-state state-${r.status.value}", r.status),
                   " ",
-                  WinLink(WindowKey.Run(WindowKey.Run.Id(r.id.value)), s"${r.pipeline} ${r.target}"),
+                  WinLink(WindowKey.Run(r.id), s"${r.pipeline} ${r.target}"),
                   span(cls := "muted", shown" · ${r.createdAt}")
                 )
               )

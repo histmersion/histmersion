@@ -186,9 +186,8 @@ final class Client(
   def version: Either[Cli.Error, Version.Info] = call(Api.version)(())
   def health: Either[Cli.Error, Health] = call(Api.health)(())
   def about: Either[Cli.Error, About] = call(Api.about)(())
-  @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def search(q: Option[Api.Search.Text], limit: Option[Paging.Limit]): Either[Cli.Error, List[SearchHit]] =
-    call(Api.search)((q, limit.map(l => Api.Search.Limit(l.value))))
+    call(Api.search)((q, limit.map(l => l)))
   def sources(f: Filter): Either[Cli.Error, SearchResult] = call(Api.sources)(f)
   def facets(field: Api.Facets.Field, prefix: Option[Api.Facets.Prefix], f: Filter): Either[Cli.Error, List[Facet]] =
     call(Api.facets)((field, prefix, f))
@@ -207,9 +206,8 @@ final class Client(
   ): Either[Cli.Error, ContradictionsResult] =
     call(Api.contradictions)((ck, since))
   def seed(req: SeedRequest): Either[Cli.Error, SeedResult] = call(Api.seed)(req)
-  @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def reindex(after: Option[Api.Reindex.Scope], limit: Option[Paging.Limit]): Either[Cli.Error, ReindexResult] =
-    call(Api.reindex)((after, limit.map(l => Api.Reindex.Limit(l.value))))
+    call(Api.reindex)((after, limit.map(l => l)))
 
   // ── backup / restore (plan §1.10): the DUMP is taken server-side; the host only copies it off ──
   def configReload: Either[Cli.Error, ReloadReport] = call(Api.configReload)(())
@@ -262,17 +260,15 @@ final class Client(
   def mergeImport(req: MergeImportRequest): Either[Cli.Error, Bundle.ImportResult] = call(Api.mergeImport)(req)
   def mergeApply(req: MergeApplyRequest): Either[Cli.Error, MergeApplyJob] = call(Api.mergeApply)(req)
   def mergeApplyStatus(job: Api.Merge.Id): Either[Cli.Error, MergeApplyJob] = call(Api.mergeApplyStatus)(job)
-  @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def merges(limit: Option[Paging.Limit]): Either[Cli.Error, List[MergeInfo]] =
-    call(Api.merges)(limit.map(l => Api.Merge.Limit(l.value)))
+    call(Api.merges)(limit.map(l => l))
   def mergeDetail(id: Api.Merge.Id): Either[Cli.Error, MergeDetail] = call(Api.mergeDetail)(id)
-  @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def mergeLedger(
       uid: Option[Api.Merge.Id],
       merge: Option[Api.Merge.Entity],
       limit: Option[Paging.Limit]
   ): Either[Cli.Error, MergeLedger] =
-    call(Api.mergeLedger)((uid, merge, limit.map(l => Api.Merge.Limit(l.value))))
+    call(Api.mergeLedger)((uid, merge, limit.map(l => l)))
   // label renames (V042, V053)
   def renameArticle(slug: ReviewGoal.Slug, to: LabelRename.To): Either[Cli.Error, LabelRenamed] =
     call(Api.renameArticle)((slug, LabelRename(to)))
@@ -323,7 +319,7 @@ final class Client(
       asOf: Option[Api.AggregateQuery.AsOf],
       limit: Option[Paging.Limit]
   ): Either[Cli.Error, List[Place.Hit]] =
-    call(Api.places)((q.map(t => Place.Kind.Wire(t.value)), asOf, limit.map(l => Api.PlacesGeoQuery.Limit(l.value))))
+    call(Api.places)((q.map(t => Place.Kind.Wire(t.value)), asOf, limit.map(l => l)))
   def place(id: Place.Id, asOf: Option[Api.AggregateQuery.AsOf]): Either[Cli.Error, PlaceDetail] =
     call(Api.place)((id, asOf, None))
   def placeChildren(id: Place.Id, asOf: Option[Api.AggregateQuery.AsOf]): Either[Cli.Error, List[Place.Summary]] =
@@ -470,13 +466,12 @@ final class Client(
   def basemapStatus(): Either[Cli.Error, Basemap.Status] = call(BasemapApi.status)(())
   def basemapFetch(q: Basemap.FetchQuery): Either[Cli.Error, JobInfo] = call(BasemapApi.fetch)(q)
   def basemapRemove(q: Basemap.RemoveQuery): Either[Cli.Error, Basemap.Removed] = call(BasemapApi.remove)(q)
-  @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def jobs(
       f: ListFilters.JobFilter,
       limit: Option[Paging.Limit],
       before: Option[Api.Jobs.Status] = None
   ): Either[Cli.Error, (List[JobInfo], Paging.Page)] =
-    call(Api.jobs)((f, limit.map(l => Api.Jobs.Limit(l.value)), before, None))
+    call(Api.jobs)((f, limit.map(l => l), before, None))
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def assets(ck: Citekey): Either[Cli.Error, List[AssetInfo]] = call(Api.assets)(Api.Assets.Kind(ck.value))
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")

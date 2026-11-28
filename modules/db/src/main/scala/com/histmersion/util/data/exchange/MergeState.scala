@@ -134,7 +134,7 @@ object MergeState:
       .toMap
     val known = Input(
       m,
-      Bundle.Instance(inst.id, inst.label.map(l => Bundle.Instance.Label(l.value))),
+      Bundle.Instance(inst.id, inst.label.map(l => l)),
       BundleFormat.compatible(m, schema),
       readProblems,
       es,
@@ -279,7 +279,7 @@ object MergeState:
           tar.next() match
             case Left(_) | Right(None) => acc
             case Right(Some(e))        =>
-              Bundle.blobSha(e.name.value).map(s => Bundle.Source.BodySha256(s.value)).filter(wanted) match
+              Bundle.blobSha(e.name.value).map(s => s).filter(wanted) match
                 case Some(sha) => loop(acc + (sha -> TextAnchor.Text(String(tar.readAll(), UTF_8))))
                 case None      => loop(acc)
       loop(Map.empty)
@@ -302,7 +302,7 @@ object MergeState:
           tar.next() match
             case Left(_) | Right(None) => acc
             case Right(Some(e))        =>
-              Bundle.blobSha(e.name.value).map(s => Bundle.Source.BodySha256(s.value)).filter(wanted) match
+              Bundle.blobSha(e.name.value).map(s => s).filter(wanted) match
                 case Some(sha) => loop(acc + (sha -> MinHash.of(MinHash.Text(String(tar.readAll(), UTF_8)), size)))
                 case None      => loop(acc)
       loop(Map.empty)

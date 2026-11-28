@@ -119,7 +119,7 @@ object Managers:
   def itemKindOf(k: Kind, word: ItemKind.Word): Option[ManagerItem.Kind] =
     val w = (word).value.trim.toLowerCase
     val kinds = itemKinds(k)
-    if w.isEmpty then (kinds.headOption).map(refactorValue => ManagerItem.Kind((refactorValue).value))
+    if w.isEmpty then (kinds.headOption).map(refactorValue => refactorValue)
     else
       val alias = w match
         case "review" | "article"        => ArticleReview

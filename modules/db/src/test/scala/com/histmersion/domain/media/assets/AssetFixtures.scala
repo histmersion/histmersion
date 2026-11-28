@@ -131,7 +131,7 @@ object AssetFixtures:
   def sourceThumb(ds: DataSource, citekey: Citekey): Option[MediaThumb] =
     thumbs(
       ds,
-      Target.TargetType(PictureTarget.Source.wire.value),
+      PictureTarget.Source.wire,
       Target.Id(citekey.value),
       MediaRepo.Limit(1)
     ).headOption

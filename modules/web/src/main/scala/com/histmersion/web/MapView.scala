@@ -857,7 +857,7 @@ object MapView:
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private[web] def geoQuery(kind: Place.Kind.Wire, time: GeoTime, limit: Paging.Limit): Api.PlacesGeoQuery =
-    val q = Api.PlacesGeoQuery(kind = Some(kind), limit = Some(Api.PlacesGeoQuery.Limit(limit.value)))
+    val q = Api.PlacesGeoQuery(kind = Some(kind), limit = Some(limit))
     time match
       case GeoTime.At(y)                  => q.modify(_.asOf).setTo(Some(Api.PlacesGeoQuery.AsOf(y.value)))
       case GeoTime.Within(lo, hi, latest) =>

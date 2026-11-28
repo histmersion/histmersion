@@ -22,8 +22,7 @@ object Upload:
   export HandedFile.Snapshot.Name
   export HandedFile.Snapshot.Size
 
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  def handed(file: HandedFile.Snapshot): Upload = Upload(Name(file.name.value), Size(file.size.value), file.bytes)
+  def handed(file: HandedFile.Snapshot): Upload = Upload(file.name, file.size, file.bytes)
 
   /** A stored file. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")

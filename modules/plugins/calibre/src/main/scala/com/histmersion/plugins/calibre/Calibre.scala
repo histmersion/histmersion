@@ -474,7 +474,7 @@ object Calibre:
                 why => UpdateOutcome.Refused(why),
                 cs => if cs.isEmpty then UpdateOutcome.UpToDate else UpdateOutcome.Change(cs)
               )
-      UpdateEntry(UpdateEntry.CalibreId(id.value), keys.map(k => UpdateEntry.Citekeys(k.value)), outcome)
+      UpdateEntry(id, keys.map(k => UpdateEntry.Citekeys(k.value)), outcome)
     }
 
   /** The fields `calibre set` may write. Formats, covers and the file itself are Calibre's business. */

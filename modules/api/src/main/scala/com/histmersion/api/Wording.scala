@@ -235,7 +235,7 @@ object Wording:
   def plugin(id: PluginId): String =
     val families = List("ai-" -> "AI provider", "oa-" -> "Open access", "media-" -> "Pictures", "events-" -> "Events")
     pluginNames
-      .get(ProviderKind.Plugin.Id((id).value))
+      .get(id)
       .orElse(families.collectFirst {
         case (prefix, family) if (id).value.startsWith(prefix) =>
           s"$family: ${humanize(Id((id).value.stripPrefix(prefix)))}"

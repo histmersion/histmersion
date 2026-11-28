@@ -300,7 +300,7 @@ object ReadingPane:
     val page = ArticleLink.href(slug)
     def showOnMap(): Unit =
       Router.go(Route.Explore)
-      ResultsPanel.show(Preview.Target.Article(Preview.Target.Article.Slug(slug.value)))
+      ResultsPanel.show(Preview.Target.Article(slug))
     val ref0 = ItemRef.article(slug, Title(row.map(_.title.value).getOrElse(slug.value)))
     def refOf(v: Option[Either[Problem, Article.View]]) =
       v.flatMap(_.toOption).fold(ref0)(a => ItemRef.article(slug, Title(a.article.title.value)))

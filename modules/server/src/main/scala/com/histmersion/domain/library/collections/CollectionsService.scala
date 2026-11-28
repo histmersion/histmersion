@@ -356,7 +356,7 @@ object CollectionsService:
         val conversion = if req.convert.convert then Some(convert(c, item, file, ck, req.acquireItem)) else None
         CollectionImported(
           apiKey(ck),
-          CollectionImported.Id(req.id.value),
+          req.id,
           Title(item.title.fold("")(_.value)),
           target match
             case ImportTarget.Update(previous) => previous.map(p => CollectionImported.RelinkedFrom(p.value))

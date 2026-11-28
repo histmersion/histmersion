@@ -125,8 +125,8 @@ object GoalRepo:
     RangeSql
       .merge(
         (None, None),
-        in.periodStart.map(y => DeepTime.SignedYear(y.value)),
-        in.periodEnd.map(y => DeepTime.SignedYear(y.value)),
+        in.periodStart.map(y => y),
+        in.periodEnd.map(y => y),
         s"goal '${slug.value}'"
       )
       .getOrElse(Right((None, None)))
@@ -207,8 +207,8 @@ object GoalRepo:
         RangeSql
           .merge(
             stored,
-            p.periodStart.map(y => DeepTime.SignedYear(y.value)),
-            p.periodEnd.map(y => DeepTime.SignedYear(y.value)),
+            p.periodStart.map(y => y),
+            p.periodEnd.map(y => y),
             s"goal '${slug.value}'"
           )
           .getOrElse(Right(stored))

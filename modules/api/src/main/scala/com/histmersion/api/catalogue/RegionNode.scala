@@ -57,5 +57,5 @@ object RegionNode:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def rootEligible(n: RegionNode): Boolean =
     RootKinds.contains(RootKindsText((n.kind).value)) && !((n.withdrawn) == Withdrawn.Withdrawn) && !((uncertainLabel(
-      Label((n.label).value)
+      n.label
     )) == (true))

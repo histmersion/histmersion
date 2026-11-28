@@ -174,7 +174,7 @@ object BundleImporter:
         planned.notes.map(n => Bundle.ImportResult.Notes(n.value)),
         mergeId,
         shown,
-        Some(Bundle.ImportResult.PlanHash(plan.planHash.value))
+        Some(plan.planHash)
       )
 
     if problems.nonEmpty || opts.dryRun.dryRun then result(applied = Bundle.ImportResult.Applied.Skipped, None)
@@ -400,7 +400,7 @@ object BundleImporter:
       m.bundleId,
       m.instance,
       applied = MergeApplyResult.Applied.Skipped,
-      MergeApplyResult.PlanHash(plan.planHash.value),
+      plan.planHash,
       counts = counts,
       tally = planned.apply.tally,
       problems = problems,

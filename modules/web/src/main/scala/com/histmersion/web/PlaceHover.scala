@@ -144,7 +144,7 @@ object PlaceHover:
           PinRules.ElementSize(r.width),
           PinRules.ElementSize(r.height)
         )
-        .map((x, y) => Preview.Anchor.At(Preview.ScreenPixels(x.value), Preview.ScreenPixels(y.value)))
+        .map((x, y) => Preview.Anchor.At(x, y))
     }
 
   /** A pinned card's anchor at an element's centre (a keyboard pin), `None` once it is gone. */

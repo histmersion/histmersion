@@ -486,7 +486,7 @@ object Preview:
       ),
       Section(
         Section.Title("Articles citing those sources"),
-        d.articles.map(a => Item(Item.Text(a.title.value), slug = Some(Item.Slug(a.slug.value)))),
+        d.articles.map(a => Item(Item.Text(a.title.value), slug = Some(a.slug))),
         kind = Section.Kind("articles")
       ),
       Section(
@@ -521,8 +521,8 @@ object Preview:
               s"${c.title} ${c.providerId}" +
                 EventLeads
                   .size(
-                    c.vei.map(v => LeadFacts.Vei(v.value)),
-                    c.magnitude.map(m => LeadFacts.Magnitude(m.value))
+                    c.vei.map(v => v),
+                    c.magnitude.map(m => m)
                   )
                   .fold("")(s => s" ($s)") +
                 s" · ${c.licence} · cite: ${c.citation}"

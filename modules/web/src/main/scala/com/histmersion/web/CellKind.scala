@@ -52,7 +52,7 @@ final class CellKind(val dot: DotKind) extends PointKind[TileCellPoint]:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def label(c: TileCellPoint): UiLabels.Text =
     UiLabels.Text(
-      DotCluster.summary(Map(dot -> DotCluster.KindCount(c.n.value)), DotCluster.Undated(c.undated.value)).value
+      DotCluster.summary(Map(dot -> DotCluster.KindCount(c.n.value)), c.undated).value
     )
   def action(c: TileCellPoint): UiLabels.Text = UiLabels.Text("zoom in")
   def target(c: TileCellPoint, asOf: Option[Years.Astronomical]): Option[Preview.Target] = None
