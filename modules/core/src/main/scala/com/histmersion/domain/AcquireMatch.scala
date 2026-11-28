@@ -8,7 +8,6 @@ import com.histmersion.util.problem.Problem
 import com.histmersion.util.problem.Text.sentence
 import com.histmersion.api.LatinFold
 import com.histmersion.api.automation.Queue
-import com.histmersion.api.given
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.domain.library.Doi
 import com.histmersion.lint.{movesTo, FeaturePlace}

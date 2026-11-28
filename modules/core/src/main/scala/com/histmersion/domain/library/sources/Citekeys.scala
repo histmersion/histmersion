@@ -4,7 +4,6 @@ import com.histmersion.util.problem.Problem
 import com.histmersion.util.problem.Problem.{Invalid, Raw}
 
 import hearth.kindlings.optics.syntax.*
-import com.histmersion.api.given
 import com.histmersion.api.text.WikiLinks
 import com.histmersion.domain.library.Citekey
 import io.github.iltotore.iron.constraint.any.Pure

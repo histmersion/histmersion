@@ -3,7 +3,6 @@ package domain.library.sources
 
 import scala.annotation.tailrec
 import com.histmersion.util.text.Fingerprint
-import com.histmersion.api.given
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.domain.Title
 import com.histmersion.domain.AuthorName
@@ -15,7 +14,6 @@ import com.histmersion.util.text.Fingerprint
   * fingerprints, title keys, personal names, Jaro-Winkler, token Jaccard and MinHash. All pure; JVM-only because of
   * `java.text.Normalizer` (in [[Fingerprint]]).
   */
-@tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 object MergeText:
 
   /** A name, title or venue as written, before it is folded for comparison. */

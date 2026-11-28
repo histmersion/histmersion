@@ -20,7 +20,6 @@ import com.histmersion.lint.{tolerated, LintRule}
   * to `POST /api/sources/import`, which parses and stores them. Seeding a path the server CAN see (a bind-mounted
   * corpus) still goes through `POST /api/seed`.
   */
-@tolerated(LintRule.Helper, "pending G63 (no free-standing helper objects)")
 object Notes:
 
   def markdownFiles(dir: Path): List[Path] =

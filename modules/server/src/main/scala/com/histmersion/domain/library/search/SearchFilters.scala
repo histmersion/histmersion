@@ -1,7 +1,6 @@
 package com.histmersion
 package domain.library.search
 
-import com.histmersion.api.json.NewtypeCodecs.given
 import com.histmersion.api.library.Filter
 import com.histmersion.config.AppConfig
 import com.histmersion.domain.catalogue.places.{PlaceScope, PlaceService}

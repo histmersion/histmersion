@@ -9,7 +9,6 @@ import com.histmersion.Sha256
 import com.histmersion.util.data.exchange.MatchWeights
 
 import scala.annotation.tailrec
-import com.histmersion.api.given
 
 import MergeText.AuthorAgreement
 import com.histmersion.util.text.{Fingerprint, MinHash}

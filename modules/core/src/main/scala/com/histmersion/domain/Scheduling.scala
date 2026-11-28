@@ -2,7 +2,6 @@ package com.histmersion
 package domain
 
 import com.histmersion.api.automation.AgentsMarkdown
-import com.histmersion.api.given
 
 import com.histmersion.domain.library.Doi
 import com.histmersion.domain.automation.Run

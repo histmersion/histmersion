@@ -35,7 +35,6 @@ import com.histmersion.api.library.Filter
 import com.histmersion.api.json.TwoStates
 
 @tolerated(LintRule.Direction, "pending G12 (a domain names only lower places)")
-@tolerated(LintRule.FileSystem, "pending G23 (files only through util.storage)")
 object Agents:
   type Action = Action.T
   object Action extends Newtype[String, Pure]
