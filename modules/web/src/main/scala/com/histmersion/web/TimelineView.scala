@@ -750,7 +750,7 @@ object TimelineView:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.UnnamedBoolean, "pending ADR 0027 (a Boolean argument is passed by name)")
   private def menuEntries(config: UiConfig): List[ContextMenu.Entry] =
-    val (a, b) = (Year(spanFrom.value), Year(spanTo.value))
+    val (a, b) = (spanFrom.numberAsYear, spanTo.numberAsYear)
     List(
       ContextMenu.Entry(
         if locked.now() then ContextMenu.Entry.Label("Unlock the timeline")
@@ -796,7 +796,7 @@ object TimelineView:
       PeriodMarks
         .section(
           namingPeriod,
-          () => (Year(spanFrom.value), Year(spanTo.value)),
+          () => (spanFrom.numberAsYear, spanTo.numberAsYear),
           (a, b) => { setSpan(a.numberAsAstronomical, b.numberAsAstronomical); showPresets.set(false) }
         ),
       children <-- periodPresets.signal.combineWith(presetView.signal).map { (ps, view) =>
@@ -1134,7 +1134,7 @@ object TimelineView:
           span(
             cls := "tl-span-label",
             aria.live := "polite",
-            child.text <-- renderTick.signal.map(_ => Fmt.periodStr(Year(spanFrom.value), Year(spanTo.value)).value)
+            child.text <-- renderTick.signal.map(_ => Fmt.periodStr(spanFrom.numberAsYear, spanTo.numberAsYear).value)
           )
         ),
         div(

@@ -220,7 +220,7 @@ object MapLists:
         placesLatest(
           ApiClient.places(
             Some(Api.Search.Text(words)),
-            MapView.spanMid().map(y => Api.AggregateQuery.AsOf(y.value)),
+            MapView.spanMid().map(y => y.numberAsYear),
             Some(Paging.Limit(config.pageSize.value))
           )
         )(

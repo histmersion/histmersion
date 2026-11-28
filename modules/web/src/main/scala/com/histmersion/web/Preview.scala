@@ -617,7 +617,7 @@ object Preview:
         ApiClient
           .place(
             Place.Id(id.value),
-            asOf.map(a => Api.AggregateQuery.AsOf(a.value)),
+            asOf.map(a => a.numberAsYear),
             counts = Place.Detail.Detail
           )
           .map(card)

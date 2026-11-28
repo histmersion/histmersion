@@ -722,10 +722,9 @@ object MapView:
     if legendEl != null then
       Option(legendEl.querySelector(".hd-key-slot")).foreach(HtmlSink.replace(_, MapKey.html(events, sites, undated)))
 
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def loadEvents(span: (Years.Astronomical, Years.Astronomical)): Unit =
     val tiles = tileSpan(span)
-    EventMarkers.load((Year(tiles._1.value), Year(tiles._2.value)), span)
+    EventMarkers.load((tiles._1.numberAsYear, tiles._2.numberAsYear), span)
 
   /** Pure: the span the tiled layers are asked for — the span itself, or in playback the playhead's window widened to
     * whole time buckets ([[PlaybackBuckets]]), so their tiles change once a bucket.
@@ -873,7 +872,6 @@ object MapView:
   /** Pure: the time the boundaries layer is drawn for over `span`, as `pick` reads it; playback always draws the
     * playhead's one year (the middle of its window).
     */
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private[web] def areaTime(
       span: (Years.Astronomical, Years.Astronomical),
       pick: GeoPick,
@@ -881,8 +879,8 @@ object MapView:
   ): GeoTime =
     GeoPick.resolve(
       None,
-      Some(Year(span._1.value)),
-      Some(Year(span._2.value)),
+      Some(span._1.numberAsYear),
+      Some(span._2.numberAsYear),
       if playback.playing then GeoPick.Mid else pick
     )
 
@@ -1114,9 +1112,8 @@ object MapView:
   )
 
   /** Pure: a tile query's span — `from`/`to` of the shared filter. */
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private[web] def tileFilter(span: (Years.Astronomical, Years.Astronomical)): Filter =
-    Filter(period = Some(Period(Year(span._1.value), Year(span._2.value))))
+    Filter(period = Some(Period(span._1.numberAsYear, span._2.numberAsYear)))
 
   /** Every picture of the span, by provider and licence. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")

@@ -1151,6 +1151,7 @@ final class ManagerSupervisor(
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def state(id: ManagerLight.Id): Option[ManagerLight.State] =
     agents.managerStore.get(id.transformInto[ManagerInfo.Id]).map(m => ManagerLight.State(m.state.value))
+  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def openMajorArticles(
       id: ManagerLight.Id,
       tags: List[GoalRow.Tags],
@@ -1166,6 +1167,7 @@ final class ManagerSupervisor(
         limit.pageSize
       )
     )
+  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def unreviewedArticles(
       id: ManagerLight.Id,
       tags: List[GoalRow.Tags],

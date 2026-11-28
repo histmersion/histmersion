@@ -67,7 +67,7 @@ object ResultDetail:
         t match
           case Preview.Target.Place(id, asOf) =>
             ApiClient
-              .place(Place.Id(id.value), asOf.map(a => Api.AggregateQuery.AsOf(a.value)))
+              .place(Place.Id(id.value), asOf.map(a => a.numberAsYear))
               .foreach(d => record.set(Some(d.record)))
           case _ => ()
       },
