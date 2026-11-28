@@ -420,7 +420,7 @@ object MergeView:
             res.set(next)
             message.set(
               Some(
-                s"${Plural.count(Plural.CountN(r.resolve.size.toLong), Plural.CountSingular("decision"))} read from ${f.name}"
+                s"${Plural.count(Plural.Count(r.resolve.size.toLong), Plural.CountSingular("decision"))} read from ${f.name}"
               )
             )
             bundle.foreach(sha =>
@@ -553,9 +553,9 @@ object MergeView:
         span(cls := "merge-counter", cls("done") := open == 0, s"$open of $total to decide"),
         span(
           cls := "muted",
-          s" · ${Plural.count(Plural.CountN(p.matches.sources.value.toLong), Plural.CountSingular("source"))}: ${p.matches.byUid} the same record · ${p.matches.byLedger} by ledger · " +
+          s" · ${Plural.count(Plural.Count(p.matches.sources.value.toLong), Plural.CountSingular("source"))}: ${p.matches.byUid} the same record · ${p.matches.byLedger} by ledger · " +
             s"${p.matches.byStrongKey} by DOI/file/ISBN · ${p.matches.byScore} by score · ${p.matches.unmatched} new" +
-            shown" · ${Plural.count(Plural.CountN(p.changes.value.toLong), Plural.CountSingular("change"))} to write"
+            shown" · ${Plural.count(Plural.Count(p.changes.value.toLong), Plural.CountSingular("change"))} to write"
         ),
         child.maybe <-- planning.signal.map(b => Option.when(b)(span(cls := "muted", " · planning…")))
       ),
@@ -763,7 +763,7 @@ object MergeView:
           htmlTag("details")(
             cls := "merge-agreed",
             htmlTag("summary")(
-              shown"${Plural.count(Plural.CountN(h.left.size.toLong), Plural.CountSingular("line"))} the same on both sides"
+              shown"${Plural.count(Plural.Count(h.left.size.toLong), Plural.CountSingular("line"))} the same on both sides"
             ),
             lines(h.left.map(_.value))
           )
@@ -1035,7 +1035,7 @@ object MergeView:
           div(
             cls := "form-row merge-confirm",
             span(
-              shown"Merge ${MergeMarkdown.who(p.from)} into this collection: ${Plural.count(Plural.CountN(p.changes.value.toLong), Plural.CountSingular("change"))}, " +
+              shown"Merge ${MergeMarkdown.who(p.from)} into this collection: ${Plural.count(Plural.Count(p.changes.value.toLong), Plural.CountSingular("change"))}, " +
                 shown"plan ${p.planHash}. A backup is taken first."
             ),
             button(
@@ -1051,7 +1051,7 @@ object MergeView:
           button(
             typ := "button",
             cls := "btn btn--primary merge-apply-btn",
-            shown"apply the merge (${Plural.count(Plural.CountN(p.changes.value.toLong), Plural.CountSingular("change"))})",
+            shown"apply the merge (${Plural.count(Plural.Count(p.changes.value.toLong), Plural.CountSingular("change"))})",
             disabled := running,
             onClick --> (_ => confirm.set(true))
           )
@@ -1076,7 +1076,7 @@ object MergeView:
         p_(s"Merged as ${r.mergeId.fold("")(_.toString.take(8))}" + r.backup.fold("")(b => s" (backup $b)") + "."),
         ul(
           li(
-            s"${Plural.count(Plural.CountN(t.sourcesMerged.value.toLong), Plural.CountSingular("source"))} merged (${t.sourcesByScore} by score), ${t.sourcesRenamed} renamed, ${t.aliases} old citekeys"
+            s"${Plural.count(Plural.Count(t.sourcesMerged.value.toLong), Plural.CountSingular("source"))} merged (${t.sourcesByScore} by score), ${t.sourcesRenamed} renamed, ${t.aliases} old citekeys"
           ),
           li(
             s"${t.findingsMerged} findings and ${t.assetsMerged} figures merged; ${t.attestationsReanchored} attestations re-anchored, ${t.attestationsDropped} dropped"
@@ -1092,7 +1092,7 @@ object MergeView:
             li(
               if n.value == 0 then "planned again: nothing left to do"
               else
-                shown"planned again: ${Plural.count(Plural.CountN(n.value.toLong), Plural.CountSingular("change"))} left — report it"
+                shown"planned again: ${Plural.count(Plural.Count(n.value.toLong), Plural.CountSingular("change"))} left — report it"
             )
           )
         )

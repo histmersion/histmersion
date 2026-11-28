@@ -127,7 +127,7 @@ object SourcesMarkdown:
     if g.nodes.isEmpty then (s"_No graph data for **${g.root}**._")
     else
       val header =
-        s"### Source graph · ${g.root} (depth ${g.depth}, ${Plural.count(Plural.CountN((g.nodes.size).toLong), Plural.CountSingular("node"))}, ${Plural.count(Plural.CountN((g.links.size).toLong), Plural.CountSingular("link"))})"
+        s"### Source graph · ${g.root} (depth ${g.depth}, ${Plural.count(Plural.Count((g.nodes.size).toLong), Plural.CountSingular("node"))}, ${Plural.count(Plural.Count((g.links.size).toLong), Plural.CountSingular("link"))})"
       val nodeLines = g.nodes
         .sortBy(n => ((n.depth.value: Int), (n.id.value: String)))
         .map { n =>

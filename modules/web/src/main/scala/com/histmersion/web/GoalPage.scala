@@ -354,8 +354,8 @@ object GoalPage:
             if !ui.agentsEnabled.agentsEnabled then "Research agents are off on this server: no step runs."
             else
               v.plan.fold("No steps yet: the goal's agents have not planned its work.")(pl =>
-                shown"Approved plan: ${Plural.count(Plural.CountN(pl.subGoals.size), Plural.CountSingular("sub-goal"))}, ${Plural.count(Plural.CountN(pl.queries.size), Plural.CountSingular("query"), Plural.CountPlural("queries"))}, " +
-                  shown"${Plural.count(Plural.CountN(pl.works.size), Plural.CountSingular("work"))} to read."
+                shown"Approved plan: ${Plural.count(Plural.Count(pl.subGoals.size), Plural.CountSingular("sub-goal"))}, ${Plural.count(Plural.Count(pl.queries.size), Plural.CountSingular("query"), Plural.CountPlural("queries"))}, " +
+                  shown"${Plural.count(Plural.Count(pl.works.size), Plural.CountSingular("work"))} to read."
               )
           )
         else
@@ -475,7 +475,7 @@ object GoalPage:
         span(
           a(
             href := libraryOf(slug),
-            Plural.count(Plural.CountN(sources), Plural.CountSingular("source")),
+            Plural.count(Plural.Count(sources), Plural.CountSingular("source")),
             onClick --> { ev =>
               if Router.plain(ev) then {
                 ev.preventDefault(); showFiltered(slug, Route.Library(LibrarySection.Sources))

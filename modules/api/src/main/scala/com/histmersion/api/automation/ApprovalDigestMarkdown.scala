@@ -23,9 +23,9 @@ object ApprovalDigestMarkdown:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def digest(d: Digest): String =
     val head = s"# Waiting for a person (${d.at.value.take(16).replace('T', ' ')} UTC)\n\n" +
-      s"- ${Plural.count(Plural.CountN(d.total.value.toLong), Plural.CountSingular("open approval"))}" +
+      s"- ${Plural.count(Plural.Count(d.total.value.toLong), Plural.CountSingular("open approval"))}" +
       (if d.heldForPerson.value > 0 then
-         s"\n- ${Plural.count(Plural.CountN(d.heldForPerson.value.toLong), Plural.CountSingular("manager item"))} held for a person, or with a run waiting for one"
+         s"\n- ${Plural.count(Plural.Count(d.heldForPerson.value.toLong), Plural.CountSingular("manager item"))} held for a person, or with a run waiting for one"
        else "") +
       d.lastWritten.fold("")(t => s"\n- the daily digest was last written to the worklog at $t") +
       d.goalPlansWait.fold("")(w => s"\n- **$w**; a person may still approve one")
@@ -45,15 +45,15 @@ object ApprovalDigestMarkdown:
     val verb = if r.dryRun.dryRun then s"would ${r.decision}"
     else if r.decision.value == "approve" then "approved"
     else "rejected"
-    s"# ${Plural.count(Plural.CountN(r.matched.value.toLong), Plural.CountSingular("open approval"))} matched: $verb ${r.decided.size}" + (if r.dryRun.dryRun
-                                                                                                                                           then
-                                                                                                                                             " (dry run: nothing decided)"
-                                                                                                                                           else
-                                                                                                                                             "") +
+    s"# ${Plural.count(Plural.Count(r.matched.value.toLong), Plural.CountSingular("open approval"))} matched: $verb ${r.decided.size}" + (if r.dryRun.dryRun
+                                                                                                                                          then
+                                                                                                                                            " (dry run: nothing decided)"
+                                                                                                                                          else
+                                                                                                                                            "") +
       (if r.decided.isEmpty then "" else s"\n\n- ${r.decided.map(i => s"#$i").mkString(", ")}") +
       (if r.failed.isEmpty then ""
        else
          "\n\n## Not decided\n\n" + r.failed
            .map(f => s"- #${f.id}: ${f.problems.sentences.mkString("; ")}")
            .mkString("\n")) +
-      s"\n\n${Plural.count(Plural.CountN(r.left.value.toLong), Plural.CountSingular("open approval"))} left."
+      s"\n\n${Plural.count(Plural.Count(r.left.value.toLong), Plural.CountSingular("open approval"))} left."

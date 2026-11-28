@@ -395,7 +395,7 @@ object ManagersView:
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def counted(n: Int, noun: String): String =
-    Plural.count(Plural.CountN(n.toLong), Plural.CountSingular(noun)).value
+    Plural.count(Plural.Count(n.toLong), Plural.CountSingular(noun)).value
 
   /** What an enqueue did, in one line: the items queued (and how many were skipped as enriched). */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")

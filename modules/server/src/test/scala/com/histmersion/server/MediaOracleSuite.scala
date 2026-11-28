@@ -1079,8 +1079,7 @@ class MediaOracleSuite extends DbSuite:
     if url.startsWith("https://zq-own.example/batch") || url.startsWith("https://zq-search.example/q") then
       FakeMediaHttp.json("""{"ok":true}""")
     else if url.contains("covers.openlibrary.org") then
-      if url.contains("9780000000009") then
-        Right(HttpAnswer(HttpAnswer.Code(404), Map.empty, HttpAnswer.Body(Array.emptyByteArray)))
+      if url.contains("9780000000009") then Right(HttpAnswer(HttpAnswer.Code(404), Map.empty, HttpAnswer.Body.Empty))
       else FakeMediaHttp.bytes(MediaWire.jpeg(s"cover $url"), "image/jpeg")
     else MediaWire.route(url)
 

@@ -273,7 +273,7 @@ final class ReviewArticlePipeline(
           )
           if ids.nonEmpty then
             ctx.warn(
-              s"round $r (the final pass): ${Plural.count(Plural.CountN(ids.size.toLong), Plural.CountSingular("new MAJOR"))} deferred to the next run — " +
+              s"round $r (the final pass): ${Plural.count(Plural.Count(ids.size.toLong), Plural.CountSingular("new MAJOR"))} deferred to the next run — " +
                 ids.mkString(", ") + " (logged in the ledger and the backlog item; not this run's verdict)"
             )
           d
@@ -323,7 +323,7 @@ final class ReviewArticlePipeline(
       edited = ReviewLedger.editedPassages(prev.body, snap.body)
       checks <- recheck(ctx, snap, r, carry.ledger, edited)
       ledger <- ctx.code[Ledger](AgentRepo.StepRecord.Name(s"ledger-$r"))(
-        Right(persist(ctx, absorbTargeted(ctx, carry.ledger, r, mech, checks, snap)))
+        Right(persist(ctx, absorbTargeted(ctx, carry.ledger, Merged.Round(r), mech, checks, snap)))
       )
       merged <- ctx.code[Merged](AgentRepo.StepRecord.Name(s"merge-$r"))(
         Right(ReviewLedger.merged(ledger, Merged.Round(r), run = Some(runId(ctx))))
@@ -383,20 +383,15 @@ final class ReviewArticlePipeline(
   private def absorbTargeted(
       ctx: RunCtx,
       l: Ledger,
-      r: Int,
+      round: Merged.Round,
       mech: List[Finding],
       checks: List[Recheck],
       s: Snapshot
   )(using WritePermit): Ledger =
     val run = runId(ctx)
-    val (m, _) = ReviewLedger.recheckMechanical(l, mech, run, ReviewLedger.RecheckMechanicalRound(r))
+    val (m, _) = ReviewLedger.recheckMechanical(l, mech, run, round)
     checks.foldLeft(m)((led, rc) =>
-      ReviewLedger.applyRecheck(
-        led,
-        rc.copy(checks = held(ctx, l, rc.checks, s)),
-        run,
-        ReviewLedger.ApplyRecheckRound(r)
-      )
+      ReviewLedger.applyRecheck(led, rc.copy(checks = held(ctx, l, rc.checks, s)), run, round)
     )
 
   /** The checks of a pass, held to the checklist of the body it reviewed ([[holdPairChecks]]). */
@@ -1094,7 +1089,7 @@ final class ReviewArticlePipeline(
       (if end.confirmed then ", confirmed by a full panel" else "") +
       (if end.deferred.isEmpty then ""
        else
-         s"; ${Plural.count(Plural.CountN(end.deferred.size.toLong), Plural.CountSingular("new MAJOR"))} of the final pass deferred to the next run") +
+         s"; ${Plural.count(Plural.Count(end.deferred.size.toLong), Plural.CountSingular("new MAJOR"))} of the final pass deferred to the next run") +
       s"; ledger ${ledger.entries.count(_.status == ReviewLedger.Status.Fixed)} fixed, ${ledger.open.size} open" +
       (if pairs.isEmpty then "" else s"; critiques ${Critiques.summary(pairs)}")
     Pipelines.log(site.workLists, ctx, Pipelines.LogLine(line)).map(_.value)

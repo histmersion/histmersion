@@ -54,9 +54,9 @@ object AboutMarkdown:
         a.plugins
       ) ++ a.counts.toList.flatMap(c =>
         List(
-          s"- corpus: ${Plural.count(Plural.CountN(c.sources.value.toLong), Plural.CountSingular("source"))} · ${Plural.count(Plural.CountN(c.findings.value.toLong), Plural.CountSingular("finding"))} · " +
-            s"${Plural.count(Plural.CountN(c.articles.value.toLong), Plural.CountSingular("article"))} · ${Plural.count(Plural.CountN(c.events.value.toLong), Plural.CountSingular("event"))}",
-          s"- reference data: ${Plural.count(Plural.CountN(c.places.value.toLong), Plural.CountSingular("place"))} · ${Plural.count(Plural.CountN(c.periods.value.toLong), Plural.CountSingular("period"))} · ${Plural.count(Plural.CountN(c.presets.value.toLong), Plural.CountSingular("preset"))}"
+          s"- corpus: ${Plural.count(Plural.Count(c.sources.value.toLong), Plural.CountSingular("source"))} · ${Plural.count(Plural.Count(c.findings.value.toLong), Plural.CountSingular("finding"))} · " +
+            s"${Plural.count(Plural.Count(c.articles.value.toLong), Plural.CountSingular("article"))} · ${Plural.count(Plural.Count(c.events.value.toLong), Plural.CountSingular("event"))}",
+          s"- reference data: ${Plural.count(Plural.Count(c.places.value.toLong), Plural.CountSingular("place"))} · ${Plural.count(Plural.Count(c.periods.value.toLong), Plural.CountSingular("period"))} · ${Plural.count(Plural.Count(c.presets.value.toLong), Plural.CountSingular("preset"))}"
         )
       ) ++ StorageMarkdown.render(a.storage) ++
       (if a.problems.isEmpty then Nil else "" :: "Problems:" :: a.problems.map(p => s"- $p"))

@@ -1210,7 +1210,7 @@ object Place:
 
     @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
     @tolerated(LintRule.G47Self, "pending G47 (no FQN noise)")
-    def isPeople(kind: Shape.IsPeopleKind): Boolean = (kind == Shape.IsPeopleKind(Kind.People))
+    def isPeople(kind: Shape.IsPeopleKind): Boolean = (kind == Shape.IsPeopleKind.People)
 
     val PeopleNote: Card.Note = Card.Note("a people or tribe — placed at a representative point, not an area")
 
@@ -1233,7 +1233,8 @@ object Place:
   object Summary:
     export Place.Label
     type Kind = Kind.T
-    object Kind extends Newtype[String, Pure]
+    object Kind extends Newtype[String, Pure]:
+      val People: Kind = Kind("people")
     export Place.Source
     type Names = Names.T
     object Names extends Newtype[String, Pure]

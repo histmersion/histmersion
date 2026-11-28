@@ -267,7 +267,7 @@ object MergeCmd:
                 Cli.confirm(
                   Cli.Question(
                     shown"Merge ${MergeMarkdown.who(plan.from)} into this collection (plan $hash, " +
-                      shown"${Plural.count(Plural.CountN(plan.changes.value.toLong), Plural.CountSingular("change"))})? A backup is taken first."
+                      shown"${Plural.count(Plural.Count(plan.changes.value.toLong), Plural.CountSingular("change"))})? A backup is taken first."
                   )
                 ),
               (),

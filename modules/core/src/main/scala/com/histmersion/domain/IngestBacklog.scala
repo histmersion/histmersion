@@ -194,7 +194,7 @@ object IngestBacklog:
     if isNoLegalCopy(message) then Failure.ToAcquire(failed)
     else
       val n = math.max(0, failures.value) + 1
-      if n >= math.max(1, maxFailures.value) then Failure.ToAcquire(Rationale.GaveUp(message, Plural.CountN(n.toLong)))
+      if n >= math.max(1, maxFailures.value) then Failure.ToAcquire(Rationale.GaveUp(message, Plural.Count(n.toLong)))
       else
         Failure.Retry(
           now.plus(ManagerPolicy.backoff(backoffMinutes, maxBackoffMinutes, ManagerPolicy.Next.Retry.Failures(n))),

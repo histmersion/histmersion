@@ -246,7 +246,7 @@ final class AgentsControllers(
     */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   val lease: AgentLease =
-    AgentLease(ds, AgentLease.TtlSeconds(3 * math.max(5, cfg.managers.tickSeconds.value)), workers = workers)
+    AgentLease(ds, AgentLease.TtlSeconds.forTick(cfg.managers.tickSeconds.value), workers = workers)
 
   /** Start the run pool and the managers — only when agents are enabled, and only once this server holds the agent
     * lease (a second server on the same database waits for it to be free); off, no thread is started and queued or
@@ -1310,19 +1310,13 @@ final class AgentsControllers(
     )
 
   /** One page of [[approvalsList]] ([[Paging]]), with the per-state counts of every approval. */
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def approvalsPage(
-      state: Option[ApprovalQuery.State],
+      state: Option[ListFilters.ApprovalFilter.State],
       limit: Option[PageSize],
       before: Option[Paging.Cursor] = None,
       upTo: Option[Paging.Cursor] = None
   ): Either[Api.Error, (List[ApprovalInfo], Paging.Page)] =
-    approvalsPage(
-      ListFilters.ApprovalFilter(state = state.map(st => ListFilters.ApprovalFilter.State(st.value))),
-      limit,
-      before,
-      upTo
-    )
+    approvalsPage(ListFilters.ApprovalFilter(state = state), limit, before, upTo)
 
   /** `GET /api/agents/approvals` filtered ([[ListFilters.ApprovalFilter]]): one page, with the per-state and facet
     * counts under the same filter.

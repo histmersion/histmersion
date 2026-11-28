@@ -153,8 +153,8 @@ object TreeTab:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def countLine(data: TimeHistogram, roots: RowCount, from: Years.Astronomical, to: Years.Astronomical): UiLabels.Text =
     val groups =
-      if data.by.value == "region" then Plural.count(Plural.CountN(roots.value.toLong), Plural.CountSingular("region"))
-      else Plural.count(Plural.CountN(roots.value.toLong), Plural.CountSingular("period"))
+      if data.by.value == "region" then Plural.count(Plural.Count(roots.value.toLong), Plural.CountSingular("region"))
+      else Plural.count(Plural.Count(roots.value.toLong), Plural.CountSingular("period"))
     ResultsPaging.countLine(
       Paging.Shown(data.total.value),
       data.total,

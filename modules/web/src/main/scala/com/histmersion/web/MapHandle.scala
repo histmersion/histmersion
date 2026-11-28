@@ -17,7 +17,7 @@ import com.histmersion.lint.{tolerated, LintRule}
   */
 object MapHandle:
 
-  private def ll(a: js.Array[Double]): LatLon = LatLon(LatLon.Lat(a(0)), LatLon.Lon(a(1)))
+  private def ll(a: js.Array[Double]): LatLon = LatLon(LatLon.Lat.ofLatLon(a), LatLon.Lon.ofLatLon(a))
 
   // `var`: how many times a base map was drawn whole (the regressions wait for the next one)
   private var drawn = 0

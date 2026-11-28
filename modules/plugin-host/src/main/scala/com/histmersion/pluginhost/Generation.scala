@@ -53,4 +53,4 @@ final case class Generation(
     yield value
 
 object Generation:
-  val empty: Generation = Generation(Registries.empty, PluginsReport(PluginsReport.SpiVersion(Spi.Version)))
+  val empty: Generation = Generation(Registries.empty, PluginsReport(PluginsReport.SpiVersion.generation(Spi.Version)))

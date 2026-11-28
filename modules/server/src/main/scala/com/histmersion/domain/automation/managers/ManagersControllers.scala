@@ -602,7 +602,7 @@ final class ManagersControllers(
             None,
             Feed.Paused,
             "paused by a person" + (if withRuns then
-                                      s", with ${Plural.count(Plural.CountN(paused.toLong), Plural.CountSingular("run"))} in flight"
+                                      s", with ${Plural.count(Plural.Count(paused.toLong), Plural.CountSingular("run"))} in flight"
                                     else "; its runs in flight go on")
           )
           manager(lightId(m))
@@ -622,7 +622,7 @@ final class ManagersControllers(
             None,
             Feed.Paused,
             "resumed by a person" + (if resumed > 0 then
-                                       s", with ${Plural.count(Plural.CountN(resumed.toLong), Plural.CountSingular("run"))} it had paused"
+                                       s", with ${Plural.count(Plural.Count(resumed.toLong), Plural.CountSingular("run"))} it had paused"
                                      else "")
           )
           supervisor.nudge()
@@ -639,7 +639,7 @@ final class ManagersControllers(
             None,
             None,
             Feed.Stopped,
-            s"stopped by a person: ${Plural.count(Plural.CountN(cancelled.toLong), Plural.CountSingular("run"))} cancelled, ${Plural.count(Plural.CountN(items.value.toLong), Plural.CountSingular("item"))} cancelled"
+            s"stopped by a person: ${Plural.count(Plural.Count(cancelled.toLong), Plural.CountSingular("run"))} cancelled, ${Plural.count(Plural.Count(items.value.toLong), Plural.CountSingular("item"))} cancelled"
           )
           manager(lightId(m))
         case other =>
@@ -1349,7 +1349,7 @@ final class ManagersControllers(
           )
         )
       case _ => 0
-    s" — ${e.action}: ${Plural.count(Plural.CountN(n.toLong), Plural.CountSingular("item"))}"
+    s" — ${e.action}: ${Plural.count(Plural.Count(n.toLong), Plural.CountSingular("item"))}"
 
   def deleteHint(id: ManagerLight.Id, hint: ManagerHint.Id): Either[Api.Error, Removed] =
     held(WriteGate.OperationName("delete_hint"))(deleteHintHeld(id, hint))

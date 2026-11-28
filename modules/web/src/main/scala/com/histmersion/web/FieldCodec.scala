@@ -31,7 +31,9 @@ trait FieldCodec[A]:
 
 object FieldCodec:
   type Token = Token.T
-  object Token extends Newtype[String, Pure]
+  object Token extends Newtype[String, Pure]:
+    def stored(json: String): Option[List[Token]] =
+      scala.util.Try(js.JSON.parse(json).asInstanceOf[js.Array[String]].toList.map(Token(_))).toOption
 
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   private def clean(vs: List[Token]): List[String] = vs.map(_.value.trim).filter(_.nonEmpty)

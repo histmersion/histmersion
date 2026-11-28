@@ -81,7 +81,7 @@ object DotCluster:
             .get(k)
             .filter(_.value > 0)
             .map(n =>
-              Plural.count(Plural.CountN(n.value), Plural.CountSingular(k.one.value), Plural.CountPlural(k.many.value))
+              Plural.count(Plural.Count(n.value), Plural.CountSingular(k.one.value), Plural.CountPlural(k.many.value))
             )
         )
         .mkString(" · ")
@@ -207,7 +207,7 @@ object DotCluster:
             Preview.Anchor.Under.Left(r.left),
             Preview.Anchor.Under.Top(r.top),
             Preview.Anchor.Under.Bottom(r.bottom),
-            Preview.Anchor.Under.Width(r.width)
+            Preview.Anchor.Under.Width.widthOf(r)
           )
         },
       owner = Some(row),

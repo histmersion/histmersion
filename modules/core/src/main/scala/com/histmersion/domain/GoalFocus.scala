@@ -49,7 +49,7 @@ object GoalFocus:
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def counted(n: Int, singular: String): String =
-    Plural.count(Plural.CountN(n.toLong), Plural.CountSingular(singular)).value
+    Plural.count(Plural.Count(n.toLong), Plural.CountSingular(singular)).value
 
   /** How close a goal is to done (lower = closer). */
   enum Stage(val rank: Stage.Rank, val wire: Stage.Wire) derives CanEqual:

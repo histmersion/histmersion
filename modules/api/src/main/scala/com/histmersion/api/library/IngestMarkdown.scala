@@ -40,7 +40,7 @@ object IngestMarkdown:
       j.detail
         .filter(d => SkippedPeriod.SkippedCount.of(d).value > 0)
         .map(d =>
-          s"- **skipped:** ${Plural.count(Plural.CountN(SkippedPeriod.SkippedCount.of(d).value.toLong), Plural.CountSingular("period definition"))} (not imported)" +
+          s"- **skipped:** ${Plural.count(Plural.Count(SkippedPeriod.SkippedCount.of(d).value.toLong), Plural.CountSingular("period definition"))} (not imported)" +
             (if SkippedPeriod.Skipped.of(d).isEmpty then ""
              else
                "\n" + PeriodsMarkdown

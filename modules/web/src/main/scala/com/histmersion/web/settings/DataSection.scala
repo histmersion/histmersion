@@ -118,7 +118,7 @@ object DataSection:
               "Pleiades, the historical boundaries and the named periods (PeriodO)" +
                 a.flatMap(_.counts)
                   .fold("")(c =>
-                    shown" · ${Plural.count(Plural.CountN(c.places.value), Plural.CountSingular("place"))} · ${Plural.count(Plural.CountN(c.periods.value), Plural.CountSingular("period"))}"
+                    shown" · ${Plural.count(Plural.Count(c.places.value), Plural.CountSingular("place"))} · ${Plural.count(Plural.Count(c.periods.value), Plural.CountSingular("period"))}"
                   ),
               span(
                 cls := (if a.flatMap(_.counts).exists(_.places.value > 0) then "data-state"
@@ -133,7 +133,7 @@ object DataSection:
               row(
                 s.title.value,
                 (s.licence.map(_.value).toList ++ s.places
-                  .map(n => Plural.count(Plural.CountN(n.value), Plural.CountSingular("place")).value)
+                  .map(n => Plural.count(Plural.Count(n.value), Plural.CountSingular("place")).value)
                   .toList).mkString(" · "),
                 span(
                   cls := (if s.importedAt.isDefined then "data-state" else "data-state data-state--off"),

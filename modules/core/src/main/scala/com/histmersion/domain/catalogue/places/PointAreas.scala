@@ -88,12 +88,12 @@ object PointAreas:
       val held =
         if findings.value == 0 then ""
         else if alone.value == 0 then
-          s": ${Plural.count(Plural.CountN(findings.value.toLong), Plural.CountSingular("finding"))}, ${
+          s": ${Plural.count(Plural.Count(findings.value.toLong), Plural.CountSingular("finding"))}, ${
               if findings.value == 1 then "also" else "each also"
             } at another place"
         else if findings.value == 1 then ": 1 finding, at no other place"
         else
-          s": ${Plural.count(Plural.CountN(findings.value.toLong), Plural.CountSingular("finding"))}, $alone of them at no other place"
+          s": ${Plural.count(Plural.Count(findings.value.toLong), Plural.CountSingular("finding"))}, $alone of them at no other place"
       val kept = if pinned.value > 0 then
         s" — kept: named by $pinned attestation(s)/asset link(s)/place override(s); move or reset those first"
       else ""
@@ -139,7 +139,7 @@ object PointAreas:
         .map(g =>
           LintItem(
             Citekey(s"${g.source} · ${g.kind} · ${g.dating.wire}"),
-            LintItem.Detail(Plural.count(Plural.CountN(g.places.value.toLong), Plural.CountSingular("place")).value)
+            LintItem.Detail(Plural.count(Plural.Count(g.places.value.toLong), Plural.CountSingular("place")).value)
           )
         )
       val must = holders.sortBy(h => (-h.findings.value, h.id.value))
@@ -170,7 +170,7 @@ object PointAreas:
     FixedLine(
       s"${Lint.PlaceImportedPointArea}: $removed point-only imported area(s) removed" +
         (if findings.value > 0 then
-           s", ${Plural.count(Plural.CountN(findings.value.toLong), Plural.CountSingular("finding"))} of ${Plural.count(Plural.CountN(sources.value.toLong), Plural.CountSingular("source"))} matched to places again"
+           s", ${Plural.count(Plural.Count(findings.value.toLong), Plural.CountSingular("finding"))} of ${Plural.count(Plural.Count(sources.value.toLong), Plural.CountSingular("source"))} matched to places again"
          else "") +
         (if remaining.value > 0 then s", $remaining still to remove" else "")
     )

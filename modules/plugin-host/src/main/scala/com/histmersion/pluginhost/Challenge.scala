@@ -14,7 +14,9 @@ import com.histmersion.lint.{tolerated, LintRule}
   */
 object Challenge:
   type Body = Body.T
-  object Body extends Newtype[Array[Byte], Pure]
+  object Body extends Newtype[Array[Byte], Pure]:
+    val Empty: Body = Body(Array.emptyByteArray)
+    def utf8(text: String): Body = Body(text.getBytes(java.nio.charset.StandardCharsets.UTF_8))
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def isChallenge(

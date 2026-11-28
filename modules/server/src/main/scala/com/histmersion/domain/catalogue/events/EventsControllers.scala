@@ -228,7 +228,6 @@ final class EventsControllers(
     * keeps resolving. Answers the event's id before and after.
     */
   /** `POST /api/events/{id}/rename` — a new id; the old one keeps resolving (V053). */
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(
     LintRule.G44Conversion,
     "pending G44 (a controller hands the wire value to the domain's parse, not .value)"

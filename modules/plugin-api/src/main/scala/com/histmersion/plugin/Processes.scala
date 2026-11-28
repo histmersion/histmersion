@@ -25,7 +25,8 @@ trait Processes:
 
 object Processes:
   type RunArgv = RunArgv.T
-  object RunArgv extends Newtype[String, Pure]
+  object RunArgv extends Newtype[String, Pure]:
+    def of(parts: String*): List[RunArgv] = parts.toList.map(RunArgv(_))
   type RunStdin = RunStdin.T
   object RunStdin extends Newtype[String, Pure]
   type StartArgv = StartArgv.T

@@ -50,7 +50,7 @@ trait RegionCleanupFixtures extends DbSuite with Bounded:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   protected def pt(lon: Longitude, lat: Latitude) =
     Some(Place.Geometry(s"""{"type":"Point","coordinates":[${lon.value},${lat.value}]}"""))
-  protected def types(t: String) = Some(Place.Properties(s"""{"feature_types":"$t"}"""))
+  protected val RegionTypes = Some(Place.Properties("""{"feature_types":"region"}"""))
 
   protected val City = "zzrc_city"
   protected val Regio1 = "pleiades_999100001"
@@ -82,21 +82,21 @@ trait RegionCleanupFixtures extends DbSuite with Bounded:
       Place.Label("Zzrc Regio I (Porta Capena)"),
       Place.KindValue(Place.Kind.Region),
       pt(Longitude(140.02), Latitude(-50.01)),
-      properties = types("region")
+      properties = RegionTypes
     ),
     Place(
       Place.Id(Regio2),
       Place.Label("Zzrc Regio II (Caelimontium)"),
       Place.KindValue(Place.Kind.Region),
       pt(Longitude(140.03), Latitude(-49.99)),
-      properties = types("region")
+      properties = RegionTypes
     ),
     Place(
       Place.Id(Aiantis),
       Place.Label("Zzrc Aiantis"),
       Place.KindValue(Place.Kind.Region),
       pt(Longitude(140.2), Latitude(-50.0)),
-      properties = types("people")
+      properties = Some(Place.Properties("""{"feature_types":"people"}"""))
     ),
     Place(
       Place.Id(Athens),
@@ -109,42 +109,42 @@ trait RegionCleanupFixtures extends DbSuite with Bounded:
       Place.Label("Zzrc Thessalia"),
       Place.KindValue(Place.Kind.Region),
       pt(Longitude(142.5), Latitude(-47.5)),
-      properties = types("province")
+      properties = Some(Place.Properties("""{"feature_types":"province"}"""))
     ),
     Place(
       Place.Id(Achaia),
       Place.Label("Zzrc Achaia"),
       Place.KindValue(Place.Kind.Region),
       pt(Longitude(141.25), Latitude(-47.75)),
-      properties = types("region")
+      properties = RegionTypes
     ),
     Place(
       Place.Id(Grid),
       Place.Label("Zzrc Gridsite"),
       Place.KindValue(Place.Kind.Site),
       pt(Longitude(143.5), Latitude(-46.5)),
-      properties = types("settlement")
+      properties = Some(Place.Properties("""{"feature_types":"settlement"}"""))
     ),
     Place(
       Place.Id(Dup),
       Place.Label("Withdrawn (duplicate): Zzrc Creta et Cyrene"),
       Place.KindValue(Place.Kind.Region),
       pt(Longitude(144.0), Latitude(-45.0)),
-      properties = types("province")
+      properties = Some(Place.Properties("""{"feature_types":"province"}"""))
     ),
     Place(
       Place.Id(Into),
       Place.Label("Zzrc Creta et Cyrene (Roman province)"),
       Place.KindValue(Place.Kind.Site),
       pt(Longitude(144.3), Latitude(-45.2)),
-      properties = types("province-2")
+      properties = Some(Place.Properties("""{"feature_types":"province-2"}"""))
     ),
     Place(
       Place.Id(Peir),
       Place.Label("Zzrc Peiraieus"),
       Place.KindValue(Place.Kind.Region),
       pt(Longitude(140.25), Latitude(-50.05)),
-      properties = types("region,settlement,deme-attic")
+      properties = Some(Place.Properties("""{"feature_types":"region,settlement,deme-attic"}"""))
     )
   )
 

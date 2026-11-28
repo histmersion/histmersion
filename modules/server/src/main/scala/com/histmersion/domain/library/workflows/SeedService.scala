@@ -156,7 +156,7 @@ final class SeedService(
             )
           )
         val line = s"$goal: ${sw.found} found, ${sw.added} new candidate(s), " +
-          s"${Plural.count(Plural.CountN(queued.toLong), Plural.CountSingular("legal open-access work"))} queued for ingest (the plan is not needed for this)"
+          s"${Plural.count(Plural.Count(queued.toLong), Plural.CountSingular("legal open-access work"))} queued for ingest (the plan is not needed for this)"
         agents.managerStore.event(
           watcherOf(goal),
           None,

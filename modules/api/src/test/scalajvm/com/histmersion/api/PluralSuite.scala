@@ -10,10 +10,10 @@ import scala.jdk.CollectionConverters.*
 class PluralSuite extends munit.FunSuite:
 
   test("the noun agrees with its count; an irregular plural is given"):
-    assertEquals(Plural.count(Plural.CountN(1), Plural.CountSingular("turn")), "1 turn")
-    assertEquals(Plural.count(Plural.CountN(0), Plural.CountSingular("turn")), "0 turns")
+    assertEquals(Plural.count(Plural.Count(1), Plural.CountSingular("turn")), "1 turn")
+    assertEquals(Plural.count(Plural.Count(0), Plural.CountSingular("turn")), "0 turns")
     assertEquals(
-      Plural.count(Plural.CountN(3), Plural.CountSingular("match"), Plural.CountPlural("matches")),
+      Plural.count(Plural.Count(3), Plural.CountSingular("match"), Plural.CountPlural("matches")),
       "3 matches"
     )
     assertEquals(

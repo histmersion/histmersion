@@ -329,7 +329,7 @@ object Pages:
       val runs = r.rounds.map(_.run).distinct.size
       val open = all.count(_.outcome.value == "open")
       val summary =
-        s"Review history: ${Plural.count(Plural.CountN(all.size.toLong), Plural.CountSingular("finding"))} over ${Plural.count(Plural.CountN(runs.toLong), Plural.CountSingular("run"))}" +
+        s"Review history: ${Plural.count(Plural.Count(all.size.toLong), Plural.CountSingular("finding"))} over ${Plural.count(Plural.Count(runs.toLong), Plural.CountSingular("run"))}" +
           (if open > 0 then s", $open still open" else ", none open")
       val rounds = r.rounds.map { rd =>
         val when =

@@ -6,6 +6,7 @@ import io.scalaland.chimney.dsl.*
 import com.histmersion.api.aliases.AliasKinds
 
 import com.histmersion.api.library.SourcesMarkdown
+import com.histmersion.api.research.{Backlink, BacklinksMarkdown}
 
 import com.histmersion.api.{Api, Markdown, Write}
 import com.histmersion.config.{AppConfig, PassageLimits}
@@ -48,7 +49,7 @@ final class SourcesControllers(
     figures: AssetsControllers,
     formatting: SourceFormatting,
     originals: SourceOriginals,
-    mentions: Citekey => SourcesControllers.Markdown,
+    mentions: Citekey => Vector[Backlink],
     current: (AliasKind, Citekey) => Citekey,
     cfg: () => AppConfig,
     maintenance: WriteGate,
@@ -450,7 +451,7 @@ final class SourcesControllers(
               val bodyText = bodySlice(citekey, heading, offset, chars)
               SourcesMarkdown.source(sw.source, sw.findings.toVector, false) + s"\n\n---\n\n$bodyText"
             else SourcesMarkdown.source(sw.source, sw.findings.toVector, ft)
-            absolute(md + mentions(citekey).value, citekey)
+            absolute(md + BacklinksMarkdown.sourceArticles(mentions(citekey)), citekey)
 
           case Some(_) =>
             SourcesMarkdown.source(sw.source, sw.findings.toVector, false)
@@ -461,7 +462,7 @@ final class SourcesControllers(
                 val bodyText = bodySlice(citekey, heading, offset, chars)
                 SourcesMarkdown.source(sw.source, sw.findings.toVector, false) + s"\n\n---\n\n$bodyText"
               else SourcesMarkdown.source(sw.source, sw.findings.toVector, fullText.markdownFullText)
-            absolute(md + mentions(citekey).value, citekey)
+            absolute(md + BacklinksMarkdown.sourceArticles(mentions(citekey)), citekey)
         SourcesControllers.Markdown(text)
       }
 

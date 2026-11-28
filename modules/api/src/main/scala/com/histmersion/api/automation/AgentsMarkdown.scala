@@ -19,10 +19,9 @@ object AgentsMarkdown:
     val scale = if d != 0 && math.abs((d)) < 0.0001 then 6 else 4
     (BigDecimal((d)).setScale(scale, BigDecimal.RoundingMode.HALF_UP).toString)
 
-  def callShape(firstCallTokens: Option[Long], turns: Option[Int]): String =
-    (firstCallTokens.map(n => s"first call $n tok") ++ turns.map(t =>
-      Plural.count(Plural.CountN(t.toLong), Plural.Noun.Singular("turn"))
-    )).mkString(" · ")
+  def callShape(firstCallTokens: Option[Long], turns: Option[Plural.Count]): String =
+    (firstCallTokens.map(n => s"first call $n tok") ++ turns.map(t => Plural.count(t, Plural.Noun.Singular("turn"))))
+      .mkString(" · ")
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -255,7 +254,7 @@ object AgentsMarkdown:
       Option.when(((r.dryRun) == RunInfo.DryRun.DryRun))("dry run, writes nothing"),
       Option.when(r.params.overrides.nonEmpty)(r.params.overrides.map(_.text).mkString(", ")),
       Option.when(((r.params.fixes) == (true)))("fix"),
-      r.params.rounds.map(n => Plural.count(Plural.CountN(n.value.toLong), Plural.Noun.Singular("round"))),
+      r.params.rounds.map(n => Plural.count(Plural.Count(n.value.toLong), Plural.Noun.Singular("round"))),
       r.acquireItem.map(i => s"for acquisition item $i"),
       r.params.query.map(q => s"query \"$q\""),
       r.params.topics.filter(_.nonEmpty).map(ts => s"topics ${ts.mkString(", ")}"),
@@ -362,7 +361,7 @@ object AgentsMarkdown:
             val note = (s.error.map(_.sentence).toList ++ s.wouldWrite.map(w => s"$DryRunNote: ${w.what}"))
               .map(_.replace("|", "\\|").replace("\n", " ").take(160))
               .mkString("; ")
-            val shape = callShape(s.firstCallTokens.map(_.value), s.turns.map(_.value))
+            val shape = callShape(s.firstCallTokens.map(_.value), s.turns.map(t => Plural.Count(t.value)))
             s"| ${s.seq} | ${s.name} | ${s.kind} | ${s.attempt} | ${s.status} | ${s.modelText} | " +
               s"${s.usage.input}/${s.usage.output}${if (shape).isEmpty then "" else s" · $shape"} | ${usd(s.costUsd.value)} | $note |"
           }
@@ -411,7 +410,7 @@ object AgentsMarkdown:
       case Some(ApprovalKind.ArticleFilter) =>
         (s"record the coverage filter of [[${a.subject.getOrElse("?")}]]: ${a.filter.fold("?")(_.filter.line)}")
       case Some(ApprovalKind.ArticlePlan) =>
-        (s"compile ${Plural.count(Plural.CountN((a.articles.fold(0)(_.articles.size)).toLong), Plural.CountSingular("new article"))} for goal **${a.subject.getOrElse("?")}**")
+        (s"compile ${Plural.count(Plural.Count((a.articles.fold(0)(_.articles.size)).toLong), Plural.CountSingular("new article"))} for goal **${a.subject.getOrElse("?")}**")
       case Some(ApprovalKind.HintEffect) =>
         s"manager **${a.subject.getOrElse(
             "?"
@@ -604,7 +603,7 @@ object AgentsMarkdown:
            else "") +
           (if s.models.nonEmpty then s" · ${paid(s.costUsd.value, s.billing.map(_.value))}"
            else "") + s" · ${secs(s.seconds.value)}$tries" +
-          Option(callShape(s.firstCallTokens.map(_.value), s.turns.map(_.value)))
+          Option(callShape(s.firstCallTokens.map(_.value), s.turns.map(t => Plural.Count(t.value))))
             .filter(_.nonEmpty)
             .fold("")(c => s" · $c")
       })

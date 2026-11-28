@@ -2,4 +2,4 @@ package com.histmersion
 package api.library
 import com.histmersion.api.given
 object Provenance:
-  val ExternalFile = "external-file"
+  final val ExternalFile = "external-file"

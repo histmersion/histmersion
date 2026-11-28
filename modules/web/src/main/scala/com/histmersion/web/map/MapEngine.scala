@@ -20,6 +20,7 @@ trait MapEngine:
 
 object MapEngine:
   type MaxZoom = MaxZoom.T
-  object MaxZoom extends Newtype[Double, Pure]
+  object MaxZoom extends Newtype[Double, Pure]:
+    def fromEngine(engineZoom: Double, shift: Double): MaxZoom = MaxZoom(engineZoom + shift)
   type PixelRatio = PixelRatio.T
   object PixelRatio extends Newtype[Double, Pure]

@@ -246,7 +246,7 @@ object Calibre:
   type SqliteQueryLimit = SqliteQueryLimit.T
   object SqliteQueryLimit extends Newtype[Int, Pure]
 
-  private def argv(parts: String*): List[Argument] = parts.toList.map(part => Argument(part))
+  private def argv(parts: String*): List[Argument] = Argument.of(parts*)
 
   /** Values that mean "nobody filled this in". Pushing one of these into Calibre creates an entry nobody will ever find
     * again, so both `import` and `push` refuse.

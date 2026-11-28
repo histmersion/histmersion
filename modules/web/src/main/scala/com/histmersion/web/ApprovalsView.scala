@@ -96,8 +96,8 @@ object ApprovalsView:
         s"${a.citekey} ${a.edgeKind.map(_.value.replace('_', ' ')).getOrElse("?")} ${a.target.getOrElse("?")}"
       case Some(ApprovalKind.GoalPlan) =>
         val p = a.plan
-        s"plan for goal ${a.subject.getOrElse("?")}: ${Plural.count(Plural.CountN(p.fold(0)(_.subGoals.size)), Plural.CountSingular("sub-goal"))}, " +
-          shown"${Plural.count(Plural.CountN(p.fold(0)(_.queries.size)), Plural.CountSingular("query"), Plural.CountPlural("queries"))}, ${Plural.count(Plural.CountN(p.fold(0)(_.works.size)), Plural.CountSingular("work"))}"
+        s"plan for goal ${a.subject.getOrElse("?")}: ${Plural.count(Plural.Count(p.fold(0)(_.subGoals.size)), Plural.CountSingular("sub-goal"))}, " +
+          shown"${Plural.count(Plural.Count(p.fold(0)(_.queries.size)), Plural.CountSingular("query"), Plural.CountPlural("queries"))}, ${Plural.count(Plural.Count(p.fold(0)(_.works.size)), Plural.CountSingular("work"))}"
       case Some(ApprovalKind.ArticlePublish) =>
         a.article match
           case Some(d) if d.mode == Goal.Plans.DraftMode.Create =>
@@ -106,7 +106,7 @@ object ApprovalsView:
       case Some(ApprovalKind.ArticleFilter) =>
         s"record the coverage filter of ${a.subject.getOrElse("?")}: ${a.filter.fold("?")(_.filter.line)}"
       case Some(ApprovalKind.ArticlePlan) =>
-        s"compile ${Plural.count(Plural.CountN(a.articles.fold(0)(_.articles.size)), Plural.CountSingular("new article"))} for goal ${a.subject.getOrElse("?")}"
+        s"compile ${Plural.count(Plural.Count(a.articles.fold(0)(_.articles.size)), Plural.CountSingular("new article"))} for goal ${a.subject.getOrElse("?")}"
       case Some(ApprovalKind.HintEffect) =>
         s"manager ${a.subject.getOrElse("?")}: ${a.hintEffect.fold("an action")(p => ManagersMarkdown.effect(p.effect))}"
       case None => s"${a.kind} on ${a.subject.getOrElse(a.citekey)}"
@@ -192,7 +192,7 @@ object ApprovalsView:
       .sortBy(-_._2)
       .map((k, n) => s"$n ${kindLabel(k).toLowerCase}")
       .mkString(", ")
-    shown"${if d == Decision.Approve then "Approve" else "Reject"} ${Plural.count(Plural.CountN(as.size), Plural.CountSingular("approval"))} ($kinds)? " +
+    shown"${if d == Decision.Approve then "Approve" else "Reject"} ${Plural.count(Plural.Count.of(as), Plural.CountSingular("approval"))} ($kinds)? " +
       "Each is decided as if its own button were pressed, one after another, with the same checks."
 
   /** Who decided an approval, as its row says it (nothing while it is open). */
@@ -206,7 +206,7 @@ object ApprovalsView:
   def selfCheck(d: Goal.Plans.ArticleDraft): String =
     if d.problems.isEmpty then "The code self-check found nothing."
     else
-      shown"The code self-check still found ${Plural.count(Plural.CountN(d.problems.size), Plural.CountSingular("problem"))} after the writer's last attempt:"
+      shown"The code self-check still found ${Plural.count(Plural.Count.of(d.problems), Plural.CountSingular("problem"))} after the writer's last attempt:"
 
   /** A plan, as a person weighs it: sub-goals, queries, works (in the corpus or to acquire), dropped. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
@@ -258,7 +258,7 @@ object ApprovalsView:
       p(
         cls := "muted",
         s"${d.kind} · \"${d.title}\"" + d.section.fold("")(s => s" · under $s") +
-          s" · cites ${Plural.count(Plural.CountN(d.cited.size), Plural.CountSingular("source"))} · ${d.filter}"
+          s" · cites ${Plural.count(Plural.Count(d.cited.size), Plural.CountSingular("source"))} · ${d.filter}"
       ),
       p(cls := (if d.problems.isEmpty then "form-ok" else "run-paused"), selfCheck(d)),
       Option.when(d.problems.nonEmpty)(ul(d.problems.map(x => li(x)))),
@@ -350,7 +350,7 @@ object ApprovalsView:
         Option.when(errs.nonEmpty)(
           Problem.Unclassified(
             Legacy.Text(
-              shown"${Plural.count(Plural.CountN(errs.size), Plural.CountSingular("approval"))} not decided: ${errs.mkString("; ")}"
+              shown"${Plural.count(Plural.Count(errs.size), Plural.CountSingular("approval"))} not decided: ${errs.mkString("; ")}"
             )
           )
         )
@@ -466,9 +466,9 @@ object ApprovalsView:
         div(
           p(
             cls := "muted",
-            shown"Waiting for a person: ${Plural.count(Plural.CountN(x.total.value), Plural.CountSingular("approval"))}" +
+            shown"Waiting for a person: ${Plural.count(Plural.Count(x.total.value), Plural.CountSingular("approval"))}" +
               (if x.heldForPerson.value > 0 then
-                 shown", ${Plural.count(Plural.CountN(x.heldForPerson.value), Plural.CountSingular("manager item"))} held for a person"
+                 shown", ${Plural.count(Plural.Count(x.heldForPerson.value), Plural.CountSingular("manager item"))} held for a person"
                else "") +
               " — pick a kind, then decide the shown ones at once."
           ),

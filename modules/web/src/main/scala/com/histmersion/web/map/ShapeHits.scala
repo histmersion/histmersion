@@ -45,9 +45,5 @@ object ShapeHits:
   def point(g: js.Dynamic): Option[LatLon] =
     if js.isUndefined(g) || g == null || g.selectDynamic("type").toString != "Point" then None
     else
-      Some(
-        LatLon(
-          LatLon.Lat(g.coordinates.selectDynamic("1").asInstanceOf[Double]),
-          LatLon.Lon(g.coordinates.selectDynamic("0").asInstanceOf[Double])
-        )
-      )
+      val position = g.coordinates.asInstanceOf[js.Array[Double]]
+      Some(LatLon(LatLon.Lat.ofGeoJson(position), LatLon.Lon.ofGeoJson(position)))

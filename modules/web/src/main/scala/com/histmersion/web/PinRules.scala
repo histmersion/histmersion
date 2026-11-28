@@ -17,7 +17,11 @@ object PinRules:
   type KeyName = KeyName.T
   object KeyName extends Newtype[String, Pure]
   type ScreenPixels = ScreenPixels.T
-  object ScreenPixels extends Newtype[Double, Pure]
+  object ScreenPixels extends Newtype[Double, Pure]:
+    def centreX(box: dom.DOMRect): ScreenPixels = ScreenPixels(box.left + box.width / 2)
+    def centreY(box: dom.DOMRect): ScreenPixels = ScreenPixels(box.top + box.height / 2)
+    def pointerX(event: dom.MouseEvent): ScreenPixels = ScreenPixels(event.clientX)
+    def pointerY(event: dom.MouseEvent): ScreenPixels = ScreenPixels(event.clientY)
 
   /** Does this key close a pinned card? */
 

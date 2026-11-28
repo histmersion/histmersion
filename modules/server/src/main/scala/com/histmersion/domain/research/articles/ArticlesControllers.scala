@@ -12,8 +12,6 @@ import com.histmersion.util.identity.AliasTable
 
 import com.histmersion.api.aliases.AliasKinds
 
-import com.histmersion.api.research.BacklinksMarkdown
-
 import com.histmersion.api.{Api, Write}
 import com.histmersion.config.AppConfig
 import com.histmersion.domain.{ArticleReviewStatus, Caller, ReviewArticle, ReviewLedger}
@@ -167,7 +165,6 @@ final class ArticlesControllers(
   /** `POST /api/articles/{slug}/lint/fix`: the safe repairs of the body and summary, written guarded by the article's
     * token, then the lint again.
     */
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(
     LintRule.G44Conversion,
     "pending G44 (a controller hands the wire value to the domain's parse, not .value)"
@@ -205,17 +202,10 @@ final class ArticlesControllers(
   /** A whole body written by the mechanical pairing repair, guarded by the token it was computed against: whether it
     * was written.
     */
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  def writeRepairedBody(slug: Slug, body: Article.Body, token: Option[BArticleRow.UpdatedAt])(using
+  def writeRepairedBody(slug: Slug, body: Article.Body, token: Option[Article.Patch.IfUpdatedAt])(using
       WritePermit
   )(using Creator.New): Boolean =
-    store
-      .patch(
-        slug,
-        Article.Patch(body = Some(body), ifUpdatedAt = token.map(t => Article.Patch.IfUpdatedAt(t.value))),
-        Caller.Local
-      )
-      .isRight
+    store.patch(slug, Article.Patch(body = Some(body), ifUpdatedAt = token), Caller.Local).isRight
 
   // ── a draft of an article, checked as review-article's fixer validation checks it ──────────────
 
@@ -334,7 +324,6 @@ final class ArticlesControllers(
   /** The review view of an article known to exist (its canonical slug); a ledger that no longer decodes is an error
     * rather than an empty history.
     */
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(
     LintRule.G44Conversion,
     "pending G44 (a controller hands the wire value to the domain's parse, not .value)"
@@ -406,7 +395,6 @@ final class ArticlesControllers(
     * sources, and the writer's further searches — handed to the pure [[ArticleCoverage.compute]].
     */
   @tolerated(LintRule.Copy, "pending G19 (lenses instead of .copy)")
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(
     LintRule.G44Conversion,
     "pending G44 (a controller hands the wire value to the domain's parse, not .value)"
@@ -653,8 +641,7 @@ final class ArticlesControllers(
       .map(s => store.backlinksForSource(Citekey.assume(s.source.citekey.value)))
 
   /** "Mentioned in articles", the part a source's default and full views carry. */
-  def mentionedIn(citekey: Citekey): String =
-    BacklinksMarkdown.sourceArticles(store.backlinksForSource(citekey).toVector)
+  def mentionedIn(citekey: Citekey): Vector[Backlink] = store.backlinksForSource(citekey).toVector
 
   /** The article an identifier names, as `GET /api/resolve/{id}` shows it. */
   def resolved(id: Slug): Option[ResolvedArticle] =
@@ -737,7 +724,6 @@ final class ArticlesControllers(
   /** `POST /api/articles/{slug}/rename` — a new slug; the old one keeps resolving and every `[[old]]` in other articles
     * is rewritten (each a new version).
     */
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(
     LintRule.G44Conversion,
     "pending G44 (a controller hands the wire value to the domain's parse, not .value)"

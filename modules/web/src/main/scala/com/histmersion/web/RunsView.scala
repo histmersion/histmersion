@@ -550,7 +550,7 @@ object RunsView:
         Option.when(r.warnings.nonEmpty)(
           div(
             cls := "run-warn-count muted",
-            shown"${Plural.count(Plural.CountN(r.warnings.size.toLong), Plural.CountSingular("warning"))}"
+            shown"${Plural.count(Plural.Count(r.warnings.size.toLong), Plural.CountSingular("warning"))}"
           )
         ),
         div(
@@ -711,7 +711,7 @@ object RunsView:
             val name = d.steps.find(_.seq == seq).map(_.name.value).getOrElse(s"step $seq")
             htmlTag("details")(
               htmlTag("summary")(
-                shown"$name — ${Plural.count(Plural.CountN(ms.size.toLong), Plural.CountSingular("message"))}"
+                shown"$name — ${Plural.count(Plural.Count(ms.size.toLong), Plural.CountSingular("message"))}"
               ),
               ms.map { m =>
                 div(

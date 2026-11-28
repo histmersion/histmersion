@@ -91,10 +91,10 @@ object RepairAcquire:
     val head = s"# Repair of the acquisition list${
         if (r.dryRun) == RepairRequest.DryRun.DryRun then " (dry run: nothing changed)" else ""
       }\n\n" +
-      s"- ${verb}move ${Plural.count(Plural.CountN(r.moved.value.toLong), Plural.CountSingular("legal open-access work"))} into the watchers' ingest backlogs\n" +
-      s"- ${verb}remove ${Plural.count(Plural.CountN(r.removed.value.toLong), Plural.CountSingular("item"))} already in the corpus\n" +
-      s"- keep ${Plural.count(Plural.CountN(r.kept.value.toLong), Plural.CountSingular("sweep item"))} on the list (no legal open-access copy known, or a watcher that does not ingest)\n" +
-      s"- ${Plural.count(Plural.CountN(r.untouched.value.toLong), Plural.CountSingular("open acquisition item"))} not created by a watcher's sweep: untouched\n" +
+      s"- ${verb}move ${Plural.count(Plural.Count(r.moved.value.toLong), Plural.CountSingular("legal open-access work"))} into the watchers' ingest backlogs\n" +
+      s"- ${verb}remove ${Plural.count(Plural.Count(r.removed.value.toLong), Plural.CountSingular("item"))} already in the corpus\n" +
+      s"- keep ${Plural.count(Plural.Count(r.kept.value.toLong), Plural.CountSingular("sweep item"))} on the list (no legal open-access copy known, or a watcher that does not ingest)\n" +
+      s"- ${Plural.count(Plural.Count(r.untouched.value.toLong), Plural.CountSingular("open acquisition item"))} not created by a watcher's sweep: untouched\n" +
       s"- ${ManagersMarkdown.backlog(r.backlog, r.backlogDays)}"
     val rows = r.rows.map { row =>
       val what = row.action.value match

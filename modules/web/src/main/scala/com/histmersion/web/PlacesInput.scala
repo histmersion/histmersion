@@ -74,7 +74,7 @@ object PlacesInput:
   /** Suggestion items: either a gazetteer place or the "text:" fallback row. */
   @tolerated(LintRule.BooleanParam, "pending ADR 0027 (a state is an enum, not a Boolean)")
   private case class SuggestItem(
-      id: String,
+      id: PlaceId,
       label: String,
       kind: String,
       findings: Option[Int],
@@ -122,7 +122,7 @@ object PlacesInput:
   private var uiConfig: UiConfig = null
   private var lastTextJson: String = "[]"
 
-  private def ids(): List[PlaceId] = UiState.placeIds.now().map(PlaceId(_))
+  private def ids(): List[PlaceId] = PlaceId.fromHash(UiState.placeIds.now())
   private def texts(): List[String] = UiState.places.now()
 
   @tolerated(LintRule.RawRequest, "pending G107 (requests through the one Request type)")
@@ -180,7 +180,7 @@ object PlacesInput:
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   private def pick(it: SuggestItem): Unit =
     if it.textFallback then addText(it.label)
-    else addId(PlaceId(it.id))
+    else addId(it.id)
 
   // ── suggestions ────────────────────────────────────────────────────────────
 
@@ -202,7 +202,7 @@ object PlacesInput:
               .map { p =>
                 learn(PlaceId(p.id.value), knownOf(p.label.value, p.kind.value, p.contested.contested))
                 SuggestItem(
-                  p.id.value,
+                  PlaceId(p.id.value),
                   p.label.value,
                   p.kind.value,
                   Some(p.findings.value),
@@ -215,7 +215,7 @@ object PlacesInput:
             // the fallback row is always last unless it duplicates an existing text chip
             val fallback =
               if texts().contains(q) then Nil
-              else List(SuggestItem("", q, "", None, contested = false, textFallback = true))
+              else List(SuggestItem(PlaceId(""), q, "", None, contested = false, textFallback = true))
             items = gaz ++ fallback
             activeIdx = -1
             itemsVar.set(items)
@@ -492,7 +492,7 @@ object PlacesInput:
                 onMouseDown.preventDefault --> { _ => pick(it) },
                 onMouseOver --> { _ =>
                   activeIdx = i; activeVar.set(i)
-                  if it.id.nonEmpty then preview(PlaceId(it.id), asOf())
+                  if it.id.value.nonEmpty then preview(it.id, asOf())
                 }
               )
           }

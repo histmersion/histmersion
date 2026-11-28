@@ -258,7 +258,7 @@ object AcquireMarkdown:
       r.steps.map(s => s"- ${if (s.ok) == Ingest.Step.Ok.Ok then "✓" else "✗"} **${s.step}** — ${s.detail}")
     val pdf = r.pdf match
       case Some(p) =>
-        s"**PDF:** ${p.source}${p.url.map(u => s" — $u").getOrElse("")} (${Plural.count(Plural.CountN(p.bytes.value), Plural.CountSingular("byte"))})"
+        s"**PDF:** ${p.source}${p.url.map(u => s" — $u").getOrElse("")} (${Plural.count(Plural.Count(p.bytes.value), Plural.CountSingular("byte"))})"
       case None if r.steps.exists(s => s.step == Ingest.StepName("fetch") && ((s.ok) == Ingest.Step.Ok.Ok)) =>
         "**PDF:** not fetched — the source already has its original"
       case None => "**PDF:** none found through legal open access"

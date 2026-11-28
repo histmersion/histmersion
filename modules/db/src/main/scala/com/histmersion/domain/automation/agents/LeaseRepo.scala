@@ -18,9 +18,11 @@ object LeaseRepo:
   type LeaseName = LeaseName.T
   object LeaseName extends Newtype[String, Pure]
   type LeaseOwner = LeaseOwner.T
-  object LeaseOwner extends Newtype[String, Pure]
+  object LeaseOwner extends Newtype[String, Pure]:
+    def ofProcess(host: String, pid: Long): LeaseOwner = LeaseOwner(s"$host:$pid")
   type TtlSeconds = TtlSeconds.T
-  object TtlSeconds extends Newtype[Int, Pure]
+  object TtlSeconds extends Newtype[Int, Pure]:
+    def forTick(tickSeconds: Int): TtlSeconds = TtlSeconds(3 * math.max(5, tickSeconds))
 
   private val ts = sql"""'YYYY-MM-DD"T"HH24:MI:SS"Z"'"""
 

@@ -56,7 +56,7 @@ object MapLists:
       onMap: OnMap
   ): CountLine =
     val where = if onMap.onMap then " on the map" else ""
-    val count = Plural.count(Plural.CountN(total.value.toLong), one, many)
+    val count = Plural.count(Plural.Count(total.value.toLong), one, many)
     CountLine(
       if total.value <= listed.value then shown"$count$where"
       else s"$count$where · $listed listed${if onMap.onMap then ", zoom in to list the rest" else ""}"

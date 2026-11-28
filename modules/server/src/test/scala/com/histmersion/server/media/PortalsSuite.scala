@@ -3,6 +3,7 @@ package server.media
 import com.histmersion.util.json.RawJson.*
 import hearth.kindlings.jsoniterjson.Json
 import com.histmersion.util.problem.{Legacy, Problem}
+import java.util.UUID
 
 import com.histmersion.testsupport.ComparedByValue.given
 
@@ -73,7 +74,7 @@ final class PortalStore(
       WritePermit
   )(using Creator.New) =
     val existing = saved.get(a.key).map(_._1)
-    val uid = existing.getOrElse(AssetService.AssetUid(f"00000000-0000-0000-0000-${saved.size + 1}%012d"))
+    val uid = existing.getOrElse(AssetService.AssetUid.of(new UUID(0L, saved.size + 1L)))
     saved(a.key) = (uid, a)
     (uid, existing.isEmpty)
   def refreshRights(uid: AssetService.AssetUid, r: Rights)(using WritePermit) = ()

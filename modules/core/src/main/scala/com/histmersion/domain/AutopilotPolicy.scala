@@ -67,13 +67,6 @@ object AutopilotPolicy:
   type Unfinished = Unfinished.T
   object Unfinished extends Newtype[Int, Pure]
 
-  private def counted(
-      n: Int,
-      singular: Plural.CountSingular,
-      plural: Plural.CountPlural = Plural.CountPlural("")
-  ): Plural.Phrase =
-    Plural.count(Plural.CountN(n.toLong), singular, plural)
-
   // ── auto approvals ─────────────────────────────────────────────────────────────────────────────
 
   /** What the checks say about one open approval: approve it (why, for the note), reject it (why), or leave it for a
@@ -140,7 +133,9 @@ object AutopilotPolicy:
     else if bad.nonEmpty then Verdict.Reject(Rationale(s"checks failed — ${bad.mkString("; ")}"))
     else if n > cap.value then
       Verdict.Leave(
-        Rationale(s"${counted(n, Plural.CountSingular("article"))} exceed the daily cap of $cap for one research area")
+        Rationale(
+          s"${Plural.count(Plural.Count(n), Plural.CountSingular("article"))} exceed the daily cap of $cap for one research area"
+        )
       )
     else if approvedToday.value + n > cap.value then
       Verdict.Leave(
@@ -151,7 +146,7 @@ object AutopilotPolicy:
     else
       Verdict.Approve(
         Rationale(
-          s"${counted(n, Plural.CountSingular("article"))}, every slug free and every filter at least $minSources sources " +
+          s"${Plural.count(Plural.Count(n), Plural.CountSingular("article"))}, every slug free and every filter at least $minSources sources " +
             s"(${articles.map(a => s"${a.slug} ${a.hits}").mkString(", ")}); ${approvedToday.value + n} of $cap today"
         )
       )
@@ -208,7 +203,7 @@ object AutopilotPolicy:
     else if d.problems.nonEmpty then
       Verdict.Reject(
         Rationale(
-          s"the self-check left ${counted(d.problems.size, Plural.CountSingular("problem"))}: ${d.problems.take(3).mkString("; ").take(600)}"
+          s"the self-check left ${Plural.count(Plural.Count.of(d.problems), Plural.CountSingular("problem"))}: ${d.problems.take(3).mkString("; ").take(600)}"
         )
       )
     else if d.cited.value == 0 then Verdict.Reject(Rationale("the text cites no source"))
@@ -218,7 +213,7 @@ object AutopilotPolicy:
     else
       Verdict.Approve(
         Rationale(
-          s"filter ${d.hits.getOrElse(0)} sources (at least $minSources), ${counted(d.cited.value, Plural.CountSingular("source"))} cited, " +
+          s"filter ${d.hits.getOrElse(0)} sources (at least $minSources), ${Plural.count(Plural.Count(d.cited.value), Plural.CountSingular("source"))} cited, " +
             s"no self-check problem; ${approvedToday.value + 1} of $cap today"
         )
       )
@@ -255,7 +250,7 @@ object AutopilotPolicy:
     else if p.subGoals.value > 0 && p.depth.value >= maxDepth.value then
       Verdict.Reject(
         Rationale(
-          s"it proposes ${counted(p.subGoals.value, Plural.CountSingular("sub-goal"))} for a goal ${depthText(p.depth)}; " +
+          s"it proposes ${Plural.count(Plural.Count(p.subGoals.value), Plural.CountSingular("sub-goal"))} for a goal ${depthText(p.depth)}; " +
             s"sub-goals stop at depth $maxDepth (the deepest sub-goal the checks approve)"
         )
       )
@@ -264,7 +259,7 @@ object AutopilotPolicy:
     else
       Verdict.Approve(
         Rationale(
-          s"${counted(p.subGoals.value, Plural.CountSingular("sub-goal"))}, ${counted(p.queries.value, Plural.CountSingular("query"), Plural.CountPlural("queries"))}, ${counted(p.works.value, Plural.CountSingular("work"))}" +
+          s"${Plural.count(Plural.Count(p.subGoals.value), Plural.CountSingular("sub-goal"))}, ${Plural.count(Plural.Count(p.queries.value), Plural.CountSingular("query"), Plural.CountPlural("queries"))}, ${Plural.count(Plural.Count(p.works.value), Plural.CountSingular("work"))}" +
             s" (depth ${p.depth} of $maxDepth); ${approvedToday.value + 1} of $cap today"
         )
       )
@@ -288,7 +283,7 @@ object AutopilotPolicy:
     else if proposed.value > 0 && openSubGoals.value + proposed.value > math.max(0, limit.value) then
       Some(
         Description(
-          s"focus: goal $goal has ${counted(openSubGoals.value, Plural.CountSingular("unfinished sub-goal"))} and the plan adds $proposed; at most " +
+          s"focus: goal $goal has ${Plural.count(Plural.Count(openSubGoals.value), Plural.CountSingular("unfinished sub-goal"))} and the plan adds $proposed; at most " +
             s"$limit are opened by code (the autopilot's limit on open sub-goals)"
         )
       )
@@ -309,7 +304,7 @@ object AutopilotPolicy:
   ): Option[Description] =
     Option.when(proposed.value > 0 && openSubGoals.value + proposed.value > math.max(0, limit.value))(
       Description(
-        s"goal $goal has ${counted(openSubGoals.value, Plural.CountSingular("unfinished sub-goal"))} and the plan adds $proposed; at most " +
+        s"goal $goal has ${Plural.count(Plural.Count(openSubGoals.value), Plural.CountSingular("unfinished sub-goal"))} and the plan adds $proposed; at most " +
           s"$limit are opened by code (the autopilot's limit on open sub-goals)"
       )
     )
@@ -330,7 +325,7 @@ object AutopilotPolicy:
   def goalPlansWait(unfinished: Unfinished, limit: Limit): Option[Description] =
     Option.when(limit.value > 0 && unfinished.value > limit.value)(
       Description(
-        s"goal plans wait until the unfinished goals drop to $limit: ${counted(unfinished.value, Plural.CountSingular("goal"))} with an approved " +
+        s"goal plans wait until the unfinished goals drop to $limit: ${Plural.count(Plural.Count(unfinished.value), Plural.CountSingular("goal"))} with an approved " +
           s"plan ${
               if unfinished.value == 1 then "is" else "are"
             } not reviewed yet (the autopilot's limit on unfinished goals)"
@@ -423,7 +418,7 @@ object AutopilotPolicy:
         ) && !open && cooled
     )(
       Description(
-        s"its ${counted(f.articles.value, Plural.CountSingular("article"))} are compiled and passed review: its next article is proposed " +
+        s"its ${Plural.count(Plural.Count(f.articles.value), Plural.CountSingular("article"))} are compiled and passed review: its next article is proposed " +
           "(the plan goes through the article-plan approvals)"
       )
     )
@@ -521,19 +516,21 @@ object AutopilotPolicy:
         if reviewed then
           (
             Goal.Status.Wire(Goal.Status.Reviewed),
-            (if hasOwn then s"its ${counted(f.articles.value, Plural.CountSingular("article"))} passed review"
+            (if hasOwn then
+               s"its ${Plural.count(Plural.Count(f.articles.value), Plural.CountSingular("article"))} passed review"
              else "") +
               (if kids.nonEmpty then
-                 s"${if hasOwn then ", " else ""}its ${counted(kids.size, Plural.CountSingular("sub-goal"))} are reviewed"
+                 s"${if hasOwn then ", " else ""}its ${Plural.count(Plural.Count.of(kids), Plural.CountSingular("sub-goal"))} are reviewed"
                else "")
           )
         else if compiled then
           (
             Goal.Status.Wire(Goal.Status.Compiled),
             (if hasOwn then
-               s"${counted(f.articles.value, Plural.CountSingular("article"))} compiled, none left to compile"
+               s"${Plural.count(Plural.Count(f.articles.value), Plural.CountSingular("article"))} compiled, none left to compile"
              else "nothing left to compile") +
-              (if kids.nonEmpty then s", its ${counted(kids.size, Plural.CountSingular("sub-goal"))} are compiled"
+              (if kids.nonEmpty then
+                 s", its ${Plural.count(Plural.Count.of(kids), Plural.CountSingular("sub-goal"))} are compiled"
                else "")
           )
         else if f.managed.managed then
@@ -754,7 +751,7 @@ object AutopilotPolicy:
     else
       Some(
         Description(
-          s"its filter returns ${counted(newSources.value, Plural.CountSingular("source"))} it neither cites nor gives a reason for"
+          s"its filter returns ${Plural.count(Plural.Count(newSources.value), Plural.CountSingular("source"))} it neither cites nor gives a reason for"
         )
       )
 

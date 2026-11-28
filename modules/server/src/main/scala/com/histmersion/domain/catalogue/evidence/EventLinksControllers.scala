@@ -510,7 +510,7 @@ final class EventLinksControllers(
           com.histmersion.api.catalogue.Event.Id(id.value),
           label,
           ArticleEventLead.Kind(EventTaxonomy.canonical(kind.summary).value),
-          EventLeads.years(ts),
+          ArticleEventLead.Years.of(ts),
           EventLeads
             .size(vei.map(v => v), mag.map(m => m))
             .map(ArticleEventLead.Size(_)),

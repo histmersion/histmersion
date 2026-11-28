@@ -79,7 +79,7 @@ object ItemActions:
         )
       ),
       ContextMenu.button(
-        ContextMenu.ButtonTitle(shown"More: ${ref.title}"),
+        ContextMenu.ButtonTitle.more(ref.title),
         () => ItemMenu.entries(ref, byline),
         ContextMenu.ButtonExtraCls("item-more")
       )

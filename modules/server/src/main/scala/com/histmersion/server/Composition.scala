@@ -307,7 +307,7 @@ object Composition:
     given Creator.New = InTreeWorkflow.AdoptDatabase.creator
     val lease = h.agents.lease
     sg.graph.node[Boolean](
-      Hot.Graph.Def.Name(ServerGraph.Leases),
+      ServerGraph.Leases,
       deps = List(sg.migrations, sg.pool),
       onPublish = held => {
         // the new database's interrupted jobs are failed, and counted in the log, by the start
@@ -332,7 +332,7 @@ object Composition:
   private def acquisition(sg: ServerGraph, deps: Deps, h: ServerWiring): AcquisitionWiring =
     val clients = sg.graph
       .node[AcquireClients](
-        Hot.Graph.Def.Name(ServerGraph.Acquisition),
+        ServerGraph.Acquisition,
         deps = List(sg.plugins),
         keys = List(
           Hot.Graph.Def.Keys("histmersion.acquire"),

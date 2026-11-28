@@ -13,7 +13,7 @@ object FormatMarkdown:
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def problems(n: FormatReport.IssueCount): String =
-    Plural.count(Plural.CountN(n.value.toLong), Plural.CountSingular("formatting problem")).value
+    Plural.count(Plural.Count(n.value.toLong), Plural.CountSingular("formatting problem")).value
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")

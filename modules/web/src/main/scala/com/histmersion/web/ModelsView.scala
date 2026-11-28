@@ -41,8 +41,7 @@ object ModelsView:
     if t.isEmpty then Right(AllowanceSet.ReservePct(0))
     else
       t.toIntOption
-        .filter(r => r >= 0 && r <= 99)
-        .map(AllowanceSet.ReservePct(_))
+        .flatMap(AllowanceSet.ReservePct.inRange)
         .toRight(s"'$s' is not a reserve of 0 to 99 %")
 
   /** How much of a limit is used, 0..100 (a bar's width). */
