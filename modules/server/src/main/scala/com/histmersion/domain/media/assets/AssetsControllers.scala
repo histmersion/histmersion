@@ -225,15 +225,7 @@ final class AssetsControllers(
     )
 
   /** A source's picture for its hover card: its cover, else its illustration. */
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  def sourceThumb(citekey: Citekey): Option[MediaThumb] =
-    assets
-      .thumbs(
-        AssetService.TargetType(PictureTarget.Source.wire.value),
-        AssetService.TargetId(citekey.value),
-        AssetService.Limit(1)
-      )
-      .headOption
+  def sourceThumb(citekey: Citekey): Option[MediaThumb] = assets.sourceThumb(citekey)
 
 object AssetsControllers:
   /** How many pictures a card shows. */
