@@ -99,6 +99,9 @@ object ManagerPolicy:
       val PlanGoalItem: Kind = Kind(Managers.PlanGoalItem)
       val AcquisitionSweep: Kind = Kind(Managers.AcquisitionSweep)
       val CurrencyCheck: Kind = Kind(Managers.CurrencyCheck)
+      val SourceEnrich: Kind = Kind(Managers.SourceEnrich)
+      val ArticleCompile: Kind = Kind(Managers.ArticleCompile)
+      val ArticleExtend: Kind = Kind(Managers.ArticleExtend)
 
   /** The count of `n` `singular` (`3 runs`). */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")

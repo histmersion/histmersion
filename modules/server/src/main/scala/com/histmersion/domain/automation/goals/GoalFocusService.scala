@@ -151,7 +151,7 @@ final class GoalFocusService(
     val work = rows.map(r =>
       r.goals.map(g => Goal.Slug.assume(g.value)) -> Work(
         Work.ItemId(r.id.value),
-        ManagerItem.Kind(r.kind.value),
+        Work.Kind(r.kind.value),
         domain.automation.ItemStatus.Wire(r.status.value),
         Work.Target(r.target.value),
         Work.Person(r.person.value),
@@ -262,7 +262,7 @@ final class GoalFocusService(
     val items = r.work.map(w =>
       Item(
         Work.ItemId(w.id.value),
-        ManagerItem.Kind(w.kind.value),
+        Work.Kind(w.kind.value),
         domain.automation.ItemStatus.Wire(w.status.value),
         w.goals.map(g => Goal.Slug.assume(g.value)),
         Work.Person(w.person.value),

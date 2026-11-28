@@ -1,11 +1,7 @@
 package com.histmersion
 package domain.research.workflows
 
-import com.histmersion.api.json.NewtypeCodecs.given
-import com.histmersion.util.json.StoredIdCodecs.given
 import hearth.kindlings.optics.syntax.*
-import com.histmersion.api.given
-import com.histmersion.util.json.JsonCodec
 import com.histmersion.domain.research.workflows.Verdict
 import com.histmersion.domain.research.workflows.Finding
 import io.github.iltotore.iron.constraint.any.Pure
@@ -26,7 +22,7 @@ final case class Outcome(
     rejected: Outcome.Rejected,
     fixed: Outcome.Fixed,
     approvals: Outcome.Approvals
-) derives JsonCodec
+)
 
 object Outcome:
   @tolerated(LintRule.G46, "pending G46 (re-export, don't alias)")

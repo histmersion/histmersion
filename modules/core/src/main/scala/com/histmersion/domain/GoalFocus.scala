@@ -1,7 +1,6 @@
 package com.histmersion
 package domain
 
-import com.histmersion.api.automation.managers.ManagerItem
 import com.histmersion.domain.automation.goals.Facts
 import com.histmersion.domain.automation.goals.Work
 import com.histmersion.domain.automation.goals.Stage
@@ -60,7 +59,7 @@ object GoalFocus:
     */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  def usesModel(kind: ManagerItem.Kind): Boolean = kind.value != CurrencyCheck && kind.value != OaIngest
+  def usesModel(kind: Work.Kind): Boolean = kind.value != CurrencyCheck && kind.value != OaIngest
 
   /** Reviewed or done: the focus has nothing more to do for it. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")

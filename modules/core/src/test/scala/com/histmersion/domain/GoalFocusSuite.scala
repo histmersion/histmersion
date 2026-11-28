@@ -2,7 +2,6 @@ package com.histmersion
 package domain
 
 import com.histmersion.domain.automation.goals.Work
-import com.histmersion.api.automation.managers.ManagerItem
 import com.histmersion.domain.automation.goals.Facts
 import com.histmersion.domain.automation.goals.Thresholds
 import com.histmersion.domain.automation.goals.Plan
@@ -41,7 +40,7 @@ class GoalFocusSuite extends munit.FunSuite:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def w(
       id: Work.ItemId,
-      kind: ManagerItem.Kind = ManagerItem.Kind(ProposeArticles),
+      kind: Work.Kind = Work.Kind(ProposeArticles),
       status: ItemStatus.Wire = ItemStatus.Wire("pending")
   ) = Work(id, kind, status, Work.Target(s"t${id.value}"))
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -128,7 +127,7 @@ class GoalFocusSuite extends munit.FunSuite:
 
   test("a sub-goal of an active parent (planning) before a goal elsewhere"):
     val goals = List(
-      g(Goal.Slug("p"), work = List(w(Work.ItemId(1), ManagerItem.Kind(PlanGoalItem))), active = Facts.Active(true)),
+      g(Goal.Slug("p"), work = List(w(Work.ItemId(1), Work.Kind(PlanGoalItem))), active = Facts.Active(true)),
       g(Goal.Slug("k"), Some(Goal.Slug("p")), created = Facts.CreatedAt("2026-10-22T00:00:00Z")),
       g(Goal.Slug("other"), created = Facts.CreatedAt("2026-01-01T00:00:00Z"))
     )
@@ -259,7 +258,7 @@ class GoalFocusSuite extends munit.FunSuite:
   test("waiting only for a person frees the slot; waiting for the autopilot's checks keeps it"):
     val person = Work(
       Work.ItemId(5),
-      ManagerItem.Kind(PlanGoalItem),
+      Work.Kind(PlanGoalItem),
       ItemStatus.Wire("active"),
       Work.Target("x"),
       approval = Some(Work.Approval(41)),
@@ -267,7 +266,7 @@ class GoalFocusSuite extends munit.FunSuite:
     )
     val auto = Work(
       Work.ItemId(6),
-      ManagerItem.Kind(ArticleCompile),
+      Work.Kind(ArticleCompile),
       ItemStatus.Wire("active"),
       Work.Target("y"),
       approval = Some(Work.Approval(42))
@@ -286,8 +285,7 @@ class GoalFocusSuite extends munit.FunSuite:
       List(
         g(
           Goal.Slug("p"),
-          work =
-            List(person.modify(_.target).setTo(Work.Target("p")), w(Work.ItemId(9), ManagerItem.Kind(ProposeArticles)))
+          work = List(person.modify(_.target).setTo(Work.Target("p")), w(Work.ItemId(9), Work.Kind(ProposeArticles)))
         )
       ),
       s3
@@ -303,8 +301,8 @@ class GoalFocusSuite extends munit.FunSuite:
             g(
               Goal.Slug("p"),
               work = List(
-                w(Work.ItemId(8), ManagerItem.Kind(PlanGoalItem)),
-                w(Work.ItemId(9), ManagerItem.Kind(ProposeArticles))
+                w(Work.ItemId(8), Work.Kind(PlanGoalItem)),
+                w(Work.ItemId(9), Work.Kind(ProposeArticles))
               )
             )
           ),
@@ -328,14 +326,13 @@ class GoalFocusSuite extends munit.FunSuite:
     val planning = select(
       g(
         Goal.Slug("p"),
-        work =
-          List(w(Work.ItemId(1), ManagerItem.Kind(PlanGoalItem)), w(Work.ItemId(2), ManagerItem.Kind(ProposeArticles)))
+        work = List(w(Work.ItemId(1), Work.Kind(PlanGoalItem)), w(Work.ItemId(2), Work.Kind(ProposeArticles)))
       ) :: kids,
       s3
     )
     assertEquals(active(planning).toSet, Set("p", "k1"))
     val waiting =
-      select(g(Goal.Slug("p"), work = List(w(Work.ItemId(2), ManagerItem.Kind(ProposeArticles)))) :: kids, s3)
+      select(g(Goal.Slug("p"), work = List(w(Work.ItemId(2), Work.Kind(ProposeArticles)))) :: kids, s3)
     assertEquals(active(waiting), List("k1"))
     assert(
       waiting.waiting.exists((s, c, why) =>
@@ -348,7 +345,7 @@ class GoalFocusSuite extends munit.FunSuite:
       g(
         Goal.Slug("p"),
         sources = Facts.Sources(4),
-        work = List(w(Work.ItemId(2), ManagerItem.Kind(ProposeArticles)))
+        work = List(w(Work.ItemId(2), Work.Kind(ProposeArticles)))
       ) :: kids.map(
         _.modify(_.status).setTo(Goal.Status.Wire(Goal.Status.Reviewed)).modify(_.work).setTo(Nil)
       ),
@@ -357,7 +354,7 @@ class GoalFocusSuite extends munit.FunSuite:
     assertEquals(active(synth), List("p"))
 
   test("enough goal plans already wait for a person: a goal whose next step is one more plan waits"):
-    val plan = g(Goal.Slug("needsplan"), work = List(w(Work.ItemId(1), ManagerItem.Kind(PlanGoalItem))))
+    val plan = g(Goal.Slug("needsplan"), work = List(w(Work.ItemId(1), Work.Kind(PlanGoalItem))))
     val s = s3
       .modify(_.plansByPerson)
       .setTo(Thresholds.PlansByPerson(true))
@@ -400,51 +397,51 @@ class GoalFocusSuite extends munit.FunSuite:
     val items = List(
       Item(
         Work.ItemId(1),
-        ManagerItem.Kind(ProposeArticles),
+        Work.Kind(ProposeArticles),
         ItemStatus.Wire("pending"),
         List(Goal.Slug("off"))
       ),
       Item(
         Work.ItemId(2),
-        ManagerItem.Kind(AcquisitionSweep),
+        Work.Kind(AcquisitionSweep),
         ItemStatus.Wire("active"),
         List(Goal.Slug("off"))
       ),
       Item(
         Work.ItemId(3),
-        ManagerItem.Kind(ArticleCompile),
+        Work.Kind(ArticleCompile),
         ItemStatus.Wire("held"),
         List(Goal.Slug("on")),
         focusHeld = Work.FocusHeld(true)
       ),
       Item(
         Work.ItemId(4),
-        ManagerItem.Kind(CurrencyCheck),
+        Work.Kind(CurrencyCheck),
         ItemStatus.Wire("pending"),
         List(Goal.Slug("off"))
       ),
       Item(
         Work.ItemId(5),
-        ManagerItem.Kind(PlanGoalItem),
+        Work.Kind(PlanGoalItem),
         ItemStatus.Wire("pending"),
         List(Goal.Slug("off")),
         person = Work.Person(true)
       ),
       Item(
         Work.ItemId(6),
-        ManagerItem.Kind(ArticleReview),
+        Work.Kind(ArticleReview),
         ItemStatus.Wire("pending"),
         List(Goal.Slug("off"), Goal.Slug("on"))
       ),
-      Item(Work.ItemId(7), ManagerItem.Kind(ArticleReview), ItemStatus.Wire("pending"), Nil),
+      Item(Work.ItemId(7), Work.Kind(ArticleReview), ItemStatus.Wire("pending"), Nil),
       Item(
         Work.ItemId(8),
-        ManagerItem.Kind(ArticleReview),
+        Work.Kind(ArticleReview),
         ItemStatus.Wire("held"),
         List(Goal.Slug("off")),
         focusHeld = Work.FocusHeld(true)
       ),
-      Item(Work.ItemId(9), ManagerItem.Kind(ArticleCompile), ItemStatus.Wire("held"), List(Goal.Slug("on")))
+      Item(Work.ItemId(9), Work.Kind(ArticleCompile), ItemStatus.Wire("held"), List(Goal.Slug("on")))
     )
     val hs = holds(items, plan, goals)
     assertEquals(hs.hold.map(_._1), List(1L))
@@ -468,14 +465,14 @@ class GoalFocusSuite extends munit.FunSuite:
     val items = List(
       Item(
         Work.ItemId(1),
-        ManagerItem.Kind(AcquisitionSweep),
+        Work.Kind(AcquisitionSweep),
         ItemStatus.Wire("held"),
         List(Goal.Slug("fin")),
         focusHeld = Work.FocusHeld(true)
       ),
       Item(
         Work.ItemId(2),
-        ManagerItem.Kind(ArticleReview),
+        Work.Kind(ArticleReview),
         ItemStatus.Wire("held"),
         List(Goal.Slug("k")),
         person = Work.Person(true),
@@ -483,14 +480,14 @@ class GoalFocusSuite extends munit.FunSuite:
       ),
       Item(
         Work.ItemId(3),
-        ManagerItem.Kind(ProposeArticles),
+        Work.Kind(ProposeArticles),
         ItemStatus.Wire("pending"),
         List(Goal.Slug("p"))
       ),
-      Item(Work.ItemId(4), ManagerItem.Kind(PlanGoalItem), ItemStatus.Wire("pending"), List(Goal.Slug("p"))),
+      Item(Work.ItemId(4), Work.Kind(PlanGoalItem), ItemStatus.Wire("pending"), List(Goal.Slug("p"))),
       Item(
         Work.ItemId(5),
-        ManagerItem.Kind(OaIngest),
+        Work.Kind(OaIngest),
         ItemStatus.Wire("held"),
         List(Goal.Slug("k")),
         focusHeld = Work.FocusHeld(true)
@@ -542,7 +539,7 @@ class GoalFocusSuite extends munit.FunSuite:
     val base = List(Facts(Goal.Slug("a")), Facts(Goal.Slug("b")))
     val work = List(
       List(Goal.Slug("a")) -> w(Work.ItemId(2)),
-      List(Goal.Slug("a"), Goal.Slug("b")) -> w(Work.ItemId(1), ManagerItem.Kind(ArticleReview)),
+      List(Goal.Slug("a"), Goal.Slug("b")) -> w(Work.ItemId(1), Work.Kind(ArticleReview)),
       List(Goal.Slug("x")) -> w(Work.ItemId(3))
     )
     val fs = build(
@@ -563,13 +560,13 @@ class GoalFocusSuite extends munit.FunSuite:
     val ws = List(
       Work(
         Work.ItemId(1),
-        ManagerItem.Kind(ArticleCompile),
+        Work.Kind(ArticleCompile),
         ItemStatus.Wire("active"),
         Work.Target("x")
       ),
       Work(
         Work.ItemId(2),
-        ManagerItem.Kind(PlanGoalItem),
+        Work.Kind(PlanGoalItem),
         ItemStatus.Wire("active"),
         Work.Target("g"),
         approval = Some(Work.Approval(7)),
@@ -577,13 +574,13 @@ class GoalFocusSuite extends munit.FunSuite:
       ),
       Work(
         Work.ItemId(3),
-        ManagerItem.Kind(ArticleReview),
+        Work.Kind(ArticleReview),
         ItemStatus.Wire("pending"),
         Work.Target("y")
       ),
       Work(
         Work.ItemId(4),
-        ManagerItem.Kind(ProposeArticles),
+        Work.Kind(ProposeArticles),
         ItemStatus.Wire("held"),
         Work.Target("g"),
         focusHeld = Work.FocusHeld(true)
@@ -693,7 +690,7 @@ class GoalFocusSuite extends munit.FunSuite:
         InferFilter,
         ArticleExtend,
         SourceEnrich
-      ).map(k => ManagerItem.Kind(k)).filterNot(usesModel),
+      ).map(k => Work.Kind(k)).filterNot(usesModel),
       List(CurrencyCheck, OaIngest)
     )
 

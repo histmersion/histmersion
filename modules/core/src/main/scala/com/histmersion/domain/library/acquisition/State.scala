@@ -20,7 +20,6 @@ import com.histmersion.domain.CoreQuota.HeaderValue
 import com.histmersion.domain.CoreQuota.HeaderName
 import com.histmersion.domain.CoreQuota.retryAt
 import com.histmersion.domain.CoreQuota.StatusCode
-import com.histmersion.api.library.UpstreamQuota
 import com.histmersion.util.time.TimeEquality.dayEquality
 
 final case class State(
@@ -124,23 +123,3 @@ object State:
         case None    => s.block
       val known = window.limit.isDefined || window.remaining.isDefined
       s.modify(_.block).setTo(block).modify(_.window).setTo(if known then Some(window) else s.window)
-
-  extension (s0: State)
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def view(limits: Ceilings, now: Instant): UpstreamQuota =
-      val s = s0.onDay(now)
-      val b = s.block.filter(_.until.isAfter(now))
-      UpstreamQuota(
-        UpstreamQuota.Upstream("core"),
-        UpstreamQuota.Day(s.day.toString),
-        UpstreamQuota.LookupTokens(s.lookupTokens.value),
-        UpstreamQuota.SearchTokens(s.searchTokens.value),
-        UpstreamQuota.DailyTokens(limits.dailyTokens.value),
-        UpstreamQuota.SearchDailyTokens(limits.searchDailyTokens.value),
-        UpstreamQuota.PerMinute(limits.perMinute.value),
-        b.map(x => UpstreamQuota.BlockedUntil(x.until.toString)),
-        b.map(x => UpstreamQuota.BlockedBy(x.why.said)),
-        s.window.flatMap(_.limit).map(l => UpstreamQuota.RateLimit(l.value)),
-        s.window.flatMap(_.remaining).map(m => UpstreamQuota.RateRemaining(m.value)),
-        s.window.map(w => UpstreamQuota.ObservedAt(w.at.toString))
-      )

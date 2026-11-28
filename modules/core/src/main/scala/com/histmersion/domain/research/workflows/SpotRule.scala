@@ -1,10 +1,7 @@
 package com.histmersion
 package domain.research.workflows
 
-import com.histmersion.api.json.NewtypeCodecs.given
-import com.histmersion.util.json.StoredIdCodecs.given
 import hearth.kindlings.optics.syntax.*
-import com.histmersion.api.given
 import com.histmersion.domain.AgentVerify
 import com.histmersion.api.research.Article
 import io.github.iltotore.iron.constraint.any.Pure

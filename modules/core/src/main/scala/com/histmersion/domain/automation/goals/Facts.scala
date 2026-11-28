@@ -15,7 +15,6 @@ import com.histmersion.domain.GoalFocus.finished
 import com.histmersion.domain.automation.goals.Stage
 import com.histmersion.domain.automation.goals.Thresholds
 import com.histmersion.domain.GoalFocus.Rationale
-import com.histmersion.api.automation.Managers.*
 import com.histmersion.domain.automation.ItemStatus
 import com.histmersion.domain.automation.goals.Fit
 import com.histmersion.domain.GoalFocus.Code
@@ -92,7 +91,7 @@ object Facts:
       if finished(f.status) then Fit.Finished
       else
         val open = unfinishedKids(f, kids)
-        val allowed = if open.isEmpty then f.work else f.work.filter(_.kind.value == PlanGoalItem)
+        val allowed = if open.isEmpty then f.work else f.work.filter(_.kind == Work.Kind.PlanGoalItem)
         val runnable = allowed.filter(w => w.runnable && w.blockers(f.work).forall(_.runnable))
         if runnable.isEmpty && open.nonEmpty then
           Fit.Waits(
@@ -121,7 +120,7 @@ object Facts:
             )
           else Fit.Waits(Code.Held, Rationale("its items are held by a person"))
         else if !f.active.value && !f.pinned.value && s.plansByPerson.value && s.max.value > 0 && s.openPersonPlans.value >= s.max.value &&
-          runnable.forall(w => w.kind.value == PlanGoalItem && w.status == ItemStatus.Pending.wire)
+          runnable.forall(w => w.kind == Work.Kind.PlanGoalItem && w.status == ItemStatus.Pending.wire)
         then
           Fit.Waits(
             Code.Plans,

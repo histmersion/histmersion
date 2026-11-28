@@ -5,14 +5,13 @@ import hearth.kindlings.optics.syntax.*
 import com.histmersion.domain.automation.ItemStatus
 import com.histmersion.lint.tolerated
 import com.histmersion.lint.LintRule
-import com.histmersion.api.automation.managers.ManagerItem
+import com.histmersion.domain.ManagerPolicy
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.Newtype
-import com.histmersion.api.automation.Managers.*
 
 final case class Work(
     itemId: Work.ItemId,
-    kind: ManagerItem.Kind,
+    kind: Work.Kind,
     status: ItemStatus.Wire,
     target: Work.Target = Work.Target(""),
     person: Work.Person = Work.Person(false),
@@ -28,6 +27,7 @@ final case class Work(
   def runnable: Boolean = !waitsForPerson && !personHeld.value
 
 object Work:
+  export ManagerPolicy.Item.Kind
 
   type ItemId = ItemId.T
   object ItemId extends Newtype[Long, Pure]
@@ -47,8 +47,8 @@ object Work:
   object ApprovalByPerson extends Newtype[Boolean, Pure]
 
   extension (w: Work)
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def blockers(all: List[Work]): List[Work] = w.kind.value match
-      case ProposeArticles => all.filter(_.kind.value == PlanGoalItem)
-      case ArticleReview   => all.filter(p => p.kind.value == InferFilter && p.target == w.target)
-      case _               => Nil
+    def blockers(all: List[Work]): List[Work] =
+      val kinds = ManagerPolicy.Item.Kind
+      if w.kind == kinds.ProposeArticles then all.filter(_.kind == kinds.PlanGoalItem)
+      else if w.kind == kinds.ArticleReview then all.filter(p => p.kind == kinds.InferFilter && p.target == w.target)
+      else Nil

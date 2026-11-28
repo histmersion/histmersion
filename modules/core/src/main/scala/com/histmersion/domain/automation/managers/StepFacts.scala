@@ -1,7 +1,6 @@
 package com.histmersion
 package domain.automation.managers
 
-import com.histmersion.api.given
 import com.histmersion.domain.ManagerPolicy.ApprovalId
 import com.histmersion.domain.ManagerPolicy.Item
 

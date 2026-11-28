@@ -2,7 +2,7 @@ package com.histmersion
 package domain.automation.scheduler
 
 import hearth.kindlings.optics.syntax.*
-import com.histmersion.api.automation.Managers.*
+import com.histmersion.domain.ManagerPolicy.Item.Kind as ItemKind
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.tolerated
 import com.histmersion.lint.LintRule
@@ -31,16 +31,18 @@ object JobType:
   def parse(s: Wire): Option[JobType] = values.find(_.wire.value == s.value.trim.toLowerCase(java.util.Locale.ROOT))
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  def of(itemKind: Candidate.Kind): JobType = itemKind.value match
-    case PlanGoalItem     => GoalPlan
-    case ProposeArticles  => Propose
-    case AcquisitionSweep => Sweep
-    case CurrencyCheck    => Currency
-    case SourceEnrich     => Enrich
-    case ArticleCompile   => Compile
-    case ArticleExtend    => Extend
-    case InferFilter      => Filter
-    case _                => Review
+  def of(itemKind: Candidate.Kind): JobType = ByItemKind.getOrElse(ItemKind(itemKind.value), Review)
+
+  private val ByItemKind: Map[ItemKind, JobType] = Map(
+    ItemKind.PlanGoalItem -> GoalPlan,
+    ItemKind.ProposeArticles -> Propose,
+    ItemKind.AcquisitionSweep -> Sweep,
+    ItemKind.CurrencyCheck -> Currency,
+    ItemKind.SourceEnrich -> Enrich,
+    ItemKind.ArticleCompile -> Compile,
+    ItemKind.ArticleExtend -> Extend,
+    ItemKind.InferFilter -> Filter
+  )
 
   extension (t: JobType)
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")

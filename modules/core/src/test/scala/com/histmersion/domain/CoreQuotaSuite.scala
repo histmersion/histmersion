@@ -3,6 +3,7 @@ package domain
 
 import com.histmersion.domain.library.acquisition.Ceilings
 import com.histmersion.domain.library.acquisition.State
+import com.histmersion.domain.library.acquisition.UpstreamTransformers.view
 import com.histmersion.domain.library.acquisition.Purpose
 import com.histmersion.domain.library.acquisition.Backoff
 import com.histmersion.domain.library.acquisition.Denial

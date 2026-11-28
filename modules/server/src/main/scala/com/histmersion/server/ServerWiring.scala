@@ -31,6 +31,7 @@ import com.histmersion.api.library.{Filter, ResolvedSource, UpstreamQuota}
 import com.histmersion.api.Api
 import com.histmersion.api.catalogue.Place
 import com.histmersion.domain.library.workflows.LibrarySite
+import com.histmersion.domain.library.acquisition.UpstreamTransformers.view
 import com.histmersion.domain.research.workflows.ResearchSite
 import com.histmersion.domain.automation.worklists.QueueService
 import com.histmersion.domain.automation.workflows.InTreeWorkflow
