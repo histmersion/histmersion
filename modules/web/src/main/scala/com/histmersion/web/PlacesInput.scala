@@ -129,7 +129,7 @@ object PlacesInput:
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def fetchPlace(id: PlaceId, year: Option[Years.Astronomical]): Future[PlaceDetail] =
-    ApiClient.place(Place.Id(id.value), year.map(a => Api.AggregateQuery.AsOf(a.value)))
+    ApiClient.place(Place.Id(id.value), year.map(a => a.numberAsYear))
 
   /** The year the gazetteer is read at: the middle of the selected span. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -225,7 +225,7 @@ object PlacesInput:
         latest.onCurrent(
           ApiClient.places(
             Some(Api.Search.Text(q)),
-            asOf().map(a => Api.AggregateQuery.AsOf(a.value)),
+            asOf().map(a => a.numberAsYear),
             Some(Paging.Limit(uiConfig.facetSuggestions.value))
           )
         ) {

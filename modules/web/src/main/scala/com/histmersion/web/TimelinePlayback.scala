@@ -279,7 +279,7 @@ object TimelinePlayback:
       val q =
         Api.FindingsQuery.of(
           f.modify(_.period)
-            .setTo(Some(Period(Year(period._1.value), Year(period._2.value))))
+            .setTo(Some(Period(period._1.numberAsYear, period._2.numberAsYear)))
             .modify(_.limit)
             .setTo(Filter.Limit(Layout.playbackFetchLimit.value))
         )

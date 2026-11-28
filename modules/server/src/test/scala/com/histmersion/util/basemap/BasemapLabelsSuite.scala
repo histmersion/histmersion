@@ -243,7 +243,7 @@ class BasemapLabelsSuite extends munit.FunSuite:
       )
       tiles
         .find(_._1 == id)
-        .map(t => PmTiles.gunzip(PmTiles.CompressedBytes(t._2.value)).fold(e => fail(e.sentence), identity))
+        .map(t => PmTiles.gunzip(t._2.asCompressed).fold(e => fail(e.sentence), identity))
     assertEquals(
       at(PmTiles.Zoom(6), Longitude(22.35), Latitude(40.08)).map(Mvt.kinds(_, Mvt.LayerName("physical"))),
       Some(Right(List("peak")))

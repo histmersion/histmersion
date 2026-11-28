@@ -260,7 +260,7 @@ object PointKinds:
     @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def fill(e: EventGeo, span: (Years.Astronomical, Years.Astronomical)): String =
-      Fmt.color(Fmt.ColorT(EventMarker.rampAt(e, (Year(span._1.value), Year(span._2.value))).value)).value
+      Fmt.color(Fmt.ColorT(EventMarker.rampAt(e, (span._1.numberAsYear, span._2.numberAsYear)).value)).value
     @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     private def mid(e: EventGeo): Option[Double] = e.timeSpan.outer.map((a, b) => (a.value + b.value).toDouble / 2)

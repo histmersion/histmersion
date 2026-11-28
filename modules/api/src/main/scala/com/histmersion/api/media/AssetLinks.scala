@@ -63,11 +63,9 @@ object AssetLinks:
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def retarget(md: Body, from: Url, to: Url): Body =
-    Body(
-      (mapImages(md)((alt, target, title) =>
-        if !(target).value.startsWith((from).value) then (s"![$alt]($target$title)")
-        else (s"![$alt]($to${(target).value.drop((from).value.length)}$title)")
-      )).value
+    mapImages(md)((alt, target, title) =>
+      if !(target).value.startsWith((from).value) then (s"![$alt]($target$title)")
+      else (s"![$alt]($to${(target).value.drop((from).value.length)}$title)")
     )
 
   private val FiguresTarget = """^(?:[a-z]+:)?(?:[^?#]*[/\\])?figures[/\\]([^/\\?#]+)$""".r
@@ -90,11 +88,11 @@ object AssetLinks:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def numberFigures(md: Body): Body =
     var n = 0
-    Body((mapImages(md)((alt, target, title) =>
+    mapImages(md)((alt, target, title) =>
       n += 1
       val label = if (alt).trim.nonEmpty then alt else s"Figure $n"
       (s"![$label]($target$title)")
-    )).value)
+    )
 
   /** The OCR sidecar brackets text it read inside a picture with these markers. */
   private val PictureText =
