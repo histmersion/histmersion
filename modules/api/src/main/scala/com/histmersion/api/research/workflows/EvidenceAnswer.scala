@@ -11,9 +11,13 @@ import sttp.tapir.Schema.annotations.description
 
 final case class EvidenceAnswer(
     @description("The source whose record shows it") citekey: EvidenceAnswer.Citekey,
-    @description("Where in that source's body the quote is (the get_source offset you read at); null if not from the body") offset: Option[EvidenceAnswer.Offset] = None,
+    @description(
+      "Where in that source's body the quote is (the get_source offset you read at); null if not from the body"
+    ) offset: Option[EvidenceAnswer.Offset] = None,
     @description("The sentence of that record, copied EXACTLY from get_source") quote: EvidenceAnswer.Quote
-) derives JsonCodec, KindlingsSchema, Schema
+) derives JsonCodec,
+      KindlingsSchema,
+      Schema
 
 object EvidenceAnswer:
   type Citekey = Citekey.T

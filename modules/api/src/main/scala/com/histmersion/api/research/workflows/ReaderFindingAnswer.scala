@@ -13,12 +13,14 @@ final case class ReaderFindingAnswer(
     @description("The kind your instructions name (e.g. term, opaque, why, lost)") kind: ReaderFindingAnswer.Kind,
     @description("The section heading, or the first 8 words of the passage") where: ReaderFindingAnswer.Where,
     @description("The article's words the finding is about, copied exactly") quote: ReaderFindingAnswer.Quote,
-    @description("What is wrong, in one or two sentences") problem: ReaderFindingAnswer.Problem,
+    @description("What is wrong, in one or two sentences") problem: ReaderFindingAnswer.Defect,
     @description("What would fix it") fix: ReaderFindingAnswer.Fix
-) derives JsonCodec, KindlingsSchema, Schema
+) derives JsonCodec,
+      KindlingsSchema,
+      Schema
 
 object ReaderFindingAnswer:
   export Severity.Wire as Severity
-  export ReviewFinding.{Kind, Where}
+  export RaisedFinding.{Kind, Where}
   export Quotation.Quote
-  export ReviewFinding.{Fix, Problem}
+  export RaisedFinding.{Defect, Fix}

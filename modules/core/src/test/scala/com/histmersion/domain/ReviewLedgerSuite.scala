@@ -45,7 +45,7 @@ class ReviewLedgerSuite extends munit.FunSuite:
       r: Reviewer,
       sev: Severity,
       where: Finding.Where,
-      problem: Finding.Problem,
+      problem: Finding.Defect,
       quote: Finding.Quote = Finding.Quote(""),
       kind: Finding.Kind = Finding.Kind("term")
   ) =
@@ -57,7 +57,7 @@ class ReviewLedgerSuite extends munit.FunSuite:
       Reviewer.Rules,
       Severity.Major,
       Finding.Where("Intro"),
-      Finding.Problem("tin is not defined"),
+      Finding.Defect("tin is not defined"),
       Finding.Quote("Tin reached the Aegean")
     )
   private val dateMajor =
@@ -66,7 +66,7 @@ class ReviewLedgerSuite extends munit.FunSuite:
       Reviewer.Skeptic,
       Severity.Major,
       Finding.Where("Disagreements"),
-      Finding.Problem("the date has no support"),
+      Finding.Defect("the date has no support"),
       Finding.Quote("The date is argued"),
       Finding.Kind("date")
     )
@@ -76,7 +76,7 @@ class ReviewLedgerSuite extends munit.FunSuite:
       Reviewer.ColdReader,
       Severity.Minor,
       Finding.Where("Open questions"),
-      Finding.Problem("opaque sentence"),
+      Finding.Defect("opaque sentence"),
       Finding.Quote("Where the tin was mined")
     )
 
@@ -96,7 +96,7 @@ class ReviewLedgerSuite extends munit.FunSuite:
       Reviewer.Rules,
       Severity.Major,
       Finding.Where("Intro"),
-      Finding.Problem("tin is still not defined"),
+      Finding.Defect("tin is still not defined"),
       Finding.Quote("Tin reached the Aegean")
     )
     val other = f(
@@ -104,7 +104,7 @@ class ReviewLedgerSuite extends munit.FunSuite:
       Reviewer.Rules,
       Severity.Minor,
       Finding.Where("Summary"),
-      Finding.Problem("a filler phrase"),
+      Finding.Defect("a filler phrase"),
       Finding.Quote("it is worth noting")
     )
     val (l2, ids) =
@@ -123,7 +123,7 @@ class ReviewLedgerSuite extends munit.FunSuite:
           .modify(_.quote)
           .setTo(Finding.Quote("Tin reached the Aegean by sea, in ingots"))
           .modify(_.problem)
-          .setTo(Finding.Problem("x"))
+          .setTo(Finding.Defect("x"))
       )
     )
     assert(
@@ -133,7 +133,7 @@ class ReviewLedgerSuite extends munit.FunSuite:
           .modify(_.quote)
           .setTo(Finding.Quote(""))
           .modify(_.problem)
-          .setTo(Finding.Problem("tin is not defined at all"))
+          .setTo(Finding.Defect("tin is not defined at all"))
       )
     )
     assert(!same(tinMajor, tinMajor.modify(_.reviewer).setTo(Reviewer.Skeptic)))
@@ -146,7 +146,7 @@ class ReviewLedgerSuite extends munit.FunSuite:
           .modify(_.where)
           .setTo(Finding.Where("Summary"))
           .modify(_.problem)
-          .setTo(Finding.Problem("a number lacks its unit"))
+          .setTo(Finding.Defect("a number lacks its unit"))
       )
     )
     // mechanical: same kind, place, problem up to the colon and quote — a coverage count may change
@@ -155,7 +155,7 @@ class ReviewLedgerSuite extends munit.FunSuite:
       Reviewer.Mechanical,
       Severity.Major,
       Finding.Where("Not used"),
-      Finding.Problem("3 sources the filter returns are neither cited nor given a reason: [[a]]"),
+      Finding.Defect("3 sources the filter returns are neither cited nor given a reason: [[a]]"),
       Finding.Quote(""),
       Finding.Kind("coverage")
     )
@@ -166,7 +166,7 @@ class ReviewLedgerSuite extends munit.FunSuite:
           .modify(_.id)
           .setTo(Finding.Id("M4"))
           .modify(_.problem)
-          .setTo(Finding.Problem("3 sources the filter returns are neither cited nor given a reason: [[b]]"))
+          .setTo(Finding.Defect("3 sources the filter returns are neither cited nor given a reason: [[b]]"))
       )
     )
     assert(!same(cov, cov.modify(_.kind).setTo(Finding.Kind("citation"))))
@@ -415,7 +415,7 @@ class ReviewLedgerSuite extends munit.FunSuite:
       Reviewer.Mechanical,
       Severity.Major,
       Finding.Where("Bronze needs tin"),
-      Finding.Problem("a paragraph with no [[citekey]]"),
+      Finding.Defect("a paragraph with no [[citekey]]"),
       Finding.Quote("Bronze needs tin."),
       Finding.Kind("citation")
     )
@@ -425,7 +425,7 @@ class ReviewLedgerSuite extends munit.FunSuite:
         Reviewer.Mechanical,
         Severity.Minor,
         Finding.Where("body"),
-        Finding.Problem("banned filler — it is worth noting"),
+        Finding.Defect("banned filler — it is worth noting"),
         Finding.Quote(""),
         Finding.Kind("language")
       )
@@ -437,7 +437,7 @@ class ReviewLedgerSuite extends munit.FunSuite:
       Reviewer.Mechanical,
       Severity.Minor,
       Finding.Where("Summary"),
-      Finding.Problem("a duplicated heading"),
+      Finding.Defect("a duplicated heading"),
       Finding.Quote("## Summary"),
       Finding.Kind("section")
     )
@@ -457,7 +457,7 @@ class ReviewLedgerSuite extends munit.FunSuite:
       Reviewer.ColdReader,
       Severity.Major,
       Finding.Where("explain-back"),
-      Finding.Problem("27 terms are undefined (more than 8)")
+      Finding.Defect("27 terms are undefined (more than 8)")
     )
     val stored =
       fresh.absorb(List(legacy), Run.Id("b7f86a38-be91-c3c1-64ae-ba52940975e8"), Closure.Round(1))._1
@@ -501,7 +501,7 @@ class ReviewLedgerSuite extends munit.FunSuite:
       Reviewer.ColdReader,
       Severity.Major,
       Finding.Where("explain-back"),
-      Finding.Problem("27 terms are undefined (more than 8)")
+      Finding.Defect("27 terms are undefined (more than 8)")
     )
     val stored =
       fresh.absorb(List(legacy), Run.Id("b7f86a38-be91-c3c1-64ae-ba52940975e8"), Closure.Round(1))._1
@@ -628,7 +628,7 @@ class ReviewLedgerSuite extends munit.FunSuite:
           Reviewer.Skeptic,
           Severity.Minor,
           Finding.Where("Open questions"),
-          Finding.Problem("a source is missing"),
+          Finding.Defect("a source is missing"),
           Finding.Quote("Where the tin")
         )
       ),
@@ -821,7 +821,7 @@ class ReviewLedgerSuite extends munit.FunSuite:
             Reviewer.Rules,
             Severity.Major,
             Finding.Where(s"Section $i"),
-            Finding.Problem(s"problem number $i " * 5)
+            Finding.Defect(s"problem number $i " * 5)
           )
         ),
         Run.Id("4b43b0ae-e356-24cd-95b9-10189b3dc231"),

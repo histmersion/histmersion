@@ -9,8 +9,8 @@ import io.github.iltotore.iron.constraint.any.Pure
 
 final case class Report(
     reviewer: Reviewer,
-    verdict: PanelVerdict,
-    findings: List[ReviewFinding],
+    verdict: Grade,
+    findings: List[RaisedFinding],
     explainBack: Option[Report.ExplainBack] = None,
     emptySlots: List[Report.EmptySlots] = Nil,
     proposals: List[Proposal] = Nil,

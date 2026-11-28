@@ -225,7 +225,7 @@ object ReviewArticle:
         kind: domain.research.workflows.Finding.Kind,
         where: domain.research.workflows.Finding.Where,
         quote: domain.research.workflows.Finding.Quote,
-        problem: domain.research.workflows.Finding.Problem,
+        problem: domain.research.workflows.Finding.Defect,
         fix: domain.research.workflows.Finding.Fix
     ) =
       (sev, kind, where, quote, problem, fix)
@@ -238,9 +238,9 @@ object ReviewArticle:
           domain.research.workflows.Finding.Kind("language"),
           domain.research.workflows.Finding.Where("body"),
           domain.research.workflows.Finding.Quote(""),
-          domain.research.workflows.Finding.Problem.of(
-            domain.research.workflows.Finding.Problem.Cause
-              .Filler(domain.research.workflows.Finding.Problem.Rest(i.detail.fillerMatches))
+          domain.research.workflows.Finding.Defect.of(
+            domain.research.workflows.Finding.Defect.Cause
+              .Filler(domain.research.workflows.Finding.Defect.Rest(i.detail.fillerMatches))
           ),
           domain.research.workflows.Finding.Fix("rewrite the sentence")
         )
@@ -255,8 +255,8 @@ object ReviewArticle:
           domain.research.workflows.Finding.Kind("citation"),
           domain.research.workflows.Finding.Where(p.value.split("\\s+").take(8).mkString(" ")),
           domain.research.workflows.Finding.Quote(p.value.take(200)),
-          domain.research.workflows.Finding.Problem
-            .of(domain.research.workflows.Finding.Problem.Cause.UncitedParagraph),
+          domain.research.workflows.Finding.Defect
+            .of(domain.research.workflows.Finding.Defect.Cause.UncitedParagraph),
           domain.research.workflows.Finding
             .Fix("cite the source the paragraph rests on, or move it to the unresolved section")
         )
@@ -267,7 +267,7 @@ object ReviewArticle:
         domain.research.workflows.Finding.Kind("citation"),
         domain.research.workflows.Finding.Where("body"),
         domain.research.workflows.Finding.Quote("\\[\\["),
-        domain.research.workflows.Finding.Problem("escaped link brackets render as text and link nothing"),
+        domain.research.workflows.Finding.Defect("escaped link brackets render as text and link nothing"),
         domain.research.workflows.Finding.Fix("write [[citekey]] unescaped")
       )
     )
@@ -280,8 +280,8 @@ object ReviewArticle:
           domain.research.workflows.Finding.Kind("section"),
           domain.research.workflows.Finding.Where(h),
           domain.research.workflows.Finding.Quote(s"## $h"),
-          domain.research.workflows.Finding.Problem
-            .of(domain.research.workflows.Finding.Problem.Cause.HandWrittenSourcesCited),
+          domain.research.workflows.Finding.Defect
+            .of(domain.research.workflows.Finding.Defect.Cause.HandWrittenSourcesCited),
           domain.research.workflows.Finding.Fix("delete the section")
         )
       )
@@ -296,8 +296,8 @@ object ReviewArticle:
               CoverageKind,
               domain.research.workflows.Finding.Where(h),
               domain.research.workflows.Finding.Quote(s"## $h"),
-              domain.research.workflows.Finding.Problem
-                .of(domain.research.workflows.Finding.Problem.Cause.HandWrittenNotUsed),
+              domain.research.workflows.Finding.Defect
+                .of(domain.research.workflows.Finding.Defect.Cause.HandWrittenNotUsed),
               domain.research.workflows.Finding
                 .Fix("delete the section; give each left-out source's reason in `reasons` instead")
             )
@@ -312,8 +312,8 @@ object ReviewArticle:
                 CoverageKind,
                 domain.research.workflows.Finding.Where("Method"),
                 domain.research.workflows.Finding.Quote(l.take(200)),
-                domain.research.workflows.Finding.Problem
-                  .of(domain.research.workflows.Finding.Problem.Cause.HandWrittenMethod),
+                domain.research.workflows.Finding.Defect
+                  .of(domain.research.workflows.Finding.Defect.Cause.HandWrittenMethod),
                 domain.research.workflows.Finding.Fix("delete the note")
               )
             )
@@ -326,9 +326,9 @@ object ReviewArticle:
           domain.research.workflows.Finding.Kind("section"),
           domain.research.workflows.Finding.Where("headings"),
           domain.research.workflows.Finding.Quote(""),
-          domain.research.workflows.Finding.Problem.of(
-            domain.research.workflows.Finding.Problem.Cause
-              .MissingSection(alts.map(domain.research.workflows.Finding.Problem.Section(_)))
+          domain.research.workflows.Finding.Defect.of(
+            domain.research.workflows.Finding.Defect.Cause
+              .MissingSection(alts.map(domain.research.workflows.Finding.Defect.Section(_)))
           ),
           domain.research.workflows.Finding.Fix("add the section")
         )
@@ -344,7 +344,7 @@ object ReviewArticle:
           domain.research.workflows.Finding.Kind("section"),
           domain.research.workflows.Finding.Where(h),
           domain.research.workflows.Finding.Quote(s"## $h"),
-          domain.research.workflows.Finding.Problem("a duplicated heading"),
+          domain.research.workflows.Finding.Defect("a duplicated heading"),
           domain.research.workflows.Finding.Fix("merge the two sections")
         )
       )
@@ -356,7 +356,7 @@ object ReviewArticle:
           domain.research.workflows.Finding.Kind("citation"),
           domain.research.workflows.Finding.Where(s"[[$t]]"),
           domain.research.workflows.Finding.Quote(s"[[$t]]"),
-          domain.research.workflows.Finding.Problem(s"[[$t]] is neither a citekey nor an article"),
+          domain.research.workflows.Finding.Defect(s"[[$t]] is neither a citekey nor an article"),
           domain.research.workflows.Finding.Fix("link a real citekey or article")
         )
       )
@@ -390,16 +390,16 @@ object ReviewArticle:
         case DriftKind.Unplaced =>
           (
             domain.research.workflows.Severity.Major,
-            domain.research.workflows.Finding.Problem.of(
-              domain.research.workflows.Finding.Problem.Cause
-                .UnplacedSources(domain.research.workflows.Finding.Problem.Count(d.citekeys.size), d.citekeys.take(40))
+            domain.research.workflows.Finding.Defect.of(
+              domain.research.workflows.Finding.Defect.Cause
+                .UnplacedSources(domain.research.workflows.Finding.Defect.Count(d.citekeys.size), d.citekeys.take(40))
             ),
             "cite each one where its record bears on the question, or give its reason in `reasons` (read the record first)"
           )
         case DriftKind.ReasonForCited =>
           (
             domain.research.workflows.Severity.Minor,
-            domain.research.workflows.Finding.Problem(
+            domain.research.workflows.Finding.Defect(
               s"a reason is stored for ${Plural.count(Plural.CountN(d.citekeys.size.toLong), Plural.CountSingular("source"))} the article cites: ${keys(d.citekeys)}"
             ),
             "remove the reason (an empty one in `reasons`)"
@@ -407,7 +407,7 @@ object ReviewArticle:
         case DriftKind.ReasonOutside =>
           (
             domain.research.workflows.Severity.Minor,
-            domain.research.workflows.Finding.Problem(
+            domain.research.workflows.Finding.Defect(
               s"a reason is stored for ${Plural.count(Plural.CountN(d.citekeys.size.toLong), Plural.CountSingular("source"))} the filter no longer returns: ${keys(d.citekeys)}"
             ),
             "remove the reason (an empty one in `reasons`)"
@@ -613,8 +613,8 @@ object ReviewArticle:
     val Where: domain.research.workflows.Finding.Where = domain.research.workflows.Finding.Where("explain-back")
     @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def problem(n: ColdReaderAnswer.TermsUndefined): domain.research.workflows.Finding.Problem =
-      domain.research.workflows.Finding.Problem(
+    def problem(n: ColdReaderAnswer.TermsUndefined): domain.research.workflows.Finding.Defect =
+      domain.research.workflows.Finding.Defect(
         s"$n terms undefined (count only; the individual findings carry the severity)"
       )
     val Fix: domain.research.workflows.Finding.Fix =

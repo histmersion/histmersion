@@ -34,7 +34,7 @@ final case class Finding(
     kind: Finding.Kind,
     where: Finding.Where,
     quote: Finding.Quote,
-    problem: Finding.Problem,
+    problem: Finding.Defect,
     fix: Finding.Fix,
     evidence: List[Quotation] = Nil,
     escalated: Finding.Escalated = Finding.Escalated(false),
@@ -56,10 +56,9 @@ object Finding:
   type Where = Where.T
   object Where extends Newtype[String, Pure]
   export Quotation.Quote
-  type Problem = Problem.T
+  type Defect = Defect.T
 
-  @tolerated(LintRule.G5Problem, "pending G60 (one typed Problem ADT)")
-  object Problem extends Newtype[String, Pure]:
+  object Defect extends Newtype[String, Pure]:
     type Section = Section.T
     object Section extends Newtype[String, Pure]
     type Count = Count.T
@@ -85,7 +84,7 @@ object Finding:
 
       case Filler(matches: Rest)
 
-      case Other(text: Problem)
+      case Other(text: Defect)
 
     private val MissingRe = """^no ('[^']*'(?: or '[^']*')*) section \(writing guide rule 4\)$""".r
     private val UnplacedRe =
@@ -100,14 +99,14 @@ object Finding:
       else Nil
 
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def of(c: Cause): Problem = c match
-      case Cause.UncitedParagraph        => Problem("a paragraph with no [[citekey]]")
-      case Cause.HandWrittenSourcesCited => Problem("a hand-written Sources cited section (the page generates it)")
+    def of(c: Cause): Defect = c match
+      case Cause.UncitedParagraph        => Defect("a paragraph with no [[citekey]]")
+      case Cause.HandWrittenSourcesCited => Defect("a hand-written Sources cited section (the page generates it)")
       case Cause.MissingSection(alts)    =>
-        Problem(s"no ${alts.map(a => s"'$a'").mkString(" or ")} section (writing guide rule 4)")
+        Defect(s"no ${alts.map(a => s"'$a'").mkString(" or ")} section (writing guide rule 4)")
       case Cause.UnplacedSources(n, listed) =>
         val more = n.toInt - listed.size
-        Problem(
+        Defect(
           s"${Plural.count(Plural.CountN(n.toInt.toLong), Plural.CountSingular("source"))} the filter returns ${
               if n.toInt == 1 then "is" else "are"
             } neither cited nor given a reason: ${listed.map(ck => s"[[$ck]]").mkString(", ")}${
@@ -115,11 +114,11 @@ object Finding:
             }"
         )
       case Cause.HandWrittenNotUsed =>
-        Problem("a hand-written Not used section: the page generates it from the article's filter and its reasons")
+        Defect("a hand-written Not used section: the page generates it from the article's filter and its reasons")
       case Cause.HandWrittenMethod =>
-        Problem("a hand-written Method note: the page generates it (the filter, its counts, the statuses, the edges)")
-      case Cause.Filler(matches)    => Problem(s"banned filler — $matches")
-      case Cause.TermCount(n, rest) => Problem(s"$n terms $rest")
+        Defect("a hand-written Method note: the page generates it (the filter, its counts, the statuses, the edges)")
+      case Cause.Filler(matches)    => Defect(s"banned filler — $matches")
+      case Cause.TermCount(n, rest) => Defect(s"$n terms $rest")
       case Cause.Other(text)        => text
 
     extension (c: Cause)
@@ -134,7 +133,7 @@ object Finding:
             Some(Content.Answer(Content.Requirement.SectionPresent(alts.toVector.map(Raw.of(_)))))
           case _ => None
 
-    extension (p: Problem)
+    extension (p: Defect)
       @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
       def cause: Cause =
         val text: String = p.value

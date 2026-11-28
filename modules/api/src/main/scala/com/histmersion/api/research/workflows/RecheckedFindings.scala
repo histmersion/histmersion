@@ -9,7 +9,7 @@ import io.github.iltotore.iron.constraint.any.Pure
 final case class RecheckedFindings(
     reviewer: Reviewer,
     checks: List[CheckedFinding],
-    findings: List[ReviewFinding],
+    findings: List[RaisedFinding],
     lessons: List[RecheckedFindings.Lessons] = Nil
 ) derives JsonCodec
 

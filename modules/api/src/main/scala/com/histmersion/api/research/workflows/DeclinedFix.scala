@@ -9,6 +9,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 final case class DeclinedFix(id: DeclinedFix.Id, reason: DeclinedFix.Rationale) derives JsonCodec
 
 object DeclinedFix:
-  export ReviewFinding.Id
+  export RaisedFinding.Id
   type Rationale = Rationale.T
   object Rationale extends Newtype[String, Pure]

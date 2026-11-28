@@ -15,7 +15,7 @@ final case class ReaderFindingAnswer(
     kind: ReaderFindingAnswer.Kind,
     where: ReaderFindingAnswer.Where,
     quote: ReaderFindingAnswer.Quote,
-    problem: ReaderFindingAnswer.Problem,
+    problem: ReaderFindingAnswer.Defect,
     fix: ReaderFindingAnswer.Fix
 ):
   def asFinding: FindingAnswer = FindingAnswer(severity, kind, where, quote, problem, fix)
@@ -24,4 +24,4 @@ object ReaderFindingAnswer:
   export Severity.Wire as Severity
   export Finding.{Kind, Where}
   export Quotation.Quote
-  export Finding.{Fix, Problem}
+  export Finding.{Defect, Fix}

@@ -9,9 +9,14 @@ import hearth.kindlings.tapirschemaderivation.KindlingsSchema
 import io.github.iltotore.iron.constraint.any.Pure
 import sttp.tapir.Schema.annotations.description
 
-final case class WontFixAnswer(@description("The id of the finding you decline") id: WontFixAnswer.Id, @description("Why, in one sentence") reason: WontFixAnswer.Rationale) derives JsonCodec, KindlingsSchema, Schema
+final case class WontFixAnswer(
+    @description("The id of the finding you decline") id: WontFixAnswer.Id,
+    @description("Why, in one sentence") reason: WontFixAnswer.Rationale
+) derives JsonCodec,
+      KindlingsSchema,
+      Schema
 
 object WontFixAnswer:
-  export ReviewFinding.Id
+  export RaisedFinding.Id
   type Rationale = Rationale.T
   object Rationale extends Newtype[String, Pure]

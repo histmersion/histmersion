@@ -9,11 +9,11 @@ import com.histmersion.util.json.JsonCodec
 import io.github.iltotore.iron.constraint.any.Pure
 
 final case class FoundSources(
-      filter: ArticleDraft.Filter,
-      total: FoundSources.RowCount,
-      sources: List[ListedSource],
-      toExtract: List[Citekey]
-  ) derives JsonCodec
+    filter: ArticleDraft.Filter,
+    total: FoundSources.RowCount,
+    sources: List[ListedSource],
+    toExtract: List[Citekey]
+) derives JsonCodec
 
 object FoundSources:
   type RowCount = RowCount.T

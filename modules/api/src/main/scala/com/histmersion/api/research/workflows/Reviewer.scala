@@ -19,6 +19,7 @@ object Reviewer:
   given WireEnumValues[Reviewer]:
     def all: Array[Reviewer] = values
     def wire(e: Reviewer): WireEnumValues.Wire = WireEnumValues.Wire.of(e.wire)
-    def fromWire(s: WireEnumValues.Wire): Option[Reviewer] = values.find(e => WireEnumValues.Wire.of(e.wire) == s.lowered)
+    def fromWire(s: WireEnumValues.Wire): Option[Reviewer] =
+      values.find(e => WireEnumValues.Wire.of(e.wire) == s.lowered)
   given JsonValueCodec[Reviewer] = WireEnum.codec
   given Schema[Reviewer] = WireEnum.schema

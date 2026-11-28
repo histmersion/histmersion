@@ -12,21 +12,23 @@ import sttp.tapir.Schema.SName
 import sttp.tapir.Schema.annotations.customise
 
 @customise(_.name(SName("Finding")))
-final case class ReviewFinding(
-    id: ReviewFinding.Id,
+final case class RaisedFinding(
+    id: RaisedFinding.Id,
     reviewer: Reviewer,
     severity: Severity,
-    kind: ReviewFinding.Kind,
-    where: ReviewFinding.Where,
-    quote: ReviewFinding.Quote,
-    problem: ReviewFinding.Problem,
-    fix: ReviewFinding.Fix,
+    kind: RaisedFinding.Kind,
+    where: RaisedFinding.Where,
+    quote: RaisedFinding.Quote,
+    problem: RaisedFinding.Defect,
+    fix: RaisedFinding.Fix,
     evidence: List[Quotation] = Nil,
-    escalated: ReviewFinding.Escalated = ReviewFinding.Escalated(false),
+    escalated: RaisedFinding.Escalated = RaisedFinding.Escalated(false),
     pair: Option[CritiqueRef] = None
-) derives JsonCodec, KindlingsSchema, Schema
+) derives JsonCodec,
+      KindlingsSchema,
+      Schema
 
-object ReviewFinding:
+object RaisedFinding:
   type Id = Id.T
   object Id extends Newtype[String, Pure]
   type Kind = Kind.T
@@ -34,8 +36,8 @@ object ReviewFinding:
   type Where = Where.T
   object Where extends Newtype[String, Pure]
   export Quotation.Quote
-  type Problem = Problem.T
-  object Problem extends Newtype[String, Pure]
+  type Defect = Defect.T
+  object Defect extends Newtype[String, Pure]
   type Fix = Fix.T
   object Fix extends Newtype[String, Pure]
   type Escalated = Escalated.T

@@ -472,7 +472,7 @@ object CheckpointGolden:
       domain.research.workflows.Finding.Kind("missing-critique"),
       domain.research.workflows.Finding.Where("## Origins"),
       domain.research.workflows.Finding.Quote("tin came"),
-      domain.research.workflows.Finding.Problem("The critique is not cited."),
+      domain.research.workflows.Finding.Defect("The critique is not cited."),
       domain.research.workflows.Finding.Fix("Cite it."),
       evidence,
       escalated = domain.research.workflows.Finding.Escalated(true),
@@ -486,7 +486,7 @@ object CheckpointGolden:
         domain.research.workflows.Finding.Kind("style"),
         domain.research.workflows.Finding.Where(""),
         domain.research.workflows.Finding.Quote(""),
-        domain.research.workflows.Finding.Problem("A problem."),
+        domain.research.workflows.Finding.Defect("A problem."),
         domain.research.workflows.Finding.Fix("")
       ))
   )
@@ -596,7 +596,7 @@ object CheckpointGolden:
                 Some(library.Citekey("smith1987_tin"))
               )
             ),
-            Entry.NotFixedCount(2),
+            Entry.Misses(2),
             Some(runId)
           )
         } :+ Entry(reviewFindings.values.head, runId, Merged.Round(1)),

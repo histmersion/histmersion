@@ -8,8 +8,8 @@ import io.github.iltotore.iron.constraint.any.Pure
 
 final case class Merged(
     round: Merged.Round,
-    verdict: PanelVerdict,
-    findings: List[ReviewFinding],
+    verdict: Grade,
+    findings: List[RaisedFinding],
     explainBack: Option[Merged.ExplainBack],
     emptySlots: List[Merged.EmptySlots],
     proposals: List[Proposal],
@@ -20,7 +20,7 @@ object Merged:
   type Round = Round.T
   object Round extends Newtype[Int, Pure]
   export ColdReaderAnswer.ExplainBack
-  export ReviewFinding.Id as Deferred
+  export RaisedFinding.Id as Deferred
   type EmptySlots = EmptySlots.ExplainSlotsValue
   object EmptySlots:
     type ExplainSlotsValue = ExplainSlotsValue.T

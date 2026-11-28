@@ -76,7 +76,7 @@ class ReviewManagerPolicySuite extends munit.FunSuite:
       kind,
       Finding.Where(s"where ${id.value}"),
       Finding.Quote(s"quote of ${id.value}"),
-      Finding.Problem(s"problem ${id.value}"),
+      Finding.Defect(s"problem ${id.value}"),
       Finding.Fix("fix")
     )
 
@@ -375,7 +375,7 @@ class ReviewManagerPolicySuite extends munit.FunSuite:
             .modify(_.where)
             .setTo(Finding.Where("elsewhere"))
             .modify(_.problem)
-            .setTo(Finding.Problem("omits X's critique"))
+            .setTo(Finding.Defect("omits X's critique"))
         ),
         run,
         Closure.Round(3)

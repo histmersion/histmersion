@@ -318,7 +318,7 @@ class EmptyAnswerFieldsSuite extends munit.FunSuite:
 
   private def finding(
       where: FindingAnswer.Where = FindingAnswer.Where("Intro"),
-      problem: FindingAnswer.Problem = FindingAnswer.Problem("wordy"),
+      problem: FindingAnswer.Defect = FindingAnswer.Defect("wordy"),
       severity: FindingAnswer.Severity = FindingAnswer.Severity("minor")
   ) =
     FindingAnswer(
@@ -353,7 +353,7 @@ class EmptyAnswerFieldsSuite extends munit.FunSuite:
       problems(
         RulesAnswer(
           RulesAnswer.Verdict("MINOR"),
-          List(finding(problem = FindingAnswer.Problem(" "))),
+          List(finding(problem = FindingAnswer.Defect(" "))),
           RulesAnswer.Filter("f"),
           Nil,
           Nil
@@ -388,7 +388,7 @@ class EmptyAnswerFieldsSuite extends munit.FunSuite:
       ReaderFindingAnswer.Kind("term"),
       ReaderFindingAnswer.Where(""),
       ReaderFindingAnswer.Quote(""),
-      ReaderFindingAnswer.Problem("undefined term"),
+      ReaderFindingAnswer.Defect("undefined term"),
       ReaderFindingAnswer.Fix("")
     )
     val ps = problems(
@@ -452,7 +452,7 @@ class EmptyAnswerFieldsSuite extends munit.FunSuite:
       Finding.Kind("date"),
       Finding.Where("Intro"),
       Finding.Quote(""),
-      Finding.Problem("the date is wrong"),
+      Finding.Defect("the date is wrong"),
       Finding.Fix("")
     )
     val m = Merged(Merged.Round(1), domain.research.workflows.Verdict.Major, List(s1), None, Nil, Nil)
@@ -523,7 +523,7 @@ class EmptyAnswerFieldsSuite extends munit.FunSuite:
       Finding.Kind("term"),
       Finding.Where("Intro"),
       Finding.Quote("Tin reached the Aegean"),
-      Finding.Problem("tin is not defined"),
+      Finding.Defect("tin is not defined"),
       Finding.Fix("")
     )
   private val ledgerPrior = Prior(List(asked), Prior.Body("Tin reached the Aegean by sea [[a2019_tin]]."), minRatio)
@@ -650,7 +650,7 @@ class EmptyAnswerFieldsSuite extends munit.FunSuite:
       Finding.Kind("language"),
       Finding.Where("Intro"),
       Finding.Quote(""),
-      Finding.Problem("wordy"),
+      Finding.Defect("wordy"),
       Finding.Fix("")
     )
     val m = Merged(Merged.Round(1), domain.research.workflows.Verdict.Minor, List(r1), None, Nil, Nil)

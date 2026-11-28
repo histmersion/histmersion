@@ -15,14 +15,24 @@ import sttp.tapir.Schema.annotations.description
 
 @customise(_.name(SName("ProposalAnswer")))
 final case class ProposedChange(
-      @description("status (change citekey's status) | edge (a disagreement edge from citekey to target)") kind: ProposedChange.Kind,
-      @description("The source the change is ON (an edge starts here)") citekey: ProposedChange.Citekey,
-      @description("For kind=status: foundational | current | contested | superseded | debunked | retracted") status: Option[ProposedChange.Status] = None,
-      @description("For kind=edge: challenges | refutes | updates | superseded_by (from the older source to the newer)") edgeKind: Option[ProposedChange.EdgeKind] = None,
-      @description("For kind=edge: the citekey the edge points to") target: Option[ProposedChange.Target] = None,
-      @description("Why, in one or two sentences") evidence: ProposedChange.Evidence,
-      @description("The sentence of citekey's (or target's) record that shows it, copied EXACTLY") quote: ProposedChange.Quote
-  ) derives JsonCodec, KindlingsSchema, Schema
+    @description(
+      "status (change citekey's status) | edge (a disagreement edge from citekey to target)"
+    ) kind: ProposedChange.Kind,
+    @description("The source the change is ON (an edge starts here)") citekey: ProposedChange.Citekey,
+    @description(
+      "For kind=status: foundational | current | contested | superseded | debunked | retracted"
+    ) status: Option[ProposedChange.Status] = None,
+    @description(
+      "For kind=edge: challenges | refutes | updates | superseded_by (from the older source to the newer)"
+    ) edgeKind: Option[ProposedChange.EdgeKind] = None,
+    @description("For kind=edge: the citekey the edge points to") target: Option[ProposedChange.Target] = None,
+    @description("Why, in one or two sentences") evidence: ProposedChange.Evidence,
+    @description(
+      "The sentence of citekey's (or target's) record that shows it, copied EXACTLY"
+    ) quote: ProposedChange.Quote
+) derives JsonCodec,
+      KindlingsSchema,
+      Schema
 
 object ProposedChange:
   type Kind = Kind.T

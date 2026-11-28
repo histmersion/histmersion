@@ -315,7 +315,7 @@ class CompareRunsViewsSuite extends munit.FunSuite:
         id: Finding.Id,
         sev: Severity,
         where: Finding.Where,
-        problem: Finding.Problem,
+        problem: Finding.Defect,
         kind: Finding.Kind = Finding.Kind("term")
     ) =
       Finding(
@@ -348,12 +348,12 @@ class CompareRunsViewsSuite extends munit.FunSuite:
           )
         )
     )
-    val r1 = f(Finding.Id("R1"), Severity.Major, Finding.Where("Intro"), Finding.Problem("tin is not defined"))
+    val r1 = f(Finding.Id("R1"), Severity.Major, Finding.Where("Intro"), Finding.Defect("tin is not defined"))
     val s1 = f(
       Finding.Id("S1"),
       Severity.Major,
       Finding.Where("Dates"),
-      Finding.Problem("the date is wrong"),
+      Finding.Defect("the date is wrong"),
       kind = Finding.Kind("date")
     )
     val a = review(
@@ -368,7 +368,7 @@ class CompareRunsViewsSuite extends munit.FunSuite:
       Finding.Id("R1"),
       Severity.Major,
       Finding.Where("intro"),
-      Finding.Problem("Tin is never defined, tin is not defined")
+      Finding.Defect("Tin is never defined, tin is not defined")
     )
     val b = review(
       RunInfo.Id("b"),

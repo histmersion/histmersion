@@ -32,7 +32,7 @@ class ArticleReviewStatusSuite extends munit.FunSuite:
       Finding.Kind("undefined-term"),
       Finding.Where("Background ¶2"),
       Finding.Quote("a quote"),
-      Finding.Problem(s"problem ${id.value}"),
+      Finding.Defect(s"problem ${id.value}"),
       Finding.Fix(s"fix ${id.value}")
     )
 

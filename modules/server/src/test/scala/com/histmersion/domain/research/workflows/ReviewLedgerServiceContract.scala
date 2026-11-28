@@ -53,7 +53,7 @@ abstract class ReviewLedgerServiceContract extends ResearchStoreSuite:
       Finding.Kind("synth"),
       Finding.Where(s"where $id"),
       Finding.Quote(s"quote $id"),
-      Finding.Problem(s"problem $id"),
+      Finding.Defect(s"problem $id"),
       Finding.Fix("fix")
     )
 

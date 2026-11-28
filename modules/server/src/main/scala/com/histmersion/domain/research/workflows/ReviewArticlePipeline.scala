@@ -582,7 +582,7 @@ final class ReviewArticlePipeline(
           Finding.Kind("formatting"),
           Finding.Where("body"),
           Finding.Quote(""),
-          Finding.Problem(s"a formatting error the last edits introduced: ${e.sentence}"),
+          Finding.Defect(s"a formatting error the last edits introduced: ${e.sentence}"),
           Finding.Fix("repair the markup")
         )
       }

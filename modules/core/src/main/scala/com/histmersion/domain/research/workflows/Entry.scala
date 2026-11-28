@@ -24,7 +24,7 @@ final case class Entry(
     notFixed: Option[Entry.NotFixed] = None,
     reopened: Entry.Reopened = Entry.Reopened(0),
     closed: Option[Closure] = None,
-    notFixedCount: Entry.NotFixedCount = Entry.NotFixedCount(0),
+    notFixedCount: Entry.Misses = Entry.Misses(0),
     deferred: Option[Entry.Deferred] = None
 ):
   def id: Finding.Id = finding.id
@@ -44,9 +44,8 @@ object Entry:
   object NotFixed extends Newtype[String, Pure]
   type Reopened = Reopened.T
   object Reopened extends Newtype[Int, Pure]
-  type NotFixedCount = NotFixedCount.T
-  @tolerated(LintRule.G9Prefix, "pending G9 (namespaces, not prefixes)")
-  object NotFixedCount extends Newtype[Int, Pure]
+  type Misses = Misses.T
+  object Misses extends Newtype[Int, Pure]
   export automation.Run.Id as Deferred
 
   extension (e: Entry)

@@ -17,6 +17,7 @@ object Severity:
   given WireEnumValues[Severity]:
     def all: Array[Severity] = values
     def wire(e: Severity): WireEnumValues.Wire = WireEnumValues.Wire.of(e.wire)
-    def fromWire(s: WireEnumValues.Wire): Option[Severity] = values.find(e => WireEnumValues.Wire.of(e.wire) == s.lowered)
+    def fromWire(s: WireEnumValues.Wire): Option[Severity] =
+      values.find(e => WireEnumValues.Wire.of(e.wire) == s.lowered)
   given JsonValueCodec[Severity] = WireEnum.codec
   given Schema[Severity] = WireEnum.schema

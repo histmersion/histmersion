@@ -17,7 +17,9 @@ final case class QuoteCheckAnswer(
     @description("The article's words, copied exactly") claim: QuoteCheckAnswer.Claim,
     @description("attributable | extrapolatory | contradictory") verdict: QuoteCheckAnswer.Verdict,
     @description("The record's sentence it rests on, copied EXACTLY") recordQuote: QuoteCheckAnswer.RecordQuote
-) derives JsonCodec, KindlingsSchema, Schema
+) derives JsonCodec,
+      KindlingsSchema,
+      Schema
 
 object QuoteCheckAnswer:
   type Citekey = Citekey.T

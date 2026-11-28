@@ -16,7 +16,7 @@ final case class RejectedFix(
 ) derives JsonCodec
 
 object RejectedFix:
-  export ReviewFinding.Id
+  export RaisedFinding.Id
   export Quotation.Quote
   type Rationale = Rationale.T
   object Rationale extends Newtype[String, Pure]

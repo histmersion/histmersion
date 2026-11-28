@@ -18,7 +18,7 @@ final case class FindingAnswer(
     kind: FindingAnswer.Kind,
     where: FindingAnswer.Where,
     quote: FindingAnswer.Quote,
-    problem: FindingAnswer.Problem,
+    problem: FindingAnswer.Defect,
     fix: FindingAnswer.Fix,
     evidence: List[EvidenceAnswer] = Nil,
     pair: Option[FindingAnswer.Pair] = None
@@ -28,5 +28,5 @@ object FindingAnswer:
   export Severity.Wire as Severity
   export Finding.{Kind, Where}
   export Quotation.Quote
-  export Finding.{Fix, Problem}
+  export Finding.{Defect, Fix}
   export CritiqueRef.Wire as Pair

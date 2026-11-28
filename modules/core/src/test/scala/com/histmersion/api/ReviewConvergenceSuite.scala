@@ -163,7 +163,7 @@ class ReviewConvergenceSuite extends munit.FunSuite:
       Finding.Kind("missing-critique"),
       Finding.Where("w"),
       Finding.Quote("Gray and Atkinson (2003) dated the first split"),
-      Finding.Problem("p"),
+      Finding.Defect("p"),
       Finding.Fix("x"),
       pair = Some(CritiqueRef(Citekey("chang2015"), Citekey("gray2003_language")))
     )
@@ -191,7 +191,7 @@ class ReviewConvergenceSuite extends munit.FunSuite:
       Finding.Kind("date"),
       Finding.Where("w"),
       Finding.Quote("dated to 1320 BCE by the cargo"),
-      Finding.Problem("p"),
+      Finding.Defect("p"),
       Finding.Fix("x")
     )
     assert(
@@ -290,7 +290,7 @@ class ReviewConvergenceSuite extends munit.FunSuite:
       Finding.Kind("missing-critique"),
       Finding.Where("Intro"),
       Finding.Quote("Tin reached the Aegean by sea"),
-      Finding.Problem("omits the isotope critique"),
+      Finding.Defect("omits the isotope critique"),
       Finding.Fix("cite it"),
       pair = Some(CritiqueRef(Citekey("zz2024_iso"), Citekey("knapp2016_tin")))
     ),
@@ -315,7 +315,7 @@ class ReviewConvergenceSuite extends munit.FunSuite:
       Finding.Kind("date"),
       Finding.Where("Disagreements"),
       Finding.Quote("The date of the wreck is argued"),
-      Finding.Problem("no date"),
+      Finding.Defect("no date"),
       Finding.Fix("give the year")
     ),
     Entry.Run("4b43b0ae-e356-24cd-95b9-10189b3dc231"),
@@ -433,7 +433,7 @@ class ReviewConvergenceSuite extends munit.FunSuite:
       Finding.Kind("missing-critique"),
       Finding.Where("Intro"),
       quote,
-      Finding.Problem("omits a critique"),
+      Finding.Defect("omits a critique"),
       Finding.Fix("cite the critic"),
       pair = CritiqueRef.parse(pair).toOption
     )
@@ -585,7 +585,7 @@ class ReviewConvergenceSuite extends munit.FunSuite:
           Finding.Kind("term"),
           Finding.Where("Intro"),
           Finding.Quote(""),
-          Finding.Problem("bronze undefined"),
+          Finding.Defect("bronze undefined"),
           Finding.Fix("define")
         )
       ),
@@ -640,7 +640,7 @@ class ReviewConvergenceSuite extends munit.FunSuite:
         Finding.Kind("date"),
         Finding.Where("Disagreements"),
         Finding.Quote("The date of the wreck is argued"),
-        Finding.Problem("no date"),
+        Finding.Defect("no date"),
         Finding.Fix("give the year")
       ),
       Entry.Run("4b43b0ae-e356-24cd-95b9-10189b3dc231"),
@@ -659,7 +659,7 @@ class ReviewConvergenceSuite extends munit.FunSuite:
           Finding.Kind("term"),
           Finding.Where("Intro"),
           Finding.Quote(""),
-          Finding.Problem("tin undefined"),
+          Finding.Defect("tin undefined"),
           Finding.Fix("define")
         )
       ),
@@ -737,7 +737,7 @@ class ReviewConvergenceSuite extends munit.FunSuite:
           Finding.Kind("date"),
           Finding.Where("Disagreements"),
           Finding.Quote("The date of the wreck"),
-          Finding.Problem("no date"),
+          Finding.Defect("no date"),
           Finding.Fix("give the year")
         ),
         Finding(
@@ -747,7 +747,7 @@ class ReviewConvergenceSuite extends munit.FunSuite:
           Finding.Kind("term"),
           Finding.Where("Intro"),
           Finding.Quote(""),
-          Finding.Problem("tin undefined"),
+          Finding.Defect("tin undefined"),
           Finding.Fix("define")
         ),
         Finding(
@@ -757,7 +757,7 @@ class ReviewConvergenceSuite extends munit.FunSuite:
           Finding.Kind("term"),
           Finding.Where("Intro"),
           Finding.Quote(""),
-          Finding.Problem("bronze undefined"),
+          Finding.Defect("bronze undefined"),
           Finding.Fix("define")
         )
       ),

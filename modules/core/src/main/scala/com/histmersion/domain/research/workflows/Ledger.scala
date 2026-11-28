@@ -165,7 +165,7 @@ object Ledger:
               e.copy(
                 claimed = Entry.Claimed(false),
                 notFixed = Some(Entry.NotFixed(Option(c.note.value).filter(_.nonEmpty).getOrElse("not fixed"))),
-                notFixedCount = Entry.NotFixedCount(e.notFixedCount.value + 1)
+                notFixedCount = Entry.Misses(e.notFixedCount.value + 1)
               )
           }
         }
@@ -235,7 +235,7 @@ object Ledger:
             update(led, w.id)(e =>
               e.copy(
                 notFixed = Some(Entry.NotFixed(s"pass $round: ${w.reason}".take(300))),
-                notFixedCount = Entry.NotFixedCount(e.notFixedCount.value + 1)
+                notFixedCount = Entry.Misses(e.notFixedCount.value + 1)
               )
             )
           )

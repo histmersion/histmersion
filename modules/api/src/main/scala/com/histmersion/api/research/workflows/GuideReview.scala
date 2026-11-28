@@ -16,14 +16,24 @@ final case class GuideReview(
     @description("PASS | MINOR | MAJOR — the worst of your findings") verdict: GuideReview.Verdict,
     findings: List[ReportedFinding] = Nil,
     @description("The filter you reconstructed and how many sources it returned") filter: GuideReview.Filter,
-    @description("Citekeys the filter returns that clearly belong and are neither cited nor under Not used") uncitedRelevant: List[GuideReview.UncitedRelevant] = Nil,
-    @description("Cited non-current, non-foundational citekeys whose status the article does not state") statusesSilent: List[GuideReview.StatusesSilent] = Nil,
-    @description("Checks 5–6: cited claims whose records you read in this step — at least three, on different sources (all when fewer are cited)") spotChecks: List[QuoteCheckAnswer] = Nil,
-    @description("One check per earlier finding of yours that the review ledger lists as open (empty when it lists none)") checks: List[CheckAnswer] = Nil
-) derives JsonCodec, KindlingsSchema, Schema
+    @description(
+      "Citekeys the filter returns that clearly belong and are neither cited nor under Not used"
+    ) uncitedRelevant: List[GuideReview.UncitedRelevant] = Nil,
+    @description(
+      "Cited non-current, non-foundational citekeys whose status the article does not state"
+    ) statusesSilent: List[GuideReview.StatusesSilent] = Nil,
+    @description(
+      "Checks 5–6: cited claims whose records you read in this step — at least three, on different sources (all when fewer are cited)"
+    ) spotChecks: List[QuoteCheckAnswer] = Nil,
+    @description(
+      "One check per earlier finding of yours that the review ledger lists as open (empty when it lists none)"
+    ) checks: List[CheckAnswer] = Nil
+) derives JsonCodec,
+      KindlingsSchema,
+      Schema
 
 object GuideReview:
-  export PanelVerdict.Wire as Verdict
+  export Grade.Wire as Verdict
   type Filter = Filter.T
   object Filter extends Newtype[String, Pure]
   type UncitedRelevant = UncitedRelevant.T

@@ -8,7 +8,7 @@ import com.histmersion.util.json.JsonCodec
 import io.github.iltotore.iron.constraint.any.Pure
 
 final case class LedgerEntry(
-    finding: ReviewFinding,
+    finding: RaisedFinding,
     run: LedgerEntry.Run,
     round: LedgerEntry.Round,
     status: LedgerStatus = LedgerStatus.Open,
@@ -16,7 +16,7 @@ final case class LedgerEntry(
     notFixed: Option[LedgerEntry.NotFixed] = None,
     reopened: LedgerEntry.Reopened = LedgerEntry.Reopened(0),
     closed: Option[Closure] = None,
-    notFixedCount: LedgerEntry.NotFixedCount = LedgerEntry.NotFixedCount(0),
+    notFixedCount: LedgerEntry.Misses = LedgerEntry.Misses(0),
     deferred: Option[LedgerEntry.Deferred] = None
 ) derives JsonCodec
 
@@ -28,7 +28,7 @@ object LedgerEntry:
   object NotFixed extends Newtype[String, Pure]
   type Reopened = Reopened.T
   object Reopened extends Newtype[Int, Pure]
-  type NotFixedCount = NotFixedCount.T
-  object NotFixedCount extends Newtype[Int, Pure]
+  type Misses = Misses.T
+  object Misses extends Newtype[Int, Pure]
   export RunInfo.Id as Run
   export RunInfo.Id as Deferred

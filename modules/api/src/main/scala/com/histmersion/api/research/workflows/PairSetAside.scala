@@ -10,4 +10,4 @@ import com.histmersion.util.json.JsonCodec
 final case class PairSetAside(id: PairSetAside.Id, pair: CritiqueRef, reason: Coverage.Rationale) derives JsonCodec
 
 object PairSetAside:
-  export ReviewFinding.Id
+  export RaisedFinding.Id

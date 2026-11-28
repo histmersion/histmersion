@@ -8,7 +8,12 @@ import com.histmersion.api.library.Source
 import com.histmersion.util.json.JsonCodec
 import io.github.iltotore.iron.constraint.any.Pure
 
-final case class ListedSource(citekey: Citekey, title: ListedSource.Title, year: Option[ListedSource.Year], status: Source.Status) derives JsonCodec
+final case class ListedSource(
+    citekey: Citekey,
+    title: ListedSource.Title,
+    year: Option[ListedSource.Year],
+    status: Source.Status
+) derives JsonCodec
 
 object ListedSource:
   type Year = Year.T

@@ -99,7 +99,7 @@ class ReviewCritiqueSuite extends munit.FunSuite:
       Finding.Kind("missing-critique"),
       Finding.Where("Intro"),
       Finding.Quote(s"the dying god is a universal type ($id)"),
-      Finding.Problem(s"omits a critique $id"),
+      Finding.Defect(s"omits a critique $id"),
       Finding.Fix("cite it"),
       pair = pair.flatMap(CritiqueRef.parse(_).toOption)
     )
@@ -509,7 +509,7 @@ class ReviewCritiqueSuite extends munit.FunSuite:
           FindingAnswer.Kind("missing-critique"),
           FindingAnswer.Where("Intro"),
           FindingAnswer.Quote("the dying god is a universal type (S3)"),
-          FindingAnswer.Problem("omits Smith"),
+          FindingAnswer.Defect("omits Smith"),
           FindingAnswer.Fix("cite Smith"),
           pair = Some(CritiqueRef.Wire("smith1987_dying>frazer1922_golden"))
         )
@@ -564,7 +564,7 @@ class ReviewCritiqueSuite extends munit.FunSuite:
           FindingAnswer.Kind("missing-critique"),
           FindingAnswer.Where("Intro"),
           FindingAnswer.Quote(""),
-          FindingAnswer.Problem("omits Lee"),
+          FindingAnswer.Defect("omits Lee"),
           FindingAnswer.Fix("cite Lee"),
           pair = Some(CritiqueRef.Wire("lee1990_ritual>frazer1922_golden"))
         )
@@ -598,7 +598,7 @@ class ReviewCritiqueSuite extends munit.FunSuite:
         Finding.Kind("synth"),
         Finding.Where("Intro"),
         Finding.Quote(""),
-        Finding.Problem("a bridge claim"),
+        Finding.Defect("a bridge claim"),
         Finding.Fix("")
       )
     ),

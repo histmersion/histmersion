@@ -94,7 +94,7 @@ object Reviewer:
           Option(a.kind).map(k => Finding.Kind(k.value.trim)).getOrElse(Finding.Kind("")),
           Option(a.where).map(w => Finding.Where(w.value.trim)).getOrElse(Finding.Where("")),
           Option(a.quote).map(q => Finding.Quote(q.value.trim)).getOrElse(Finding.Quote("")),
-          Finding.Problem(a.problem.value.trim),
+          Finding.Defect(a.problem.value.trim),
           Option(a.fix).map(x => Finding.Fix(x.value.trim)).getOrElse(Finding.Fix("")),
           evs.collect { case Right(e) => e },
           pair = Option(a.pair).flatten.flatMap(CritiqueRef.parse(_).toOption)
@@ -108,7 +108,7 @@ object Reviewer:
     f.modify(_.severity)
       .setTo(Severity.Minor)
       .modify(_.problem)
-      .setTo(Finding.Problem(s"${f.problem.value.trim} (recorded minor: $why)"))
+      .setTo(Finding.Defect(s"${f.problem.value.trim} (recorded minor: $why)"))
 
   extension (r: Reviewer)
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")

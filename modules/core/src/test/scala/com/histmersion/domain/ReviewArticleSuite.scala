@@ -93,7 +93,7 @@ class ReviewArticleSuite extends munit.FunSuite:
   private def fa(
       sev: FindingAnswer.Severity,
       where: FindingAnswer.Where,
-      problem: FindingAnswer.Problem,
+      problem: FindingAnswer.Defect,
       quote: FindingAnswer.Quote = FindingAnswer.Quote("")
   ) =
     FindingAnswer(sev, FindingAnswer.Kind("synth"), where, quote, problem, FindingAnswer.Fix("fix it"))
@@ -142,8 +142,8 @@ class ReviewArticleSuite extends munit.FunSuite:
     val a = RulesAnswer(
       RulesAnswer.Verdict("MAJOR"),
       List(
-        fa(FindingAnswer.Severity("major"), FindingAnswer.Where("Intro"), FindingAnswer.Problem("bridge claim")),
-        fa(FindingAnswer.Severity("severe"), FindingAnswer.Where("x"), FindingAnswer.Problem("y"))
+        fa(FindingAnswer.Severity("major"), FindingAnswer.Where("Intro"), FindingAnswer.Defect("bridge claim")),
+        fa(FindingAnswer.Severity("severe"), FindingAnswer.Where("x"), FindingAnswer.Defect("y"))
       ),
       RulesAnswer.Filter("f"),
       Nil,
@@ -160,7 +160,7 @@ class ReviewArticleSuite extends munit.FunSuite:
   test("a verdict worse than the findings is a finding left out; a milder one is corrected"):
     val tooBad = RulesAnswer(
       RulesAnswer.Verdict("MAJOR"),
-      List(fa(FindingAnswer.Severity("minor"), FindingAnswer.Where("x"), FindingAnswer.Problem("y"))),
+      List(fa(FindingAnswer.Severity("minor"), FindingAnswer.Where("x"), FindingAnswer.Defect("y"))),
       RulesAnswer.Filter("f"),
       Nil,
       Nil
@@ -177,7 +177,7 @@ class ReviewArticleSuite extends munit.FunSuite:
     )
     val tooMild = RulesAnswer(
       RulesAnswer.Verdict("PASS"),
-      List(fa(FindingAnswer.Severity("major"), FindingAnswer.Where("x"), FindingAnswer.Problem("y"))),
+      List(fa(FindingAnswer.Severity("major"), FindingAnswer.Where("x"), FindingAnswer.Defect("y"))),
       RulesAnswer.Filter("f"),
       Nil,
       Nil
@@ -198,7 +198,7 @@ class ReviewArticleSuite extends munit.FunSuite:
           ReaderFindingAnswer.Kind("term"),
           ReaderFindingAnswer.Where("Intro"),
           ReaderFindingAnswer.Quote(""),
-          ReaderFindingAnswer.Problem("term X"),
+          ReaderFindingAnswer.Defect("term X"),
           ReaderFindingAnswer.Fix("define it")
         )
       ),
@@ -299,7 +299,7 @@ class ReviewArticleSuite extends munit.FunSuite:
         ReaderFindingAnswer.Kind("term"),
         ReaderFindingAnswer.Where("Intro"),
         ReaderFindingAnswer.Quote("Hittite"),
-        ReaderFindingAnswer.Problem("Hittite is not defined"),
+        ReaderFindingAnswer.Defect("Hittite is not defined"),
         ReaderFindingAnswer.Fix("define it")
       )
     )
@@ -365,7 +365,7 @@ class ReviewArticleSuite extends munit.FunSuite:
       Finding.Kind("term"),
       Finding.Where("explain-back"),
       Finding.Quote(""),
-      Finding.Problem("27 terms are undefined (more than 8)"),
+      Finding.Defect("27 terms are undefined (more than 8)"),
       Finding.Fix("define each on first use, and add a Glossary")
     )
     assert(TermCount.is(legacy))
@@ -379,7 +379,7 @@ class ReviewArticleSuite extends munit.FunSuite:
       )
     )
     assert(!TermCount.is(legacy.modify(_.reviewer).setTo(Reviewer.Rules)))
-    assert(!TermCount.is(legacy.modify(_.problem).setTo(Finding.Problem("Hittite is undefined"))))
+    assert(!TermCount.is(legacy.modify(_.problem).setTo(Finding.Defect("Hittite is undefined"))))
     assert(!TermCount.is(legacy.modify(_.where).setTo(Finding.Where("Intro"))))
     assert(!TermCount.is(legacy.modify(_.quote).setTo(Finding.Quote("27 terms"))))
 
@@ -420,7 +420,7 @@ class ReviewArticleSuite extends munit.FunSuite:
       Finding.Kind("language"),
       Finding.Where("body"),
       Finding.Quote(""),
-      Finding.Problem("banned filler"),
+      Finding.Defect("banned filler"),
       Finding.Fix("")
     )
     val rule = Report(
@@ -434,7 +434,7 @@ class ReviewArticleSuite extends munit.FunSuite:
           Finding.Kind("x"),
           Finding.Where("Intro"),
           Finding.Quote("q"),
-          Finding.Problem("Banned filler"),
+          Finding.Defect("Banned filler"),
           Finding.Fix("")
         )
       )
@@ -450,7 +450,7 @@ class ReviewArticleSuite extends munit.FunSuite:
           Finding.Kind("term"),
           Finding.Where("Intro"),
           Finding.Quote("q"),
-          Finding.Problem("term undefined"),
+          Finding.Defect("term undefined"),
           Finding.Fix("")
         )
       )
@@ -466,7 +466,7 @@ class ReviewArticleSuite extends munit.FunSuite:
           Finding.Kind("date"),
           Finding.Where("Intro"),
           Finding.Quote("q"),
-          Finding.Problem("the date is wrong"),
+          Finding.Defect("the date is wrong"),
           Finding.Fix("")
         )
       )
@@ -478,7 +478,7 @@ class ReviewArticleSuite extends munit.FunSuite:
       .modify(_.findings)
       .setTo(
         rule.findings.map(
-          _.modify(_.where).setTo(Finding.Where("body")).modify(_.problem).setTo(Finding.Problem("banned  FILLER"))
+          _.modify(_.where).setTo(Finding.Where("body")).modify(_.problem).setTo(Finding.Defect("banned  FILLER"))
         )
       )
     assertEquals(merge(ReviewArticle.MergeRound(1), List(m1), List(dup), Nil).findings.map(_.id), List("M1"))
@@ -491,18 +491,18 @@ class ReviewArticleSuite extends munit.FunSuite:
       Finding.Kind("date"),
       Finding.Where("Dates"),
       Finding.Quote("1320 BCE"),
-      Finding.Problem("the date is wrong"),
+      Finding.Defect("the date is wrong"),
       Finding.Fix("")
     )
     val again =
-      before.modify(_.id).setTo(Finding.Id("S1")).modify(_.problem).setTo(Finding.Problem("the date has no support"))
+      before.modify(_.id).setTo(Finding.Id("S1")).modify(_.problem).setTo(Finding.Defect("the date has no support"))
     val other = before
       .modify(_.id)
       .setTo(Finding.Id("S3"))
       .modify(_.reviewer)
       .setTo(Reviewer.Rules)
       .modify(_.problem)
-      .setTo(Finding.Problem("x"))
+      .setTo(Finding.Defect("x"))
     val m = merge(
       ReviewArticle.MergeRound(2),
       Nil,
@@ -526,7 +526,7 @@ class ReviewArticleSuite extends munit.FunSuite:
           Finding.Kind(""),
           Finding.Where(""),
           Finding.Quote(""),
-          Finding.Problem("p"),
+          Finding.Defect("p"),
           Finding.Fix("")
         )
       ),
@@ -587,7 +587,7 @@ class ReviewArticleSuite extends munit.FunSuite:
         Finding.Kind("date"),
         Finding.Where("Intro"),
         Finding.Quote(""),
-        Finding.Problem("the date is wrong"),
+        Finding.Defect("the date is wrong"),
         Finding.Fix("")
       ),
       Finding(
@@ -597,7 +597,7 @@ class ReviewArticleSuite extends munit.FunSuite:
         Finding.Kind("term"),
         Finding.Where("Intro"),
         Finding.Quote(""),
-        Finding.Problem("undefined term"),
+        Finding.Defect("undefined term"),
         Finding.Fix("")
       ),
       Finding(
@@ -607,7 +607,7 @@ class ReviewArticleSuite extends munit.FunSuite:
         Finding.Kind("language"),
         Finding.Where("Intro"),
         Finding.Quote(""),
-        Finding.Problem("wordy"),
+        Finding.Defect("wordy"),
         Finding.Fix("")
       )
     ),
@@ -1063,7 +1063,7 @@ class ReviewArticleSuite extends munit.FunSuite:
       FindingAnswer.Kind("contradictory"),
       FindingAnswer.Where("Intro"),
       FindingAnswer.Quote("by sea"),
-      FindingAnswer.Problem("the record says otherwise"),
+      FindingAnswer.Defect("the record says otherwise"),
       FindingAnswer.Fix("fix"),
       List(
         EvidenceAnswer(
@@ -1161,7 +1161,7 @@ class ReviewArticleSuite extends munit.FunSuite:
               Finding.Kind("term"),
               Finding.Where("x"),
               Finding.Quote(""),
-              Finding.Problem("p"),
+              Finding.Defect("p"),
               Finding.Fix("")
             )
           )
@@ -1177,7 +1177,7 @@ class ReviewArticleSuite extends munit.FunSuite:
         Finding.Kind("date"),
         Finding.Where("Dates"),
         Finding.Quote(""),
-        Finding.Problem("the date is wrong"),
+        Finding.Defect("the date is wrong"),
         Finding.Fix(""),
         escalated = Finding.Escalated(true)
       )
@@ -1220,7 +1220,7 @@ class ReviewArticleSuite extends munit.FunSuite:
     Finding.Kind("term"),
     Finding.Where("Intro"),
     Finding.Quote("Tin reached the Aegean by sea"),
-    Finding.Problem("tin is not defined"),
+    Finding.Defect("tin is not defined"),
     Finding.Fix("")
   )
   private val askedDate =
@@ -1231,7 +1231,7 @@ class ReviewArticleSuite extends munit.FunSuite:
       Finding.Kind("date"),
       Finding.Where("Disagreements"),
       Finding.Quote("Two dates are argued"),
-      Finding.Problem("no date"),
+      Finding.Defect("no date"),
       Finding.Fix("")
     )
   private val prior = Prior(List(askedTin, askedDate), revised, minRatio)
@@ -1340,7 +1340,7 @@ class ReviewArticleSuite extends munit.FunSuite:
       Finding.Kind("term"),
       Finding.Where("explain-back"),
       Finding.Quote(""),
-      Finding.Problem("12 terms are undefined (more than 8)"),
+      Finding.Defect("12 terms are undefined (more than 8)"),
       Finding.Fix("")
     )
     assertEquals(
@@ -1421,7 +1421,7 @@ class ReviewArticleSuite extends munit.FunSuite:
             Finding.Kind("term"),
             Finding.Where("Intro"),
             Finding.Quote("Tin reached"),
-            Finding.Problem("tin"),
+            Finding.Defect("tin"),
             Finding.Fix("")
           )
         ),
@@ -1452,7 +1452,7 @@ class ReviewArticleSuite extends munit.FunSuite:
       Finding.Kind("synth"),
       Finding.Where("Intro"),
       Finding.Quote("the scarce half of bronze"),
-      Finding.Problem("a bridge claim"),
+      Finding.Defect("a bridge claim"),
       Finding.Fix("")
     )
     val outside = inside.modify(_.quote).setTo(Finding.Quote("Two dates are argued"))
@@ -1503,7 +1503,7 @@ class ReviewArticleSuite extends munit.FunSuite:
           FindingAnswer.Kind("recall"),
           FindingAnswer.Where("Open questions"),
           FindingAnswer.Quote("The source of the tin is open"),
-          FindingAnswer.Problem("the record names the source"),
+          FindingAnswer.Defect("the record names the source"),
           FindingAnswer.Fix("say it"),
           List(
             EvidenceAnswer(
@@ -1518,7 +1518,7 @@ class ReviewArticleSuite extends munit.FunSuite:
           FindingAnswer.Kind("weight"),
           FindingAnswer.Where("Open questions"),
           FindingAnswer.Quote("The source of the tin is open"),
-          FindingAnswer.Problem("too short"),
+          FindingAnswer.Defect("too short"),
           FindingAnswer.Fix("expand")
         )
       ),
@@ -1616,7 +1616,7 @@ class ReviewArticleSuite extends munit.FunSuite:
       Finding.Kind("coverage"),
       Finding.Where("Not used"),
       Finding.Quote(""),
-      Finding.Problem("the reconstructed search returns 94 sources; most are neither cited nor excluded"),
+      Finding.Defect("the reconstructed search returns 94 sources; most are neither cited nor excluded"),
       Finding.Fix("record the filter")
     )
     val m = merged.modify(_.findings).setTo(merged.findings :+ cover)
@@ -1890,69 +1890,69 @@ class ReviewArticleSuite extends munit.FunSuite:
     * the model's free text), as stored: the first come from `mechanical` itself.
     */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  private val storedSentences: List[Finding.Problem] =
+  private val storedSentences: List[Finding.Defect] =
     mechanical(
       Slug("a"),
       Snapshot.Kind("concept"),
       Article.Body("Tin moved.\n\nSee [[nobody2020_x]].\n\n## Sources cited\n\n- a\n"),
       isTarget
     ).map(_.problem) ++ List(
-      Finding.Problem("a paragraph with no [[citekey]]"),
-      Finding.Problem("a hand-written Sources cited section (the page generates it)"),
-      Finding.Problem("no 'disagreements' section (writing guide rule 4)"),
-      Finding.Problem("no 'unresolved' or 'open questions' section (writing guide rule 4)"),
-      Finding.Problem("1 source the filter returns is neither cited nor given a reason: [[knapp2016_tin]]"),
-      Finding.Problem(
+      Finding.Defect("a paragraph with no [[citekey]]"),
+      Finding.Defect("a hand-written Sources cited section (the page generates it)"),
+      Finding.Defect("no 'disagreements' section (writing guide rule 4)"),
+      Finding.Defect("no 'unresolved' or 'open questions' section (writing guide rule 4)"),
+      Finding.Defect("1 source the filter returns is neither cited nor given a reason: [[knapp2016_tin]]"),
+      Finding.Defect(
         "3 sources the filter returns are neither cited nor given a reason: [[knapp2016_tin]], [[sea2000_x]], [[a2001_b]]"
       ),
-      Finding.Problem(s"45 sources the filter returns are neither cited nor given a reason: $manyKeys (+5 more)"),
-      Finding.Problem("a reason is stored for 2 sources the article cites: [[knapp2016_tin]], [[sea2000_x]]"),
-      Finding.Problem("27 terms are undefined (more than 8)"),
-      Finding.Problem("12 terms are undefined (more than 8)"),
-      Finding.Problem("9 terms undefined (count only; the individual findings carry the severity)"),
-      Finding.Problem("banned filler — it is important to note"),
-      Finding.Problem("escaped link brackets render as text and link nothing"),
-      Finding.Problem("The critique is not cited."),
-      Finding.Problem(""),
-      Finding.Problem("  a paragraph with no [[citekey]]"),
-      Finding.Problem("007 terms undefined (count only)"),
-      Finding.Problem("2 sources the filter returns are neither cited nor given a reason: [[a2000_x]], not a key"),
-      Finding.Problem("no 'x' section (writing guide rule 4) and more")
+      Finding.Defect(s"45 sources the filter returns are neither cited nor given a reason: $manyKeys (+5 more)"),
+      Finding.Defect("a reason is stored for 2 sources the article cites: [[knapp2016_tin]], [[sea2000_x]]"),
+      Finding.Defect("27 terms are undefined (more than 8)"),
+      Finding.Defect("12 terms are undefined (more than 8)"),
+      Finding.Defect("9 terms undefined (count only; the individual findings carry the severity)"),
+      Finding.Defect("banned filler — it is important to note"),
+      Finding.Defect("escaped link brackets render as text and link nothing"),
+      Finding.Defect("The critique is not cited."),
+      Finding.Defect(""),
+      Finding.Defect("  a paragraph with no [[citekey]]"),
+      Finding.Defect("007 terms undefined (count only)"),
+      Finding.Defect("2 sources the filter returns are neither cited nor given a reason: [[a2000_x]], not a key"),
+      Finding.Defect("no 'x' section (writing guide rule 4) and more")
     )
 
   test("a stored problem sentence reads as a cause and writes back as the same sentence"):
-    storedSentences.foreach(p => assertEquals(Finding.Problem.of(p.cause), p, p))
+    storedSentences.foreach(p => assertEquals(Finding.Defect.of(p.cause), p, p))
 
   test("the sentences the pipeline acts on read as their causes; any other sentence is Other"):
-    import com.histmersion.domain.research.workflows.Finding.Problem.Cause
-    assertEquals(Finding.Problem("a paragraph with no [[citekey]]").cause, Cause.UncitedParagraph)
+    import com.histmersion.domain.research.workflows.Finding.Defect.Cause
+    assertEquals(Finding.Defect("a paragraph with no [[citekey]]").cause, Cause.UncitedParagraph)
     assertEquals(
-      Finding.Problem("a hand-written Sources cited section (the page generates it)").cause,
+      Finding.Defect("a hand-written Sources cited section (the page generates it)").cause,
       Cause.HandWrittenSourcesCited
     )
     assertEquals(
-      Finding.Problem("no 'unresolved' or 'open questions' section (writing guide rule 4)").cause,
-      Cause.MissingSection(List(Finding.Problem.Section("unresolved"), Finding.Problem.Section("open questions")))
+      Finding.Defect("no 'unresolved' or 'open questions' section (writing guide rule 4)").cause,
+      Cause.MissingSection(List(Finding.Defect.Section("unresolved"), Finding.Defect.Section("open questions")))
     )
     assertEquals(
-      Finding.Problem("1 source the filter returns is neither cited nor given a reason: [[knapp2016_tin]]").cause,
-      Cause.UnplacedSources(Finding.Problem.Count(1), List(ApiCitekey("knapp2016_tin")))
+      Finding.Defect("1 source the filter returns is neither cited nor given a reason: [[knapp2016_tin]]").cause,
+      Cause.UnplacedSources(Finding.Defect.Count(1), List(ApiCitekey("knapp2016_tin")))
     )
     Finding
-      .Problem(s"45 sources the filter returns are neither cited nor given a reason: $manyKeys (+5 more)")
+      .Defect(s"45 sources the filter returns are neither cited nor given a reason: $manyKeys (+5 more)")
       .cause match
       case Cause.UnplacedSources(n, listed) => assertEquals((n.toInt, listed.size), (45, 40))
       case _                                => fail("not read as UnplacedSources")
-    assert(Finding.Problem("27 terms are undefined (more than 8)").isTermCount)
+    assert(Finding.Defect("27 terms are undefined (more than 8)").isTermCount)
     assert(
-      Finding.Problem("  9 terms undefined (count only; the individual findings carry the severity)  ").isTermCount
+      Finding.Defect("  9 terms undefined (count only; the individual findings carry the severity)  ").isTermCount
     )
-    assert(!Finding.Problem("27 terms are fine").isTermCount)
+    assert(!Finding.Defect("27 terms are fine").isTermCount)
     List(
-      Finding.Problem("The critique is not cited."),
-      Finding.Problem(""),
-      Finding.Problem("007 terms undefined (count only)"),
-      Finding.Problem("no 'x' section (writing guide rule 4) and more")
+      Finding.Defect("The critique is not cited."),
+      Finding.Defect(""),
+      Finding.Defect("007 terms undefined (count only)"),
+      Finding.Defect("no 'x' section (writing guide rule 4) and more")
     ).foreach(p => assertEquals(p.cause, Cause.Other(p), p))
 
   test("a ledger finding keeps its stored problem sentence through the JSON codec"):

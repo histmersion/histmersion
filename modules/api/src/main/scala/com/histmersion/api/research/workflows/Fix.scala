@@ -30,12 +30,12 @@ final case class Fix(
 
 object Fix:
   export Article.Body
-  export ReviewFinding.{Id as Applied, Id as Unverified}
+  export RaisedFinding.{Id as Applied, Id as Unverified}
   type UnresolvedMoved = UnresolvedMoved.T
   object UnresolvedMoved extends Newtype[String, Pure]
   type Notes = Notes.T
   object Notes extends Newtype[String, Pure]
   export Article.Edits.ArticleCheck.{WordsAfter, WordsBefore}
-  export ReviewFinding.Id as Repaired
+  export RaisedFinding.Id as Repaired
   type Repairs = Repairs.T
   object Repairs extends Newtype[String, Pure]

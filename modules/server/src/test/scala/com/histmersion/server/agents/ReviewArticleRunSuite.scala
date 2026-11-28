@@ -1442,7 +1442,7 @@ class ReviewArticleRunSuite extends DbSuite with RunTranscripts:
       Finding.Kind("term"),
       Finding.Where("explain-back"),
       Finding.Quote(""),
-      Finding.Problem("27 terms are undefined (more than 8)"),
+      Finding.Defect("27 terms are undefined (more than 8)"),
       Finding.Fix("define each on first use, and add a Glossary")
     )
     ReviewLedgerFixtures
@@ -1521,7 +1521,7 @@ class ReviewArticleRunSuite extends DbSuite with RunTranscripts:
             Finding.Kind("term"),
             Finding.Where("Intro"),
             Finding.Quote("Tin"),
-            Finding.Problem("tin is not defined"),
+            Finding.Defect("tin is not defined"),
             Finding.Fix("define it")
           ),
           Entry.Run.assume("run"),

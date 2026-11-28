@@ -20,7 +20,9 @@ final case class Proposal(
     target: Option[Citekey] = None,
     evidence: Proposal.Evidence = Proposal.Evidence(""),
     quote: Option[Proposal.Quote] = None
-) derives JsonCodec, KindlingsSchema, Schema
+) derives JsonCodec,
+      KindlingsSchema,
+      Schema
 
 object Proposal:
   type Evidence = Evidence.T

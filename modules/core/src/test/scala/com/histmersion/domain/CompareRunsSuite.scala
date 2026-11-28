@@ -504,7 +504,7 @@ class CompareRunsSuite extends munit.FunSuite:
       id: domain.research.workflows.Finding.Id,
       sev: Severity,
       where: domain.research.workflows.Finding.Where,
-      problem: domain.research.workflows.Finding.Problem,
+      problem: domain.research.workflows.Finding.Defect,
       quote: domain.research.workflows.Finding.Quote = domain.research.workflows.Finding.Quote(""),
       kind: domain.research.workflows.Finding.Kind = domain.research.workflows.Finding.Kind("term")
   ) =
@@ -530,13 +530,13 @@ class CompareRunsSuite extends munit.FunSuite:
           domain.research.workflows.Finding.Id("R1"),
           Severity.Major,
           domain.research.workflows.Finding.Where("Intro"),
-          domain.research.workflows.Finding.Problem("tin is not defined")
+          domain.research.workflows.Finding.Defect("tin is not defined")
         ),
         f(
           domain.research.workflows.Finding.Id("R2"),
           Severity.Major,
           domain.research.workflows.Finding.Where("intro"),
-          domain.research.workflows.Finding.Problem("Tin is not defined at all")
+          domain.research.workflows.Finding.Defect("Tin is not defined at all")
         )
       )
     )
@@ -546,13 +546,13 @@ class CompareRunsSuite extends munit.FunSuite:
           domain.research.workflows.Finding.Id("R1"),
           Severity.Major,
           domain.research.workflows.Finding.Where("Intro"),
-          domain.research.workflows.Finding.Problem("tin is not defined")
+          domain.research.workflows.Finding.Defect("tin is not defined")
         ),
         f(
           domain.research.workflows.Finding.Id("R2"),
           Severity.Major,
           domain.research.workflows.Finding.Where("Dates"),
-          domain.research.workflows.Finding.Problem("tin is not defined")
+          domain.research.workflows.Finding.Defect("tin is not defined")
         )
       )
     )
@@ -562,13 +562,13 @@ class CompareRunsSuite extends munit.FunSuite:
           domain.research.workflows.Finding.Id("R1"),
           Severity.Major,
           domain.research.workflows.Finding.Where("Intro"),
-          domain.research.workflows.Finding.Problem("tin is not defined")
+          domain.research.workflows.Finding.Defect("tin is not defined")
         ),
         f(
           domain.research.workflows.Finding.Id("R2"),
           Severity.Major,
           domain.research.workflows.Finding.Where("Intro"),
-          domain.research.workflows.Finding.Problem("the date is wrong")
+          domain.research.workflows.Finding.Defect("the date is wrong")
         )
       )
     )
@@ -578,14 +578,14 @@ class CompareRunsSuite extends munit.FunSuite:
           domain.research.workflows.Finding.Id("S1"),
           Severity.Major,
           domain.research.workflows.Finding.Where("A"),
-          domain.research.workflows.Finding.Problem("x"),
+          domain.research.workflows.Finding.Defect("x"),
           domain.research.workflows.Finding.Quote("Its cargo dates to 1320")
         ),
         f(
           domain.research.workflows.Finding.Id("R4"),
           Severity.Major,
           domain.research.workflows.Finding.Where("B"),
-          domain.research.workflows.Finding.Problem("y"),
+          domain.research.workflows.Finding.Defect("y"),
           domain.research.workflows.Finding.Quote("its cargo dates to 1320")
         )
       )
@@ -598,13 +598,13 @@ class CompareRunsSuite extends munit.FunSuite:
           domain.research.workflows.Finding.Id("R1"),
           Severity.Major,
           domain.research.workflows.Finding.Where("I"),
-          domain.research.workflows.Finding.Problem("tin undefined here")
+          domain.research.workflows.Finding.Defect("tin undefined here")
         ),
         f(
           domain.research.workflows.Finding.Id("R2"),
           Severity.Major,
           domain.research.workflows.Finding.Where("I"),
-          domain.research.workflows.Finding.Problem("tin undefined here")
+          domain.research.workflows.Finding.Defect("tin undefined here")
         )
       ),
       List(
@@ -612,7 +612,7 @@ class CompareRunsSuite extends munit.FunSuite:
           domain.research.workflows.Finding.Id("R9"),
           Severity.Major,
           domain.research.workflows.Finding.Where("I"),
-          domain.research.workflows.Finding.Problem("tin undefined here")
+          domain.research.workflows.Finding.Defect("tin undefined here")
         )
       )
     )
@@ -644,7 +644,7 @@ class CompareRunsSuite extends munit.FunSuite:
                     domain.research.workflows.Finding.Id("M1"),
                     Severity.Minor,
                     domain.research.workflows.Finding.Where("Body"),
-                    domain.research.workflows.Finding.Problem("no Disagreements"),
+                    domain.research.workflows.Finding.Defect("no Disagreements"),
                     kind = domain.research.workflows.Finding.Kind("structure")
                   )
                 ).asJson.noSpaces
@@ -657,20 +657,20 @@ class CompareRunsSuite extends munit.FunSuite:
       domain.research.workflows.Finding.Id("R1"),
       Severity.Major,
       domain.research.workflows.Finding.Where("Intro"),
-      domain.research.workflows.Finding.Problem("tin is not defined")
+      domain.research.workflows.Finding.Defect("tin is not defined")
     )
     val s1 = f(
       domain.research.workflows.Finding.Id("S1"),
       Severity.Major,
       domain.research.workflows.Finding.Where("Dates"),
-      domain.research.workflows.Finding.Problem("the date is wrong"),
+      domain.research.workflows.Finding.Defect("the date is wrong"),
       kind = domain.research.workflows.Finding.Kind("date")
     )
     val c1 = f(
       domain.research.workflows.Finding.Id("C1"),
       Severity.Minor,
       domain.research.workflows.Finding.Where("Intro"),
-      domain.research.workflows.Finding.Problem("what is bronze")
+      domain.research.workflows.Finding.Defect("what is bronze")
     )
     val a = review(
       RunHead.Id("a"),
@@ -688,7 +688,7 @@ class CompareRunsSuite extends munit.FunSuite:
       domain.research.workflows.Finding.Id("R1"),
       Severity.Major,
       domain.research.workflows.Finding.Where("intro"),
-      domain.research.workflows.Finding.Problem("Tin is never defined, tin is not defined")
+      domain.research.workflows.Finding.Defect("Tin is never defined, tin is not defined")
     )
     val b = review(
       RunHead.Id("b"),

@@ -56,7 +56,7 @@ class ArticleReviewHttpSuite extends DbSuite:
   private val RunA = "zzrev-run-a"
   private val RunB = "zzrev-run-b"
 
-  private def finding(id: Finding.Id, r: Reviewer, s: Severity, problem: Finding.Problem) =
+  private def finding(id: Finding.Id, r: Reviewer, s: Severity, problem: Finding.Defect) =
     Finding(
       id,
       r,
@@ -72,7 +72,7 @@ class ArticleReviewHttpSuite extends DbSuite:
     Ledger.Slug.applyUnsafe(Running),
     List(
       Entry(
-        finding(Finding.Id("R1"), Reviewer.Rules, Severity.Major, Finding.Problem("a decorative citation")),
+        finding(Finding.Id("R1"), Reviewer.Rules, Severity.Major, Finding.Defect("a decorative citation")),
         Entry.Run.assume(RunA),
         Entry.Round(1),
         domain.research.workflows.Status.Rejected,
@@ -86,14 +86,14 @@ class ArticleReviewHttpSuite extends DbSuite:
         )
       ),
       Entry(
-        finding(Finding.Id("C1"), Reviewer.ColdReader, Severity.Minor, Finding.Problem("term not defined")),
+        finding(Finding.Id("C1"), Reviewer.ColdReader, Severity.Minor, Finding.Defect("term not defined")),
         Entry.Run.assume(RunA),
         Entry.Round(1),
         domain.research.workflows.Status.Fixed,
         closed = Some(Closure(Closure.By("cold-reader"), Closure.Round(2), Closure.Run.assume(RunA)))
       ),
       Entry(
-        finding(Finding.Id("S1"), Reviewer.Skeptic, Severity.Major, Finding.Problem("a critique is missing")),
+        finding(Finding.Id("S1"), Reviewer.Skeptic, Severity.Major, Finding.Defect("a critique is missing")),
         Entry.Run.assume(RunB),
         Entry.Round(1)
       )

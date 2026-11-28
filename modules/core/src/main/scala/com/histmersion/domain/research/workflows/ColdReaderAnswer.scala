@@ -100,7 +100,7 @@ object ColdReaderAnswer:
             (
               Severity.Major,
               Finding.Kind("empty-slot"),
-              Finding.Problem(s"the explain-back has no '$s': the article does not say it"),
+              Finding.Defect(s"the explain-back has no '$s': the article does not say it"),
               Finding.Fix("state it in the opening section")
             )
           ) ++

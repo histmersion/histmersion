@@ -14,7 +14,9 @@ final case class Quotation(
     offset: Option[Quotation.Offset],
     quote: Quotation.Quote,
     ratio: Quotation.Ratio
-) derives JsonCodec, KindlingsSchema, Schema
+) derives JsonCodec,
+      KindlingsSchema,
+      Schema
 
 object Quotation:
   type Offset = Offset.T
