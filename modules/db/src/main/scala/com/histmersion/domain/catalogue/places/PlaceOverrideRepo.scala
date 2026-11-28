@@ -138,9 +138,7 @@ private[places] object PlaceOverrideRepo:
           case Place.OverrideEdit.Put(kind, period, reason, point) =>
             // a side not given keeps what the override had (open, the first time)
             val hasPeriod = period.isDefined
-            val range = period.map((lo, hi) =>
-              RangeSql.bounds(lo.map(y => y), hi.map(y => y))
-            )
+            val range = period.map((lo, hi) => RangeSql.bounds(lo.map(y => y), hi.map(y => y)))
             val hasLo = period.flatMap(_._1).isDefined
             val hasHi = period.flatMap(_._2).isDefined
             val lon = point.map(_.lon)

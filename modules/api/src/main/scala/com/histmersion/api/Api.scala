@@ -31,6 +31,7 @@ import com.histmersion.api.catalogue.{
   EventPatch,
   EventPut,
   EventsApi,
+  EventTier,
   HistoricalPeriod,
   ManualPlaceName,
   TilesApi
@@ -1885,7 +1886,9 @@ object Api:
     export catalogue.Historicity.Wire as Historicity
     export Place.Id as PlaceId
     type Tier = Tier.T
-    object Tier extends Newtype[String, Pure]
+    object Tier extends Newtype[String, Pure]:
+      val Attested: Tier = Tier(EventTier.Attested)
+      val Catalogue: Tier = Tier(EventTier.Catalogue)
     enum Context derives CanEqual:
       case Context, Alone
     object Context extends TwoStates[Context]:

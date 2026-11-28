@@ -8,4 +8,4 @@ object EventTier:
 
   val Attested = "attested"
   val Catalogue = "catalogue"
-  val all: List[EventSummary.Tier] = List(EventSummary.Tier(Attested), EventSummary.Tier(Catalogue))
+  lazy val all: List[EventSummary.Tier] = List(EventSummary.Tier.Attested, EventSummary.Tier.Catalogue)

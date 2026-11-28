@@ -54,10 +54,10 @@ object ArticleReviewStatus:
 
     def of(l: Ledger): LedgerFacts =
       LedgerFacts(
-        OpenMajors(l.openMajors.size),
-        OpenMinors(l.open.count(!_.major)),
-        Findings(l.entries.size),
-        Runs(runOrder(l, Map.empty).size)
+        OpenMajors.of(l.openMajors),
+        OpenMinors.of(l.open.filterNot(_.major)),
+        Findings.of(l.entries),
+        Runs.of(runOrder(l, Map.empty))
       )
 
   /** `round`: the pass the item's run is in now (its latest `snapshot-<n>` step), while it runs; `waiting`: the

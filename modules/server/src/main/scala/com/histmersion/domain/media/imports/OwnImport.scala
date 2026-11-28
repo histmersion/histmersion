@@ -265,8 +265,7 @@ final class OwnImport(name: MediaImporter.ImporterName, col: MediaCollection, fe
     accepted.toList.sortBy(_._1.value).foreach { case (key, (item, r)) =>
       known.get(providerKey(key)) match
         case Some(k) =>
-          if refresh.refresh then
-            each(s"$key (licence re-read)")(db.refreshRights(k.uid, r))
+          if refresh.refresh then each(s"$key (licence re-read)")(db.refreshRights(k.uid, r))
           uids(key) = k.uid
         case None =>
           download(item, completed.items.get(key)) match

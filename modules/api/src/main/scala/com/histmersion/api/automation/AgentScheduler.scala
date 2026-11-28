@@ -210,7 +210,17 @@ object AgentScheduler:
     type Manager = Manager.T
     object Manager extends Newtype[String, Pure]
     type Kind = Kind.T
-    object Kind extends Newtype[String, Pure]
+    object Kind extends Newtype[String, Pure]:
+      val ArticleReview: Kind = Kind(Managers.ArticleReview)
+      val InferFilter: Kind = Kind(Managers.InferFilter)
+      val ArticleExtend: Kind = Kind(Managers.ArticleExtend)
+      val SourceEnrich: Kind = Kind(Managers.SourceEnrich)
+      val ProposeArticles: Kind = Kind(Managers.ProposeArticles)
+      val ArticleCompile: Kind = Kind(Managers.ArticleCompile)
+      val PlanGoalItem: Kind = Kind(Managers.PlanGoalItem)
+      val AcquisitionSweep: Kind = Kind(Managers.AcquisitionSweep)
+      val CurrencyCheck: Kind = Kind(Managers.CurrencyCheck)
+      val OaIngest: Kind = Kind(Managers.OaIngest)
     type Target = Target.T
     object Target extends Newtype[String, Pure]
     type Status = Status.T

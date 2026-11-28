@@ -243,33 +243,14 @@ object Wording:
       .getOrElse(humanize(id))
 
   private val pluginNames: Map[ProviderKind.Plugin.Id, String] = Map(
-    {
-      val refactorTuple35 = "archive-org" -> "Internet Archive";
-      (ProviderKind.Plugin.Id(refactorTuple35._1), (refactorTuple35._2))
-    }, {
-      val refactorTuple14 = "oa-unpaywall" -> "Open access: Unpaywall";
-      (ProviderKind.Plugin.Id(refactorTuple14._1), (refactorTuple14._2))
-    }, {
-      val refactorTuple15 = "oa-core" -> "Open access: CORE";
-      (ProviderKind.Plugin.Id(refactorTuple15._1), (refactorTuple15._2))
-    }, {
-      val refactorTuple38 = "oa-openalex" -> "Open access: OpenAlex";
-      (ProviderKind.Plugin.Id(refactorTuple38._1), (refactorTuple38._2))
-    }, {
-      val refactorTuple17 = "oa-landing" -> "Open access: publishers' own pages";
-      (ProviderKind.Plugin.Id(refactorTuple17._1), (refactorTuple17._2))
-    }, {
-      val refactorTuple18 = "pmc" -> "PubMed Central";
-      (ProviderKind.Plugin.Id(refactorTuple18._1), (refactorTuple18._2))
-    },
-    { val refactorTuple41 = "arxiv" -> "arXiv"; (ProviderKind.Plugin.Id(refactorTuple41._1), (refactorTuple41._2)) }, {
-      val refactorTuple42 = "keepassxc" -> "KeePassXC";
-      (ProviderKind.Plugin.Id(refactorTuple42._1), (refactorTuple42._2))
-    }, {
-      val refactorTuple43 = "1password" -> "1Password";
-      (ProviderKind.Plugin.Id(refactorTuple43._1), (refactorTuple43._2))
-    }, {
-      val refactorTuple44 = "bitwarden" -> "Bitwarden";
-      (ProviderKind.Plugin.Id(refactorTuple44._1), (refactorTuple44._2))
-    }
+    ProviderKind.Plugin.Id("archive-org") -> "Internet Archive",
+    ProviderKind.Plugin.Id("oa-unpaywall") -> "Open access: Unpaywall",
+    ProviderKind.Plugin.Id("oa-core") -> "Open access: CORE",
+    ProviderKind.Plugin.Id("oa-openalex") -> "Open access: OpenAlex",
+    ProviderKind.Plugin.Id("oa-landing") -> "Open access: publishers' own pages",
+    ProviderKind.Plugin.Id("pmc") -> "PubMed Central",
+    ProviderKind.Plugin.Id("arxiv") -> "arXiv",
+    ProviderKind.Plugin.Id("keepassxc") -> "KeePassXC",
+    ProviderKind.Plugin.Id("1password") -> "1Password",
+    ProviderKind.Plugin.Id("bitwarden") -> "Bitwarden"
   )

@@ -148,45 +148,45 @@ class BundleMergeSuite extends munit.FunSuite:
   import BundlePlan.{Decision, Ledger, Local}
 
   test("decisions: the whole table of a two-way merge with the ledger as ancestor"):
-    def d(local: Option[String], tomb: Boolean = false, ledger: Option[Ledger] = None, own: Boolean = false) =
+    def d(local: Option[Local.Rev], tomb: Boolean = false, ledger: Option[Ledger] = None, own: Boolean = false) =
       BundlePlan.entity(
         Ledger.ForeignRev("F"),
-        Local(local.map(Local.Rev(_)), (if tomb then Local.Tombstoned.Tombstoned else Local.Tombstoned.Live), ledger),
+        Local(local, (if tomb then Local.Tombstoned.Tombstoned else Local.Tombstoned.Live), ledger),
         (if own then BundlePlan.EntityOwnBundle.OwnBundle else BundlePlan.EntityOwnBundle.SharedBundle)
       )
     assertEquals(d(None), Decision.Insert)
     assertEquals(d(None, tomb = true), Decision.SkipDeleted)
-    assertEquals(d(Some("F")), Decision.Unchanged)
-    assertEquals(d(Some("L"), own = true), Decision.KeepLocal)
+    assertEquals(d(Some(Local.Rev("F"))), Decision.Unchanged)
+    assertEquals(d(Some(Local.Rev("L")), own = true), Decision.KeepLocal)
     assertEquals(
-      d(Some("L"), ledger = Some(Ledger(Ledger.ForeignRev("F"), Some(BundlePlan.Rev("X"))))),
+      d(Some(Local.Rev("L")), ledger = Some(Ledger(Ledger.ForeignRev("F"), Some(BundlePlan.Rev("X"))))),
       Decision.KeepLocal
     ) // theirs unchanged
     assertEquals(
-      d(Some("L"), ledger = Some(Ledger(Ledger.ForeignRev("E"), Some(BundlePlan.Rev("L"))))),
+      d(Some(Local.Rev("L")), ledger = Some(Ledger(Ledger.ForeignRev("E"), Some(BundlePlan.Rev("L"))))),
       Decision.FastForward
     ) // ours unchanged
     assertEquals(
-      d(Some("L"), ledger = Some(Ledger(Ledger.ForeignRev("E"), Some(BundlePlan.Rev("X"))))),
+      d(Some(Local.Rev("L")), ledger = Some(Ledger(Ledger.ForeignRev("E"), Some(BundlePlan.Rev("X"))))),
       Decision.Conflict
     ) // both changed
-    assertEquals(d(Some("L")), Decision.Conflict) // never merged
+    assertEquals(d(Some(Local.Rev("L"))), Decision.Conflict) // never merged
 
   test("tombstones: delete only what is still as the last merge left it; record the rest"):
-    def t(local: Option[String], tomb: Boolean = false, ledger: Option[Ledger] = None) =
+    def t(local: Option[Local.Rev], tomb: Boolean = false, ledger: Option[Ledger] = None) =
       BundlePlan.tombstone(
-        Local(local.map(Local.Rev(_)), (if tomb then Local.Tombstoned.Tombstoned else Local.Tombstoned.Live), ledger),
+        Local(local, (if tomb then Local.Tombstoned.Tombstoned else Local.Tombstoned.Live), ledger),
         ownBundle = BundlePlan.TombstoneOwnBundle.SharedBundle
       )
     assertEquals(
-      t(Some("L"), ledger = Some(Ledger(Ledger.ForeignRev("E"), Some(BundlePlan.Rev("L"))))),
+      t(Some(Local.Rev("L")), ledger = Some(Ledger(Ledger.ForeignRev("E"), Some(BundlePlan.Rev("L"))))),
       Decision.Delete
     )
     assertEquals(
-      t(Some("L"), ledger = Some(Ledger(Ledger.ForeignRev("E"), Some(BundlePlan.Rev("X"))))),
+      t(Some(Local.Rev("L")), ledger = Some(Ledger(Ledger.ForeignRev("E"), Some(BundlePlan.Rev("X"))))),
       Decision.Conflict
     )
-    assertEquals(t(Some("L")), Decision.Conflict)
+    assertEquals(t(Some(Local.Rev("L"))), Decision.Conflict)
     assertEquals(t(None), Decision.RecordTombstone)
     assertEquals(t(None, tomb = true), Decision.Unchanged)
 

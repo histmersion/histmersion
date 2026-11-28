@@ -33,10 +33,10 @@ object Secret:
     */
   given ConfigReader[Secret] = new ConfigReader[Secret]:
     def from(v: org.ekrich.config.ConfigValue) =
-      ConfigReader.stringReader
-        .from(v)
+      ParseText
+        .read(v)
         .flatMap(s =>
-          parse(ParseText(s)).left.map { problem =>
+          parse(s).left.map { problem =>
             val raised = Raised(problem)
             ConfigDecodingError.CannotConvert(Nil, raised.getMessage, Some(raised))
           }
@@ -80,7 +80,8 @@ object Secret:
     type Shown = Shown.T
     object Shown extends Newtype[String, Pure]
     type ParseText = ParseText.T
-    object ParseText extends Newtype[String, Pure]
+    object ParseText extends Newtype[String, Pure]:
+      private[plugin] def read(v: org.ekrich.config.ConfigValue) = ConfigReader.stringReader.from(v).map(ParseText(_))
 
     val ValueScheme = "value"
     val EnvScheme = "env"

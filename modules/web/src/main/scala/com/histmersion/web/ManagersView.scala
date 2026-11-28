@@ -1487,9 +1487,7 @@ object ManagersView:
                   span(cls := "muted", s"${e.at} · "),
                   strong(e.kind),
                   shown" ${e.text}",
-                  e.runId.map(r =>
-                    span(" ", WinLink(WindowKey.Run(r), s"run ${r.value.take(8)}"))
-                  )
+                  e.runId.map(r => span(" ", WinLink(WindowKey.Run(r), s"run ${r.value.take(8)}")))
                 )
               )
             )

@@ -430,14 +430,14 @@ object MergeFixture:
       uidAliases = Map.empty,
       ledger = Map(
         sharedOriginal.uid -> LedgerEntry(
-          BundlePlan.Ledger.ForeignRev(BundleFormat.stamp(sharedOriginal).rev),
+          BundlePlan.Ledger.ForeignRev.of(BundleFormat.stamp(sharedOriginal)),
           sharedOriginal.uid,
-          Some(BundlePlan.Ledger.LocalRevAfter(BundleFormat.stamp(sharedOriginal).rev))
+          Some(BundlePlan.Ledger.LocalRevAfter.of(BundleFormat.stamp(sharedOriginal)))
         ),
         goalOriginal.uid -> LedgerEntry(
-          BundlePlan.Ledger.ForeignRev(BundleFormat.stamp(goalOriginal).rev),
+          BundlePlan.Ledger.ForeignRev.of(BundleFormat.stamp(goalOriginal)),
           goalOriginal.uid,
-          Some(BundlePlan.Ledger.LocalRevAfter(BundleFormat.stamp(goalOriginal).rev))
+          Some(BundlePlan.Ledger.LocalRevAfter.of(BundleFormat.stamp(goalOriginal)))
         )
       ),
       tombstoned = Set.empty,

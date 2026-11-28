@@ -483,9 +483,7 @@ object GoalsView:
                 )
                 .toList
                 .flatten,
-              v.goal.parentSlug.toList.flatMap(ps =>
-                List(dt("part of"), dd(WinLink(WindowKey.Goal(ps), ps.value)))
-              ),
+              v.goal.parentSlug.toList.flatMap(ps => List(dt("part of"), dd(WinLink(WindowKey.Goal(ps), ps.value)))),
               v.budgetUsd.toList.flatMap(b => List(dt("run cap"), dd(s"${AgentsMarkdown.usd(b.value)} USD")))
             ),
             planSection(slug, approvals.signal, busy.signal, () => plan()),
@@ -494,9 +492,7 @@ object GoalsView:
               div(
                 h4("Sub-goals"),
                 ul(
-                  v.children.map(c =>
-                    li(WinLink(WindowKey.Goal(c.slug), c.title.value), " ", badge(c.status))
-                  )
+                  v.children.map(c => li(WinLink(WindowKey.Goal(c.slug), c.title.value), " ", badge(c.status)))
                 )
               )
             ),

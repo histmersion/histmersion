@@ -36,7 +36,8 @@ object BundlePlan:
 
   /** The stamp of a row's content that the ledger and the local row are compared by. */
   type Rev = Rev.T
-  object Rev extends Newtype[String, Pure]
+  object Rev extends Newtype[String, Pure]:
+    def of(stamped: BundleFormat.Stamped): Rev = Rev(stamped.rev)
 
   enum Decision derives CanEqual:
     case Insert, FastForward, Unchanged, KeepLocal, Conflict, SkipDeleted, Delete, RecordTombstone
