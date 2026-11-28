@@ -9,7 +9,7 @@ import com.histmersion.api.Write
 import java.awt.image.BufferedImage
 import java.io.{ByteArrayInputStream, ByteArrayOutputStream}
 import javax.imageio.ImageIO
-import com.histmersion.api.media.{AssetLinks, Iiif, ImageSize}
+import com.histmersion.api.media.{Iiif, ImageSize}
 import com.histmersion.api.Api
 import com.histmersion.domain.library.Citekey
 import com.histmersion.api.library.ArchiveFile
@@ -35,9 +35,8 @@ final class IiifControllers(assets: AssetService, baseUrl: () => IiifControllers
     LintRule.G44Conversion,
     "pending G44 (a controller hands the wire value to the domain's parse, not .value)"
   )
-  @tolerated(LintRule.G44PlainDef, "pending G1 (the parameter takes the newtype, not its raw value)")
   def info(citekey: Citekey, name: AssetService.AssetName): Either[Api.Error, Json] =
-    val safeName = AssetService.AssetName(AssetLinks.safeName(name.value).value)
+    val safeName = assets.safeName(name)
     assets.figure(citekey, safeName) match
       case None =>
         Left(
@@ -53,8 +52,6 @@ final class IiifControllers(assets: AssetService, baseUrl: () => IiifControllers
   /** Serve a IIIF image request. Parses all IIIF parameters, applies region/size, encodes to the requested format, and
     * returns `(bytes, contentType)`.
     */
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  @tolerated(LintRule.G44PlainDef, "pending G1 (the parameter takes the newtype, not its raw value)")
   def image(
       citekey: Citekey,
       name: AssetService.AssetName,
@@ -64,7 +61,7 @@ final class IiifControllers(assets: AssetService, baseUrl: () => IiifControllers
       filename: Filename
   ): Either[Api.Error, (AssetService.Bytes, AssetService.Mime)] =
     // parse the filename as `default.{format}`
-    val safeName = AssetService.AssetName(AssetLinks.safeName(name.value).value)
+    val safeName = assets.safeName(name)
     for
       format <- parseFilename(filename).left.map(Api.Error(_))
       region <- Iiif.Region.parse(regionStr).left.map(p => Api.Error(p))

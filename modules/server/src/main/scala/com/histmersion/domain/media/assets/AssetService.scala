@@ -20,6 +20,7 @@ import java.util.concurrent.atomic.AtomicReference
 import com.histmersion.api.media.{
   AssetDetail,
   AssetInfo,
+  AssetLinks,
   AssetPatch,
   ImageSize,
   MediaCount,
@@ -145,6 +146,21 @@ trait AssetService:
       targetId: AssetService.TargetId,
       limit: AssetService.Limit
   ): List[MediaThumb]
+
+  /** A figure's name as it is stored: the requested name made safe for a file name. */
+  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
+  @tolerated(LintRule.G44PlainDef, "pending G1 (the parameter takes the newtype, not its raw value)")
+  def safeName(name: AssetService.AssetName): AssetService.AssetName =
+    AssetService.AssetName(AssetLinks.safeName(name.value).value)
+
+  /** A source's picture for its hover card: its cover, else its illustration. */
+  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
+  def sourceThumb(citekey: Citekey): Option[MediaThumb] =
+    thumbs(
+      AssetService.TargetType(PictureTarget.Source.wire.value),
+      AssetService.TargetId(citekey.value),
+      AssetService.Limit(1)
+    ).headOption
 
   /** A place's pictures for its card, through its equivalents (its old ids, its Wikidata items, a point of the same
     * name within `sameSiteKm`).
