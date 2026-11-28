@@ -26,7 +26,6 @@ final case class Proposal(
     evidence: Proposal.Evidence = Proposal.Evidence(""),
     quote: Option[Proposal.Quote] = None
 ):
-  /** One line for a person: what would change. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def describe: Proposal.Description = kind match
     case Approval.Kind.StatusChange => Proposal.Description(s"[[$citekey]] status → ${status.fold("?")(_.wire)}")
@@ -34,10 +33,8 @@ final case class Proposal(
       Proposal.Description(
         s"edge [[$citekey]] ${edgeKind.fold("?")(Edge.Kind.wireOf)} [[${target.fold("?")(_.value)}]]"
       )
-    // a plan or an article is never a source proposal (it is carried by its own approval)
     case k => Proposal.Description(s"${k.wire} (not a source change)")
 
-  /** The one patch that applies it, on `citekey`. An edge is patched on its source. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
   def patch: Source.Patch = kind match
@@ -63,20 +60,15 @@ object Proposal:
     List(Edge.Kind.Challenges, Edge.Kind.Refutes, Edge.Kind.Updates, Edge.Kind.SupersededBy)
 
   enum Route:
-    /** Applied by code now: the fill rule, or a kind configured `auto`. */
     case Apply
 
-    /** Recorded as an open approval; nothing changes until a person approves it. */
     case Ask
 
-    /** Nothing to do (the source already has that status). */
     case Skip(reason: Unneeded)
 
   enum Unneeded:
-    /** The source already has the proposed status (`status`; None: it has none, and none is proposed). */
     case Already(status: Option[Source.Status])
 
-    /** A kind of approval that changes no source (`kind`: a plan, an article). */
     case NotSourceChange(kind: Approval.Kind)
 
   extension (p: Proposal)
@@ -127,7 +119,6 @@ object Proposal:
   ): Either[Problem, Proposal] =
     val raw = a.citekey.value.trim
     val shown = if raw.isEmpty then "?" else raw
-    // what the model wrote is shown back to it as it wrote it (Raw.of)
     val at = Where(s"proposal for $shown")
     val field = Field(s"proposal for $shown")
     def broken(rule: Content.Requirement): Problem = Content.Proposal(rule, at)
