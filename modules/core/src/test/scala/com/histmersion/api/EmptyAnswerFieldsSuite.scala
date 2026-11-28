@@ -2,6 +2,7 @@ package com.histmersion
 package api
 
 import com.histmersion.api.automation.agents.ProbeAnswer
+import com.histmersion.api.research.workflows.CheckAnswer as WireCheckAnswer
 import com.histmersion.domain.library.workflows.Classification
 import com.histmersion.domain.library.workflows.Frame
 import com.histmersion.domain.library.workflows.FindingGuards
@@ -596,7 +597,7 @@ class EmptyAnswerFieldsSuite extends munit.FunSuite:
     // a null `fixed` is not read as false: the answer does not decode, so the step asks again
     assert(
       RawJson
-        .decode[com.histmersion.api.research.workflows.CheckAnswer](
+        .decode[WireCheckAnswer](
           """{"id":"R1","fixed":null,"quote":"Tin reached","note":"x"}"""
         )
         .isLeft

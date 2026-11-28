@@ -125,7 +125,8 @@ trait ApprovalService:
 
 object ApprovalService:
   type Payload = Payload.T
-  object Payload extends Newtype[String, Pure]
+  object Payload extends Newtype[String, Pure]:
+    extension (payload: Payload) def checkpoint: Checkpointed.Json = Checkpointed.Json(payload.value)
   type StepSeq = StepSeq.T
   object StepSeq extends Newtype[Int, Pure]
   type StepOutcome = StepOutcome.T

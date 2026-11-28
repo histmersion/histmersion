@@ -8,6 +8,8 @@ type Doi = Doi.T
 object Doi extends Newtype[String, Match["10\\.[0-9]+/\\S+"]]:
   private val Core = """10\.\d{4,9}/[-._;()/:A-Za-z0-9<>\[\]]+""".r
 
+  def stored[W](wire: W)(using RefinedType.Mirror[W]): Doi = assume(s"$wire")
+
   def normalize(raw: String): Option[Doi] =
     val s = Option(raw)
       .getOrElse("")

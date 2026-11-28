@@ -15,10 +15,10 @@ import com.histmersion.util.json.RawJson.*
 import com.histmersion.domain.automation.agents.Checkpointed
 
 trait TwinTransformers:
-  protected given storedCitekey: Transformer[WireCitekey, Citekey] = ck => Citekey.assume(s"$ck")
-  protected given storedDoi: Transformer[WireDoi, Doi] = doi => Doi.assume(s"$doi")
-  protected given storedPlaceId: Transformer[WirePlace.Id, Place.Id] = id => Place.Id.assume(s"$id")
-  protected given storedRunId: Transformer[RunInfo.Id, Run.Id] = id => Run.Id.assume(s"$id")
+  protected given storedCitekey: Transformer[WireCitekey, Citekey] = Citekey.stored(_)
+  protected given storedDoi: Transformer[WireDoi, Doi] = Doi.stored(_)
+  protected given storedPlaceId: Transformer[WirePlace.Id, Place.Id] = Place.Id.stored(_)
+  protected given storedRunId: Transformer[RunInfo.Id, Run.Id] = Run.Id.stored(_)
 
   protected inline def stored[D, W](using codec: JsonValueCodec[W]): Checkpointed[D] =
     new Checkpointed[D]:

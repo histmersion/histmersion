@@ -4,7 +4,7 @@ package domain.research.workflows
 import com.histmersion.util.json.JsonCodec
 import com.histmersion.util.json.JsonCodec.given
 import com.histmersion.domain.automation.agents.Checkpointed
-import com.histmersion.domain.Proposal
+import com.histmersion.domain.{KernelTransformers, Proposal}
 import com.histmersion.domain.library.workflows.TwinTransformers
 import com.histmersion.api.research.workflows as wire
 
@@ -20,7 +20,7 @@ object ResearchTransformers extends ResearchRecords, TwinTransformers:
   override given fix: Checkpointed[Fix] = stored[Fix, wire.Fix]
   override given extracted: Checkpointed[Extracted] = stored[Extracted, wire.Extracted]
   override given support: Checkpointed[Support] = stored[Support, wire.Support]
-  override given proposal: Checkpointed[Proposal] = stored[Proposal, wire.Proposal]
+  override given proposal: Checkpointed[Proposal] = KernelTransformers.proposal
 
   val extractAnswer: JsonCodec[ExtractAnswer] = answer[ExtractAnswer, wire.ExtractionAnswer]
   val draftAnswer: JsonCodec[DraftAnswer] = answer[DraftAnswer, wire.WrittenDraft]

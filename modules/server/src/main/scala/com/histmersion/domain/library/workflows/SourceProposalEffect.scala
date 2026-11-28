@@ -20,7 +20,7 @@ final class SourceProposalEffect(sources: => SourcesControllers, proposals: Chec
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def proposal(payload: ApprovalEffects.Payload): Option[Creator.New ?=> Either[Problems, String]] =
     proposals
-      .read(Checkpointed.Json.of(payload.value))
+      .read(payload.checkpoint)
       .toOption
       .map[Creator.New ?=> Either[Problems, String]](p =>
         sources

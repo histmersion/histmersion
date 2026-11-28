@@ -5,6 +5,7 @@ import com.histmersion.util.problem.Problem
 import io.scalaland.chimney.dsl.*
 
 import com.histmersion.config.AppConfig
+import com.histmersion.domain.KernelTransformers
 import com.histmersion.domain.automation.agents.AgentsControllers
 import com.histmersion.domain.automation.agents.StepAgent
 import com.histmersion.domain.automation.managers.ManagerKindDefinition
@@ -50,7 +51,7 @@ final class LibraryWorkflows(
         .left
         .map(e => e.problems)
         .map(_ => SourceProposals.Outcome.Applied.What(p.describe.value)),
-    domain.research.workflows.ResearchTransformers.proposal
+    KernelTransformers.proposal
   )
 
   val enrichSource: WorkflowDefinition = LibraryWorkflow(

@@ -1,8 +1,8 @@
 package com.histmersion
 package api.research.workflows
 
-import com.github.plokhotnyuk.jsoniter_scala.core.JsonValueCodec
-import com.histmersion.api.{WireEnum, WireEnumValues}
+import com.histmersion.api.WireEnumValues
+import com.histmersion.api.json.WireCases
 
 enum LedgerStatus(val wire: WireEnumValues.Wire) derives CanEqual:
   case Open extends LedgerStatus(WireEnumValues.Wire("open"))
@@ -11,9 +11,6 @@ enum LedgerStatus(val wire: WireEnumValues.Wire) derives CanEqual:
   case WontFix extends LedgerStatus(WireEnumValues.Wire("wont-fix"))
   case SetAside extends LedgerStatus(WireEnumValues.Wire("set-aside"))
 
-object LedgerStatus:
-  given WireEnumValues[LedgerStatus]:
-    def all: Array[LedgerStatus] = values
-    def wire(e: LedgerStatus): WireEnumValues.Wire = e.wire
-    def fromWire(s: WireEnumValues.Wire): Option[LedgerStatus] = values.find(_.wire == s.lowered)
-  given JsonValueCodec[LedgerStatus] = WireEnum.codec
+object LedgerStatus extends WireCases[LedgerStatus]:
+  def spelled(e: LedgerStatus): WireEnumValues.Wire = e.wire
+  def folded(w: WireEnumValues.Wire): WireEnumValues.Wire = w.lowered

@@ -18,3 +18,5 @@ object Citekey extends Newtype[String, CitekeyRule]:
     else checked(s).left.map(Problem.Invalid.malformed)
 
   def valid(raw: ValidRaw): Boolean = (parse(raw).isRight)
+
+  def stored[W](wire: W)(using RefinedType.Mirror[W]): Citekey = assume(s"$wire")

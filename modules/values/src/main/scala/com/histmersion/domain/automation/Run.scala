@@ -10,7 +10,8 @@ object Run:
 
   type Id = Id.T
 
-  object Id extends Newtype[String, Match["[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"]]
+  object Id extends Newtype[String, Match["[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"]]:
+    def stored[W](wire: W)(using RefinedType.Mirror[W]): Id = assume(s"$wire")
 
   enum State(val wire: State.Wire) derives CanEqual:
     case Queued extends State(State.Wire("queued"))

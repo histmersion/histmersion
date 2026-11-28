@@ -4,6 +4,7 @@ package domain.catalogue.places
 import com.histmersion.api.catalogue.SiteType.Pleiades
 import com.histmersion.api.catalogue.SiteType.Geonames
 import com.histmersion.api.catalogue.SiteType.p31Of
+import com.histmersion.api.catalogue.SiteType as WireSiteType
 import com.histmersion.domain.catalogue.evidence.NearFinding
 import com.histmersion.util.json.RawJson.*
 import hearth.kindlings.jsoniterjson.Json
@@ -481,7 +482,7 @@ private[places] object PlaceRepo:
       .run()
       .headOption
       .flatMap((kind, stored, ft, fcode, wd, p31) =>
-        com.histmersion.api.catalogue.SiteType.of(
+        WireSiteType.of(
           Place.Id(id.value),
           Place.Kind.Wire(kind),
           stored.map(api.catalogue.SiteType.Id(_)),
@@ -859,7 +860,7 @@ private[places] object PlaceRepo:
             ),
             i
           ) =>
-        val siteType = com.histmersion.api.catalogue.SiteType.of(
+        val siteType = WireSiteType.of(
           Place.Id(id),
           Place.Kind.Wire(placeKind),
           stored.map(api.catalogue.SiteType.Id(_)),

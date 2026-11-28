@@ -15,6 +15,7 @@ object Place:
     extension (id: T) def isPleiades: Boolean = id.value.startsWith("pleiades_")
     extension (id: T) def isBlank: Boolean = id.value.trim.isEmpty
     extension (id: T) def trimmed: Id = assume(id.value.trim)
+    def stored[W](wire: W)(using RefinedType.Mirror[W]): Id = assume(s"$wire")
 
   object Kind:
     type Wire = Wire.T
