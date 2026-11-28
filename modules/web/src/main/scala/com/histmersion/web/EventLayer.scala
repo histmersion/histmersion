@@ -194,8 +194,7 @@ object EventLayer:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def setAlpha(id: Event.Id, s: Shown, a: Alpha): Unit =
     labelOf(s).foreach(_.style.setProperty("--a", a.toString))
-    if s.outline then
-      outlines.foreach(_.restyle(ShapeFeature.Id(id.value), ShapeFeature.Colour(""), a))
+    if s.outline then outlines.foreach(_.restyle(ShapeFeature.Id(id.value), ShapeFeature.Colour(""), a))
 
   /** The stacking slot, as `--i`, on the label. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")

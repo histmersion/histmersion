@@ -27,11 +27,15 @@ object ReviewBadge:
   object Detail extends Newtype[String, Pure]:
     given Display[T] = Display(_.value)
   type OpenMajors = OpenMajors.T
-  object OpenMajors extends Newtype[Int, Pure]
+  object OpenMajors extends Newtype[Int, Pure]:
+    def of(open: Iterable[?]): OpenMajors = OpenMajors(open.size)
   type OpenMinors = OpenMinors.T
-  object OpenMinors extends Newtype[Int, Pure]
+  object OpenMinors extends Newtype[Int, Pure]:
+    def of(open: Iterable[?]): OpenMinors = OpenMinors(open.size)
   type Findings = Findings.T
-  object Findings extends Newtype[Int, Pure]
+  object Findings extends Newtype[Int, Pure]:
+    def of(entries: Iterable[?]): Findings = Findings(entries.size)
   type Runs = Runs.T
-  object Runs extends Newtype[Int, Pure]
+  object Runs extends Newtype[Int, Pure]:
+    def of(runs: Iterable[?]): Runs = Runs(runs.size)
   export ReviewRound.Round

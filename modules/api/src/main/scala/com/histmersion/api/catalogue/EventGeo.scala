@@ -61,7 +61,11 @@ object EventGeo:
   type Size = Size.T
   object Size extends Newtype[String, Pure]
   type Precision = Precision.T
-  object Precision extends Newtype[String, Pure]
+  object Precision extends Newtype[String, Pure]:
+    val Precise: Precision = Precision(EventPrecision.Precise)
+    val Approximate: Precision = Precision(EventPrecision.Approximate)
+    val Imprecise: Precision = Precision(EventPrecision.Imprecise)
+    val Undated: Precision = Precision(EventPrecision.Undated)
   type Dating = Dating.T
   object Dating extends Newtype[String, Pure]:
     type Description = Description.T

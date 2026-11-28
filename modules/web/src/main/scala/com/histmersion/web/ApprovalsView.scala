@@ -682,9 +682,7 @@ object ApprovalsView:
         div(
           cls := "job-meta muted",
           span(shown"#${a.id}"),
-          a.runId.map(id =>
-            span(" · ", WinLink(WindowKey.Run(id), s"run ${id.value.take(8)}"))
-          ),
+          a.runId.map(id => span(" · ", WinLink(WindowKey.Run(id), s"run ${id.value.take(8)}"))),
           span(
             " · ",
             span(

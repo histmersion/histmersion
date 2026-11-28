@@ -37,8 +37,8 @@ final class GebcoSeaFloor(
   @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
   private def human(n: Long): String = Backup.humanBytes(com.histmersion.api.ByteCount(n))
 
-  private def count(n: Long, singular: String, plural: String): Plural.Phrase =
-    Plural.count(Plural.CountN(n), Plural.CountSingular(singular), Plural.CountPlural(plural))
+  private def count(n: Long, singular: Plural.CountSingular, plural: Plural.CountPlural): Plural.Phrase =
+    Plural.count(Plural.CountN(n), singular, plural)
 
   /** The GeoTIFFs of the grid's tiling that meet `bbox`, their headers read. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -85,8 +85,8 @@ final class GebcoSeaFloor(
         .mkString(" · ")
     GebcoSeaFloor.Description(
       s"bathymetry from GEBCO (zoom 0–${p.maxZoom.value}): would read ${human(p.readBytes.value)} of " +
-        s"${count(p.parts.size.toLong, "GeoTIFF", "GeoTIFFs")} in ${count(p.parts.map(_.runs.size).sum.toLong, "range request", "range requests")}, " +
-        s"and write ${count(p.tiles.size.toLong, "tile", "tiles")} (about ${human(p.tiles.size * PngGuess)}; $byZoom), " +
+        s"${count(p.parts.size.toLong, Plural.CountSingular("GeoTIFF"), Plural.CountPlural("GeoTIFFs"))} in ${count(p.parts.map(_.runs.size).sum.toLong, Plural.CountSingular("range request"), Plural.CountPlural("range requests"))}, " +
+        s"and write ${count(p.tiles.size.toLong, Plural.CountSingular("tile"), Plural.CountPlural("tiles"))} (about ${human(p.tiles.size * PngGuess)}; $byZoom), " +
         s"${p.edge.size} of them completed from ETOPO1 outside the region"
     )
 

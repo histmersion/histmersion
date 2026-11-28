@@ -107,12 +107,12 @@ object Managers:
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def itemKinds(k: Kind): List[ManagerItem.Kind] = k match
     case Kind.Review =>
-      List(ManagerItem.Kind(ArticleReview), ManagerItem.Kind(InferFilter), ManagerItem.Kind(ArticleExtend))
-    case Kind.Enrich => List(ManagerItem.Kind(SourceEnrich))
+      List(ManagerItem.Kind.ArticleReview, ManagerItem.Kind.InferFilter, ManagerItem.Kind.ArticleExtend)
+    case Kind.Enrich => List(ManagerItem.Kind.SourceEnrich)
     case Kind.Seed   =>
-      List(ManagerItem.Kind(ProposeArticles), ManagerItem.Kind(ArticleCompile), ManagerItem.Kind(PlanGoalItem))
+      List(ManagerItem.Kind.ProposeArticles, ManagerItem.Kind.ArticleCompile, ManagerItem.Kind.PlanGoalItem)
     case Kind.Watch =>
-      List(ManagerItem.Kind(AcquisitionSweep), ManagerItem.Kind(CurrencyCheck), ManagerItem.Kind(OaIngest))
+      List(ManagerItem.Kind.AcquisitionSweep, ManagerItem.Kind.CurrencyCheck, ManagerItem.Kind.OaIngest)
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -148,8 +148,8 @@ object Managers:
   def watchId(goal: Goal.Slug): ManagerInfo.Id = ManagerInfo.Id(s"watch:${(goal).value.trim}")
 
   enum Sweep(val wire: Sweep.Wire, val itemKind: ManagerItem.Kind) derives CanEqual:
-    case Acquisition extends Sweep(Sweep.Wire("acquisition"), ManagerItem.Kind(AcquisitionSweep))
-    case Currency extends Sweep(Sweep.Wire("currency"), ManagerItem.Kind(CurrencyCheck))
+    case Acquisition extends Sweep(Sweep.Wire("acquisition"), ManagerItem.Kind.AcquisitionSweep)
+    case Currency extends Sweep(Sweep.Wire("currency"), ManagerItem.Kind.CurrencyCheck)
 
   object Sweep:
     type Wire = Wire.T

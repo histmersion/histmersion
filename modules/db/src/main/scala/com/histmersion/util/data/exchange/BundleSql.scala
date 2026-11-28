@@ -36,9 +36,7 @@ object BundleSql:
   /** A bundle range as the `int8range` literal ([[RangeSql.bounds]]), NULL when the bundle has none. */
   @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
   def rangeLiteral(p: Option[com.histmersion.api.exchange.Bundle.Range]): Option[String] =
-    p.map(r =>
-      RangeSql.bounds(r.start.map(y => y), r.end.map(y => y))
-    )
+    p.map(r => RangeSql.bounds(r.start.map(y => y), r.end.map(y => y)))
 
   /** A bundle range where no range means every year (`(,)`) — places, relations, types, periods. */
   @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")

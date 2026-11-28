@@ -15,11 +15,11 @@ object EventPrecision:
   val Approximate = "approximate"
   val Imprecise = "imprecise"
   val Undated = "undated"
-  val all: List[EventSummary.Precision] = List(
-    EventSummary.Precision(Precise),
-    EventSummary.Precision(Approximate),
-    EventSummary.Precision(Imprecise),
-    EventSummary.Precision(Undated)
+  lazy val all: List[EventSummary.Precision] = List(
+    EventSummary.Precision.Precise,
+    EventSummary.Precision.Approximate,
+    EventSummary.Precision.Imprecise,
+    EventSummary.Precision.Undated
   )
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -43,10 +43,10 @@ object EventPrecision:
 
   def of(uncertainty: Option[Uncertainty]): EventSummary.Precision =
     uncertainty match
-      case None                                => EventSummary.Precision(Undated)
-      case Some(u) if (u) <= (PreciseUpTo)     => EventSummary.Precision(Precise)
-      case Some(u) if (u) <= (ApproximateUpTo) => EventSummary.Precision(Approximate)
-      case _                                   => EventSummary.Precision(Imprecise)
+      case None                                => EventSummary.Precision.Undated
+      case Some(u) if (u) <= (PreciseUpTo)     => EventSummary.Precision.Precise
+      case Some(u) if (u) <= (ApproximateUpTo) => EventSummary.Precision.Approximate
+      case _                                   => EventSummary.Precision.Imprecise
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def of(ts: TimeSpan, plusMinus: Option[EventSummary.PlusMinus]): EventSummary.Precision = of(
@@ -55,7 +55,7 @@ object EventPrecision:
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def mapped(precision: EventSummary.Precision): Boolean =
-    (precision != EventSummary.Precision(Imprecise) && precision != EventSummary.Precision(Undated))
+    (precision != EventSummary.Precision.Imprecise && precision != EventSummary.Precision.Undated)
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")

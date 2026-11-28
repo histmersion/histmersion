@@ -187,10 +187,11 @@ object BuiltinMedia:
     * pictures under (a plugin's pictures would be taken for theirs).
     */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  val reserved: Set[ReservedName] = entries.map(e => e.name).toSet ++ aliases.keySet.map(a =>
-    ReservedName(a.value)
-  ) ++ MediaProvider.all.map(p => ReservedName(p.value)) ++
-    Set(MediaProvider.CommonsDepicts, MediaProvider.Pleiades).map(ReservedName(_))
+  val reserved: Set[ReservedName] =
+    entries.map(e => e.name).toSet ++ aliases.keySet.map(a => ReservedName(a.value)) ++ MediaProvider.all.map(p =>
+      ReservedName(p.value)
+    ) ++
+      Set(MediaProvider.CommonsDepicts, MediaProvider.Pleiades).map(ReservedName(_))
 
   /** Pure: the name an import request means — an alias resolved, blank = `wikidata`, else as given (lower case): the
     * registry decides whether it exists.

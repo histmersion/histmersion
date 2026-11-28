@@ -33,7 +33,7 @@ final case class EventEntry(
     edges: List[EventEdge] = Nil,
     participants: List[EventParticipant] = Nil,
     wikidata: Option[EventEntry.Wikidata] = None,
-    tier: EventGeo.Tier = EventGeo.Tier(EventTier.Attested),
+    tier: EventGeo.Tier = EventGeo.Tier.Attested,
     names: List[EventEntry.Names] = Nil,
     catalogue: List[EventCatalogueRef] = Nil,
     sources: List[EventSourceRef] = Nil,

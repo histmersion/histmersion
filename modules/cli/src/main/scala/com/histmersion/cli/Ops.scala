@@ -76,9 +76,7 @@ object Ops:
   def writeMeta(c: Client, dir: Path): Either[Cli.Error, List[String]] =
     val _ = Files.createDirectories(dir)
     val files: List[(String, () => Either[Cli.Error, String])] =
-      Queue.Kind.values.toList.map(k =>
-        k.file.value -> (() => c.queueExport(k.label).map(_.value))
-      ) :+
+      Queue.Kind.values.toList.map(k => k.file.value -> (() => c.queueExport(k.label).map(_.value))) :+
         (GoalsExport.File -> (() => c.goalsExport.map(_.value)))
     files.foldLeft[Either[Cli.Error, List[String]]](Right(Nil)) { case (acc, (file, fetch)) =>
       acc.flatMap { done =>

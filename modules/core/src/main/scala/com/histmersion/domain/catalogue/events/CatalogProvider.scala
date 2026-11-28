@@ -14,9 +14,9 @@ object CatalogProvider:
   private val NoaaName = "noaa"
   private val WikidataName = "wikidata"
 
-  val Gvp: CatalogProviderInfo.Id = CatalogProviderInfo.Id(GvpName)
-  val Noaa: CatalogProviderInfo.Id = CatalogProviderInfo.Id(NoaaName)
-  val Wikidata: CatalogProviderInfo.Id = CatalogProviderInfo.Id(WikidataName)
+  val Gvp: CatalogProviderInfo.Id = CatalogProviderInfo.Id("gvp")
+  val Noaa: CatalogProviderInfo.Id = CatalogProviderInfo.Id("noaa")
+  val Wikidata: CatalogProviderInfo.Id = CatalogProviderInfo.Id("wikidata")
   val all: List[CatalogProviderInfo.Id] = List(Gvp, Noaa, Wikidata)
 
   val infos: List[CatalogProviderInfo] = List(
@@ -27,8 +27,7 @@ object CatalogProvider:
       CatalogProviderInfo.Title("Smithsonian Global Volcanism Program"),
       CatalogProviderInfo.Licence("Smithsonian Terms of Use (non-commercial use with attribution)"),
       CatalogProviderInfo.Citation(
-        "Global Volcanism Program, Volcanoes of the World (v. 5.x), Smithsonian Institution, compiled by Venzke, E. " +
-          "https://doi.org/10.5479/si.GVP.VOTW5-2024.5.2"
+        "Global Volcanism Program, Volcanoes of the World (v. 5.x), Smithsonian Institution, compiled by Venzke, E. https://doi.org/10.5479/si.GVP.VOTW5-2024.5.2"
       ),
       CatalogProviderInfo.Home("https://volcano.si.edu")
     ),
@@ -38,8 +37,7 @@ object CatalogProvider:
       CatalogProviderInfo.Title("NOAA NCEI Natural Hazards"),
       CatalogProviderInfo.Licence("public-domain"),
       CatalogProviderInfo.Citation(
-        "National Geophysical Data Center / World Data Service: NCEI/WDS Global Significant Earthquake, Tsunami " +
-          "and Volcano Databases. NOAA National Centers for Environmental Information. https://doi.org/10.7289/V5TD9V7K"
+        "National Geophysical Data Center / World Data Service: NCEI/WDS Global Significant Earthquake, Tsunami and Volcano Databases. NOAA National Centers for Environmental Information. https://doi.org/10.7289/V5TD9V7K"
       ),
       CatalogProviderInfo.Home("https://www.ngdc.noaa.gov/hazard/")
     ),

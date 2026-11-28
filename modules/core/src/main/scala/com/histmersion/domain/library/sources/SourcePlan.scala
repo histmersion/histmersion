@@ -57,9 +57,9 @@ final class SourcePlan(in: MergePlanner.Input) extends PlanRun:
   private val sourceLine = mutable.Map.empty[UUID, BundleEntities => Bundle.Source]
 
   private def leftRev(u: UUID): BundlePlan.Local.Rev =
-    BundlePlan.Local.Rev(sourcesByUid.get(u).map(s => BundleFormat.stamp(s).rev).getOrElse(""))
+    sourcesByUid.get(u).map(s => BundlePlan.Local.Rev.of(BundleFormat.stamp(s))).getOrElse(BundlePlan.Local.Rev(""))
   private def rightRev(s: Bundle.Source): BundlePlan.Ledger.ForeignRev =
-    BundlePlan.Ledger.ForeignRev(BundleFormat.stamp(s).rev)
+    BundlePlan.Ledger.ForeignRev.of(BundleFormat.stamp(s))
 
   override def sketchesWanted(cfg: MergeSettings): Set[Bundle.Source.BodySha256] =
     val byKey = lefts.flatMap(l => SourceMatcher.blockingKeys(l).map(_ -> l)).groupMap(_._1)(_._2)
