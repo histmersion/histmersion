@@ -14,7 +14,7 @@ import com.histmersion.api.json.NewtypeCodecs.given
 import com.histmersion.util.json.StoredIdCodecs.given
 import scala.annotation.tailrec
 import hearth.kindlings.optics.syntax.*
-import com.histmersion.api.{Plural, WireEnum}
+import com.histmersion.api.WireEnum
 import com.histmersion.api.research.CritiqueRef
 import com.histmersion.api.given
 
@@ -28,6 +28,7 @@ import com.histmersion.domain.library.Citekey
 import com.histmersion.domain.automation.Run
 import com.histmersion.lint.{movesTo, FeaturePlace}
 import com.histmersion.lint.{tolerated, LintRule}
+import com.histmersion.domain.Plural
 
 /** The review ledger of one article (docs/research-review-convergence.md §6): every finding the `review-article` panel
   * ever raised on it, under an id that never changes, with what became of it — open, fixed (verified by the reviewer

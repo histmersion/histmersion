@@ -12,7 +12,7 @@ import com.histmersion.domain.automation.agents.AgentsControllers
 import com.histmersion.domain.automation.autopilot.AutopilotRepo
 import com.histmersion.util.jobs.{Job, RunRow}
 
-import com.histmersion.api.Plural
+import com.histmersion.domain.Plural
 import com.histmersion.config.*
 import com.histmersion.domain.*
 
@@ -51,7 +51,7 @@ final class DrainService(
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def count(n: Int, noun: String): String =
-    Plural.count(Plural.CountN(n.toLong), Plural.CountSingular(noun)).value
+    Plural.Noun(noun).counted(n.toLong).value
 
   /** Draining now? */
   def draining: Boolean = agents.autopilotRow.drain().isDefined

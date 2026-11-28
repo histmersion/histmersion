@@ -39,7 +39,7 @@ import com.histmersion.domain.AgentVerify
 import com.histmersion.domain.research.workflows.Regression
 import com.histmersion.domain.research.workflows.CritiqueRule
 import com.histmersion.domain.ReviewLedger.StubbornLimit
-import com.histmersion.api.Plural
+import com.histmersion.domain.Plural
 import com.histmersion.domain.ReviewLedger.TaskTextLimit
 import com.histmersion.domain.ReviewLedger.TaskText
 
@@ -454,7 +454,7 @@ object Ledger:
           s"${e.id}$at: ${e.finding.problem.value.trim.take(160)}$esc"
         }
         val head =
-          s"review-article [[${l.slug}]]: ${majors.size} open ${Plural.noun(Plural.Count(majors.size.toLong), Plural.Noun.Singular("MAJOR"))} — "
+          s"review-article [[${l.slug}]]: ${majors.size} open ${Plural.Noun("MAJOR").form(majors.size.toLong)} — "
         val tail = s" (agent run ${runId.value.take(8)})"
         val body = lines.mkString("; ")
         val room = math.max(40, maxChars.value - head.length - tail.length)

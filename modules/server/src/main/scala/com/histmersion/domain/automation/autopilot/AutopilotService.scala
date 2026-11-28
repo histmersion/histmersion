@@ -31,7 +31,7 @@ import com.histmersion.domain.automation.managers.ManagerLight
 
 import com.histmersion.domain.automation.agents.*
 
-import com.histmersion.api.Plural
+import com.histmersion.domain.Plural
 import com.histmersion.config.*
 import com.histmersion.domain.*
 import com.histmersion.api.automation.Autopilot.*
@@ -172,7 +172,7 @@ final class AutopilotService(
         )
         List(
           s"turned off by $by",
-          s"paused ${Plural.count(Plural.CountN(ids.size.toLong), Plural.CountSingular("manager"))} it ran (turning it on resumes them)"
+          s"paused ${Plural.Noun("manager").counted(ids.size.toLong)} it ran (turning it on resumes them)"
         )
     log(s"autopilot ${if in.on.on then "on" else "off"} (by $by): ${changes.mkString("; ")}")
     agents.managers.nudge()

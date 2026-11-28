@@ -32,7 +32,7 @@ import com.histmersion.domain.automation.managers.ManagerSupervisor
 import com.histmersion.domain.automation.worklists.QueueItemId
 import com.histmersion.domain.automation.worklists.QueueScope
 
-import com.histmersion.api.Plural
+import com.histmersion.domain.Plural
 import com.histmersion.api.automation.Agents.*
 import com.histmersion.api.automation.Managers.*
 import com.histmersion.domain.*
@@ -365,7 +365,7 @@ final class ReviewManagerKind(site: ResearchSite, ledgers: => ReviewLedgerServic
           None,
           ManagerContext.EventFeed(Feed.Evaluated),
           ManagerContext.EventText(
-            s"selected ${Plural.count(Plural.CountN(added.size.toLong), Plural.CountSingular("item"))}: ${added.mkString(", ")}"
+            s"selected ${Plural.Noun("item").counted(added.size.toLong)}: ${added.mkString(", ")}"
               .take(2000)
           )
         )

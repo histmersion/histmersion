@@ -7,7 +7,7 @@ import com.histmersion.domain.catalogue.events.Placement
 import com.histmersion.api.catalogue.EventTaxonomy
 import com.histmersion.lint.tolerated
 import com.histmersion.lint.LintRule
-import com.histmersion.api.Plural
+import com.histmersion.domain.Plural
 import com.histmersion.api.catalogue.EventLinkCandidate
 import com.histmersion.api.catalogue.EventPassage
 import com.histmersion.domain.catalogue.Event
@@ -92,7 +92,7 @@ object NearFinding:
         val reasons =
           Option
             .when(ps.nonEmpty)(
-              s"names it ${Plural.count(Plural.CountN(ps.size), Plural.CountSingular("time"))}: " +
+              s"names it ${Plural.Noun("time").counted(ps.size)}: " +
                 ps.map(p => s"\"${p.quote}\"").distinct.take(3).mkString(", ")
             )
             .toList ++
@@ -100,7 +100,7 @@ object NearFinding:
               .when(fs.nonEmpty) {
                 val nearest = fs.map(_.km.value).min
                 val overlap = fs.count(_.yearGap.value == 0)
-                s"${Plural.count(Plural.CountN(fs.size), Plural.CountSingular("finding"))} within ${math.round(fs.map(_.km.value).max)} km (nearest ${math.round(nearest)} km)" +
+                s"${Plural.Noun("finding").counted(fs.size)} within ${math.round(fs.map(_.km.value).max)} km (nearest ${math.round(nearest)} km)" +
                   (if overlap > 0 then s", $overlap overlapping in time"
                    else s", nearest in time ${fs.map(_.yearGap.value).min} years apart")
               }

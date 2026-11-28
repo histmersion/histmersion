@@ -22,7 +22,7 @@ import com.histmersion.util.data.exchange.PlanRuns
 import com.histmersion.util.data.exchange.SourceFate
 import com.histmersion.util.data.exchange.SourcePair
 import hearth.kindlings.optics.syntax.*
-import com.histmersion.api.Plural
+import com.histmersion.domain.Plural
 import com.histmersion.api.exchange.{
   IssueCondition,
   IssueDetail,
@@ -801,7 +801,7 @@ object MergePlanner:
                 case ArticleOutcome.Conflict(n, sha) =>
                   conflictIssue(
                     MergeIssue.Title(
-                      s"changed on both sides since a common version: ${Plural.count(Plural.Count(n.value.toLong), Plural.Noun.Singular("conflicting region"))}"
+                      s"changed on both sides since a common version: ${Plural.Noun("conflicting region").counted(n.value.toLong)}"
                     ),
                     article,
                     Set(km.KeepLeft, km.KeepRight),
@@ -1062,7 +1062,7 @@ object MergePlanner:
                   Draft(
                     blocking(
                       MergeIssue.Title(
-                        s"one slug, two versions of the article: ${Plural.count(Plural.Count(n.value.toLong), Plural.Noun.Singular("conflicting region"))} " +
+                        s"one slug, two versions of the article: ${Plural.Noun("conflicting region").counted(n.value.toLong)} " +
                           "against their common version"
                       ),
                       baseOf(o, sha)
@@ -1170,7 +1170,7 @@ object MergePlanner:
           .exists(d => MergeDecision.parse(MergeDecision.Wire(r.decision.value)).toOption.contains(d))
     )
     if carriedOut.nonEmpty then
-      info += s"${Plural.count(Plural.Count(carriedOut.size.toLong), Plural.Noun.Singular("resolution"))} carried out by an earlier `merge apply` (the issues are gone)"
+      info += s"${Plural.Noun("resolution").counted(carriedOut.size.toLong)} carried out by an earlier `merge apply` (the issues are gone)"
     val chosen: Map[MergeIssue.Id, MergeDecision] = resolutions.resolve
       .filterNot(carriedOut.contains)
       .flatMap { r =>
@@ -1846,7 +1846,7 @@ object MergePlanner:
         .filter(r => r.decision == Decision.Held && r.kind != Bundle.Kind.Source)
         .groupMapReduce(_.kind)(_ => 1)(_ + _)
     if held.nonEmpty then
-      info += s"${held.toList.sortBy(_._1.ordinal).map((k, n) => Plural.count(Plural.Count(n.toLong), Plural.Noun.Singular(k.wire.value))).mkString(", ")} belong to " +
+      info += s"${held.toList.sortBy(_._1.ordinal).map((k, n) => Plural.Noun(k.wire.value).counted(n.toLong)).mkString(", ")} belong to " +
         "sources still to be decided: they are matched inside the pair once it is merged"
     merges.foreach { case (f, (o, how)) =>
       val label = finalRevs.get(o).orElse(localRevs.get(o)).fold(o.toString)(_.label)

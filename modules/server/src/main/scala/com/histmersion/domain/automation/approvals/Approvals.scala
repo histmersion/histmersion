@@ -14,7 +14,7 @@ import io.scalaland.chimney.dsl.*
 
 import com.histmersion.domain.automation.agents.*
 
-import com.histmersion.api.{Paging, Plural, Write}
+import com.histmersion.api.{Paging, Write}
 import com.histmersion.config.*
 import com.histmersion.domain.*
 import com.histmersion.api.automation.Agents.*
@@ -30,6 +30,7 @@ import com.histmersion.domain.automation.Approval
 import com.histmersion.util.database.WritePermit
 import com.histmersion.domain.Creator
 import com.histmersion.lint.{tolerated, LintRule}
+import com.histmersion.domain.Plural
 
 /** The approval gate (docs/research-embedded-agents.md §5.2): what an agent run PROPOSES — a status, a disagreement
   * edge, a filter, a plan — becomes an `approvals` row a person decides from the web UI or the CLI (the library routes
@@ -203,10 +204,7 @@ final class Approvals(
             ApprovalState.Approved,
             DomainApproval.Outcome(
               s"approved — the seeding manager ${Managers.seedId(Goal.Ref(a.subject.fold("?")(_.value)))} compiles " +
-                Plural.count(
-                  Plural.CountN(a.articles.fold(0)(_.articles.size).toLong),
-                  Plural.CountSingular("article")
-                )
+                Plural.Noun("article").counted(a.articles.fold(0)(_.articles.size).toLong)
             )
           )
       out <- store

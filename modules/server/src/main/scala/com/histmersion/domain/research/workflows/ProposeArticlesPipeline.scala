@@ -18,7 +18,7 @@ import com.histmersion.domain.automation.agents.StepAgent
 import com.histmersion.domain.automation.approvals.AutoApprovals
 import com.histmersion.domain.automation.workflows.PipelineDef
 
-import com.histmersion.api.Plural
+import com.histmersion.domain.Plural
 import com.histmersion.config.*
 import com.histmersion.domain.*
 import com.histmersion.api.automation.Agents
@@ -267,7 +267,7 @@ final class ProposeArticlesPipeline(
     if plan.isEmpty then Right(Recorded(None, Recorded.Line("nothing survived the checks; no approval was opened")))
     else
       ctx.write(
-        s"${ApprovalKind.ArticlePlan.wire} approval for goal $goal: ${Plural.count(Plural.CountN(plan.articles.size.toLong), Plural.CountSingular("article"))}",
+        s"${ApprovalKind.ArticlePlan.wire} approval for goal $goal: ${Plural.Noun("article").counted(plan.articles.size.toLong)}",
         plan.asJson
       )(
         Right(

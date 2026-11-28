@@ -30,7 +30,7 @@ import com.histmersion.api.json.NewtypeCodecs.given
 import com.histmersion.util.json.StoredIdCodecs.given
 import hearth.kindlings.optics.syntax.*
 
-import com.histmersion.api.{Plural, WireEnum}
+import com.histmersion.api.WireEnum
 import com.histmersion.api.research.{
   CitedSource,
   Coverage,
@@ -57,6 +57,7 @@ import com.histmersion.domain.automation.agents.ToolUse
 import com.histmersion.domain.automation.Run
 import com.histmersion.lint.{movesTo, FeaturePlace}
 import com.histmersion.lint.{tolerated, LintRule}
+import com.histmersion.domain.Plural
 
 /** The `review-article` pipeline's typed answers and its pure logic (docs/research-embedded-agents.md §4.3): the
   * mechanical checks, the validation of each reviewer's answer, the merge of the panel (worst verdict wins,
@@ -400,7 +401,7 @@ object ReviewArticle:
           (
             domain.research.workflows.Severity.Minor,
             domain.research.workflows.Finding.Defect(
-              s"a reason is stored for ${Plural.count(Plural.CountN(d.citekeys.size.toLong), Plural.CountSingular("source"))} the article cites: ${keys(d.citekeys)}"
+              s"a reason is stored for ${Plural.Noun("source").counted(d.citekeys.size.toLong)} the article cites: ${keys(d.citekeys)}"
             ),
             "remove the reason (an empty one in `reasons`)"
           )
@@ -408,7 +409,7 @@ object ReviewArticle:
           (
             domain.research.workflows.Severity.Minor,
             domain.research.workflows.Finding.Defect(
-              s"a reason is stored for ${Plural.count(Plural.CountN(d.citekeys.size.toLong), Plural.CountSingular("source"))} the filter no longer returns: ${keys(d.citekeys)}"
+              s"a reason is stored for ${Plural.Noun("source").counted(d.citekeys.size.toLong)} the filter no longer returns: ${keys(d.citekeys)}"
             ),
             "remove the reason (an empty one in `reasons`)"
           )

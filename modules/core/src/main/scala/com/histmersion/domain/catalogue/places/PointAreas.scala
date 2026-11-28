@@ -7,7 +7,7 @@ import com.histmersion.api.checks.lint.LintItem
 
 import com.histmersion.domain.*
 
-import com.histmersion.api.Plural
+import com.histmersion.domain.Plural
 import com.histmersion.api.checks.Lint
 
 import io.github.iltotore.iron.constraint.any.Pure
@@ -90,12 +90,11 @@ object PointAreas:
       val held =
         if findings.value == 0 then ""
         else if alone.value == 0 then
-          s": ${Plural.count(Plural.CountN(findings.value.toLong), Plural.CountSingular("finding"))}, ${
+          s": ${Plural.Noun("finding").counted(findings.value.toLong)}, ${
               if findings.value == 1 then "also" else "each also"
             } at another place"
         else if findings.value == 1 then ": 1 finding, at no other place"
-        else
-          s": ${Plural.count(Plural.CountN(findings.value.toLong), Plural.CountSingular("finding"))}, $alone of them at no other place"
+        else s": ${Plural.Noun("finding").counted(findings.value.toLong)}, $alone of them at no other place"
       val kept = if pinned.value > 0 then
         s" — kept: named by $pinned attestation(s)/asset link(s)/place override(s); move or reset those first"
       else ""
@@ -141,7 +140,7 @@ object PointAreas:
         .map(g =>
           LintItem(
             Citekey(s"${g.source} · ${g.kind} · ${g.dating.wire}"),
-            LintItem.Detail(Plural.count(Plural.CountN(g.places.value.toLong), Plural.CountSingular("place")).value)
+            LintItem.Detail(Plural.Noun("place").counted(g.places.value.toLong).value)
           )
         )
       val must = holders.sortBy(h => (-h.findings.value, h.id.value))
@@ -172,7 +171,7 @@ object PointAreas:
     FixedLine(
       s"${Lint.PlaceImportedPointArea}: $removed point-only imported area(s) removed" +
         (if findings.value > 0 then
-           s", ${Plural.count(Plural.CountN(findings.value.toLong), Plural.CountSingular("finding"))} of ${Plural.count(Plural.CountN(sources.value.toLong), Plural.CountSingular("source"))} matched to places again"
+           s", ${Plural.Noun("finding").counted(findings.value.toLong)} of ${Plural.Noun("source").counted(sources.value.toLong)} matched to places again"
          else "") +
         (if remaining.value > 0 then s", $remaining still to remove" else "")
     )

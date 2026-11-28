@@ -23,7 +23,7 @@ import com.histmersion.domain.automation.managers.ManagerDefaultsViews
 import com.histmersion.domain.automation.managers.ManagerKindDefinition
 import com.histmersion.domain.automation.managers.ManagerLight
 
-import com.histmersion.api.Plural
+import com.histmersion.domain.Plural
 import com.histmersion.api.library.{Acquire, CandidateSweep}
 import com.histmersion.api.automation.Autopilot
 import com.histmersion.api.automation.Agents.*
@@ -262,7 +262,7 @@ final class WatchManagerKind(
                   item,
                   ItemStatus.Done,
                   ManagerContext.SettleNowWhy(
-                    s"no new candidates from the goal's watches (${Plural.count(Plural.CountN(s.watches.size.toLong), Plural.CountSingular("watch"), Plural.CountPlural("watches"))} " +
+                    s"no new candidates from the goal's watches (${Plural.Noun("watch").counted(s.watches.size.toLong, Plural.Noun("watches"))} " +
                       s"read, ${s.found} found, all known) — no agent run"
                   )
                 )
@@ -293,10 +293,10 @@ final class WatchManagerKind(
                 val allowed = if autoOn then IngestBacklog.sweepAllowance(own, shared, mine, all).value else 0
                 val auto = if !sweep then ""
                 else if autoOn then
-                  s"; auto-ingest of legal open access: ${Plural.count(Plural.CountN(allowed.toLong), Plural.CountSingular("work"))} left today" +
+                  s"; auto-ingest of legal open access: ${Plural.Noun("work").counted(allowed.toLong)} left today" +
                     shared.fold("")(n => s" (all watchers: $n left)") +
                     (if all.value > 0 then
-                       s"; ${Plural.count(Plural.CountN(all.value.toLong), Plural.CountSingular("work"))} wait in the ingest backlog first" +
+                       s"; ${Plural.Noun("work").counted(all.value.toLong)} wait in the ingest backlog first" +
                          (if mine.value > 0 then s" (${mine.value} of them its own)" else "")
                      else "") +
                     "; the open-access picks past it wait in the backlog"

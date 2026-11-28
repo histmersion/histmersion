@@ -9,7 +9,7 @@ import com.histmersion.domain.automation.autopilot.ManagerRow
 import com.histmersion.domain.automation.autopilot.Pacing
 import com.histmersion.domain.automation.autopilot.Stride
 
-import com.histmersion.api.Plural
+import com.histmersion.domain.Plural
 
 import com.histmersion.api.automation.Managers.*
 
@@ -74,9 +74,6 @@ object AutopilotPolicy:
   type Unfinished = Unfinished.T
   object Unfinished extends Newtype[Int, Pure]
 
-  private[domain] def counted(n: Int, singular: String, plural: String = ""): Plural.Phrase =
-    Plural.count(Plural.CountN(n.toLong), Plural.CountSingular(singular), Plural.CountPlural(plural))
-
   // ── auto approvals ─────────────────────────────────────────────────────────────────────────────
 
   /** What the checks say about one open approval: approve it (why, for the note), reject it (why), or leave it for a
@@ -125,7 +122,7 @@ object AutopilotPolicy:
     else if bad.nonEmpty then Ruling.Reject(Rationale(s"checks failed — ${bad.mkString("; ")}"))
     else if n > cap.value then
       Ruling.Leave(
-        Rationale(s"${counted(n, "article")} exceed the daily cap of $cap for one research area")
+        Rationale(s"${Plural.Noun("article").counted(n)} exceed the daily cap of $cap for one research area")
       )
     else if approvedToday.value + n > cap.value then
       Ruling.Leave(
@@ -136,7 +133,7 @@ object AutopilotPolicy:
     else
       Ruling.Approve(
         Rationale(
-          s"${counted(n, "article")}, every slug free and every filter at least $minSources sources " +
+          s"${Plural.Noun("article").counted(n)}, every slug free and every filter at least $minSources sources " +
             s"(${articles.map(a => s"${a.slug} ${a.hits}").mkString(", ")}); ${approvedToday.value + n} of $cap today"
         )
       )
@@ -160,7 +157,7 @@ object AutopilotPolicy:
     else if proposed.value > 0 && openSubGoals.value + proposed.value > math.max(0, limit.value) then
       Some(
         Description(
-          s"focus: goal $goal has ${counted(openSubGoals.value, "unfinished sub-goal")} and the plan adds $proposed; at most " +
+          s"focus: goal $goal has ${Plural.Noun("unfinished sub-goal").counted(openSubGoals.value)} and the plan adds $proposed; at most " +
             s"$limit are opened by code (the autopilot's limit on open sub-goals)"
         )
       )
@@ -181,7 +178,7 @@ object AutopilotPolicy:
   ): Option[Description] =
     Option.when(proposed.value > 0 && openSubGoals.value + proposed.value > math.max(0, limit.value))(
       Description(
-        s"goal $goal has ${counted(openSubGoals.value, "unfinished sub-goal")} and the plan adds $proposed; at most " +
+        s"goal $goal has ${Plural.Noun("unfinished sub-goal").counted(openSubGoals.value)} and the plan adds $proposed; at most " +
           s"$limit are opened by code (the autopilot's limit on open sub-goals)"
       )
     )
@@ -202,7 +199,7 @@ object AutopilotPolicy:
   def goalPlansWait(unfinished: Unfinished, limit: Limit): Option[Description] =
     Option.when(limit.value > 0 && unfinished.value > limit.value)(
       Description(
-        s"goal plans wait until the unfinished goals drop to $limit: ${counted(unfinished.value, "goal")} with an approved " +
+        s"goal plans wait until the unfinished goals drop to $limit: ${Plural.Noun("goal").counted(unfinished.value)} with an approved " +
           s"plan ${
               if unfinished.value == 1 then "is" else "are"
             } not reviewed yet (the autopilot's limit on unfinished goals)"
@@ -355,7 +352,7 @@ object AutopilotPolicy:
     else
       Some(
         Description(
-          s"its filter returns ${counted(newSources.value, "source")} it neither cites nor gives a reason for"
+          s"its filter returns ${Plural.Noun("source").counted(newSources.value)} it neither cites nor gives a reason for"
         )
       )
 

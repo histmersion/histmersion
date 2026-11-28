@@ -30,7 +30,7 @@ import com.histmersion.domain.automation.agents.*
 import com.histmersion.domain.automation.approvals.AutoApprovals
 import com.histmersion.domain.automation.scheduler.SchedulerService
 
-import com.histmersion.api.{Plural, Write}
+import com.histmersion.api.Write
 import com.histmersion.config.*
 import com.histmersion.domain.*
 import com.histmersion.api.automation.Agents.ApprovalKind
@@ -48,6 +48,7 @@ import com.histmersion.domain.automation.worklists.WorkListControllers
 import com.histmersion.api.automation.Queue
 import com.histmersion.util.database.WritePermit
 import com.histmersion.lint.{tolerated, LintRule}
+import com.histmersion.domain.Plural
 
 /** The autopilot's FOCUS (docs/research-process-managers.md "As built: the focus"): while the autopilot is on and the
   * cap (`agents.autopilot.max-active-goals`, or a person's `focus max`) is above 0, at most that many research goals
@@ -117,7 +118,7 @@ final class GoalFocusService(
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def count(n: Int, noun: String): String =
-    Plural.count(Plural.CountN(n.toLong), Plural.CountSingular(noun)).value
+    Plural.Noun(noun).counted(n.toLong).value
 
   // ── the facts ──────────────────────────────────────────────────────────────────────────────────
 

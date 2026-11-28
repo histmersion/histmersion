@@ -12,7 +12,7 @@ import com.histmersion.util.problem.Text.{sentence, sentences}
 
 import com.histmersion.domain.automation.agents.AgentsControllers
 
-import com.histmersion.api.Plural
+import com.histmersion.domain.Plural
 import com.histmersion.config.*
 import com.histmersion.domain.*
 import com.histmersion.api.automation.Managers.*
@@ -161,7 +161,7 @@ final class SeedService(
             )
           )
         val line = s"$goal: ${sw.found} found, ${sw.added} new candidate(s), " +
-          s"${Plural.count(Plural.CountN(queued.toLong), Plural.CountSingular("legal open-access work"))} queued for ingest (the plan is not needed for this)"
+          s"${Plural.Noun("legal open-access work").counted(queued.toLong)} queued for ingest (the plan is not needed for this)"
         agents.managerStore.event(
           watcherOf(goal),
           None,

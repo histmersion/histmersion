@@ -13,7 +13,7 @@ import com.histmersion.domain.automation.goals.Holds
 
 import hearth.kindlings.optics.syntax.*
 
-import com.histmersion.api.Plural
+import com.histmersion.domain.Plural
 
 import com.histmersion.api.automation.Managers.*
 import com.histmersion.domain.automation.ItemStatus

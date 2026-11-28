@@ -7,7 +7,7 @@ import com.histmersion.util.problem.{Legacy, Problem}
 
 import com.histmersion.api.exchange.Bundle
 
-import com.histmersion.api.Plural
+import com.histmersion.domain.Plural
 import com.histmersion.api.automation.Queue
 import com.histmersion.domain.{CreatedAt, Creator, MergePlanner}
 import com.histmersion.util.data.exchange.MergeFollowUps
@@ -52,8 +52,8 @@ object WorkListMergeFollowUps extends MergeFollowUps:
       QueueAdd(
         QueueItem.Text(
           s"Merged the bundle of ${from.value} (${m.bundleId.toString.take(8)}…) as merge $short: " +
-            s"${Plural.count(Plural.CountN(t.sourcesMerged.value.toLong), Plural.CountSingular("source"))} merged, ${counts.find(_.kind == Bundle.Kind.Source).fold(0)(_.inserted.value)} new, " +
-            s"${Plural.count(Plural.CountN(reviews.size.toLong), Plural.CountSingular("article"))} to review; backup ${dump.value}"
+            s"${Plural.Noun("source").counted(t.sourcesMerged.value.toLong)} merged, ${counts.find(_.kind == Bundle.Kind.Source).fold(0)(_.inserted.value)} new, " +
+            s"${Plural.Noun("article").counted(reviews.size.toLong)} to review; backup ${dump.value}"
         ),
         topic = Some(QueueItem.Topic("merge"))
       ),

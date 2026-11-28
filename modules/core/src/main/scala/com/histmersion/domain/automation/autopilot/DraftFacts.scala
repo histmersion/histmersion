@@ -8,7 +8,7 @@ import com.histmersion.domain.AutopilotPolicy.ApprovedToday
 import com.histmersion.domain.AutopilotPolicy.Cap
 import com.histmersion.domain.AutopilotPolicy.MinSources
 import com.histmersion.domain.AutopilotPolicy.Rationale
-import com.histmersion.domain.AutopilotPolicy.counted
+import com.histmersion.domain.Plural
 
 final case class DraftFacts(
     slug: DraftFacts.Slug,
@@ -49,7 +49,7 @@ object DraftFacts:
       else if d.problems.nonEmpty then
         Ruling.Reject(
           Rationale(
-            s"the self-check left ${counted(d.problems.size, "problem")}: ${d.problems.take(3).mkString("; ").take(600)}"
+            s"the self-check left ${Plural.Noun("problem").counted(d.problems.size)}: ${d.problems.take(3).mkString("; ").take(600)}"
           )
         )
       else if d.cited.value == 0 then Ruling.Reject(Rationale("the text cites no source"))
@@ -59,7 +59,7 @@ object DraftFacts:
       else
         Ruling.Approve(
           Rationale(
-            s"filter ${d.hits.getOrElse(0)} sources (at least $minSources), ${counted(d.cited.value, "source")} cited, " +
+            s"filter ${d.hits.getOrElse(0)} sources (at least $minSources), ${Plural.Noun("source").counted(d.cited.value)} cited, " +
               s"no self-check problem; ${approvedToday.value + 1} of $cap today"
           )
         )

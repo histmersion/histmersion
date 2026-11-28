@@ -54,7 +54,7 @@ import com.augustnagro.magnum.connect
 import com.histmersion.domain.automation.agents.*
 import com.histmersion.domain.automation.workflows.AutomationHost
 
-import com.histmersion.api.{Plural, Write}
+import com.histmersion.api.Write
 import com.histmersion.config.*
 import com.histmersion.domain.*
 import com.histmersion.api.automation.Agents.*
@@ -87,6 +87,7 @@ import com.histmersion.api.automation.Managers
 import com.histmersion.util.database.Unused
 import com.histmersion.domain.Creator
 import com.histmersion.lint.{tolerated, LintRule}
+import com.histmersion.domain.Plural
 
 /** The ONE implementation of the process-manager operations (docs/research-process-managers.md §5): REST
   * ([[AgentsRoutes]]), the MCP tool `manager` ([[AgentsTools]]) and the CLI (over REST) call these. Reading and
@@ -637,8 +638,7 @@ final class ManagersControllers(
             None,
             None,
             Feed.Paused,
-            "paused by a person" + (if withRuns then
-                                      s", with ${Plural.count(Plural.CountN(paused.toLong), Plural.CountSingular("run"))} in flight"
+            "paused by a person" + (if withRuns then s", with ${Plural.Noun("run").counted(paused.toLong)} in flight"
                                     else "; its runs in flight go on")
           )
           manager(lightId(m))
@@ -658,7 +658,7 @@ final class ManagersControllers(
             None,
             Feed.Paused,
             "resumed by a person" + (if resumed > 0 then
-                                       s", with ${Plural.count(Plural.CountN(resumed.toLong), Plural.CountSingular("run"))} it had paused"
+                                       s", with ${Plural.Noun("run").counted(resumed.toLong)} it had paused"
                                      else "")
           )
           supervisor.nudge()
@@ -675,7 +675,7 @@ final class ManagersControllers(
             None,
             None,
             Feed.Stopped,
-            s"stopped by a person: ${Plural.count(Plural.CountN(cancelled.toLong), Plural.CountSingular("run"))} cancelled, ${Plural.count(Plural.CountN(items.value.toLong), Plural.CountSingular("item"))} cancelled"
+            s"stopped by a person: ${Plural.Noun("run").counted(cancelled.toLong)} cancelled, ${Plural.Noun("item").counted(items.value.toLong)} cancelled"
           )
           manager(lightId(m))
         case other =>
@@ -1398,7 +1398,7 @@ final class ManagersControllers(
           )
         )
       case _ => 0
-    s" — ${e.action}: ${Plural.count(Plural.CountN(n.toLong), Plural.CountSingular("item"))}"
+    s" — ${e.action}: ${Plural.Noun("item").counted(n.toLong)}"
 
   def deleteHint(id: ManagerLight.Id, hint: ManagerHint.Id): Either[Api.Error, Removed] =
     held(WriteGate.OperationName("delete_hint"))(deleteHintHeld(id, hint))

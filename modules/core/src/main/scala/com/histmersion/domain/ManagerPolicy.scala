@@ -12,7 +12,7 @@ import com.histmersion.api.automation.managers.ManagerHint
 
 import com.histmersion.util.problem.Problem
 import com.histmersion.util.problem.Text.sentence
-import com.histmersion.api.Plural
+import com.histmersion.domain.Plural
 import com.histmersion.api.automation.Manager as ApiManager
 
 import com.histmersion.api.automation.Managers.*
@@ -104,8 +104,8 @@ object ManagerPolicy:
 
   /** The count of `n` `singular` (`3 runs`). */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  private[domain] def counted(n: Int, singular: String): Plural.Phrase =
-    Plural.count(Plural.Count(n.toLong), Plural.CountSingular(singular))
+  private[domain] def counted(n: Int, singular: String): Plural.Noun =
+    Plural.Noun(singular).counted(n.toLong)
 
   /** An active manager's cron at `now`, given when it was due (`nextTick`). A firing missed while the manager was
     * paused (or the server down) fires ONCE when it is next looked at, never once per missed time.

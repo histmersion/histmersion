@@ -10,7 +10,7 @@ import com.histmersion.api.json.NewtypeCodecs.given
 import com.histmersion.domain.automation.agents.*
 import com.histmersion.domain.automation.workflows.PipelineDef
 
-import com.histmersion.api.Plural
+import com.histmersion.domain.Plural
 import com.histmersion.config.*
 import com.histmersion.domain.*
 import com.histmersion.api.automation.Agents
@@ -199,7 +199,7 @@ final class InferFilterPipeline(site: ResearchSite, cfg: => AgentsConfig, resear
         val jobId = Some(Job.Id.assume(ctx.run.id.value))
         val subject = ApprovalQuery.Subject(slug.value)
         val what =
-          s"${p.filter.line} → ${Plural.count(Plural.CountN(p.total.value.toLong), Plural.CountSingular("source"))}, ${p.citedIn} of ${p.cited} cited"
+          s"${p.filter.line} → ${Plural.Noun("source").counted(p.total.value.toLong)}, ${p.citedIn} of ${p.cited} cited"
         cfg.approvals.filterMode match
           case Approval.Mode.Auto =>
             ctx.write(s"record the coverage filter of [[$slug]]", p.asJson)(

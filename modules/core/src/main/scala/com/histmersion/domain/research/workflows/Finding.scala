@@ -11,7 +11,7 @@ import com.histmersion.domain.research.workflows.Reviewer
 import com.histmersion.util.problem.Problem
 import com.histmersion.util.problem.Problem.Content
 import com.histmersion.util.problem.Problem.Raw
-import com.histmersion.api.Plural
+import com.histmersion.domain.Plural
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.api.library.Citekey
 import com.histmersion.util
@@ -107,7 +107,7 @@ object Finding:
       case Cause.UnplacedSources(n, listed) =>
         val more = n.toInt - listed.size
         Defect(
-          s"${Plural.count(Plural.CountN(n.toInt.toLong), Plural.CountSingular("source"))} the filter returns ${
+          s"${Plural.Noun("source").counted(n.toInt.toLong)} the filter returns ${
               if n.toInt == 1 then "is" else "are"
             } neither cited nor given a reason: ${listed.map(ck => s"[[$ck]]").mkString(", ")}${
               if more > 0 then s" (+$more more)" else ""

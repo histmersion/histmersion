@@ -705,6 +705,18 @@ definition, an enclosing def of that name, a parameter, a case or for binding. R
   tools/refactor/strip-self-qualifier-fixture/input tools/refactor/strip-self-qualifier-fixture/expected
 ```
 
+`RetargetPlural` (Layer, domain side) moves the domain's files from the api's `Plural` to the domain's own
+(`domain.Plural`, operations on its `Count`): `Plural.count(Plural.CountN(n), Plural.CountSingular(s))` becomes
+`Plural.Count(n).counted(Plural.Singular(s))`, `Plural.noun(…)` becomes `….noun(…)`, `CountPlural` becomes `Irregular`,
+and the import names the domain's. Only files under `com/histmersion/domain/`. Syntactic; run it with
+`bash tools/refactor/scalafix.sh --config tools/refactor/retarget-plural.conf --sourceroot . --files modules`; the
+fixture:
+
+```text
+.claude/skills/scalafix/scripts/run-rule.sh tools/refactor/RetargetPlural.scala \
+  tools/refactor/retarget-plural-fixture/input tools/refactor/retarget-plural-fixture/expected
+```
+
 `DropRootImports` (Layer, client side) drops `import com.histmersion.X` of a root-package type (`Newtype`, `Display`)
 from a file whose outermost clause is `package com.histmersion`: the chained clause already brings it into scope, and
 the spelled root package counts as the client naming a package outside the api. Syntactic; run it with

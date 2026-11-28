@@ -7,7 +7,7 @@ import com.histmersion.domain.automation.managers.Next
 import com.histmersion.util.problem.{Problem, Problems}
 import com.histmersion.util.problem.Text.{sentence, sentences}
 import scala.annotation.tailrec
-import com.histmersion.api.Plural
+import com.histmersion.domain.Plural
 
 import java.time.Instant
 import io.github.iltotore.iron.constraint.any.Pure
@@ -22,7 +22,6 @@ import com.histmersion.lint.{tolerated, LintRule}
   * before any new find. Only a work with no legal copy goes to the acquisition list, which is the person's buy/borrow
   * list. The pure rules; the supervisor reads the facts and writes the result.
   */
-@tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 @movesTo(FeaturePlace.LibraryAcquisition)
 object IngestBacklog:
   type DaysToDrain = DaysToDrain.T
@@ -179,7 +178,7 @@ object IngestBacklog:
       this match
         case Failed(problem)        => words(problem)
         case GaveUp(problem, tries) =>
-          s"${words(problem)} (${Plural.count(tries, Plural.CountSingular("try"), Plural.CountPlural("tries"))})"
+          s"${words(problem)} (${Plural.Noun("try").counted(tries.value, Plural.Noun("tries"))})"
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -195,7 +194,7 @@ object IngestBacklog:
     if isNoLegalCopy(message) then Failure.ToAcquire(failed)
     else
       val n = math.max(0, failures.value) + 1
-      if n >= math.max(1, maxFailures.value) then Failure.ToAcquire(Rationale.GaveUp(message, Plural.CountN(n.toLong)))
+      if n >= math.max(1, maxFailures.value) then Failure.ToAcquire(Rationale.GaveUp(message, Plural.Count(n.toLong)))
       else
         Failure.Retry(
           now.plus(ReviewSettings.backoff(backoffMinutes, maxBackoffMinutes, Next.Retry.Failures(n))),

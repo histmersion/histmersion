@@ -10,7 +10,7 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.domain.AutopilotPolicy
 import com.histmersion.Newtype
 import com.histmersion.domain.automation.autopilot.NextFacts
-import com.histmersion.api.Plural
+import com.histmersion.domain.Plural
 import com.histmersion.domain.GoalFocus.finished
 import com.histmersion.domain.automation.goals.Stage
 import com.histmersion.domain.automation.goals.Thresholds
@@ -58,7 +58,7 @@ object Facts:
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def counted(n: Int, singular: String): String =
-    Plural.count(Plural.CountN(n.toLong), Plural.CountSingular(singular)).value
+    Plural.Noun(singular).counted(n.toLong).value
 
   private def unfinishedKids(f: Facts, kids: Map[Goal.Slug, List[Facts]]): List[Facts] =
     kids.getOrElse(f.slug, Nil).filterNot(k => finished(k.status))

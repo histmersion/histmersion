@@ -10,7 +10,7 @@ import com.histmersion.lint.tolerated
 import com.histmersion.lint.LintRule
 import com.histmersion.domain.AutopilotPolicy.Description
 import com.histmersion.domain.AutopilotPolicy.CooldownHours
-import com.histmersion.domain.AutopilotPolicy.counted
+import com.histmersion.domain.Plural
 
 final case class NextFacts(
     goal: NextFacts.Goal,
@@ -58,7 +58,7 @@ object NextFacts:
           ) && !open && cooled
       )(
         Description(
-          s"its ${counted(f.articles.value, "article")} are compiled and passed review: its next article is proposed " +
+          s"its ${Plural.Noun("article").counted(f.articles.value)} are compiled and passed review: its next article is proposed " +
             "(the plan goes through the article-plan approvals)"
         )
       )

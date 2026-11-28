@@ -9,7 +9,7 @@ import com.histmersion.domain.automation.goals.GoalService
 import com.histmersion.domain.automation.worklists.{QueueScope, QueueService}
 import com.histmersion.domain.library.sources.SourceService
 
-import com.histmersion.api.{Plural, Write}
+import com.histmersion.api.Write
 import com.histmersion.config.*
 import com.histmersion.domain.*
 import com.histmersion.api.automation.Goal.Plans.LinkKind
@@ -29,6 +29,7 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.util.database.WritePermit
 import com.histmersion.domain.Creator
 import com.histmersion.lint.{tolerated, LintRule}
+import com.histmersion.domain.Plural
 
 /** The deterministic new-source search of one goal (#3761, docs/research-goal-advancement.md): its WATCHES — every
   * saved query (its linked `query` links, else its title) on every index of `acquire.candidates.indexes`, and for up to
@@ -234,7 +235,7 @@ final class CandidateSearch(
           .fold(CandidateSweep.Unseen(0))(n => CandidateSweep.Unseen(n.count.value))
         val notes = leftOut.toList.map { case (index, (why, n)) =>
           CandidateSweep.Notes(
-            s"$index not asked this sweep: ${why.sentence} — ${Plural.count(Plural.CountN(n), Plural.CountSingular("watch"), Plural.CountPlural("watches"))} left unread, which keep their " +
+            s"$index not asked this sweep: ${why.sentence} — ${Plural.Noun("watch").counted(n, Plural.Noun("watches"))} left unread, which keep their " +
               "watermarks and are read next sweep"
           )
         }

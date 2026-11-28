@@ -3,7 +3,7 @@ package domain
 
 import com.histmersion.domain.automation.Run
 import io.github.iltotore.iron.constraint.any.Pure
-import com.histmersion.api.Plural
+import com.histmersion.domain.Plural
 import com.histmersion.lint.tolerated
 import com.histmersion.lint.LintRule
 import com.histmersion.util.problem.Problems
@@ -53,7 +53,7 @@ object PriorRun:
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def said: String = this match
       case HasFindings(findings) =>
-        s"it already has ${Plural.count(Plural.CountN(findings.value.toLong), Plural.CountSingular("finding"))}"
+        s"it already has ${Plural.Noun("finding").counted(findings.value.toLong)}"
       case HasNotes            => "it already has notes"
       case RunLive(run, state) => s"enrich-source run $run is ${state.wire}"
       case NoSource            => "no such source"

@@ -8,7 +8,7 @@ import com.histmersion.domain.AutopilotPolicy.DepthLimit
 import com.histmersion.domain.AutopilotPolicy.ApprovedToday
 import com.histmersion.domain.AutopilotPolicy.Cap
 import com.histmersion.domain.AutopilotPolicy.Rationale
-import com.histmersion.domain.AutopilotPolicy.counted
+import com.histmersion.domain.Plural
 
 final case class GoalPlanFacts(
     goal: GoalPlanFacts.Goal,
@@ -38,7 +38,7 @@ object GoalPlanFacts:
       else if p.subGoals.value > 0 && p.depth.value >= maxDepth.value then
         Ruling.Reject(
           Rationale(
-            s"it proposes ${counted(p.subGoals.value, "sub-goal")} for a goal ${depthText(p.depth)}; " +
+            s"it proposes ${Plural.Noun("sub-goal").counted(p.subGoals.value)} for a goal ${depthText(p.depth)}; " +
               s"sub-goals stop at depth $maxDepth (the deepest sub-goal the checks approve)"
           )
         )
@@ -47,7 +47,7 @@ object GoalPlanFacts:
       else
         Ruling.Approve(
           Rationale(
-            s"${counted(p.subGoals.value, "sub-goal")}, ${counted(p.queries.value, "query", "queries")}, ${counted(p.works.value, "work")}" +
+            s"${Plural.Noun("sub-goal").counted(p.subGoals.value)}, ${Plural.Noun("query").counted(p.queries.value, Plural.Noun("queries"))}, ${Plural.Noun("work").counted(p.works.value)}" +
               s" (depth ${p.depth} of $maxDepth); ${approvedToday.value + 1} of $cap today"
           )
         )

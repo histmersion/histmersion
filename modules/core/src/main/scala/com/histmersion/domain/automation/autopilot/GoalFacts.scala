@@ -6,7 +6,7 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.tolerated
 import com.histmersion.lint.LintRule
 import com.histmersion.domain.AutopilotPolicy.Rationale
-import com.histmersion.domain.AutopilotPolicy.counted
+import com.histmersion.domain.Plural
 
 final case class GoalFacts(
     slug: GoalFacts.Slug,
@@ -49,17 +49,17 @@ object GoalFacts:
           if reviewed then
             (
               Goal.Status.Wire(Goal.Status.Reviewed),
-              (if hasOwn then s"its ${counted(f.articles.value, "article")} passed review" else "") +
+              (if hasOwn then s"its ${Plural.Noun("article").counted(f.articles.value)} passed review" else "") +
                 (if kids.nonEmpty then
-                   s"${if hasOwn then ", " else ""}its ${counted(kids.size, "sub-goal")} are reviewed"
+                   s"${if hasOwn then ", " else ""}its ${Plural.Noun("sub-goal").counted(kids.size)} are reviewed"
                  else "")
             )
           else if compiled then
             (
               Goal.Status.Wire(Goal.Status.Compiled),
-              (if hasOwn then s"${counted(f.articles.value, "article")} compiled, none left to compile"
+              (if hasOwn then s"${Plural.Noun("article").counted(f.articles.value)} compiled, none left to compile"
                else "nothing left to compile") +
-                (if kids.nonEmpty then s", its ${counted(kids.size, "sub-goal")} are compiled" else "")
+                (if kids.nonEmpty then s", its ${Plural.Noun("sub-goal").counted(kids.size)} are compiled" else "")
             )
           else if f.managed.value then
             (Goal.Status.Wire(Goal.Status.Seeding), "its seeding manager and watcher are active")

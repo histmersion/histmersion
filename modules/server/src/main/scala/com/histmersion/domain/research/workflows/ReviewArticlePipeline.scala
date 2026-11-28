@@ -53,7 +53,7 @@ import com.histmersion.domain.automation.workflows.PipelineDef
 
 import com.histmersion.domain.automation.worklists.{QueueItemId, QueueScope, WorkListControllers}
 
-import com.histmersion.api.{Api, Plural, Write}
+import com.histmersion.api.{Api, Write}
 import com.histmersion.config.*
 import com.histmersion.domain.*
 import com.histmersion.api.automation.Agents.{Pipeline, Role}
@@ -71,6 +71,7 @@ import com.histmersion.domain.library.sources.SourcesControllers
 import com.histmersion.util.database.WritePermit
 import com.histmersion.domain.Creator
 import com.histmersion.lint.{tolerated, LintRule}
+import com.histmersion.domain.Plural
 
 /** `review-article <slug> [fix] [rounds]` (docs/research-embedded-agents.md §4.3, docs/research-review-convergence.md
   * §6): the adversarial review panel of the `review-article` skill, run by the server, around the article's REVIEW
@@ -292,7 +293,7 @@ final class ReviewArticlePipeline(
           )
           if ids.nonEmpty then
             ctx.warn(
-              s"round $r (the final pass): ${Plural.count(Plural.CountN(ids.size.toLong), Plural.CountSingular("new MAJOR"))} deferred to the next run — " +
+              s"round $r (the final pass): ${Plural.Noun("new MAJOR").counted(ids.size.toLong)} deferred to the next run — " +
                 ids.mkString(", ") + " (logged in the ledger and the backlog item; not this run's verdict)"
             )
           d
@@ -1068,7 +1069,7 @@ final class ReviewArticlePipeline(
       (if end.confirmed then ", confirmed by a full panel" else "") +
       (if end.deferred.isEmpty then ""
        else
-         s"; ${Plural.count(Plural.CountN(end.deferred.size.toLong), Plural.CountSingular("new MAJOR"))} of the final pass deferred to the next run") +
+         s"; ${Plural.Noun("new MAJOR").counted(end.deferred.size.toLong)} of the final pass deferred to the next run") +
       s"; ledger ${ledger.entries.count(_.status == domain.research.workflows.Status.Fixed)} fixed, ${ledger.open.size} open" +
       (if pairs.isEmpty then "" else s"; critiques ${CritiquePair.summary(pairs)}")
     PipelineDef.log(site.workLists, ctx, PipelineDef.LogLine(line)).map(_.value)

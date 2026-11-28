@@ -40,7 +40,7 @@ import com.histmersion.domain.automation.goals.GoalFocusService
 import com.histmersion.domain.automation.scheduler.SchedulerService
 
 import com.histmersion.domain.automation.worklists.WorkListControllers
-import com.histmersion.api.Plural
+import com.histmersion.domain.Plural
 import com.histmersion.config.*
 import com.histmersion.domain.*
 import com.histmersion.api.automation.Agents.*
@@ -596,7 +596,7 @@ final class ManagerSupervisor(
             None,
             None,
             Feed.Evaluated,
-            s"plan #${a.id} approved: ${Plural.count(Plural.CountN(added.toLong), Plural.CountSingular("article"))} to compile (${plan.articles.map(_.slug).mkString(", ")})"
+            s"plan #${a.id} approved: ${Plural.Noun("article").counted(added.toLong)} to compile (${plan.articles.map(_.slug).mkString(", ")})"
               .take(2000)
           )
           out += TickLine(s"$id: $added to compile")
@@ -717,7 +717,7 @@ final class ManagerSupervisor(
                 )
               case Some(_) => Unused(ManagerRepo.setConfigIn(id, plan.config, cron, next), Unused.Why.Held)
             val text =
-              s"${Plural.count(Plural.CountN(rows.size.toLong), Plural.CountSingular("goal schedule"))} moved into this watcher" +
+              s"${Plural.Noun("goal schedule").counted(rows.size.toLong)} moved into this watcher" +
                 (if existing.isEmpty then " (created paused: resume it for them to fire)" else "") +
                 (if plan.notes.isEmpty then "" else s": ${plan.notes.mkString("; ")}")
             ManagerRepo.eventIn(id, None, None, ManagerEvent.Kind(Feed.Migrated), ManagerEvent.Text(text))
@@ -976,7 +976,7 @@ final class ManagerSupervisor(
                 ManagerEvent.Kind(Feed.Started),
                 ManagerEvent.Text(
                   s"${item.target}: run ${item.attempts.value + 1} ($what)" + (if notes.nonEmpty then
-                                                                                 s" with ${Plural.count(Plural.CountN(notes.size.toLong), Plural.CountSingular("note"))}"
+                                                                                 s" with ${Plural.Noun("note").counted(notes.size.toLong)}"
                                                                                else "")
                 )
               )
