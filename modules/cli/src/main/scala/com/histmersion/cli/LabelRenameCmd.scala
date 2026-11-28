@@ -36,13 +36,12 @@ object LabelRenameCmd:
 
   /** The rename `kind` asks for, or why the new label is refused. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
-  @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def rename(kind: Bundle.Kind, from: String, to: String, json: Cli.JsonOutput): Either[Problems, Rename] =
     LabelRenames
       .validate(kind, LabelRenames.Label(from), LabelRenames.Label(to))
       .left
       .map(_.problems)
-      .map(t => Rename(kind, from.trim, LabelRename.To(t.value), json))
+      .map(t => Rename(kind, from.trim, t, json))
 
   /** The help line of the `rename` subcommand of `kind`. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")

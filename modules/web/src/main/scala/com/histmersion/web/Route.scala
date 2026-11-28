@@ -189,7 +189,7 @@ object Route:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def ofItem(key: WindowKey): Option[Route] = key match
     case WindowKey.Source(ck)    => Some(Source(ck))
-    case WindowKey.Article(slug) => Some(Article(Preview.Item.Slug(slug.value)))
+    case WindowKey.Article(slug) => Some(Article(slug))
     case WindowKey.Run(id)       => Some(Run(RunId(id.value)))
     case WindowKey.Goal(slug)    => Some(Goal(slug))
     case WindowKey.Manager(id)   => Some(Manager(ManagerId(id.value)))
@@ -199,7 +199,7 @@ object Route:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def window(r: Route): Option[WindowKey] = r match
     case Run(id)     => Some(WindowKey.Run(WindowKey.Run.Id(id.value)))
-    case Goal(slug)  => Some(WindowKey.Goal(WindowKey.Goal.Slug(slug.value)))
+    case Goal(slug)  => Some(WindowKey.Goal(slug))
     case Manager(id) => Some(WindowKey.Manager(WindowKey.Manager.Id(id.value)))
     case _           => None
 

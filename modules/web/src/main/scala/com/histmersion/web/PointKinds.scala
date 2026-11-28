@@ -298,8 +298,7 @@ object PointKinds:
     /** Drawn at a year only when dated well enough — the feed already leaves the imprecise out
       * ([[EventPrecision.mapped]], decided in core); this keeps a stray one off the map too.
       */
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    override def keep(e: EventGeo): Boolean = EventPrecision.mapped(EventSummary.Precision(e.precision.value))
+    override def keep(e: EventGeo): Boolean = EventPrecision.mapped(e.precision)
     // the corpus's events above the catalogue's
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     override def zIndex(e: EventGeo): PointKind.ZIndex =
@@ -398,11 +397,10 @@ object PointKinds:
     def target(h: MediaGeoHit, asOf: Option[Years.Astronomical]): Option[Preview.Target] =
       h.citekey.map(c => Preview.Target.Source(c))
     @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     private def popup(h: MediaGeoHit): Unit =
       val period = Fmt.periodStr(h.periodStart, h.periodEnd)
       val caption = h.caption.fold(Html.empty)(c => markup"<br><i>$c</i>")
-      MapView.popup(h.lat, h.lon, MediaPopup.html(h, MediaPopup.PeriodText(period.value), caption))
+      MapView.popup(h.lat, h.lon, MediaPopup.html(h, period, caption))
     @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
     def activate(h: MediaGeoHit, how: Activation): Unit = popup(h)
     @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")

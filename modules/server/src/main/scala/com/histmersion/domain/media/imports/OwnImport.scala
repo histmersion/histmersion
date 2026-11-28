@@ -266,8 +266,8 @@ final class OwnImport(name: MediaImporter.ImporterName, col: MediaCollection, fe
       known.get(providerKey(key)) match
         case Some(k) =>
           if refresh.refresh then
-            each(s"$key (licence re-read)")(db.refreshRights(AssetService.AssetUid(k.uid.value), r))
-          uids(key) = AssetService.AssetUid(k.uid.value)
+            each(s"$key (licence re-read)")(db.refreshRights(k.uid, r))
+          uids(key) = k.uid
         case None =>
           download(item, completed.items.get(key)) match
             case Left(why)                   => failed += s"$key: $why"
@@ -299,7 +299,7 @@ final class OwnImport(name: MediaImporter.ImporterName, col: MediaCollection, fe
                 Some(ProviderAsset.kindOf(roleOf(use)))
               )
               each(s"$key (store)")(
-                db.save(a, (ImportService.TargetType(target.targetType.value), ImportService.TargetId(target.id.value)))
+                db.save(a, (ImportService.TargetType(target.targetType.value), target.id))
               ).foreach { (uid, inserted) =>
                 if inserted then stored += 1 else updated += 1
                 uids(key) = uid
@@ -316,7 +316,7 @@ final class OwnImport(name: MediaImporter.ImporterName, col: MediaCollection, fe
               uid,
               ImportService.TargetType(typeOf(u.target).value),
               ImportService.TargetId(u.target.id.value),
-              AssetService.LinkRole(roleOf(u).value),
+              roleOf(u),
               u.statement.map(_.value.trim).filter(_.nonEmpty).map(AssetService.LinkProperty(_)),
               wikidataOf(u).map(q => AssetService.LinkItem(q.value)),
               AssetService.LinkRank(u.rank.value),
@@ -336,7 +336,7 @@ final class OwnImport(name: MediaImporter.ImporterName, col: MediaCollection, fe
         db.checked(
           ImportService.Provider(check),
           ImportService.TargetType(t.targetType.value),
-          ImportService.TargetId(t.id.value),
+          t.id,
           ImportService.FoundCount(found.getOrElse((t.targetType, t.id), 0)),
           Option.when(t.qid.value.nonEmpty)(t.qid.value).flatMap(q => Wikidata.Id.option(q))
         )

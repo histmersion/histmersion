@@ -135,7 +135,7 @@ class CataloguesSuite extends munit.FunSuite:
         s"$num: no certain core is invented"
       )
       assertEquals(
-        EventPrecision.of(r.timeSpan, r.plusMinus.map(p => EventSummary.PlusMinus(p.value))),
+        EventPrecision.of(r.timeSpan, r.plusMinus.map(p => p)),
         EventPrecision.Imprecise,
         s"$num"
       )

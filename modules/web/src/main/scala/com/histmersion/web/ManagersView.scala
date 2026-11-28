@@ -1249,7 +1249,7 @@ object ManagersView:
                   div(
                     cls := "job-subject",
                     WinLink(
-                      WindowKey.Manager(WindowKey.Manager.Id(m.id.value)),
+                      WindowKey.Manager(m.id),
                       title := m.id,
                       Wording.manager(Wording.Id(m.id.value))
                     )
@@ -1488,7 +1488,7 @@ object ManagersView:
                   strong(e.kind),
                   shown" ${e.text}",
                   e.runId.map(r =>
-                    span(" ", WinLink(WindowKey.Run(WindowKey.Run.Id(r.value)), s"run ${r.value.take(8)}"))
+                    span(" ", WinLink(WindowKey.Run(r), s"run ${r.value.take(8)}"))
                   )
                 )
               )
@@ -1644,7 +1644,7 @@ object ManagersView:
         i.run.map(r =>
           div(
             cls := "job-progress",
-            WinLink(WindowKey.Run(WindowKey.Run.Id(r.id.value)), s"run ${r.id.value.take(8)} ${r.status}"),
+            WinLink(WindowKey.Run(r.id), s"run ${r.id.value.take(8)} ${r.status}"),
             r.progress.filter(_.value.nonEmpty).map(p => span(cls := "muted", shown" · $p"))
           )
         ),

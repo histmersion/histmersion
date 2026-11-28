@@ -314,7 +314,7 @@ object Article:
       lines.indexWhere(l =>
         isHeading((l)) && l.trim.replaceAll("^#+\\s*", "").trim.toLowerCase.startsWith("not used")
       ) match
-        case -1 => Body((text).value)
+        case -1 => text
         case i  =>
           val lv = level((lines(i)))
           val rest = lines.drop(i + 1)
@@ -327,7 +327,7 @@ object Article:
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def stripGenerated(body: Body): Body =
       val s = (body).value.indexOf(GeneratedStart)
-      if s < 0 then Body((body).value)
+      if s < 0 then body
       else
         val e = (body).value.indexOf(GeneratedEnd, s)
         val tail = if e < 0 then "" else (body).value.substring(e + GeneratedEnd.length)
@@ -924,9 +924,9 @@ object Article:
         citekeyOf: Link.Target => Option[Citekey],
         isArticle: Link.Target => Boolean
     ): Option[String] =
-      (citekeyOf(Link.Target((target).value))
+      (citekeyOf(target)
         .map(ck => s"/source/$ck")
-        .orElse(Option.when(((isArticle(Link.Target((target).value))) == (true)))(s"/article/$target")))
+        .orElse(Option.when(((isArticle(target)) == (true)))(s"/article/$target")))
         .map(refactorValue28 => (refactorValue28))
 
     @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")

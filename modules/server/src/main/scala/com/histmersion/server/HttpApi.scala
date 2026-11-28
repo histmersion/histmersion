@@ -216,7 +216,7 @@ final class HttpApi(
         .flatMap(p =>
           h.placeCard(
             p,
-            asOf.map(a => DeepTime.SignedYear(a.value)),
+            asOf.map(a => a),
             (if counts.map(_.detail).getOrElse(false) then PlaceCardView.WithCounts.WithCounts
              else PlaceCardView.WithCounts.WithoutCounts)
           )

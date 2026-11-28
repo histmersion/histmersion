@@ -40,7 +40,7 @@ final private[events] case class EventGeoRow(
       placeLabel.map(l => EventGeo.PlaceLabel(l.value)),
       e.parentId.map(p => EventGeo.ParentId(p.value)),
       None,
-      EventGeo.Tier(e.tier.value),
+      e.tier,
       EventLeads
         .size(
           vei.map(v => LeadFacts.Vei(v.value)),

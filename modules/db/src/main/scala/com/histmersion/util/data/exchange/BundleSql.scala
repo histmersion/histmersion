@@ -34,20 +34,18 @@ object BundleSql:
     )
 
   /** A bundle range as the `int8range` literal ([[RangeSql.bounds]]), NULL when the bundle has none. */
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
   def rangeLiteral(p: Option[com.histmersion.api.exchange.Bundle.Range]): Option[String] =
     p.map(r =>
-      RangeSql.bounds(r.start.map(y => DeepTime.SignedYear(y.value)), r.end.map(y => DeepTime.SignedYear(y.value)))
+      RangeSql.bounds(r.start.map(y => y), r.end.map(y => y))
     )
 
   /** A bundle range where no range means every year (`(,)`) — places, relations, types, periods. */
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
   def rangeOrAll(p: Option[com.histmersion.api.exchange.Bundle.Range]): String =
     RangeSql.bounds(
-      p.flatMap(_.start).map(y => DeepTime.SignedYear(y.value)),
-      p.flatMap(_.end).map(y => DeepTime.SignedYear(y.value))
+      p.flatMap(_.start).map(y => y),
+      p.flatMap(_.end).map(y => y)
     )
 
   /** `WHERE` for the scope, on a table's uid and change-clock columns. */

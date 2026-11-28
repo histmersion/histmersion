@@ -154,8 +154,8 @@ final class CompileArticlePipeline(
           val stored = site.articleStore.load(Slug.assume(a.slug.value))
           val f = CompileArticle.runFilter(
             p.query.map(q => Article.Filter.Query(q.value)),
-            p.topics.getOrElse(Nil).map(t => Article.Filter.Topics(t.value)),
-            p.tags.getOrElse(Nil).map(t => Article.Filter.Tags(t.value)),
+            p.topics.getOrElse(Nil).map(t => t),
+            p.tags.getOrElse(Nil).map(t => t),
             stored.flatMap(_.filter),
             Some(Title(a.title.value))
           )
@@ -176,8 +176,8 @@ final class CompileArticlePipeline(
           )
         case Left(e) if e.code.exists(_.value == Write.CodeNotFound) =>
           val query = p.query.map(q => Article.Filter.Query(q.value))
-          val topics = p.topics.getOrElse(Nil).map(t => Article.Filter.Topics(t.value))
-          val tags = p.tags.getOrElse(Nil).map(t => Article.Filter.Tags(t.value))
+          val topics = p.topics.getOrElse(Nil).map(t => t)
+          val tags = p.tags.getOrElse(Nil).map(t => t)
           val f = CompileArticle.runFilter(query, topics, tags, None, None)
           Right(
             Snap(
@@ -428,8 +428,8 @@ final class CompileArticlePipeline(
               .map(_.modify(_.reason).setTo(Coverage.Rationale("")))
           val patch = Article.Patch(
             append = Some(Article.Patch.Append(d.text.value)),
-            section = d.section.map(x => Article.Patch.Section(x.value)),
-            ifUpdatedAt = s.updatedAt.map(u => Article.Patch.IfUpdatedAt(u.value)),
+            section = d.section.map(x => x),
+            ifUpdatedAt = s.updatedAt.map(u => u),
             filter = s.filter,
             reasons = d.reasons ++ stale
           )

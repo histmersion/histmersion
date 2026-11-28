@@ -116,7 +116,7 @@ object MergeFixture:
       None,
       None,
       Bundle.Source.AddedDate("2026-01-01"),
-      body.map(b => Bundle.Source.BodySha256(BundleFormat.sha256Hex(b).value)),
+      body.map(b => BundleFormat.sha256Hex(b)),
       sha.map(Bundle.Source.OriginalSha256(_)),
       None,
       Bundle.Source.UpdatedAt(At)

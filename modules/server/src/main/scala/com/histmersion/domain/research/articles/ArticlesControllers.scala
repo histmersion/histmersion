@@ -194,7 +194,7 @@ final class ArticlesControllers(
                 Article.Patch(
                   body = Some(Article.Body(body.value)).filter(_ => fb.nonEmpty),
                   summary = summary.map(s => Article.SummaryText(s.value)).filter(_ => fs.nonEmpty),
-                  ifUpdatedAt = a.updatedAt.map(u => Article.Patch.IfUpdatedAt(u.value))
+                  ifUpdatedAt = a.updatedAt.map(u => u)
                 ),
                 Caller.Local
               )
@@ -426,7 +426,7 @@ final class ArticlesControllers(
       }
       Article.Coverage
         .compute(
-          Article.Coverage.ComputeSlug(a.slug.value),
+          a.slug,
           af,
           Article.Coverage.ComputeTotal(total.value),
           hits,

@@ -229,10 +229,10 @@ final class CollectionImport(col: SearchedCollection, fetch: Polite, cfg: MediaC
         case Some(k) =>
           if refresh.refresh then
             each(s"${j.rec.key} (licence re-read)")(
-              db.refreshRights(AssetService.AssetUid(k.uid.value), rightsOf(j.rec))
+              db.refreshRights(k.uid, rightsOf(j.rec))
             )
             updated += 1
-          uids(j.rec.key.value) = AssetService.AssetUid(k.uid.value)
+          uids(j.rec.key.value) = k.uid
         case None =>
           // the record completed by what the search does not answer; its licence must still be allowed
           val completed = col

@@ -260,7 +260,7 @@ final class Approvals(
     for
       apply <- store
         .payload(id)
-        .flatMap(p => effects.proposal(ApprovalEffects.Payload(p.value)))
+        .flatMap(p => effects.proposal(p))
         .toRight(Api.Error(unreadable(Problem.Raw.of(id))))
       // claim the decision FIRST (compare-and-set on `open`), so two people approving at once apply
       // the change once; then apply it and record what happened

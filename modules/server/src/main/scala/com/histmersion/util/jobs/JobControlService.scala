@@ -92,8 +92,7 @@ object JobControlService:
   ) extends JobControlService:
 
     /** A job, as the store would hold it. */
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def put(job: JobInfo): Unit = jobs.updateAndGet(_ + (JobInfo.Id(job.id.value) -> job)): Unit
+    def put(job: JobInfo): Unit = jobs.updateAndGet(_ + (job.id -> job)): Unit
 
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def get(id: Job.Id): Option[JobInfo] = jobs.get.get(JobInfo.Id(id.value))

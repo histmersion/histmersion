@@ -431,7 +431,7 @@ object QueueView:
           UiLabels.Text(shown"re-check item ${item.id}"),
           ApiClient.acquireRecheck(
             Acquire.Checks.RecheckRequest(
-              id = Some(Acquire.Checks.RecheckRequest.Id(item.id.value)),
+              id = Some(item.id),
               by = Some(Acquire.Checks.RecheckRequest.By("web"))
             )
           )
@@ -734,7 +734,7 @@ object QueueView:
             goals
               .map(g =>
                 WinLink(
-                  WindowKey.Goal(WindowKey.Goal.Slug(g.slug.value)),
+                  WindowKey.Goal(g.slug),
                   title := g.slug,
                   Option(g.title)
                     .filter(_.value.trim.nonEmpty)

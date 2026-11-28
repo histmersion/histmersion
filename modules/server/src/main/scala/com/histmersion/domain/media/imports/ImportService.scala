@@ -273,7 +273,7 @@ object ImportService:
       val at = Instant.now(clock)
       val held = HeldCheck(
         HeldCheck.Provider(provider.value),
-        HeldCheck.TargetType(targetType.value),
+        targetType,
         HeldCheck.TargetId(targetId.value),
         HeldCheck.Found(found.value),
         qid.map(q => HeldCheck.Qid(q.value)),

@@ -77,7 +77,7 @@ object Ops:
     val _ = Files.createDirectories(dir)
     val files: List[(String, () => Either[Cli.Error, String])] =
       Queue.Kind.values.toList.map(k =>
-        k.file.value -> (() => c.queueExport(Queue.Wire(k.label.value)).map(_.value))
+        k.file.value -> (() => c.queueExport(k.label).map(_.value))
       ) :+
         (GoalsExport.File -> (() => c.goalsExport.map(_.value)))
     files.foldLeft[Either[Cli.Error, List[String]]](Right(Nil)) { case (acc, (file, fetch)) =>
@@ -104,7 +104,7 @@ object Ops:
           if !Files.isRegularFile(f) then Right(done :+ shown"${kind.file}: absent, skipped")
           else
             c.queueImport(
-              Queue.Wire(kind.label.value),
+              kind.label,
               QueueImport(
                 Queue.QueueItem.Text(Files.readString(f)),
                 (if replace.overwrites then QueueImport.Replace.Replace else QueueImport.Replace.Merge)

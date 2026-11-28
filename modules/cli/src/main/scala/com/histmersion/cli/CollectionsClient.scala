@@ -38,7 +38,7 @@ final class CollectionsClient(c: Client, name: Collection.Name):
       (
         name,
         q.map(t => CollectionsApi.Query(t.value)),
-        limit.map(l => CollectionsApi.Limit(l.value)),
+        limit.map(l => l),
         unlinked.onlyUnlinked
       )
     )
@@ -58,9 +58,8 @@ final class CollectionsClient(c: Client, name: Collection.Name):
     )
   def set(req: CollectionSetRequest): Either[Cli.Error, CollectionSetDone] = c.call(CollectionsApi.set)((name, req))
   def audit: Either[Cli.Error, CollectionAudit] = c.call(CollectionsApi.audit)(name)
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def gaps(limit: Option[Paging.Limit]): Either[Cli.Error, CollectionGaps] =
-    c.call(CollectionsApi.gaps)((name, limit.map(l => CollectionsApi.Limit(l.value))))
+    c.call(CollectionsApi.gaps)((name, limit.map(l => l)))
   def sync(req: CollectionSync.Request): Either[Cli.Error, CollectionSync] = c.call(CollectionsApi.sync)((name, req))
 
   /** Whether the server runs this collection: it has the collection and reaches it now. Anything else — an older server

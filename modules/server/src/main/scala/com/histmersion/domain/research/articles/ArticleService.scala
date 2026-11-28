@@ -187,7 +187,7 @@ object ArticleService:
             Backlink(
               Backlink.Kind("article"),
               Backlink.Id(o.article.slug.value),
-              Some(Backlink.Title(o.article.title.value))
+              Some(o.article.title)
             )
           )
           .sortBy(_.id.value)

@@ -523,7 +523,7 @@ final class Engine(
                     () => beat(id)
                   )
                   CliProcess.withHooks(hooks) {
-                    val ctx = RunCtx(run.modify(_.status).setTo(RunInfo.Status(RunState.Running.wire.value)), this, p)
+                    val ctx = RunCtx(run.modify(_.status).setTo(RunState.Running.wire), this, p)
                     given Creator.New = ctx.creator
                     p.run(ctx).map(_.value)
                   }

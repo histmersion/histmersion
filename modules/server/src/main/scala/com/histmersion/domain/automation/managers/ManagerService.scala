@@ -371,7 +371,7 @@ object ManagerService:
         ManagerInfo.Id(i.managerId.value),
         ManagerItem.Kind(i.kind.value),
         ManagerItem.Target(i.target.value),
-        ManagerItem.Status(i.status.value),
+        i.status,
         ManagerItem.Priority(i.priority.value),
         ManagerItem.Attempts(i.attempts.value),
         ManagerItem.Failures(i.failures.value),

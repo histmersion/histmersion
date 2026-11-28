@@ -1302,7 +1302,7 @@ final class ManagersControllers(
         ManagerPolicy.matches(
           e.modify(_.targets).setTo(Nil),
           i.target.transformInto[ManagerPolicy.Candidate.Target],
-          tags.map(t => ManagerPolicy.Tag(t.value)),
+          tags.map(t => t),
           Nil,
           goals
         )
@@ -1532,7 +1532,7 @@ final class ManagersControllers(
   )
   private def cancelSweep(m: ManagerInfo, sw: Sweep, why: ManagerItem.Outcome)(using WritePermit): Unit =
     m.goal
-      .flatMap(g => agents.managerStore.itemFor(m.id, ManagerItem.Kind(sw.itemKind.value), ManagerItem.Target(g.value)))
+      .flatMap(g => agents.managerStore.itemFor(m.id, sw.itemKind, ManagerItem.Target(g.value)))
       .foreach { i =>
         if Transactor(ds).write(
             ManagerRepo.settle(

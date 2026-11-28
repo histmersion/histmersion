@@ -59,9 +59,8 @@ final class PipelineWorkflow(
       .flatMap(_.tools)
       .toSet
 
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def run(run: RunCtx)(using WritePermit)(using Creator.New): Either[Halt, WorkflowDefinition.Summary] =
-    impl.run(run).map(summary => WorkflowDefinition.Summary(summary.value))
+    impl.run(run).map(summary => summary)
 
 object PipelineWorkflow:
   /** The step agents each pipeline's steps run as. */

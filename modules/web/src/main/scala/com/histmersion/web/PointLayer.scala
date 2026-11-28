@@ -96,7 +96,7 @@ final class PointLayer[A](val kind: PointKind[A], set: () => PointSet[Dot], asOf
     if fadeIn.fadesIn then el.classList.add(FadingLayer.fadeIn.value)
     val m = new DomMarker(at(d).lat, at(d).lon, el, Some((DomMarker.BoxSize(w.value), DomMarker.BoxSize(h.value))))
     val z = kind.zIndex(a)
-    if z.value != 0 then m.setZ(DomMarker.ZIndex(z.value))
+    if z.value != 0 then m.setZ(z)
     def current: A = d.item.asInstanceOf[A]
     PlaceHover.bindPoint(
       m,

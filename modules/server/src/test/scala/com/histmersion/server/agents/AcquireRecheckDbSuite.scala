@@ -403,7 +403,7 @@ class AcquireRecheckDbSuite extends DbSuite with RunTranscripts:
     assertEquals(asked(up).size, 2, "a dry run asks no fetcher")
     assertEquals(dry.rows.map(_.action).distinct, List(WouldTry))
     val byId = a.acquireRecheck
-      .run(RecheckRequest(id = Some(RecheckRequest.Id(one.value))))
+      .run(RecheckRequest(id = Some(one)))
       .fold(e => fail(e.problems.sentences.mkString("; ")), identity)
     assertEquals(byId.rows.map(_.item.value), List(one.value))
     assertEquals(asked(up).size, 3)

@@ -73,7 +73,7 @@ final class OpencodeRunClient(val model: ModelRef, cfg: OpencodeConfig, rt: CliR
               o,
               call.user,
               call.schema,
-              Some(ClaudeCode.ModelId(model.model.value))
+              Some(model.model)
             )
       finally grant.foreach(g => rt.tokens.revoke(g.token))
     }

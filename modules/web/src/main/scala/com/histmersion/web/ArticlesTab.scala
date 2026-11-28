@@ -68,16 +68,16 @@ object ArticlesTab:
       cls := "article-row",
       RowActions(
         ItemRef.article(art.slug, Title(art.title.value)),
-        ItemRef.Href(Route.Article(Route.Article.Slug(art.slug.value)).path),
+        ItemRef.Href(Route.Article(art.slug).path),
         Fmt.display(UiLabels.Text(art.kind.value)).value
       ),
       a(
-        href := Route.Article(Route.Article.Slug(art.slug.value)).path,
+        href := Route.Article(art.slug).path,
         cls := "article-link",
         onClick --> { ev =>
           if Router.plain(ev) then
             ev.preventDefault()
-            if inPanel then ResultsPanel.show(Preview.Target.Article(Preview.Target.Article.Slug(art.slug.value)))
+            if inPanel then ResultsPanel.show(Preview.Target.Article(art.slug))
             else ArticleModal.openSlug(art.slug)
         },
         div(cls := "article-title", art.title),

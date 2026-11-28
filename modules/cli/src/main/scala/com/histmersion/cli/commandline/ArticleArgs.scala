@@ -294,7 +294,7 @@ object ArticleArgs extends CommandLine.Entry:
         .map(t =>
           ArticleCommand.Rename(
             ReviewGoal.Slug(from().value.trim),
-            LabelRename.To(t.value),
+            t,
             asJson()
           )
         )

@@ -42,10 +42,9 @@ object ResultDetail:
     case _: Preview.Target.Event   => UiLabels.Text("event")
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def pin(t: Preview.Target, from: dom.Element): Unit = t match
     case Preview.Target.Source(ck)    => WindowManager.open(WindowKey.Source(ck))
-    case Preview.Target.Article(slug) => WindowManager.open(WindowKey.Article(WindowKey.Article.Slug(slug.value)))
+    case Preview.Target.Article(slug) => WindowManager.open(WindowKey.Article(slug))
     case _                            =>
       val r = from.getBoundingClientRect()
       Preview.pin(t, () => Some(Preview.Anchor.At(Preview.Anchor.At.X(r.left - 360), Preview.Anchor.At.Y(r.top))))

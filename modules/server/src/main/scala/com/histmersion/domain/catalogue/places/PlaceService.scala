@@ -508,7 +508,7 @@ object PlaceService:
         .map(p =>
           RegionNode(
             RegionNode.Id(p.id.value),
-            RegionNode.Label(p.place.label.value),
+            p.place.label,
             RegionNode.Kind(p.place.kind.value),
             p.place.period,
             (if p.contested then RegionNode.Contested.Contested else RegionNode.Contested.Settled),

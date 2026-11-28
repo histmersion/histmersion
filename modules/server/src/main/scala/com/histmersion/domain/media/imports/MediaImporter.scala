@@ -112,7 +112,7 @@ object MediaImporter:
         if both then imports.targets(ImportService.Provider(check.value), place, event, limit, refresh, since)
         else
           imports.collectionTargets(
-            ImportService.CheckName(check.value),
+            check,
             places = (if !events then ImportService.Places.WithPlaces else ImportService.Places.WithoutPlaces),
             place,
             event,
@@ -127,7 +127,7 @@ object MediaImporter:
         if both then imports.pending(ImportService.Provider(check.value), since)
         else
           imports.collectionPending(
-            ImportService.CheckName(check.value),
+            check,
             places = (if !events then ImportService.Places.WithPlaces else ImportService.Places.WithoutPlaces),
             since,
             pleiadesOnly =

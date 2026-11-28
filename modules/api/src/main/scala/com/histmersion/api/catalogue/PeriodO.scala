@@ -175,7 +175,7 @@ object PeriodO:
       else
         Left(
           SkippedPeriod(
-            SkippedPeriod.Id(d.id.value),
+            d.id,
             SkippedPeriod.Label(d.label.value),
             Period.Skip.ImplausibleSpan,
             SkippedPeriod.Detail(
@@ -225,7 +225,7 @@ object PeriodO:
       Option.when(labels.nonEmpty)(labels.mkString(", "))
     }
     def skip(reason: Period.Skip, detail: SkippedPeriod.Detail) = Left(
-      SkippedPeriod(SkippedPeriod.Id(id.value), SkippedPeriod.Label(label), reason, detail)
+      SkippedPeriod(id, SkippedPeriod.Label(label), reason, detail)
     )
     def outside(y: Year) = (y).value < (MinYear).value || (y).value > (MaxYear).value
     (start, stop) match

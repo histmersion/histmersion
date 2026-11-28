@@ -483,7 +483,7 @@ final class ReviewManagerKind(site: ResearchSite, ledgers: => ReviewLedgerServic
             ManagerPolicy.matches(
               e,
               ManagerPolicy.Candidate.Target(slug.value),
-              tags.map(t => ManagerPolicy.Tag(t.value)),
+              tags.map(t => t),
               Nil,
               goals
             )

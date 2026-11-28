@@ -67,12 +67,12 @@ object ArticleMarkdown:
     val heading = """^#{1,6}\s*(sources\b.*|references|bibliography|works cited)\s*$""".r
     val lines = (body).value.linesIterator.toList
     lines.lastIndexWhere(l => heading.matches(l.trim.toLowerCase)) match
-      case -1 => Article.Body((body).value)
+      case -1 => body
       case i  =>
         val rest = lines.drop(i + 1).map(_.trim).filter(_.nonEmpty)
         if rest.forall(l => l.startsWith("-") || l.startsWith("*") || l.startsWith("[[") || l.startsWith("1."))
         then Article.Body(lines.take(i).mkString("\n").stripTrailing)
-        else Article.Body((body).value)
+        else body
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")

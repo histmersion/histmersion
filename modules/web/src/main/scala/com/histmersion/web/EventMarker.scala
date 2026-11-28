@@ -43,7 +43,7 @@ object EventMarker:
         Some(e.label.value),
         Some(EventPlayback.note(e).value),
         e.dating.map(_.value),
-        EventPrecision.label(EventSummary.Precision(e.precision.value)),
+        EventPrecision.label(e.precision),
         e.size.map(_.value),
         e.placeLabel.map(_.value),
         Some(if e.tier.value == EventTier.Catalogue then "catalogue only" else "attested")

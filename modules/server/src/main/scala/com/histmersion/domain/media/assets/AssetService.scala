@@ -468,8 +468,8 @@ object AssetService:
           RangeSql
             .merge(
               stored,
-              p.periodStart.map(y => DeepTime.SignedYear(y.value)),
-              p.periodEnd.map(y => DeepTime.SignedYear(y.value)),
+              p.periodStart.map(y => y),
+              p.periodEnd.map(y => y),
               s"asset '$citekey/$name'"
             )
             .getOrElse(Right(stored))
@@ -487,8 +487,8 @@ object AssetService:
         .toList
         .map(a =>
           SourceFigure(
-            SourceFigure.Uid(a.uid.value),
-            SourceFigure.Name(a.name.value),
+            a.uid,
+            a.name,
             a.width.map(w => SourceFigure.Width(w.value)),
             a.height.map(h => SourceFigure.Height(h.value)),
             (if a.thumb.isDefined then SourceFigure.HasThumb.WithThumb else SourceFigure.HasThumb.WithoutThumb)
@@ -499,7 +499,7 @@ object AssetService:
     def known(provider: Provider, keys: List[ProviderKey]): Map[ProviderKey, Known] =
       held
         .filter(a => a.provider.contains(provider) && a.providerKey.exists(keys.contains))
-        .flatMap(a => a.providerKey.map(_ -> Known(Known.Uid(a.uid.value), a.license.map(l => Known.License(l.value)))))
+        .flatMap(a => a.providerKey.map(_ -> Known(a.uid, a.license.map(l => Known.License(l.value)))))
         .toMap
 
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")

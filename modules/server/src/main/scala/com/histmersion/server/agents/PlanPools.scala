@@ -680,7 +680,7 @@ object PlanPools:
         .login(out, useApiKey)
         .fold(
           p => Login.Missing(PlanQuota.Rationale(s"${p.sentence}")),
-          d => Login.Present(Login.Present.Detail(d.value))
+          d => Login.Present(d)
         )
 
   /** The runs' CODEX_HOME has a login when its `auth.json` exists (it is never read). */

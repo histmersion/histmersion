@@ -61,6 +61,5 @@ final class ResearchWorkflow(
       .flatMap(_.tools)
       .toSet
 
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def run(run: RunCtx)(using WritePermit)(using Creator.New): Either[Halt, WorkflowDefinition.Summary] =
-    impl.run(run).map(r => WorkflowDefinition.Summary(r.value))
+    impl.run(run).map(r => r)

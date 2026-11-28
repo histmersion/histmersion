@@ -248,7 +248,7 @@ object EventService:
           None,
           sum.parentId.map(p => EventGeo.ParentId(p.value)),
           None,
-          EventGeo.Tier(sum.tier.value),
+          sum.tier,
           EventLeads
             .size(vei.map(LeadFacts.Vei(_)), magnitude.map(LeadFacts.Magnitude(_)))
             .map(EventGeo.Size(_)),
@@ -318,7 +318,7 @@ object EventService:
         .map { r =>
           val i = CatalogProvider.info(r.provider)
           EventCatalogueRef(
-            EventCatalogueRef.Provider(r.provider.value),
+            r.provider,
             r.providerId,
             r.url,
             EventCatalogueRef.Title(i.fold(r.provider.value)(_.title.value)),

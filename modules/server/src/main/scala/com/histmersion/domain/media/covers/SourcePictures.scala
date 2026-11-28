@@ -101,7 +101,7 @@ final class SourcePictures(
         case None       => Left(SourcePictures.IllustrateText("no figure fit to illustrate it"))
         case Some(pick) =>
           val row = figs.find(_.name.value == pick.name.value).get
-          val uid = AssetService.AssetUid(row.uid.value)
+          val uid = row.uid
           val line = MediaSourceLine(
             com.histmersion.api.library.Citekey(citekey.value),
             MediaSourceLine.Role(MediaRole.Illustration),

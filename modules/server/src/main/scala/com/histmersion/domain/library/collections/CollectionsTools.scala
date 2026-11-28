@@ -126,7 +126,7 @@ object CollectionsTools:
                   )
                 )(s =>
                   if in.unlinked.unlinked then
-                    CollectionsMarkdown.unlinked(s.entries, CollectionsMarkdown.Total(s.total.value))
+                    CollectionsMarkdown.unlinked(s.entries, s.total)
                   else CollectionsMarkdown.search(s.entries)
                 )
               case "import" =>

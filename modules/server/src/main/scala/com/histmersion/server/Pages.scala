@@ -201,7 +201,7 @@ object Pages:
         ArticleHtml.toggle(
           domain.library.Citekey.assume(r.citekey.value),
           p.fullText != FullText.Hidden,
-          p.query.map(q => HtmlRender.Query(q.value))
+          p.query.map(q => q)
         ),
         body
       )

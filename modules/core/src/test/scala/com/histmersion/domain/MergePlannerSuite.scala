@@ -506,8 +506,8 @@ class MergePlannerSuite extends munit.FunSuite with Bounded:
       .modify(_.bodies)
       .setTo(
         Map(
-          Bundle.Source.BodySha256(BundleFormat.sha256Hex(workBody).value) -> TextAnchor.Text(workBody),
-          Bundle.Source.BodySha256(BundleFormat.sha256Hex(homeBody).value) -> TextAnchor.Text(homeBody)
+          BundleFormat.sha256Hex(workBody) -> TextAnchor.Text(workBody),
+          BundleFormat.sha256Hex(homeBody) -> TextAnchor.Text(homeBody)
         )
       )
     val r0 = MergePlanner.plan(in, sketches, MergeResolutions(), cfg, List(CataloguePlan, LibraryPlan, ResearchPlan))

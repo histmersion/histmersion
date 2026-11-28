@@ -54,8 +54,8 @@ class PlaceSeedKindsSuite extends munit.FunSuite:
         Place.Kind.Wire(in.place.kind.value),
         prop(in, "feature_types").map(PlaceReview.Evidence.FeatureTypes(_)),
         prop(in, "time_periods").map(PlaceReview.Evidence.TimePeriods(_)),
-        in.place.period.map(p => DeepTime.SignedYear(p.start.value)),
-        in.place.period.map(p => DeepTime.SignedYear(p.end.value))
+        in.place.period.map(p => p.start),
+        in.place.period.map(p => p.end)
       )
       PlaceReview.propose(e).filter(_.fixable)
     }

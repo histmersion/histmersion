@@ -187,7 +187,7 @@ object QueueItemRef:
     UploadView.Draft(
       citekey = UploadView.Draft.Citekey(citekey(r).map(_.value).getOrElse("")),
       title = UploadView.Draft.Title(r.title.map(_.value).getOrElse("")),
-      authors = r.authors.map(a => UploadView.Draft.Authors(a.value)),
+      authors = r.authors.map(a => a),
       year = UploadView.Draft.Year(r.year.fold("")(_.toString)),
       doi = UploadView.Draft.Doi(r.doi.map(_.value).getOrElse("")),
       forItem = Some(item)

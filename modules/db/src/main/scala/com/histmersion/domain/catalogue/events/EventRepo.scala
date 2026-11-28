@@ -487,11 +487,10 @@ private[events] object EventRepo:
 
   /** The id an OLD id was renamed to — `None` when it is a live id, or nothing. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
-  @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def renamedTo(id: BEventRow.Id)(using DbCon): Option[BEventRow.Id] =
     EventAliasTable.table
       .renamedToIn(id)
-      .map(a => BEventRow.Id(a.value))
+      .map(a => a)
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def delete(id: BEventRow.Id)(using DbCon): Boolean =

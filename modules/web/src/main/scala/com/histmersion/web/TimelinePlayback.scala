@@ -267,7 +267,7 @@ object TimelinePlayback:
           ),
           (Years.Astronomical(lo), Years.Astronomical(hi)),
           ph.numberAsYear,
-          MapView.YearsPerSecond(yearsPerSecond.value)
+          yearsPerSecond
         )
 
     @tolerated(LintRule.RawRequest, "pending G107 (requests through the one Request type)")

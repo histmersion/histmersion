@@ -184,7 +184,7 @@ object Commons:
         WikidataEntities
           .url(
             WikidataEntities.Api(wikidata.apiUrl.value),
-            ids.map(i => WikidataItem.Id(i.value)),
+            ids.map(i => i),
             WikidataEntities.Maxlag(wikidata.maxlag.value)
           )
           .value

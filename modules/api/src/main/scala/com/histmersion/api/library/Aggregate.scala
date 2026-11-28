@@ -92,7 +92,7 @@ object Aggregate:
       case Counting.Overlap =>
         buckets(from, to, size).map { (bStart, bEnd) =>
           TimeBucket(
-            TimeBucket.Start(bStart.value),
+            bStart,
             TimeBucket.End(bEnd.value),
             TimeBucket.Count(spans.count((s, e) => s <= bEnd && e >= bStart))
           )
@@ -110,7 +110,7 @@ object Aggregate:
           .toMap
         buckets(from, to, size).map { (bStart, bEnd) =>
           TimeBucket(
-            TimeBucket.Start(bStart.value),
+            bStart,
             TimeBucket.End(bEnd.value),
             TimeBucket.Count(byBucket.getOrElse(bStart.value, 0))
           )

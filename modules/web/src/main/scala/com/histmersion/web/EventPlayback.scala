@@ -68,10 +68,9 @@ object EventPlayback:
   /** Pure: the events playback draws, with the years each covers: the dated ones precise enough to stand at a year
     * ([[EventPrecision.mapped]] — the feed leaves the imprecise out already).
     */
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def playable(events: List[EventGeo]): Vector[(EventGeo, (Year, Year))] =
     events.toVector
-      .filter(e => EventPrecision.mapped(EventSummary.Precision(e.precision.value)))
+      .filter(e => EventPrecision.mapped(e.precision))
       .flatMap(e => e.timeSpan.outer.map(span => (e, span)))
 
   /** Pure: the line under an event's name — its kind and its years. */

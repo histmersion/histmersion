@@ -61,7 +61,7 @@ object BundleExport:
         schemaVersion = schema.getOrElse(Bundle.Manifest.SchemaVersion("0")),
         bundleId =
           BundleFormat.bundleId(inst.id, manifestSince, listed, shas.map(s => com.histmersion.api.Sha256(s.value))),
-        instance = Bundle.Instance(inst.id, inst.label.map(l => Bundle.Instance.Label(l.value))),
+        instance = Bundle.Instance(inst.id, inst.label.map(l => l)),
         since = manifestSince,
         asOf = carried.flatMap(_._2.asOf.map(_.value)).maxOption.map(Bundle.Manifest.AsOf(_)),
         files = listed,

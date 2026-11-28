@@ -34,8 +34,8 @@ final private[articles] case class ArticleSummaryRow(
       summary.map(s => Article.SummaryText(s.value)),
       tags.map(t => Article.Summary.Tags(t.value)),
       regions.map(r => Article.Summary.Regions(r.value)),
-      periodStart.map(y => Article.Summary.PeriodStart(y.value)),
-      periodEnd.map(y => Article.Summary.PeriodEnd(y.value)),
+      periodStart.map(y => y),
+      periodEnd.map(y => y),
       updatedAt.map(u => Article.Summary.UpdatedAt(u.value))
     )
 

@@ -170,7 +170,7 @@ object EventLayer:
     marker.setZ(if e.scale.value == EventScale.Regional then DomMarker.ZIndex(1) else DomMarker.ZIndex(2))
     pane.add(marker)
     val s = Shown(marker, outline, a, Slot(0))
-    MapLabels.trackEvent(e.id, marker, MapLabels.Entry.Rank(EventPlayback.rank(e, start).value), () => nameOf(s))
+    MapLabels.trackEvent(e.id, marker, EventPlayback.rank(e, start), () => nameOf(s))
     s
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
@@ -195,7 +195,7 @@ object EventLayer:
   private def setAlpha(id: Event.Id, s: Shown, a: Alpha): Unit =
     labelOf(s).foreach(_.style.setProperty("--a", a.toString))
     if s.outline then
-      outlines.foreach(_.restyle(ShapeFeature.Id(id.value), ShapeFeature.Colour(""), ShapeFeature.Alpha(a.value)))
+      outlines.foreach(_.restyle(ShapeFeature.Id(id.value), ShapeFeature.Colour(""), a))
 
   /** The stacking slot, as `--i`, on the label. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")

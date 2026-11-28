@@ -198,7 +198,7 @@ object CalibreCmd:
     for
       // checked BEFORE the record is written: a typo'd item must not leave a half-done import behind
       _ <- item.fold(Right(()))(i =>
-        c.queueList(Queue.Wire(Queue.Kind.Acquire.label.value), all = true)
+        c.queueList(Queue.Kind.Acquire.label, all = true)
           .flatMap(l =>
             Queue
               .fulfillable(i, l.items.find(_.id == i))
@@ -331,7 +331,7 @@ object CalibreCmd:
             year = b.year,
             venue = b.publisher.map(pb => Source.Venue(pb.value)),
             status = Some(Source.Status.Unassessed),
-            tags = b.tags.map(t => Source.Tags(t.value)),
+            tags = b.tags.map(t => t),
             summary = summary,
             provenance = Some(Source.Provenance("calibre")),
             calibreId = Some(Source.CalibreId(b.id.value.toString))
@@ -521,14 +521,13 @@ object CalibreCmd:
     * with no fetched file anywhere is not a Calibre gap.
     */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
-  @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   private def classifiedGaps(
       c: Client,
       limit: Option[Paging.Limit],
       originals: Option[CalibreCliConfig.OriginalsDir]
   ): Either[Cli.Error, List[Calibre.GapEntry]] =
     AcquireClient(c)
-      .calibreGaps(limit.map(l => AcquireApi.Limit(l.value)))
+      .calibreGaps(limit.map(l => l))
       .map(g => Calibre.classify(g.gaps, Calibre.originalFor(originals, _)))
 
   /** `calibre sync`: push the COUNTED gaps (an original on this host or on the server); the records with no fetched
@@ -591,7 +590,7 @@ object CalibreCmd:
       CollectionSync
         .Request(
           (if apply.applies then CollectionSync.Request.Apply.Apply else CollectionSync.Request.Apply.DryRun),
-          limit.map(l => CollectionSync.Request.Limit(l.value))
+          limit.map(l => l)
         )
     ).flatMap { r =>
       if json.asJson && !apply.applies then
@@ -853,7 +852,7 @@ object CalibreCmd:
                 (if unlinked then Unlinked.OnlyUnlinked else Unlinked.Every)
               ).map { r =>
                 Output.emit(json, r.entries.map(Calibre.Json.Book.of(_)))(_ =>
-                  if unlinked then CollectionsMarkdown.unlinked(r.entries, CollectionsMarkdown.Total(r.total.value))
+                  if unlinked then CollectionsMarkdown.unlinked(r.entries, r.total)
                   else CollectionsMarkdown.search(r.entries)
                 )
               }

@@ -205,7 +205,7 @@ object KeysSection:
           problem.set(None)
           SettingsStore
             .save(
-              List(ConfigEdit.Change(ConfigEdit.Change.Key(f.key.value), Some(ConfigEdit.Change.Value(r.value)))),
+              List(ConfigEdit.Change(f.key, Some(ConfigEdit.Change.Value(r.value)))),
               literalConsent = (if consent.now() then SettingsStore.SaveLiteralConsent.Consented
                                 else SettingsStore.SaveLiteralConsent.Withheld)
             )
@@ -258,7 +258,7 @@ object KeysSection:
             cls := "btn btn--ghost key-remove",
             "Remove",
             disabled <-- Auth.writable.map(!_),
-            onClick --> (_ => SettingsStore.save(List(ConfigEdit.Change(ConfigEdit.Change.Key(f.key.value), None))))
+            onClick --> (_ => SettingsStore.save(List(ConfigEdit.Change(f.key, None))))
           )
         )
       ),
