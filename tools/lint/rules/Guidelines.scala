@@ -123,6 +123,16 @@ final class Guidelines(project: Project.Semantic) {
       }
     }.flatten
     def isNewtypeObject(sym: Symbol): Boolean = !sym.isNone && sym.value.endsWith(".") && newtypeParents(sym).nonEmpty
+    def newtypeBehind(sym: Symbol): Option[Symbol] =
+      if (isNewtypeObject(sym)) Some(sym)
+      else if (sym.isNone || !sym.value.endsWith("().")) None
+      else info(sym).map(_.signature).collect {
+        case v: s.ValueSignature => v.tpe
+        case m: s.MethodSignature if m.parameterLists.isEmpty => m.returnType
+      }.map {
+        case b: s.ByNameType => b.tpe
+        case other => other
+      }.collect { case st: s.SingleType if isNewtypeObject(Symbol(st.symbol)) => Symbol(st.symbol) }
     def newtypeOf(t: s.Type): Option[Symbol] = dealias(t) match {
       case r: s.TypeRef if r.symbol.startsWith(ironValue) && r.symbol.endsWith("#T#") => r.prefix match {
         case st: s.SingleType if isNewtypeObject(Symbol(st.symbol)) => Some(Symbol(st.symbol))
@@ -153,7 +163,7 @@ final class Guidelines(project: Project.Semantic) {
       case n: Term.Name => if (hasKind(n.symbol, objectKinds)) None else resultOf(n.symbol)
       case sel: Term.Select => if (hasKind(sel.name.symbol, objectKinds)) None else resultOf(sel.name.symbol)
       case a: Term.Apply => a.fun match {
-        case n: Term.Name if isNewtypeObject(n.symbol) => None
+        case n: Term.Name if newtypeBehind(n.symbol).nonEmpty => None
         case n: Term.Name => callResult(n.symbol)
         case sel: Term.Select => callResult(sel.name.symbol)
         case _ => None
@@ -216,13 +226,13 @@ final class Guidelines(project: Project.Semantic) {
 
     val constructNames = Set("apply", "applyUnsafe", "assume", "option", "either", "assumeAll", "applyAllUnsafe", "optionAll", "eitherAll", "make", "from")
     def constructionOf(fun: Term): Option[(Symbol, String)] = fun match {
-      case n: Term.Name if isNewtypeObject(n.symbol) => Some(n.symbol -> "apply")
+      case n: Term.Name if newtypeBehind(n.symbol).nonEmpty => newtypeBehind(n.symbol).map(_ -> "apply")
       case Term.Select(q, n) if constructNames(n.value) && n.symbol.value.startsWith(ironValue) => q match {
-        case qn: Term.Name if isNewtypeObject(qn.symbol) => Some(qn.symbol -> n.value)
-        case qs: Term.Select if isNewtypeObject(qs.name.symbol) => Some(qs.name.symbol -> n.value)
+        case qn: Term.Name => newtypeBehind(qn.symbol).map(_ -> n.value)
+        case qs: Term.Select => newtypeBehind(qs.name.symbol).map(_ -> n.value)
         case _ => None
       }
-      case Term.Select(q, n) if isNewtypeObject(n.symbol) => Some(n.symbol -> "apply")
+      case Term.Select(q, n) if newtypeBehind(n.symbol).nonEmpty => newtypeBehind(n.symbol).map(_ -> "apply")
       case Term.ApplyType(f, _) => constructionOf(f)
       case _ => None
     }
@@ -366,7 +376,7 @@ final class Guidelines(project: Project.Semantic) {
         }
       case s @ Term.Select(q, n) if Set("option", "either", "optionAll", "eitherAll", "applyUnsafe", "assume")(n.value) && n.symbol.value.startsWith(ironValue) &&
           !s.parent.exists { case a: Term.Apply => a.fun eq s; case _ => false } && !inImport(s) =>
-        val obj = q match { case qn: Term.Name => qn.symbol; case qs: Term.Select => qs.name.symbol; case _ => Symbol.None }
+        val obj = (q match { case qn: Term.Name => newtypeBehind(qn.symbol); case qs: Term.Select => newtypeBehind(qs.name.symbol); case _ => None }).getOrElse(Symbol.None)
         if (isNewtypeObject(obj) && !allowedInCompanion(s, Some(obj))) {
           val detail = s"construct:${obj.displayName}.${n.value};function-reference"
           if (boundary) ()
@@ -754,7 +764,7 @@ final class Guidelines(project: Project.Semantic) {
         case sel: Term.Select => objectConstant(sel.name.symbol)
         case n: Term.Name => objectConstant(n.symbol)
         case a: Term.Apply if a.argClause.values.size == 1 =>
-          (a.fun match { case n: Term.Name => isNewtypeObject(n.symbol); case sel: Term.Select => isNewtypeObject(sel.name.symbol); case _ => false }) && isConstant(a.argClause.values.head)
+          (a.fun match { case n: Term.Name => newtypeBehind(n.symbol).nonEmpty; case sel: Term.Select => newtypeBehind(sel.name.symbol).nonEmpty; case _ => false }) && isConstant(a.argClause.values.head)
         case _ => false
       })
       def constantOperand(t: Term): Boolean = t match {

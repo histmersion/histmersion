@@ -116,10 +116,23 @@ class NamedBridges(config: NamedBridges.Config, index: ConcurrentHashMap[String,
       case Term.Block(List(only: Term)) => termType(only)
       case _ => None
     }
+    def objectBehind(sym: String): Option[String] = infoS(sym).flatMap { i =>
+      if (i.kind == s.SymbolInformation.Kind.OBJECT) Some(norm(sym))
+      else if (!sym.endsWith("().")) None
+      else (i.signature match {
+        case v: s.ValueSignature => Some(v.tpe)
+        case m: s.MethodSignature if m.parameterLists.isEmpty => Some(m.returnType)
+        case _ => None
+      }).map {
+        case b: s.ByNameType => b.tpe
+        case other => other
+      }.collect {
+        case st: s.SingleType if infoS(st.symbol).exists(_.kind == s.SymbolInformation.Kind.OBJECT) => norm(st.symbol)
+      }
+    }
     def objectOf(t: Term): Option[String] = t match {
-      case n: Term.Name => infoS(n.symbol.value).filter(_.kind == s.SymbolInformation.Kind.OBJECT).map(_ => norm(n.symbol.value))
-      case sel: Term.Select =>
-        infoS(sel.name.symbol.value).filter(_.kind == s.SymbolInformation.Kind.OBJECT).map(_ => norm(sel.name.symbol.value))
+      case n: Term.Name => objectBehind(n.symbol.value)
+      case sel: Term.Select => objectBehind(sel.name.symbol.value)
       case _ => None
     }
     def construction(fun: Term): Option[(String, String)] = fun match {
