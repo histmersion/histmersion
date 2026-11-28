@@ -23,7 +23,7 @@ object PluginsMarkdown:
   def summary(r: PluginsReport): List[String] =
     val enabled = r.plugins.count((refactorCallback2 => ((refactorCallback2.enabled) == PluginStatus.Enabled.Enabled)))
     val head =
-      s"- plugins: ${Plural.count(Plural.CountN((r.plugins.size).toLong), Plural.CountSingular("plugin"))} in this binary · $enabled enabled" +
+      s"- plugins: ${Plural.count(Plural.Count((r.plugins.size).toLong), Plural.CountSingular("plugin"))} in this binary · $enabled enabled" +
         (if (r.ok) == (true) then "" else " · PROBLEMS")
     (head :: s"  - plugin set: ${PluginSet.describe(r.set)}" :: (r.plugins.map(p => s"  - ${line(p)}") ++
       r.plugins.flatMap(p => p.warnings.map(w => s"  - warning: $w")) ++

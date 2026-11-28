@@ -109,7 +109,7 @@ object ArticlesTab:
       .map(k =>
         Plural
           .count(
-            Plural.CountN(k.count.value.toLong),
+            Plural.Count(k.count.value.toLong),
             Plural.CountSingular(k.kind.value),
             Plural.CountPlural(if k.kind.value.endsWith("x") then k.kind.value + "es" else "")
           )

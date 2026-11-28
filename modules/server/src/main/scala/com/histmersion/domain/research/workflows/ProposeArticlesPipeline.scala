@@ -268,7 +268,7 @@ final class ProposeArticlesPipeline(
     if plan.isEmpty then Right(Recorded(None, Recorded.Line("nothing survived the checks; no approval was opened")))
     else
       ctx.write(
-        s"${ApprovalKind.ArticlePlan.wire} approval for goal $goal: ${Plural.count(Plural.CountN(plan.articles.size.toLong), Plural.CountSingular("article"))}",
+        s"${ApprovalKind.ArticlePlan.wire} approval for goal $goal: ${Plural.count(Plural.Count(plan.articles.size.toLong), Plural.CountSingular("article"))}",
         plan.asJson
       )(
         Right(

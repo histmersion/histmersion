@@ -44,7 +44,8 @@ object Preview:
   type CacheKey = CacheKey.T
   object CacheKey extends Newtype[String, Pure]
   type ElementSize = ElementSize.T
-  object ElementSize extends Newtype[Double, Pure]
+  object ElementSize extends Newtype[Double, Pure]:
+    def widthOf(box: dom.DOMRect): ElementSize = ElementSize(box.width)
   enum KeyboardDriven derives CanEqual:
     case Keyboard, Pointer
   object KeyboardDriven:
@@ -705,7 +706,7 @@ object Preview:
                 Anchor.Under.Left(r.left),
                 Anchor.Under.Top(r.top),
                 Anchor.Under.Bottom(r.bottom),
-                Anchor.Under.Width(r.width)
+                Anchor.Under.Width.widthOf(r)
               )
             },
           owner = Some(el),

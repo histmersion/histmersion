@@ -151,7 +151,7 @@ object PlaceHover:
   private def anchorOn(el: dom.Element): () => Option[Preview.Anchor] = () =>
     Option.when(el.isConnected) {
       val r = el.getBoundingClientRect()
-      Preview.Anchor.At(Preview.ScreenPixels(r.left + r.width / 2), Preview.ScreenPixels(r.top + r.height / 2))
+      Preview.Anchor.At(Preview.ScreenPixels.centreX(r), Preview.ScreenPixels.centreY(r))
     }
 
   /** Pin `t`'s card after a click or Enter that left the place `chosenNow`, or close it. */
@@ -174,8 +174,8 @@ object PlaceHover:
       Preview.unpin(restoreFocus = Preview.RestoreFocus.Leave)
 
   private def at(e: dom.MouseEvent): Unit =
-    lastX = Preview.ScreenPixels(e.clientX)
-    lastY = Preview.ScreenPixels(e.clientY)
+    lastX = Preview.ScreenPixels.pointerX(e)
+    lastY = Preview.ScreenPixels.pointerY(e)
 
   /** Where a marker's event happened on the map. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -274,7 +274,7 @@ object PlaceHover:
   private def focusCard(el: dom.Element, t: Preview.Target): Unit =
     val r = el.getBoundingClientRect()
     hovered = Some(t)
-    Preview.showAt(t, Preview.ScreenPixels(r.left + r.width / 2), Preview.ScreenPixels(r.top + r.height / 2))
+    Preview.showAt(t, Preview.ScreenPixels.centreX(r), Preview.ScreenPixels.centreY(r))
 
   /** Forget the hovered target: its pending card is cancelled, its showing card hidden. */
   private def dropHover(): Unit =

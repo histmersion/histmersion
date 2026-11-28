@@ -262,6 +262,6 @@ object PlanArticles:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def logLine(goal: Goal.Slug, plan: ArticlePlan, outcome: Outcome, runId: Run.Id): LogLine =
     LogLine(
-      s"propose-articles $goal: ${Plural.count(Plural.CountN(plan.articles.size.toLong), Plural.CountSingular("article"))} proposed, ${plan.dropped.size} dropped — $outcome " +
+      s"propose-articles $goal: ${Plural.count(Plural.Count(plan.articles.size.toLong), Plural.CountSingular("article"))} proposed, ${plan.dropped.size} dropped — $outcome " +
         s"(agent run ${runId.value.take(8)})"
     )

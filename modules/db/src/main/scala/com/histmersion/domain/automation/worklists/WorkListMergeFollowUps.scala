@@ -49,8 +49,8 @@ object WorkListMergeFollowUps extends MergeFollowUps:
       Queue.QueueAdd(
         Queue.QueueItem.Text(
           s"Merged the bundle of ${from.value} (${m.bundleId.toString.take(8)}…) as merge $short: " +
-            s"${Plural.count(Plural.CountN(t.sourcesMerged.value.toLong), Plural.CountSingular("source"))} merged, ${counts.find(_.kind == Bundle.Kind.Source).fold(0)(_.inserted.value)} new, " +
-            s"${Plural.count(Plural.CountN(reviews.size.toLong), Plural.CountSingular("article"))} to review; backup ${dump.value}"
+            s"${Plural.count(Plural.Count(t.sourcesMerged.value.toLong), Plural.CountSingular("source"))} merged, ${counts.find(_.kind == Bundle.Kind.Source).fold(0)(_.inserted.value)} new, " +
+            s"${Plural.count(Plural.Count(reviews.size.toLong), Plural.CountSingular("article"))} to review; backup ${dump.value}"
         ),
         topic = Some(Queue.QueueItem.Topic("merge"))
       ),

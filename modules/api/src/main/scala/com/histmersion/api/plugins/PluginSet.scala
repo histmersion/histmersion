@@ -49,6 +49,6 @@ object PluginSet:
       Description(s"first-party plugins only (digest ${s.fold(EmptyDigest)(_.digest.value).take(12)}…)")
     case Some(set) =>
       Description(
-        s"${(set.digest).value.take(12)}… · ${Plural.count(Plural.CountN((set.jars.size).toLong), Plural.CountSingular("jar"))} (${set.mode}): " +
+        s"${(set.digest).value.take(12)}… · ${Plural.count(Plural.Count((set.jars.size).toLong), Plural.CountSingular("jar"))} (${set.mode}): " +
           set.jars.map(j => j.file).mkString(", ")
       )

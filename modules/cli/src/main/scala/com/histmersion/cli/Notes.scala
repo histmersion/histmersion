@@ -37,7 +37,7 @@ object Notes:
     NoteImport(
       text = NoteImport.Text(text),
       citekey = Some(Citekey(file.getFileName.toString.stripSuffix(".md"))),
-      body = body(file, text),
+      body = bodyFile(file, text).map(f => NoteImport.Body(Files.readString(f))),
       mtime = Some(NoteImport.Mtime(Files.getLastModifiedTime(file).toMillis)),
       force = (if force.overwrites then NoteImport.Force.Force else NoteImport.Force.Safe)
     )
@@ -45,14 +45,13 @@ object Notes:
   /** The converted full text this note points at via `md_path`, resolved relative to the repo root = three parents up
     * from `wiki/sources/<citekey>.md` — the same rule `Frontmatter.parseFile` uses.
     */
-  private def body(file: Path, text: String): Option[NoteImport.Body] =
+  private def bodyFile(file: Path, text: String): Option[Path] =
     mdPath(text).flatMap { rel =>
       Option(file.toAbsolutePath.getParent)
         .flatMap(p => Option(p.getParent))
         .flatMap(p => Option(p.getParent))
         .map(_.resolve(rel))
         .filter(Files.isRegularFile(_))
-        .map(f => NoteImport.Body(Files.readString(f)))
     }
 
   /** The note's figures on disk — `<md_path's dir>/figures/…`, or the `md/<citekey>/figures` convention when the note

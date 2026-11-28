@@ -33,7 +33,8 @@ object Pages:
   type JobId = JobId.T
   object JobId extends Newtype[String, Pure]
   type PlaceId = PlaceId.T
-  object PlaceId extends Newtype[String, Pure]
+  object PlaceId extends Newtype[String, Pure]:
+    def fromHash(ids: List[String]): List[PlaceId] = ids.map(PlaceId(_))
   type UrlQuery = UrlQuery.T
   object UrlQuery extends Newtype[String, Pure]
 

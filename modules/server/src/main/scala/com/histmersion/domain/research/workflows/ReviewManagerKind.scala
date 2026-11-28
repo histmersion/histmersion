@@ -352,7 +352,7 @@ final class ReviewManagerKind(site: ResearchSite, ledgers: => ReviewLedgerServic
           None,
           ManagerContext.EventFeed(Feed.Evaluated),
           ManagerContext.EventText(
-            s"selected ${Plural.count(Plural.CountN(added.size.toLong), Plural.CountSingular("item"))}: ${added.mkString(", ")}"
+            s"selected ${Plural.count(Plural.Count(added.size.toLong), Plural.CountSingular("item"))}: ${added.mkString(", ")}"
               .take(2000)
           )
         )

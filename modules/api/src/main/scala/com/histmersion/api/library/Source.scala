@@ -241,7 +241,7 @@ object Source:
       else
         List(
           Plural.count(
-            Plural.CountN((d.files.size).toLong),
+            Plural.Count((d.files.size).toLong),
             Plural.CountSingular("stored original")
           )
         )

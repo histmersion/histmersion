@@ -73,7 +73,7 @@ object MediaWire:
       case "252448" => json(obj)
       case "248284" => json(obj.replace("\"isPublicDomain\": true", "\"isPublicDomain\": false"))
       case "252447" => json(obj.replace("\"excavation\": \"Mycenae\"", "\"excavation\": \"Argos\""))
-      case _        => Right(HttpAnswer(HttpAnswer.Code(404), Map.empty, HttpAnswer.Body(Array.emptyByteArray)))
+      case _        => Right(HttpAnswer(HttpAnswer.Code(404), Map.empty, HttpAnswer.Body.Empty))
 
   /** Every provider's answers, by the URL's host and path; anything else is a picture (its bytes name its URL). */
   def route(url: String): Either[String, HttpAnswer] =

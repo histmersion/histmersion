@@ -61,7 +61,7 @@ object ConfigEditMarkdown:
     val head =
       if w.changed.isEmpty then "# Settings unchanged — the file already says so"
       else
-        s"# Settings changed — ${Plural.count(Plural.CountN((w.changed.size).toLong), Plural.CountSingular("setting"))}"
+        s"# Settings changed — ${Plural.count(Plural.Count((w.changed.size).toLong), Plural.CountSingular("setting"))}"
     (List(head, "", s"File: `${w.file}`") ++ w.backup.map(b => s"Previous version kept as `$b`").toList ++
       list(("Changed"), w.changed.map(_.value.stripPrefix("histmersion."))) ++
       list(("Already so"), w.unchanged.map(_.value.stripPrefix("histmersion."))) ++

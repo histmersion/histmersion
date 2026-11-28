@@ -647,9 +647,7 @@ object UiState:
   private def restore(f: Field[?]): Unit =
     store
       .get(LocalPrefix + f.key)
-      .foreach(raw =>
-        Try(js.JSON.parse(raw).asInstanceOf[js.Array[String]].toList).foreach(l => f.load(l.map(Field.Token(_))))
-      )
+      .foreach(raw => Field.Token.stored(raw).foreach(f.load))
     store.get(LegacyLayersKey).foreach { raw =>
       if store.get(LocalPrefix + layers.key).isEmpty then
         Try(js.JSON.parse(raw)).foreach { d =>

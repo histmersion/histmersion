@@ -163,7 +163,7 @@ object ArticleMarkdown:
     else
       val items = vs.map { v =>
         val sum = v.summary.map(s => s" — ${s.value.take(120)}").getOrElse("")
-        s"- **${v.id}** · ${v.updatedAt} · ${Plural.count(Plural.CountN(v.wordCount.value.toLong), Plural.CountSingular("word"))}$sum"
+        s"- **${v.id}** · ${v.updatedAt} · ${Plural.count(Plural.Count(v.wordCount.value.toLong), Plural.CountSingular("word"))}$sum"
       }
       (s"### ${vs.size} version(s) of $slug\n\n${items.mkString("\n")}")
 

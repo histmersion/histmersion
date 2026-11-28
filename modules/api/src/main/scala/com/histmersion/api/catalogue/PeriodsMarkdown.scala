@@ -47,18 +47,18 @@ object PeriodsMarkdown:
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def imported(r: Period.ImportResult): String =
-    val head = s"imported ${Plural.count(Plural.CountN(r.periods.value.toLong), Plural.CountSingular("period"))}" +
+    val head = s"imported ${Plural.count(Plural.Count(r.periods.value.toLong), Plural.CountSingular("period"))}" +
       (if r.roots.value > 0 then
-         s", ${r.roots} of them ${Plural.noun(Plural.CountN(r.roots.value.toLong), Plural.CountSingular("authority node"))}"
+         s", ${r.roots} of them ${Plural.noun(Plural.Count(r.roots.value.toLong), Plural.CountSingular("authority node"))}"
        else "") +
-      s" — ${Plural.count(Plural.CountN(r.presets.value.toLong), Plural.CountSingular("timeline preset"))} in the store" +
+      s" — ${Plural.count(Plural.Count(r.presets.value.toLong), Plural.CountSingular("timeline preset"))} in the store" +
       (if r.removed.value > 0 then
-         s"; removed ${Plural.count(Plural.CountN(r.removed.value.toLong), Plural.CountSingular("earlier seed period"))} the seed no longer has"
+         s"; removed ${Plural.count(Plural.Count(r.removed.value.toLong), Plural.CountSingular("earlier seed period"))} the seed no longer has"
        else "")
     if r.skippedCount == Period.ImportResult.SkippedCount(0) then head
     else
       val more = (r.skippedCount).value - r.skipped.size
-      s"$head\n\nskipped ${Plural.count(Plural.CountN(r.skippedCount.value.toLong), Plural.CountSingular("definition"))} (not imported):\n" +
+      s"$head\n\nskipped ${Plural.count(Plural.Count(r.skippedCount.value.toLong), Plural.CountSingular("definition"))} (not imported):\n" +
         skippedList(r.skipped) + (if more > 0 then s"\n- …and $more more" else "")
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")

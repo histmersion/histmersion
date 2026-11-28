@@ -233,7 +233,7 @@ final class CandidateSearch(
           .fold(CandidateSweep.Unseen(0))(n => CandidateSweep.Unseen(n.count.value))
         val notes = leftOut.toList.map { case (index, (why, n)) =>
           CandidateSweep.Notes(
-            s"$index not asked this sweep: ${why.sentence} — ${Plural.count(Plural.CountN(n), Plural.CountSingular("watch"), Plural.CountPlural("watches"))} left unread, which keep their " +
+            s"$index not asked this sweep: ${why.sentence} — ${Plural.count(Plural.Count(n), Plural.CountSingular("watch"), Plural.CountPlural("watches"))} left unread, which keep their " +
               "watermarks and are read next sweep"
           )
         }

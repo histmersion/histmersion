@@ -118,7 +118,7 @@ class ArticlesControllersSuite extends munit.FunSuite:
       figures,
       formatting,
       originals,
-      _ => SourcesControllers.Markdown(""),
+      _ => Vector.empty,
       (_, id) => sourceStore.current(id).getOrElse(id),
       () => AppConfig.load(),
       gate,

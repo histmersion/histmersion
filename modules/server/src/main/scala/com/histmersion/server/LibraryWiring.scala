@@ -2,6 +2,7 @@ package com.histmersion
 package server
 
 import com.histmersion.config.AppConfig
+import com.histmersion.api.research.Backlink
 import com.histmersion.domain.catalogue.places.PlaceService
 import com.histmersion.domain.library.citations.{CitationsControllers, CitationService}
 import com.histmersion.domain.library.findings.{FindingsControllers, FindingService}
@@ -36,7 +37,7 @@ final class LibraryWiring(
     figures: AssetsControllers,
     places: PlaceService,
     formatting: SourceFormatting,
-    mentions: Citekey => SourcesControllers.Markdown,
+    mentions: Citekey => Vector[Backlink],
     originals: SourceOriginals
 ):
   private val cfg: () => AppConfig = () => deps.cfg

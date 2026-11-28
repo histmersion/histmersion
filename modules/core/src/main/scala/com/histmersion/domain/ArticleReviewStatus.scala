@@ -103,7 +103,7 @@ object ArticleReviewStatus:
         (
           ReviewState.Stopped,
           s"review $how",
-          s"Review $how after ${Plural.count(Plural.CountN(math.max(runNo.map(_.value).getOrElse(0), counts.runs.value).toLong), Plural.CountSingular("run"))}" +
+          s"Review $how after ${Plural.count(Plural.Count(math.max(runNo.map(_.value).getOrElse(0), counts.runs.value).toLong), Plural.CountSingular("run"))}" +
             s"${outcomeSuffix(item.flatMap(_.outcome))} ${majorsLine(counts)} A person decides what happens next."
         )
       case _ if item.isEmpty && f.ledger.forall(_.findings.value == 0) =>
@@ -115,16 +115,16 @@ object ArticleReviewStatus:
       case _ if counts.openMajors.value > 0 =>
         (
           ReviewState.MajorsOpen,
-          s"${Plural.count(Plural.CountN(counts.openMajors.value.toLong), Plural.CountSingular("major"))} open",
-          s"Reviewed: ${majorsLine(counts)} Found over ${Plural.count(Plural.CountN(counts.runs.value.toLong), Plural.CountSingular("run"))}" +
+          s"${Plural.count(Plural.Count(counts.openMajors.value.toLong), Plural.CountSingular("major"))} open",
+          s"Reviewed: ${majorsLine(counts)} Found over ${Plural.count(Plural.Count(counts.runs.value.toLong), Plural.CountSingular("run"))}" +
             s"${outcomeSuffix(item.flatMap(_.outcome))}"
         )
       case _ =>
         val minors = if counts.openMinors.value > 0 then
-          s" ${Plural.count(Plural.CountN(counts.openMinors.value.toLong), Plural.CountSingular("minor finding"))} still open."
+          s" ${Plural.count(Plural.Count(counts.openMinors.value.toLong), Plural.CountSingular("minor finding"))} still open."
         else ""
         val total = if counts.findings.value > 0 then
-          s" ${Plural.count(Plural.CountN(counts.findings.value.toLong), Plural.CountSingular("finding"))} raised over ${Plural.count(Plural.CountN(counts.runs.value.toLong), Plural.CountSingular("run"))}."
+          s" ${Plural.count(Plural.Count(counts.findings.value.toLong), Plural.CountSingular("finding"))} raised over ${Plural.count(Plural.Count(counts.runs.value.toLong), Plural.CountSingular("run"))}."
         else ""
         (
           ReviewState.Passed,
@@ -153,7 +153,7 @@ object ArticleReviewStatus:
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def majorsLine(c: LedgerFacts): StatusLine =
-    StatusLine(s"${Plural.count(Plural.CountN(c.openMajors.value.toLong), Plural.CountSingular("MAJOR finding"))} ${
+    StatusLine(s"${Plural.count(Plural.Count(c.openMajors.value.toLong), Plural.CountSingular("MAJOR finding"))} ${
         if c.openMajors.value == 1 then "is" else "are"
       } still open.")
 

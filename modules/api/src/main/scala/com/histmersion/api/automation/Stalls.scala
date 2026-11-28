@@ -203,7 +203,7 @@ object Stalls:
       (
         Stall.Code(Code.Person),
         Stall.Why(
-          s"waits for a person: ${Plural.count(Plural.CountN((f.approvals.size).toLong), Plural.CountSingular("open approval"))} ($kinds; oldest #${f.approvals.map(_._1).min})"
+          s"waits for a person: ${Plural.count(Plural.Count((f.approvals.size).toLong), Plural.CountSingular("open approval"))} ($kinds; oldest #${f.approvals.map(_._1).min})"
         ),
         Stall.Action(
           s"histmersion agent decide-all approve --subject $g (or decide them one by one: histmersion agent approvals --subject $g)"
@@ -213,7 +213,7 @@ object Stalls:
       (
         Stall.Code(Code.Held),
         Stall.Why(
-          s"${Plural.count(Plural.CountN(f.personHeld.value.toLong), Plural.CountSingular("item"))} held by a person"
+          s"${Plural.count(Plural.Count(f.personHeld.value.toLong), Plural.CountSingular("item"))} held by a person"
         ),
         Stall.Action(s"histmersion agent manager seed:$g items --status held, then release")
       )
@@ -265,7 +265,7 @@ object Stalls:
                       (
                         Stall.Code(Code.Running),
                         Stall.Why(
-                          s"${Plural.count(Plural.CountN(f.running.value.toLong), Plural.CountSingular("run"))} in flight"
+                          s"${Plural.count(Plural.Count(f.running.value.toLong), Plural.CountSingular("run"))} in flight"
                         ),
                         Stall.Action("nothing: wait for it")
                       )
@@ -296,7 +296,7 @@ object Stalls:
                           (
                             Stall.Code(Code.Idle),
                             Stall.Why(
-                              s"${Plural.count(Plural.CountN(f.open.value.toLong), Plural.CountSingular("item"))} open, none due yet (a cooldown or a backoff)"
+                              s"${Plural.count(Plural.Count(f.open.value.toLong), Plural.CountSingular("item"))} open, none due yet (a cooldown or a backoff)"
                             ),
                             Stall.Action(s"histmersion agent scheduler why <item>")
                           )

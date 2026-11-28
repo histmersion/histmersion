@@ -28,7 +28,8 @@ object EventPlayback:
   object Note extends Newtype[String, Pure]:
     given Display[T] = Display(_.value)
   type Rank = Rank.T
-  object Rank extends Newtype[Double, Pure]
+  object Rank extends Newtype[Double, Pure]:
+    def of(shape: LabelPlacement.Shape): Rank = Rank(shape.size0)
   type Seconds = Seconds.T
   object Seconds extends Newtype[Double, Pure]
   type Slot = Slot.T

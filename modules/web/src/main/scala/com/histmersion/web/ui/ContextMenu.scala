@@ -61,6 +61,7 @@ object ContextMenu:
     type Title = Title.T
     object Title extends Newtype[String, Pure]:
       given Display[T] = Display(_.value)
+      def more[A: Display](thing: A): Title = Title(shown"More: $thing")
 
   private val open = Var(Option.empty[Open])
 

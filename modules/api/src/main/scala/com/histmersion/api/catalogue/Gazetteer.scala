@@ -538,7 +538,7 @@ object Gazetteer:
 
     @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
     def describe: String =
-      s"$source $version: ${Plural.count(Plural.CountN(records.value), Plural.CountSingular("record"))}, $created new place(s), $joined joined an existing place, " +
+      s"$source $version: ${Plural.count(Plural.Count(records.value), Plural.CountSingular("record"))}, $created new place(s), $joined joined an existing place, " +
         s"$placesChanged place(s) changed, names +$namesAdded −$namesRemoved ~$namesChanged, links +$linksAdded −$linksRemoved" +
         (if linksChanged.value > 0 then s" ~$linksChanged" else "") +
         (if descriptionsAdded.value + descriptionsRemoved.value + descriptionsChanged.value > 0 then

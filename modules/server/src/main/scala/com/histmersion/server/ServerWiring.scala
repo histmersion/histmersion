@@ -96,8 +96,7 @@ import com.histmersion.server.views.WorkListView
 import com.histmersion.domain.library.acquisition.AcquireCheckService
 import com.histmersion.util.data.checks.{CheckControllers, GuardedWrite}
 import com.histmersion.domain.research.Slug
-import com.histmersion.api.research.Article
-import com.histmersion.domain.research.articles.BArticleRow
+import com.histmersion.api.research.{Article, Backlink}
 import com.histmersion.server.views.FormatView
 import com.histmersion.server.instance.MaintenanceControllers
 import com.histmersion.server.instance.SeedControllers
@@ -367,8 +366,7 @@ final class ServerWiring(deps: Deps, converter: ConverterClient):
     * asking about a source wants what the corpus has WRITTEN about it in the same answer, not after a second round
     * trip.
     */
-  private def mentionedIn(citekey: Citekey): SourcesControllers.Markdown =
-    SourcesControllers.Markdown(research.articles.mentionedIn(citekey))
+  private def mentionedIn(citekey: Citekey): Vector[Backlink] = research.articles.mentionedIn(citekey)
 
   // ── events (plan §1.2) ──────────────────────────────────────────────────────────────────────
 
@@ -590,7 +588,7 @@ final class ServerWiring(deps: Deps, converter: ConverterClient):
             research.articles.writeRepairedBody(
               slug,
               Article.Body(text.value),
-              token.map(t => BArticleRow.UpdatedAt(t.value))
+              token.map(t => Article.UpdatedAt(t.value))
             )
           )
       ),

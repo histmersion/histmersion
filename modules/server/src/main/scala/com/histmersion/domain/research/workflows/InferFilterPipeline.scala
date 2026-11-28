@@ -204,7 +204,7 @@ final class InferFilterPipeline(site: ResearchSite, cfg: => AgentsConfig, resear
         val jobId = Some(Job.Id.assume(ctx.run.id.value))
         val subject = ApprovalQuery.Subject(slug.value)
         val what =
-          s"${p.filter.line} → ${Plural.count(Plural.CountN(p.total.value.toLong), Plural.CountSingular("source"))}, ${p.citedIn} of ${p.cited} cited"
+          s"${p.filter.line} → ${Plural.count(Plural.Count(p.total.value.toLong), Plural.CountSingular("source"))}, ${p.citedIn} of ${p.cited} cited"
         cfg.approvals.filterMode match
           case Approval.Mode.Auto =>
             ctx.write(s"record the coverage filter of [[$slug]]", p.asJson)(

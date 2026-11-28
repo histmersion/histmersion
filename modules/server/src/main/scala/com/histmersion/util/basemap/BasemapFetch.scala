@@ -159,7 +159,7 @@ object BasemapFetch:
     ZoomSummary(
       rows
         .map((z, n, b) =>
-          s"zoom ${z.value}: ${Plural.count(Plural.CountN(n.value), Plural.CountSingular("tile"))}, ${Backup.humanBytes(com.histmersion.api.ByteCount(b.value))}"
+          s"zoom ${z.value}: ${Plural.count(Plural.Count(n.value), Plural.CountSingular("tile"))}, ${Backup.humanBytes(com.histmersion.api.ByteCount(b.value))}"
         )
         .mkString(" · ")
     )

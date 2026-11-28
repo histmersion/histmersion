@@ -219,8 +219,8 @@ object ServerGraph:
   val Migrations = "migrations"
   val QueryPool = "query-pool"
   val Plugins = "plugins"
-  val Acquisition = "acquisition"
-  val Leases = "leases"
+  val Acquisition: Hot.Graph.Def.Name = Hot.Graph.Def.Name("acquisition")
+  val Leases: Hot.Graph.Def.Name = Hot.Graph.Def.Name("leases")
   val Watch = "watch"
   val Headers = "security-headers"
 

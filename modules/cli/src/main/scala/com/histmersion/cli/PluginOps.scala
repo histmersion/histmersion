@@ -72,14 +72,18 @@ final class PluginOps(using console: Console)(
 
   private def installedSha256(p: Path): PluginKit.Installed.Sha256 = PluginKit.sha256Hex(Files.readAllBytes(p))
 
-  def dirEntries: List[(PluginJar.File, Sha256)] = jars.map(j => PluginJar.File(j.getFileName.toString) -> sha256(j))
+  def dirEntries: List[(PluginJar.File, Sha256)] =
+    jars.map(j => PluginJar.File.atTop(j.getFileName.toString) -> sha256(j))
 
   /** The POMs beside the jars and the dependency jars `lib/classpath` lists (as `lib/<name>`), with their SHA-256: what
     * a relink links besides the jars.
     */
   def dependencyEntries: List[(PluginFile.File, Sha256)] =
     val poms =
-      jars.map(pomOf).filter(Files.isRegularFile(_)).map(p => PluginFile.File(p.getFileName.toString) -> sha256(p))
+      jars
+        .map(pomOf)
+        .filter(Files.isRegularFile(_))
+        .map(p => PluginFile.File.atTop(p.getFileName.toString) -> sha256(p))
     val listed = scala.util
       .Try(Files.readAllLines(install.lib.resolve("classpath")).asScala.toList)
       .getOrElse(Nil)
@@ -87,7 +91,7 @@ final class PluginOps(using console: Console)(
       .filter(_.nonEmpty)
       .map(install.lib.resolve)
       .filter(Files.isRegularFile(_))
-    poms ++ listed.map(d => PluginFile.File(s"lib/${d.getFileName}") -> sha256(d))
+    poms ++ listed.map(d => PluginFile.File.inLib(d.getFileName.toString) -> sha256(d))
 
   def installedSet: Option[PluginSet] =
     if Files.isRegularFile(install.record) then PluginKit.parseSet(Files.readString(install.record)).toOption else None

@@ -73,7 +73,7 @@ class RegionCleanupSuite extends RegionCleanupFixtures:
         Place.Label("Zzrc Thessalia"),
         Place.KindValue(domain.catalogue.Place.Kind.Region),
         pt(Longitude(141.9), Latitude(-47.1)),
-        properties = types("region")
+        properties = RegionTypes
       )
     val _ = PlaceFixtures.upsertPlaces(
       ds,

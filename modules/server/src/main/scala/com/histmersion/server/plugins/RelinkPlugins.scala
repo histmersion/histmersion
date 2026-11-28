@@ -77,7 +77,7 @@ object RelinkPlugins:
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     private def nonEmpty: Boolean = id.value.nonEmpty
 
-  private val SpiVersion: PluginSet.SpiVersion = PluginSet.SpiVersion(Spi.Version)
+  private val SpiVersion: PluginSet.SpiVersion = PluginSet.SpiVersion.generation(Spi.Version)
 
   private val Usage =
     """usage: pluginTool describe [--lib <dir>] <jar>…
@@ -151,9 +151,9 @@ object RelinkPlugins:
     val poms = jars
       .map(j => j.resolveSibling(j.getFileName.toString.stripSuffix(".jar") + ".pom"))
       .filter(Files.isRegularFile(_))
-    poms.map(p => PluginFile.File(p.getFileName.toString) -> sha256(p)) ++ deps
+    poms.map(p => PluginFile.File.atTop(p.getFileName.toString) -> sha256(p)) ++ deps
       .filter(Files.isRegularFile(_))
-      .map(d => PluginFile.File(s"lib/${d.getFileName}") -> sha256(d))
+      .map(d => PluginFile.File.inLib(d.getFileName.toString) -> sha256(d))
 
   /** The jars `lib/classpath` lists, in its order; none when there is no such file. */
   def dependencyJars(lib: Path): List[Path] =

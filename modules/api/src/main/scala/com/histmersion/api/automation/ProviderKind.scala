@@ -31,6 +31,8 @@ object ProviderKind:
     type FilePath = FilePath.T
     object FilePath extends Newtype[String, Pure]:
       given Display[T] = Display(_.value)
+      def atTop(fileName: String): FilePath = FilePath(fileName)
+      def inLib(fileName: String): FilePath = FilePath(s"lib/$fileName")
     export Wording.Id
     type Name = Name.T
     object Name extends Newtype[String, Pure]

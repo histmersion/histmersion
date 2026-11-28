@@ -79,7 +79,9 @@ object Article:
   object VersionId extends Newtype[Long, Pure]
 
   type Slug = Slug.T
-  object Slug extends Newtype[String, Pure]
+  object Slug extends Newtype[String, Pure]:
+    private val InPath = """^/article/([a-z0-9_.-]+)(?:\?(.*))?$""".r
+    def inPath(href: String): Option[Slug] = InPath.findFirstMatchIn(href).map(m => Slug(m.group(1)))
   type Title = Title.T
   object Title extends Newtype[String, Pure]:
     given Display[T] = Display(_.value)
@@ -238,7 +240,7 @@ object Article:
           val citedText = if citedN == 0 then "None of them is"
           else
             Plural.count(
-              Plural.CountN((citedN).toLong),
+              Plural.Count((citedN).toLong),
               Plural.CountSingular("of them is"),
               Plural.CountPlural("of them are")
             )
@@ -698,8 +700,8 @@ object Article:
       val verdict =
         if (c.clean) == (true) then "No problems: these are the checks code runs on the answer, and it would pass them."
         else if (c.fatal) == ArticleCheck.Fatal.Fatal then
-          s"${Plural.count(Plural.CountN((c.problems.size).toLong), Plural.CountSingular("problem"))}, at least one FATAL (never written):"
-        else s"${Plural.count(Plural.CountN((c.problems.size).toLong), Plural.CountSingular("problem"))}:"
+          s"${Plural.count(Plural.Count((c.problems.size).toLong), Plural.CountSingular("problem"))}, at least one FATAL (never written):"
+        else s"${Plural.count(Plural.Count((c.problems.size).toLong), Plural.CountSingular("problem"))}:"
       val problems = if (c.clean) == (true) then "" else "\n\n" + c.problems.map(p => s"- ${p.sentence}").mkString("\n")
       Markdown(
         s"## Check of [[${c.slug}]] (${c.kind})\n\n${c.wordsBefore} → ${c.wordsAfter} words.$edits\n\n### Result\n\n$verdict$problems"

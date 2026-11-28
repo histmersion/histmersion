@@ -40,8 +40,6 @@ final class AssetsControllers(
     maintenance: WriteGate
 ):
 
-  private val Uuid = "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
-
   @tolerated(
     LintRule.G44Conversion,
     "pending G44 (a controller hands the wire value to the domain's parse, not .value)"
@@ -52,10 +50,6 @@ final class AssetsControllers(
 
   private def canonical(citekey: Citekey): Citekey =
     sources.current(citekey).map(c => c.citekey).getOrElse(citekey)
-
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  private def uuid(uid: AssetService.AssetUid): Option[AssetService.AssetUid] =
-    Option(uid.value.trim).filter(_.matches(Uuid)).map(AssetService.AssetUid(_))
 
   // ── a source's figures ──
 
@@ -195,13 +189,13 @@ final class AssetsControllers(
   def facets: MediaFacets = assets.facets
 
   def show(uid: AssetService.AssetUid): Either[Api.Error, MediaItem] =
-    uuid(uid).flatMap(assets.show).toRight(notFound(uid))
+    uid.wellFormed.flatMap(assets.show).toRight(notFound(uid))
 
   def thumb(uid: AssetService.AssetUid): Either[Api.Error, (AssetService.Bytes, AssetService.Mime)] =
-    uuid(uid).flatMap(assets.thumb).map((m, b) => (b, m)).toRight(notFound(uid))
+    uid.wellFormed.flatMap(assets.thumb).map((m, b) => (b, m)).toRight(notFound(uid))
 
   def file(uid: AssetService.AssetUid): Either[Api.Error, (AssetService.Bytes, AssetService.Mime)] =
-    uuid(uid).flatMap(assets.file).map((m, b) => (b, m)).toRight(notFound(uid))
+    uid.wellFormed.flatMap(assets.file).map((m, b) => (b, m)).toRight(notFound(uid))
 
   // ── the cards' pictures ──
 

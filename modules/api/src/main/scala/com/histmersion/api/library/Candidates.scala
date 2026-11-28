@@ -136,8 +136,8 @@ object Candidates:
           .map((com).histmersion.api.library.AuthorName.apply),
         venue = (c.downField("publisher").filled).map((com).histmersion.api.library.Venue.apply),
         isOa = (if c.downField("downloadUrl").filled.isDefined then WorkRef.IsOa.OpenAccess else WorkRef.IsOa.Closed),
-        abstractText = c.downField("abstract").filled.map(WorkRef.AbstractText(_)),
-        arxivId = c.downField("arxivId").filled.map(WorkRef.ArxivId(_))
+        abstractText = c.downField("abstract").filled.map(WorkRef.AbstractText.apply),
+        arxivId = c.downField("arxivId").filled.map(WorkRef.ArxivId.apply)
       )
     }
 
@@ -154,7 +154,7 @@ object Candidates:
     "(?s)<entry>(.*?)</entry>".r.findAllMatchIn((atom)).map(_.group(1)).toList.map { e =>
       val id = tag((e), ("id")).map((_).replaceFirst("^https?://arxiv.org/abs/", "").replaceAll("v\\d+$", ""))
       WorkRef(
-        arxivId = (id).map(refactorValue8 => WorkRef.ArxivId(refactorValue8)),
+        arxivId = (id).map(WorkRef.ArxivId.apply),
         title = (tag((e), ("title")).map(unescape)).map(Title.apply),
         year = (tag((e), ("published")).flatMap((_).take(4).toIntOption)).map(api.catalogue.Year.apply),
         authors = ("(?s)<author>\\s*<name>(.*?)</name>".r
@@ -165,7 +165,7 @@ object Candidates:
         doi = (tag((e), ("arxiv:doi"))).map((com).histmersion.api.library.Doi.apply),
         venue = (Some("arXiv")).map(Source.Venue.apply),
         isOa = WorkRef.IsOa.OpenAccess,
-        abstractText = tag(e, "summary").map(unescape).map(WorkRef.AbstractText(_))
+        abstractText = tag(e, "summary").map(unescape).map(WorkRef.AbstractText.apply)
       )
     }
 

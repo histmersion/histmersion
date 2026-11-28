@@ -146,4 +146,4 @@ object AgentLease:
   def ownerId(): LeaseRepo.LeaseOwner =
     val host = try java.net.InetAddress.getLocalHost.getHostName
     catch case _: Exception => "localhost"
-    Owner(s"$host:${ProcessHandle.current().pid()}")
+    Owner.ofProcess(host, ProcessHandle.current().pid())

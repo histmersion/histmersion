@@ -24,8 +24,11 @@ final case class CollectionGaps(
 
 object CollectionGaps:
   type Count = Count.T
-  object Count extends Newtype[Int, Pure]
+  object Count extends Newtype[Int, Pure]:
+    def of[A](entries: List[A])(counted: A => Boolean): Count = Count(entries.count(counted))
   type Uncounted = Uncounted.T
-  object Uncounted extends Newtype[Int, Pure]
+  object Uncounted extends Newtype[Int, Pure]:
+    def of[A](entries: List[A])(counted: A => Boolean): Uncounted = Uncounted(entries.count(e => !counted(e)))
   type Total = Total.T
-  object Total extends Newtype[Int, Pure]
+  object Total extends Newtype[Int, Pure]:
+    def of(entries: List[?]): Total = Total(entries.size)

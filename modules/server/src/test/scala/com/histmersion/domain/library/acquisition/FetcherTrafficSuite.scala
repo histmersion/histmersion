@@ -29,10 +29,9 @@ import com.histmersion.lint.{tolerated, LintRule}
   */
 class FetcherTrafficSuite extends munit.FunSuite:
 
-  private val Pdf: HttpAnswer.Body = HttpAnswer.Body(("%PDF-1.5\n" + ("x" * 4096)).getBytes("ISO-8859-1"))
-  private val Epub: HttpAnswer.Body = HttpAnswer.Body(("PK epub " + ("e" * 20480)).getBytes("ISO-8859-1"))
-  private val Xml: HttpAnswer.Body =
-    HttpAnswer.Body(scala.io.Source.fromResource("jats/article.xml").mkString.getBytes(UTF_8))
+  private val Pdf: HttpAnswer.Body = HttpAnswer.Body.utf8("%PDF-1.5\n" + ("x" * 4096))
+  private val Epub: HttpAnswer.Body = HttpAnswer.Body.utf8("PK epub " + ("e" * 20480))
+  private val Xml: HttpAnswer.Body = HttpAnswer.Body.utf8(scala.io.Source.fromResource("jats/article.xml").mkString)
 
   private val ContentType = CoreQuota.HeaderName("content-type")
   private val PdfType = CoreQuota.HeaderValue("application/pdf")
@@ -52,7 +51,7 @@ class FetcherTrafficSuite extends munit.FunSuite:
       HttpAnswer(
         HttpAnswer.Code(200),
         Map(ContentType -> CoreQuota.HeaderValue("application/json")),
-        HttpAnswer.Body(s.getBytes(UTF_8))
+        HttpAnswer.Body.utf8(s)
       )
     )
   private def html(s: String): Either[Problem, HttpAnswer] =
@@ -60,7 +59,7 @@ class FetcherTrafficSuite extends munit.FunSuite:
       HttpAnswer(
         HttpAnswer.Code(200),
         Map(ContentType -> CoreQuota.HeaderValue("text/html")),
-        HttpAnswer.Body(s.getBytes(UTF_8))
+        HttpAnswer.Body.utf8(s)
       )
     )
   private def file(b: HttpAnswer.Body, mime: CoreQuota.HeaderValue): Either[Problem, HttpAnswer] =
@@ -70,7 +69,7 @@ class FetcherTrafficSuite extends munit.FunSuite:
       HttpAnswer(
         HttpAnswer.Code(404),
         Map(ContentType -> CoreQuota.HeaderValue("text/plain")),
-        HttpAnswer.Body("not found".getBytes(UTF_8))
+        HttpAnswer.Body.utf8("not found")
       )
     )
 

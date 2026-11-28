@@ -46,7 +46,7 @@ final class DrainService(
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def count(n: Int, noun: String): String =
-    Plural.count(Plural.CountN(n.toLong), Plural.CountSingular(noun)).value
+    Plural.count(Plural.Count(n.toLong), Plural.CountSingular(noun)).value
 
   /** Draining now? */
   def draining: Boolean = agents.autopilotRow.drain().isDefined

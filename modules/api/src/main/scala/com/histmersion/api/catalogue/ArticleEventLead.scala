@@ -3,7 +3,7 @@ package api.catalogue
 import com.histmersion.util.json.JsonCodec
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema
 import sttp.tapir.Schema
-import com.histmersion.api.Plural
+import com.histmersion.api.{Plural, TimeSpan, YearFmt}
 import com.histmersion.api.given
 import com.histmersion.api.json.NewtypeCodecs.given
 import io.github.iltotore.iron.constraint.any.Pure
@@ -29,7 +29,8 @@ object ArticleEventLead:
 
   export CatalogRecord.{Kind, Label}
   type Years = Years.T
-  object Years extends Newtype[String, Pure]
+  object Years extends Newtype[String, Pure]:
+    def of(ts: TimeSpan): Years = Years(YearFmt.span(ts))
   type Size = Size.T
   object Size extends Newtype[String, Pure]
   type FindingsNear = FindingsNear.T
@@ -49,6 +50,6 @@ object ArticleEventLead:
         ("### Catalogue events in this article's period and region that it never names" :: "" ::
           leads.map { l =>
             s"- ${l.label} (`${l.eventId}`, ${l.kind}${l.size.fold("")(s => s", $s")}, ${l.years}) — " +
-              s"${Plural.count(Plural.CountN(l.findingsNear.value.toLong), Plural.Noun.Singular("finding"))} of the filter's sources near it; from ${l.provider} (a lead, not evidence)"
+              s"${Plural.count(Plural.Count(l.findingsNear.value.toLong), Plural.Noun.Singular("finding"))} of the filter's sources near it; from ${l.provider} (a lead, not evidence)"
           }).mkString("\n")
       )

@@ -177,7 +177,7 @@ object Critiques:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def summary(pairs: List[CritiquePair]): Summary =
     Summary(
-      s"${Plural.count(Plural.CountN((pairs.size).toLong), Plural.CountSingular("pair"))} — ${count(pairs, CritiqueState.Addressed)} addressed, " +
+      s"${Plural.count(Plural.Count((pairs.size).toLong), Plural.CountSingular("pair"))} — ${count(pairs, CritiqueState.Addressed)} addressed, " +
         s"${count(pairs, CritiqueState.Reasoned)} reasoned, ${count(pairs, CritiqueState.Open)} open"
     )
 
@@ -253,11 +253,11 @@ object Critiques:
            "Open pairs — rule on each one:\n" + shown.map(p => s"- ${pairText(p)}").mkString("\n") +
              (if rest.isEmpty then ""
               else
-                s"\n(${Plural.count(Plural.CountN((rest.size).toLong), Plural.CountSingular("more open pair"))} not shown, for a later pass: ${names(rest)})")
+                s"\n(${Plural.count(Plural.Count((rest.size).toLong), Plural.CountSingular("more open pair"))} not shown, for a later pass: ${names(rest)})")
         ) +
           (if background.isEmpty then ""
            else
-             s"\n(${Plural.count(Plural.CountN((background.size).toLong), Plural.CountSingular("open pair"))} on a work the article does not cite — it states none of " +
+             s"\n(${Plural.count(Plural.Count((background.size).toLong), Plural.CountSingular("open pair"))} on a work the article does not cite — it states none of " +
                s"that work's claims, so no ruling is owed: ${names(background)})")
       val reasonPart =
         if reasoned.isEmpty then ""

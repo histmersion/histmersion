@@ -33,7 +33,10 @@ final private[assets] case class MediaItemRow(
 
 object MediaItemRow:
   type Uid = Uid.T
-  object Uid extends Newtype[String, Pure]
+  object Uid extends Newtype[String, Pure]:
+    private val Uuid = "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    def of(id: java.util.UUID): Uid = Uid(id.toString)
+    extension (uid: Uid) def wellFormed: Option[Uid] = Option(uid.value.trim).filter(_.matches(Uuid)).map(Uid(_))
   type Name = Name.T
   object Name extends Newtype[String, Pure]
   type Mime = Mime.T

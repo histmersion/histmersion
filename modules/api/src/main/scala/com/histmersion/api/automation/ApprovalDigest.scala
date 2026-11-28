@@ -203,7 +203,7 @@ object ApprovalDigest:
       Line("approval digest: nothing waits for a person")
     else
       Line(
-        s"approval digest: ${Plural.count(Plural.CountN(d.total.value.toLong), Plural.CountSingular("approval"))} wait for a person" +
+        s"approval digest: ${Plural.count(Plural.Count(d.total.value.toLong), Plural.CountSingular("approval"))} wait for a person" +
           (if d.kinds.isEmpty then ""
            else
              " — " + d.kinds
@@ -215,7 +215,7 @@ object ApprovalDigest:
                )
                .mkString("; ")) +
           (if d.heldForPerson.value > 0 then
-             s"; ${Plural.count(Plural.CountN(d.heldForPerson.value.toLong), Plural.CountSingular("manager item"))} held for a person"
+             s"; ${Plural.count(Plural.Count(d.heldForPerson.value.toLong), Plural.CountSingular("manager item"))} held for a person"
            else "") +
           d.goalPlansWait.fold("")(w => s"; $w") +
           "; decide a whole kind at once: histmersion agent decide-all approve --kind <kind> (or the Approvals window)"

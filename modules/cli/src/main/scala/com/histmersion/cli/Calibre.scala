@@ -1374,8 +1374,12 @@ object Calibre:
       export CollectionGaps.{Count, Total, Uncounted}
 
       def of(entries: List[GapEntry]): Gaps =
-        val n = entries.count(_.counted.counts)
-        Gaps(Count(n), Uncounted(entries.size - n), Total(entries.size), entries.map(GapRow.of))
+        Gaps(
+          Count.of(entries)(_.counted.counts),
+          Uncounted.of(entries)(_.counted.counts),
+          Total.of(entries),
+          entries.map(GapRow.of)
+        )
       def of(g: CollectionGaps): Gaps = Gaps(g.count, g.uncounted, g.total, g.gaps.map(GapRow.of))
 
   /** What `calibre push` sends into Calibre for one source. */

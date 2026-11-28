@@ -785,7 +785,7 @@ object ReviewArticle:
         case Cause.UnplacedSources(n, listed) =>
           val more = n.toInt - listed.size
           Problem(
-            s"${Plural.count(Plural.CountN(n.toInt.toLong), Plural.CountSingular("source"))} the filter returns ${
+            s"${Plural.count(Plural.Count(n.toInt.toLong), Plural.CountSingular("source"))} the filter returns ${
                 if n.toInt == 1 then "is" else "are"
               } neither cited nor given a reason: ${listed.map(ck => s"[[$ck]]").mkString(", ")}${
                 if more > 0 then s" (+$more more)" else ""
@@ -1357,7 +1357,7 @@ object ReviewArticle:
           (
             Severity.Minor,
             Finding.Problem(
-              s"a reason is stored for ${Plural.count(Plural.CountN(d.citekeys.size.toLong), Plural.CountSingular("source"))} the article cites: ${keys(d.citekeys)}"
+              s"a reason is stored for ${Plural.count(Plural.Count(d.citekeys.size.toLong), Plural.CountSingular("source"))} the article cites: ${keys(d.citekeys)}"
             ),
             "remove the reason (an empty one in `reasons`)"
           )
@@ -1365,7 +1365,7 @@ object ReviewArticle:
           (
             Severity.Minor,
             Finding.Problem(
-              s"a reason is stored for ${Plural.count(Plural.CountN(d.citekeys.size.toLong), Plural.CountSingular("source"))} the filter no longer returns: ${keys(d.citekeys)}"
+              s"a reason is stored for ${Plural.count(Plural.Count(d.citekeys.size.toLong), Plural.CountSingular("source"))} the filter no longer returns: ${keys(d.citekeys)}"
             ),
             "remove the reason (an empty one in `reasons`)"
           )

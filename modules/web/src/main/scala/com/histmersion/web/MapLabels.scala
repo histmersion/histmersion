@@ -325,7 +325,7 @@ object MapLabels:
     if entries.size != before then schedule()
 
   private def register(k: String, m: DomMarker, s: LabelPlacement.Shape): Unit =
-    entries(k) = Entry(m.at, Entry.Rank(s.size0), Some(s), () => inner(m), marker = Some(m))
+    entries(k) = Entry(m.at, Entry.Rank.of(s), Some(s), () => inner(m), marker = Some(m))
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   private def inner(m: DomMarker): Option[dom.HTMLElement] =

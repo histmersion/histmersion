@@ -256,7 +256,8 @@ object ModelChains:
     val OfReservePct: ReservePct.type = ReservePct
 
     type ReservePct = ReservePct.T
-    object ReservePct extends Newtype[Int, Pure]
+    object ReservePct extends Newtype[Int, Pure]:
+      def inRange(percent: Int): Option[ReservePct] = Option.when(percent >= 0 && percent <= 99)(ReservePct(percent))
 
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def of(target: Target, limits: List[Limit], reservePct: OfReservePct): Either[Problem, Allowance] =

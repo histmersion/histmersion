@@ -59,6 +59,7 @@ import com.histmersion.api.catalogue.Year
 import com.histmersion.domain.automation.worklists.WorkListControllers
 import com.histmersion.server.views.WorkListView
 import com.histmersion.domain.automation.approvals.ApprovalQuery
+import com.histmersion.api.automation.ListFilters.ApprovalFilter
 import com.histmersion.domain.library.Doi
 import com.histmersion.api.library.Acquire
 import com.histmersion.domain.automation.Approval
@@ -714,7 +715,7 @@ class AgentEngineSuite extends DbSuite with RunTranscripts:
     )
     assert(a.approvalsList(Some(ApprovalQuery.State("pending")), None).left.map(Api.Error(_)).isLeft)
     // paged (core Paging): newest first, id2 then id; the counts are every state's, the total the filter's
-    val (one, page) = a.approvalsPage(Some(ApprovalQuery.State("all")), Some(PageSize(1))).toOption.get
+    val (one, page) = a.approvalsPage(Some(ApprovalFilter.State("all")), Some(PageSize(1))).toOption.get
     assertEquals(one.size, 1)
     assertEquals(page.total, page.all)
     assert(
@@ -724,18 +725,18 @@ class AgentEngineSuite extends DbSuite with RunTranscripts:
       page.toString
     )
     val (afterId2, _) = a
-      .approvalsPage(Some(ApprovalQuery.State("all")), Some(PageSize(500)), before = Some(Paging.Cursor(id2.toString)))
+      .approvalsPage(Some(ApprovalFilter.State("all")), Some(PageSize(500)), before = Some(Paging.Cursor(id2.toString)))
       .toOption
       .get
     assert(afterId2.exists(_.id.value == id.value) && !afterId2.exists(_.id.value == id2.value))
-    val (rejected, rp) = a.approvalsPage(Some(ApprovalQuery.State("rejected")), Some(PageSize(500))).toOption.get
+    val (rejected, rp) = a.approvalsPage(Some(ApprovalFilter.State("rejected")), Some(PageSize(500))).toOption.get
     assertEquals(rp.total, rejected.size)
     assert(
-      a.approvalsPage(Some(ApprovalQuery.State("all")), Some(PageSize(1)), before = Some(Paging.Cursor("x")))
+      a.approvalsPage(Some(ApprovalFilter.State("all")), Some(PageSize(1)), before = Some(Paging.Cursor("x")))
         .left
         .exists(_.code.exists(_.value == Write.CodeNotFound))
     )
-    assert(a.approvalsPage(Some(ApprovalQuery.State("pending")), None).isLeft)
+    assert(a.approvalsPage(Some(ApprovalFilter.State("pending")), None).isLeft)
 
   test("approvals configured auto are applied at once and recorded already approved"):
     val c = ScriptedClient(Model)

@@ -59,7 +59,7 @@ object AutoEnrich:
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def said: String = this match
       case HasFindings(findings) =>
-        s"it already has ${Plural.count(Plural.CountN(findings.value.toLong), Plural.CountSingular("finding"))}"
+        s"it already has ${Plural.count(Plural.Count(findings.value.toLong), Plural.CountSingular("finding"))}"
       case HasNotes            => "it already has notes"
       case RunLive(run, state) => s"enrich-source run $run is ${state.wire}"
       case NoSource            => "no such source"

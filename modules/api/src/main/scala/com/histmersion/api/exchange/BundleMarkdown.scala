@@ -39,7 +39,7 @@ object BundleMarkdown:
     val scope = m.since.fold("everything")(s => s"changes after $s")
     List(
       s"**Bundle** ${m.bundleId} · from ${who(m.instance)} · format ${m.formatVersion} · schema V${m.schemaVersion}",
-      s"$scope · as of ${m.asOf.getOrElse("—")} · ${Plural.count(Plural.CountN(m.blobs.count.value.toLong), Plural.Noun.Singular("blob"))} (${bytes(m.blobs.bytes)})",
+      s"$scope · as of ${m.asOf.getOrElse("—")} · ${Plural.count(Plural.Count(m.blobs.count.value.toLong), Plural.Noun.Singular("blob"))} (${bytes(m.blobs.bytes)})",
       if files.isEmpty then "_(no records)_" else ("| records | lines |" :: "|---|---:|" :: files).mkString("\n")
     ).mkString("\n\n")
 
@@ -47,8 +47,8 @@ object BundleMarkdown:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def verify(r: Bundle.VerifyResult): String =
     val head = if (r.ok) == Bundle.VerifyResult.Ok.Ok then
-      s"**OK** — every checksum, record and ${Plural.count(Plural.CountN(r.blobsChecked.value.toLong), Plural.CountSingular("blob"))} verified"
-    else s"**NOT OK** — ${Plural.count(Plural.CountN((r.problems.size).toLong), Plural.CountSingular("problem"))}"
+      s"**OK** — every checksum, record and ${Plural.count(Plural.Count(r.blobsChecked.value.toLong), Plural.CountSingular("blob"))} verified"
+    else s"**NOT OK** — ${Plural.count(Plural.Count((r.problems.size).toLong), Plural.CountSingular("problem"))}"
     (head :: r.manifest.map(manifest).toList ++ problems(("Problems"), r.problems.map(_.sentence))).mkString("\n\n")
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
@@ -61,7 +61,7 @@ object BundleMarkdown:
       else if r.changed == Bundle.ChangedCount(0) then
         "**Nothing to change** — this instance already has everything in the bundle"
       else
-        s"**Imported** — ${Plural.count(Plural.CountN(r.changed.value.toLong), Plural.CountSingular("row"))} changed" + r.mergeId
+        s"**Imported** — ${Plural.count(Plural.Count(r.changed.value.toLong), Plural.CountSingular("row"))} changed" + r.mergeId
           .map(m => s" (merge $m)")
           .getOrElse("")
     val rows = r.counts.map(c =>

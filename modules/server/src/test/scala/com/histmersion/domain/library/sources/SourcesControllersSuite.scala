@@ -19,6 +19,7 @@ import java.time.{Clock, Instant, ZoneOffset}
 import java.util.concurrent.atomic.AtomicReference
 import com.histmersion.api.checks.{FormatField, FormatIssue, FormatRule, FormatSeverity}
 import com.histmersion.api.library.NoteImport
+import com.histmersion.api.research.Backlink
 import com.histmersion.api.library.Rename
 import com.histmersion.api.library.Source
 import com.histmersion.util.time.SystemTimer
@@ -104,7 +105,7 @@ class SourcesControllersSuite extends munit.FunSuite:
       figures,
       formatting,
       originals,
-      ck => SourcesControllers.Markdown(s"\n\n(mentioned: $ck)"),
+      ck => Vector(Backlink(Backlink.Kind("article"), Backlink.Id(ck.value), None)),
       current,
       () => AppConfig.load(),
       gate,
@@ -160,7 +161,7 @@ class SourcesControllersSuite extends munit.FunSuite:
         .toOption
         .get
         .value
-        .endsWith("(mentioned: zqa1991_walls)")
+        .endsWith("- [zqa1991_walls](/article/zqa1991_walls)")
     )
     assert(
       c.markdown(Walls90, SourcesControllers.MarkdownFullText.SummaryOnly, Some(Source.Section.Wire("toc")))

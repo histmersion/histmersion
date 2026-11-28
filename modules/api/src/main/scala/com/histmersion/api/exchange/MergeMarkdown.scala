@@ -29,7 +29,7 @@ object MergeMarkdown:
     val head = List(
       s"**Bundle** ${who(p.from)} → ${who(p.into)} · format ${p.formatVersion} · schema V${p.schemaVersion} · " +
         s"as of ${p.asOf.getOrElse("—")}",
-      s"**Matched** ${Plural.count(Plural.CountN(m.sources.value.toLong), Plural.Noun.Singular("source"))}: ${m.byUid} by uid · ${m.byLedger} by ledger · " +
+      s"**Matched** ${Plural.count(Plural.Count(m.sources.value.toLong), Plural.Noun.Singular("source"))}: ${m.byUid} by uid · ${m.byLedger} by ledger · " +
         s"${m.byStrongKey} by DOI/file/ISBN · ${m.byScore} by score · ${m.undecided} to decide · ${m.unmatched} new" +
         (if m.deletedHere.value > 0 then s" · ${m.deletedHere} deleted here" else ""),
       s"**Summary** ${open.size} blocking · ${p.resolutionErrors.size} stale or invalid · ${conditional.size} conditional · " +
@@ -73,7 +73,7 @@ object MergeMarkdown:
         "_Nothing is open, and nothing to change: the bundle is merged already._"
       else
         s"_Nothing is open: `histmersion merge apply <bundle> --resolutions … --plan ${p.planHash}` carries it out " +
-          s"(${Plural.count(Plural.CountN(p.changes.value.toLong), Plural.CountSingular("change"))}; a backup is taken first)._"
+          s"(${Plural.count(Plural.Count(p.changes.value.toLong), Plural.CountSingular("change"))}; a backup is taken first)._"
     (head :: sections ++ List(next)).mkString("\n\n")
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
@@ -110,7 +110,7 @@ object MergeMarkdown:
             if n == MergeApplyResult.ReplanChanges(0) then
               "**re-run** `histmersion merge plan` on this bundle → 0 changes (idempotent)"
             else
-              s"**re-run** `histmersion merge plan` on this bundle → ${Plural.count(Plural.CountN(n.value.toLong), Plural.Noun.Singular("change"))} left (not idempotent — report it)"
+              s"**re-run** `histmersion merge plan` on this bundle → ${Plural.count(Plural.Count(n.value.toLong), Plural.Noun.Singular("change"))} left (not idempotent — report it)"
           )
         ).filter(_.nonEmpty).mkString("  \n")
       )
@@ -154,7 +154,7 @@ object MergeMarkdown:
       s"**Merge** `${m.id}` · ${m.appliedAt} · from ${who(m.from)}",
       s"**bundle** `${m.bundleId}` (sha256 `${m.bundleSha256.value.take(12)}…`)" +
         m.planHash.fold(" · imported without matching")(h => s" · plan `$h`") + m.backup.fold("")(b => s" · backup $b"),
-      s"**left** ${Plural.count(Plural.CountN(m.ledgerRows.value.toLong), Plural.Noun.Singular("ledger row"))} · ${Plural.count(Plural.CountN(m.redirects.value.toLong), Plural.Noun.Singular("redirect"))}"
+      s"**left** ${Plural.count(Plural.Count(m.ledgerRows.value.toLong), Plural.Noun.Singular("ledger row"))} · ${Plural.count(Plural.Count(m.redirects.value.toLong), Plural.Noun.Singular("redirect"))}"
     ).mkString("  \n")
     val report = d.applied.map(applied).orElse(d.imported.map(BundleMarkdown.importResult)).toList
     val res = d.resolutions

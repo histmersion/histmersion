@@ -374,7 +374,7 @@ object TimelineView:
   private[web] def hoverText(b: TimeBucket): UiLabels.Text =
     val years = if b.start.value == b.end.value then Fmt.yr(b.start).value
     else shown"${Fmt.yr(b.start)}–${Fmt.yr(Year(b.end.value))}"
-    UiLabels.Text(shown"$years: ${Plural.count(Plural.CountN(b.count.value.toLong), Plural.CountSingular("source"))}")
+    UiLabels.Text(shown"$years: ${Plural.count(Plural.Count(b.count.value.toLong), Plural.CountSingular("source"))}")
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def showHover(layer: dom.Element, at: Option[(Double, TimelineCurve.Pt)], w: Double): Unit =

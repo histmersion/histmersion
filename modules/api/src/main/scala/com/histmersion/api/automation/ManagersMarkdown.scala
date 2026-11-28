@@ -44,23 +44,23 @@ object ManagersMarkdown:
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def backlog(n: ManagerInfo.Backlog, days: Option[ManagerInfo.BacklogDays]): String =
-    s"${Plural.count(Plural.CountN(n.value.toLong), Plural.CountSingular("legal open-access work"))} in the ingest backlog" + (if n.value == 0
-                                                                                                                               then
-                                                                                                                                 ""
-                                                                                                                               else
-                                                                                                                                 days.map(
-                                                                                                                                   _.value
-                                                                                                                                 ) match
-                                                                                                                                   case Some(
-                                                                                                                                         0
-                                                                                                                                       ) =>
-                                                                                                                                     " (drained today at the current allowance)"
-                                                                                                                                   case Some(
-                                                                                                                                         d
-                                                                                                                                       ) =>
-                                                                                                                                     s" (~${Plural.count(Plural.CountN(d.toLong), Plural.CountSingular("more day"))} at the current allowance)"
-                                                                                                                                   case None =>
-                                                                                                                                     " (not draining: auto-ingest off, a cap of 0, or the watcher not active)")
+    s"${Plural.count(Plural.Count(n.value.toLong), Plural.CountSingular("legal open-access work"))} in the ingest backlog" + (if n.value == 0
+                                                                                                                              then
+                                                                                                                                ""
+                                                                                                                              else
+                                                                                                                                days.map(
+                                                                                                                                  _.value
+                                                                                                                                ) match
+                                                                                                                                  case Some(
+                                                                                                                                        0
+                                                                                                                                      ) =>
+                                                                                                                                    " (drained today at the current allowance)"
+                                                                                                                                  case Some(
+                                                                                                                                        d
+                                                                                                                                      ) =>
+                                                                                                                                    s" (~${Plural.count(Plural.Count(d.toLong), Plural.CountSingular("more day"))} at the current allowance)"
+                                                                                                                                  case None =>
+                                                                                                                                    " (not draining: auto-ingest off, a cap of 0, or the watcher not active)")
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")

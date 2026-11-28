@@ -199,7 +199,7 @@ final class Approvals(
             DomainApproval.Outcome(
               s"approved — the seeding manager ${Managers.seedId(Goal.Slug(a.subject.fold("?")(_.value)))} compiles " +
                 Plural.count(
-                  Plural.CountN(a.articles.fold(0)(_.articles.size).toLong),
+                  Plural.Count(a.articles.fold(0)(_.articles.size).toLong),
                   Plural.CountSingular("article")
                 )
             )

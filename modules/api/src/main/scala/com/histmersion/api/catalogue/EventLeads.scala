@@ -1,7 +1,7 @@
 package com.histmersion
 package api.catalogue
 
-import com.histmersion.api.{Plural, TimeSpan, YearFmt}
+import com.histmersion.api.Plural
 import com.histmersion.api.given
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
@@ -11,10 +11,6 @@ import com.histmersion.lint.{tolerated, LintRule}
 object EventLeads:
   type LeadList = LeadList.T
   object LeadList extends Newtype[String, Pure]
-
-  @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
-  def years(ts: TimeSpan): EventLead.Years =
-    EventLead.Years(YearFmt.span(ts))
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def size(vei: Option[LeadFacts.Vei], magnitude: Option[LeadFacts.Magnitude]): Option[String] =
@@ -72,13 +68,13 @@ object EventLeads:
       val kind = f.kind
       val label = EventLead.Label(f.label.value)
       val k = EventTaxonomy.of(kind).label.value
-      val yrs = years(f.timeSpan)
+      val yrs = EventLead.Years.of(f.timeSpan)
       val sized = size(f.vei, f.magnitude).fold(k)(s => s"$s $k")
       val around =
-        s"${Plural.count(Plural.CountN(f.findingsNear.value.toLong), Plural.CountSingular("finding"))} in the corpus within ${math.round(f.km.value)} km and ±${f.years} years"
+        s"${Plural.count(Plural.Count(f.findingsNear.value.toLong), Plural.CountSingular("finding"))} in the corpus within ${math.round(f.km.value)} km and ±${f.years} years"
       val text =
         if (f.proposed).value > 0 then
-          s"No source in the corpus is confirmed to discuss this $sized ($yrs) — ${Plural.count(Plural.CountN(f.proposed.value.toLong), Plural.CountSingular("source"))} " +
+          s"No source in the corpus is confirmed to discuss this $sized ($yrs) — ${Plural.count(Plural.Count(f.proposed.value.toLong), Plural.CountSingular("source"))} " +
             s"possibly discuss it (unconfirmed); $around"
         else s"No source in the corpus discusses this $sized ($yrs) — $around"
       Some(

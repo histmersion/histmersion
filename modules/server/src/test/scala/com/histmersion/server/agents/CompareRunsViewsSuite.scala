@@ -18,6 +18,7 @@ import com.histmersion.api.automation.Agents.*
 import com.histmersion.domain.CompareRuns
 import com.histmersion.domain.ReviewArticle.{Finding, Merged, Report, Reviewer, Severity, Verdict}
 import com.histmersion.api.automation.{AgentsMarkdown, RunCompare}
+import com.histmersion.api.Plural
 import com.histmersion.api.automation.Agents
 import com.histmersion.lint.{tolerated, LintRule}
 
@@ -291,8 +292,8 @@ class CompareRunsViewsSuite extends munit.FunSuite:
     val cells = row.split(" \\| ").toList
     assert(cells(1).contains("first call 6900 tok · 5 turns"), row)
     assert(!cells(2).contains("first call"), "the old run's cell has no reading")
-    assertEquals(AgentsMarkdown.callShape(Some(4100), Some(1)), "first call 4100 tok · 1 turn")
-    assertEquals(AgentsMarkdown.callShape(None, Some(3)), "3 turns")
+    assertEquals(AgentsMarkdown.callShape(Some(4100), Some(Plural.Count(1))), "first call 4100 tok · 1 turn")
+    assertEquals(AgentsMarkdown.callShape(None, Some(Plural.Count(3))), "3 turns")
     assertEquals(AgentsMarkdown.callShape(None, None), "")
 
   test("review-article in Markdown: last verdict and rounds, round 1 by kind, the majors two runs share"):

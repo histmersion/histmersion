@@ -209,11 +209,11 @@ class AboutSuite extends munit.FunSuite:
     assert(one.contains("- corpus: 1 source · 0 findings · 1 article · 1 event"), one)
     assert(one.contains("- reference data: 1 place · 1 period · 1 preset"), one)
     assertEquals(
-      Plural.count(Plural.CountN(2), Plural.CountSingular("entry"), Plural.CountPlural("entries")),
+      Plural.count(Plural.Count(2), Plural.CountSingular("entry"), Plural.CountPlural("entries")),
       "2 entries"
     )
     assertEquals(
-      Plural.count(Plural.CountN(1), Plural.CountSingular("entry"), Plural.CountPlural("entries")),
+      Plural.count(Plural.Count(1), Plural.CountSingular("entry"), Plural.CountPlural("entries")),
       "1 entry"
     )
 

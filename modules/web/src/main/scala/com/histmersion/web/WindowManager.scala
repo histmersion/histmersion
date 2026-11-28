@@ -241,8 +241,9 @@ object WindowManager:
           m.foreach { mm =>
             ev.preventDefault()
             val linkId = mm.group(2)
-            val target = if mm.group(1) == "article" then WindowKey.Article(WindowKey.Article.Slug(linkId))
-            else WindowKey.Source(WindowKey.Source.Citekey(linkId))
+            val target = WindowKey.Article.Slug.inPath(raw) match
+              case Some(slug) => WindowKey.Article(slug)
+              case None       => WindowKey.Source(WindowKey.Source.Citekey(linkId))
             val qs = Option(mm.group(3)).getOrElse("")
             val params = new dom.URLSearchParams(qs)
             val paramsMap = scala.collection.mutable.Map.empty[String, String]

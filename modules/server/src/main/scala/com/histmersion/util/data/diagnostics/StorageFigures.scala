@@ -121,7 +121,7 @@ final class StorageFigures(registry: DataContributions):
       val exists = results.exists(_.exists.exists)
       val unread = results.map(_.unreadable.value).sum
       if unread > 0 then
-        problems += s"${spot.label}: ${Plural.count(Plural.CountN(unread.toLong), Plural.CountSingular("entry"), Plural.CountPlural("entries"))} could not be read"
+        problems += s"${spot.label}: ${Plural.count(Plural.Count(unread.toLong), Plural.CountSingular("entry"), Plural.CountPlural("entries"))} could not be read"
       val extra = if spot.key == ShownStore.Basemap.key then spot.shown.flatMap(basemapDetail(_, budget)) else None
       com.histmersion.api.maintenance.Storage.Entry(
         key = StorageReports.Entry.Key(spot.key.value),

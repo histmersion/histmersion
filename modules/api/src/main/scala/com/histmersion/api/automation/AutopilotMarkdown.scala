@@ -10,9 +10,6 @@ object AutopilotMarkdown:
 
   import Autopilot.*
 
-  private def counted(n: Long, singular: Plural.CountSingular): Plural.Phrase =
-    Plural.count(Plural.CountN(n), singular)
-
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def brief(m: ManagerBrief): String =
@@ -25,10 +22,11 @@ object AutopilotMarkdown:
   def goal(g: GoalProgress): String =
     val mgrs = if g.managers.isEmpty then "no managers" else g.managers.map(brief).mkString("; ")
     val pace = s"${g.doneLast7} done in 7 days, ${g.open} open" + g.etaDays.fold("")(d => s", ~$d day(s) at that pace")
-    s"**${g.slug}** _(${g.status})_${g.parent.fold("")(p => s" ⊂ $p")} · ${counted((g.sources).value.toLong, Plural.CountSingular("source"))}, " +
-      s"${counted((g.articles).value.toLong, Plural.CountSingular("article"))}" + (if (g.openApprovals).value > 0 then
-                                                                                     s", ${counted((g.openApprovals).value.toLong, Plural.CountSingular("open approval"))}"
-                                                                                   else "") +
+    s"**${g.slug}** _(${g.status})_${g.parent.fold("")(p => s" ⊂ $p")} · ${Plural.count(Plural.Count((g.sources).value), Plural.CountSingular("source"))}, " +
+      s"${Plural.count(Plural.Count((g.articles).value), Plural.CountSingular("article"))}" + (if (g.openApprovals).value > 0
+                                                                                               then
+                                                                                                 s", ${Plural.count(Plural.Count((g.openApprovals).value), Plural.CountSingular("open approval"))}"
+                                                                                               else "") +
       s" · $mgrs · $pace" + g.lastActivity.fold("")(t => s" · last activity $t")
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
@@ -46,7 +44,7 @@ object AutopilotMarkdown:
     val lines = List(
       f.note.map(n => s"_${n}_"),
       Option.when((f.held).value > 0)(
-        s"${counted((f.held).value.toLong, Plural.CountSingular("model-using item"))} held for the focus (nothing cancelled; runs in flight finish)"
+        s"${Plural.count(Plural.Count((f.held).value), Plural.CountSingular("model-using item"))} held for the focus (nothing cancelled; runs in flight finish)"
       ),
       Option.when(f.changes.nonEmpty)(s"Just now: ${f.changes.mkString("; ")}")
     ).flatten
@@ -67,7 +65,7 @@ object AutopilotMarkdown:
         f.queue.zipWithIndex.map((g, i) => s"${i + 1}. ${g.slug} _(${g.stage})_ — ${g.why}").mkString("\n") +
           (if (f.queued).value > f.queue.size then s"\n\n…and ${(f.queued).value - f.queue.size} more" else "")
     val waits = f.waiting.groupBy(_.code).toList.sortBy(-_._2.size).map { (c, ws) =>
-      s"- ${Plural.count(Plural.CountN((ws.size).toLong), Plural.CountSingular("goal"))} $c: " + ws
+      s"- ${Plural.count(Plural.Count((ws.size).toLong), Plural.CountSingular("goal"))} $c: " + ws
         .take(5)
         .map(w => s"${w.slug}${if (w.pinned) == FocusWaiting.Pinned.Pinned then " (pinned)" else ""}")
         .mkString(", ") +
@@ -100,7 +98,7 @@ object AutopilotMarkdown:
             "`histmersion agent autopilot undrain` lifts it"
         else
           s"DRAINING since ${d.since}${if (d.by).value.nonEmpty then s" by ${d.by}" else ""}: nothing new starts; " +
-            s"${counted((d.inFlight).value.toLong, Plural.CountSingular("run"))} in flight still finishing"
+            s"${Plural.count(Plural.Count((d.inFlight).value), Plural.CountSingular("run"))} in flight still finishing"
       ),
       Option.when(!((s.agentsEnabled) == EngineStatus.AgentSwitch.Enabled))(
         "agents are disabled on this server (agents.enabled = false): nothing runs"

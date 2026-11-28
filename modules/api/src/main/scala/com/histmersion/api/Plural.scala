@@ -18,14 +18,12 @@ object Plural:
     object Singular extends Newtype[String, Pure]:
       given Display[T] = Display(_.value)
   type Count = Count.T
-  object Count extends Newtype[Long, Pure]
+  object Count extends Newtype[Long, Pure]:
+    def of(items: Iterable[?]): Count = Count(items.size.toLong)
   type Phrase = Phrase.T
   object Phrase extends Newtype[String, Pure]:
     given Display[T] = Display(_.value)
 
-  @tolerated(LintRule.G46, "pending G46 (re-export, don't alias)")
-  type CountN = Count
-  val CountN: Count.type = Count
   export Noun.{Plural as CountPlural, Singular as CountSingular}
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
@@ -38,5 +36,5 @@ object Plural:
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G47Self, "pending G47 (no FQN noise)")
-  def count(n: CountN, singular: Plural.CountSingular, plural: Plural.CountPlural = Plural.CountPlural("")): Phrase =
+  def count(n: Count, singular: Plural.CountSingular, plural: Plural.CountPlural = Plural.CountPlural("")): Phrase =
     Phrase(s"$n ${noun(n, singular, plural)}")
