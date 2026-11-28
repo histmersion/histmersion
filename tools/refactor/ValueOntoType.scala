@@ -194,6 +194,9 @@ class ValueOntoType(config: ValueOntoType.Config, index: ConcurrentHashMap[Strin
       else forwardedTo.get(sym.stripSuffix("().") + (if (sym.endsWith("().")) "." else "")).filter(isNewtypeObject) orElse infoS(sym).map(_.signature).collect {
         case v: s.ValueSignature => v.tpe
         case m: s.MethodSignature if m.parameterLists.isEmpty => m.returnType
+      }.map {
+        case b: s.ByNameType => b.tpe
+        case other => other
       }.collect { case st: s.SingleType if isNewtypeObject(st.symbol) => st.symbol }
     def constructionOf(fun: Term): Option[String] = fun match {
       case n: Term.Name if behind(n.symbol.value).nonEmpty => behind(n.symbol.value)

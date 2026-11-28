@@ -22,3 +22,7 @@ object Uses:
   def lambda(as: List[Calendar.Astronomical]): List[Year] = as.map(a => Year(a.value))
   def twice(a: Calendar.Astronomical): Calendar.Astronomical = Calendar.Astronomical(Year(a.value).value)
   def other(l: Calendar.Label): Calendar.Label = Calendar.Label(l.value)
+  def aliased(y: Year): Era.Point = Era.Point(y.value)
+
+object Era:
+  export Calendar.Astronomical as Point

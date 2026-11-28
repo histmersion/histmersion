@@ -1,5 +1,11 @@
 modules/api/src/main/scala/com/histmersion/api/Wire.scala:14 G48
 modules/api/src/main/scala/com/histmersion/api/Wire.scala:15 G48
+modules/core/src/main/scala/com/histmersion/domain/Aliases.scala:6 G3Misplaced
+modules/core/src/main/scala/com/histmersion/domain/Aliases.scala:6 G44
+modules/core/src/main/scala/com/histmersion/domain/Aliases.scala:7 G44
+modules/core/src/main/scala/com/histmersion/domain/Aliases.scala:7 SilentPure
+modules/core/src/main/scala/com/histmersion/domain/Aliases.scala:9 G3Misplaced
+modules/core/src/main/scala/com/histmersion/domain/Aliases.scala:9 G44
 modules/core/src/main/scala/com/histmersion/domain/Branching.scala:10 G44
 modules/core/src/main/scala/com/histmersion/domain/Branching.scala:10 G5TextBranch
 modules/core/src/main/scala/com/histmersion/domain/Branching.scala:11 G44
@@ -165,6 +171,13 @@ modules/db/src/main/scala/com/histmersion/util/database/Queries.scala:9 G58Raw
 modules/db/src/main/scala/com/histmersion/util/database/Sql.scala:17 G44
 modules/db/src/main/scala/com/histmersion/util/database/Sql.scala:18 G44
 modules/db/src/main/scala/com/histmersion/util/database/Unused.scala:13 G3Misplaced
+modules/server/src/main/scala/com/histmersion/server/AliasControllers.scala:11 G44Conversion
+modules/server/src/main/scala/com/histmersion/server/AliasControllers.scala:12 G44Conversion
+modules/server/src/main/scala/com/histmersion/server/AliasControllers.scala:12 SilentPure
+modules/server/src/main/scala/com/histmersion/server/AliasControllers.scala:13 G44Conversion
+modules/server/src/main/scala/com/histmersion/server/AliasControllers.scala:13 SilentPure
+modules/server/src/main/scala/com/histmersion/server/AliasControllers.scala:14 G44
+modules/server/src/main/scala/com/histmersion/server/AliasControllers.scala:15 G44Conversion
 modules/server/src/main/scala/com/histmersion/server/SourcesControllers.scala:7 G44Conversion
 modules/server/src/main/scala/com/histmersion/server/SourcesControllers.scala:7 G47Fqn
 modules/server/src/main/scala/com/histmersion/server/SourcesControllers.scala:7 SilentPure
