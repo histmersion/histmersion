@@ -457,7 +457,7 @@ final class OaBacklog(
 
   private def settingsOf(managerId: ManagerInfo.Id): ReviewSettings =
     val c = agents.managerStore.get(managerId).map(_.config).getOrElse(ManagerConfig())
-    ReviewSettings.forKind(Manager.Kind.Watch, c, managerDefaults)
+    ReviewSettings.forKind(Manager.Kind.Watch, c.transformInto[ReviewSettings.Overrides], managerDefaults)
 
   /** The acquisition item for `doi` (an existing one that names it, else a new one in the sweep's wording), linked to
     * every goal. None when the list refused it.

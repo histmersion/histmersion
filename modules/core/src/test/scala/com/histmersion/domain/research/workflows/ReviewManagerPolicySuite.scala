@@ -216,7 +216,7 @@ class ReviewManagerPolicySuite extends munit.FunSuite:
           pairs = Some(ReviewFacts.OpenPairs(4))
         )
       )
-        .isInstanceOf[Next.Again]
+        .isInstanceOf[Next.Again[?]]
     )
     // counts unknown (runs evaluated before the checklist): no evidence of a stall
     assert(
@@ -244,7 +244,7 @@ class ReviewManagerPolicySuite extends munit.FunSuite:
         st = flat,
         attempts = ManagerPolicy.Attempts(2),
         fs = facts(ReviewFacts.OpenMajors(3), pairs = Some(ReviewFacts.OpenPairs(3)))
-      ).isInstanceOf[Next.Stop]
+      ).isInstanceOf[Next.Stop[?]]
     )
     // max runs per article still stops it
     assert(
@@ -256,11 +256,11 @@ class ReviewManagerPolicySuite extends munit.FunSuite:
           onlyMissing = ReviewFacts.OnlyMissingCritiques(true),
           pairs = Some(ReviewFacts.OpenPairs(3))
         )
-      ).isInstanceOf[Next.Stop]
+      ).isInstanceOf[Next.Stop[?]]
     )
 
   test("stop rules: escalated, reopened to the limit, max runs per article, no progress"):
-    def stopped(n: Next) = n match
+    def stopped(n: Next[ItemState]) = n match
       case Next.Stop(o, t, _) => assert(t.isDefined); o.value
       case other              => fail(other.toString)
     assert(
@@ -287,7 +287,7 @@ class ReviewManagerPolicySuite extends munit.FunSuite:
     )
     assert(
       eval(st = better, attempts = ManagerPolicy.Attempts(2), fs = facts(ReviewFacts.OpenMajors(2)))
-        .isInstanceOf[Next.Again]
+        .isInstanceOf[Next.Again[?]]
     )
     assert(
       !noProgress(

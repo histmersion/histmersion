@@ -397,7 +397,7 @@ class ManagerPolicySuite extends munit.FunSuite:
     ev(Run.State.Failed, StepFacts.Finished(Item.Outcome("x")), failures = Next.Retry.Failures(2)) match
       case Next.Stop(o, Some(t), _) => assert(o.value.contains("3 failed runs") && t.value.contains("[[tin]]"), t)
       case other                    => fail(other.toString)
-    assert(ev(Run.State.Cancelled, StepFacts.Finished(Item.Outcome("x"))).isInstanceOf[Next.Stop])
+    assert(ev(Run.State.Cancelled, StepFacts.Finished(Item.Outcome("x"))).isInstanceOf[Next.Stop[?]])
 
   test("decided: an open approval is not decided; a decided one reads with its result"):
     assertEquals(decided(Approval.State.Wire("open"), None), None)
@@ -418,14 +418,14 @@ class ManagerPolicySuite extends munit.FunSuite:
       ManagerRunDefaults(ManagerRunDefaults.MaxRuns(1)),
       ManagerRunDefaults(ManagerRunDefaults.MaxRuns(1))
     )
-    assertEquals(ReviewSettings.forKind(Manager.Kind.Enrich, ManagerConfig(), m).maxRuns, 4)
+    assertEquals(ReviewSettings.forKind(Manager.Kind.Enrich, ReviewSettings.Overrides(), m).maxRuns, 4)
     assertEquals(
       ReviewSettings
-        .forKind(Manager.Kind.Seed, ManagerConfig(maxRuns = Some(ManagerConfig.MaxRuns(2))), m)
+        .forKind(Manager.Kind.Seed, ReviewSettings.Overrides(maxRuns = Some(ReviewSettings.MaxRuns(2))), m)
         .maxRuns,
       2
     )
-    assertEquals(ReviewSettings.forKind(Manager.Kind.Review, ManagerConfig(), m).maxRuns, 2)
+    assertEquals(ReviewSettings.forKind(Manager.Kind.Review, ReviewSettings.Overrides(), m).maxRuns, 2)
     val sd =
       SeedPlanDefaults(maxArticles = SeedPlanDefaults.MaxArticles(6), minSources = SeedPlanDefaults.MinSources(5))
         .managerDefaults(m)
@@ -512,7 +512,7 @@ class ManagerPolicySuite extends munit.FunSuite:
     assertEquals(Sweep.of(ManagerConfig()), List(Sweep.Acquisition, Sweep.Currency))
     assertEquals(Sweep.of(ManagerConfig(sweeps = Some(List(Sweep.Wire("currency"))))), List(Sweep.Currency))
     assertEquals(Sweep.of(ManagerConfig(sweeps = Some(Nil))), Nil)
-    assertEquals(ReviewSettings.forKind(Manager.Kind.Watch, ManagerConfig(), mcfg).maxRuns, 1)
+    assertEquals(ReviewSettings.forKind(Manager.Kind.Watch, ReviewSettings.Overrides(), mcfg).maxRuns, 1)
     val d = watch.managerDefaults(mcfg)
     assertEquals(
       (d.autoIngest.map(_.autoIngest), d.autoIngestPerDay, d.sweeps),

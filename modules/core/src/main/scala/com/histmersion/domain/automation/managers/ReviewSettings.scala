@@ -5,9 +5,7 @@ import com.histmersion.domain.automation.Manager
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.tolerated
 import com.histmersion.lint.LintRule
-import com.histmersion.api.automation.managers.ManagerConfig
 import com.histmersion.domain.ManagerDefaults
-import com.histmersion.domain.ManagerPolicy.dailyCap
 import com.histmersion.domain.ManagerRunDefaults
 import java.time.Duration
 import com.histmersion.util.problem.Problem
@@ -16,7 +14,6 @@ import java.time.Instant
 import com.histmersion.domain.automation.Run
 import com.histmersion.domain.ManagerPolicy.Item
 import com.histmersion.domain.ManagerPolicy.counted
-import com.histmersion.api.automation.managers.ItemState
 import com.histmersion.domain.ManagerPolicy.StepLabel
 
 final case class ReviewSettings(
@@ -66,9 +63,19 @@ object ReviewSettings:
   object StaleAfterDays extends Newtype[Int, Pure]
   type InferFilter = InferFilter.T
   object InferFilter extends Newtype[Boolean, Pure]
+  type DailyUsd = DailyUsd.T
+  object DailyUsd extends Newtype[Double, Pure]
+
+  final case class Overrides(
+      maxRuns: Option[MaxRuns] = None,
+      maxOpen: Option[MaxOpen] = None,
+      cooldownMinutes: Option[CooldownMinutes] = None,
+      maxFailures: Option[MaxFailures] = None,
+      dailyUsd: Option[DailyUsd] = None
+  )
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  def forKind(k: Manager.Kind, c: ManagerConfig, m: ManagerDefaults): ReviewSettings =
+  def forKind(k: Manager.Kind, c: Overrides, m: ManagerDefaults): ReviewSettings =
     val maxRuns = math.max(0, c.maxRuns.fold(simple(k, m).maxRuns.value)(_.value))
     ReviewSettings(
       MaxRuns(maxRuns),
@@ -92,13 +99,13 @@ object ReviewSettings:
     case _                   => m.seed
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  def defaultsFor(k: Manager.Kind, m: ManagerDefaults): ManagerConfig =
+  def defaultsFor(k: Manager.Kind, m: ManagerDefaults): Overrides =
     val s = simple(k, m)
-    ManagerConfig(
-      maxRuns = Some(ManagerConfig.MaxRuns(s.maxRuns.value)),
-      maxOpen = Some(ManagerConfig.MaxOpen(2 * s.maxRuns.value)),
-      maxFailures = Some(ManagerConfig.MaxFailures(m.maxFailures.value)),
-      dailyUsd = dailyCap(ManagerConfig(), m)
+    Overrides(
+      maxRuns = Some(MaxRuns(s.maxRuns.value)),
+      maxOpen = Some(MaxOpen(2 * s.maxRuns.value)),
+      maxFailures = Some(MaxFailures(m.maxFailures.value)),
+      dailyUsd = Some(DailyUsd(m.dailyUsd.value)).filter(_.value > 0)
     )
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -113,17 +120,17 @@ object ReviewSettings:
 
   extension (s: ReviewSettings)
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def evaluateStep(
+    def evaluateStep[Carried](
         label: StepLabel,
         target: Assignable.Target,
         failures: Next.Retry.Failures,
-        state: ItemState,
+        state: Carried,
         run: Run.Id,
         status: Run.State,
         error: Option[Problem],
         facts: => StepFacts,
         now: Instant
-    ): Next =
+    ): Next[Carried] =
       status match
         case Run.State.Done =>
           facts match

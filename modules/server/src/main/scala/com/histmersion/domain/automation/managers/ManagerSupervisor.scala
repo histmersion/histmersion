@@ -326,7 +326,7 @@ final class ManagerSupervisor(
       .find(_.kind == k)
       .fold(
         ReviewSettings
-          .forKind(k.transformInto[Manager.Kind], m.config, managerDefaults)
+          .forKind(k.transformInto[Manager.Kind], m.config.transformInto[ReviewSettings.Overrides], managerDefaults)
       )(_.settings(m.config, managerDefaults))
 
   // ── 1. evaluate ────────────────────────────────────────────────────────────────────────────────

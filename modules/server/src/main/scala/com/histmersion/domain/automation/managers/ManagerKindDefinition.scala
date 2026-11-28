@@ -58,7 +58,7 @@ trait ManagerKindDefinition:
     io.scalaland.chimney.Transformer
       .derive[Manager.Kind, domain.automation.Manager.Kind]
       .transform(kind),
-    c,
+    io.scalaland.chimney.Transformer.derive[ManagerConfig, ReviewSettings.Overrides].transform(c),
     m
   )
 

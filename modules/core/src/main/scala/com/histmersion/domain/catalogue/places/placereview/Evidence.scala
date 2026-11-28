@@ -8,7 +8,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.Newtype
 import com.histmersion.lint.tolerated
 import com.histmersion.lint.LintRule
-import com.histmersion.api.catalogue.Geocode
 import com.histmersion.domain.catalogue.places.PlaceReview.periodText
 import com.histmersion.domain.catalogue.places.placereview.Remedy
 import com.histmersion.domain.catalogue.places.PlaceReview.WikidataClasses
@@ -37,7 +36,8 @@ object Evidence:
   type Id = Id.T
   object Id extends Newtype[String, Pure]
   type Label = Label.T
-  object Label extends Newtype[String, Pure]
+  object Label extends Newtype[String, Pure]:
+    extension (label: Label) def alternatives: List[String] = label.value :: label.value.split("/").toList
   type FeatureTypes = FeatureTypes.T
   object FeatureTypes extends Newtype[String, Pure]
   type TimePeriods = TimePeriods.T
@@ -55,11 +55,6 @@ object Evidence:
   def duplicateOf(label: Label): Option[Label] = label.value.trim match
     case WithdrawnDuplicate(x) => Some(x.trim).filter(_.nonEmpty).map(Label(_))
     case _                     => None
-
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  @tolerated(LintRule.G44PlainDef, "pending G1 (the parameter takes the newtype, not its raw value)")
-  def duplicateKeys(name: Label): List[Geocode.Key] =
-    (Geocode.key(name.value) :: name.value.split("/").toList.map(Geocode.key)).filter(_.value.nonEmpty).distinct
 
   extension (e: Evidence)
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")

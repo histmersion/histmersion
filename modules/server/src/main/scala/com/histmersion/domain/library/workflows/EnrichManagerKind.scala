@@ -55,7 +55,7 @@ final class EnrichManagerKind(site: LibrarySite, a: AgentsControllers) extends M
     domain.Creator.code(InTreeWorkflow.Library, domain.Creator.Workflow.Name("enrich-manager"))
 
   def defaults(cfg: AgentsConfig, m: ManagerDefaults): ManagerConfig =
-    ReviewSettings.defaultsFor(kind.transformInto[Manager.Kind], m)
+    ReviewSettings.defaultsFor(kind.transformInto[Manager.Kind], m).into[ManagerConfig].enableDefaultValues.transform
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def pipelineOf(itemKind: ManagerContext.ItemKind): Pipeline = itemKind.value match

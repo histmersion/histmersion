@@ -167,7 +167,7 @@ object ReviewManagerPolicy:
       facts: Option[ReviewFacts],
       taskText: Option[Item.Task],
       now: Instant
-  ): Next =
+  ): Next[ItemState] =
     status match
       case Run.State.Done =>
         val f = facts.getOrElse(

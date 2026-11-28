@@ -4,15 +4,14 @@ package domain.automation.managers
 import java.time.Instant
 import com.histmersion.domain.ManagerPolicy.ApprovalId
 import com.histmersion.domain.ManagerPolicy.Item
-import com.histmersion.api.automation.managers.ItemState
 import io.github.iltotore.iron.constraint.any.Pure
 
-enum Next:
-  case Again(notBefore: Option[Instant], state: ItemState, note: Item.Note)
+enum Next[+Carried]:
+  case Again(notBefore: Option[Instant], state: Carried, note: Item.Note)
 
-  case Done(outcome: Item.Outcome, state: ItemState)
+  case Done(outcome: Item.Outcome, state: Carried)
 
-  case Stop(outcome: Item.Outcome, task: Option[Item.Task], state: ItemState)
+  case Stop(outcome: Item.Outcome, task: Option[Item.Task], state: Carried)
 
   case Retry(notBefore: Instant, failures: Next.Retry.Failures, note: Item.Note)
 

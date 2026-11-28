@@ -1,8 +1,6 @@
 package com.histmersion
 package server
 
-import com.histmersion.domain.research.articles.lint.Context
-import com.histmersion.domain.research.articles.lint.Offence
 import com.histmersion.domain.research.articles.lint.Edit
 import com.histmersion.util.problem.{Legacy, Problem}
 
@@ -57,6 +55,18 @@ import com.histmersion.lint.{tolerated, LintRule}
   */
 @movesTo(FeaturePlace.ResearchArticlesLint)
 object MarkdownLint:
+
+  final case class Offence(issue: FormatIssue, edits: List[Edit])
+
+  final case class Context(
+      article: Context.Article = Context.Article(false),
+      resolves: Option[WikiLinks.Occurrence.Target => Boolean] = None,
+      isCitekey: Option[WikiLinks.Occurrence.Target => Boolean] = None
+  )
+
+  object Context:
+    type Article = Article.T
+    object Article extends Newtype[Boolean, Pure]
 
   /** One applied repair, as the line that reports it. */
   type Repair = Repair.T

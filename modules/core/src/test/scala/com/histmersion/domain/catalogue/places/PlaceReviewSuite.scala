@@ -214,8 +214,8 @@ class PlaceReviewSuite extends munit.FunSuite:
     )
     assertEquals(Evidence.duplicateOf(Evidence.Label("Withdrawn: Untitled")), None)
     assertEquals(
-      Evidence.duplicateKeys(Evidence.Label("Peiros/Piros (river)")),
-      List("peiros piros", "peiros", "piros")
+      Evidence.Label("Peiros/Piros (river)").alternatives,
+      List("Peiros/Piros (river)", "Peiros", "Piros (river)")
     )
     val into = Reclassifiable(
       Evidence.Id("pleiades_981517"),

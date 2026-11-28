@@ -2,7 +2,6 @@ package com.histmersion
 package domain.automation.scheduler
 
 import hearth.kindlings.optics.syntax.*
-import com.histmersion.api.automation.ManagersMarkdown
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.tolerated
 import com.histmersion.lint.LintRule
@@ -18,7 +17,11 @@ object Block:
   object Code extends Newtype[String, Pure]
   type Usd = Usd.T
   object Usd extends Newtype[BigDecimal, Pure]:
-    extension (u: Usd) def money: String = ManagersMarkdown.usd(u.value.toDouble)
+    extension (u: Usd)
+      def money: String =
+        val dollars = u.value.toDouble
+        val scale = if dollars != 0 && math.abs(dollars) < 0.1 then 4 else 2
+        BigDecimal(dollars).setScale(scale, BigDecimal.RoundingMode.HALF_UP).toString
   type Chain = Chain.T
   object Chain extends Newtype[String, Pure]
   type Detail = Detail.T

@@ -110,7 +110,7 @@ private[places] object PlaceReviewRepo:
       )
       val cands = Evidence.duplicateOf(r.label).toList.flatMap { name =>
         // the name, or one of the alternatives a Pleiades title joins with '/' ("Peiros/Piros (river)")
-        val keys = Evidence.duplicateKeys(name)
+        val keys = name.alternatives.map(Geocode.key).filter(_ != Geocode.Key("")).distinct
         sql"""SELECT id, label, kind FROM places
               WHERE import_source IS NULL AND histmersion_place_key(label) = ANY($keys::text[])
                 AND label !~* '^withdrawn'
