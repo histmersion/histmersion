@@ -367,6 +367,10 @@
         "state" : "open"
       }
     ],
+    "disagreements" : {
+      "markdown" : "### Disagreements checked\n\n3 pairs — 1 addressed, 0 reasoned, 2 open (a pair is addressed when both sources are cited in one paragraph).\n\nOpen (neither discussed in one paragraph nor given a reason):\n\n- zrgamma1975_kings>zralpha1990_walls: [[zrgamma1975_kings]] (1975, \"Kings of Zrland\", cited) superseded_by [[zralpha1990_walls]] (1990, \"The Walls of Zrtown\", cited)\n- zrgamma1975_kings>zrbeta2001_harbour: [[zrgamma1975_kings]] (1975, \"Kings of Zrland\", cited) refutes [[zrbeta2001_harbour]] (2001, \"The Harbour of Zrtown\", cited)",
+      "method" : "disagreements checked: 3 pairs — 1 addressed, 0 reasoned, 2 open"
+    },
     "drift" : [
     ],
     "edges" : [

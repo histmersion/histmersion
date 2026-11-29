@@ -22107,6 +22107,9 @@
             "items" : {
               "$ref" : "#/components/schemas/CritiquePair"
             }
+          },
+          "disagreements" : {
+            "$ref" : "#/components/schemas/Disagreements"
           }
         }
       },
@@ -22860,6 +22863,24 @@
             ]
           },
           "goalPlansWait" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "Disagreements" : {
+        "title" : "Disagreements",
+        "type" : "object",
+        "required" : [
+          "markdown"
+        ],
+        "properties" : {
+          "markdown" : {
+            "type" : "string"
+          },
+          "method" : {
             "type" : [
               "string",
               "null"
