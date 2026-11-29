@@ -34,7 +34,6 @@ final class SystemProcesses extends Processes:
       .flatMap { proc =>
         val out = drain(proc.getInputStream)
         val err = drain(proc.getErrorStream)
-        // a tool that exits without reading its input closes the pipe: that is its answer, not ours to report
         try
           val in = proc.getOutputStream
           try stdin.foreach(s => in.write(s.value.getBytes(UTF_8)))
@@ -52,7 +51,6 @@ final class SystemProcesses extends Processes:
 
   final class Session private (proc: Process, tool: String) extends Processes.Session:
     private val lock = new Object
-    // what the tool printed so far; appended by the two reader threads, read under `lock`
     private val outBytes = new java.io.ByteArrayOutputStream()
     private val errBytes = new java.io.ByteArrayOutputStream()
     private val in = proc.getOutputStream
@@ -62,7 +60,7 @@ final class SystemProcesses extends Processes:
     private def pump(from: InputStream, into: java.io.ByteArrayOutputStream): Unit =
       val buf = new Array[Byte](4096)
       try
-        var n = from.read(buf) // `var`: the read loop's count
+        var n = from.read(buf)
         while n >= 0 do
           lock.synchronized { into.write(buf, 0, n); lock.notifyAll() }
           n = from.read(buf)
@@ -82,12 +80,10 @@ final class SystemProcesses extends Processes:
       val _ = Thread.ofVirtual().start(() => pump(stdout, outBytes))
       val _ = Thread.ofVirtual().start(() => pump(stderr, errBytes))
 
-    /** Everything the tool printed to stdout / stderr so far. */
     def out: Processes.Result.Out = Processes.Result.Out(lock.synchronized(outBytes.toString(UTF_8)))
     def err: Processes.Result.Err = Processes.Result.Err(lock.synchronized(errBytes.toString(UTF_8)))
     def alive: Boolean = proc.isAlive
 
-    /** Write one line to the tool's stdin. */
     @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
     def send(line: Processes.Session.SendLine): Either[Problem, Unit] =
       try { in.write((line.value + "\n").getBytes(UTF_8)); in.flush(); Right(()) }
@@ -95,13 +91,11 @@ final class SystemProcesses extends Processes:
         case e: IOException =>
           Left(Problem.Io.Process(Problem.Io.Tool(s"$tool"), Problem.Io.Ending.NotStarted(External.Reported.of(e))))
 
-    /** Wait until `ready` holds for stdout, the tool has exited, or `timeout` passed; true = `ready`. */
     def awaitOut(timeout: FiniteDuration)(
         ready: Processes.Result.Out => Boolean
     ): Boolean =
       await(timeout, () => ready(out))
 
-    /** Wait until stderr has grown past `length` characters, the tool has exited, or `timeout` passed. */
     @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
     def awaitErr(length: Processes.Session.AwaitErrLength, timeout: FiniteDuration): Unit = {
       val _ = await(timeout, () => err.value.length > length.value)
@@ -110,7 +104,6 @@ final class SystemProcesses extends Processes:
     private def await(timeout: FiniteDuration, ready: () => Boolean): Boolean =
       val deadline = System.nanoTime + timeout.toNanos
       lock.synchronized {
-        // `var`: the time left, re-read after each wake-up
         var left = deadline - System.nanoTime
         while !ready() && proc.isAlive && left > 0 do
           lock.wait(math.max(1L, math.min(left / 1000000, 50L)))
@@ -119,7 +112,6 @@ final class SystemProcesses extends Processes:
       if !proc.isAlive && !lock.synchronized(ready()) then awaitReadersAtEnd()
       lock.synchronized(ready())
 
-    /** Close the tool's stdin and wait for it to exit within `timeout` (killed otherwise); its exit code. */
     def close(timeout: FiniteDuration): Option[Processes.Result.Exit] =
       try in.close()
       catch case _: IOException => ()
@@ -133,7 +125,6 @@ final class SystemProcesses extends Processes:
         val _ = proc.destroyForcibly()
         None
 
-    /** The exit code once the tool has exited within `timeout`. */
     def exit(timeout: FiniteDuration): Option[Processes.Result.Exit] =
       Option.when(proc.waitFor(timeout.toMillis, TimeUnit.MILLISECONDS)) {
         awaitReadersAtEnd()
@@ -212,7 +203,6 @@ final class SystemProcesses extends Processes:
     private def removed(dir: Path): Unit =
       List(dir.resolve("out"), dir.resolve("err"), dir).foreach(p => Try(Files.deleteIfExists(p)))
 
-  /** `tool` could not be started or run: what the JDK said. */
   private def notStarted(tool: String, e: Throwable): Problem =
     Problem.Io.Process(Problem.Io.Tool(tool), Problem.Io.Ending.NotStarted(External.Reported.of(e)))
 

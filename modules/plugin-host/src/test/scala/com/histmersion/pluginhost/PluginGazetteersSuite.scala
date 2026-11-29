@@ -18,10 +18,6 @@ import com.histmersion.domain.CoreQuota
 import com.histmersion.plugin.Plugin
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The host's reading of a plugin's gazetteer places: each converted to the store's shape unchanged (its source its
-  * own, else the dataset's credit), what the store could not keep refused with the reason, a source's failure or
-  * exception its import's failure; and the client a download is lent.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class PluginGazetteersSuite extends munit.FunSuite:
 

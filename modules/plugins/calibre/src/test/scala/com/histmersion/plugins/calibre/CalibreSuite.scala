@@ -14,12 +14,6 @@ import com.histmersion.plugin.CollectionFile
 import com.histmersion.plugin.CollectionQuery
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The Calibre plugin's reading and writing: both readers produce the same book, the metadata guard refuses junk, and
-  * the commands assembled for `calibredb` are the ones we mean to run.
-  *
-  * The fixtures are REAL output captured from `calibredb list --for-machine` and from `sqlite3 -readonly -json` against
-  * the same book, with the home directory rewritten. No Calibre installation is needed to run this.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class CalibreSuite extends munit.FunSuite:
 
@@ -30,7 +24,6 @@ class CalibreSuite extends munit.FunSuite:
 
   private val lib = Calibre.Library.Value("/Users/example/Calibre Library")
 
-  // ── the two readers agree ───────────────────────────────────────────────────────────────────
   test("calibredb --for-machine JSON → CalibreBook"):
     val b =
       Calibre.parseMachineJson(fixture("calibredb_machine.json")).fold(e => fail(e.sentences.mkString("; ")), _.head)
@@ -57,12 +50,10 @@ class CalibreSuite extends munit.FunSuite:
     assertEquals(viaFile.publisher, viaDb.publisher)
     assertEquals(viaFile.doi, viaDb.doi)
     assertEquals(viaFile.tags.toSet, viaDb.tags.toSet)
-    // sqlite stores paths relative to the library root; the reader absolutises them
     assertEquals(viaFile.formats, viaDb.formats)
 
   test("unparseable output is an error, not an exception"):
     assert(Calibre.parseMachineJson(Processes.Result.Out("Another calibre program is running")).isLeft)
-    // (empty output is NOT unparseable: it is how sqlite3 says "no rows", below)
     assert(Calibre.parseSqliteJson(Processes.Result.Out("Error: no such table: books"), lib).isLeft)
 
   test("format choice: requested, else pdf, else epub"):
@@ -74,7 +65,6 @@ class CalibreSuite extends munit.FunSuite:
     assertEquals(b.pick(Some(CollectionFile.Format("epub"))).map(_.value.takeRight(5)), Some(".epub"))
     assertEquals(b.copy(formats = List(Calibre.Book.Formats("/lib/x.mobi"))).pick(None), None)
 
-  // ── the metadata guard ──────────────────────────────────────────────────────────────────────
   test("the metadata guard refuses empty and Unknown title/author"):
     assert(Calibre.guard(Calibre.Push.Title("A Real Title"), List(Calibre.Author("A Real Author"))).isRight)
     assert(Calibre.guard(Calibre.Push.Title(""), List(Calibre.Author("Author"))).isLeft)
@@ -99,9 +89,8 @@ class CalibreSuite extends munit.FunSuite:
   test("blankness is case- and whitespace-insensitive"):
     assert(Calibre.isBlank("  UNKNOWN  "))
     assert(Calibre.isBlank("n/a"))
-    assert(!Calibre.isBlank("Unknown Pleasures")) // a real title that merely starts with the word
+    assert(!Calibre.isBlank("Unknown Pleasures"))
 
-  // ── command assembly (nothing is executed) ──────────────────────────────────────────────────
   test("`calibredb add` reports the new id"):
     assertEquals(Calibre.parseAddedId(Processes.Result.Out("Added book ids: 1693\n")), Some(1693))
     assertEquals(Calibre.parseAddedId(Processes.Result.Out("Added book ids: 1693,1694")), Some(1693))
@@ -133,7 +122,6 @@ class CalibreSuite extends munit.FunSuite:
       Calibre(cfg(), shell).add(Path.of("/tmp/x.pdf"), Calibre.Push(Calibre.Push.Title("T"), List(Calibre.Author("A"))))
     assert(r.left.exists(_.sentences.mkString("; ").contains("the Calibre GUI is running — quit it first")), r)
 
-  /** A shell whose `calibredb list` answers with one book (the entry being updated). */
   private class LibraryShell(onShelf: String) extends RecordingShell():
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     override def run(cmd: List[Processes.RunArgv]): Either[Problem, Processes.Result.Out] =
@@ -240,7 +228,6 @@ class CalibreSuite extends munit.FunSuite:
     assertEquals(Calibre(cfg(), same).update(Calibre.Book.Id(1567), meta), Right(Nil))
     assert(!same.commands.exists(_.exists(_.value == "set_metadata")), same.commands)
 
-  // a title differing only by surrounding spaces, or a DOI only by case, is not a change
   test("update compares titles trimmed and DOIs case-insensitively, and writes a title trimmed"):
     val same = LibraryShell(
       shelf(
@@ -301,7 +288,6 @@ class CalibreSuite extends munit.FunSuite:
       List("Walter Burkert")
     )
 
-  // ── update --all ─────────────────────────────────────────────────────────────────────
   private def libraryOf(books: String*) = LibraryShell(books.mkString("[", ",", "]"))
   private def entry(id: Int, title: String, authors: String, pubdate: String) =
     s"""{"id":$id,"title":"$title","authors":"$authors","pubdate":"$pubdate","publisher":"P","comments":"c","tags":["t"],"identifiers":{},"formats":[]}"""
@@ -541,22 +527,19 @@ class CalibreSuite extends munit.FunSuite:
     Shell.ProcessMatch("/Applications/calibre.app/Contents/MacOS/calibre")
   )
 
-  /** A [[Shell]] that records instead of executing. */
   @tolerated(LintRule.BooleanParam, "pending ADR 0027 (a state is an enum, not a Boolean)")
   private class RecordingShell(running: Boolean = false) extends Shell:
-    var commands: List[List[Processes.RunArgv]] = Nil // a test double is the one place a var is the simplest thing
+    var commands: List[List[Processes.RunArgv]] = Nil
     def run(cmd: List[Processes.RunArgv]): Either[Problem, Processes.Result.Out] =
       commands = commands :+ cmd
       Right(Processes.Result.Out(""))
     def isRunning(processMatch: Shell.ProcessMatch): Boolean = running
 
-  // ── search: no matches, and the unlinked entries ─────────────────────────────────────
   test("a search with no match is an empty list, not 'unparseable JSON' — on both readers"):
     assertEquals(Calibre.parseSqliteJson(Processes.Result.Out(""), lib), Right(Nil))
     assertEquals(Calibre.parseSqliteJson(Processes.Result.Out("  \n"), lib), Right(Nil))
     assertEquals(Calibre.parseMachineJson(Processes.Result.Out("")), Right(Nil))
     assertEquals(Calibre.parseMachineJson(Processes.Result.Out("[]")), Right(Nil))
-    // the GUI case: calibredb refuses, sqlite3 -json prints nothing at all for an empty result
     val shell = new RecordingShell():
       @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
       override def run(cmd: List[Processes.RunArgv]): Either[Problem, Processes.Result.Out] =

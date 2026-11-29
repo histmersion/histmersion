@@ -48,7 +48,6 @@ class AwmcSuite extends munit.FunSuite:
     assert(places(0).geometry.isDefined)
     assert(places(0).geometry.get.value.contains("MultiLineString"))
 
-  // the host stores the dataset's credit with every place that states no source of its own
   test("source is set"):
     val places = Awmc.read(fixture).toOption.get
     assert(Awmc.rights.credit.value.contains("Ancient World Mapping Center"))

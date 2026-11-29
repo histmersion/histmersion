@@ -18,18 +18,13 @@ import scala.jdk.CollectionConverters.*
 import com.histmersion.plugin.Doi
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The harness against the test plugins in `kit/`: loading as the server loads, each runner, and each HTTP mode against
-  * a local server.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 @tolerated(LintRule.SilentInterp, "pending G35 (a vocabulary renders through its wire string)")
 class PluginHarnessSuite extends munit.FunSuite:
 
-  /** A body the host's PDF check accepts: `%PDF` and more than a KiB. */
   private val Pdf = ("%PDF-1.7\n" + "x" * 2048 + "\n%%EOF\n").getBytes(UTF_8)
   private val JustAMoment = "<!DOCTYPE html><html><head><title>Just a moment...</title></head></html>"
 
-  /** The paths and User-Agents a local site was asked for, while `body` ran. */
   private def withSite(body: (String, ConcurrentLinkedQueue[(String, String)]) => Unit): Unit =
     val seen = ConcurrentLinkedQueue[(String, String)]()
     val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
@@ -81,8 +76,6 @@ class PluginHarnessSuite extends munit.FunSuite:
   private val KitEvents = Plugin.Info.Id("kit-events")
   private val KitAi = Plugin.Info.Id("kit-ai")
   private val KitVault = Plugin.Info.Id("kit-vault")
-
-  // ── loading ────────────────────────────────────────────────────────────────────────────────────
 
   test("a plugin loads as the server loads it, and lists what it registered"):
     val h = loaded(KitFetcher)
@@ -143,8 +136,6 @@ class PluginHarnessSuite extends munit.FunSuite:
       }),
       missing.toString
     )
-
-  // ── fetch ──────────────────────────────────────────────────────────────────────────────────────
 
   tmp.test("fetch: found, saved, with its licence; the host's PDF check and bot-challenge handling apply") { dir =>
     val h = loaded(
@@ -225,7 +216,6 @@ class PluginHarnessSuite extends munit.FunSuite:
       assert(h.fetch(WorkKey(doi = Some(Doi("10.1/ok")))).file.isDefined)
       assert(h.fetch(WorkKey(doi = Some(Doi("10.1/challenge")))).outcome.isInstanceOf[FetchOutcome.Refused])
       assert(seen.asScala.exists(_._1.contains("key=tok-secret-42")), "the live request carries the real key")
-      // the replay must not reach the site
       val replayed = loaded(KitFetcher, config + s"\nbase-url = \"$base\"", HttpMode.Replay(dir), env = env)
       seen.clear()
       val ok = replayed.fetch(WorkKey(doi = Some(Doi("10.1/ok"))))
@@ -264,8 +254,6 @@ class PluginHarnessSuite extends munit.FunSuite:
       assertEquals(WorkKey.fromDoi(Doi("10.1/ok"), replay), work)
     }
   }
-
-  // ── the other kinds ────────────────────────────────────────────────────────────────────────────
 
   test("media: each record judged as the server's import judges it"):
     val h = loaded(

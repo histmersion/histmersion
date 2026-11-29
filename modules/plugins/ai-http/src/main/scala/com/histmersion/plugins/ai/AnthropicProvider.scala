@@ -6,10 +6,6 @@ import com.histmersion.plugin.*
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The Anthropic Messages API (`anthropic:<model>`) over the host's [[AiHttp]]: one call per turn, keyed by
-  * `x-api-key`. Its failures read as they always have (`RuntimeException: Claude API error: …`), whole: the provider
-  * asks for verbatim failures and for the loop's iteration notes, which the API is sent as user messages.
-  */
 final class AnthropicProvider(settings: ProviderSettings) extends AiProvider:
   def title: AiProvider.Title = AiProvider.Title("Anthropic API")
 
@@ -78,7 +74,6 @@ object AnthropicProvider:
       Header.Name("content-type") -> Header.Value("application/json")
     )
 
-  /** The models known NOT to give structured output (older than Claude 4.1); any other model is taken to. */
   val WithoutStructuredOutput: Set[WithoutStructuredOutput] = Set(
     WithoutStructuredOutputValue("claude-3-5-sonnet-20241022"),
     WithoutStructuredOutputValue("claude-3-5-sonnet-latest"),

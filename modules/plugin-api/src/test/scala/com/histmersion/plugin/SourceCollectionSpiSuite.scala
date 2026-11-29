@@ -6,9 +6,6 @@ import com.histmersion.util.problem.Text.{sentence, sentences}
 import com.histmersion.util.problem.{External, Problem}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** SPI-11, the source collections: a context written before them refuses a collection, and a collection that declares
-  * nothing but reading refuses every write by default, naming why.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class SourceCollectionSpiSuite extends munit.FunSuite:
 
@@ -34,7 +31,6 @@ class SourceCollectionSpiSuite extends munit.FunSuite:
     def secretVaults =
       Registry.refusing(Problem.Plugin.Vault(Problem.Plugin.Id("test"), Problem.Plugin.Retrieval.NoVault))
 
-  /** A read-only collection with one item. */
   private object Shelf extends SourceCollection:
     def title: SourceCollection.Title = SourceCollection.Title("Shelf")
     private val one = CollectionItem(

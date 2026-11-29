@@ -7,9 +7,6 @@ import com.histmersion.upstreams.settings.UpstreamSettings
 import com.histmersion.lint.{tolerated, LintRule}
 
 extension (c: AcquireConfig)
-  /** The upstreams' settings as `histmersion.acquire` holds them: what the host's own upstream clients are built with,
-    * and what the first-party fetchers decode from the same keys.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def upstreamSettings: UpstreamSettings =
     UpstreamSettings(

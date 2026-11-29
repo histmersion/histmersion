@@ -36,7 +36,6 @@ final class FetchChain(
     registered: Fetch.Context.RegisteredPluginId => Boolean = _ => false
 ) extends OaFetcher:
 
-  /** The fetchers in the order they run, with their access — what `--self-check` and the log show. */
   def plan: List[(FetchChain.Step.Id, Access)] = steps.map(s => s.id -> s.fetcher.access)
 
   def fetch(doi: Option[Doi], arxiv: Option[ArxivId]): Either[Problems, FetchedFile] =
@@ -73,8 +72,6 @@ final class FetchChain(
           }
         )
 
-  /** One fetcher, one work: its answer, with an exception read as a miss and a "PDF" that is not one read as no copy.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def attempt(s: FetchChain.Step, work: WorkKey, shared: FetchChain.Memo): Fetch =
     if s.fetcher.access == Access.Unauthorised then
@@ -135,22 +132,17 @@ object FetchChain:
   type AllowUnauthorised = AllowUnauthorised.T
   object AllowUnauthorised extends Newtype[Boolean, Pure]
 
-  /** The setting that lets an unauthorised fetcher run. */
   val AllowUnauthorisedKey = "histmersion.acquire.allow-unauthorised"
 
-  /** The setting that orders the fetchers. */
   val ChainKey = "histmersion.acquire.chain"
 
-  /** One registered fetcher under its id. */
   final case class Step(id: Step.Id, fetcher: SourceFetcher)
 
   object Step:
     type Id = Id.T
     object Id extends Newtype[String, Pure]
 
-  /** What one fetcher that ran answered, when it had no copy. */
   final case class Answer(fetcher: Answer.Fetcher, said: Problem.NotFound.Said, why: Problem):
-    /** As the ingest report shows it: `oapen: no copy — no record of this work`. */
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def line: Answer.Line = Answer.Line(s"${fetcher.value}: ${said.label} — ${why.sentence}")
 
@@ -180,9 +172,6 @@ object FetchChain:
       case Fetch.Refusal.NoEntitlement  => Problem.NotFound.Refusal.NoEntitlement
       case Fetch.Refusal.LicenceForbids => Problem.NotFound.Refusal.LicenceForbids)
 
-  /** A fetch of one work: the copy, or the message every failed fetch gives; and, when there is no copy, the answer of
-    * each fetcher that ran, in chain order; the fetcher that found the copy.
-    */
   final case class Outcome(
       file: Either[Problems, FetchedFile],
       answers: List[Answer],
@@ -193,9 +182,6 @@ object FetchChain:
     type FoundBy = FoundBy.T
     object FoundBy extends Newtype[String, Pure]
 
-  /** A chain over these fetchers, in this order. `registered` answers [[Fetch.Context.registered]]: the plugins of the
-    * generation the fetch runs in.
-    */
   def apply(
       steps: List[(Step.Id, SourceFetcher)],
       allowUnauthorised: AllowUnauthorised = AllowUnauthorised(false),
@@ -204,10 +190,6 @@ object FetchChain:
   ): FetchChain =
     new FetchChain(steps.map(Step(_, _)), allowUnauthorised, log, registered)
 
-  /** The chain over a generation's registered fetchers, in `acquire.chain` order — with the log lines saying what will
-    * run (a chain entry no enabled plugin registered, an unauthorised fetcher that stays off). `plugins`: the plugins
-    * registered in that generation, which each fetch is told of ([[Fetch.Context.registered]]).
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def of(
       registered: ListMap[util.plugins.Plugin.Id, SourceFetcher],
@@ -238,9 +220,6 @@ object FetchChain:
       unknown ++ off
     )
 
-  /** Pure: the run order — the ids `acquire.chain` names that are registered, as listed, then the other registered ids
-    * in registration order; with a note naming the listed ids nothing registered (a disabled plugin's, or a typo).
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def order(
       registered: List[util.plugins.Plugin.Id],
@@ -254,22 +233,15 @@ object FetchChain:
       )
     (listed.filter(registered.contains) ++ registered.filterNot(listed.contains), notes)
 
-  /** Pure: the legal gate. Open and subscription fetchers always run; an unauthorised one only when the deployment
-    * allows it AND the caller did not ask for the legal chain.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def runs(access: Access, legalOnly: LegalOnly, allowUnauthorised: AllowUnauthorised): Boolean = access match
     case Access.Open | Access.Subscription => true
     case Access.Unauthorised               => allowUnauthorised.value && !legalOnly.value
 
-  /** Pure: a PDF that is really a PDF. Without a PDF library this is the cheap structural check: the magic bytes within
-    * the first KiB and a plausible size. A publisher's "you do not have access" interstitial is HTML and fails it.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def looksLikePdf(b: FetchedFile.Bytes): Boolean =
     b.value.length > 1024 && new String(b.value.take(1024), "ISO-8859-1").contains("%PDF")
 
-  /** Pure: the work as a log line names it. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def describe(w: WorkKey): Description =
     List(
@@ -283,11 +255,7 @@ object FetchChain:
       case Nil => Description(w.title.fold("a work with no identifier")(t => s"\"${t.value}\""))
       case ids => Description(ids.mkString(" "))
 
-  /** The per-fetch memo: one fetch of one work runs on one thread, its fetchers one after another. A value computed
-    * while another is being computed (a record that needs a search) is stored too.
-    */
   final class Memo:
-    // a var-free mutable map, owned by one fetch and dropped with it
     private val values = scala.collection.mutable.HashMap.empty[Fetch.Context.MemoKey, Any]
     def get[A](key: Fetch.Context.MemoKey)(compute: => A): A =
       values.get(key) match

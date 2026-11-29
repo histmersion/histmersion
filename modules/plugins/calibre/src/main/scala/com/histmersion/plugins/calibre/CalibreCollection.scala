@@ -10,9 +10,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import io.github.iltotore.iron.constraint.string.Match
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The Calibre library as a [[SourceCollection]]: [[Calibre]] read and written, its books as collection items. Writes
-  * only with `writeBack`, and then refused while the Calibre GUI holds the library.
-  */
 @tolerated(LintRule.G9Prefix, "pending G9 (namespaces, not prefixes)")
 final class CalibreCollection(library: Calibre.Library, writeBack: CalibreCollection.WriteBack, shell: Shell)(using
     files: LocalFiles
@@ -195,16 +192,13 @@ final class CalibreCollection(library: Calibre.Library, writeBack: CalibreCollec
 
 object CalibreCollection:
 
-  /** A Calibre entry's id as a collection id spells it: decimal digits that fit an `Int`. */
   type IdText = IdText.T
   object IdText extends Newtype[String, Match["[0-9]{1,9}"]]
   type WriteBack = WriteBack.T
   object WriteBack extends Newtype[Boolean, Pure]
 
-  /** The most books a search answers when the host does not say. */
   val SearchLimit: Calibre.SearchLimit = Calibre.SearchLimit(20)
 
-  /** A book as a collection item. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def item(b: Calibre.Book): CollectionItem =
     CollectionItem(
@@ -222,7 +216,6 @@ object CalibreCollection:
       cover = b.cover.map(c => CollectionItem.Cover(c.value))
     )
 
-  /** An item back as the book it was read from. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def book(i: CollectionItem): Calibre.Book =
     Calibre.Book(
@@ -314,9 +307,6 @@ object CalibreCollection:
       Problem.Io.File(Problem.Io.Access.Read, Problem.Io.Path(s"$name"), External.Reported.of(e))
     )
 
-  /** `file` written as `<a temporary directory>/<name>.<extension>` (the extension is what tells Calibre the format),
-    * `f` run on it, and the directory deleted whatever happens.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def staged[A](name: LocalFiles.StagedName, file: FetchedFile)(
       f: Path => Either[Problems, A]
@@ -327,7 +317,6 @@ object CalibreCollection:
         LocalFiles.Content(file.bytes.value)
       )(p => f(p))
 
-  /** Whether the server can read the library at `dir`, and when it cannot, what it needs. */
   def reach(dir: Path)(using files: LocalFiles): Either[Problems, Unit] =
     val db = dir.resolve("metadata.db")
     if !files.isDirectory(dir) && !files.exists(db) then

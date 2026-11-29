@@ -6,16 +6,12 @@ import hearth.kindlings.sconfigderivation.ConfigReader
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** `histmersion.events.wikidata`: the query service, the pace, the classes read (`Q178561:battle,…`, the most specific
-  * first) and the label languages.
-  */
 final case class WikidataSettings(
     sparqlUrl: WikidataSettings.SparqlUrl,
     requestIntervalMs: WikidataSettings.RequestIntervalMs,
     classes: WikidataSettings.Classes,
     languages: WikidataSettings.Languages
 ) derives ConfigReader:
-  /** The label languages, English always among them. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def labelLanguages: WikidataSettings.LabelLanguage =
     WikidataSettings.LabelLanguage(

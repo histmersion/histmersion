@@ -14,11 +14,6 @@ import com.histmersion.pluginhost.DiskLocalFiles
 import com.histmersion.pluginhost.SystemProcesses
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The `calibre` plugin over a fixture library (a fake `calibredb` over the fixture's books, the system's `sqlite3`
-  * over its `metadata.db`): what it reads, what it writes and with which commands, the GUI's lock, write-back off, and
-  * what the doctor check says about a library it cannot reach. Never the user's own library
-  * ([[CalibreFixture.refuseRealLibrary]]).
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 @tolerated(LintRule.UnnamedBoolean, "pending ADR 0027 (a Boolean argument is passed by name)")
 class CalibreCollectionSuite extends munit.FunSuite:

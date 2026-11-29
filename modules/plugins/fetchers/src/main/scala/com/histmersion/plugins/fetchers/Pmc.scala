@@ -18,16 +18,10 @@ import com.histmersion.plugin.Plugin
 import com.histmersion.plugin.Doi
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The `pmc` plugin's two fetchers, by DOI: `pmc`, the PDF — Europe PMC's free links, else the one NCBI's PMC Article
-  * Datasets publish — and `pmc-text`, the record's JATS full text when there is no PDF anywhere (the chain runs it
-  * after every PDF source). Both read one Europe PMC search and one dataset record per work, shared through the fetch's
-  * memo.
-  */
 final class Pmc(cfg: UpstreamSettings, client: () => Plugin.Http):
 
   private def http: Plugin.Http = client()
 
-  /** The PMC hosts get the project's public identity — no contact e-mail, no `email` parameter. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def pmcHeaders: Map[String, String] = Map("User-Agent" -> cfg.publicUserAgent.value)
 
@@ -35,15 +29,6 @@ final class Pmc(cfg: UpstreamSettings, client: () => Plugin.Http):
   private def pmcGetHeaders: Map[Header.Name, Header.Value] =
     pmcHeaders.map((k, v) => Header.Name(k) -> Header.Value(v))
 
-  /** Everything PMC can offer for one DOI, asked lazily and at most once per fetch.
-    *
-    *   1. Europe PMC's REST search names the PMCID and the PDF links it lists as free (`OA`/`F`); those are tried first
-    *      (europepmc.org may answer with a bot-protection challenge, which is no copy).
-    *   2. NCBI's PMC Article Datasets record for that PMCID names the PDF it publishes (the open-access subset and most
-    *      author manuscripts), verified against the record's MD5.
-    *   3. With no PDF anywhere, the record's JATS XML — the article's own full text — is the copy; the ingest renders
-    *      it to Markdown instead of OCR.
-    */
   @tolerated(LintRule.G9Prefix, "pending G9 (namespaces, not prefixes)")
   final private class PmcLookup(doi: Doi, ctx: Fetch.Context):
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")

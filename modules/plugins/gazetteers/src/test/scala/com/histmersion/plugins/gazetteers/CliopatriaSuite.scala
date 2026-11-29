@@ -47,7 +47,6 @@ class CliopatriaSuite extends munit.FunSuite:
     assert(hittite1.geometry.isDefined)
     assert(hittite1.geometry.get.value.contains("Polygon"))
 
-  // the host stores the dataset's credit with every place that states no source of its own
   test("source is set to Cliopatria attribution"):
     val places = Cliopatria.read(fixture).toOption.get
     assert(Cliopatria.rights.credit.value.contains("Cliopatria"))
@@ -92,8 +91,6 @@ class CliopatriaSuite extends munit.FunSuite:
     val h = parents.find(_.id.value == "cliopatria_hittite_empire").get
     assertEquals(h.label, "hittite empire")
 
-  // 2026-10-09: every concept was imported with no period — 1 604 polities "valid at every year",
-  // in every time-filtered view
   test("parentConcepts span their slices: earliest start to latest end, also for a MemberOf concept"):
     val places = Cliopatria.read(fixture).toOption.get
     val parents = Cliopatria.parentConcepts(places).map(p => p.id -> p.period).toMap
@@ -136,7 +133,6 @@ class CliopatriaSuite extends munit.FunSuite:
       .fold(e => fail(e.sentences.mkString("; ")), identity)
     assertEquals(h.gazetteerSources, List("cliopatria"))
 
-  // the host's runner names no source: the parents come with the slices, first, as the runner stored them before
   test("fetch answers the parent concepts first, then the slices, from the zip the upstream ships"):
     val zip =
       val out = java.io.ByteArrayOutputStream()

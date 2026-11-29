@@ -35,7 +35,6 @@ object PleiadesLinks:
   private val Pictures = """(?i).*\.(jpe?g|png|gif|tiff?|webp)$""".r
   private val PictureHosts = List("geograph.org.uk/photo", "panoramio.com/photo", "/photos/", "/image/", "iiif")
 
-  /** Pure: a path segment decoded (`%27` → `'`; a `+` stays a `+`). */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def decode(s: Text): Commons.File.Title =
@@ -45,10 +44,6 @@ object PleiadesLinks:
         .getOrElse(s.value)
     )
 
-  /** Pure: what a referenced URL is — a Commons file's title, a picture that is not taken (and why), or `None`: not a
-    * picture at all (a book, a gazetteer entry). Wikipedia's `File:` pages are asked of Commons too — a file only a
-    * Wikipedia holds (a non-free one) is then "missing on Commons".
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def classify(url: Plugin.Http.Url): Option[Either[PleiadesLink.Untaken, Commons.File.Title]] =
@@ -87,7 +82,6 @@ object PleiadesLinks:
       )
     else None
 
-  /** Pure: the picture links of a place record, in its order, one per URL. */
   def links(json: Json): Either[Problem, List[PleiadesLink]] =
     val c = json.cursor
     c.downField("references").focus.flatMap(_.asArray) match

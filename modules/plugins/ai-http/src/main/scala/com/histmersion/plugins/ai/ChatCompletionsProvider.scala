@@ -6,16 +6,6 @@ import com.histmersion.plugin.*
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** An OpenAI-compatible chat-completions API (`openai:<model>`, `local:<model>`) over the host's [[AiHttp]]: one call
-  * per turn, keyed by `Authorization: Bearer`. Its failures read as they always have (`RuntimeException: OpenAI API
-  * error: …`), whole: the provider asks for verbatim failures and for the loop's iteration notes.
-  *
-  * @param name
-  *   the provider's name, as `agents.providers.<name>` and `<name>:<model>` say it
-  * @param keyed
-  *   the variable its key comes from when it needs one (`OPENAI_API_KEY`); a local server needs none and is sent the
-  *   placeholder `none`
-  */
 final class ChatCompletionsProvider(
     name: ChatCompletionsProvider.Name,
     val title: AiProvider.Title,
@@ -87,7 +77,6 @@ object ChatCompletionsProvider:
       Header.Name("Content-Type") -> Header.Value("application/json")
     )
 
-  /** The OpenAI API, keyed by `OPENAI_API_KEY`. */
   def openAi(settings: ProviderSettings): ChatCompletionsProvider =
     ChatCompletionsProvider(
       Name("openai"),
@@ -96,6 +85,5 @@ object ChatCompletionsProvider:
       Some((KeyLabel("OpenAI"), KeyVariable("OPENAI_API_KEY")))
     )
 
-  /** Any OpenAI-compatible local server, with or without a key. */
   def local(settings: ProviderSettings): ChatCompletionsProvider =
     ChatCompletionsProvider(Name("local"), AiProvider.Title("OpenAI-compatible local server"), settings, None)

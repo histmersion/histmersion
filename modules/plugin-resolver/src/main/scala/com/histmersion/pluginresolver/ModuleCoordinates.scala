@@ -15,11 +15,9 @@ object ModuleCoordinates:
   type Text = Text.T
   object Text extends Newtype[String, Pure]
 
-  /** `group:artifact:version` as written. */
   type Written = Written.T
   object Written extends Newtype[String, Match["[A-Za-z0-9_.\\-+]+:[A-Za-z0-9_.\\-+]+:[A-Za-z0-9_.\\-+]+"]]
 
-  /** `group:artifact:version`. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def parse(raw: Text): Either[Problems, ModuleCoordinates] = (raw).value.trim.split(':').toList match
     case List(g, a, v) =>

@@ -10,7 +10,6 @@ import com.histmersion.plugin.Plugin
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** One HTTP answer: the status, the headers (names in lower case, first value) and the body. */
 final case class HttpAnswer(
     code: HttpAnswer.Code,
     headers: Map[CoreQuota.HeaderName, CoreQuota.HeaderValue],
@@ -29,6 +28,4 @@ object HttpAnswer:
 
   type Code = Code.T
   object Code extends Newtype[Int, Pure]:
-    extension (c: Code)
-      /** The status as the plugin SPI states it. */
-      def status: Problem.Upstream.Status = Problem.Upstream.Status(c.value)
+    extension (c: Code) def status: Problem.Upstream.Status = Problem.Upstream.Status(c.value)

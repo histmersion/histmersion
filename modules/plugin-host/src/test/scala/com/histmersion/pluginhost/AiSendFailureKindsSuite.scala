@@ -4,7 +4,6 @@ package pluginhost
 import com.histmersion.util.problem.{External, Problem}
 import com.histmersion.testsupport.ComparedByValue.given
 
-/** What a failed send was, read from the type of the exception: no answer in time, or no answer at all. */
 class AiSendFailureKindsSuite extends munit.FunSuite:
 
   private val http = new HostAiHttp

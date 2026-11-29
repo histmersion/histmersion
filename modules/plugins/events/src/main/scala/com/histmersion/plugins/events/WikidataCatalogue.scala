@@ -18,9 +18,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Wikidata's events of the configured classes (battles, sieges, wars, treaties …): the query service, one SPARQL query
-  * per class. A part is a class, `class:<qid>`.
-  */
 @atBoundary(BoundaryKind.Json, "reads the Wikidata answer into event records")
 final class WikidataCatalogue(cfg: WikidataSettings) extends EventCatalogue:
   def title = EventCatalogue.Title("Wikidata")
@@ -67,7 +64,6 @@ final class WikidataCatalogue(cfg: WikidataSettings) extends EventCatalogue:
           )
           .map(CataloguePage(_))
 
-  /** The item read again from its `raw` (its rows of the query's answer), in the kind it is stored with. */
   @tolerated(LintRule.Copy, "pending G19 (lenses instead of .copy)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   override def reread(stored: CatalogueEvent): Option[CatalogueEvent] =
@@ -87,16 +83,9 @@ object WikidataCatalogue:
   type Wkt = Wkt.T
   object Wkt extends Newtype[String, Pure]
 
-  /** Items that are only told of, never shown to have happened: a mythical event, a legendary battle, a narrative event
-    * (2026-10-14, checked against their labels).
-    */
   val Mythical = "Q24336466"
   val Legendary: Set[String] = Set("Q26913948", "Q122397289")
 
-  /** Pure: the SPARQL of one class — its instances (and its subclasses'), dated (point in time, else start/end) before
-    * `to`, with their precision, their own coordinates or their location's, whether they are legendary or mythical, and
-    * the deaths.
-    */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def sparql(
       qid: WikidataItem.Id,
@@ -132,7 +121,6 @@ object WikidataCatalogue:
   private def binding(b: Cursor, k: String): Option[String] =
     b.downField(k).get[String]("value").toOption.map(_.trim).filter(_.nonEmpty)
 
-  /** Pure: `Point(4.5 47.53)` → (lat 47.53, lon 4.5). */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def point(wkt: Wkt): Option[(JsonFields.Decimal, JsonFields.Decimal)] =
     "Point\\(\\s*([-0-9.eE]+)\\s+([-0-9.eE]+)\\s*\\)".r.findFirstMatchIn(wkt.value).flatMap { m =>
@@ -140,10 +128,6 @@ object WikidataCatalogue:
       yield (JsonFields.Decimal(lat), JsonFields.Decimal(lon))
     }
 
-  /** Pure: the events of one class's answer, one per item (its rows joined: the first coordinates, its own before its
-    * location's; the most precise dating; the most deaths). Items with no label of their own (the label service then
-    * answers the id) keep it.
-    */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def parse(json: Json, kind: CatalogueEvent.Kind): Either[Problem, List[CatalogueEvent]] =
     json.cursor.downField("results").downField("bindings").focus.flatMap(_.asArray) match

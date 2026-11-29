@@ -9,9 +9,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.util.plugins.Plugin as PluginRecord
 
-/** What the registered plugins contribute, one map per extension point, in registration order. Read by the rest of the
-  * app; an immutable snapshot of one [[Generation]].
-  */
 final case class Registries(
     secretVaults: ListMap[Registries.SecretVaultsKey, Secret.Vault] = ListMap.empty,
     sourceFetchers: ListMap[Registries.SourceFetchersKey, SourceFetcher] = ListMap.empty,
@@ -31,7 +28,6 @@ final case class Registries(
       gazetteerSources.keys.toList.map(k => Registries.RegistryKey(s"${Registries.GazetteerSource}:$k")) ++
       sourceCollections.keys.toList.map(k => Registries.RegistryKey(s"${Registries.SourceCollection}:$k"))
 
-  /** Every registry, the other's entries after this one's. */
   def ++(other: Registries): Registries =
     Registries(
       secretVaults ++ other.secretVaults,

@@ -2,7 +2,6 @@ package com.histmersion
 package plugins.media
 import com.histmersion.util.problem.{Problem, Problems}
 
-/** `media-depicts`: `histmersion media import depicts` — Commons files that depict events. */
 import com.histmersion.plugin.Plugin
 import com.histmersion.plugin.Registry
 final class DepictsPlugin extends MediaPlugin("media-depicts"):

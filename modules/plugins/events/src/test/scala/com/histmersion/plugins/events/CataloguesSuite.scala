@@ -18,10 +18,6 @@ import com.histmersion.api.catalogue.EventSummary
 import com.histmersion.upstreams.wikidata.WikidataItem
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Histmersion's own event catalogues, from their answers RECORDED 2026-10-14 (trimmed): each read into the events the
-  * SPI exchanges, and those as the host stores them (its check, its dating held inside the present and the catalogue's
-  * floor); each stored record read again without the network, as `events rederive` reads it.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 @tolerated(LintRule.SilentCompare, "pending G53 (no comparison of unrelated types)")
 class CataloguesSuite extends munit.FunSuite:
@@ -53,15 +49,12 @@ class CataloguesSuite extends munit.FunSuite:
   private val gvp = GvpCatalogue(gvpSettings)
   private val limits = PluginEvents.limits(Some(gvp), DeepTime.SignedYear(2026))
 
-  /** As the host stores an event of `provider`: checked, then dated inside `limits`. */
   private def stored(
       provider: CatalogRecord.Provider,
       e: CatalogueEvent,
       l: CatalogDating.Limits = limits
   ): CatalogRecord =
     PluginEvents.derive(PluginEvents.record(provider, e).fold(e => fail(e.sentence), _.record), l)
-
-  // ── GVP ─────────────────────────────────────────────────────────────────────────────────────
 
   test("GVP: eruptions with VEI, the volcano as group, uncertainty from the record"):
     val (recs, total) = GvpCatalogue.parse(fixture("gvp.json")).toOption.get
@@ -74,7 +67,6 @@ class CataloguesSuite extends munit.FunSuite:
     assertEquals(thera.group, Some("volcano:212040"))
     assertEquals((thera.lat.isDefined, thera.lon.isDefined), (true, true))
     assertEquals(thera.url, "https://volcano.si.edu/volcano.cfm?vn=212040")
-    // an eruption with an end year
     val r46 = recs.find(_.id == CatalogueEvent.Id("13882")).get
     assertEquals((r46.notBefore.map(_.value.toLong), r46.notAfter.map(_.value.toLong)), (Some(46L), Some(47L)))
 
@@ -97,7 +89,6 @@ class CataloguesSuite extends munit.FunSuite:
     )
     assertEquals(gvp.floorYear, Some(Year(-9700)))
 
-  /** A GVP WFS feature as the service answers (2026-10-16), `EndDateYear` null. */
   private def feature(num: Int, volcano: String, year: Long, pm: Long, method: String): Json =
     RawJson
       .parse(
@@ -110,7 +101,6 @@ class CataloguesSuite extends munit.FunSuite:
       .get
 
   private val samples = List(
-    // eruption, volcano, year, ±, method, the span expected once held inside the present and the Holocene
     (12724, "Hekla", 250L, 2500L, "Tephrochronology", (-2251L, 2026L)),
     (12725, "Hekla", 350L, 1500L, "Tephrochronology", (-1151L, 1850L)),
     (12693, "Katla", -4950L, 2500L, "Tephrochronology", (-7450L, -2450L)),
@@ -202,8 +192,6 @@ class CataloguesSuite extends munit.FunSuite:
       assertEquals(PluginEvents.reread(gvp, PluginEvents.RereadProvider("gvp"), r), Some(r))
     }
 
-  // ── NOAA ────────────────────────────────────────────────────────────────────────────────────
-
   private val noaa = NoaaCatalogue(
     NoaaSettings(
       NoaaSettings.Url("https://noaa.example/api/v1"),
@@ -277,8 +265,6 @@ class CataloguesSuite extends munit.FunSuite:
       wikidata.reread(wd.copy(notBefore = None, notAfter = None, beginBy = None, endFrom = None)).map(years),
       Some(years(wd))
     )
-
-  // ── Wikidata ────────────────────────────────────────────────────────────────────────────────
 
   test("Wikidata: one record per item, BCE years from astronomical ones, own coordinates before the location's"):
     val recs = WikidataCatalogue.parse(fixture("wikidata_siege.json"), CatalogueEvent.Kind("siege")).toOption.get

@@ -14,7 +14,6 @@ import com.histmersion.lint.{tolerated, LintRule}
   * refused `Left`, "no scripted answer") and keeps every request, to assert on what the provider sent.
   */
 final class ScriptedAiHttp(answers: Either[Problem, AiHttp.Response]*) extends AiHttp:
-  // the answers not yet given and the requests seen; guarded by `this` (a provider may call from several threads)
   private val left = scala.collection.mutable.Queue(answers*)
   private val seen = List.newBuilder[AiHttpRequest]
 

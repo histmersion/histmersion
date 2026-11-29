@@ -21,19 +21,6 @@ import com.histmersion.plugin.Access
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The fetchers of the four open-access index plugins, all by DOI: Unpaywall's best OA location (`oa-unpaywall`),
-  * CORE's download URLs with a key (`oa-core`), OpenAlex's OA locations (`oa-openalex`), and the repository landing
-  * pages those indexes and DataCite name (`oa-landing`). The Unpaywall and OpenAlex records are asked once per work and
-  * shared by the direct steps and the landing step, through the fetch's memo (keys `oa:<what>:<doi>` — no one plugin
-  * owns them).
-  *
-  * The landing step reads an index's record ON BEHALF OF that index's plugin: Unpaywall's only while `oa-unpaywall` is
-  * registered in the generation the fetch runs in, asked with that plugin's contact; OpenAlex's only while
-  * `oa-openalex` is ([[Fetch.Context.registered]]). With neither it works from the DOI alone — a Zenodo DOI's record,
-  * the page DataCite says the DOI resolves to.
-  *
-  * The HTTP client is asked for only when a fetch runs: registering opens nothing.
-  */
 final class OpenAccess(cfg: UpstreamSettings, client: () => Plugin.Http, log: Plugin.Log):
 
   private def http: Plugin.Http = client()
@@ -44,10 +31,6 @@ final class OpenAccess(cfg: UpstreamSettings, client: () => Plugin.Http, log: Pl
   private def records(ctx: Fetch.Context, doi: OaRecords.Doi): OaRecords =
     ctx.memo(Fetch.Context.MemoKey(s"oa:records:$doi"))(OaRecords(doi, cfg, http, openalexClient, ctx.log))
 
-  /** Unpaywall's record of `doi`, asked with `email` at most once per fetch. Unpaywall answers 422 to a request without
-    * an e-mail, so without one it is not asked. The `unpaywall` step and the landing step share it when they use the
-    * same contact.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def unpaywallRecord(
       ctx: Fetch.Context,
@@ -67,7 +50,6 @@ final class OpenAccess(cfg: UpstreamSettings, client: () => Plugin.Http, log: Pl
       )
     )
 
-  /** `unpaywall`, asking with `email` (the plugin's `contact-email`, else Histmersion's). */
   def unpaywall(email: Option[UnpaywallConfig.ContactEmail]): SourceFetcher =
     ByDoi(
       ByDoi.Step("unpaywall"),
@@ -87,9 +69,6 @@ final class OpenAccess(cfg: UpstreamSettings, client: () => Plugin.Http, log: Pl
           case Some(Right(record)) => unpaywallPdf(ctx, record)
     )
 
-  /** `core`, with CORE's API key; without one it is never asked (a miss). Asked through the server's CORE budget
-    * (`quota`): while CORE asked to wait, or the day's tokens are spent, it is a miss saying so, and the chain goes on.
-    */
   def core(key: Option[OpenAccess.CoreKey], quota: UpstreamQuota): SourceFetcher = new SourceFetcher:
     val access = Access.Open
     def fetch(work: WorkKey, ctx: Fetch.Context): Fetch =
@@ -99,9 +78,6 @@ final class OpenAccess(cfg: UpstreamSettings, client: () => Plugin.Http, log: Pl
 
   val openalex: SourceFetcher = ByDoi(ByDoi.Step("openalex"), (ctx, d) => openalexOa(ctx, records(ctx, d)))
 
-  /** `landing`: the indexes' records only of the index plugins registered, Unpaywall's with the very contact (so the
-    * very memo key) `oa-unpaywall` asks with — one request per upstream per work.
-    */
   @tolerated(LintRule.UnnamedBoolean, "pending ADR 0027 (a Boolean argument is passed by name)")
   def landing(unpaywallEmail: Option[UnpaywallConfig.ContactEmail]): SourceFetcher = ByDoi(
     ByDoi.Step("landing"),
@@ -163,16 +139,6 @@ final class OpenAccess(cfg: UpstreamSettings, client: () => Plugin.Http, log: Pl
       .flatMap(AcquireParse.openalexPdfUrls)
       .map(u => downloads.pdf(ctx.log, FetchedFile.Source("openalex"), Plugin.Http.Url(u.value)))
 
-  // ── repository landing pages ────────────────────────────────────────────────────────────────
-
-  /** The landing pages of the work, resolved ONE step each, at most `acquire.landing.max-pages`: the Zenodo record of a
-    * Zenodo DOI, the OA indexes' repository and landing locations, then the page a DataCite DOI resolves to. A
-    * `doi.org` link is never followed blind (it may land on a publisher): a Zenodo DOI goes to Zenodo's API, any other
-    * is replaced by where DataCite says it resolves, and a DOI DataCite does not know is skipped — unless the location
-    * is OPEN and the DOI handle API says it resolves to an open-access publisher's page (`oa-publisher-hosts`), which
-    * is read like a repository's. `unpaywall` is Unpaywall's record (`None` when its plugin is off); `openalex` says
-    * whether OpenAlex's record may be read (its plugin on).
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def landingPdf(
       ctx: Fetch.Context,
@@ -226,7 +192,6 @@ final class OpenAccess(cfg: UpstreamSettings, client: () => Plugin.Http, log: Pl
               .orElse(viaHandle)
               .map(RepositoryLanding.Candidate(_, c.repository, c.publisher, c.open))
           )
-      // the DOI's own DataCite landing page last, unless a location already named it
       val pages = (LazyList.from(indexed).flatMap(viaDoi) ++
         LazyList(()).flatMap(_ =>
           LazyList.from(
@@ -243,7 +208,6 @@ final class OpenAccess(cfg: UpstreamSettings, client: () => Plugin.Http, log: Pl
             if seen(c.url) then (seen, None) else (seen + c.url, Some(c))
         }
         .flatMap(_._2)
-        // a publisher's page is never read, and does not use up the pages a work may read
         .filter(c =>
           RepositoryLanding.zenodoRecordId(RepositoryLanding.ZenodoLocator(c.url.value)).isDefined || !publisherPage(
             ctx,
@@ -254,9 +218,6 @@ final class OpenAccess(cfg: UpstreamSettings, client: () => Plugin.Http, log: Pl
         .take(math.max(0, cfg.landing.maxPages.value))
       pages.iterator.map(resolvePage(ctx, _, rules))
 
-  /** An OA index calls it a publisher's location, or its host is denied (`acquire.landing.deny-*`) — and it is not an
-    * open-access publisher's open location (`oa-publisher-hosts`).
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def publisherPage(
       ctx: Fetch.Context,
@@ -268,10 +229,6 @@ final class OpenAccess(cfg: UpstreamSettings, client: () => Plugin.Http, log: Pl
     if no then ctx.log.info(Plugin.Log.Line(s"landing: ${c.url} is a publisher's page — not read"))
     no
 
-  /** One landing page, one step: a Zenodo record by its API; anything else is read, and a repository's page gives its
-    * `citation_pdf_url`s (a page that turns out to be the PDF is taken as it is); an open-access publisher's open page
-    * its `citation_pdf_url`s and OJS PDF galleys (provenance `publisher`).
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def resolvePage(
       ctx: Fetch.Context,
@@ -316,7 +273,6 @@ final class OpenAccess(cfg: UpstreamSettings, client: () => Plugin.Http, log: Pl
               ctx.log.info(Plugin.Log.Line(s"landing: ${c.url} $why — skipping"))
             Fetch.firstFound(pdfs.iterator.map(u => downloads.pdf(ctx.log, source, Plugin.Http.Url(u.value))), none)
 
-  /** An open Zenodo record's PDF, by its REST API, checked against the record's MD5. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def zenodo(ctx: Fetch.Context, id: RepositoryLanding.ZenodoRecordId, none: Fetch): Fetch =
     http.json(Url(RepositoryLanding.Candidate.Url(cfg.zenodo.url.value), Url.UrlPath(s"/api/records/$id")).value) match
@@ -343,9 +299,7 @@ object OpenAccess:
   type CoreKey = CoreKey.T
   object CoreKey extends Newtype[String, Pure]
 
-  /** The plugins whose upstreams the landing step reads on their behalf. */
   val Unpaywall: Fetch.Context.RegisteredPluginId = Fetch.Context.RegisteredPluginId("oa-unpaywall")
   val OpenAlex: Fetch.Context.RegisteredPluginId = Fetch.Context.RegisteredPluginId("oa-openalex")
 
-  /** The share of CORE's budget a DOI lookup spends. */
   val Lookup: UpstreamQuota.TakePurpose = UpstreamQuota.TakePurpose("lookup")

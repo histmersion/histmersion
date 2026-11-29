@@ -1,0 +1,93 @@
+path	lines	language	category	reason
+modules/plugin-host/src/main/scala/com/histmersion/pluginhost/Challenge.scala	34-38	scala	keep	info-carrying: external quirk (OAPEN's Anubis page markers, any status): pending ADR on the fetch chain
+modules/plugin-host/src/main/scala/com/histmersion/pluginhost/FetchChain.scala	17-31	scala	keep	info-carrying: fetch-chain design (order, legal gate never on the legal path, PDF check, memo, log): pending ADR
+modules/plugin-host/src/main/scala/com/histmersion/pluginhost/FirstPartySettings.scala	62-65	scala	keep	info-carrying: excuse (CLI AI runtimes read host settings until they become plugins): pending issue
+modules/plugin-host/src/main/scala/com/histmersion/pluginhost/OutboundTls.scala	21-29	scala	keep	info-carrying: native-image quirk (KeychainStore-ROOT JNI missing, GraalVM 25.0.1): pending ADR
+modules/plugin-host/src/main/scala/com/histmersion/pluginhost/HostAiHttp.scala	86	scala	keep	info-carrying: security decision (never log the request, it may carry a key): pending ADR
+modules/plugin-host/src/main/scala/com/histmersion/pluginhost/PluginHost.scala	79	scala	keep	info-carrying: external behaviour (ServiceLoader iterator lazy, throws per provider): pending ADR
+modules/plugin-host/src/main/scala/com/histmersion/pluginhost/SttpTransport.scala	25-27	scala	keep	info-carrying: external quirk (HTTP/1.1 forced, h2 streams dropped by Europe PMC): pending ADR
+modules/plugins/calibre/src/main/scala/com/histmersion/plugins/calibre/Calibre.scala	613	scala	keep	info-carrying: external quirk (sqlite3 -json prints nothing for an empty result): pending ADR
+modules/plugins/events/src/main/scala/com/histmersion/plugins/events/GvpCatalogue.scala	26-27	scala	keep	info-carrying: licence terms of the GVP data: pending NOTICE/ADR
+modules/plugins/events/src/main/scala/com/histmersion/plugins/events/NoaaCatalogue.scala	25	scala	keep	info-carrying: licence of NOAA NCEI data (public domain, cite NCEI): pending NOTICE
+modules/plugins/events/src/main/scala/com/histmersion/plugins/events/WikidataCatalogue.scala	107	scala	keep	info-carrying: external quirk (query service compares astronomical years): pending ADR
+modules/plugins/gazetteers/src/main/scala/com/histmersion/plugins/gazetteers/Awmc.scala	14-22	scala	keep	info-carrying: dataset source and licence (ODbL): pending NOTICE
+modules/plugins/gazetteers/src/main/scala/com/histmersion/plugins/gazetteers/ChronOntology.scala	13-21	scala	keep	info-carrying: dataset source and licence: pending NOTICE
+modules/plugins/gazetteers/src/main/scala/com/histmersion/plugins/gazetteers/Cliopatria.scala	14-24	scala	keep	info-carrying: dataset source and licence (CC BY 4.0): pending NOTICE
+modules/plugins/media/src/main/scala/com/histmersion/plugins/media/ArtInstituteCollection.scala	14-18	scala	keep	info-carrying: upstream API and licence rule (CC0 only): pending ADR on media licences
+modules/plugins/media/src/main/scala/com/histmersion/plugins/media/ClevelandCollection.scala	13-18	scala	keep	info-carrying: upstream API and licence rule: pending ADR on media licences
+modules/plugins/media/src/main/scala/com/histmersion/plugins/media/LocCollection.scala	16-21	scala	keep	info-carrying: upstream API and licence rule: pending ADR on media licences
+modules/plugins/media/src/main/scala/com/histmersion/plugins/media/MetCollection.scala	14-19	scala	keep	info-carrying: external quirks (/v1/search retired 2026-10-01 answers 410; astronomical years): pending ADR
+modules/plugins/media/src/main/scala/com/histmersion/plugins/media/OpenContext.scala	17-24	scala	keep	info-carrying: upstream API and licence rule: pending ADR on media licences
+modules/plugins/media/src/main/scala/com/histmersion/plugins/media/PleiadesLinks.scala	16-20	scala	keep	info-carrying: upstream API and licence rule: pending ADR on media licences
+modules/plugins/media/src/main/scala/com/histmersion/plugins/media/Smithsonian.scala	17-26	scala	keep	info-carrying: upstream API (api.data.gov key header) and licence rule: pending ADR on media licences
+modules/config/src/main/scala/com/histmersion/config/AppConfig.scala	51-53	scala	keep	info-carrying: native-image constraint (env read uses GraalVM StackValue: platform thread only): pending ADR
+modules/config/src/main/scala/com/histmersion/config/AppConfig.scala	76-78	scala	keep	info-carrying: decision (not ConfigFactory.load: system properties collide in sconfig under native-image): pending ADR
+modules/config/src/main/scala/com/histmersion/config/AppConfig.scala	137-138	scala	keep	info-carrying: decision (the file's own values are checked, not the env-shadowed ones): pending ADR
+modules/files/src/main/scala/com/histmersion/domain/library/sources/SourceNote.scala	185	scala	keep	info-carrying: external quirk (Postgres text rejects NUL bytes from OCR): pending ADR
+modules/json/src/main/scala/com/histmersion/util/json/RawJson.scala	22-23	scala	keep	info-carrying: external constraint (jsoniter reentrant reads/writes required inside codecs): pending ADR
+modules/files/src/main/scala/com/histmersion/util/data/exchange/BundleFormat.scala	108-110	scala	keep	info-carrying: decision (UUIDv8 from content sha256 keeps bundles byte-stable): pending ADR
+modules/upstreams/src/main/scala/com/histmersion/upstreams/archiveorg/ArchiveOrg.scala	42-43	scala	keep	info-carrying: external quirk (archive.org search returns only identifiers reliably): pending ADR
+modules/cli/src/main/scala/com/histmersion/cli/Calibre.scala	691	scala	keep	info-carrying: external quirk (sqlite3 -json prints nothing for an empty result): pending ADR
+modules/cli/src/main/scala/com/histmersion/cli/Cli.scala	187	scala	keep	info-carrying: initialisation-order constraint (declared before `search`, which reads it at object init): pending rename/restructure (lazy val) or ADR
+modules/cli/src/main/scala/com/histmersion/cli/Cli.scala	196-198	scala	keep	info-carrying: decision (server re-chunks a bounded slice per call; CLI drives the cursor past the HTTP timeout): pending ADR
+modules/cli/src/main/scala/com/histmersion/cli/Cli.scala	244-247	scala	keep	info-carrying: macOS quirk (unreadable working directory fails on the first user.dir read): pending ADR
+modules/cli/src/main/scala/com/histmersion/cli/Cli.scala	250-251	scala	keep	info-carrying: decision (catch every Throwable: failures arrive as ExceptionInInitializerError, which NonFatal lets through): pending ADR
+modules/cli/src/main/scala/com/histmersion/cli/Cli.scala	641-642	scala	keep	info-carrying: decision (a full export removes a renamed source's old note, else seed revives the old name): pending ADR
+modules/cli/src/main/scala/com/histmersion/cli/Cli.scala	645-646	scala	keep	info-carrying: decision (a partial export must fail, not look like success): pending ADR
+modules/cli/src/main/scala/com/histmersion/cli/PluginTemplate.scala	181-185	scala	keep	info-carrying: native-image constraint (Scala 3 lazy val fields reached by VarHandle need registering): pending ADR
+modules/cli/src/main/scala/com/histmersion/cli/Runner.scala	37	scala	keep	info-carrying: decision (drain stderr beside stdout, else a full pipe blocks the child): pending ADR
+modules/problem/src/main/scala/com/histmersion/util/problem/Legacy.scala	6	scala	keep	info-carrying: excuse (legacy Problem text kept while sites are brought over case by case, G60): pending issue
+modules/problem/src/main/scala/com/histmersion/util/problem/Problem.scala	2584-2586	scala	keep	info-carrying: excuse (Unclassified problem until every site is brought over, G60): pending issue
+modules/problem/src/main/scala/com/histmersion/util/problem/Problem.scala	2640-2643	scala	keep	info-carrying: excuse (TEMPORARY, G60 step 1, counted by G60fromString): pending issue
+modules/api/src/main/scala/com/histmersion/api/Html.scala	72-73	scala	keep	info-carrying: compiler subtlety (inside the object the opaque T is a String, so compare by symbol): pending ADR
+modules/api/src/main/scala/com/histmersion/api/VocabularyCodecs.scala	23-26	scala	keep	info-carrying: external constraint (without the import Kindlings derives its own instance): pending ADR
+modules/api/src/main/scala/com/histmersion/api/basemap/BaseMapSource.scala	19-21	scala	keep	info-carrying: decision (the one extra tile server the Content-Security-Policy allows): pending ADR
+modules/api/src/main/scala/com/histmersion/api/library/AcquireMarkdown.scala	243	scala	keep	info-carrying: gotcha (stripMargin would eat table rows starting with '|'): pending extraction into a named def
+modules/api/src/main/scala/com/histmersion/api/library/AcquireMarkdown.scala	265	scala	keep	info-carrying: gotcha (stripMargin would eat table rows starting with '|'): pending extraction into a named def
+modules/api/src/main/scala/com/histmersion/api/library/AcquireMarkdown.scala	282	scala	keep	info-carrying: excuse (an older server's listing has no storedOriginal; compatibility shim): pending issue
+modules/api/src/main/scala/com/histmersion/api/library/Bucket.scala	28-32	scala	keep	info-carrying: external constraint (recursive Bucket: KindlingsSchema in derives, a given Schema is visible in its own right side): pending ADR
+modules/api/src/main/scala/com/histmersion/api/library/Filter.scala	82-84	scala	keep	info-carrying: external quirk (Postgres rejects an inverted range: bounds are clamped): pending ADR
+modules/api/src/main/scala/com/histmersion/api/library/RetractionsUpdate.scala	14-16	scala	keep	info-carrying: decision (refresh outlives one HTTP request: POST starts, GET polls): pending ADR
+modules/api/src/main/scala/com/histmersion/api/library/SourcesMarkdown.scala	77-78	scala	keep	info-carrying: excuse (older bodies still carry absolute host-path figure links; normalised twice): pending issue
+modules/api/src/main/scala/com/histmersion/api/library/TimeHistogram.scala	16	scala	keep	info-carrying: excuse (defaults keep by=time JSON byte-identical for older clients; compat engineering): pending issue
+modules/api/src/test/scala/com/histmersion/api/LpfTimeSuite.scala	8-10	scala	keep	info-carrying: external constraint (Scala.js cannot compile a look-behind regex; the suite is shared): pending ADR
+modules/core/src/main/scala/com/histmersion/domain/HttpPolicy.scala	170-172	scala	keep	info-carrying: native-image quirk (KeychainStore-ROOT JNI library missing): pending ADR (with OutboundTls)
+modules/core/src/main/scala/com/histmersion/domain/catalogue/events/CatalogProvider.scala	23-24	scala	keep	info-carrying: licence terms of the GVP data: pending NOTICE/ADR
+modules/core/src/main/scala/com/histmersion/domain/catalogue/events/CatalogProvider.scala	34	scala	keep	info-carrying: licence of NOAA NCEI data: pending NOTICE
+modules/core/src/main/scala/com/histmersion/util/data/exchange/BundlePlan.scala	220-221	scala	keep	info-carrying: invariant (each round turns a writing line into a non-writing one: terminates): pending ADR
+modules/core/src/main/scala/com/histmersion/util/ocr/Chunker.scala	7-21	scala	keep	info-carrying: external limit (Postgres caps one tsvector at ~1 MB; why bodies are chunked): pending ADR
+modules/core/src/test/scala/com/histmersion/api/BackupSuite.scala	229-230	scala	keep	info-carrying: external quirk (JDK 25 CLDR gives en_PL a decimal comma): pending ADR
+modules/db/src/main/scala/com/histmersion/domain/catalogue/maptiles/TileRepo.scala	75-77	scala	keep	info-carrying: PostGIS constraint (a tile at the grid edge reaches beyond Web Mercator's last latitude): pending ADR (persistence)
+modules/db/src/main/scala/com/histmersion/domain/catalogue/places/LandRepo.scala	41-43	scala	keep	info-carrying: planner decision (ANALYZE a freshly loaded table before clipping): pending ADR (persistence)
+modules/db/src/main/scala/com/histmersion/domain/library/search/FilterSql.scala	52-57	scala	keep	info-carrying: Magnum quirk (the sql interpolator processes escapes: ESCAPE spelling): pending ADR (persistence)
+modules/db/src/main/scala/com/histmersion/domain/library/search/FilterSql.scala	192-197	scala	keep	info-carrying: planner decision (ARRAY init-plan computed once instead of IN sub-select): pending ADR (persistence)
+modules/db/src/main/scala/com/histmersion/domain/library/search/QueryAccess.scala	49-51	scala	keep	info-carrying: restore constraint (roles live in the cluster, not the dump): pending ADR (persistence)
+modules/db/src/main/scala/com/histmersion/domain/library/search/QueryAccess.scala	68-70	scala	keep	info-carrying: decision (grants repeat V011 on purpose: restores run --no-privileges): pending ADR (persistence)
+modules/db/src/main/scala/com/histmersion/domain/library/search/Search.scala	12-36	scala	keep	info-carrying: full-text search design (chunking, ranking, headline cost): pending ADR (persistence)
+modules/db/src/main/scala/com/histmersion/domain/library/search/Search.scala	121-123	scala	keep	info-carrying: planner decision (MATERIALIZED stops inlining; ts_rank_cd de-TOASTs): pending ADR (persistence)
+modules/db/src/main/scala/com/histmersion/domain/library/sources/SourceRepo.scala	137-140	scala	keep	info-carrying: concurrency decision (FOR UPDATE: ifUpdatedAt is a compare-and-swap): pending ADR (persistence)
+modules/db/src/main/scala/com/histmersion/domain/library/sources/SourceRepo.scala	200-205	scala	keep	info-carrying: decision (UPSERT findings, delete only dropped ids, keeps finding_places): pending ADR (persistence)
+modules/db/src/main/scala/com/histmersion/domain/media/imports/ImportRepo.scala	99-101	scala	keep	info-carrying: planner decision (a literal boolean lets the planner drop the NOT EXISTS): pending ADR (persistence)
+modules/db/src/main/scala/com/histmersion/domain/media/imports/ImportRepo.scala	166-168	scala	keep	info-carrying: clock decision (not "not since now": whole milliseconds collide): pending ADR (persistence)
+modules/db/src/main/scala/com/histmersion/util/data/maintenance/VacuumRepo.scala	13-15	scala	keep	info-carrying: Postgres constraint (VACUUM cannot run inside a transaction block: autocommit connection): pending ADR (persistence)
+modules/db/src/main/scala/com/histmersion/util/database/Db.scala	19-30	scala	keep	info-carrying: pooling decision (PGSimpleDataSource opens a TCP connection per use): pending ADR (persistence)
+modules/db/src/main/scala/com/histmersion/util/database/Db.scala	74-89	scala	keep	info-carrying: native-image constraint (HikariCP's two reflective paths avoided): pending ADR (persistence)
+modules/db/src/main/scala/com/histmersion/util/database/Db.scala	172-175	scala	keep	info-carrying: Postgres behaviour (cumulative statistics reset by a crash): pending ADR (persistence)
+modules/db/src/main/scala/com/histmersion/util/database/InstanceLock.scala	13-20	scala	keep	info-carrying: decision (session advisory lock on its own connection, never a pooled one): pending ADR (persistence)
+modules/db/src/main/scala/com/histmersion/util/database/LikePattern.scala	7-9	scala	keep	info-carrying: Magnum quirk (escape spelling inside sql interpolator): pending ADR (persistence)
+modules/db/src/main/scala/com/histmersion/util/database/Migrate.scala	19-23	scala	keep	info-carrying: native-image constraint (build-generated migration index instead of classpath scanning): pending ADR (persistence)
+modules/db/src/main/scala/com/histmersion/util/database/Migrate.scala	152	scala	keep	info-carrying: decision (catch every Throwable so no history change is left half done): pending ADR (persistence)
+modules/db/src/main/scala/com/histmersion/util/database/Migrate.scala	188-190	scala	keep	info-carrying: Postgres behaviour (SQLSTATEs of concurrent cluster-catalog collisions): pending ADR (persistence)
+modules/db/src/main/scala/com/histmersion/util/database/Migrate.scala	193-195	scala	keep	info-carrying: Postgres behaviour ("tuple concurrently updated", XX000, resolved by retry): pending ADR (persistence)
+modules/db/src/main/scala/com/histmersion/util/database/SqlNumber.scala	23-25	scala	keep	info-carrying: planner decision (literal numbers where the planner must see the value): pending ADR (persistence)
+modules/db/src/main/scala/com/histmersion/util/database/Transactor.scala	113	scala	keep	info-carrying: decision (every Throwable, or a fatal one is replaced by a cleanup failure): pending ADR (persistence)
+modules/db/src/main/scala/com/histmersion/util/database/Transactor.scala	124	scala	keep	info-carrying: decision (every Throwable, so each cleanup step still runs): pending ADR (persistence)
+modules/db/src/main/scala/com/histmersion/util/database/Vocab.scala	9-16	scala	keep	info-carrying: placement decision (codecs in the db module, and why): pending ADR (persistence)
+modules/db/src/main/scala/com/histmersion/util/database/WritePermit.scala	16-27	scala	keep	info-carrying: concurrency design (write permits, restore drain): pending ADR (persistence)
+modules/db/src/main/scala/com/histmersion/util/storage/ContentDirectory.scala	27-29	scala	keep	info-carrying: decision (temp file, hash, atomic move: content-addressed directory): pending ADR (persistence)
+modules/db/src/test/scala/com/histmersion/db/Bounded.scala	8-15	scala	keep	info-carrying: munit behaviour (only asynchronous tests are bounded by munitTimeout): pending ADR
+modules/db/src/test/scala/com/histmersion/db/FilterSqlSuite.scala	116	scala	keep	info-carrying: JDBC limit (32 767 parameters; a generic plan of 451 went bad): pending ADR (persistence)
+modules/db/src/test/scala/com/histmersion/db/FilterSqlSuite.scala	741-742	scala	keep	info-carrying: Magnum quirk regression (ESCAPE '\' reached Postgres as ESCAPE ''): pending ADR (persistence)
+modules/db/src/test/scala/com/histmersion/db/LoggingSuite.scala	5-8	scala	keep	info-carrying: dependency constraint (slf4j-api 2.x binding found by ServiceLoader): pending ADR
+modules/db/src/test/scala/com/histmersion/db/PlaceRepoSuite.scala	286	scala	keep	info-carrying: Magnum quirk regression (ESCAPE '\' reached Postgres as ESCAPE ''): pending ADR (persistence)
+modules/db/src/test/scala/com/histmersion/db/WriteRaceSuite.scala	82-83	scala	keep	info-carrying: test design (repeated: one round can pass without overlap): pending ADR

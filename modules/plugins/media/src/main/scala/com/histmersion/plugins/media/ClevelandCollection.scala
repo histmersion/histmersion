@@ -42,7 +42,6 @@ final class ClevelandCollection(conf: CollectionSettings)
 
 object ClevelandCollection:
 
-  /** The plugin's id: what its problems name. */
   val Name = "media-cleveland"
   val Fields: String = List(
     "id",
@@ -70,7 +69,6 @@ object ClevelandCollection:
       s"${api.value.stripSuffix("/")}/artworks/?q=${name.value.enc}&cc0=1&has_image=1&limit=${limit.value.max(1)}&fields=$Fields"
     )
 
-  /** Pure: the records of a search answer. */
   def records(
       json: Json
   ): Either[Problem, List[Either[Problem, MediaItem]]] =

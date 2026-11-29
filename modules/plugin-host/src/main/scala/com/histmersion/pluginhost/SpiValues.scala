@@ -15,21 +15,8 @@ import com.histmersion.plugin.Licence
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The values the plugin SPI exchanges, converted between plugin-api's newtypes and the model's. plugin-api's copies
-  * judge nothing (Iron `Pure`): the model's types are the only judge, here, where a plugin's value becomes the model's.
-  *
-  * Towards a plugin, the host's value goes as it is; where the host still holds a plain value (a stored year, a
-  * coordinate or a DOI), it is parsed by the model's type, and one that does not parse is left out (`None`): no plugin
-  * is handed a value the host would refuse.
-  *
-  * From a plugin, every value is checked by the model's type before it is converted: what fails is a `Left` naming the
-  * value. The caller decides what that costs — a field that is only a detail (a DOI, a Wikidata id, a position) is left
-  * out with a warning ([[kept]]), a dating that is no dating refuses the record. Pure.
-  */
 @atBoundary(BoundaryKind.Spi, "converts values between the plugin API and the host model")
 object SpiValues:
-
-  // ── towards a plugin ────────────────────────────────────────────────────────────────────────
 
   private def yearOfLong(y: Long): Option[Year] = Option.when(y.isValidInt)(Year(y.toInt))
 
@@ -38,12 +25,10 @@ object SpiValues:
   @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
   def year(y: com.histmersion.Year): Year = Year(y.value)
 
-  /** A stored year, `None` beyond what a `Year` holds. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def year(y: DeepTime.SignedYear): Option[Year] = yearOfLong(y.value)
 
-  /** A stored year as a bound of a query: held at the nearest year a `Year` holds. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def yearBound(y: DeepTime.SignedYear): Year = Year(y.value.max(Int.MinValue).min(Int.MaxValue).toInt)
@@ -51,7 +36,6 @@ object SpiValues:
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def period(p: Period): Option[spi.Period] = spi.Period.from(year(p.start), year(p.end)).toOption
 
-  /** Two stored years in either order. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def period(a: DeepTime.SignedYear, b: DeepTime.SignedYear): Option[spi.Period] =
@@ -70,7 +54,6 @@ object SpiValues:
   @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
   def longitude(l: Longitude): Option[Longitude] = com.histmersion.Longitude.option(l.value).map(_ => l)
 
-  /** A DOI as the host holds it, trimmed; `None` when it is none. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def doi(d: Doi): Option[spi.Doi] = Doi.option(d.value.trim).map(ok => spi.Doi(ok.value))
@@ -80,7 +63,6 @@ object SpiValues:
   def wikidata(q: Wikidata.Id): Option[WikidataId] =
     Wikidata.Id.option(q.value.trim).map(ok => WikidataId(ok.value))
 
-  /** An area `(minLon, minLat, maxLon, maxLat)`; `None` when a corner is off the globe. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def area(
       minLon: Longitude,
@@ -95,16 +77,11 @@ object SpiValues:
       n <- latitude(maxLat)
     yield (w, s, e, n)
 
-  // ── from a plugin ───────────────────────────────────────────────────────────────────────────
-
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
   def yearOf(y: Year): Either[Problem, com.histmersion.Year] = Right(com.histmersion.Year(y.value))
 
-  /** A plugin's period, its ends in either order (a period a plugin could not have built that way is still one span of
-    * years).
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def periodOf(p: spi.Period): Either[Problem, Period] =
     for
@@ -150,19 +127,16 @@ object SpiValues:
       .left
       .map(Problem.Invalid.malformed)
 
-  /** A licence statement, as the text the host reads (and judges itself). */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def licenceOf(l: Licence): domain.Licence.Id = domain.Licence.Id(l.value)
 
-  /** `None` stays `None`; a value that fails its check is left out (`None`), with the reason as a warning. */
   def kept[A, B](a: Option[A])(f: A => Either[Problem, B]): (Option[B], Option[Problem]) =
     a.map(f) match
       case Some(Right(ok)) => (Some(ok), None)
       case Some(Left(why)) => (None, Some(why))
       case None            => (None, None)
 
-  /** `None` stays `None`; a value that fails its check fails the whole. */
   def optional[A, B](a: Option[A])(f: A => Either[Problem, B]): Either[Problem, Option[B]] =
     a match
       case None    => Right(None)

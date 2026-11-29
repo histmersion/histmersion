@@ -10,9 +10,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** One catalogue request answered as JSON, through the host's polite client: an answer that is no JSON says so, by the
-  * catalogue's host, as the host's own client words it.
-  */
 @atBoundary(BoundaryKind.Json, "fetches one catalogue answer and reads it as JSON")
 final class CatalogueJson(http: Plugin.Http):
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")

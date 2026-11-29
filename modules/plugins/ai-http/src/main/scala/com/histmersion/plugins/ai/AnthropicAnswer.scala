@@ -13,11 +13,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** What the Anthropic Messages API answered, read as these providers have always read it: a message (its first text
-  * block the answer's text, its `tool_use` blocks the tool calls, its usage with the cache reads and writes counted in
-  * the input), or the failure — an error status's body as it came, an error in a success answer by its message, an
-  * answer that is neither by why it cannot be read as an error.
-  */
 @atBoundary(BoundaryKind.Json, "reads the Anthropic API's answer JSON")
 final case class AnthropicAnswer(
     provider: Problem.Upstream.Name,
@@ -26,7 +21,6 @@ final case class AnthropicAnswer(
     body: AnthropicAnswer.Body
 ):
 
-  /** The turn the answer says, or the failure: `provider`'s answer at `url`, its words the start of the body. */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def turn: Either[Problem, AiTurn] =
     def answered(said: String) =
@@ -53,7 +47,6 @@ object AnthropicAnswer:
   type Body = Body.T
   object Body extends Newtype[String, Pure]
 
-  /** An error answer's message: `{"error": {"type": …, "message": …}}`. */
   val error: Cursor.Read[String] = Cursor.Read { c =>
     for
       _ <- c.anObject
@@ -69,9 +62,6 @@ object AnthropicAnswer:
     yield m
   }
 
-  /** One content block: its text, or its tool call, or neither (a thinking block, an image …); a block of an unknown
-    * type is not a message.
-    */
   private enum Block:
     case Text(text: AiTurn.Text)
     case ToolUse(call: AiTool.Call)
@@ -120,7 +110,6 @@ object AnthropicAnswer:
       )
   }
 
-  /** A message answer as the turn it says. */
   val message: Cursor.Read[AiTurn] = Cursor.Read { c =>
     for
       _ <- c.anObject

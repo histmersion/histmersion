@@ -16,9 +16,6 @@ import scala.jdk.CollectionConverters.*
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** One recorded exchange: the request's method and URL, and the answer — its status, the headers kept and the file its
-  * body is in — or the error the request ended with.
-  */
 @atBoundary(BoundaryKind.Json, "writes and reads the recorded HTTP exchanges of a plugin test")
 final private[testkit] case class RecordedExchange(
     method: String,
@@ -116,9 +113,6 @@ private[testkit] object RecordedExchange:
       .getOrElse("request")
       .replaceAll("[^a-z0-9.-]", "_")
 
-/** Replaces the value of every secret the harness knows with `{secret}`. Values shorter than four characters are left
-  * alone: they would match inside ordinary words.
-  */
 final private[testkit] class Scrubber(secrets: Set[String]):
   private val values = secrets.filter(_.length >= 4).toList.sortBy(-_.length)
   def apply(text: String): String = values.foldLeft(text)((t, v) => t.replace(v, Scrubber.Placeholder))
@@ -132,14 +126,9 @@ final private[testkit] class Scrubber(secrets: Set[String]):
 private[testkit] object Scrubber:
   val Placeholder = "{secret}"
 
-/** The wire of one harness: every request it makes, in order, and — in [[HttpMode.Replay]] — those it had no recording
-  * of. Each channel's transport (the acquisition client's, a media collection's, a catalogue's) goes through it. Calls
-  * may come from several threads at once (a plugin's fetcher), so its state is guarded by `this`.
-  */
 final private[testkit] class Wire(mode: HttpMode, scrub: Scrubber):
   private val asked = List.newBuilder[PluginHarness.Request]
   private val missing = List.newBuilder[HttpTransport.Url]
-  // the next recording's number, and whether this harness has emptied the directory yet
   private var written = 0
   private var cleared = false
   private lazy val recorded: Map[(String, HttpTransport.Url), Vector[RecordedExchange]] = mode match

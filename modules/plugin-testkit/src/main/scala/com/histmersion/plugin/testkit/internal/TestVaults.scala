@@ -6,7 +6,6 @@ import com.histmersion.plugin.*
 import hearth.kindlings.sconfigderivation.ConfigReader
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The stand-in vaults of a test's `secrets`: `vault → (ref → value)`. */
 final private[testkit] class TestVaults(
     id: Plugin.Info.Id,
     values: Map[Secret.Ref.Vault.Value, Map[Secret.Ref.Vault.Ref, Secret.Resolved]]

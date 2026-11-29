@@ -5,9 +5,6 @@ import com.histmersion.plugin.Plugin.Config.given
 import hearth.kindlings.sconfigderivation.ConfigReader
 import io.github.iltotore.iron.constraint.any.Pure
 
-/** `histmersion.events.gvp`: the WFS, the most eruptions one window may hold, a window's years, the pace, and the
-  * Holocene floor no GVP dating reaches before.
-  */
 final case class GvpSettings(
     url: GvpSettings.Url,
     pageSize: GvpSettings.PageSize,

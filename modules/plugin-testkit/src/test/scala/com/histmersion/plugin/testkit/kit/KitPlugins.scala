@@ -9,14 +9,8 @@ import hearth.kindlings.sconfigderivation.ConfigReader
 import java.nio.charset.StandardCharsets.UTF_8
 import com.histmersion.lint.{tolerated, LintRule}
 
-// Test plugins, one per extension point, found by ServiceLoader on the test class path as a plugin
-// author's own plugin is in its tests.
-
 final case class KitFetcherConfig(baseUrl: String, token: Option[Secret]) derives ConfigReader
 
-/** A fetcher: a work's DOI → `<base-url>/<doi>.pdf` (with `?key=<token>` when one is configured). A bot challenge is a
-  * refusal; a copy found is logged with its licence.
-  */
 final class KitFetcherPlugin extends Plugin:
   type Config = KitFetcherConfig
   val info =
@@ -59,7 +53,6 @@ final class KitFetcherPlugin extends Plugin:
 
 final case class KitBaseConfig(baseUrl: String) derives ConfigReader
 
-/** A media collection: `<base-url>/search?q=<label>` answers one record per line, `key|licence|image`. */
 final class KitMediaPlugin extends Plugin:
   type Config = KitBaseConfig
   val info = Plugin.Info(Plugin.Info.Id("kit-media"), Plugin.Info.Version("0.1.0"), Plugin.Info.SpiVersion(Spi.Version))
@@ -100,7 +93,6 @@ final class KitMediaPlugin extends Plugin:
               )
       )
 
-/** An event catalogue: part `p1` at `<base-url>/p1` pages on to `p2`; each line `id|label|year`. */
 final class KitEventsPlugin extends Plugin:
   type Config = KitBaseConfig
   val info =
@@ -139,7 +131,6 @@ final class KitEventsPlugin extends Plugin:
 
 final case class KitAiConfig(baseUrl: String, apiKey: Option[Secret]) derives ConfigReader
 
-/** An AI provider: one POST to `<base-url>/chat` per call, its body the answer; `check` wants a key. */
 final class KitAiPlugin extends Plugin:
   type Config = KitAiConfig
   val info = Plugin.Info(Plugin.Info.Id("kit-ai"), Plugin.Info.Version("0.1.0"), Plugin.Info.SpiVersion(Spi.Version))
@@ -175,10 +166,8 @@ final class KitAiPlugin extends Plugin:
           )
       }
 
-/** @param entries `ref=value` each */
 final case class KitVaultConfig(entries: List[String]) derives ConfigReader
 
-/** A secret vault over its config's entries. */
 final class KitVaultPlugin extends Plugin:
   type Config = KitVaultConfig
   val info = Plugin.Info(Plugin.Info.Id("kit-vault"), Plugin.Info.Version("0.1.0"), Plugin.Info.SpiVersion(Spi.Version))
@@ -199,7 +188,6 @@ final class KitVaultPlugin extends Plugin:
               )
       )
 
-/** A plugin whose `register` refuses. */
 final class KitBrokenPlugin extends Plugin:
   type Config = KitBaseConfigOrNothing
   val info =
@@ -212,7 +200,6 @@ final class KitBrokenPlugin extends Plugin:
 @tolerated(LintRule.G9Prefix, "pending G9 (namespaces, not prefixes)")
 final case class KitBaseConfigOrNothing() derives ConfigReader
 
-/** A plugin shipped without its defaults resource. */
 final class KitNoDefaultsPlugin extends Plugin:
   type Config = KitBaseConfigOrNothing
   val info =

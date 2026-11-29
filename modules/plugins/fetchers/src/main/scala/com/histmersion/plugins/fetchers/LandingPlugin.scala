@@ -2,8 +2,6 @@ package com.histmersion
 package plugins.fetchers
 import com.histmersion.util.problem.{Problem, Problems}
 
-/** `oa-landing`: the repository landing pages the open-access indexes and DataCite name for a DOI, resolved one step.
-  */
 import com.histmersion.plugin.Plugin
 import com.histmersion.plugin.Registry
 final class LandingPlugin extends FetcherPlugin("oa-landing"):

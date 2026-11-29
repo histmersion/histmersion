@@ -1,8 +1,4 @@
 #!/usr/bin/env python3
-# A stand-in for Calibre's `calibredb`, for the test suites only: it answers `list --for-machine` from the
-# library's books.json and applies `add`, `set_metadata` and `add_format` to that file, appending every
-# invocation's arguments to the library's calibredb.log. It never reads or writes anything outside the
-# `--with-library` directory it is given, and refuses one that does not hold the fixture's marker file.
 import json, os, shutil, sys
 
 args = sys.argv[1:]

@@ -12,11 +12,6 @@ import com.histmersion.plugin.*
 import com.histmersion.pluginhost.HostLicences
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The collections' parsers (#1446): each API's answer read into a [[MediaItem]] — the licence as the record itself
-  * states it, the place fields most specific first, the dates as signed years. Fixtures are trimmed real answers (Met,
-  * Cleveland, Chicago, Commons, 2026-10-17); loc.gov answered with a bot challenge, so its fixtures follow the
-  * documented JSON shape. The host reads every stated licence ([[HostLicences]]): what it reads is checked too.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class CollectionParsersSuite extends munit.FunSuite:
 
@@ -26,8 +21,6 @@ class CollectionParsersSuite extends munit.FunSuite:
       .fold(e => fail(e.toString), identity)
 
   private val Cc0Url = "https://creativecommons.org/publicdomain/zero/1.0/"
-
-  // ── the Met ──────────────────────────────────────────────────────────────────────────────────
 
   test(
     "Met: v1.1 search URL (geoLocation and q both the name, paged by limit); ids; a retired endpoint's message is an error"
@@ -71,8 +64,6 @@ class CollectionParsersSuite extends munit.FunSuite:
     assertEquals(MetCollection.year(MetCollection.Year(0)), -1L)
     assertEquals(MetCollection.year(MetCollection.Year(1200)), 1200L)
 
-  // ── Cleveland ────────────────────────────────────────────────────────────────────────────────
-
   test(
     "Cleveland: records from the search, CC0 from share_license_status, find_spot before culture, web rendition stored"
   ):
@@ -106,8 +97,6 @@ class CollectionParsersSuite extends munit.FunSuite:
         .startsWith("https://openaccess-api.clevelandart.org/api/artworks/?q=Cyprus&cc0=1&has_image=1&limit=20&fields=")
     )
 
-  // ── Chicago ──────────────────────────────────────────────────────────────────────────────────
-
   test("Chicago: is_public_domain decides; IIIF renditions at the display and thumbnail widths"):
     val rs = ArtInstituteCollection
       .records(
@@ -137,8 +126,6 @@ class CollectionParsersSuite extends munit.FunSuite:
       Right(Licence.Read.Cc0)
     )
     assert(rs(1).rights.isLeft, "the fixture's second work is marked not public domain")
-
-  // ── the Library of Congress ──────────────────────────────────────────────────────────────────
 
   test("LoC: item ids of a search; a map is public domain only with 'No known restrictions' AND a date by max-year"):
     assertEquals(LocCollection.results(fixture("loc-search.json")), Right(List("2007627513", "2010593001")))
@@ -207,8 +194,6 @@ class CollectionParsersSuite extends munit.FunSuite:
     assertEquals(LocCollection.yearsOf(LocCollection.Date("[ca. 1906-1910]")), Period.span(1906L, 1910L))
     assertEquals(LocCollection.yearsOf(LocCollection.Date("undated")), None)
 
-  // ── depictions ───────────────────────────────────────────────────────────────────────────────
-
   test("Commons depictions: haswbstatement search URL and its titles; P1299 items preferred first, deprecated dropped"):
     val u = Commons.Depicts.searchUrl(
       Commons.Settings.ApiUrl("https://commons.wikimedia.org/w/api.php"),
@@ -228,8 +213,6 @@ class CollectionParsersSuite extends munit.FunSuite:
       Commons.Depicts.depictedBy(fixture("wd-depicted-by.json")),
       Map("Q203729" -> List("Q5002", "Q5001"), "Q404" -> Nil)
     )
-
-  // ── deep time ────────────────────────────────────────────────────────────────────────────────
 
   test("the span of two years in either order; a year no Year holds makes none; range takes the one there is"):
     assertEquals(Period.span(-1100L, -1200L), Period.span(-1200L, -1100L))

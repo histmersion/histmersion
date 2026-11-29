@@ -123,12 +123,6 @@ object Cliopatria extends DownloadedGazetteer:
           )
       }
 
-  /** Build parent-concept entries (no geometry) from the distinct polity names. These serve as the grouping nodes so
-    * `places children cliopatria_sumerian_city_states` returns all time-slices. A concept spans its slices: from the
-    * earliest start to the latest end of the dated slices that name it (as polity or as `MemberOf`). Without that
-    * period it was "valid at every year" — 1 604 undated polities in every time-filtered view until 2026-10-09 (V076
-    * dated the stored ones).
-    */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def parentConcepts(features: List[GazetteerPlace]): List[GazetteerPlace] =
     val spans = features.flatMap(_.relations).groupMapReduce(_.parentId)(_.period.toList)(_ ++ _)

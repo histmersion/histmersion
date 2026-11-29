@@ -18,16 +18,6 @@ import com.histmersion.domain.CoreQuota
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** A polite client of one run: requests go one at a time, at least `request-interval-ms` apart per host; every request
-  * carries the configured User-Agent (the project and its repository — no e-mail, no personal data); slow-down answers
-  * are honoured ([[Politeness]]). `sleep` and `clock` are parameters so a test runs without waiting.
-  *
-  * `refusalBackoffMs` (#2561, a collection's `refusal-backoff-seconds`): a host that refuses (HTTP 403) after answering
-  * is taken as rate limiting, not a ban — the request waits each step in turn and is asked again, and from the first
-  * refusal the host is asked at half the pace (each further refusal halves it again, down to [[MaxSlowdown]] times
-  * slower) for the rest of the run. When the steps run out the 403 stands: the caller stops. Empty (the default): a 403
-  * is final at once.
-  */
 @tolerated(LintRule.Global, "pending G15 (no globals; everything from config)")
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 final class Polite(
@@ -39,18 +29,14 @@ final class Polite(
     log: HostLog = HostLog.scribe
 ):
 
-  // `var`/mutable: the time of the last request per host, each host's slow-down after refusals, and the
-  // request count — a run's own state
   private val last = scala.collection.mutable.Map.empty[Polite.Host, Polite.EpochMs]
   private val slowdown = scala.collection.mutable.Map.empty[Polite.Host, Int]
   private var count = 0
 
-  /** The interval between two requests to `h` now, ms: the configured one, times its slow-down. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def intervalMs(h: Polite.Host): Polite.IntervalMs =
     Polite.IntervalMs(cfg.requestIntervalMs.value.toLong * slowdown.getOrElse(h, 1))
 
-  /** Requests sent so far (retries included). */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def requests: Polite.RequestCount = Polite.RequestCount(count)
 
@@ -66,9 +52,6 @@ final class Polite(
     }
     last(h) = clock()
 
-  /** One GET, paced and retried. `headers` are sent as given, except the User-Agent: always the configured one (a
-    * plugin's request too).
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def get(
       url: HttpTransport.Url,
@@ -115,9 +98,6 @@ final class Polite(
       }
     attempt(HttpPolicy.Attempt(0), 0)
 
-  /** One GET answered as JSON. `headers` as for [[get]] — a key-gated API's key travels in one, never in the URL (which
-    * an error line or a log may show).
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def json(
       url: HttpTransport.Url,
@@ -133,7 +113,6 @@ final class Polite(
         )
     )
 
-  /** The bytes of a file and its type (the answer's Content-Type, else `fallbackMime`). */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def file(
       url: HttpTransport.Url,
@@ -165,5 +144,4 @@ object Polite:
   type RefusalBackoffMs = RefusalBackoffMs.T
   object RefusalBackoffMs extends Newtype[Long, Pure]
 
-  /** A host is never asked more than this many times slower than its configured pace. */
   val MaxSlowdown = 16

@@ -33,7 +33,6 @@ final class LocCollection(conf: CollectionSettings, thumbPx: LocCollection.Thumb
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   override def matchRule = MediaMatchRule.Map(Year(conf.maxYear.value))
 
-  /** loc.gov refuses automated clients with a bot challenge at the moment (a 403): said so, not worked around. */
   private def explain(e: Problem): Problem = e match
     case Problem.Upstream.Http(name, url, status, _, at) if status == Problem.Upstream.Status.Forbidden =>
       Problem.Upstream.Challenged(name, url, status, at)
@@ -61,7 +60,6 @@ final class LocCollection(conf: CollectionSettings, thumbPx: LocCollection.Thumb
 
 object LocCollection:
 
-  /** The plugin's id: what its problems name. */
   val Name = "media-loc"
   type Date = Date.T
   object Date extends Newtype[String, Pure]
@@ -84,13 +82,11 @@ object LocCollection:
 
   private val ItemId = """.*/item/([^/?#]+)/?.*""".r
 
-  /** Pure: the item id of a result's `id`/`url` (`http://www.loc.gov/item/2007627513/` → `2007627513`). */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def itemId(url: Plugin.Http.Url): Option[MediaItem.Key] = url.value match
     case ItemId(id) => Some(MediaItem.Key(id))
     case _          => None
 
-  /** Pure: the item ids of a search answer, in its order. */
   def results(json: Json): Either[Problem, List[MediaItem.Key]] =
     val c = json.cursor
     c.downField("results").focus.flatMap(_.asArray) match
@@ -101,7 +97,6 @@ object LocCollection:
           (h.str("id").toList ++ h.str("url").toList).flatMap(u => itemId(Plugin.Http.Url(u))).headOption
         }.distinct)
 
-  /** Pure: the years in a date string (`1890`, `[ca. 1880]`, `1906-1910` → its range). */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def yearsOf(date: Date): Option[Period] =
     val ys = """(?<![0-9])([0-9]{4})(?![0-9])""".r.findAllMatchIn(date.value).map(_.group(1).toLong).toList
@@ -109,9 +104,6 @@ object LocCollection:
 
   private val NoKnown = "no known restrictions"
 
-  /** Pure: one item answer. `maxYear` is the public-domain boundary; `displayPx`/`thumbPx` choose among the item's JPEG
-    * files (the largest no wider than display, the smallest no narrower than thumb).
-    */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def record(
       json: Json,

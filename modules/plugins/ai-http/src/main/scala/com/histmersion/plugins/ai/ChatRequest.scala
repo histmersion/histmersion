@@ -11,19 +11,12 @@ import com.histmersion.plugin.AiHttp
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** One call to an OpenAI-compatible chat-completions API (`POST chat/completions`), its body as the API takes it: the
-  * system prompt as the first message, the conversation (tool calls on the assistant's messages, their results as
-  * `tool` messages), the model, the answer's schema as a strict `json_schema` response format named `final_response`,
-  * the tools offered (in OpenAI's strict form, and marked `strict`, when `strictTools` is on) and the output cap as
-  * `max_completion_tokens`. Unset fields and empty lists are left out; the schemas are sent exactly as given.
-  */
 @atBoundary(BoundaryKind.Json, "builds an OpenAI-style chat completion request")
 final case class ChatRequest(json: Json):
   def body: AiHttp.PostBody = AiHttp.PostBody(json.noSpaces)
 
 object ChatRequest:
 
-  /** The request for `r`. */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def of(r: AiTurn.Request, strictTools: ProviderSettings.StrictTools): ChatRequest =
     val system = Json.obj("content" -> Json.fromString(r.system.value), "role" -> Json.fromString("system"))

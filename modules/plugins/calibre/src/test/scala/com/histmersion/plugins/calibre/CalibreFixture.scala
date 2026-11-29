@@ -15,11 +15,6 @@ import com.histmersion.plugin.Processes
 import com.histmersion.pluginhost.SystemProcesses
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** A Calibre library for the suites, built in a scratch directory: its books (`books.json`, which the fake `calibredb`
-  * answers from and writes to), the books' files and covers, the `metadata.db` the `sqlite3` fallback reads (the same
-  * books, in Calibre's schema), and the two stand-in programs with their argument logs. Nothing here ever touches the
-  * user's own library: [[CalibreFixture.refuseRealLibrary]] fails every suite that would be pointed at it.
-  */
 @tolerated(LintRule.G9PrefixRole, "pending G9 (namespaces, not prefixes)")
 final case class CalibreFixture(dir: Path):
   private given LocalFiles = new DiskLocalFiles
@@ -27,7 +22,6 @@ final case class CalibreFixture(dir: Path):
   def calibredb: Path = dir.resolve("bin/calibredb")
   def sqlite3: Path = dir.resolve("bin/sqlite3")
 
-  /** A copy of this library in `to` (a new directory), with its own logs and books: what a writing test runs on. */
   def copyTo(to: Path): CalibreFixture =
     CalibreFixture.refuseRealLibrary(to)
     Files.walk(dir).iterator.asScala.toList.foreach { p =>
@@ -39,7 +33,6 @@ final case class CalibreFixture(dir: Path):
     Files.writeString(books, Files.readString(books, UTF_8).replace(dir.toString, to.toString), UTF_8)
     CalibreFixture(to)
 
-  /** What the two programs were called with since the last call, oldest first. */
   def takeLog(): List[String] =
     List("calibredb.log", "sqlite3.log").flatMap { n =>
       val f = dir.resolve(n)
@@ -50,7 +43,6 @@ final case class CalibreFixture(dir: Path):
         lines
     }
 
-  /** The fake `calibredb list` fails while this exists, as the real one does while the GUI holds the database. */
   @tolerated(LintRule.BooleanParam, "pending ADR 0027 (a state is an enum, not a Boolean)")
   def lock(locked: Boolean): Unit =
     val f = dir.resolve("gui.lock")
@@ -59,7 +51,6 @@ final case class CalibreFixture(dir: Path):
 object CalibreFixture:
   private given CanEqual[Path, Path] = CanEqual.derived
 
-  /** One book of the fixture, in `calibredb list --for-machine`'s terms (`authors` joined by ` & `). */
   private given LocalFiles = new DiskLocalFiles
   private given Processes = new SystemProcesses
   @tolerated(LintRule.BooleanParam, "pending ADR 0027 (a state is an enum, not a Boolean)")
@@ -123,10 +114,6 @@ object CalibreFixture:
     Book(8, "Collision of keys", List("Jane Zzcal"), "2001-01-01T00:00:00+00:00", formats = List("pdf"))
   )
 
-  /** Fail loudly when `library` is — after `~` and links are resolved — the user's own Calibre library: the default
-    * `~/Calibre Library` or the one `HISTMERSION_CALIBRE_LIBRARY_DIR` names. Every suite that reads or writes a library
-    * calls this first.
-    */
   def refuseRealLibrary(library: Path): Unit =
     val home = Path.of(System.getProperty("user.home"))
     def real(p: Path): Path =
@@ -144,7 +131,6 @@ object CalibreFixture:
         s"refusing to use $library as a test library: it is (or holds) the user's own Calibre library"
       )
 
-  /** A new fixture library in `dir`. */
   def create(dir: Path): CalibreFixture =
     refuseRealLibrary(dir)
     Files.createDirectories(dir)
@@ -190,7 +176,6 @@ object CalibreFixture:
 
   private def q(s: String): String = "'" + s.replace("'", "''") + "'"
 
-  /** `metadata.db` in Calibre's schema (the tables the read-only fallback reads), built by the system's `sqlite3`. */
   private def metadataDb(dir: Path): Unit =
     val authors = Books.flatMap(_.authors).distinct.zipWithIndex.map((a, i) => a -> (i + 1)).toMap
     val publishers = Books.flatMap(_.publisher).distinct.zipWithIndex.map((p, i) => p -> (i + 1)).toMap

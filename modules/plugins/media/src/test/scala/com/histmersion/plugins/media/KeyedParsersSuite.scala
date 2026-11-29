@@ -12,13 +12,6 @@ import com.histmersion.plugin.*
 import com.histmersion.pluginhost.HostLicences
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The parsers of the two key-gated collections: Smithsonian Open Access and Europeana. The Smithsonian fixture's rows
-  * are three real records of the Smithsonian's open-data dump (National Museum of Asian Art, read 2026-10-26;
-  * provenance notes trimmed) — the schema the API's rows carry — inside the search envelope its API documentation
-  * shows. The Europeana fixtures are CONSTRUCTED in the shape its Search and Record API documentation lists (no key to
-  * read a real answer); every value in them is made up. Each item states its licence as the record does (Europeana: its
-  * edm:rights URL); the host reads it ([[HostLicences]]).
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class KeyedParsersSuite extends munit.FunSuite:
 
@@ -28,8 +21,6 @@ class KeyedParsersSuite extends munit.FunSuite:
       .fold(e => fail(e.toString), identity)
 
   private val licences = HostLicences
-
-  // ── free-text dates ──────────────────────────────────────────────────────────────────────────
 
   test("free-text dates: years, ranges, eras carried back, centuries, millennia, hedges"):
     val cases = List(
@@ -56,8 +47,6 @@ class KeyedParsersSuite extends munit.FunSuite:
   test("free-text dates: uncertain, backwards or unreadable texts are not read"):
     List("16th century?", "1550-1196", "New Kingdom", "", "undated", "12th", "1883/1884 or later", "0")
       .foreach(t => assertEquals(FreeTextDates.parse(FreeTextDates.Text(t)), None, t))
-
-  // ── Smithsonian ──────────────────────────────────────────────────────────────────────────────
 
   test("Smithsonian: the search URL — the name as a phrase, images only, edanmdm objects; the key is NOT in it"):
     val u = Smithsonian.searchUrl(
@@ -128,7 +117,6 @@ class KeyedParsersSuite extends munit.FunSuite:
       Smithsonian.record(none).map(_.rights.left.toOption.map(_.sentence)),
       Right(Some("media-smithsonian did not take fsg_F1909.1185: no image"))
     )
-    // an accession or collection date is not the object's date
     val accession =
       RawJson.parse(row.noSpaces.replace("\"label\":\"Date\"", "\"label\":\"Accession Date\"")).toOption.get
     assertEquals(Smithsonian.record(accession).map(_.period), Right(None))
@@ -178,8 +166,6 @@ class KeyedParsersSuite extends munit.FunSuite:
       Smithsonian.record(specimen, List(Smithsonian.Unit("nmnhinv"))).map(_.withheld),
       Right(Some("an excluded unit (NMNHINV)"))
     )
-
-  // ── Europeana ────────────────────────────────────────────────────────────────────────────────
 
   private val api = CollectionSettings.ApiUrl("https://api.europeana.eu")
 
@@ -357,8 +343,6 @@ class KeyedParsersSuite extends munit.FunSuite:
       Europeana.item(neither, rec, licences).left.toOption.map(_.sentence),
       Some("media-europeana did not take 9200999/fixture_mycenae_lion_gate: no licence")
     )
-
-  // ── relevance: natural-history specimens and modern objects ─────────────────────────────────
 
   private val ex = Europeana.Exclusions(
     List(Europeana.Exclusions.Providers("OpenUp!")),

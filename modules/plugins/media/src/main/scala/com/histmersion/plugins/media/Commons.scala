@@ -16,23 +16,15 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Wikimedia Commons, read through the action API's `prop=imageinfo` with `extmetadata`: URL building and parsing.
-  * Pure.
-  */
 @atBoundary(BoundaryKind.Json, "reads the commons collection's JSON answers into media records")
 object Commons:
 
-  /** Who answers for Wikimedia Commons in a problem. */
   val Name = "commons"
 
-  /** The plugin that reads Commons for an event's depictions. */
   val DepictsName = "media-depicts"
 
-  /** A MediaWiki or Wikidata API's error object, in its words: `<code>: <info>`. */
   def errorOf(err: Json): String =
     s"${err.cursor.get[String]("code").getOrElse("error")}: ${err.cursor.get[String]("info").getOrElse("")}".trim
-
-  /** The `extmetadata` fields read — and asked for, so the answer stays small. */
 
   type MetaFields = MetaFieldsValue
   type MetaFieldsValue = MetaFieldsValue.T
@@ -55,18 +47,12 @@ object Commons:
     MetaFieldsValue("ObjectName")
   )
 
-  /** Pure: the canonical title of a file name as Wikidata gives it (`Lions-Gate-Mycenae.jpg` →
-    * `File:Lions-Gate-Mycenae.jpg`): underscores are spaces, and the first letter is upper case.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def fileTitle(name: File.Title): File.Title =
     val n = name.value.trim.stripPrefix("File:").stripPrefix("file:").replace('_', ' ').replaceAll("\\s+", " ").trim
     if n.isEmpty then File.Title("") else File.Title("File:" + n.head.toUpper + n.tail)
 
-  /** Pure: the `imageinfo` URL for a batch of titles, with the rendition `width`; `meta` adds the licence fields (the
-    * thumbnail call needs only the URL). `maxlag` 0 = not sent.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def imageInfoUrl(
@@ -90,10 +76,6 @@ object Commons:
   private def untracked(url: String): String =
     MediaText.stripTracking(RepositoryLanding.Candidate.Url(url)).value
 
-  /** Pure: the files of an `imageinfo` answer, keyed by the title ASKED for (the API's `normalized` list maps an asked
-    * title to its canonical one). A file Commons does not have is `Left("missing on Commons")`; an API error is `Left`
-    * for the whole answer.
-    */
   def imageInfo(json: Json): Either[Problem, Map[File.Title, Either[Problem, File]]] =
     val c = json.cursor
     c.downField("error").focus match
@@ -159,13 +141,6 @@ object Commons:
         }
         Right(pages.map((t, e) => File.Title(t) -> e).toMap)
 
-  /** `depicts`: pictures that DEPICT an event, from Wikimedia Commons: for each event with a Wikidata item,
-    *   1. the works its item lists as `P1299 depicted by` (a painting, a relief) — each work's own image (P18) — when
-    *      `media.depicts.depicted-by` is on; then
-    *   2. the Commons files whose structured data says `P180 depicts` the item ([[CommonsDepicts]]);
-    * at most `media.depicts.per-event`, in role `depiction`. Licence, author and credit come from Commons as for every
-    * Commons picture ([[CommonsFiles]]); the host judges them against `media.depicts.licences`.
-    */
   final class Depictions(media: MediaSettings, licences: LicenceReader) extends MediaCollection:
     val title = MediaCollection.Title("Commons depictions")
     override val description = MediaCollection.Description(
@@ -199,7 +174,6 @@ object Commons:
       val wikidata = media.wikidata
       val qids = asked.map(_._2).distinct
 
-      // 1. P1299 on the events' items, then P18 of the works named
       val byItem =
         if !media.depicts.depictedBy.value || asked.isEmpty then Nil
         else
@@ -230,7 +204,6 @@ object Commons:
         )
         .toMap
 
-      // 2. Commons' P180 depicts, one search per event
       val searches = asked.map { (e, q) =>
         (
           e,
@@ -288,10 +261,6 @@ object Commons:
     override def completeAll(items: List[MediaItem], http: Plugin.Http): MediaCompleted =
       Files(http, media, licences).thumbnails(items)
 
-  /** Wikimedia Commons files that DEPICT an event: structured data's `P180 depicts` searched by CirrusSearch's
-    * documented `haswbstatement` keyword through the action API (no login), and Wikidata's `P1299 depicted by` on the
-    * event's own item (a work whose own image, P18, is the picture). URL building and parsing. Pure.
-    */
   object Depicts:
 
     val Depicts = "P180"
@@ -311,7 +280,6 @@ object Commons:
           s"&srsearch=${s"haswbstatement:$Depicts=${qid.value}".enc}$lag"
       )
 
-    /** Pure: the file titles of a search answer, in its order; an API error is a `Left`. */
     def titles(json: Json): Either[Problem, List[File.Title]] =
       val c = json.cursor
       c.downField("error").focus match
@@ -330,7 +298,6 @@ object Commons:
               .map(File.Title(_))
           )
 
-    /** Pure: the items an entity names under `P1299 depicted by`, per entity asked, best rank first. */
     def depictedBy(json: Json): Map[WikidataId, List[WikidataId]] =
       json.cursor
         .downField("entities")
@@ -359,9 +326,6 @@ object Commons:
         }
         .toMap
 
-  /** One file as Commons' `imageinfo` describes it. `rendition*` is the provider's resized copy at the width asked
-    * (`thumburl`; the original itself when that is smaller). `meta` is `extmetadata`, by name.
-    */
   final case class File(
       title: File.Title,
       pageUrl: File.PageUrl,
@@ -402,13 +366,8 @@ object Commons:
     type MetaValue = MetaValue.T
     object MetaValue extends Newtype[String, Pure]
 
-  /** The Commons half every Commons-backed collection shares: what Commons says about each file — licence, author and
-    * credit from `imageinfo` + `extmetadata`, read and never assumed, as the item to state — and, for the files to
-    * store, their thumbnails in one batch.
-    */
   final class Files(http: Plugin.Http, media: MediaSettings, licences: LicenceReader):
 
-    /** `imageinfo` for the titles, in batches; a failed batch is a line in `failed`, and its titles get no answer. */
     @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
     @tolerated(LintRule.G47Self, "pending G47 (no FQN noise)")
     def imageInfo(
@@ -428,11 +387,6 @@ object Commons:
         }
       (answers.flatMap(_.toOption).flatMap(_.toList).toMap, answers.flatMap(_.left.toOption))
 
-    /** Each title as the item to state — its licence as Commons states it (the machine id, else the short name, read as
-      * the host reads them), the credit line in Commons' own form — and the lines of the batches that failed. A file
-      * Commons marks non-free, whose licence is unreadable or all rights reserved, or whose licence requires an author
-      * it does not name, is withheld with that reason.
-      */
     @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
     def items(titles: List[File.Title]): (Map[File.Title, MediaItem], List[MediaFound.Failed]) =
       val (infos, failed) = imageInfo(titles, File.Width(media.displayPx.value), ImageInfoUrlMeta(true))
@@ -503,7 +457,6 @@ object Commons:
             )
           )
 
-    /** The items to store with their thumbnails — Commons' own `thumb-px` renditions, asked in batches. */
     @tolerated(LintRule.Copy, "pending G19 (lenses instead of .copy)")
     @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
     def thumbnails(items: List[MediaItem]): MediaCompleted =
@@ -526,7 +479,6 @@ object Commons:
         failed
       )
 
-  /** `histmersion.media.commons`: the action API, titles per `imageinfo` call, and `maxlag`. */
   final case class Settings(apiUrl: Settings.ApiUrl, batch: Settings.Batch, maxlag: Settings.Maxlag)
       derives ConfigReader
 

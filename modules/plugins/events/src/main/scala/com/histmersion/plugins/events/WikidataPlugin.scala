@@ -2,9 +2,6 @@ package com.histmersion
 package plugins.events
 import com.histmersion.util.problem.{Problem, Problems}
 
-/** `events-wikidata`: `histmersion events import wikidata` — Wikidata's battles, sieges, wars, treaties … (the
-  * configured classes).
-  */
 import com.histmersion.plugin.Plugin
 import com.histmersion.plugin.Registry
 final class WikidataPlugin extends EventsPlugin("events-wikidata"):

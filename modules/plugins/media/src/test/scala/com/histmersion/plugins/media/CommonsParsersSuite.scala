@@ -19,22 +19,14 @@ import org.ekrich.config.ConfigFactory
 import java.nio.charset.StandardCharsets.UTF_8
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Wikimedia Commons as every Commons-backed collection reads it (#1446): file titles, the `imageinfo` URL and answer,
-  * and each file's licence, author and credit line as Commons states them ([[CommonsFiles]]) — a file whose terms
-  * cannot be used withheld with the reason — and the Wikidata statement → role map. No network: Commons' answer is
-  * built from the `extmetadata` each case names.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class CommonsParsersSuite extends munit.FunSuite:
 
-  /** Histmersion's own `media.*` defaults, as the host supplies them to a media plugin. */
   private lazy val media: MediaSettings =
     val loaded =
       AppConfig.loadWithUserText(ConfigFactory.empty, "").fold(e => fail(e.sentences.mkString("; ")), identity)
     val supplied = FirstPartySettings.fallback(Plugin.Info.Id("media-wikidata"), loaded.merged)
     summon[ConfigReader[MediaPlugin.Config]].from(supplied.root).fold(e => fail(e.toString), _.media)
-
-  // ── titles and URLs ──────────────────────────────────────────────────────────────────────────
 
   test("a Wikidata file name becomes its Commons title"):
     assertEquals(Commons.fileTitle(Commons.File.Title("lions_Gate.jpg")), "File:Lions Gate.jpg")
@@ -96,9 +88,6 @@ class CommonsParsersSuite extends munit.FunSuite:
     val err = RawJson.parse("""{"error":{"code":"maxlag","info":"Waiting: 6 seconds lagged."}}""").toOption.get
     assertEquals(Commons.imageInfo(err).left.toOption.map(_.sentence.takeWhile(_ != ':')), Some("commons (failed)"))
 
-  // ── rights ───────────────────────────────────────────────────────────────────────────────────
-
-  /** Commons' answer for one file, `File:X.jpg`, with this `extmetadata`; every request recorded. */
   final private class OneFile(meta: Map[String, String]) extends Plugin.Http:
     val asked = scala.collection.mutable.ListBuffer.empty[String]
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -214,8 +203,6 @@ class CommonsParsersSuite extends munit.FunSuite:
       lines.map(l => s"${l.line}"),
       List("Commons File:A.jpg…: commons answered HTTP 503 at https://commons.example — ")
     )
-
-  // ── roles ────────────────────────────────────────────────────────────────────────────────────
 
   test("the statement → role map parses, dropping malformed and repeated entries"):
     assertEquals(

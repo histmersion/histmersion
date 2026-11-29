@@ -16,15 +16,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The acquisition client: every request a source fetcher (a plugin's through [[Plugin.Http]], or a built-in one) and
-  * the metadata lookups make, over one [[HttpTransport]].
-  *
-  * Every request follows [[HttpPolicy]], the one outbound policy: the product's `User-Agent` (no e-mail — Crossref and
-  * OpenAlex take the contact as their `mailto` parameter), a slow-down answer (429, 502/503/504) asked again after its
-  * `Retry-After` or 1, 2, 4 … s, a host that asks for more than `maxRetryAfterSeconds` left alone. An unreachable host
-  * is asked again on the same schedule. A bot challenge ends the request ([[Challenge]]). `tries` counts the first
-  * request; `sleep` and `clock` are parameters so a test does not wait.
-  */
 @tolerated(LintRule.Global, "pending G15 (no globals; everything from config)")
 @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
 @atBoundary(BoundaryKind.Http, "sends acquisition requests under the outbound policy: User-Agent, retries, Retry-After")
@@ -41,9 +32,6 @@ final class PolicyHttp(
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   private val maxRetries = HttpPolicy.MaxRetries((tries.value - 1).max(0))
 
-  /** The headers as sent: a caller's own `User-Agent` replaces the configured one; either goes through
-    * [[HttpPolicy.userAgent]], so neither can carry an e-mail.
-    */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   private def identified(
       headers: Map[CoreQuota.HeaderName, CoreQuota.HeaderValue]
@@ -54,9 +42,6 @@ final class PolicyHttp(
     headers.filterNot(_._1.value.equalsIgnoreCase(PolicyHttp.UserAgent.value)) +
       (PolicyHttp.UserAgent -> CoreQuota.HeaderValue(HttpPolicy.userAgent(ua.getOrElse(userAgent)).value))
 
-  /** One GET: the body of a 2xx answer, or why there is none. A caller's own `User-Agent` replaces the configured one;
-    * either goes through [[HttpPolicy.userAgent]], so neither can carry an e-mail.
-    */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def bytes(
       url: HttpTransport.Url,
@@ -96,19 +81,12 @@ final class PolicyHttp(
                 Left(url.answered(answer.code.status, answer.body.value))
     attempt(HttpPolicy.Attempt(0))
 
-  /** One GET with the policy's identity and NO retry: the answer as it came, a slow-down or an error included, with its
-    * headers — for an upstream whose own budget decides when to ask again (CORE's rate-limit headers), where a retry
-    * would spend what the budget is keeping.
-    */
   def once(
       url: HttpTransport.Url,
       headers: Map[CoreQuota.HeaderName, CoreQuota.HeaderValue] = Map.empty
   ): Either[Problem, HttpAnswer] =
     transport.get(url, identified(headers))
 
-  /** The client as the plugin SPI lends it: plugins get bytes, and parse what they asked for; a call an upstream's
-    * budget meters is sent [[once]], answered with its status and headers.
-    */
   def plugin: Plugin.Http = new Plugin.Http:
     @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
     private def sent(headers: Map[Header.Name, Header.Value]) =
@@ -137,10 +115,6 @@ object PolicyHttp:
 
   val UserAgent: CoreQuota.HeaderName = CoreQuota.HeaderName("User-Agent")
 
-  /** The acquisition client of a configuration — the ONE client every plugin's `ctx.http`, every built-in fetcher and
-    * every metadata lookup of a generation share: `acquire.user-agent`, and the media politeness's patience with
-    * `Retry-After`.
-    */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def acquisition(
       cfg: AppConfig,
@@ -156,7 +130,6 @@ object PolicyHttp:
       log = log
     )
 
-  /** The transport the acquisition client sends on: `acquire.timeout-seconds`, `acquire.tls`'s trust. */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def acquisitionTransport(cfg: AppConfig): HttpTransport =
     SttpTransport(

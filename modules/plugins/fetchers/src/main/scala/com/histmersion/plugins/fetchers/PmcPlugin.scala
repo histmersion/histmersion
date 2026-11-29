@@ -2,10 +2,6 @@ package com.histmersion
 package plugins.fetchers
 import com.histmersion.util.problem.{Problem, Problems}
 
-/** `pmc`: Europe PMC / PMC Article Datasets — the PDF (`pmc`), else the JATS full text (`pmc-text`), by DOI. Two
-  * fetchers, because their steps are not adjacent in the chain (the PMC PDF comes before arXiv, its JATS text after the
-  * landing pages), sharing one upstream record per work through the fetch's memo.
-  */
 import com.histmersion.plugin.Plugin
 import com.histmersion.plugin.Registry
 import com.histmersion.lint.{tolerated, LintRule}

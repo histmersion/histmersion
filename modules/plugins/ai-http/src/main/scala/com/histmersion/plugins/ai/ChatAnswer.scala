@@ -14,11 +14,6 @@ import com.histmersion.plugin.AiMessage
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** What an OpenAI-compatible chat-completions API answered, read as these providers have always read it: the first
-  * choice's text and tool calls (a call without an id is `call_<n>`, without a name `unknown`), its finish reason, the
-  * usage with its cached prompt and reasoning tokens; or the failure — an error status answered by `provider` at `url`
-  * with the error's message (else the start of its body), a success answer that cannot be read by why.
-  */
 @atBoundary(BoundaryKind.Json, "reads an OpenAI-style chat completion answer")
 final case class ChatAnswer(
     provider: Problem.Upstream.Name,
@@ -27,7 +22,6 @@ final case class ChatAnswer(
     body: ChatAnswer.Body
 ):
 
-  /** The turn the answer says, or the failure. */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def turn: Either[Problem, AiTurn] =
     if (status).value / 100 != 2 then
@@ -49,8 +43,6 @@ final case class ChatAnswer(
         )
 
 object ChatAnswer:
-  /** Why the provider stopped the first choice: the `finish_reason` values its API documents, and any other as it came.
-    */
   type FinishText = FinishText.T
   object FinishText extends Newtype[String, Pure]
 
@@ -58,7 +50,6 @@ object ChatAnswer:
     case Stop, Length, ToolCalls, ContentFilter, FunctionCall
     case Other(raw: FinishText)
 
-    /** The SPI's reading of it. */
     def stop: AiStop = this match
       case Stop                                    => AiStop.EndTurn
       case ToolCalls                               => AiStop.ToolUse
@@ -67,7 +58,6 @@ object ChatAnswer:
 
   object FinishReason:
 
-    /** The reason a provider's answer states (`function_calls` is read as `tool_calls`, as it always has been). */
     @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
     def parse(raw: FinishText): FinishReason = raw.value match
       case "stop"                          => Stop
@@ -77,8 +67,6 @@ object ChatAnswer:
       case "function_call"                 => FunctionCall
       case _                               => Other(raw)
 
-  /** The most of an unreadable error answer's body its description keeps. */
-
   type Status = Status.T
   object Status extends Newtype[Int, Pure]
   type Body = Body.T
@@ -86,9 +74,6 @@ object ChatAnswer:
 
   val MaxRawErrorBody = 500
 
-  /** An error status's description: the `error.message`; for an error without one, the status and the body; for an
-    * answer of another shape, its body's start.
-    */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def errorMessage(status: Status, body: Body): String =
     val fallback = (body).value.take(MaxRawErrorBody)
@@ -110,7 +95,6 @@ object ChatAnswer:
     yield m
   }
 
-  /** A field with a default: missing or null is the default, anything else must decode. */
   private def orDefault[A](c: Cursor, default: A)(d: Cursor.Read[A]): Either[String, A] =
     c.read(d) match
       case r @ Right(_)                                            => r
@@ -229,7 +213,6 @@ object ChatAnswer:
     )
   }
 
-  /** A success answer as the turn its first choice says. */
   val response: Cursor.Read[AiTurn] = product { c =>
     for
       _ <- c.downField("id").as[String]

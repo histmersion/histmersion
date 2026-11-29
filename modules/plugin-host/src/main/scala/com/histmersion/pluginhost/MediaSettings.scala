@@ -21,7 +21,6 @@ extension (c: MediaIllustrationsConfig)
     )
 
 extension (c: MediaPluginCollectionsConfig)
-  /** The policy a plugin's collection is judged by: its `per-collection` entry, else the default. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def allowed(collection: MediaPluginCollectionsConfig.PerCollectionKey): LicencePolicy =
     LicencePolicy.of(Licence.AllowList(c.licencesFor(collection).value))

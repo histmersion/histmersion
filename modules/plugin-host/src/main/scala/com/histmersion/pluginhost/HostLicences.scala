@@ -5,9 +5,6 @@ import com.histmersion.domain.Licence
 import com.histmersion.plugin.LicenceReader
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The host's reading of licence statements, lent to every plugin ([[com.histmersion.plugin.Plugin.Context.licences]]):
-  * the one shared [[Licence]] classification the host judges every stated licence with.
-  */
 object HostLicences extends LicenceReader:
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")

@@ -30,7 +30,6 @@ final class KeePassXcVault(
 )(using processes: Processes)
     extends Secret.Vault:
 
-  /** The YubiKey that opened the database last, tried first next time (a resolve may run on any thread). */
   private val lastOpened = new java.util.concurrent.atomic.AtomicReference[Option[YubiKey.Slot]](None)
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -51,15 +50,10 @@ final class KeePassXcVault(
       else Vaults.answer(name, ref, Subprocess.run(argv(attr, entry, None), Map.empty, stdin, timeout), classify(entry))
     }
 
-  /** Why the host's process runner gave no answer, as a try with a YubiKey sees it. */
   private def noAnswer(failure: Problem): YubiKey.NoAnswer = failure match
     case Problem.Io.Process(_, Problem.Io.Ending.TimedOut(after)) => YubiKey.NoAnswer.TimedOut(after.duration)
     case why                                                      => YubiKey.NoAnswer.Unusable(why)
 
-  /** Every reference through ONE `keepassxc-cli open` session ([[KeePassXcSession]]): one unlock, one YubiKey touch. A
-    * single reference (or one whose entry holds a line break) is read as [[resolve]] reads it; a failed unlock is every
-    * reference's error, a missing entry only its own.
-    */
   override def resolveAll(
       refs: List[Secret.Vault.ResolveRef]
   ): Map[Secret.Vault.ResolveRef, Either[Problems, Secret.Resolved]] =
@@ -72,7 +66,6 @@ final class KeePassXcVault(
     if batched.size <= 1 then single ++ batched.map((r, _) => r -> resolve(r))
     else single ++ session(batched)
 
-  /** `<entry>#<attribute>` as two arguments that cannot read as options. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def request(
       ref: Secret.Vault.ResolveRef
@@ -105,10 +98,6 @@ final class KeePassXcVault(
 
   final private case class Opened(session: Subprocess.Session, prompt: KeePassXcSession.Prompt)
 
-  /** Start `keepassxc-cli open` and wait for its prompt: `Right(Right)` = open, `Right(Left)` = it exited (its answer),
-    * `Left` = it could not start or did not answer within `wait` (killed). The password line is written alone, before
-    * any request: the unlock reads stdin ahead of the prompt.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def open(
       yk: Option[YubiKey.Slot],
@@ -177,8 +166,6 @@ final class KeePassXcVault(
           val _ = o.session.send(Processes.Session.SendLine("exit"))
           val _ = o.session.close(timeout)
 
-  /** One request after another, each answered before the next is sent; a session that stops answering fails the rest.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def readAll(
       o: Opened,
@@ -234,7 +221,6 @@ final class KeePassXcVault(
               read(tail, acc.updated(ref, result), next, None)
     read(batched, Map.empty, KeePassXcSession.Segment.From(s.out.value.length), None)
 
-  /** The connected serials, when `ykman` can tell; `None` = unknown (then every entry is tried). */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def connected(): Option[Set[YubiKey.Slot.Serial]] =
     ykman.flatMap { y =>
@@ -250,11 +236,6 @@ final class KeePassXcVault(
         case Left(why) => log.info(Plugin.Log.Line(s"${why.sentence}: trying the YubiKeys in order")); None
     }
 
-  /** Each planned key in turn until `attempt` opens the database with it (`Right(Right)`); a failure (`Right(Left)`:
-    * KeePassXC's answer) that no other key could fix stops at once, and so does a key not touched in time. Every key
-    * that failed is logged; the answer is every key's failure, in order (or that none of them is connected). `purpose`
-    * says what the log line asks the touch for.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def withYubiKey[A](purpose: String, entry: KeePassXcSession.Entry)(
       attempt: YubiKey.Slot => Either[YubiKey.NoAnswer, Either[Subprocess.Result, A]]

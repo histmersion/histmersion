@@ -5,13 +5,6 @@ import com.histmersion.util.problem.Problem
 import com.histmersion.plugin.*
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** `pleiades`: pictures a Pleiades place record links. For each place on the map that carries a Pleiades id, its place
-  * record is read once; the Wikimedia Commons files its references name ([[PleiadesLinks]]) — at most `per-place`, in
-  * the record's order — are stated with their licence ON COMMONS ([[CommonsFiles]]: Pleiades' own CC BY covers its
-  * data, not what it links), in role `image`, the link's basis naming the record. No name is matched: the place carries
-  * the id the record is under. A link to Flickr, to a Commons category or to a picture on another site is counted with
-  * that reason. The host judges the licences against `media.pleiades.licences`.
-  */
 final class PleiadesPictures(media: MediaSettings, licences: LicenceReader) extends MediaCollection:
   private val conf = media.pleiades
   val title = MediaCollection.Title("Pleiades-linked pictures")
@@ -55,7 +48,6 @@ final class PleiadesPictures(media: MediaSettings, licences: LicenceReader) exte
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   override def searchTargets(places: List[MediaPlace], events: List[MediaEvent], http: Plugin.Http): MediaFound =
-    // 1. each place's record(s): the picture links, in order
     val read = places.map { p =>
       val pids = p.ids.collect {
         case (scheme, id) if scheme.value == PleiadesPictures.Scheme => GazetteerPlace.Id(id.value)
@@ -66,7 +58,6 @@ final class PleiadesPictures(media: MediaSettings, licences: LicenceReader) exte
         pids.map(pid => pid -> http.askJson(PleiadesLinks.placeUrl(conf.apiUrl, pid)).flatMap(PleiadesLinks.links))
       )
     }
-    // 2. the Commons files, at most per-place; the rest counted by reason
     val found = read.flatMap { (p, _, answers) =>
       answers
         .flatMap((pid, a) => a.toOption.toList.flatten.flatMap(l => l.file.toOption.map(f => (pid, l, f))))
@@ -112,5 +103,4 @@ final class PleiadesPictures(media: MediaSettings, licences: LicenceReader) exte
     Commons.Files(http, media, licences).thumbnails(items)
 
 object PleiadesPictures:
-  /** The gazetteer the places it asks about carry an id of. */
   val Scheme = "pleiades"

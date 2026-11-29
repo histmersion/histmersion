@@ -15,9 +15,6 @@ import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
 extension (http: Plugin.Http)
-  /** One GET through the host's polite client answered as JSON; an answer that is not JSON names its host. `headers` as
-    * the client sends them — a key-gated API's key travels in one, never in the URL.
-    */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   @atBoundary(BoundaryKind.Json, "fetches one URL and reads the answer as JSON")
   def askJson(
@@ -42,11 +39,8 @@ extension (http: Plugin.Http)
           )
       )
 
-extension [A](reading: Either[Problem, A])
-  /** A reading of an answer that failed, as the failure of the request. */
-  def unreadable: Either[Problem, A] = reading
+extension [A](reading: Either[Problem, A]) def unreadable: Either[Problem, A] = reading
 
 extension [A](readings: Either[Problem, List[Either[Problem, A]]])
-  /** The records of an answer, each one unreadable on its own or not. */
   def unreadableEach: Either[Problem, List[Either[Problem, A]]] =
     readings.unreadable.map(_.map(_.unreadable))

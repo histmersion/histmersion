@@ -7,7 +7,6 @@ import com.histmersion.testsupport.ComparedByValue.given
 import com.histmersion.plugin.*
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The chat-completions API's request and answer, as pure functions. */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class ChatWireSuite extends munit.FunSuite:
 
@@ -114,7 +113,6 @@ class ChatWireSuite extends munit.FunSuite:
     body
   )
 
-  /** What the answer said: an error status and its words, or why a success answer cannot be read. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def said(p: Problem): String = p match
     case Problem.Upstream.Http(_, _, status, body, _)    => s"$status $body"

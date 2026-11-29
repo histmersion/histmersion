@@ -32,14 +32,10 @@ object OutboundTls:
   type Summary = Summary.T
   object Summary extends Newtype[String, Pure]
 
-  /** A command → its standard output (the seam a test replaces). */
-
   type Run = List[String] => Either[Problem, String]
 
-  /** How long a command may run. */
   private val Wait = 30L
 
-  /** Runs a command, waiting at most 30 s. */
   val run: Run = cmd =>
     val tool = Problem.Io.Tool(cmd.headOption.getOrElse(""))
     try
@@ -59,30 +55,26 @@ object OutboundTls:
       else Right(out)
     catch case e: Exception => Left(Problem.Io.Process(tool, Problem.Io.Ending.NotStarted(External.Reported.of(e))))
 
-  /** A file's text (the seam a test replaces). */
   type Read = Path => Either[Problem, String]
 
   val read: Read = p =>
     if !Files.isRegularFile(p) then Left(Problem.Io.Wrong(Problem.Io.Path(s"$p"), Problem.Io.Kind.File))
     else
-      try Right(Files.readString(p, StandardCharsets.ISO_8859_1)) // PEM is ASCII; never fail on a stray byte
+      try Right(Files.readString(p, StandardCharsets.ISO_8859_1))
       catch
         case e: Exception =>
           Left(Problem.Io.File(Problem.Io.Access.Read, Problem.Io.Path(s"$p"), External.Reported.of(e)))
 
-  /** Whether a keychain file is there (the seam a test replaces: the macOS keychains exist on no other system). */
   type Present = Path => Boolean
 
   val present: Present = Files.exists(_)
 
-  /** None of `paths` is there: each one (an empty list names no path). */
   private def noneOf(paths: List[String]): Problems =
     val missing = (if paths.isEmpty then List("") else paths).map(p =>
       Problem.Io.Wrong(Problem.Io.Path(p), Problem.Io.Kind.Present)
     )
     Problems.of(missing.head, missing.tail*)
 
-  /** The X.509 certificates in a PEM text; a block that does not parse is skipped. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def certificates(pem: HttpPolicy.PemText): List[X509Certificate] =
@@ -95,7 +87,6 @@ object OutboundTls:
         }
       )
 
-  /** The roots one source adds (none for [[HttpPolicy.Trust.Jdk]], which is the base). */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def roots(
@@ -126,7 +117,6 @@ object OutboundTls:
         else Right(cs)
       }
 
-  /** The JDK's default trust manager. */
   private def jdkTrust(): X509TrustManager =
     val tmf = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm)
     tmf.init(null: KeyStore)
@@ -134,7 +124,6 @@ object OutboundTls:
       .collectFirst { case t: X509TrustManager => t }
       .getOrElse(throw new IllegalStateException("the JDK has no X509 trust manager"))
 
-  /** The JDK's PKIX trust manager over ONE store: the JDK's roots plus `extra`. */
   def trustManager(extra: List[X509Certificate]): X509TrustManager =
     val ks = KeyStore.getInstance(KeyStore.getDefaultType)
     ks.load(null, null)
@@ -148,16 +137,11 @@ object OutboundTls:
       .collectFirst { case t: X509TrustManager => t }
       .getOrElse(throw new IllegalStateException("no X509 trust manager over the merged store"))
 
-  /** An SSL context trusting the JDK's roots plus `extra` ([[trustManager]]). */
   def context(extra: List[X509Certificate]): SSLContext =
     val ctx = SSLContext.getInstance("TLS")
     ctx.init(null, Array(trustManager(extra)), null)
     ctx
 
-  /** What a configuration gives: `None` when it asks for nothing beyond the JDK (the HTTP client keeps its default),
-    * else the context and a line for the log. A source that cannot be read is named in the line and left out — a broken
-    * opt-in never takes the JDK's own roots away.
-    */
   @tolerated(LintRule.Global, "pending G15 (no globals; everything from config)")
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")

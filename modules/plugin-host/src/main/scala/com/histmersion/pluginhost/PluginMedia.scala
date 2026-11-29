@@ -19,16 +19,11 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** A plugin's media collection as the host reads it: its polite HTTP, its answers guarded, each item turned into the
-  * host's [[MediaRecord]] with its licence READ BY THE HOST, and the host's judgement of whether a record may be kept
-  * at all. Pure but for [[http]].
-  */
 @atBoundary(BoundaryKind.Spi, "turns a plugin's media items into the host's media records")
 object PluginMedia:
   type Provider = Provider.T
   object Provider extends Newtype[String, Pure]
 
-  /** A collection run's polite client: the collection's own pace, the media politeness otherwise. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def polite(
@@ -45,9 +40,6 @@ object PluginMedia:
       log = log
     )
 
-  /** Pure: why a record may not be kept whatever place it names — a withheld record, rights the host cannot read, a
-    * licence family not in `allow` (the collection's allowlist), no image — or `None`.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def refusal(rec: MediaRecord, allow: LicencePolicy, provider: Provider): Option[Refusal] =
@@ -59,21 +51,15 @@ object PluginMedia:
       case Right(_) if rec.imageUrl.isEmpty     => Some(Refusal.NoImage)
       case Right(_)                             => None
 
-  /** Why a record may not be kept. */
   enum Refusal:
-    /** The plugin withheld it, with its reason. */
     case Withheld(why: External.PluginSaid)
 
-    /** The host cannot read its rights statement. */
     case Unreadable(why: Problem)
 
-    /** Its licence family is not in the collection's allowlist. */
     case LicenceNotAllowed(family: Licence.Family, provider: Provider)
 
-    /** It has no image to keep. */
     case NoImage
 
-    /** The refusal of `item`, a record of the collection `provider`, as a problem. */
     def problem(provider: Provider, item: MediaRecord.Key): Problem =
       val plugin = Problem.Plugin.Id(s"$provider")
       this match
@@ -87,9 +73,6 @@ object PluginMedia:
           )
         case NoImage => Problem.Plugin.Rejected(plugin, Problem.Raw(s"$item"), Problem.Plugin.Refusal.NoImage)
 
-  /** The run's polite client as the plugin's HTTP: its pace, its User-Agent, Retry-After honoured, a challenge the end
-    * of the request.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def http(polite: Polite): Plugin.Http = new Plugin.Http:
     @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
@@ -101,30 +84,22 @@ object PluginMedia:
         )
         .map(a => Plugin.HttpResponse.Body(a.body.value))
 
-  /** A plugin's answer to a request, or what it threw as a failure of that call (one that needed no answer). */
   def guardHttp[A](a: => Either[Problem, A]): Either[Problem, A] =
     try Option(a).getOrElse(Left(answeredNothing))
     catch
       case e: InterruptedException => throw e
       case NonFatal(e)             => Left(threw(e))
 
-  /** A plugin answered `null` where the SPI promises an answer. */
   val answeredNothing: Problem = Problem.Invalid.Missing.here(Problem.Field("the plugin's answer"))
 
-  /** A plugin's call threw `e`: logged under its problem's id. */
   def threw(e: Throwable): Problem = Problem.from(e, Problem.Where("the plugin"), Problem.Internal.Id.mint())
 
-  /** A plugin's answer, or what it threw as a failure of that call. */
   def guard[A](a: => Either[Problem, A]): Either[Problem, A] =
     try Option(a).getOrElse(Left(answeredNothing))
     catch
       case e: InterruptedException => throw e
       case NonFatal(e)             => Left(threw(e))
 
-  /** Pure: the record a plugin's item becomes; its rights read by the HOST ([[rights]]). A period its type would refuse
-    * makes the record unreadable (its rights a `Left` naming the value, so it is never kept), as does a record the host
-    * cannot read at all (a plugin built against another SPI).
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
@@ -157,12 +132,6 @@ object PluginMedia:
       Option(it.role).flatten.map(_.value.trim).filter(_.nonEmpty).map(MediaRecord.Role(_))
     )
 
-  /** Pure: what a provider's licence statement means, read by the host as every built-in collection's is ([[Licence]]):
-    * the statement as an id or short name, or as a Creative Commons URL; the licence URL when the statement says
-    * nothing known. A statement it cannot read is `unknown` — never stored, whatever an allowlist says. A record must
-    * carry a credit line. The family decided here is what the allowlist is checked against: the plugin states, the host
-    * judges.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def rights(r: MediaRights): Either[Problem, Attribution] =

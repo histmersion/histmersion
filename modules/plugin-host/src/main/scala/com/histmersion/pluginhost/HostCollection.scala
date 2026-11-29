@@ -9,10 +9,6 @@ import com.histmersion.domain.Title
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** A plugin's [[SourceCollection]] as the host calls it: every call guarded (an exception or a linkage error becomes
-  * the operation's `Left`, naming the collection), and every write refused unless the collection declares the
-  * capability it needs — whatever the plugin's own member would do.
-  */
 final class HostCollection(val name: HostCollection.Name, collection: SourceCollection):
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def title: Title = Title(guardedValue(collection.title.value, name.value))
@@ -67,10 +63,8 @@ final class HostCollection(val name: HostCollection.Name, collection: SourceColl
   ): Either[Problems, Unit] =
     writing(CollectionCapability.Update)(collection.set(id, fields))
 
-  /** Whether the collection declares `capability`. */
   def can(capability: CollectionCapability): Boolean = capabilities.contains(capability)
 
-  /** The refusal of a write the collection does not declare: the collection's own reason, when it gives one. */
   def readOnly: Problem =
     guardedValue(collection.readOnlyReason, Problem.Refused.Policy(Problem.Refused.Rule.ReadOnly))
 
@@ -83,7 +77,6 @@ final class HostCollection(val name: HostCollection.Name, collection: SourceColl
       case e: LinkageError => Left(collectionThrew(e))
       case NonFatal(e)     => Left(collectionThrew(e))
 
-  /** The collection's call threw `e`: logged under its problem's id. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def collectionThrew(e: Throwable): Problem =
     Problem.from(e, Problem.Where(s"source collection $name"), Problem.Internal.Id.mint())

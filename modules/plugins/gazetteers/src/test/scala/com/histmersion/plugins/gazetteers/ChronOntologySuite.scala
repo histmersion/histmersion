@@ -23,7 +23,7 @@ class ChronOntologySuite extends munit.FunSuite:
   test("transform parses valid fixture"):
     val result = ChronOntology.read(fixture)
     assert(result.isRight, result.left.getOrElse(""))
-    assertEquals(result.toOption.get.length, 3) // 4th has no name → skipped
+    assertEquals(result.toOption.get.length, 3)
 
   test("IDs are prefixed with chrono_"):
     val items = ChronOntology.read(fixture).toOption.get
@@ -73,7 +73,6 @@ class ChronOntologySuite extends munit.FunSuite:
     assert(mh.names.exists(n => n.name.value == "Middle Helladic" && n.lang.value == "en"))
     assert(mh.names.exists(n => n.name.value == "Mittelhelladisch" && n.lang.value == "de"))
 
-  // the host stores the dataset's credit with every place that states no source of its own
   test("source is set"):
     val items = ChronOntology.read(fixture).toOption.get
     assert(ChronOntology.rights.credit.value.contains("ChronOntology"))

@@ -23,9 +23,6 @@ import com.histmersion.plugin.Plugin
 import com.histmersion.plugin.Secret
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The vaults against FAKE command-line tools: shell scripts in a temporary directory that the test context offers as
-  * the whole PATH. No real vault, no real `keepassxc-cli`/`op`/`bw`, is ever run.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class VaultsSuite extends munit.FunSuite:
 
@@ -39,13 +36,12 @@ class VaultsSuite extends munit.FunSuite:
     Files.setPosixFilePermissions(f, PosixFilePermissions.fromString("rwx------"))
     f
 
-  /** A context with an environment of its own (PATH = the fake tools), secrets from `secrets`. */
   final private class Ctx(envVars: Map[String, String], secrets: Map[Secret.Ref, String] = Map.empty)
       extends Plugin.Context:
     override def files: LocalFiles = summon[LocalFiles]
     override def processes: Processes = summon[Processes]
-    var vaults: List[(String, Secret.Vault)] = Nil // what the plugin registered (test-local)
-    var infos: List[String] = Nil // what it logged at info (test-local)
+    var vaults: List[(String, Secret.Vault)] = Nil
+    var infos: List[String] = Nil
     def http = new Plugin.Http {
       def get(url: Plugin.Http.Url, headers: Map[Header.Name, Header.Value]) =
         Left(Problem.Config.Unavailable(Problem.Config.Capability.Network))
@@ -88,8 +84,6 @@ class VaultsSuite extends munit.FunSuite:
     p.register(decode(p, hocon), ctx).fold(e => fail(e.sentences.mkString("; ")), identity)
     assertEquals(ctx.vaults.map(_._1), List(p.info.id))
     ctx.vaults.head._2
-
-  // ── Subprocess ──────────────────────────────────────────────────────────────────────────────
 
   test("locate: a bare name on the given PATH, a full path as given, and what is missing"):
     val d = bin()
@@ -201,9 +195,6 @@ class VaultsSuite extends munit.FunSuite:
     assertEquals(Vaults.expand(Vaults.Path("~/x.kdbx"), Some(EnvVar.Value("/h"))), "/h/x.kdbx")
     assertEquals(Vaults.expand(Vaults.Path("/a/~/x"), Some(EnvVar.Value("/h"))), "/a/~/x")
 
-  // ── KeePassXC ───────────────────────────────────────────────────────────────────────────────
-
-  /** A fake keepassxc-cli: the master password must arrive on stdin (or a key file with --no-password). */
   private def fakeKeePassXc(d: Path): Path =
     script(
       d,
@@ -325,8 +316,6 @@ class VaultsSuite extends munit.FunSuite:
         .exists(_.sentences.mkString("; ").contains("nokey is not a file"))
     )
 
-  // ── KeePassXC + YubiKey ─────────────────────────────────────────────────────────────────────
-
   test("yubikey: parsing <slot>[:<serial>], lists without repeats, the setting as a string or a list"):
     assertEquals(YubiKey.parse(YubiKey.Text("2")), Right(YubiKey.Slot(YubiKey.Slot.Value(2), None)))
     assertEquals(
@@ -416,10 +405,6 @@ class VaultsSuite extends munit.FunSuite:
       External.Stderr("Error: no key")
     )
 
-  /** A fake keepassxc-cli with YubiKeys: `$d/plugged` lists the serials "connected" (one per line), and the database
-    * opens with slot 2 of any of them plus (unless `$d/key-only`) the password `master-pw`. Each call appends its argv
-    * to `$d/kp-calls`, one call per line.
-    */
   private def fakeKeePassXcYk(d: Path): Path =
     script(
       d,
@@ -471,7 +456,6 @@ class VaultsSuite extends munit.FunSuite:
       |""".stripMargin
     )
 
-  /** A fake ykman: `list --serials` prints `$d/plugged`; anything else fails. */
   private def fakeYkman(d: Path): Path =
     script(
       d,
@@ -503,7 +487,7 @@ class VaultsSuite extends munit.FunSuite:
     assert(
       ctx.infos.exists(_.contains("tried in order, the one that opened the database last first")),
       ctx.infos
-    ) // no ykman here: tried in order
+    )
     assert(!ctx.infos.exists(_.contains("master-pw")))
 
   test("yubikey: with ykman, an absent first key is skipped without running keepassxc-cli; the present one opens"):
@@ -512,7 +496,6 @@ class VaultsSuite extends munit.FunSuite:
     assertEquals(v.resolve(Secret.Vault.ResolveRef("Portal")), Right("secret of Portal"))
     assertEquals(calls(d).map(_.split(' ')(5)), List("2:87654321"))
     assertEquals(Files.readAllLines(d.resolve("ykman-calls")).asScala.toList, List("list --serials"))
-    // the key that worked goes first next time
     plug(d, "12345678", "87654321")
     assertEquals(v.resolve(Secret.Vault.ResolveRef("Other")), Right("secret of Other"))
     assertEquals(calls(d).map(_.split(' ')(5)), List("2:87654321", "2:87654321"))
@@ -601,15 +584,13 @@ class VaultsSuite extends munit.FunSuite:
       reg(s"""yubikey = "2:1", ykman = "${d.resolve("no-ykman")}"""").left
         .exists(_.sentences.mkString("; ").contains("no-ykman"))
     )
-    assertEquals(reg(s"""ykman = "${d.resolve("no-ykman")}"""").isRight, true) // no yubikey: ykman is not looked at
+    assertEquals(reg(s"""ykman = "${d.resolve("no-ykman")}"""").isRight, true)
     script(d, "keepassxc-cli", "echo 'Could not find entry with path missing.' >&2\nexit 1\n")
     val (v, _) = ykVault(d, "ykman = \"\", yubikey = [\"2:1\", \"2:2\"]")
     assertEquals(
       v.resolve(Secret.Vault.ResolveRef("missing")).left.map(_.sentences.mkString("; ")),
       Left("secret vault keepassxc failed: it holds no 'missing'")
     )
-
-  // ── KeePassXC: one open for many references ────────────────────────────────────────────────
 
   test("keepassxc session: the prompt, escaping for the interactive line, the answer without its echo"):
     assertEquals(KeePassXcSession.prompt(Processes.Result.Out("v.kdbx> ")), Some("v.kdbx> "))
@@ -830,8 +811,6 @@ class VaultsSuite extends munit.FunSuite:
       )
     )
 
-  // ── 1Password ───────────────────────────────────────────────────────────────────────────────
-
   private def fakeOp(d: Path): Path =
     script(
       d,
@@ -867,8 +846,6 @@ class VaultsSuite extends munit.FunSuite:
         .left
         .exists(_.sentences.mkString("; ").contains("not signed in"))
     )
-
-  // ── Bitwarden ───────────────────────────────────────────────────────────────────────────────
 
   private def fakeBw(d: Path): Path =
     script(

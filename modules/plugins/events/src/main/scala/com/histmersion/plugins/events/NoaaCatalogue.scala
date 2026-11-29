@@ -15,11 +15,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** NOAA NCEI's significant earthquakes, eruptions and tsunamis: its hazard service
-  * (`/hazel/hazard-service/api/v1/{earthquakes,volcanoes,tsunamis/events}`), page by page. A part is a page of a
-  * dataset, `<dataset>:<page>`, the next page named by the one before; the pages of a dataset are of its newest
-  * records, so every one is read at every import.
-  */
 @atBoundary(BoundaryKind.Json, "reads the NOAA catalogue answer into event records")
 final class NoaaCatalogue(cfg: NoaaSettings) extends EventCatalogue:
   // a U.S. federal work: public domain; NCEI asks to be cited
@@ -65,7 +60,6 @@ final class NoaaCatalogue(cfg: NoaaSettings) extends EventCatalogue:
           )
         )
 
-  /** The item read again from its `raw`, its dataset named by its id (`volcano:1351`). */
   @tolerated(LintRule.Copy, "pending G19 (lenses instead of .copy)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   override def reread(stored: CatalogueEvent): Option[CatalogueEvent] =
@@ -98,7 +92,6 @@ object NoaaCatalogue:
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   private def path(ds: Dataset): Path = if ds == Tsunamis then Path("tsunamis/events") else Path(ds.value)
 
-  /** Pure: one page of a dataset's events up to `to` (and from `from`). */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def url(
       base: NoaaSettings.Url,
@@ -114,9 +107,6 @@ object NoaaCatalogue:
         s"&itemsPerPage=${perPage.value}&page=${page.value}"
     )
 
-  /** Pure: one page's events and the number of pages. Tsunamis NOAA marks erroneous (validity −1) or a mere seiche (0)
-    * are dropped; very doubtful (1) and questionable (2) ones are `contested`.
-    */
   def parse(dataset: Dataset, json: Json): Either[Problem, (List[CatalogueEvent], Count)] =
     val c = json.cursor
     c.downField("items").focus.flatMap(_.asArray) match
@@ -124,7 +114,6 @@ object NoaaCatalogue:
       case Some(items) =>
         Right((items.toList.flatMap(i => record(dataset, i.cursor)), Count(c.get[Int]("totalPages").getOrElse(1))))
 
-  /** Pure: the dataset a NOAA record's id names (`volcano:1351` → volcanoes). */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def datasetOf(providerId: CatalogueEvent.Id): Option[Dataset] =
     providerId.value.takeWhile(_ != ':') match
@@ -133,7 +122,6 @@ object NoaaCatalogue:
       case "tsunami"    => Some(Tsunamis)
       case _            => None
 
-  /** Pure: "SYRIA:  UGARIT" → "Syria: Ugarit" — NOAA's upper-case place names in title case. */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def titleCase(s: JsonFields.Text): Title =
     Title(
@@ -143,7 +131,6 @@ object NoaaCatalogue:
       )
     )
 
-  /** Pure: one item of a dataset's answer as an event. */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def record(dataset: Dataset, i: Cursor): Option[CatalogueEvent] =
     import JsonFields.*
@@ -184,7 +171,6 @@ object NoaaCatalogue:
         lat = latitude(i.dbl(JsonFields.Key("latitude"))),
         lon = longitude(i.dbl(JsonFields.Key("longitude"))),
         historicity = CatalogueEvent.Historicity(if validity.exists(_.value <= 2) then "contested" else "attested"),
-        // a tsunami's record carries the magnitude of the earthquake behind it: not the tsunami's size
         vei =
           i.long(JsonFields.Key("vei")).map(v => CatalogueEvent.Vei(v.value.toInt)).filter(_ => dataset == Volcanoes),
         magnitude = i

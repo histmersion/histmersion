@@ -9,12 +9,6 @@ import hearth.kindlings.sconfigderivation.ConfigReader
 import scala.concurrent.duration.*
 import io.github.iltotore.iron.constraint.any.Pure
 
-// ── 1Password ───────────────────────────────────────────────────────────────────────────────────
-
-/** `1password:op://<vault>/<item>/<field>` (the `op://` may be left out). The CLI signs in through the desktop app, or
-  * with a service account: `service-account-token` (a Secret) becomes `OP_SERVICE_ACCOUNT_TOKEN` for the `op` process
-  * only.
-  */
 final case class OnePasswordConfig(
     cli: OnePasswordConfig.Cli,
     account: OnePasswordConfig.Account,
