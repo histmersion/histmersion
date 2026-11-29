@@ -48,7 +48,11 @@ class CoverageSuite extends munit.FunSuite:
     Coverage.Edge(Citekey("roller1999_search"), Coverage.Edge.Kind("refutes"), Citekey("graves2017_greek"))
   )
   private val searches = List(
-    Coverage.Search(Coverage.Search.Text("synoikism"), Coverage.Search.Total(4), List(Citekey("middleton2020_collapse")))
+    Coverage.Search(
+      Coverage.Search.Text("synoikism"),
+      Coverage.Search.Total(4),
+      List(Citekey("middleton2020_collapse"))
+    )
   )
 
   private def computed(
@@ -116,7 +120,11 @@ class CoverageSuite extends munit.FunSuite:
     assertEquals(
       c.edges,
       List(
-        Coverage.Edge(Citekey("simpson1970_catalogue"), Coverage.Edge.Kind("challenges"), Citekey("gantz1993_earlymyth"))
+        Coverage.Edge(
+          Citekey("simpson1970_catalogue"),
+          Coverage.Edge.Kind("challenges"),
+          Citekey("gantz1993_earlymyth")
+        )
       )
     )
 
@@ -132,7 +140,10 @@ class CoverageSuite extends munit.FunSuite:
     )
     assertEquals(c.unplaced, List("nilsson1927_minoan"))
     assertEquals(c.reasons, reasons)
-    assertEquals(c.transformInto[WireCoverage].reasons.map(_.citekey), reasons.keys.toList.sorted.transformInto[List[WireCitekey]])
+    assertEquals(
+      c.transformInto[WireCoverage].reasons.map(_.citekey),
+      reasons.keys.toList.sorted.transformInto[List[WireCitekey]]
+    )
 
   test("the wire view carries the rendered sections; the stored checkpoint twin does not, and reads back whole"):
     val c = cov()
