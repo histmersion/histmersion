@@ -1,8 +1,3 @@
-// Library at the live corpus's size (~1 000 sources, a few dozen articles): the lists answered a page at a
-// time from synthetic rows, as the server pages them, and each item's record, citation edges and citing
-// articles. Nothing here is corpus data; every name starts with "Zz". `routeLibrary` records what the page
-// asked for (the lists' parameters), so a test can check the filter, the order and the page it sent.
-
 export const LIBRARY_SOURCES = 1026;
 export const LIBRARY_ARTICLES = 38;
 
@@ -16,7 +11,6 @@ export const libSource = i => ({ citekey: `zz_lib_${i}`, title: `Zz library sour
 export const libArticle = i => ({ slug: `zz_libart_${i}`, title: `Zz library article ${i}`, kind: i % 3 ? 'concept' : 'region',
   summary: `Zz summary of library article ${i}.`, tags: [], regions: ['zz_region'], periodStart: -2000, periodEnd: -1000 });
 
-/** One page of `total` rows made by `row`, at the request's `offset` and `limit`. */
 function slice(url, total, row) {
   const q = new URL(url).searchParams;
   const offset = Number(q.get('offset') ?? 0), limit = Number(q.get('limit') || 20);
@@ -52,7 +46,6 @@ export const libArticleView = slug => {
     authors: [], doi: null }], formatting: [], coverage: null };
 };
 
-/** Every Library feed on its route; returns the lists' requests as they were asked (URLSearchParams). */
 export async function routeLibrary(page) {
   const asked = { sources: [], articles: [] };
   const json = (route, body) => route.fulfill({ json: body });

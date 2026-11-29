@@ -1,9 +1,3 @@
-// The map's tiled layers (`/api/tiles/{layer}/{z}/{x}/{y}`, docs/map-layers.md) served from fixture
-// records in the browser tests: each record in the tile its point falls in (Web Mercator, as the
-// server cuts them), dated records only where their dates overlap the span asked for, each layer's
-// menus applied as the server applies them — every record a feature of its own (the server's cells of
-// a crowded tile are its own suites'). Encoded as Mapbox vector tiles, the format MapLibre reads.
-
 const enc = new TextEncoder();
 
 function varint(out, v) {
@@ -14,7 +8,6 @@ function varint(out, v) {
 const zigzag = n => (BigInt(n) << 1n) ^ (BigInt(n) >> 63n);
 function message(out, field, bytes) { varint(out, (field << 3) | 2); varint(out, bytes.length); out.push(...bytes); }
 
-/** A Mapbox vector tile of one layer of point features (`[x, y, props]`, tile units of 4096). */
 export function encodeTile(name, features) {
   if (!features.length) return new Uint8Array();
   const keys = new Map(), values = new Map(), layer = [];
@@ -48,7 +41,6 @@ export function encodeTile(name, features) {
   return new Uint8Array(out);
 }
 
-/** Where (`lat`, `lon`) falls in tile `z`/`x`/`y`, in tile units; `null` outside it. */
 export function unitsIn(z, x, y, lat, lon) {
   const l = Math.max(-85.0511287798, Math.min(85.0511287798, lat)) * Math.PI / 180;
   const n = 2 ** z;
@@ -59,12 +51,10 @@ export function unitsIn(z, x, y, lat, lon) {
 
 const overlaps = (a, b, lo, hi) => lo === null || ((a ?? -Infinity) <= hi && (b ?? Infinity) >= lo);
 
-/** A site of the places feed (a GeoJSON point feature) as a sites tile carries it. */
 const site = f => ({ at: [f.geometry.coordinates[1], f.geometry.coordinates[0]], a: f.properties.periodStart, b: f.properties.periodEnd,
   props: { k: f.properties.id, id: f.properties.id, label: f.properties.label, kind: f.properties.kind ?? 'site',
     siteType: f.properties.siteType, basis: f.properties.basis ?? 'dated', periodStart: f.properties.periodStart, periodEnd: f.properties.periodEnd,
     ...(f.properties.undated ? { u: 1 } : {}) }, undated: !!f.properties.undated });
-/** An event of the events feed (`EventGeo`). */
 const event = e => {
   const ts = e.timeSpan ?? {};
   return { at: [e.lat, e.lon], a: ts.notBefore ?? ts.beginBy, b: ts.notAfter ?? ts.endFrom ?? ts.notBefore ?? ts.beginBy,
@@ -72,14 +62,11 @@ const event = e => {
       beginBy: ts.beginBy, endFrom: ts.endFrom, notAfter: ts.notAfter, anchor: e.anchor, placeId: e.placeId, placeLabel: e.placeLabel,
       parentId: e.parentId, tier: e.tier, size: e.size, precision: e.precision, dating: e.dating } };
 };
-/** A picture of the media feed (`MediaGeoHit`). */
 const picture = h => ({ at: [h.lat, h.lon], a: h.periodStart, b: h.periodEnd,
   props: { k: h.uid || `${h.assetName}|${h.lat}|${h.lon}`, uid: h.uid || `${h.assetName}|${h.lat}|${h.lon}`, citekey: h.citekey,
     assetName: h.assetName, kind: h.kind, periodStart: h.periodStart, periodEnd: h.periodEnd, caption: h.caption, provider: h.provider,
     license: h.license, credit: h.credit, thumbUrl: h.thumbUrl, sourceUrl: h.sourceUrl, licenseUrl: h.licenseUrl, author: h.author } });
 
-/** Serve the tiled layers from `sites` (GeoJSON point features), `events` (`EventGeo`s) and `media`
-  * (`MediaGeoHit`s) — a function of the request's URL each, or an array. `asked` collects every tile URL. */
 export async function routeTiles(page, { sites = [], events = [], media = [], asked = null } = {}) {
   await page.route(/\/api\/tiles\//, route => {
     const u = new URL(route.request().url());
@@ -90,7 +77,6 @@ export async function routeTiles(page, { sites = [], events = [], media = [], as
     const lo = from === null ? null : Math.min(from, to), hi = from === null ? null : Math.max(from, to);
     const of = v => (typeof v === 'function' ? v(u) : v);
     let items = [];
-    // a site of no known date (`properties.undated`) only when asked for (`undated=true`), whatever the span
     if (layer === 'sites') items = of(sites).filter(f => (!u.searchParams.get('siteType') || f.properties.siteType === u.searchParams.get('siteType'))
       && (!f.properties.undated || u.searchParams.get('undated') === 'true')).map(site);
     if (layer === 'events') items = of(events).filter(e => !u.searchParams.get('tier') || e.tier === u.searchParams.get('tier')).map(event);

@@ -384,6 +384,32 @@ docs/demo/load.mjs	75	javascript	tautology	restates what the names, types and co
 docs/demo/load.mjs	83	javascript	tautology	restates what the names, types and code beside it already say
 docs/main.py	1-7	python	tautology	restates what the names, types and code beside it already say
 docs/main.py	45	python	tautology	restates what the names, types and code beside it already say
+modules/web/test/library-fixtures.mjs	1-4	javascript	tautology	restates what the names, types and code beside it already say
+modules/web/test/library-fixtures.mjs	19	javascript	tautology	restates what the names, types and code beside it already say
+modules/web/test/library-fixtures.mjs	55	javascript	tautology	restates what the names, types and code beside it already say
+modules/web/test/perf-fixtures.mjs	1-4	javascript	keep	info-carrying: the browser budgets' feeds are sized to the live corpus (500 findings, 2 400 events, ~140 / 1 600 polities, fixed seed): extend ADR-0031 (budgets) or an ADR on live-volume test data
+modules/web/test/perf-fixtures.mjs	104	javascript	tautology	restates what the names, types and code beside it already say
+modules/web/test/perf-fixtures.mjs	111	javascript	tautology	restates what the names, types and code beside it already say
+modules/web/test/perf-fixtures.mjs	124	javascript	tautology	restates what the names, types and code beside it already say
+modules/web/test/perf-fixtures.mjs	126-131	javascript	keep	info-carrying: the full-load calibration (clustered around 80 centres so a 1920x1080 window draws 206-345 markers as the restored live copy did, 2026-10-25: at most 328; evenly scattered drew 400-670): extend ADR-0031 or an ADR on live-volume test data
+modules/web/test/perf-fixtures.mjs	168	javascript	tautology	restates what the names, types and code beside it already say
+modules/web/test/perf-fixtures.mjs	175	javascript	tautology	restates what the names, types and code beside it already say
+modules/web/test/perf-fixtures.mjs	185	javascript	tautology	restates what the names, types and code beside it already say
+modules/web/test/perf-fixtures.mjs	63	javascript	tautology	restates what the names, types and code beside it already say
+modules/web/test/perf-fixtures.mjs	8	javascript	tautology	restates what the names, types and code beside it already say
+modules/web/test/perf-fixtures.mjs	80	javascript	keep	info-carrying: live corpus counts behind the polity fixture sizes: extend ADR-0031 or an ADR on live-volume test data
+modules/web/test/perf-fixtures.mjs	89-90	javascript	tautology	restates what the names, types and code beside it already say
+modules/web/test/perf-fixtures.mjs	96-97	javascript	tautology	restates what the names, types and code beside it already say
+modules/web/test/research-fixtures.mjs	1-3	javascript	tautology	restates what the names, types and code beside it already say
+modules/web/test/research-fixtures.mjs	40	javascript	tautology	restates what the names, types and code beside it already say
+modules/web/test/tile-fixtures.mjs	1-5	javascript	tautology	restates what the names, types and code beside it already say
+modules/web/test/tile-fixtures.mjs	17	javascript	tautology	restates what the names, types and code beside it already say
+modules/web/test/tile-fixtures.mjs	51	javascript	tautology	restates what the names, types and code beside it already say
+modules/web/test/tile-fixtures.mjs	62	javascript	tautology	restates what the names, types and code beside it already say
+modules/web/test/tile-fixtures.mjs	67	javascript	tautology	restates what the names, types and code beside it already say
+modules/web/test/tile-fixtures.mjs	75	javascript	tautology	restates what the names, types and code beside it already say
+modules/web/test/tile-fixtures.mjs	81-82	javascript	tautology	restates what the names, types and code beside it already say
+modules/web/test/tile-fixtures.mjs	93	javascript	tautology	restates what the names, types and code beside it already say
 project/CiShard.scala	109-111	scala	keep	info-carrying: external quirk (munit names an event `<suite>.<test>`): extend ADR-0012
 project/CiShard.scala	119	scala	keep	info-carrying: external quirk (sbt's test interface reports duration -1 when unmeasured): extend ADR-0012
 project/CiShard.scala	36	scala	tautology	restates what the names, types and code beside it already say
