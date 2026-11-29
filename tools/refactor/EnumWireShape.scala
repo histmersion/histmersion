@@ -35,7 +35,61 @@ class EnumWireShape(config: EnumWireShape.Config) extends SyntacticRule("EnumWir
       case other => other.toString
     }
     if (config.skip.exists(s => path.endsWith(s))) Patch.empty
-    else doc.tree.collect { case o: Defn.Object => owner(o) }.asPatch
+    else doc.tree.collect { case o: Defn.Object => owner(o) }.asPatch + byName(doc.tree)
+  }
+
+  private def same(t: Tree, template: String): Boolean =
+    dialects.Scala3(template).parse[Term].toOption.exists(_.structure == t.structure)
+
+  private def isAscii(i: Importee): Boolean = i match {
+    case Importee.Name(n) => n.value == "Ascii"
+    case _ => false
+  }
+
+  private def byName(tree: Tree): Patch = {
+    val givens = tree.collect {
+      case g: Defn.Given if g.templ.inits.exists(_.tpe.syntax.startsWith("WireEnumValues[")) => g
+    }
+    val rewritten: List[(Term, String)] = givens.flatMap { g =>
+      g.templ.body.stats.collect { case d: Defn.Def => d }.flatMap { d =>
+        (d.name.value, params(d)) match {
+          case ("wire", List(p)) =>
+            val e = p.name.value
+            d.body.collect {
+              case a: Term.Apply if a.fun.syntax == "WireEnumValues.Wire" && a.argClause.values.size == 1 &&
+                  (same(a.argClause.values.head, s"Ascii.lower($e.toString)") ||
+                    same(a.argClause.values.head, s"Wire($e.toString.toLowerCase(java.util.Locale.ROOT)).value")) =>
+                (a: Term) -> s"WireEnumValues.Wire.ofName($e)"
+            }
+          case ("fromWire", List(p)) if p.decltpe.exists(_.syntax == "WireEnumValues.Wire") =>
+            val s = p.name.value
+            d.body.collect {
+              case a: Term.Apply if same(a, s"values.find(_.toString.equalsIgnoreCase($s.value))") =>
+                (a: Term) -> s"values.find($s.spells(_))"
+              case a: Term.Apply if same(a, s"values.find(_.toString.equalsIgnoreCase($s.value.trim))") =>
+                (a: Term) -> s"values.find($s.trimmed.spells(_))"
+            }
+          case _ => Nil
+        }
+      }
+    }
+    if (rewritten.isEmpty) Patch.empty
+    else {
+      val inside = (t: Tree) => rewritten.exists { case (r, _) => t.pos.start >= r.pos.start && t.pos.end <= r.pos.end }
+      val asciiLeft = tree.collect { case n: Term.Name if n.value == "Ascii" && !inside(n) => n }.nonEmpty
+      val imports =
+        if (asciiLeft) Patch.empty
+        else
+          tree.collect {
+            case i: Importer if i.importees.exists(isAscii) =>
+              i.importees.filterNot(isAscii) match {
+                case List(only: Importee.Name) => Patch.replaceTree(i, s"${i.ref.syntax}.${only.syntax}")
+                case Nil => Patch.empty
+                case _ => i.importees.filter(isAscii).map(Patch.removeImportee).asPatch
+              }
+          }.asPatch
+      rewritten.map { case (t, text) => Patch.replaceTree(t, text) }.asPatch + imports
+    }
   }
 
   private def isWire(o: Defn.Object): Boolean =

@@ -3,7 +3,7 @@ package api.exchange
 import com.histmersion.util.json.RawJson.*
 import hearth.kindlings.jsoniterjson.Json
 
-import com.histmersion.api.{Ascii, WireEnumValues}
+import com.histmersion.api.WireEnumValues
 import com.histmersion.util.json.JsonCodec
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema
 import sttp.tapir.Schema
@@ -150,10 +150,8 @@ object MergeIssue:
 
     given WireEnumValues[Severity]:
       def all: Array[Severity] = values
-      @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-      def wire(e: Severity): WireEnumValues.Wire = WireEnumValues.Wire((Ascii.lower((e.toString))))
-      @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-      def fromWire(s: WireEnumValues.Wire): Option[Severity] = values.find(_.toString.equalsIgnoreCase((s).value.trim))
+      def wire(e: Severity): WireEnumValues.Wire = WireEnumValues.Wire.ofName(e)
+      def fromWire(s: WireEnumValues.Wire): Option[Severity] = values.find(s.trimmed.spells(_))
 
   /** Who decided an issue. */
   enum DecidedBy derives CanEqual:
@@ -177,10 +175,8 @@ object MergeIssue:
 
     given WireEnumValues[DecidedBy]:
       def all: Array[DecidedBy] = values
-      @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-      def wire(e: DecidedBy): WireEnumValues.Wire = WireEnumValues.Wire((Ascii.lower((e.toString))))
-      @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-      def fromWire(s: WireEnumValues.Wire): Option[DecidedBy] = values.find(_.toString.equalsIgnoreCase((s).value.trim))
+      def wire(e: DecidedBy): WireEnumValues.Wire = WireEnumValues.Wire.ofName(e)
+      def fromWire(s: WireEnumValues.Wire): Option[DecidedBy] = values.find(s.trimmed.spells(_))
 
   object Detail:
     type ClipLength = ClipLength.T

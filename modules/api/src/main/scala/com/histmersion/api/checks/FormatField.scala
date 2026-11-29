@@ -18,10 +18,8 @@ object FormatField:
 
   given WireEnumValues[FormatField]:
     def all: Array[FormatField] = values
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def wire(e: FormatField): WireEnumValues.Wire =
-      WireEnumValues.Wire((Wire(e.toString.toLowerCase(java.util.Locale.ROOT))).value)
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def fromWire(s: WireEnumValues.Wire): Option[FormatField] = values.find(_.toString.equalsIgnoreCase((s).value))
+      WireEnumValues.Wire.ofName(e)
+    def fromWire(s: WireEnumValues.Wire): Option[FormatField] = values.find(s.spells(_))
   given JsonValueCodec[FormatField] = WireEnum.codec
   given Schema[FormatField] = WireEnum.schema

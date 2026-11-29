@@ -18,10 +18,8 @@ object FormatSeverity:
 
   given WireEnumValues[FormatSeverity]:
     def all: Array[FormatSeverity] = values
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def wire(e: FormatSeverity): WireEnumValues.Wire =
-      WireEnumValues.Wire((Wire(e.toString.toLowerCase(java.util.Locale.ROOT))).value)
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def fromWire(s: WireEnumValues.Wire): Option[FormatSeverity] = values.find(_.toString.equalsIgnoreCase((s).value))
+      WireEnumValues.Wire.ofName(e)
+    def fromWire(s: WireEnumValues.Wire): Option[FormatSeverity] = values.find(s.spells(_))
   given JsonValueCodec[FormatSeverity] = WireEnum.codec
   given Schema[FormatSeverity] = WireEnum.schema

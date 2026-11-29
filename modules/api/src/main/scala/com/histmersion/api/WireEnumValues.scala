@@ -23,3 +23,7 @@ object WireEnumValues:
   object Wire extends Newtype[String, Pure]:
     /** The spelling a value of any newtype holds (`Wire.of(verb.word)`): unwrapped here, like `Problem.Raw.of`. */
     def of[T](value: T)(using RefinedType.Mirror[T]): Wire = Wire(s"$value")
+    def ofName(value: scala.reflect.Enum): Wire = Wire(Ascii.lower(value.toString))
+    extension (wire: Wire)
+      def trimmed: Wire = Wire(wire.value.trim)
+      def spells(value: scala.reflect.Enum): Boolean = value.toString.equalsIgnoreCase(wire.value)

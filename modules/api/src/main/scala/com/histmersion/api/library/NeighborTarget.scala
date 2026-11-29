@@ -22,9 +22,8 @@ object NeighborTarget:
     def all: Array[NeighborTarget] = values
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def wire(e: NeighborTarget): WireEnumValues.Wire = WireEnumValues.Wire((Wire(e.toString.toLowerCase)).value)
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def fromWire(s: WireEnumValues.Wire): Option[NeighborTarget] =
-      values.find(_.toString.equalsIgnoreCase((s).value))
+      values.find(s.spells(_))
 
   given JsonValueCodec[NeighborTarget] = WireEnum.codec
   given Schema[NeighborTarget] = WireEnum.schema
