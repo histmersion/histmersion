@@ -4,7 +4,6 @@ import scala.jdk.CollectionConverters._
 
 class PluginCapabilityPreviewVerification extends SyntacticRule("PluginCapabilityPreviewVerification") {
   override def afterComplete(): Unit = {
-    // `sbt show`'s lines, one `[info] * Attributed(…)` per entry, or an older log's `export` line, `List(…)`
     val lines = Files.readAllLines(Paths.get("target/agent-storage-verification/classpath.log")).asScala.toList
     val shown = lines.collect { case l if l.startsWith("[info] * Attributed(") && l.endsWith(")") => l.stripPrefix("[info] * Attributed(").stripSuffix(")") }
     val exported = lines.filter(s => s.startsWith("List(") && s.endsWith(")") && s.contains("magnum_3"))
@@ -14,7 +13,6 @@ class PluginCapabilityPreviewVerification extends SyntacticRule("PluginCapabilit
       .replace("${CSR_CACHE}", Paths.get(System.getProperty("user.home"), "Library/Caches/Coursier/v1").toString))
     require(entries.forall(p => Files.isRegularFile(Paths.get(p))))
     val logs = Paths.get("target/plugin-capability-verification"); Files.createDirectories(logs)
-    // the build's Scala, as sbt writes it from project/Dependencies.scala
     val scalaVersion = Files.readAllLines(Paths.get("target/build-versions.properties")).asScala.collectFirst { case l if l.startsWith("scala=") => l.stripPrefix("scala=") }
       .getOrElse(sys.error("target/build-versions.properties names no scala=: load the build once"))
     val args = List("scala-cli", "compile", "target/plugin-capability-preview", "--test", "--server=false", "-S", scalaVersion,

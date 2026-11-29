@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# The compile step of qualified-round.py: runs the given sbt tasks with every error reported and without formatting on
-# compile, writes the whole output to <log> and prints `rc=<exit code>`. JAVA_HOME (and PATH) come from the caller.
-#   bash tools/refactor/qualified-compile.sh <log> <sbt task>...
 set -uo pipefail
 log=$1
 shift

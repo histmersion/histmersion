@@ -8,30 +8,6 @@ import java.util.concurrent.{ConcurrentHashMap, ConcurrentLinkedQueue}
 import scala.meta.internal.{semanticdb => s}
 import scalafix.lint.LintSeverity
 
-/** G60 (speed plan C): a method that fails with a wrapper (`Api.Error`, `Cli.Error`) fails with `Problems`, and the
-  * wrapper is built where a caller still wants one. Nothing a user sees changes: the wrapper a caller gets is the one the
-  * method built before, field for field.
-  *
-  * A wrapper carries more than its problems: `Api.Error` a code (it is in the body, and it decides the status for some
-  * codes), `Cli.Error` an exit code and two flags. So a method is converted only when every wrapper it builds carries
-  * the same extra fields, written with names any caller can see (`exitCode = ExitCode.Usage`, `Some(Api.Error.Code(
-  * Write.CodeNotFound))`, or none); the callers then rebuild exactly that wrapper:
-  *
-  *  - the method `def f(...): Either[W, A]` becomes `Either[Problems, A]`; each `W(p, extra)` in it becomes `p`; an
-  *    adapter `x.left.map(W(_, extra))` (or `x.left.map(e => W(e, extra))`) becomes `x`;
-  *  - each call `f(...)` outside it becomes `f(...).left.map(W(_, extra))`.
-  *
-  * A method is left as it is (the reason is reported) when its body uses any other value of the wrapper's type (a
-  * call of a method that returns one, a parameter, a local, a field read such as `e.code`), writes the type, builds
-  * wrappers with different extra fields or from local values, is abstract, overrides or is overridden, is used as a
-  * function value, or has a caller that does not see the names its extra fields need. Each run converts the methods
-  * that meet this now, the leaves of the call graph; a caller qualifies in the next run, after a compile, when the
-  * adapters the run gave it are all it has left (they are adapters of its own extra fields, so they go).
-  *
-  * Two passes over the same SemanticDB: `mode = collect` writes the facts (`plan`) and the report of every wrapper
-  * field a conversion cannot drop (`carriers`); `mode = apply` reads them and patches. `only` limits the methods
-  * converted to files under those prefixes (a module at a time); callers are patched wherever they are.
-  */
 object ErrorTypesToProblems {
   case class Config(
     mode: String = "collect",
@@ -44,15 +20,9 @@ object ErrorTypesToProblems {
     wrappers: List[String] = List("com/histmersion/api/Api.Error#", "com/histmersion/cli/Cli.Error#"),
     problemsType: String = "com/histmersion/util/problem/Problems$package.Problems#",
     problemsImport: String = "com.histmersion.util.problem.Problems",
-    // what the code reads off a wrapper beyond its problems: the fields a conversion cannot drop
     carrierFields: List[String] = List("code", "isNotFound", "isInvalidCitekey", "field", "status", "exitCode", "notFound", "workingDirDenied"),
-    // `{scalaVersion}` is Scalafix's --scala-version: the build's (target/build-versions.properties)
     semanticdbRoots: List[String] = List("target/out/jvm/scala-{scalaVersion}", "target/out/sjs1/scala-{scalaVersion}"),
-    // extra fields this run does not move to the callers (a regex found in them): `Code\\(` keeps the methods whose
-    // wrapper builds an `Api.Error.Code`, a newtype each caller would build again (one G44 finding per caller)
     refuseExtra: String = "",
-    // files the rule adds no import to (ContractsSuite: a domain file names the api only in a boundary); a method with
-    // a caller there that does not see the wrapper already stays
     noImportIn: List[String] = List("modules/server/src/main/scala/com/histmersion/domain/"),
     emitLints: Boolean = false
   )
@@ -73,24 +43,17 @@ object ErrorTypesToProblems {
     out.toString
   }
 
-  /** A method that fails with a wrapper, as collect saw it. `extra` is its wrappers' extra fields (`-` when they differ
-    * or it builds none: `?` none); `needs` the names they and the wrapper are written with (`ident=symbol`). */
   case class Method(sym: String, path: String, wrapper: String, arity: Int, extra: String, needs: Set[String], reasons: List[String])
-  /** A call of such a method: the file, the method around the call, and whether the call ends in an indented block. */
   case class Call(callee: String, path: String, inside: String, indented: Boolean)
 
-  /** The facts of collect, and the methods apply converts. */
   case class Plan(methods: Map[String, Method], calls: Map[String, List[Call]], valueRefs: Set[String], overridden: Set[String],
       names: Map[String, Set[String]]) {
-    /** Why a method stays: its own reasons, then what its callers and the rest of the code need. */
     def verdict(m: Method, only: List[String], refuseExtra: String = "", noImportIn: List[String] = Nil): List[String] = {
       val callers = calls.getOrElse(m.sym, Nil)
-      // a caller in a layer that may not import the wrapper's owner (a domain file naming the api) must see it already
       val walled = callers.filter { c =>
         val there = names.getOrElse(c.path, Set.empty)
         noImportIn.exists(c.path.startsWith) && m.needs.exists(n => !there(n) && !n.split("=", 2)(1).matches("(scala|java/lang)/.*"))
       }
-      // a caller that does not see a name gets its import; one that writes the name for something else cannot
       val blind = callers.filter { c =>
         val there = names.getOrElse(c.path, Set.empty)
         m.needs.exists { n =>
@@ -130,7 +93,6 @@ object ErrorTypesToProblems {
 
   private val indexes = new ConcurrentHashMap[List[String], ConcurrentHashMap[String, s.SymbolInformation]]()
   def index(roots: List[String]): ConcurrentHashMap[String, s.SymbolInformation] = indexes.computeIfAbsent(roots, r => buildIndex(r))
-  /** The symbols of every current SemanticDB document under `roots`, locals under `<uri>::<local>`. */
   private def buildIndex(roots: List[String]): ConcurrentHashMap[String, s.SymbolInformation] = {
     val index = new ConcurrentHashMap[String, s.SymbolInformation]()
     val files = roots.filter(r => Files.isDirectory(Paths.get(r))).flatMap { r =>
@@ -180,7 +142,6 @@ class ErrorTypesToProblems(config: ErrorTypesToProblems.Config, index: Concurren
   private lazy val plan: Plan = plans.computeIfAbsent(config.plan, p => Plan.read(p))
   private lazy val converted: Map[String, Method] = plan.converted(config.only, config.refuseExtra, config.noImportIn)
 
-  // ---- symbols and types ---------------------------------------------------------------------------------------------
   private val Wrappers = config.wrappers.toSet
   private def companion(w: String): String = w.stripSuffix("#") + "."
   private def relative(doc: SemanticDocument): String = {
@@ -202,7 +163,6 @@ class ErrorTypesToProblems(config: ErrorTypesToProblems.Config, index: Concurren
     case u: s.UniversalType => mentions(u.tpe)
     case _ => false
   }
-  /** Is a value of this symbol a wrapper, or does calling it give one (in any type: `Either[W, A]`, `Option[W]`)? */
   private def wrapperTyped(sym: Symbol, file: String): Boolean = info(sym, file).map(_.signature).exists {
     case v: s.ValueSignature => mentions(v.tpe)
     case m: s.MethodSignature => mentions(m.returnType) || m.parameterLists.exists(_.symlinks.exists(p => index.containsKey(p) && wrapperTyped(Symbol(p), file)))
@@ -216,7 +176,6 @@ class ErrorTypesToProblems(config: ErrorTypesToProblems.Config, index: Concurren
     case Term.ApplyType.After_4_6_0(f, _) => symbolOf(f)
     case _ => Symbol.None
   }
-  /** The wrapper a construction `W(...)` builds. */
   private def constructs(a: Term.Apply)(implicit doc: SemanticDocument): Option[String] = {
     val sym = symbolOf(a.fun).value
     config.wrappers.find(w => sym == companion(w) || sym.startsWith(companion(w) + "apply(") || sym == w.stripSuffix("#") + "#`<init>`().")
@@ -224,20 +183,16 @@ class ErrorTypesToProblems(config: ErrorTypesToProblems.Config, index: Concurren
   private def ancestors(t: Tree): List[Tree] = t.parent.toList.flatMap(p => p :: ancestors(p))
   private def single(t: Tree): String = t.syntax.replaceAll("\\s+", " ")
 
-  /** The extra fields of a construction as written (`exitCode = ExitCode.Usage`), `` when it has none. */
   private def extraOf(a: Term.Apply): String = a.argClause.values.drop(1).map(single).mkString(", ")
-  /** The leftmost names of the extra fields: what a caller must see besides the wrapper's own qualifier. */
   private def needsOf(a: Term.Apply)(implicit doc: SemanticDocument): List[(String, Symbol)] =
     a.argClause.values.drop(1).flatMap(_.collect {
       case n: Term.Name if !n.parent.exists { case Term.Select(_, nm) => nm eq n; case Term.Assign(lhs, _) => lhs eq n; case _ => false } => n
     }).map(n => n.value -> n.symbol)
-  /** The wrapper as a caller writes it (`Cli.Error` for `com/histmersion/cli/Cli.Error#`), and the name it needs. */
   private def written(wrapper: String): String = wrapper.split('/').last.stripSuffix("#")
   private def qualifierNeed(wrapper: String): String = {
     val owner = wrapper.stripSuffix("#").split('.').dropRight(1).mkString(".")
     s"${owner.split('/').last}=$owner."
   }
-  /** `x.left.map(W(_, ...))` or `x.left.map(e => W(e, ...))`: the adapter around a construction, and its receiver. */
   private def adapter(a: Term.Apply): Option[(Term.Apply, Term)] = {
     def leftMap(app: Tree): Option[(Term.Apply, Term)] = app match {
       case outer: Term.Apply if outer.argClause.values.size == 1 => outer.fun match {
@@ -248,7 +203,6 @@ class ErrorTypesToProblems(config: ErrorTypesToProblems.Config, index: Concurren
     }
     a.argClause.values.headOption match {
       case Some(_: Term.Placeholder) =>
-        // `W(_)` is a function: the application inside an anonymous function
         val function = a.parent.collect { case f: Term.AnonymousFunction => f }.getOrElse(a)
         function.parent.collect { case ac: Term.ArgClause => ac }.flatMap(_.parent).flatMap(leftMap)
       case Some(n: Term.Name) => a.parent match {
@@ -259,7 +213,6 @@ class ErrorTypesToProblems(config: ErrorTypesToProblems.Config, index: Concurren
       case _ => None
     }
   }
-  /** The call a reference to a method is part of: the outermost application of it, or the reference itself. */
   private def callOf(ref: Term): Term = {
     def up(t: Term): Term = t.parent match {
       case Some(a: Term.Apply) if a.fun eq t => up(a)
@@ -275,14 +228,11 @@ class ErrorTypesToProblems(config: ErrorTypesToProblems.Config, index: Concurren
     case sel: Term.Select if sel.name eq ref => applied(sel)
     case _ => false
   }
-  /** A call whose last argument is a block without braces (`f(x):` and an indented lambda): text after it would join it. */
   private def indented(call: Term): Boolean = call match {
     case a: Term.Apply => a.argClause.values.lastOption.exists(b => (b.is[Term.Block] || b.is[Term.Function] || b.is[Term.PartialFunction]) &&
       !b.tokens.headOption.exists(_.text == "{") && !a.tokens.lastOption.exists(t => t.text == ")" || t.text == "}"))
     case _ => false
   }
-  /** The `apply` methods an application calls without naming them: `Perform(c)(cmd)` calls `Perform#apply`, `obj(x)`
-    * calls `obj.apply`. They have no name in the tree, so the scan of names cannot see them. */
   private def implicitApplies(fun: Term, file: String)(implicit doc: SemanticDocument): List[String] = {
     def appliesOf(owner: String): List[String] = (0 to 3).toList.map(i => owner + (if (i == 0) "apply()." else s"apply(+$i)."))
     def classOf(t: s.Type): Option[String] = t match {
@@ -299,13 +249,13 @@ class ErrorTypesToProblems(config: ErrorTypesToProblems.Config, index: Concurren
       case _: Term.Name | _: Term.Select =>
         val sym = symbolOf(fun)
         info(sym, file).map(_.signature) match {
-          case Some(m: s.MethodSignature) if m.parameterLists.nonEmpty => Nil // an ordinary call
+          case Some(m: s.MethodSignature) if m.parameterLists.nonEmpty => Nil
           case _ => resultOwner(sym).toList
         }
       case a: Term.Apply =>
         val sym = symbolOf(a.fun)
         if (sym.value.endsWith("#`<init>`().")) List(sym.value.stripSuffix("`<init>`()."))
-        else if (sym.value.endsWith("#")) List(sym.value) // a creator application names the class
+        else if (sym.value.endsWith("#")) List(sym.value)
         else resultOwner(sym).toList
       case _ => Nil
     }
@@ -327,7 +277,6 @@ class ErrorTypesToProblems(config: ErrorTypesToProblems.Config, index: Concurren
     if (config.mode == "collect") { collect(file); Patch.empty } else rewrite(file)
   }
 
-  // ---- collect -------------------------------------------------------------------------------------------------------
   private def collect(file: String)(implicit doc: SemanticDocument): Unit = {
     def fact(cells: String*): Unit = { facts.add(cells.map(clean).mkString("\t")); () }
     val main = file.contains(config.mainMarker)
@@ -336,7 +285,6 @@ class ErrorTypesToProblems(config: ErrorTypesToProblems.Config, index: Concurren
       case n: Term.Name if !n.symbol.isNone && !n.symbol.isLocal => names += s"${n.value}=${n.symbol.value}"
     }
     fact("names", file, names.mkString(";"))
-    // what overrides what, and every reference of a method: calls and values
     doc.tree.traverse {
       case d: Defn.Def => info(d.name.symbol, file).toList.flatMap(_.overriddenSymbols).foreach(o => fact("over", o))
       case a: Term.Apply if constructs(a).isEmpty => implicitApplies(a.fun, file).foreach(sym => fact("ref", sym))
@@ -347,7 +295,6 @@ class ErrorTypesToProblems(config: ErrorTypesToProblems.Config, index: Concurren
         if (arity > 0 && !applied(n)) fact("ref", n.symbol.value)
         else fact("call", n.symbol.value, file, enclosing(n), if (indented(call)) "1" else "0")
     }
-    // the methods that fail with a wrapper
     if (main) doc.tree.traverse {
       case d: Defn.Def if !d.name.symbol.isLocal && d.decltpe.flatMap(wrapperIn).nonEmpty =>
         val (wrapper, _) = d.decltpe.flatMap(wrapperIn).get
@@ -370,11 +317,9 @@ class ErrorTypesToProblems(config: ErrorTypesToProblems.Config, index: Concurren
             }
             extras += extraOf(a)
             needsOf(a).foreach { case (n, sym) =>
-              // a caller can name a member of an object only: not a local, a parameter or a member of an instance
               val stable = !sym.isNone && !sym.isLocal && !sym.value.contains("#") && !sym.value.contains(").(")
               if (!stable) reasons += s"extra fields from a local value ($n)" else needs += s"$n=${sym.value}"
             }
-            // a construction's extra fields are not references of the wrapper
           case t @ (_: Type.Name | _: Type.Select) if Wrappers(symbolOf(t).value) => reasons += "writes the wrapper's type"
         }
         info(self, file).toList.flatMap(_.overriddenSymbols).headOption.foreach(o => reasons += s"overrides $o")
@@ -388,7 +333,6 @@ class ErrorTypesToProblems(config: ErrorTypesToProblems.Config, index: Concurren
         val arity = d.paramClauseGroups.flatMap(_.paramClauses).size
         fact("def", self.value, file, wrapper, arity.toString, extra, needs.mkString(";"), reasons.take(3).mkString(";"))
     }
-    // the fields a conversion cannot drop: a construction with extra fields, a read of one
     doc.tree.traverse {
       case a: Term.Apply if constructs(a).nonEmpty && extraOf(a).nonEmpty =>
         carrierRows.add(List(file, (a.pos.startLine + 1).toString, enclosing(a), "builds", single(a).take(200)).map(clean).mkString("\t"))
@@ -400,14 +344,12 @@ class ErrorTypesToProblems(config: ErrorTypesToProblems.Config, index: Concurren
     }
   }
 
-  // ---- apply ---------------------------------------------------------------------------------------------------------
   private def rewrite(file: String)(implicit doc: SemanticDocument): Patch = {
     var patches = List.empty[Patch]
     def tokensBetween(from: Int, to: Int) = doc.tree.tokens.filter(tk => tk.start >= from && tk.end <= to && tk.end > tk.start).toList
     def removeRange(from: Int, to: Int): Patch = Patch.fromIterable(tokensBetween(from, to).map(Patch.removeToken))
     var needsImport = false
     val wanted = scala.collection.mutable.Set.empty[String]
-    // the converted methods of this file
     doc.tree.traverse {
       case d: Defn.Def if converted.contains(d.name.symbol.value) =>
         val m = converted(d.name.symbol.value)
@@ -425,7 +367,6 @@ class ErrorTypesToProblems(config: ErrorTypesToProblems.Config, index: Concurren
         }
         val _ = m
     }
-    // the calls of converted methods, outside them: the wrapper rebuilt
     doc.tree.traverse {
       case n: Term.Name if converted.contains(n.symbol.value) && !n.parent.exists { case d: Defn.Def => d.name eq n; case _ => false } =>
         val m = converted(n.symbol.value)
@@ -438,7 +379,6 @@ class ErrorTypesToProblems(config: ErrorTypesToProblems.Config, index: Concurren
           wanted ++= m.needs
         }
     }
-    // the names the adapters are written with, imported where the file does not see them yet
     val seen = doc.tree.collect { case n: Term.Name if !n.symbol.isNone => s"${n.value}=${n.symbol.value}" }.toSet
     val imports = wanted.toList.sorted.filterNot(n => seen(n) || n.split("=", 2)(1).matches("(scala|java/lang)/.*")).map { n =>
       val path = n.split("=", 2)(1).replaceAll("[A-Za-z0-9_]+\\$package\\.", "").stripSuffix(".").replace('/', '.').split('.').toList

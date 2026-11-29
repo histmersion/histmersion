@@ -62,7 +62,6 @@ class ProjectAssessment(val policy: ProjectAssessment.Policy) extends SyntacticR
     val code = process.waitFor()
     require(code == 0, s"$label failed with exit $code; see ${current.resolve(label + ".log")}")
   }
-  // Scalafix at the build's versions, with the build's Scala as --scala-version (target/build-versions.properties)
   private val cli = List("bash", "tools/refactor/scalafix.sh")
   private def migration(p: Pipeline): Unit = {
     require(Set("plan", "apply")(p.mode), "Pipeline mode must be plan or apply")
@@ -167,7 +166,6 @@ class ProjectAssessment(val policy: ProjectAssessment.Policy) extends SyntacticR
   }
   override def afterComplete(): Unit = {
     if (policy.pipeline.nonEmpty) { migration(policy.pipeline.get); return }
-    // Preserve the evidence preceding each measurement, including explicit baseline corrections.
     if (Files.exists(current) || Files.exists(root.resolve("baseline.tsv"))) {
       val archive = root.resolve("history").resolve(java.time.Instant.now().toString.replace(':','-'))
       val preserved = (if (Files.exists(current)) walk(current.toString) else Nil) ++

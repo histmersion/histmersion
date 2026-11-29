@@ -17,7 +17,7 @@ class ArchitectureInventoryVerification extends SyntacticRule("ArchitectureInven
     run("compile",List("scala-cli","compile",source,"--server=false","-S","3.10.0","--scalac-option","-source:future",
       "--scalac-option","-Xsemanticdb","--scalac-option","-sourceroot","--scalac-option",Paths.get("").toAbsolutePath.toString,
       "--dep","io.github.iltotore::iron:3.4.1","--compilation-output","target/architecture-fixture-classes"))
-    val cli = List("bash","tools/refactor/scalafix.sh") // the build's Scalafix; the fixture names its own --scala-version
+    val cli = List("bash","tools/refactor/scalafix.sh")
     val args = List("--config","tools/refactor/architecture-fixture/inspect.conf","--scala-version","3.10.0","--sourceroot",".","--classpath","target/architecture-fixture-classes","--files")
     run("positive",cli ++ args ++ List(source))
     def table(name: String) = Files.readAllLines(Paths.get("target/architecture-fixture-report",name),UTF_8).asScala.drop(1).map(_.split("\t",-1).toList).toList

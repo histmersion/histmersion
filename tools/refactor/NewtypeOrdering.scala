@@ -7,32 +7,11 @@ import scala.jdk.CollectionConverters._
 import java.util.concurrent.ConcurrentHashMap
 import scala.meta.internal.{semanticdb => s}
 
-/** Step 3a (G52/G53, after NewtypeBase): the shapes the base trait's lifted `Ordering`/`CanEqual` make unnecessary, only
-  * where SemanticDB shows the element or the operands to be one project newtype (a companion extending
-  * `com.histmersion.Newtype`):
-  *
-  *  - `xs.sortBy(_.value)` and `xs.sortBy(x => x.value)` become `xs.sorted`;
-  *  - `xs.minBy(_.value)` / `xs.maxBy(_.value)` (either lambda form) become `xs.min` / `xs.max`;
-  *  - `xs.sortBy(_.value)(Ordering[A].reverse)` (also `using`, also `Ordering.String.reverse` & co.), where `A` is the
-  *    newtype's base, becomes `xs.sortWith(_ > _)`: the same comparator signs, so the same stable order;
-  *  - `a.value < b.value` (`<=`, `>`, `>=`) with `a` and `b` of the same newtype becomes `a < b` (the base trait's
-  *    comparisons), except over a Double/Float base, where `<` on the primitive and the total `Ordering` disagree
-  *    on NaN and -0.0;
-  *  - `a.value == b.value` / `!=` with `a` and `b` of the same newtype becomes `a == b` (an opaque type erases to its
-  *    base, so the comparison at run time is the same);
-  *  - a companion's own `given Ordering[T] = Ordering.by[T, A](_.value)` (or `Ordering.by(_.value)`,
-  *    `Ordering.String.on(_.value)`, `scala.math.` spelled out) is the lifted one again, so it goes.
-  *
-  * Left alone and counted (in `report`): an unresolved receiver or operand type, two different newtypes, a newtype whose
-  * companion is not a `Newtype`, comparisons inside the newtype's own companion (they define its operations) or inside
-  * an `assert*` call (a test's assertion keeps its text), other lambdas (`_.value.toLowerCase`), an ordering argument
-  * that is not the base's, and the other collection operations. */
 object NewtypeOrdering {
   case class Config(
     report: String = "",
     roots: List[String] = List("."),
     exclude: List[String] = Nil,
-    // `{scalaVersion}` is Scalafix's --scala-version: the build's (target/build-versions.properties)
     semanticdbRoots: List[String] = List("target/out/jvm/scala-{scalaVersion}", "target/out/sjs1/scala-{scalaVersion}", ".semanticdb"),
     base: String = "com/histmersion/Newtype#"
   )
@@ -44,14 +23,11 @@ object NewtypeOrdering {
   val ordered = Set("java/lang/String#", "scala/Predef.String#", "scala/Int#", "scala/Long#", "scala/Short#", "scala/Byte#", "scala/Char#",
     "scala/Boolean#", "scala/math/BigDecimal#", "scala/math/BigInt#", "scala/package.BigDecimal#", "scala/package.BigInt#")
   val floating = Set("scala/Double#", "scala/Float#")
-  /** `Ordering.String` & co.: the instance `Ordering[A]` summons for these bases. */
   val namedOrderings = Map("java/lang/String#" -> "String", "scala/Predef.String#" -> "String", "scala/Int#" -> "Int", "scala/Long#" -> "Long",
     "scala/Short#" -> "Short", "scala/Byte#" -> "Byte", "scala/Char#" -> "Char", "scala/Boolean#" -> "Boolean")
   val collectionOwners = List("scala/collection/", "scala/Array#", "scala/IArray", "scala/Predef.", "scala/package.")
   private val indexes = new ConcurrentHashMap[List[String], ConcurrentHashMap[String, s.SymbolInformation]]()
   def index(roots: List[String]): ConcurrentHashMap[String, s.SymbolInformation] = indexes.computeIfAbsent(roots, r => buildIndex(r))
-  /** The companion's own `given Ordering[T]` is the lifted one again: `Ordering.by[T, A](_.value)`, `Ordering.by(_.value)`,
-    * `Ordering.String.on(_.value)` (syntactically; the base type is checked where the symbols are known). */
   def byValueBody(body: Term): Boolean = body match {
     case Term.Apply.After_4_6_0(f, Term.ArgClause(List(lam), _)) if isValueLambda(lam) => f match {
       case Term.ApplyType.After_4_6_0(Term.Select(o, Term.Name("by")), Type.ArgClause(List(_, _))) => o.syntax.stripPrefix("scala.math.") == "Ordering"
@@ -77,8 +53,6 @@ object NewtypeOrdering {
     case Type.Apply.After_4_6_0(o, Type.ArgClause(List(_))) => o.syntax.stripPrefix("scala.math.") == "Ordering"
     case _ => false
   }
-  /** Companions (file, object name) whose own Ordering is NOT the lifted one: their sorting by value is not `.sorted`.
-    * Found syntactically over `roots` before the run, so that a use in another file knows of them too. */
   @volatile var customOrderings: Set[(String, String)] = Set.empty
   def scanCustom(roots: List[String], exclude: List[String]): Set[(String, String)] = roots.flatMap { root =>
     val st = Files.walk(Paths.get(root))
@@ -92,8 +66,6 @@ object NewtypeOrdering {
       })
     }
   }.toSet
-  /** Symbol information of every current SemanticDB document under `roots` (as GuidelineInventory builds it). */
-  /** The document (source path) each global symbol is defined in. */
   val uris = new ConcurrentHashMap[String, String]()
   def buildIndex(roots: List[String]): ConcurrentHashMap[String, s.SymbolInformation] = {
     val index = new ConcurrentHashMap[String, s.SymbolInformation]()
@@ -147,7 +119,6 @@ class NewtypeOrdering(config: NewtypeOrdering.Config) extends SemanticRule("Newt
       rows += List(action, shape, rel, (t.pos.startLine + 1).toString, detail.replace("\t", " ").replace("\n", " ").take(160)).mkString("\t")
     }
 
-    // ---- types, from the project-wide SemanticDB index -------------------------------------------------------------
     def infoS(sym: String): Option[s.SymbolInformation] =
       if (sym.isEmpty) None else Option(idx.get(if (sym.startsWith("local")) rel + "::" + sym else sym))
     def info(sym: Symbol): Option[s.SymbolInformation] = if (sym.isNone) None else infoS(sym.value)
@@ -169,7 +140,6 @@ class NewtypeOrdering(config: NewtypeOrdering.Config) extends SemanticRule("Newt
       case st: s.SingleType => st.symbol
       case _ => ""
     }
-    /** (extends the base trait, base type symbol) of a newtype companion. */
     def newtypeParent(obj: String): Option[(Boolean, String)] = infoS(obj).map(_.signature).collect {
       case cs: s.ClassSignature =>
         val mine = cs.parents.exists { case r: s.TypeRef => r.symbol == config.base; case _ => false }
@@ -178,7 +148,6 @@ class NewtypeOrdering(config: NewtypeOrdering.Config) extends SemanticRule("Newt
             (mine, typeSymbol(dealias(r.typeArguments(0))))
         }
     }.flatten
-    /** The companion has an Ordering of its own that is not the lifted one. */
     def custom(obj: String): Boolean = Option(uris.get(obj)).exists(u => customOrderings.contains((Paths.get(u).toAbsolutePath.normalize.toString, Symbol(obj).displayName)))
     def newtypeOf(t: s.Type): Option[String] = dealias(t) match {
       case r: s.TypeRef if r.symbol.startsWith(iron) && r.symbol.endsWith("#T#") => r.prefix match {
@@ -206,20 +175,16 @@ class NewtypeOrdering(config: NewtypeOrdering.Config) extends SemanticRule("Newt
       case p: Term.Placeholder => placeholderType(p)
       case _ => None
     }
-    /** `xs.op(_.f)`: the placeholder has the element type of `xs`. */
     def placeholderType(p: Term.Placeholder): Option[s.Type] =
       ancestors(p).collectFirst { case f: Term.AnonymousFunction => f }.flatMap(f => f.parent.flatMap(_.parent)).collect {
         case a: Term.Apply => a.fun
       }.collect {
-        // one placeholder (the element), or the two of sortWith (both elements)
         case Term.Select(recv, op) if op.value == "sortWith" || ancestors(p).collectFirst { case f: Term.AnonymousFunction => f }.exists(_.collect { case x: Term.Placeholder => x }.size == 1) => recv
       }.flatMap(r => elementOf(r))
-    /** The element type of a collection-typed term (first type argument of a one-argument constructor). */
     def elementOf(recv: Term): Option[s.Type] = termType(recv).map(dealias(_)).collect {
       case r: s.TypeRef if r.typeArguments.size == 1 => r.typeArguments.head
     }
 
-    // ---- enclosing definitions ------------------------------------------------------------------------------------
     def enclosingObjects(t: Tree): List[String] = ancestors(t).collect { case o: Defn.Object => o.name.symbol.value }
     def inAssert(t: Tree): Boolean = ancestors(t).exists {
       case a: Term.Apply => a.fun match {
@@ -231,7 +196,6 @@ class NewtypeOrdering(config: NewtypeOrdering.Config) extends SemanticRule("Newt
       case _ => false
     }
 
-    /** `_.value` or `x => x.value`: the projection onto the raw value. Some(param symbol) for the named form. */
     def valueLambda(t: Term): Option[Option[Symbol]] = t match {
       case f: Term.AnonymousFunction => f.body match {
         case Term.Select(_: Term.Placeholder, n) if isIronValue(n) => Some(None)
@@ -246,13 +210,10 @@ class NewtypeOrdering(config: NewtypeOrdering.Config) extends SemanticRule("Newt
     }
     def collectionOp(sel: Term.Select): Boolean = collectionOwners.exists(sel.name.symbol.value.startsWith)
 
-    /** The newtype a `_.value` / `x => x.value` lambda passed to `recv` projects; Left(reason) when it cannot be shown. */
     def lambdaNewtype(recv: Term, param: Option[Symbol]): Either[String, String] = {
       val t = param.flatMap(p => resultOf(p)).orElse(elementOf(recv))
       t.flatMap(newtypeOf) match {
         case None if t.nonEmpty => Left("element is not a newtype")
-        // `.value` is Iron's, so the element is a newtype; with no companion ordering other than the lifted one anywhere,
-        // `.sorted` sorts as `sortBy(_.value)` did, and the compiler checks that the companion is a Newtype
         case None => if (customOrderings.isEmpty) Right("?") else Left("element type unresolved, and custom orderings exist")
         case Some(nt) =>
           if (!newtypeParent(nt).exists(_._1)) Left("companion is not a Newtype: " + nt)
@@ -262,10 +223,8 @@ class NewtypeOrdering(config: NewtypeOrdering.Config) extends SemanticRule("Newt
     }
 
     val patches = List.newBuilder[Patch]
-    /** The object a definition is a direct member of. */
     def ownerObject(d: Stat): Option[Defn.Object] =
       ancestors(d).collectFirst { case t: Template => t }.flatMap(_.parent).collect { case o: Defn.Object if o.templ.body.stats.exists(_ eq d) => o }
-    // sortBy/minBy/maxBy: `recv.op(lambda)` and `recv.sortBy(lambda)(ordering)`
     def projection(app: Term.Apply): Option[(Term.Select, Term, Option[Symbol])] = app.fun match {
       case sel @ Term.Select(_, op) if Set("sortBy", "minBy", "maxBy")(op.value) && collectionOp(sel) && app.argClause.values.size == 1 =>
         valueLambda(app.argClause.values.head).map(p => (sel, app.argClause.values.head, p))
@@ -298,7 +257,6 @@ class NewtypeOrdering(config: NewtypeOrdering.Config) extends SemanticRule("Newt
           case Left(why) => row("left", sel.name.value + "-value", app, why + ": " + app.syntax.take(120))
           case Right(nt) =>
             val to = sel.name.value match { case "sortBy" => "sorted"; case "minBy" => "min"; case _ => "max" }
-            // `.op` + `(lambda)` → `.to`: replace the name, drop the argument clause
             patches += (Patch.replaceTree(sel.name, to) + Patch.removeTokens(app.argClause.tokens)).atomic
             row("rewrite", sel.name.value + "-value" + (if (nt == "?") "-unresolved" else ""), app, if (nt == "?") app.syntax.take(120) else nt)
         }
@@ -318,8 +276,6 @@ class NewtypeOrdering(config: NewtypeOrdering.Config) extends SemanticRule("Newt
                 else if (floating(base)) row("left", shape, i, "Double/Float base: " + i.syntax)
                 else if (!eq && !ordered(base)) row("left", shape, i, s"base without a known ordering ($base): " + i.syntax)
                 else {
-                  // drop `.value` on both sides: the tokens from the end of the receiver to the end of the select
-                  // the `.` before `value` and `value` itself; a parenthesised receiver keeps its parentheses
                   def drop(sel: Term.Select, q: Term): Patch = {
                     val dot = sel.tokens.filter(t => t.is[Token.Dot] && t.end <= sel.name.pos.start).lastOption
                     Patch.removeTokens(sel.tokens.filter(t => dot.exists(d => t.start >= d.start) && t.end <= sel.name.pos.end))
@@ -331,7 +287,6 @@ class NewtypeOrdering(config: NewtypeOrdering.Config) extends SemanticRule("Newt
             }
           case _ =>
         }
-      // a companion's own Ordering that is the lifted one again
       case g: Defn.GivenAlias if ownerObject(g).exists(o => newtypeParent(o.name.symbol.value).exists(_._1)) =>
         val obj = ownerObject(g).get
         val base = newtypeParent(obj.name.symbol.value).get._2
@@ -356,10 +311,8 @@ class NewtypeOrdering(config: NewtypeOrdering.Config) extends SemanticRule("Newt
           val end = toks.find(t => t.start >= g.pos.end && !t.is[Token.Space]).filter(_.is[Token.LF]).map(_.end).getOrElse(g.pos.end)
           val removeLine = Patch.removeTokens(toks.filter(t => t.start >= lineStart && t.end <= end))
           if (stats.size == 1) {
-            // the given was the companion's only member: the `:` that opened the body goes too
             val colon = toks.filter(t => t.start >= obj.templ.inits.last.pos.end && t.end <= g.pos.start).find(_.is[Token.Colon])
             if (colon.nonEmpty) {
-              // from the `:` to the end of the given, keeping the line break after it
               patches += Patch.removeTokens(toks.filter(t => t.start >= colon.get.start && t.end <= g.pos.end)).atomic
               row("rewrite", "own-ordering", g, obj.name.symbol.value)
             } else row("left", "own-ordering", g, "only member, no `:` body: " + g.syntax)
@@ -369,7 +322,6 @@ class NewtypeOrdering(config: NewtypeOrdering.Config) extends SemanticRule("Newt
           }
         } else if (isOrderingOfT) row("left", "own-ordering", g, "not the lifted ordering: " + g.syntax)
     }
-    // other uses of `.value` projections in sorting/min/max that the shapes above do not cover, for the count
     doc.tree.traverse {
       case app: Term.Apply => app.fun match {
         case sel @ Term.Select(_, op) if Set("sortBy", "minBy", "maxBy", "minByOption", "maxByOption", "sortWith", "distinctBy")(op.value) && collectionOp(sel) &&

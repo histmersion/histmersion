@@ -6,17 +6,6 @@ import java.nio.charset.StandardCharsets.UTF_8
 import scala.jdk.CollectionConverters._
 import scala.meta._
 
-/** Step 3a: once every newtype has `CanEqual[T, T]` (com.histmersion.Newtype), Scala 3 refuses `==`/`!=` between a
-  * newtype and a value of another type that has a reflexive CanEqual (another newtype, String, Int, ...), even without
-  * -language:strictEquality (E172). Such a comparison compared the two raw values before, since an opaque type erases
-  * to its base; this repair spells that out, `a.value == b.value` (or `a.value == "x"`), so the program computes
-  * what it computed and the place stays visible to the guideline inventory (G49/silentCompare) for a fix by concept.
-  *
-  *   scala-cli run --server=false -q tools/refactor/StrictEqualityRepair.scala -- <compile.log> <out.tsv>
-  *
-  * Reads the E172 errors of the log; at each, finds the `==`/`!=` starting there and appends `.value` to every side
-  * whose type is not a plain base type (parenthesised when it is not a simple path). Writes one row per edit:
-  * path, line, lhs type, rhs type, before, after. Errors it cannot place are written with `unplaced`. */
 object StrictEqualityRepair {
   val plain = Set("String", "Int", "Long", "Double", "Float", "Boolean", "Short", "Byte", "Char", "BigDecimal", "BigInt", "Unit", "Null")
   val Err = """.*\[error\] -- \[E172\] Type Error: (\S+\.scala):(\d+):(\d+).*""".r
@@ -40,7 +29,7 @@ object StrictEqualityRepair {
       val text = new String(Files.readAllBytes(Paths.get(path)), UTF_8)
       val tree = dialects.Scala3(text).parse[Source].get
       val starts = { val b = scala.collection.mutable.ArrayBuffer(0); text.zipWithIndex.foreach { case (ch, i) => if (ch == '\n') b += i + 1 }; b }
-      var edits = List.empty[(Int, Int, String)] // start, end, replacement
+      var edits = List.empty[(Int, Int, String)]
       es.foreach { case (_, line, col, tys) =>
         val off = starts(line - 1) + col // the compiler reports 0-based columns
         val hit = tree.collect { case i: Term.ApplyInfix if (i.op.value == "==" || i.op.value == "!=") && i.pos.start == off && i.argClause.values.size == 1 => i }.headOption

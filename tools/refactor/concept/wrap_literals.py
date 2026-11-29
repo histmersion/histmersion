@@ -1,6 +1,4 @@
 #!/usr/bin/env python3
-"""Wraps a literal where the compiler says a newtype is required: `"x"` becomes `a.b.X("x")`. It never changes the value.
-usage: wrap_literals.py <build.log> [path prefix]"""
 import collections, re, sys
 t = [re.sub(r'\x1b\[[0-9;]*m', '', l) for l in open(sys.argv[1], errors='ignore').read().split('\n')]
 prefix = sys.argv[2] if len(sys.argv) > 2 else ''

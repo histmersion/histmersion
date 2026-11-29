@@ -7,8 +7,6 @@ import scala.jdk.CollectionConverters._
 import java.util.concurrent.{ConcurrentHashMap, ConcurrentLinkedQueue}
 import scala.meta.internal.{semanticdb => s}
 
-/** Read-only inventory of guideline violations (G3, G9/G50, G44, G45, G46, G47, G48, G49, G58raw, silent comparisons).
-  * Writes one row per finding: rule, module, path, line, detail. Never patches sources. */
 object GuidelineInventory {
   case class Policy(
     roots: List[String] = List("modules"),
@@ -22,7 +20,6 @@ object GuidelineInventory {
     reportOnly: List[String] = Nil,
     requireCoverage: Boolean = true,
     projectPrefix: String = "com/histmersion/",
-    // `{scalaVersion}` is Scalafix's --scala-version: the build's (target/build-versions.properties)
     semanticdbRoots: List[String] = List("target/out/jvm/scala-{scalaVersion}", "target/out/sjs1/scala-{scalaVersion}"),
     testMarkers: List[String] = List("/src/test/"),
     textBranchTypes: String = "(?i).*(problem|error|reason|refus|fail|why|because|message|detail|note|outcome|warning|stopped|state)(s|text)?",
@@ -38,14 +35,10 @@ object GuidelineInventory {
     controllerFile: String = ".*(Controller|Controllers|Routes)\\.scala",
     rawSqlOwners: List[String] = List("com/histmersion/util/database/Sql#", "com/histmersion/util/database/Sql."),
     rawSqlText: List[String] = List("com/histmersion/util/database/Sql.Text."),
-    // Magnum's own: a String spliced into the SQL text as it is (`sql"... ${SqlLiteral(s)} ..."`)
     rawSqlLiterals: List[String] = List("com/augustnagro/magnum/SqlLiteral.", "com/augustnagro/magnum/SqlLiteral.apply()."),
-    // G89: the transaction entry points that take no write permit (`Transactor#write` is the one that does)
     unguardedTransactions: List[String] = List("com/histmersion/util/database/Transactor#transact().",
       "com/histmersion/util/database/Transactor#autocommit().", "com/histmersion/util/database/Transactor.Session#transact().",
       "com/histmersion/util/database/Transactor.Session#autocommit().", "com/histmersion/util/database/WritePermit.standing()."),
-    // G94: the one way to drop a write's answer, with its reason (counted as acceptedOutcome): `Unused(…)` names the
-    // object (its apply is implied), `Unused.apply(…)` the method
     unusedAnswer: String = "com/histmersion/util/database/Unused.",
     roleSuffixes: List[String] = List("Suite", "Spec", "Test", "Tests", "Service", "Repo", "Repository", "Controllers", "Controller",
       "Routes", "Row", "Rows", "Markdown", "Render", "Renderer", "Codec", "Codecs", "Cmd", "View", "Views", "Page", "Api", "Client",
@@ -138,7 +131,6 @@ object GuidelineInventory {
     try stream.iterator.asScala.filter(p => Files.isRegularFile(p) && p.toString.endsWith(".scala") &&
       (p.toString.contains("/src/main/") || p.toString.contains("/src/test/"))).map(p => relative(p.toString)).toList finally stream.close()
   }.toSet
-  /** `path<TAB>why` rows: a file whose reading of a text is not a branch on a failure of ours, and why. */
   def readTextExceptions(path: String): Map[String, String] =
     if (path.isEmpty || !Files.exists(Paths.get(path))) Map.empty
     else Files.readAllLines(Paths.get(path), UTF_8).asScala.toList.map(_.trim).filter(l => l.nonEmpty && !l.startsWith("#") && !l.startsWith("path\t")).map { l =>
@@ -170,7 +162,6 @@ class GuidelineInventory(val policy: GuidelineInventory.Policy, boundaryKinds: M
   private val unclassified = new ConcurrentHashMap[String, (Int, String)]()
   private val stale = new ConcurrentLinkedQueue[String]()
   private val controller = policy.controllerFile.r
-  /** G94: each method's implementations (what overrides it), from the project's SemanticDB. */
   private lazy val overriders: java.util.Map[String, List[String]] = {
     val out = new java.util.HashMap[String, List[String]]()
     index.values.asScala.foreach(i => i.overriddenSymbols.foreach(o => out.merge(o, List(i.symbol), (a, b) => a ++ b)))
@@ -190,8 +181,6 @@ class GuidelineInventory(val policy: GuidelineInventory.Policy, boundaryKinds: M
   override def fix(implicit doc: SemanticDocument): Patch = {
     val path = relative(doc.input match { case Input.File(p, _) => p.toString; case Input.VirtualFile(p, _) => p; case other => other.toString })
     visited.add(path)
-    // a SemanticDB written for another version of the file resolves no symbol, and every symbol-based rule would read
-    // the file wrongly (G9prefix doubles when no type has an owner): such a file is refused, never counted
     if (staleSemanticdb(doc)) stale.add(path)
     val mod = module(path)
     val scope = if (policy.testMarkers.exists(path.contains)) "test" else "main"
@@ -204,7 +193,6 @@ class GuidelineInventory(val policy: GuidelineInventory.Policy, boundaryKinds: M
     }
     def where(t: Tree): String = path + ":" + (t.pos.startLine + 1)
 
-    // ---- symbols and types (resolved through the project-wide SemanticDB index, see GuidelineInventory.Index) ----
     def infoS(sym: String): Option[s.SymbolInformation] =
       if (sym.isEmpty) None else Option(index.get(if (sym.startsWith("local")) path + "::" + sym else sym))
     def info(sym: Symbol): Option[s.SymbolInformation] = if (sym.isNone) None else infoS(sym.value)
@@ -229,13 +217,11 @@ class GuidelineInventory(val policy: GuidelineInventory.Policy, boundaryKinds: M
     }
     def newtypeParents(obj: Symbol): Option[(String, Symbol, Symbol)] = info(obj).map(_.signature).collect {
       case cs: s.ClassSignature => cs.parents.collectFirst {
-        // com.histmersion.Newtype (step 3a) is a RefinedType
         case r: s.TypeRef if (r.symbol == ironValue + "RefinedType#" || r.symbol == ironValue + "RefinedSubtype#" || r.symbol == newtypeBase) && r.typeArguments.size == 2 =>
           (if (r.symbol.endsWith("RefinedSubtype#")) "RefinedSubtype" else "RefinedType", typeSymbol(dealias(r.typeArguments(0))), typeSymbol(dealias(r.typeArguments(1))))
       }
     }.flatten
     def isNewtypeObject(sym: Symbol): Boolean = !sym.isNone && sym.value.endsWith(".") && newtypeParents(sym).nonEmpty
-    /** The newtype object a type denotes (`X.T`, or an alias to it). */
     def newtypeOf(t: s.Type): Option[Symbol] = dealias(t) match {
       case r: s.TypeRef if r.symbol.startsWith(ironValue) && r.symbol.endsWith("#T#") => r.prefix match {
         case st: s.SingleType if isNewtypeObject(Symbol(st.symbol)) => Some(Symbol(st.symbol))
@@ -248,8 +234,6 @@ class GuidelineInventory(val policy: GuidelineInventory.Policy, boundaryKinds: M
       case v: s.ValueSignature => v.tpe
       case m: s.MethodSignature => m.returnType
     }
-    /** What calling `sym(…)` gives: a method's result; applying a value (`text(i)` on a String) calls its `apply`, whose
-      * result is not the value's type. */
     def callResult(sym: Symbol): Option[s.Type] = info(sym).map(_.signature) match {
       case Some(m: s.MethodSignature) if m.parameterLists.nonEmpty => Some(m.returnType)
       case _ => None
@@ -277,7 +261,6 @@ class GuidelineInventory(val policy: GuidelineInventory.Policy, boundaryKinds: M
       case p: Term.Placeholder => placeholderType(p)
       case _ => None
     }
-    /** `xs.op(_.f)`: the placeholder has the element type of `xs` (first type argument of a one-argument type constructor). */
     def placeholderType(p: Term.Placeholder): Option[s.Type] =
       ancestors(p).collectFirst { case f: Term.AnonymousFunction => f }.flatMap(f => f.parent.flatMap(_.parent)).collect {
         case a: Term.Apply => a.fun
@@ -319,7 +302,6 @@ class GuidelineInventory(val policy: GuidelineInventory.Policy, boundaryKinds: M
       case _ => false
     }
 
-    // ---- enclosing definitions ---------------------------------------------------------------------------------
     def enclosingNewtypes(t: Tree): List[Symbol] = ancestors(t).collect { case o: Defn.Object if isNewtypeObject(o.name.symbol) => o.name.symbol }
     def inImport(t: Tree): Boolean = ancestors(t).exists(a => a.is[Import] || a.is[Export] || a.is[Pkg] && a.asInstanceOf[Pkg].ref.pos.end >= t.pos.end && a.asInstanceOf[Pkg].ref.pos.start <= t.pos.start)
     def companionKey(s: Symbol): String = s.value.stripSuffix("#").stripSuffix(".")
@@ -331,7 +313,6 @@ class GuidelineInventory(val policy: GuidelineInventory.Policy, boundaryKinds: M
     }
     def pkgOf(t: Tree): String = ancestors(t).collect { case p: Pkg => p.ref.syntax }.reverse.mkString(".")
 
-    // ---- constructions and unwraps ----------------------------------------------------------------------------
     val constructNames = Set("apply", "applyUnsafe", "assume", "option", "either", "assumeAll", "applyAllUnsafe", "optionAll", "eitherAll", "make", "from")
     def constructionOf(fun: Term): Option[(Symbol, String)] = fun match {
       case n: Term.Name if isNewtypeObject(n.symbol) => Some(n.symbol -> "apply")
@@ -360,10 +341,9 @@ class GuidelineInventory(val policy: GuidelineInventory.Policy, boundaryKinds: M
       case _ => false
     }
 
-    // an s"" or f"" string whose every splice is a literal: nothing outside the text goes in (decision 2026-11-15)
     def isLiteralInterpolation(t: Term): Boolean = isInterpolatedString(t) && (t match {
       case i: Term.Interpolate => i.args.forall {
-        case Term.Block(List(only: Term)) => isLiteral(only) // `${"x"}`
+        case Term.Block(List(only: Term)) => isLiteral(only)
         case arg => isLiteral(arg)
       }
       case _ => false
@@ -382,7 +362,6 @@ class GuidelineInventory(val policy: GuidelineInventory.Policy, boundaryKinds: M
       case _ => false
     })
 
-    // a `.value` handed in, directly (`X(y.value)`) or spliced (`X(s"${y.value}")`): the unwrap is the finding
     def isBridge(t: Term): Boolean = t match {
       case s: Term.Select => isIronValue(s.name)
       case i: Term.Interpolate if isInterpolatedString(i) => i.args.exists(isBridge)
@@ -390,7 +369,6 @@ class GuidelineInventory(val policy: GuidelineInventory.Policy, boundaryKinds: M
       case _ => false
     }
 
-    // ---- G58raw: raw SQL text handed to an operator that bypasses the codecs --------------------------------------
     def isRawText(sym: Symbol): Boolean = !sym.isNone && (policy.rawSqlText.contains(sym.value) || (resultOf(sym) match {
       case Some(st: s.SingleType) => policy.rawSqlText.contains(st.symbol)
       case _ => false
@@ -428,13 +406,10 @@ class GuidelineInventory(val policy: GuidelineInventory.Policy, boundaryKinds: M
     }
 
     doc.tree.traverse {
-      // G44/G45: .value
       case s @ Term.Select(q, n) if isIronValue(n) && !inImport(s) =>
         val nt = termType(q).flatMap(newtypeOf)
         if (nt.isEmpty) note("value-receiver-type-unresolved", where(s))
         val ntName = nt.fold("?")(_.displayName)
-        // G49: inside a lambda passed to a collection op, a label on the finding of the `.value` itself
-        // a block that only holds the lambda (`xs.map { x => … }`) is the same argument as `xs.map(x => …)`
         val lambdaOp = ancestors(s).takeWhile(a => !a.is[Defn.Def] && !a.is[Template]).filterNot {
           case b: Term.Block => b.stats.size == 1
           case _ => false
@@ -470,20 +445,14 @@ class GuidelineInventory(val policy: GuidelineInventory.Policy, boundaryKinds: M
           else if (isController && fedInto.nonEmpty) report("G44conversion", s, s"value:$ntName->${fedInto.get}$g49")
           else report("G44", s, s"value:$ntName" + fedInto.fold("")(f => s";bridge->$f") + g49)
         }
-      // G44/G45: construction from a raw value
       case a: Term.Apply if constructionOf(a.fun).nonEmpty && !inImport(a) =>
         val (obj, how) = constructionOf(a.fun).get
         val args = a.argClause.values
         val bridged = args.exists(isBridge)
-        // a newtype built from a literal is checked by Iron at compile time and allowed anywhere (decision 2026-11-08)
-        // an unconstrained (Pure) newtype built from an s"" or f"" string of literals only is a literal constructor too:
-        // there is no validation to bypass; one that splices a value is built from it (decision 2026-11-15)
         val unconstrained = newtypeParents(obj).exists(_._3.value == pure)
         val literal = how == "apply" && args.nonEmpty && args.forall(arg => isLiteral(arg) || (unconstrained && isLiteralInterpolation(arg)))
         val testConstant = scope == "test" && args.nonEmpty && args.forall(ironConstant)
         if (!bridged && !literal && !testConstant && !allowedInCompanion(a, Some(obj))) {
-          // `interpolation`: the findings the 2026-11-15 decision added (a Pure newtype built from a spliced string)
-          // `:newtype` when a spliced value is itself a newtype (`Raw(s"$x")`), the case Raw.of and the other `of` helpers cover
           val spliced = args.collect { case i: Term.Interpolate => i.args.map { case Term.Block(List(only: Term)) => only; case t => t } }.flatten
           val shape =
             if (how == "apply" && unconstrained && args.exists(isInterpolatedString))
@@ -494,7 +463,6 @@ class GuidelineInventory(val policy: GuidelineInventory.Policy, boundaryKinds: M
           else if (isController) report("G44conversion", a, detail)
           else report("G44", a, detail)
         }
-        // silent: option/either on a Pure newtype
         a.fun match {
           case Term.Select(_, n) if Set("option", "either", "optionAll", "eitherAll")(n.value) && newtypeParents(obj).exists(_._3.value == pure) =>
             report("silentPure", a, s"${obj.displayName}.${n.value}")
@@ -522,13 +490,11 @@ class GuidelineInventory(val policy: GuidelineInventory.Policy, boundaryKinds: M
         }
     }
 
-    // ---- G60fromString: a Problem built from text ---------------------------------------------------------------
     def textShape(a: Term.Apply): String = a.argClause.values match {
       case List(arg) if isLiteral(arg) => "literal"
       case List(arg) if isInterpolatedString(arg) => "interpolation"
       case _ => "expression"
     }
-    // a top-level object of a file that also defines top-level types lives in the file's `<File>$package` object
     val filePackage = "[A-Za-z0-9_]+\\$package\\.".r
     def unclassified(fun: Term): Boolean = fun match {
       case n: Term.Name => n.symbol.value.startsWith(policy.unclassifiedProblem)
@@ -562,7 +528,6 @@ class GuidelineInventory(val policy: GuidelineInventory.Policy, boundaryKinds: M
       case i: Term.ApplyInfix if rawSqlOperator(i.op.symbol) => report("G58raw", i, "operator:" + i.op.value)
     }
 
-    // ---- G94: where a value is dropped, and whether it is a write's answer ---------------------------------------
     def wildcardVal(v: Defn.Val): Boolean = v.pats match { case List(_: Pat.Wildcard) => true; case _ => false }
     def skipCasesBlock(p: Option[Tree]): Option[Tree] = p.flatMap { case b: Term.CasesBlock => b.parent; case other => Some(other) }
     def calleeOf(fun: Term): Symbol = fun match {
@@ -572,7 +537,6 @@ class GuidelineInventory(val policy: GuidelineInventory.Policy, boundaryKinds: M
       case a: Term.Apply => calleeOf(a.fun)
       case _ => Symbol.None
     }
-    /** `Unused(answer, why)`: an answer dropped with its reason, counted as `acceptedOutcome`, never a discard. */
     def unusedAnswer(fun: Term): Boolean = calleeOf(fun).value.startsWith(policy.unusedAnswer)
     def clausesOf(t: Term): List[Term.ArgClause] = t match { case x: Term.Apply => clausesOf(x.fun) :+ x.argClause; case _ => Nil }
     def unwrapType(t: s.Type): s.Type = t match {
@@ -581,7 +545,6 @@ class GuidelineInventory(val policy: GuidelineInventory.Policy, boundaryKinds: M
       case a: s.AnnotatedType => unwrapType(a.tpe)
       case other => other
     }
-    /** What a parameter's value gives when it is run: the result of a by-name, a function, a context function, a Runnable. */
     def runResult(t: s.Type): Option[s.Type] = unwrapType(t) match {
       case r: s.TypeRef if (r.symbol.startsWith("scala/Function") || r.symbol.startsWith("scala/ContextFunction")) && r.typeArguments.nonEmpty =>
         Some(r.typeArguments.last)
@@ -593,9 +556,6 @@ class GuidelineInventory(val policy: GuidelineInventory.Policy, boundaryKinds: M
       case r: s.TypeRef => r.symbol.startsWith(method.value) && r.symbol.endsWith("]") && r.prefix == s.Type.Empty
       case _ => false
     }
-    /** An argument whose value the call drops: a by-name or function parameter run for its effect (its result type is
-      * Unit, or a type parameter of a call that answers Unit, as `foreach`), or one the call hands back as its own result
-      * (`write { … }`, `guard(op) { … }`) while the call itself is dropped. */
     def argumentDiscarded(clause: Term.ArgClause, arg: Tree): Boolean = clause.parent match {
       case Some(a: Term.Apply) if (a.argClause eq clause) && unusedAnswer(a.fun) => false
       case Some(a: Term.Apply) if a.argClause eq clause =>
@@ -611,13 +571,11 @@ class GuidelineInventory(val policy: GuidelineInventory.Policy, boundaryKinds: M
                 (isTypeParameter(result, callee) && isUnitType(m.returnType)) ||
                 (isTypeParameter(result, callee) && unwrapType(m.returnType) == unwrapType(result) && discarded(a))
             }
-          // outside the project's SemanticDB (the standard library's `foreach`, Java's `forEach`): by name
           case None => Set("foreach", "forEach")(callee.displayName)
           case _ => false
         }
       case _ => false
     }
-    /** The argument node a term is (a lambda written in braces is a block holding it). */
     def asArgument(t: Tree): Tree = t.parent match {
       case Some(b: Term.Block) if b.stats.size == 1 => b
       case _ => t
@@ -629,8 +587,6 @@ class GuidelineInventory(val policy: GuidelineInventory.Policy, boundaryKinds: M
         case _ => false
       }
     }
-    /** A term whose value nobody reads: `val _ = t`, a statement, the last one of a dropped block, a branch of a dropped
-      * if, match or try, a `finally`, a loop's body, a Unit def's body, an argument run for its effect. */
     def discarded(t: Tree): Boolean = t.parent match {
       case Some(v: Defn.Val) => (v.rhs eq t) && wildcardVal(v)
       case Some(b: Term.Block) => !b.stats.lastOption.exists(_ eq t) || discarded(b)
@@ -657,7 +613,6 @@ class GuidelineInventory(val policy: GuidelineInventory.Policy, boundaryKinds: M
     val databaseHolders = Set("com/histmersion/util/database/Transactor#", "com/histmersion/util/data/maintenance/WriteGate#",
       "com/histmersion/util/database/WritePermit.Gate#", "javax/sql/DataSource#")
     val jdbcWrites = Set("executeUpdate", "executeLargeUpdate", "executeBatch", "executeLargeBatch")
-    /** The kind of answer a type is, when it is one a caller must look at: whether it changed, found, moved, how many. */
     def outcomeKind(t: s.Type): Option[String] = {
       val d = dealias(unwrapType(t))
       newtypeOf(d).filter(_.displayName == "RowCount").map(_ => "RowCount").orElse(typeSymbol(d).value match {
@@ -671,7 +626,6 @@ class GuidelineInventory(val policy: GuidelineInventory.Policy, boundaryKinds: M
         case _ => None
       })
     }
-    /** Whether a method reaches the database: it takes a connection or a write permit (in any parameter list). */
     def takesDatabase(m: s.MethodSignature): Boolean = m.parameterLists.flatMap(_.symlinks).exists { p =>
       infoS(p).map(_.signature).exists {
         case v: s.ValueSignature =>
@@ -680,15 +634,9 @@ class GuidelineInventory(val policy: GuidelineInventory.Policy, boundaryKinds: M
         case _ => false
       }
     }
-    /** The SQL text of a Magnum statement written in place (`sql"…".update.run()`, `batchUpdate(xs)(x => sql"…".update)`),
-      * its splices as `?`. */
     def statementOf(t: Term): Option[String] =
       t.collect { case i: Term.Interpolate if i.prefix.value == "sql" => i }.headOption.map(_.parts.map(_.value).mkString("?"))
     val noCount = "^(SET|RESET|CREATE|DROP|ALTER|ANALYZE|VACUUM|TRUNCATE|LOCK|REFRESH|COMMENT|GRANT|REVOKE|CLUSTER|REINDEX|DISCARD|NOTIFY|LISTEN)\\b.*".r
-    /** A statement whose row count says nothing: a command with no row count (SET, DDL, ANALYZE, LOCK…), or an INSERT of
-      * VALUES (no SELECT) that writes each row it lists or fails: with no ON CONFLICT, or with an unconditional
-      * `ON CONFLICT … DO UPDATE` (no WHERE after it), which inserts or updates every row. `DO NOTHING` and a conditional
-      * DO UPDATE answer whether the row was written. */
     def silentStatement(sql: String): Boolean = {
       val text = sql.linesIterator.map(_.replaceAll("--.*$", "")).mkString(" ").trim.replaceAll("\\s+", " ").toUpperCase
       val values = text.startsWith("INSERT ") && text.contains(" VALUES") && !text.contains("SELECT") && !text.contains("RETURNING")
@@ -698,8 +646,6 @@ class GuidelineInventory(val policy: GuidelineInventory.Policy, boundaryKinds: M
         (values && conflict < 0) ||
         (values && conflict >= 0 && doUpdate > conflict && !text.substring(doUpdate).contains(" WHERE "))
     }
-    /** A dropped term that is a write's answer: Magnum's `Update#run`, JDBC's executeUpdate/Batch, or a project method
-      * that reaches the database (a connection or a write permit in its parameters) and answers with an outcome. */
     def writeOutcome(t: Term): Option[String] = {
       val callee = t match {
         case a: Term.Apply => calleeOf(a.fun)
@@ -737,8 +683,6 @@ class GuidelineInventory(val policy: GuidelineInventory.Policy, boundaryKinds: M
         case _ => None
       }
     }
-    /** Whether a method reaches the database: it takes a connection, a write permit or one of the database holders, or
-      * its class holds one; an abstract method when one of its implementations does. */
     def reachesDatabase(method: Symbol): Boolean = {
       def direct(m: Symbol): Boolean = info(m).map(_.signature).exists {
         case sig: s.MethodSignature => takesDatabase(sig) || holdsDatabase(m.owner)
@@ -746,8 +690,6 @@ class GuidelineInventory(val policy: GuidelineInventory.Policy, boundaryKinds: M
       }
       direct(method) || overriders.getOrDefault(method.value, Nil).exists(o => direct(Symbol(o)))
     }
-    /** Whether a class or object holds a way to write the database: a field of the transactor, the maintenance gate, a
-      * write-permit gate or a DataSource (its constructor's parameters are fields). */
     def holdsDatabase(owner: Symbol): Boolean = info(owner).map(_.signature).exists {
       case c: s.ClassSignature => c.declarations.exists(_.symlinks.exists { d =>
         infoS(d).map(_.signature).exists {
@@ -759,7 +701,6 @@ class GuidelineInventory(val policy: GuidelineInventory.Policy, boundaryKinds: M
       case _ => false
     }
 
-    // G89: a transaction opened without a write permit (main code; Transactor.scala defines the entry points)
     def unguardedSymbol(n: Term.Name): Option[String] = {
       val v = n.symbol.value
       if (policy.unguardedTransactions.contains(v)) Some("Transactor." + n.value)
@@ -776,7 +717,6 @@ class GuidelineInventory(val policy: GuidelineInventory.Policy, boundaryKinds: M
       case a: Term.Apply if !inImport(a) => unguardedTransaction(a.fun).foreach(d => report("G89unguarded", a, d))
     }
 
-    // ---- G94 discardedOutcome: what a write answered, dropped (main code) ----------------------------------------
     if (scope == "main") doc.tree.traverse {
       case a: Term.Apply if unusedAnswer(a.fun) && !inImport(a) =>
         val why = a.argClause.values.lift(1).map(_.syntax.split('.').last).getOrElse("?")
@@ -785,7 +725,6 @@ class GuidelineInventory(val policy: GuidelineInventory.Policy, boundaryKinds: M
       case t: Term if discarded(t) => writeOutcome(t).foreach(d => report("discardedOutcome", t, d))
     }
 
-    // ---- G44 plain-typed defs fed by newtypes: record defs and calls --------------------------------------------
     doc.tree.collect {
       case d: Defn.Def if !d.name.symbol.isNone && !d.name.symbol.isLocal && d.name.symbol.value.startsWith(policy.projectPrefix) =>
         val public = !d.mods.exists(m => m.is[Mod.Private] || m.is[Mod.Protected]) && !ancestors(d).exists {
@@ -804,7 +743,6 @@ class GuidelineInventory(val policy: GuidelineInventory.Policy, boundaryKinds: M
       case a: Term.Apply =>
         val callee = a.fun match { case n: Term.Name => n.symbol; case Term.Select(_, n) => n.symbol; case _ => Symbol.None }
         if (callee.value.startsWith(policy.projectPrefix)) {
-          // position within the flattened explicit argument lists
           def clauses(t: Term): List[Term.ArgClause] = t match { case x: Term.Apply => clauses(x.fun) :+ x.argClause; case _ => Nil }
           val all = clauses(a)
           val offset = all.takeWhile(_ ne a.argClause).map(_.values.size).sum
@@ -816,7 +754,6 @@ class GuidelineInventory(val policy: GuidelineInventory.Policy, boundaryKinds: M
         }
     }
 
-    // ---- G5problem and G55positional ---------------------------------------------------------------------------
     val problemWord = "(Problem|Error|Reason|Refusal|Failure|Why|Message)$".r
     val topLevelProblem = "^com/histmersion/(?:[a-z0-9]+/)*(?:Problem\\$package\\.)?Problem\\.$".r
     val positionalName = "^.+(Result[0-9]*|Arg[0-9]+|Part[0-9]+)$".r
@@ -828,8 +765,6 @@ class GuidelineInventory(val policy: GuidelineInventory.Policy, boundaryKinds: M
           else report("G5problem", o, "a second top-level Problem: " + o.name.symbol.value.stripPrefix("com/histmersion/").replaceAll("Problem\\$package\\.", ""))
         }
         if (positionalName.pattern.matcher(o.name.value).matches) report("G55positional", o, "newtype:" + o.name.value)
-      // the one closed Problem of the application: any other top-level definition of that name is a copy of it (a
-      // newtype is reported at its companion, not again at its `type Problem = Problem.T` alias)
       case d: Defn if d.parent.exists(p => p.is[Pkg.Body] || p.is[Pkg] || p.is[Source]) && (d match {
             case t: Defn.Trait => t.name.value == "Problem"; case c: Defn.Class => c.name.value == "Problem"
             case e: Defn.Enum => e.name.value == "Problem"; case o: Defn.Object => o.name.value == "Problem"
@@ -845,7 +780,6 @@ class GuidelineInventory(val policy: GuidelineInventory.Policy, boundaryKinds: M
         report("G55positional", t, "alias:" + t.name.value)
     }
 
-    // ---- G46 alias pairs ----------------------------------------------------------------------------------------
     def statLists: List[List[Stat]] = doc.tree.collect {
       case t: Template => t.body.stats
       case p: Pkg => p.body.stats
@@ -864,11 +798,6 @@ class GuidelineInventory(val policy: GuidelineInventory.Policy, boundaryKinds: M
       }
     }
 
-    // ---- G5textBranch: a branch on the text of a failure, a stored state or a message ----------------------------
-    // Subject: the value of a String newtype named for an error, a state or a message, the message of a Throwable, or a
-    // `message`/`error`/`detail`/`note`/`why`/`reason` field. Operation: contains, startsWith, endsWith, matches, == or
-    // != against a constant, takeWhile/split/stripPrefix/indexOf/... (reading the text apart), a match on a literal or a regex, or a Regex applied to it. A comparison of two such values
-    // (no constant operand) is a value comparison, not a branch on the text.
     if (scope == "main" && !boundary && !textBranchAllowed.contains(path)) {
       def isStringBase(sym: Symbol): Boolean = sym.value == "java/lang/String#" || sym.value == "scala/Predef.String#"
       def stringish(t: Option[s.Type], depth: Int = 0): Boolean = t.map(dealias(_)).exists { tpe =>
@@ -889,14 +818,12 @@ class GuidelineInventory(val policy: GuidelineInventory.Policy, boundaryKinds: M
         case Term.Select(_, n) if policy.textBranchFields.contains(n.value) && stringish(termType(t)) => Some("field:" + n.value)
         case _ => None
       }
-      /** The words of the closed Problem: its temporary `legacyText`, or anything the api's `problem.Text` renders. */
       def problemWords(n: Name): Option[String] = {
         val sym = n.symbol.value
         if (sym.startsWith("com/histmersion/util/problem/Problem.legacyText(")) Some("Problem.legacyText")
         else if (sym.startsWith("com/histmersion/util/problem/Text.") && !sym.endsWith("Text.")) Some("Text." + n.value)
         else None
       }
-      /** What a term is a text of, if it is the text of a failure, a stored state or a message. */
       def textSubject(t: Term): Option[String] = t match {
         case Term.Select(_, n) if problemWords(n).nonEmpty => problemWords(n)
         case a: Term.Apply if (a.fun match {
@@ -947,7 +874,6 @@ class GuidelineInventory(val policy: GuidelineInventory.Policy, boundaryKinds: M
         report(if (subject.startsWith("Text.") || subject == "Problem.legacyText") "G5problemText" else "G5textBranch", t, s"$op:$subject")
       val regexOps = Set("findFirstIn", "findFirstMatchIn", "findPrefixOf", "findPrefixMatchOf", "findAllIn", "findAllMatchIn", "unapplySeq", "matcher", "replaceAllIn", "replaceFirstIn")
       doc.tree.traverse {
-        // subject.op(constant), or a constant list tested for the subject
         case a: Term.Apply if a.fun.is[Term.Select] && (textBranchOps ++ textParseOps)(a.fun.asInstanceOf[Term.Select].name.value) =>
           val sel = a.fun.asInstanceOf[Term.Select]
           val direct = textSubject(sel.qual).filter(_ => (textParseOps(sel.name.value) || a.argClause.values.exists(constantOperand)) && !ownText(a, sel.qual)).map(sel.name.value -> _)
@@ -959,16 +885,13 @@ class GuidelineInventory(val policy: GuidelineInventory.Policy, boundaryKinds: M
             if (constants) a.argClause.values.headOption.flatMap(x => textSubject(x).filterNot(_ => ownText(a, x))).map("contains-in" -> _) else None
           }
           (direct orElse listed).foreach { case (op, subject) => flag(a, op, subject) }
-        // subject op constant (infix), constant == subject
         case i: Term.ApplyInfix if textBranchOps(i.op.value) || Set("==", "!=")(i.op.value) =>
           val op = i.op.value
           val direct = textSubject(i.lhs).filter(_ => i.argClause.values.exists(constantOperand) && !ownText(i, i.lhs))
           val flipped = if (Set("==", "!=")(op)) i.argClause.values.headOption.flatMap(textSubject).filter(_ => constantOperand(i.lhs) && !ownText(i, i.argClause.values.head)) else None
           (direct orElse flipped).foreach(flag(i, op, _))
-        // regex application
         case a: Term.Apply if a.fun.is[Term.Select] && regexOps(a.fun.asInstanceOf[Term.Select].name.value) =>
           a.argClause.values.flatMap(textSubject).headOption.foreach(flag(a, "regex", _))
-        // match on a literal, an interpolation or a regex pattern
         case m: Term.Match =>
           textSubject(m.expr).filter { _ =>
             m.cases.exists(c => c.pat.collect {
@@ -981,7 +904,6 @@ class GuidelineInventory(val policy: GuidelineInventory.Policy, boundaryKinds: M
       }
     }
 
-    // ---- G47 ----------------------------------------------------------------------------------------------------
     val filePkg = doc.tree match { case s: Source => s.stats.collect { case p: Pkg => p.ref.syntax }.mkString("."); case _ => "" }
     val projectFile = filePkg == "com.histmersion" || filePkg.startsWith("com.histmersion.")
     doc.tree.traverse {
@@ -1009,7 +931,6 @@ class GuidelineInventory(val policy: GuidelineInventory.Policy, boundaryKinds: M
         val targetPkg = packageOf(target)
         report("G47fqn", top, (if (targetPkg == here) "same-package:" else "other-package:") + top.syntax.replace("_root_.", "").take(100))
     }
-    // G47self: once per outermost reference that names an enclosing object inside it, or spells a path to an enclosing template (or its companion)
     def qualifiers(t: Tree): List[Term.Name] = t match {
       case x: Term.Select => (x.qual match { case n: Term.Name => List(n); case q: Term.Select => qualifiers(q) :+ q.name; case _ => Nil })
       case x: Type.Select => (x.qual match { case n: Term.Name => List(n); case q: Term.Select => qualifiers(q) :+ q.name; case _ => Nil })
@@ -1044,7 +965,6 @@ class GuidelineInventory(val policy: GuidelineInventory.Policy, boundaryKinds: M
       case _ =>
     }
 
-    // ---- G48 Tapir Schema modify(_.x)(_.description(...)) --------------------------------------------------------
     doc.tree.traverse {
       case a: Term.Apply => a.fun match {
         case inner: Term.Apply => inner.fun match {
@@ -1057,7 +977,6 @@ class GuidelineInventory(val policy: GuidelineInventory.Policy, boundaryKinds: M
       }
     }
 
-    // ---- silent comparisons and interpolations ------------------------------------------------------------------
     doc.tree.traverse {
       case i: Term.ApplyInfix if (i.op.value == "==" || i.op.value == "!=") && i.argClause.values.size == 1 =>
         val l = classify(termType(i.lhs)); val r = classify(termType(i.argClause.values.head))
@@ -1169,7 +1088,6 @@ class GuidelineInventory(val policy: GuidelineInventory.Policy, boundaryKinds: M
         }
     }
 
-    // ---- type definitions for G9 and standalone-object defs for G3 ---------------------------------------------
     def ownerOf(t: Tree): String = ancestors(t).collectFirst {
       case o: Defn.Object => o.name.symbol.value
       case c: Defn.Class => c.name.symbol.value
@@ -1230,7 +1148,6 @@ class GuidelineInventory(val policy: GuidelineInventory.Policy, boundaryKinds: M
       val missing = expectedFiles -- seen
       require(missing.isEmpty, s"Incomplete coverage: ${missing.size} source(s) not visited, e.g. ${missing.take(5).mkString(", ")}")
     }
-    // G9/G50 prefix names within a module
     val defs = typeDefs.asScala.toList.distinct
     val byModule = defs.groupBy(_.module)
     val suites = (d: TypeDef) => d.scope == "test" && policy.testSuiteSuffixes.exists(d.name.endsWith)
@@ -1245,7 +1162,6 @@ class GuidelineInventory(val policy: GuidelineInventory.Policy, boundaryKinds: M
       }
     }.groupBy(f => (f.path, f.detail.split(";").head)).values.map(_.minBy(_.line)).toList
     prefixRows.foreach(findings.add)
-    // G44 plain-typed public defs fed by .value
     val calls = plainCalls.asScala.toList.groupBy(_.callee)
     plainDefs.asScala.values.foreach { d =>
       calls.get(d.symbol).foreach { cs =>

@@ -115,7 +115,7 @@ class FeatureOwners(val policy: FeatureOwners.Policy) extends SemanticRule("Feat
           case Some(s: Type.Select) if s.name eq n => patches += Patch.replaceTree(s, target)
           case Some(i: Importer) if i.ref eq n => patches += Patch.replaceTree(n, target)
           case _ if n.value == target.split('.').last => needed += target
-          case _ => () // The renamed import carries its existing local spelling.
+          case _ => ()
         }
       }
     }
@@ -143,7 +143,6 @@ class FeatureOwners(val policy: FeatureOwners.Policy) extends SemanticRule("Feat
       Files.write(out.resolve("references.tsv"), ("path\tline\tsymbol\tast" :: references.asScala.toList.sortBy(r => (r.head,r(1).toInt)).map(_.map(esc).mkString("\t"))).asJava, UTF_8)
     }
     if (policy.mode == "apply" && policy.moveFiles) {
-      // Preflight the entire patched batch before moving any file.
       policy.moves.foreach { m =>
         val source = dialects.Scala3(Files.readString(path(m.from))).parse[Source].get
         require(source.collect { case p: Pkg => p.ref.syntax } == List(m.newPackage), s"Patch was suppressed or failed: ${m.from}")

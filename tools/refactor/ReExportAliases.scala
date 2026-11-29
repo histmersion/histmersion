@@ -7,26 +7,11 @@ import scala.jdk.CollectionConverters._
 import java.util.concurrent.ConcurrentHashMap
 import scala.meta.internal.{semanticdb => s}
 
-/** G46: re-export, don't alias. A pair
-  * {{{
-  *   type X = a.B.C
-  *   val X: a.B.C.type = a.B.C          // with or without `_root_.` prefixes
-  * }}}
-  * becomes `export a.B.C` when X is C, and `export a.B.{C as X}` when it renames; consecutive pairs from the same owner share
-  * one `export a.B.{C, D as Y}`. Only plain pairs: no modifiers, no type parameters, no comment inside, both halves denoting
-  * the same entity. A pair whose export the compiler or SymbolOracle rejects goes into `exclusions` and stays. */
 object ReExportAliases {
   case class Config(exclusions: String = "", ledger: String = "", scope: List[String] = List(""), packageExports: Boolean = true, rewritten: String = "",
-    // every alias pair (`type X = …` then `val X: ….type = …`) that stays, as `path TAB key TAB reason TAB alias`
-    // (qualified-round.py adds them to the exclusions once the round is done)
     skipped: String = "",
-    // pairs in the companion of a class, trait or enum are rewritten too (an export there can break a creator application
-    // only through a typing cycle, which the compiler reports and qualified-round.py backs off)
     companionExports: Boolean = false,
-    // `type X = Y; val X: Y.type = Y` where Y is in scope by an import or an enclosing object (not a member of the alias's
-    // own object) becomes an export from the path of Y's owner
     scopeNames: Boolean = false,
-    // `{scalaVersion}` is Scalafix's --scala-version: the build's (target/build-versions.properties)
     semanticdbRoots: List[String] = List("target/out/jvm/scala-{scalaVersion}", "target/out/sjs1/scala-{scalaVersion}", ".semanticdb"))
   object Config {
     implicit val surface: generic.Surface[Config] = generic.deriveSurface[Config]
@@ -38,9 +23,7 @@ object ReExportAliases {
     if (abs.startsWith(here)) here.relativize(abs).toString else p
   }
   private val indexes = new ConcurrentHashMap[List[String], ConcurrentHashMap[String, s.SymbolInformation]]()
-  /** The source file of every indexed symbol. */
   val uris = new ConcurrentHashMap[String, String]()
-  /** Symbol information of every current SemanticDB document (md5 equal to the source on disk). */
   def index(roots: List[String]): ConcurrentHashMap[String, s.SymbolInformation] = indexes.computeIfAbsent(roots, r => {
     val infos = new ConcurrentHashMap[String, s.SymbolInformation]()
     val files = r.filter(x => Files.isDirectory(Paths.get(x))).flatMap { x =>
@@ -55,10 +38,6 @@ object ReExportAliases {
     infos
   })
   private val pinnedCache = new ConcurrentHashMap[List[String], Set[String]]()
-  /** Keys of the values some project val has the singleton type of (`val X: a.B.type`), except the value halves of alias
-    * pairs this rule rewrites (their target owner differs from their own). Such a value must stay a val: the backend crashes
-    * on a singleton type of an export forwarder ("Error while emitting"). */
-  /** With `known` (the value halves a previous pass really rewrote), only those are exempt from pinning. */
   def pinned(roots: List[String], scope: List[String], packageExports: Boolean, known: Option[Set[String]], companionExports: Boolean = false): Set[String] = pinnedCache.computeIfAbsent(roots ++ ("|" :: packageExports.toString :: companionExports.toString :: known.fold("-")(_.size.toString) :: scope), _ => {
     val r = roots
     val idx = index(r)
@@ -72,7 +51,6 @@ object ReExportAliases {
         val owner = Symbol(i.symbol).owner.value
         val inScope = scope.exists(p => Option(uris.get(i.symbol)).exists(_.startsWith(p)))
         val isPair = inScope && i.symbol.endsWith(".") && idx.containsKey(i.symbol.stripSuffix(".") + "#")
-        // exempt only a pair this run rewrites: not a self-alias, not a cross-module package export
         val caseCompanion = Option(idx.get(owner.stripSuffix(".") + "#")).exists(c => c.kind == s.SymbolInformation.Kind.CLASS || c.kind == s.SymbolInformation.Kind.TRAIT)
         val rewritten = isPair && (companionExports || !caseCompanion) && key(Symbol(target).owner.value) != key(owner) && finalObjectIn(idx, i.symbol).exists { obj =>
           !(packageLevel(obj) && !(packageExports && Option(uris.get(obj)).exists(u => Option(uris.get(i.symbol)).exists(v => u.startsWith(moduleOf(v))))))
@@ -95,9 +73,7 @@ object ReExportAliases {
       }
       case None => None
     }
-  /** A top-level definition: owned by a package, or by a file's `<File>$package` object. */
   def packageLevel(sym: String): Boolean = { val o = Symbol(sym).owner.value; o.endsWith("/") || o.endsWith("$package.") }
-  /** `modules/<m>/` or `modules/plugins/<m>/` of a source path. */
   def moduleOf(path: String): String = "^(modules/(?:plugins/|plugin-fixtures/)?[^/]+/)".r.findFirstIn(path).getOrElse(path)
   def key(sym: String): String = sym.replaceAll("\\(\\+?\\d*\\)\\.$", ".").replaceAll("[^/.#]+\\$package\\.", "").stripSuffix("#").stripSuffix(".")
 }
@@ -116,7 +92,6 @@ class ReExportAliases(config: ReExportAliases.Config, excluded: Set[String]) ext
     }
   private val lock = new Object
 
-  /** A matched pair: the owner path (without `_root_.`), the exported name, the alias name. */
   final case class Pair(t: Defn.Type, v: Defn.Val, owner: String, exported: String, alias: String)
 
   override def fix(implicit doc: SemanticDocument): Patch = {
@@ -185,7 +160,6 @@ class ReExportAliases(config: ReExportAliases.Config, excluded: Set[String]) ext
           case Some(obj) => pathOf(obj).filterNot(o => ownOwnerSym(t, Symbol(obj).owner.value)).map(o => Pair(t, v, o, Symbol(obj).displayName, t.name.value))
           case None => None
         }
-      // a name in scope by an import or an enclosing object: exported from the path of its owner
       case (tb: Type.Name, vr: Term.Name, Some(Type.Singleton(ref: Term.Name)), List(Pat.Var(n)))
           if config.scopeNames && t.mods.isEmpty && v.mods.isEmpty && t.tparamClause.values.isEmpty && n.value == t.name.value &&
             tb.value == vr.value && ref.value == vr.value && tb.symbol.value.nonEmpty && key(tb.symbol.value) == key(vr.symbol.value) &&
@@ -198,7 +172,6 @@ class ReExportAliases(config: ReExportAliases.Config, excluded: Set[String]) ext
         }
       case _ => None
     }
-    /** Why a pair of the inventory's shape stays: pairOf's conditions in its order. */
     def keptBecause(t: Defn.Type, v: Defn.Val, pinnedVal: Boolean): String = (t.body, v.rhs, v.decltpe) match {
       case (tb @ Type.Select(tq, tn), vr @ Term.Select(_, vn), Some(Type.Singleton(ref))) =>
         if (t.mods.nonEmpty || v.mods.nonEmpty) "a modifier on the alias (an export carries none)"
@@ -244,9 +217,7 @@ class ReExportAliases(config: ReExportAliases.Config, excluded: Set[String]) ext
       config.companionExports)
     val rows = List.newBuilder[(Int, Int, String, String)]
     val patches = statLists.flatMap { stats =>
-      // consecutive pairs, grouped while the owner stays the same and only blank space separates them
       val pairs = stats.zip(stats.drop(1)).flatMap {
-        // the inventory's shape (GuidelineInventory G46): `type X = …` followed by `val X: ….type = …`
         case (t: Defn.Type, v: Defn.Val) if v.pats.size == 1 && (v.pats.head match { case Pat.Var(n) => n.value == t.name.value; case _ => false }) &&
             v.decltpe.exists(_.is[Type.Singleton]) =>
           val pin = pinnedHere(key(v.pats.collectFirst { case Pat.Var(n) => n.symbol.value }.getOrElse("")))

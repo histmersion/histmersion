@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Lists the generated newtypes of the given modules with where each is used; rules decide what they can."""
 import csv, json, re, subprocess, sys, collections
 csv.field_size_limit(10**8)
 R = 'refactor-audit/models/reviews/type-positions-after-native-scalars-2'
@@ -39,7 +38,6 @@ for n in nt:
     sameFile = [s for s in sigs.get(name, []) if s[0] == n['path']][:3]
     rows.append(dict(fqn=lex, owner=owner, name=name, base=base(n['base']), pure=pure, generated=generated, field=field, kinds=kinds,
                      path=n['path'], module=n['module'], sites=[s[2][:170] for s in sameFile]))
-# concepts that may be targets: every type on a model field or not generated, per module
 concepts = collections.defaultdict(list)
 for r in rows:
     if r['field'] or not r['generated']:

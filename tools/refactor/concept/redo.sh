@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Rebuilds the pilot's modules from the commit before the first apply: table, mechanical repairs, values fixes.
 set -e
 git restore --source=4326e88bd --staged --worktree -- modules
 python3 -I tools/refactor/concept/apply.py --write | cut -c1-240
