@@ -20,8 +20,7 @@ object NeighborTarget:
 
   given WireEnumValues[NeighborTarget]:
     def all: Array[NeighborTarget] = values
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def wire(e: NeighborTarget): WireEnumValues.Wire = WireEnumValues.Wire((Wire(e.toString.toLowerCase)).value)
+    def wire(e: NeighborTarget): WireEnumValues.Wire = WireEnumValues.Wire.ofName(e)
     def fromWire(s: WireEnumValues.Wire): Option[NeighborTarget] =
       values.find(s.spells(_))
 
