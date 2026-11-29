@@ -25,21 +25,20 @@ import com.histmersion.lint.{tolerated, LintRule}
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class PluginGazetteersSuite extends munit.FunSuite:
 
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  private def period(a: Int, b: Int): Period = Period.from(Year(a), Year(b)).toOption.get
+  private def period(a: Year, b: Year): Period = Period.from(a, b).toOption.get
 
   private val slice = GazetteerPlace(
     id = GazetteerPlace.Id("zz_slice_-1650_-1401"),
     label = GazetteerPlace.Label(" Hittite Empire "),
     kind = GazetteerPlace.Kind("polity"),
     geometry = Some(GazetteerPlace.Geometry("""{"type":"Point","coordinates":[33.0,40.0]}""")),
-    period = Some(period(-1650, -1401)),
+    period = Some(period(Year(-1650), Year(-1401))),
     properties = Some(GazetteerPlace.Properties("""{"wikidata":"Q170494"}""")),
     names = List(
       GazetteerName(
         GazetteerName.Name("Hatti"),
         GazetteerName.Lang("hit"),
-        Some(period(-1650, -1200)),
+        Some(period(Year(-1650), Year(-1200))),
         Some(GazetteerOpenSide.End)
       )
     ),
@@ -47,7 +46,7 @@ class PluginGazetteersSuite extends munit.FunSuite:
       GazetteerRelation(
         GazetteerRelation.ChildId("zz_slice_-1650_-1401"),
         GazetteerRelation.ParentId("zz_hittites"),
-        period = Some(period(-1650, -1401))
+        period = Some(period(Year(-1650), Year(-1401)))
       )
     )
   )
