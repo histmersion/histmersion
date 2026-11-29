@@ -15,7 +15,7 @@ final case class WorkRef(
     arxivId: Option[WorkRef.ArxivId] = None,
     title: Option[Title] = None,
     year: Option[Year] = None,
-    authors: List[AuthorName] = (Nil).map(AuthorName.apply),
+    authors: List[AuthorName] = Nil,
     venue: Option[Source.Venue] = None,
     citedByCount: Option[WorkRef.CitedByCount] = None,
     isOa: WorkRef.IsOa = Source.Candidate.IsOa.Closed,

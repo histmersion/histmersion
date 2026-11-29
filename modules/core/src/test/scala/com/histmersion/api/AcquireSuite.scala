@@ -315,9 +315,9 @@ class AcquireSuite extends munit.FunSuite:
 
   test("browserDownloadText: an open-access work no script may fetch, as a download in the browser (#1581)"):
     val w = WorkRef(
-      title = (Some("Archaeology and Religion in Late Bronze Age Canaan")).map(Title.apply),
-      year = (Some(2019)).map(Year.apply),
-      authors = (List("Aaron Greener")).map(AuthorName.apply),
+      title = Some(Title("Archaeology and Religion in Late Bronze Age Canaan")),
+      year = Some(Year(2019)),
+      authors = List(AuthorName("Aaron Greener")),
       isOa = WorkRef.IsOa.OpenAccess,
       oaStatus = Some(WorkRef.OaStatus("gold")),
       oaUrl = Some(WorkRef.OaUrl("https://www.mdpi.com/2077-1444/10/4/258/pdf"))
@@ -341,7 +341,7 @@ class AcquireSuite extends munit.FunSuite:
       .modify(_.oaUrl)
       .setTo(Some(WorkRef.OaUrl("https://doi.org/10.3390/rel10040258")))
       .modify(_.authors)
-      .setTo(List("A", "B").map(AuthorName.apply))
+      .setTo(List(AuthorName("A"), AuthorName("B")))
     assert(
       Acquire
         .browserDownloadText(doiOnly, library.Doi("10.3390/REL10040258"), Citekey("k"))
@@ -361,9 +361,9 @@ class AcquireSuite extends munit.FunSuite:
 
   test("browserDownloadText: a fetcher's refusal says where to download it and under which licence"):
     val w = WorkRef(
-      title = (Some("Gods of the Bronze Age")).map(Title.apply),
-      year = (Some(2020)).map(Year.apply),
-      authors = (List("A")).map(AuthorName.apply),
+      title = Some(Title("Gods of the Bronze Age")),
+      year = Some(Year(2020)),
+      authors = List(AuthorName("A")),
       isOa = WorkRef.IsOa.OpenAccess,
       oaStatus = Some(WorkRef.OaStatus("gold"))
     )

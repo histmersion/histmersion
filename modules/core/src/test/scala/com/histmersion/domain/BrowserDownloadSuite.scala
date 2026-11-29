@@ -37,10 +37,10 @@ class BrowserDownloadSuite extends munit.FunSuite:
   private val Refusing: BrowserDownload.Location => Option[BrowserDownload.Host] = refusing(RefusingHosts)
   private val ck = Citekey.parse("greener2019_archaeology").toOption.get
   private val mdpi = WorkRef(
-    doi = (Some("10.3390/REL10040258")).map(Doi.apply),
-    title = (Some("Archaeology and the Bible")).map(api.library.Title.apply),
-    year = (Some(2019)).map(Year.apply),
-    authors = (List("Greener", "Smith")).map(api.library.AuthorName.apply),
+    doi = Some(Doi("10.3390/REL10040258")),
+    title = Some(api.library.Title("Archaeology and the Bible")),
+    year = Some(Year(2019)),
+    authors = List(api.library.AuthorName("Greener"), api.library.AuthorName("Smith")),
     isOa = WorkRef.IsOa.OpenAccess,
     oaStatus = Some(WorkRef.OaStatus("gold")),
     oaUrl = Some(WorkRef.OaUrl("https://www.mdpi.com/2077-1444/10/4/258/pdf")),
@@ -118,8 +118,8 @@ class BrowserDownloadSuite extends munit.FunSuite:
 
   test("a refusing host found among later locations; the index's oa_url alone is enough"):
     val sup = WorkRef(
-      doi = (Some("10.16993/bbk")).map(Doi.apply),
-      title = (Some("Book")).map(api.library.Title.apply),
+      doi = Some(Doi("10.16993/bbk")),
+      title = Some(api.library.Title("Book")),
       oaStatus = Some(WorkRef.OaStatus("gold")),
       oaLocations = List(
         WorkRef.OaLocations("https://doi.org/10.16993/bbk"),
@@ -131,8 +131,8 @@ class BrowserDownloadSuite extends munit.FunSuite:
       Some("https://www.stockholmuniversitypress.se/site/books/m/10.16993/bbk/")
     )
     val dg = WorkRef(
-      doi = (Some("10.1515/zzz-2020-0001")).map(Doi.apply),
-      title = (Some("Article")).map(api.library.Title.apply),
+      doi = Some(Doi("10.1515/zzz-2020-0001")),
+      title = Some(api.library.Title("Article")),
       oaStatus = Some(WorkRef.OaStatus("gold")),
       oaUrl = Some(WorkRef.OaUrl("https://www.degruyter.com/document/doi/10.1515/zzz-2020-0001/pdf"))
     )

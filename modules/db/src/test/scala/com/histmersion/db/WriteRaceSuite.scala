@@ -62,7 +62,7 @@ class WriteRaceSuite extends DbSuite:
       Source(
         citekey = api.library.Citekey("zzrace_src"),
         title = api.library.Title("Race"),
-        authors = (Nil).map(api.library.AuthorName.apply),
+        authors = Nil,
         doi = None,
         year = None,
         venue = None,

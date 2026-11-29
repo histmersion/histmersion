@@ -123,9 +123,9 @@ class PlaceRepoSuite extends DbSuite:
   private val src = Source(
     citekey = Citekey("zzp_src"),
     title = api.library.Title("Gazetteer fixture"),
-    authors = (List("T")).map(api.library.AuthorName.apply),
+    authors = List(api.library.AuthorName("T")),
     doi = None,
-    year = (Some(2020)).map(Year.apply),
+    year = Some(Year(2020)),
     venue = None,
     status = Source.Status.Current,
     topics = Nil,

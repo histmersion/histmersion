@@ -44,9 +44,9 @@ class EdgeRepoSuite extends DbSuite:
   private def source(ck: String, edges: List[Edge] = Nil, topics: List[Source.Topics] = Nil) = Source(
     citekey = Citekey(ck),
     title = api.library.Title(s"Title $ck"),
-    authors = (List("A")).map(api.library.AuthorName.apply),
+    authors = List(api.library.AuthorName("A")),
     doi = (Some(s"10.1/$ck")).map(Doi.apply),
-    year = (Some(2020)).map(Year.apply),
+    year = Some(Year(2020)),
     venue = None,
     status = Source.Status.Current,
     topics = topics,

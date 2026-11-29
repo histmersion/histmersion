@@ -9,7 +9,7 @@ import com.histmersion.api.catalogue.Year
 
 final case class RefRow(
     title: Option[Title] = None,
-    authors: List[AuthorName] = (Nil).map(AuthorName.apply),
+    authors: List[AuthorName] = Nil,
     year: Option[Year] = None,
     doi: Option[Doi] = None,
     raw: Option[RefRow.Raw] = None,

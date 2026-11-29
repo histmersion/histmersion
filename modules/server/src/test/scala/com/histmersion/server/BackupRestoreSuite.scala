@@ -165,8 +165,8 @@ class BackupRestoreSuite extends DbSuite:
   private def fixture(ck: Citekey, title: Title) =
     Source.Put(
       title = title,
-      authors = (List("Tester")).map(api.library.AuthorName.apply),
-      year = (Some(2026)).map(Year.apply),
+      authors = List(api.library.AuthorName("Tester")),
+      year = Some(Year(2026)),
       status = Some(Source.Status.Current),
       topics = List(Source.Topics("backup")),
       regions = List(Source.Regions("Anatolia")),

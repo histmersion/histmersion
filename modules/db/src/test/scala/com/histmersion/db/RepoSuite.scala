@@ -37,9 +37,9 @@ class RepoSuite extends DbSuite:
   private val src = Source(
     citekey = Citekey("zz_test_source"),
     title = api.library.Title("Test"),
-    authors = (List("A", "B")).map(api.library.AuthorName.apply),
+    authors = List(api.library.AuthorName("A"), api.library.AuthorName("B")),
     doi = None,
-    year = (Some(2020)).map(Year.apply),
+    year = Some(Year(2020)),
     venue = None,
     status = Source.Status.Current,
     topics = List(Source.Topics("t")),

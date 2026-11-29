@@ -36,9 +36,9 @@ class AggregateRepoSuite extends DbSuite:
   private val dated = Source(
     citekey = Citekey("zz_agg_dated"),
     title = api.library.Title("Dated"),
-    authors = (List("A")).map(api.library.AuthorName.apply),
+    authors = List(api.library.AuthorName("A")),
     doi = None,
-    year = (Some(2020)).map(Year.apply),
+    year = Some(Year(2020)),
     venue = None,
     status = Source.Status.Current,
     topics = Nil,
@@ -69,7 +69,7 @@ class AggregateRepoSuite extends DbSuite:
   private val undatedSourceDatedFinding = Source(
     citekey = Citekey("zz_agg_findingonly"),
     title = api.library.Title("Finding only"),
-    authors = (Nil).map(api.library.AuthorName.apply),
+    authors = Nil,
     doi = None,
     year = None,
     venue = None,
@@ -102,7 +102,7 @@ class AggregateRepoSuite extends DbSuite:
   private val undated = Source(
     citekey = Citekey("zz_agg_undated"),
     title = api.library.Title("Undated"),
-    authors = (Nil).map(api.library.AuthorName.apply),
+    authors = Nil,
     doi = None,
     year = None,
     venue = None,
@@ -123,7 +123,7 @@ class AggregateRepoSuite extends DbSuite:
   private val tagged = Source(
     citekey = Citekey("zz_agg_tagged"),
     title = api.library.Title("Tagged"),
-    authors = (Nil).map(api.library.AuthorName.apply),
+    authors = Nil,
     doi = None,
     year = None,
     venue = None,

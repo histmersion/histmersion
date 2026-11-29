@@ -93,8 +93,8 @@ class AgentToolCapSuite extends DbSuite:
     clean()
     val put = Source.Put(
       api.library.Title("How to Kill a Dragon"),
-      authors = (List("Calvert Watkins")).map(api.library.AuthorName.apply),
-      year = (Some(1995)).map(Year.apply),
+      authors = List(api.library.AuthorName("Calvert Watkins")),
+      year = Some(Year(1995)),
       status = Some(Source.Status.Foundational),
       topics = List(Source.Topics("dragon_slaying_myth"), Source.Topics("pie_religion")),
       summary = Some(Source.Summary("The book reconstructs the dragon-slaying formula.")),

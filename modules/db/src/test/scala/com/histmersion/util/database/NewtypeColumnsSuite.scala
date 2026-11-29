@@ -39,7 +39,7 @@ class NewtypeColumnsSuite extends DbSuite:
 
     test("newtype arrays preserve order and duplicates and retain the base null and empty semantics"):
       import com.histmersion.api.library.AuthorName
-      val authors = List("Ann", "Bob", "Ann").map(AuthorName.apply)
+      val authors = List(AuthorName("Ann"), AuthorName("Bob"), AuthorName("Ann"))
       val empty = List.empty[AuthorName]
       val rows = connect(ds)(
         sql"SELECT $authors::text[], $empty::text[], NULL::text[]"

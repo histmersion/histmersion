@@ -157,9 +157,9 @@ class InteractiveQueriesSuite extends DbSuite with Bounded:
     Source(
       citekey = ck,
       title = api.library.Title(s"Zzi source $ck"),
-      authors = (List("Zzi")).map(api.library.AuthorName.apply),
+      authors = List(api.library.AuthorName("Zzi")),
       doi = None,
-      year = (Some(2011)).map(Year.apply),
+      year = Some(Year(2011)),
       venue = None,
       status = Source.Status.Current,
       topics = Nil,
@@ -487,7 +487,13 @@ class InteractiveQueriesSuite extends DbSuite with Bounded:
         Some(DeepTime.SignedYear(0L)),
         Some(DeepTime.SignedYear(1600L))
       )
-      limit <- List(1, 2, 3, 5, 20).map(PlaceFixtures.Limit.apply)
+      limit <- List(
+        PlaceFixtures.Limit(1),
+        PlaceFixtures.Limit(2),
+        PlaceFixtures.Limit(3),
+        PlaceFixtures.Limit(5),
+        PlaceFixtures.Limit(20)
+      )
     do
       assertEquals(
         PlaceFixtures.search(ds, Some(PlaceFixtures.SearchText(q)), asOf, limit),
@@ -711,7 +717,7 @@ class InteractiveQueriesSuite extends DbSuite with Bounded:
         Some(DeepTime.SignedYear(0L)),
         Some(DeepTime.SignedYear(1600L))
       )
-      limit <- List(3, 400).map(PlaceFixtures.Limit.apply)
+      limit <- List(PlaceFixtures.Limit(3), PlaceFixtures.Limit(400))
     do
       assertEquals(
         rows(PlaceFixtures.geoJsonQuery(kind, asOf, limit)),

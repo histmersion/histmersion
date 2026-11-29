@@ -32,7 +32,7 @@ class LocalStorageSuite extends munit.FunSuite:
           Storage.Entry.Label("backups"),
           Storage.Entry.Group("backups"),
           Some(Storage.Entry.Path("/srv/backups")),
-          (Some(10L)).map(ByteCount.apply)
+          Some(ByteCount(10L))
         )
       )
     )
@@ -108,7 +108,7 @@ class LocalStorageSuite extends munit.FunSuite:
                 Storage.Entry.Label("install"),
                 Storage.Entry.Group("install"),
                 Some(Storage.Entry.Path(d.resolve("install").toAbsolutePath.normalize.toString)),
-                (Some(100L)).map(ByteCount.apply)
+                Some(ByteCount(100L))
               )
           )
       )

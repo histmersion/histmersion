@@ -37,15 +37,15 @@ import com.histmersion.lint.{tolerated, LintRule}
 class AcquireMarkdownSuite extends munit.FunSuite:
 
   private val work = WorkRef(
-    doi = (Some("10.1038/nature14317")).map(Doi.apply),
-    title = (Some("Massive migration from the steppe")).map(Title.apply),
-    year = (Some(2015)).map(Year.apply),
-    authors = (List("Wolfgang Haak", "Iosif Lazaridis", "Nick Patterson")).map(AuthorName.apply),
-    venue = (Some("Nature")).map(Source.Venue.apply),
+    doi = Some(Doi("10.1038/nature14317")),
+    title = Some(Title("Massive migration from the steppe")),
+    year = Some(Year(2015)),
+    authors = List(AuthorName("Wolfgang Haak"), AuthorName("Iosif Lazaridis"), AuthorName("Nick Patterson")),
+    venue = Some(Source.Venue("Nature")),
     citedByCount = Some(Source.CitedByCount(2065)),
     isOa = WorkRef.IsOa.OpenAccess,
     oaStatus = Some(WorkRef.OaStatus("green")),
-    citekey = (Some("haak2015_massive")).map(Citekey.apply)
+    citekey = Some(Citekey("haak2015_massive"))
   )
 
   test("discover renders a table and flags what is already stored"):
@@ -156,8 +156,8 @@ class AcquireMarkdownSuite extends munit.FunSuite:
       RefsResult.Resolved(1),
       RefsResult.EdgesAdded(0),
       List(
-        RefRow(title = (Some("A")).map(Title.apply), citekey = (Some("drews1993_bronze")).map(Citekey.apply)),
-        RefRow(title = (Some("B")).map(Title.apply))
+        RefRow(title = Some(Title("A")), citekey = Some(Citekey("drews1993_bronze"))),
+        RefRow(title = Some(Title("B")))
       )
     )
     val md = AcquireMarkdown.refs(r)

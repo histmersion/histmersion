@@ -61,7 +61,7 @@ class RelatedListsRepoSuite extends DbSuite:
         title = api.library.Title(s"Source title $ck"),
         authors = (List(author)).map(api.library.AuthorName.apply),
         doi = None,
-        year = (Some(2010)).map(Year.apply),
+        year = Some(Year(2010)),
         venue = None,
         status = status,
         topics = Nil,

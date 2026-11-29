@@ -20,6 +20,11 @@ modules/core/src/main/scala/com/histmersion/domain/Branching.scala:8 G44
 modules/core/src/main/scala/com/histmersion/domain/Branching.scala:8 G5TextBranch
 modules/core/src/main/scala/com/histmersion/domain/Branching.scala:9 G44
 modules/core/src/main/scala/com/histmersion/domain/Branching.scala:9 G5TextBranch
+modules/core/src/main/scala/com/histmersion/domain/FunctionRefs.scala:10 G44
+modules/core/src/main/scala/com/histmersion/domain/FunctionRefs.scala:6 G44
+modules/core/src/main/scala/com/histmersion/domain/FunctionRefs.scala:7 G44
+modules/core/src/main/scala/com/histmersion/domain/FunctionRefs.scala:8 G44
+modules/core/src/main/scala/com/histmersion/domain/FunctionRefs.scala:9 G44
 modules/core/src/main/scala/com/histmersion/domain/Literals.scala:13 G44
 modules/core/src/main/scala/com/histmersion/domain/Literals.scala:14 G44
 modules/core/src/main/scala/com/histmersion/domain/Policy.scala:12 SilentPure

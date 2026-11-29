@@ -74,7 +74,8 @@ object Source:
   type Export = Export.T
   object Export extends Newtype[String, Pure]
   type Venue = Venue.T
-  object Venue extends Newtype[String, Pure]
+  object Venue extends Newtype[String, Pure]:
+    def fromIndex(text: String): Venue = Venue(text)
   type View = View.T
   object View extends Newtype[String, Pure]
   export CalibreGap.Topics
@@ -134,7 +135,7 @@ object Source:
       doi: Doi,
       title: Title,
       year: Option[Year] = None,
-      authors: List[AuthorName] = (Nil).map(AuthorName.apply),
+      authors: List[AuthorName] = Nil,
       venue: Option[Venue] = None,
       abstractText: Option[Candidate.AbstractText] = None,
       isOa: Candidate.IsOa = Candidate.IsOa.Closed,
@@ -152,13 +153,15 @@ object Source:
     object Id extends Newtype[Long, Pure]
     export api.research.ReviewGoal.Slug as Goal
     type AbstractText = AbstractText.T
-    object AbstractText extends Newtype[String, Pure]
+    object AbstractText extends Newtype[String, Pure]:
+      def fromIndex(text: String): AbstractText = AbstractText(text)
     enum IsOa derives CanEqual:
       case OpenAccess, Closed
     object IsOa extends TwoStates[IsOa]:
       extension (isOa: IsOa) def isOa: Boolean = isOa == OpenAccess
     type ArxivId = ArxivId.T
-    object ArxivId extends Newtype[String, Pure]
+    object ArxivId extends Newtype[String, Pure]:
+      def fromIndex(text: String): ArxivId = ArxivId(text)
     type FoundBy = FoundBy.T
     object FoundBy extends Newtype[String, Pure]
     export Candidates.State.Wire as State
@@ -587,7 +590,7 @@ object Source:
 
   final case class Put(
       title: Title,
-      authors: List[AuthorName] = (Nil).map(AuthorName.apply),
+      authors: List[AuthorName] = Nil,
       doi: Option[Doi] = None,
       year: Option[Year] = None,
       venue: Option[Venue] = None,

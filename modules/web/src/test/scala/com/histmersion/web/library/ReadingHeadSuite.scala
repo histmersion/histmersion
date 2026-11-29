@@ -23,9 +23,9 @@ class ReadingHeadSuite extends munit.FunSuite:
   private val detail = Source.Detail(
     Citekey("cline2014_year"),
     Title("1177 B.C."),
-    (List("Eric H. Cline")).map(AuthorName.apply),
-    (Some(2014)).map(Year.apply),
-    (Some("Princeton University Press")).map(Source.Venue.apply),
+    List(AuthorName("Eric H. Cline")),
+    Some(Year(2014)),
+    Some(Source.Venue("Princeton University Press")),
     Source.Status.Current,
     Nil,
     List(Source.Regions("levant"), Source.Regions("anatolia")),
@@ -43,14 +43,14 @@ class ReadingHeadSuite extends munit.FunSuite:
       SearchHit(
         Citekey("cline2014_year"),
         Title("1177 B.C."),
-        (Some(2014)).map(Year.apply),
+        Some(Year(2014)),
         Source.Status.Current,
         Nil,
         List(Source.Regions("levant")),
         Some(Year(-1250)),
         Some(Year(-1100)),
         Some(Source.Summary("Sum.")),
-        authors = (List("Eric H. Cline")).map(AuthorName.apply)
+        authors = List(AuthorName("Eric H. Cline"))
       )
     )
     assertEquals(
