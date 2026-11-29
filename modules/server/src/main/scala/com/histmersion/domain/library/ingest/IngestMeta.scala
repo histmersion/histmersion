@@ -7,7 +7,6 @@ import com.histmersion.domain.library.Doi
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The metadata an ingest carries, whatever the acquisition channel was. */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 final case class IngestMeta(
     title: IngestMeta.Title,
@@ -17,7 +16,6 @@ final case class IngestMeta(
     venue: Option[IngestMeta.Venue] = None,
     summary: Option[IngestMeta.Summary] = None,
     provenance: IngestMeta.Provenance = IngestMeta.Provenance("oa"),
-    /** `references` (and other typed) edges discovered while acquiring. */
     edges: List[Edge] = Nil,
     citedByCount: Option[IngestMeta.CitedByCount] = None,
     influentialCitations: Option[IngestMeta.InfluentialCitations] = None

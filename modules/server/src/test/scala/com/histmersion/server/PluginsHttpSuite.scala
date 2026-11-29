@@ -23,9 +23,6 @@ import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** `/api/about` and `/api/config` report the plugins the server started with — their state and their settings, a secret
-  * as its REFERENCE and never its value. Skipped without HISTMERSION_TEST_DB_URL.
-  */
 class PluginsHttpSuite extends munit.FunSuite:
   private val testDb = TestDb.url
   override def munitIgnore: Boolean = testDb.isEmpty

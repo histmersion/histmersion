@@ -27,14 +27,6 @@ import com.histmersion.api.catalogue.Event
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The recorded traffic of the media imports: every request each of the ten first-party collections sends through
-  * `media import` (dry runs over every place and event the map holds, single-target imports, a refresh, a job), on the
-  * wire below the polite client — URL and every header, in order — with each report and, at the end, every stored
-  * picture, link, check and Commons category. The answers are the fixtures the media suites use; nothing reaches the
-  * network. The database is a scratch copy of its own. The transcript is `traffic/media.txt`, compared byte for byte
-  * (`HISTMERSION_UPDATE_TRAFFIC=1` rewrites it): moving the collections into plugins changes no request, and stores and
-  * refuses the same records with the same reasons and roles.
-  */
 class MediaTrafficSuite extends DbSuite:
   private val testDb = TestDb.url
   override def munitIgnore: Boolean = testDb.isEmpty
@@ -217,7 +209,6 @@ class MediaTrafficSuite extends DbSuite:
 
     all.foreach(p => job(p, MediaImportRequest(p, dryRun = MediaImportRequest.DryRun.Apply)))
 
-    // the names an import is refused under
     run("an unknown provider", MediaImportRequest(MediaItem.Provider("rijks")))
     run(
       "an alias",

@@ -12,15 +12,6 @@ import com.histmersion.api.Api
 import com.histmersion.api.backup.Backup
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Backups run as a JOB, not inside the HTTP request. A dump of the corpus takes minutes, and the request that started
-  * it used to be cut at 60 s (by the server and by any proxy in between): the handler thread was interrupted and the
-  * dump was lost a few KB before its end, every time. Now the dump runs on its own daemon thread; the request waits up
-  * to `waitSeconds` and otherwise answers `running`, and `GET /api/backup/status` reports the job until it is done or
-  * failed.
-  *
-  * One job at a time: a second `start` while one runs joins it rather than dumping twice. The dump runs through the
-  * server's [[Workers]] (a restore refuses to start while one runs).
-  */
 final class BackupJobs(
     service: BackupService,
     waitSeconds: => Int,
@@ -37,7 +28,6 @@ final class BackupJobs(
 
   def running: Boolean = current.get().exists(!_.result.isDone)
 
-  /** Start a dump (or join the running one) and wait up to `waitSeconds` for it. */
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
   def start(now: Instant): Either[Api.Error, Backup.Status] =
     val job = current.get() match
@@ -47,7 +37,6 @@ final class BackupJobs(
           val f = CompletableFuture[Either[Api.Error, Backup.Result]]()
           val j = Job(p.file, System.nanoTime(), f)
           current.set(Some(j))
-          // the dump runs on the generation (database) the request was pinned to
           val work = pins.carryWork { () =>
             val _ = f.complete(
               scala.util
@@ -67,7 +56,6 @@ final class BackupJobs(
       statusOf(j)
     }
 
-  /** The running job, or the last one this server ran (`None` before the first). */
   def status: Option[Backup.Status] = current.get().map(statusOf)
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")

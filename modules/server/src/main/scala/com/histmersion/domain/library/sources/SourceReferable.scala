@@ -6,7 +6,6 @@ import com.histmersion.util.database.Transactor
 import com.histmersion.util.identity.{AliasColumns, RecordTable, TableReferable}
 import com.augustnagro.magnum.sql
 
-/** Sources as others point at them: by citekey (and the citekeys a rename left), a uid that survives renames. */
 final class SourceReferable(db: Transactor) extends TableReferable(db, List(SourceReferable.Table))
 
 object SourceReferable:

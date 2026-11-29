@@ -13,28 +13,8 @@ import dotty.tools.dotc.quoted.QuotesCache
 import dotty.tools.dotc.reporting.{Diagnostic, Reporter}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** What the compiled code of the main modules says about the HTTP routes: every route a tapir endpoint is given its
-  * logic in (`<endpoint>.serverLogic…(f)`), its method, and every write its logic can reach — read from the TASTy
-  * trees, so a name is the symbol the compiler resolved, never a word in the text.
-  *
-  * The call graph: a method (or a function-valued val, whose use is a call of its closure) calls every term its body
-  * names, nested closures and local definitions included; a constructor runs its class's body; an abstract or
-  * overridable method calls every member that overrides it (class-hierarchy analysis). Reading a val, lazy ones
-  * included, runs nothing: a lazy val of the wiring (`ServerWiring.instance`) is built once, by whoever asks first, and
-  * building it is the wiring's work, not a request's. A route's logic reaches what that graph reaches from the terms
-  * the logic names. A write is a call of one of [[Sinks]]: a database statement that changes rows (magnum's `update`
-  * and `batchUpdate`, JDBC's `execute…`), a file system change (`java.nio.file.Files`' writers, `java.io.File`'s and
-  * the output streams'), or a started process. A read-only transaction (`Transactor.readOnlyRollback`: PostgreSQL
-  * refuses every write in it) is not followed into.
-  *
-  * What it cannot see, and so does not claim: a function value kept in a field or passed as a parameter and called from
-  * elsewhere (the closure's body counts for the method that wrote it, not for its caller); a library's own internals
-  * (its writes count only where the code calls one of the sinks); routes not given their logic by `serverLogic…` (the
-  * static files' and MCP's endpoints).
-  */
 object RouteWrites:
 
-  /** What a write changes. */
   enum Kind derives CanEqual:
     case Database, File, Process
 
@@ -48,21 +28,14 @@ object RouteWrites:
     val unused = idle.filterNot(writing).sorted
     (unused, found.writes.filter(_.route.tolerated == Tolerated.Not))
 
-  /** A route: its endpoint (the val that defines it, or the expression), its method (`GET`, …, `ANY` when it sets
-    * none), and the file its logic is given in.
-    */
   final case class Route(endpoint: String, method: String, site: String, tolerated: Tolerated) derives CanEqual:
     def reads: Boolean = method == "GET" || method == "HEAD" || method == "ANY"
 
-  /** A write `route`'s logic reaches: the sink called, and one shortest chain of calls from the logic to it. */
   final case class Write(route: Route, kind: Kind, sink: String, via: List[String]):
-    /** The row of the known-violations list: route, sink, never the chain (it moves with every refactor). */
     def row: String = s"${route.endpoint}\t${route.method}\t${route.site}\t${kind.productPrefix}\t$sink"
 
-  /** A route whose method could not be read from its endpoint: the check cannot vouch for it. */
   final case class Unresolved(site: String, endpoint: String)
 
-  /** What a scan found, and how much it read: `trees` the units read, `unread` those it could not. */
   final case class Found(
       routes: List[Route],
       writes: List[Write],
@@ -71,7 +44,6 @@ object RouteWrites:
       trees: Int
   )
 
-  /** The sinks: (owner, member) — the owner's full name, its `$` marks left out — and what a call of it changes. */
   val Sinks: Map[(String, String), Kind] =
     val db = for
       (owner, names) <- List(
@@ -112,17 +84,12 @@ object RouteWrites:
     val processes = List(("java.lang.ProcessBuilder", "start"), ("java.lang.Runtime", "exec")).map(_ -> Kind.Process)
     (db ++ files ++ processes).toMap
 
-  /** Not followed into: a transaction PostgreSQL holds read-only, or one rolled back at its end (`snapshot`: nothing it
-    * does is kept; the bundle export's and the merge plan's `REPEATABLE READ, READ ONLY` snapshots, Magnum's `transact`
-    * before X4, which the scan did not follow either).
-    */
   val Barriers: Set[(String, String)] = Set(
     ("com.histmersion.util.database.Transactor", "readOnlyRollback"),
     ("com.histmersion.util.database.Transactor", "snapshot"),
     ("com.histmersion.util.database.Transactor.Session", "readOnlyRollback")
   )
 
-  /** The start of a statement that changes no row: a setting (`SET TRANSACTION … READ ONLY`) or a query. */
   private val ReadOnlyStatement = "(?s)^(SET|SELECT|SHOW)\\b.*".r
 
   private val MethodSetters: Map[String, String] = Map(
@@ -135,8 +102,6 @@ object RouteWrites:
     "options" -> "OPTIONS"
   )
 
-  /** Every route of the TASTy files and jars given, and what each one's logic writes. `classpath`: what they refer to.
-    */
   def scan(tastyFiles: List[String], jars: List[String], classpath: List[String]): Found =
     val scan = Scan()
     val args = List("-from-tasty", "-Yretain-trees", "-classpath", classpath.mkString(java.io.File.pathSeparator)) ++
@@ -144,11 +109,6 @@ object RouteWrites:
     val _ = Reads(Reader(Reading(scan))).process(args.toArray, Silent())
     scan.found
 
-  /** The compiler's own TASTy inspector, but for one thing: it stops before reading when the trees it re-reads fail a
-    * check of the compiler's own (a `derives` given of a private row type is reported as leaking it, which the real
-    * compile accepted). This one reads them all the same, and reports nothing; the suite checks what it found (the
-    * route count, the planted routes).
-    */
   final private class Reads(compiler: Compiler) extends Driver:
     override protected def newCompiler(using Context): Compiler = compiler
 
@@ -166,16 +126,13 @@ object RouteWrites:
     override def runOn(units: List[CompilationUnit])(using ctx: Context): List[CompilationUnit] =
       val quoting = QuotesCache.init(ctx.fresh)
       val q = QuotesImpl()(using quoting)
-      // a unit whose file is no class of the class path is read as nothing (EmptyTree): counted, never walked
       val (read, empty) = units.partition(!_.tpdTree.isEmpty)
       scan.unread = empty.map(u => s"${u.source.file.path}")
       scan.read(using q)(read.map(_.tpdTree.asInstanceOf[q.reflect.Tree]))
       units
     protected def run(using Context): Unit = ()
 
-  /** One pass over every tree builds the graph and finds the routes, then each route is walked. */
   final private class Scan:
-    // `var`s: the scan's result and the units it could not read, set once in its one run
     var found: Found = Found(Nil, Nil, Nil, Nil, 0)
     var unread: List[String] = Nil
 
@@ -199,7 +156,6 @@ object RouteWrites:
       def isFunctionValued(tpe: TypeRepr): Boolean =
         tpe.widen.dealias.baseClasses.exists(c => c.fullName.startsWith("scala.Function") && c.fullName.length <= 16)
 
-      /** The first string literal of a tree: the start of a `sql"…"` statement's text. */
       def firstText(tree: Tree): Option[String] =
         val acc = new TreeAccumulator[Option[String]]:
           def foldTree(x: Option[String], t: Tree)(owner: Symbol): Option[String] =
@@ -210,9 +166,6 @@ object RouteWrites:
                 case _                          => foldOverTree(x, t)(owner)
         acc.foldTree(None, tree)(Symbol.noSymbol)
 
-      /** A statement run through magnum's `update` that changes nothing: its text starts with `SET` (a transaction's
-        * isolation or `READ ONLY`, a session setting) or `SELECT`.
-        */
       def settingOnly(s: Select): Boolean =
         s.name == "update" && ownerName(s.symbol) == "com.augustnagro.magnum.Frag" &&
           firstText(s.qualifier).exists(t => ReadOnlyStatement.matches(t.trim.toUpperCase(java.util.Locale.ROOT)))
@@ -266,7 +219,6 @@ object RouteWrites:
 
       trees.foreach(t => walker.traverseTree(t)(Symbol.noSymbol))
 
-      /** The method an endpoint expression sets, and the term it starts from: the last setter applied wins. */
       def chain(t: Term): (Option[String], Option[Symbol]) = t match
         case Inlined(_, _, e) => chain(e)
         case Typed(e, _)      => chain(e)
@@ -312,9 +264,7 @@ object RouteWrites:
         methodOf(endpoint, 0) match
           case Some(m) => List((Route(name, m, where(pos), tolerated), logic))
           case None    =>
-            // no method set anywhere along the definition: tapir matches every method, GET included
             val (_, root) = chain(endpoint)
-            // tapir's own empty endpoint (`endpoint`, `infallibleEndpoint`) sets none either
             val tapirs = root.exists(s => ownerName(s).startsWith("sttp.tapir") && s.name.endsWith("ndpoint"))
             if root.exists(definitions.contains) || tapirs then List((Route(name, "ANY", where(pos), tolerated), logic))
             else

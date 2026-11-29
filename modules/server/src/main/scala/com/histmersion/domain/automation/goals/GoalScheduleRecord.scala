@@ -7,7 +7,6 @@ import java.time.Instant
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.TwoCases
 
-/** A goal schedule not moved into its watcher yet, as [[GoalService.InMemory]] holds it. */
 final case class GoalScheduleRecord(
     goal: GoalScheduleRecord.Goal,
     kind: ScheduleKind,

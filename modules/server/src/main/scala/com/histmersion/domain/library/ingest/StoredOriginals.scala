@@ -6,20 +6,9 @@ import com.histmersion.util.storage.Store
 import com.histmersion.domain.library.Citekey
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The files the server keeps of a source's original (#969), which a delete removes after its commit:
-  *
-  *   - the originals' `<sha256>.<ext>` (`converter.spool-dir`) — content-addressed, so it stays when another source
-  *     still holds the same digest;
-  *   - the acquisition spool's `<key>/paper.<ext>` (`acquire.spool-dir`), for the citekey and each old citekey of the
-  *     source (a fetched file is kept under the key it arrived under).
-  *
-  * Calibre's copy is never among them: Calibre is the user's library, and `histmersion calibre` the only thing that
-  * writes it.
-  */
 @tolerated(LintRule.G9Prefix, "pending G9 (namespaces, not prefixes)")
 final class StoredOriginals(originals: () => Store, spool: () => Store) extends SourceOriginals:
 
-  /** The files that exist now, each named where it is. A key that is not a valid citekey names nothing. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G44PlainDef, "pending G1 (the parameter takes the newtype, not its raw value)")
   def find(plan: SourceDeletePlan): List[SourceOriginals.FoundFile] =
@@ -45,9 +34,6 @@ final class StoredOriginals(originals: () => Store, spool: () => Store) extends 
     }
     (stored ++ acquired).distinct
 
-  /** Remove `files` (files first, then the directories they were in, when empty). Best effort: every failure is logged
-    * and returned as `path: reason`, and never undoes the delete it follows.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def remove(files: List[SourceOriginals.RemoveFiles]): List[SourceOriginals.RemovedFile] =
     val o = originals()
@@ -56,7 +42,6 @@ final class StoredOriginals(originals: () => Store, spool: () => Store) extends 
     val (dirs, plain) = named.partition((_, at) => at.exists((st, k) => st.isDirectory(k)))
     (plain ++ dirs).flatMap { (f, at) =>
       at.flatMap { (st, k) =>
-        // a directory still holding a file stays, as the file system refuses to remove it
         val why =
           if st.isDirectory(k) then
             Option.when(st.names(k).nonEmpty || st.deleteTree(k).isEmpty)(SourceOriginals.RemovedFile(s"$f: $f"))
@@ -66,7 +51,6 @@ final class StoredOriginals(originals: () => Store, spool: () => Store) extends 
       }
     }
 
-  /** The key of `where` in `store`, when it is one of its files. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def keyIn(store: Store, where: String): Option[Store.Key] =
     val root = store.where(Store.Key.Root).value.stripSuffix("/") + "/"
@@ -75,9 +59,6 @@ final class StoredOriginals(originals: () => Store, spool: () => Store) extends 
       .flatMap(Store.Key.either(_).toOption)
       .filterNot(_.isRoot)
 
-  /** Every content hash the originals' store holds a file for (`<sha>.<ext>`, one listing) — what the Calibre gaps
-    * listing marks as downloadable. Empty when the store cannot be read.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def hashes: Set[Sha256] =
     originals()

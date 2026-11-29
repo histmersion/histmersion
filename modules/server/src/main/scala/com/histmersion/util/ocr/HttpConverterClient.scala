@@ -15,14 +15,10 @@ import com.histmersion.api.ocr.ConvertedDoc
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Multipart `POST /convert` against the sidecar. Stateless and thread-safe: one `HttpClient` is shared by the worker
-  * pool, and every request carries its own body.
-  */
 @tolerated(LintRule.Direction, "pending G12 (a domain names only lower places)")
 @tolerated(LintRule.G9PrefixRole, "pending G9 (namespaces, not prefixes)")
 @atBoundary(BoundaryKind.Http, "sends a PDF to the OCR converter and reads its answer")
-final class HttpConverterClient(cfg: => ConverterSettings, http: HttpClient)
-    extends ConverterClient: // by name: a reload may move it
+final class HttpConverterClient(cfg: => ConverterSettings, http: HttpClient) extends ConverterClient:
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   private def base = cfg.url.value.trim.stripSuffix("/")
 
@@ -36,9 +32,6 @@ final class HttpConverterClient(cfg: => ConverterSettings, http: HttpClient)
       timeoutHint = None
     ).map(_ => ConverterClient.HealthSummary("ok")).left.map((text => Problem.Unclassified(Legacy.Text(text))))
 
-  /** The document's page count from the sidecar's `/inspect` — cheap, no conversion. `None` when it cannot tell (an
-    * older sidecar, an unreadable file): the conversion then gets the plain timeout and reports the real error itself.
-    */
   def pages(file: Blob, filename: ConverterClient.Filename): Option[ConverterClient.PageCount] =
     val boundary = "histmersion-" + java.util.UUID.randomUUID().toString.replace("-", "")
     (for
@@ -120,9 +113,6 @@ final class HttpConverterClient(cfg: => ConverterSettings, http: HttpClient)
       ConverterClient.Thumb.Height(c.get[Int]("height").getOrElse(0))
     )).left.map((text => Problem.Unclassified(Legacy.Text(text))))
 
-  /** `timeoutHint` is what to do about a timeout. Only a CONVERSION timing out is about the per-page budget; the health
-    * probe timing out is not (#692), so it carries none.
-    */
   private def send(
       req: HttpRequest,
       timeoutHint: Option[String] = Some(ConversionTimeoutHint)
@@ -142,12 +132,6 @@ final class HttpConverterClient(cfg: => ConverterSettings, http: HttpClient)
         else Left(s"converter at $base answered ${r.statusCode()}: ${r.body().take(400)}")
       }
 
-  /** RFC 7578 body: the file part plus the scalar form fields the sidecar expects.
-    *
-    * STREAMED: the stored file goes from disk to socket between the prologue and the epilogue, with its length given
-    * (so the request is not chunked). Reading it whole first held a 250 MB scan in the heap twice to send it once (and
-    * the accepted upload limit is exactly 256 MB).
-    */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   private def multipart(
       boundary: String,

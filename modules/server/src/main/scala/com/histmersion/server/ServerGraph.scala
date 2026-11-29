@@ -29,25 +29,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{movesTo, FeaturePlace}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The server's hot components (docs/research-plugins.md §3.6) and the config reload over them (§3.5):
-  *
-  * {{{
-  * config ─► pool ─► instance-lock ─► migrations ─► query-pool
-  *                                              └─► leases (added by Main once the agents exist)
-  *        ─► plugins ─► acquisition (added by Main)
-  *        ─► watch (the config file watcher)
-  *        ─► security-headers (the browser's safety headers, from `ui.tiles`; added by Composition)
-  * }}}
-  *
-  * The instance lock (one server per database, [[InstanceLock]]) is taken on the database before it is migrated, and so
-  * before any job is reconciled or any worker starts: a second server on the database stops there, having changed
-  * nothing. A reload that moves to another database takes the lock there first, and gives the old one up with the
-  * generation it belonged to.
-  *
-  * `ds`/`queryDs` are the proxies every repo takes ([[HotDataSource]]), behind the maintenance gate (a restore lets no
-  * other thread have a connection); [[deps]] reads the config and the plugins from the graph at each call. Nothing here
-  * is static: a second server in the same JVM (a test) has its own graph, pools and all, closed with its Ox scope.
-  */
 @movesTo(FeaturePlace.Server)
 final class ServerGraph private (
     val graph: Hot.Graph[HotConfig],
@@ -63,7 +44,6 @@ final class ServerGraph private (
   val ds: DataSource = TracedDataSource(maintenance.permits.dataSource(Hot.DataSource(pool)(identity)))
   val queryDs: DataSource = maintenance.permits.dataSource(Hot.DataSource(queryPool)(_.ds))
 
-  /** The handlers' view: config, file and plugins from the graph at each call. */
   def deps(restart: Option[() => Unit], system: SystemContext): Deps =
     lazy val built: Deps = new Deps(
       () => graph.config.app,
@@ -85,17 +65,12 @@ final class ServerGraph private (
     )
     built
 
-  /** Throw away the pooled connections of the pools in use now (after a restore: see [[Db.evict]]). */
   def evict(): Unit =
     Db.evict(ds)
     Db.evict(queryDs)
 
   private val reloadLock = Object()
 
-  /** `histmersion config reload`: read the config file again; compare it with the running one; keep the restart-only
-    * settings at their running value; rebuild what the rest concerns (and everything that depends on it) beside the
-    * running components; switch when all of it built. Nothing is changed on any error.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
   def reload(): ReloadReport = reloadLock.synchronized {
@@ -106,7 +81,6 @@ final class ServerGraph private (
     source match
       case None                          => Deps.NoReload().modify(_.generation).setTo(generation)
       case Some(_) if maintenance.active =>
-        // a reload may swap the pools or the database a restore is replacing: it waits for the next one
         ReloadReport(
           published = ReloadReport.Published.Unpublished,
           generation,
@@ -178,10 +152,6 @@ final class ServerGraph private (
         report
   }
 
-  /** Watch the config file and reload `debounceMs` after its last change — a node of its own (`histmersion.config.*`),
-    * so turning `watch` on or off is itself a reload, and the watcher stops with its scope. Off without a file to
-    * watch.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private[server] def addWatch(): Either[Problem, Hot[Boolean]] =
     graph
@@ -209,7 +179,6 @@ final class ServerGraph private (
             case _ => Right(false)
       }
 
-  /** Close every component — the server's end. */
   def close(): Unit = graph.close()
 
 object ServerGraph:
@@ -224,12 +193,6 @@ object ServerGraph:
   val Watch = "watch"
   val Headers = "security-headers"
 
-  /** Build the graph's first generation: the pools, the instance lock, the migrations, the plugins. `plugins` is a
-    * generation built already (Main's, for `--self-check`; a test's), used as the first value. `Left` = the server
-    * cannot start (the database is unreachable, another server holds it — [[Problem.Conflict.ServerHeld]] —, a
-    * migration failed). `holds` are this server's instance locks; `maintenance` its gate, which the data sources are
-    * behind.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G44PlainDef, "pending G1 (the parameter takes the newtype, not its raw value)")
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
@@ -263,7 +226,6 @@ object ServerGraph:
                 )
             yield p
           }
-        // one server per database: before the database is migrated, a job reconciled or a worker started
         lock <- graph.node[InstanceLock.Hold](
           Hot.Graph.Def.Name(Lock),
           deps = List(pool),
@@ -280,7 +242,7 @@ object ServerGraph:
           val p = ctx(pool)
           try
             val v = Migrate.run(p)
-            Db.ensureDatabaseSettings(p) // survives a restore that dropped them (see Db.databaseSettings)
+            Db.ensureDatabaseSettings(p)
             Db.evict(p) // sessions opened before this miss database-level settings
             scribe.info(s"schema version $v (${redact(ctx.config.app.db.url.value)})")
             forkDiscard(analyze(p))
@@ -314,10 +276,6 @@ object ServerGraph:
     built.left.foreach(_ => graph.close())
     built
 
-  /** Look every `db.instance-lock-check-seconds` whether the session holding the instance lock is still there, and take
-    * the lock again when the database dropped it (a restarted database ends every session). Another server that took it
-    * meanwhile is logged as the error it is. Returns when interrupted (the lock node's scope closing).
-    */
   private def watchLock(holds: InstanceLock.Holds, db: DbConfig): Unit =
     try
       while true do
@@ -328,14 +286,6 @@ object ServerGraph:
           .foreach(p => scribe.error(s"one server per database: this server lost its instance lock: ${p.sentence}"))
     catch case _: InterruptedException => ()
 
-  /** The read-only role (migration V011) given its password and statement timeout from config here (a migration must
-    * not carry a secret; see `reference.conf`), and its own small pool.
-    *
-    * If the application role may not `ALTER ROLE`, or the role cannot log in, this falls back to the application pool
-    * and says so LOUDLY. That is a real reduction in safety — the statement check and the read-only transaction still
-    * hold, but a superuser-only function is no longer out of reach — so it is an error-level log, not a debug line.
-    * Failing to boot instead would take the whole server down over one optional endpoint.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def readOnly(cfg: AppConfig, app: DataSource)(using ox.OxUnsupervised): ReadOnlyPool =
     QueryAccess
@@ -355,7 +305,6 @@ object ServerGraph:
         )
         ReadOnlyPool(app, None)
 
-  /** ANALYZE the tables with no statistics, in the background (the migrations node's scope). */
   private def analyze(ds: DataSource): Unit =
     try
       val done = Db.analyzeStale(ds)
@@ -364,7 +313,6 @@ object ServerGraph:
       case _: InterruptedException => ()
       case NonFatal(e)             => scribe.warn(s"startup ANALYZE failed: ${e.getMessage}")
 
-  /** A JDBC URL for the log: no query string (where a password could be). */
   def redact(url: String): String = url.takeWhile(_ != '?')
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -382,9 +330,6 @@ object ServerGraph:
       scribe.info(s"config reload: only restart-only settings changed (${r.restartOnly.mkString(", ")}) — not applied")
     else scribe.info("config reload: nothing changed")
 
-  /** Watch `file`'s directory and call `changed` once the file has been quiet for `debounceMs` after a change. Returns
-    * when interrupted (the watch node's scope closing).
-    */
   private def watch(file: Path, debounceMs: Long, changed: () => Unit): Unit =
     val dir = Option(file.getParent).getOrElse(Path.of("."))
     val ws = FileSystems.getDefault.newWatchService()
@@ -409,8 +354,7 @@ object ServerGraph:
         hit
       while true do
         if ours(ws.take()) then
-          // the debounce: wait until no further event for the file arrives within the window
-          var quiet = false // the window's state; local to this loop
+          var quiet = false
           while !quiet do
             Option(ws.poll(debounceMs, java.util.concurrent.TimeUnit.MILLISECONDS)) match
               case Some(k) => val _ = ours(k)

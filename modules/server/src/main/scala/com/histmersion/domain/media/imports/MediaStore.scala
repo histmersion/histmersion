@@ -9,9 +9,6 @@ import com.histmersion.util.database.WritePermit
 import com.histmersion.domain.Creator
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Where an import writes and what it reads of the map: media's own services in the server ([[MediaStore.apply]]); a
-  * map in a test.
-  */
 trait MediaStore:
   def known(
       provider: ImportService.Provider,
@@ -42,7 +39,6 @@ trait MediaStore:
       qid: Option[Wikidata.Id]
   )(using WritePermit): Unit
 
-  /** A link with the reason a collection's record is tied to its target (V094). */
   def linkBasis(
       uid: AssetService.AssetUid,
       targetType: ImportService.TargetType,
@@ -55,27 +51,21 @@ trait MediaStore:
   )(using WritePermit): Boolean =
     link(uid, targetType, targetId, role, property, item, rank)
 
-  /** The places a collection import asks about, as a match sees them. */
   def placeFacts(ids: List[Place.Id]): Map[Place.Id, PlaceFacts] = Map.empty
 
-  /** The places on the map each name key names. */
   def mapPlacesNamed(keys: List[ImportService.PlaceKey]): Map[ImportService.PlaceKey, List[PlaceFacts]] = Map.empty
 
-  /** The gazetteer ids each place carries (`ExternalIds` pairs). */
   def placeExternalIds(ids: List[Place.Id]): Map[Place.Id, Set[(ExternalIds.Scheme, ExternalIds.ExternalId)]] =
     Map.empty
 
-  /** The Pleiades ids of places (those without one left out). */
   def pleiadesIds(ids: List[Place.Id]): Map[Place.Id, List[ExternalIds.ExternalId]] = Map.empty
 
-  /** The places on the map carrying each gazetteer id. */
   def mapPlacesWithIds(
       ids: List[(ExternalIds.Scheme, ExternalIds.ExternalId)]
   ): Map[(ExternalIds.Scheme, ExternalIds.ExternalId), List[PlaceFacts]] = Map.empty
 
 object MediaStore:
 
-  /** The import's store over media's services: its pictures and their links, its checks and the map's facts. */
   def apply(assets: AssetService, imports: ImportService): MediaStore = new MediaStore:
     def known(provider: ImportService.Provider, keys: List[AssetService.ProviderKey]) =
       assets.known(provider, keys)

@@ -13,10 +13,6 @@ import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** What the new-source search's store answers, the same on the database and in memory: a watch read keeps its watermark
-  * when a read failed, a candidate found again keeps its state and gathers every watch that found it, a page in id
-  * order, the counts in the states' order, a mark by id and by DOI.
-  */
 @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
 @tolerated(LintRule.G9Prefix, "pending G9 (namespaces, not prefixes)")
 abstract class CandidateServiceContract extends AcquisitionStoreSuite:

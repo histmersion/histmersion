@@ -3,9 +3,6 @@ package util.access
 
 import java.net.InetAddress
 
-/** CIDR text as the `auth.*-networks` settings give it: parsed, normalised, and holding the addresses it should. No
-  * network: every address is a literal.
-  */
 class CidrSuite extends munit.FunSuite:
 
   private def at(text: String): InetAddress = Cidr.literal(text).getOrElse(fail(s"no literal: $text"))

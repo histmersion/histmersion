@@ -39,13 +39,6 @@ import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The keyless portals (#1446) through the real server and database (HISTMERSION_TEST_DB_URL; skipped otherwise): the
-  * Pleiades ids and gazetteer ids places carry, the places on the map an id names, the Pleiades import's targets
-  * (places with a Pleiades id only), an Open Context dry run tied by a record's own Pleiades id, and both jobs storing
-  * a picture with its basis on the link. Open Context, Pleiades and Commons are one stand-in server on this machine
-  * (the config's URLs point at it) — no request leaves it. Fixtures: ids `zqmp_*` and `pleiades_9990000…`, names
-  * `Zqmp…`.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class MediaPortalsJobSuite extends DbSuite:
   private val testDb = TestDb.url
@@ -68,7 +61,6 @@ class MediaPortalsJobSuite extends DbSuite:
 
   private val Uuid = "0e000000-0000-4000-8000-000000000001"
 
-  // `var`: the paths the stand-in answered (its handler runs on its own thread)
   @volatile private var asked = List.empty[String]
 
   private def provider(): HttpServer =
@@ -167,7 +159,6 @@ class MediaPortalsJobSuite extends DbSuite:
           )
       )
 
-  /** The plugins, supplied the same media settings as [[cfg]]: the collections ask the stand-in, never a real API. */
   private lazy val plugins = ServerPlugins.offlineWith(
     Nil,
     org.ekrich.config.ConfigFactory.parseString(

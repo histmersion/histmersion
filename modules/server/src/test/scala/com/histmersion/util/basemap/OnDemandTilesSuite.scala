@@ -18,10 +18,6 @@ import java.util.concurrent.atomic.AtomicInteger
 import com.histmersion.api.basemap.Basemap
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The on-demand relief: the bounded tile cache (eviction by last use, kept across a restart) and the reads from a fake
-  * provider — once per tile, a missing tile remembered, nothing asked while offline, a replaced planet file read again,
-  * the request rate kept. No network, no database.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 @tolerated(LintRule.UnnamedBoolean, "pending ADR 0027 (a Boolean argument is passed by name)")
 class OnDemandTilesSuite extends munit.FunSuite:
@@ -49,7 +45,7 @@ class OnDemandTilesSuite extends munit.FunSuite:
     Thread.sleep(5)
     lru.put(DiskLru.Key("1/0/1"), Some(ByteSource.Content(Array.fill(10)(2))))
     Thread.sleep(5)
-    lru.put(DiskLru.Key("1/1/0"), None) // a missing tile: remembered, no bytes
+    lru.put(DiskLru.Key("1/1/0"), None)
     assertEquals((lru.entries, lru.bytes), (3L, 20L))
     Thread.sleep(5)
     assert(lru.get(DiskLru.Key("1/0/0")).exists(_.exists(_.value.head == 1)), "read: now the most recently used")
@@ -57,19 +53,17 @@ class OnDemandTilesSuite extends munit.FunSuite:
     lru.put(
       DiskLru.Key("1/1/1"),
       Some(ByteSource.Content(Array.fill(15)(3)))
-    ) // 35 > 30: the least recently used (1/0/1) goes
+    )
     assertEquals(lru.get(DiskLru.Key("1/0/1")), None)
     assert(!Files.exists(root.resolve("1/0/1.webp")))
     assertEquals(lru.get(DiskLru.Key("1/1/0")), Some(None))
     assertEquals(lru.bytes, 25L)
-    // a restart: the index is read from the disk, in the order of use
     val again = DiskLru(BasemapFixtures.store(root), () => DiskLru.MaxBytes(20))(using java.time.Clock.systemUTC())
     assertEquals(again.entries, 1L, "over the new ceiling at once: the eldest dropped (the missing 1/1/0, then 1/0/0)")
     assert(again.get(DiskLru.Key("1/1/1")).isDefined)
     assertEquals(again.clear(), 15L)
     assertEquals(again.entries, 0L)
 
-  /** A provider serving a terrain archive of zooms 0–5, counting requests; `fail` makes it unreachable. */
   final private class Provider(file: Path) extends RangeHttp:
     val local = BasemapFixtures.LocalRange(file)
     @volatile var fail = false
@@ -175,7 +169,7 @@ class OnDemandTilesSuite extends munit.FunSuite:
 
   test("a tile asked for by several requests at once is read once"):
     val (od, p, _, _, _) = setup()
-    assert(od.tile(PmTiles.Zoom(5), PmTiles.TileColumn(0), PmTiles.TileRow(0)).isRight) // the directory read
+    assert(od.tile(PmTiles.Zoom(5), PmTiles.TileColumn(0), PmTiles.TileRow(0)).isRight)
     val before = p.local.requests.get
     val ts = (1 to 8).map(_ =>
       Thread.ofVirtual().start { () =>

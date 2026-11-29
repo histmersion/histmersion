@@ -16,17 +16,11 @@ import com.histmersion.util.database.WritePermit
 import com.histmersion.domain.Creator
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The rows of the jobs that run as checkpointed steps (agent runs), recorded through the jobs area that owns the
-  * `jobs` table: created, moved from state to state by compare-and-set, marked alive, annotated, reconciled at a start.
-  * Every operation is about the runs of one `kind`; the states are the owner's words, passed in.
-  */
 @tolerated(LintRule.Direction, "pending G12 (a domain names only lower places)")
 @tolerated(LintRule.Prefix, "pending G9 (namespaces, not prefixes)")
 trait JobRuns:
-  /** A new run; its id. */
   def create(run: RunRow)(using WritePermit)(using Creator.New): Run.Id
 
-  /** [[create]] inside the caller's transaction (a manager's dispatch commits the run with its item). */
   def createIn(run: RunRow)(using DbCon)(using WritePermit)(using Creator.New): Run.Id
 
   def pipelineVersion(id: Run.Id): Option[Pipeline.Version]
@@ -34,10 +28,8 @@ trait JobRuns:
   def trace(id: Run.Id): Option[LogEvent.Trace]
   def heartbeat(kind: Job.Kind, id: Run.Id)(using WritePermit): Unit
 
-  /** How many runs of `kind` are in either of two states. */
   def count(kind: Job.Kind, statuses: (RunRow.Status, RunRow.Status)): RowCount
 
-  /** Compare-and-set `from` → `to`; true when the row moved. */
   def move(
       kind: Job.Kind,
       id: Run.Id,
@@ -48,12 +40,8 @@ trait JobRuns:
       resumeAt: Option[Instant]
   )(using WritePermit): Boolean
 
-  /** The `paused` runs whose resume time has come by `now`, oldest resume first. */
   def due(kind: Job.Kind, paused: RunRow.Status, now: Instant): Vector[Run.Id]
 
-  /** The `paused` runs that do not resume by themselves before `now`: (id, pipeline, model, error, the time it resumes
-    * by itself), the longest waiting first.
-    */
   def pausedWaiting(
       kind: Job.Kind,
       paused: RunRow.Status,
@@ -66,9 +54,6 @@ trait JobRuns:
       WritePermit
   ): Unit
 
-  /** At a start: the `running` runs (but `except`) paused with `error`, with their origin; the `queued` ones (but
-    * `except`), oldest first.
-    */
   def reconcile(
       kind: Job.Kind,
       running: RunRow.Status,
@@ -78,7 +63,6 @@ trait JobRuns:
       except: List[Run.Id]
   )(using WritePermit): (Vector[(Run.Id, Option[RunRow.Origin])], Vector[Run.Id])
 
-  /** A `paused` run goes on by itself at `at` (unless it moved on meanwhile). */
   def resumeAt(kind: Job.Kind, id: Run.Id, paused: RunRow.Status, at: Instant)(using WritePermit): Boolean
 
 object JobRuns:
@@ -134,9 +118,6 @@ object JobRuns:
     def resumeAt(kind: Job.Kind, id: Run.Id, paused: RunRow.Status, at: Instant)(using WritePermit): Boolean =
       db.write(JobRepo.runResumesAt(kind, id, paused, JobRepo.ResumeAt(at.toString)))
 
-  /** The same rows in memory, stamped by `now` (the database's `now()`), each with the order it was made and last
-    * changed in; behaves as the database does.
-    */
   final class InMemory(state: AtomicReference[Map[Run.Id, JobRunState]], now: () => Instant) extends JobRuns:
     private val stamp = java.util.concurrent.atomic.AtomicLong(0L)
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -151,15 +132,11 @@ object JobRuns:
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     private def of(kind: Job.Kind)(r: JobRunState): Boolean = r.row.kind.value == kind.value
 
-    /** A run as it stands. */
     def get(id: Run.Id): Option[JobRunState] = state.get.get(id)
 
-    /** Every run, in the order they were made. */
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def all: List[JobRunState] = state.get.values.toList.sortBy[Long](_.created.value)
 
-    /** A run's row changed by its owner's own tables (a step recorded): stamped as the database's `updated_at = now()`.
-      */
     def stamped(id: Run.Id): Unit = changeIf(id, _ => true)(touched): Unit
 
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")

@@ -4,7 +4,6 @@ package domain.personal
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The shape of a bookmark's or a note's id, which the server gives them: a UUID in its lower-case text form. */
 object PersonalUuid:
   type Text = Text.T
   object Text extends Newtype[String, Pure]

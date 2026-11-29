@@ -19,17 +19,12 @@ import com.histmersion.pluginhost.PolicyHttp
 import com.histmersion.domain.HttpPolicy
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The acquisition HTTP client against a FAKE upstream on a loopback port (#1523): a bot-protection challenge is "no
-  * copy" at once — never retried, never worked around — and a caller's own User-Agent (the PMC hosts get the project's
-  * public one) replaces the polite-pool identity.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class HttpChallengeSuite extends munit.FunSuite:
 
   private val JustAMoment =
     """<!DOCTYPE html><html lang="en-US"><head><title>Just a moment...</title></head><body></body></html>"""
 
-  /** One request log per test; the server answers by path. */
   private def withServer(body: (String, ConcurrentLinkedQueue[(String, String)]) => Unit): Unit =
     val seen = ConcurrentLinkedQueue[(String, String)]()
     val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
@@ -57,7 +52,6 @@ class HttpChallengeSuite extends munit.FunSuite:
 
   private val cfg = AppConfig.load().acquire.copy(contactEmail = AcquireConfig.ContactEmail("someone@example.org"))
 
-  /** Anubis's proof-of-work page (#2560), synthetic: the markers its open-source template emits. */
   private val Anubis =
     String(getClass.getResourceAsStream("/acquire/landing/challenge_anubis_synthetic.html").readAllBytes(), "UTF-8")
 
@@ -130,7 +124,7 @@ class HttpChallengeSuite extends munit.FunSuite:
     )
     assert(
       !Challenge.isChallenge(HttpPolicy.StatusCode(200), Map.empty, page)
-    ) // a 200 is judged by looksLikePdf, not here
+    )
     assert(
       !Challenge.isChallenge(
         HttpPolicy.StatusCode(403),
@@ -139,7 +133,6 @@ class HttpChallengeSuite extends munit.FunSuite:
       )
     )
     assert(!Challenge.isChallenge(HttpPolicy.StatusCode(503), Map.empty, Challenge.Body("busy".getBytes("UTF-8"))))
-    // Anubis: its challenge at any status; its markers inside a PDF, or a page merely naming it, are not one
     val anubis = Challenge.Body(Anubis.getBytes("UTF-8"))
     assert(Challenge.isChallenge(HttpPolicy.StatusCode(200), Map.empty, anubis))
     assert(Challenge.isChallenge(HttpPolicy.StatusCode(401), Map.empty, anubis))

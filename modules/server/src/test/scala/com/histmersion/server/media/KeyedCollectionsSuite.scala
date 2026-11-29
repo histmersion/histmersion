@@ -31,12 +31,6 @@ import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The two key-gated collections end to end against FAKE providers and an in-memory store: what is matched, what is
-  * refused and why, that the key travels only as a header to the API's own host — never in a URL, never to an image
-  * host — and that a refused key ends the batch with the setting to check. Each collection is its plugin's, built by
-  * the host with a fixture key from a secret reference. The Smithsonian rows are real records of its open-data dump;
-  * the Europeana answers are constructed in its documented shape (see the plugin's parser suite).
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class KeyedCollectionsSuite extends munit.FunSuite:
 
@@ -132,7 +126,6 @@ class KeyedCollectionsSuite extends munit.FunSuite:
       store
     )
 
-  /** The two key-gated plugins switched on, each with the fixture key as a secret reference. */
   private val keyed =
     """histmersion.plugins.media-smithsonian { enabled = true, api-key = "env:ZQMT_SI_KEY" }
       |histmersion.plugins.media-europeana { enabled = true, api-key = "env:ZQMT_EU_KEY" }
@@ -143,8 +136,6 @@ class KeyedCollectionsSuite extends munit.FunSuite:
 
   private def noKeyInUrls(http: FakeMediaHttp) =
     assert(http.requests.forall(!_._1.contains(key)), "the key is never in a URL")
-
-  // ── Smithsonian ──────────────────────────────────────────────────────────────────────────────
 
   private def si(answer: => Either[String, HttpAnswer] = FakeMediaHttp.json(fx("si-search.json"))) =
     FakeMediaHttp { url =>
@@ -178,7 +169,6 @@ class KeyedCollectionsSuite extends munit.FunSuite:
     val http = si()
     val r =
       run(collection(Smithsonian), http, List(target(egypt), target(syria)), dryRun = DryOff, store)
-    // the bead to Egypt; the Raqqa tile to Syria (its origin's first part is not on the map, Syria is)
     assertEquals((r.stored, r.linked), (2, 2), r.toString)
     assertEquals(
       store.links.map(l => (l._3, l._6)).toList,
@@ -216,11 +206,8 @@ class KeyedCollectionsSuite extends munit.FunSuite:
     assertEquals(http.requests.size, 1)
     assert(store.checks.isEmpty && store.saved.isEmpty)
 
-  // ── Europeana ────────────────────────────────────────────────────────────────────────────────
-
   private val gateMedia = "https://images.fixture.example/lion-gate.jpg"
 
-  /** Europeana's Thumbnail API v3 URL of a media file: its URL hashed with MD5, as the API documents. */
   private def thumbnail(media: String, width: Int): String =
     val md5 =
       java.security.MessageDigest.getInstance("MD5").digest(media.getBytes("UTF-8")).map(b => f"${b & 0xff}%02x")
@@ -300,8 +287,6 @@ class KeyedCollectionsSuite extends munit.FunSuite:
     assertEquals(r.stored, 0)
     assert(r.failed.exists(_.value.contains("differs from the search's (CC-BY-SA-4.0)")), r.failed.toString)
 
-  // ── relevance: the default exclusions and max-year ──────────────────────────────────────────
-
   private val orkney = PlaceFacts(
     PlaceFacts.Id("ne_physical_1159102959"),
     PlaceFacts.Label("Orkney Islands"),
@@ -353,7 +338,6 @@ class KeyedCollectionsSuite extends munit.FunSuite:
       "the plugin reads the same"
     )
     val text = fx("si-search.json")
-    // the first row as a specimen of the invertebrate zoology department; the second dated after 1500
     val rows = RawJson.parse(text).toOption.get.cursor.downField("response").downField("rows")
     val bead = rows.downArray.focus.get.noSpaces.replace("\"FSG\"", "\"NMNHINV\"")
     val tile = rows.downN(1).focus.get.noSpaces.replace("late 12th-early 13th century", "1890")

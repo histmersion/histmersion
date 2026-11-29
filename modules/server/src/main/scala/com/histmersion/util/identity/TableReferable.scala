@@ -6,7 +6,6 @@ import com.histmersion.domain.{Described, ItemKey, ItemKind, ItemRef, Referable}
 import com.histmersion.util.database.Transactor
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** A [[Referable]] over the owner's tables: each kind's [[RecordTable]], read on a connection of its own. */
 abstract class TableReferable(db: Transactor, tables: List[RecordTable]) extends Referable:
   private val byKind = tables.map(t => t.kind -> t).toMap
 

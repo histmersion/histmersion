@@ -18,9 +18,6 @@ import com.histmersion.domain.Title
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** What a bookmark or a note is left on, or what a read mark is about: a record of some domain (personal knows only its
-  * reference), a point on the map, a saved view of Explore, or a span of years.
-  */
 @tolerated(LintRule.Direction, "pending G12 (a domain names only lower places)")
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 enum MarkTarget:
@@ -47,20 +44,15 @@ enum MarkTarget:
     case Item(r) => Some(r)
     case _       => None
 
-  /** The same target, its item's uid as resolved when it was marked. */
   def resolved(uid: Option[ItemUid]): MarkTarget = this match
     case Item(r) => Item(r.modify(_.uid).setTo(uid))
     case other   => other
 
-  /** As a note keeps it: a note on a point does not keep the map's zoom. */
   @tolerated(LintRule.Copy, "pending G19 (lenses instead of .copy)")
   def withoutZoom: MarkTarget = this match
     case p: Point => p.copy(zoom = None)
     case other    => other
 
-  /** The target as it shows now, and what it is called: the item's key and title as its owner describes them, else the
-    * name it had when it was marked, else its key or what its kind is.
-    */
   @tolerated(LintRule.Copy, "pending G19 (lenses instead of .copy)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def shown(described: Map[ItemRef, Described], stored: Option[TargetLabel]): (MarkTarget, Title) = this match
@@ -103,11 +95,8 @@ enum MarkTarget:
 
 object MarkTarget:
 
-  /** The deepest zoom the map has; a target's zoom is between 0 and this. */
-
   val MaxZoom = 24.0
 
-  /** The target, when its zoom (if any) is one the map has. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def zoomChecked(t: Target): Either[Problem, Target] =
     t.zoom.map(_.value).filterNot(z => z >= 0.0 && z <= MaxZoom) match
@@ -122,14 +111,12 @@ object MarkTarget:
         )
       case None => Right(t)
 
-  /** The kind of record an item kind of the wire names. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def itemKind(k: MarkKind): ItemKind = ItemKind.applyUnsafe(k.wire.value)
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def markKind(k: ItemKind): Option[MarkKind] = MarkKind.values.find(m => m.isItem && m.wire.value == k.value)
 
-  /** A target the wire sent, once [[Target.check]] passed it: an item's uid is not known yet. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def fromWire(t: Target): Option[MarkTarget] =
     for
@@ -148,7 +135,6 @@ object MarkTarget:
         case _ => t.from.map(y => Year(y.value.toInt)).zip(t.to.map(y => Year(y.value.toInt))).map(Span(_, _))
     yield result
 
-  /** A stored row's target; none when the row does not make one (a kind this version does not know). */
   def ofColumns(
       kind: MarkKind.Wire,
       key: Option[ItemKey],

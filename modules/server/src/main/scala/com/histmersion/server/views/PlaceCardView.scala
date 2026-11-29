@@ -12,10 +12,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.TwoCases
 
-/** A place's page as the gazetteer, the corpus and the pictures show it together (the web UI's map hover card): the
-  * gazetteer's `place` (the row, its geometry and the hierarchy around it), and — with `counts` — what `place=<id>`
-  * selects in each list (`counts` of the place's id now) and the place's pictures.
-  */
 final class PlaceCardView(
     place: (PlaceCardView.PlaceId, Option[DeepTime.SignedYear]) => Either[Api.Error, Place.Entry],
     now: PlaceCardView.PlaceId => PlaceCardView.PlaceId,

@@ -20,9 +20,6 @@ import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Offset paging over real HTTP and MCP (#1798 item 8): a cut list's JSON carries `offset` and `next`, its Markdown
-  * says `next: offset=N`, and `geo_when` pages (`GET /api/findings/page`). Skipped without HISTMERSION_TEST_DB_URL.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class PagingHttpSuite extends munit.FunSuite with db.Bounded:
   private val testDb = TestDb.url
@@ -90,7 +87,6 @@ class PagingHttpSuite extends munit.FunSuite with db.Bounded:
         (p1.hits.map(_.claim), (p1.offset.value: Int), p1.next.map(n => (n.value: Int))),
         (List("Third"), 2, None)
       )
-      // the map feed honours the offset too, and stays a plain array
       assert(get(s"$url/api/findings?tag=zz-page-geo&limit=2&offset=2")._2.startsWith("["))
       val (_, md) = mcp(url, "geo_when", """{"tags":["zz-page-geo"],"limit":2}""")
       assert(md.contains("### 2 of 3 finding(s)") && md.contains("next: offset=2"), md)

@@ -1,11 +1,6 @@
 package com.histmersion
 package util.access
 
-/** The browser's safety headers built from the tile templates the settings name: the tile servers the policy lets the
-  * page connect to and no other; the image directive pinned open (its hosts are no setting). Which templates the
-  * settings name: `UiConfigViewsSuite`; the headers on the wire and their rebuild on a reload:
-  * `SecurityHeadersHttpSuite`.
-  */
 class SecurityHeadersSuite extends munit.FunSuite:
   private def directive(policy: String, name: String): String =
     policy.split("; ").find(_.startsWith(name + " ")).getOrElse(fail(s"no $name in $policy"))
@@ -64,7 +59,6 @@ class SecurityHeadersSuite extends munit.FunSuite:
     )
 
   test("img-src stays open to any web address (thumbnails and stored images come from hosts no setting lists)"):
-    // pinned: a media provider's thumbnail, and an image in a stored summary, note or full text, come from any host
     List(List("https://tiles.example.test/{z}"), Nil).foreach { tiles =>
       assertEquals(directive(policyOf(tiles), "img-src"), "img-src 'self' data: blob: https: http:")
     }

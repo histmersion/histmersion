@@ -9,9 +9,6 @@ import com.histmersion.domain.library.Citekey
 import com.histmersion.domain.research.Slug
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** `GET /api/resolve/{id}`: what an identifier names across the library and research — a stored source, else an
-  * article, else nothing; never an error.
-  */
 final class ResolveView(
     source: Citekey => Option[ResolvedSource],
     article: Slug => Option[ResolvedArticle]

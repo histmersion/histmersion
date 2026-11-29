@@ -16,12 +16,6 @@ import scala.util.Using
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The sea floor from the GEBCO grid (15 arc-seconds, ~460 m; public domain), made into Terrarium tiles here: GEBCO
-  * publishes the grid as eight 90° GeoTIFFs of uncompressed rows, so the rows a region needs are read by range, kept
-  * beside the archive until it is written (an interrupted fetch resumes), and sampled into the tiles of zooms
-  * 0…`gebco.max-zoom`. A tile reaching past the region takes its outside from ETOPO1's tile at `etopoUrl` (one GET), as
-  * the ETOPO1 extract has it.
-  */
 final class GebcoSeaFloor(
     cfg: BasemapGebcoConfig,
     etopoUrl: BasemapBathymetryConfig.Url,
@@ -31,7 +25,7 @@ final class GebcoSeaFloor(
 
   private val HeaderBytes = 256 * 1024
   private val TileSize = 256
-  private val PngGuess = 80L * 1024 // a tile, about (the ETOPO1 extract's, 2026-10-20)
+  private val PngGuess = 80L * 1024
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
@@ -40,7 +34,6 @@ final class GebcoSeaFloor(
   private def count(n: Plural.Count, singular: Plural.CountSingular, plural: Plural.CountPlural): Plural.Phrase =
     Plural.count(n, singular, plural)
 
-  /** The GeoTIFFs of the grid's tiling that meet `bbox`, their headers read. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def plan(bbox: BBox, maxZoom: PmTiles.Zoom): Either[Problem, GebcoPlan] =
     val deg = cfg.tileDegrees.value
@@ -73,7 +66,6 @@ final class GebcoSeaFloor(
         GebcoPlan(bbox, maxZoom, parts, tiles, tiles.map(_._2).filterNot(GebcoSeaFloor.inside(bbox, _)).toSet)
       }
 
-  /** What a fetch would do, zoom by zoom — the dry run's answer. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def describe(p: GebcoPlan): GebcoSeaFloor.Description =
     val byZoom =
@@ -90,11 +82,9 @@ final class GebcoSeaFloor(
         s"${p.edge.size} of them completed from ETOPO1 outside the region"
     )
 
-  /** The bytes a fetch needs on disk at most: the rows read and the tiles written. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def needs(p: GebcoPlan): ByteCount = ByteCount.applyUnsafe(p.readBytes.value + p.tiles.size * PngGuess)
 
-  /** Read the rows still missing from `work`. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def download(
       p: GebcoPlan,
@@ -138,7 +128,6 @@ final class GebcoSeaFloor(
         }
     }
 
-  /** Every tile of the plan from the rows in `work`, in tile-id order, handed to `add`. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def build(
       p: GebcoPlan,
@@ -147,7 +136,7 @@ final class GebcoSeaFloor(
       note: GebcoSeaFloor.Note => Unit
   ): Either[Problem, BasemapFetch.TileCount] =
     val samplers = p.parts.map(part => GebcoSeaFloor.Rows(part, part.runs.map(r => r -> map(work, part.key(r)))))
-    var etopoFailures = 0 // ETOPO1 tiles that could not be read: their outside stays at sea level
+    var etopoFailures = 0
     p.tiles.zipWithIndex.foreach { case ((id, (z, x, y)), i) =>
       if Thread.interrupted() then throw InterruptedException()
       if i % 200 == 0 then note(GebcoSeaFloor.Note(s"writing tile ${i + 1} of ${p.tiles.size}"))
@@ -218,7 +207,6 @@ object GebcoSeaFloor:
   object WholeDegrees extends Newtype[Int, Pure]
   export PmTiles.Zoom
 
-  /** A GeoTIFF's URL in the grid's tiling: `{north}`, `{south}`, `{west}`, `{east}` as GEBCO writes them (`90.0`). */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def urlOf(
       template: BasemapGebcoConfig.Url,
@@ -235,7 +223,6 @@ object GebcoSeaFloor:
         .replace("{east}", f(west.value + deg.value))
     )
 
-  /** The tiles of zooms 0…`maxZoom` over `b`, in tile-id order (the archive's). */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def tiles(b: BBox, maxZoom: PmTiles.Zoom): Vector[(TileKey, (Zoom, TileX, TileY))] =
     (0 to maxZoom.value).toVector
@@ -248,7 +235,6 @@ object GebcoSeaFloor:
       }
       .sortBy[Long](_._1.value)
 
-  /** The west, south, east and north of a tile, in degrees (Web Mercator). */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def bounds(z: Zoom, x: TileX, y: TileY): (Degrees, Degrees, Degrees, Degrees) =
     val n = math.pow(2, z.value)
@@ -260,13 +246,11 @@ object GebcoSeaFloor:
       Degrees(lat(y.value.toDouble))
     )
 
-  /** A tile wholly inside `b`. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def inside(b: BBox, t: (Zoom, TileX, TileY)): Boolean =
     val (w, s, e, n) = bounds(t._1, t._2, t._3)
     w.value >= b.minLon.value && e.value <= b.maxLon.value && s.value >= b.minLat.value && n.value <= b.maxLat.value
 
-  /** The rows of one part that were read, each run mapped from its file. */
   final case class Rows(part: GebcoPart, runs: List[(RowRun, ByteBuffer)]):
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     private val byRow: Array[Int] =
@@ -276,7 +260,6 @@ object GebcoSeaFloor:
       }
       a
 
-    /** The sample at a column and row, when it was read and is not "no data". */
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def at(col: Column, row: Row): Option[Elevation] =
       val w = part.window
@@ -287,9 +270,6 @@ object GebcoSeaFloor:
         val v = buf.getShort(((row.value - run.firstRow.value) * part.grid.rowBytes.value + col.value * 2L).toInt)
         Option.when(!part.grid.noData.exists(_.value == v))(Elevation(v))
 
-  /** The elevation under pixel (`px`, `py`) of tile (`z`, `x`, `y`): the mean of the grid's samples under four points
-    * spread over the pixel (a pixel of a low zoom covers many samples). None when the rows read hold none of them.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def sample(
       rows: List[Rows],
@@ -301,7 +281,7 @@ object GebcoSeaFloor:
       size: GridSize
   ): Option[SampledElevation] =
     val n = math.pow(2, z.value) * size.value
-    var sum = 0.0 // the samples found under the four points, and how many
+    var sum = 0.0
     var found = 0
     for (dx, dy) <- List((0.25, 0.25), (0.75, 0.25), (0.25, 0.75), (0.75, 0.75)) do
       val gx = x.value * size.value + px.value + dx

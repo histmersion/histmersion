@@ -22,11 +22,6 @@ import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Pictures that depict events (#1446) against a FAKE Wikidata and Commons — the `media-depicts` plugin's collection,
-  * as the host builds it, run by the host's import of a collection of its targets' own pictures: P1299 works' images
-  * first, then the P180 search's files, capped per event, judged by the Commons licence like every Commons picture,
-  * linked as `depiction`, and the checks recorded under the depictions' own name.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class CommonsDepictionsSuite extends munit.FunSuite:
 
@@ -37,7 +32,6 @@ class CommonsDepictionsSuite extends munit.FunSuite:
     Target.Label("Battle of Kadesh")
   )
 
-  /** Commons' imageinfo answers every title asked with a CC BY-SA file (the No-author one refused). */
   private def info(titles: List[String], width: String): String =
     val pages = titles.zipWithIndex.map { (t, i) =>
       val meta = if t.contains("Dictionnaire") then
@@ -62,7 +56,6 @@ class CommonsDepictionsSuite extends munit.FunSuite:
     if url.contains("action=wbgetentities") && param(url, "ids").exists(_.contains("Q203729")) then
       FakeMediaHttp.json(FakeMediaHttp.fixture("wd-depicted-by.json"))
     else if url.contains("action=wbgetentities") then
-      // the works: Q5002 has an image, Q5001 none
       FakeMediaHttp.json("""{"entities":{"Q5002":{"id":"Q5002","claims":{"P18":[{"mainsnak":{"snaktype":"value",
         "property":"P18","datavalue":{"value":"Kadesh relief.jpg","type":"string"}},"rank":"normal"}]}},
         "Q5001":{"id":"Q5001","claims":{}}}}""")

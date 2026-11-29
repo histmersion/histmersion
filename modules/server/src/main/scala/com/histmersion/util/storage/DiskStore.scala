@@ -30,7 +30,6 @@ import com.histmersion.util.basemap.PmTiles
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** A store over a directory on disk: a key is a path below `root`. */
 @atBoundary(BoundaryKind.Process, "stores named files on disk")
 final private[storage] class DiskStore(val location: Location, root: Path) extends Store:
 
@@ -48,9 +47,6 @@ final private[storage] class DiskStore(val location: Location, root: Path) exten
       Files.getLastModifiedTime(p).toInstant
     )
 
-  /** `body`, an operation `op` on `key`: a file the system says is missing is [[Store.Error.NotFound]], any other
-    * failure the operation on the key's path, as the file system said.
-    */
   private def io[A](op: Problem.Io.Access, key: Store.Key)(body: => A): Either[Store.Error, A] =
     try Right(body)
     catch
@@ -195,7 +191,6 @@ final private[storage] class DiskStore(val location: Location, root: Path) exten
         partial = Store.Measure.Partial.Partial
       )
     else
-      // the walk's running sums: a visitor is callback-shaped, so it accumulates into locals
       var bytes = 0L
       var files = 0L
       var partial = false
@@ -255,8 +250,6 @@ final private[storage] class DiskStore(val location: Location, root: Path) exten
 
 private[storage] object DiskStore:
 
-  /** The files `rule` removes, oldest first. */
-
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def pruned(files: List[Stored], rule: PruneRule): List[Stored] =
     val oldest = files.sortBy(s => (s.modified, s.key.value))
@@ -297,7 +290,6 @@ private[storage] object DiskStore:
         c.map(FileChannel.MapMode.READ_ONLY, 0, c.size())
       )
 
-  /** Positional reads on one channel, opened again when an interrupt closed it. */
   final class ChannelReader(file: Path) extends RandomReader:
     @volatile private var ch: FileChannel = FileChannel.open(file, StandardOpenOption.READ)
     @volatile private var closed = false

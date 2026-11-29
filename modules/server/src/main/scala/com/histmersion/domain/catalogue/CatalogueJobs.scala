@@ -15,10 +15,6 @@ import com.histmersion.util.database.WritePermit
 import com.histmersion.domain.Creator
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The catalogue's background runs — an event catalogue's import, a re-derivation, the event links' candidates, the
-  * refinement of site types — one at a time (a run's pace is per run; two would ask twice as fast). Starting one takes
-  * the maintenance guard. `stoppable` names the kinds a person may pause and cancel.
-  */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 final class CatalogueJobs(
     ds: DataSource,
@@ -29,10 +25,6 @@ final class CatalogueJobs(
 ):
   private val slot = BackgroundJob.Slot()
 
-  /** Start `body` as a job of `kind`; `body` answers the summary, or every problem the run failed with. The job's row
-    * is written under the maintenance gate (refused while a restore runs: a dry run's too, its row is a write); `body`
-    * holds the job's unit permit.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def start(kind: Job.Kind, describe: JobKinds.Subject)(
       body: (JobInfo, JobInfo.Progress => Unit) => WritePermit ?=> Either[Problems, BackgroundJob.Outcome.Summary]
@@ -49,9 +41,7 @@ final class CatalogueJobs(
         stops = Option.when(stoppable(kind))(stops)
       )((job, progress) => BackgroundJob.Outcome.of(body(job, progress)))
 
-  /** Change the detail of the job `id` records. */
   def amend(id: Job.Id)(change: JobDetail => JobDetail)(using WritePermit): Unit =
     BackgroundJob.amendDetail(ds, id)(change)
 
-  /** Whether a maintenance run holds the lock: a long run stops between its parts. */
   def held: Boolean = maintenance.active

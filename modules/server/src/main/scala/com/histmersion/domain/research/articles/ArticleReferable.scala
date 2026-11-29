@@ -6,7 +6,6 @@ import com.histmersion.util.database.Transactor
 import com.histmersion.util.identity.{AliasColumns, RecordTable, TableReferable}
 import com.augustnagro.magnum.sql
 
-/** Articles as others point at them: by slug (and the slugs a rename left), a uid that survives renames. */
 final class ArticleReferable(db: Transactor) extends TableReferable(db, List(ArticleReferable.Table))
 
 object ArticleReferable:

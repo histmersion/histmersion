@@ -37,14 +37,6 @@ import com.histmersion.util.database.WritePermit
 import com.histmersion.domain.Creator
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The portable bundle and the merge (docs/research-merge-import.md, milestones M0–M7): this instance's identity, the
-  * export, verify and import of a `.hmx` bundle, the bundles kept to be planned, the plan, the apply, the review
-  * screen's draft and what was merged.
-  *
-  * An export is built in the bundles store (`bundles.dir`) and handed to the HTTP layer as its file; the next export or
-  * upload removes finished ones older than `bundles.stale-minutes`. An upload is kept there under its sha256 so it can
-  * be planned and imported by name; an import reads it twice (rows, then blobs).
-  */
 @tolerated(LintRule.Service, "pending G16 (a service is a trait with Implementation and InMemory)")
 trait BundleService:
   def instance: InstanceInfo
@@ -96,7 +88,6 @@ object BundleService:
     private def cfg: AppConfig = w.config()
     private def bundles: Store = w.storage.store(Location.Bundles)
 
-    /** The server's stored originals: the converter's spool, `<sha256>.<ext>`. */
     private def originals: Store.Contents = Store.Contents(w.storage.store(Location.IngestOriginals))
 
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -163,9 +154,6 @@ object BundleService:
         Api.Error(Problem.Unclassified(Legacy.Text(s"bundle export failed: $e")))
       }
 
-    /** Finished exports past their download window, uploads nobody planned or imported for as long, and parts a crash
-      * left behind. Best effort.
-      */
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     private def pruneStale(store: Store): Unit =
       val cutoff = w.clock.instant().minusSeconds(60L * math.max(0, cfg.bundles.staleMinutes.value))
@@ -191,7 +179,6 @@ object BundleService:
         .map(Api.Error(_))
         .flatMap(importFrom(upload, _, MergeResolutions(), dryRun).left.map(Api.Error(_)))
 
-    /** The sha256 of an uploaded file, as the server computes it. */
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
     private def shaOf(upload: ByteSource): Either[Problems, Sha256] =
@@ -220,11 +207,9 @@ object BundleService:
           w.clock
         )
 
-    /** Where an uploaded bundle is kept: `upload-<sha256>.hmx`, content-addressed. */
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     private def keyOf(sha: Sha256): Store.Key = Store.Key.applyUnsafe(s"upload-$sha${Bundle.Extension}")
 
-    /** A kept bundle, touched: a planned bundle stays as long as it is being worked on. */
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
     private def kept(sha: Sha256): Either[Api.Error, ByteSource] =

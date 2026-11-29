@@ -13,12 +13,6 @@ import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The contract the gazetteer's records keep, alike in memory and in the database: an import's places, names and edges
-  * read back (a dangling parent reported, never fatal); the search's order; a person's names (an imported one is kept);
-  * a rename, an old id resolving; a person's own place; a kind and period set over the source's and reset; a merge and
-  * a removal, neither undone by the next import. What only a database answers (a shape's GeoJSON, the findings matched
-  * to a place, a point override) is the database suites'.
-  */
 @tolerated(LintRule.G9Prefix, "pending G9 (namespaces, not prefixes)")
 @tolerated(LintRule.SilentCompare, "pending G53 (no comparison of unrelated types)")
 abstract class PlaceServiceContract extends CatalogueStoreSuite:
@@ -42,7 +36,6 @@ abstract class PlaceServiceContract extends CatalogueStoreSuite:
   ) =
     Place(id, label, kind, geometry, period, Some(Place.Source("zz test")))
 
-  /** A region, a region inside it, two sites in that, one named twice; a site whose parent is nowhere. */
   private val batch = List(
     Place.Input(
       place(Place.Id("zzp_land"), Place.Label("Zzpland"), RegionKind, square(30, 36, 40, 42)),
@@ -147,7 +140,6 @@ abstract class PlaceServiceContract extends CatalogueStoreSuite:
       edges.map(e => e.childId -> e.parentId).toSet,
       Set("zzp_hill" -> "zzp_march", "zzp_march" -> "zzp_land")
     )
-    // the same batch again: the same rows, nothing doubled
     val again = p.importPlaces(batch, Dataset.Seed)
     assertEquals((again.places, again.relations), (5, 3))
     assertEquals(p.count(), 5)

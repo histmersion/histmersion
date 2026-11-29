@@ -3,9 +3,6 @@ package util.data
 
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** A table one owner holds: only its repositories write it, and data management sizes, vacuums and checks it as that
-  * owner's.
-  */
 final case class OwnedTable(name: TableName)
 
 object OwnedTable:

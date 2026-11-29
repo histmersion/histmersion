@@ -15,11 +15,6 @@ import com.histmersion.server.hot.Hot
 import com.histmersion.lint.{movesTo, FeaturePlace}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The library's acquisition over one server's `deps`: its stores, and the operations over the acquisition node's
-  * clients (a hot node, read at each use: a reload that changed `acquire.*` or the plugins takes effect without
-  * rebuilding this), handing fetched copies to the ingest. The goals are the automation's, an article's citations
-  * research's.
-  */
 @movesTo(FeaturePlace.Server)
 final class AcquisitionWiring(deps: Deps, sources: SourceService, ingest: IngestWiring, clients: Hot[AcquireClients]):
   val assessments: AssessmentService = AssessmentService(deps.transactor)

@@ -9,7 +9,6 @@ import sttp.shared.Identity
 import sttp.tapir.server.ServerEndpoint
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The IIIF Image API Level 1 (plan §4.3) bound to its controller: a figure's `info.json` and its images. */
 @tolerated(LintRule.Direction, "pending G12 (a domain names only lower places)")
 object IiifRoutes:
   @tolerated(

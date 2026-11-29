@@ -15,9 +15,6 @@ import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** A merge apply as a job: it answers once done within the wait, or as running; a second is refused while one runs; its
-  * row keeps how it ended. Over the in-memory rows.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
 class MergeApplyJobsSuite extends munit.FunSuite:

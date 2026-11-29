@@ -8,20 +8,13 @@ import com.histmersion.ByteCount
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The figures of the 360° view, read from the registry: each owner's counts, the database's size, its largest
-  * registered tables and how much each owner's tables hold.
-  */
 trait DiagnosticsService:
-  /** The counts `owner` registers. */
   def figures(owner: DataOwner): DataFigures
 
-  /** The database's name and its size on disk. */
   def databaseSize: (DiagnosticsService.DatabaseName, ByteCount)
 
-  /** The `n` largest registered tables, largest first (by name among equals). */
   def largestTables(n: DiagnosticsService.TableLimit): List[TableSize]
 
-  /** How much each owner's tables hold, indexes and TOAST included, in the registry's order. */
   def ownerTables: List[(DataOwner, ByteCount)]
 
 object DiagnosticsService:
@@ -33,7 +26,6 @@ object DiagnosticsService:
   def apply(registry: DataContributions, transactor: Transactor): DiagnosticsService =
     Implementation(registry, transactor)
 
-  /** The tables of `registry` in `sized` (every table by size, largest first), in that order. */
   private def registered(
       registry: DataContributions,
       sized: List[(TableName, ByteCount)]
@@ -70,7 +62,6 @@ object DiagnosticsService:
 
     def ownerTables: List[(DataOwner, ByteCount)] = perOwner(registry, transactor.read(StatsRepo.tableBytes))
 
-  /** Figures given up front: `counts` by owner, the database `database` with `tables` (largest first). */
   final class InMemory(
       registry: DataContributions,
       counts: Map[DataOwner, DataFigures],

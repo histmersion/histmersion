@@ -59,14 +59,6 @@ import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** A THIRD-PARTY plugin's media collection (docs/research-plugins.md §6, §11) run by `media import` through the
-  * registries, against a real PostGIS (HISTMERSION_TEST_DB_URL; skipped otherwise): the plugin states each record's
-  * licence, and the HOST judges it — a provider-stated CC BY-NC licence is refused under the default allowlist and
-  * stored only once `media.collections.per-collection` allows it for that collection; an all-rights-reserved one never,
-  * whatever the config says. The host's match ties a record to the place (its basis on the link), its polite client
-  * carries the plugin's requests (the host's User-Agent, never the plugin's), and the provider list shows the
-  * collection. No socket: the plugin's search and the pictures are answered by a fake. Fixtures `zqpl_*`.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class PluginMediaImportSuite extends DbSuite:
   private val testDb = TestDb.url
@@ -78,9 +70,6 @@ class PluginMediaImportSuite extends DbSuite:
   private val PlaceId = Place.Id("zqpl_site")
   private val PlaceTarget = Target.Id("zqpl_site")
 
-  /** The fixture plugin: one collection whose search asks its API through the host's client and answers four records —
-    * CC BY, CC BY-NC, all rights reserved, and a CC0 one from another place.
-    */
   final private class ZqPlugin extends Plugin:
     type Config = ZqPluginConfig
     val info =
@@ -98,7 +87,6 @@ class PluginMediaImportSuite extends DbSuite:
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
     def search(place: MediaPlace, http: Plugin.Http) =
-      // the plugin asks with its own User-Agent: the host's replaces it
       http
         .get(
           Plugin.Http.Url(s"https://zq.example/search?q=${place.label}"),
@@ -169,7 +157,6 @@ class PluginMediaImportSuite extends DbSuite:
     Migrate.run(d)
     d
 
-  /** The config with `allow` as this collection's own allowlist. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def allowing(allow: String): AppConfig =
     base
@@ -235,7 +222,6 @@ class PluginMediaImportSuite extends DbSuite:
       List(("by", "CC-BY-4.0", "place_of_origin = Zqplenai; 1400–1300 BCE within 1600–1100 BCE"))
     )
     val rejected = r.rejected.map(c => c.key -> c.n).toMap
-    // the NC record and the all-rights-reserved one: a reason each, naming its licence family
     assertEquals(rejected.get(MediaCount.Key("licence cc-by-nc not allowed")), Some(1))
     assertEquals(rejected.get(MediaCount.Key("licence all-rights-reserved not allowed")), Some(1))
     assertEquals(rejected.get(MediaCount.Key("its place is not on the map")), Some(1))
@@ -244,7 +230,6 @@ class PluginMediaImportSuite extends DbSuite:
       Map("CC-BY-4.0" -> true, "CC-BY-NC-4.0" -> false, "all-rights-reserved" -> false, "CC0-1.0" -> true)
     )
     assert(r.failed.exists(_.value.contains("a record the API could not describe")), r.failed.toString)
-    // the plugin's request went through the host's polite client, with the host's User-Agent
     val (url, headers) = http.requests.head
     assert(url.startsWith("https://zq.example/search?q=Zqplenae"), url)
     assertEquals(
@@ -316,7 +301,6 @@ class PluginMediaImportSuite extends DbSuite:
       handlers(base, fake).importMedia(MediaImportRequest(Collection, event = Some(Event.Id("e1")))).isLeft,
       "a collection is about places"
     )
-    // the plugin switched off: its collection is gone from the import and the list
     val off = ServerPlugins.offlineWith(List(ZqPlugin()), ConfigFactory.empty)
     val h2 = MediaWiring(Deps(base, ds, ds, plugins = off), fake)
     assert(!h2.imports.providers.exists(_.name == Collection))
@@ -358,7 +342,6 @@ class PluginMediaImportSuite extends DbSuite:
             .mediaProviders(ps)
             .contains(s"**`$Collection`** — Zq portal objects (places; plugin `zq-plugin`")
         )
-        // the about report lists the plugin and what it registered
         val about = client.send(
           HttpRequest.newBuilder(URI.create(s"$url/api/about")).build(),
           HttpResponse.BodyHandlers.ofString()
@@ -367,5 +350,4 @@ class PluginMediaImportSuite extends DbSuite:
       finally b.stop()
     }
 
-/** The fixture plugin's (empty) settings. */
 final case class ZqPluginConfig() derives hearth.kindlings.sconfigderivation.ConfigReader

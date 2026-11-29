@@ -9,11 +9,7 @@ import sttp.tapir.*
 
 import com.histmersion.util.database.Transactor
 
-/** Routes planted for [[ReadOnlyRoutesSuite]], which reads their compiled trees: never served. Each GET reaches its
-  * write by another way the check must follow, and the POST and the read-only GETs must not be flagged.
-  */
 object ReadOnlyRoutesFixture:
-  /** A store: one implementation writes a file, the other nothing. */
   trait Store:
     def save(): Unit
 
@@ -64,5 +60,4 @@ object ReadOnlyRoutesFixture:
       updating.serverLogicSuccess[Identity](_ => s"${sql"UPDATE zz SET seen = now()".update.run()(using con)}")
     )
 
-  /** An endpoint handed in from elsewhere: its method cannot be read here. */
   def generic(e: PublicEndpoint[Unit, Unit, String, Any]) = e.serverLogicSuccess[Identity](_ => "g")

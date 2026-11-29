@@ -8,9 +8,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{movesTo, FeaturePlace}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** One line of an article's "Sources cited" footer; `number` is its citation number in the prose (first appearance),
-  * `None` for a source cited only outside it (e.g. under "Not used").
-  */
 @movesTo(FeaturePlace.ResearchArticles)
 final case class CitedEntry(
     number: Option[CitedEntry.Number],

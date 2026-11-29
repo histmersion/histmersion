@@ -23,9 +23,6 @@ import com.histmersion.api.catalogue.Latitude
 import com.histmersion.util.problem.Text.sentences
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The base-map extract (plan → download → assemble) against a local archive behind a fake range server — no network —
-  * and its pure parts.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
 class BasemapFetchSuite extends munit.FunSuite:
@@ -175,14 +172,12 @@ class BasemapFetchSuite extends munit.FunSuite:
     assertEquals(Mvt.kinds(t, Mvt.LayerName("water")), Right(List("ocean", "river", "canal", "sea")))
     assertEquals(Mvt.kinds(t, Mvt.LayerName("landcover")), Right(List("forest", "farmland")))
     assertEquals(Mvt.kinds(t, Mvt.LayerName("pois")), Right(List("peak")), "a peak spared, the restaurant dropped")
-    // nothing filtered at all: --keep-all stores the tile as it is
     assertEquals(
       BasemapService
         .thin(stored, PmTiles.Compression.Gzip, Map.empty)
         .map(_.map(b => PmTiles.gunzip(b.asCompressed).toOption.get.value.toList)),
       Right(Some(raw.value.toList))
     )
-    // nothing left: the tile is dropped
     val roadsOnly = Mvt.tile(
       List(
         Mvt.layer(
@@ -280,7 +275,6 @@ class BasemapFetchSuite extends munit.FunSuite:
     assertEquals(got(1)._3, Map("kind" -> "country", "name" -> "Ελλάδα", "name:en" -> "Greece", "min_zoom" -> "2"))
     assertEquals(got.drop(2).map(_._3), List(Map("kind" -> "highway"), Map("kind" -> "rail")))
     assertEquals(got.map(_._2), List(1, 1, 2, 2))
-    // the geometry is untouched: the same bytes as a cut that keeps every property
     val whole = BasemapService.subset(stored, PmTiles.Compression.Gzip, rules).fold(e => fail(e.sentence), identity)
     assert(cut.value.length < whole.value.length, s"${cut.value.length} < ${whole.value.length}")
     val wholeFeatures = Mvt.features(PmTiles.gunzip(whole.asCompressed).toOption.get).toOption.get
@@ -379,7 +373,7 @@ class BasemapFetchSuite extends munit.FunSuite:
     val dir = tmp()
     val src = BasemapFixtures.terrainArchive(dir.resolve("planet.pmtiles"), maxZoom = PmTiles.Zoom(6))
     val http = BasemapFixtures.LocalRange(src)
-    val tiny = noPause.modify(_.maxRequestBytes).setTo(ByteCount(200)) // many small requests
+    val tiny = noPause.modify(_.maxRequestBytes).setTo(ByteCount(200))
     val plan =
       BasemapFetch
         .plan(
@@ -394,8 +388,7 @@ class BasemapFetchSuite extends munit.FunSuite:
     assert(plan.requests.size > 3, plan.requests.toString)
     val work = BasemapFixtures.store(dir.resolve("work"))
     assertEquals(BasemapFetch.prepare(work, BasemapFetch.stateOf(plan, BasemapFetch.Note(""))), 0)
-    // the first two parts arrive, then the disk check stops the fetch
-    var allowed = 2 // the parts the fake disk has room for
+    var allowed = 2
     val stopped = BasemapFetch.download(
       http,
       plan,
@@ -408,11 +401,9 @@ class BasemapFetchSuite extends munit.FunSuite:
     )
     assertEquals(stopped.left.map(_.sentence), Left("full"))
     assertEquals(http.downloads.get, 2)
-    // again, with the same plan: the two parts are kept, the rest fetched
     assertEquals(BasemapFetch.prepare(work, BasemapFetch.stateOf(plan, BasemapFetch.Note(""))), 2)
     BasemapFetch.download(http, plan, work, tiny, _ => (), _ => Right(())).fold(e => fail(e.sentence), identity)
     assertEquals(http.downloads.get, plan.requests.size)
-    // another plan (a deeper zoom) empties the work directory first
     val deeper = plan.modify(_.maxZoom).setTo(BasemapFetch.Plan.MaxZoom(7))
     assertEquals(BasemapFetch.prepare(work, BasemapFetch.stateOf(deeper, BasemapFetch.Note(""))), 0)
 

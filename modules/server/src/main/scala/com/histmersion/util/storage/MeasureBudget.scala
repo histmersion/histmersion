@@ -5,9 +5,6 @@ import java.util.concurrent.atomic.AtomicLong
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The caps of one measurement of stores: at most `maxEntries` visited entries over all its walks, and no walk past
-  * `deadlineNanos` (on `clock`'s scale). Thread-safe; one per measurement.
-  */
 final class MeasureBudget(
     val maxEntries: MeasureBudget.MaxEntries,
     val deadlineNanos: MeasureBudget.DeadlineNanos,
@@ -15,7 +12,6 @@ final class MeasureBudget(
 ):
   private val used = AtomicLong(0L)
 
-  /** Count one entry; false once either cap is reached. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def take(): Boolean = used.incrementAndGet() <= maxEntries.value && clock() < deadlineNanos.value
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")

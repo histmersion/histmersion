@@ -45,11 +45,6 @@ import com.histmersion.domain.CreatorControllers
 import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.TwoCases
 
-/** The acquisition's MCP tools. Every tool returns Markdown and delegates to the same [[AcquisitionControllers]] the
-  * REST routes call, so the two surfaces cannot drift.
-  *
-  * The Calibre library is the `collection` tool's (the library's collections); `archive` runs archive.org, one of them.
-  */
 final class AcquisitionTools(
     h: AcquisitionControllers,
     collections: CollectionsControllers
@@ -60,7 +55,6 @@ final class AcquisitionTools(
 
   private def render[A](r: Either[Api.Error, A])(f: A => String) = McpOut.of(r)(f)
 
-  /** A call that gave none of the arguments `fields`, of which it needs one. */
   private def oneOf(first: Problem.Field, rest: Problem.Field*) =
     McpOut.refused(
       Problem.Invalid.Inconsistent.here(NonEmptyVector.of(first, rest*), Problem.Invalid.Exclusion.AtLeastOne)
@@ -274,7 +268,6 @@ final class AcquisitionTools(
   val tools = List(discover, refs, assess, followups, ingestDoi, archive, candidates)
 
 object AcquisitionTools:
-  /** Refuse an argument a tool does not know, as `McpTools` does. */
   given JsonCodec.Unknown = JsonCodec.Unknown.Refused
   given JsoniterConfig = JsonCodec.schemas
 

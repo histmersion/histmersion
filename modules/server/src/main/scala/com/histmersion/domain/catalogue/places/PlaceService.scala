@@ -27,18 +27,12 @@ import com.histmersion.util.database.WritePermit
 import com.histmersion.domain.{CreatedAt, Creator}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The gazetteer's records: the places, their names (a person's among them), their old ids, the kinds and periods a
-  * person set over a source's, and the hierarchy — imported, searched, read at a year, curated by hand. A finding's
-  * place is the library's; what these answer about findings counts the places' matches (`finding_places`).
-  */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 trait PlaceService:
   def count(): RowCount
 
-  /** A batch upserted in one transaction: rows, then names, then the edges whose parent exists by then. */
   def importPlaces(batch: List[Place.Input], dataset: Dataset)(using WritePermit)(using Creator.New): Place.ImportResult
 
-  /** The places a name search finds, valid at `asOf`: exact labels first, then prefixes. */
   def search(
       q: Option[PlaceService.SearchQ],
       asOf: Option[DeepTime.SignedYear],
@@ -46,7 +40,6 @@ trait PlaceService:
       modernFrom: DeepTime.SignedYear = DefaultModernFrom
   ): List[Place.Hit]
 
-  /** One place with the hierarchy around it at `asOf`. */
   def get(
       id: DPlace.Id,
       asOf: Option[DeepTime.SignedYear] = None,
@@ -60,7 +53,6 @@ trait PlaceService:
       modernFrom: DeepTime.SignedYear = DefaultModernFrom
   ): List[Place.Summary]
 
-  /** The hierarchy at `asOf` as a depth-tagged pre-order walk, from `root` or from every place that heads it. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def hierarchy(
       asOf: Option[DeepTime.SignedYear],
@@ -74,44 +66,36 @@ trait PlaceService:
   def footprints(id: DPlace.Id, asOf: Option[DeepTime.SignedYear]): List[Place.Footprint]
   def links(id: DPlace.Id): List[Place.Link]
 
-  /** Which of a filter's `places` values are places, and what each stands for: itself and its descendants. */
   def scopeFor(values: List[PlaceService.ScopeForValues], period: Option[Period]): PlaceScope
 
-  /** The places `placeIds` and all their ancestors, with the edges between them. */
   def gazetteer(placeIds: List[DPlace.Id]): (List[RegionNode], List[Place.Relation])
 
-  /** A new id; the old one stays an alias of it. */
   def rename(from: DPlace.Id, to: DPlace.Id)(using WritePermit): Either[Api.Error, Unit]
 
   def addName(id: DPlace.Id, name: Place.Name.Value, lang: Place.Name.Lang)(using
       WritePermit
   ): Either[Api.Error, Place.NameChanged]
 
-  /** Only a name a person added; an imported one is refused. */
   def removeName(id: DPlace.Id, name: Place.Name.Value, lang: Place.Name.Lang)(using
       WritePermit
   ): Either[Api.Error, Place.NameChanged]
 
   def manualNames(id: Option[DPlace.Id]): List[ManualPlaceName]
 
-  /** A person's own point place (`local`); refused when its id is taken, removed or an old id. */
   def add(in: Place.Input)(using WritePermit)(using Creator.New): Either[Api.Error, Place.Summary]
 
   def overrides(id: Option[DPlace.Id]): List[Place.Override]
 
-  /** A person's kind, period or point set over the source's (or reset), and the place's findings matched again. */
   def setOverride(
       id: DPlace.Id,
       edit: Place.OverrideEdit,
       toleranceKm: GeocodeSettings.ToleranceKm
   )(using WritePermit)(using Creator.New): Either[Api.Error, Place.OverrideChanged]
 
-  /** `from` merged into `into`: what refers to it moves, its id resolves there. */
   def merge(from: DPlace.Id, into: DPlace.Id, toleranceKm: GeocodeSettings.ToleranceKm)(using
       WritePermit
   ): Either[Api.Error, Place.Gone]
 
-  /** A place nothing refers to, removed for good. */
   def remove(id: DPlace.Id, reason: Option[PlaceRationale])(using WritePermit): Either[Api.Error, Place.Gone]
 
 object PlaceService:
@@ -227,10 +211,6 @@ object PlaceService:
         PlaceOverrideRepo.remove(BPlaceRow.Id(id.value), reason)
       )
 
-  /** The places as a database holding only the catalogue's rows answers: no finding is stored, so none is matched to a
-    * place (every count of findings is 0), and a geometry is kept as it was given; a place is valid at a year its
-    * period covers. `clock` stands in for the database's `now()` (an override's time).
-    */
   final class InMemory(state: AtomicReference[CatalogueState], clock: Clock) extends PlaceService:
     import HeldPlace.lower
 
@@ -884,10 +864,8 @@ object PlaceService:
       }
 
   object InMemory:
-    /** The kinds that may head the hierarchy. */
     val RootKinds: Set[String] = Set("region", "polity", "continent")
 
-    /** An override's sides as a closed period (an open side reads as the widest year). */
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def periodOf(sides: (Option[HeldOverride.Bound.Start], Option[HeldOverride.Bound.End])): Option[Period] =
       sides match

@@ -14,9 +14,6 @@ import com.augustnagro.magnum.DbCon
 import com.histmersion.util.storage.Store
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** What the catalogue says about the data it owns: its tables, the gazetteer's stores and the base map's, the caches of
-  * the map, what a bundle carries of it and how a merge treats it, its counts and its checks.
-  */
 object CatalogueData extends DataContribution:
 
   val owner: DataOwner = DataOwner("catalogue")
@@ -52,17 +49,13 @@ object CatalogueData extends DataContribution:
     "map_changes"
   )
 
-  /** The pinned gazetteer extracts, the folder older installs kept them in, the drop folder, the base map. */
   override val stores: List[Location] =
     List(Location.GazetteerExtracts, Location.GazetteerFolder, Location.GazetteerDrop, Location.Basemap)
 
-  /** The places, periods, events and evidence a bundle carries. */
   override val carried: List[CarriedKind] = CatalogueExchange.carried
 
-  /** How a merge treats places, periods, events and attestations. */
   override val mergeRules: List[MergeRules] = CatalogueExchange.mergeRules
 
-  /** The base map's tiles read on demand: the relief deeper, the map and the sea floor outside the focus region. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def onDemand(directory: String): CacheHolding =
     CacheHolding.InStore(Location.Basemap, Store.Key.applyUnsafe(directory))

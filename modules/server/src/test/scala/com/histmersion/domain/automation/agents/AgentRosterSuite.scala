@@ -10,7 +10,6 @@ import com.histmersion.util.storage.Stores
 import com.histmersion.util.storage.Resources
 import com.histmersion.util.system.JvmHome
 
-/** The definitions take only the roles the contributed workflows run, as they list only the contributed tools. */
 class AgentRosterSuite extends munit.FunSuite:
 
   private given Stores = Stores.disk

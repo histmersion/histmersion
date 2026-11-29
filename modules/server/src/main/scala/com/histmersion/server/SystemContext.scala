@@ -11,10 +11,6 @@ import com.histmersion.util.time.ThreadPause
 import com.histmersion.util.system.JvmHome
 import com.histmersion.lint.{movesTo, FeaturePlace}
 
-/** What the process reads from its surroundings, read once by the entry point and passed down: the clock, the
-  * environment and the per-user paths that follow from it, and the machine's physical memory (`None` where the platform
-  * does not say, and in a test), which the bundled Postgres' `auto` sizes come from.
-  */
 @movesTo(FeaturePlace.Server)
 final case class SystemContext(
     clock: Clock,
@@ -26,8 +22,6 @@ final case class SystemContext(
 )
 
 object SystemContext:
-  /** A server started by a test: the system clock, and no environment, so nothing of the machine running it leaks in.
-    */
   def jvmHome(): JvmHome = JvmHome(java.nio.file.Path.of(System.getProperty("user.home")))
   val isolated: SystemContext =
     SystemContext(Clock.systemUTC(), Environment.empty, UserPaths(Environment.empty, UserPaths.OsName("")))

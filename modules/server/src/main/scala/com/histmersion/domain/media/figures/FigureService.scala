@@ -8,14 +8,10 @@ import com.histmersion.util.database.WritePermit
 import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.TwoCases
 
-/** A source's figures take the source's licence: the figures with no licence whose source records one, counted, and
-  * with `apply` given it.
-  */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 trait FigureService:
   def fillLicences(apply: FigureService.Apply)(using WritePermit): FigureLicenceFill
 
-  /** The dry run of [[fillLicences]]: the count alone, a read (no permit). */
   def countLicences(): FigureLicenceFill
 
 object FigureService:
@@ -34,7 +30,6 @@ object FigureService:
     def countLicences(): FigureLicenceFill =
       db.read(FigureRepo.fillLicences(apply = FigureLicenceFill.Applied.Previewed))
 
-  /** Media's rows alone, in memory: no source is held, so no figure has a source licence to take. */
   final class InMemory extends FigureService:
     def fillLicences(apply: Apply)(using WritePermit): FigureLicenceFill = filled(apply)
     def countLicences(): FigureLicenceFill = filled(Apply.DryRun)

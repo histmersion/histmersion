@@ -13,9 +13,6 @@ import com.histmersion.domain.Creator
 import com.histmersion.domain.CreatorControllers
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The event catalogues' endpoints bound to their controllers, in their old order: matched before `events/{id}`, which
-  * would read `events/import` as an event id.
-  */
 @tolerated(LintRule.G9PrefixRole, "pending G9 (namespaces, not prefixes)")
 object EventImportsRoutes:
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
@@ -29,7 +26,6 @@ object EventImportsRoutes:
     List(
       EventsApi.importEvents.serverLogic[Identity](req => CreatorControllers.rest(req)(imports.importJob(me, req))),
       EventsApi.rederive.serverLogic[Identity](req => CreatorControllers.rest(req)(imports.rederiveJob(me, req))),
-      // the query's own order: status, event, limit, offset
       EventsApi.corrections.serverLogic[Identity]((status, event, limit, offset) =>
         for
           ev <- event match

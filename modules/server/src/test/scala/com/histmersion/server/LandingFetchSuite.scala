@@ -15,11 +15,6 @@ import com.histmersion.domain.library.Doi
 import com.histmersion.domain.library.acquisition.*
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Repository landing pages in the OA chain (#1580), against a fake upstream answering from records and pages captured
-  * on 2026-10-16 (`acquire/landing/`; the publisher, journal and challenge pages are synthetic and say so) — no
-  * network. Zenodo by its API; Apollo (DSpace 8) and TOBIAS-lib (DSpace 6, a DataCite DOI) by `citation_pdf_url`; a
-  * publisher's page never read for one.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class LandingFetchSuite extends munit.FunSuite:
 
@@ -27,9 +22,8 @@ class LandingFetchSuite extends munit.FunSuite:
 
   private val Pdf: Array[Byte] = ("%PDF-1.5\n" + ("x" * 4096)).getBytes("ISO-8859-1")
 
-  /** Answers by URL, records every request. */
   final private class FakeUpstream(routes: PartialFunction[String, Either[String, Array[Byte]]]) extends Http:
-    var asked: List[String] = Nil // a test double: the simplest record of calls
+    var asked: List[String] = Nil
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
     private def answer(url: Http.Url): Either[Problem, Array[Byte]] =
@@ -86,7 +80,6 @@ class LandingFetchSuite extends munit.FunSuite:
     }
     val got = fetch(c, http, Doi("10.5281/zenodo.3695550")).fold(fail2(http), identity)
     assertEquals((got.source, got.url), ("zenodo", Some(file)))
-    // the concept DOI's record (3695550) was asked first and is not there; DataCite was not needed
     assert(http.asked.contains(s"${c.zenodo.url}/api/records/3695550"), http.asked.mkString("\n"))
     assert(!http.asked.exists(_.startsWith(c.datacite.url.value)), http.asked.mkString("\n"))
 
@@ -133,7 +126,6 @@ class LandingFetchSuite extends munit.FunSuite:
     }
     val got = fetch(c, http, doi).fold(fail2(http), identity)
     assertEquals((got.source, got.url), ("repository", Some(pdf)))
-    // only the direct step's `oa_url` is the DOI link; the landing step resolves it through DataCite
     assertEquals(http.asked.count(_.startsWith("https://doi.org/")), 1, http.asked.mkString("\n"))
     assert(
       http.asked.indexWhere(_.startsWith(c.datacite.url.value)) < http.asked.indexOf(page),
@@ -174,15 +166,12 @@ class LandingFetchSuite extends munit.FunSuite:
       !http.asked.exists(u => u.contains("tandfonline.com") || u.contains("journal.example.org")),
       http.asked.mkString("\n")
     )
-    // the two pages with no word from the index were read, and neither gave up its PDF
     assert(
       http.asked.contains("https://articles.example-publisher.com/a/1") &&
         http.asked.contains("https://sa.example-uni.edu/index.php/sa/article/view/12"),
       http.asked.mkString("\n")
     )
     assert(!http.asked.exists(u => u.contains("/pdf/") || u.contains("/download/")), http.asked.mkString("\n"))
-
-  // ── open-access publishers (#2550): pages and records captured 2026-10-23, trimmed ─────────────
 
   test("Open Research Europe (OJS 3.6): its doi.org location is resolved by the handle API, its PDF galley downloaded"):
     val c = cfg
@@ -198,7 +187,6 @@ class LandingFetchSuite extends munit.FunSuite:
     }
     val got = fetch(c, http, doi).fold(fail2(http), identity)
     assertEquals((got.source, got.url), ("publisher", Some(pdf)))
-    // the viewer page (article/view/1056/3617) is never asked: the galley's download is
     assert(!http.asked.contains("https://ore.eu/ore/article/view/1056/3617"), http.asked.mkString("\n"))
 
   test("ejournals.eu: an open journal location's article page gives its citation_pdf_url"):
@@ -213,7 +201,6 @@ class LandingFetchSuite extends munit.FunSuite:
         bytes(fixture("doi_handle_10_4467_20844077sr.17.018.8459.json"))
       case `page` => bytes(fixture("ejournals_article.html"))
       case `pdf`  => Right(Pdf)
-      // the index's old pdf_url no longer answers here (the direct step's miss)
     }
     val got = fetch(c, http, doi).fold(fail2(http), identity)
     assertEquals((got.source, got.url), ("publisher", Some(pdf)))
@@ -234,7 +221,6 @@ class LandingFetchSuite extends munit.FunSuite:
     assert(closed.isLeft && !askedClosed.exists(_.startsWith("https://ejournals.eu/")), askedClosed.mkString("\n"))
     val (offList, askedOff) = run(isOa = true, "https://brill.com/view/journals/x/1/1/article-p1_1.xml")
     assert(offList.isLeft && !askedOff.exists(_.startsWith("https://brill.com/")), askedOff.mkString("\n"))
-    // and a DOI-only open location whose handle points off the list is not followed
     val handleOff = FakeUpstream {
       case u if u.startsWith(openalexOf(c, doi)) =>
         bytes(

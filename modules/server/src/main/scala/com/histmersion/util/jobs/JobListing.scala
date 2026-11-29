@@ -17,9 +17,6 @@ import javax.sql.DataSource
 import com.histmersion.api.Api
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The background jobs as `job_status` and `GET /api/jobs` list them: one job, or a page newest first under a query,
-  * with the per-state and per-kind counts under the same query.
-  */
 @tolerated(LintRule.Direction, "pending G12 (a domain names only lower places)")
 @tolerated(LintRule.Prefix, "pending G9 (namespaces, not prefixes)")
 final class JobListing(ds: DataSource, cfg: () => AppConfig):
@@ -42,9 +39,6 @@ final class JobListing(ds: DataSource, cfg: () => AppConfig):
     val c = cfg()
     Transactor(ds).read(JobRepo.list(status, c.limits.page(limit, searchPage(c)))).toList
 
-  /** One page under `q`: `before` = only jobs older than that one, `upTo` = only jobs down to it; at most `facetMax`
-    * kinds counted.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def page(
       q: JobQuery,
@@ -72,7 +66,6 @@ final class JobListing(ds: DataSource, cfg: () => AppConfig):
         )
       }
 
-  /** The newest job of `kind`. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def newest(kind: Job.Kind): Option[JobInfo] =
     Transactor(ds)

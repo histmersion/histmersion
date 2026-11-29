@@ -16,24 +16,19 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.util.database.WritePermit
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The agents' scratch state: a JSON value under a key, by key. */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 trait AgentStateService:
   def list(): List[AgentStateEntry]
   def get(key: AgentStateRecord.Key): Option[AgentStateEntry]
 
-  /** Set a key's value; a value that is not JSON fails, as the database's cast to `jsonb` does. */
   def set(key: AgentStateRecord.Key, value: AgentStateService.SetValue)(using WritePermit): Unit
 
-  /** Remove a key; false when there was none. */
   def delete(key: AgentStateRecord.Key)(using WritePermit): Boolean
 
 object AgentStateService:
   type SetValue = SetValue.T
   object SetValue extends Newtype[String, Pure]:
-    extension (v: SetValue)
-      /** The value as JSON, or why it is not JSON. */
-      def json: Either[String, Json] = RawJson.parse(v.value)
+    extension (v: SetValue) def json: Either[String, Json] = RawJson.parse(v.value)
 
   def apply(db: Transactor): AgentStateService = Implementation(db)
 
@@ -49,19 +44,14 @@ object AgentStateService:
     def delete(key: AgentStateRecord.Key)(using WritePermit): Boolean =
       db.write(AgentStateRepo.delete(AgentStateRepo.StateKey(key.value)))
 
-  /** The values in memory, printed back as `jsonb::text` prints them (an object's keys shortest first, then in byte
-    * order, the last of a repeated key kept; `", "` and `": "` between); `clock` stands in for the database's `now()`.
-    */
   final class InMemory(state: AtomicReference[AutomationState], clock: Clock) extends AgentStateService:
     private val Updated = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss").withZone(ZoneOffset.UTC)
 
-    /** `updated_at::text` in a UTC session: seconds, the fraction without its trailing zeros, the offset. */
     private def updatedText(at: Instant): AgentStateEntry.UpdatedAt =
       val micros = at.getNano / 1000
       val fraction = if micros == 0 then "" else "." + f"$micros%06d".reverse.dropWhile(_ == '0').reverse
       AgentStateEntry.UpdatedAt(s"${Updated.format(at)}$fraction+00")
 
-    /** jsonb's order of an object's keys: the shorter first, then by their UTF-8 bytes (unsigned, as `memcmp`). */
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     private def keyOrder(k: AgentStateRecord.Key): (Int, String) =
       val b = k.value.getBytes("UTF-8")
@@ -78,7 +68,6 @@ object AgentStateService:
         )
       case other => other
 
-    /** `jsonb::text`: compact, with `", "` and `": "` between. */
     private def print(j: Json): String = j match
       case Json.Arr(a) => a.map(print).mkString("[", ", ", "]")
       case Json.Obj(o) =>

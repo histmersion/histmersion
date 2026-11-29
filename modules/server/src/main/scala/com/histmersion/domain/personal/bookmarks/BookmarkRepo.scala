@@ -17,7 +17,6 @@ import com.histmersion.util.database.StoredCreator
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The `bookmarks` table. Takes the connection it runs on; a removed bookmark stays as its tombstone. */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 @tolerated(LintRule.G9PrefixRole, "pending G9 (namespaces, not prefixes)")
 @atBoundary(BoundaryKind.Sql, "reads and writes the bookmark tables and their row codecs")
@@ -32,7 +31,6 @@ private[bookmarks] object BookmarkRepo:
       )}
           FROM bookmarks b"""
 
-  /** Newest first; every one when no `size` is given. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def list(user: UserId, kind: Option[MarkKind], size: Option[PageSize])(using DbCon): List[Bookmark.Row] =
     val ofKind = kind.fold(sql"")(k => sql" AND b.target_kind = ${k.wire}")
@@ -51,7 +49,6 @@ private[bookmarks] object BookmarkRepo:
       .run()
       .headOption
 
-  /** The live bookmark of an item, by the key it was bookmarked under. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")

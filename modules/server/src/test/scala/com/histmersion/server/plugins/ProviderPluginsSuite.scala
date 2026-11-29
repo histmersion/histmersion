@@ -47,12 +47,6 @@ import com.histmersion.api.TimeSpan
 import com.histmersion.upstreams.dating.CatalogDating
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Media collections and event catalogues as plugins (docs/research-plugins.md §6, §19): the built-in ones registered
-  * through the plugin host and switched off like any plugin; a third-party plugin's collection and catalogue registered
-  * beside them, refused under a host name; the provider lists from the registries; the host's reading of a stated
-  * licence and of a catalogue's record; and a reload that rebuilds a media/events plugin only when its own block
-  * changed. No network.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
 class ProviderPluginsSuite extends munit.FunSuite:
@@ -69,13 +63,9 @@ class ProviderPluginsSuite extends munit.FunSuite:
       Left(Problem.Unclassified(Legacy.Text("offline")))
   }
 
-  /** The class path's plugins (the first-party media collections among them, supplied the host's settings) and `extra`,
-    * under `user`.
-    */
   private def build(extra: List[Plugin], user: String = ""): Generation =
     ServerPlugins.offlineWith(extra, ConfigFactory.parseString(user))
 
-  /** A third-party plugin: one media collection and one event catalogue under ids of its choosing. */
   final private class Portal(
       collection: Registry.AddId = Registry.AddId("zq-portal"),
       catalogue: Registry.AddId = Registry.AddId("zq-quakes"),
@@ -105,8 +95,6 @@ class ProviderPluginsSuite extends munit.FunSuite:
     def read(part: EventCatalogue.ReadPart, q: CatalogueQuery, http: Plugin.Http) = Right(CataloguePage(Nil))
 
   private val portalOn = "histmersion.plugins.zq-plugin.enabled = true"
-
-  // ── the built-ins ──────────────────────────────────────────────────────────────────────────────
 
   test(
     "the built-in media collections and event catalogues register as plugins, enabled by default (the keyed ones off)"
@@ -140,7 +128,6 @@ class ProviderPluginsSuite extends munit.FunSuite:
       BuiltinCatalogues.ordered(providers(g.registries.eventCatalogues).keys.toList),
       List("gvp", "noaa", "wikidata")
     )
-    // the first-party plugins' catalogues state the terms the host showed for them before they moved
     assertEquals(
       BuiltinCatalogues.infos(providers(g.registries.eventCatalogues)),
       CatalogProvider.all
@@ -161,7 +148,7 @@ class ProviderPluginsSuite extends munit.FunSuite:
     assertEquals(
       g.report.plugins.map(_.id).filterNot(Set("1password", "bitwarden", "keepassxc").map(PluginStatus.Id(_))).size,
       7 + 10 + 3 + 6 + 3 + 1
-    ) // fetchers (four open-access indexes, D4), collections, catalogues, AI providers, gazetteers, Calibre; the vaults besides
+    )
     assert(!g.report.plugins.exists(_.state.value == "failed"), g.report.toString)
 
   test("a built-in switched off is out of its registry; the import names the switch"):
@@ -184,7 +171,6 @@ class ProviderPluginsSuite extends munit.FunSuite:
         .map(_.sentence),
       Some("NOAA NCEI Natural Hazards (noaa) is switched off (histmersion.plugins.events-noaa.enabled = false)")
     )
-    // the environment switches one off too
     val e = ServerPlugins.offlineWith(
       Nil,
       ConfigFactory.empty,
@@ -213,8 +199,6 @@ class ProviderPluginsSuite extends munit.FunSuite:
       BuiltinCatalogues.resolve(CatalogProviderInfo.Id("usgs"), e).left.map(_.sentence),
       Left("unknown event catalogue 'usgs' (one of: gvp, noaa, wikidata)")
     )
-
-  // ── the key-gated built-ins (Smithsonian, Europeana) ──────────────────────────────────────────────
 
   private val keyedOn = "histmersion.plugins { media-smithsonian.enabled = true, media-europeana.enabled = true }"
 
@@ -307,7 +291,6 @@ class ProviderPluginsSuite extends munit.FunSuite:
       keyedEntry(off, smithsonian).map(_.check.left.map(_.sentence)),
       Some(Left("Smithsonian Open Access objects is switched off (histmersion.media.smithsonian.enabled = false)"))
     )
-    // an unresolvable reference fails that plugin alone, naming the reference
     val missing = ServerPlugins.offlineWith(
       Nil,
       ConfigFactory.parseString(
@@ -322,8 +305,6 @@ class ProviderPluginsSuite extends munit.FunSuite:
       missing.registries.mediaCollections.contains(Registries.MediaCollectionsKey("europeana")),
       "the other one is untouched"
     )
-
-  // ── a third-party plugin ───────────────────────────────────────────────────────────────────────
 
   test("a third-party plugin's collection and catalogue register beside the built-ins and are listed after them"):
     val g = ServerPlugins.offlineWith(List(Portal()), ConfigFactory.parseString(portalOn))
@@ -376,8 +357,6 @@ class ProviderPluginsSuite extends munit.FunSuite:
     )
 
   test("a plugin may not take a name of the host's providers, nor a role the host does not store"):
-    // a registered built-in's name is taken; an alias or a stored provider's name is reserved even when
-    // its built-in is switched off
     val dup = build(List(Portal(collection = Registry.AddId("met"))), portalOn)
     assert(
       dup.report.plugins
@@ -443,13 +422,10 @@ class ProviderPluginsSuite extends munit.FunSuite:
     assert(ctx.eventCatalogues.add(Registry.AddId("x"), Catalogue).isLeft)
     assertEquals(Spi.Version, 4)
 
-  // ── reloads ────────────────────────────────────────────────────────────────────────────────────
-
   test(
     "reload: a host key rebuilds the plugins that read it — acquire.* the fetchers and third parties, media.* the collections"
   ):
     val g1 = ServerPlugins.offlineWith(List(Portal()), ConfigFactory.parseString(portalOn))
-    // the secret vaults on the class path, off: a plugin's own block or a media key leaves them as they are
     val vaults = Set(PluginName.Id("1password"), PluginName.Id("bitwarden"), PluginName.Id("keepassxc"))
     val carried = Plugins.carried(g1, List(ConfigReload.Key("histmersion.acquire.chain")))
     assertEquals(
@@ -457,7 +433,6 @@ class ProviderPluginsSuite extends munit.FunSuite:
       (BuiltinMedia.pluginIds ++ BuiltinCatalogues.pluginIds ++ BuiltinAi.pluginIds ++
         BuiltinGazetteers.pluginIds).map(_.value: String)
     )
-    // their own block rebuilds them alone
     assertEquals(
       Plugins
         .carried(g1, List(ConfigReload.Key("histmersion.plugins.media-met.enabled")))
@@ -467,7 +442,6 @@ class ProviderPluginsSuite extends munit.FunSuite:
         BuiltinGazetteers.pluginIds ++ vaults + PluginName.Id("zq-plugin") - PluginName.Id("media-met"))
         .map(_.value: String)
     )
-    // a media setting rebuilds the media collections, which are supplied it, and nothing else
     assertEquals(
       Plugins.carried(g1, List(ConfigReload.Key("histmersion.media.met.licences"))).keySet.map(_.value: String),
       (BuiltinCatalogues.pluginIds ++ BuiltinAi.pluginIds ++ BuiltinGazetteers.pluginIds ++ vaults + PluginName.Id(
@@ -476,7 +450,6 @@ class ProviderPluginsSuite extends munit.FunSuite:
     )
     assertEquals(Plugins.carried(g1, List(ConfigReload.Key("histmersion.plugins.order"))), Map.empty)
     assertEquals(Plugins.carried(g1, List(ConfigReload.Key("histmersion.plugins"))), Map.empty)
-    // the carried built-in is the same instance in the next generation
     val g2 = ServerPlugins.offlineWith(List(Portal()), ConfigFactory.parseString(portalOn), carried = carried)
     assert(
       g2.registries.mediaCollections(Registries.MediaCollectionsKey("met")) eq g1.registries.mediaCollections(
@@ -484,8 +457,6 @@ class ProviderPluginsSuite extends munit.FunSuite:
       )
     )
     assertEquals(g2.rebuilt.filterNot(id => vaults.exists(_.value == id.value)), List("zq-plugin"))
-
-  // ── the host's reading of a plugin's records ──────────────────────────────────────────────────
 
   private def rights(
       licence: Licence,
@@ -523,7 +494,6 @@ class ProviderPluginsSuite extends munit.FunSuite:
       rights(Licence("free to use!")).map(_.licence.family),
       Right(domain.Licence.Family.Unknown)
     )
-    // an unclear statement: the licence URL decides when it is a known one
     assertEquals(
       rights(Licence("see link"), Some(MediaRights.LicenceUrl("https://creativecommons.org/licenses/by/4.0/")))
         .map(_.licence.family),
@@ -533,7 +503,6 @@ class ProviderPluginsSuite extends munit.FunSuite:
       rights(Licence("CC BY 4.0"), credit = MediaRights.Credit("  ")).left.map(_.sentence),
       Left("credit is required")
     )
-    // whatever the family, the allowlist decides; unknown and all-rights-reserved never pass
     assert(
       !domain.Licence
         .allowed(
@@ -688,7 +657,6 @@ class ProviderPluginsSuite extends munit.FunSuite:
       )
       .fold(p => fail(p.sentence), _.record)
     val now = CatalogDating.Limits(CatalogDating.HistoricalYear(2026))
-    // the span the record does not give, from its stated year and ±; the statement itself kept
     val d = PluginEvents.derive(base, now)
     assertEquals(
       d.timeSpan,
@@ -700,7 +668,6 @@ class ProviderPluginsSuite extends munit.FunSuite:
       )
     )
     assertEquals((d.central, d.plusMinus), (Some(-1000L), Some(50L)))
-    // a span the record gives is the record's; only the limits touch it
     val spanned = base
       .modify(_.timeSpan)
       .setTo(
@@ -712,7 +679,6 @@ class ProviderPluginsSuite extends munit.FunSuite:
         )
       )
     assertEquals(PluginEvents.derive(spanned, now).timeSpan, spanned.timeSpan)
-    // the present and the catalogue's floor hold every point, the central year stays as stated
     val future = base
       .modify(_.central)
       .setTo(Some(CatalogRecord.Central(2020L)))
@@ -752,9 +718,7 @@ class ProviderPluginsSuite extends munit.FunSuite:
         Some(api.catalogue.Year(-2900L))
       )
     )
-    // undated and no stated year: nothing invented
     assertEquals(PluginEvents.derive(base.modify(_.central).setTo(None), now).timeSpan, TimeSpan())
-    // derived once, derived again: the same record (what makes rederive a no-op after an import)
     List(base, spanned, future, early).foreach { r =>
       val l = CatalogDating.Limits(CatalogDating.HistoricalYear(2026), Some(CatalogDating.HistoricalYear(-3000L)))
       val once = PluginEvents.derive(r, l)
@@ -798,5 +762,4 @@ class ProviderPluginsSuite extends munit.FunSuite:
         .subsetOf(BuiltinMedia.reserved)
     )
 
-/** The fixture plugin's (empty) settings. */
 final case class PortalConfig() derives hearth.kindlings.sconfigderivation.ConfigReader

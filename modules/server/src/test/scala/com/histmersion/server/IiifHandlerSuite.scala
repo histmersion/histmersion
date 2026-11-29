@@ -15,12 +15,8 @@ import com.histmersion.api.media.Iiif
 import com.histmersion.api.library.ArchiveFile
 import com.histmersion.api.media.ImageSize
 
-/** Unit tests for [[IiifHandler]]'s pure image processing: region cropping, size scaling, and format encoding. No
-  * database — a synthetic test image is used.
-  */
 class IiifHandlerSuite extends munit.FunSuite:
 
-  /** A 100x80 red PNG. */
   private def testPng(w: Int = 100, h: Int = 80): Array[Byte] =
     val img = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB)
     val g = img.createGraphics()
@@ -31,22 +27,12 @@ class IiifHandlerSuite extends munit.FunSuite:
     ImageIO.write(img, "PNG", out)
     out.toByteArray
 
-  // ── IiifHandler.image (end-to-end through the handler's static method) ────────────────────
-
-  // We cannot test the full handler without a DataSource, but we can test the parsing-side
-  // validations that reject before the DB is hit.
-
   test("parseFilename: default.jpg"):
-    // This is a private method — test indirectly through .image with a None DB hit.
-    // Instead, test the Iiif parsing which IS accessible.
     assertEquals(Iiif.parseFormat(ArchiveFile.Format.Wire("jpg")), Right("jpg"))
     assertEquals(Iiif.parseFormat(ArchiveFile.Format.Wire("png")), Right("png"))
 
   test("parseFilename: rejects non-default quality"):
-    // The filename must be default.{format}
     assert(Iiif.parseFormat(ArchiveFile.Format.Wire("tiff")).isLeft)
-
-  // ── Region parsing edge cases ─────────────────────────────────────────────────────────────
 
   test("Region: case insensitive"):
     assertEquals(Iiif.Region.parse(Iiif.Region.Wire("FULL")), Right(Iiif.Region.Full))
@@ -54,8 +40,6 @@ class IiifHandlerSuite extends munit.FunSuite:
 
   test("Region: whitespace tolerance"):
     assertEquals(Iiif.Region.parse(Iiif.Region.Wire(" full ")), Right(Iiif.Region.Full))
-
-  // ── Size edge cases ───────────────────────────────────────────────────────────────────────
 
   test("Size: best fit with equal dimensions"):
     assertEquals(
@@ -68,8 +52,6 @@ class IiifHandlerSuite extends munit.FunSuite:
 
   test("Size: single dimension h"):
     assertEquals(Iiif.Size.parse(Iiif.Size.Wire(",75")), Right(Iiif.Size.Height(Iiif.Size.Height.H(75))))
-
-  // ── info.json ─────────────────────────────────────────────────────────────────────────────
 
   test("infoJson includes IIIF required fields"):
     val json = Iiif.infoJson(

@@ -8,10 +8,6 @@ import com.histmersion.domain.automation.Goal
 import com.histmersion.domain.research.Slug
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The engine's registry of contributed workflows, tools and manager kinds, in the order they were registered. Built
-  * once by [[Workflows.of]], which refuses two workflows with one identifier, two tools with one name, a workflow whose
-  * roles may use a tool nobody contributes, two manager kinds of one kind and an item kind two of them drive.
-  */
 final class Workflows private (
     val definitions: List[WorkflowDefinition],
     val tools: List[ToolContribution],
@@ -20,23 +16,18 @@ final class Workflows private (
 ):
   private val byId: Map[WorkflowId, WorkflowDefinition] = definitions.map(d => d.id -> d).toMap
 
-  /** The workflow a run names (trimmed, any case), if registered. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def parse(raw: String): Option[WorkflowDefinition] = WorkflowId.option(raw.trim.toLowerCase).flatMap(byId.get)
 
   def definition(id: WorkflowId): Option[WorkflowDefinition] = byId.get(id)
 
-  /** Every goal's linked items that exist, by goal, as the domains count them. */
   def linked(): Map[Goal.Slug, List[Slug]] =
     objectives.flatMap(_.linked().toList).groupMap(_._1)(_._2).view.mapValues(_.flatten).toMap
 
-  /** The linked items that count as finished. */
   def finished(): Set[Slug] = objectives.flatMap(_.finished()).toSet
 
-  /** Every contributed tool's name, in the order of registration. */
   def toolNames: List[ToolName] = tools.map(_.name)
 
-  /** This registry with `definition` in place of the one registered under its identifier (or added). */
   def replaced(definition: WorkflowDefinition): Workflows =
     val rest = definitions.filterNot(_.id == definition.id)
     new Workflows(

@@ -18,9 +18,6 @@ import java.util.concurrent.atomic.AtomicReference
 import scala.jdk.CollectionConverters.*
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The one size cap at the `/mcp` edge: every tool's arguments and answer, over the protocol, and the edge as the only
-  * place the MCP server is built.
-  */
 class McpSizeCapSuite extends munit.FunSuite:
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -50,7 +47,6 @@ class McpSizeCapSuite extends munit.FunSuite:
 
   private val schema = RawJson.parse("""{"type":"object"}""").toOption.get
 
-  /** A call to a tool that answers 200 000 characters, over a server held to `cap`. */
   private def call(cap: AtomicReference[McpConfig], arguments: String): String =
     val big = ChimpJson.rawTool(tool("big").description("answers a lot"), schema)(_ => ToolResult.text("x\n" * 100000))
     val server = McpEdge.server(List(big), () => cap.get)

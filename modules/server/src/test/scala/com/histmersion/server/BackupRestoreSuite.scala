@@ -32,30 +32,16 @@ import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The acceptance line of plan §4 wave 2.5: `backup` then `restore --force` reproduces `search` results. Runs
-  * `pg_dump`/`pg_restore` for real, over the real HTTP endpoints, against a SCRATCH database created next to
-  * `HISTMERSION_TEST_DB_URL` — a restore drops every table, so it must never run against the database the other suites
-  * are using.
-  *
-  * Skipped, with a reason, when there is no test database or no PostgreSQL client tools. On macOS the client tools come
-  * from homebrew's keg-only libpq: `brew install libpq` puts them in `/opt/homebrew/opt/libpq/bin` (checked below), and
-  * the server finds them via `HISTMERSION_PG_BIN_DIR=/opt/homebrew/opt/libpq/bin`.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class BackupRestoreSuite extends DbSuite:
 
   private val testDb = TestDb.url
 
-  /** "" = the binaries are on PATH (they are, inside the server image); otherwise the directory holding them, from the
-    * same env var the server reads, then homebrew's libpq.
-    */
   private val pgBinDir: Option[String] =
     def has(dir: String) = List("pg_dump", "pg_restore").forall(b => Files.isExecutable(Path.of(dir).resolve(b)))
     val onPath = Option(System.getenv("PATH")).toList
       .flatMap(_.split(java.io.File.pathSeparatorChar).toList)
       .find(d => d.nonEmpty && has(d))
-    // an explicit HISTMERSION_PG_BIN_DIR wins over PATH, as in the server: a CI runner's PATH carries the
-    // distro's pg_dump 16, which refuses to dump the PostgreSQL 18 the bundle ships
     sys.env
       .get("HISTMERSION_PG_BIN_DIR")
       .filter(d => d.nonEmpty && has(d))
@@ -74,11 +60,8 @@ class BackupRestoreSuite extends DbSuite:
   override def munitIgnore: Boolean = skipReason.isDefined
   skipReason.foreach(r => println(s"[skipped] BackupRestoreSuite: $r"))
 
-  // ── a scratch database, so a restore cannot touch the other suites' data ──────────────────────
-
   private lazy val base = AppConfig.load()
 
-  /** `…/histmersion_w25` → (`…/postgres`, `histmersion_w25_backup_test`). */
   private lazy val (adminUrl, scratchDb, scratchUrl) =
     val url = testDb.get.takeWhile(_ != '?')
     val prefix = url.take(url.lastIndexOf('/') + 1)
@@ -127,8 +110,6 @@ class BackupRestoreSuite extends DbSuite:
         val _ = Files.deleteIfExists(backupDir)
       }
       ()
-
-  // ── HTTP helpers (no JSON dependency in the tests, as in SmokeSuite) ──────────────────────────
 
   private val http = HttpClient.newHttpClient()
 
@@ -194,8 +175,6 @@ class BackupRestoreSuite extends DbSuite:
       finally s.close()
     } finally c.close()
 
-  // ── the acceptance line ──────────────────────────────────────────────────────────────────────
-
   test("backup → download → drop a source → restore --force → search finds it again"):
     val h = ServerWiring(Deps(cfg, ds))
     assert(
@@ -212,11 +191,8 @@ class BackupRestoreSuite extends DbSuite:
       val b = Composition.server(cfg, ServerConfig.Host("127.0.0.1"), ServerConfig.Port(0)).start()
       val url = s"http://127.0.0.1:${b.port}"
       try
-        // 1. POST /api/backup writes an archive and reports its size + checksum
         val (bs, first) = post(s"$url/api/backup", "")
         assertEquals(bs, 200, first)
-        // the dump is a job: answered `done` inside the request wait, or `running` and then polled
-        // (exactly what the CLI does) — a slow CI runner takes the second path
         val deadline = System.nanoTime() + 300_000_000_000L
         var bb = first
         while field(bb, "state") == "running" && System.nanoTime() < deadline do
@@ -232,12 +208,10 @@ class BackupRestoreSuite extends DbSuite:
         assertEquals(Files.size(backupDir.resolve(file)), bytes)
         assert(Files.list(backupDir).count() == 1L, "the .part file should have been moved into place")
 
-        // 2. GET /api/backups lists it
         val (ls, lb) = get(s"$url/api/backups")
         assertEquals(ls, 200, lb)
         assert(lb.contains(file), lb)
 
-        // 3. GET /api/backups/{file} streams the very same bytes (this is `backup --download`)
         val dl = http.send(
           HttpRequest.newBuilder(URI.create(s"$url/api/backups/$file")).build(),
           HttpResponse.BodyHandlers.ofByteArray()
@@ -246,17 +220,14 @@ class BackupRestoreSuite extends DbSuite:
         assertEquals(dl.body.length.toLong, bytes)
         assertEquals(sha256(dl.body), hash)
 
-        // 4. a name that is not in the listing — or tries to leave the directory — is refused
         assertEquals(get(s"$url/api/backups/histmersion-20200101T000000Z.dump")._1, 404)
         assert(get(s"$url/api/backups/..%2F..%2Fetc%2Fpasswd.dump")._1 != 200)
         assert(get(s"$url/api/backups/not-a-dump.txt")._1 != 200)
 
-        // 5. restoring over a populated database needs `force`
         val (rs, rb) = post(s"$url/api/restore", s"""{"file":"$file","force":false}""")
         assertEquals(rs, 400, rb)
         assert(rb.contains("force"), rb)
 
-        // 6. lose a source
         sql("DELETE FROM sources WHERE citekey = 'zz_backup_a'")
         assert(h.library.sources.get(Citekey("zz_backup_a")).left.map(Api.Error(_)).isLeft)
         assertEquals(
@@ -267,17 +238,13 @@ class BackupRestoreSuite extends DbSuite:
           1
         )
 
-        // 7. restore it
         val (fs, fb) = post(s"$url/api/restore", s"""{"file":"$file","force":true}""")
         assertEquals(fs, 200, fb)
         assertEquals(number(fb, "sourcesBefore"), 1L)
         assertEquals(number(fb, "sourcesAfter"), 2L)
         assertEquals(field(fb, "schemaVersion"), Migrate.current(ds).getOrElse("?"))
-        // the server evicted ITS pools; this suite's own pool (a second client of the same database, as
-        // `h` is) holds sessions that cached the types the restore dropped — throw them away too
         Db.evict(ds)
 
-        // 8. …and search finds it again, findings and all
         val after =
           h.library.search.sources(Filter(tags = List(Filter.Tags("zz-backup-test")), limit = Filter.Limit(10)))
         assertEquals((after.total.value: Int), 2)
@@ -287,7 +254,6 @@ class BackupRestoreSuite extends DbSuite:
         assertEquals(got.findings.map(_.claim), List("zz_backup_a says something"))
         assertEquals(got.source.periodStart, Some(-1300L))
 
-        // 9. the maintenance lock was released — writes work again
         assert(
           h.library.sources
             .put(Citekey("zz_backup_c"), fixture(Citekey("zz_backup_c"), Title("After The Restore")))
@@ -313,7 +279,6 @@ class BackupRestoreSuite extends DbSuite:
       finally rs.close()
     finally c.close()
 
-  // A dump from another installation, whose roles are named differently, must still come back.
   test("a dump owned by and granted to roles this cluster no longer has restores cleanly"):
     val h = ServerWiring(Deps(cfg, ds))
     assert(
@@ -326,7 +291,6 @@ class BackupRestoreSuite extends DbSuite:
     sql("ALTER TABLE articles OWNER TO zz_gone_owner")
     sql("GRANT SELECT ON sources TO zz_gone_reader")
     val dump = takeBackup(h)
-    // the cluster the dump is restored into never heard of either role
     sql("REASSIGN OWNED BY zz_gone_owner TO CURRENT_USER")
     sql("DROP OWNED BY zz_gone_owner"); sql("DROP OWNED BY zz_gone_reader")
     admin("DROP ROLE zz_gone_owner"); admin("DROP ROLE zz_gone_reader")
@@ -338,7 +302,6 @@ class BackupRestoreSuite extends DbSuite:
       scalar(ds, "SELECT tableowner FROM pg_tables WHERE tablename = 'articles'"),
       scalar(ds, "SELECT current_user")
     )
-    // the read-only role was re-granted after the restore (the dump's GRANTs are skipped)
     val q = testQueryPool(cfg.db, cfg.query)
     assert(scalar(q, "SELECT count(*) FROM sources WHERE citekey = 'zz_backup_roles'") == "1")
 

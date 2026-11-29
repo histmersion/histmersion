@@ -21,26 +21,11 @@ import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Uploads over a REUSED connection (plan §1.8) — the SAFETY property, pinned after a real bug.
-  *
-  * `java.net.http` intermittently loses the body of a request sent on a connection it has just reused, and the server
-  * then answers a perfectly good PDF with 400 "the upload is empty". It is a race below `fileBody` (curl, on the same
-  * keep-alive connection, is always correct), so it is not ours to fix — but it IS ours to bound, because
-  * `POST /api/ingest` is exactly the kind of endpoint that meets it.
-  *
-  * What must never happen is the dangerous outcome: a 202 that stored SOMEONE ELSE'S bytes. That is what this suite
-  * pins — every accepted upload is digested from its own file, a lost one is a clean, readable refusal, and the
-  * connection is usable again immediately after. The CLI additionally never sends a zero-length body
-  * (`IngestCmd.upload` refuses an empty file), which is the trigger that makes the race easy to hit.
-  */
 class ZeroLengthUploadSuite extends munit.FunSuite:
   private val testDb = TestDb.url
   override def munitIgnore: Boolean = testDb.isEmpty
   override val munitTimeout = scala.concurrent.duration.Duration(60, "s")
 
-  /** Exactly what the CLI builds: HTTP/1.1, because java.net.http's HTTP/2 default mangles body-carrying requests
-    * against this server outright.
-    */
   private def client() = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build()
 
   private def upload(c: HttpClient, url: String, file: Path): (Int, String) =
@@ -68,9 +53,6 @@ class ZeroLengthUploadSuite extends munit.FunSuite:
 
   private val Sha = """"sha256":"([^"]+)"""".r
 
-  /** The only two acceptable outcomes of an upload: stored, digested from THIS file — or cleanly refused as empty
-    * because the connection lost the body. Never anything else.
-    */
   private def assertHonest(status: Int, body: String, file: Path, what: String): Unit =
     if status == 202 then
       assertEquals(
@@ -118,7 +100,6 @@ class ZeroLengthUploadSuite extends munit.FunSuite:
       val (se, be) = upload(client(), s"$url?citekey=zz_zero&force=true", empty)
       assertEquals(se, 400, be)
       assert(be.contains("empty"), be)
-      // a NEW client, hence a new connection: always correct
       val (s2, b2) = upload(client(), s"$url?citekey=zz_zero_next&force=true", real)
       assertEquals(s2, 202, b2)
       assertHonest(s2, b2, real, "the upload after a zero-byte one, on a new connection")
@@ -131,7 +112,6 @@ class ZeroLengthUploadSuite extends munit.FunSuite:
       val empty = Files.createTempFile("histmersion-zero-", ".pdf")
       val real = pdf("perfectly good content")
       assertEquals(upload(c, s"$url?citekey=zz_quirk&force=true", empty)._1, 400)
-      // the next request is the one at risk; whatever happens to it, the one after must be fine
       val (sn, bn) = upload(c, s"$url?citekey=zz_quirk_next&force=true", real)
       assertHonest(sn, bn, real, "the request right after a zero-byte upload")
       val (sa, ba) = upload(c, s"$url?citekey=zz_quirk_after&force=true", real)
@@ -139,7 +119,6 @@ class ZeroLengthUploadSuite extends munit.FunSuite:
       Files.deleteIfExists(empty); Files.deleteIfExists(real)
     }
 
-  /** No sidecar is needed: the jobs never get to run in this suite. */
   private object NoConverter extends ConverterClient:
     def health = Right(ConverterClient.HealthSummary("ok"))
     @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")

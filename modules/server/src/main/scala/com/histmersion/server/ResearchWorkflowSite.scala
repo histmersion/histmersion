@@ -13,9 +13,6 @@ import com.histmersion.api.Api
 import com.histmersion.lint.{movesTo, FeaturePlace}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Research's workflows' site over the composition: research's and the library's wiring, the work lists and the goals
-  * as the composition wires them.
-  */
 @tolerated(LintRule.G9Prefix, "pending G9 (namespaces, not prefixes)")
 @movesTo(FeaturePlace.Server)
 final class ResearchWorkflowSite(h: ServerWiring, deps: Deps) extends ResearchSite:

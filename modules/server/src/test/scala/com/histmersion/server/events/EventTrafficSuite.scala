@@ -30,13 +30,6 @@ import com.histmersion.domain.DeepTime
 import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 
-/** The recorded traffic and the stored results of the event catalogues: imports of GVP, NOAA and Wikidata from the
-  * fixtures (no socket) on the stock generation's catalogues — every request with its headers, in order — then the
-  * stored catalogue records and events, then `events rederive` over rows made stale (a pre-V088 GVP row, spans that no
-  * longer match their records), and the stored results again. Against a real PostGIS (HISTMERSION_TEST_DB_URL; skipped
-  * otherwise). The transcript is `traffic/events.txt`, compared byte for byte (`HISTMERSION_UPDATE_TRAFFIC=1` rewrites
-  * it): moving the catalogues changes no request and no stored result.
-  */
 class EventTrafficSuite extends DbSuite:
   private val testDb = TestDb.url
   override def munitIgnore: Boolean = testDb.isEmpty
@@ -50,7 +43,6 @@ class EventTrafficSuite extends DbSuite:
     """{"entities":{"Q131386":{"labels":{"en":{"value":"Battle of Alesia"},"fr":{"value":"Siège d'Alésia"}},
     "aliases":{"en":[{"value":"Siege of Alesia"}]}}}}"""
 
-  /** The three catalogues, answering from the fixtures. */
   private def route(url: String): Either[String, HttpAnswer] =
     if url.contains("GVP-VOTW") then
       FakeMediaHttp.json(if url.contains("StartDateYear%3E%3D-2000+") then fixture("gvp.json") else emptyGvp)
@@ -68,7 +60,6 @@ class EventTrafficSuite extends DbSuite:
     else if url.contains("wbgetentities") then FakeMediaHttp.json(names)
     else Left(s"unexpected $url")
 
-  /** Every request, with its headers, as the wire saw it. */
   private def requests(f: FakeMediaHttp): String =
     f.requests.toList.map { (u, h) =>
       s"GET $u\n" + h.toList.sortBy(_._1.toLowerCase(java.util.Locale.ROOT)).map((k, v) => s"  $k: $v\n").mkString
@@ -98,7 +89,6 @@ class EventTrafficSuite extends DbSuite:
   override def beforeAll(): Unit = if testDb.isDefined then clean()
   override def afterSuite(): Unit = if testDb.isDefined then clean()
 
-  /** Rows as stored, without the columns a run's clock, a fresh id or the database's own instance fills. */
   private def steady(json: List[String]): String =
     json.map { j =>
       RawJson
@@ -163,7 +153,6 @@ class EventTrafficSuite extends DbSuite:
       )
     )
     sb ++= "## stored after the imports\n" + stored
-    // stale rows: a GVP record as V085 stored it, spans that no longer match the catalogues' own records
     connect(ds):
       val _ = sql"""UPDATE event_catalogue SET record = (record - 'central' - 'plusMinus' - 'datingMethod' - 'raw')
                       || '{"timeSpan":{"notBefore":-2251,"beginBy":null,"endFrom":null,"notAfter":2750},

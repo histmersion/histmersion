@@ -26,9 +26,6 @@ import com.histmersion.api.Html.html
 import com.histmersion.server.instance.WebBundle
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The server's HTML pages, pure: the anchor/chip/badge atoms and the typed page models rendered from them. No database
-  * — the link resolver is a Map.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class PagesSuite extends munit.FunSuite:
 
@@ -60,8 +57,6 @@ class PagesSuite extends munit.FunSuite:
       WikiLinks.Occurrence.Target("drews1993_end") -> drews,
       WikiLinks.Occurrence.Target("bronze_age_collapse") -> topic
     ).get
-
-  // ── atoms ─────────────────────────────────────────────────────────────────────────────────────
 
   test("a source reference is ONE anchor shape, labelled by DOI when there is one, else by citekey"):
     assertEquals(
@@ -127,8 +122,6 @@ class PagesSuite extends munit.FunSuite:
     assert(html.contains("Ugarit (35.60, 35.78)"), html)
     assert(html.contains("1190 BCE–1185 BCE"), html)
 
-  // ── prose ─────────────────────────────────────────────────────────────────────────────────────
-
   test("prose wikilinks become typed anchors: source (readable label), article (title), unresolved (text)"):
     val out = Pages
       .linkProse(
@@ -141,8 +134,6 @@ class PagesSuite extends munit.FunSuite:
     assert(out.contains(HtmlRender.articleRef(topic).markup), out)
     assert(out.contains("""<span class="dangling" title="unresolved link">nothing here</span>"""), out)
     assert(out.contains(">Drews</a>"), out)
-
-  // ── article page ──────────────────────────────────────────────────────────────────────────────
 
   private def articlePage(body: Article.Body, cited: List[CitedSource] = Nil) =
     ArticlePage(
@@ -218,7 +209,6 @@ class PagesSuite extends munit.FunSuite:
       ),
       html
     )
-    // under "Not used": the same anchor (so the same preview), bold, and no number
     assert(
       html.contains(
         "<strong>" + HtmlRender.sourceRef(cline, HtmlRender.Label("Cline 2014")).markup + "</strong>: already cited"
@@ -226,7 +216,6 @@ class PagesSuite extends munit.FunSuite:
       html
     )
     assertEquals("href=\"#cite-".r.findAllIn(html).size, 3, html)
-    // the footer: numbered entries in number order, each with its identifier
     val footer = html.drop(html.indexOf("Sources cited"))
     assert(footer.indexOf("id=\"cite-1\"") < footer.indexOf("id=\"cite-2\""), footer)
     assert(footer.contains("""<a class="doi" href="https://doi.org/10.1515/9781400849987""""), footer)
@@ -259,8 +248,6 @@ class PagesSuite extends munit.FunSuite:
     assertEquals("<h2[^>]*>Sources".r.findAllIn(html).size, 1, html)
     assert(html.contains("""<h2 id="sources-cited">Sources cited ("""), html)
 
-  // ── source page ───────────────────────────────────────────────────────────────────────────────
-
   private val sourcePage = SourcePage(
     cline,
     Some(SourcePage.Venue("Princeton UP")),
@@ -284,7 +271,6 @@ class PagesSuite extends munit.FunSuite:
     assert(html.contains("""<span class="lbl">DOI</span> <a class="doi""""), html)
     assert(!html.replaceAll("<[^>]*>", "").contains("_"), "no underscore reaches the reader: " + html)
 
-  // found in the browser: a finding's region printed raw ("south_caucasus (41.00, 45.00)")
   test("a finding's region, tags and significance reach the reader without underscores"):
     val f = Finding.Row(
       Finding.Claim("Proto-Indo-European split early"),
@@ -300,7 +286,6 @@ class PagesSuite extends munit.FunSuite:
     )
     val html = Pages.source(sourcePage.modify(_.findings).setTo(List(f)), links).markup
     assert(html.contains("south caucasus (41.00, 45.00)"), html)
-    // Library's reading pane links "All N findings" here
     assert(html.contains("""<h2 id="findings">Findings (1)</h2>"""), html)
     assert(!html.replaceAll("<[^>]*>", "").contains("_"), "no underscore reaches the reader: " + html)
 
@@ -358,8 +343,6 @@ class PagesSuite extends munit.FunSuite:
     assert(doc.contains("""<script src="/web/app.bundle.js?v=0123456789abcdef0123456789abcdef"></script>"""), doc)
     assert(doc.contains("""data-page="source""""), doc)
     assert(!doc.contains("article.js") && !doc.contains("citations.js"), doc)
-
-  // ── review ────────────────────────────────────────────────────────────────────────────────────
 
   private val review = Article.ReviewView(
     Article.Slug("sea_peoples"),

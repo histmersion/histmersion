@@ -17,39 +17,26 @@ import com.histmersion.domain.{CreatedAt, Creator}
 import java.time.Clock
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The named periods: the timeline's presets and the PeriodO definitions behind them, searched, read one by one and
-  * written by the seed and the imports.
-  */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 trait PeriodService:
   def get(id: HistoricalPeriod.Id): Option[HistoricalPeriod]
 
-  /** A period's parts, by start, then label, then id: a total order, so periods alike in start and label (PeriodO holds
-    * several "Bronze Age" from -3101) come in the same order on every read.
-    */
   def children(id: HistoricalPeriod.Id): List[HistoricalPeriod]
 
-  /** The periods a search selects, by start, then label, then id (the same total order). */
   def search(q: PeriodSearch): List[HistoricalPeriod]
 
   def count(): RowCount
 
-  /** How many the timeline offers as presets (those filed under a region heading). */
   def presetCount(): RowCount
 
-  /** Where each of `ids` sits now: every stored id → its parent (`None` = top level); ids with no row are absent. */
   def placement(ids: List[HistoricalPeriod.Id]): Map[HistoricalPeriod.Id, Option[HistoricalPeriod.Id]]
 
-  /** Upsert in the order given, parents first, in one transaction; a row with no preset keeps a stored one. */
   def write(rows: List[HistoricalPeriod], dataset: Dataset)(using WritePermit)(using Creator.New): RowCount
 
-  /** Take every preset not among `ids` off the menu (the rows stay); how many lost their heading. */
   def retainPresets(ids: List[HistoricalPeriod.Id])(using WritePermit): RowCount
 
-  /** Delete the seed's rows not among `ids` (a collection's own are kept; their parts lose their parent). */
   def deleteSeedExcept(ids: List[HistoricalPeriod.Id])(using WritePermit): RowCount
 
-  /** The version of the bundled seed `name` last applied here. */
   def seedVersion(name: PeriodService.SeedName): Option[PeriodService.SeedVersion]
   def setSeedVersion(name: PeriodService.SeedName, version: PeriodService.SeedVersion)(using WritePermit): Unit
 
@@ -96,9 +83,6 @@ object PeriodService:
       PeriodRepo.setSeedVersion(PeriodRepo.SetSeedVersionName(name.value), PeriodRepo.SeedVersion(version.value))
     )
 
-  /** The same rules over the shared in-memory state: a part whose parent is unknown is refused as the foreign key
-    * refuses it, and the whole write with it.
-    */
   final class InMemory(state: AtomicReference[CatalogueState]) extends PeriodService:
     private def all: Vector[HistoricalPeriod] = state.get.periods.map(_.period)
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")

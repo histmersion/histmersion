@@ -13,29 +13,12 @@ import scala.collection.mutable
 import com.histmersion.db.TestDb
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The record of what each test of a scripted-model suite left in the database, compared with the one written on the
-  * code before the automation engine moved: every row a test inserted or updated (its transaction id at or after the
-  * test's start), in every table but the bulky reference ones, plus the texts a test hands to [[note]] (the scheduler's
-  * and the autopilot's answers).
-  *
-  * A row is its JSON with what a run mints masked: timestamps as `TS`, UUIDs as `UUID` (a run's eight-character short
-  * form as `RUN`), serial ids as `ID` (in every column that names one; `#<n>` in a text as `#ID`), durations as `MS`. A
-  * long text is its digest and length. Rows are sorted, so the order parallel steps write in does not show. A count of
-  * minutes in a text is `N min` (how long an item waited depends on the wall clock). `HISTMERSION_UPDATE_ORACLE=1`
-  * rewrites `oracle/automation/runs/<suite>.txt`; otherwise each test's block is compared with its recorded one, and
-  * the actual record is written under `target/oracle-actual/`.
-  */
 trait RunTranscripts extends munit.FunSuite:
 
-  /** The database the suite's runs write to. */
   protected def transcriptDs: DataSource
 
   private val update = sys.env.get("HISTMERSION_UPDATE_ORACLE").contains("1")
 
-  /** Recorded and compared only when asked (`HISTMERSION_ORACLE_RUNS=1`) and with a database: the rows a test leaves
-    * depend on what the other suites of its forked group left in the group's database, so the record holds for one
-    * invocation only, `server/testOnly com.histmersion.server.agents.*`, the one it was written under.
-    */
   protected def transcriptOn: Boolean =
     TestDb.url.isDefined && sys.env.get("HISTMERSION_ORACLE_RUNS").contains("1")
   private def suiteName = getClass.getSimpleName
@@ -46,7 +29,6 @@ trait RunTranscripts extends munit.FunSuite:
   @volatile private var startXid: Long = 0L
   private val blocks = mutable.LinkedHashMap.empty[String, String]
 
-  /** A text the test wants in its record (a status, a decision), under `label`. */
   protected def note(label: String, text: String): Unit = notes.synchronized(notes += s"## $label\n$text")
 
   private val Skipped = Set(
@@ -167,7 +149,6 @@ object RunTranscripts:
     val d = MessageDigest.getInstance("SHA-256").digest(s.getBytes(UTF_8))
     d.take(6).map(b => f"${b & 0xff}%02x").mkString
 
-  /** `text` with what a run mints masked; a long one (with `long`) as its digest and length. */
   @tolerated(LintRule.BooleanParam, "pending ADR 0027 (a state is an enum, not a Boolean)")
   def maskText(text: String, long: Boolean = true): String =
     val t1 = Uuid.replaceAllIn(text, "UUID")
@@ -177,7 +158,6 @@ object RunTranscripts:
     val t5 = Minutes.replaceAllIn(t4, "N min")
     if long && t5.length > 160 then s"<${digest(t5)}:${t5.length}>" else t5
 
-  /** A column or field that names a serial row: its number is whatever the sequence gave. */
   private def idKey(key: String): Boolean =
     key == "id" || key == "ref" || key.endsWith("_id") || key.endsWith("_item") || Serials(key)
 

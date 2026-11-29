@@ -12,11 +12,9 @@ import sttp.tapir.Schema
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Named periods for agents — the same two modes as `places`: no `id` → search, `id` → show. */
 object PeriodsTools:
   import com.histmersion.util.mcp.ToolInputs.given
 
-  /** Input of the `periods` tool. */
   final case class PeriodsInput(
       query: Option[PeriodsInput.Query] = None,
       id: Option[PeriodsInput.Id] = None,

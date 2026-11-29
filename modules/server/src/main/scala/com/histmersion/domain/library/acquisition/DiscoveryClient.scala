@@ -10,7 +10,6 @@ import com.histmersion.domain.library.Doi
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** OpenAlex + Crossref: search, metadata, deposited reference lists and amendment notices. */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 trait DiscoveryClient:
   def search(
@@ -21,12 +20,8 @@ trait DiscoveryClient:
   ): Either[Problems, List[WorkRef]]
   def meta(doi: Doi): Either[Problem, WorkRef]
 
-  /** `(backend, references)` — Crossref's deposited list, falling back to OpenAlex's `referenced_works` resolved to
-    * titles when the publisher deposited none.
-    */
   def references(doi: Doi): Either[Problem, (DiscoveryClient.Backend, List[RefRow])]
 
-  /** Crossref `update-to` notices (retraction / correction / expression of concern). */
   def updates(doi: Doi): Either[Problem, List[UpdateNotice]]
 
 object DiscoveryClient:
@@ -37,7 +32,6 @@ object DiscoveryClient:
   type Backend = Backend.T
   object Backend extends Newtype[String, Pure]
 
-  /** Crossref's notices as the wire shows them. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
   def notices(found: List[com.histmersion.domain.library.acquisition.UpdateNotice]): List[UpdateNotice] =

@@ -23,10 +23,6 @@ import com.histmersion.db.TestDb
 import com.histmersion.util.database.TestCreators
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** A contract of the catalogue's services, run once on the in-memory stores and once on the database (a scratch
-  * database per test, gated on HISTMERSION_TEST_DB_URL): [[fresh]] gives each test empty stores, or none on a run with
-  * no such store.
-  */
 abstract class CatalogueStoreSuite extends DbSuite:
   protected def fresh(test: String): Option[CatalogueStores]
 
@@ -35,7 +31,6 @@ abstract class CatalogueStoreSuite extends DbSuite:
 
 object CatalogueStoreSuite:
 
-  /** The stores in memory, sharing one state; the library's sources are the citekeys seeded, titled by themselves. */
   trait InMemory extends CatalogueStoreSuite:
     protected def fresh(test: String): Option[CatalogueStores] =
       val state = AtomicReference(CatalogueState.empty)
@@ -77,7 +72,6 @@ object CatalogueStoreSuite:
         def seedRows(): List[String] =
           state.get.periods.filter(_.dataset == Dataset.Seed).map(_.period.id.value).toList)
 
-  /** The stores on a scratch database of their own per test. */
   trait OnDatabase extends CatalogueStoreSuite:
     private val testDb = TestDb.url
     override def munitIgnore: Boolean = testDb.isEmpty

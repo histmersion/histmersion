@@ -19,11 +19,6 @@ import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** `POST /api/maintenance/vacuum` and the MCP `vacuum` tool (#1445) over real HTTP: the request answers at once with a
-  * `vacuum` job, the job runs VACUUM (ANALYZE) outside any transaction (inside one, Postgres refuses it: "VACUUM cannot
-  * run inside a transaction block") and ends `done` with a line per table. Gated on HISTMERSION_TEST_DB_URL like the
-  * other server suites. Vacuums only small tables, so it is quick and leaves the other suites' fixtures alone.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class VacuumHttpSuite extends munit.FunSuite:
   private val testDb = TestDb.url
@@ -49,7 +44,6 @@ class VacuumHttpSuite extends munit.FunSuite:
   private def job(body: String): JobInfo =
     RawJson.decode[JobInfo](body).fold(e => fail(s"not a job: $body ($e)"), identity)
 
-  /** Poll the job until it ends (a vacuum of two tiny tables takes well under a second). */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def await(url: String, id: SpatialHierarchyResult.Job.Id, left: Int = 200): JobInfo =
     val (s, b) = get(s"$url/api/jobs/$id")
@@ -95,8 +89,6 @@ class VacuumHttpSuite extends munit.FunSuite:
       assertEquals(post(s"$url/api/maintenance/vacuum", """{"tables":["places; DROP TABLE places"]}""")._1, 400)
       assertEquals(post(s"$url/api/maintenance/vacuum", """{"full":true}""")._1, 400, "unknown keys are refused")
 
-      // the MCP tool reaches the same handler
-      // (the first job's thread lets go of the one-at-a-time flag just after it records `done`)
       def mcp(left: Int = 20): String =
         val (_, r) = send(
           java.net.http.HttpRequest

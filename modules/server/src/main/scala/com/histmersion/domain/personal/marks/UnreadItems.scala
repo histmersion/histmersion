@@ -3,7 +3,6 @@ package domain.personal.marks
 
 import io.github.iltotore.iron.constraint.any.Pure
 
-/** One page of the records not marked read, and how many there are in all. */
 final case class UnreadItems(items: List[UnreadItem], total: UnreadItems.Total)
 
 object UnreadItems:

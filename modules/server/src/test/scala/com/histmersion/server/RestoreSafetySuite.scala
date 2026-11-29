@@ -31,11 +31,6 @@ import com.histmersion.domain.Creator
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** G90, G89 and G123 on the `*_test` database: one server per database, enforced at start; a restore that waits for the
-  * writes in flight, refuses the writes and connections asked while it runs, holds every registered worker and has each
-  * reconcile with the restored rows. The restore's body here is the test's own (the real `pg_restore` path is
-  * BackupRestoreSuite's): what is asserted is the gate around it. Skipped without HISTMERSION_TEST_DB_URL.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class RestoreSafetySuite extends DbSuite:
   private val testDb = TestDb.url
@@ -59,12 +54,10 @@ class RestoreSafetySuite extends DbSuite:
         quality: ConverterClient.HighQuality
     ): Either[Problem, ConvertedDoc] = Left(Problem.Unclassified(Legacy.Text("not used")))
 
-  /** A wiring of its own over the test database, behind a gate of its own. */
   private def wiring(): ServerWiring = ServerWiring(Deps(cfg, pool), NoConverter)
 
   private val Kind = Job.Kind("zz-restore-safety")
 
-  /** A job row of `Kind`, moved to `state` (queued, or running). */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def jobIn(state: JobState): Job.Id =
     val j = Transactor(pool).write(JobRepo.create(Kind, None, None))
@@ -82,13 +75,10 @@ class RestoreSafetySuite extends DbSuite:
       try { val _ = c.createStatement().execute("DELETE FROM jobs WHERE kind = 'zz-restore-safety'") }
       finally c.close()
 
-  // ── G90: one server per database ─────────────────────────────────────────────────────────────
-
   test("a second server on the same database is refused, typed, and changes nothing; the first goes on"):
     val http = HttpClient.newHttpClient()
     supervised {
       val first = Composition.server(cfg, ServerConfig.Host("127.0.0.1"), ServerConfig.Port(0)).start()
-      // a job the first server is running: the second's start would have failed it as interrupted
       val running = jobIn(JobState.Running)
       val refused = intercept[Raised](
         supervised(Composition.server(cfg, ServerConfig.Host("127.0.0.1"), ServerConfig.Port(0)).start())
@@ -107,10 +97,7 @@ class RestoreSafetySuite extends DbSuite:
       assertEquals(health.statusCode, 200, health.body)
       assert(Transactor(pool).write(JobRepo.transition(running, JobState.Running, JobState.Done)).isDefined)
     }
-    // the first server's scope ended, and its lock with it: a server starts again
     supervised { val _ = Composition.server(cfg, ServerConfig.Host("127.0.0.1"), ServerConfig.Port(0)).start() }
-
-  // ── G89: a restore waits for the writes in flight, and refuses those asked while it runs ─────
 
   test("a restore started during a slow write waits for it, and sees what it wrote"):
     val h = wiring()
@@ -124,7 +111,7 @@ class RestoreSafetySuite extends DbSuite:
         val j = Transactor(pool).write {
           val created = JobRepo.create(Kind, None, None)
           inside.countDown()
-          Thread.sleep(300) // the transaction is still open when the restore starts
+          Thread.sleep(300)
           created
         }
         written.set(1L)
@@ -154,7 +141,7 @@ class RestoreSafetySuite extends DbSuite:
       }
     }
     assert(inside.await(10, TimeUnit.SECONDS))
-    var ran = false // set by the body, which must not run
+    var ran = false
     val out = gate.exclusively(WriteGate.OperationName("restore"), 100.millis) { ran = true; Right(()) }
     finish.countDown()
     writer.join()
@@ -215,11 +202,9 @@ class RestoreSafetySuite extends DbSuite:
       gate.workers.unit {
         begun.countDown()
         drained.await(10, TimeUnit.SECONDS)
-        // while draining: the worker records where it stopped, through its unit's permit
         val stopped = scala.util.Try(db.write(JobRepo.create(Kind, None, None))).isSuccess
         recorded.countDown()
         proceed.await(10, TimeUnit.SECONDS)
-        // the restore holds the database now: the same permit no longer writes
         val after = scala.util.Try(db.write(JobRepo.create(Kind, None, None))).toEither
         out.set((stopped, after.left.map(_.getClass.getSimpleName).map(_ => true)))
       }
@@ -229,23 +214,18 @@ class RestoreSafetySuite extends DbSuite:
       WriteGate.OperationName("restore"),
       10.seconds,
       refused = {
-        // draining: no new operation gets a permit, but the worker's unit records where it stopped
         drained.countDown()
         assert(recorded.await(10, TimeUnit.SECONDS))
         None
       }
     ) {
-      // the restore holds the database: the unit's next write is refused
       proceed.countDown()
       worker.join(10000)
       Right(gate.permits.stageNow)
     }
     assertEquals(restored, Right(WritePermit.Stage.Closed))
     assertEquals(out.get, (true, Left("Raised")))
-    // a request's read, under no permit, before and after
     assertEquals(db.read(JobRepo.get(Job.Id.applyUnsafe("00000000-0000-0000-0000-000000000000"))), None)
-
-  // ── G123: every worker held during the restore, resumed after it, reconciled with it ─────────
 
   test("every registered worker is held while the restore runs, reconciles after it and takes work again"):
     val h = wiring()
@@ -293,7 +273,6 @@ class RestoreSafetySuite extends DbSuite:
     val stops = h.agents.jobStops
     stops.pausedWith(queued, () => Right(()))
     val reconciled = gate.exclusively(WriteGate.OperationName("restore"), 5.seconds) {
-      // the restore's body would replace the database here; the rows above stand for what it brought back
       Right(summon[WriteGate.Quiet].reconcile())
     }
     assertEquals(reconciled, Right(Nil), "every worker reconciled")

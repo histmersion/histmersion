@@ -5,26 +5,13 @@ import com.histmersion.util.problem.{External, Problem}
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** A decoder of LOSSLESS WebP (the `VP8L` bitstream, RFC 9649) to ARGB pixels — the format the relief's terrarium tiles
-  * are stored in (Mapterhorn's 512-pixel tiles, a focus region's, the on-demand cache's). The server reads elevation
-  * out of them to answer a relief tile deeper than any it holds ([[TerrainResample]]); `javax.imageio` has no WebP
-  * reader (and is a native-image liability), so this is pure Scala over the bytes: no AWT, no reflection, no native
-  * code.
-  *
-  * Pure: bytes in, pixels out (`Left` with the reason for anything it does not read: a lossy `VP8 ` tile, a corrupt
-  * stream). Only what the format defines is implemented: the four transforms (predictor, colour, subtract-green,
-  * colour-indexing), the colour cache, meta prefix codes and LZ77 backward references.
-  */
 object Vp8l:
 
-  /** The place in the data that a problem names: where in a WebP its lossless image is. */
   private val AtStream: Problem.Where = Problem.Where("the VP8L stream")
 
-  /** The place in the data that a problem names: where in a WebP its RIFF chunks are. */
   private val AtChunks: Problem.Where = Problem.Where("the chunks")
   export PmTiles.TileBytes as Bitstream
 
-  /** A decoded image: `pixels` row-major, each `0xAARRGGBB`. */
   final case class Image(width: Image.Width, height: Image.Height, pixels: Image.Pixels)
 
   object Image:
@@ -40,7 +27,6 @@ object Vp8l:
       @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
       def isSquare: Boolean = i.width.value == i.height.value
 
-  /** A WebP file (`RIFF … WEBP VP8L …`) or a bare `VP8L` bitstream, decoded. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def decode(bytes: Bitstream): Either[Problem, Image] =
@@ -55,18 +41,13 @@ object Vp8l:
           )
     }
 
-  /** A stream that breaks the format, thrown out of the bit reader's loops and caught by [[decode]]. */
   @tolerated(LintRule.G9Prefix, "pending G9 (namespaces, not prefixes)")
   final private class Vp8lError(val problem: Problem) extends Exception(null, null, false, false):
-    /** The VP8L stream breaks its layout: `flaw`. */
     def this(flaw: Problem.Io.Flaw) =
       this(
         flaw.in(Problem.Io.Format.WebP, AtStream)
       )
 
-  /** Where the `VP8L` payload is: inside a RIFF container (its chunk, after any `VP8X`), or the whole input when it
-    * starts with the VP8L signature. Pure.
-    */
   private[basemap] def vp8lChunk(b: Array[Byte]): Either[Problem, (Int, Int)] =
     def le32(i: Int) = (b(i) & 0xff) | (b(i + 1) & 0xff) << 8 | (b(i + 2) & 0xff) << 16 | (b(i + 3) & 0xff) << 24
     def tag(i: Int) = new String(b, i, 4, "US-ASCII")
@@ -74,7 +55,6 @@ object Vp8l:
     else if b.length < 20 || tag(0) != "RIFF" || tag(8) != "WEBP" then
       Left(Problem.Io.Damage.Foreign.in(Problem.Io.Format.WebP, Problem.Where("the RIFF header")))
     else
-      // the chunks after the header: the first VP8L one is the image
       var i = 12
       var found: Either[Problem, (Int, Int)] =
         Left(
@@ -98,10 +78,7 @@ object Vp8l:
         } else i += 8 + n + (n & 1)
       found
 
-  // ── the bit reader: least significant bit first ──────────────────────────────────────────────
-
   final private[basemap] class Bits(b: Array[Byte], from: Int, until: Int):
-    // `var`s: the reader's buffer, its valid bits and the next byte — a hot loop's state
     private var buf: Long = 0L
     private var nbits: Int = 0
     private var pos: Int = from
@@ -113,7 +90,6 @@ object Vp8l:
         buf |= byte.toLong << nbits
         nbits += 8
 
-    /** The next `n` (≤ 32) bits without consuming them. */
     def peek(n: Int): Int =
       if nbits < n then fill()
       (buf & ((1L << n) - 1)).toInt
@@ -129,15 +105,8 @@ object Vp8l:
         skip(n)
         v
 
-    /** Past the end of the data by more than the reader's look-ahead: the stream is corrupt. */
     def overrun: Boolean = pos - 8 > until
 
-  // ── prefix (Huffman) codes ───────────────────────────────────────────────────────────────────
-
-  /** A canonical prefix code as a two-level lookup over the next bits (LSB first, codes bit-reversed as in deflate):
-    * `root` holds `symbol << 4 | length` for codes of up to [[Root]] bits, or a negative index into `subs` whose table
-    * is read with the bits after the root ones. A code of one symbol takes no bits.
-    */
   final private[basemap] class Code(root: Array[Int], subs: Array[Array[Int]], subBits: Array[Int], val single: Int):
     def read(r: Bits): Int =
       if single >= 0 then single
@@ -157,7 +126,6 @@ object Vp8l:
   private val Root = 8
   private val RootMask = (1 << Root) - 1
 
-  /** The bits of `code` (`len` long) reversed. */
   private def reverse(code: Int, len: Int): Int =
     var c = code
     var r = 0
@@ -168,7 +136,6 @@ object Vp8l:
       i += 1
     r
 
-  /** The canonical code of `lengths` (0: the symbol is not used). Pure. */
   private[basemap] def build(lengths: Array[Int]): Either[Problem, Code] =
     val used = lengths.indices.filter(lengths(_) > 0)
     if used.isEmpty then Right(Code(Array.empty, Array.empty, Array.empty, single = 0))
@@ -180,7 +147,6 @@ object Vp8l:
           Problem.Io.Flaw.PrefixTooLong.in(Problem.Io.Format.WebP, AtStream)
         )
       else
-        // canonical codes: by length, then by symbol
         val count = new Array[Int](16)
         used.foreach(s => count(lengths(s)) += 1)
         val next = new Array[Int](16)
@@ -190,7 +156,6 @@ object Vp8l:
           code = (code + count(l - 1)) << 1
           next(l) = code
           l += 1
-        // the Kraft sum must be exactly 1 for a complete code
         val kraft = used.map(s => 1L << (15 - lengths(s))).sum
         if kraft != (1L << 15) then
           Left(
@@ -198,7 +163,7 @@ object Vp8l:
           )
         else
           val root = Array.fill(1 << Root)(Int.MinValue)
-          val subLen = scala.collection.mutable.HashMap.empty[Int, Int] // root prefix → deepest code under it
+          val subLen = scala.collection.mutable.HashMap.empty[Int, Int]
           val codes = used.map { s =>
             val len = lengths(s)
             val c = next(len)
@@ -233,7 +198,6 @@ object Vp8l:
 
   private val CodeLengthOrder = Array(17, 18, 0, 1, 2, 3, 4, 5, 16, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15)
 
-  /** The distance codes 1–120: (dx, dy) of the pixel referred to, nearest first (RFC 9649 §4.2.2). */
   private val DistanceMap: Array[Int] = Array(0, 1, 1, 0, 1, 1, -1, 1, 0, 2, 2, 0, 1, 2, -1, 2, 2, 1, -2, 1, 2, 2, -2,
     2, 0, 3, 3, 0, 1, 3, -1, 3, 3, 1, -3, 1, 2, 3, -2, 3, 3, 2, -3, 2, 0, 4, 4, 0, 1, 4, -1, 4, 4, 1, -4, 1, 3, 3, -3,
     3, 2, 4, -2, 4, 4, 2, -4, 2, 0, 5, 3, 4, -3, 4, 4, 3, -4, 3, 5, 0, 1, 5, -1, 5, 5, 1, -5, 1, 2, 5, -2, 5, 5, 2, -5,
@@ -242,14 +206,12 @@ object Vp8l:
     4, 2, 7, -2, 7, 7, 2, -7, 2, 3, 7, -3, 7, 7, 3, -7, 3, 5, 6, -5, 6, 6, 5, -6, 5, 8, 0, 4, 7, -4, 7, 7, 4, -7, 4, 8,
     1, 8, 2, 6, 6, -6, 6, 8, 3, 5, 7, -5, 7, 7, 5, -7, 5, 8, 4, 6, 7, -6, 7, 7, 6, -7, 6, 8, 5, 7, 7, -7, 7, 8, 6, 8, 7)
 
-  /** The distance in pixels of distance code `code` in an image `width` wide. Pure. */
   private[basemap] def distance(code: Int, width: Int): Int =
     if code > 120 then code - 120
     else
       val d = DistanceMap(2 * (code - 1)) + DistanceMap(2 * (code - 1) + 1) * width
       if d < 1 then 1 else d
 
-  /** One group of prefix codes: green (with lengths and the cache), red, blue, alpha, distance. */
   final private class Group(val green: Code, val red: Code, val blue: Code, val alpha: Code, val dist: Code)
 
   final private case class Transform(kind: Int, width: Int, bits: Int, data: Array[Int])
@@ -262,12 +224,11 @@ object Vp8l:
       if r.read(8) != 0x2f then throw Vp8lError(Problem.Io.Flaw.NotVp8l)
       val w = r.read(14) + 1
       val h = r.read(14) + 1
-      val _ = r.read(1) // alpha is used: the pixels say so themselves
+      val _ = r.read(1)
       if r.read(3) != 0 then
         throw Vp8lError(
           Problem.Io.Variant.Vp8lVersion.in(Problem.Io.Format.WebP, AtStream)
         )
-      // the transforms, in the order they were applied (undone in reverse)
       var width = w
       val transforms = scala.collection.mutable.ListBuffer.empty[Transform]
       var seen = Set.empty[Int]
@@ -298,8 +259,6 @@ object Vp8l:
 
     private def sub(size: Int, bits: Int): Int = (size + (1 << bits) - 1) >> bits
 
-    /** An entropy-coded image: the main one (`top`: it may have meta prefix codes) or a transform's or prefix image's.
-      */
     private def entropyImage(w: Int, h: Int, top: Boolean): Array[Int] =
       val cacheBits = if r.read(1) == 1 then
         val c = r.read(4)
@@ -317,11 +276,9 @@ object Vp8l:
         Array.tabulate(groupCount)(_ => Group(code(256 + 24 + cacheSize), code(256), code(256), code(256), code(40)))
       pixels(w, h, groups, metaBits, meta, cacheBits)
 
-    /** One prefix code of an alphabet of `size` symbols. */
     private def code(size: Int): Code =
       val lengths = new Array[Int](size)
       if r.read(1) == 1 then
-        // a simple code: one or two symbols
         val two = r.read(1) == 1
         val first = r.read(if r.read(1) == 1 then 8 else 1)
         if first >= size then throw Vp8lError(Problem.Io.Flaw.SymbolOutside)
@@ -370,7 +327,6 @@ object Vp8l:
               k += 1
         build(lengths).fold(p => throw Vp8lError(p), identity)
 
-    /** A length or distance from its prefix symbol and its extra bits. */
     private def prefixValue(symbol: Int): Int =
       if symbol < 4 then symbol + 1
       else
@@ -392,7 +348,7 @@ object Vp8l:
       val metaW = if metaBits > 0 then sub(w, metaBits) else 0
       val total = w * h
       var pos = 0
-      var cached = 0 // pixels before this one are in the cache
+      var cached = 0
       def groupAt(p: Int): Group =
         if meta.isEmpty then groups(0)
         else
@@ -432,7 +388,6 @@ object Vp8l:
         if r.overrun then throw Vp8lError(Problem.Io.Flaw.StreamTruncated)
       out
 
-    /** Undo one transform over pixels `h` rows high. */
     private def undo(t: Transform, px: Array[Int], h: Int): Array[Int] = t.kind match
       case 0 => predict(t, px, h); px
       case 1 => colour(t, px, h); px
@@ -448,11 +403,9 @@ object Vp8l:
         px
       case _ => unindex(t, px, h)
 
-  /** Per channel: `a + b` modulo 256. Pure. */
   private[basemap] def addPixels(a: Int, b: Int): Int =
     (((a & 0xff00ff00) + (b & 0xff00ff00)) & 0xff00ff00) | (((a & 0x00ff00ff) + (b & 0x00ff00ff)) & 0x00ff00ff)
 
-  /** Per channel: the floor of the mean. Pure. */
   private[basemap] def average2(a: Int, b: Int): Int =
     (((a ^ b) & 0xfefefefe) >>> 1) + (a & b)
 
@@ -488,7 +441,6 @@ object Vp8l:
       s += 8
     out
 
-  /** The prediction of mode `m` from the left, top, top-right and top-left pixels. Pure. */
   private[basemap] def predictor(m: Int, l: Int, t: Int, tr: Int, tl: Int): Int = m match
     case 0  => 0xff000000
     case 1  => l
@@ -504,13 +456,12 @@ object Vp8l:
     case 11 => select(l, t, tl)
     case 12 => clampFull(l, t, tl)
     case 13 => clampHalf(average2(l, t), tl)
-    case _  => 0xff000000 // modes 14 and 15 are not used; as 0
+    case _  => 0xff000000
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   private def predict(t: Transform, px: Array[Int], h: Int): Unit =
     val w = t.width
     val bw = (w + (1 << t.bits) - 1) >> t.bits
-    // the first row: the first pixel from black, the rest from the left
     px(0) = addPixels(px(0), 0xff000000)
     var x = 1
     while x < w do
@@ -524,7 +475,6 @@ object Vp8l:
       while x < w do
         val i = row + x
         val m = (t.data((y >> t.bits) * bw + (x >> t.bits)) >> 8) & 0xf
-        // the rightmost pixel's top-right is the row's first pixel: `i - w + 1` is that, row-major
         px(i) = addPixels(px(i), predictor(m, px(i - 1), px(i - w), px(i - w + 1), px(i - w - 1)))
         x += 1
       y += 1

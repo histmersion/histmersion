@@ -3,11 +3,6 @@ package server.plugins
 
 import java.nio.charset.StandardCharsets.UTF_8
 
-/** The plugin platform is part of the plugin compatibility contract: the libraries Histmersion provides to plugins, at
-  * the versions it ships (modules/plugin-api/plugin-platform.txt). The build resolves the same list against the
-  * server's class path; this suite fails when the two differ, so that a dependency upgrade that changes what plugins
-  * compile against is seen and acknowledged by updating the file.
-  */
 class PluginPlatformSuite extends munit.FunSuite:
 
   private def entries(resource: String): List[String] =

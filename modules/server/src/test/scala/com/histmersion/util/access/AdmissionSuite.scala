@@ -12,10 +12,6 @@ import com.histmersion.config.{AppConfig, AuthConfig}
 import com.histmersion.util.problem.Problem
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** How the access gate decides, as a pure function of the peer, the port, the method, the path, the `Host`, `Origin`
-  * and `Referer` headers, whether a proxy forwarded it, what credential it presented, and the policy — tried over every
-  * combination that matters, so no peer address has to be faked.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class AdmissionSuite extends munit.FunSuite:
   import Admission.*
@@ -23,15 +19,10 @@ class AdmissionSuite extends munit.FunSuite:
   private val defaults = AppConfig.load(ConfigFactory.empty)
   private val agent = AgentPaths(Path("/mcp/agent"), Path("/api/agents/quota/claude"))
 
-  /** Loopback trusted, the tailnet trusted, the LAN authenticated with a key, `10.0.0.0/8` refused (and a guest range
-    * inside the LAN refused too), everything else unlisted; no proxy network.
-    */
   private val policy: AccessPolicy = policyWith(Nil)
 
-  /** [[policy]] with a proxy on this machine declared: loopback is a proxy network. */
   private val proxied: AccessPolicy = policyWith(List("127.0.0.0/8", "::1/128"))
 
-  /** [[policy]] with a proxy network that holds none of this suite's peers (a documentation range). */
   private val proxiedElsewhere: AccessPolicy = policyWith(List("198.51.100.0/24"))
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -95,8 +86,6 @@ class AdmissionSuite extends munit.FunSuite:
   private val crossSite = Left(Problem.Refused.Policy(Problem.Refused.Rule.CrossSite))
   private val undeclaredProxy = Left(Problem.Refused.Policy(Problem.Refused.Rule.UndeclaredProxy))
 
-  // ── Host ───────────────────────────────────────────────────────────────────────────────────────
-
   test("a foreign Host is misdirected (421), whoever sends it and whatever it carries"):
     for
       peer <- List(loopback, tailnet, lan)
@@ -113,8 +102,6 @@ class AdmissionSuite extends munit.FunSuite:
     List("localhost:8000", "127.0.0.1:8000", "[::1]:8000", "mymac.tail1234.ts.net:8000", "LOCALHOST")
       .foreach(h => assertEquals(decided(request(host = Some(h))), Right(Trusted), h))
 
-  // ── Origin ─────────────────────────────────────────────────────────────────────────────────────
-
   test("a change sent by another site's page is refused (403), even from a trusted network with the key"):
     for
       peer <- List(loopback, tailnet, lan)
@@ -123,7 +110,7 @@ class AdmissionSuite extends munit.FunSuite:
         (Some("https://evil.example"), None),
         (None, Some("https://evil.example/page")),
         (Some("null"), None),
-        (Some("http://localhost:3000"), None), // another program on this machine is another site
+        (Some("http://localhost:3000"), None),
         (Some("https://evil.example"), Some("http://localhost:8000/"))
       )
     do
@@ -146,8 +133,6 @@ class AdmissionSuite extends munit.FunSuite:
 
   test("a read is not held to the Origin check: another site can send it but cannot read the answer"):
     assertEquals(decided(request(origin = Some("https://evil.example"))), Right(Trusted))
-
-  // ── networks and credentials ───────────────────────────────────────────────────────────────────
 
   test("a trusted network's request acts as the owner, reads and changes alike, with or without a key"):
     for
@@ -202,12 +187,6 @@ class AdmissionSuite extends munit.FunSuite:
       )
     assertEquals(decided(request(lan, presented = Presented.ApiKey)), Right(KeyHolder), "the LAN around the guests")
 
-  /** Every combination of the network kind (trusted loopback and tailnet, authenticated, refused, unlisted), the
-    * method, the credential, a proxy's mark, the proxy networks (empty, one that covers the peer, one that does not),
-    * the `Host` (answered, foreign, missing), the page a change comes from (none, the server's own, a listed one,
-    * another site's by `Origin` or by `Referer`, `null`) and the path (gated, public, the agent endpoint, the quota
-    * path), against the decision written out as a table of rules in order.
-    */
   test("the decision, exhaustively: network kind x method x credential x mark x proxy x Host x origin x path"):
     enum Net derives CanEqual:
       case Trusted, Authenticated, Refused, Unlisted
@@ -215,14 +194,12 @@ class AdmissionSuite extends munit.FunSuite:
       case Empty, CoverPeer, Elsewhere
     val peers = List(loopback -> Net.Trusted, tailnet -> Net.Trusted, lan -> Net.Authenticated) ++
       List(refusedPeer -> Net.Refused, guest -> Net.Refused, stranger -> Net.Unlisted)
-    // the peer itself as the proxy network (a network of one), for each peer
     val covering = peers.map((peer, _) => peer -> policyWith(List(peer.getHostAddress))).toMap
     def policyOf(peer: InetAddress, proxies: Proxies): AccessPolicy = proxies match
       case Proxies.Empty     => policy
       case Proxies.CoverPeer => covering(peer)
       case Proxies.Elsewhere => proxiedElsewhere
     val hosts = List(Some("localhost:8000") -> true, Some("rebound.example:8000") -> false, None -> false)
-    // (Origin, Referer, whether a change from it is the server's own)
     val pages = List(
       (None, None, true),
       (Some("http://localhost:8000"), None, true),
@@ -292,7 +269,6 @@ class AdmissionSuite extends munit.FunSuite:
       )
       assertEquals(decided(request(loopback, forwarding = forwarding, path = "/api/health"), proxied), Right(Public))
     assertEquals(decided(request(loopback), proxied), Right(Trusted), "the owner's own unmarked request")
-    // a load balancer elsewhere: its network authenticated (or trusted) and named as a proxy network
     val balancer = policyWith(List("192.168.1.20/32"))
     assertEquals(decided(request(lan, forwarding = viaOnly), balancer), unauthenticated)
     assertEquals(decided(request(lan, forwarding = viaOnly, presented = Presented.ApiKey), balancer), Right(KeyHolder))
@@ -481,12 +457,10 @@ class AdmissionSuite extends munit.FunSuite:
         decided(request(peer, path = path, host = host, presented = presented, forwarding = viaOnly), p),
         undeclaredProxy
       )
-    // the local proxy's networks are loopback only: a tailnet peer that says it was forwarded is refused
     assertEquals(
       decided(request(tailnet, forwarding = viaOnly, presented = Presented.ApiKey), proxied),
       undeclaredProxy
     )
-    // a refused or unlisted network keeps its own rule
     assertEquals(
       decided(request(refusedPeer, forwarding = viaOnly)),
       Left(Problem.Refused.Policy(Problem.Refused.Rule.NetworkRefused))
@@ -503,8 +477,6 @@ class AdmissionSuite extends munit.FunSuite:
     )
     Forwarding.Headers.foreach(name => assert(headers(name -> "x") != Forwarding.Absent, name))
     assertEquals(headers("X-Forwarded-Port" -> "443", "Forwarded-For" -> "1.2.3.4"), Forwarding.Absent)
-
-  // ── the public allow-list, pinned ──────────────────────────────────────────────────────────────
 
   test("the public allow-list: the probes and the web UI's own page and assets, read only"):
     val public = List(
@@ -563,8 +535,6 @@ class AdmissionSuite extends munit.FunSuite:
       )
     )
 
-  // ── the key comparison ─────────────────────────────────────────────────────────────────────────
-
   test("the bearer value of an Authorization header"):
     assertEquals(Bearer.of("Bearer  k3y "), Some(Bearer("k3y")))
     assertEquals(Bearer.of("Basic a2V5"), None)
@@ -579,8 +549,6 @@ class AdmissionSuite extends munit.FunSuite:
     assert(!Bearer("anything").matches(AuthConfig.ApiKey("")))
 
   test("the key comparison is MessageDigest.isEqual over SHA-256 digests: its time does not depend on the content"):
-    // the comparator's own building blocks, checked as the JDK documents them: isEqual reads every byte of two
-    // digests of one fixed length, so neither where two keys first differ nor how long they are shows in its time
     val sha = java.security.MessageDigest.getInstance("SHA-256")
     val a = sha.digest("k3y".getBytes("UTF-8"))
     val b = sha.digest("a much longer key that differs at the first byte".getBytes("UTF-8"))

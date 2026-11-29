@@ -10,7 +10,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.domain.library.search.FilterSql
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** `facets` as an agent calls it: one field's values, optionally by prefix. */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 final case class AgentFacetsInput(field: AgentFacetsInput.Field, prefix: Option[AgentFacetsInput.Prefix] = None)
     derives JsonCodec

@@ -32,20 +32,6 @@ import com.histmersion.api.Plural
 import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.TwoCases
 
-/** A regional extract of a remote PMTiles archive (a Protomaps build, Mapterhorn's planet), read with HTTP range
-  * requests — the way `pmtiles extract` reads it, and what both providers document for a partial download — and written
-  * as a local archive ([[PmTilesWriter]]).
-  *
-  *   1. [[plan]]: the header, the metadata and only the directories that hold the region's tiles; the tiles' byte
-  *      ranges merged into few, large requests ([[coalesce]]).
-  *   2. [[download]]: each request into its own file in the work store, skipped when it is there already — so an
-  *      interrupted fetch RESUMES. Every answer must carry the planned `Content-Range` and the planned file's size and
-  *      `ETag`: a build replaced mid-download is refused, not mixed.
-  *   3. [[assemble]]: the tiles in id order, each passed through `transform` (the vector layer drops everything but
-  *      coast, water and land cover, [[Mvt.filter]]), into the local archive.
-  *
-  * Nothing here knows the configuration or the job; [[BasemapService]] drives it.
-  */
 @tolerated(LintRule.Direction, "pending G12 (a domain names only lower places)")
 object BasemapFetch:
   type Attribution = Attribution.T
@@ -68,9 +54,6 @@ object BasemapFetch:
   type ZoomSummary = ZoomSummary.T
   object ZoomSummary extends Newtype[String, Pure]
 
-  /** What a fetch of one layer reads: `url`, the build it names (for the record), and the size the provider publishes
-    * for it, when it does.
-    */
   final case class Source(url: Source.Url, label: Source.Label, expectedSize: Option[Source.ExpectedSize] = None)
 
   object Source:
@@ -80,7 +63,6 @@ object BasemapFetch:
     type ExpectedSize = ExpectedSize.T
     object ExpectedSize extends Newtype[Long, Pure]
 
-  /** One stored tile of the remote archive that the region needs. */
   final case class Wanted(id: Wanted.Id, offset: Wanted.Offset, length: Wanted.Length)
 
   object Wanted:
@@ -95,17 +77,12 @@ object BasemapFetch:
       header: PmTiles.Header,
       metadata: Json,
       remote: RemoteFile,
-      /** Sorted by tile id. */
       tiles: Vector[Wanted],
-      /** The merged range requests, as (offset, length) in the remote tile data section, by offset. */
       requests: Vector[(ByteOffset, ByteCount)],
-      /** The distinct contents' bytes (what the requests carry, without the gaps they read over). */
       contentBytes: ByteCount,
-      /** Requests the plan itself made (header, metadata, directories). */
       directoryRequests: Plan.DirectoryRequests,
       bbox: BBox,
       maxZoom: Plan.MaxZoom,
-      /** The shallowest zoom planned (a focus region starts below the extract's depth). */
       minZoom: Plan.MinZoom = Plan.MinZoom(0)
   ):
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -119,9 +96,6 @@ object BasemapFetch:
     type MinZoom = MinZoom.T
     object MinZoom extends Newtype[Int, Pure]
 
-  /** The politeness of the requests: the pause between two, the largest, and how much of a gap is read through rather
-    * than split.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   final case class Pace(
       gapMs: Pace.GapMs,
@@ -136,11 +110,6 @@ object BasemapFetch:
     type Overfetch = Overfetch.T
     object Overfetch extends Newtype[Double, Pure]
 
-  // ── pure ───────────────────────────────────────────────────────────────────────────────────────
-
-  /** What a plan downloads at each zoom: its tiles and their distinct bytes, shallowest first — a download ahead's size
-    * estimate per zoom (#3760). Pure.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def perZoom(p: Plan): List[(PmTiles.Zoom, TileCount, ByteCount)] =
@@ -152,7 +121,6 @@ object BasemapFetch:
       )
     }
 
-  /** [[perZoom]] in a line: `zoom 0: 1 tile, 12 KB · …`, the deepest zooms' running total last. Pure. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
   def perZoomLine(rows: List[(PmTiles.Zoom, TileCount, ByteCount)]): ZoomSummary =
@@ -164,14 +132,13 @@ object BasemapFetch:
         .mkString(" · ")
     )
 
-  /** Every tile id of zooms `minZoom`…`maxZoom` over `b`, sorted. Pure. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def wantedIds(b: BBox, minZoom: Plan.MinZoom, maxZoom: Plan.MaxZoom): Array[Long] =
     val out = mutable.ArrayBuilder.make[Long]
     for z <- minZoom.value to maxZoom.value do
       val ((x0, x1), (y0, y1)) = Basemap.tileRange(b, Basemap.Zoom(z))
-      var x: Long = x0.value // nested loops over one zoom's rectangle
+      var x: Long = x0.value
       while x <= x1.value do
         var y: Long = y0.value
         while y <= y1.value do
@@ -182,10 +149,6 @@ object BasemapFetch:
     java.util.Arrays.sort(a)
     a
 
-  /** Distinct `(offset, length)` contents, sorted by offset, merged into requests: the next content joins the current
-    * request when the gap before it is at most `overfetch` of the request so far (or 64 KiB) and the request stays
-    * within `maxBytes`. Pure.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def coalesce(
       contents: Seq[(ByteOffset, ByteCount)],
@@ -193,7 +156,7 @@ object BasemapFetch:
       overfetch: Pace.Overfetch
   ): Vector[(ByteOffset, ByteCount)] =
     val out = Vector.newBuilder[(Long, Long)]
-    var start = -1L // the request being built: [start, end)
+    var start = -1L
     var end = -1L
     contents.foreach { (offset, length) =>
       val o = offset.value
@@ -212,7 +175,6 @@ object BasemapFetch:
     if start >= 0 then out += ((start, end - start))
     out.result().map((o, l) => (ByteOffset.applyUnsafe(o), ByteCount.applyUnsafe(l)))
 
-  /** The extract's bounds: the region clipped to the source's own. Pure. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def clip(b: BBox, h: PmTiles.Header): BBox =
@@ -222,8 +184,6 @@ object BasemapFetch:
       Longitude(b.maxLon.value.min(h.maxLon.value)),
       Latitude(b.maxLat.value.min(h.maxLat.value))
     )
-
-  // ── 1. the plan ────────────────────────────────────────────────────────────────────────────────
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -236,7 +196,7 @@ object BasemapFetch:
       note: Note => Unit,
       minZoom: Option[Plan.MinZoom] = None
   ): Either[Problem, Plan] =
-    var requests = 0 // directory requests made, each after a pause
+    var requests = 0
     def get(offset: ByteOffset, length: ByteCount): Either[Problem, (RangeHttp.ResponseBytes, RemoteFile)] =
       if requests > 0 then pace.sleep(pace.gapMs)
       if Thread.interrupted() then throw InterruptedException()
@@ -319,9 +279,6 @@ object BasemapFetch:
         Plan.MinZoom(low)
       )
 
-  /** The stored tiles of `ids` (sorted) under one directory: its runs, and the leaf directories it points to — fetched
-    * in merged requests, as the tiles are — searched in turn.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def resolve(
       dir: Vector[PmTiles.Entry],
@@ -376,20 +333,13 @@ object BasemapFetch:
         }
       }
 
-  // ── 2. the download ────────────────────────────────────────────────────────────────────────────
-
-  /** The file request `r` is kept in, in the work store. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def chunkKey(r: (ByteOffset, ByteCount)): Store.Key = Store.Key.applyUnsafe(s"${r._1}-${r._2}.bin")
 
-  /** The requests not downloaded yet. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def pending(p: Plan, work: Store): Vector[(ByteOffset, ByteCount)] =
     p.requests.filterNot(r => work.stat(chunkKey(r)).exists(s => s.isFile && s.size == r._2))
 
-  /** Download every pending request into `work`; `room(bytes)` is asked before each one and stops the fetch (with its
-    * reason) when the disk would get too full.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
@@ -403,7 +353,7 @@ object BasemapFetch:
   ): Either[Problem, ChunkCount] =
     val todo = pending(p, work)
     val total = p.requestBytes.value
-    var done = total - todo.map(_._2.value).sum // bytes on disk, for the progress line
+    var done = total - todo.map(_._2.value).sum
     todo.zipWithIndex
       .foldLeft[Either[Problem, Int]](Right(0)) { case (acc, (r, i)) =>
         acc.flatMap { n =>
@@ -440,12 +390,6 @@ object BasemapFetch:
       }
       .map(ChunkCount(_))
 
-  // ── 3. the local archive ───────────────────────────────────────────────────────────────────────
-
-  /** Write the planned tiles from the downloaded requests into the archive `key` of `out`: each distinct content passed
-    * through `transform` once (`None` drops the tile), in tile-id order. Answers the size and the number of tiles
-    * written.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def assemble(
@@ -476,8 +420,6 @@ object BasemapFetch:
         reader.read(ByteOffset.applyUnsafe(offset.value - r._1.value), PmTiles.ByteLength(length.value)).value
       )
     val writer = PmTilesWriter(out, key)
-    // the transformed bytes of a content seen before (ocean tiles repeat thousands of times); only
-    // small ones are kept, a large one is simply read and transformed again
     val small = mutable.HashMap.empty[Long, Option[PmTiles.TileBytes]]
     try
       val result = p.tiles.zipWithIndex.foldLeft[Either[Problem, Long]](Right(0L)) { case (acc, (t, i)) =>
@@ -504,15 +446,11 @@ object BasemapFetch:
         case Right(n) =>
           Right((writer.finish(header, metadata), TileCount(n)))
     catch
-      // aborts the partial archive and rethrows: every Throwable, so no failure leaves a half-written file
       case e: (Throwable @nowarn("id=E235")) =>
         writer.abort()
         throw e
     finally readers.values.foreach(_.close())
 
-  /** The local archive's header: the source's tile type and compression, the extract's zooms and region. The writer
-    * fills in the offsets.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def localHeader(p: Plan): PmTiles.Header =
@@ -537,10 +475,6 @@ object BasemapFetch:
       .modify(_.centerLat)
       .setTo(PmTiles.Header.CenterLat((b.minLat.value + b.maxLat.value) / 2))
 
-  /** The local archive's metadata: the source's, its `vector_layers` without the `dropped` ones, its attribution
-    * replaced by `attribution`, and where and when it came from — and, for the vector layer, what it kept (`filter`:
-    * `keepAll` or the `drop` list) — under `histmersion`.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def localMetadata(
@@ -590,7 +524,6 @@ object BasemapFetch:
         )
     )
 
-  /** The resume record of a work directory: a fetch continues only the download it describes. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def stateOf(p: Plan, extra: Note): Json = Json.obj(
@@ -604,9 +537,6 @@ object BasemapFetch:
     "extra" -> Json.fromString(extra.value)
   )
 
-  /** Make `work` hold only the parts of THIS plan: a work store left by another download (another build, region or
-    * depth) is emptied first. Answers how many parts are already there.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def prepare(work: Store, state: Json): ChunkCount =

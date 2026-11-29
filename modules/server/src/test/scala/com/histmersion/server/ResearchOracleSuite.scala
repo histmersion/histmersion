@@ -30,30 +30,6 @@ import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** What research answers, on a crafted collection, recorded on the code before the articles moved into their own
-  * domain:
-  *
-  *   - `articles.txt`: articles put (each kind, a filter with extra queries, reasons, critique reasons) and refused (a
-  *     bad slug, a bad kind, a reason for no citekey, a strict put over a formatting error, an unknown key), every read
-  *     of one (in full, brief, each MCP part), the list under each filter (kind, text, a source tag, a title, a status,
-  *     deep time, pages) over REST and MCP, patched field by field (title, summary, body, `append` with and without a
-  *     section, tags, regions, period, kind, filter and its clearing, reasons, critique reasons) and the `ifUpdatedAt`
-  *     refusals, the versions and one version, the coverage with its generated sections and its refusal, the review, a
-  *     draft checked, the lint and its repair, the export, the slugs, a source's backlinks, an id's resolution, a note
-  *     imported (stale, renamed, fresh), a rename with its rewritten links and an old slug that still answers, a
-  *     delete; a cited source renamed and an uncited one deleted as research sees them; the article page (whole, a
-  *     fragment, highlighted, unknown, the index redirect); every row research holds after each part;
-  *   - `lint.txt`: a collection on which every article rule finds something (filler, an uncited paragraph, escaped
-  *     links, a thin summary, the formatting, a dangling link, an unpaired critique), the report of each rule, the safe
-  *     fixes and the pairing repair, and the rows after;
-  *   - `exchange.txt`: a collection's whole bundle and the part since a shared history, imported into an empty
-  *     collection and into one holding the history, and merged into one that went on too (an article edited in the same
-  *     paragraph on both sides, one renamed on one side, one added on each, reasons changed): the bundles' research
-  *     lines, every round of the plan, the apply, the ledger and research's rows of each collection.
-  *
-  * Uids are written as the record they name, timestamps as `TS`, durations as `N`, today's date as `DAY`.
-  * `HISTMERSION_UPDATE_ORACLE=1` rewrites the files. Skipped without HISTMERSION_TEST_DB_URL.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class ResearchOracleSuite extends DbSuite:
   private val testDb = TestDb.url
@@ -69,8 +45,6 @@ class ResearchOracleSuite extends DbSuite:
 
   override def afterSuite(): Unit =
     if testDb.isDefined then scratch.dropAll()
-
-  // ── the server ─────────────────────────────────────────────────────────────────────────────
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def cfgFor(name: String): AppConfig =
@@ -111,7 +85,6 @@ class ResearchOracleSuite extends DbSuite:
     val r = raw(HttpRequest.newBuilder(URI.create(url)))
     s"${r.statusCode} ${String(r.body, UTF_8)}"
 
-  /** A redirect's status and where it points (the client does not follow it). */
   private def head(url: String): String =
     val r = raw(HttpRequest.newBuilder(URI.create(url)))
     s"${r.statusCode} ${r.headers().firstValue("location").orElse("-")}"
@@ -135,7 +108,6 @@ class ResearchOracleSuite extends DbSuite:
   private def field(json: String, name: String): String =
     s""""$name"\\s*:\\s*"([^"]*)"""".r.findFirstMatchIn(json).map(_.group(1)).getOrElse(fail(s"no $name in $json"))
 
-  /** An MCP tool's answer, its Markdown text. */
   private def tool(url: String, name: String, args: Json): String =
     val r = raw(
       HttpRequest
@@ -162,8 +134,6 @@ class ResearchOracleSuite extends DbSuite:
       .toOption
       .flatMap(_.cursor.downField("result").downField("content").downArray.downField("text").as[String].toOption)
       .getOrElse(s"${r.statusCode} $text")
-
-  // ── the crafted collection ─────────────────────────────────────────────────────────────────
 
   private def edge(dst: String, kind: String): Json = Json.obj("dst" -> dst.asJson, "kind" -> kind.asJson)
 
@@ -221,9 +191,6 @@ class ResearchOracleSuite extends DbSuite:
       )
       .noSpaces
 
-  /** The sources the articles cite: two that disagree (a challenge and a refutation), one superseded, one only a filter
-    * returns, one nobody cites.
-    */
   private def craftSources(url: String, step: (String, String) => String): Unit =
     val _ = step(
       "put alpha",
@@ -305,7 +272,6 @@ class ResearchOracleSuite extends DbSuite:
       |Whether the gate is older than the walls [[zralpha1990_walls]].
       |""".stripMargin
 
-  /** Writes, each recorded with its answer, then every read, list, patch and the rest. */
   private def articles(url: String, ds: DataSource): String =
     val log = StringBuilder()
     def step(name: String, answer: String): String =
@@ -417,7 +383,6 @@ class ResearchOracleSuite extends DbSuite:
         Json.obj("slug" -> "zr_x".asJson, "article" -> Json.obj("title" -> "x".asJson, "nope" -> 1.asJson))
       )
     )
-    // the reads of one article
     List(
       "zr_walls",
       "zr_walls?brief=true",
@@ -434,7 +399,6 @@ class ResearchOracleSuite extends DbSuite:
         )
       )
     val _ = step("tool get_article unknown", tool(url, "get_article", Json.obj("slug" -> "zr_nothing".asJson)))
-    // the list under each filter
     List(
       "",
       "?kind=myth",
@@ -459,7 +423,6 @@ class ResearchOracleSuite extends DbSuite:
       Json.obj("title" -> "harbour".asJson),
       Json.obj("limit" -> 2.asJson, "offset" -> 1.asJson)
     ).foreach(a => step(s"tool list_articles ${a.noSpaces}", tool(url, "list_articles", a)))
-    // patched field by field
     def at(slug: String): String = field(ok(get(s"$url/api/articles/$slug?brief=true")), "updatedAt")
     def patch(name: String, slug: String, body: String, strict: Boolean = false): String =
       step(
@@ -551,7 +514,6 @@ class ResearchOracleSuite extends DbSuite:
         )
       )
     )
-    // versions
     val versions = step("GET versions of harbour", get(s"$url/api/articles/zr_harbour/versions"))
     val firstVersion =
       "\"id\"\\s*:\\s*(\\d+)".r.findAllMatchIn(versions).map(_.group(1)).toList.lastOption.getOrElse("0")
@@ -563,7 +525,6 @@ class ResearchOracleSuite extends DbSuite:
       "tool article_version",
       tool(url, "article_version", Json.obj("slug" -> "zr_harbour".asJson, "versionId" -> firstVersion.toLong.asJson))
     )
-    // coverage, review, a draft checked, lint, export
     List("zr_walls", "zr_harbour", "zr_kings", "zr_nothing").foreach(s =>
       step(s"GET coverage of $s", get(s"$url/api/articles/$s/coverage"))
     )
@@ -663,7 +624,6 @@ class ResearchOracleSuite extends DbSuite:
       )
     )
     log ++= s"== rows before the renames\n${rows(ds, names(ds))}"
-    // renames: an article, a cited source; a source deleted
     val _ = step("rename walls", post(s"$url/api/articles/zr_walls/rename", """{"to":"zr_city_walls"}"""))
     val _ = step("rename refused: taken", post(s"$url/api/articles/zr_city_walls/rename", """{"to":"zr_harbour"}"""))
     val _ = step("rename refused: invalid", post(s"$url/api/articles/zr_city_walls/rename", """{"to":"Bad Slug"}"""))
@@ -681,7 +641,6 @@ class ResearchOracleSuite extends DbSuite:
     val _ = step("delete it again", send("DELETE", s"$url/api/articles/zr_lost", ""))
     val _ = step("delete eps", post(s"$url/api/sources/zreps1999_lost/delete", """{"apply":true}"""))
     log ++= s"== rows after the renames and deletes\n${rows(ds, names(ds))}"
-    // the page
     List(
       "article/zr_city_walls",
       "article/zr_city_walls?fragment=true",
@@ -693,8 +652,6 @@ class ResearchOracleSuite extends DbSuite:
     ).foreach(p => step(s"page $p", get(s"$url/$p")))
     val _ = step("page articles (the redirect)", head(s"$url/articles"))
     log.result()
-
-  // ── the article lint rules ────────────────────────────────────────────────────────────────
 
   private val ArticleRules =
     List(
@@ -771,8 +728,6 @@ class ResearchOracleSuite extends DbSuite:
       )
     )
     log.result()
-
-  // ── the exchange ───────────────────────────────────────────────────────────────────────────
 
   private def craftExchange(url: String): String =
     val log = StringBuilder()
@@ -869,9 +824,6 @@ class ResearchOracleSuite extends DbSuite:
     )
     log.result()
 
-  /** Both sides after the shared history, for the links' merge: lib renames a cited source and adds a source and an
-    * article citing it; home adds another work under the same citekey and an article citing it and the old name.
-    */
   private def editLinks(lib: String, home: String): String =
     val log = StringBuilder()
     def step(name: String, answer: String): Unit = log ++= s"== $name\n$answer\n"
@@ -965,9 +917,6 @@ class ResearchOracleSuite extends DbSuite:
     if j.contains("\"done\"") || j.contains("\"failed\"") || left == 0 then j
     else { Thread.sleep(100); awaitApply(url, job, left - 1) }
 
-  /** A merge of `bundle` into the collection at `url`: the first plan, every open issue answered keep-right (else its
-    * suggestion), the plan again, the apply, the merges, the merge and the ledger.
-    */
   private def mergeInto(url: String, bundle: Array[Byte]): List[(String, String)] =
     val up = ok(postBytes(s"$url/api/bundle/upload", bundle))
     val sha = field(up, "sha256")
@@ -1008,8 +957,6 @@ class ResearchOracleSuite extends DbSuite:
       "the ledger" -> get(s"$url/api/merges/ledger?limit=1000")
     )
 
-  // ── normalisation ──────────────────────────────────────────────────────────────────────────
-
   private val UuidRe =
     "\\b[A-Z]-[0-9a-f]{8}\\b|[0-9a-f]{64}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}".r
   private val TimeRe =
@@ -1020,7 +967,6 @@ class ResearchOracleSuite extends DbSuite:
   private val DurationRe = "(\"(?:durationMs|elapsedMs|tookMillis|ageSeconds)\" ?: ?)\\d+".r
   private val MsRe = "· \\d+ ms".r
 
-  /** uid → the record it names. */
   @tolerated(LintRule.G58Raw, "pending G58 (SQL text only through the codecs)")
   private def names(ds: DataSource): Map[String, String] =
     val queries = List(
@@ -1033,7 +979,6 @@ class ResearchOracleSuite extends DbSuite:
       scala.util.Try(connect(ds)(sql"${SqlLiteral(q)}".query[(String, String)].run().toList)).getOrElse(Nil)
     queries.flatMap(run).distinctBy(_._1).toMap
 
-  /** uid → the record it names, over every database the exchange test made. */
   @tolerated(LintRule.G58Raw, "pending G58 (SQL text only through the codecs)")
   private def xnames(dss: List[(String, DataSource)]): Map[String, String] =
     val queries = List(
@@ -1071,7 +1016,6 @@ class ResearchOracleSuite extends DbSuite:
       case Right(j) => normalise(j.sortedKeys.spaces2, names)
       case Left(_)  => normalise(text, names)
 
-  /** A recorded answer: its status, then its body as sorted JSON when it is JSON. */
   private def answers(text: String, names: Map[String, String]): String =
     text.linesIterator
       .map { l =>
@@ -1120,7 +1064,6 @@ class ResearchOracleSuite extends DbSuite:
       case Left(_) => normalise(text, names)
     stamps(t)
 
-  /** An issue id → `<letter>-issue:<kind>:<label>` (a second issue of the same kind and label numbered by its text). */
   private def issueNames(plans: List[String]): Map[String, String] =
     val issues = plans
       .flatMap(p => RawJson.parse(p.dropWhile(_ != '{')).toOption)
@@ -1149,7 +1092,6 @@ class ResearchOracleSuite extends DbSuite:
       )
       .toMap
 
-  /** Research's tables and the rows of other owners that name an article, every row, normalised. */
   private val Tables = List(
     "articles" -> "slug, title, kind, summary, body, tags, regions, period::text, filter, coverage_reasons, uid",
     "article_versions" -> "slug, title, kind, summary, body",
@@ -1207,8 +1149,6 @@ class ResearchOracleSuite extends DbSuite:
     else
       assert(Files.exists(file), s"$file is missing; write it with HISTMERSION_UPDATE_ORACLE=1")
       assertNoDiff(actual, Files.readString(file, UTF_8))
-
-  // ── the tests ──────────────────────────────────────────────────────────────────────────────
 
   test("articles over REST and MCP, their versions, coverage, review, lint, export and page, as recorded"):
     val ds = scratch("art")

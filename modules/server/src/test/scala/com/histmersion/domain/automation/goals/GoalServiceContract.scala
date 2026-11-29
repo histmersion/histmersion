@@ -22,9 +22,6 @@ import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The contract the goals keep: put and read back (sub-goals, a refused period), links in their order with what they
-  * point at, plans and caps, the schedules not moved yet and their move.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 @tolerated(LintRule.G9Prefix, "pending G9 (namespaces, not prefixes)")
 abstract class GoalServiceContract extends EngineStoreSuite:

@@ -16,7 +16,6 @@ import com.histmersion.domain.research.articles.ArticleService
 import com.histmersion.util.database.TestCreators
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The library's acquisition as the server wires it, over one test's `deps` and its own upstream fakes. */
 object AcquisitionTesting:
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")

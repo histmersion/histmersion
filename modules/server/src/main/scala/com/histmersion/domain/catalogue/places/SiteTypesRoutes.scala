@@ -8,7 +8,6 @@ import sttp.tapir.server.ServerEndpoint
 import com.histmersion.domain.CreatorControllers
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The refinement of the sites' types bound to its controller, in its old place (before `events/{id}`). */
 object SiteTypesRoutes:
   private given Creator.New = Creator.New.Unattributed(Creator.Surface.Rest)
 

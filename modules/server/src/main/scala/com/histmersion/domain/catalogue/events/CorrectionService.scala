@@ -10,12 +10,8 @@ import com.histmersion.api.catalogue.Correction
 import com.histmersion.domain.catalogue.Event
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The corrections by hand of what an importer wrote: a person's value for one field, kept over the catalogue's. */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 trait CorrectionService:
-  /** The corrections of `kind` (one target's with `id`), those in `status` (default: all but the retired), conflicts
-    * first, with each event's label.
-    */
   def list(
       kind: Correction.TargetKind,
       id: Option[Event.Id],

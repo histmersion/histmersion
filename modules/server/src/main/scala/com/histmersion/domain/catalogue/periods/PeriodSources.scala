@@ -3,7 +3,6 @@ package domain.catalogue.periods
 
 import io.github.iltotore.iron.constraint.any.Pure
 
-/** Where the live PeriodO dump is and which of its collections are imported when none is named. */
 final case class PeriodSources(periodoUrl: PeriodSources.PeriodoUrl, collections: List[PeriodSources.Collections])
 
 object PeriodSources:

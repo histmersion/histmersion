@@ -8,9 +8,6 @@ import java.nio.file.{Files, Path}
 import scala.jdk.CollectionConverters.*
 import com.histmersion.api.Api
 
-/** [[McpOut]]: one shape for a tool's refusal — flagged as an error, the sentence in italics, the typed entries as
-  * structured content — and no tool answering a refusal as plain text.
-  */
 class McpOutSuite extends munit.FunSuite:
 
   private val notFound = Api.Error(Problem.NotFound.Entity(Problem.TypeName("Citekey"), Problem.Raw("nosuch2020")))
@@ -42,7 +39,6 @@ class McpOutSuite extends munit.FunSuite:
   private val sources =
     Path.of(sys.props.getOrElse("histmersion.repoRoot", ".")).resolve("modules/server/src/main/scala")
 
-  /** Every file that defines an MCP tool. */
   private def toolFiles: List[Path] =
     Files
       .walk(sources)
@@ -51,12 +47,8 @@ class McpOutSuite extends munit.FunSuite:
       .filter(p => p.toString.endsWith(".scala") && Files.readString(p, UTF_8).contains("tool(\""))
       .toList
 
-  /** A refusal answered as plain text: an italic `_…` literal handed to `ToolResult.text`, the italic refusal text
-    * (only the embedded agents' tools, which answer text alone, may use it), or the removed text-only helpers.
-    */
   private val plainRefusal = """ToolResult\.text\(\s*s?"_|McpOut\.refusalText|McpOut\.refusal\(|McpOut\.markdown""".r
 
-  /** Italic answers that are no refusal: an empty result said in words. */
   private val notRefusals = List("_No references recorded for")
 
   test("no MCP tool answers a refusal as plain text"):

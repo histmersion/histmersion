@@ -25,9 +25,6 @@ import com.histmersion.domain.library.acquisition.DiscoveryClient
 import com.histmersion.domain.library.Doi
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** OpenAlex pauses anonymous search under heavy load (HTTP 503, 2026-09-27): discovery must not go dark with it. The
-  * search falls back to Crossref's keyless `works?query=`.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class DiscoverFallbackSuite extends munit.FunSuite:
 
@@ -44,9 +41,8 @@ class DiscoverFallbackSuite extends munit.FunSuite:
   private val crossrefPage =
     RawJson.parse(scala.io.Source.fromResource("acquire/crossref_search.json").mkString).toOption.get
 
-  /** OpenAlex answers 503; Crossref answers the captured page. Records what was asked. */
   final private class OpenAlexDown extends Http:
-    var urls: List[Http.Url] = Nil // a test double is the one place a var is the simplest thing
+    var urls: List[Http.Url] = Nil
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def json(url: Http.Url, headers: Map[CoreQuota.HeaderName, CoreQuota.HeaderValue]): Either[Problem, Json] =
       urls = urls :+ url
@@ -98,8 +94,6 @@ class DiscoverFallbackSuite extends munit.FunSuite:
       r.toString
     )
 
-  // ── meta (#599): a gold-OA work read "no OA copy known" whenever OpenAlex's singleton lookup
-  // failed and the record came from Crossref, which carries no access information at all ──
   private val crossrefWork =
     RawJson
       .parse("""{"status": "ok", "message": {"DOI": "10.1038/s41598-022-07284-3",
@@ -116,9 +110,8 @@ class DiscoverFallbackSuite extends munit.FunSuite:
       .toOption
       .get
 
-  /** OpenAlex answers 503 (rate-limited); Crossref and Unpaywall answer. */
   final private class OpenAlexBusy(c: AcquireConfig) extends Http:
-    var urls: List[Http.Url] = Nil // a test double is the one place a var is the simplest thing
+    var urls: List[Http.Url] = Nil
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def json(url: Http.Url, headers: Map[CoreQuota.HeaderName, CoreQuota.HeaderValue]): Either[Problem, Json] =
       urls = urls :+ url
@@ -155,7 +148,7 @@ class DiscoverFallbackSuite extends munit.FunSuite:
     val http = OpenAlexBusy(noContact)
     val w = discovery(noContact, http).meta(Doi("10.1038/s41598-022-07284-3")).fold(e => fail(e.sentence), identity)
     assert(!w.isOa.isOa)
-    assertEquals(w.oaStatus, None) // rendered as "OA status unknown", never "no OA copy known"
+    assertEquals(w.oaStatus, None)
     assert(
       !http.urls.exists(_.value.startsWith(noContact.unpaywall.url.value)),
       "Unpaywall refuses a request without an e-mail"

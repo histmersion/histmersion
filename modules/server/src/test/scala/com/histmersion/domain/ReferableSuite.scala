@@ -20,9 +20,6 @@ import com.histmersion.db.TestDb
 import com.histmersion.util.database.TestPermits.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** A reference resolves and describes the same way in memory and in the database (a scratch database of its own, gated
-  * on HISTMERSION_TEST_DB_URL): the source a reference names now, after a rename, a merge and a deletion.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class ReferableSuite extends DbSuite:
 
@@ -30,7 +27,6 @@ class ReferableSuite extends DbSuite:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def key(k: String) = ItemKey(k)
 
-  /** Sources, and how the collection changes under them, over one store. */
   final private case class World(
       referable: Referable,
       add: String => Unit,

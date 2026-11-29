@@ -6,9 +6,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.TwoCases
 
-/** The autopilot's one row as [[AutopilotRowService.InMemory]] holds it: the switch and who turned it, the managers it
-  * paused, its housekeeping times, a person's scheduler strategy, the digest's time and the drain.
-  */
 final case class AutopilotRowState(
     enabled: AutopilotRowState.Enabled,
     changedAt: Instant,
@@ -27,7 +24,6 @@ final case class AutopilotRowState(
 )
 
 object AutopilotRowState:
-  /** The row as the database makes it: off, changed by nobody at `now`, nothing paused. */
   enum Enabled derives CanEqual:
     case Enabled, Disabled
   object Enabled extends TwoCases[Enabled]:

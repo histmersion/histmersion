@@ -4,7 +4,6 @@ package domain.media.imports
 import java.time.Instant
 import io.github.iltotore.iron.constraint.any.Pure
 
-/** That a provider was asked about a place, an event or a source, as the in-memory store holds it (`media_checks`). */
 final case class HeldCheck(
     provider: HeldCheck.Provider,
     targetType: HeldCheck.TargetType,

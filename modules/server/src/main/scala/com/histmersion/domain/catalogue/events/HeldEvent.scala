@@ -22,9 +22,6 @@ import com.histmersion.domain.library.Citekey
 import com.histmersion.api.catalogue.Event
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** An event as the in-memory catalogue keeps it: the columns of its `events` row, with its datings, edges and
-  * participants. `geometry` is its own GeoJSON geometry; `attested` whether an attestation names it (its tier).
-  */
 @tolerated(LintRule.Direction, "pending G12 (a domain names only lower places)")
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 final case class HeldEvent(
@@ -49,10 +46,8 @@ final case class HeldEvent(
     edges: List[EventEdge] = Nil,
     participants: List[EventParticipant] = Nil
 ):
-  /** The GeoJSON type of its own geometry, as PostGIS names it (`POINT`, `POLYGON`, …). */
   def geometryType: Option[EventRow.GeometryType] = geometry.flatMap(HeldEvent.typeOf)
 
-  /** Its outer span: the earliest and the latest year it may cover. */
   def outer: Option[(Year, Year)] = timeSpan.outer
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -102,7 +97,6 @@ object HeldEvent:
   export EventRow.PlusMinus
   export BEventRow.DatingMethod
 
-  /** The `type` of a GeoJSON geometry, upper case. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def typeOf(geojson: EventDetailRow.Geometry): Option[EventRow.GeometryType] =
     RawJson
@@ -111,7 +105,6 @@ object HeldEvent:
       .flatMap(_.cursor.get[String]("type").toOption)
       .map(t => EventRow.GeometryType(t.toUpperCase))
 
-  /** The point of a GeoJSON `Point`: (lat, lon). */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def pointOf(geojson: EventDetailRow.Geometry): Option[(Latitude, Longitude)] =
     RawJson.parse(geojson.value).toOption.flatMap { j =>

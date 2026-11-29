@@ -17,7 +17,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.api.ItemKind
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** A note as the person sees it: what it is left on as that shows now, and what that is called. */
 @tolerated(LintRule.Direction, "pending G12 (a domain names only lower places)")
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
@@ -29,7 +28,6 @@ final case class Note(
     createdAt: MarkTime,
     updatedAt: MarkTime
 ):
-  /** Its text, its item's title and its item's key hold every word. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G44PlainDef, "pending G1 (the parameter takes the newtype, not its raw value)")
   def matches(words: SearchWords): Boolean =
@@ -48,8 +46,6 @@ final case class Note(
 
 object Note:
 
-  /** The id a client sent, checked here, once: a note's id is a lower-case UUID. */
-
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def idOf(raw: WireNote.Id): Either[Problem, WireNote.Id] =
     val id = Option(raw).fold("")(_.value.trim.toLowerCase)
@@ -67,18 +63,13 @@ object Note:
     val (target, title) = stored.target.shown(described, stored.targetLabel)
     Note(stored.id, target, stored.text, title, stored.createdAt, stored.updatedAt)
 
-  /** Why a note's text was not changed: there is no such note, or it changed since the person read it. */
   enum EditRefused:
     case Missing
     case Changed(now: MarkTime)
 
-  /** The item a list of notes is narrowed to: the key it was asked by, and the uids of the records that key names now —
-    * so a note left on an item before its rename is found by the new key.
-    */
   final case class Item(key: ItemKey, uids: Set[ItemUid]):
     def holds(note: StoredNote): Boolean = note.target.itemRef.exists(r => r.key == key || r.uid.exists(uids))
 
-  /** A live note as the table answers it. */
   @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
   final private[notes] case class Row(
       id: com.histmersion.api.personal.Note.Id,

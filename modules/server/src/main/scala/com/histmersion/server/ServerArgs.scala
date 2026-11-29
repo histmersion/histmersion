@@ -24,7 +24,6 @@ object ServerArgs:
       |                  opens no database connection and no port
       |  --help, -h      this text""".stripMargin)
 
-  /** Pure: the mode, or the usage error. */
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
   def parse(args: List[String]): Either[Problem, ServerMode] =
     args match

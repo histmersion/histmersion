@@ -1,4 +1,3 @@
-/* ── the two typefaces, bundled (vendor/source-fonts: Adobe's releases, OFL 1.1) ───────────────────── */
 @font-face { font-family:"Source Sans 3"; font-style:normal; font-weight:400; font-display:swap;
   src:url("vendor/source-fonts/SourceSans3-Regular.woff2") format("woff2"); }
 @font-face { font-family:"Source Sans 3"; font-style:normal; font-weight:600; font-display:swap;
@@ -7,45 +6,25 @@
   src:url("vendor/source-fonts/SourceSerif4-Regular.woff2") format("woff2"); }
 @font-face { font-family:"Source Serif 4"; font-style:normal; font-weight:600; font-display:swap;
   src:url("vendor/source-fonts/SourceSerif4-Semibold.woff2") format("woff2"); }
-/* ── the theme: ONE set of tokens, light and dark ──────────────────────────────────────────────────
-   Every colour, type size, radius and shadow the UI draws with is a custom property here; a rule below
-   names a token, never a value. The light set is on :root. The dark set redefines the same names, in
-   TWO identical blocks: one for the theme button's "dark" (web.Theme writes <html data-theme="dark">),
-   one for the system's dark setting while the button is on "system" (no data-theme, or "system"), so the
-   page follows the system with no script at all. CssTokensSuite holds the two blocks identical and every
-   text and control pair below to WCAG 2.2 AA in both themes.
-   Blue marks place and selection, ochre marks time, orange-brown is what needs a person or went wrong;
-   a source's standing has its own code — colour, shape and word together (.status-badge). */
 :root {
   color-scheme:light;
-  /* surfaces: the page's ground, a panel on it, a well sunk into a panel */
   --bg:#F4F5F7; --panel:#FFFFFF; --sunk:#ECEEF2;
-  /* text: body, secondary, captions (`--muted` is the captions' colour) */
   --ink:#17202B; --ink2:#465263; --ink3:#5C6878; --muted:var(--ink3);
-  /* lines: a divider, a control's softer edge, and the edge that identifies a field (≥ 3:1) */
   --line:#D8DDE5; --line2:#BCC4D0; --control-line:#7D8797;
-  /* place and selection; time; needs you / a problem; done; an error */
   --accent:#1B5A8A; --on-accent:#FFFFFF; --accent-soft:#E2ECF5;
   --time:#8A5208; --time-soft:#F5EAD9; --time-fill:#E9C99A;
   --attn:#9C3D0B; --attn-soft:#FBE7DA;
   --ok:#25683A; --ok-soft:#E1F0E5;
   --danger:#B42318; --danger-soft:#FDE8E6;
-  /* a searched word marked in a snippet */
   --mark-bg:#FCEFC2; --mark-ink:var(--ink);
-  /* elevation: a popover or card (1), a floating window (2); the dim behind a modal */
   --sh-pop:0 4px 16px rgba(16,24,40,.14); --sh-win:0 12px 32px rgba(16,24,40,.20); --scrim:rgba(16,24,40,.45);
-  /* a source's standing (Palette.status): the mark's colour; its shape is the badge's (.status-badge) */
   --status-foundational:#4338A8; --status-current:#1F7A4A; --status-contested:#C26A00;
   --status-superseded:#7A8494; --status-debunked:#B42318; --status-retracted:#B42318;
   --status-unassessed:#7A8494; --status-default:#7A8494;
-  /* citation edges, by kind (Palette.edge): the graph's lines on --bg */
   --edge-references:#1B5A8A; --edge-challenges:#C26A00; --edge-refutes:#B42318; --edge-updates:#25683A;
   --edge-superseded_by:#8E2A1E; --edge-supersedes:#8E2A1E; --edge-confirms:#25683A; --edge-cites:#7A8494;
   --edge-foundational_for:#4338A8; --edge-compilation_of:#8B3FA8; --edge-review_of:#0E7490;
   --edge-verifies:#25683A; --edge-default:#7A8494;
-  /* a research goal's stage (Palette.goalStage): the mark's colour and the badge's ground — ONE code with a
-     shape and a word each (.goal-status): planned a dashed ring, seeding a half-filled circle, compiled a
-     square, reviewed a diamond, done a filled dot */
   --stage-planned:#5C6878; --stage-planned-soft:#ECEEF2; --stage-seeding:#8A5208; --stage-seeding-soft:#F5EAD9;
   --stage-compiled:#4338A8; --stage-compiled-soft:#E8E6F8; --stage-reviewed:#0B6680; --stage-reviewed-soft:#DDF1F5;
   --stage-done:#25683A; --stage-done-soft:#E1F0E5;
@@ -98,11 +77,6 @@
     --stage-done:#86C79A; --stage-done-soft:#1A3022;
   }
 }
-/* ── the type, radii and states, named from the theme's colours ─────────────────────────────────────
-   Six sizes (12 captions and labels, the minimum · 13 secondary text and controls · 14 body · 16 panel
-   headings and reading text · 20 sections · 26 page titles), two weights (400, 600), two families
-   bundled with the app (vendor/source-fonts, OFL) and one monospace stack. Three radii: 4 a control,
-   8 a panel, popover or window, and a pill. */
 :root {
   --font-ui:"Source Sans 3", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-read:"Source Serif 4", Georgia, "Times New Roman", serif;
@@ -111,7 +85,6 @@
   --fw-normal:400; --fw-strong:600;
   --radius-sm:4px; --radius:4px; --radius-lg:8px; --radius-pill:999px;
   --read-measure:62ch; --read-lh:1.6;
-  /* what the code computes with (ThemeTokens) or a state names: each one of the theme's colours */
   --graph-hover:var(--ink); --graph-label:var(--ink2); --graph-label-hover:var(--ink);
   --hover-bg:var(--sunk); --field-bg:var(--panel);
   --danger-line:var(--danger); --danger-ink:var(--danger);
@@ -119,74 +92,40 @@
   --health-ok:var(--ok); --health-busy:var(--attn); --health-down:var(--danger); --health-unknown:var(--ink3);
   --merge-left:var(--accent); --merge-right:var(--time); --merge-result:var(--ok); --merge-conflict:var(--attn-soft);
 }
-/* the map's stacking scale, bottom to top (#3844; web.map Corner): its canvas (the base map, its names and
-   the areas), the marker panes (.hd-pane--*, 430–640: core MapStack), the controls in its corners (the
-   legend, the notice and credits, the zoom buttons), its popups. All of it is inside #map's own stacking
-   context, so the windows, cards and modals of the page open over the whole map. */
 :root { --z-map-controls:680; --z-map-popups:700; --map-gutter:16px; }
-/* ── the map's own colours: drawn over the base map's tiles, not the page, so the same in both themes ── */
 :root {
-  /* the period ramp a finding's colour is interpolated on: older → newer (viridis) */
   --ramp-0:rgb(68,1,84); --ramp-1:rgb(59,82,139); --ramp-2:rgb(33,145,140); --ramp-3:rgb(94,201,98);
   --ramp-4:rgb(253,231,37);
-  /* confidence: the ramp's midpoint, desaturated as the map's dots are (1, .7, .4, .3) */
   --conf-high:rgb(33,145,140); --conf-medium:rgb(56,135,131); --conf-low:rgb(80,125,123);
   --conf-contested:rgb(88,121,120);
-  /* a finding that states no confidence: the ramp's midpoint as its luminance grey (web Certainty) */
   --conf-unstated:rgb(111,111,111);
-  /* media on the map, by kind */
   --media-figure:#6ea8fe; --media-photo:#7dc97d; --media-map:#f0c040; --media-plan:#b060d0;
   --media-scan:#9aa3b2; --media-default:#9aa3b2;
-  /* a place picked in the filter, and one previewed */
   --place-pick:#c2410c; --place-preview:#0ea5e9;
-  /* the map's place names: halo text — dark ink on a light halo over light tiles, the inverse over dark
-     tiles (`.map-tone-dark`, MapLabels). WebAssetsSuite holds every pair to WCAG AA on both kinds of tile */
   --map-label-ink-light:#1b1f27; --map-label-halo-light:#ffffff; --map-label-note-light:#3a4252;
   --map-label-ink-dark:#f4f6fa; --map-label-halo-dark:#0b0d12; --map-label-note-dark:#c9d0dc;
   --map-label-ink:var(--map-label-ink-light); --map-label-halo:var(--map-label-halo-light);
   --map-label-note:var(--map-label-note-light);
-  /* the map's icons (#1449): an attested event's icon on its date colour, the backdrop of a catalogue
-     event's outlined badge and of a typed site's icon (so the coloured line reads over any tile) */
   --glyph-on-fill:#ffffff; --glyph-backdrop:rgba(255,255,255,.92); --glyph-edge:rgba(0,0,0,.55);
-  /* the dark halo under a badge's white strokes: white on a pale yellow still reads */
   --glyph-halo:rgba(0,0,0,.55);
-  /* a badge's strokes, in the icon's 24-unit box: the white ink and the wider dark halo under it (at a
-     15 px glyph, 2.5 units ≈ 1.6 px — a toolbar icon's 2 would thin out to mush) */
   --glyph-ink-w:2.5; --glyph-halo-w:5;
-  /* a badge's edge and an event square's corner (small: a square must not read as a circle) */
   --badge-edge-w:1.5px; --badge-corner:3px;
-  /* a picture's print: its white mat */
   --photo-mat:#ffffff; --photo-mat-w:2px;
-  /* a cluster bubble: its count's coin ring and the dark lines either side of it (one SVG, concentric) */
   --bubble-coin:rgba(255,255,255,.92); --bubble-line:#000000;
-  /* a marker's thin dark edge, its period-span halo, and the ring of coincident findings */
   --marker-edge:#000000; --marker-span:rgba(255,255,255,.2); --marker-span-strong:rgba(255,255,255,.35);
   --marker-coincident:rgba(255,255,255,.55); --marker-shadow:rgba(0,0,0,.5);
-  /* a filter menu option's badge fill: mid-grey, ≥ 3:1 against either theme's panel, white on it ≥ 4.5:1 */
   --opt-badge-fill:#6b7385;
-  /* a picture shown full size: a dark room in either theme, its caption the light map-label ink */
   --lightbox-bg:rgba(0,0,0,.82);
-  /* the chosen place's and the previewed place's outlines are --place-pick / --place-preview; an event's
-     outline in playback the accent: the map reads them (ThemeTokens) for the shapes it draws */
 }
-/* ── the control tokens: ONE scale for every button, toggle, field and bar ───────────────────────────
-   Every control is built from the shared classes below, never styled one widget at a time:
-     .btn        a button (modifiers: --primary --ghost --toggle --icon --sm --bare --block --danger)
-     .field      an input, select or textarea — and the chip box that holds an input
-     .btn-group  controls that belong together, `--gap-inline` apart, no padding of its own
-     .toolbar    groups side by side, `--gap-group` apart with ONE separator line in the middle
-   A size, gap or font size of a control is one of these tokens; the narrow layout redefines the tokens
-   (bigger touch targets) instead of restyling each widget. A rule further down may PLACE a control
-   (margin, width, order) — the look comes from here. */
 :root {
   --space-1:2px; --space-2:4px; --space-3:6px; --space-4:8px; --space-5:12px; --space-6:16px;
-  --fs-control:var(--fs-sm);                  /* every button, toggle, field and menu item */
-  --fs-icon:var(--fs-lg);                     /* the glyph of an icon-only button (⏱ ▶ ✕) */
-  --control-h:32px; --control-h-sm:24px;      /* a control (a desktop target), and a small one (a row's own actions) */
+  --fs-control:var(--fs-sm);
+  --fs-icon:var(--fs-lg);
+  --control-h:32px; --control-h-sm:24px;
   --control-px:var(--space-4); --control-px-sm:var(--space-3);
-  --gap-inline:var(--space-2);                /* between the controls of one group */
-  --gap-group:var(--space-5);                 /* between groups (the separator sits in the middle) */
-  --bar-px:var(--space-6); --bar-py:var(--space-2);   /* a bar's own padding: filters, layers, timeline */
+  --gap-inline:var(--space-2);
+  --gap-group:var(--space-5);
+  --bar-px:var(--space-6); --bar-py:var(--space-2);
 }
 * { box-sizing: border-box; }
 .btn { display:inline-flex; align-items:center; justify-content:center; gap:var(--space-2); box-sizing:border-box;
@@ -222,20 +161,15 @@ select.field { padding-right:var(--space-2); cursor:pointer; }
 .field::placeholder, .chip-input::placeholder { color:var(--ink3); opacity:1; }
 html, body { margin:0; height:100%; font:var(--fs-md)/1.45 var(--font-ui); font-weight:var(--fw-normal); color:var(--ink); background:var(--bg); }
 button, input, select, textarea { font-family:inherit; }
-/* every link is the accent (zero specificity: a control or a widget styles its own); a visited link too, so no
-   page shows the browser's own purple — pink on a dark ground */
 :where(a) { color:var(--accent); }
 code, kbd, pre, samp { font-family:var(--font-mono); }
 :focus-visible { outline-color:var(--accent); }
 #app { height:100%; }
-/* Explore: the top bar; the map with the filter panel lying over its left edge and the layers button over its
-   top right; the timeline under the map; the results on the right. The filter panel never resizes the map,
-   folded (`.filters-folded`: its 48 px rail) or open: the map's left-hand controls move clear of it instead. */
 .histmersion-app { display:grid; grid-template-columns: 1fr var(--sidebar-w, 480px); grid-template-rows: auto 1fr auto; height:100%;
   --filters-w:288px; }
 .histmersion-app.filters-folded { --filters-w:48px; }
 .muted { color:var(--muted); font-size:var(--fs-xs); }
-#map { grid-column:1; grid-row:2; min-height:0; position:relative; z-index:0; } /* its panes (z-index up to 1000) stay inside it, under the timeline's menus */
+#map { grid-column:1; grid-row:2; min-height:0; position:relative; z-index:0; }
 #map .maplibregl-ctrl-top-left, #map .maplibregl-ctrl-bottom-left { left:var(--filters-w); }
 .sidebar { grid-column:2; grid-row:2/4; background:var(--panel); border-left:1px solid var(--line); overflow-y:auto; position:relative; }
 .sidebar-resize { position:absolute; left:-3px; top:0; bottom:0; width:6px; cursor:col-resize; z-index:10; }
@@ -265,7 +199,6 @@ code, kbd, pre, samp { font-family:var(--font-mono); }
 .layers-base { display:flex; flex-direction:column; align-items:flex-start; gap:var(--space-3); border-top:1px solid var(--line);
   padding-top:var(--space-5); }
 .layers-settings { font-size:var(--fs-sm); }
-/* the filter panel (FilterBar), and folded, its rail */
 .filter-panel { display:block; padding:0; }
 .filter-body { display:flex; flex-direction:column; gap:var(--space-5); padding:var(--space-5) var(--space-6) var(--space-6); }
 .filter-head { display:flex; justify-content:space-between; align-items:center; }
@@ -293,12 +226,10 @@ code, kbd, pre, samp { font-family:var(--font-mono); }
   font-size:var(--fs-xs); font-weight:var(--fw-strong); line-height:20px; text-align:center; }
 .frow-more { display:flex; flex-direction:column; gap:var(--space-5); }
 .frow-more[hidden] { display:none; }
-/* the results (ResultsPanel): which, the tabs with their counts, the sort; an item's detail in their place */
 .results-head { display:flex; justify-content:space-between; align-items:center; gap:var(--space-4); flex-wrap:wrap;
   padding:var(--space-4) var(--space-5) 0; }
 .results-sort { display:inline-flex; align-items:center; gap:var(--space-2); }
 .results-panel .tabs { gap:0; padding:var(--space-3) var(--space-3) 0; overflow-x:auto; scrollbar-width:thin;
-  /* a row of tabs wider than the column scrolls, and its cut-off edge shades so it is plain there is more */
   background:linear-gradient(to right, var(--panel) 40%, transparent) left / 24px 100% no-repeat local,
     linear-gradient(to left, var(--panel) 40%, transparent) right / 24px 100% no-repeat local,
     linear-gradient(to right, var(--line2), transparent) left / 10px 100% no-repeat scroll,
@@ -306,8 +237,6 @@ code, kbd, pre, samp { font-family:var(--font-mono); }
 .results-panel .tabs .tab { padding:var(--space-2) var(--space-3); white-space:nowrap; flex:none; }
 .tab-count { margin-left:var(--space-2); color:var(--ink3); font-weight:var(--fw-normal); font-variant-numeric:tabular-nums; }
 .hit { position:relative; }
-/* a list row's own actions (bookmark, new tab): a column of the row itself, at its right and as tall as it,
-   lit with the row's hover and focus — never floated into the next row, where it looked like the next row's */
 .has-actions { display:grid; grid-template-columns:minmax(0, 1fr) auto; column-gap:var(--space-2); align-items:start; }
 .has-actions > :not(.row-actions) { grid-column:1; min-width:0; }
 .has-actions > .row-actions { grid-column:2; grid-row:1 / span 24; align-self:stretch; display:flex; flex-direction:column;
@@ -331,24 +260,20 @@ code, kbd, pre, samp { font-family:var(--font-mono); }
 .place-record-title { font-size:var(--fs-md); margin:var(--space-4) 0 var(--space-2); }
 .place-record ul { margin:0; padding-left:var(--space-6); }
 .place-record-line { margin:var(--space-2) 0; }
-/* the credits (Settings › Credits) */
 .credits-title { font-size:var(--fs-xl); margin:var(--space-6) 0 var(--space-3); }
 .credits-table { border-collapse:collapse; width:100%; font-size:var(--fs-sm); }
 .credits-table th, .credits-table td { text-align:left; vertical-align:top; padding:var(--space-3) var(--space-4); border-bottom:1px solid var(--line); }
 #status { grid-column:1/3; position:fixed; bottom:8px; left:16px; font-size:var(--fs-xs); color:var(--muted); z-index:500; }
 
-/* ── the top bar: the logo's place, the four places, the search, the agents, the theme, help ────────── */
 .top-bar { grid-column:1 / -1; grid-row:1; display:flex; align-items:center; gap:var(--space-6); min-height:52px; min-width:0;
   padding:0 var(--space-6); background:var(--panel); border-bottom:1px solid var(--line); position:relative; z-index:30;
   font-size:var(--fs-md); line-height:1.45; }
-/* on a source's or an article's own page, the bar spans the page above the text */
 .article-page > .nav.has-top-bar { margin:-28px -20px 18px; }
 .article-page .top-bar a.place-tab { color:var(--ink2); }
 .article-page .top-bar a.place-tab.on, .article-page .top-bar a.brand { color:var(--ink); }
 .brand { display:flex; align-items:center; gap:var(--space-4); flex:none; color:var(--ink); font-weight:var(--fw-strong);
   font-size:var(--fs-lg); text-decoration:none; }
 .brand:hover { text-decoration:none; }
-/* the logo's slot, until there is a logo */
 .brand-mark { display:grid; place-items:center; width:26px; height:26px; border:1.5px dashed var(--line2);
   border-radius:var(--radius-sm); font-family:var(--font-read); font-size:var(--fs-md); color:var(--ink3); }
 .places { display:flex; align-self:stretch; gap:var(--space-1); flex:none; }
@@ -370,14 +295,11 @@ code, kbd, pre, samp { font-family:var(--font-mono); }
 .pill:hover { background:var(--hover-bg); text-decoration:none; }
 .pill--attn { border-color:var(--attn); color:var(--attn); background:var(--attn-soft); }
 .pill--attn:hover { background:var(--attn-soft); text-decoration:underline; }
-/* the agents' state: a filled dot while runs run, a ring while paused — the shape says it, not only the colour */
 .pill-dot { flex:none; width:8px; height:8px; border-radius:50%; background:var(--ink3); }
 .agent-pill.is-working .pill-dot { background:var(--ok); }
 .agent-pill.is-paused .pill-dot { background:none; border:2px solid var(--ink3); }
 .pill-short, .pill-count { display:none; }
 
-/* ── the pages over Explore: Library, Research, Settings, an item ──────────────────────────────────── */
-/* Explore keeps its layout under them (the map is neither resized nor reloaded), hidden */
 .explore-place { display:contents; }
 .explore-place.is-away { visibility:hidden; }
 .place-page { grid-column:1 / -1; grid-row:2 / -1; position:relative; z-index:20; min-height:0; overflow:hidden;
@@ -389,7 +311,6 @@ code, kbd, pre, samp { font-family:var(--font-mono); }
   border-radius:var(--radius-sm); color:var(--ink); font-weight:var(--fw-strong); font-size:var(--fs-md); text-decoration:none; }
 .side-link:hover { background:var(--sunk); text-decoration:none; }
 .side-link.on { background:var(--accent-soft); }
-/* a list with something new since it was last shown: a dot after its name */
 .side-link.has-news .side-label::after { content:""; display:inline-block; width:7px; height:7px; margin-left:var(--space-3);
   border-radius:50%; background:var(--accent); vertical-align:middle; }
 .side-count { color:var(--ink3); font-weight:var(--fw-normal); font-size:var(--fs-sm); }
@@ -411,7 +332,6 @@ code, kbd, pre, samp { font-family:var(--font-mono); }
 .item-head .page-title { flex:1 1 auto; min-width:0; margin:0; }
 .card-page .card-page-card { position:static; max-width:640px; box-shadow:none; pointer-events:auto; }
 .library-list ul { margin:0; padding:0; list-style:none; }
-/* a list item a link pointed at (`?item=`) */
 .queue-item.is-target { outline:2px solid var(--accent); outline-offset:2px; border-radius:var(--radius-sm); }
 .count { padding:10px 14px; color:var(--muted); font-size:var(--fs-xs); border-bottom:1px solid var(--line); position:sticky; top:0; background:var(--panel); }
 .hit { --row-py:10px; --row-px:14px; padding:var(--row-py) var(--row-px); border-bottom:1px solid var(--line); cursor:pointer; }
@@ -420,13 +340,11 @@ code, kbd, pre, samp { font-family:var(--font-mono); }
 .hit .claim { font-size:var(--fs-sm); margin-top:2px; }
 .hit .meta { color:var(--muted); font-size:var(--fs-xs); margin-top:3px; }
 [hidden] { display:none !important; }
-/* article modal */
 .modal-backdrop { position:fixed; inset:0; background:var(--scrim); display:flex; justify-content:center; align-items:flex-start; padding:40px 16px; z-index:1000; overflow:auto; }
 .modal { background:var(--bg); border:1px solid var(--line); border-radius:var(--radius-lg); max-width:820px; width:100%; box-shadow:var(--sh-win); }
 .modal-bar { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:9px 16px; border-bottom:1px solid var(--line); position:sticky; top:0; background:var(--bg); border-radius:var(--radius-lg) var(--radius-lg) 0 0; }
 .modal-bar a { color:var(--accent); font-size:var(--fs-sm); text-decoration:none; }
 .modal-content { padding:18px 26px 28px; }
-/* article typography (modal + standalone page share it) */
 .modal-content h1, .article-page h1 { font-size:var(--fs-xl); line-height:1.3; }
 .modal-content h2, .article-page h2 { font-size:var(--fs-lg); color:var(--ink2); border-top:1px solid var(--line); padding-top:12px; margin-top:22px; }
 .modal-content a, .article-page a { color:var(--accent); } .modal-content em, .article-page em { color:var(--muted); }
@@ -437,38 +355,27 @@ code, kbd, pre, samp { font-family:var(--font-mono); }
 
 header h1 .wiki-link, header h1 .nav-link { font-weight:var(--fw-normal); font-size:var(--fs-sm); text-decoration:none; margin-left:8px; }
 header h1 .wiki-link:hover, header h1 .nav-link:hover { text-decoration:underline; }
-/* ── map dots & clusters (plan §1.2) ─────────────────────────────────────────────────────────── */
 .hd-dot-wrap { background:none; border:none; }
 .hd-dot { display:block; border-radius:50%; box-shadow:0 0 0 .5px var(--marker-edge), 0 1px 2px var(--marker-shadow);
           color:var(--map-label-ink-light); font-weight:var(--fw-strong); text-align:center; font-variant-numeric:tabular-nums;
           cursor:pointer; transition:background .4s ease, box-shadow .3s ease;
-          /* the data, set per marker: diameter, label size, the period ramp's colour or gradient */
           width:var(--d); height:var(--d); line-height:calc(var(--d) - 1px); font-size:var(--fs);
           background:var(--dot-bg); }
-/* a single finding's period span, as a halo: four widths */
 .hd-dot.ring-1 { box-shadow:0 0 0 1px var(--marker-span), 0 0 0 .5px var(--marker-edge); }
 .hd-dot.ring-2 { box-shadow:0 0 0 2px var(--marker-span), 0 0 0 .5px var(--marker-edge); }
 .hd-dot.ring-3 { box-shadow:0 0 0 3px var(--marker-span), 0 0 0 .5px var(--marker-edge); }
 .hd-dot.ring-4 { box-shadow:0 0 0 4px var(--marker-span), 0 0 0 .5px var(--marker-edge); }
 .hd-dot.hd-coincident { box-shadow:0 0 0 1px var(--marker-edge), 0 0 0 2.5px var(--marker-coincident); }
-/* a bubble of several dots: a count in a white coin ring — never a glyph, so no site circle reads as one.
-   Disc and rings are ONE SVG (DotCluster.bubbleHtml), every circle about one centre: concentric wherever the
-   marker lands on the device pixel grid (box-shadow rings round a CSS background were not). Its colours are
-   data: `--g0`/`--g1`, the oldest and the newest of its dates */
 .hd-dot.hd-cluster    { position:relative; background:none; box-shadow:none; overflow:visible; }
 .hd-cluster > .hd-bubble { position:absolute; left:calc(-1 * var(--ring)); top:calc(-1 * var(--ring));
   width:calc(var(--d) + 2 * var(--ring)); height:calc(var(--d) + 2 * var(--ring)); overflow:visible; pointer-events:none;
-  z-index:0; }   /* under its count */
+  z-index:0; }
 .hd-bubble-g0 { stop-color:var(--g0); }
 .hd-bubble-g1 { stop-color:var(--g1); }
 .hd-bubble-line { fill:none; stroke:var(--bubble-line); stroke-width:1; }
-/* a bubble whose least certain finding states no confidence (web Certainty): its outer line dashed */
 .hd-cluster.hd-unstated .hd-bubble-line { stroke-dasharray:2 2; }
 .hd-bubble-coin { fill:none; stroke:var(--bubble-coin); stroke-width:3; }
-/* a bubble with events among other kinds (#1647): a small square tab, the event's shape, in the coin's white
-   with the dark line — an events-only bubble is a rounded square itself (DotCluster.bubbleHtml) */
 .hd-bubble-tab { fill:var(--bubble-coin); stroke:var(--bubble-line); stroke-width:1; }
-/* its count white over a dark halo, like a badge's glyph: readable on the darkest and the palest dates */
 .hd-dot.hd-cluster    { color:var(--glyph-on-fill); text-shadow:0 0 2px var(--glyph-halo), 0 0 1px var(--glyph-halo); }
 .hd-dot-count { position:relative; z-index:1; }
 @keyframes dot-enter {
@@ -481,21 +388,11 @@ header h1 .wiki-link:hover, header h1 .nav-link:hover { text-decoration:underlin
 }
 .hd-dot.hd-entering, .hd-find.hd-entering { animation:dot-enter .4s ease-out; }
 .hd-dot.hd-exiting, .hd-find.hd-exiting  { animation:dot-exit .3s ease-in forwards; pointer-events:none; }
-/* overlay layers (regions, sites, media): diffed by key — kept shapes recolour, others fade */
 @keyframes layer-fade-in  { from { opacity:0; } to { opacity:1; } }
 @keyframes layer-fade-out { from { opacity:1; } to { opacity:0; } }
 .hd-fade-in  { animation:layer-fade-in .4s ease-out; }
 .hd-fade-out { animation:layer-fade-out .35s ease-in forwards; pointer-events:none; }
-/* the map's motion (#4718): `data-map-motion` on the root is web.map.MotionPref's answer — the reader's "Map
-   motion" setting, by default the system's prefers-reduced-motion — and every map animation below reads it */
 :root[data-map-motion="still"] .hd-fade-in, :root[data-map-motion="still"] .hd-fade-out { animation-duration:1ms; }
-/* the map's markers (web.map.DomMarker): each at its point (`--tx`/`--ty`, written as the map moves), a
-   box centred on it when it has one; far outside the view it is hidden, not moved. A zoom that regroups the
-   markers moves them out of (or into) their bubbles (`.hd-cluster-move`, web.map.ClusterMotion): an
-   animation of the `translate` property from (or to) the offset `--move-x`/`--move-y`, on top of the transform
-   that follows the map — it starts without a layout of the page, and the marker keeps following the map. */
-/* registered, so not inherited: a marker's place, written every frame the map moves, restyles the marker alone
-   (an inherited custom property restyles every element inside it, for every marker on the map) */
 @property --tx { syntax:'<length>'; inherits:false; initial-value:-9999px; }
 @property --ty { syntax:'<length>'; inherits:false; initial-value:-9999px; }
 @property --move-x { syntax:'<length>'; inherits:false; initial-value:0px; }
@@ -506,8 +403,6 @@ header h1 .wiki-link:hover, header h1 .nav-link:hover { text-decoration:underlin
 .hd-marker.is-offscreen, .hd-marker.hd-cluster-pending { visibility:hidden; }
 @keyframes cluster-move { from { translate:var(--move-x) var(--move-y); } to { translate:0 0; } }
 .hd-marker.hd-cluster-move { animation:cluster-move .25s cubic-bezier(0, 0, .25, 1); }
-/* a merge (web.map.ClusterMotion): the markers that join a bubble fly into it and go; the bubble appears as
-   they arrive */
 .hd-marker.hd-cluster-ghost { pointer-events:none; }
 @keyframes cluster-fly { from { translate:0 0; opacity:1; } to { translate:var(--move-x) var(--move-y); opacity:.35; } }
 .hd-marker.hd-cluster-ghost.hd-cluster-move { animation:cluster-fly .25s cubic-bezier(.4, 0, 1, 1) forwards; }
@@ -515,8 +410,6 @@ header h1 .wiki-link:hover, header h1 .nav-link:hover { text-decoration:underlin
 .hd-marker.hd-cluster-arrive { animation:cluster-arrive .25s ease-out; }
 :root[data-map-motion="still"] :is(.hd-marker.hd-cluster-move, .hd-marker.hd-cluster-ghost.hd-cluster-move,
   .hd-marker.hd-cluster-arrive) { animation:none; }
-/* a bubble no zoom parts, fanned out (web.map.Spiderfy): each dot drawn `--sx`/`--sy` off the spot, on a thin
-   leg back to it; the bubble stays faint under them until they fold back (Escape, a press elsewhere, a zoom) */
 .hd-marker.hd-spider { translate:var(--sx, 0px) var(--sy, 0px); }
 .hd-marker.hd-spidered { opacity:.3; }
 .hd-marker.hd-spider-legs { pointer-events:none; }
@@ -533,16 +426,13 @@ header h1 .wiki-link:hover, header h1 .nav-link:hover { text-decoration:underlin
 .hd-marker-group > .hd-marker { transform:translate(var(--ax, -9999px), var(--ay, -9999px)); }
 .hd-marker-proxies .hd-marker, .hd-marker-proxies .hd-marker *, .hd-marker-proxies .hd-marker *::before {
   animation:none !important; transition:none !important; }
-/* ── cluster / coincident-dot picker ─────────────────────────────────────────────────────────── */
 .pick-head { padding:10px 14px; border-bottom:1px solid var(--line); background:var(--sunk); }
 .pick-head .back { color:var(--accent); font-size:var(--fs-xs); text-decoration:none; }
 .pick-head .back:hover { text-decoration:underline; }
 .pick-head .pick-title { color:var(--muted); font-size:var(--fs-xs); margin-top:3px; }
-/* ── "only papers in view" toggle ────────────────────────────────────────────────────────────── */
 label.check { display:inline-flex; align-items:center; gap:6px; cursor:pointer; color:var(--muted);
               font-size:var(--fs-xs); white-space:nowrap; }
 label.check input { accent-color:var(--accent); cursor:pointer; margin:0; }
-/* ── filter bar + chip inputs (plan §1.3/§1.5) ───────────────────────────────────────────────── */
 header { flex-wrap:wrap; align-items:flex-start; }
 #controls { flex:1 1 auto; flex-direction:column; align-items:stretch; gap:8px; }
 #status { margin-left:auto; align-self:center; }
@@ -569,7 +459,6 @@ header { flex-wrap:wrap; align-items:flex-start; }
 .chip-suggest li { display:flex; justify-content:space-between; gap:var(--space-5); padding:var(--space-2) var(--space-4); border-radius:var(--radius-sm); cursor:pointer; font-size:var(--fs-control); }
 .chip-suggest li.active { background:var(--accent-soft); }
 .chip-suggest li .c { color:var(--muted); font-variant-numeric:tabular-nums; }
-/* ── source rows in the sidebar ──────────────────────────────────────────────────────────────── */
 .hit .title { font-size:var(--fs-sm); margin-top:2px; overflow-wrap:anywhere; }
 .hit .why { margin:4px 0 0; padding-left:16px; color:var(--muted); font-size:var(--fs-xs); }
 .hit .matches { margin-top:5px; font-size:var(--fs-xs); }
@@ -584,9 +473,7 @@ header { flex-wrap:wrap; align-items:flex-start; }
 .empty-chips { margin:0; padding-left:16px; list-style:none; }
 .empty-chips li { padding:2px 0; }
 .empty-chips .k { color:var(--muted); }
-/* ── timeline: two-bar overview + detail ─────────────────────────────────────────────────── */
 .tl { padding:4px 0 0; background:var(--panel); border-bottom:1px solid var(--line); }
-/* three columns: the span's controls on the left, playback CENTRED, the narrow layout's extras right */
 .tl-ctl { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:var(--gap-group);
           padding:var(--bar-py) var(--bar-px); }
 .tl-ctl > .tl-playback { justify-self:start; }
@@ -594,14 +481,12 @@ header { flex-wrap:wrap; align-items:flex-start; }
 .tl-ctl-end { justify-self:end; }
 .tl.is-folded .tl-overview-wrap, .tl.is-folded .tl-detail-wrap { display:none; }
 .tl.is-folded { padding-top:0; }
-/* the map gets the room: the strips are short on a wide screen (the curves are drawn at their shown size) */
 .tl-overview-svg { height:30px; }
 .tl-detail-svg { height:52px; }
 .tl-ctl-start { justify-self:start; }
 .tl-ctl > .tl-playback { grid-column:1; }
 .tl-ctl > .tl-ctl-span { grid-column:2; }
 .tl-ctl-end { grid-column:3; justify-self:end; }
-/* ── overview bar (full range, draggable selection) ──────────────────────────────────────── */
 .tl-overview-wrap { padding:0 16px; }
 .tl-overview-svg { display:block; width:100%; cursor:pointer; touch-action:none; user-select:none; }
 .tl-ov-dim { fill:var(--scrim); pointer-events:none; }
@@ -609,16 +494,13 @@ header { flex-wrap:wrap; align-items:flex-start; }
 .tl-ov-handle { fill:var(--accent); opacity:.7; cursor:ew-resize; transition:opacity .12s; }
 .tl-ov-handle:hover { opacity:1; }
 .tl-ov-label { fill:var(--accent); font:var(--fs-xs) var(--font-ui); font-variant-numeric:tabular-nums; }
-/* ── detail bar (zoomed range, drag-to-zoom) ─────────────────────────────────────────────── */
 .tl-detail-wrap { padding:2px 16px 0; }
 .tl-detail-svg { display:block; width:100%; cursor:crosshair; touch-action:none; user-select:none; }
 .tl-detail-svg.tl-loading .tl-area { opacity:.3; }
 .tl-area { transition:opacity .15s; }
 .tl-area-line { pointer-events:none; }
-/* low-resolution stand-in (the overview curve) under a detail curve that is stale or refetching */
 .tl-dt-under { opacity:.45; pointer-events:none; }
 .tl-dt-under .tl-area { opacity:1; }
-/* the one hover marker of a strip: the bucket under the pointer and its count */
 .tl-hover { pointer-events:none; }
 .tl-hover-dot { stroke:var(--ink); stroke-width:1; }
 .tl-hover-label { fill:var(--ink); font:var(--fs-xs) var(--font-ui); font-variant-numeric:tabular-nums;
@@ -627,10 +509,7 @@ header { flex-wrap:wrap; align-items:flex-start; }
 .tl-tick { stroke:var(--line); stroke-width:1; }
 .tl-label { fill:var(--muted); font:var(--fs-xs) var(--font-ui); font-variant-numeric:tabular-nums; }
 .tl-drag { fill:color-mix(in srgb, var(--accent) 22%, transparent); stroke:var(--accent); stroke-width:1; }
-/* ── period presets ───────────────────────────────────────────────────────────────────────── */
 .tl-preset-wrap { position:relative; }
-/* the preset menu: a heading per region (folded unless the map shows it), a row per definition */
-/* it opens upwards: the timeline sits at the foot of the window, and a menu under it scrolled the whole page */
 .tl-presets-dropdown { position:absolute; bottom:100%; left:0; z-index:20; width:min(380px, 90vw); max-height:min(60vh, 460px);
            overflow-y:auto; background:var(--panel); border:1px solid var(--line); border-radius:var(--radius-lg);
            box-shadow:var(--sh-pop); margin-bottom:var(--space-2); padding:var(--space-2) 0; }
@@ -649,30 +528,13 @@ header { flex-wrap:wrap; align-items:flex-start; }
 .tl-preset-years { color:var(--muted); font-variant-numeric:tabular-nums; white-space:nowrap; }
 .tl-preset-meta { display:block; color:var(--muted); font-size:var(--fs-xs); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .tl-preset-loading { padding:var(--space-4) var(--space-5); color:var(--muted); font-size:var(--fs-control); }
-/* ── timeline playback ────────────────────────────────────────────────────────────────────── */
 .tl-play-year { font-size:var(--fs-control); font-variant-numeric:tabular-nums; color:var(--time); min-width:6ch; }
 .tl-playhead { stroke:var(--accent); stroke-width:2; opacity:.9; }
 .tl-playhead-label { fill:var(--accent); font:var(--fw-strong) var(--fs-xs) var(--font-ui); font-variant-numeric:tabular-nums; }
-/* ── semantic zoom ticks ──────────────────────────────────────────────────────────────────── */
 .tl-tick-minor { stroke:var(--line); stroke-width:0.5; }
 .tl-era-label { fill:var(--muted); font-size:var(--fs-xs); opacity:0.5; pointer-events:none; }
-/* ── the map's place names (MapLabels, PlaceGlyph): cartographic halo text ─────────────────────────
-   A name is ink with a ~3 px outline of the halo colour painted UNDER it (paint-order), so it reads on
-   any tile — a pale coast, a bright field — where white text with a soft shadow did not. The tone
-   follows the base map: `.map-tone-dark` swaps ink and halo. Names sit in their own pane, above the
-   shapes and below the markers, and never take the pointer (the shape under a name does). A name the
-   collision pass drops is `.is-culled`: hidden, and still measurable.
-   An AREA name is moved by MapLabels every frame of a pan or zoom: `--dx`/`--dy` are its offset from
-   its marker (px), `--s` its size factor (a zoom in flight, growing in, shrinking out), `--o` its
-   opacity — eased in code, so no transition here. A POINT or EVENT name fades and grows in and
-   shrinks and fades out through the transition on `.is-culled`; with reduced motion it only fades. */
 .map-tone-dark { --map-label-ink:var(--map-label-ink-dark); --map-label-halo:var(--map-label-halo-dark);
   --map-label-note:var(--map-label-note-dark); }
-/* ── the map's panes, bottom to top (core MapStack, checked by CssTokensSuite): every point — a site,
-   a finding, a media dot, an event — above every area — a region's shape, the chosen place's outline,
-   an area's name — so a dot inside a region takes the click and the region takes it everywhere else.
-   A pane's SVG renderer covers the whole map; only its shapes may catch the pointer, never the SVG
-   itself, or the sites' SVG would blanket the regions under it. */
 .hd-pane { position:absolute; inset:0; pointer-events:none; overflow:visible; }
 .hd-pane--area-points { z-index:430; }
 .hd-pane--labels { z-index:450; }
@@ -680,9 +542,7 @@ header { flex-wrap:wrap; align-items:flex-start; }
 .hd-pane--sites { z-index:520; }
 .hd-pane--markers { z-index:600; }
 .hd-pane--events { z-index:640; }
-/* the map: the canvas under the panes; over a place's shape the pointer says it answers */
 .map-container { background:var(--bg); }
-/* no WebGL 2 (web.map NoMapSurface): the map's place says why and what to do */
 .map-unavailable-host { display:flex; align-items:center; justify-content:center; }
 .map-unavailable { max-width:520px; margin:16px; padding:14px 18px; border:1px solid var(--format-warning);
   border-radius:var(--radius-lg); color:var(--ink); background:var(--bg); line-height:1.45; }
@@ -692,7 +552,6 @@ header { flex-wrap:wrap; align-items:flex-start; }
 .hd-map-label-wrap { background:transparent; border:none; }
 .hd-map-label, .hd-area-point { color:var(--map-label-ink); -webkit-text-stroke:3px var(--map-label-halo);
   paint-order:stroke fill; stroke-linejoin:round; }
-/* scaled about its anchor (the point its transform puts at the marker), not its own middle */
 .hd-area-point { scale:1; transform-origin:0 0; transition:opacity .22s ease-out, scale .22s ease-out, visibility .22s; }
 .hd-area-point.is-culled { scale:.6; }
 .hd-map-label { display:block; white-space:nowrap; font-weight:var(--fw-strong); line-height:1.1; letter-spacing:.01em;
@@ -705,19 +564,13 @@ header { flex-wrap:wrap; align-items:flex-start; }
 .hd-by-findings .hd-map-label { font-style:italic; opacity:calc(var(--o, 1) * .8); }
 :root[data-map-motion="still"] .hd-area-point { transition:opacity .22s, visibility .22s; }
 :root[data-map-motion="still"] .hd-area-point.is-culled { scale:1; }
-/* the map's controls (web.map Corner): the credits compact — one line that starts with © OpenStreetMap,
-   all of it on a tap or hover — and the notice's corner rising above the right-hand corner where they would
-   meet (BaseMaps.fitNotice) */
 .hd-map-control { pointer-events:auto; clear:both; }
-/* every corner over the marker panes, under the popups (the scale on :root) */
 .map-container .hd-map-corner { z-index:var(--z-map-controls); }
 .maplibregl-ctrl-bottom-left { margin-bottom:var(--terrain-notice-lift, 0px); }
-/* the map's foot (BaseMaps): the notice and, under it, the base map's credits, one box */
 .maplibregl-ctrl-bottom-left .map-foot { margin:0 0 10px 10px; float:left; }
 .maplibregl-ctrl-group { background:var(--panel); border:1px solid var(--line2); border-radius:var(--radius); box-shadow:var(--sh-pop); }
 .map-container .maplibregl-ctrl-group:not(:empty) { box-shadow:var(--sh-pop); }
 .maplibregl-ctrl-group button + button { border-top:1px solid var(--line); }
-/* the library draws its control icons dark: inverted on a dark theme's panel */
 :root[data-theme="dark"] .maplibregl-ctrl button .maplibregl-ctrl-icon { filter:invert(1) brightness(.9); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .maplibregl-ctrl button .maplibregl-ctrl-icon { filter:invert(1) brightness(.9); } }
 .maplibregl-ctrl-attrib, .maplibregl-ctrl-attrib a { font-family:var(--font-ui); }
@@ -729,9 +582,7 @@ header { flex-wrap:wrap; align-items:flex-start; }
 .terrain-notice + .map-credits { margin-top:var(--space-2); }
 .map-credits a { color:var(--muted); }
 [data-layout="narrow"] .map-foot { max-width:220px; font-size:var(--fs-xs); }
-/* the base map's options (MapOptions): a compact popover under its button, open while options change */
 .map-options-anchor { position:relative; display:inline-flex; }
-/* placed under its button by BaseMaps (--map-options-x/-y), kept inside the window */
 .map-options { position:fixed; left:var(--map-options-x, 8px); top:var(--map-options-y, 8px); z-index:1100; width:min(300px, 92vw);
   max-height:calc(100vh - var(--map-options-y, 8px) - 8px); overflow-y:auto;
   background:var(--panel); border:1px solid var(--line); border-radius:var(--radius-lg); box-shadow:var(--sh-pop);
@@ -746,22 +597,16 @@ header { flex-wrap:wrap; align-items:flex-start; }
 .map-option-row:last-child { justify-content:flex-end; display:flex; gap:var(--gap-inline); border-top:1px solid var(--line);
   padding-top:var(--space-2); }
 [data-layout="narrow"] .map-options { left:var(--pad); right:var(--pad); width:auto; }
-/* opened over its button when there is no room under it (BaseMaps.panelSide: a tablet's drawer) */
 .map-options.is-above { top:auto; bottom:var(--map-options-b, 8px); max-height:calc(100vh - var(--map-options-b, 8px) - 8px); }
 .hd-site-marker { cursor:pointer; }
-/* a region or polity known only by a POINT (no boundary yet): its name, never a dot — and nothing at all
-   while the map is zoomed out (`.map-far`, PlaceGlyph), where one name would stand for a whole country */
 .hd-area-point-wrap { background:transparent; border:none; }
 .hd-area-point { display:inline-flex; flex-direction:column; align-items:center; transform:translate(-50%, -50%);
   white-space:nowrap; cursor:pointer; font-size:var(--fs-xs); font-weight:var(--fw-strong); font-style:italic; line-height:1.1; }
 .hd-area-point-note { font-size:var(--fs-xs); font-weight:var(--fw-normal); font-style:normal; color:var(--map-label-note);
   -webkit-text-stroke-width:2.5px; letter-spacing:.02em; }
 .map-far .hd-area-point { display:none; }
-/* an undated place shown at this time only because findings dated then are attached to it
-   (`basis: findings`, PlaceTimeBasis): dashed and lighter, never mistaken for a place known to exist then */
 .hd-by-findings .hd-area-point { opacity:.7; text-decoration:underline dashed; }
 
-/* ── sidebar tabs + the articles pane (plan §5.2 stream 2.7) ─────────────────────────────────── */
 .tabs { display:flex; gap:var(--space-1); padding:var(--space-3) var(--space-5) 0; background:var(--panel); position:sticky; top:0; z-index:2;
         border-bottom:1px solid var(--line); }
 .tabs .tab { background:none; border:1px solid transparent; border-bottom:none; color:var(--muted);
@@ -772,7 +617,6 @@ header { flex-wrap:wrap; align-items:flex-start; }
 .tabs ~ .count { top:33px; }
 .hit-article .title { font-size:var(--fs-sm); font-weight:var(--fw-strong); }
 .hit-article .claim { color:var(--muted); margin-top:3px; }
-/* ── articles & events tab lists ─────────────────────────────────────────────────────────────── */
 .articles-list, .events-list { list-style:none; padding:0; margin:0; }
 .article-row, .event-row { --row-py:10px; --row-px:14px; padding:var(--row-py) var(--row-px); border-bottom:1px solid var(--line); }
 .article-row:hover, .event-row:hover { background:var(--hover-bg); }
@@ -780,21 +624,17 @@ header { flex-wrap:wrap; align-items:flex-start; }
 .article-title, .event-label { font-size:var(--fs-sm); font-weight:var(--fw-strong); color:var(--ink); }
 .article-meta, .event-meta { display:flex; gap:8px; color:var(--muted); font-size:var(--fs-xs); margin-top:3px; }
 .article-kind, .event-kind { color:var(--accent); }
-/* an event's date marked imprecise (± > 500 years: listed, not drawn on the map at a year) or approximate */
 .event-precision { font-style:italic; }
 .article-summary, .event-desc { font-size:var(--fs-xs); color:var(--muted); margin-top:3px; }
 .article-tags { display:flex; flex-wrap:wrap; gap:4px; margin-top:4px; }
 .event-source { font-size:var(--fs-xs); color:var(--accent); text-decoration:none; }
 .event-source:hover { text-decoration:underline; }
-/* ── gazetteer box (plan §1.6a): a place chip carries an id, so it is marked apart from a text chip */
 .f-gazetteer { min-width: 14rem; }
 .chips.gazetteer .chip-suggest .c { opacity: .65; font-size:var(--fs-xs); }
-/* a gazetteer place: the place colour (blue), its outline marking it apart from a free-text place */
 .chip.place { background: var(--accent-soft); border-color: var(--accent); color: var(--ink);
   max-width: 16rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chip.place .chip-x { color: var(--ink2); }
 .chip.place .chip-x:hover, .chip.place .chip-x:focus { color: var(--danger); background: var(--panel); }
-/* a free-text place chip (item 15) is the same control, marked as matching TEXT not the gazetteer */
 .chip.place-text { background: var(--sunk); border-color: var(--line2); color: var(--ink); }
 .chip.place-text .pfx { color: var(--muted); font-size:var(--fs-xs); }
 .chip.place-text .chip-x { color: var(--muted); }
@@ -803,9 +643,6 @@ header { flex-wrap:wrap; align-items:flex-start; }
 .chip.place.contested-chip { border-style: dashed; }
 .chip.place .contested, .chip-suggest .contested { opacity: .7; font-size:var(--fs-xs); font-style: italic; }
 
-/* ── the "by time" / "by region" trees (plan §1.6) ─────────────────────────────────────────────── */
-/* Rows are indented by a CSS variable rather than nested padding, so an arbitrarily deep subtree
-   fetched lazily lines up with the levels that came with the first response. */
 #tree-list { padding-bottom:12px; }
 .trow { display:flex; align-items:baseline; gap:6px; cursor:pointer; font-size:var(--fs-sm);
         padding:4px 12px 4px calc(12px + var(--tdepth, 0) * 14px);
@@ -826,11 +663,8 @@ header { flex-wrap:wrap; align-items:flex-start; }
 .tempty { color:var(--muted); font-size:var(--fs-xs); font-style:italic;
           padding:3px 12px 3px calc(12px + var(--tdepth, 0) * 14px); }
 
-/* ── figures inside an article (plan §1.8) ───────────────────────────────────────────────────── */
-/* An OCR figure is a full-width scan; without a cap it overflows the modal and the reading column. */
 .modal-content img, .article-page img { max-width:100%; height:auto; display:block; margin:12px 0;
   border-radius:var(--radius-lg); background:var(--sunk); cursor:zoom-in; }
-/* The OCR's "picture text" dump, folded away — present for anyone who wants it, out of the prose. */
 details.figtext { margin:10px 0; padding:6px 10px; border:1px solid var(--line); border-radius:var(--radius-lg);
   background:var(--panel); color:var(--muted); font-size:var(--fs-xs); }
 details.figtext > summary { cursor:pointer; color:var(--muted); font-size:var(--fs-xs); list-style:none; }
@@ -838,35 +672,25 @@ details.figtext > summary::before { content:"▸ "; }
 details.figtext[open] > summary::before { content:"▾ "; }
 details.figtext > div { margin-top:6px; line-height:1.5; }
 
-/* ── header: one row of essentials, the rest behind a fold (item 16) ─────────────────────────── */
 header h1 .tagline { display:block; font-weight:var(--fw-normal); margin-top:2px; }
 .fbar { flex-direction:column; gap:6px; }
-/* each row spans the bar (the column's `align-items:flex-start` would shrink it to its content), so
-   the toolbar's `margin-left:auto` puts it at the right edge — and on its own line's right edge when
-   the row wraps */
 .frow { display:flex; flex-wrap:wrap; gap:6px 14px; align-items:center; align-self:stretch; }
 .frow-more { padding-top:6px; border-top:1px solid var(--line); }
-/* #1521: the main row holds two blocks, the filters and the toolbar. `wrap-reverse` stacks its lines
-   bottom-up, so when both no longer fit on one line the toolbar (the later one) takes the TOP line and
-   the filters wrap underneath it, as one block — each block wraps inside itself, never into the other */
 .frow-main { flex-wrap:wrap-reverse; }
 .frow-filters { display:flex; flex-wrap:wrap; gap:6px 14px; align-items:center; flex:1 1 auto; min-width:0; }
 .f-hint { flex:1 1 100%; font-size:var(--fs-xs); }
 .fbar input[aria-invalid="true"] { border-color:var(--danger); }
-/* at 1024×768 the header, the strip and the map fight for the same pixels */
 @media (max-height: 820px) {
   .fbar input[type=search] { width:150px; }
   header { padding:6px 12px; }
 }
 
-/* ── timeline: collapsible, and an error badge that keeps the last good bars (items 10, 16) ──── */
 .tl.tl-folded .tl-svg-wrap, .tl.tl-folded .tl-ctx-wrap { display:none; }
 .tl.tl-folded { padding-bottom:6px; }
 .tl-fold { margin-left:2px; }
 .tl-badge { font-size:var(--fs-xs); color:var(--danger); border:1px solid var(--danger); background:var(--danger-soft);
             border-radius:var(--radius-pill); padding:1px 8px; }
 
-/* ── result rows: snippet, paging, busy/error (items 3, 10, 17, 32) ─────────────────────────── */
 .hit .snip { font-size:var(--fs-xs); color:var(--muted); margin-top:4px; line-height:1.45;
              border-left:2px solid var(--line); padding-left:7px; }
 .hit .snip mark { background:var(--mark-bg); color:var(--mark-ink); padding:0 1px; border-radius:var(--radius-sm); }
@@ -881,11 +705,9 @@ header h1 .tagline { display:block; font-weight:var(--fw-normal); margin-top:2px
 .empty-chips li { display:flex; align-items:center; gap:6px; }
 .pick-head .pick-zoom { margin-top:var(--space-3); color:var(--accent); }
 
-/* ── tree: the "also under" note and the honest empty leaf (item 8) ─────────────────────────── */
 .trow .talso { color:var(--muted); font-style:italic; }
 .tempty a.tlist { color:var(--accent); text-decoration:underline; font-style:normal; }
 
-/* ── the map's colour ramp, finally labelled (items 11, 27) ─────────────────────────────────── */
 .hd-legend { float:right; margin:0 10px 10px 0; width:max-content; max-width:calc(var(--map-w, 100vw) - 2 * var(--map-gutter)); background:color-mix(in srgb, var(--panel) 92%, transparent); border:1px solid var(--line); border-radius:var(--radius-lg);
              padding:5px 7px; color:var(--ink2); font:var(--fs-xs) var(--font-ui);
              box-shadow:var(--sh-pop); }
@@ -894,18 +716,11 @@ header h1 .tagline { display:block; font-weight:var(--fw-normal); margin-top:2px
 .hd-ramp-labels { display:flex; justify-content:space-between; gap:6px; margin-top:3px;
                   font-variant-numeric:tabular-nums; }
 .hd-ramp-labels .mid { opacity:.75; }
-/* a site or event of no known date (when asked for): the same marker, its outline dashed, beneath the dated */
 .hd-point.hd-undated { border-style:dashed; border-color:var(--marker-edge); }
 .hd-undated .hd-bubble-line { stroke-dasharray:2 2; }
 .hd-legend-undated { display:flex; align-items:center; gap:var(--space-3); margin-top:var(--space-3); font-size:var(--fs-xs); }
 .hd-undated-swatch { width:16px; height:16px; background:var(--opt-badge-fill); border-style:dashed; border-color:var(--marker-edge); }
-/* the legend and the map's foot fold to a button in the narrow layout (web.MapFold, below); here they are
-   always open and the button is not shown. Opened anywhere, the legend fits the map (`--map-w`/`--map-h`)
-   less its gutters, and what does not fit scrolls inside it */
 .hd-legend-toggle { display:none; }
-/* the credits (BaseMaps.drawFoot): shown at first, folded to the (i) button after the first pan or zoom; the
-   notice about the past landscape only when the reader opens it (or it says the map is not downloaded); the
-   online OpenStreetMap tiles' own credit stays in sight */
 .map-foot { display:flex; align-items:flex-end; gap:var(--space-3); }
 .map-foot-toggle { display:inline-flex; flex:none; }
 .map-foot:not(.is-open) { background:none; border-color:transparent; box-shadow:none; padding:0; }
@@ -915,8 +730,6 @@ header h1 .tagline { display:block; font-weight:var(--fw-normal); margin-top:2px
   padding:0 var(--space-2); border-radius:var(--radius-sm); }
 .map-foot.is-open .map-credits-keep { display:none; }
 .map-credits-keep a { color:inherit; }
-/* open, the key is long (shapes, source kinds, event kinds, site types): the legend scrolls, the key's own
-   line (its close) held at the top */
 .hd-legend-body { max-height:min(calc(min(50vh, 420px) + 60px), calc(var(--map-h, 100vh) - 2 * var(--map-gutter)));
   overflow-y:auto; }
 .hd-ramp--mini { width:36px; height:6px; }
@@ -925,17 +738,13 @@ header h1 .tagline { display:block; font-weight:var(--fw-normal); margin-top:2px
                           background:var(--c); }
 .hd-conf-label { font-size:var(--fs-xs); color:var(--muted); margin-right:2px; }
 .hd-conf-range { font-size:var(--fs-xs); color:var(--muted); margin-left:2px; }
-/* the unstated pip stands apart from the scale, dashed like the markers it keys */
 .hd-legend-confidence i.is-unstated { margin-left:6px; box-sizing:border-box; box-shadow:none;
                                       border:1px dashed var(--glyph-edge); }
 .hd-conf { font-size:var(--fs-xs); color:var(--muted); font-style:italic; }
 
-/* ── the map's popups follow the page's theme, not the library's white default (item 26) ───────── */
-/* the map's popups (a finding's, a picture's): the panel's colours, over every pane */
 .hd-popup { z-index:var(--z-map-popups); font:var(--fs-xs)/1.45 var(--font-ui); }
 .hd-popup .maplibregl-popup-content { background:var(--panel); color:var(--ink); border:1px solid var(--line);
   border-radius:var(--radius-lg); box-shadow:var(--sh-pop); padding:10px 22px 10px 12px;
-  /* a picture's name is often one 40–180-character run of `_`-joined words: it wraps inside the popup */
   overflow-wrap:anywhere; }
 .hd-popup.maplibregl-popup-anchor-bottom .maplibregl-popup-tip { border-top-color:var(--panel); }
 .hd-popup.maplibregl-popup-anchor-top .maplibregl-popup-tip { border-bottom-color:var(--panel); }
@@ -945,18 +754,15 @@ header h1 .tagline { display:block; font-weight:var(--fw-normal); margin-top:2px
 .hd-popup .maplibregl-popup-close-button { color:var(--muted); font-size:var(--fs-lg); }
 .hd-popup .maplibregl-popup-close-button:hover { color:var(--ink); background:none; }
 
-/* ── modal chrome: history buttons, title, dialog focus (items 6, 13) ───────────────────────── */
 .modal:focus { outline:none; }
 .modal:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
 .modal-bar .modal-title { flex:1 1 auto; color:var(--muted); font-size:var(--fs-xs); overflow:hidden;
                           text-overflow:ellipsis; white-space:nowrap; }
 
-/* ── Markdown tables in a rendered article (the Glossary) ────────────────────────────────────── */
 .modal-content table, .article-page table { border-collapse:collapse; margin:12px 0; font-size:var(--fs-md); }
 .modal-content th, .modal-content td, .article-page th, .article-page td { border:1px solid var(--line); padding:4px 10px; text-align:left; vertical-align:top; }
 .modal-content th, .article-page th { background:var(--panel); }
 
-/* ── "this article may not display correctly": folded, quiet, expands to the list ────────────── */
 .format-notice { font-size:var(--fs-sm); color:var(--muted); margin:8px 0 14px; border-left:3px solid var(--format-warning); padding:2px 0 2px 10px; }
 .format-notice.has-errors { border-left-color:var(--format-error); }
 .format-notice > summary { cursor:pointer; }
@@ -969,15 +775,10 @@ header h1 .tagline { display:block; font-weight:var(--fw-normal); margin-top:2px
 .format-issues .fi-excerpt { white-space:pre-wrap; word-break:break-word; }
 .format-notice .fi-tip { margin:4px 0 0; }
 
-/* ── an unresolvable wikilink is text, and says why (item 5) ────────────────────────────────── */
 .modal-content .dangling, .article-page .dangling { color:var(--muted); border-bottom:1px dotted var(--line); cursor:help; }
 
-/* ── reading mode (item 24): 16px/1.6 over a 68-character measure, with a TOC from the H2s ──── */
 .article-page { max-width:none; padding:28px 20px; }
 .article-page > *:not(.nav):not(.article-toc) { max-width:68ch; margin-left:auto; margin-right:auto; }
-/* reading text — an article's argument, a source's summary, notes and full text, on its page and in its window:
-   the serif at 16 px / 1.6, about 62 characters a line; the interface around it (titles, meta lines, chips,
-   findings, citations) stays in the interface face */
 .reading { font-family:var(--font-read); font-size:var(--fs-lg); line-height:var(--read-lh); max-width:var(--read-measure); }
 .reading h1, .reading h2, .reading h3, .reading h4, .reading table, .reading figure figcaption { font-family:var(--font-ui); }
 .reading code, .reading pre { font-family:var(--font-mono); }
@@ -992,31 +793,23 @@ header h1 .tagline { display:block; font-weight:var(--fw-normal); margin-top:2px
                  overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .article-toc a:hover { color:var(--accent); }
 @media (max-width: 1100px) { .article-toc { display:none; } }
-/* the keyboard shortcut the match control names (item 14) */
 .kbd-hint { color:var(--muted); font-size:var(--fs-xs); }
 
-/* ── Wikipedia-style citation footnotes ─────────────────────────────────────────────────────── */
 .cite-num { font-size:var(--fs-xs); vertical-align:super; line-height:0; margin-left:1px; }
 .cite-jump { color:var(--accent); text-decoration:none; opacity:.7; }
 .cite-jump:hover { opacity:1; text-decoration:underline; }
 .cite-back { color:var(--accent); font-size:var(--fs-xs); text-decoration:none; margin-right:3px; opacity:.7; }
 .cite-back:hover { opacity:1; text-decoration:underline; }
-/* source links: italic, slightly muted accent — visually distinct from article cross-references */
 .cite-source { font-style:italic; color:var(--accent); border-bottom:1px dotted color-mix(in srgb, var(--accent) 45%, transparent); text-decoration:none; }
 .cite-source:hover { border-bottom-style:solid; }
-/* article links: normal weight, brighter accent, no underline until hover */
 .cite-article { color:var(--accent); text-decoration:none; border-bottom:1px solid transparent; }
 .cite-article:hover { border-bottom-color:var(--accent); }
-/* tooltip */
 .cite-tooltip { position:fixed; z-index:10000; background:var(--panel); color:var(--ink);
   border:1px solid var(--line); border-radius:var(--radius-lg); padding:12px 16px; font-size:var(--fs-sm);
   line-height:1.5; box-shadow:var(--sh-pop); pointer-events:none;
   word-wrap:break-word;
-  /* placed under (or over) its link by Preview: the position is data */
   max-width:var(--tip-maxw, 440px); left:var(--tip-x); top:var(--tip-y);
-  /* capped by Preview to the room beside its anchor: a taller card scrolls instead of leaving the screen */
   max-height:var(--tip-maxh, calc(100vh - 20px)); overflow-y:auto; overscroll-behavior:contain; }
-/* a capped hover card cannot scroll (it ignores the pointer): fade its foot to say there is more */
 .cite-tooltip.is-clipped:not(.is-pinned) {
   -webkit-mask-image:linear-gradient(to bottom, #000 calc(100% - 32px), transparent);
           mask-image:linear-gradient(to bottom, #000 calc(100% - 32px), transparent); }
@@ -1033,7 +826,6 @@ header h1 .tagline { display:block; font-weight:var(--fw-normal); margin-top:2px
 .cite-tip-desc { color:var(--muted); font-size:var(--fs-sm); line-height:1.45; }
 .cite-tip-status { margin-top:6px; }
 
-/* ── bookkeeping windows: acquire · tasks · log ──────────────────────────────────────────────────────────────── */
 .queue-groups { display:flex; flex-direction:column; gap:20px; }
 .queue-group { }
 .group-topic { font-size:var(--fs-md); font-weight:var(--fw-strong); margin:0 0 6px; border:none; padding:0; color:var(--ink); }
@@ -1057,12 +849,10 @@ header h1 .tagline { display:block; font-weight:var(--fw-normal); margin-top:2px
 .link-hit:hover, .link-hit:focus-visible { background:var(--hover-bg); outline:1px solid var(--accent); }
 .link-hit:disabled { cursor:default; opacity:.55; }
 
-/* ── window manager (Phase 2.4): multiple draggable, resizable windows ─────────────────────── */
 .wm-container { position:fixed; inset:0; pointer-events:none; z-index:1000; }
 .wm-window { position:absolute; display:flex; flex-direction:column; background:var(--bg);
              border:1px solid var(--line); border-radius:var(--radius-lg); box-shadow:var(--sh-win);
              overflow:hidden; pointer-events:auto; min-width:300px; min-height:200px;
-             /* dragged, resized and stacked by WindowManager: the geometry is data */
              left:var(--wx); top:var(--wy); width:var(--ww); height:var(--wh); z-index:var(--wz); }
 .wm-window.minimized { display:none; }
 .wm-titlebar { display:flex; align-items:center; gap:8px; padding:7px 12px; background:var(--panel);
@@ -1072,20 +862,16 @@ header h1 .tagline { display:block; font-weight:var(--fw-normal); margin-top:2px
             white-space:nowrap; }
 .wm-buttons { display:flex; gap:var(--gap-inline); flex:none; }
 .wm-close:hover { color:var(--danger); background:var(--danger-soft); }
-.wm-content { flex:1; overflow-y:auto; padding:18px 26px 28px; overflow-wrap:break-word; } /* a long URL or DOI wraps, never runs out of the window */
+.wm-content { flex:1; overflow-y:auto; padding:18px 26px 28px; overflow-wrap:break-word; }
 .wm-resize-handle { position:absolute; right:0; bottom:0; width:16px; height:16px; cursor:nwse-resize;
                     pointer-events:auto; }
 .wm-resize-handle::after { content:""; position:absolute; right:3px; bottom:3px; width:8px; height:8px;
                            border-right:2px solid var(--muted); border-bottom:2px solid var(--muted);
                            opacity:.4; }
-/* The bar of minimised windows ends where the sources/articles panel begins (its width is the
-   draggable --sidebar-w), so it never covers the panel or its "show N more" button; its buttons
-   scroll inside the bar instead of running under the panel. */
 .wm-taskbar { position:fixed; bottom:0; left:0; right:var(--sidebar-w, 480px); display:flex; gap:var(--gap-inline); padding:var(--space-3) var(--space-5);
               background:var(--panel); border-top:1px solid var(--line); pointer-events:auto;
               z-index:999; overflow-x:auto; }
 .wm-taskbar-btn { flex:none; max-width:180px; overflow:hidden; text-overflow:ellipsis; justify-content:flex-start; }
-/* ── graph panel button + canvas ─────────────────────────────────────────────────────────────── */
 .wm-graph-btn { margin-left:var(--space-4); vertical-align:middle; }
 .graph-canvas { display:block; width:100%; height:100%; background:var(--bg); }
 .graph-canvas.hovering { cursor:pointer; }
@@ -1094,7 +880,6 @@ header h1 .tagline { display:block; font-weight:var(--fw-normal); margin-top:2px
 .graph-legend-item { display:inline-flex; align-items:center; gap:4px; }
 .graph-legend-color { display:inline-block; width:10px; height:3px; border-radius:var(--radius-sm); background:var(--c); }
 .graph-loading, .graph-empty { padding:20px; color:var(--muted); font-size:var(--fs-sm); }
-/* ── server-rendered pages: references, chips, badges (HtmlRender) ──────────────────────────── */
 .src-ref { color:var(--accent); text-decoration:none; border-bottom:1px dotted color-mix(in srgb, var(--accent) 45%, transparent); }
 .src-ref:hover { border-bottom-style:solid; }
 .art-ref { color:var(--accent); text-decoration:none; border-bottom:1px solid transparent; }
@@ -1106,11 +891,6 @@ a.chip:hover { border-color:var(--accent); }
 .src-ident .lbl, .src-chips .lbl { color:var(--muted); min-width:58px; font-size:var(--fs-xs); }
 .doi, .citekey { font-size:var(--fs-xs); }
 .ident { color:var(--muted); font-size:var(--fs-xs); }
-/* ── a source's standing: ONE code everywhere (pages, cards, the graph, filters), colour + shape + word.
-   The mark is drawn by CSS from the class (st-<status>); the word is the element's own text, never
-   upper-cased. Foundational an indigo dot, current a green dot, contested an orange diamond, superseded a
-   grey ring, debunked a red square, retracted a red square with the word struck through, not assessed a
-   dashed grey ring. */
 .status-badge { display:inline-flex; align-items:center; gap:6px; font-size:var(--fs-xs); font-weight:var(--fw-strong);
   color:var(--ink2); white-space:nowrap; vertical-align:baseline; }
 .status-badge::before, .chip.has-mark::before, .status-mark { content:""; display:inline-block; flex:none; box-sizing:border-box; width:9px; height:9px;
@@ -1139,16 +919,13 @@ a.chip:hover { border-color:var(--accent); }
 .citations li, .sources-cited li, .backlinks li { margin:4px 0; }
 .edge-kind { color:var(--muted); font-size:var(--fs-xs); margin-right:2px; }
 .cite-tip-ident { color:var(--muted); font-size:var(--fs-xs); font-family:var(--font-mono); margin-top:2px; }
-/* ── shared web components (Components.scala) ────────────────────────────────────────────────── */
 .icon { flex:none; vertical-align:-2px; width:14px; height:14px;
         fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
 .chip .pfx { color:var(--muted); margin-right:2px; }
 .hit .ck .src-ref, .tsample .ck .src-ref { color:var(--accent); border-bottom:none; }
 .event-source .src-ref { font-size:var(--fs-xs); }
-/* the ONE title quick-filter, above the sidebar's tab strip (it narrows every tab) */
 .title-filter { padding:var(--space-4) var(--space-5) var(--space-1); background:var(--panel); }
 .title-filter .field { display:block; width:100%; }
-/* the graph window: legend on top (never scrolled away), the canvas fills the rest */
 .wm-content.wm-graph { padding:0; overflow:hidden; display:flex; flex-direction:column; }
 .graph-panel, .graph-body { flex:1; display:flex; flex-direction:column; min-height:0; }
 .graph-legend { flex:none; border-bottom:1px solid var(--line); }
@@ -1157,11 +934,8 @@ a.chip:hover { border-color:var(--accent); }
 .graph-stage .graph-canvas { position:absolute; inset:0; }
 .graph-info { flex:none; padding:6px 10px; font-size:var(--fs-xs); border-top:1px solid var(--line); min-height:18px; }
 
-/* ── tools: window actions, the tool windows' forms (jobs, upload, edit, key) ─────────────────────── */
-/* the theme button: its icon says the choice (the "system" icon's right half filled); its word is its label */
 .theme-btn[data-theme-choice="system"] .icon path:last-child { fill:currentColor; }
 .theme-btn .theme-label { display:none; }
-/* a count on a button (a filter chip's matches) */
 .btn-count { min-width:18px; padding:0 5px; border-radius:var(--radius-pill); background:var(--attn-soft); color:var(--attn);
   font-size:var(--fs-xs); font-weight:var(--fw-strong); line-height:16px; text-align:center; font-variant-numeric:tabular-nums; }
 .btn--toggle[aria-pressed="true"] .btn-count { background:var(--on-accent); color:var(--accent); }
@@ -1174,7 +948,6 @@ a.chip:hover { border-color:var(--accent); }
 .pane-bar { display:flex; align-items:center; gap:var(--space-4) var(--gap-group); flex-wrap:wrap; margin-bottom:12px; }
 .pane-note { margin-bottom:10px; }
 .btn.key-needed { border-style:dashed; color:var(--muted); }
-/* a field in a window's form takes the form's width, under its label */
 .wm-content :where(.field:not(.chips)) { display:block; width:100%; margin-top:3px; }
 .form-field { margin-bottom:12px; }
 .form-field > label, .form-field .field-label { display:block; color:var(--muted); font-size:var(--fs-xs); }
@@ -1197,26 +970,20 @@ a.chip:hover { border-color:var(--accent); }
 .upload-progress { display:flex; align-items:center; gap:8px; margin:8px 0; }
 .upload-progress progress { flex:1; accent-color:var(--accent); }
 .job-list { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:2px; }
-/* a paged list (jobs, runs, approvals): what is shown, and "Show older" under the rows */
 .list-heading { margin:0 0 6px; }
 .list-more { display:flex; justify-content:center; margin-top:10px; }
-/* its filters (ListFilterBar): facet chips with the server's counts, pickers, a text box, dates */
 .list-filters { margin-bottom:var(--space-5); }
 .list-facet-label { font-size:var(--fs-control); margin-right:var(--space-2); }
 .wm-content .list-filters .field { display:inline-block; width:auto; margin-top:0; }
 .wm-content .list-filters .list-text { flex:0 1 220px; min-width:140px; }
 .wm-content .list-filters .list-select { max-width:200px; }
 [data-layout="narrow"] .wm-content .list-filters .list-text { flex:1 1 100%; }
-/* rows of the previous filter, shown until the new page lands */
 .job-list[aria-busy="true"] { opacity:.6; }
 .approvals-bulk { margin:0 0 var(--space-4); }
 .approval-pick { flex:none; margin-top:4px; }
 .job-row { display:flex; gap:10px; align-items:flex-start; padding:8px 10px; border-radius:var(--radius-sm); }
 .job-row:hover { background:var(--hover-bg); }
 .job-row.job-mine { box-shadow:inset 3px 0 0 var(--accent); background:var(--accent-soft); }
-/* a state's badge: ONE meaning per colour, the word its own text in sentence case — neutral (waiting its
-   turn, not started, set aside) · active (being worked on) · done (finished well: the same green for a job, a
-   run, a goal, a review) · needs you (a person decides or resumes it) · problem (failed) */
 .job-state { flex:none; min-width:62px; text-align:center; font-size:var(--fs-xs); font-weight:var(--fw-strong); padding:1px 8px;
   border-radius:var(--radius-pill); margin-top:2px; background:var(--sunk); color:var(--ink2); }
 .job-state.state-queued { background:var(--sunk); color:var(--ink2); }
@@ -1230,7 +997,6 @@ a.chip:hover { border-color:var(--accent); }
 .job-meta { margin-top:2px; }
 .job-skipped { font-size:var(--fs-xs); margin-top:2px; }
 
-/* ── embedded agent runs and approvals (RunsView, ApprovalsView) ─────────────────────────────── */
 .job-state.state-paused, .job-state.state-open { background:var(--attn-soft); color:var(--attn); }
 .job-state.state-cancelled, .job-state.state-rejected { background:var(--sunk); color:var(--ink2); }
 .job-state.state-approved { background:var(--ok-soft); color:var(--ok); }
@@ -1259,12 +1025,10 @@ a.chip:hover { border-color:var(--accent); }
 .approval-actions { margin-top:6px; }
 .approval-actions .form-row { flex-wrap:wrap; }
 .wm-content .approval-actions .field { flex:0 1 220px; min-width:160px; }
-[data-layout="narrow"] .wm-content .approval-actions .field { flex:1 1 100%; } /* the note gets its own line on a phone */
+[data-layout="narrow"] .wm-content .approval-actions .field { flex:1 1 100%; }
 .approval-plan a, .approval-draft a { color:var(--accent); }
 .job-state.state-waiting { background:var(--attn-soft); color:var(--attn); }
 .job-state.state-dry-run { background:var(--sunk); color:var(--ink2); margin-left:var(--gap-inline); }
-/* a research goal's stage (the autopilot's table in the managers window) */
-/* a research goal's stage: planned (neutral) → seeding, compiled (being worked on) → reviewed, done (done) */
 .job-state.goal-status { display:inline-flex; align-items:center; justify-content:center; gap:5px; }
 .job-state.goal-status::before { content:""; display:inline-block; flex:none; box-sizing:border-box; width:9px; height:9px;
   border-radius:50%; background:var(--stage-planned); }
@@ -1279,8 +1043,6 @@ a.chip:hover { border-color:var(--accent); }
 .job-state.goal-status.state-reviewed::before { background:var(--stage-reviewed); border-radius:1px; transform:rotate(45deg) scale(.82); }
 .job-state.goal-status.state-done { background:var(--ok-soft); color:var(--ok); }
 .job-state.goal-status.state-done::before { background:var(--stage-done); }
-/* an article's review state (ArticlesTab, the article page): not reviewed and queued (neutral) · in review
-   (active) · passed (done) · major findings open (problem) · stopped (a person decides) */
 .job-state.review-state { display:inline-block; margin-top:0; }
 .job-state.review-state.state-unreviewed { background:var(--sunk); color:var(--ink2); }
 .job-state.review-state.state-queued { background:var(--sunk); color:var(--ink2); }
@@ -1308,12 +1070,9 @@ a.chip:hover { border-color:var(--accent); }
 .autopilot-state { font-weight:var(--fw-strong); color:var(--muted); align-self:center; margin-right:var(--gap-inline); }
 .autopilot-state.is-on { color:var(--health-ok); }
 .autopilot-goals { max-height:40vh; overflow:auto; }
-/* the autopilot's focus: the active goals, the queue (numbered: the order they become active) */
 .autopilot-focus { border-top:1px solid var(--line); margin-top:var(--gap-group); padding-top:var(--gap-group); }
-/* "next (n waiting for a slot):" and "cannot use a slot now:" head their own part of the focus panel */
 .focus-heading { margin-top:var(--space-5); font-weight:var(--fw-strong); }
 .focus-queue { max-height:30vh; overflow:auto; padding-left:0; list-style-position:inside; }
-/* the central scheduler: what the last pass started, and the queue (numbered: the order they start in) */
 .scheduler { border-bottom:1px solid var(--line); padding-bottom:var(--gap-group); margin-bottom:var(--gap-group); }
 .scheduler-queue { max-height:40vh; overflow:auto; padding-left:0; list-style-position:inside; }
 .scheduler-started { max-height:20vh; overflow:auto; }
@@ -1325,7 +1084,6 @@ a.chip:hover { border-color:var(--accent); }
 .approval-plan details summary, .approval-draft details summary { cursor:pointer; font-size:var(--fs-xs); }
 .draft-text { max-height:420px; }
 
-/* ── process managers (ManagersView, Pager) ─────────────────────────────────────────────────────── */
 .job-state.state-active, .job-state.state-pending { background:var(--accent-soft); color:var(--accent); }
 .job-state.state-starved, .job-state.state-budget, .job-state.state-held, .job-state.state-at-capacity,
 .job-state.state-stopped { background:var(--attn-soft); color:var(--attn); }
@@ -1344,12 +1102,9 @@ a.chip:hover { border-color:var(--accent); }
 .pager-range { margin-right:var(--gap-group); }
 .wm-note { align-self:center; font-size:var(--fs-xs); }
 
-/* ── research goals (GoalsView) ─────────────────────────────────────────────────────────────────── */
 .goal-tree { list-style:none; margin:0; padding:0; }
 .goal-row { display:flex; align-items:center; gap:8px; padding:4px 6px 4px calc(6px + var(--depth, 0) * 18px); border-radius:var(--radius-sm); }
 .goal-row:hover { background:var(--hover-bg); }
-/* one stage per row at every width: the badges share one column (equal width), the meanings start at one x
-   and wrap inside their own column */
 .goal-legend { list-style:none; margin:0 0 10px; padding:0 0 8px; display:grid;
   grid-template-columns:max-content minmax(0, 1fr); gap:4px 10px; align-items:baseline;
   font-size:var(--fs-xs); border-bottom:1px solid var(--line); }
@@ -1373,15 +1128,10 @@ a.chip:hover { border-color:var(--accent); }
 .goal-link-add { flex-wrap:wrap; margin-top:6px; }
 .goal-plan summary { cursor:pointer; }
 
-/* ── state utilities and overlays (set by the Scala side as classes, never as inline styles) ──── */
-/* a pane, subtree or button that is not showing; !important because it must win over whatever
-   display its own rule gives it */
 .is-hidden { display:none !important; }
-/* a figure opened full-screen from an article or source */
 .lightbox { position:fixed; inset:0; z-index:9999; display:flex; align-items:center; justify-content:center;
             background:var(--lightbox-bg); cursor:zoom-out; padding:2rem; }
 .lightbox img { max-width:100%; max-height:100%; box-shadow:var(--sh-win); }
-/* a stored picture full size (web.Lightbox): under it its title, credit, licence and the provider's page */
 .lightbox-figure { margin:0; display:flex; flex-direction:column; align-items:center; gap:8px; max-width:100%; max-height:100%;
   min-height:0; }
 .lightbox-figure img { min-height:0; object-fit:contain; }
@@ -1389,49 +1139,30 @@ a.chip:hover { border-color:var(--accent); }
   overflow-wrap:anywhere; cursor:auto; }
 .lightbox-title { font-weight:var(--fw-strong); }
 .lightbox-caption a { color:var(--map-label-ink-dark); text-decoration:underline; }
-/* a thumbnail that opens full size */
 img.is-zoomable { cursor:zoom-in; }
-/* a place picked in the filter (and one previewed from a site): outline and a faint fill */
 
-/* ═══ the narrow (phone) layout ════════════════════════════════════════════════════════════════════
-   Viewport.scala sets <html data-layout="narrow"> on a thin screen, or a short touch screen (a phone held
-   sideways). EVERY rule for it is scoped under that attribute, so none can reach a wide screen; the
-   controls that exist only for it are hidden on a wide screen right here.
-
-   There the page is the map. The rest comes on demand (MobileChrome.scala): the app bar's ☰ or a swipe
-   in from the left edge opens the FILTERS drawer (the filter bar); its layers button or a swipe in from
-   the right edge opens the MAP & TOOLS drawer (the map's switches, the base map, the tools); ⏱ unfolds
-   the timeline; the list is a bottom sheet pulled up by its handle.
-
-   Sizes follow the screen: every length below is one of these tokens or derived from them. vmin, so a
-   phone held sideways is sized by its short side. */
 .mobile-bar, .drawer-head, .drawer-scrim, .edge-grab, .sheet-handle, .tl-detail-btn { display:none; }
 .length-probe { position:absolute; visibility:hidden; width:0; height:var(--probe); }
 
 [data-layout="narrow"] {
-  --tap:clamp(40px, 11vmin, 52px);                 /* one touch target */
-  --pad:clamp(8px, 2.4vmin, 14px);                 /* the gap between things */
-  --fs:clamp(14px, 3.9vmin, 17px);                 /* body text */
-  --fs-small:clamp(12px, 3.2vmin, 14px);           /* secondary text */
-  --bar-h:calc(var(--tap) + 2 * var(--pad));       /* the app bar */
+  --tap:clamp(40px, 11vmin, 52px);
+  --pad:clamp(8px, 2.4vmin, 14px);
+  --fs:clamp(14px, 3.9vmin, 17px);
+  --fs-small:clamp(12px, 3.2vmin, 14px);
+  --bar-h:calc(var(--tap) + 2 * var(--pad));
   --drawer-w:min(86vw, 380px);
   --handle-h:calc(var(--tap) * .5);
-  --sheet-peek:calc(var(--handle-h) + var(--tap) + var(--pad));   /* handle + the title filter */
-  --top-h:calc(var(--tap) + 1px);                  /* the top bar: one row of places */
-  --sheet-full-gap:calc(var(--top-h) + var(--bar-h));   /* a fully pulled-up list leaves the bars showing */
-  /* the control tokens, at touch size: every .btn and .field follows */
+  --sheet-peek:calc(var(--handle-h) + var(--tap) + var(--pad));
+  --top-h:calc(var(--tap) + 1px);
+  --sheet-full-gap:calc(var(--top-h) + var(--bar-h));
   --control-h:var(--tap); --control-h-sm:var(--tap); --fs-control:var(--fs); --fs-icon:calc(var(--tap) * .42);
   --control-px:var(--pad); --control-px-sm:calc(var(--pad) * .8);
   --bar-px:var(--pad); --bar-py:var(--pad); --gap-inline:calc(var(--pad) * .6); --gap-group:var(--pad);
 }
 [data-layout="narrow"] body { overflow:hidden; font-size:var(--fs); }
-/* minmax(0,…): a plain 1fr column never shrinks below its content, and the bar's search box would
-   then widen the page past the screen */
 [data-layout="narrow"] .histmersion-app { grid-template-columns:minmax(0, 1fr); grid-template-rows:auto auto auto 1fr; height:100dvh; }
-[data-layout="narrow"] input, [data-layout="narrow"] select, [data-layout="narrow"] textarea { font-size:max(16px, var(--fs)); } /* ≥16px: no zoom on focus */
+[data-layout="narrow"] input, [data-layout="narrow"] select, [data-layout="narrow"] textarea { font-size:max(16px, var(--fs)); }
 
-/* ── the top bar, narrow: the four places keep their labels; the search moves to the app bar on Explore,
-   the agents' state to Research, and the notice of decisions shortens ─────────────────────────────── */
 [data-layout="narrow"] .top-bar { gap:var(--pad); min-height:var(--top-h); padding:0 var(--pad); }
 [data-layout="narrow"] .brand-name, [data-layout="narrow"] .agent-pill, [data-layout="narrow"] .top-search .kbd { display:none; }
 [data-layout="narrow"] .brand-mark { width:28px; height:28px; }
@@ -1440,13 +1171,11 @@ img.is-zoomable { cursor:zoom-in; }
 [data-layout="narrow"] .pill-long { display:none; }
 [data-layout="narrow"] .pill-short { display:inline; }
 [data-layout="narrow"] .pill { min-height:calc(var(--tap) * .75); }
-/* a phone: the places, and the count of decisions — the theme and help are in Settings' reach */
 [data-layout="narrow"]:not([data-tablet]) .top-bar { gap:var(--space-3); }
 [data-layout="narrow"]:not([data-tablet]) .place-tab { padding:0 var(--space-3); font-size:var(--fs-sm); }
 [data-layout="narrow"]:not([data-tablet]) :is(.top-search, .help-link, .top-bar .theme-btn, .pill-short) { display:none; }
 [data-layout="narrow"]:not([data-tablet]) .pill-count { display:inline; }
 [data-layout="narrow"]:not([data-tablet]) .pill { padding:0 var(--space-4); }
-/* the pages: their sections a strip of labelled links across the top */
 [data-layout="narrow"] .page-layout { flex-direction:column; }
 [data-layout="narrow"] .side-nav { flex-direction:row; flex-wrap:nowrap; width:auto; padding:var(--space-3) var(--pad);
   overflow-x:auto; overflow-y:hidden; border-right:none; border-bottom:1px solid var(--line); }
@@ -1454,10 +1183,8 @@ img.is-zoomable { cursor:zoom-in; }
 [data-layout="narrow"] :is(.side-group, .side-note, .side-action) { display:none; }
 [data-layout="narrow"] .page-main { padding:var(--pad); }
 
-/* ── the app bar ────────────────────────────────────────────────────────────────────────────────── */
 [data-layout="narrow"] .mobile-bar { display:flex; grid-row:2; grid-column:1; align-items:center; gap:var(--pad);
   padding:var(--pad); background:var(--panel); border-bottom:1px solid var(--line); z-index:800; }
-/* the bar's buttons are .btn--toggle, its search a .field; only the glyph size and the layout are theirs */
 [data-layout="narrow"] .mb-btn { position:relative; flex:none; }
 [data-layout="narrow"] .mb-btn .icon { width:calc(var(--tap) * .45); height:calc(var(--tap) * .45); }
 [data-layout="narrow"] .mb-search { flex:1 1 0; min-width:0; width:0; }
@@ -1469,31 +1196,23 @@ img.is-zoomable { cursor:zoom-in; }
 [data-layout="narrow"] .mb-badge { position:absolute; top:-5px; right:-5px; min-width:18px; height:18px; padding:0 4px; border-radius:var(--radius-pill);
   background:var(--accent); color:var(--on-accent); font-size:var(--fs-xs); font-weight:var(--fw-strong); line-height:18px; text-align:center; }
 
-/* ── the timeline: folded under the bar until ⏱ ─────────────────────────────────────────────────── */
 [data-layout="narrow"] .tl { grid-row:3; display:none; }
 [data-layout="narrow"] .histmersion-app.timeline-open .tl { display:block; }
 [data-layout="narrow"] .tl-overview-wrap, [data-layout="narrow"] .tl-detail-wrap { padding:0 var(--pad); }
 [data-layout="narrow"] .tl-overview-svg { height:clamp(36px, 7vmin, 56px); }
 [data-layout="narrow"] .tl-detail-svg { height:clamp(44px, 10vmin, 72px); }
-/* the span's controls on a line of their own (at the start, so the preset menu under them fits the
-   screen); under them playback, still centred, and the detail switch at the end */
 [data-layout="narrow"] .tl-ctl { row-gap:var(--pad); }
 [data-layout="narrow"] .tl-ctl-start { grid-column:1 / -1; }
 [data-layout="narrow"] .tl:not(.tl-detail-open) .tl-detail-wrap { display:none; }
 [data-layout="narrow"] .tl-detail-btn { display:inline-flex; }
 [data-layout="narrow"] .tl-presets-dropdown { min-width:0; width:calc(100vw - 2 * var(--pad)); max-width:calc(100vw - 2 * var(--pad)); }
 
-/* ── the map ────────────────────────────────────────────────────────────────────────────────────── */
-/* its panes and controls (z-index up to 1000) stay inside it, under the sheet, the bar and the drawers */
 [data-layout="narrow"] #map { grid-row:4; position:relative; z-index:0; }
 [data-layout="narrow"] .maplibregl-ctrl-bottom-left, [data-layout="narrow"] .maplibregl-ctrl-bottom-right { bottom:var(--sheet-peek); }
 [data-layout="narrow"] .maplibregl-ctrl-group button { width:var(--tap); height:var(--tap); }
 [data-layout="narrow"] .hd-legend { font-size:var(--fs-small); }
 [data-layout="narrow"] .hd-legend-body .hd-ramp { width:min(40vw, 160px); }
 [data-layout="narrow"] .hd-legend-confidence { display:none; }
-/* folded (web.MapFold): the past-landscape notice with the credits, and the legend with its key, are each a
-   button at a bottom corner of the map, a gutter from its edge; opened, the overlay stands over its button,
-   which stays where it was tapped and closes it */
 [data-layout="narrow"] .hd-legend { margin:0 var(--map-gutter) var(--space-3) 0; }
 [data-layout="narrow"] .maplibregl-ctrl-bottom-left .map-foot { margin:0 0 var(--space-3) var(--map-gutter); }
 [data-layout="narrow"] .hd-legend-toggle, [data-layout="narrow"] .map-foot-toggle { display:inline-flex; }
@@ -1505,19 +1224,16 @@ img.is-zoomable { cursor:zoom-in; }
   display:flex; flex-direction:column-reverse; gap:var(--space-3); }
 [data-layout="narrow"] .hd-legend.is-open { align-items:flex-end; }
 [data-layout="narrow"] .map-foot.is-open { align-items:flex-start; max-width:min(300px, calc(var(--map-w, 100vw) - 2 * var(--map-gutter))); }
-/* the map shown above the list's peek, less the gutter above, the margin below and the button */
 [data-layout="narrow"] .hd-legend-body, [data-layout="narrow"] .map-foot-body {
   max-height:calc(var(--map-h, 100dvh) - var(--sheet-peek) - var(--map-gutter) - var(--space-3) * 2 - var(--control-h-sm));
   overflow-y:auto; }
 [data-layout="narrow"] #status { top:calc(var(--top-h) + var(--bar-h) + 4px); bottom:auto; right:var(--pad); left:auto; }
 
-/* the strips along the map's edges that catch a swipe in (so the map does not pan instead) */
 [data-layout="narrow"] .edge-grab { display:block; position:fixed; top:calc(var(--top-h) + var(--bar-h)); bottom:var(--sheet-peek); width:14px;
   z-index:650; touch-action:none; }
 [data-layout="narrow"] .edge-left { left:0; }
 [data-layout="narrow"] .edge-right { right:0; }
 
-/* ── the drawers ────────────────────────────────────────────────────────────────────────────────── */
 [data-layout="narrow"] .drawer-scrim { display:block; position:fixed; inset:0; z-index:1250; background:var(--scrim);
   opacity:0; pointer-events:none; transition:opacity .2s; }
 [data-layout="narrow"] .drawer-scrim.shown { opacity:1; pointer-events:auto; }
@@ -1526,7 +1242,6 @@ img.is-zoomable { cursor:zoom-in; }
   flex-wrap:nowrap; align-items:stretch; gap:var(--pad); padding:0 var(--pad) calc(2 * var(--pad)); overflow-y:auto; overscroll-behavior:contain;
   background:var(--panel); box-shadow:var(--sh-win); touch-action:pan-y; transition:transform .22s ease; }
 [data-layout="narrow"] .fbar { left:0; padding-top:0; border-right:1px solid var(--line); transform:translateX(-105%); }
-/* the filter panel and the layers panel are the drawers here: never folded to the rail, never a popover */
 [data-layout="narrow"] .histmersion-app { --filters-w:0px; }
 [data-layout="narrow"] .filter-panel .filter-body, [data-layout="narrow"] .filter-panel.is-folded .filter-body { display:flex; padding:0; }
 [data-layout="narrow"] .filter-panel .filter-rail, [data-layout="narrow"] .filter-head { display:none; }
@@ -1541,7 +1256,6 @@ img.is-zoomable { cursor:zoom-in; }
   z-index:2; min-height:var(--bar-h); background:var(--panel); border-bottom:1px solid var(--line); }
 [data-layout="narrow"] .drawer-title { font-size:calc(var(--fs) * 1.1); font-weight:var(--fw-strong); }
 
-/* the filters drawer: every filter, labelled, one per line (the search is in the bar) */
 [data-layout="narrow"] .fbar .frow, [data-layout="narrow"] .fbar .frow-filters { flex-direction:column; flex-wrap:nowrap;
   align-items:stretch; gap:var(--pad); }
 [data-layout="narrow"] .fbar .f { flex-direction:column; align-items:stretch; gap:4px; }
@@ -1552,7 +1266,6 @@ img.is-zoomable { cursor:zoom-in; }
 [data-layout="narrow"] .fbar > * { flex:none; }
 [data-layout="narrow"] .fbar .chips-host, [data-layout="narrow"] .fbar .chips { width:100%; max-width:none; }
 [data-layout="narrow"] .fbar .chip-suggest { max-width:none; right:0; }
-/* the year range: its labels either side, its handles kept inside the drawer */
 [data-layout="narrow"] .fbar .f-years { display:grid; grid-template-columns:auto 1fr auto; align-items:center; column-gap:var(--pad); }
 [data-layout="narrow"] .fbar .f-years > label { grid-column:1 / -1; }
 [data-layout="narrow"] .fbar .f-years .year-range { margin:0 calc(var(--tap) * .25); }
@@ -1561,8 +1274,6 @@ img.is-zoomable { cursor:zoom-in; }
 [data-layout="narrow"] .year-range-handle { width:calc(var(--tap) * .5); height:calc(var(--tap) * .5); top:calc(var(--tap) * .25);
   transform:translateX(-50%); }
 
-/* the map & tools drawer: the switches as a labelled list, the base map, then the tools — each
-   toolbar's groups stacked, the separator between them a line ACROSS instead of down */
 [data-layout="narrow"] .viewport-toggle .toolbar { flex-direction:column; align-items:stretch; flex-wrap:nowrap; margin-left:0; gap:var(--gap-group); }
 [data-layout="narrow"] .viewport-toggle .toolbar > .btn-group { flex-direction:column; align-items:stretch; flex-wrap:nowrap; }
 [data-layout="narrow"] .viewport-toggle .toolbar > .btn-group + .btn-group { padding-left:0; border-left:none;
@@ -1570,7 +1281,6 @@ img.is-zoomable { cursor:zoom-in; }
 [data-layout="narrow"] .viewport-toggle .btn { justify-content:flex-start; gap:var(--pad); }
 [data-layout="narrow"] .viewport-toggle .icon { width:calc(var(--tap) * .4); height:calc(var(--tap) * .4); }
 
-/* ── the list: a bottom sheet over the map ──────────────────────────────────────────────────────── */
 [data-layout="narrow"] .sidebar { position:fixed; left:0; right:0; bottom:0; z-index:700;
   height:var(--sheet-peek); border-left:none; border-top:1px solid var(--line);
   border-radius:var(--radius-lg) var(--radius-lg) 0 0; box-shadow:var(--sh-win);
@@ -1589,7 +1299,6 @@ img.is-zoomable { cursor:zoom-in; }
 [data-layout="narrow"] .tabs .tab { min-height:var(--tap); white-space:nowrap; }
 [data-layout="narrow"] .hit { --row-py:var(--pad); --row-px:calc(var(--pad) * 1.3); }
 
-/* ── windows: one at a time, full-screen ────────────────────────────────────────────────────────── */
 [data-layout="narrow"] .wm-window { left:0; top:0; width:100%; height:100%; min-width:0; min-height:0;
   border-radius:0; border:none; }
 [data-layout="narrow"] .wm-titlebar { min-height:var(--bar-h); padding:0 var(--pad); touch-action:none; }
@@ -1598,7 +1307,6 @@ img.is-zoomable { cursor:zoom-in; }
 [data-layout="narrow"] .wm-content { padding:var(--pad) var(--pad) calc(3 * var(--pad)); }
 [data-layout="narrow"] .wm-content img, [data-layout="narrow"] .wm-content svg { max-width:100%; height:auto; }
 [data-layout="narrow"] .wm-content table { display:block; overflow-x:auto; }
-/* a run's steps: one card per step, "column value" lines, no header — nine columns never fit a phone */
 [data-layout="narrow"] .wm-content table.run-steps { display:block; overflow-x:visible; }
 [data-layout="narrow"] .run-steps thead { display:none; }
 [data-layout="narrow"] .run-steps tbody, [data-layout="narrow"] .run-steps tr { display:block; }
@@ -1611,39 +1319,25 @@ img.is-zoomable { cursor:zoom-in; }
 [data-layout="narrow"] .wm-content .form-pair { grid-template-columns:1fr; }
 [data-layout="narrow"] .wm-content .check { white-space:normal; min-height:var(--tap); }
 [data-layout="narrow"] .wm-taskbar { right:0; z-index:1100; overflow-x:auto; flex-wrap:nowrap; }
-/* on a phone the panel is a bottom sheet under the bar: keep its last rows ("show N more") above it */
 [data-layout="narrow"] .histmersion-app:has(.wm-taskbar) .sidebar { padding-bottom:calc(var(--tap) + 14px); }
-[data-layout="narrow"] .cite-tooltip { display:none; }   /* a tap follows the link; no hover card */
+[data-layout="narrow"] .cite-tooltip { display:none; }
 
-/* ═══ the tablet layout ════════════════════════════════════════════════════════════════════════════
-   Above the phone's width and up to `ui.tablet-max-width-px`, Viewport.scala adds <html data-tablet> to
-   data-layout="narrow": the phone's map-first page (the app bar, the two drawers, the folded legend and
-   notice) at a tablet's size. The side column and the bars above the map left a 768 px portrait tablet a
-   map of 9 % of the screen; here the map keeps two thirds or more. What differs from a phone: touch
-   targets of 44 px instead of the phone's vmin-scaled ones, the timeline unfolded (MobileChrome) with its
-   controls on one line, the list a sheet at the right-hand side rather than across the bottom, windows
-   floating, moved and resized as on a desktop, and hover cards where there is a pointer that hovers. */
 [data-layout="narrow"][data-tablet] {
   --tap:44px; --pad:10px; --fs:15px; --fs-small:13px;
   --sheet-w:min(var(--sidebar-w, 480px), 100vw);
 }
-/* five tabs and their counts across the side sheet: the tablet's touch height, the desktop's type */
 [data-layout="narrow"][data-tablet] .results-panel .tabs .tab { font-size:var(--fs-sm); padding:0 var(--space-3); }
 [data-layout="narrow"][data-tablet] .sidebar-resize { display:block; }
 [data-layout="narrow"][data-tablet] .mb-search { flex:0 1 420px; width:auto; }
 [data-layout="narrow"][data-tablet] .mb-timeline { max-width:none; margin-left:auto; }
 [data-layout="narrow"][data-tablet] .tl-ctl { row-gap:0; }
-/* the span keeps the middle, but the two ends take what they need (the timeline's "⋯" made the end group the
-   wider, and two equal outer columns no longer fitted a 768 px tablet) */
 [data-layout="narrow"][data-tablet] .tl-ctl { grid-template-columns:auto minmax(0, 1fr) auto; }
 [data-layout="narrow"][data-tablet] .tl-ctl-start { grid-column:auto; }
 [data-layout="narrow"][data-tablet] .tl-presets-dropdown { width:min(420px, calc(100vw - 2 * var(--pad))); }
 [data-layout="narrow"][data-tablet] .map-options { left:auto; right:var(--pad); width:min(340px, calc(100vw - 2 * var(--pad))); }
-/* the list: a sheet at the right, the map beside it still in view when it is pulled up */
 [data-layout="narrow"][data-tablet] .sidebar { left:auto; width:var(--sheet-w); border-left:1px solid var(--line); }
 [data-layout="narrow"][data-tablet] .sidebar.sheet-half { height:min(50dvh, 560px); }
 [data-layout="narrow"][data-tablet] .wm-taskbar { right:var(--sheet-w); }
-/* windows: placed, moved and resized by WindowManager as on a desktop, not full-screen */
 [data-layout="narrow"][data-tablet] .wm-window { left:var(--wx); top:var(--wy); width:var(--ww); height:var(--wh);
   min-width:300px; min-height:200px; border:1px solid var(--line); border-radius:var(--radius-lg); }
 [data-layout="narrow"][data-tablet] .wm-titlebar { min-height:var(--tap); }
@@ -1652,12 +1346,9 @@ img.is-zoomable { cursor:zoom-in; }
   [data-layout="narrow"][data-tablet] .cite-tooltip { display:block; }
 }
 
-/* ── a map place's card (PlaceHover → Preview.showAt) and the chosen place's chip on the map ───────── */
 .cite-tooltip.place-tip { max-width:var(--tip-maxw, 360px); }
-/* a pinned card (a click or Enter on the place): it stays put, takes the pointer, and closes with its ✕ */
 .cite-tooltip.is-pinned { pointer-events:auto; border-color:var(--accent); }
 .cite-tooltip.is-pinned .cite-tip-title { padding-right:var(--control-h-sm); }
-/* sticky, not absolute: a capped card scrolls, and its close button stays in reach */
 .cite-tip-close { position:sticky; top:0; float:right; margin:calc(-1 * var(--space-1)) calc(-1 * var(--space-2)) 0 var(--space-1);
   z-index:1; background:var(--panel); }
 .cite-tooltip.is-offscreen { visibility:hidden; }
@@ -1666,8 +1357,6 @@ img.is-zoomable { cursor:zoom-in; }
 .cite-tip-fact { margin-top:6px; font-size:var(--fs-xs); color:var(--ink); }
 .cite-tip-links { margin-top:6px; display:flex; flex-wrap:wrap; gap:var(--space-3); font-size:var(--fs-xs); }
 .cite-tip-link { color:var(--accent); }
-/* a place's or event's picture (#1446): the local thumbnail at its stored aspect (--w/--h from the
-   card, so it does not jump when the image arrives), the credit line and licence under it */
 .cite-tip-media { margin:6px 0 0; }
 .cite-tip-thumb { display:block; width:100%; max-height:200px; object-fit:cover; border-radius:var(--radius-sm);
                   aspect-ratio:var(--w, 4) / var(--h, 3); background:var(--line); }
@@ -1675,7 +1364,7 @@ img.is-zoomable { cursor:zoom-in; }
 .cite-tip-credit { margin-top:2px; font-size:var(--fs-xs); color:var(--muted); overflow-wrap:anywhere; }
 .media-popup-thumb { display:block; max-width:220px; max-height:160px; margin-bottom:4px; border-radius:var(--radius-sm); }
 .media-credit { font-size:var(--fs-xs); color:var(--muted); }
-[data-layout="narrow"] .cite-tooltip.place-tip { display:block; }   /* a tap on a place shows its card */
+[data-layout="narrow"] .cite-tooltip.place-tip { display:block; }
 .map-place-chips { display:none; }
 [data-layout="narrow"] .map-place-chips { display:flex; flex-wrap:wrap; gap:4px; grid-row:4; grid-column:1;
   align-self:start; justify-self:end; position:relative; z-index:500; margin:var(--pad); max-width:calc(100% - 4 * var(--tap)); }
@@ -1685,19 +1374,16 @@ img.is-zoomable { cursor:zoom-in; }
 [data-layout="narrow"] .map-place-chips .chip-x { min-width:calc(var(--tap) * .7); min-height:calc(var(--tap) * .7); }
 .hd-marker:focus-visible, .hd-marker :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
 
-/* ── the About window ──────────────────────────────────────────────────────────────────────────── */
 .about-sections { display:grid; grid-template-columns:repeat(auto-fill, minmax(240px, 1fr)); gap:16px 24px; }
 .about-title { font-size:var(--fs-sm); font-weight:var(--fw-strong); margin:0 0 6px; color:var(--ink); }
 .about-rows { display:grid; grid-template-columns:fit-content(45%) minmax(0, 1fr); gap:3px 12px; margin:0; }
 .about-rows dt { color:var(--muted); }
 .about-rows dd { margin:0; min-width:0; overflow-wrap:anywhere; }
 .about-detail { display:block; font-size:var(--fs-xs); }
-/* a storage location inside the one above it (the backups inside the data folder, the database in its cluster) */
 .about-rows dt.about-nested::before { content:"↳ "; }
 .about-rows dt.depth-1 { padding-left:12px; }
 .about-rows dt.depth-2 { padding-left:24px; }
 .about-rows dt.depth-3 { padding-left:36px; }
-/* About › Map regions (#4037): the download form, the dry run's sizes zoom by zoom */
 .map-regions { margin-top:16px; }
 .map-regions-form { display:grid; gap:8px; max-width:560px; margin-top:8px; }
 .map-regions-downloaded .btn { margin-left:8px; }
@@ -1711,7 +1397,6 @@ img.is-zoomable { cursor:zoom-in; }
 .about-state.state-busy::before { background:var(--health-busy); }
 .about-state.state-down::before { background:var(--health-down); }
 
-/* ── the merge review screen (MergeView) ────────────────────────────────────────────────────────── */
 .merge-pane { display:flex; flex-direction:column; gap:10px; }
 .merge-head { display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; }
 .merge-head .file-input { display:none; }
@@ -1793,7 +1478,6 @@ img.is-zoomable { cursor:zoom-in; }
 [data-layout="narrow"] .wm-content .merge-option-arg .field { width:100%; }
 [data-layout="narrow"] .wm-content .merge-editor { min-height:200px; }
 
-/* agent models: chains and allowances (ModelsView) */
 .models-chains { width:100%; border-collapse:collapse; font-size:var(--fs-xs); }
 .models-chains th, .models-chains td { text-align:left; padding:3px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
 .chain-entry { font-size:var(--fs-xs); padding:0 4px; border-radius:var(--radius-sm); }
@@ -1818,18 +1502,9 @@ img.is-zoomable { cursor:zoom-in; }
 .doctor-level.level-warn { color:var(--health-busy); }
 .doctor-level.level-fail { color:var(--health-down); }
 [data-layout="narrow"] .allowance-limit { grid-template-columns:1fr; }
-/* ── events in playback (#1440, EventLayer): the point-only region label (.hd-area-point, PlaceGlyph)
-   inside an .hd-event wrapper; `--a` is the event's visibility (1 in its span, fading after it).
-   LOCAL: a dot at the site, its name beside it. REGIONAL: the name centred on the region, in bold spaced
-   small capitals, over a faint dashed outline of the region (drawn by the map: EventLayer). The label's colours
-   are the area label's halo text (ink, halo and their swap on dark tiles), and the dot's ring is the halo,
-   so a theme or tone change there reaches the events too. An event's name joins the map's collision pass
-   (MapLabels) above every area name; a culled name (.is-culled) hides, its dot stays. */
 .hd-event-wrap { background:transparent; border:none; }
 .hd-marker.hd-event-wrap { pointer-events:none; }
 .hd-event { display:block; position:relative; opacity:var(--a, 1); transition:opacity .15s linear; }
-/* `--i`: the label's slot among the events shown at the same point — the name moves down, the dot stays. The step
-   is a two-line label (~24 px) plus the collision pass's padding (LabelPlacement.PadPx), so a stack is never culled */
 .hd-event .hd-area-point { margin-top:calc(var(--i, 0) * 28px); cursor:default; }
 .map-far .hd-event .hd-area-point { display:inline-flex; }
 .hd-event-dot { position:absolute; left:0; top:0; width:8px; height:8px; margin:-4px 0 0 -4px; border-radius:50%;
@@ -1840,18 +1515,8 @@ img.is-zoomable { cursor:zoom-in; }
   font-size:var(--fs-sm); }
 :root[data-map-motion="still"] .hd-event { transition:none; }
 
-/* ── icons on the map (#1449): ONE registry (web.Glyphs, Lucide), monochrome, drawn in currentColor ──── */
 .glyph { width:1em; height:1em; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round;
   stroke-linejoin:round; flex:none; }
-/* THE map badge (#1449) and its SHAPE GRAMMAR (docs/visualization-guide.md §2): the shape says what kind of
-   thing a marker is — a SQUARE an event, a CIRCLE a site, a DIAMOND a finding (a source's claim), a landscape
-   PHOTO PRINT a picture — the icon its type (an exclamation mark when unknown), the fill its date (`--c`: the
-   period colour, a gradient over several), the outline its tier. The four differ by OUTLINE, not by a corner
-   radius alone: the square's corners are nearly sharp (`--badge-corner`), the circle is round, the diamond a
-   square turned 45°, the print a white mat (`--photo-mat`) inside a dark edge. A dark edge stands every fill
-   off the tiles; the icon's strokes are white over a wider dark halo (Glyphs.badge draws them twice: no CSS
-   filter, thousands of markers draw it), thicker than a toolbar icon's so they survive ~15 px. The glyph is
-   `--glyph-size`, about 62 % of the marker. Equal optical size: the diamond's box is the largest. */
 .hd-badge { display:flex; align-items:center; justify-content:center; box-sizing:border-box; position:relative;
   border-radius:var(--badge-corner); background:var(--c, var(--accent)); color:var(--glyph-on-fill);
   border:var(--badge-edge-w) solid var(--glyph-edge); font-size:var(--glyph-size, 15px); }
@@ -1859,14 +1524,11 @@ img.is-zoomable { cursor:zoom-in; }
 .hd-badge--diamond { background:none; border:none; }
 .hd-badge--diamond::before { content:""; position:absolute; inset:15%; box-sizing:border-box; transform:rotate(45deg);
   border-radius:var(--radius-sm); background:var(--c, var(--accent)); border:var(--badge-edge-w) solid var(--glyph-edge); }
-/* a print: the picture's colour inside a white mat, inside a thin dark edge — a frame no other shape has */
 .hd-badge--photo { border-radius:var(--radius-sm); border:var(--photo-mat-w) solid var(--photo-mat);
   box-shadow:0 0 0 1px var(--glyph-edge), 0 1px 2px var(--glyph-edge); }
 .hd-badge > .glyph, .hd-badge > .hd-find-count { position:relative; pointer-events:none; }
 .glyph--badge .glyph-halo { stroke:var(--glyph-halo); stroke-width:var(--glyph-halo-w); }
 .glyph--badge .glyph-ink  { stroke:var(--glyph-on-fill); stroke-width:var(--glyph-ink-w); }
-/* every point (PointLayer): the badge fills the marker box its kind gives it (ui.Layout); one hover, one
-   focus ring. The glyph is ~62 % of the shape's own size */
 .hd-point-wrap { background:transparent; border:none; }
 .hd-point { width:100%; height:100%; cursor:pointer; transition:background .4s; }
 .hd-point.hd-badge--square  { --glyph-size:15px; }
@@ -1876,32 +1538,22 @@ img.is-zoomable { cursor:zoom-in; }
 .hd-point:hover { opacity:1; transform:scale(1.12); }
 .hd-point-wrap:focus-visible { outline:2px solid var(--accent); outline-offset:2px; border-radius:var(--radius-sm); }
 :root[data-map-motion="still"] .hd-point { transition:none; }
-/* a finding: its source's kind on a diamond; its period span a ring of four widths; coincident findings
-   their count instead of an icon */
 .hd-find.ring-1::before { box-shadow:0 0 0 1px var(--marker-span-strong); }
 .hd-find.ring-2::before { box-shadow:0 0 0 2px var(--marker-span-strong); }
 .hd-find.ring-3::before { box-shadow:0 0 0 3px var(--marker-span-strong); }
 .hd-find.ring-4::before { box-shadow:0 0 0 4px var(--marker-span-strong); }
 .hd-find.hd-coincident::before { box-shadow:0 0 0 2px var(--marker-coincident); }
-/* a finding that states no confidence: grey (web Certainty) and a dashed edge — never drawn as high */
 .hd-find.hd-unstated::before { border-style:dashed; }
 .hd-find-count { font-size:var(--fs-xs); font-weight:var(--fw-strong); font-variant-numeric:tabular-nums; color:var(--glyph-on-fill);
   text-shadow:0 0 2px var(--glyph-halo), 0 0 1px var(--glyph-halo); }
-/* an event: the TIER is the fill — attested filled, catalogue-only paler, dashed and lighter (a lead, not
-   evidence); its kind (natural or human) is the icon's to say */
 .hd-ev--catalogue { background:color-mix(in srgb, var(--c, var(--accent)) 45%, var(--glyph-backdrop));
   border:1.5px dashed var(--glyph-edge); opacity:.85; }
-/* an APPROXIMATELY dated event (± 50–500 years, core.EventPrecision): faded, its edge dotted — an uncertain
-   date must not look as crisp as a precise one (docs/visualization-guide.md §1b); in playback its label too */
 .hd-ev--approximate { opacity:.55; border-style:dotted; }
 .hd-event.hd-event--approximate { opacity:calc(var(--a, 1) * .55); }
-/* a site: its type's icon on the badge */
 .hd-site-icon.hd-by-findings { border-style:dashed; opacity:.75; }
-/* playback: a local event's dot carries its kind's icon */
 .hd-event-dot:has(.glyph) { width:22px; height:22px; margin:-11px 0 0 -11px; border-radius:var(--badge-corner);
   background:var(--c, var(--accent)); --glyph-size:14px; }
 .hd-event--local:has(.hd-event-dot .glyph) .hd-area-point { left:14px; }
-/* the legend's key to the icons */
 .hd-key { margin-top:var(--space-3); }
 .hd-key summary { cursor:pointer; color:var(--muted); }
 .hd-key[open] > summary { position:sticky; top:0; z-index:1; background:var(--panel); }
@@ -1910,12 +1562,10 @@ img.is-zoomable { cursor:zoom-in; }
 .hd-key-list { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(2, minmax(0, 1fr));
   gap:2px var(--space-4); }
 .hd-key-list li { display:flex; align-items:center; gap:var(--space-2); font-size:var(--fs-xs); }
-/* the key's badges are the menus' (.opt-badge, below): the map's shapes at ≥ 22 px on the neutral fill */
 .hd-key-list .icon { width:18px; height:18px; flex:none; }
 .hd-key-cluster { flex:none; margin:0 var(--space-3); cursor:default; }
 .hd-key-list .hd-ev.hd-key-swatch { width:20px; height:20px; --c:var(--opt-badge-fill); }
 .hd-key-swatch { width:20px; height:20px; flex:none; }
-/* an event's card: its icon, its tier, its sections */
 .cite-tip-icon { display:inline-flex; vertical-align:-2px; margin-right:var(--space-2); font-size:var(--fs-lg); color:var(--accent); }
 .cite-tip-tier { margin-left:var(--space-3); font-size:var(--fs-xs); font-weight:var(--fw-normal); padding:0 var(--space-2);
   border-radius:var(--radius-pill); border:1px solid var(--line); color:var(--muted); }
@@ -1927,11 +1577,9 @@ img.is-zoomable { cursor:zoom-in; }
 .cite-tip-item { margin:1px 0; }
 .cite-tip-command code { font-size:var(--fs-xs); word-break:break-all; }
 .cite-tip-command, .cite-tip-discover { display:block; margin-top:2px; }
-/* the events list: each row's kind icon and tier, as the map draws them (no date colour: the accent) */
 .event-label { display:flex; align-items:center; gap:var(--space-3); }
 .event-icon.hd-ev { width:22px; height:22px; --glyph-size:14px; flex:none; cursor:default; }
 .event-icon.hd-ev:hover { transform:none; }
-/* ── the menu with icons (IconSelect): a button showing the choice, a listbox placed like the cards ───── */
 .icon-select { position:relative; display:inline-flex; }
 .icon-select-icon { display:inline-flex; flex:none; align-items:center; }
 .icon-select-label { margin-left:var(--space-2); }
@@ -1947,9 +1595,6 @@ img.is-zoomable { cursor:zoom-in; }
   border-radius:var(--radius-sm); cursor:pointer; font-size:var(--fs-control); white-space:nowrap; }
 .icon-select-option.is-active { background:var(--accent-soft); box-shadow:inset 0 0 0 1px var(--accent); }
 .icon-select-option[aria-selected="true"] { font-weight:var(--fw-strong); }
-/* a menu option's badge: the map's shape and glyph, on a NEUTRAL fill (no date in a menu) that stands off
-   the panel (≥ 3:1) and under which the white glyph reads (≥ 4.5:1)
-   — the map key's badges the same. The same shapes as on the map, a size smaller: ≥ 22 px, the glyph 14 px */
 .opt-badge, .hd-key-badge { width:22px; height:22px; flex:none; --glyph-size:14px; --c:var(--opt-badge-fill); }
 .opt-badge.hd-badge--circle, .hd-key-badge.hd-badge--circle { width:24px; height:24px; margin:-1px; }
 .opt-badge.hd-badge--diamond, .hd-key-badge.hd-badge--diamond { width:30px; height:30px; margin:-4px; }
@@ -1958,11 +1603,7 @@ img.is-zoomable { cursor:zoom-in; }
 .icon-select .icon, .icon-select-list .icon { width:20px; height:20px; }
 [data-layout="narrow"] .tl.is-folded .tl-overview-wrap { display:block; }
 
-/* ── Library: the filter panel beside the lists, the table, the reading pane ──────────────────────── */
-/* the filter panel is Explore's and Library's lists' only; elsewhere hidden, as Explore is */
 .fbar.is-away { visibility:hidden; }
-/* beside Library's lists it is the page's left column, the whole height under the top bar (a drawer in the
-   narrow layouts, as on Explore) */
 :root:not([data-layout="narrow"]) .histmersion-app.on-library-list .fbar { grid-row:2 / -1; z-index:21; box-shadow:none; }
 .histmersion-app.on-library-list .f-hint { display:none; }
 .my-library { display:flex; flex-direction:column; gap:var(--space-1); padding-bottom:var(--space-5);
@@ -2013,7 +1654,6 @@ img.is-zoomable { cursor:zoom-in; }
 .lib-kind { font-size:var(--fs-xs); color:var(--ink2); }
 .col-year { white-space:nowrap; font-variant-numeric:tabular-nums; }
 .library-empty { padding:var(--space-6); }
-/* the reading pane: actions, then the item in reading type */
 .reading-pane { display:flex; flex-direction:column; min-width:0; min-height:0; overflow-y:auto; background:var(--bg);
   border-left:1px solid var(--line); }
 .reading-actions { position:sticky; top:0; z-index:1; display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-3);
@@ -2037,7 +1677,6 @@ img.is-zoomable { cursor:zoom-in; }
 .reading-none { color:var(--ink3); }
 .reading-empty { padding:var(--space-6); }
 .reading-empty p { margin:0 0 var(--space-3); font-size:var(--fs-md); }
-/* adding sources */
 .add-sources-page .add-back { margin-bottom:var(--space-5); }
 .add-sources-page .add-calibre { border-top:none; padding:var(--space-5) 0 0; }
 .doi-intro { max-width:var(--read-measure); }
@@ -2045,12 +1684,10 @@ img.is-zoomable { cursor:zoom-in; }
 .doi-label { font-weight:var(--fw-strong); font-size:var(--fs-sm); color:var(--ink2); }
 .doi-input { width:min(420px, 60vw); }
 .doi-result p { margin:var(--space-2) 0; }
-/* the narrow layouts: the filters are the drawer, opened from the header */
 [data-layout="narrow"] .library-layout .library-main { padding:0; margin-left:0; }
 [data-layout="narrow"] .library-filters { display:inline-flex; }
 [data-layout="narrow"] .library-filters .rail-count { margin-left:var(--space-2); }
 [data-layout="narrow"] .my-library { padding-top:var(--pad); }
-/* a narrow window: the list, or the chosen item over its whole width with the way back */
 @media (max-width: 960px) {
   .library-page { grid-template-columns:minmax(0, 1fr); }
   .library-page.has-item .library-list { display:none; }
@@ -2058,7 +1695,6 @@ img.is-zoomable { cursor:zoom-in; }
   .reading-pane { border-left:none; }
   .reading-back { display:inline-flex; }
 }
-/* a phone: the rows stack — the title over its year, status and period */
 @media (max-width: 600px) {
   .library-head, .library-toolbar { padding-left:var(--space-5); padding-right:var(--space-5); }
   .library-table thead { display:none; }
@@ -2072,7 +1708,6 @@ img.is-zoomable { cursor:zoom-in; }
   .reading-acts .btn { flex:1 1 auto; }
 }
 
-/* ── Research: the overview, the activity list, a goal's page ────────────────────────────────────────── */
 .card { background:var(--panel); border:1px solid var(--line); border-radius:var(--radius-lg); min-width:0; }
 .card .ch { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-3) 10px; padding:var(--space-5) var(--space-6);
   border-bottom:1px solid var(--line); }
@@ -2178,7 +1813,6 @@ img.is-zoomable { cursor:zoom-in; }
   .activity-when { width:auto; flex:1 1 100%; }
 }
 
-/* ── Settings: a page per section of its side navigation, cards of settings, one Save each ────────────── */
 .settings-page { max-width:880px; }
 .settings-page-lead, .settings-lead { margin:calc(-1 * var(--space-4)) 0 var(--space-6); color:var(--ink2); font-size:var(--fs-md); }
 .settings-lead { margin:0 0 var(--space-6); }
@@ -2213,7 +1847,6 @@ img.is-zoomable { cursor:zoom-in; }
 .settings-restart { padding:var(--space-4) 0; }
 .settings-table { border-collapse:collapse; width:100%; font-size:var(--fs-sm); }
 .settings-table th, .settings-table td { text-align:left; padding:var(--space-3) var(--space-4); border-bottom:1px solid var(--line); }
-/* Data and downloads: a row per kind of data — what it is, its state, its actions */
 .data-head { display:flex; flex-wrap:wrap; align-items:flex-end; gap:var(--space-6); }
 .data-head .settings-lead { flex:1 1 320px; margin:0; }
 .data-disk { flex:0 1 300px; font-size:var(--fs-sm); }
@@ -2231,7 +1864,6 @@ img.is-zoomable { cursor:zoom-in; }
 .data-more > summary { cursor:pointer; color:var(--accent); font-weight:var(--fw-strong); font-size:var(--fs-sm); }
 .download-jobs { padding:var(--space-3) 0; }
 .download-jobs-none { margin:var(--space-3) 0; font-size:var(--fs-sm); }
-/* where the map opens */
 .start-place { margin:0; padding:var(--space-4) 0; border:0; display:flex; flex-direction:column; gap:var(--space-4); min-width:0; }
 .start-place-legend { padding:0; font-weight:var(--fw-strong); font-size:var(--fs-md); }
 .start-place-mode { display:flex; align-items:center; gap:var(--space-3); }
@@ -2239,13 +1871,11 @@ img.is-zoomable { cursor:zoom-in; }
 .start-place-input { flex:1 1 260px; max-width:360px; }
 .start-place-hits { flex:1 0 100%; margin:0; padding:0; list-style:none; display:flex; flex-wrap:wrap; gap:var(--space-2) var(--space-4); }
 .start-place-hits:empty { display:none; }
-/* keys and passwords */
 .key-state { margin:var(--space-2) 0 var(--space-3); font-size:var(--fs-sm); }
 .key-edit { gap:var(--space-4); }
 .key-form { width:auto; flex:0 0 auto; }
 .key-entry { flex:1 1 220px; min-width:0; width:auto; }
 .key-consent { display:flex; gap:var(--space-3); align-items:center; margin-top:var(--space-3); color:var(--attn); font-size:var(--fs-sm); }
-/* advanced: every setting, a block at a time */
 .advanced-filter .field { width:min(100%, 420px); }
 .advanced-file { margin:var(--space-3) 0; }
 .advanced-block { background:var(--panel); border:1px solid var(--line); border-radius:var(--radius-lg); padding:0 var(--space-6); }
@@ -2255,7 +1885,6 @@ img.is-zoomable { cursor:zoom-in; }
 .advanced-save { position:sticky; top:0; z-index:2; padding:var(--space-4) 0; background:var(--bg); border-bottom:1px solid var(--line); }
 .side-link.setup-again { color:var(--accent); }
 
-/* ── the first-run setup: steps on the left, one step at a time, no top bar ─────────────────────────── */
 .histmersion-app.is-setup > .top-bar { display:none; }
 .setup-page { min-height:100%; padding:48px var(--space-6); box-sizing:border-box; background:var(--bg); overflow-y:auto; height:100%; }
 .setup-frame { display:flex; flex-wrap:wrap; gap:32px; max-width:1040px; margin:0 auto; }
@@ -2298,24 +1927,20 @@ img.is-zoomable { cursor:zoom-in; }
 [data-layout="narrow"] .data-row { grid-template-columns:minmax(0, 1fr); gap:var(--space-3); }
 [data-layout="narrow"] .data-actions { justify-content:flex-start; }
 
-/* ── a source's or an article's own page: its tools, and the text at a reading width or page wide (#7382) ─ */
 .page-tools { display:flex; justify-content:flex-end; gap:var(--gap-group); margin-bottom:var(--space-5); font-family:var(--font-ui); }
 .page-tools .theme-btn { display:inline-flex; }
 body.page-wide.article-page > *:not(.nav):not(.article-toc) { max-width:min(100%, 1600px); }
 body.page-wide .reading { max-width:none; }
-/* the setup on a narrow screen: the steps as a row of numbers, the current one named */
 [data-layout="narrow"] .setup-steps { flex-direction:row; flex-wrap:wrap; gap:var(--space-2); }
 [data-layout="narrow"] .setup-step:not(.on) :is(.setup-label, .setup-optional) { display:none; }
 [data-layout="narrow"] .setup-note { display:none; }
 
-/* ═══ bookmarks, notes, read marks, menus ══════════════════════════════════════════════════════════════ */
 .item-actions { flex-wrap:wrap; }
 .item-actions .icon { width:16px; height:16px; }
 .item-read.is-on { color:var(--ok); }
 .detail-marks { display:flex; flex-direction:column; gap:var(--space-3); margin:var(--space-3) 0; }
 .reading-actions .item-actions { margin-right:auto; }
 
-/* the one menu of actions */
 .context-menu { position:fixed; left:var(--menu-x, 0px); top:var(--menu-y, 0px); z-index:5000; min-width:230px; max-width:min(360px, 90vw);
   background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--sh-pop);
   padding:var(--space-2) 0; display:flex; flex-direction:column; }
@@ -2341,7 +1966,6 @@ body.page-wide .reading { max-width:none; }
 .build-updated.is-on { display:flex; }
 .offscreen { position:fixed; left:-9999px; top:0; }
 
-/* a note: the editor, and a note where it is read */
 .note-editor-scrim { position:fixed; inset:0; z-index:4000; background:var(--scrim); display:grid; place-items:center; padding:var(--space-5); }
 .note-editor { width:min(640px, 100%); max-height:calc(100dvh - 2 * var(--space-5)); overflow:auto; display:flex; flex-direction:column;
   gap:var(--space-3); padding:var(--space-5) var(--space-6); background:var(--panel); border:1px solid var(--line);
@@ -2363,13 +1987,11 @@ body.page-wide .reading { max-width:none; }
 .note-popup .maplibregl-popup-content { max-width:340px; }
 .note-popup-where { margin:0 0 var(--space-2); }
 
-/* the map's notes layer: a note on a square, as the map's markers are drawn */
 .hd-note-marker { display:grid; place-items:center; border-radius:var(--radius-sm); background:var(--time); color:var(--glyph-on-fill);
   border:var(--badge-edge-w) solid var(--marker-edge); box-shadow:var(--marker-shadow); cursor:pointer; }
 .hd-note-marker .icon { width:16px; height:16px; }
 .hd-note-marker:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
 
-/* a locked map or timeline says so over itself */
 .map-lock-note, .tl-lock-note { display:flex; align-items:center; gap:var(--space-3); padding:var(--space-1) var(--space-2) var(--space-1) var(--space-4);
   border-radius:var(--radius-pill); background:var(--attn-soft); color:var(--ink); border:1px solid var(--attn); font-size:var(--fs-sm); }
 .map-lock-note { position:absolute; top:var(--space-4); left:50%; translate:-50% 0; z-index:var(--z-map-popups); box-shadow:var(--sh-pop); }
@@ -2382,7 +2004,6 @@ body.page-wide .reading { max-width:none; }
 .tl-lock-note { align-self:flex-start; margin:var(--space-2) var(--space-4) 0; }
 .tl.is-locked :is(.tl-overview-svg, .tl-detail-svg) { cursor:not-allowed; opacity:.75; }
 
-/* saved views, my periods */
 .saved-views .muted { margin:0 0 var(--space-2); }
 .save-view-form { display:flex; flex-direction:column; gap:var(--space-2); }
 .saved-view-list { margin:var(--space-2) 0 0; padding:0; list-style:none; display:flex; flex-direction:column; gap:var(--space-1); }
@@ -2393,7 +2014,6 @@ body.page-wide .reading { max-width:none; }
 .tl-my-period .tl-preset-item { flex:1 1 auto; }
 .tl-period-form { display:flex; flex-direction:column; gap:var(--space-2); padding:var(--space-2) var(--space-4); }
 
-/* My library's shelves and the unread dot */
 .unread-dot { display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--accent); margin-right:7px; vertical-align:2px; flex:none; }
 .library-everything { display:contents; }
 .shelf-list { flex:1 1 auto; min-height:0; overflow:auto; display:flex; flex-direction:column; }

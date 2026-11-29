@@ -28,13 +28,6 @@ import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The gazetteer over real HTTP (plan §1.6a): import a tiny Linked-Places document, then read it back through every
-  * route. Gated on HISTMERSION_TEST_DB_URL like the other server suites.
-  *
-  * Deliberately does NOT call `POST /api/places/rebuild`: that re-materialises `finding_places` for the WHOLE corpus,
-  * and the db-module suites (which may run in another JVM against the same test database) assert on it.
-  * `PlaceRepoSuite` covers the rebuild.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class PlacesHttpSuite extends DbSuite:
   private val testDb = TestDb.url
@@ -58,10 +51,6 @@ class PlacesHttpSuite extends DbSuite:
         .build()
     )
 
-  /** Two nested regions and a site, with a relation that is only valid in the Late Bronze Age. The land is dated: an
-    * undated region with a shape and no finding is in no view at a time (the time rule, `PlaceTimeSuite`), and the tree
-    * must walk through it.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private val doc = Lpf.render(
     List(
@@ -121,20 +110,17 @@ class PlacesHttpSuite extends DbSuite:
       assert(ib.contains("\"places\":3"), ib)
       assert(ib.contains("\"relations\":2"), ib)
 
-      // search finds a place by an ALTERNATE name and reports the id a `place=` filter wants
       val (ss, sb) = get(s"$url/api/places?q=Zzhland")
       assertEquals(ss, 200, sb)
       assert(sb.contains("\"id\":\"zzh_land\""), sb)
       assert(sb.contains("\"matchedName\":\"Zzhland\""), sb)
 
-      // detail: geometry comes back as GeoJSON TEXT, parents/children as of the asked-for year
       val (ds, db) = get(s"$url/api/places/zzh_land?asOf=-1300")
       assertEquals(ds, 200, db)
       assert(db.contains("\\\"Polygon\\\""), db)
       assert(db.contains("\"zzh_world\""), db)
       assert(db.contains("\"zzh_polity\""), db)
 
-      // …but the polity edge is out of validity in the Iron Age
       val (_, iron) = get(s"$url/api/places/zzh_land?asOf=-700")
       assert(!iron.contains("zzh_polity"), iron)
 
@@ -144,7 +130,7 @@ class PlacesHttpSuite extends DbSuite:
 
       val (ts, tb) = get(s"$url/api/places/zzh_world/tree?asOf=-1300")
       assertEquals(ts, 200, tb)
-      assert(tb.contains("\"depth\":2"), tb) // world > land > polity
+      assert(tb.contains("\"depth\":2"), tb)
 
       assertEquals(get(s"$url/api/places/zzh_nope")._1, 404)
       assertEquals(post(s"$url/api/places/import", "{ not json")._1, 400, "a body that is not JSON is invalid input")
@@ -159,12 +145,9 @@ class PlacesHttpSuite extends DbSuite:
     supervised {
       val b = Composition.server(cfg, ServerConfig.Host("127.0.0.1"), ServerConfig.Port(0)).start()
       val url = s"http://127.0.0.1:${b.port}"
-      // no findings were ever materialised into zzh_land, so filtering by it must return nothing —
-      // and must NOT fall back to matching the id as a region-name substring
       val (s1, b1) = get(s"$url/api/sources?place=zzh_land&limit=1")
       assertEquals(s1, 200, b1)
       assert(b1.contains("\"total\":0"), b1)
-      // an unknown value is still the wave-1 name match, so the endpoint never 500s on free text
       assertEquals(get(s"$url/api/sources?place=Definitely%20Not%20A%20Place&limit=1")._1, 200)
       b.stop()
     }
@@ -178,9 +161,6 @@ class PlacesHttpSuite extends DbSuite:
         .build()
     )
 
-  /** Its own places and source (`zzc_*`), far from `zzh_*`: the test above asserts `zzh_land` selects nothing, and a
-    * shared test database keeps what earlier runs wrote.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private val countsDoc = Lpf.render(
     List(
@@ -216,8 +196,6 @@ class PlacesHttpSuite extends DbSuite:
       val b = Composition.server(cfg, ServerConfig.Host("127.0.0.1"), ServerConfig.Port(0)).start()
       val url = s"http://127.0.0.1:${b.port}"
       assertEquals(post(s"$url/api/places/import", countsDoc.value)._1, 200)
-      // a source write materialises its findings into the places that cover them (odd years: the
-      // aggregate suites assert on which periods exist anywhere in the shared test database)
       val (ps, pb) = put(
         s"$url/api/sources/zzc_counted",
         """{"title":"Counted","authors":["A"],"year":2020,"status":"current",
@@ -229,11 +207,9 @@ class PlacesHttpSuite extends DbSuite:
       val (ls, lb) = get(s"$url/api/places/zzc_land?counts=true")
       assertEquals(ls, 200, lb)
       assert(lb.contains("\"counts\":{\"sources\":1,\"findings\":2,\"articles\":0,\"events\":0}"), lb)
-      // the parent has no shape and no findings of its own: it selects its child's
       val (ws, wb) = get(s"$url/api/places/zzc_world?counts=true")
       assertEquals(ws, 200, wb)
       assert(wb.contains("\"counts\":{\"sources\":1,\"findings\":2"), wb)
-      // without the flag, no counting
       val (_, plain) = get(s"$url/api/places/zzc_land")
       assert(!plain.contains("\"sources\":"), plain)
       b.stop()
@@ -250,7 +226,6 @@ class PlacesHttpSuite extends DbSuite:
       assertEquals(as, 200, ab)
       val about = RawJson.decode[About](ab).fold(e => fail(s"$e: $ab"), identity)
       assertEquals(about.build.version.value: String, Version.version.value: String)
-      // the AGPL's network clause: everyone using the server is offered the source of what is running
       assertEquals(about.build.licence, Some("AGPL-3.0-or-later"))
       assertEquals(
         about.build.sourceUrl.map(_.value: String),
@@ -266,7 +241,7 @@ class PlacesHttpSuite extends DbSuite:
       assertEquals(about.health.db, "ok")
       assert(about.health.schemaVersion.isDefined, ab)
       val counts = about.counts.getOrElse(fail(s"no counts: $ab"))
-      assert(counts.places.value >= 2, ab) // at least the two imported above
+      assert(counts.places.value >= 2, ab)
       assert(counts.sources.value >= 0 && counts.periods.value >= 0, ab)
       assert(about.jobs.queued.value >= 0, ab)
       b.stop()
@@ -312,13 +287,11 @@ class PlacesHttpSuite extends DbSuite:
       assertEquals(bk.bytes, Some(2048L))
       assertEquals(st.backups.map(_.count), Some(1))
       assert(st.volumes.nonEmpty, ab)
-      // the second About within the TTL answers the same measurement
       val again = RawJson.decode[About](get(s"$url/api/about")._2).fold(e => fail(e.toString), identity).storage
       assertEquals(again.measuredAt, st.measuredAt)
       b.stop()
     }
 
-  /** #987: a name added by hand and a place of one's own, over REST and MCP (`zzn_*`). */
   test("names added by hand and hand-added places: REST and MCP agree"):
     val base = AppConfig.load()
     val cfg = base.modify(_.db).setTo(base.db.modify(_.url).setTo(TestDb.dbUrl.get))
@@ -356,7 +329,6 @@ class PlacesHttpSuite extends DbSuite:
         "unknown keys are refused"
       )
 
-      // a re-seed of the place keeps the name added by hand
       assertEquals(post(s"$url/api/places/import?dataset=seed", lake.value)._1, 200)
       val (ls, lb) = get(s"$url/api/places/names?place=zzn_lake")
       assertEquals(ls, 200, lb)
@@ -365,14 +337,12 @@ class PlacesHttpSuite extends DbSuite:
       assertEquals(qs, 200, qb)
       assert(qb.contains("\"id\":\"zzn_lake\""), qb)
 
-      // a seed name cannot be removed; the hand-added one can
       assertEquals(post(s"$url/api/places/zzn_lake/names/remove", """{"name":"Zzn Sea"}""")._1, 400)
       assertEquals(
         post(s"$url/api/places/zzn_lake/names/remove", """{"name":"Lake Zznkinneret","lang":"en"}""")._1,
         200
       )
 
-      // a place of one's own: local, its source required, its id never reused
       val place = """{"label":"Zzn Gornji","kind":"site","lon":140.25,"lat":-20.25,"source":"fixture map"}"""
       val (ps, pb) = post(s"$url/api/places", place)
       assertEquals(ps, 200, pb)
@@ -380,7 +350,6 @@ class PlacesHttpSuite extends DbSuite:
       assertEquals(post(s"$url/api/places", place)._1, 409, "the id is taken")
       assertEquals(post(s"$url/api/places", place.replace("fixture map", ""))._1, 400, "no source, no point")
 
-      // the MCP tools reach the same handlers
       def mcp(name: String, args: String): String =
         send(
           java.net.http.HttpRequest
@@ -450,7 +419,6 @@ class PlacesHttpSuite extends DbSuite:
         "unknown keys are refused"
       )
 
-      // a re-seed sends kind site again; the override stays and the source's kind is remembered
       assertEquals(post(s"$url/api/places/import?dataset=seed", regio.value)._1, 200)
       val (ds1, db1) = get(s"$url/api/places/zzo_regio")
       assertEquals(ds1, 200, db1)
@@ -490,7 +458,6 @@ class PlacesHttpSuite extends DbSuite:
       val (es, eb) = get(s"$url/api/places/overrides?place=zzo_regio")
       assertEquals((es, eb), (200, "[]"))
 
-      // a merge (REST) and a removal (MCP); neither comes back with the seed
       val two = Lpf.render(
         List(
           Place.Input(
@@ -531,7 +498,6 @@ class PlacesHttpSuite extends DbSuite:
       val (rs, rb) = get(s"$url/api/places/zzo_dup")
       assert(rs == 200 && rb.contains("\"id\":\"zzo_regio\""), s"$rs $rb")
 
-      // V081: a point set by hand — refused without the gazetteer value it comes from; kept by a re-seed
       assertEquals(
         post(s"$url/api/places/zzo_regio/override", """{"pointLat":-21.0,"pointLon":141.0}""")._1,
         400,

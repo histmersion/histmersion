@@ -24,9 +24,6 @@ import com.histmersion.domain.{CreatedAt, Creator}
 import java.time.Clock
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** A source's figures tied to what they show (plan §1.6): what a figure depicts, where it was taken, what it
-  * illustrates, whose page it is — the links listed by source, figure and target, made and removed.
-  */
 @tolerated(LintRule.Direction, "pending G12 (a domain names only lower places)")
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 trait AssetLinkService:
@@ -37,10 +34,8 @@ trait AssetLinkService:
       targetId: Option[AssetService.TargetId]
   ): AssetLink.List
 
-  /** A link made; refused when the figure it names is not stored. */
   def create(in: AssetLink.Put)(using WritePermit)(using Creator.New): Either[Api.Error, AssetLink]
 
-  /** Whether there was a link `id` to remove. */
   def delete(id: AssetLinkService.LinkId)(using WritePermit): Boolean
 
 object AssetLinkService:
@@ -90,7 +85,6 @@ object AssetLinkService:
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def delete(id: LinkId)(using WritePermit): Boolean = db.write(AssetLinkRepo.delete(AssetLink.Id(id.value)))
 
-  /** The links media holds in memory, beside its pictures (the figure a link names is looked up there). */
   final class InMemory(state: AtomicReference[MediaState]) extends AssetLinkService:
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def list(

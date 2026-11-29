@@ -17,16 +17,6 @@ import com.histmersion.api.library.Label
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The base maps' physical names (docs/research-terrain-basemap.md, "Labels"): Natural Earth's label layers — public
-  * domain — read from their GeoJSON, cut to the region, and written as a small vector archive the page labels from
-  * (`labels.pmtiles`, layers `physical` and `rivers`).
-  *
-  * Kept: mountain ranges, deserts, plateaus, plains, basins, valleys, deltas, peninsulas, isthmuses, coasts, wetlands,
-  * regions (Natural Earth's "geoarea"), island groups and the larger islands, lakes (not reservoirs), peaks, passes,
-  * depressions, capes, waterfalls, and the major rivers as lines (not canals). Never a settlement, a country or a road:
-  * those files are not read. Seas, gulfs, straits and the smaller islands, lakes and rivers come with the vector layer
-  * (Protomaps). Pure.
-  */
 object BasemapLabels:
   type Area = Area.T
   object Area extends Newtype[Double, Pure]
@@ -49,9 +39,6 @@ object BasemapLabels:
   type WorldY = WorldY.T
   object WorldY extends Newtype[Double, Pure]
 
-  /** One name to place: a point (`line` empty) or a river's line (`line` its parts, lon/lat), shown from map zoom
-    * `minZoom` (to `maxZoom`), with its names by language (`name`, `name:en`, …).
-    */
   final case class Label(
       kind: Label.Kind,
       names: List[(Language, Name)],
@@ -77,7 +64,6 @@ object BasemapLabels:
     type Elevation = Elevation.T
     object Elevation extends Newtype[Long, Pure]
 
-  /** Natural Earth's feature classes, lower-cased → the `kind` a style selects; `None` = not kept. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def kindOf(featureClass: FeatureClass): Option[Label.Kind] =
@@ -107,15 +93,13 @@ object BasemapLabels:
     case "cape"                        => Some("cape")
     case "waterfall"                   => Some("waterfall")
     case "river"                       => Some("river")
-    case _                             => None // reservoirs, canals, lake centrelines, poles, …
+    case _                             => None
 
-  /** Natural Earth's `name_<code>` → our `name:<code>` (Protomaps' keys: Chinese as zh-Hans / zh-Hant). */
   private def langKey(code: String): String = code match
     case "zh"  => "zh-Hans"
     case "zht" => "zh-Hant"
     case c     => c
 
-  /** A property by name, whatever its case (Natural Earth's polygon files use upper case). */
   private def prop(p: JsonObject, k: String): Option[Json] =
     p(k).orElse(p(k.toUpperCase(java.util.Locale.ROOT))).filterNot(_.isNull)
 
@@ -125,9 +109,6 @@ object BasemapLabels:
   private def number(p: JsonObject, k: String): Option[Double] =
     prop(p, k).flatMap(j => j.asNumber.flatMap(_.toDouble).orElse(j.asString.flatMap(_.trim.toDoubleOption)))
 
-  /** The names a feature carries: `name` (Natural Earth's own, mostly English or local), `name:en`, and `name:<code>`
-    * for each `name_<code>`.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def names(p: JsonObject): List[(Language, Name)] =
     val own = text(p, "name").toList.map(n => Language("name") -> Name(n))
@@ -141,9 +122,6 @@ object BasemapLabels:
       .flatMap(k => text(p, k).map(v => Language(s"name:${langKey(k.drop(5))}") -> Name(v)))
     own ++ langs
 
-  /** The map zoom a feature is labelled from: Natural Earth's `min_label`, else `min_zoom`, else its `scalerank`; a
-    * fraction rounds to the nearer zoom. Pure.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def minZoomOf(p: JsonObject): Label.MinZoom =
     Label.MinZoom(
@@ -153,8 +131,6 @@ object BasemapLabels:
         .map(z => math.max(0, math.round(z).toInt))
         .getOrElse(6)
     )
-
-  // ── geometry ───────────────────────────────────────────────────────────────────────────────────
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def coords(j: Json): Option[(Label.Lon, Label.Lat)] =
@@ -168,7 +144,6 @@ object BasemapLabels:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def plain(r: Vector[(Label.Lon, Label.Lat)]): Vector[(Double, Double)] = r.map((x, y) => (x.value, y.value))
 
-  /** The signed area of a ring (shoelace), in square degrees. Pure. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def area(r: Vector[(Label.Lon, Label.Lat)]): Area = Area(areaOf(plain(r)))
 
@@ -179,7 +154,6 @@ object BasemapLabels:
         val (x0, y0) = r(i); val (x1, y1) = r((i + 1) % r.size); x0 * y1 - x1 * y0
       }.sum / 2
 
-  /** Is `p` inside ring `r` (even-odd)? Pure. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def inside(r: Vector[(Label.Lon, Label.Lat)], p: (Label.Lon, Label.Lat)): Boolean =
     insideOf(plain(r), (p._1.value, p._2.value))
@@ -191,10 +165,6 @@ object BasemapLabels:
       (y0 > py) != (y1 > py) && px < (x1 - x0) * (py - y0) / (y1 - y0) + x0
     } % 2 == 1
 
-  /** Where a polygon's name goes: inside its largest part, at the middle of the widest stretch of the horizontal line
-    * through that part's centre of area (a centroid falls outside a crescent-shaped range; this does not). Holes are
-    * ignored — a name may sit on a lake in a range. Pure.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def labelPoint(polygons: Vector[Vector[(Label.Lon, Label.Lat)]]): Option[(Label.Lon, Label.Lat)] =
     labelPointOf(polygons.map(plain)).map((x, y) => (Label.Lon(x), Label.Lat(y)))
@@ -213,7 +183,6 @@ object BasemapLabels:
           (parts.map(_._1).sum / (6 * a), parts.map(_._2).sum / (6 * a))
       if insideOf(r, (cx, cy)) then Some((cx, cy))
       else
-        // the crossings of the line y = cy with the ring, sorted: inside between pairs
         val xs = r.indices.flatMap { i =>
           val (x0, y0) = r(i); val (x1, y1) = r((i + 1) % r.size)
           Option.when((y0 > cy) != (y1 > cy))((x1 - x0) * (cy - y0) / (y1 - y0) + x0)
@@ -225,7 +194,6 @@ object BasemapLabels:
           .orElse(r.headOption)
     }
 
-  /** One GeoJSON feature as a label, when its class is kept and it has a name. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def label(f: Json): Option[Label] =
     for
@@ -261,7 +229,6 @@ object BasemapLabels:
         number(p, "elevation").filter(_ => kind.value == "peak").map(e => Label.Elevation(e.round))
       )
 
-  /** Every kept label of one GeoJSON FeatureCollection. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def parse(file: FileName, doc: Json): Either[Problem, List[Label]] =
     doc.cursor
@@ -273,7 +240,6 @@ object BasemapLabels:
       )
       .map(_.toList.flatMap(label))
 
-  /** Does the label touch `b` (grown by `margin` degrees)? Pure. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def within(l: Label, b: BBox, margin: Margin = Margin(1.0)): Boolean =
@@ -283,11 +249,8 @@ object BasemapLabels:
     if l.line.isEmpty then in(l.lon.value, l.lat.value)
     else l.line.exists(_.exists((lon, lat) => in(lon.value, lat.value)))
 
-  // ── tiles ──────────────────────────────────────────────────────────────────────────────────────
-
   private val Extent = 4096
 
-  /** World position of lon/lat in units of 1/4096 of a zoom-`z` tile. Pure. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def world(lon: Label.Lon, lat: Label.Lat, z: PmTiles.Zoom): (WorldX, WorldY) =
@@ -298,7 +261,6 @@ object BasemapLabels:
       WorldY((1.0 - math.log(math.tan(r) + 1.0 / math.cos(r)) / math.Pi) / 2.0 * n)
     )
 
-  /** Douglas–Peucker: the points of `l` that keep it within `tolerance` of the original. Pure. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def simplify(l: Vector[(WorldX, WorldY)], tolerance: Tolerance): Vector[(WorldX, WorldY)] =
     if l.size <= 2 then l
@@ -306,13 +268,13 @@ object BasemapLabels:
       val pts = l.map((x, y) => (x.value, y.value))
       val keep = Array.fill(l.size)(false)
       keep(0) = true; keep(l.size - 1) = true
-      val stack = mutable.Stack((0, l.size - 1)) // ranges still to split
+      val stack = mutable.Stack((0, l.size - 1))
       while stack.nonEmpty do
         val (a, b) = stack.pop()
         val (ax, ay) = pts(a); val (bx, by) = pts(b)
         val dx = bx - ax; val dy = by - ay
         val len = math.hypot(dx, dy)
-        var far = -1 // the farthest point of the range and its distance
+        var far = -1
         var dist = 0.0
         var i = a + 1
         while i < b do
@@ -326,9 +288,6 @@ object BasemapLabels:
           stack.push((a, far)); stack.push((far, b))
       l.indices.filter(keep).map(l).toVector
 
-  /** The runs of `l` (world units) whose segments touch tile `(x, y)` grown by `buffer`, relative to the tile's corner
-    * and rounded. Pure.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def clip(
       l: Vector[(WorldX, WorldY)],
@@ -348,7 +307,7 @@ object BasemapLabels:
       ) <= y1
     val runs = Vector.newBuilder[Vector[(Int, Int)]]
     val run = Vector.newBuilder[(Double, Double)]
-    var open = false // a run is being built
+    var open = false
     pts.indices.dropRight(1).foreach { i =>
       if touches(pts(i), pts(i + 1)) then
         if !open then { run.clear(); run += pts(i); open = true }
@@ -362,9 +321,6 @@ object BasemapLabels:
     r.map((wx, wy) => (math.round(wx - x * Extent).toInt, math.round(wy - y * Extent).toInt))
       .foldLeft(Vector.empty[(Int, Int)])((acc, p) => if acc.lastOption.contains(p) then acc else acc :+ p)
 
-  /** Is the label drawn by the page from data tile `z` (which serves map zoom z + 1; the deepest, every zoom past it)?
-    * Its own `min_zoom` filters it further in the page. Pure.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def inTile(l: Label, z: PmTiles.Zoom, maxZoom: PmTiles.Zoom): Boolean =
@@ -378,13 +334,9 @@ object BasemapLabels:
       (l.names.map((k, n) => (Mvt.PropKey(k.value), n.value: String | Long)) ++
         l.elevation.map(e => (Mvt.PropKey("elevation"), e.value: String | Long)).toList)
 
-  /** The archive's tiles, by tile id: points in the tile they fall in, rivers clipped to each tile they cross
-    * (simplified to about a pixel of the zoom), zooms 0…`maxZoom`, gzip-compressed MVT. Pure.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def tiles(labels: List[Label], maxZoom: PmTiles.Zoom): Vector[(PmTiles.Entry.TileId, PmTiles.TileBytes)] =
     type Features = mutable.ListBuffer[(Mvt.GeomType, Vector[Mvt.GeometryCommand], List[(Mvt.PropKey, String | Long)])]
-    // per tile id, its points and its lines, filled zoom by zoom
     val out = mutable.TreeMap.empty[Long, (Features, Features)]
     def slot(z: PmTiles.Zoom, x: Long, y: Long) =
       out.getOrElseUpdate(
@@ -433,7 +385,6 @@ object BasemapLabels:
       PmTiles.Entry.TileId(id) -> PmTiles.gzip(Mvt.tile(layers)).asStored
     }
 
-  /** Write `labels` as the archive `key` of `store` (zooms 0…`maxZoom`, bounds `b`); answers its tiles and bytes. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def write(

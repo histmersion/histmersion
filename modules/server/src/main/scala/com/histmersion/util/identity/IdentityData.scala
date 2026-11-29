@@ -6,9 +6,6 @@ import com.histmersion.util.data.diagnostics.DataFigures
 import com.histmersion.util.data.exchange.CarriedKind
 import com.augustnagro.magnum.DbCon
 
-/** What the identity area says about the data it owns: the instance, the uids' aliases and the tombstones, of which a
-  * bundle carries the tombstones.
-  */
 object IdentityData extends DataContribution:
   val owner: DataOwner = DataOwner("util.identity")
 

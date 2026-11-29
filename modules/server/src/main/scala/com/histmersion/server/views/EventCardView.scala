@@ -15,14 +15,8 @@ import com.histmersion.domain.library.Citekey
 import com.histmersion.domain.Creator
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** An event's page as the catalogue, the pictures and the articles show it together: the catalogue's event with its
-  * evidence and context (the events' controllers, whose card [[EventCardView.cited]] gives the articles citing the
-  * sources that attest it), and its pictures. What `GET`, `PUT` and `PATCH /api/events/{id}` and the `events` and
-  * `patch_event` tools answer.
-  */
 final class EventCardView(events: EventsControllers, pictures: Event.Id => List[MediaThumb]):
 
-  /** The catalogue's event with its pictures. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def page(e: EventEntry): EventDetail =
     e.into[EventDetail].withFieldConst(_.media, pictures(Event.Id.assume(e.event.id.value))).transform
@@ -36,7 +30,6 @@ final class EventCardView(events: EventsControllers, pictures: Event.Id => List[
     events.patch(caller, id, p).map(page)
 
 object EventCardView:
-  /** An event's card: the catalogue's context (`context`), then the articles citing the sources that attest it. */
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def cited(context: EventEntry => EventEntry, citing: (List[Citekey], PageSize) => List[EventArticleRef])(

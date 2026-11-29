@@ -11,17 +11,12 @@ import com.histmersion.api.research.ReviewState
 import com.histmersion.api.automation.Goal
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The colour tokens the code names ([[Palette]]) are defined in the stylesheet it ships. A token the stylesheet lacks
-  * renders as nothing at all — a transparent dot, an invisible edge — and no other test would notice. Reads the served
-  * `web/style.css` off the classpath, as [[WebAssetsSuite]] does.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class CssTokensSuite extends munit.FunSuite:
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private val css: String = Static.read(Static.ReadPath("web/style.css")).value
 
-  /** `--name: value` declarations in the `:root` blocks. */
   private val rootTokens: Map[String, String] =
     """(?s):root\s*\{(.*?)\}""".r
       .findAllMatchIn(css)
@@ -58,12 +53,6 @@ class CssTokensSuite extends munit.FunSuite:
       .filter(t => families.exists(t.startsWith))
     assertEquals(used.filterNot(rootTokens.contains).toList.sorted, Nil)
 
-  // #1442: the map's names were white text with a soft shadow, unreadable on a bright tile (Alashiya,
-  // on Cyprus's pale coast). Halo text must hold WCAG AA against its own halo AND against the tiles
-  // themselves (where the 3 px halo thins out at a glyph's edge), on light tiles and on dark ones.
-  /** Colours the OSM tiles draw large areas in: land, water, forest, farmland, sand, built-up, and the HOT style's
-    * land; the dark set is the same tiles as `.map-tiles-dark` draws them (inverted, 90%).
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private val lightTiles =
     List("#f2efe9", "#aad3df", "#add19e", "#eef0d5", "#fff1ba", "#e0dfdf", "#f8f4f0", "#c8facc").map(Wcag.Hex(_))
@@ -97,14 +86,9 @@ class CssTokensSuite extends munit.FunSuite:
     assert(label.contains("paint-order:stroke") && label.contains("var(--map-label-halo)"), label)
     assert(!label.contains("text-shadow"), label)
 
-  // The map's panes (core MapStack): every point pane above every area pane, in the order the code
-  // declares, the canvas (the areas) under them all, and a pane itself never a pointer target.
-
-  /** The declarations of the rules for exactly `.<cls>` (the last one wins, as in the browser). */
   private def rules(cls: String): List[String] =
     s"""(?s)\\.${java.util.regex.Pattern.quote(cls)}\\s*\\{([^}]*)\\}""".r.findAllMatchIn(css).toList.map(_.group(1))
 
-  /** A rule's z-index: a number, or a `var(--token)` of the scale on `:root`. */
   private def zIndex(cls: String): Option[Int] =
     rules(cls)
       .flatMap(r =>
@@ -121,8 +105,6 @@ class CssTokensSuite extends munit.FunSuite:
       case List((a, za), (b, zb)) => assert(za < zb, s"${a.name} ($za) must be under ${b.name} ($zb)")
       case _                      => ()
     }
-    // then the controls in the map's corners (#3844: the legend and the notice drew under the markers),
-    // then the popups, which open over everything on the map
     val controls = rootTokens("--z-map-controls").trim.toInt
     val popups = zIndex("hd-popup").getOrElse(fail("no z-index for .hd-popup"))
     assert(z.last._2 < controls, s"the top pane (${z.last._2}) must be under the corners ($controls)")
@@ -138,12 +120,9 @@ class CssTokensSuite extends munit.FunSuite:
       """(?s)\.hd-pane\s*\{([^}]*)\}""".r.findFirstMatchIn(css).map(_.group(1)).getOrElse(fail("no .hd-pane rule"))
     assert(pane.contains("pointer-events:none"), pane)
 
-  // ── the theme: one token set, light and dark (the web UI's visual system) ──────────────────────────
-
   private def declarations(block: String): Map[String, String] =
     """(--[\w-]+)\s*:\s*([^;]+);""".r.findAllMatchIn(block).map(m => m.group(1) -> m.group(2).trim).toMap
 
-  /** The dark set chosen with the theme button, and the one the system's setting picks under "system". */
   private val darkChosen: Map[String, String] =
     declarations(
       """(?s):root\[data-theme="dark"\]\s*\{(.*?)\}""".r
@@ -159,7 +138,6 @@ class CssTokensSuite extends munit.FunSuite:
         .getOrElse(fail("no prefers-color-scheme: dark block"))
     )
 
-  /** A theme's resolved colour: its own value, `var(--x)` followed, as a hex triple. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def colour(theme: Map[String, String], token: String): (Wcag.Channel, Wcag.Channel, Wcag.Channel) =
     def resolve(t: String, depth: Int): String =
@@ -209,7 +187,6 @@ class CssTokensSuite extends munit.FunSuite:
     assertEquals(themed.filterNot(darkChosen.contains), Nil)
     assertEquals(themed.filterNot(rootTokens.contains), Nil)
 
-  /** Text on a surface: WCAG 2.2 AA, 4.5:1 (every text size the UI uses is under 18.66 px bold). */
   private val textPairs: List[(String, String)] =
     (for
       fg <- List("--ink", "--ink2", "--ink3", "--muted", "--accent");
@@ -233,7 +210,6 @@ class CssTokensSuite extends munit.FunSuite:
         "--mark-ink" -> "--mark-bg",
         "--ink2" -> "--accent-soft"
       ) ++
-      // a goal stage's word on its badge (planned's word is the secondary ink, done's the green of done)
       List(
         "--ink2" -> "--stage-planned-soft",
         "--stage-seeding" -> "--stage-seeding-soft",
@@ -242,7 +218,6 @@ class CssTokensSuite extends munit.FunSuite:
         "--ok" -> "--ok-soft"
       )
 
-  /** A control's edge, the focus ring and the source-status marks against what they sit on: 3:1. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private val componentPairs: List[(String, String)] =
     for
@@ -265,7 +240,6 @@ class CssTokensSuite extends munit.FunSuite:
         componentPairs.map((f, b) => (f, b, Wcag.contrast(colour(theme, f), colour(theme, b)).value)).filter(_._3 < 3.0)
       assertEquals(low.map((f, b, c) => f"$f on $b: $c%.2f"), Nil)
 
-  /** The stylesheet's rules, without the token blocks and the font faces: what must NAME tokens. */
   private lazy val rules: String =
     css
       .replaceAll("""(?s)/\*.*?\*/""", "")
@@ -282,8 +256,6 @@ class CssTokensSuite extends munit.FunSuite:
 
   test("type: six sizes, two weights, three radii, two shadows — tokens, not numbers"):
     val sizes = """font-size:\s*([^;}]+)""".r.findAllMatchIn(rules).map(_.group(1).trim).toSet
-    // the narrow layout's own scale (`--fs`, the 16 px floor that keeps a phone from zooming into a field) and a
-    // map glyph's size, which its marker sets
     assertEquals(
       sizes.filterNot(v =>
         v.startsWith("var(--fs") || v.endsWith("em") || v == "inherit" ||
@@ -305,7 +277,6 @@ class CssTokensSuite extends munit.FunSuite:
       Set("12px", "13px", "14px", "16px", "20px", "26px")
     )
     val radii = """border-radius:\s*([^;}]+)""".r.findAllMatchIn(rules).map(_.group(1).trim).toSet
-    // 50 %: a round mark is a shape, not a corner; 1 px: the status code's square and diamond; 0: none
     assertEquals(
       radii.filterNot(v =>
         v.startsWith("var(--radius") || v.startsWith("var(--badge-corner") ||
@@ -318,7 +289,6 @@ class CssTokensSuite extends munit.FunSuite:
       .map(_.group(1).trim)
       .filter(v => """\d+px \d+px""".r.findFirstIn(v).exists(_ => !v.startsWith("0 0 ") && !v.startsWith("inset")))
       .toSet
-    // a drop shadow with an offset is one of the two elevations (rings and outlines are 0 0 …)
     assertEquals(
       elevations.filterNot(v => v.contains("var(--marker-shadow)") || v.contains("var(--glyph-edge)")),
       Set.empty[String]
@@ -326,7 +296,6 @@ class CssTokensSuite extends munit.FunSuite:
 
   test("no badge or label is upper-cased by CSS (only the map's large region names, a cartographic style)"):
     val upper = """([^{}]+)\{[^}]*text-transform:\s*uppercase""".r.findAllMatchIn(rules).map(_.group(1).trim).toList
-    // a first letter raised is sentence case, not capitals
     assertEquals(upper.filterNot(_.endsWith("::first-letter")), List(".hd-map-label--l"))
 
   test("the interface and the reading text are the bundled faces, with a fallback, and one monospace stack"):
@@ -391,7 +360,6 @@ class CssTokensSuite extends munit.FunSuite:
     val seeding = decl(".job-state.goal-status.state-seeding")
     assert(!seeding.contains("danger") && !seeding.contains("health-down"), seeding)
 
-  /** The colours a goal stage's badge is drawn with: its ground, its word and its mark, from its rules. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def stageLook(stage: Goal.Status.All): (String, String, String) =
     def rule(sel: String) = ("""(?s)""" + java.util.regex.Pattern.quote(sel) + """ \{([^}]*)\}""").r
@@ -411,7 +379,6 @@ class CssTokensSuite extends munit.FunSuite:
     assertEquals(looks.values.map(_._1).toSet.size, Palette.goalStages.size, s"grounds: $looks")
     assertEquals(looks.values.map(_._2).toSet.size, Palette.goalStages.size, s"words: $looks")
     assertNotEquals(looks(Goal.Status.All("seeding")), looks(Goal.Status.All("compiled")))
-    // the shape: a dashed ring, a half-filled circle, a square, a diamond, a dot
     assert(looks(Goal.Status.All("planned"))._3.contains("dashed"), looks(Goal.Status.All("planned"))._3)
     assert(looks(Goal.Status.All("seeding"))._3.contains("linear-gradient"), looks(Goal.Status.All("seeding"))._3)
     assert(

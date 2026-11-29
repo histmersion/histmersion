@@ -18,23 +18,15 @@ import com.histmersion.util.database.WritePermit
 import com.histmersion.domain.Creator
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** One of the imports `media import <provider>` runs (#1446) — what it asks about, what it has still to ask, and a run
-  * over a batch of targets. The one-run endpoint and the job share it, so every provider gets the same dry run,
-  * `--limit/--place/--event/--refresh`, progress and per-item errors.
-  */
 @tolerated(LintRule.Direction, "pending G12 (a domain names only lower places)")
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 trait MediaImporter:
-  /** The name `media_checks` records it under (and the report's provider). */
   def check: MediaImporter.CheckName
 
-  /** The job's description: "Wikidata pictures", "Met objects". */
   def title: Title
 
-  /** What it asks about, for the job's description: "places and events", "places", "events". */
   def over: MediaImporter.OverText
 
-  /** Targets per job batch. */
   def batch: MediaConfig.ImportBatch
 
   def collection: MediaCollection
@@ -47,7 +39,6 @@ trait MediaImporter:
   ): Either[Problem, List[Target]]
   def pending(since: Option[ImportService.Since]): ImportService.PendingCount
 
-  /** A run: one polite client for its whole length (the pace is per run). */
   def start()(using WritePermit)(using Creator.New): MediaImporter.Run
 
 object MediaImporter:
@@ -63,20 +54,11 @@ object MediaImporter:
     def run(targets: List[Target], dryRun: DryRun, refresh: ImportService.Refresh): MediaImportReport
     def requests: Polite.RequestCount
 
-  /** What a collection that asks about `asks` is said to ask about: "places", "events", "places and events". */
   def over(asks: Set[MediaTarget]): OverText =
     if asks(MediaTarget.Places) && asks(MediaTarget.Events) then OverText("places and events")
     else if asks(MediaTarget.Events) then OverText("events")
     else OverText("places")
 
-  /** The import of the collection registered as `name`, over media's services (`imports` chooses the targets, `store`
-    * is where a run writes) and this server's settings (`cfg`, read at each use): the targets it asks about — the
-    * places on the map one per Wikidata item and the events with one for a collection that asks about both, the events
-    * with an item for one that asks about events, else the places on the map (those carrying a Pleiades id for one that
-    * asks for them) — not asked yet, at the collection's own pace and with its own patience with a refusal, run by
-    * [[OwnImport]] for a collection of its targets' own pictures and by [[CollectionImport]] for one searched by a
-    * place's name.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def of(
       name: ImporterName,
@@ -136,7 +118,6 @@ object MediaImporter:
       @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
       def start()(using WritePermit)(using Creator.New) =
         val media = cfg()
-        // the collection's own pace, one host at a time, and its own patience with a refusal (#2561)
         val fetch = new Polite(
           http,
           media

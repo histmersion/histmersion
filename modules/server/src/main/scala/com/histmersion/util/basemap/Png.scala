@@ -7,10 +7,8 @@ import java.util.zip.{CRC32, Deflater, Inflater}
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** PNG, as much as the relief needs: encoding RGB tiles, decoding 8-bit RGB(A) non-interlaced ones. Pure. */
 object Png:
 
-  /** The place in the data that a problem names: where in a PNG its layout is read from. */
   private val AtImageHeader: Problem.Where = Problem.Where("the image header")
   type CompressionLevel = CompressionLevel.T
   object CompressionLevel extends Newtype[Int, Pure]
@@ -26,7 +24,6 @@ object Png:
     val a: Array[Byte] = b.value
     a.length >= 8 && a.take(8).sameElements(Signature)
 
-  /** An RGB PNG of `px` (`0x??RRGGBB`, row-major, `w` × `h`), each row filtered by its left neighbour. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def encodeRgb(w: Width, h: Height, px: Pixels, level: CompressionLevel = CompressionLevel(4)): PngBytes =
@@ -37,7 +34,7 @@ object Png:
     var y = 0
     while y < height do
       val row = y * (1 + 3 * width)
-      raw(row) = 1 // filter: Sub
+      raw(row) = 1
       var x = 0
       var pr, pg, pb = 0
       while x < width do
@@ -88,7 +85,6 @@ object Png:
     c.update(data)
     out.write(java.nio.ByteBuffer.allocate(4).putInt(c.getValue.toInt).array())
 
-  /** An 8-bit RGB or RGBA, non-interlaced PNG's pixels (`0xAARRGGBB`). */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def decode(png: PngBytes): Either[Problem, Vp8l.Image] =

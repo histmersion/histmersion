@@ -11,28 +11,21 @@ import java.util.concurrent.atomic.AtomicReference
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The settings file — read and changed. Settings live there and nowhere else (never in the database), so a person can
-  * repair them with a text editor while the server, the database or this page is broken.
-  */
 trait SettingsService:
   def schema: ConfigSchema
 
-  /** The settings now; `prefix` keeps those under it (`acquire`). */
   def read(prefix: Option[SettingKey], extra: List[SettingKey] = Nil): Either[SettingError, SettingsSnapshot]
 
-  /** Change the file (comments, order, includes and anything written by hand kept), against `expected`. */
   def write(
       edits: List[SettingEdit],
       expected: Option[FileVersion],
       literalConsent: SettingPolicy.LiteralConsent
   ): Either[SettingError, WriteOutcome]
 
-  /** The first-run setup has been neither finished nor skipped, and the file sets nothing of its own. */
   def setupDue: Boolean
 
 object SettingsService:
 
-  /** The settings text `file` holds does not parse: `e`, the parser's words. */
   private[settings] def unparsable(
       file: SettingsSnapshot.File,
       e: org.ekrich.config.ConfigException
@@ -45,10 +38,6 @@ object SettingsService:
   type ConfigPath = ConfigPath.T
   object ConfigPath extends Newtype[String, Pure]
 
-  /** The settings file of `loaded` — the one the server read, `file` (`None`: it read none) — with the environment it
-    * read it with.
-    */
-
   def apply(
       loaded: () => LoadedConfig,
       file: () => Option[SettingsFile],
@@ -58,9 +47,6 @@ object SettingsService:
 
   private def noFile = SettingError.NoFile(Problem.Config.Unavailable(Problem.Config.Capability.SettingsFile))
 
-  /** The snapshot of a file read as `state`, its settings loaded into `loaded` (or why they would not load); `memory`
-    * is the machine's, which an `auto` size of the bundled Postgres comes from.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private[settings] def snapshot(
       schema: ConfigSchema,
@@ -133,10 +119,6 @@ object SettingsService:
         .flatMap(_.read().toOption)
         .exists(s => !ConfigSchema.setsAnything(s.parsed))
 
-  /** The same settings over a file's text held in memory (`None`: no file yet), changed by the same rules — the schema,
-    * the text edit that keeps the rest of the file, the read-back and the load — but never written to disk; a file it
-    * names in an include is not read.
-    */
   final class InMemory(
       text: AtomicReference[Option[ConfigFileState.Text]],
       env: Config = ConfigFactory.empty,
@@ -231,5 +213,4 @@ object SettingsService:
     def setupDue: Boolean = read(None).fold(_ => false, _.setupDue.setupDue)
 
   object InMemory:
-    /** The name the file held in memory goes by. */
     val FileName = "histmersion.conf"

@@ -14,9 +14,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.TwoCases
 
-/** A place as the in-memory catalogue holds it: the row an import or a person wrote, the dataset it came in with, its
-  * names (a name a person added is `manual`, which no import deletes), the edges to its parents and its links.
-  */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 final case class HeldPlace(
     place: Place,
@@ -27,10 +24,8 @@ final case class HeldPlace(
 ):
   def id: Place.Id = place.id
 
-  /** Is this place valid at `asOf` (a timeless place always is)? */
   def validAt(asOf: Option[DeepTime.SignedYear]): Boolean = HeldPlace.covers(place.period, asOf)
 
-  /** Its names valid at `asOf`, distinct and by name, comma-joined — the `names` column of a summary. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def namesAt(asOf: Option[DeepTime.SignedYear]): Place.Summary.Names =
     Place.Summary.Names(
@@ -63,7 +58,6 @@ final case class HeldPlace(
     )
 
 object HeldPlace:
-  /** One name: `manual` when a person added it. */
   final case class Name(
       name: Place.Name.Value,
       lang: Place.Name.Lang,
@@ -79,9 +73,7 @@ object HeldPlace:
 
     def of(n: Place.Name): Name = Name(n.name, n.lang, n.period, manual = Manual.Imported)
 
-  /** Does `period` (none: always) contain the year `asOf` (none: any time)? */
   def covers(period: Option[Period], asOf: Option[DeepTime.SignedYear]): Boolean =
     asOf.forall(y => period.forall(p => p.start <= y && y <= p.end))
 
-  /** The case-insensitive form a search compares. */
   def lower(s: String): String = s.toLowerCase(Locale.ROOT)

@@ -11,13 +11,9 @@ import com.histmersion.api.library.{Filter, GeoHit, GeoHitPage, SearchResult}
 import com.histmersion.api.personal.UnreadPage
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The map feed over REST and MCP: the same query parameters as the search; `limit <= 0` means the configured
-  * `limits.findings`, which is both the default and the ceiling.
-  */
 @tolerated(LintRule.Direction, "pending G12 (a domain names only lower places)")
 final class FindingsControllers(findings: FindingService, filters: SearchFilters, cfg: () => AppConfig):
 
-  /** `GET /api/findings`. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(
     LintRule.G44Conversion,
@@ -37,7 +33,6 @@ final class FindingsControllers(findings: FindingService, filters: SearchFilters
       filters.scope(f)
     )
 
-  /** `GET /api/findings/page` — [[feed]] with its total, where the page starts and the next offset. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(
     LintRule.G44Conversion,

@@ -10,19 +10,6 @@ import scala.jdk.CollectionConverters.*
 import com.histmersion.util.problem.Problem
 import com.histmersion.util.problem.Text.sentence
 
-/** The sentence ledger (G60, speed plan B): every place in main code that builds a problem a user reads has a row in
-  * `architecture/sentences.tsv`, holding the sentence it wrote when the row was made (its template). A row is `same`
-  * while the place still writes a sentence of that shape: an unclassified place the same text, a classified one a case
-  * whose example renders to the template's shape (DocQuotedSentencesSuite's matcher, every `{splice}` any text). A row
-  * is `changed` when it does not, with the new sentence written beside the old one, so the change shows in review; a
-  * row whose place is gone is `removed`. The file is regenerated with `HISTMERSION_UPDATE_ARCHITECTURE=1 sbt
-  * 'server/testOnly *SentenceLedgerSuite'`; until then any new place, changed sentence or dropped place fails here.
-  *
-  * The places come from `tools/refactor/SentenceSites.scala`, run with ProblemSymbols by [[LedgerSites]]
-  * (`ledger-sites.conf`). A place is keyed by the SemanticDB symbol of the definition around it and its rank there
-  * (`<symbol>#<n>`): the key survives moved lines and moved files; a renamed definition keeps its rows when its places
-  * are the same.
-  */
 class SentenceLedgerSuite extends munit.FunSuite:
   import SentenceLedgerSuite.*
 
@@ -106,7 +93,6 @@ class SentenceLedgerSuite extends munit.FunSuite:
     val a = unclassified.copy(key = "e#0", template = "a")
     val b = unclassified.copy(key = "e#1", template = "b")
     val before = Ledger.update(Nil, List(a, b), examples)
-    // a place added in front: `b` is still `b`, the new one is new
     val n = unclassified.copy(key = "e#0", template = "new")
     val after = Ledger.update(before, List(n, a.copy(key = "e#1"), b.copy(key = "e#2")), examples)
     assertEquals(
@@ -126,7 +112,6 @@ object SentenceLedgerSuite:
   val LedgerFile: Path = Path.of("architecture/sentences.tsv")
   val SitesFile: Path = Path.of("target/guidelines/sentence-sites.tsv")
 
-  /** A place that builds a problem, as SentenceSites reports it. */
   final case class Site(
       key: String,
       module: String,
@@ -136,18 +121,14 @@ object SentenceLedgerSuite:
       variants: String,
       template: String
   ):
-    /** What the place builds: its case, the vocabulary written in it, and an unclassified place's text. */
     def built: (String, String, String) = (site, variants, template)
 
-    /** The sentences a classified place may write: its case's examples holding every value it writes, else all of them.
-      */
     def candidates(examples: Map[String, Vector[Examples.Rendered]]): Vector[String] =
       val all = examples.getOrElse(site, Vector.empty)
       val wanted = variants.split(';').filter(_.nonEmpty).toSet
       val holding = all.filter(e => wanted.subsetOf(e.variants))
       (if holding.nonEmpty then holding else all).map(_.sentence)
 
-    /** The place's first row: its text when unclassified, else its case's example sentence (`-` when there is none). */
     def fresh(examples: Map[String, Vector[Examples.Rendered]]): Row =
       val first =
         if site == Ledger.Unclassified then template else candidates(examples).headOption.fold("-")(Ledger.literal)
@@ -165,9 +146,6 @@ object SentenceLedgerSuite:
     case Changed extends Status("changed")
     case Removed extends Status("removed")
 
-  /** A row of the ledger: the place's key and file, what it builds now, the sentence it wrote when the row was made,
-    * and whether it still writes one of that shape (with the new sentence when not).
-    */
   final case class Row(
       key: String,
       path: String,
@@ -179,7 +157,6 @@ object SentenceLedgerSuite:
   ):
     def enclosing: String = key.substring(0, math.max(0, key.lastIndexOf('#')))
 
-    /** What the place built when the row was last written: an unclassified place's latest text. */
     def built: (String, String, String) =
       (
         site,
@@ -187,7 +164,6 @@ object SentenceLedgerSuite:
         if site != Ledger.Unclassified then "-" else if status == Status.Changed then sentence else template
       )
 
-    /** The row for the place it pairs with now: the template it had, the status the place gives it. */
     def checked(now: Site, examples: Map[String, Vector[Examples.Rendered]]): Row =
       val (status, sentence) =
         if template == "-" then (Status.Same, "")
@@ -235,19 +211,13 @@ object SentenceLedgerSuite:
         Row(c(0), c(1), c(2), c(3), c(4), Status.values.find(_.word == c(5)).getOrElse(Status.Changed), c(6))
       }
 
-  /** The sentences of [[Problem.examples]], by case: what a classified place is checked against. */
   object Examples:
-    /** One example's sentence and the vocabulary written in it (`Config.Fault.Empty`). */
     final case class Rendered(variants: Set[String], sentence: String)
 
     private val Prefix = "com.histmersion.util.problem.Problem$"
 
-    /** The case of a problem by its class (`Run.Interrupted`), as SentenceSites names a place's case. */
     def caseOf(value: Product): String = nameOf(value).getOrElse("")
 
-    /** `Problem$Config$Setting` is `Config.Setting`; an enum's case without fields (an anonymous class of the enum) is
-      * the enum's name and its own (`Config.Fault.Empty`).
-      */
     private def nameOf(value: Product): Option[String] =
       Option(value).map(_.getClass.getName).filter(_.startsWith(Prefix)).map { full =>
         val parts = full.stripPrefix(Prefix).split('$').toVector.filter(_.nonEmpty)
@@ -258,9 +228,7 @@ object SentenceLedgerSuite:
         (named ++ last).mkString(".")
       }
 
-    /** The vocabulary values and nested problems inside a problem's fields. */
     def variantsOf(problem: Product): Set[String] =
-      // a field is `Any` (as PluginHost.walk reads one): a record, a collection, or a value with no parts
       def walk(value: Any): Set[String] =
         if value.isInstanceOf[Product] then
           val p = value.asInstanceOf[Product]
@@ -279,7 +247,6 @@ object SentenceLedgerSuite:
   object Ledger:
     val Unclassified = "Unclassified"
 
-    /** A template as a shape: every `{splice}` any text, a doubled brace a brace. */
     def shape(template: String): String =
       val out = new StringBuilder
       var i = 0
@@ -295,13 +262,8 @@ object SentenceLedgerSuite:
           case c => out.append(c); i += 1
       out.toString
 
-    /** A literal sentence as a template: its braces doubled. */
     def literal(sentence: String): String = sentence.replace("{", "{{").replace("}", "}}")
 
-    /** The rows `listed` become for the places `sites`: places pair with rows of the same definition, first by what
-      * they build and then in order; a place left over pairs with a row of another definition of its file that built
-      * the same and is the only one to; rows left are removed, places left are new.
-      */
     def update(listed: List[Row], sites: List[Site], examples: Map[String, Vector[Examples.Rendered]]): List[Row] =
       val (removed, live) = listed.partition(_.status == Status.Removed)
       val pairs = ListBuffer.empty[(Row, Site)]
@@ -315,7 +277,6 @@ object SentenceLedgerSuite:
         here.foreach(s => rows.find(r => rowsLeft(r) && r.built == s.built).foreach(pair(_, s)))
         here.filter(sitesLeft).zip(rows.filter(rowsLeft)).foreach((s, r) => pair(r, s))
       }
-      // a renamed or moved definition: the same thing built in the same file, by one place and one row only
       sitesLeft.toList.groupBy(s => (s.path, s.built)).foreach { (k, ss) =>
         rowsLeft.toList.filter(r => (r.path, r.built) == k) match
           case List(r) if ss.size == 1 => pair(r, ss.head)
@@ -326,8 +287,6 @@ object SentenceLedgerSuite:
         (rowsLeft.toList ++ removed).map(_.copy(status = Status.Removed, sentence = ""))
       rows.sortBy(r => (r.path, r.key, r.status.ordinal))
 
-    /** The rows of `listed` and `expected` that differ, as `- row` / `+ row` (key, site, template, status, sentence).
-      */
     def differences(listed: List[Row], expected: List[Row]): List[String] =
       def line(r: Row) =
         List(r.key, r.site, r.template, r.status.word, r.sentence).map(Row.escape).mkString("\t")

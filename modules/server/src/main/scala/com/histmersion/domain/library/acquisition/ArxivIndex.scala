@@ -11,9 +11,6 @@ import com.histmersion.api.library.Candidates
 import com.histmersion.domain.library.search.Search
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** arXiv: newest submissions first; the Atom feed has no date filter, so what is older than `since`'s year is dropped
-  * here (the stored candidates keep a work found twice from counting as new).
-  */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 final class ArxivIndex(cfg: AcquireConfig, http: Http) extends ScholarlyIndex:
   val name = ScholarlyIndex.Name("arxiv")

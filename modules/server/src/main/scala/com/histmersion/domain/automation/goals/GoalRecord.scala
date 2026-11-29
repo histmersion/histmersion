@@ -7,9 +7,6 @@ import java.time.Instant
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** A goal as [[GoalService.InMemory]] holds it: what a person put, its approved plan and run cap, and when it was made
-  * and last changed.
-  */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 final case class GoalRecord(
     goal: Goal,

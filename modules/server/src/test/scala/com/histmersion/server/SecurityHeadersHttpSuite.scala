@@ -15,11 +15,6 @@ import com.histmersion.util.settings.ConfigSource
 import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 
-/** Every page this server serves, over real HTTP: the Content-Security-Policy (no script but the server's own files, no
-  * framing, connections only to this server and the configured tile servers, rebuilt by a config reload), `nosniff` and
-  * `X-Frame-Options` on each, the scripts the shells load served as JavaScript (nosniff refuses any other type), and a
-  * stored text's hostile markup never reaching a page as markup. Skipped without HISTMERSION_TEST_DB_URL.
-  */
 class SecurityHeadersHttpSuite extends munit.FunSuite:
   private val testDb = TestDb.url
   override def munitIgnore: Boolean = testDb.isEmpty
@@ -38,7 +33,6 @@ class SecurityHeadersHttpSuite extends munit.FunSuite:
   private val hostile = """<img src=x onerror=alert(1)> <script>alert(2)</script> [x](javascript:alert(3))"""
 
   private lazy val base = AppConfig.load()
-  // the headers the settings make: what every response must carry
   private lazy val expected = SecurityHeaders.of(UiConfigViews.tileTemplates(base.ui))
 
   private def headersOf(r: HttpResponse[String]): Map[String, String] =
@@ -68,7 +62,6 @@ class SecurityHeadersHttpSuite extends munit.FunSuite:
     val dir = java.nio.file.Files.createTempDirectory("histmersion-csp")
     val file = dir.resolve("histmersion.conf")
     val spool = java.nio.file.Files.createDirectories(dir.resolve("spool"))
-    // no environment: the settings come from the file alone
     val env = org.ekrich.config.ConfigFactory.empty
     def write(tiles: String): Unit =
       val _ = java.nio.file.Files.writeString(
@@ -121,7 +114,6 @@ class SecurityHeadersHttpSuite extends munit.FunSuite:
         val after = connectSrc(get(url + p))
         assertEquals(after, ("connect-src 'self'" :: "https://tiles-two.example.test:8443" :: muted).mkString(" "), p)
         assert(!after.contains("tiles-one"), after)
-        // the image directive is no setting: pinned open (thumbnails and stored images come from any host)
         assertEquals(imgSrc(get(url + p)), "img-src 'self' data: blob: https: http:", p)
       }
       b.stop()
@@ -172,18 +164,15 @@ class SecurityHeadersHttpSuite extends munit.FunSuite:
         assertSafe(r, path)
         if status == 200 then
           assert(r.headers().firstValue("content-type").orElse("").startsWith("text/html"), path)
-          // the hostile text may be shown (escaped); never as a tag, a handler inside a tag or a link
           assert(!"(?i)<[a-z][^<>]*\\son[a-z]+\\s*=".r.findFirstIn(r.body).isDefined, s"$path: ${r.body}")
           assert(!r.body.contains("<script>alert") && !r.body.contains("<img src=x"), s"$path: ${r.body}")
           assert(!r.body.contains("href=\"javascript:"), s"$path: ${r.body}")
       }
 
-      // the hostile markup is still there to read, as text
       val page = get(s"$url/source/$ck").body
       assert(page.contains("&lt;img src=x onerror=alert(1)&gt;"), page)
       assert(page.contains("&lt;script&gt;alert(2)&lt;/script&gt;"), page)
 
-      // the JSON API and the static files get the same headers; scripts are served as JavaScript
       List("/api/health", "/api/no_such_thing", "/web/style.css").foreach(p => assertSafe(get(url + p), p))
       List("/web/theme.js", "/web/boot.js").foreach { p =>
         val r = get(url + p)

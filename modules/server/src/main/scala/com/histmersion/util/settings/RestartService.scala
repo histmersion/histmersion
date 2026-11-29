@@ -7,14 +7,9 @@ import java.util.concurrent.atomic.AtomicInteger
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Restarting the server for the settings only a restart applies: the process ends, and the service it runs under (the
-  * LaunchAgent, the systemd unit) starts it again.
-  */
 trait RestartService:
-  /** A restart is possible: this server runs under such a service. */
   def available: Boolean
 
-  /** Ask for the restart: it happens a moment after the answer is sent. `Left` says why it cannot. */
   def restart(): Either[Problem, ConfigEdit.Notice]
 
 object RestartService:
@@ -27,14 +22,12 @@ object RestartService:
   val NotHere: Problem =
     Problem.Config.Unavailable(Problem.Config.Capability.Supervisor)
 
-  /** `stop` ends the process (`None`: nothing runs this server again, so no restart is offered). */
   def apply(stop: Option[() => Unit]): RestartService = Implementation(stop)
 
   final private class Implementation(stop: Option[() => Unit]) extends RestartService:
     def available: Boolean = stop.isDefined
     def restart(): Either[Problem, ConfigEdit.Notice] = stop.toRight(NotHere).map { s => s(); Started }
 
-  /** Counts the restarts asked for instead of ending anything. */
   @tolerated(LintRule.BooleanParam, "pending ADR 0027 (a state is an enum, not a Boolean)")
   final class InMemory(val available: Boolean) extends RestartService:
     private val asked = AtomicInteger(0)

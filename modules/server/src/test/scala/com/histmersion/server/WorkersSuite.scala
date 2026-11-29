@@ -1,12 +1,6 @@
 package com.histmersion
 package server
 
-/** G123's check: every place in main code that starts a thread or a fork is either a worker a restore holds (it
-  * registers with the server's `Workers`, under the name given here; RestoreSafetySuite asserts a composed server lists
-  * exactly these names) or listed here with the reason it needs no holding: it never writes the database. Work that
-  * runs once goes through `Workers.detached`, which is the registry itself, so it starts no thread of its own. A new
-  * place that starts a thread fails here until it is registered or its reason is written down.
-  */
 class WorkersSuite extends munit.FunSuite:
   import WorkersSuite.*
 
@@ -38,18 +32,14 @@ class WorkersSuite extends munit.FunSuite:
     )
 
 object WorkersSuite:
-  /** The modules whose main code may start threads that reach the database. */
   val Scanned: List[String] = List("db", "server", "plugin-host")
 
-  /** A thread or a fork started: in code, not in comments or text. */
   val Starts =
     """Thread\s*\.\s*of(Platform|Virtual)|new\s+Thread\b|\bThread\s*\(|\bfork(User|Discard|Error)?\s*\(|Executors\s*\.""".r
 
   enum Place:
-    /** A worker registered with the server's `Workers` under this name. */
     case Registered(name: String)
 
-    /** Starts threads that never write the database, for this reason. */
     case Exempt(why: String)
 
   val Listed: Map[String, Place] = Map(

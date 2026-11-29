@@ -5,9 +5,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.TwoCases
 
-/** One source's text, searched for passages: a phrase or a regular expression, each hit with its context; `limit`
-  * passages at most.
-  */
 @tolerated(LintRule.G9Prefix, "pending G9 (namespaces, not prefixes)")
 trait PassageReader:
   def find(

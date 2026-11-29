@@ -8,9 +8,6 @@ import java.nio.file.{Files, Path}
 import java.security.MessageDigest
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The lossless-WebP decoder against `libwebp`'s own (`dwebp`: the digests below are of its output for the same files),
-  * the terrarium resampling, and the PNG round trip.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class TerrainResampleSuite extends munit.FunSuite:
 
@@ -21,7 +18,6 @@ class TerrainResampleSuite extends munit.FunSuite:
     try PmTiles.TileBytes(in.readAllBytes())
     finally in.close()
 
-  /** The SHA-256 of an image's RGB bytes (what `dwebp -ppm` writes). */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def rgbDigest(img: Vp8l.Image): String =
     val px = img.pixels.value
@@ -32,7 +28,6 @@ class TerrainResampleSuite extends munit.FunSuite:
     }
     MessageDigest.getInstance("SHA-256").digest(b).map(x => f"$x%02x").mkString
 
-  // the digests of `dwebp -ppm` (libwebp 1.6) for the same files, and the files' sizes
   private val expected = List(
     ("terr-z0.webp", 161, 117, "997a7871d45c3a37a72ef72dca4ca3178c3e32d3883b9832e0fd6312baa9ef24"),
     ("terr-z6.webp", 161, 117, "997a7871d45c3a37a72ef72dca4ca3178c3e32d3883b9832e0fd6312baa9ef24"),
@@ -52,7 +47,6 @@ class TerrainResampleSuite extends munit.FunSuite:
     }
   }
 
-  /** The browser fixture's relief (Mapterhorn's tiles, as `histmersion basemap fetch` stores them). */
   private def fixture: Option[Path] =
     Iterator
       .iterate(Path.of(sys.props("user.dir")).toAbsolutePath)(_.getParent)
@@ -72,7 +66,6 @@ class TerrainResampleSuite extends munit.FunSuite:
         rgbDigest(Vp8l.decode(zero).fold(e => fail(e.sentence), identity)),
         "aaf149389ba79323fb5bfe65cc6c4fd4b9f39ec6a2c6cddb2ae3a9d6e6019a72"
       )
-      // tile 4805 of the archive's order: a zoom-6 tile of the Aegean
       val (x, y) = (for
         x <- 0L until 64L
         y <- 0L until 64L
@@ -82,7 +75,6 @@ class TerrainResampleSuite extends munit.FunSuite:
       val img = Vp8l.decode(six).fold(e => fail(e.sentence), identity)
       assertEquals((img.width, img.height), (512, 512))
       assertEquals(rgbDigest(img), "86c85c084ed47555729aa200be04a4e436f59151824b816128e873d41e07ff58")
-      // terrarium: heights on Earth
       val hs = img.pixels.value.map(px => TerrainResample.metres(TerrainResample.Pixel(px)).value)
       assert(hs.min > -11000 && hs.max < 9000, s"${hs.min} … ${hs.max}")
     finally pm.close()
@@ -98,7 +90,6 @@ class TerrainResampleSuite extends munit.FunSuite:
       Vp8l.decode(PmTiles.TileBytes("hello".getBytes)).left.map(_.sentence),
       Left("the WebP data at the RIFF header is not a WebP file (no magic number)")
     )
-    // a truncated stream: an error, never an exception
     val t = resource("terr-z6.webp")
     assert(Vp8l.decode(PmTiles.TileBytes(t.value.take(t.value.length / 2))).isLeft)
   }
@@ -110,7 +101,6 @@ class TerrainResampleSuite extends munit.FunSuite:
   }
 
   test("a deeper tile is its ancestor's quarter resampled in metres, continuous where the high byte rolls over") {
-    // a 4 × 4 ancestor: a ramp of heights across the 256 m step of terrarium's red byte
     val side = Vp8l.Image.Width(4)
     val n = side.value
     val src = Png.Pixels(
@@ -124,14 +114,12 @@ class TerrainResampleSuite extends munit.FunSuite:
       TerrainResample.ZoomDelta(1),
       PmTiles.TileColumn(1),
       PmTiles.TileRow(0)
-    ) // the north-east quarter, one zoom deeper
+    )
     val m = out.value.map(px => TerrainResample.metres(TerrainResample.Pixel(px)).value)
-    // monotone along a row, inside the source's range, nothing near ±256 m (a byte-wise blend's error)
     for j <- 0 until n do
       val row = m.slice(j * n, j * n + n)
       assert(row.sliding(2).forall(p => p(1) >= p(0) - 1e-6), row.mkString(" "))
     assert(m.forall(v => v > -3 && v < 5), m.mkString(" "))
-    // a flat ancestor stays flat at every depth
     val flat = Png.Pixels(Array.fill(n * n)(TerrainResample.encode(TerrainResample.Metres(123.5)).value))
     for dz <- 1 to 5 do
       assert(
@@ -151,7 +139,6 @@ class TerrainResampleSuite extends munit.FunSuite:
     val back = Png.decode(png).fold(e => fail(e.sentence), identity)
     assertEquals((back.width, back.height), (w, h))
     assert(back.pixels.value.sameElements(px.value))
-    // the relief: a resampled tile decodes with either decoder
     assert(TerrainResample.decode(png).isRight)
     assert(TerrainResample.decode(resource("noise.webp")).isRight)
   }

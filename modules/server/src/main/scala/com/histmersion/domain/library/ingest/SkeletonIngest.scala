@@ -19,15 +19,6 @@ import com.histmersion.util.database.WritePermit
 import com.histmersion.domain.Creator
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The synchronous, metadata-only half of an acquisition.
-  *
-  * It stores an **asset-less skeleton source**: the metadata, the reference edges and `provenance = "oa"` (or whatever
-  * the channel was), with no body — converting the PDF is the OCR job's. The file itself is left in the spool and where
-  * it is is reported, so the conversion can be run against it later without re-downloading.
-  *
-  * Crucially it does NOT replace a source that already exists: a re-ingest of an enriched paper must not wipe its
-  * findings, notes and tags, so an existing citekey gets a metadata-only PATCH.
-  */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 final class SkeletonIngest(sources: SourceService) extends IngestJobs:
 

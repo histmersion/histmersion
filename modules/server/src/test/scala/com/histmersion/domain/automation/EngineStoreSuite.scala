@@ -27,10 +27,6 @@ import com.histmersion.util.database.NewtypeColumns.given
 import com.histmersion.util.database.TestCreators
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** A contract of the engine's services, run once on the in-memory stores and once on the database (a scratch database
-  * per test, gated on HISTMERSION_TEST_DB_URL): [[fresh]] gives each test empty stores, or none on a run with no such
-  * store.
-  */
 abstract class EngineStoreSuite extends DbSuite:
   protected def fresh(test: String): Option[EngineStores]
 
@@ -38,16 +34,12 @@ abstract class EngineStoreSuite extends DbSuite:
     test(title)(fresh(title).foreach(body))
 
 object EngineStoreSuite:
-  /** A clock that moves on a millisecond each time it is read, from noon of a fixed day: as the database's `now()`, no
-    * two statements share a moment.
-    */
   final class Moving(start: Instant = Instant.parse("2026-11-01T12:00:00Z")) extends Clock:
     private val n = AtomicLong(0L)
     def getZone: ZoneId = ZoneOffset.UTC
     override def withZone(zone: ZoneId): Clock = this
     def instant(): Instant = start.plusMillis(n.incrementAndGet())
 
-  /** A data source whose connections do nothing: the transaction an in-memory store's `…In` operation is given. */
   val NoDatabase: javax.sql.DataSource =
     def inert[T](c: Class[T]): T =
       given CanEqual[Class[?], Class[?]] = CanEqual.derived
@@ -70,7 +62,6 @@ object EngineStoreSuite:
       )
       .asInstanceOf[javax.sql.DataSource]
 
-  /** The stores in memory, sharing one state; the other domains' rows a link names are a map. */
   trait InMemory extends EngineStoreSuite:
     protected def fresh(test: String): Option[EngineStores] =
       val state = AtomicReference(AutomationState.empty)
@@ -102,7 +93,6 @@ object EngineStoreSuite:
           )
         def within[A](work: DbCon ?=> A): A = connect(NoDatabase)(work))
 
-  /** The stores on a scratch database of their own per test. */
   trait OnDatabase extends EngineStoreSuite:
     private val testDb = TestDb.url
     override def munitIgnore: Boolean = testDb.isEmpty

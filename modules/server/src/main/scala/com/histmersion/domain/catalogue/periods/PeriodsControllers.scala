@@ -12,9 +12,6 @@ import com.histmersion.api.catalogue.Period
 import com.histmersion.domain.Creator
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The periods' operations as REST, MCP and the CLI reach them: one period with what it is part of and how it is
-  * divided, the search, and the seed, a sent dataset and the live dump written in.
-  */
 final class PeriodsControllers(periods: PeriodService, imports: PeriodImports, maintenance: WriteGate):
 
   @tolerated(
@@ -44,13 +41,11 @@ final class PeriodsControllers(periods: PeriodService, imports: PeriodImports, m
   ): List[HistoricalPeriod] =
     periods.search(PeriodSearch(q, region, from, to))
 
-  /** `POST /api/periods/seed?replace=` — the presets bundled with this server. */
   def seed(caller: Caller, replace: PeriodImports.Replace)(using Creator.New): Either[Api.Error, Period.ImportResult] =
     maintenance.guard(WriteGate.OperationName("periods/seed"))(
       imports.applySeed(replace).left.map(e => Api.Error(e))
     )
 
-  /** `POST /api/periods/import` — a PeriodO dataset sent by the client (a dump, or a subset of one). */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(
     LintRule.G44Conversion,
@@ -68,7 +63,6 @@ final class PeriodsControllers(periods: PeriodService, imports: PeriodImports, m
         d <- PeriodO.parse(body.value).left.map(e => Api.Error(e))
       yield imports.write(d.only(collections.map(c => HistoricalPeriod.Id(c.value.trim)).toSet), set)
 
-  /** `POST /api/periods/fetch?source=periodo` — the live PeriodO dump, the named collections only. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(
     LintRule.G44Conversion,

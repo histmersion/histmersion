@@ -6,10 +6,6 @@ import com.histmersion.util.database.Transactor
 import com.histmersion.api.library.{Filter, GeoHit}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The map feed (`geo-when`): the findings that themselves satisfy a filter's finding-level criteria, of the sources
-  * that satisfy its source-level ones, and how many. A mechanism over the filter's SQL (PostGIS boxes, the gazetteer's
-  * scope), so it has no in-memory twin.
-  */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 @tolerated(LintRule.Service, "pending G16 (a service is a trait with Implementation and InMemory)")
 trait FindingService:

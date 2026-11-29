@@ -16,10 +16,6 @@ import com.histmersion.util.database.WritePermit
 import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.TwoCases
 
-/** Whether a person has read a source or an article — only what they marked ("Mark as read") — and when they last
-  * opened it, which marks nothing read. Marking unread keeps the row, with no read time. What is not read yet is the
-  * owner's list ([[Readable]]) without what the person marked.
-  */
 trait ReadingService:
   def list(user: UserId, kind: Option[ItemKind], show: ReadingShow, size: PageSize): List[ReadMark]
   def setRead(
@@ -34,7 +30,6 @@ trait ReadingService:
       WritePermit
   ): ReadMark
 
-  /** A page of the records of `kind` not marked read, by title. */
   def unread(user: UserId, kind: ItemKind, size: PageSize, from: Offset): UnreadItems
 
 object ReadingService:
@@ -50,7 +45,6 @@ object ReadingService:
     val described = items.describe(stored.map(_.ref).toSet)
     stored.map(ReadMark.of(_, described))
 
-  /** The record `key` names, with its uid when its owner holds it. */
   private def ref(kind: ItemKind, key: ItemKey, items: Referables): ItemRef =
     ItemRef(kind, key, items.resolve(kind, key).toOption.flatMap(_.uid))
 
@@ -96,8 +90,6 @@ object ReadingService:
     def unread(user: UserId, kind: ItemKind, size: PageSize, from: Offset): UnreadItems =
       unreadOf(readables, kind)(db.read(ReadingRepo.read(user, kind)).toSet, size, from)
 
-  /** The read marks held in `state`, beside the bookmarks and notes of the same person, by the rules the table keeps.
-    */
   final class InMemory(state: AtomicReference[PersonalState], items: Referables, readables: List[Readable])
       extends ReadingService:
 

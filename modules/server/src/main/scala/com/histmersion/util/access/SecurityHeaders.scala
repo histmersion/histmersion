@@ -5,16 +5,6 @@ import com.histmersion.api.basemap.BaseMapSource
 import io.netty.channel.{ChannelHandlerContext, ChannelOutboundHandlerAdapter, ChannelPromise}
 import io.netty.handler.codec.http.{HttpResponse, HttpStatusClass}
 
-/** The netty handler that gives every response this server writes the browser's safety headers: a page (the web UI, a
-  * source's or an article's page, an error page, a refusal) runs no script but this server's own files, cannot be
-  * framed by another site, connects to no host but this server and the configured tile servers, and no answer is read
-  * as another type than the one it declares. It sits directly after the HTTP codec, so the access gate's refusals pass
-  * it too. A header a route set itself is kept.
-  *
-  * `headers` gives the headers of the config in force: they are built ([[SecurityHeaders.of]]) from the tile templates
-  * the settings name when the config is read, and again when a reload changes those settings, and read here at each
-  * response.
-  */
 final class SecurityHeaders(headers: () => List[(String, String)]) extends ChannelOutboundHandlerAdapter:
 
   override def write(ctx: ChannelHandlerContext, msg: AnyRef, promise: ChannelPromise): Unit =
@@ -29,9 +19,6 @@ final class SecurityHeaders(headers: () => List[(String, String)]) extends Chann
 object SecurityHeaders:
   val Policy = "Content-Security-Policy"
 
-  /** The headers when the page's online base maps fetch from the tile templates `tiles` (none: the page asks no other
-    * host for a map).
-    */
   def of(tiles: List[String]): List[(String, String)] =
     List(
       Policy -> contentSecurityPolicy(tiles.flatMap(origins).distinct),
@@ -71,10 +58,6 @@ object SecurityHeaders:
   private val HostPort =
     """(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)*[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?::[0-9]{1,5})?""".r
 
-  /** The origins (`scheme://host[:port]`, lower-case) a tile template fetches from, `{s}` expanded as the page expands
-    * it. None for an address on this server (relative), another scheme, or an authority that is no plain host name and
-    * port (user info, another placeholder): a policy source must not carry it, and the page cannot load such tiles.
-    */
   def origins(template: String): List[String] =
     Absolute.findPrefixMatchOf(template.trim) match
       case None    => Nil

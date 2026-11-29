@@ -8,7 +8,6 @@ import com.histmersion.server.Deps
 import com.histmersion.util.storage.Location
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** What today's owners register for backup, maintenance and the storage figures. */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class MaintenanceRegistrySuite extends munit.FunSuite:
 

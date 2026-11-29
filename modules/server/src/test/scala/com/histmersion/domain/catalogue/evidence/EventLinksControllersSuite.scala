@@ -26,10 +26,6 @@ import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The event links' controllers over the in-memory services and a fake library: a source is confirmed only from a
-  * passage of its text naming the event — the attestation carries its quote and offsets — refused with why when none
-  * does, rejected on request; an event's card lists the proposals still open.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class EventLinksControllersSuite extends munit.FunSuite:
   private val texts = Map(

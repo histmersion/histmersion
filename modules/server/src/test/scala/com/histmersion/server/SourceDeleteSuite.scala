@@ -49,12 +49,6 @@ import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Deleting a source (#969), against a real Postgres: the dry run lists everything and changes nothing; an article
-  * citing the source (by its citekey, an old citekey or a short form), an event sourced to it, or a job still writing
-  * it refuses the delete; the applied delete empties every table that held the source, parks other sources' edges to
-  * it, drops its old citekeys, leaves a tombstone, logs itself, keeps Calibre's id in the answer and removes the stored
-  * originals after the commit. Skipped without HISTMERSION_TEST_DB_URL.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
 class SourceDeleteSuite extends DbSuite:
@@ -62,10 +56,10 @@ class SourceDeleteSuite extends DbSuite:
   override def munitIgnore: Boolean = testDb.isEmpty
 
   private val Prefix = "zzdel"
-  private val OldCk = Citekey("zzdel2019_book") // the citekey it had before a rename: an alias
+  private val OldCk = Citekey("zzdel2019_book")
   private val DelCk = Citekey("zzdel2020_book")
   private val OtherCk = Citekey("zzdelb2021_other")
-  private val TwinCk = Citekey("zzdelc2022_twin") // holds the same file as Del in one test
+  private val TwinCk = Citekey("zzdelc2022_twin")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private val Old: String = OldCk.value
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -171,10 +165,6 @@ class SourceDeleteSuite extends DbSuite:
 
   private def count(q: Frag): Int = connect(ds)(q.query[Int].run().head)
 
-  /** The whole picture: Del (renamed from Old) with findings, figures, attestations, an assessment, a dating, a goal
-    * link, a coverage reason, a queue mention and both stored originals; Other citing it with an edge, attesting its
-    * finding and that edge, and linking a figure to its finding.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def seed(): Unit =
     put(
@@ -242,7 +232,6 @@ class SourceDeleteSuite extends DbSuite:
       sql"""INSERT INTO queue_items (list, text, status, reason, creator, actor)
             VALUES ('acquire', 'zzdel the book', 'done', ${s"ingested as [[$Del]]"},
                     '{"kind":"manual","surface":"cli"}', 'person')""".update.run()
-    // an article that leaves it out, with a reason — and cites Other only
     val _ = ArticleFixtures.put(
       ds,
       Article(
@@ -281,7 +270,6 @@ class SourceDeleteSuite extends DbSuite:
     assertEquals(
       d.counts.map(c => c.part -> (c.rows.value: Int)).toMap,
       Map(
-        // the findings also land in whatever gazetteer places other suites seeded, so count them here
         Findings -> 2,
         FindingPlaces -> count(sql"""SELECT count(*)::int FROM finding_places fp
         JOIN findings f ON f.id = fp.finding_id WHERE f.citekey = $Del"""),
@@ -323,7 +311,6 @@ class SourceDeleteSuite extends DbSuite:
         acquire.resolve(Old)
       ).map(_.toString)
     )
-    // nothing moved
     assert(SourceFixtures.load(ds, DelCk).isDefined)
     assert(Files.exists(spool.resolve(s"$Sha.pdf")))
     assertEquals(count(sql"SELECT count(*)::int FROM edges WHERE dst = $Del"), 1)
@@ -428,8 +415,6 @@ class SourceDeleteSuite extends DbSuite:
     none(sql"SELECT count(*)::int FROM goal_links WHERE ref = $Del")
     assertEquals(SourceFixtures.aliasOf(ds, OldCk), None, "the old citekey no longer resolves")
 
-    // other sources' data: the edge is parked, not lost; the attestation of that edge stays, the
-    // attestations of its finding and of its own edge go; Other's own figure stays
     assertEquals(
       connect(ds)(sql"SELECT src, kind FROM unresolved_edges WHERE dst = $Del".query[(String, String)].run().toList),
       List((Other, "references"))
@@ -439,22 +424,18 @@ class SourceDeleteSuite extends DbSuite:
       List(s"$Other|$Del|references")
     )
     assertEquals(count(sql"SELECT count(*)::int FROM assets WHERE citekey = $Other"), 1)
-    // the article stays; only the reason keyed by the deleted source went
     assertEquals(
       ArticleFixtures
         .load(ds, domain.research.Slug("zzdel_article"))
         .map(_.reasons.view.mapValues(w => s"$w").toMap),
       Some(Map(Other -> "kept"))
     )
-    // the queue item that mentions it is left as it is
     assertEquals(count(sql"SELECT count(*)::int FROM queue_items WHERE reason = ${s"ingested as [[$Del]]"}"), 1)
 
-    // a tombstone, so a bundle merge does not bring it back (V031) — its findings' too
     assertEquals(
       connect(ds)(sql"SELECT kind FROM tombstones WHERE uid = $theUid::uuid".query[String].run().toList),
       List("source")
     )
-    // the log entry
     val log = connect(ds)(
       sql"SELECT text, topic FROM queue_items WHERE id = ${d.logEntry.get}"
         .query[(String, Option[String])]
@@ -464,11 +445,9 @@ class SourceDeleteSuite extends DbSuite:
     assert(log._1.startsWith(s"deleted $Del (Title $Old): 2 findings"), log._1)
     assert(log._1.contains("edges in (parked)") && log._1.contains("Calibre entry 1693 kept"), log._1)
     assertEquals(log._2, Some(java.time.LocalDate.now(java.time.ZoneOffset.UTC).toString))
-    // the stored originals, after the commit
     assert(!Files.exists(spool.resolve(s"$Sha.pdf")))
     assert(!Files.exists(acquire.resolve(Del)) && !Files.exists(acquire.resolve(Old)))
 
-    // ingested again under the same citekey, the parked edge comes back
     put(source(DelCk))
     assertEquals(CitationFixtures.neighbors(ds, DelCk).map(n => (n.direction, n.citekey)).toList, List(("in", Other)))
 
@@ -485,7 +464,7 @@ class SourceDeleteSuite extends DbSuite:
   test("the delete is a write: refused while a restore holds the maintenance lock; the dry run is not"):
     seed()
     var out: Either[Api.Error, Source.Deletion] =
-      Left(Api.Error(Problem.Unclassified(Legacy.Text("never ran")))) // set inside the lock, read after it
+      Left(Api.Error(Problem.Unclassified(Legacy.Text("never ran"))))
     var dry: Either[Api.Error, Source.Deletion] = Left(Api.Error(Problem.Unclassified(Legacy.Text("never ran"))))
     val _ = h.maintenance.exclusively(WriteGate.OperationName("test-restore")) {
       out = h.library.sources.delete(DelCk, Source.DeleteRequest(apply = Source.DeleteRequest.Apply.Apply))

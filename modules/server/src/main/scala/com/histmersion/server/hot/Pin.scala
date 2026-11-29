@@ -20,7 +20,6 @@ import sttp.tapir.server.ServerEndpoint
 import sttp.tapir.server.interceptor.{EndpointInterceptor, RequestHandler, RequestInterceptor, RequestResult, Responder}
 import com.histmersion.lint.{movesTo, FeaturePlace}
 
-/** A pin on one generation: while it is held, none of that generation's components is closed. */
 @movesTo(FeaturePlace.Server)
 final class Pin private[hot] (private[hot] val snap: Hot.Graph.Snap[?]):
   private val released = AtomicBoolean(false)
@@ -28,12 +27,6 @@ final class Pin private[hot] (private[hot] val snap: Hot.Graph.Snap[?]):
   def release(): Unit = if released.compareAndSet(false, true) then snap.release()
 
 object Pin:
-
-  /** Every HTTP request — REST, MCP, pages — runs pinned to the generation that was current when it arrived
-    * (docs/research-plugins.md §3.6): it reads one config, takes every connection from one pool, and a reload meanwhile
-    * does not close either under it. The netty-sync interpreter runs the whole server logic on the request's own
-    * thread, which is what makes a thread-local pin hold for it.
-    */
 
   final class Requests(pins: Pinning) extends RequestInterceptor[Identity]:
     def apply[R, B](

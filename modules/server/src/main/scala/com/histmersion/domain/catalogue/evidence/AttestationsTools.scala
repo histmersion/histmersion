@@ -19,7 +19,6 @@ import com.histmersion.api.automation.Creation
 import com.histmersion.domain.CreatorControllers
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The attestations for agents: list or show, create, delete. */
 @tolerated(LintRule.Direction, "pending G12 (a domain names only lower places)")
 object AttestationsTools:
   import com.histmersion.util.mcp.ToolInputs.given
@@ -59,7 +58,7 @@ object AttestationsTools:
       ctsUrn: Option[Attestation.CtsUrn] = None,
       note: Option[Attestation.Note] = None,
       createdBy: Option[Creation.By] = None
-  ) extends Creation.Named derives StrictJson // #813
+  ) extends Creation.Named derives StrictJson
   object AttestationPutInput:
     @tolerated(LintRule.Derives, "pending G18 (derives instead of hand-written givens)")
     @tolerated(LintRule.G48, "pending G48 (schemas from Kindlings annotations)")

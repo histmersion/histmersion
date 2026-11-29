@@ -5,14 +5,6 @@ import com.histmersion.util.problem.Problem
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The relief deeper than any tile the server holds (docs/research-map-styles.md §4.4): a relief tile of zoom `z` that
-  * neither the extract, a focus region nor the on-demand relief has is cut from its nearest ancestor that exists and
-  * resampled — bilinearly, IN METRES (resampling terrarium's bytes would mix the high and the low byte) — and answered
-  * as a terrarium PNG. So the map's one elevation source reaches the deepest zoom kept anywhere (a focus region's), and
-  * the relief is shaded once everywhere: two overlapping elevation sources would shade a focus region twice.
-  *
-  * Pure: pixels and bytes in, pixels and bytes out.
-  */
 object TerrainResample:
   type Metres = Metres.T
   object Metres extends Newtype[Double, Pure]
@@ -21,14 +13,12 @@ object TerrainResample:
   type ZoomDelta = ZoomDelta.T
   object ZoomDelta extends Newtype[Int, Pure]
 
-  /** Terrarium's elevation of a pixel `0x??RRGGBB`, in metres. Pure. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def metres(p: Pixel): Metres = Metres(metresOf(p.value))
 
   private def metresOf(p: Int): Double = ((p >> 16) & 0xff) * 256.0 + ((p >> 8) & 0xff) + (p & 0xff) / 256.0 - 32768.0
 
-  /** The terrarium pixel (`0xffRRGGBB`) of `m` metres. Pure. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def encode(m: Metres): Pixel = Pixel(encodeOf(m.value))
@@ -41,9 +31,6 @@ object TerrainResample:
     val b = math.min(255, math.floor((v - whole) * 256).toInt)
     0xff000000 | r << 16 | g << 8 | b
 
-  /** The part of an ancestor tile (`src`, `n` × `n` pixels) that tile `(ox, oy)` of the `2^dz` × `2^dz` under it
-    * covers, resampled to `n` × `n` pixels bilinearly in metres; terrarium pixels out. Pure.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def resample(
@@ -83,7 +70,6 @@ object TerrainResample:
       j += 1
     Png.Pixels(out)
 
-  /** A relief tile's pixels: a lossless WebP or a PNG. Pure. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def decode(bytes: Png.PngBytes): Either[Problem, Vp8l.Image] =
     if Png.isPng(bytes) then Png.decode(bytes) else Vp8l.decode(bytes)

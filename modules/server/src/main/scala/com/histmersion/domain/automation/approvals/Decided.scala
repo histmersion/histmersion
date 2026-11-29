@@ -14,7 +14,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.TwoCases
 
-/** What a person decided on a blocking approval step — the step's checkpoint. */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 final case class Decided(approved: Decided.Approved, approval: Decided.Approval, note: Option[Decided.Note] = None)
     derives JsonCodec

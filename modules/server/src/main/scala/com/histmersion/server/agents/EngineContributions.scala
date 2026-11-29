@@ -22,11 +22,6 @@ import com.histmersion.server.views.AutopilotView
 import com.histmersion.lint.{movesTo, FeaturePlace}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** What the domains register into the engine, in the order the engine has always listed them: the library's
-  * contribution ([[LibraryWorkflows]]: its three workflows, the enrich and watch kinds, its tools), research's
-  * ([[ResearchWorkflows]]: its four workflows, the review and seed kinds, its measure of a goal and its tools), and the
-  * engine's own pipelines ([[PipelineWorkflow]]); the tools in the toolbox's order ([[ToolboxOrder]]).
-  */
 @tolerated(LintRule.G9Prefix, "pending G9 (namespaces, not prefixes)")
 @movesTo(FeaturePlace.Server)
 object EngineContributions:
@@ -55,9 +50,6 @@ object EngineContributions:
       List(research.objectives)
     )
 
-  /** What the agent definitions are held to and the generator renders from: the toolbox's tools, and the roles of the
-    * registered pipelines with the engine's own probe.
-    */
   val roster: AgentRoster =
     AgentRoster(
       ToolboxOrder.names,
@@ -66,25 +58,21 @@ object EngineContributions:
         .transform((Pipeline.values.toList.flatMap(_.roles) :+ AgentRole.Probe).distinct)
     )
 
-  /** The enrich kind of `a`'s registry (its auto-enrich after an ingest). */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def enrich(a: AgentsControllers): EnrichManagerKind =
     a.workflows.managerKinds
       .collectFirst { case e: EnrichManagerKind => e }
       .getOrElse(throw IllegalStateException("no enrich manager kind is registered"))
 
-  /** The acquisition work the watch kind of `a`'s registry holds. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def work(a: AgentsControllers): AcquisitionWork = watch(a).work
 
-  /** The watch kind of `a`'s registry. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def watch(a: AgentsControllers): WatchManagerKind =
     a.workflows.managerKinds
       .collectFirst { case w: WatchManagerKind => w }
       .getOrElse(throw IllegalStateException("no watch manager kind is registered"))
 
-  /** The autopilot's page over `a`: its status with the watch kind's upstreams and acquisition list's re-check. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def autopilot(a: AgentsControllers): AutopilotView =
     AutopilotView(a.managing, watch(a).upstreams, work(a).acquireRecheck.status, a.clock)

@@ -49,13 +49,6 @@ import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** A THIRD-PARTY plugin's event catalogue (docs/research-plugins.md §6) read by `events import` through the registries,
-  * against a real PostGIS (HISTMERSION_TEST_DB_URL; skipped otherwise): its parts in order, a paged part followed, a
-  * failed part reported and left to read again, a record the host's checks refuse reported (the others stored as
-  * catalogue events under the catalogue's id), a second import reading only what is left, the catalogue listed with its
-  * terms and named on the event's card. No socket: the plugin's requests are answered by a fake. Fixtures: catalogue
-  * `zq-quakes`.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 @tolerated(LintRule.SilentCompare, "pending G53 (no comparison of unrelated types)")
 class PluginCatalogueSuite extends DbSuite:
@@ -75,7 +68,6 @@ class PluginCatalogueSuite extends DbSuite:
     def register(c: ZqCatalogueConfig, ctx: Plugin.Context) =
       ctx.eventCatalogues.add(CatalogueAdd, ZqQuakes)
 
-  // `var`: whether the API answers part p2 (it fails on the first import)
   @volatile private var p2Up = false
 
   private object ZqQuakes extends EventCatalogue:
@@ -190,7 +182,6 @@ class PluginCatalogueSuite extends DbSuite:
     assertEquals(EventFixtures.partsDone(ds, Catalogue).map(_.value.split(" @ ").head), Set("p1", "p1b"))
     val e = EventFixtures.get(ds, BEventRow.Id("zq_quakes_b1")).getOrElse(fail("not stored"))
     assertEquals((e.event.label, e.event.kind), ("Zq Battle One", "battle"))
-    // the card names the plugin's catalogue with its terms
     val card = h.eventLinks.context(e)
     assertEquals(
       card.catalogue.map(c => (c.provider, c.providerId, c.title, c.licence)),
@@ -206,7 +197,6 @@ class PluginCatalogueSuite extends DbSuite:
     assertEquals((r.records, r.created, r.pending), (1, 1, 0), r.toString)
     assertEquals(http.requests.map(_._1).toList, List("https://zq.example/api/p2"))
     assertEquals(h.eventImporter.catalogues.map(_.id), List("gvp", "noaa", "wikidata", Catalogue))
-    // the built-ins still answer by their aliases; an unknown one lists the plugin's
     val job = h.eventImports.importJob(
       Caller.Local,
       EventImportRequest(EventImportRequest.Provider("usgs"), dryRun = EventImportRequest.DryRun.DryRun)
@@ -229,15 +219,10 @@ class PluginCatalogueSuite extends DbSuite:
     val e = EventFixtures.get(ds, BEventRow.Id("zq_quakes_b1")).getOrElse(fail("gone"))
     assertEquals(h.eventLinks.context(e).catalogue.map(_.provider), List(Catalogue))
 
-  // ── a catalogue whose records need holding inside the limits (§19: the host dates them at the import) ──
-
   private val Floods = CatalogRecord.Provider("zq-floods")
   private val FloodsRequest = EventImportRequest.Provider("zq-floods")
   private val FloodsAdd = Registry.AddId("zq-floods")
 
-  /** A catalogue of floods from 3000 BCE (its floor) whose records reach past both ends of what may be, and one dated
-    * only by its stated year ±.
-    */
   private object ZqFloods extends EventCatalogue:
     val title = EventCatalogue.Title("Zq flood catalogue"); val licence = spi.Licence("CC0-1.0");
     val citation = EventCatalogue.Citation("Zq (2026)");
@@ -266,19 +251,19 @@ class PluginCatalogueSuite extends DbSuite:
         .map(_ =>
           CataloguePage(
             List(
-              ev(CatalogueEvent.Id("future"), Some(Year(2000)), Some(Year(2500))), // past the present
+              ev(CatalogueEvent.Id("future"), Some(Year(2000)), Some(Year(2500))),
               ev(CatalogueEvent.Id("early"), Some(Year(-3500)), Some(Year(-2900)))
                 .modify(_.beginBy)
-                .setTo(Some(Year(-3100))), // before the floor
+                .setTo(Some(Year(-3100))),
               ev(CatalogueEvent.Id("stated"), None, None)
                 .modify(_.central)
                 .setTo(Some(Year(-1000)))
                 .modify(_.plusMinus)
-                .setTo(Some(CatalogueEvent.PlusMinus(50L))), // a year ± only
+                .setTo(Some(CatalogueEvent.PlusMinus(50L))),
               ev(CatalogueEvent.Id("plain"), Some(Year(-1200)), Some(Year(-1200)))
             )
           )
-        ) // nothing to hold
+        )
 
   final private class FloodsPlugin extends Plugin:
     type Config = ZqCatalogueConfig
@@ -333,7 +318,6 @@ class PluginCatalogueSuite extends DbSuite:
       )
     assertEquals((r.records, r.kept, r.created, r.failed), (4, 4, 4, Nil), r.toString)
     val at = storedFloods
-    // the record and its event both carry the held dating
     assertEquals(
       at(CatalogRecord.ProviderId("future"))._1,
       TimeSpan(
@@ -376,11 +360,9 @@ class PluginCatalogueSuite extends DbSuite:
       )
     )
     at.foreach((k, v) => assertEquals(v._2, v._1, s"$k: the event's dating is its record's"))
-    // re-derived from the stored records (no network): the same datings, nothing changed
     val again = h.eventImporter.runRederive(Some(Floods), dryRun = false, _ => ())
     assertEquals((again.records, again.changed, again.fromRaw), (4, 0, 0), again.toString)
     assertEquals(storedFloods, at)
-    // and with the plugin switched off since (no floor known): still nothing to change
     val off =
       CatalogueWiring(Deps(cfg, ds, ds, plugins = ServerPlugins.offline), fake2, () => DeepTime.SignedYear(2026L))
     assertEquals(off.eventImporter.runRederive(Some(Floods), dryRun = true, _ => ()).changed, 0)
@@ -389,5 +371,4 @@ class PluginCatalogueSuite extends DbSuite:
     if url == "https://zq.example/api/floods" then FakeMediaHttp.json("{}") else Left(s"unexpected $url")
   )
 
-/** The fixture plugin's (empty) settings. */
 final case class ZqCatalogueConfig() derives hearth.kindlings.sconfigderivation.ConfigReader

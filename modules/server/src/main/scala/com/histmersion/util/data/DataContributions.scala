@@ -11,9 +11,6 @@ import com.histmersion.util.data.mirror.Mirror
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The registry: every owner's contribution, in the order they were registered, which is the order every operation runs
-  * them in. An owner contributes once and a table has one owner.
-  */
 final class DataContributions private (val all: List[DataContribution]):
   def owners: List[DataOwner] = all.map(_.owner)
   def tables: List[(DataOwner, OwnedTable)] = all.flatMap(c => c.tables.map(c.owner -> _))
@@ -26,15 +23,11 @@ final class DataContributions private (val all: List[DataContribution]):
   def checks: List[CheckRule] = all.flatMap(_.checks)
   def backups: List[(DataOwner, BackupShare)] = all.map(c => c.owner -> c.backup)
 
-  /** The registered piece of upkeep called `name`. */
   def task(name: MaintenanceTask.Name): Option[MaintenanceTask] = maintenance.find(_.name == name)
 
-  /** The owner of a table, when one registered it. */
   def ownerOf(table: TableName): Option[DataOwner] = tables.collectFirst { case (o, t) if t.name == table => o }
 
 object DataContributions:
-
-  /** The registry, or what makes it inconsistent: an owner registered twice, a table claimed by two owners. */
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")

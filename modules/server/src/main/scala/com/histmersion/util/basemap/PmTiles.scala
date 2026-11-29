@@ -16,20 +16,11 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.TwoCases
 
-/** The PMTiles v3 archive format (https://github.com/protomaps/PMTiles/blob/main/spec/v3/spec.md): one file holding a
-  * tile pyramid, addressed by a Hilbert-curve tile id, readable with HTTP range requests. The terrain base map's two
-  * layers are stored in it (docs/research-terrain-basemap.md).
-  *
-  * Everything here is a PURE transformation of bytes — the header, the varint directories, the tile id — so the reader
-  * ([[PmTilesFile]]), the writer ([[PmTilesWriter]]) and the remote extract ([[BasemapFetch]]) share one tested codec.
-  */
 @tolerated(LintRule.FileSystem, "pending G23 (files only through util.storage)")
 object PmTiles:
 
-  /** The place in the data that a problem names: where in a PMTiles archive its header is. */
   private val AtHeader: Problem.Where = Problem.Where("the header")
 
-  /** The place in the data that a problem names: where in a PMTiles archive a directory of tiles is. */
   private val AtDirectory: Problem.Where = Problem.Where("a directory")
   type ByteLength = ByteLength.T
   object ByteLength extends Newtype[Int, Pure]
@@ -53,10 +44,8 @@ object PmTiles:
   type Zoom = Zoom.T
   object Zoom extends Newtype[Int, Pure]
 
-  /** A header's length in bytes. */
   val HeaderLength = 127
 
-  /** The root directory must fit, with the header, in the first 16 KiB: one request reads both. */
   val RootBytes = 16384
 
   enum Compression(val code: Compression.Code) derives CanEqual:
@@ -165,9 +154,6 @@ object PmTiles:
     type CenterLat = CenterLat.T
     object CenterLat extends Newtype[Double, Pure]
 
-  /** One directory entry: `runLength` consecutive tile ids share the content at `offset`/`length` (relative to the tile
-    * data section); `runLength == 0` points to a LEAF directory instead (relative to the leaf section).
-    */
   final case class Entry(tileId: Entry.TileId, offset: Entry.Offset, length: Entry.Length, runLength: Entry.RunLength):
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def isLeaf: Boolean = runLength.value == 0
@@ -185,8 +171,6 @@ object PmTiles:
     object RunLength extends Newtype[Int, Pure]
 
   private val Magic = "PMTiles".getBytes(StandardCharsets.US_ASCII)
-
-  // ── the header ──────────────────────────────────────────────────────────────────────────────────
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -294,14 +278,10 @@ object PmTiles:
     e7(h.centerLon.value); e7(h.centerLat.value)
     HeaderBytes(bb.array())
 
-  // ── tile ids ────────────────────────────────────────────────────────────────────────────────────
-
-  /** The first tile id of zoom `z`: the number of tiles on all zooms below it, (4^z − 1) / 3. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def zoomBase(z: Zoom): Entry.TileId = Entry.TileId(((1L << (2 * z.value)) - 1) / 3)
 
-  /** The tile id of `z/x/y`: [[zoomBase]] plus the tile's position on the zoom's Hilbert curve. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def tileId(z: Zoom, x: TileColumn, y: TileRow): Entry.TileId =
@@ -311,7 +291,6 @@ object PmTiles:
     require(zv >= 0 && zv <= 26, s"zoom $zv out of range")
     val n = 1L << zv
     require(xv >= 0 && xv < n && yv >= 0 && yv < n, s"tile $zv/$xv/$yv out of range")
-    // `var`s: the curve is walked bit by bit, rotating the remaining coordinates as it goes
     var tx = xv
     var ty = yv
     var d = 0L
@@ -330,15 +309,14 @@ object PmTiles:
       s >>= 1
     Entry.TileId(zoomBase(z).value + d)
 
-  /** The inverse of [[tileId]]: `(z, x, y)`. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def zxy(id: Entry.TileId): (Zoom, TileColumn, TileRow) =
     val idv: Long = id.value
-    var z = 0 // the zoom whose id range holds `id`
+    var z = 0
     while zoomBase(Zoom(z + 1)).value <= idv do z += 1
     val n = 1L << z
-    var t: Long = idv - zoomBase(Zoom(z)).value // the remaining Hilbert distance
+    var t: Long = idv - zoomBase(Zoom(z)).value
     var tx = 0L
     var ty = 0L
     var s = 1L
@@ -358,18 +336,15 @@ object PmTiles:
       s <<= 1
     (Zoom(z), TileColumn(tx), TileRow(ty))
 
-  // ── varints and directories ─────────────────────────────────────────────────────────────────────
-
   private def writeVarint(out: ByteArrayOutputStream, v: Long): Unit =
-    var x = v // the bits still to write, seven at a time
+    var x = v
     while (x & ~0x7fL) != 0 do
       out.write(((x & 0x7f) | 0x80).toInt)
       x >>>= 7
     out.write(x.toInt)
 
-  /** A cursor over varints. */
   final private class Varints(b: Array[Byte]):
-    private var pos = 0 // the next unread byte
+    private var pos = 0
     def next(): Long =
       var result = 0L
       var shift = 0
@@ -384,14 +359,11 @@ object PmTiles:
         if shift > 63 && more then throw IllegalArgumentException("varint too long in PMTiles directory")
       result
 
-  /** A directory's bytes, uncompressed: the count, then the id deltas, run lengths, lengths and offsets column by
-    * column (an offset of 0 means "right after the previous entry").
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def encodeDirectory(entries: IndexedSeq[Entry]): PlainBytes =
     val out = ByteArrayOutputStream()
     writeVarint(out, entries.size.toLong)
-    var last = 0L // the previous tile id: ids are stored as deltas
+    var last = 0L
     entries.foreach { e => writeVarint(out, e.tileId.value - last); last = e.tileId.value }
     entries.foreach(e => writeVarint(out, e.runLength.value.toLong))
     entries.foreach(e => writeVarint(out, e.length.value.toLong))
@@ -415,7 +387,7 @@ object PmTiles:
       else
         val k = n.toInt
         val ids = new Array[Long](k)
-        var last = 0L // the running tile id
+        var last = 0L
         for i <- 0 until k do
           last += v.next()
           ids(i) = last
@@ -447,14 +419,11 @@ object PmTiles:
           Problem.Io.Damage.Unreadable(External.Reported.of(e)).in(Problem.Io.Format.PmTiles, AtDirectory)
         )
 
-  /** The entry that holds `id` in one sorted directory: the last whose id is ≤ `id` — a leaf pointer (to look further
-    * in) or a run that covers it. `None`: not in this directory.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def find(entries: IndexedSeq[Entry], id: Entry.TileId): Option[Entry] =
     var lo = 0
     var hi = entries.size - 1
-    var at = -1 // the last entry with tileId ≤ id so far
+    var at = -1
     while lo <= hi do
       val mid = (lo + hi) >>> 1
       if entries(mid).tileId <= id then
@@ -466,9 +435,6 @@ object PmTiles:
       val e = entries(at)
       if e.isLeaf || id.value < e.tileId.value + e.runLength.value then Some(e) else None
 
-  /** Where entry `e` lies in the file, in the section that starts at `section`: the offset to read from and the number
-    * of bytes.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def range(section: ByteOffset, e: Entry): Either[Problem, (ByteOffset, ByteCount)] =
@@ -482,8 +448,6 @@ object PmTiles:
         .left
         .map(_ => Problem.Io.Flaw.NegativeLength(Problem.Count.of(e.length)).in(Problem.Io.Format.PmTiles, AtDirectory))
     yield (at, n)
-
-  // ── compression ─────────────────────────────────────────────────────────────────────────────────
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -528,12 +492,7 @@ object PmTiles:
     case Compression.Gzip => gzip(b)
     case _                => CompressedBytes(b.value)
 
-  /** A PMTiles archive in a store, opened once and read by many requests at a time: positional reads on one
-    * [[RandomReader]] are thread-safe (one interrupted read fails alone), and the leaf directories already read are
-    * kept (bounded by `maxLeaves`) so a pan never re-reads the same directory.
-    */
   final class File private (
-      /** Where the archive is, for messages. */
       val where: File.Where,
       reader: RandomReader,
       val header: Header,
@@ -560,7 +519,6 @@ object PmTiles:
           }
       }
 
-    /** The entry for `z/x/y`, walking leaf directories (at most four levels, as the spec allows). */
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def entry(z: Zoom, x: TileColumn, y: TileRow): Either[Problem, Option[Entry]] =
       val zoom: Int = z.value
@@ -579,9 +537,6 @@ object PmTiles:
             case Some(e) => leaf(e).flatMap(walk(_, depth + 1))
         walk(root, 0)
 
-    /** The stored bytes of `z/x/y` (still compressed as [[PmTiles.Header.tileCompression]] says), or `None` when the
-      * archive has no such tile.
-      */
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def tile(z: Zoom, x: TileColumn, y: TileRow): Either[Problem, Option[TileBytes]] =
       entry(z, x, y).flatMap {
@@ -639,7 +594,6 @@ object PmTiles:
           Problem.Io.Flaw.MetadataOver.in(Problem.Io.Format.PmTiles, Problem.Where("the metadata"))
         )
       else
-        // a file that ends early leaves the rest zeros, as a buffer read up to the end does
         val length = h.metadataLength.value.toInt
         val bytes = java.util.Arrays.copyOf(
           (reader.readUpTo(h.metadataOffset, ByteLength(length)).value: Array[Byte]),

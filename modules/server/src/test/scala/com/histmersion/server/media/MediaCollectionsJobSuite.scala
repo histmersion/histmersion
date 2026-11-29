@@ -40,12 +40,6 @@ import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** A collection import (#1446) through the real server and database (HISTMERSION_TEST_DB_URL; skipped otherwise): the
-  * places on the map and their name keys and periods as the match reads them (V094), a dry run's matches with their
-  * reasons, the job storing a picture with the match's reason on its link, and the place recorded as asked. The Art
-  * Institute of Chicago is a stand-in server on this machine (the config's API and IIIF URLs point at it) — no request
-  * leaves it. Fixtures: ids `zqmc_*`, names `Zqmc…`.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class MediaCollectionsJobSuite extends DbSuite:
   private val testDb = TestDb.url
@@ -66,10 +60,8 @@ class MediaCollectionsJobSuite extends DbSuite:
     )
     (r.statusCode, r.body)
 
-  // `var`: the searches the stand-in answered (its handler runs on its own thread)
   @volatile private var searches = List.empty[String]
 
-  /** The Art Institute's search (three works) and its IIIF images. */
   private def provider(): HttpServer =
     val srv = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
     srv.createContext(
@@ -84,10 +76,10 @@ class MediaCollectionsJobSuite extends DbSuite:
               s"""{"id":$id,"title":"Zqmc work $id","is_public_domain":$pd,"image_id":"img-$id","place_of_origin":"$place",
                "date_start":$from,"date_end":$to,"artist_title":null,"credit_line":"x"}"""
             val data = List(
-              work(9001, "Zqmcenai", -1400, -1300, pd = true), // an alternative name of zqmc_site, of its period
-              work(9002, "Zqmc Thebai", -1400, -1300, pd = true), // names two places on the map
+              work(9001, "Zqmcenai", -1400, -1300, pd = true),
+              work(9002, "Zqmc Thebai", -1400, -1300, pd = true),
               work(9003, "Zqmcenai", -1400, -1300, pd = false)
-            ) // not public domain
+            )
             (200, "application/json", s"""{"data":[${data.mkString(",")}]}""".getBytes(UTF_8))
           else if path.startsWith("/iiif/") then (200, "image/jpeg", Array[Byte](-1, -40, -1) ++ path.getBytes(UTF_8))
           else (404, "text/plain", Array.emptyByteArray)
@@ -124,7 +116,6 @@ class MediaCollectionsJobSuite extends DbSuite:
           )
       )
 
-  /** The plugins, supplied the same media settings as [[cfg]]: the collections ask the stand-in, never a real API. */
   private lazy val plugins = ServerPlugins.offlineWith(
     Nil,
     org.ekrich.config.ConfigFactory.parseString(
@@ -191,7 +182,6 @@ class MediaCollectionsJobSuite extends DbSuite:
       connect(ds):
         sql"INSERT INTO sources (citekey, title, creator) VALUES ('zqmc2020_x', 'Zqmc', jsonb_build_object('kind', 'unknown'))".update
           .run()
-        // the site has no dates of its own: its period is the span of its findings
         sql"""INSERT INTO findings (id, citekey, claim, period, creator) VALUES
               ('zqmc2020_x#1', 'zqmc2020_x', 'a', int8range(-1600, -1500, '[]'), jsonb_build_object('kind', 'unknown')),
               ('zqmc2020_x#2', 'zqmc2020_x', 'b', int8range(-1200, -1100, '[]'), jsonb_build_object('kind', 'unknown')),
@@ -309,7 +299,6 @@ class MediaCollectionsJobSuite extends DbSuite:
         val found = connect(ds)(sql"""SELECT found FROM media_checks WHERE provider = ${MediaProvider.ArtInstitute}
               AND target_id = 'zqmc_site'""".query[Int].run().headOption)
         assertEquals(found, Some(1))
-        // the card shows it: a thumbnail came from the IIIF server
         assert(get(s"$url/api/places/zqmc_site?counts=true")._2.contains(uid))
       finally b.stop()
     }

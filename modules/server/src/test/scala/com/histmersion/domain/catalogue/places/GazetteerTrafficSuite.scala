@@ -18,16 +18,6 @@ import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The recorded traffic and results of the network gazetteers (Cliopatria, AWMC, ChronOntology): each download answered
-  * by a loopback server from a fixture (Cliopatria's zipped, as its upstream ships it) — the request it sent, every
-  * place it made (the parents included, in order) and its dry run; then the failures (an error answer, a zip with no
-  * usable file, a body that is not JSON). No database and no network. The transcript is `traffic/gazetteers.txt`,
-  * compared byte for byte (`HISTMERSION_UPDATE_TRAFFIC=1` rewrites it): moving the gazetteers into plugins changes no
-  * request and no place.
-  *
-  * The headers that only the HTTP client chooses (`Host`, `Connection`, `Accept`, `Content-Length`, an HTTP/2
-  * upgrade's) are left out of the transcript; `HISTMERSION_TRAFFIC_RAW=1` prints every request with all of them.
-  */
 class GazetteerTrafficSuite extends munit.FunSuite:
 
   private val loop = GazetteerLoopback()
@@ -44,12 +34,8 @@ class GazetteerTrafficSuite extends munit.FunSuite:
 
   private lazy val cfg = AppConfig.load()
 
-  /** The stock generation's gazetteer sources (the first-party plugins, found on the class path as the server finds
-    * them).
-    */
   private lazy val sources = ServerPlugins.offline.registries.gazetteerSources
 
-  /** The address a source downloads: what it asks a client that answers nothing. */
   private def sourceUrl(name: Registries.GazetteerSourcesKey): String =
     val asked = java.util.concurrent.ConcurrentLinkedQueue[String]()
     val probe = new HttpTransport:
@@ -61,9 +47,6 @@ class GazetteerTrafficSuite extends munit.FunSuite:
     val _ = ImportRunner.places(sources(name), PluginGazetteers.http(probe))
     asked.peek()
 
-  // ── the code under test: the plugins' sources run by the host's runner ──────────────────────
-
-  /** The host's gazetteer client, its requests sent to the loopback server instead of the source's host. */
   private def http: Plugin.Http =
     val wire = PluginGazetteers.transport(cfg.places)
     PluginGazetteers.http(new HttpTransport:
@@ -72,7 +55,6 @@ class GazetteerTrafficSuite extends munit.FunSuite:
       def get(url: HttpTransport.Url, headers: Map[CoreQuota.HeaderName, CoreQuota.HeaderValue]) =
         wire.get(HttpTransport.Url(loop.local(url.value)), headers))
 
-  /** Every place a download of `name` makes, in the order the runner upserts them. */
   private def places(name: Registries.GazetteerSourcesKey): Either[Problem, List[Place.Input]] =
     ImportRunner.places(sources(name), http).map(_._1)
 
@@ -85,8 +67,6 @@ class GazetteerTrafficSuite extends munit.FunSuite:
       dryRun = GazetteerControllers.DryRun.DryRun,
       GeocodeSettings.ToleranceKm(0.0)
     )
-
-  // ── the transcript ──────────────────────────────────────────────────────────────────────────
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def normalised(s: String, name: Registries.GazetteerSourcesKey): String =
@@ -150,7 +130,6 @@ class GazetteerTrafficSuite extends munit.FunSuite:
     )
     run(sb, Awmc, "a body that is not JSON", "<html>moved</html>".getBytes(UTF_8))
     run(sb, Chronontology, "a JSON body of another shape", """{"error":"busy"}""".getBytes(UTF_8))
-    // an error answer: the download says which, and nothing is read
     sb ++= "## chronontology: HTTP 503\n"
     loop.answerWith(503, "busy".getBytes(UTF_8))
     val failed = places(Chronontology)

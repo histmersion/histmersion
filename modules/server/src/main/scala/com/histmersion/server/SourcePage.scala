@@ -11,9 +11,6 @@ import com.histmersion.domain.library.sources.SourceNote
 import com.histmersion.domain.research.articles.ArticleTools
 import com.histmersion.lint.{movesTo, FeaturePlace}
 
-/** Everything a `/source/{citekey}` page shows, typed. Built by [[PageBuilder]], rendered by [[Pages.source]] —
-  * Markdown bodies stay Markdown until rendering, so the page model is testable without flexmark in the way.
-  */
 @movesTo(FeaturePlace.ResearchArticles)
 final case class SourcePage(
     ref: Source.Ref,
@@ -30,7 +27,6 @@ final case class SourcePage(
     citedBy: List[Citation],
     fullText: FullText,
     query: Option[SourcePage.Query] = None,
-    /** The summary's and notes' formatting problems — the page says so above them. */
     formatting: List[FormatIssue] = Nil
 )
 

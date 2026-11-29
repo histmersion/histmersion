@@ -9,7 +9,6 @@ import sttp.tapir.Schema
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** `followups` as an agent may call it: no `apply` — a model never writes edges. */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 final case class FollowupsInput(
     id: FollowupsInput.Id,

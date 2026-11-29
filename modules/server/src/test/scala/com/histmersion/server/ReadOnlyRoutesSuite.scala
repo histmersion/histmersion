@@ -8,22 +8,9 @@ import java.nio.file.{Files, Path}
 import scala.concurrent.duration.*
 import scala.jdk.CollectionConverters.*
 
-/** No GET or HEAD route writes (the owner's decision of 2026-11-17, S1 follow-up 5): the access gate leaves a
-  * cross-site read unchecked because a read changes nothing, and this is what holds it to that. Read from the compiled
-  * trees of every main module ([[RouteWrites]]): each route given its logic by `serverLogic…`, its method from its
-  * endpoint's definition, and every write its logic's call graph reaches.
-  *
-  * A route that writes today carries a `tolerated` annotation for `LintRule.GetWrites` on its endpoint, exact both
-  * ways: a write of an endpoint without it fails, and so does the annotation on an endpoint none of whose routes
-  * writes. `HISTMERSION_GET_WRITES_REPORT=<file>` also writes each write's chain of calls there. A route whose method
-  * the check cannot read fails the suite: it could not vouch for it.
-  */
 class ReadOnlyRoutesSuite extends munit.FunSuite:
   override val munitTimeout: Duration = 20.minutes
 
-  /** The suite's class path: its class loaders' (sbt's test runner loads the suite with one of its own), else the
-    * JVM's.
-    */
   private val classpath: List[String] =
     val loaders = Iterator.iterate(getClass.getClassLoader)(_.getParent).takeWhile(_ != null).toList
     val urls = loaders.collect { case u: java.net.URLClassLoader => u.getURLs.toList }.flatten
@@ -31,7 +18,6 @@ class ReadOnlyRoutesSuite extends munit.FunSuite:
     val fromJvm = System.getProperty("java.class.path").split(File.pathSeparator).toList.filter(_.nonEmpty)
     (fromLoaders ++ fromJvm).distinct
 
-  /** The main modules' compiled code on the class path: their jars, or their class directories. */
   private val mainCode: List[String] =
     classpath.filter { entry =>
       val name = Path.of(entry).getFileName.toString
@@ -50,9 +36,6 @@ class ReadOnlyRoutesSuite extends munit.FunSuite:
     val (jars, dirs) = code.partition(_.endsWith(".jar"))
     RouteWrites.scan(dirs.flatMap(tastyIn), jars, classpath)
 
-  /** The fixture's own TASTy file, and the root it is read from: copied out of the test jar when the tests run from
-    * one.
-    */
   private def fixture: (String, String) =
     val resource = "com/histmersion/server/ReadOnlyRoutesFixture.tasty"
     val url = getClass.getClassLoader.getResource(resource)
@@ -69,7 +52,6 @@ class ReadOnlyRoutesSuite extends munit.FunSuite:
       finally in.close()
       (out.toString, root.toString)
 
-  /** The db module's code, for the read-only transaction the fixture opens. */
   private def dbModule: List[String] = mainCode.filter(_.contains("histmersion-db"))
 
   test("the check finds a planted GET's write however it is reached, and only a GET's or HEAD's"):
@@ -94,16 +76,13 @@ class ReadOnlyRoutesSuite extends munit.FunSuite:
       ).sortBy(_.toString),
       fixtureWrites.map(w => s"${w.row}\n  ${w.via.mkString("\n  ")}").mkString("\n")
     )
-    // the POST's write is no finding; the reading GET and the read-only transaction write nothing
     val methods =
       found.routes.filter(_.site.contains("ReadOnlyRoutesFixture")).map(r => r.endpoint.split('.').last -> r.method)
     assert(methods.contains("posting" -> "POST"), methods)
     assert(methods.contains("reading" -> "GET") && methods.contains("readOnly" -> "GET"), methods)
     assert(methods.contains("setting" -> "GET"), "a SET statement run through update is no write: " + methods)
-    // the dispatched write is found through the implementation that overrides the trait's method
     val dispatched = fixtureWrites.find(_.route.endpoint.endsWith("dispatched")).get
     assert(dispatched.via.exists(_.contains("FileStore.save")), dispatched.via)
-    // an endpoint handed in as a parameter cannot be vouched for
     val unresolved = found.unresolved.filter(_.site.contains("ReadOnlyRoutesFixture"))
     assertEquals(unresolved.size, 1, unresolved)
     assert(unresolved.head.endpoint.endsWith("e"), unresolved)

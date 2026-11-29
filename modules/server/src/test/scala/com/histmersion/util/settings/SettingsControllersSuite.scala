@@ -73,7 +73,7 @@ class SettingsControllersSuite extends munit.FunSuite:
   test("a bundled-Postgres size set to auto shows what it comes to on the server's machine; nothing else does"):
     val f = Fixture(
       Some(ConfigFileState.Text("histmersion.runtime.postgres.effective-cache-size = \"6GB\"\n")),
-      memory = Some(ByteCount(51539607552L)) // 48 GB
+      memory = Some(ByteCount(51539607552L))
     )
     val p = f.c.page(None).fold(e => fail(e.problems.sentences.mkString("; ")), identity)
     def resolved(k: ConfigEdit.Field.Key) = p.field(k).flatMap(_.resolved)
@@ -93,10 +93,8 @@ class SettingsControllersSuite extends munit.FunSuite:
     assertEquals(resolved(ConfigEdit.Field.Key("runtime.postgres.work-mem")), None)
     assertEquals(resolved(ConfigEdit.Field.Key("runtime.postgres.max-connections")), None)
     assertEquals(resolved(ConfigEdit.Field.Key("backups.keep")), None)
-    // the machine's memory unknown (as in a test server): nothing to show
     val unknown = Fixture(None).c.page(None).fold(e => fail(e.problems.sentences.mkString("; ")), identity)
     assertEquals(unknown.fields.flatMap(_.resolved), Nil)
-    // the CLI and the MCP tool say it beside the value
     assertEquals(
       p.field(ConfigEdit.Field.Key("runtime.postgres.shared-buffers")).map(ConfigEditMarkdown.shown),
       Some("`\"auto\"` (comes to `2GB` on the server's machine)")
@@ -217,7 +215,6 @@ class SettingsControllersSuite extends munit.FunSuite:
       assert(byAgent(k, None).isLeft, s"unset $k")
     assertEquals(f.file.get, Some(Commented), "nothing was written")
     assertEquals(f.reloads.get, 0)
-    // an agent's other changes go through, and a person's change of the same switch does
     byAgent(K("backups.keep"), Some(V("4"))).fold(e => fail(e.problems.sentences.mkString("; ")), identity)
     write(f, K("acquire.allow-unauthorised") -> Some(V("true")))
       .fold(e => fail(e.problems.sentences.mkString("; ")), identity)

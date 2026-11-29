@@ -15,10 +15,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{atBoundary, movesTo, BoundaryKind, FeaturePlace}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The plain downloads the gazetteer, the land and PeriodO use: a generic User-Agent ([[HttpPolicy]]), never a personal
-  * one; redirects followed by THIS connection (the JVM-wide default it used to flip as well changed every other
-  * `HttpURLConnection` in the process).
-  */
 @tolerated(LintRule.G9Prefix, "pending G9 (namespaces, not prefixes)")
 @atBoundary(BoundaryKind.Http, "downloads a file over HTTP, following redirects")
 @movesTo(FeaturePlace.Server)
@@ -33,7 +29,6 @@ final class HttpDownload(userAgent: HttpPolicy.UserAgent):
     conn.setReadTimeout(readTimeoutMs)
     conn
 
-  /** `url`'s text; a `.zip` is opened and its first file read. */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
   def text(url: HttpDownload.Url): Either[Problem, HttpDownload.Text] =
@@ -48,7 +43,6 @@ final class HttpDownload(userAgent: HttpPolicy.UserAgent):
         else Right(HttpDownload.Text(new String(bytes, "UTF-8")))
     catch case e: Exception => Left(Problem.Unclassified(Legacy.Text(s"download failed: ${e.getMessage}")))
 
-  /** `url` into the file reserved for it. */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
   val file: GazetteerLoad.Download = (url, into, timeoutSeconds) =>

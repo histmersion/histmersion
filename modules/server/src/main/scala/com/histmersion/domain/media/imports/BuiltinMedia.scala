@@ -9,10 +9,6 @@ import com.histmersion.util.plugins.Plugin
 import com.histmersion.config.MediaPluginCollectionsConfig
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Histmersion's own media collections, by name only — the plugins of `plugins/media` implement them; the host keeps
-  * what it says about one whose plugin is switched off, the names it records and stores their pictures under, the
-  * allowlist each is judged by, the names `media import` also takes, and the names no other plugin may take.
-  */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 object BuiltinMedia:
   type Alias = Alias.T
@@ -23,10 +19,6 @@ object BuiltinMedia:
   export domain.media.assets.MediaItemRow.Provider
   export Registries.MediaCollectionsKey as ReservedName
 
-  /** One first-party collection: its plugin, the name `media import` is asked for, what a refusal calls it, the name
-    * its checks and reports are recorded under, the provider its pictures are stored under, and the allowlist it is
-    * judged by (its own `media.<provider>.licences`).
-    */
   type KeyedNeed = KeyedNeed.T
   object KeyedNeed extends Newtype[String, Pure]
   @tolerated(LintRule.G46, "pending G46 (re-export, don't alias)")
@@ -63,7 +55,6 @@ object BuiltinMedia:
     object Check extends Newtype[String, Pure]
     export domain.media.assets.MediaItemRow.Provider
 
-  /** In the order `media import`'s list names them. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   val entries: List[Entry] = List(
     Entry(
@@ -148,23 +139,19 @@ object BuiltinMedia:
     )
   )
 
-  /** The collections that need a key of the user's own, OFF by default: what each needs. */
   val keyed: Map[EntryKey, KeyedNeed] =
     Map(
       EntryKey("smithsonian") -> KeyedNeed("an api.data.gov key"),
       EntryKey("europeana") -> KeyedNeed("a Europeana personal API key")
     )
 
-  /** The plugin ids of the first-party collections. */
   val pluginIds: Set[Plugin.Id] = entries.map(_.plugin).toSet
 
   private val byName: Map[EntryName, Entry] = entries.map(e => e.name -> e).toMap
 
-  /** The first-party collection `name` names, if it is one. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def entry(name: EntryName): Option[Entry] = byName.get(name)
 
-  /** The other names `media import` takes for a built-in collection. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   val aliases: Map[Alias, EntryName] = Map(
     Alias("si") -> EntryName("smithsonian"),
@@ -183,9 +170,6 @@ object BuiltinMedia:
     Alias("oc") -> EntryName("opencontext")
   )
 
-  /** Names a plugin's collection may not take: the built-in imports, their aliases, and every provider the host stores
-    * pictures under (a plugin's pictures would be taken for theirs).
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   val reserved: Set[ReservedName] =
     entries.map(e => e.name).toSet ++ aliases.keySet.map(a => ReservedName(a.value)) ++ MediaProvider.all.map(p =>
@@ -193,36 +177,25 @@ object BuiltinMedia:
     ) ++
       Set(MediaProvider.CommonsDepicts, MediaProvider.Pleiades).map(ReservedName(_))
 
-  /** Pure: the name an import request means — an alias resolved, blank = `wikidata`, else as given (lower case): the
-    * registry decides whether it exists.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def canonical(asked: CanonicalAsked): EntryName =
     val s = asked.value.trim.toLowerCase(java.util.Locale.ROOT)
     if s.isEmpty then EntryName("wikidata") else aliases.getOrElse(Alias(s), EntryName(s))
 
-  /** Pure: the registered names in the order lists show them — the built-ins in their order, then the plugins'
-    * collections in registration order.
-    */
   def ordered(registered: List[Registries.MediaCollectionsKey]): List[Registries.MediaCollectionsKey] =
     val own = entries.map(_.name)
     own.filter(registered.contains) ++ registered.filterNot(own.contains)
 
-  /** The name a collection's checks and report are recorded under: a first-party one's own, else its name. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def checkOf(name: CheckOfName): CheckName = entry(name).fold(CheckName(name.value))(e => CheckName(e.check.value))
 
-  /** The provider a collection's pictures are stored under: a first-party one's own, else its name. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def providerOf(name: ProviderOfName): Provider =
     entry(name).fold(Provider(name.value))(e => e.provider)
 
-  /** The allowlist a collection is judged by: a first-party one's own `media.<provider>.licences`, a plugin's
-    * `media.collections` (its `per-collection` entry, else the default).
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def licencesFor(name: LicencesForName, cfg: MediaConfig): Licences =

@@ -19,11 +19,6 @@ import com.histmersion.db.TestDb
 import com.histmersion.util.database.NewtypeColumns.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The toolbar's notices against a real Postgres (HISTMERSION_TEST_DB_URL); skipped otherwise: an approval's proposal
-  * and its decision both count as a change, a goal's edit does, the open ones are counted, V083 left a baseline mark
-  * for every board, and each counter carries the seen mark it is given. Assertions are about this suite's own rows
-  * (other suites write approvals and goals at the same time).
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class UiRepoSuite extends DbSuite:
   private val testDb = TestDb.url
@@ -45,9 +40,6 @@ class UiRepoSuite extends DbSuite:
   override def beforeEach(context: BeforeEach): Unit = if testDb.isDefined then tidy()
   override def afterEach(context: AfterEach): Unit = if testDb.isDefined then tidy()
 
-  /** The seen marks as the person's service keeps them (`ui_seen`, written here directly: that service is the
-    * server's).
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def seen(): Map[Board.Wire, UiNotices.Counter.Seen] =
     connect(ds)(
@@ -92,7 +84,6 @@ class UiRepoSuite extends DbSuite:
         .headOption
         .getOrElse((false, false))
     )
-    // inside a transaction that is rolled back: no other suite's agent worker ever sees these runs
     try
       transact(ds) {
         sql"""INSERT INTO jobs (id, kind, status, creator) VALUES ('zz-ui-glance-r', 'agent', 'running', jsonb_build_object('kind', 'unknown')),
@@ -126,7 +117,6 @@ class UiRepoSuite extends DbSuite:
     markSeen(Board.Approvals, UiNotices.Counter.Seen(latest.value))
     val read = board(Board.Approvals)
     assertEquals(read.seen.map(_.value), Some(latest.value))
-    // another suite may propose one at the same moment; ours is read either way
     assert(read.latest != Some(latest) || !read.fresh.fresh, read.toString)
     connect(ds)(sql"UPDATE approvals SET state = 'rejected', decided_at = now() WHERE id = $id".update.run())
     val decided = board(Board.Approvals)

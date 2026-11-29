@@ -10,9 +10,6 @@ import com.histmersion.domain.library.Source
 import com.histmersion.domain.library.sources.SourceNote
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** A source's summary and notes checked with the prose lint the articles are checked with, their `[[links]]` resolved
-  * by `links` (the corpus's sources and articles).
-  */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 final class SourceTextFormatting(
     links: List[WikiLinks.Occurrence.Target] => WikiLinks.Occurrence.Target => Option[LinkTarget]

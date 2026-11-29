@@ -16,16 +16,9 @@ import com.histmersion.util.database.WritePermit
 import com.histmersion.domain.Creator
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** A person's notes, each left on an item or a point on the map, which it opens back to. A target and a text reach here
-  * checked; a removed note is kept as its tombstone. An item's key and title are its owner's as they are when the notes
-  * are read.
-  */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 @tolerated(LintRule.G9PrefixRole, "pending G9 (namespaces, not prefixes)")
 trait NoteService:
-  /** Last changed first, `size` of them: of one kind, on one item (by its key now or the key it was left under), those
-    * whose text, title or key hold every word.
-    */
   def list(
       user: UserId,
       kind: Option[MarkKind],
@@ -44,7 +37,6 @@ trait NoteService:
       at: MarkTime
   )(using WritePermit)(using Creator.New): Note
 
-  /** The note's new text, unless it is gone or changed since `unchangedSince`. */
   @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
   def edit(
       user: UserId,
@@ -54,7 +46,6 @@ trait NoteService:
       at: MarkTime
   )(using WritePermit): Either[Note.EditRefused, Note]
 
-  /** The note as it was before it was removed. */
   @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
   def remove(user: UserId, id: com.histmersion.api.personal.Note.Id, at: MarkTime)(using WritePermit): Option[Note]
 
@@ -70,7 +61,6 @@ object NoteService:
   private def page(all: List[Note], words: SearchWords, size: PageSize): List[Note] =
     (if words.isEmpty then all else all.filter(_.matches(words))).take(size.value)
 
-  /** The key, with the uids of the records of `kind` (of every kind when none) it names now. */
   private def noteItem(key: ItemKey, kind: Option[MarkKind], items: Referables): Note.Item =
     val kinds = kind.filter(_.isItem).fold(items.kinds)(k => Set(MarkTarget.itemKind(k)))
     Note.Item(key, kinds.flatMap(k => items.resolve(k, key).toOption.flatMap(_.uid)))
@@ -138,8 +128,6 @@ object NoteService:
         before
       }.map(s => shown(List(s), items).head)
 
-  /** The notes held in `state`, beside the bookmarks and read marks of the same person, by the rules the table keeps.
-    */
   final class InMemory(
       state: AtomicReference[PersonalState],
       items: Referables,

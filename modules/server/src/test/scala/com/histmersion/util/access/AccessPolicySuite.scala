@@ -18,11 +18,6 @@ import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The `auth` settings read into a policy, and the start-up rule: a server one of whose bind addresses can be reached
-  * from a network its settings leave open does not start, nor one whose HTTPS public URL sits in front of a trusted
-  * loopback with no proxy declared. Pure but for the last test, which builds a server that must refuse before it opens
-  * anything (no database).
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class AccessPolicySuite extends munit.FunSuite:
 
@@ -73,8 +68,6 @@ class AccessPolicySuite extends munit.FunSuite:
   private def refusedWith(found: Either[Problems, AccessPolicy]): Vector[Problem] =
     found.left.toOption.fold(Vector.empty)(_.toVector)
 
-  // ── the settings ───────────────────────────────────────────────────────────────────────────────
-
   test("the defaults: bound to 127.0.0.1 alone, loopback trusted as the owner, no other network accepted"):
     assertEquals(defaults.server.host.toVector.map(h => s"$h"), Vector("127.0.0.1"))
     val p = policy(defaults)
@@ -123,8 +116,6 @@ class AccessPolicySuite extends munit.FunSuite:
 
   test("the profiles of the docs read and start"):
     val local = settings("")
-    // loopback plus the tailnet address: reachable from the tailnet's devices and this machine, not from the LAN
-    // (an address of a family is reached from that whole family, so the rest of IPv4 is named as refused)
     val tailscale = settings(
       """histmersion {
         |  server.host = ["127.0.0.1", "::1", "100.101.102.103"]
@@ -135,8 +126,6 @@ class AccessPolicySuite extends munit.FunSuite:
         |  }
         |}""".stripMargin
     )
-    // every interface, no key: the trusted networks in, every other network refused (IPv6 too: the JDK binds 0.0.0.0
-    // as the dual-stack ::)
     val wildcard = settings(
       """histmersion {
         |  server.host = ["0.0.0.0"]
@@ -158,16 +147,12 @@ class AccessPolicySuite extends munit.FunSuite:
         |  }
         |}""".stripMargin
     )
-    // a proxy on this machine in front of a loopback-only server that still trusts loopback for the owner's CLI
     val proxied = settings(
       """histmersion {
         |  server { host = ["127.0.0.1"], public-url = "https://histmersion.example.edu" }
         |  auth { api-key = "k3y", proxy-networks = ["127.0.0.0/8", "::1/128"], hosts = ["histmersion.example.edu"] }
         |}""".stripMargin
     )
-    // a load balancer on another computer of the LAN: its address authenticated (with the key) and named as the proxy,
-    // every other address refused — loopback too: trusted, with an https public URL and no proxy network covering it,
-    // it would stop the start
     val balanced = settings(
       """histmersion {
         |  server { host = ["192.168.1.5"], public-url = "https://histmersion.example.edu" }
@@ -249,7 +234,6 @@ class AccessPolicySuite extends munit.FunSuite:
       clashes(auth(authenticated = List("127.0.0.0/8"))),
       Vector(conflict("auth.authenticated-networks", "auth.trusted-networks"))
     )
-    // the same network however it is written: host bits cleared
     assertEquals(
       clashes(auth(refused = List("127.1.2.3/8"))),
       Vector(conflict("auth.refused-networks", "auth.trusted-networks"))
@@ -258,12 +242,10 @@ class AccessPolicySuite extends munit.FunSuite:
       clashes(auth(authenticated = List("10.0.0.0/8"), refused = List("10.0.0.0/8"))),
       Vector(conflict("auth.refused-networks", "auth.authenticated-networks"))
     )
-    // a bare address is a network of one: ::1 is ::1/128
     assertEquals(
       refusedWith(AccessPolicy.forListener(auth(refused = List("::1")), bound("127.0.0.1"))),
       Vector(conflict("auth.refused-networks", "auth.trusted-networks"))
     )
-    // nested networks are no contradiction: the longest prefix decides
     assert(AccessPolicy.from(auth(refused = List("0.0.0.0/0", "::/0")), defaults.server).isRight)
 
   test("the names a request may give: loopback's, every bind's, the public URL's and the listed ones"):
@@ -284,11 +266,8 @@ class AccessPolicySuite extends munit.FunSuite:
       "archive.example.org",
       "LOCALHOST"
     ).foreach(h => assert(p.answersTo(AccessPolicy.HostName.ofHeader(h)), h))
-    // a wildcard bind adds no name
     List("rebound.example", "127.0.0.2", "localhost.evil.example", "[::2]", "0.0.0.0")
       .foreach(h => assert(!p.answersTo(AccessPolicy.HostName.ofHeader(h)), h))
-
-  // ── the start-up rule ──────────────────────────────────────────────────────────────────────────
 
   test("bound to loopback, the default networks start, with a key or without"):
     assert(listener(auth(), "127.0.0.1").isRight)
@@ -337,7 +316,6 @@ class AccessPolicySuite extends munit.FunSuite:
       listener(auth(trusted = List("127.0.0.0/8", "::1/128"), refused = List("0.0.0.0/0")), "0.0.0.0"),
       Left(exposed("0.0.0.0", "::/0", Problem.Config.Exposure.Unlisted))
     )
-    // a specific IPv4 address is bound as one (IPv4-mapped), so IPv6 does not reach it
     assertEquals(
       AccessPolicy.reachOf(ServerConfig.Host("192.168.1.5")),
       Cidr.everything.filter(_.family == Cidr.Family.V4)
@@ -350,12 +328,10 @@ class AccessPolicySuite extends munit.FunSuite:
         "0.0.0.0"
       ).isRight
     )
-    // half the reach refused, half unlisted: still open
     assertEquals(
       listener(auth(refused = List("128.0.0.0/1")), "0.0.0.0"),
       Left(exposed("0.0.0.0", "0.0.0.0/0", Problem.Config.Exposure.Unlisted))
     )
-    // the wildcard of both families needs both refused
     assertEquals(
       listener(auth(refused = List("0.0.0.0/0")), "::"),
       Left(exposed("::", "::/0", Problem.Config.Exposure.Unlisted))
@@ -373,14 +349,12 @@ class AccessPolicySuite extends munit.FunSuite:
       Left(exposed("myhost.example", "::/0", Problem.Config.Exposure.Unlisted))
     )
     assert(listener(auth(key = "k", authenticated = List("0.0.0.0/0", "::/0")), "::").isRight)
-    // ::1 alone is reached from IPv6 loopback only
     assertEquals(
       listener(auth(trusted = List("127.0.0.0/8")), "::1"),
       Left(exposed("::1", "::1/128", Problem.Config.Exposure.Unlisted))
     )
 
   test("several bind addresses: each is checked on its own, and every open one is named"):
-    // loopback and a tailnet address: the tailnet address is reached from all of IPv4
     assertEquals(
       listener(auth(trusted = List("127.0.0.0/8", "::1/128", "100.64.0.0/10")), "127.0.0.1", "100.101.102.103"),
       Left(exposed("100.101.102.103", "0.0.0.0/0", Problem.Config.Exposure.Unlisted))
@@ -393,17 +367,6 @@ class AccessPolicySuite extends munit.FunSuite:
       )
     )
 
-  /** Exhaustive over three zones — IPv4 loopback, the tailnet, the rest (`0.0.0.0/0` and `::/0`, IPv6 loopback
-    * included) — each of the four kinds (trusted, authenticated, refused, unlisted), the key set or not, and every
-    * non-empty set of four bind addresses (loopback, the tailnet address, the two wildcards), against the rule written
-    * out: a wildcard listed with any other address overlaps it, and an address is open when some zone it is reached
-    * from is unlisted, or authenticated with no key. Loopback reaches loopback only, the tailnet address all of IPv4, a
-    * wildcard everything; an unlisted loopback or tailnet zone takes the kind of the rest (`0.0.0.0/0` holds it: the
-    * longest prefix decides). Each set is also tried with one of its addresses listed again at the end, in another
-    * spelling where it has one (`::ffff:100.101.102.103`, `[::]`) or as written: that entry is a repeat, and the rest
-    * is checked on the addresses once. Every problem is reported together: the repeats first, then the overlaps, then
-    * each open address.
-    */
   test("the multi-bind start-up rule, exhaustively: zones x kinds x key x binds x a repeat"):
     enum Kind derives CanEqual:
       case Trusted, Authenticated, Refused, Unlisted
@@ -457,12 +420,10 @@ class AccessPolicySuite extends munit.FunSuite:
       )
       assertEquals(got.isRight, wantRepeats.isEmpty && wantOverlaps.isEmpty && wantOpen.isEmpty, at)
       cases += 1
-    // each set once as it is, and once more with each of its addresses repeated: 15 + 4·1 + 6·2 + 4·3 + 1·4 = 47
     assertEquals(cases, 64 * 2 * 47)
 
   test("an address listed twice, however it is written, stops the start, naming server.host and HISTMERSION_BIND"):
     val all = auth(key = "k", trusted = List("127.0.0.0/8", "::1/128"), authenticated = List("0.0.0.0/0", "::/0"))
-    // every problem of a start, a repeat as the pair of entries it names, as written
     def repeats(first: String, more: String*): Vector[(String, String)] =
       refusedWith(listener(all, first, more*)).map {
         case Problem.Config.BindRepeated(a, b) => s"$a" -> s"$b"
@@ -481,22 +442,17 @@ class AccessPolicySuite extends munit.FunSuite:
       Vector("MyMac.example." -> "mymac.example"),
       "a name in another case, or with its trailing dot"
     )
-    // the third entry repeats the first, and is paired with the first, not the second
     assertEquals(repeats("::1", "127.0.0.1", " ::1 ", "[::1]"), Vector("::1" -> " ::1 ", "::1" -> "[::1]"))
-    // distinct addresses, and a name beside the address it may resolve to (nothing is looked up), start
     List(List("127.0.0.1", "127.0.0.2"), List("127.0.0.1", "::1"), List("localhost", "127.0.0.1"))
       .foreach(bs => assert(listener(all, bs.head, bs.tail*).isRight, bs))
-    // a repeated wildcard is one repeat, not an overlap with itself; the rest is checked once
     assertEquals(repeats("0.0.0.0", "0.0.0.0"), Vector("0.0.0.0" -> "0.0.0.0"))
     val said = refusedWith(listener(all, "::1", "[::1]")).map(_.sentence).mkString
     List("server.host", "HISTMERSION_BIND", "'::1'", "'[::1]'").foreach(k => assert(said.contains(k), said))
 
   test("a wildcard with any other address is refused at start-up, naming server.host and HISTMERSION_BIND"):
     def overlap(w: String, b: String): Problem = Problem.Config.WildcardOverlap(Problem.Raw(w), Problem.Raw(b))
-    // everything accounted for, so the overlap is the only problem
     val all = auth(key = "k", trusted = List("127.0.0.0/8", "::1/128"), authenticated = List("0.0.0.0/0", "::/0"))
     assertEquals(refusedWith(listener(all, "0.0.0.0", "127.0.0.1")), Vector(overlap("0.0.0.0", "127.0.0.1")))
-    // 0.0.0.0 with ::1: the JDK binds 0.0.0.0 as the dual-stack ::, under which ::1 is one more address
     assertEquals(refusedWith(listener(all, "0.0.0.0", "::1")), Vector(overlap("0.0.0.0", "::1")))
     assertEquals(refusedWith(listener(all, "::", "0.0.0.0")), Vector(overlap("::", "0.0.0.0")))
     assertEquals(refusedWith(listener(all, "127.0.0.1", "[::]")), Vector(overlap("[::]", "127.0.0.1")))
@@ -504,13 +460,10 @@ class AccessPolicySuite extends munit.FunSuite:
       refusedWith(listener(all, "192.168.1.5", "0.0.0.0", "localhost", "::")),
       Vector(overlap("0.0.0.0", "192.168.1.5"), overlap("0.0.0.0", "localhost"), overlap("0.0.0.0", "::"))
     )
-    // a wildcard alone, and specific addresses of both families together, start
     List(List("0.0.0.0"), List("::"), List("127.0.0.1", "::1", "192.168.1.5"))
       .foreach(bs => assert(listener(all, bs.head, bs.tail*).isRight, bs))
     val said = refusedWith(listener(all, "0.0.0.0", "127.0.0.1")).map(_.sentence).mkString
     List("server.host", "HISTMERSION_BIND", "'0.0.0.0'", "'127.0.0.1'").foreach(k => assert(said.contains(k), said))
-
-  // ── the proxy rule ─────────────────────────────────────────────────────────────────────────────
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def public(url: String): ServerConfig =
@@ -523,9 +476,6 @@ class AccessPolicySuite extends munit.FunSuite:
     List("server.public-url", "auth.proxy-networks", "auth.trusted-networks", "auth.api-key")
       .foreach(k => assert(said.contains(k), said))
 
-  /** The proxy networks: empty, covering loopback (either family, or both), or elsewhere only (a load balancer on the
-    * LAN). Only an https URL in front of a trusted loopback that no proxy network covers refuses.
-    */
   test("the proxy rule: https x loopback trusted x proxy networks (empty, covering loopback, elsewhere)"):
     var cases = 0
     for
@@ -542,7 +492,6 @@ class AccessPolicySuite extends munit.FunSuite:
     do
       val https = url.toLowerCase.startsWith("https")
       val want = https && trusted.nonEmpty && !covers
-      // everything else authenticated with the key, so the bind's reach is accounted for whatever is trusted
       val authenticated = List("0.0.0.0/0", "::/0")
       val got =
         AccessPolicy.forListener(

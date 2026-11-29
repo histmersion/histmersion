@@ -5,7 +5,6 @@ import java.time.Instant
 import com.histmersion.domain.automation.Goal
 import io.github.iltotore.iron.constraint.any.Pure
 
-/** One link of a goal as [[GoalService.InMemory]] holds it. */
 final case class GoalLinkRecord(
     goal: GoalLinkRecord.Goal,
     kind: Goal.LinkKind,

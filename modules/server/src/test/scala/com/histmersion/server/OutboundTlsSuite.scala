@@ -18,10 +18,6 @@ import com.histmersion.pluginhost.PolicyHttp
 import com.histmersion.domain.library.acquisition.Http
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** `acquire.tls` (#1568): more roots than the JDK's, never less verification. The fixtures are public CA certificates:
-  * HARICA TLS RSA Root CA 2021 (not in the JDK's cacerts) and GEANT TLS RSA 1, the intermediate
-  * archiv.ub.uni-heidelberg.de chains through to it.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class OutboundTlsSuite extends munit.FunSuite:
   private given CanEqual[X509Certificate, X509Certificate] = CanEqual.derived
@@ -36,7 +32,6 @@ class OutboundTlsSuite extends munit.FunSuite:
 
   private def subject(c: X509Certificate) = c.getSubjectX500Principal.getName
 
-  /** Does `cert` chain to one of the trust manager's roots? (PKIX, no revocation: offline.) */
   private def validates(roots: Array[X509Certificate], cert: X509Certificate): Boolean =
     val params = new PKIXParameters(roots.map(r => new TrustAnchor(r, null)).toSet.asJava)
     params.setRevocationEnabled(false)
@@ -80,7 +75,7 @@ class OutboundTlsSuite extends munit.FunSuite:
       TlsConfig(systemTrust = TlsConfig.SystemTrust(true), extraCaFile = TlsConfig.ExtraCaFile("")),
       HttpPolicy.OsName("Mac OS X"),
       fakeRun(seen),
-      present = _ => true // the keychain files, which only a Mac has
+      present = _ => true
     )
     val (_, line) = got.getOrElse(fail("configured"))
     assertEquals(seen.headOption.map(_.take(4)), Some(List("/usr/bin/security", "find-certificate", "-a", "-p")))

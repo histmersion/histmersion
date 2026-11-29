@@ -10,5 +10,4 @@ import com.histmersion.util.json.JsonCodec
 object ToolInputs:
   given unknown: JsonCodec.Unknown = JsonCodec.Unknown.Refused
 
-  /** The schemas the tools advertise say so too: a field with a default may be left out. */
   given schemas: JsoniterConfig = JsonCodec.schemas

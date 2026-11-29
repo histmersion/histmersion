@@ -15,9 +15,6 @@ import com.histmersion.domain.*
 import com.histmersion.api.basemap.Basemap
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The physical names: Natural Earth's classes and names, where a polygon's name goes, the zooms, the region,
-  * simplifying and clipping rivers, and the tiles they are written as. Pure.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class BasemapLabelsSuite extends munit.FunSuite:
 
@@ -73,7 +70,6 @@ class BasemapLabelsSuite extends munit.FunSuite:
   test("a polygon's name sits inside it — a crescent's centroid does not, the widest stretch does"):
     val square = Vector((Lon(0.0), Lat(0.0)), (Lon(4.0), Lat(0.0)), (Lon(4.0), Lat(4.0)), (Lon(0.0), Lat(4.0)))
     assertEquals(BasemapLabels.labelPoint(Vector(square)), Some((2.0, 2.0)))
-    // a C open to the east: its centre of area lies in the opening
     val c = Vector(
       (Lon(0.0), Lat(0.0)),
       (Lon(10.0), Lat(0.0)),
@@ -86,7 +82,6 @@ class BasemapLabelsSuite extends munit.FunSuite:
     )
     val p = BasemapLabels.labelPoint(Vector(c)).get
     assert(BasemapLabels.inside(c, p), p.toString)
-    // the largest part wins
     val tiny = Vector((Lon(50.0), Lat(50.0)), (Lon(50.1), Lat(50.0)), (Lon(50.1), Lat(50.1)))
     assertEquals(BasemapLabels.labelPoint(Vector(tiny, square)), Some((2.0, 2.0)))
     assertEquals(BasemapLabels.labelPoint(Vector.empty), None)

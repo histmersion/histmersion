@@ -11,7 +11,6 @@ import com.histmersion.domain.Creator
 import com.histmersion.domain.CreatorControllers
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The attestations' endpoints bound to their controllers, in their old order. */
 object AttestationsRoutes:
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(

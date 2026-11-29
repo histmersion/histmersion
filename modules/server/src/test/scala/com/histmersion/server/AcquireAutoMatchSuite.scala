@@ -30,11 +30,6 @@ import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** #970 over real HTTP, the converter stubbed: an import that names no acquisition item closes the open items that name
-  * its DOI (whatever case, prefix or punctuation they write it with), and only LISTS the items that resemble it — a
-  * preprint's published version among them — in the job's progress. A re-OCR imports nothing and matches nothing; an
-  * explicit `acquireItem` is the whole story. Skipped without HISTMERSION_TEST_DB_URL.
-  */
 class AcquireAutoMatchSuite extends DbSuite:
   private val testDb = TestDb.url
   override def munitIgnore: Boolean = testDb.isEmpty
@@ -164,14 +159,12 @@ class AcquireAutoMatchSuite extends DbSuite:
         assert(item(url, exact).contains(s"ingested as [[$Ck]]"), item(url, exact))
         List(similar, preprint, other).foreach(i => assert(item(url, i).contains("\"status\":\"open\""), item(url, i)))
 
-        // `jobs <id>` renders the same progress line
         assert(
           IngestMarkdown
             .job(RawJson.decode[JobInfo](job).fold(e => fail(e), identity))
             .contains(s"ticked off acquisition item #$exact")
         )
 
-        // a re-OCR imports nothing new: a fresh item naming the DOI stays open
         val later = addItem(url, s"zzauto again, doi:$Doi")
         val (rs, rb) = post(s"$url/api/sources/$Ck/reocr")
         assertEquals(rs, 202, rb)

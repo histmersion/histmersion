@@ -61,8 +61,6 @@ class TimeZoneCheckSuite extends munit.FunSuite:
     )
 
   test("the JVM class path carries no scala-java-time-tzdb (build.sbt excludes it): zones are the JDK's own"):
-    // the jar's own database object and its copy of the JDK provider class; the JDK's provider lives in
-    // java.base (jrt:), never in a jar
     assertEquals(Option(getClass.getClassLoader.getResource("zonedb/java/tzdb$.class")), None)
     val provider = Option(ClassLoader.getSystemResource("java/time/zone/TzdbZoneRulesProvider.class")).map(_.toString)
     assert(provider.forall(_.startsWith("jrt:")), provider)

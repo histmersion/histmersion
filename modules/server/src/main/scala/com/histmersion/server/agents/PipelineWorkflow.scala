@@ -16,11 +16,6 @@ import com.histmersion.util.database.WritePermit
 import com.histmersion.lint.{movesTo, FeaturePlace}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** One of research's and the engine's pipelines registered as a workflow, through this transition adapter until
-  * research defines its own (the library registers its own, `LibraryWorkflow`): its identifier, version, target, roles
-  * and description are the pipeline's; a role's agents may use the tools the definitions of the pipeline's step agents
-  * in that role list.
-  */
 @movesTo(FeaturePlace.Server)
 final class PipelineWorkflow(
     val pipeline: Pipeline,
@@ -63,7 +58,6 @@ final class PipelineWorkflow(
     impl.run(run).map(summary => summary)
 
 object PipelineWorkflow:
-  /** The step agents each pipeline's steps run as. */
 
   def agentsOf(p: Pipeline): List[StepAgent] = p match
     case Pipeline.EnrichSource  => List(StepAgent.EnrichClassify, StepAgent.EnrichFindings, StepAgent.EnrichNotes)
@@ -77,6 +71,5 @@ object PipelineWorkflow:
     case Pipeline.HintEffect       => List(StepAgent.HintReader)
     case Pipeline.ProposeArticles  => List(StepAgent.ArticlePlanner)
 
-  /** `impl` registered as the workflow of its pipeline. */
   def of(impl: PipelineDef, definitions: AgentDefinitions): PipelineWorkflow =
     PipelineWorkflow(impl.pipeline, agentsOf(impl.pipeline), definitions, impl)

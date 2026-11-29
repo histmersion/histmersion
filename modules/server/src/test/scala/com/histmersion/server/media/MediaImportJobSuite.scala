@@ -37,13 +37,6 @@ import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** #1491: a media import over a few hundred places/events is a JOB, through the real server — the request answers at
-  * once with the job, the job reports `n/total` as it goes, a picture that cannot be fetched is a line in its summary
-  * rather than the end of it, and an import over many is refused on the synchronous endpoint. Wikidata and Commons are
-  * a stand-in HTTP server on this machine (the config's API URLs point at it); the database is the test one
-  * (HISTMERSION_TEST_DB_URL; skipped otherwise). Fixtures: events `0zqmj_*` (sorting before every other event, so a
-  * `limit` job takes exactly these), pictures `File:Zqmj *`.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class MediaImportJobSuite extends DbSuite:
   private val testDb = TestDb.url
@@ -54,7 +47,6 @@ class MediaImportJobSuite extends DbSuite:
   private def qid(i: Int) = s"Q${9_100_000 + i}"
   private def idx(q: String): Int = q.stripPrefix("Q").toInt - 9_100_000
 
-  /** Items with no picture statement, and pictures whose download fails (HTTP 500). */
   private def noPicture(i: Int) = i % 30 == 0
   private def brokenFile(i: Int) = i % 50 == 7
   private val noPictures = (0 until N).count(noPicture)
@@ -80,12 +72,9 @@ class MediaImportJobSuite extends DbSuite:
       case Array(k, v) if k == name => URLDecoder.decode(v, UTF_8)
     }
 
-  /** The 3rd Wikidata call waits for this, so the test can see the job's progress mid-way. */
   private val hold = CountDownLatch(1)
-  // `var`: how many wbgetentities calls the stand-in answered (its handler runs on its own thread)
   @volatile private var entityCalls = 0
 
-  /** Wikidata's wbgetentities, Commons' imageinfo, and the files, all from the asked ids/titles. */
   private def provider(): HttpServer =
     val srv = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
     val base = s"http://127.0.0.1:${srv.getAddress.getPort}"
@@ -169,7 +158,6 @@ class MediaImportJobSuite extends DbSuite:
           )
       )
 
-  /** The plugins, supplied the same media settings as [[cfg]]: the collections ask the stand-in, never a real API. */
   private lazy val plugins = ServerPlugins.offlineWith(
     Nil,
     org.ekrich.config.ConfigFactory.parseString(
@@ -230,7 +218,6 @@ class MediaImportJobSuite extends DbSuite:
         .start()
       val url = s"http://127.0.0.1:${b.port}"
       try
-        // the synchronous endpoint keeps the dry run and ONE place/event; many is a job
         val (rs, rb) = post(s"$url/api/media/import", s"""{"dryRun":false,"limit":$N}""")
         assertEquals(rs, 400, rb)
         assert(rb.contains("/api/media/import/job"), rb)
@@ -241,11 +228,9 @@ class MediaImportJobSuite extends DbSuite:
         assertEquals(started.kind.value: String, ImportsControllers.ImportJobKind.value: String)
         assert(!started.isTerminal, started.toString)
 
-        // mid-way: two batches of 50 asked, the third held at Wikidata
         val mid = until(url, started.id, 400)(_.progress.exists(_.value.startsWith(s"100/$N ")))
         assertEquals(mid.status, "running", mid.toString)
         assert(mid.progress.exists(_.value.contains("batch 2")), mid.toString)
-        // a second import while this one runs is refused, not queued behind it
         val (bs, bb) = post(s"$url/api/media/import/job", s"""{"dryRun":false,"limit":1}""")
         assert(bs >= 400 && bb.contains("a media run is already running"), s"$bs $bb")
         hold.countDown()

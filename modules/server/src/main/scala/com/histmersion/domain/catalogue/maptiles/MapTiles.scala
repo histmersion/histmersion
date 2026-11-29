@@ -18,19 +18,10 @@ object MapTiles:
   type TileKey = TileKey.T
   object TileKey extends Newtype[String, Pure]
 
-  /** A tile's caching rule: the browser asks again each time and the server answers 304 while the data's version is
-    * unchanged — never a stale tile after a write, a few bytes when nothing changed.
-    */
-
   val CacheControl = "no-cache"
 
-  /** A group's change rows above which they are folded into one ([[TileRepo.compact]]). */
   val CompactAbove = 256
 
-  /** Pure: what a tile request is, as a cache key and an ETag: the layer, the tile, every parameter the layer reads
-    * (the rest — a filter's paging, another layer's options — left out, so they never split one tile into many) and the
-    * versions of the groups it reads.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def key(
@@ -66,14 +57,12 @@ object MapTiles:
     val v = TileRepo.Groups(layer).map(g => s"$g=${versions.get(g).fold(0L)(_.value)}")
     TileKey((List(layer.wire.value, s"${c.z}/${c.x}/${c.y}") ++ params ++ v).mkString("|"))
 
-  /** Pure: a key's ETag (a strong one: the tile's bytes follow from the key). */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def etag(key: TileKey): Etag =
     val d = MessageDigest.getInstance("SHA-256").digest(key.value.getBytes(StandardCharsets.UTF_8))
     Etag("\"" + d.take(12).map(b => f"${b & 0xff}%02x").mkString + "\"")
 
-  /** Pure: does the browser's `If-None-Match` name `tag` (one of a list, or `*`)? */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def matches(ifNoneMatch: Option[Etag], tag: Etag): Boolean =
     ifNoneMatch.exists(h => h.value.split(",").map(_.trim.stripPrefix("W/")).exists(t => t == tag.value || t == "*"))

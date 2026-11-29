@@ -21,9 +21,6 @@ import sttp.tapir.server.ServerEndpoint
 import com.histmersion.domain.CreatorControllers
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Media's endpoints bound to its features' controllers, in the order route matching needs: `sources/{ck}/assets`
-  * before `sources/{ck}`, the media paths that are fixed before `media/{uid}`.
-  */
 @tolerated(LintRule.Direction, "pending G12 (a domain names only lower places)")
 object MediaRoutes:
   private given Creator.New = Creator.New.Unattributed(Creator.Surface.Rest)
@@ -66,7 +63,6 @@ object MediaRoutes:
         citekey(ck.value)(k => assets.figure(k, AssetService.AssetName(name.value)))
           .map((bytes, mime) => (bytes, mime))
       ),
-      // media geo + asset links (1.6)
       Api.mediaGeo.serverLogicSuccess[Identity](q => assets.mediaGeo(q)),
       Api.assetLinks.serverLogicSuccess[Identity]((ck, a, tt, ti) =>
         ck.map(k => Citekey.option(k.value)) match
@@ -81,7 +77,6 @@ object MediaRoutes:
       ),
       Api.createAssetLink.serverLogic[Identity](in => CreatorControllers.rest(in)(links.create(in))),
       Api.deleteAssetLink.serverLogic[Identity](id => links.delete(AssetLinkService.LinkId(id.value))),
-      // media from outside providers (#1446): the fixed paths before `media/{uid}`
       Api.mediaFacets.serverLogicSuccess[Identity](_ => assets.facets),
       Api.mediaProviders.serverLogicSuccess[Identity](_ => imports.providers),
       Api.mediaImport.serverLogic[Identity](req => CreatorControllers.rest(req)(imports.importMedia(req))),

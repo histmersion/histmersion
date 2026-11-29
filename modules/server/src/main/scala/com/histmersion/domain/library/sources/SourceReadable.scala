@@ -16,7 +16,6 @@ import com.histmersion.domain.AuthorName
 import com.histmersion.util.database.NewtypeColumns.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The sources a person has not marked read, by title, as "Not read yet" lists them. */
 final class SourceReadable(db: Transactor) extends Readable:
   val kind: ItemKind = SourceReferable.Kind
 

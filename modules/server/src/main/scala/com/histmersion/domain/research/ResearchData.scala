@@ -11,9 +11,6 @@ import com.augustnagro.magnum.DbCon
 import com.histmersion.util.data.mirror.Mirror
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** What research says about the data it owns: its tables, what a bundle carries of it and how a merge treats it, the
-  * articles' notes in the mirror, its counts and its checks.
-  */
 object ResearchData extends DataContribution:
   val owner: DataOwner = DataOwner("research")
 
@@ -26,16 +23,12 @@ object ResearchData extends DataContribution:
     "review_ledgers"
   )
 
-  /** The articles and what they own. */
   override val carried: List[CarriedKind] = ResearchExchange.carried
 
-  /** How a merge treats articles and their versions. */
   override val mergeRules: List[MergeRules] = ResearchExchange.mergeRules
 
-  /** The articles' records in the mirror. */
   val ArticleNotes: Mirror.Records = Mirror.Records("articles")
 
-  /** The articles' notes (each with its generated coverage sections, `ArticleNotes`), by their kind. */
   override val mirror: List[Mirror.Export] = List(new Mirror.Export:
     @tolerated(LintRule.G47Self, "pending G47 (no FQN noise)")
     val owner: DataOwner = ResearchData.owner

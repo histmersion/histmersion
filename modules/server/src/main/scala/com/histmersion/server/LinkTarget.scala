@@ -9,7 +9,6 @@ import com.histmersion.api.research.Article
 import com.histmersion.lint.{movesTo, FeaturePlace}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** What a `[[wikilink]]` resolves to on an HTML page: a stored source or a compiled article. */
 @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
 @movesTo(FeaturePlace.ResearchArticles)
 type LinkTarget = com.histmersion.api.library.Source.Ref | Article.Ref

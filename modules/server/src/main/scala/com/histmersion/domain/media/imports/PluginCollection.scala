@@ -11,15 +11,6 @@ import com.histmersion.domain.media.MediaRole
 import com.histmersion.domain.catalogue.places.Wikidata
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** A collection searched by a place's name, run by the host's own collection import ([[CollectionImport]]): the plugin
-  * searches and describes; the host reads each stated licence ([[PluginMedia.rights]]) and judges it against `allowed`
-  * — the collection's allowlist, never anything the plugin says —, ties records to places by [[MediaMatch]] under the
-  * rule the collection chose, downloads, thumbnails and stores. One per import (it keeps the run's items for
-  * [[complete]]).
-  *
-  * @param provider
-  *   the name its checks are recorded and its pictures stored under
-  */
 final class PluginCollection(
     val provider: ImportService.Provider,
     col: MediaCollection,
@@ -44,7 +35,6 @@ final class PluginCollection(
       licences = allowed
     )
 
-  // the items as the plugin returned them, by key, for `complete` — one import run's own state
   private val items = scala.collection.concurrent.TrieMap.empty[MediaItem.Key, MediaItem]
 
   def search(
@@ -102,7 +92,6 @@ object PluginCollection:
     case MediaMatchRule.Map(y) => com.histmersion.Year(y.value)
     case _                     => com.histmersion.Year(0)
 
-  /** The place as a plugin sees it: what the store holds, each value as its type (one that is not left out). Pure. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def place(p: PlaceFacts): MediaPlace =
     MediaPlace(

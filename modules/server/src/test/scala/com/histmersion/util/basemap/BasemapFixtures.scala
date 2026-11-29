@@ -14,21 +14,15 @@ import java.util.concurrent.atomic.AtomicInteger
 import scala.util.Using
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Small PMTiles archives built in a test, and a [[RangeHttp]] that answers from a local file — no network anywhere in
-  * the base-map suites.
-  */
 object BasemapFixtures:
 
-  /** The base map's store over a test's directory. */
   def store(dir: Path): Store = Storage.at(Location.Basemap, dir)
 
-  /** A writer of the archive at `out`. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def writer(out: Path): PmTilesWriter =
     val a = out.toAbsolutePath
     PmTilesWriter(store(a.getParent), Store.Key.applyUnsafe(a.getFileName.toString))
 
-  /** The archive at `p`, opened. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
   def open(p: Path): Either[Problem, PmTiles.File] =
@@ -45,14 +39,9 @@ object BasemapFixtures:
   private val NameKey = Mvt.PropKey("name")
   private val NameEnKey = Mvt.PropKey("name:en")
 
-  /** A square ring over the whole tile (MVT commands: MoveTo, LineTo ×3, ClosePath). */
   private val square = commands(9, 0, 0, 26, 8192, 0, 0, 8192, 8191, 0, 15)
   private val line = commands(9, 100, 100, 10, 400, 400)
 
-  /** A vector tile with what a Protomaps tile holds: land, the sea (and its name), a river and a canal, natural and
-    * farmed land cover, land use, a peak and a restaurant, a road, a town, and a layer an older build has
-    * (`physical_point`).
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def vectorTile(z: PmTiles.Zoom, x: PmTiles.TileColumn, y: PmTiles.TileRow): PmTiles.PlainBytes =
@@ -160,7 +149,6 @@ object BasemapFixtures:
       PmTiles.Header.CenterLat(0)
     )
 
-  /** A world archive of zooms 0…`maxZoom`, every tile from `tile` (stored with `compression`). */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def archive(out: Path, maxZoom: PmTiles.Zoom, t: PmTiles.TileType, c: PmTiles.Compression, extra: Json = Json.obj())(
       tile: (PmTiles.Zoom, PmTiles.TileColumn, PmTiles.TileRow) => PmTiles.PlainBytes
@@ -188,20 +176,15 @@ object BasemapFixtures:
     w.finish(header(t, c, maxZoom), meta.deepMerge(extra))
     out
 
-  /** `extra`: metadata merged in — `{"histmersion": {"keepAll": true}}` makes it a `--keep-all` extract. */
   def vectorArchive(out: Path, maxZoom: PmTiles.Zoom = PmTiles.Zoom(4), extra: Json = Json.obj()): Path =
     archive(out, maxZoom, PmTiles.TileType.Mvt, PmTiles.Compression.Gzip, extra)(vectorTile)
 
-  /** A terrain archive whose tiles are just their own name (a fetch never decodes them). */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def terrainArchive(out: Path, maxZoom: PmTiles.Zoom = PmTiles.Zoom(4)): Path =
     archive(out, maxZoom, PmTiles.TileType.Webp, PmTiles.Compression.None)((z, x, y) =>
       PmTiles.PlainBytes(s"RIFF$z/$x/$y".getBytes)
     )
 
-  /** Answers range requests from `file` as a CDN does (206, Content-Range, an ETag), counting them. `etag` may change
-    * between requests (a build replaced mid-download).
-    */
   final class LocalRange(
       file: Path,
       var etag: RemoteFile.Etag = RemoteFile.Etag("\"v1\""),

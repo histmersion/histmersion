@@ -25,15 +25,9 @@ import com.histmersion.domain.Creator
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The Wikidata → Commons provider (#1446) end to end against a FAKE provider (captured answers, trimmed) and an
-  * in-memory store — the `media-wikidata` plugin's collection, as the host builds it, run by the host's import of a
-  * collection of its targets' own pictures: what it counts, what it refuses and why, what it stores and links, and that
-  * a dry run sends two requests and writes nothing.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class WikidataCommonsSuite extends munit.FunSuite:
 
-  /** The store as a few maps. */
   class MemStore extends MediaStore:
     val saved = scala.collection.mutable.LinkedHashMap.empty[
       ProviderAsset.Key,
@@ -99,9 +93,6 @@ class WikidataCommonsSuite extends munit.FunSuite:
 
   private def jpeg(tag: String): Array[Byte] = Array[Byte](-1, -40, -1) ++ tag.getBytes("UTF-8")
 
-  /** The provider: Wikidata and Commons answer from the fixtures (`info` replaces the imageinfo answer), the files are
-    * bytes named after their URL.
-    */
   private def provider(info: String = imageinfo): FakeMediaHttp = FakeMediaHttp { url =>
     if url.contains("action=wbgetentities") then FakeMediaHttp.json(wbgetentities)
     else if url.contains("prop=imageinfo") && url.contains("iiurlwidth=1280") then FakeMediaHttp.json(info)

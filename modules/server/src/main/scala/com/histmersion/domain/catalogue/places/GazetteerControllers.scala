@@ -21,10 +21,6 @@ import com.histmersion.domain.Creator
 import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.TwoCases
 
-/** The gazetteer's background work as REST, MCP and the CLI reach it: a source a plugin registers fetched, the land
-  * fetched, the hierarchy built from spatial containment — one at a time (each rewrites places the others read), each a
-  * job whose id the answer carries; a dry run answers its counts at once.
-  */
 final class GazetteerControllers(
     imports: GazetteerImports,
     geometry: PlaceGeometry,
@@ -34,13 +30,11 @@ final class GazetteerControllers(
 ):
   private val slot = BackgroundJob.Slot()
 
-  /** A places job: `about` says what it does (the jobs list shows it), `run` answers its summary or why it failed. */
   @tolerated(
     LintRule.G44Conversion,
     "pending G44 (a controller hands the wire value to the domain's parse, not .value)"
   )
   private def job(kind: Job.Kind, about: String)(
-      // runs on the job's thread, under the job's unit permit (never the caller's, whose block has ended by then)
       run: WritePermit ?=> Either[Problem, String]
   )(using WritePermit)(using Creator.New): Either[Api.Error, JobInfo] =
     BackgroundJob.start(
@@ -59,10 +53,6 @@ final class GazetteerControllers(
       BackgroundJob.Outcome.of(r.map(BackgroundJob.Outcome.Summary(_)))
     )
 
-  /** `POST /api/places/fetch?source=cliopatria` — download, transform and upsert an external gazetteer. Idempotent:
-    * re-running upserts over existing entries. A real run is a background job (the download and its upserts exceed any
-    * reasonable HTTP timeout).
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(
     LintRule.G44Conversion,
@@ -103,9 +93,6 @@ final class GazetteerControllers(
               ).map(j => importStarted(j))
           }
 
-  /** `places fetch land`: Natural Earth land for clipping polities to the coast (V025); like the gazetteers, a real run
-    * is a background job — two downloads and a re-clip of every polity.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(
     LintRule.G44Conversion,
@@ -136,9 +123,6 @@ final class GazetteerControllers(
       job = Some(Place.ImportResult.Job(j.id.value))
     )
 
-  /** `POST /api/places/build-hierarchy` — parent-child edges from spatial containment, as a background job (ST_Contains
-    * across thousands of polygons is slow): the answer carries its id, the finished job's summary the counts.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(
     LintRule.G44Conversion,

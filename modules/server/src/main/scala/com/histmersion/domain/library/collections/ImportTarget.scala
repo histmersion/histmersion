@@ -13,15 +13,10 @@ import com.histmersion.api.library.Source
 import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.TwoCases
 
-/** Where an import writes, once the citekey is known. */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 enum ImportTarget:
-  /** No record has this citekey yet. */
   case Create
 
-  /** The record exists; enrich it and link it to the imported entry. `previous` is the Calibre id it was linked to
-    * before, when that was a different one.
-    */
   case Update(previous: Option[ImportTarget.Previous])
 
 object ImportTarget:
@@ -40,7 +35,6 @@ object ImportTarget:
 
   private val VolumeText = """(?i)\b(?:volume\s*|vol\.\s*|vol\s+)([0-9]+|[ivxlc]+)\b""".r
 
-  /** The volume a title names — `Volume I`, `Vol. 2`, `volume 3` — so two volumes of one work get two citekeys. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def volumeOf(title: Title): Option[Volume] =
     VolumeText
@@ -54,9 +48,6 @@ object ImportTarget:
     val ds = s.value.toLowerCase.toList.map(v)
     Option.when(ds.nonEmpty)(Volume(ds.zipAll(ds.drop(1), 0, 0).map((a, b) => if a < b then -a else a).sum))
 
-  /** The citekey an import generates: the library's convention plus `_v<n>` for a numbered volume. A key the library
-    * would refuse is a problem, not a record.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
@@ -78,14 +69,6 @@ object ImportTarget:
         )
       )
 
-  /** Whether importing entry `id` under `ck` may go ahead: two volumes once generated the same citekey and were merged
-    * into one record.
-    *
-    * @param explicit
-    *   the citekey was given, so landing on an existing record is deliberate
-    * @param existing
-    *   `None` when no record has `ck`; otherwise that record's Calibre id
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
   def of(ck: Citekey, id: Id, explicit: OfExplicit, existing: Option[Option[Previous]]): Either[Problem, ImportTarget] =
@@ -105,9 +88,6 @@ object ImportTarget:
           )
         )
 
-  /** The summary an import writes: Calibre's description only fills an empty one, so a re-import never replaces a
-    * summary an agent compiled. `None` leaves the record's summary alone.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def summary(fromCollection: Option[Source.Summary], current: Option[Source.Summary]): Option[Source.Summary] =
     if current.exists(_.value.trim.nonEmpty) then None else fromCollection

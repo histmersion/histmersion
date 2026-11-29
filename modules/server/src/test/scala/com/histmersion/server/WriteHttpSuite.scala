@@ -14,15 +14,10 @@ import com.histmersion.util.json.RawJson
 import com.histmersion.util.json.RawJson.*
 import com.histmersion.util.database.TestCreators.given
 
-/** The write surface over real HTTP: status codes are part of the contract (412 on a failed `ifUpdatedAt` precondition,
-  * 404 on an unknown citekey), so they are asserted through the wire and not just through the repo. Skipped without
-  * HISTMERSION_TEST_DB_URL.
-  */
 class WriteHttpSuite extends munit.FunSuite:
   private val testDb = TestDb.url
   override def munitIgnore: Boolean = testDb.isEmpty
 
-  /** The server's settings, on the test database. */
   private def testConfig: AppConfig =
     val base = AppConfig.load()
     base.modify(_.db).setTo(base.db.modify(_.url).setTo(TestDb.dbUrl.get))
@@ -47,7 +42,6 @@ class WriteHttpSuite extends munit.FunSuite:
       val b = Composition.server(cfg, ServerConfig.Host("127.0.0.1"), ServerConfig.Port(0)).start()
       val url = s"http://127.0.0.1:${b.port}"
 
-      // ── put: a full source, with omitted optional keys defaulting rather than failing to decode ──
       val (ps, pb) = put(
         s"$url/api/sources/$ck",
         s"""{"title":"HTTP writes","authors":["A"],"year":2020,"status":"current",
@@ -62,25 +56,20 @@ class WriteHttpSuite extends munit.FunSuite:
       assert(gb.contains("\"notes\""), gb)
       val token = """"updatedAt":"([^"]+)"""".r.findFirstMatchIn(gb).map(_.group(1)).get
 
-      // ── patch: only tags move ──────────────────────────────────────────────────────────────
       val (as, ab) = patch(s"$url/api/sources/$ck", """{"tags":{"add":["sea-peoples"]}}""")
       assertEquals(as, 200, ab)
       assert(ab.contains("sea-peoples"), ab)
       assert(ab.contains("\"one\""), "the finding must survive a tags-only patch: " + ab)
 
-      // ── 412: the token we captured before the patch is now stale ───────────────────────────
       val (fs, fb) = patch(s"$url/api/sources/$ck", s"""{"summary":"x","ifUpdatedAt":"$token"}""")
       assertEquals(fs, 412, fb)
       assert(fb.contains("has moved on"), fb)
 
-      // ── 404 on an unknown citekey, for both patch and export ───────────────────────────────
       assertEquals(patch(s"$url/api/sources/zz_nope", """{"summary":"x"}""")._1, 404)
       assertEquals(get(s"$url/api/sources/zz_nope/export")._1, 404)
 
-      // ── 400 on an invalid patch ────────────────────────────────────────────────────────────
       assertEquals(patch(s"$url/api/sources/$ck", """{"period":{"start":-100,"end":-900}}""")._1, 400)
 
-      // ── export + citekeys ──────────────────────────────────────────────────────────────────
       val (es, eb) = get(s"$url/api/sources/$ck/export")
       assertEquals(es, 200)
       assert(eb.startsWith("---\n"), eb.take(80))
@@ -91,21 +80,16 @@ class WriteHttpSuite extends munit.FunSuite:
       assertEquals(ks, 200)
       assert(kb.contains(ck), kb.take(200))
 
-      // ── import a raw note, then the seed guard skips it when the DB row is newer ───────────
-      // mtime 1 (1970) is always older than the row this write creates, so the guard has something
-      // to bite on; the first call is forced so the suite is re-runnable against a dirty database.
       val note = "---\ncitekey: zz_http_import\ntitle: Imported\n---\nthe article\n"
       val (is, ib) = post(s"$url/api/sources/import", s"""{"text":${quote(note)},"mtime":1,"force":true}""")
       assertEquals(is, 200, ib)
       assert(ib.contains("\"imported\":1"), ib)
 
-      // the same note, unforced: the row we just wrote is newer than mtime 1 → skipped
       val (ss, sb) = post(s"$url/api/sources/import", s"""{"text":${quote(note)},"mtime":1}""")
       assertEquals(ss, 200, sb)
       assert(sb.contains("\"imported\":0"), sb)
       assert(sb.contains("zz_http_import"), sb)
 
-      // ...unless forced
       val (rs, rb) = post(s"$url/api/sources/import", s"""{"text":${quote(note)},"mtime":1,"force":true}""")
       assertEquals(rs, 200, rb)
       assert(rb.contains("\"imported\":1"), rb)
@@ -113,7 +97,6 @@ class WriteHttpSuite extends munit.FunSuite:
       b.stop()
     }
 
-  /** Minimal JSON string literal (the note text carries newlines). */
   private def quote(s: String): String =
     "\"" + s.flatMap {
       case '"'  => "\\\""
@@ -123,7 +106,6 @@ class WriteHttpSuite extends munit.FunSuite:
       case c    => c.toString
     } + "\""
 
-  // #698 / #745 / #721 through the wire: what a JSON caller (the MCP tool, `patch --json`) sends
   test("patch over HTTP: a foreign edge src is a 400, null clears metadata, calibreId re-links"):
     val cfg = testConfig
     val k = "zz_http_patch_rules"
@@ -175,7 +157,6 @@ class WriteHttpSuite extends munit.FunSuite:
         .build()
     )
 
-  // #813: a misplaced or unknown key used to be dropped and the write reported success
   test("strict writes over HTTP and MCP: an unknown or misplaced key is a 400 naming it, and nothing is written"):
     val cfg = testConfig
     val k = "zz_http_strict"
@@ -204,7 +185,6 @@ class WriteHttpSuite extends munit.FunSuite:
         assert(gb.contains("\"status\":\"unassessed\""), "a refused patch writes nothing: " + gb.take(300))
         assert(!gb.contains("\"x\""), gb.take(300))
 
-        // the same through the MCP tool, whose input wraps the same DTO
         val (_, m1) =
           mcp(url, "patch_source", s"""{"citekey":"$k","patch":{"findings":{"add":[{"claim":"c","date":1}]}}}""")
         assert(m1.contains("unknown key 'date'"), m1)
@@ -215,7 +195,6 @@ class WriteHttpSuite extends munit.FunSuite:
       finally b.stop()
     }
 
-  // #3770: put_attestation with an unknown target type (or a missing source) answered 500, the constraint's
   test(
     "an attestation with an unknown target type is a 400 naming the five, a missing source a 404 — over HTTP and MCP"
   ):
@@ -238,7 +217,6 @@ class WriteHttpSuite extends munit.FunSuite:
         val (m1s, m1) = mcp(url, "put_attestation", s"""{"citekey":"$k","targetType":"bogus","targetId":"x"}""")
         assertEquals(m1s, 200, m1)
         assert(m1.contains("unknown attestation target") && !m1.contains("Internal server error"), m1)
-        // a valid one, its type in any case, is written
         val (s3, b3) = post(s"$url/api/attestations", s"""{"citekey":"$k","targetType":" Event ","targetId":"zz_e"}""")
         assertEquals(s3, 200, b3)
         assert(b3.contains("\"targetType\":\"event\""), b3)
@@ -247,7 +225,6 @@ class WriteHttpSuite extends munit.FunSuite:
       finally b.stop()
     }
 
-  // #766: put_source rewrote a foreign edge src to the citekey (the #698 pattern, fixed for patch only)
   test("put over HTTP: a foreign edge src is a 400; an omitted src or an old citekey of the source is accepted"):
     val cfg = testConfig
     val k = "zz_http_put_edges"
@@ -272,10 +249,9 @@ class WriteHttpSuite extends munit.FunSuite:
         val (_, nb) = get(s"$url/api/neighbors/$k?kind=refutes")
         assert(nb.contains(dst), nb)
 
-        // rename, then put to the new key naming the OLD key as src: the same source
         val k2 = k + "_renamed"
         get(s"$url/api/sources/$k2") match
-          case (200, _) => () // a re-run: already renamed
+          case (200, _) => ()
           case _        =>
             assertEquals(post(s"$url/api/sources/$k/rename", s"""{"newCitekey":"$k2"}""")._1, 200)
         val (s4, b4) =
@@ -286,7 +262,6 @@ class WriteHttpSuite extends munit.FunSuite:
       finally b.stop()
     }
 
-  /** The `result` of a `tools/call` answer: whether it is flagged as an error, and its structured content. */
   private def toolResult(body: String): (Boolean, Option[hearth.kindlings.jsoniterjson.Json]) =
     val result = RawJson.parse(body).toOption.flatMap(_.cursor.downField("result").focus)
     (
@@ -317,7 +292,6 @@ class WriteHttpSuite extends munit.FunSuite:
           val problems = structured.flatMap(_.cursor.downField("problems").focus).map(_.noSpaces).getOrElse("")
           assert(problems.contains(kind), s"$tool $args: $problems")
         }
-        // an answer is no error
         val (_, ok) = mcp(url, "ping", "{}")
         assert(!toolResult(ok)._1, ok)
       finally b.stop()

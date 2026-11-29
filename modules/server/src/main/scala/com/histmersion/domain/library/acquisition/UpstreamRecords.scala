@@ -46,7 +46,6 @@ private given refRawToWire: Transformer[RefRow.Raw, Refs.ReferenceText] =
   r => Refs.ReferenceText(r.value)
 
 extension (w: WorkRef)
-  /** The work as the wire shows it, keyed by the citekey the corpus gives a work (not in the corpus yet). */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def wire: api.library.WorkRef =
     w.into[api.library.WorkRef]
@@ -65,7 +64,6 @@ extension (w: WorkRef)
       .transform
 
 extension (w: api.library.WorkRef)
-  /** The work as the upstreams' rules read it. */
   def upstream: WorkRef =
     w.transformInto[WorkRef]
 

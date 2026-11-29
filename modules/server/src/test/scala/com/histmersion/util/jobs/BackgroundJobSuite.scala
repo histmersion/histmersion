@@ -26,15 +26,11 @@ import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** [[BackgroundJob]] (#1946): the one runner of the server's long work. Pure parts always; the job rows on a test
-  * database (gated on HISTMERSION_TEST_DB_URL).
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
 class BackgroundJobSuite extends DbSuite:
   import BackgroundJob.Outcome
 
-  // the jobs' threads are waited for up to a minute each (a loaded machine is slow), past munit's 30 s
   override val munitTimeout = scala.concurrent.duration.Duration(3, "min")
 
   test("an outcome: a summary, and why it failed when it did"):
@@ -62,17 +58,14 @@ class BackgroundJobSuite extends DbSuite:
         .mkString
         .endsWith("java.lang.IllegalStateException: boom")
     )
-    // problems carried through an exception are each kept, not folded into one
     val two = Problems.of(Problem.Run.Interrupted, Problem.Conflict.Busy(Problem.Conflict.Activity.Restore))
     assertEquals(BackgroundJob.describe(Raised(two)), two)
 
-  // ── on a test database ────────────────────────────────────────────────────────────────────────
   private val testDb = TestDb.url
   private lazy val ds =
     val d = testPool(AppConfig.load().db.copy(url = TestDb.dbUrl.get))
     Migrate.run(d); d
 
-  /** The workers the jobs run through: a gate of their own, with no restore. */
   private val workers = Workers(WritePermit.Gate())
 
   private def dbTest(name: String)(body: => Unit): Unit =
@@ -155,22 +148,15 @@ class BackgroundJobSuite extends DbSuite:
       failed.problems
     )
 
-  // ── the outcomes of its own writes (A6) ───────────────────────────────────────────────────────
-
-  /** The row of job `id` now. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def row(id: SpatialHierarchyResult.Job.Id): JobInfo =
     Transactor(ds).read(JobRepo.get(Job.Id.applyUnsafe(id.value))).getOrElse(fail(s"no job $id"))
 
-  /** Wait (bounded, a minute: the machine may be slow) for `slot` to be free: the job's thread has ended. */
   private def freed(slot: BackgroundJob.Slot, left: Int = 2400): Boolean =
     if !slot.isRunning then true
     else if left == 0 then false
     else { Thread.sleep(25); freed(slot, left - 1) }
 
-  /** `under` (the suite's pool by default), failing the next `failing` connections asked of it; `asked` counts them
-    * all.
-    */
   final private class Flaky(val failing: AtomicInteger, under: javax.sql.DataSource = ds) extends javax.sql.DataSource:
     val asked = AtomicInteger(0)
     def getConnection(): java.sql.Connection =
@@ -209,7 +195,7 @@ class BackgroundJobSuite extends DbSuite:
     val slot = BackgroundJob.Slot()
     val j = BackgroundJob
       .start(Flaky(failing), workers, Job.Kind("zz-test"), None, slot, BackgroundJob.Work("a test job")) { (_, _) =>
-        failing.set(2) // the first two tries of the ending fail
+        failing.set(2)
         Outcome.done(Outcome.Summary("done at the third try"))
       }
       .fold(e => fail(e.problems.sentences.mkString("; ")), identity)
@@ -234,12 +220,10 @@ class BackgroundJobSuite extends DbSuite:
     val own = Workers(gate)
     val slot = BackgroundJob.Slot()
     val fenced = Transactor(gate.dataSource(ds))
-    // every connection the job asks for, refused ones included
     val counted = Flaky(AtomicInteger(0), gate.dataSource(ds))
     val askedAtRestore = AtomicInteger(-1)
     val j = BackgroundJob
       .start(counted, own, Job.Kind("zz-test"), None, slot, BackgroundJob.Work("a test job")) { (_, _) =>
-        // a restore, on its own thread, while the job runs
         val restore = Thread.ofPlatform().start { () =>
           assert(gate.drain()); gate.close(); gate.fence(); gate.reopen()
           askedAtRestore.set(counted.asked.get)
@@ -248,7 +232,6 @@ class BackgroundJobSuite extends DbSuite:
         Outcome.done(Outcome.Summary("after the restore"))
       }
       .fold(e => fail(e.problems.sentences.mkString("; ")), identity)
-    // when the job's thread outlives the wait, where it is, sampled four times a few seconds apart
     def stacks: String =
       import scala.jdk.CollectionConverters.*
       Thread.getAllStackTraces.asScala
@@ -259,8 +242,6 @@ class BackgroundJobSuite extends DbSuite:
         .mkString("\n")
     val samples = (1 to 4).toList.flatMap(_ => if freed(slot, 400) then Nil else List(stacks))
     assert(samples.isEmpty, s"the slot is freed\n${samples.mkString("\n----\n")}")
-    // X4: the job's unit permit is stale now, so the ending is refused before it asks for a connection; tried again,
-    // it would hold the slot for the retries' 4 s, past the samples above
     assertEquals(counted.asked.get - askedAtRestore.get, 0, "the ending was refused at its permit, not tried again")
     assertEquals(
       fenced.read(JobRepo.get(Job.Id.applyUnsafe(j.id.value))).map(_.status),

@@ -32,14 +32,6 @@ import com.histmersion.util.database.WritePermit
 import com.histmersion.domain.Creator
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The terrain base map on this machine (docs/research-terrain-basemap.md): where its two extracts are, the fetch job
-  * that downloads them, their removal, and the tiles served to the web page.
-  *
-  * The extracts are a CACHE — fetched again at will — so their store ([[Location.Basemap]]) is in the XDG cache
-  * directory (`basemap.dir` moves it), never in the data directory with the corpus. `config` and the store are read at
-  * each use, so a reload is followed; `seaFloor` is the grid the settings choose for the sea floor. `http` and
-  * `freeSpace` are the seams a test substitutes for the network and the disk.
-  */
 @tolerated(LintRule.Direction, "pending G12 (a domain names only lower places)")
 final class BasemapService(
     config: () => BasemapConfig,
@@ -54,16 +46,13 @@ final class BasemapService(
 
   private def human(n: Long): String = BasemapService.human(n)
 
-  /** The open archives, by where their file is, with the file stamp they were opened at. */
   private val open = ConcurrentHashMap[String, (String, PmTiles.File)]()
 
-  /** The base map's files, where the configuration puts them now. */
   def files: Store = storage.store(Location.Basemap)
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def key(l: Basemap.Layer): Store.Key = Store.Key.applyUnsafe(l.file.value)
 
-  /** The unfinished download of a layer: its range requests, kept until it is assembled. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def work(l: Basemap.Layer): Store.Key = Store.Key.applyUnsafe(s".${l.wire}.part")
 
@@ -77,17 +66,12 @@ final class BasemapService(
     case Basemap.Layer.Labels     => cfg.labels.attribution.value
     case Basemap.Layer.Bathymetry => cfg.bathymetry.attribution.value)
 
-  // ── reading ────────────────────────────────────────────────────────────────────────────────────
-
-  /** A stamp of the file as it is now (size, modification time): it changes with each fetch. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def stamp(k: Store.Key, store: Store = files): Option[String] =
     store.stat(k).filter(_.isFile).map(f => s"${f.size.value.toHexString}${f.modified.toEpochMilli.toHexString}")
 
-  /** The layer's archive, opened once and again only when the file changed. */
   def reader(l: Basemap.Layer): Either[Problem, Option[PmTiles.File]] = readerAt(key(l))
 
-  /** The archive `k` (a layer's, a focus region's), opened once and again only when the file changed. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def readerAt(k: Store.Key): Either[Problem, Option[PmTiles.File]] =
     val store = files
@@ -170,8 +154,6 @@ final class BasemapService(
             .orElse(mine.get[String]("source").toOption)
             .map(Basemap.LayerInfo.Source(_)),
           fetchedAt = mine.get[String]("fetchedAt").toOption.map(Basemap.LayerInfo.FetchedAt(_)),
-          // the relief's tiles also come from the focus regions (and, deeper, from both): their URLs change
-          // when a region is added or replaced, so a browser never keeps a tile resampled before
           version = (if l == Basemap.Layer.Terrain then stamp(p).map(_ + focusStamp) else stamp(p))
             .map(Basemap.LayerInfo.Version(_)),
           kept = Option.when(l == Basemap.Layer.Vector)(Basemap.keptLine(keepAll, drop)),
@@ -209,16 +191,11 @@ final class BasemapService(
         .map((name, b) => Basemap.Region(name, Basemap.Region.Bbox(BasemapService.bboxText(b))))
     )
 
-  // ── the relief deeper than the extract: focus regions and on demand ────────────────────────────
-
-  /** Where the focus regions' relief archives are. */
   def focusDir: Store.Key = BasemapService.FocusDir
 
-  /** The focus region `name`'s archive. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def focusKey(name: Basemap.Focus.Name): Store.Key = focusDir.child(Store.EntryName(s"${name.value}.pmtiles"))
 
-  /** The focus regions' archives, by name. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def focusFiles: List[(Basemap.Focus.Name, Store.Key)] =
     files
@@ -245,13 +222,11 @@ final class BasemapService(
     }
   }
 
-  /** The focus regions' files as they are now, in a few characters ("" with none). */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def focusStamp: String =
     val all = focusFiles.flatMap((n, p) => stamp(p).map(n.value + _))
     if all.isEmpty then "" else "-" + Integer.toHexString(all.mkString("|").hashCode)
 
-  // the on-demand layers of the directory configured now (`basemap.dir` may change with a reload)
   @volatile private var demands = Map.empty[Basemap.Layer, OnDemandTiles]
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -268,7 +243,6 @@ final class BasemapService(
         }
       })
 
-  /** The on-demand relief and its cache (`terrain-cache/` beside the extract). */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def onDemand: OnDemandTiles =
     demandAt(Basemap.Layer.Terrain, "terrain-cache")(at =>
@@ -280,9 +254,6 @@ final class BasemapService(
       )(using clock)
     )
 
-  /** The map outside the extract, or deeper (#3760): read from the planet build the extract came from, thinned as the
-    * extract was, cached in `vector-cache/`.
-    */
   def vectorOnDemand: OnDemandTiles =
     demandAt(Basemap.Layer.Vector, "vector-cache")(at =>
       OnDemandTiles(
@@ -300,7 +271,6 @@ final class BasemapService(
       )(using clock)
     )
 
-  /** The sea floor outside the extract (#3760): one GET a tile, cached in `sea-cache/`. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def seaOnDemand: OnDemandTiles =
     demandAt(Basemap.Layer.Bathymetry, "sea-cache")(at =>
@@ -313,16 +283,12 @@ final class BasemapService(
       )(using clock)
     )
 
-  /** A layer's on-demand tiles (none for the names). */
   def onDemandOf(l: Basemap.Layer): Option[OnDemandTiles] = l match
     case Basemap.Layer.Terrain    => Some(onDemand)
     case Basemap.Layer.Vector     => Some(vectorOnDemand)
     case Basemap.Layer.Bathymetry => Some(seaOnDemand)
     case Basemap.Layer.Labels     => None
 
-  /** What the vector extract was thinned with — so a tile read on demand matches it: its own drop list, or none when it
-    * was kept whole; without an extract, the configured list.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def vectorRules(): Map[Mvt.LayerName, Mvt.Rule] =
     val meta = reader(Basemap.Layer.Vector).toOption.flatten.map(_.metadata.cursor.downField("histmersion"))
@@ -331,12 +297,8 @@ final class BasemapService(
     if keepAll then Map.empty
     else BasemapService.mvtRules(Basemap.parseDrop(Basemap.DropRule.Spec(drop)).toOption.getOrElse(Nil))
 
-  // `var`: the newest build's key, asked of the provider once (when neither the extract nor the config names one)
   @volatile private var latestBuild: Option[String] = None
 
-  /** The planet the vector tiles are read from: the build the extract came from, else the configured one, else the
-    * provider's newest. "" when none can be named (the read then fails, as offline).
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def vectorPlanet(): RangeHttp.Url =
     val fromExtract = reader(Basemap.Layer.Vector).toOption.flatten
@@ -360,7 +322,6 @@ final class BasemapService(
         .fold("")(b => cfg.vector.url.value.replace("{build}", b))
     )
 
-  /** A relief tile deeper than the extract (or outside it): a focus region's, else the on-demand one. */
   private def deeperRelief(
       z: PmTiles.Zoom,
       x: PmTiles.TileColumn,
@@ -376,10 +337,6 @@ final class BasemapService(
       case Some(b) => Right(Some(b))
       case None    => if onDemand.serves(z, extractMax) then onDemand.tile(z, x, y) else Right(None)
 
-  /** A relief tile no archive has, from the relief it holds (docs/research-map-styles.md §4.4): the nearest ancestor
-    * that exists — a focus region's, else the extract's — cut and resampled in metres ([[TerrainResample]]) as a
-    * terrarium PNG; `None` where no ancestor exists (outside every region).
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def fromAncestor(
       z: PmTiles.Zoom,
@@ -411,7 +368,6 @@ final class BasemapService(
                   .map(b => (s"extract|$az/$ax/$ay", b))
               )
           )
-      // at most AncestorDepth zooms up: a tile far from every region is not drawn from the world's few
       val found = (z.value - 1 to math.max(0, z.value - BasemapService.AncestorDepth) by -1).iterator
         .flatMap { az =>
           val d = z.value - az
@@ -439,16 +395,12 @@ final class BasemapService(
       }
     }
 
-  /** The deepest relief zoom anything here holds — the extract, a focus region, the on-demand relief: what the page's
-    * elevation source asks for at most, and where the cutting from ancestors stops.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def deepestRelief(extractMax: BasemapFetch.Plan.MaxZoom): Int =
     val od = cfg.terrain.onDemand
     (extractMax.value :: (if od.enabled.value then List(od.maxZoom.value) else Nil) ++
       focusFiles.flatMap(f => readerAt(f._2).toOption.flatten.map(_.header.maxZoom.value))).max
 
-  /** Relief tiles resampled lately, and the ancestors they were cut from (a view asks for neighbours). */
   private val resampled =
     java.util.Collections.synchronizedMap(new java.util.LinkedHashMap[String, PmTiles.TileBytes](64, 0.75f, true):
       override def removeEldestEntry(e: java.util.Map.Entry[String, PmTiles.TileBytes]): Boolean = size() > 96)
@@ -456,15 +408,10 @@ final class BasemapService(
     java.util.Collections.synchronizedMap(new java.util.LinkedHashMap[String, Vp8l.Image](16, 0.75f, true):
       override def removeEldestEntry(e: java.util.Map.Entry[String, Vp8l.Image]): Boolean = size() > 8)
 
-  /** Subset tiles cut lately, by (file stamp, layer, tile, subset): a pan asks for the same few again. */
   private val cut =
     java.util.Collections.synchronizedMap(new java.util.LinkedHashMap[String, PmTiles.TileBytes](256, 0.75f, true):
       override def removeEldestEntry(e: java.util.Map.Entry[String, PmTiles.TileBytes]): Boolean = size() > 512)
 
-  /** One tile with its content type and encoding: as stored, or — a vector tile with `subset` — only the layers and
-    * geometries asked for (and with `keys` only those properties); 204 where the extract (or the subset) has none.
-    * Answers the bytes, their content type, their content encoding, the cache control and the status.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def tile(
       layer: Basemap.Layer.Wire,
@@ -501,7 +448,6 @@ final class BasemapService(
         BasemapApi.Tile.Encoding(cacheControl),
         status
       )
-    // the subset at this zoom: a layer asked for only from a deeper zoom is left out here
     val sub = subset.map(s => Basemap.Subset.Spec(s.value.trim)).filter(_.value.nonEmpty).map(Basemap.subsetAt(_, z))
     val props: Option[Set[Mvt.Rule.Props]] = keys
       .map(_.value.split(",").map(_.trim).filter(_.nonEmpty).toSet)
@@ -533,13 +479,10 @@ final class BasemapService(
           )
         )
       stored <- f.tile(pz, px, py).left.map(e => Api.Error(e))
-      // the relief deeper than the extract: a focus region's, or read now from the provider (no tile, and
-      // not cached by the browser, when it cannot be read now — offline)
       deeper = Option
         .when(stored.isEmpty && l == Basemap.Layer.Terrain && pz > f.header.maxZoom)(
           deeperRelief(pz, px, py, BasemapFetch.Plan.MaxZoom(f.header.maxZoom.value))
         )
-        // the map and the sea floor outside the extract, or deeper: read now from the provider (#3760)
         .orElse(
           Option
             .when(
@@ -551,8 +494,6 @@ final class BasemapService(
             .map(_.tile(pz, px, py))
         )
       found = stored.orElse(deeper.flatMap(_.toOption.flatten))
-      // none of them has it: cut from the nearest ancestor (offline, the on-demand relief failing: not kept
-      // by the browser, so the provider's own tile replaces it once it can be read)
       fallback = Option
         .when(
           found.isEmpty && deeper.isDefined && pz.value <= deepestRelief(
@@ -579,7 +520,6 @@ final class BasemapService(
         case (None, _) =>
           Right(reply(PmTiles.TileBytes(Array.emptyByteArray), mime, None, cache, StatusCode.NoContent))
         case (Some(b), None) =>
-          // a tile read on demand is stored as its provider sends it (a vector one gzipped)
           val enc = Option.when(
             (f.header.tileCompression == PmTiles.Compression.Gzip || stored.isEmpty) && PmTiles.isGzip(b)
           )("gzip")
@@ -601,8 +541,6 @@ final class BasemapService(
               else reply(t, mime, Some("gzip"), cache, StatusCode.Ok)
             )
     yield out
-
-  // ── removing ───────────────────────────────────────────────────────────────────────────────────
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
@@ -662,15 +600,9 @@ final class BasemapService(
         )
     }
 
-  /** The unfinished download of a focus region. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def focusWork(name: Basemap.Focus.Name): Store.Key = Store.Key.applyUnsafe(s".terrain-focus-${name.value}.part")
 
-  // ── fetching ───────────────────────────────────────────────────────────────────────────────────
-
-  /** What the next fetch of these options will do, decided before the job starts: refused here when an option is out of
-    * range, so the person learns it at once.
-    */
   @tolerated(LintRule.BooleanParam, "pending ADR 0027 (a state is an enum, not a Boolean)")
   final private case class Ask(
       layers: List[Basemap.Layer],
@@ -702,7 +634,6 @@ final class BasemapService(
       b <- Basemap
         .validBBox(Basemap.Focus.Bbox(asked.getOrElse(cfg.bbox.value)))
       onlyTerrain = ls == List(Basemap.Layer.Terrain)
-      // the relief alone: --max-zoom is its depth too
       tzAsked = q.terrainMaxZoom.map(_.value).orElse(q.maxZoom.map(_.value).filter(_ => onlyTerrain))
       focus <- BasemapService.focusOf(
         q.focus,
@@ -762,13 +693,11 @@ final class BasemapService(
         )
       }
 
-  /** The job: each layer in turn — planned, checked against the free disk, downloaded, assembled. */
   private def run(a: Ask, note: BasemapFetch.Note => Unit): Either[Problem, String] =
     a.focus match
       case Some((name, _)) => focusFetch(a, name, note)
       case None            => layers(a, note)
 
-  /** A focus region's relief: zooms deeper than the extract, into `terrain-focus/<name>.pmtiles`. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def focusFetch(
       a: Ask,
@@ -825,9 +754,6 @@ final class BasemapService(
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def minFree: ByteCount = ByteCount.applyUnsafe((cfg.minFreeGb.value * 1e9).toLong)
 
-  /** The source of a layer: the vector build named by the config ("latest": the newest in the provider's list — unless
-    * an unfinished download of an earlier one is there to finish), or the terrain URL.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def source(
       l: Basemap.Layer,
@@ -837,9 +763,9 @@ final class BasemapService(
     case Basemap.Layer.Terrain =>
       Right(BasemapFetch.Source(RangeHttp.Url(cfg.terrain.url.value), BasemapFetch.Source.Label(cfg.terrain.url.value)))
     case Basemap.Layer.Labels =>
-      Left(Problem.Invalid.Broken.here(Problem.Invalid.Rule.LabelsUnranged)) // `labels` fetches them
+      Left(Problem.Invalid.Broken.here(Problem.Invalid.Rule.LabelsUnranged))
     case Basemap.Layer.Bathymetry =>
-      Left(Problem.Invalid.Broken.here(Problem.Invalid.Rule.SeaFloorUnranged)) // `bathymetry` fetches it
+      Left(Problem.Invalid.Broken.here(Problem.Invalid.Rule.SeaFloorUnranged))
     case Basemap.Layer.Vector =>
       val pinned = cfg.vector.build.value.trim
       resumable(l, a, extra) match
@@ -871,7 +797,6 @@ final class BasemapService(
             )
           )
 
-  /** The source an unfinished download of the same region and depth was reading. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def resumable(l: Basemap.Layer, a: Ask, extra: BasemapFetch.Note): Option[BasemapFetch.Source] =
     files
@@ -914,7 +839,6 @@ final class BasemapService(
           case SeaFloorGrid.Gebco  => gebco(a, note)
       case _ => ranged(a, l, note)
 
-  /** A PMTiles layer (vector, terrain): planned, checked against the free disk, downloaded, assembled. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.UnnamedBoolean, "pending ADR 0027 (a Boolean argument is passed by name)")
   private def ranged(
@@ -960,8 +884,6 @@ final class BasemapService(
       .deepMerge(Json.obj("label" -> Json.fromString(plan.source.label.value)))
     val had = BasemapFetch.prepare(work, state)
     val pendingBytes = BasemapFetch.pending(plan, work).map(_._2.value).sum
-    // the local archive is at most the distinct contents the requests carry (the vector one is far
-    // smaller once thinned); it is written beside the downloaded parts before they are removed
     val outBytes = plan.contentBytes.value
     def room(next: ByteCount): Either[Problem, Unit] =
       val free = freeSpace(store).value
@@ -1007,14 +929,9 @@ final class BasemapService(
       val _ = readerAt(target)
       s"${BasemapService.describe(l, plan, dryRun = false)}; stored ${written._2.value} tiles in ${human(written._1.value)} at ${store.where(target).value}"
 
-  /** The sea floor: every tile of zooms 0…`bathymetry.max-zoom` over the region, one GET each (a public bucket of map
-    * tiles: no range requests), kept in a work directory as they come — so an interrupted fetch resumes — then written
-    * as `bathymetry.pmtiles`.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def bathymetry(a: Ask, note: BasemapFetch.Note => Unit): Either[Problem, String] =
     val bc = cfg.bathymetry
-    // every tile of the region, in tile-id order (the archive's)
     val tiles = (0 to bc.maxZoom.value)
       .flatMap { z =>
         val ((x0, x1), (y0, y1)) = Basemap.tileRange(a.bbox, Basemap.Zoom(z))
@@ -1023,7 +940,7 @@ final class BasemapService(
       }
       .sortBy[Long](_._1.value)
     val ids = tiles.map(_._1)
-    val each = 80L * 1024 // a tile, about (measured: 2026-10-20)
+    val each = 80L * 1024
     if a.dryRun then
       Right(
         s"bathymetry (zoom 0–${bc.maxZoom.value}): would download ${ids.length} tiles, about ${human(ids.length * each)}"
@@ -1070,7 +987,7 @@ final class BasemapService(
           note(BasemapFetch.Note("writing bathymetry.pmtiles"))
           val out = key(Basemap.Layer.Bathymetry)
           val w = PmTilesWriter(store, out)
-          var stored = 0L // tiles written
+          var stored = 0L
           ids.zip(coords).foreach { case (id, (z, x, y)) =>
             work.get(Store.Key.applyUnsafe(s"$z-$x-$y.png")).foreach { f =>
               w.add(id, PmTiles.TileBytes(f.bytes().value)); stored += 1
@@ -1095,10 +1012,6 @@ final class BasemapService(
           s"bathymetry (zoom 0–${bc.maxZoom.value}): $stored tiles, ${human(bytes.value)} at ${store.where(out).value}"
         }
 
-  /** The sea floor from the GEBCO grid ([[GebcoSeaFloor]]): the GeoTIFF rows the region needs read by range into the
-    * work directory (resumed when interrupted), then made into the tiles of zooms 0…`bathymetry.gebco.max-zoom`,
-    * written as `bathymetry.pmtiles`.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def gebco(a: Ask, note: BasemapFetch.Note => Unit): Either[Problem, String] =
     val bc = cfg.bathymetry
@@ -1148,9 +1061,6 @@ final class BasemapService(
               s"${human(bytes.value)} at ${store.where(out).value}"
     }
 
-  /** The physical names: Natural Earth's label files read whole (a few MB each), cut to the region and written as
-    * `labels.pmtiles` (about 1.4 MB for the default region) — no range requests, nothing to resume.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def labels(a: Ask, note: BasemapFetch.Note => Unit): Either[Problem, String] =
     val lc = cfg.labels
@@ -1246,7 +1156,6 @@ object BasemapService:
   private def bboxText(h: PmTiles.Header): String =
     s"${h.minLon.value},${h.minLat.value},${h.maxLon.value},${h.maxLat.value}"
 
-  /** The header of a PNG archive of zooms 0…`maxZoom` over `b`: the writer fills in the offsets. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def pngHeader(maxZoom: Int, b: BBox): PmTiles.Header =
     PmTiles.Header(
@@ -1276,9 +1185,6 @@ object BasemapService:
       PmTiles.Header.CenterLat((b.minLat.value + b.maxLat.value) / 2)
     )
 
-  /** The sea floor's credit line: the extract's own (GEBCO or ETOPO1), and ETOPO1's as well when the sea outside the
-    * extract is read from it on demand and the extract is another's.
-    */
   @tolerated(LintRule.BooleanParam, "pending ADR 0027 (a state is an enum, not a Boolean)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def seaCredit(
@@ -1291,15 +1197,8 @@ object BasemapService:
       case Some(e)                            => e
       case None                               => etopo1
 
-  /** How many zooms up a relief tile is looked for to cut a missing one from: the extract's deepest (8) to a focus
-    * region's (12) is 4; more is a tile of the whole world stretched over a valley.
-    */
   val AncestorDepth = 6
 
-  /** The focus region a fetch asks for: `--focus <name>` (one of `basemap.terrain.focus-regions`, or a new name with
-    * `--bbox`), or — the relief alone, with a region and deeper than the extract — one named after its box, so a deep
-    * regional fetch never replaces the broad extract. Pure.
-    */
   @tolerated(LintRule.BooleanParam, "pending ADR 0027 (a state is an enum, not a Boolean)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def focusOf(
@@ -1329,7 +1228,6 @@ object BasemapService:
             .map(b => (Basemap.focusNameOf(b), b))
         )
 
-  /** What a fetch would add: the physical names to an extract that has the map but not them. Pure. */
   @tolerated(LintRule.BooleanParam, "pending ADR 0027 (a state is an enum, not a Boolean)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def hints(vector: Boolean, labels: Boolean, narrow: Boolean = false): List[Basemap.Status.Hints] =
@@ -1347,7 +1245,6 @@ object BasemapService:
         )
         .toList).map(Basemap.Status.Hints(_))
 
-  /** What to run when some styles lack layers the download left out. Pure. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def lackingHint(states: List[Basemap.StyleState]): List[Basemap.Status.Hints] =
     val lacking = states.filter(_.missing.nonEmpty)
@@ -1362,13 +1259,11 @@ object BasemapService:
       .toList
       .map(Basemap.Status.Hints(_))
 
-  /** "a", "a and b", "a, b and c". Pure. */
   private def names(xs: List[String]): String = xs match
     case Nil        => ""
     case one :: Nil => one
     case _          => xs.init.mkString(", ") + " and " + xs.last
 
-  /** The names archive's metadata: its layers, credit, and where and when it came from. Pure. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def labelsMetadata(
       lc: BasemapLabelsConfig,
@@ -1400,11 +1295,9 @@ object BasemapService:
   val JobKind: Job.Kind =
     Job.Kind.applyUnsafe(BasemapJobKinds.BasemapFetch.kind.value)
 
-  /** Where the focus regions' relief archives are, in the base map's store. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   val FocusDir: Store.Key = Store.Key.applyUnsafe("terrain-focus")
 
-  /** Whether tile `z/x/y` lies in an archive's bounds (any part of it). Pure. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def inside(h: PmTiles.Header, z: PmTiles.Zoom, x: PmTiles.TileColumn, y: PmTiles.TileRow): Boolean =
     val b = BBox(
@@ -1416,7 +1309,6 @@ object BasemapService:
     val ((x0, x1), (y0, y1)) = Basemap.tileRange(b, Basemap.Zoom(z.value))
     x.value >= x0.value && x.value <= x1.value && y.value >= y0.value && y.value <= y1.value
 
-  /** Two regions the same to within rounding. Pure. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def near(a: BBox, b: BBox): Boolean =
     List(
@@ -1426,7 +1318,6 @@ object BasemapService:
       a.maxLat.value - b.maxLat.value
     ).forall(d => math.abs(d) < 1e-6)
 
-  /** The provider's builds, oldest first: `[{key, size}, …]` → `(key, size)`. Pure. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def builds(json: JsonText): Either[Problem, List[(BuildName, Long)]] =
     RawJson
@@ -1461,9 +1352,6 @@ object BasemapService:
           )
       }
 
-  /** A stored vector tile cut to `rules` (layer → geometries and kinds; none = all) and, given `props`, to those
-    * properties; gzip-compressed; empty when nothing is left. Pure.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def subset(
       stored: PmTiles.TileBytes,
@@ -1489,7 +1377,6 @@ object BasemapService:
       )
       .map(t => PmTiles.TileBytes(if t.value.isEmpty then t.value else PmTiles.gzip(t).value))
 
-  /** The drop list as the MVT filter's rules: a layer dropped whole, only some kinds, or all but some. Pure. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def mvtRules(rules: List[Basemap.DropRule]): Map[Mvt.LayerName, Mvt.Rule] =
     rules
@@ -1503,9 +1390,6 @@ object BasemapService:
       )
       .toMap
 
-  /** A vector tile without the dropped layers and kinds (every other layer kept as it is): stored again gzip-compressed
-    * (as the source stores it), or dropped when nothing is left. Pure.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def thin(
       stored: PmTiles.TileBytes,
@@ -1520,17 +1404,14 @@ object BasemapService:
       else t.value))
     }
 
-  /** One line for a planned layer: requests and bytes. Pure. */
   @tolerated(LintRule.BooleanParam, "pending ADR 0027 (a state is an enum, not a Boolean)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def describe(l: Basemap.Layer, p: BasemapFetch.Plan, dryRun: Boolean): String =
     val verb = if dryRun then "would download" else "downloaded"
     s"${l.wire} (${p.source.label.value}, zoom ${p.header.minZoom.value}–${p.maxZoom.value}): ${p.tiles.size} tiles, $verb " +
       s"${human(p.requestBytes.value)} in ${p.requests.size} requests (+${p.directoryRequests.value} for the directories)" +
-      // a download ahead says what each zoom costs, so a smaller --max-zoom can be chosen (#3760)
       (if dryRun then s"; by zoom — ${BasemapFetch.perZoomLine(BasemapFetch.perZoom(p)).value}" else "")
 
-  /** Close a replaced archive a little later, after the requests reading it are done. */
   private def closeLater(f: PmTiles.File): Unit =
     val t = Thread.ofVirtual().unstarted { () => Thread.sleep(30000); f.close() }
     t.start()

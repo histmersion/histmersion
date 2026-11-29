@@ -16,28 +16,17 @@ import com.histmersion.util.database.WritePermit
 import com.histmersion.domain.Creator
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The sources proposed as discussing an event — scored, then confirmed or rejected — and which events' proposals were
-  * computed.
-  */
 @tolerated(LintRule.Direction, "pending G12 (a domain names only lower places)")
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 trait EventLinkService:
-  /** One event's candidates, the confirmed first, then by score; the rejected ones only when `rejected` lists them. A
-    * candidate whose source is gone is not listed.
-    */
   def candidates(id: Event.Id, rejected: RejectedLinks = RejectedLinks.Hidden): List[EventLinkCandidate]
 
-  /** Replace the event's proposed candidates with `cs` (one confirmed or rejected before keeps its status) and record
-    * the check.
-    */
   def saveCandidates(id: Event.Id, cs: List[EventLinkCandidate])(using WritePermit)(using Creator.New): Unit
 
-  /** Set one candidate's status; `false` when the event has no candidate of that source. */
   def setStatus(id: Event.Id, citekey: Citekey, status: Event.LinkStatus.Wire)(using WritePermit): Boolean
 
   def isChecked(id: Event.Id): Boolean
 
-  /** The events whose candidates were never computed (or every one), the catalogue's first, by id. */
   def eventsToCheck(which: EventsToCheck, limit: PageSize): List[Event.Id]
 
 object EventLinkService:
@@ -61,9 +50,6 @@ object EventLinkService:
       val all = which == EventsToCheck.Every
       db.read(EventLinkRepo.eventsToCheck(all = all, limit)).map(i => Event.Id.assume(i.value))
 
-  /** The same rules over the shared in-memory state; `title` names a source by its citekey (the library's), `None` for
-    * one that is gone.
-    */
   final class InMemory(state: AtomicReference[CatalogueState], title: Citekey => Option[Option[Title]])
       extends EventLinkService:
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")

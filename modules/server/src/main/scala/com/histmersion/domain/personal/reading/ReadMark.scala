@@ -8,8 +8,6 @@ import com.histmersion.domain.{Described, ItemRef}
 import com.histmersion.domain.Title
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Whether the person has read a record, and when they last opened it, as they see it: the record's key and title now.
-  */
 @tolerated(LintRule.Direction, "pending G12 (a domain names only lower places)")
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 final case class ReadMark(item: MarkTarget.Item, title: Title, readAt: Option[MarkTime], openedAt: Option[MarkTime]):

@@ -9,15 +9,11 @@ import sttp.tapir.server.ServerEndpoint
 import com.histmersion.domain.CreatorControllers
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The acquisition list's routes among the managers' (the repair of the open-access backlog and the legal re-check),
-  * bound to the library's acquisition work, in their place among the managers' routes.
-  */
 @tolerated(LintRule.G9PrefixRole, "pending G9 (namespaces, not prefixes)")
 object AcquisitionWorkRoutes:
   private given Creator.New = Creator.New.Unattributed(Creator.Surface.Rest)
 
   def apply(work: => AcquisitionWork): List[ServerEndpoint[Any, Identity]] = List(
-    // the repair writes (a dry run runs the same path): under the maintenance gate
     AcquisitionWorkApi.repairAcquire.serverLogic[Identity](in =>
       CreatorControllers.rest(in)(Right(work.agents.maintenance.writing(work.oaBacklog.repair(in))))
     ),

@@ -15,14 +15,9 @@ import com.histmersion.domain.library.ingest.SeedFolder
 import com.histmersion.domain.Creator
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** `histmersion seed <dir>`: an exported tree of notes on this server's disk read back into the library. The directory
-  * is a SERVER-side path the caller chooses, so it is confined to `corpus.dir` when that is configured; when it is not,
-  * the old behaviour stands (the host-side workflow points the server at the user's own tree), said once in the log.
-  */
 final class SeedControllers(deps: Deps, importer: => SeedImport):
   private def cfg = deps.cfg
 
-  /** `corpus.dir` as an `Option`: empty string = not configured. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(
     LintRule.G44Conversion,

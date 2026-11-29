@@ -5,7 +5,6 @@ import com.histmersion.api.settings.ConfigFileInfo
 import com.histmersion.config.UserConfigFile
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** What the wire says of the user config file: its line in `/api/about`. */
 object ConfigViews:
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")

@@ -9,18 +9,13 @@ import com.histmersion.{Offset, PageSize}
 import java.util.concurrent.atomic.AtomicReference
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Implemented by a domain whose records a person marks read (sources, articles): what of them is not read yet. The
-  * person's marks stay personal's; the owner is told only which records they name.
-  */
 trait Readable:
   def kind: ItemKind
 
-  /** A page of this kind's records that none of `read` names (by key or by uid), by title, then key. */
   def unread(read: Set[ItemRef], size: PageSize, from: Offset): UnreadItems
 
 object Readable:
 
-  /** The records of one kind held in memory (tests), listed by the rule the tables keep. */
   final class InMemory(
       val kind: ItemKind,
       items: AtomicReference[List[(Option[ItemUid], UnreadItem)]] = AtomicReference(Nil)
