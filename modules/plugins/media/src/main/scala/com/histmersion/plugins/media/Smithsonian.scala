@@ -32,7 +32,8 @@ object Smithsonian:
   type Label = Label.T
   object Label extends Newtype[String, Pure]
   type Unit = Unit.T
-  object Unit extends Newtype[String, Pure]
+  object Unit extends Newtype[String, Pure]:
+    def ofExcludedProvider(item: CollectionSettings.Item): Unit = Unit(s"$item")
 
   /** The header the key travels in (api.data.gov's documented alternative to the `api_key` parameter). */
   val KeyHeader = "X-Api-Key"

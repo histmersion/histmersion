@@ -23,13 +23,17 @@ final case class LibraryState(
 
 object LibraryState:
   type SourcesKey = SourcesKey.T
-  object SourcesKey extends Newtype[String, Pure]
+  object SourcesKey extends Newtype[String, Pure]:
+    def ofCitekey(citekey: Citekey): SourcesKey = SourcesKey(s"$citekey")
   type AliasesKey = AliasesKey.T
-  object AliasesKey extends Newtype[String, Pure]
+  object AliasesKey extends Newtype[String, Pure]:
+    def ofCitekey(citekey: Citekey): AliasesKey = AliasesKey(s"$citekey")
   type AliasesValue = AliasesValue.T
-  object AliasesValue extends Newtype[String, Pure]
+  object AliasesValue extends Newtype[String, Pure]:
+    def ofCitekey(citekey: Citekey): AliasesValue = AliasesValue(s"$citekey")
   type AliasTombstones = AliasTombstones.T
-  object AliasTombstones extends Newtype[String, Pure]
+  object AliasTombstones extends Newtype[String, Pure]:
+    def ofCitekey(citekey: Citekey): AliasTombstones = AliasTombstones(s"$citekey")
 
   val empty: LibraryState = LibraryState(Map.empty, Map.empty, Set.empty, Set.empty, Set.empty)
 

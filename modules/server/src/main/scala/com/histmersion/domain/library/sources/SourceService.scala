@@ -186,21 +186,19 @@ object SourceService:
     def bodyChunks(citekey: Citekey): List[Chunk] = db.read(SourceRepo.bodyChunks(citekey))
     def markdown(citekey: Citekey): FullSourceRow.OcrMarkdown = db.read(SourceRepo.markdown(citekey))
 
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def put(source: Source, caller: Caller)(using WritePermit)(using Creator.New): Source.UpdatedAt =
       val s = settings()
       db.write:
         given CreatedAt = CreatedAt.now(clock)
-        SourceRepo.putIn(source, Chunker.ChunkMaxChars(s.chunkChars.value), toleranceKm(s))
+        SourceRepo.putIn(source, s.chunkChars.maxChars, toleranceKm(s))
 
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def patch(requested: Citekey, patch: Source.Patch, caller: Caller)(using
         WritePermit
     )(using Creator.New): Either[Api.Error, Source.UpdatedAt] =
       val s = settings()
       db.write:
         given CreatedAt = CreatedAt.now(clock)
-        SourceRepo.patchIn(requested, patch, Chunker.ChunkMaxChars(s.chunkChars.value), toleranceKm(s))
+        SourceRepo.patchIn(requested, patch, s.chunkChars.maxChars, toleranceKm(s))
 
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     private def toleranceKm(s: SourceSettings): FindingPlacement.Implementation.ToleranceKm =
@@ -273,14 +271,10 @@ object SourceService:
     private val Token = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSSSSS'Z'").withZone(ZoneOffset.UTC)
     private def token(at: Instant): String = Token.format(at)
 
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    private def sk(ck: Citekey): LibraryState.SourcesKey = LibraryState.SourcesKey(ck.value)
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    private def ak(ck: Citekey): LibraryState.AliasesKey = LibraryState.AliasesKey(ck.value)
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    private def av(ck: Citekey): LibraryState.AliasesValue = LibraryState.AliasesValue(ck.value)
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    private def tk(ck: Citekey): LibraryState.AliasTombstones = LibraryState.AliasTombstones(ck.value)
+    private def sk(ck: Citekey): LibraryState.SourcesKey = LibraryState.SourcesKey.ofCitekey(ck)
+    private def ak(ck: Citekey): LibraryState.AliasesKey = LibraryState.AliasesKey.ofCitekey(ck)
+    private def av(ck: Citekey): LibraryState.AliasesValue = LibraryState.AliasesValue.ofCitekey(ck)
+    private def tk(ck: Citekey): LibraryState.AliasTombstones = LibraryState.AliasTombstones.ofCitekey(ck)
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     private def fk(id: Finding.Id): LibraryState.Stored.FindingUidsKey = LibraryState.Stored.FindingUidsKey(id.value)
 
@@ -511,7 +505,7 @@ object SourceService:
         before.fold(UUID.randomUUID())(_.uid),
         s.findings.map(f => fk(f.id) -> before.flatMap(_.findingUids.get(fk(f.id))).getOrElse(UUID.randomUUID())).toMap,
         s.ocrMarkdown
-          .map(md => Chunker.chunk(Chunker.ChunkMarkdown(md.value), Chunker.ChunkMaxChars(settings().chunkChars.value)))
+          .map(md => Chunker.chunk(Chunker.ChunkMarkdown(md.value), settings().chunkChars.maxChars))
           .getOrElse(Nil),
         at,
         before.flatMap(_.sha256),

@@ -21,8 +21,7 @@ abstract class MuseumCollection(
     provider: MuseumCollection.Provider,
     key: MuseumCollection.Key
 ) extends MediaCollection:
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  override def perPlace: MediaCollection.PerPlace = MediaCollection.PerPlace(conf.perPlace.value)
+  override def perPlace: MediaCollection.PerPlace = conf.perPlace.asCollectionPerPlace
   override def requestIntervalMs: MediaCollection.RequestIntervalMs = conf.requestIntervalMs
   override def refusalBackoffMs: List[MediaCollection.RefusalBackoffMs] =
     conf.refusalBackoffMs.map(ms => ms)

@@ -12,7 +12,10 @@ object Calendar:
   object Astronomical extends Newtype[Long, Pure]:
     extension (a: Astronomical) def asYear: Year = Year(a.value)
   type Label = Label.T
-  object Label extends Newtype[String, Pure]
+  object Label extends Newtype[String, Pure]:
+    def ofNote(note: Note): Label = Label(s"$note")
+  type Note = Note.T
+  object Note extends Newtype[String, Pure]
 
 object Uses:
   def plain(a: Calendar.Astronomical): Year = Year(a.value)
@@ -23,6 +26,9 @@ object Uses:
   def twice(a: Calendar.Astronomical): Calendar.Astronomical = Calendar.Astronomical(Year(a.value).value)
   def other(l: Calendar.Label): Calendar.Label = Calendar.Label(l.value)
   def aliased(y: Year): Era.Point = Era.Point(y.value)
+  def noted(n: Calendar.Note): Calendar.Label = Calendar.Label(n.value)
+  def notedApply(n: Calendar.Note): Calendar.Label = Calendar.Label.apply(n.value)
+  def notesKept(l: Calendar.Label): Calendar.Label = Calendar.Label(l.value)
 
 object Era:
   export Calendar.Astronomical as Point

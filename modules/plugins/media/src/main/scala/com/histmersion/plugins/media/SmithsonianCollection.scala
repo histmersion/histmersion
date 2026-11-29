@@ -26,8 +26,7 @@ final class SmithsonianCollection(conf: CollectionSettings, key: Option[KeyedCol
       "natural-history units' specimens and objects made after media.smithsonian.max-year are refused; " +
       "needs an api.data.gov key (histmersion.plugins.media-smithsonian.api-key, a secret reference)"
   )
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  private val units = CollectionSettings.items(conf.excludeProviders).map(i => Smithsonian.Unit(i.value))
+  private val units = CollectionSettings.items(conf.excludeProviders).map(i => Smithsonian.Unit.ofExcludedProvider(i))
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def search(

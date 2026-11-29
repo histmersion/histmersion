@@ -116,7 +116,7 @@ object EventLinkService:
               loop(tail, next)
             case Nil => acc
         val written = loop(cs, kept)
-        s.modify(_.candidates).setTo(written).modify(_.checked).using(_ + CatalogueState.Checked(id.value))
+        s.modify(_.candidates).setTo(written).modify(_.checked).using(_ + CatalogueState.Checked.ofEvent(id))
       }
 
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -137,14 +137,13 @@ object EventLinkService:
       )
       had
 
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def isChecked(id: Event.Id): Boolean = state.get.checked(CatalogueState.Checked(id.value))
+    def isChecked(id: Event.Id): Boolean = state.get.checked(CatalogueState.Checked.ofEvent(id))
 
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def eventsToCheck(which: EventsToCheck, limit: PageSize): List[Event.Id] =
       val s = state.get
       s.events
-        .filter(e => which == EventsToCheck.Every || !s.checked(CatalogueState.Checked(e.id.value)))
+        .filter(e => which == EventsToCheck.Every || !s.checked(CatalogueState.Checked.ofEvent(e.id)))
         .sortBy(e => (e.catalogue.isEmpty, e.id.value))
         .take(limit.value.max(0))
         .map(_.id)

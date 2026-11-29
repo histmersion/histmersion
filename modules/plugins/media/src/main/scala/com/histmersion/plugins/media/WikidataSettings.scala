@@ -17,12 +17,10 @@ final case class WikidataSettings(
     placeProperties: WikidataSettings.PlaceProperties,
     eventProperties: WikidataSettings.EventProperties
 ) derives ConfigReader:
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def placeRoles: List[(WikidataSettings.Property, MediaItem.Role)] =
-    WikidataSettings.roles(WikidataSettings.Spec(placeProperties.value))
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
+    WikidataSettings.roles(placeProperties.spec)
   def eventRoles: List[(WikidataSettings.Property, MediaItem.Role)] =
-    WikidataSettings.roles(WikidataSettings.Spec(eventProperties.value))
+    WikidataSettings.roles(eventProperties.spec)
 
 object WikidataSettings:
   type Spec = Spec.T
@@ -38,9 +36,11 @@ object WikidataSettings:
   type Maxlag = Maxlag.T
   object Maxlag extends Newtype[Int, Pure]
   type PlaceProperties = PlaceProperties.T
-  object PlaceProperties extends Newtype[String, Pure]
+  object PlaceProperties extends Newtype[String, Pure]:
+    extension (properties: PlaceProperties) def spec: Spec = Spec(properties.value)
   type EventProperties = EventProperties.T
-  object EventProperties extends Newtype[String, Pure]
+  object EventProperties extends Newtype[String, Pure]:
+    extension (properties: EventProperties) def spec: Spec = Spec(properties.value)
 
   /** The roles a picture of a place or an event may play. */
   val PictureRoles: List[MediaItem.Role] = List(

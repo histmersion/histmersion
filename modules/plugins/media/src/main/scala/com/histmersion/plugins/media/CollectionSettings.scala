@@ -6,6 +6,7 @@ import hearth.kindlings.sconfigderivation.ConfigReader
 
 import scala.annotation.targetName
 import com.histmersion.plugin.MediaCollection
+import com.histmersion.plugin.Year
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
@@ -54,11 +55,14 @@ object CollectionSettings:
   type Candidates = Candidates.T
   object Candidates extends Newtype[Int, Pure]
   type PerPlace = PerPlace.T
-  object PerPlace extends Newtype[Int, Pure]
+  object PerPlace extends Newtype[Int, Pure]:
+    extension (perPlace: PerPlace)
+      def asCollectionPerPlace: MediaCollection.PerPlace = MediaCollection.PerPlace(perPlace.value)
   type DisplayPx = DisplayPx.T
   object DisplayPx extends Newtype[Int, Pure]
   type MaxYear = MaxYear.T
-  object MaxYear extends Newtype[Int, Pure]
+  object MaxYear extends Newtype[Int, Pure]:
+    extension (maxYear: MaxYear) def asYear: Year = Year(maxYear.value)
   type RefusalBackoffSeconds = RefusalBackoffSeconds.T
   object RefusalBackoffSeconds extends Newtype[String, Pure]
   type ExcludeProviders = ExcludeProviders.T

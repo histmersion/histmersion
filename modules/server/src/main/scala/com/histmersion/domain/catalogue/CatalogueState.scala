@@ -61,11 +61,13 @@ object CatalogueState:
   type ImportPartsValueValue = ImportPartsValueValue.T
   object ImportPartsValueValue extends Newtype[Int, Pure]
   type Checked = Checked.T
-  object Checked extends Newtype[String, Pure]
+  object Checked extends Newtype[String, Pure]:
+    def ofEvent(id: Event.Id): Checked = Checked(s"$id")
   export Place.Id as PlaceAliasesKey
   type PlaceAliasesValue = PlaceAliasesValue.T
   object PlaceAliasesValue extends Newtype[String, Pure]
   type PlaceRemovals = PlaceRemovals.T
-  object PlaceRemovals extends Newtype[String, Pure]
+  object PlaceRemovals extends Newtype[String, Pure]:
+    def ofPlace(id: Place.Id): PlaceRemovals = PlaceRemovals(s"$id")
 
   val empty: CatalogueState = CatalogueState(Vector.empty, Map.empty, Vector.empty, LastAttestationId(0L))

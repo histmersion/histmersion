@@ -25,8 +25,7 @@ final class PleiadesPictures(media: MediaSettings, licences: LicenceReader) exte
   override def matchRule = MediaMatchRule.Own
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   override def placesCarrying = Some(MediaCollection.PlacesCarrying(PleiadesPictures.Scheme))
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  override def perPlace = MediaCollection.PerPlace(conf.perPlace.value)
+  override def perPlace = conf.perPlace.asCollectionPerPlace
   override def requestIntervalMs = conf.requestIntervalMs
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
