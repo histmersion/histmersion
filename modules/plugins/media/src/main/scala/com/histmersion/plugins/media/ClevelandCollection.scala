@@ -10,12 +10,6 @@ import com.histmersion.plugin.*
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** `cleveland`: The Cleveland Museum of Art Open Access API (https://openaccess-api.clevelandart.org/), no key. A
-  * search answers the records themselves (`/api/artworks/?q=&cc0=1&has_image=1`). A record's `share_license_status` is
-  * `CC0` for Open Access works; anything else is refused. Its place fields are `find_spot` (an excavation site) and
-  * `culture` (a list whose plain entries are places of origin — "Cyprus", "Egypt, Middle Kingdom"). Years are taken as
-  * given.
-  */
 @atBoundary(BoundaryKind.Json, "reads the cleveland collection collection's JSON answers into media records")
 final class ClevelandCollection(conf: CollectionSettings)
     extends MuseumCollection(

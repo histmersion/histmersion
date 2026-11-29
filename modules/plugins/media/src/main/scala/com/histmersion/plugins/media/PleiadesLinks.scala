@@ -13,11 +13,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Pictures a Pleiades place record links (https://pleiades.stoa.org/places/{id}/json, no key). A place's `references`
-  * (`accessURI`, `alternateURI`) sometimes name a Wikimedia Commons file — those are the pictures; their licence is
-  * read from Commons, never from Pleiades (whose own CC BY covers its data, not what it links). A link to Flickr, to a
-  * Commons category, or to a picture on any other site is counted with the reason it is not taken. Pure.
-  */
 @tolerated(LintRule.Helper, "pending G63 (no free-standing helper objects)")
 @atBoundary(BoundaryKind.Json, "picks the Commons file links out of a Pleiades place record")
 object PleiadesLinks:

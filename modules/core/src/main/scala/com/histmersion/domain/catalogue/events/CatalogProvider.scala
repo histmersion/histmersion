@@ -20,8 +20,6 @@ object CatalogProvider:
   val all: List[CatalogProviderInfo.Id] = List(Gvp, Noaa, Wikidata)
 
   val infos: List[CatalogProviderInfo] = List(
-    // volcano.si.edu (its terms page) did not answer on 2026-10-14; the Smithsonian's general Terms of
-    // Use allow non-commercial, educational use with attribution, and the GVP asks to be cited as below.
     CatalogProviderInfo(
       Gvp,
       CatalogProviderInfo.Title("Smithsonian Global Volcanism Program"),
@@ -31,7 +29,6 @@ object CatalogProvider:
       ),
       CatalogProviderInfo.Home("https://volcano.si.edu")
     ),
-    // a U.S. federal work: public domain; NCEI asks to be cited
     CatalogProviderInfo(
       Noaa,
       CatalogProviderInfo.Title("NOAA NCEI Natural Hazards"),

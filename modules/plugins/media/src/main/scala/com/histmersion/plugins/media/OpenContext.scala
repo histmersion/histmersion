@@ -14,14 +14,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Open Context (https://opencontext.org/about/services), no key: its search API's JSON answer
-  * (`/query/.json?type=media&cat=oc-gen-image&q=`) with the `attributes` it is asked for — each record's licence
-  * (`dc-terms:license`, a Creative Commons URL), creators, subjects and spatial coverage (with their URIs: Pleiades,
-  * GeoNames) — then, for a record to store, its media item (`/media/{uuid}.json`) for the files (`oc-gen:preview`
-  * stored, `oc-gen:thumbnail` the card's, `oc-gen:fullfile` the original) and its licence read again.
-  * `early bce/ce`/`late bce/ce` are signed years already. A record Open Context flags as related to human remains, or
-  * whose subject is human remains, is not shown whatever its licence. Pure.
-  */
 @atBoundary(BoundaryKind.Json, "reads the open context collection's JSON answers into media records")
 object OpenContext:
 

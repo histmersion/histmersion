@@ -10,15 +10,6 @@ import com.histmersion.plugin.*
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Named historical periods from ChronOntology (DAI).
-  *
-  * Source: https://chronontology.dainst.org License: open access Coverage: ~14K named periods worldwide, from
-  * prehistory to modern.
-  *
-  * Each period has multilingual names, a four-point time span (notBefore/notAfter/at), types (material_culture,
-  * political, geological, etc.) and region associations. We map each to a place with kind derived from the period type
-  * and the time span as its period.
-  */
 @atBoundary(BoundaryKind.Json, "reads the ChronOntology answer into period records")
 object ChronOntology extends DownloadedGazetteer:
   val title = GazetteerSource.Title("ChronOntology named periods")

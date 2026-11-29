@@ -11,17 +11,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Polity polygons from the Seshat Cliopatria dataset.
-  *
-  * Source: https://github.com/Seshat-Global-History-Databank/cliopatria License: CC BY 4.0 (the repository's
-  * LICENSE.md) Coverage: ~13,700 features, 3400 BCE to present, worldwide polity boundaries.
-  *
-  * Each Cliopatria feature is a time-slice of a polity — the same polity name appears multiple times with different
-  * `FromYear`/`ToYear` ranges and (often) different geometry. We preserve this as individual place entries keyed by
-  * `cliopatria_{slug}_{from}_{to}`, each with its own geometry and period. A `part_of` relation links each slice to a
-  * parent concept `cliopatria_{slug}` (with no geometry, just the label), so the hierarchy query finds all slices. The
-  * parents come first in [[fetch]]'s answer, so the slices' relations find them.
-  */
 @atBoundary(BoundaryKind.Json, "reads the Cliopatria download into polity records")
 object Cliopatria extends DownloadedGazetteer:
   type Ordinal = Ordinal.T
