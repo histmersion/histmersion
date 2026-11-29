@@ -18,9 +18,6 @@ import com.histmersion.api.catalogue.Year
 import com.histmersion.api.Sha256
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The pure half of the `.hmx` bundle: the tar container, canonical lines and revs, the bundle id, manifest checks, the
-  * bundle's kinds and the import report.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class BundleFormatSuite extends munit.FunSuite:
 
@@ -48,8 +45,6 @@ class BundleFormatSuite extends munit.FunSuite:
       Bundle.Goal.CreatedAt("2026-10-01T00:00:00.000000Z"),
       updated
     )
-
-  // ── tar ──────────────────────────────────────────────────────────────────────────────────────
 
   private def tar(entries: (BundleTar.Entry.Name, Array[Byte])*): Array[Byte] =
     val out = ByteArrayOutputStream()
@@ -109,12 +104,10 @@ class BundleFormatSuite extends munit.FunSuite:
     assertEquals(Bundle.blobSha(s"blobs/sha256/aa/$sha"), None)
     assertEquals(Bundle.blobSha("entities/sources.ndjson"), None)
 
-  // ── lines and revs ───────────────────────────────────────────────────────────────────────────
-
   test("a line is canonical: keys sorted, no whitespace, absent fields left out, the rev added"):
     val s = BundleFormat.stamp(goal(Bundle.Goal.Slug("g")))
     assert(s.line.startsWith("""{"createdAt":"""), s.line)
-    assert(!s.line.contains("notes"), s.line) // None is absent, not null
+    assert(!s.line.contains("notes"), s.line)
     assert(!s.line.contains(" "), s.line)
     assert(s.line.contains(s""""rev":"${s.rev}""""))
     assertEquals(s.rev.length, 64)
@@ -130,7 +123,6 @@ class BundleFormatSuite extends munit.FunSuite:
       BundleFormat.stamp(goal(Bundle.Goal.Slug("g"))).rev,
       BundleFormat.stamp(goal(Bundle.Goal.Slug("g"), notes = Some(Bundle.Goal.Notes("n")))).rev
     )
-    // a rev field already set is replaced, never trusted
     assertEquals(
       BundleFormat.stamp(goal(Bundle.Goal.Slug("g")).modify(_.rev).setTo(Bundle.Goal.Rev("bogus"))).rev,
       BundleFormat.stamp(goal(Bundle.Goal.Slug("g"))).rev
@@ -266,8 +258,6 @@ class BundleFormatSuite extends munit.FunSuite:
         "entities/goals.ndjson has sha256 b, but the manifest lists a"
       )
     )
-
-  // ── entities ─────────────────────────────────────────────────────────────────────────────────
 
   test("kinds: wire names match the tombstone trigger's, files are distinct"):
     assertEquals(

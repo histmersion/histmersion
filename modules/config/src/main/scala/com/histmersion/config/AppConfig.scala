@@ -35,9 +35,7 @@ final case class AppConfig(
     auth: AuthConfig,
     runtime: RuntimeConfig,
     agents: AgentsConfig,
-    /** The library's part of the same `agents` block. */
     @configKey("agents") libraryAgents: LibraryAgentsConfig,
-    /** Research's part of the same `agents` block. */
     @configKey("agents") researchAgents: ResearchAgentsConfig,
     media: MediaConfig,
     events: EventsConfig,
@@ -54,21 +52,15 @@ object AppConfig:
 
   def load(): AppConfig = load(ConfigFactory.systemEnvironment())
 
-  /** Load with an explicit environment (tests). */
   def load(env: org.ekrich.config.Config): AppConfig =
     decode(ConfigLayers.merged(ConfigLayers.reference, ConfigFactory.empty, env)) match
       case Right(cfg) => cfg
       case Left(err)  => throw Raised(err)
 
-  /** The server's and the CLI's load: reference.conf, then the user config file ([[UserPaths.configFile]]), then the
-    * environment — env > file > reference.conf. A missing file is no error; one that does not parse or does not
-    * type-check is, naming the file and the key. Main thread only, like [[load]].
-    */
   def loadWithUserFile(): Either[Problems, LoadedConfig] =
     val env = ConfigFactory.systemEnvironment()
     loadWithUserFile(env, UserPaths.configFile(Environment.of(env).lookup))
 
-  /** The same with an explicit environment and file (tests; `file = None`: no location). */
   def loadWithUserFile(
       env: org.ekrich.config.Config,
       file: Option[java.nio.file.Path]
@@ -105,19 +97,12 @@ object AppConfig:
           case Some(user) => withUser(reference, user, env, Some(p))
         }
 
-  /** The user config file `file` as a load parses it: HOCON with its includes, unresolved; `None` when there is no such
-    * file.
-    */
   def parseUserFile(file: java.nio.file.Path): Either[Problem, Option[org.ekrich.config.Config]] =
     ConfigLayers.parse(file)
 
-  /** Is `origin` the user config file `file` itself, not a file it includes? */
   def writtenIn(file: java.nio.file.Path)(origin: org.ekrich.config.ConfigOrigin): Boolean =
     ConfigLayers.sameFile(origin, file)
 
-  /** The same load over the TEXT of a config file (a change checked before it is written, without a file; an include in
-    * it is not followed).
-    */
   def loadWithUserText(env: org.ekrich.config.Config, text: String): Either[Problems, LoadedConfig] =
     try withUser(ConfigLayers.reference, ConfigFactory.parseString(text), env, None)
     catch case e: org.ekrich.config.ConfigException => Left(ConfigLayers.unreadable(e, MergedSettings))
@@ -130,8 +115,6 @@ object AppConfig:
       p: Option[java.nio.file.Path]
   ): Either[Problems, LoadedConfig] =
     for
-      // the settings and the KIND of each from the defaults alone: an env value is always a
-      // string, and would make every key it overrides look like a string setting
       known <- resolved(reference.resolve(ConfigResolveOptions.noSystem))
       keys <- ConfigLayers.check(user, known)
       // the file's OWN values are checked, not what the environment leaves of them: a mistyped
@@ -152,20 +135,16 @@ object AppConfig:
       ConfigReload.settings(merged)
     )
 
-  /** An environment `Config` as a lookup (its keys are variable names, not paths). */
   def lookup(env: org.ekrich.config.Config): String => Option[String] =
     name =>
       Option(env.root.get(name)).map(_.unwrapped).collect { case s: String => s; case o if o != null => o.toString }
 
-  /** Where the settings are, as a problem names them: the merged tree, not one file. */
   private val MergedSettings = Problem.Where("the settings")
 
   private def resolved(c: => org.ekrich.config.Config): Either[Problems, org.ekrich.config.Config] =
     try Right(c.resolve())
     catch case e: org.ekrich.config.ConfigException => Left(ConfigLayers.unreadable(e, MergedSettings))
 
-  /** Decode the settings of a merged tree (`LoadedConfig.merged`, or one [[ConfigReload.effective]] made of it).
-    */
   def fromMerged(c: org.ekrich.config.Config): Either[Problems, AppConfig] = decode(c)
 
   private def decode(c: => org.ekrich.config.Config): Either[Problems, AppConfig] =

@@ -5,7 +5,6 @@ import hearth.kindlings.sconfigderivation.ConfigReader
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{movesTo, FeaturePlace}
 
-/** The first-run setup (`setup`): `completed` once it was finished or skipped. */
 @movesTo(FeaturePlace.Config)
 final case class SetupConfig(completed: SetupConfig.Completed) derives ConfigReader
 

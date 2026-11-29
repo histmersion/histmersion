@@ -8,11 +8,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.domain.library.Isbn
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The Open Library Covers API (#1446): a book's cover by ISBN or OCLC number, at
-  * `<base>/b/<isbn|oclc>/<id>-<S|M|L>.jpg`; `?default=false` makes a missing cover a 404 instead of a blank picture.
-  * Documented at https://openlibrary.org/dev/docs/api/covers — 100 lookups by ISBN or OCLC per IP per 5 minutes, which
-  * `media.covers.request-interval-ms` keeps under. Pure.
-  */
 object OpenLibrary:
   type BaseUrl = BaseUrl.T
   object BaseUrl extends Newtype[String, Pure]
@@ -25,10 +20,6 @@ object OpenLibrary:
   type PageUrl = PageUrl.T
   object PageUrl extends Newtype[String, Pure]
 
-  /** Pure: an ISBN as the API takes it — digits (and a final X), hyphens and spaces dropped; `None` unless it is 10 or
-    * 13 long.
-    */
-
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def isbn(raw: Isbn): Option[Isbn] =
@@ -37,7 +28,6 @@ object OpenLibrary:
       .filter(x => (x.length == 10 && x.init.forall(_.isDigit)) || (x.length == 13 && x.forall(_.isDigit)))
       .map(Isbn(_))
 
-  /** Pure: an OCLC number — its digits (`ocm00012345`, `(OCoLC)12345` → `12345`). */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def oclc(raw: Oclc): Option[Oclc] =
@@ -45,7 +35,6 @@ object OpenLibrary:
       .filter(_.nonEmpty)
       .map(Oclc(_))
 
-  /** Pure: what to ask for — by ISBN first (the API's own preference), else by OCLC number. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def key(
       isbnRaw: Option[Isbn],
@@ -60,7 +49,6 @@ object OpenLibrary:
           .map(o => CoverChoice.Pick.OpenLibrary.Kind("oclc") -> CoverChoice.Pick.OpenLibrary.Id(o.value))
       )
 
-  /** Pure: a cover's URL; a missing cover answers 404. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def coverUrl(
@@ -73,7 +61,6 @@ object OpenLibrary:
       s"${base.value.stripSuffix("/")}/b/${kind.value}/${URLEncoder.encode(id.value, UTF_8)}-${size.value.trim.toUpperCase(Locale.ROOT).take(1)}.jpg?default=false"
     )
 
-  /** Pure: the book's page, for the credit line's link. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def pageUrl(base: BaseUrl, kind: CoverChoice.Pick.OpenLibrary.Kind, id: CoverChoice.Pick.OpenLibrary.Id): PageUrl =

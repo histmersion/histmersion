@@ -1,8 +1,6 @@
 package com.histmersion
 package upstreams
 
-/** JATS → Markdown (#1523): the PMC full text an ingest falls back to when no PDF is published. */
-
 import com.histmersion.upstreams.jats.Jats
 import com.histmersion.upstreams.testsupport.ComparedByValue.given
 import com.histmersion.lint.{tolerated, LintRule}

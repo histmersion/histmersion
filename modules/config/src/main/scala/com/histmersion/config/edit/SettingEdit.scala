@@ -4,16 +4,12 @@ package config.edit
 import com.histmersion.util.problem.Problem
 import com.histmersion.lint.{movesTo, FeaturePlace}
 
-/** One change to the config file: a setting written, or taken out (back to its default). */
 @movesTo(FeaturePlace.UtilSettings)
 enum SettingEdit(val key: SettingKey):
   case Set(setting: SettingKey, value: SettingValue) extends SettingEdit(setting)
   case Unset(setting: SettingKey) extends SettingEdit(setting)
 
 object SettingEdit:
-  /** A change as a person or a client gives it — the key as typed, the value as typed and read as the setting's kind
-    * (`None`: take it out). An unknown key is left to [[SettingPolicy]], which refuses it by name.
-    */
   def parse(
       key: SettingKey.ParseRaw,
       value: Option[SettingValue.Typed],
@@ -28,7 +24,6 @@ object SettingEdit:
           else SettingValue.parse(v, kind).left.map(SettingError.BadValue(k, _)).map(Set(k, _))
     }
 
-  /** Every change of `changes` parsed, the first refusal ending it. */
   def parseAll(
       changes: List[(SettingKey.ParseRaw, Option[SettingValue.Typed])],
       schema: ConfigSchema

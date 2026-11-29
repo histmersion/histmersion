@@ -5,7 +5,6 @@ import hearth.kindlings.sconfigderivation.ConfigReader
 import com.histmersion.lint.{movesTo, FeaturePlace}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** A keyless upstream service. */
 @movesTo(FeaturePlace.LibraryAcquisition)
 final case class ServiceConfig(url: ServiceConfig.Url) derives ConfigReader
 

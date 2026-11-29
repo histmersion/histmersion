@@ -6,23 +6,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{movesTo, FeaturePlace}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** What a write did to the config file.
-  *
-  * @param file
-  *   where the file is, as messages name it
-  * @param changed
-  *   the settings it changed
-  * @param unchanged
-  *   the settings the file already said so (nothing was written for them)
-  * @param backup
-  *   the previous file, kept beside it (`histmersion.conf.bak`); none when nothing was written
-  * @param created
-  *   the file was not there before
-  * @param restart
-  *   the changed settings a running server takes on only after a restart, with why
-  * @param warnings
-  *   what works but should be known: a `value:` credential, an environment variable that overrides the new value
-  */
 @movesTo(FeaturePlace.UtilSettings)
 final case class WriteOutcome(
     file: SettingsFile.Shown,
@@ -37,9 +20,6 @@ final case class WriteOutcome(
   def wrote: Boolean = changed.nonEmpty
 
 object WriteOutcome:
-  /** What `edited` did to `file`, now at `version`: the restart-only settings among the changed ones, and the warnings
-    * — `notes`, and an environment variable of `env` that sets a changed setting too (and wins over the file).
-    */
   type Backup = Backup.T
   object Backup extends Newtype[String, Pure]
   type Created = Created.T

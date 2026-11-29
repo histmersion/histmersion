@@ -5,9 +5,6 @@ import hearth.kindlings.sconfigderivation.ConfigReader
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{movesTo, FeaturePlace}
 
-/** One LLM step's loop: iterations of the tool loop, output tokens per call, and how often a typed answer that fails
-  * code validation is retried with the validator's errors appended.
-  */
 @movesTo(FeaturePlace.AutomationAgents)
 final case class AgentStepConfig(
     maxIterations: AgentStepConfig.MaxIterations,

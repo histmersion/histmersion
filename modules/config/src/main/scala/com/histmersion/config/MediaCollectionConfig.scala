@@ -7,12 +7,6 @@ import com.histmersion.lint.{movesTo, FeaturePlace}
 import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.domain.Licence
 
-/** One open-access collection (`media.met`, `.cleveland`, `.aic`, `.loc`, `.pleiades`, `.open-context`, `.smithsonian`,
-  * `.europeana`): its API, its own pace, how many records are looked at and kept per place, and the licence families it
-  * may be stored under. `image-url` is the IIIF server where a collection has one; `max-year` the public-domain
-  * boundary for maps, and for the museum collections that set it (Smithsonian, Europeana) the last year an object may
-  * be made in (0 = no limit).
-  */
 @movesTo(FeaturePlace.Media)
 final case class MediaCollectionConfig(
     enabled: MediaCollectionConfig.Enabled,
@@ -24,19 +18,12 @@ final case class MediaCollectionConfig(
     displayPx: MediaCollectionConfig.DisplayPx,
     maxYear: MediaCollectionConfig.MaxYear,
     licences: MediaCollectionConfig.Licences,
-    /** Seconds to wait, one step per 403 of a request, before asking again (#2561); "" = a 403 is final. */
     refusalBackoffSeconds: MediaCollectionConfig.RefusalBackoffSeconds =
       MediaCollectionConfig.RefusalBackoffSeconds(""),
-    /** Comma-separated providers whose records are refused: Europeana's aggregators (`PROVIDER`, exact names), the
-      * Smithsonian's units (`unit_code`).
-      */
     excludeProviders: MediaCollectionConfig.ExcludeProviders = MediaCollectionConfig.ExcludeProviders(""),
-    /** Comma-separated fragments of Europeana institution names (`DATA_PROVIDER`) whose records are refused. */
     excludeDataProviders: MediaCollectionConfig.ExcludeDataProviders = MediaCollectionConfig.ExcludeDataProviders(""),
-    /** Comma-separated Europeana `dc:type` values whose records are refused. */
     excludeTypes: MediaCollectionConfig.ExcludeTypes = MediaCollectionConfig.ExcludeTypes("")
 ) derives ConfigReader:
-  /** [[refusalBackoffSeconds]] as milliseconds; an entry that is not a positive number is dropped. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def refusalBackoffMs: List[MediaCollectionConfig.RefusalBackoffMs] =
     Option(refusalBackoffSeconds).toList

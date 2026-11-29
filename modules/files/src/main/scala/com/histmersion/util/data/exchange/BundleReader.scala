@@ -13,14 +13,6 @@ import com.histmersion.api.exchange.Bundle
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Reading a `.hmx` bundle off a stream: the manifest, every entity file, and the blobs' names — checking each against
-  * the manifest, and collecting EVERY problem rather than stopping at the first (the user fixes them all in one go,
-  * docs/research-merge-import.md §0).
-  *
-  * The blobs are not kept. With `hashBlobs` each one is read through and its sha256 compared with its name (what
-  * `bundle verify` does); without, they are skipped, and whoever applies them hashes them as they are consumed (the
-  * import's second pass).
-  */
 @tolerated(LintRule.FileSystem, "pending G23 (files only through util.storage)")
 @atBoundary(BoundaryKind.Json, "reads a `.hmx` bundle stream, checking each entry against its manifest")
 object BundleReader:
@@ -28,14 +20,11 @@ object BundleReader:
   final case class Loaded(
       manifest: Option[Bundle.Manifest],
       entities: BundleEntities,
-      /** sha256 → size of every blob entry found. */
       blobs: Map[Sha256, ByteCount],
       problems: List[Problem]
   ):
     def ok: Boolean = manifest.isDefined && problems.isEmpty
 
-    /** Why the bundle cannot be planned or imported: every problem, or the missing manifest when nothing else is wrong.
-      */
     def unreadable: Problems =
       Problems.from(problems.toVector).getOrElse(entry(Bundle.ManifestPath, Problem.Io.Fault.Missing))
 
@@ -50,7 +39,6 @@ object BundleReader:
     val payloads = scala.collection.mutable.LinkedHashMap.empty[String, Array[Byte]]
     val blobs = scala.collection.mutable.LinkedHashMap.empty[Sha256, ByteCount]
 
-    // a var: the manifest is the first entry, and is only known once read
     var manifest: Option[Bundle.Manifest] = None
 
     @annotation.tailrec
@@ -124,7 +112,6 @@ object BundleReader:
       .map(sha => entry(Bundle.blobPath(sha), Problem.Io.Fault.Unreferenced))
     Loaded(manifest, entities, blobs.toMap, problems.result() ++ fileProblems ++ lineProblems ++ missing ++ unused)
 
-  /** Where the blobs are, as the manifest counts them. */
   private val BlobsDir = "blobs/"
 
   def sha256Of(in: InputStream): Sha256 =
@@ -134,9 +121,6 @@ object BundleReader:
     while din.read(buf) >= 0 do ()
     Sha256(BundleFormat.hex(md.digest()))
 
-  /** Verification of a whole bundle: format and schema against this server, checksums, revs, blobs, and — for a full
-    * bundle (no `since`) — that every reference resolves inside it.
-    */
   def verify(in: InputStream, serverSchema: Option[Bundle.Manifest.SchemaVersion]): Bundle.VerifyResult =
     val l = read(in, hashBlobs = true)
     val compat = l.manifest.toList.flatMap(BundleFormat.compatible(_, serverSchema))

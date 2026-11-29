@@ -9,9 +9,6 @@ import java.security.MessageDigest
 import com.histmersion.lint.{movesTo, FeaturePlace}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Which text of the config file a change was made against: the SHA-256 of its bytes (`none` for a file that is not
-  * there yet). A write that names a version the file no longer has is refused.
-  */
 @movesTo(FeaturePlace.UtilSettings)
 type FileVersionRule = Match["none|[0-9a-f]{64}"]
 

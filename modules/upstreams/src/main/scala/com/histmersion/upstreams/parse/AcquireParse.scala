@@ -23,13 +23,6 @@ import com.histmersion.upstreams.ArchiveId
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** PURE parsers for the JSON the acquisition upstreams return (OpenAlex, Crossref, Unpaywall, CORE, Semantic Scholar,
-  * Europe PMC, PMC Article Datasets, archive.org, Wikipedia).
-  *
-  * Keeping them apart from the HTTP clients is what makes the toolset testable from fixtures: a test feeds real
-  * captured JSON straight into these functions with no network involved. Everything is total: a missing or unexpected
-  * field yields `None`/`Nil`, never an exception, because upstreams do change shape.
-  */
 @atBoundary(BoundaryKind.Json, "reads Crossref, OpenAlex, Unpaywall and arXiv answers into work records")
 object AcquireParse:
   type PmcVersion = PmcVersion.T
@@ -39,7 +32,6 @@ object AcquireParse:
   type Wikitext = Wikitext.T
   object Wikitext extends Newtype[String, Pure]
 
-  // ── small cursor helpers ────────────────────────────────────────────────────────────────────
   type AvailabilityCode = AvailabilityCode.T
   object AvailabilityCode extends Newtype[String, Pure]
 
@@ -56,11 +48,6 @@ object AcquireParse:
   private def doiOf(s: String) = Identifiers.doi(Identifiers.DoiText(s))
   private def arxivOf(s: String) = Identifiers.arxiv(Identifiers.ArxivText(s))
 
-  // ── OpenAlex ────────────────────────────────────────────────────────────────────────────────
-
-  /** OpenAlex ships abstracts as an inverted index (`word -> [positions]`) because publishers forbid redistributing the
-    * running text. Re-ordering the positions restores it — the same trick `discover.py::_abstract` used.
-    */
   def openalexAbstract(json: Json): Option[WorkRef.AbstractText] =
     (json.asObject
       .map { o =>
@@ -73,7 +60,6 @@ object AcquireParse:
       .filter(_.nonEmpty))
       .map(refactorValue4 => WorkRef.AbstractText(refactorValue4))
 
-  /** One OpenAlex `work` → the normalised [[WorkRef]] (the port of `discover.py::normalize_work`). */
   def openalexWork(json: Json): WorkRef =
     val c = json.cursor
     val authors = c.arr("authorships").flatMap(a => a.cursor.str("author", "display_name"))
@@ -85,7 +71,6 @@ object AcquireParse:
     WorkRef(
       doi = doi,
       openalexId = c.str("id").map(id => WorkRef.OpenalexId(tail(id))),
-      // the arXiv preprint of a paywalled paper is usually the best OA location, so look there too
       arxivId = (c.downField("best_oa_location").str("landing_page_url").toList ++
         c.str("open_access", "oa_url").toList ++
         c.arr("locations").flatMap(l => l.cursor.str("landing_page_url"))).flatMap {
@@ -117,7 +102,6 @@ object AcquireParse:
         .map(WorkRef.OaLicence(_))
     )
 
-  /** The open locations' landing pages and PDFs, the best location first. */
   extension (c: Cursor)
     private def openalexOaLocations: List[WorkRef.OaLocations] =
       val best = c.downField("best_oa_location")
@@ -126,13 +110,9 @@ object AcquireParse:
         open.flatMap(l => List(l.cursor.str("landing_page_url"), l.cursor.str("pdf_url")).flatten)).distinct
         .map(WorkRef.OaLocations(_))
 
-  /** An OpenAlex `/works` search page. */
   def openalexWorks(json: Json): List[WorkRef] =
     json.cursor.arr("results").map(openalexWork)
 
-  /** OA locations OpenAlex knows about, best first — catches green-OA repository PDFs (PMC, bioRxiv) that Unpaywall's
-    * `best_oa_location` sometimes misses.
-    */
   def openalexPdfUrls(json: Json): List[EuropePmcHit.PdfUrls] =
     val c = json.cursor
     val oa = c.str("open_access", "oa_url").toList
@@ -146,9 +126,6 @@ object AcquireParse:
     if !(url).value.toLowerCase.contains("arxiv.org") then None
     else Identifiers.arxiv(Identifiers.ArxivText((url).value.split("/").lastOption.getOrElse("").stripSuffix(".pdf")))
 
-  /** Citing works from OpenAlex (`filter=cites:<id>`) — the fallback when Semantic Scholar is down or rate-limited.
-    * OpenAlex has no citation intents, so every row has an empty context (the host classifies it as `cites`).
-    */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def openalexCitations(json: Json): List[FollowupRow] =
     openalexWorks(json).map { w =>
@@ -164,9 +141,6 @@ object AcquireParse:
       )
     }
 
-  // ── Crossref ────────────────────────────────────────────────────────────────────────────────
-
-  /** A Crossref `works/{doi}` message → [[WorkRef]] (the metadata fallback when OpenAlex misses). */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def crossrefWork(json: Json): WorkRef =
     val m = json.cursor.downField("message")
@@ -203,27 +177,18 @@ object AcquireParse:
       abstractText = c.str("abstract").map(a => WorkRef.AbstractText(stripTags(a)))
     )
 
-  /** Titles carry inline markup (`<i>c</i>. 1200 BC`, `H<sub>2</sub>O`): drop the tags WITHOUT a space — they sit
-    * inside words — and collapse what is left.
-    */
   private[upstreams] def inlineMarkup(s: String): WorkKey.Title =
     WorkKey.Title((s).replaceAll("<[^>]+>", "").replaceAll("\\s+", " ").trim)
 
-  /** Some publishers deposit a chapter title with its first page glued on: "109Writing and Religion in …". Digits
-    * running straight into a capitalised word are that page; "1177 B.C." (a space) and "3.2 ka" are left alone.
-    */
   private[upstreams] def gluedPageNumber(s: String): WorkKey.Title =
     WorkKey.Title((s).replaceFirst("^\\d{1,4}(?=\\p{Lu}\\p{Ll})", ""))
 
-  /** A Crossref `works?query=` page → the works on it (the search fallback when OpenAlex is down). */
   def crossrefWorks(json: Json): List[WorkRef] =
     json.cursor.downField("message").downField("items").values.toList.flatten.map(crossrefWork)
 
-  /** Crossref abstracts are JATS XML fragments. */
   private def stripTags(s: String): String =
     ((s).replaceAll("<[^>]+>", " ").replaceAll("\\s+", " ").trim)
 
-  /** The deposited `reference[]` array — structured, often carrying DOIs, and free of tokens. */
   def crossrefReferences(json: Json): List[RefRow] =
     val m = json.cursor.downField("message")
     val c = if m.succeeded then m else json.cursor
@@ -238,7 +203,6 @@ object AcquireParse:
       )
     }
 
-  /** `update-to`: the retraction / correction / expression-of-concern notices attached to a DOI. */
   def crossrefUpdates(json: Json): List[UpdateNotice] =
     val m = json.cursor.downField("message")
     val c = if m.succeeded then m else json.cursor
@@ -251,10 +215,6 @@ object AcquireParse:
       )
     }
 
-  // ── Unpaywall / CORE ────────────────────────────────────────────────────────────────────────
-
-  /** `(pdf urls best-first, oa_status)`. Unpaywall's `best_oa_location` first, then every other location it lists.
-    */
   def unpaywall(json: Json): (List[RepositoryLanding.Candidate.Url], Option[OaAccess.Status]) =
     val c = json.cursor
     val best = c.downField("best_oa_location").str("url_for_pdf").toList
@@ -264,9 +224,6 @@ object AcquireParse:
       (c.str("oa_status")).map(refactorValue33 => OaAccess.Status((refactorValue33)))
     )
 
-  /** Unpaywall's verdict on one DOI: whether a free copy exists, its `oa_status` (`gold`, `green`, …, `closed`) and the
-    * best location — the PDF when there is one, else its landing page.
-    */
   def unpaywallAccess(json: Json): OaAccess =
     val c = json.cursor
     val best = c.downField("best_oa_location")
@@ -276,14 +233,8 @@ object AcquireParse:
       best.str("url_for_pdf").orElse(best.str("url")).orElse(best.str("url_for_landing_page")).map(OaAccess.Url(_))
     )
 
-  // ── Europe PMC / PMC Article Datasets ───────────────────────────────────────────────────────
-
-  /** Europe PMC availability codes that mean a reader may download the copy without an account. */
   val EuropePmcFree: Set[AvailabilityCode] = Set(AvailabilityCode("OA"), AvailabilityCode("F"))
 
-  /** The `search?query=DOI:"…"&resultType=core` hit whose DOI IS the one asked for (a DOI query can match a correction
-    * or a comment that cites it).
-    */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def europepmcHit(json: Json, doi: Doi): Option[EuropePmcHit] =
     val want = doiOf(doi.value)
@@ -314,9 +265,6 @@ object AcquireParse:
 
   private val PmcId = """PMC\d+""".r
 
-  /** The newest version NCBI publishes of `pmcid`, from an S3 `ListObjectsV2` answer for the prefix `metadata/<pmcid>.`
-    * (keys `metadata/PMC123.1.json`, `metadata/PMC123.2.json`, …).
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def pmcLatestVersion(listXml: Jats.Xml, pmcid: WorkKey.Pmcid): Option[PmcVersion] =
@@ -329,7 +277,6 @@ object AcquireParse:
         .maxOption)
         .map(refactorValue37 => PmcVersion(refactorValue37))
 
-  /** A dataset metadata record (`metadata/<pmcid>.<v>.json`). */
   def pmcRecord(json: Json): Option[PmcRecord] =
     val c = json.cursor
     c.str("pmcid").filter((PmcId).matches).map { id =>
@@ -347,9 +294,6 @@ object AcquireParse:
       )
     }
 
-  /** `s3://pmc-oa-opendata/PMC1.1/PMC1.1.pdf?md5=…` → the key and the MD5. Only the shapes the dataset uses are
-    * accepted, so a record can never point a download outside an article's own folder.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def pmcObject(s3: PmcObject.Key): Option[PmcObject] =
@@ -362,11 +306,6 @@ object AcquireParse:
   def coreDownloadUrls(json: Json): List[RepositoryLanding.Candidate.Url] =
     json.cursor.arr("results").flatMap(r => r.cursor.str("downloadUrl").map(RepositoryLanding.Candidate.Url(_)))
 
-  // ── Semantic Scholar ────────────────────────────────────────────────────────────────────────
-
-  /** One page of `/paper/DOI:{doi}/citations`. Each row carries the citing paper plus the citation's `intents`,
-    * `isInfluential` flag and `contexts` — the signals the host classifies a citation by.
-    */
   def s2Citations(json: Json): List[FollowupRow] =
     json.cursor.arr("data").map { d =>
       val h = d.cursor
@@ -387,17 +326,8 @@ object AcquireParse:
       )
     }
 
-  /** `next` offset of an S2 page, absent on the last page. */
   def s2Next(json: Json): Option[Offset] = json.cursor.number("next").map(Offset(_))
 
-  // ── archive.org ─────────────────────────────────────────────────────────────────────────────
-
-  /** `/metadata/{id}` → the item, including the lending restriction that stops an import dead.
-    *
-    * `access-restricted-item = true` (or `is_dark`) means the scan is LENDING-ONLY: it may be borrowed on archive.org
-    * but never downloaded here. The Python tool refused at exactly this point and so do we — there is no DRM
-    * circumvention anywhere in this pipeline.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def archiveItem(identifier: ArchiveId, json: Json): ArchiveItem =
     val c = json.cursor
@@ -434,7 +364,6 @@ object AcquireParse:
       files = files
     )
 
-  /** `advancedsearch.php` docs → identifiers with the little metadata the index carries. */
   def archiveSearch(json: Json): List[ArchiveItem] =
     json.cursor.arr("response", "docs").flatMap { d =>
       val h = d.cursor
@@ -448,9 +377,6 @@ object AcquireParse:
       }
     }
 
-  /** Pick the best downloadable file: a clean text format (EPUB, or the OCR'd `_text.pdf`) beats the giant raw image
-    * scan, unless the caller asks for a specific format. Returns the file name.
-    */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def pickArchiveFile(files: List[ArchiveFile], want: Option[WantedFileKind]): Option[ArchiveFile] =
     def ext(f: ArchiveFile) = f.name.value.toLowerCase.split("\\.").lastOption.getOrElse("")
@@ -463,12 +389,9 @@ object AcquireParse:
       case _            => epubs ++ textPdfs ++ pdfs
     order.headOption
 
-  // ── Wikipedia (the trailhead) ───────────────────────────────────────────────────────────────
-
   private val DoiInText = """10\.\d{4,9}/[-._;()/:A-Za-z0-9]+""".r
   private val ArxivInText = """(?i)arxiv\s*[:=]\s*([0-9]{4}\.[0-9]{4,5})""".r
 
-  /** The article title from `action=parse&prop=wikitext` (after redirects). */
   def wikiTitle(json: Json): Option[WorkKey.Title] =
     (json.cursor.downField("parse").str("title")).map(refactorValue58 => WorkKey.Title((refactorValue58)))
 
@@ -481,9 +404,6 @@ object AcquireParse:
       .toOption)
       .map(refactorValue48 => Wikitext(refactorValue48))
 
-  /** Harvest every DOI and arXiv id cited by a Wikipedia article's wikitext. Citations trail punctuation (`|`, `}}`,
-    * `.`) into the match, so each hit goes through [[Identifiers.doi]].
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def wikiRefs(wikitext: Wikitext): (List[Doi], List[ArxivId]) =
@@ -491,7 +411,6 @@ object AcquireParse:
     val arxiv = ArxivInText.findAllMatchIn((wikitext).value).map(_.group(1)).toList.distinct.sorted
     (dois, arxiv.map(ArxivId(_)))
 
-  /** The Wikipedia page title of an article URL (`…/wiki/Late_Bronze_Age_collapse`). */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def wikiPageTitle(url: RepositoryLanding.Candidate.Url): Option[WorkKey.Title] =

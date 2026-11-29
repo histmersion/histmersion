@@ -9,7 +9,6 @@ object Jats:
   type Xml = Xml.T
   object Xml extends Newtype[String, Pure]
 
-  // ── the tree ────────────────────────────────────────────────────────────────────────────────
   sealed trait Node
   final case class Elem(name: Elem.Name, attrs: Map[String, String], children: Vector[Node]) extends Node:
     def kids(n: Elem.Name): Vector[Elem] = children.collect { case e: Elem if e.name == n => e }
@@ -22,7 +21,6 @@ object Jats:
     object Name extends Newtype[String, Pure]
   final case class Text(s: String) extends Node
 
-  /** The document starts — after an XML declaration, comments and a DOCTYPE — with `<article>`. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def isJats(xml: Xml): Boolean =
@@ -31,7 +29,6 @@ object Jats:
   private val Prolog =
     """(?s)﻿?\s*(?:<\?.*?\?>\s*|<!--.*?-->\s*|<!DOCTYPE[^\[>]*(?:\[.*?\])?\s*>\s*)*<article[\s>/]""".r
 
-  /** The document's root element (an empty `article` when the text has none). */
   @tolerated(LintRule.Copy, "pending G19 (lenses instead of .copy)")
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -42,7 +39,6 @@ object Jats:
         attrs: Map[String, String],
         kids: Vector[Node]
     )
-    // a hand-rolled reader walks the text once; the open elements are the one mutable state
     var stack = List(Frame(Elem.Name("#document"), Map.empty, Vector.empty))
     def add(n: Node): Unit = stack = stack.head.copy(kids = stack.head.kids :+ n) :: stack.tail
     def close(): Unit =
@@ -50,7 +46,7 @@ object Jats:
       stack = stack.tail
       add(Elem(f.name, f.attrs, f.kids))
     val n = (xml).value.length
-    var i = 0 // the read position: a scanning loop, local to this call
+    var i = 0
     while i < n do
       if (xml).value.startsWith("<!--", i) then i = (after(((xml).value), ("-->"), (i + 4)))
       else if (xml).value.startsWith("<![CDATA[", i) then
@@ -63,7 +59,6 @@ object Jats:
       else if (xml).value.startsWith("</", i) then
         val end = (xml).value.indexOf('>', i)
         val name = (xml).value.substring(i + 2, if end < 0 then n else end).trim
-        // tolerant: close up to the matching open element; a stray close tag is ignored
         if stack.exists(_.name == Elem.Name(name)) && stack.size > 1 then
           while stack.head.name != Elem.Name(name) do close()
           close()
@@ -96,9 +91,7 @@ object Jats:
     val j = s.indexOf(token, from)
     if j < 0 then s.length else j + token.length
 
-  /** The `>` that ends a tag, ignoring one inside a quoted attribute value. */
   private def tagEnd(s: String, from: Int): Int =
-    // a scanning index and the quote it is inside: local to this call
     var j = from
     var quote = 0.toChar
     while j < s.length && !(quote == 0 && s.charAt(j) == '>') do
@@ -108,9 +101,7 @@ object Jats:
       j += 1
     ((j))
 
-  /** A `<!DOCTYPE …>` with an optional `[internal subset]`. */
   private def doctypeEnd(s: String, from: Int): Int =
-    // a scanning index and the bracket depth: local to this call
     var j = (from) + 2
     var depth = 0
     while j < s.length && !(depth == 0 && s.charAt(j) == '>') do
@@ -138,11 +129,6 @@ object Jats:
       )
     )
 
-  // ── rendering ───────────────────────────────────────────────────────────────────────────────
-
-  /** The article as Markdown: title, authors, abstract(s), the body's sections, the back matter (acknowledgements,
-    * notes, appendices, references) and floating figures/tables.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def toMarkdown(xml: Xml): Markdown =
@@ -169,7 +155,6 @@ object Jats:
         s"## $heading" +: blocks(a, (3))
       }
     val body = article.kid(Elem.Name("body")).toVector.flatMap(blocks(_, (2)))
-    // a body that opens with running text rather than a section would read as part of the abstract
     val rule = Option.when(abstracts.nonEmpty && body.headOption.exists(!(_).startsWith("#")))("---")
     val back = article.kid(Elem.Name("back")).toVector.flatMap { b =>
       b.elems.flatMap {
@@ -188,10 +173,8 @@ object Jats:
         .mkString("", "\n\n", "\n")
     )
 
-  /** The block-level Markdown of an element's children, sections as headings from `level`. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   private def blocks(e: Elem, level: Int): Vector[String] =
-    // an element's own title is rendered by whoever owns it (sec, abstract, ack, caption)
     e.children.flatMap {
       case Text(s) => Option(collapse(s)).filter(_.nonEmpty).toVector
       case c: Elem if c.name == Elem.Name("title") || c.name == Elem.Name("label") => Vector.empty
@@ -226,7 +209,6 @@ object Jats:
       Option.when(heading.nonEmpty)("#" * math.min(6, (level)) + " " + heading).toVector ++
         blocks(e, level + 1)
     case "p" | "statement" | "license-p" | "attrib" =>
-      // block elements nested in a paragraph (a list, a formula, a figure) come out after it
       val (inl, nested) = e.children.partition {
         case c: Elem => !BlockInP(c.name.value)
         case _       => true
@@ -327,9 +309,6 @@ object Jats:
       Option.when(refs.nonEmpty)(refs.mkString("\n")).toVector ++
       e.kids(Elem.Name("ref-list")).flatMap(refList(_, level + 1, Some(heading)))
 
-  /** A `mixed-citation` carries its own punctuation; an `element-citation` is bare fields, joined — a volume with its
-    * issue and a page range read as one field (`522(7555):167–172`).
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def citation(c: Elem): String =
@@ -360,19 +339,16 @@ object Jats:
         case Vector() => ("")
         case parts    => (parts.mkString("", ". ", "."))
 
-  /** `Given Surname`, for the byline. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   private def byName(n: Elem): String =
     ((n.kid(Elem.Name("given-names")).map(runText).toList ++ n.kid(Elem.Name("surname")).map(runText).toList ++
       n.kid(Elem.Name("suffix")).map(runText).toList).filter(_.nonEmpty).mkString(" "))
 
-  /** `Surname Given`, as references write it. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   private def personName(n: Elem): String =
     ((n.kid(Elem.Name("surname")).map(runText).toList ++ n.kid(Elem.Name("given-names")).map(runText).toList ++
       n.kid(Elem.Name("suffix")).map(runText).toList).filter(_.nonEmpty).mkString(" "))
 
-  /** An element's running text as one Markdown line. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def runText(e: Elem): String = collapse(inlineRaw(e))
 

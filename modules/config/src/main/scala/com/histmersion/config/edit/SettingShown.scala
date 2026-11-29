@@ -6,11 +6,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{movesTo, FeaturePlace}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** A setting as it may be SHOWN — to a person, a client or an agent: its values as HOCON writes them, and for a
-  * credential none of them (neither what the file writes, nor what applies, nor the default), only the rule it is
-  * written by (`environment`, `reference`), how it is held (`unset`, `env`, `vault`, `value`, `plain`) and the
-  * reference where that may be shown.
-  */
 @movesTo(FeaturePlace.UtilSettings)
 final case class SettingShown(
     key: SettingKey,

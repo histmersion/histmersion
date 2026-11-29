@@ -4,9 +4,6 @@ package util.data.mirror
 import scala.jdk.CollectionConverters.*
 import com.histmersion.testsupport.ComparedByValue.given
 
-/** The mirror's frontmatter writing: keys in the given order, block style, one-line empty lists, `null`s, no folding;
-  * the note's fences and body.
-  */
 class MirrorFrontmatterSuite extends munit.FunSuite:
 
   test("keys in order, block lists, an empty list on one line, a null, a nested map"):

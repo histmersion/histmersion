@@ -18,7 +18,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{atBoundary, movesTo, BoundaryKind, FeaturePlace}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** One value to write into the config file. */
 @atBoundary(BoundaryKind.Config, "turns a typed setting value into the HOCON value written to the file")
 @movesTo(FeaturePlace.UtilSettings)
 enum SettingValue derives CanEqual:
@@ -27,7 +26,6 @@ enum SettingValue derives CanEqual:
   case Flag(flag: SettingValue.Flag.Value)
   case Items(items: List[SettingValue])
 
-  /** As HOCON holds it. */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def toConfig: ConfigValue = this match
     case Text(t)   => ConfigValueFactory.fromAnyRef(t.value)
@@ -37,7 +35,6 @@ enum SettingValue derives CanEqual:
     case Flag(b)   => ConfigValueFactory.fromAnyRef(java.lang.Boolean.valueOf(b.value))
     case Items(xs) => ConfigValueFactory.fromIterable(xs.map(_.toConfig.unwrapped).asJava)
 
-  /** The text written into the file: JSON, which HOCON reads as it is. */
   def hocon: SettingValue.Hocon = SettingValue.Hocon(toConfig.render(ConfigRenderOptions.concise))
 
   def kind: SettingKind = this match
@@ -64,9 +61,6 @@ object SettingValue:
   private val Truthy = Set("true", "yes", "on")
   private val Falsy = Set("false", "no", "off")
 
-  /** What a person typed, read as a setting of `kind` — the CLI's argument, a field of the web form. Text is taken as
-    * typed; a number, a flag and a list are read; `Any` (a plugin's own key) guesses the kind.
-    */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def parse(raw: Typed, kind: SettingKind): Either[Problem.Config.Fault, SettingValue] =
     val t = Option(raw).map(_.value).getOrElse("")
@@ -95,7 +89,6 @@ object SettingValue:
       case s if Falsy(s)  => Some(Flag(Flag.Value(false)))
       case _              => None
 
-  /** `[a, "b c", 3]` (HOCON's list), or words between commas. */
   private def items(t: String): Either[Problem.Config.Fault, SettingValue] =
     val s = t.trim
     if s.isEmpty then Right(Items(Nil))
@@ -111,7 +104,6 @@ object SettingValue:
       catch case e: ConfigException => Left(Problem.Config.Fault.Unreadable(External.Reported.of(e)))
     else Right(Items(s.split(',').toList.map(_.trim).filter(_.nonEmpty).map(x => Text(Text.Value(x)))))
 
-  /** A value as HOCON holds it — `None` for an object or null. */
   def fromConfig(v: ConfigValue): Option[SettingValue] = v.valueType match
     case ConfigValueType.STRING  => Some(Text(Text.Value(v.unwrapped.toString)))
     case ConfigValueType.NUMBER  => Some(Number(BigDecimal(v.unwrapped.toString)))
@@ -121,7 +113,6 @@ object SettingValue:
       Option.when(xs.forall(_.isDefined))(Items(xs.flatten))
     case _ => None
 
-  /** Do two values say the same thing (`5` and `5.0` do; `"5"` and `5` do not)? */
   def same(a: SettingValue, b: SettingValue): Boolean = (a, b) match
     case (Number(x), Number(y)) => x == y
     case (Items(xs), Items(ys)) => xs.size == ys.size && xs.zip(ys).forall(same)

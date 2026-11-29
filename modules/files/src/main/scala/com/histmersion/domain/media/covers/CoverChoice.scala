@@ -5,10 +5,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.domain.library.Isbn
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Where a book's cover comes from (#1446), in order: the cover the local Calibre library keeps for the entry (the
-  * user's own copy's cover — it is the edition they hold), else Open Library's by the first usable ISBN (the record's,
-  * then Calibre's), else by OCLC number; else none. Pure: whether the Calibre file exists is a parameter.
-  */
 object CoverChoice:
 
   enum Pick:

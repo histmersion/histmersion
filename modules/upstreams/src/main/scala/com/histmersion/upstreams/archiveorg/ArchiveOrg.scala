@@ -15,10 +15,8 @@ import com.histmersion.upstreams.PageSize
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** archive.org's search, an item's metadata and a file of a public item. */
 final class ArchiveOrg(archive: Endpoint, http: Plugin.Http):
 
-  /** `https://archive.org/details/<id>` or a bare identifier. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def identifier(s: ArchiveOrg.IdentifierS): ArchiveId =
     val t = (s).value.trim

@@ -6,9 +6,6 @@ import com.histmersion.upstreams.landing.RepositoryLanding
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** `histmersion.acquire.landing`: whether a fetch resolves repository landing pages, how many it reads per work, and
-  * the host and platform lists of [[RepositoryLanding.Rules]] (each comma-separated).
-  */
 final case class LandingSettings(
     enabled: LandingSettings.Enabled,
     maxPages: LandingSettings.MaxPages,
@@ -58,6 +55,5 @@ object LandingSettings:
   type OaPublisherHosts = OaPublisherHosts.T
   object OaPublisherHosts extends Newtype[String, Pure]
 
-  /** A comma-separated list's entries, trimmed and lower-case. */
   private def entries(list: String): List[String] =
     Option(list).getOrElse("").split(",").toList.map(_.trim.toLowerCase).filter(_.nonEmpty)

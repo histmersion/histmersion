@@ -6,13 +6,10 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{movesTo, FeaturePlace}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Where the sea floor's extract comes from (`basemap.bathymetry.source`). */
 @movesTo(FeaturePlace.UtilBasemap)
 enum SeaFloorSource(val wire: SeaFloorSource.Wire):
-  /** NOAA's ETOPO1 (1 arc-minute, ~1.8 km) through Mapzen's terrain tiles: one GET a tile. */
   case Etopo1 extends SeaFloorSource(SeaFloorSource.Wire("etopo1"))
 
-  /** The GEBCO grid (15 arc-seconds, ~460 m): its GeoTIFFs read by range and made into tiles by the fetch. */
   case Gebco extends SeaFloorSource(SeaFloorSource.Wire("gebco"))
 
 object SeaFloorSource:

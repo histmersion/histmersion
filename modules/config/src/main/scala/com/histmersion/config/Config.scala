@@ -6,10 +6,6 @@ import com.histmersion.Year
 import com.histmersion.lint.{atBoundary, movesTo, BoundaryKind, FeaturePlace}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Env-var overrides (`port = ${?HISTMERSION_PORT}`) always arrive as HOCON STRINGS; the derived readers below
-  * therefore accept either a number or a numeric string. Lexical-scope givens take priority over the companion-scope
-  * defaults for every `derives ConfigReader` in this file.
-  */
 @tolerated(LintRule.Derives, "pending G18 (derives instead of hand-written givens)")
 @atBoundary(BoundaryKind.Config, "reads each HOCON setting into its typed value, accepting numbers written as strings")
 @movesTo(FeaturePlace.Config)

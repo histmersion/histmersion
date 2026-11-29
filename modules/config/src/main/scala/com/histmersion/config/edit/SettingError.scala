@@ -6,9 +6,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{movesTo, FeaturePlace}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Why a change to the config file was refused, in words a person acts on. The file is never written when one of these
-  * is the answer.
-  */
 @movesTo(FeaturePlace.UtilSettings)
 enum SettingError:
   case BadKey(why: Problem)
@@ -17,30 +14,19 @@ enum SettingError:
   case BadValue(key: SettingKey, why: Problem.Config.Fault)
   case WrongKind(key: SettingKey, want: SettingKind, got: SettingKind)
 
-  /** The credential itself would go into the file: its environment variable is the place. */
   case CredentialInFile(key: SettingKey, envVar: Option[SettingError.CredentialInFile.EnvVar])
   case NotAReference(key: SettingKey, why: Problem)
 
-  /** `value:` was asked for without the person saying they mean it. */
   case LiteralNeedsConsent(key: SettingKey)
 
-  /** The file writes this setting (or a block above it) with a `${…}` substitution or `+=`: Histmersion keeps it
-    * exactly as it is.
-    */
   case Substitution(key: SettingKey)
 
-  /** The setting's value comes from a file the config file includes. */
   case FromInclude(key: SettingKey, file: SettingError.FromInclude.File)
 
-  /** The file as it stands does not read: it is not rewritten until it is fixed by hand. */
   case Unreadable(why: Problem)
 
-  /** The new file would not load. */
   case Invalid(why: Problems)
 
-  /** The file changed after it was read (an editor, another window): `sent` is the version it was read at, `stored` the
-    * one it has.
-    */
   case Changed(sent: FileVersion, stored: FileVersion)
   case NoFile(why: Problem)
   case Io(why: Problem)

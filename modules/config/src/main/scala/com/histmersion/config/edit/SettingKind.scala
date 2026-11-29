@@ -8,7 +8,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{movesTo, FeaturePlace}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** What kind of value a setting holds, as its default in reference.conf has it. */
 @movesTo(FeaturePlace.UtilSettings)
 enum SettingKind(val wire: SettingKind.Wire, val describe: SettingKind.Describe) derives CanEqual:
   case Text extends SettingKind(SettingKind.Wire("text"), SettingKind.Describe("text"))
@@ -16,22 +15,15 @@ enum SettingKind(val wire: SettingKind.Wire, val describe: SettingKind.Describe)
   case Flag extends SettingKind(SettingKind.Wire("flag"), SettingKind.Describe("true or false"))
   case Items extends SettingKind(SettingKind.Wire("list"), SettingKind.Describe("a list [ … ]"))
 
-  /** A block of settings (`backups { … }`): never one value. */
   case Block extends SettingKind(SettingKind.Wire("block"), SettingKind.Describe("a block of settings"))
 
-  /** A key of an open block (a plugin's own settings): any single value. */
   case Any extends SettingKind(SettingKind.Wire("any"), SettingKind.Describe("a value"))
 
 @tolerated(LintRule.CanEqualHome, "pending G67 (a foreign type's CanEqual in one file; its users share no module yet)")
 object SettingKind:
 
-  /** Two kinds of HOCON value compare with `==` and `!=`, also under `-language:strictEquality`: a setting's kind is
-    * checked against the kind its key expects, by the config layers and by the plugin host. The one such instance on
-    * the server's side, imported by name (`SettingKind.valueTypeEquality`) where kinds are compared.
-    */
   given valueTypeEquality: CanEqual[ConfigValueType, ConfigValueType] = CanEqual.derived
   extension (kind: SettingKind)
-    /** The kind as a problem names it. */
     def valueKind: Problem.Config.ValueKind = kind match
       case Number => Problem.Config.ValueKind.Number
       case Flag   => Problem.Config.ValueKind.Flag

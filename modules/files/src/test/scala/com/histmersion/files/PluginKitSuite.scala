@@ -137,12 +137,9 @@ class PluginKitSuite extends munit.FunSuite:
     assertEquals((changed.added, changed.removed, changed.changed), (List("c.jar"), Nil, List("b.jar")))
     val removed = status(a.take(1), Some(linked), None, false)
     assertEquals((removed.verdict, removed.removed), (Verdict.RelinkNeeded, List("b.jar")))
-    // relinked with --no-restart: the running server still reports the old (here: the empty) set
     assertEquals(status(a, Some(linked), None, serverAnswered = true).verdict, Verdict.RestartNeeded)
-    // the server did not answer: nothing to say about it
     assertEquals(status(a, Some(linked), None, serverAnswered = false).verdict, Verdict.UpToDate)
     assertEquals(status(a, None, None, false).verdict, Verdict.Unknown)
-    // a stock install: empty directory, empty record, a server reporting no set
     assertEquals(status(Nil, Some(set(Nil)), None, true).verdict, Verdict.UpToDate)
 
   test(
@@ -174,7 +171,6 @@ class PluginKitSuite extends munit.FunSuite:
     assert(
       statusLines(lib, true).mkString("\n").contains("REBUILD NEEDED: the plugins directory (its jars, POMs or lib/)")
     )
-    // a record written before the POMs and lib/ were recorded: the jars alone decide, as they did
     val old = linked.modify(_.dependencies).setTo(None)
     assertEquals(
       status(a, Some(old), Some(old), true, List(PluginFile.File("a.pom") -> Sha256("p2"))).verdict,

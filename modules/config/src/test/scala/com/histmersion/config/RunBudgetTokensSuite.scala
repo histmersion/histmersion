@@ -4,7 +4,6 @@ package config
 import com.histmersion.config.testsupport.ComparedByValue.given
 import com.histmersion.domain.automation.Pipeline
 
-/** #1461 what counts against a run's token budget: a pipeline's own default `run-tokens`. */
 class RunBudgetTokensSuite extends munit.FunSuite:
 
   test("a pipeline's own run-tokens default, else run-tokens; malformed entries are ignored"):

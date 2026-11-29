@@ -25,9 +25,6 @@ import com.histmersion.api.ByteCount
 import com.histmersion.api.Sha256
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The `.hmx` bundle's content in memory: its entities (blob and dangling references, the event-catalogue sets, a
-  * decode round trip) and the reader's problem reports.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class BundleEntitiesSuite extends munit.FunSuite:
 
@@ -55,8 +52,6 @@ class BundleEntitiesSuite extends munit.FunSuite:
       Bundle.Goal.CreatedAt("2026-10-01T00:00:00.000000Z"),
       updated
     )
-
-  // ── tar ──────────────────────────────────────────────────────────────────────────────────────
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def tar(entries: (String, Array[Byte])*): Array[Byte] =
@@ -126,16 +121,12 @@ class BundleEntitiesSuite extends munit.FunSuite:
     )
     assertEquals(es.blobRefs.keySet, Set("b" * 64, "c" * 64))
     assertEquals(es.asOf, Some("2026-10-03T00:00:00.000000Z"))
-    // the edge points at a source the bundle does not carry; an edge target is optional
     assertEquals(es.dangling.map(_.uid), List(U3))
     assertEquals(es.dangling.map(_.required), List(false))
     val (back, problems) = BundleEntities.decode(es.payloads.toMap)
     assertEquals(problems, Nil)
-    // decoded lines carry their revs; re-encoded they are the same bytes
     assertEquals(back.payloads.map((p, b) => p -> String(b, UTF_8)), es.payloads.map((p, b) => p -> String(b, UTF_8)))
     assertEquals(back.findings.map(_.rev), List(BundleFormat.stamp(es.findings.head).rev))
-
-  // ── the event-catalogue sets (#1647) ─────────────────────────────────────────────────────────
 
   private def event(extra: Bundle.Event => Bundle.Event = identity) = extra(
     Bundle.Event(
@@ -163,7 +154,6 @@ class BundleEntitiesSuite extends munit.FunSuite:
   )
 
   test("an event's catalogue fields are absent when empty: the rev of an event compiled from sources is unchanged"):
-    // none of the new keys is written: the line (and so the rev) is the one written before they existed
     val plain = BundleFormat.stamp(event())
     List("catalogue", "names", "wikidata", "central", "plusMinus", "datingMethod").foreach(f =>
       assert(!plain.line.contains(s"\"$f\""), plain.line)
@@ -271,9 +261,7 @@ class BundleEntitiesSuite extends munit.FunSuite:
     val (back, problems) = BundleEntities.decode(payloads)
     assertEquals(problems, Nil)
     assertEquals(back.modify(_.events).setTo(Nil), es.modify(_.events).setTo(Nil))
-    // the newest of them is the bundle's asOf (the next --since)
     assertEquals(es.asOf, Some("2026-10-06T00:00:00.000000Z"))
-    // a bundle written before these files existed: they read as empty
     val (old, oldProblems) = BundleEntities.decode(
       payloads -- List(
         Bundle.Files.EventCatalogue,
@@ -359,7 +347,6 @@ class BundleEntitiesSuite extends munit.FunSuite:
         List(Bundle.blobPath(Sha256("ab" * 32)) -> Array[Byte](1, 2, 3))*
     )
     val l = BundleReader.read(ByteArrayInputStream(ok), hashBlobs = true)
-    // the blob's content is not its name, and nothing references it
     assertEquals(
       l.problems.map(_.sentence),
       List(
@@ -374,5 +361,3 @@ class BundleEntitiesSuite extends munit.FunSuite:
       noManifest.problems.headOption.map(_.sentence),
       Some(s"${ps.head._1} comes first in the bundle, where manifest.json belongs")
     )
-
-  // ── decisions ────────────────────────────────────────────────────────────────────────────────

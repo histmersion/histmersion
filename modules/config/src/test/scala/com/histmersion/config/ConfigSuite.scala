@@ -37,8 +37,6 @@ class ConfigSuite extends munit.FunSuite:
     val e = intercept[RuntimeException](AppConfig.load(env))
     assert(e.getMessage.contains("'eighty' is not a int"), e.getMessage)
 
-  // ── the user config file: env > file > reference.conf ────────────────────────────────────────
-
   private def env(kv: (String, String)*): org.ekrich.config.Config =
     org.ekrich.config.ConfigFactory.parseMap(kv.toMap.asJava)
 
@@ -263,7 +261,6 @@ class ConfigSuite extends munit.FunSuite:
     val l = loaded(env(), t)
     assertEquals(l.file, UserConfigFile(Some(t), loaded = UserConfigFile.Loaded(true)))
     assertEquals(l.config, AppConfig.load(env()))
-    // its commented example, uncommented, is all real settings
     val example = Files
       .readAllLines(t)
       .asScala
@@ -435,7 +432,7 @@ class ConfigSuite extends munit.FunSuite:
     assertEquals(
       p.geoLimit(Some(PlacesConfig.GeoLimit(1744)), PlacesConfig.GeoLimit(100)),
       1744
-    ) // past limits.max-page
+    )
     assertEquals(p.geoLimit(Some(PlacesConfig.GeoLimit(5000)), PlacesConfig.GeoLimit(100)), 2000)
     assertEquals(p.geoLimit(None, PlacesConfig.GeoLimit(100)), 100)
     assertEquals(p.geoLimit(Some(PlacesConfig.GeoLimit(0)), PlacesConfig.GeoLimit(100)), 100)
@@ -447,7 +444,6 @@ class ConfigSuite extends munit.FunSuite:
       1
     )
 
-  /** Guard for plan §1.9: no port numbers / service URLs hardcoded anywhere in main sources. */
   test("no hardcoded ports or CDN hosts in src/main (only reference.conf may carry them)"):
     val root = Path.of(sys.props.getOrElse("histmersion.repoRoot", "."))
     val offenders = Files

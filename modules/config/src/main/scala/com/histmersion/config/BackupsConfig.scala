@@ -8,16 +8,6 @@ import scala.concurrent.duration.FiniteDuration
 import java.util.concurrent.TimeUnit
 import com.histmersion.lint.{movesTo, FeaturePlace}
 
-/** Where `pg_dump` archives are written (plan §1.10). `pgBinDir` is empty by default — the binaries are looked up on
-  * PATH — and points at a directory holding `pg_dump`/`pg_restore` when they are installed off PATH (homebrew's libpq
-  * is keg-only).
-  */
-/** @param keep
-  *   how many archives a finished dump leaves in `dir` (the newest); `0` keeps them all.
-  * @param restoreDrainSeconds
-  *   how long a restore first waits for the writes, connections and workers in flight; with a write or a connection
-  *   still out then, it changes nothing.
-  */
 @movesTo(FeaturePlace.UtilDataBackup)
 final case class BackupsConfig(
     dir: BackupsConfig.Dir,
@@ -42,5 +32,4 @@ object BackupsConfig:
   type RestoreDrainSeconds = RestoreDrainSeconds.T
   object RestoreDrainSeconds extends Newtype[Int, Pure]:
     extension (s: RestoreDrainSeconds)
-      /** The wait as a duration (a negative setting waits for nothing). */
       def duration: FiniteDuration = FiniteDuration(math.max(0, s.value).toLong, TimeUnit.SECONDS)

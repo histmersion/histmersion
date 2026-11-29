@@ -6,10 +6,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{movesTo, FeaturePlace}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Whether a change may be written at all, against the schema: the key is a setting, the value is of its kind, a
-  * credential is a reference (`value:` only with `literalConsent`). The warnings say what works but should be known (a
-  * `value:` credential). Pure.
-  */
 @movesTo(FeaturePlace.UtilSettings)
 object SettingPolicy:
   type LiteralConsent = LiteralConsent.T
@@ -17,15 +13,10 @@ object SettingPolicy:
   type Note = Note.T
   object Note extends Newtype[String, Pure]
 
-  /** The settings that decide what agents may do: a person changes them, an agent's tool call never does (the owner's
-    * rule that agents fetch legal copies alone). A key under one of them counts too.
-    */
   val PersonHeld: List[SettingKey] = List(
     SettingKey("histmersion.acquire.allow-unauthorised"),
     SettingKey("histmersion.acquire.agents-may-use-unauthorised")
   )
-
-  /** [[check]] of every edit, the first refusal ending it; the warnings of all of them. */
 
   @tolerated(LintRule.G46, "pending G46 (re-export, don't alias)")
   type CheckLiteralConsent = LiteralConsent
