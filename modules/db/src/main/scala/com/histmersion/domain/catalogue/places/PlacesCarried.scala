@@ -22,14 +22,13 @@ object PlacesCarried:
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   private def rows(rank: ImportRank)(write: BundleImport.Writer => Unit) = RowsIn(ImportStage.Rows, rank, write)
 
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   val places: CarriedKind = CarriedKind.records[Bundle.Place](
     Catalogue,
     Bundle.Kind.Place,
     TableName("places"),
     List(rows(ImportRank(30))(PlaceBundleRepo.placeRenames), rows(ImportRank(31))(PlaceBundleRepo.placesIn))
   )(scope => PlaceBundleRepo.places(scope).toList)(
-    p => CarriedKind.RecordsClock(p.updatedAt.value),
+    p => CarriedKind.RecordsClock.of(p.updatedAt),
     (es, ls) => es.modify(_.places).setTo(ls)
   )
 
@@ -39,7 +38,7 @@ object PlacesCarried:
     BundleEntry(Bundle.Files.PlaceAliases),
     List(rows(ImportRank(33))(PlaceBundleRepo.placeAliasesIn))
   )(scope => PlaceBundleRepo.placeAliases(scope).toList)(
-    a => Some(CarriedKind.OwnedClock(a.createdAt.value)),
+    a => Some(CarriedKind.OwnedClock.of(a.createdAt)),
     (es, ls) => es.modify(_.placeAliases).setTo(ls)
   )
 
@@ -49,7 +48,7 @@ object PlacesCarried:
     BundleEntry(Bundle.Files.PlaceSiteTypes),
     List(rows(ImportRank(64))(PlaceBundleRepo.siteTypesIn))
   )(scope => PlaceBundleRepo.siteTypes(scope).toList)(
-    t => t.checkedAt.map(c => CarriedKind.OwnedClock(c.value)),
+    t => t.checkedAt.map(c => CarriedKind.OwnedClock.of(c)),
     (es, ls) => es.modify(_.siteTypes).setTo(ls)
   )
 

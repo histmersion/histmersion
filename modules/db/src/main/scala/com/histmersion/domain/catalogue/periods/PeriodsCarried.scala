@@ -14,14 +14,13 @@ import com.histmersion.lint.{tolerated, LintRule}
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 object PeriodsCarried:
 
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   val periods: CarriedKind = CarriedKind.records[Bundle.Period](
     DataOwner("catalogue"),
     Bundle.Kind.Period,
     TableName("periods"),
     List(RowsIn(ImportStage.Rows, ImportRank(32), PeriodBundleRepo.periodsIn))
   )(scope => PeriodBundleRepo.periods(scope).toList)(
-    p => CarriedKind.RecordsClock(p.updatedAt.value),
+    p => CarriedKind.RecordsClock.of(p.updatedAt),
     (es, ls) => es.modify(_.periods).setTo(ls)
   )
 

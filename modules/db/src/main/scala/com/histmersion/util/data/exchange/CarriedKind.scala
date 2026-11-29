@@ -11,6 +11,7 @@ import com.histmersion.util.data.{DataOwner, TableName}
 import com.histmersion.util.storage.ContentStore
 
 import com.augustnagro.magnum.DbCon
+import io.github.iltotore.iron.RefinedType
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
@@ -46,9 +47,11 @@ trait CarriedKind:
 
 object CarriedKind:
   type OwnedClock = OwnedClock.T
-  object OwnedClock extends Newtype[String, Pure]
+  object OwnedClock extends Newtype[String, Pure]:
+    def of[T](stamp: T)(using RefinedType.Mirror[T] { type BaseType = String }): OwnedClock = OwnedClock(s"$stamp")
   type RecordsClock = RecordsClock.T
-  object RecordsClock extends Newtype[String, Pure]
+  object RecordsClock extends Newtype[String, Pure]:
+    def of[T](stamp: T)(using RefinedType.Mirror[T] { type BaseType = String }): RecordsClock = RecordsClock(s"$stamp")
 
   /** A kind of record whose lines use no blob: its lines stamped with their revs, `clock` the change each carries. */
 

@@ -108,14 +108,13 @@ object SourcesCarried:
       RowsIn(ImportStage.Derived, ImportRank(200), SourceBundleRepo.derivedIn)
     )
 
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   val findings: CarriedKind = CarriedKind.records[Bundle.Finding](
     Library,
     Bundle.Kind.Finding,
     TableName("findings"),
     List(rows(ImportRank(23))(SourceBundleRepo.findingsIn))
   )(scope => SourceBundleRepo.findings(scope).toList)(
-    f => CarriedKind.RecordsClock(f.updatedAt.value),
+    f => CarriedKind.RecordsClock.of(f.updatedAt),
     (es, ls) => es.modify(_.findings).setTo(ls)
   )
 
@@ -139,24 +138,22 @@ object SourcesCarried:
     (es, ls) => es.modify(_.unresolvedEdges).setTo(ls)
   )
 
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   val assessments: CarriedKind = CarriedKind.owned[Bundle.Assessment](
     Library,
     set(Stem("assessments")),
     List(rows(ImportRank(24))(SourceBundleRepo.assessmentsIn))
   )(scope => SourceBundleRepo.assessments(scope).toList)(
-    a => Some(CarriedKind.OwnedClock(a.checkedAt.value)),
+    a => Some(CarriedKind.OwnedClock.of(a.checkedAt)),
     (es, ls) => es.modify(_.assessments).setTo(ls)
   )
 
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   val aliases: CarriedKind =
     CarriedKind.owned[Bundle.Alias](
       Library,
       set(Stem("aliases")),
       List(rows(ImportRank(22))(SourceBundleRepo.aliasesIn))
     )(scope => SourceBundleRepo.aliases(scope).toList)(
-      a => Some(CarriedKind.OwnedClock(a.createdAt.value)),
+      a => Some(CarriedKind.OwnedClock.of(a.createdAt)),
       (es, ls) => es.modify(_.aliases).setTo(ls)
     )
 

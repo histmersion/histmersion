@@ -16,13 +16,12 @@ import com.histmersion.lint.{tolerated, LintRule}
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 object AssetLinksCarried:
 
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   val assetLinks: CarriedKind = CarriedKind.records[Bundle.AssetLink](
     DataOwner("media"),
     Bundle.Kind.AssetLink,
     TableName("asset_links"),
     List(RowsIn(ImportStage.AfterBlobs, ImportRank(102), AssetLinkBundleRepo.assetLinksIn))
   )(scope => AssetLinkBundleRepo.assetLinks(scope).toList)(
-    l => CarriedKind.RecordsClock(l.updatedAt.value),
+    l => CarriedKind.RecordsClock.of(l.updatedAt),
     (es, ls) => es.modify(_.assetLinks).setTo(ls)
   )

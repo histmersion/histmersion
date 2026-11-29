@@ -24,24 +24,22 @@ object GoalsCarried:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def rows(rank: Int)(write: BundleImport.Writer => Unit) = RowsIn(ImportStage.Rows, ImportRank(rank), write)
 
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   val goals: CarriedKind = CarriedKind.records[Bundle.Goal](
     Automation,
     Bundle.Kind.Goal,
     TableName("goals"),
     List(rows(42)(GoalBundleRepo.goalRenamesIn), rows(48)(GoalBundleRepo.goalsIn))
   )(scope => GoalBundleRepo.goals(scope).toList)(
-    g => CarriedKind.RecordsClock(g.updatedAt.value),
+    g => CarriedKind.RecordsClock.of(g.updatedAt),
     (es, ls) => es.modify(_.goals).setTo(ls)
   )
 
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   val aliases: CarriedKind =
     CarriedKind.owned[Bundle.GoalAlias](
       Automation,
       BundleEntry("entities/goal-aliases.ndjson"),
       List(rows(49)(GoalBundleRepo.goalAliasesIn))
     )(scope => GoalBundleRepo.goalAliases(scope).toList)(
-      a => Some(CarriedKind.OwnedClock(a.createdAt.value)),
+      a => Some(CarriedKind.OwnedClock.of(a.createdAt)),
       (es, ls) => es.modify(_.goalAliases).setTo(ls)
     )
