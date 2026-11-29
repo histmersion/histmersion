@@ -3,7 +3,6 @@ package domain.automation
 
 import com.histmersion.WireEnumValues
 import io.github.iltotore.iron.constraint.any.Pure
-import com.histmersion.lint.{tolerated, LintRule}
 
 object Approval:
   type Id = Id.T
@@ -42,7 +41,7 @@ object Approval:
 
   object Kind:
     type Wire = Wire.T
-    object Wire extends Newtype[String, Pure]:
+    object Wire extends Newtype[String, Pure], EnumWire[Kind]:
       extension (wire: Wire) def normalised: Wire = Wire(wire.value.trim.toLowerCase)
       extension (wire: Wire) def enumWire: WireEnumValues.Wire = WireEnumValues.Wire(wire.value)
     type Blocking = Blocking.T
@@ -53,8 +52,7 @@ object Approval:
     given WireEnumValues[Kind]:
       def all: Array[Kind] = values
       def wire(e: Kind): WireEnumValues.Wire = e.wire.enumWire
-      @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-      def fromWire(s: WireEnumValues.Wire): Option[Kind] = parse(Wire((s).value))
+      def fromWire(s: WireEnumValues.Wire): Option[Kind] = parse(Wire.of(s))
 
   enum Mode(val wire: Mode.Wire) derives CanEqual:
     case Manual extends Mode(Mode.Wire("manual"))

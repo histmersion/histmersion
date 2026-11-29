@@ -73,7 +73,8 @@ object MergeDecision:
 
   object Kind:
     type Wire = Wire.T
-    object Wire extends Newtype[String, Pure]
+    object Wire extends Newtype[String, Pure], EnumWire[Kind]:
+      extension (wire: Wire) def trimmed: Wire = Wire(wire.value.trim)
 
     def wireOf(k: Kind): Wire = k match
       case KeepLeft       => Wire("keep-left")
@@ -91,10 +92,8 @@ object MergeDecision:
 
     given WireEnumValues[Kind]:
       def all: Array[Kind] = values
-      @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-      def wire(e: Kind): WireEnumValues.Wire = WireEnumValues.Wire((wireOf(e)).value)
-      @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-      def fromWire(s: WireEnumValues.Wire): Option[Kind] = values.find(k => wireOf(k) == Wire((s).value.trim))
+      def wire(e: Kind): WireEnumValues.Wire = WireEnumValues.Wire.of(wireOf(e))
+      def fromWire(s: WireEnumValues.Wire): Option[Kind] = values.find(k => wireOf(k) == Wire.of(s).trimmed)
   def of(kind: Kind): MergeDecision = MergeDecision(kind, None)
   def withArg(kind: Kind, arg: Argument): MergeDecision = MergeDecision(kind, Some(arg))
 

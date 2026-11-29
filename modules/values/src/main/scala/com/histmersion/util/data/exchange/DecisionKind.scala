@@ -3,7 +3,6 @@ package util.data.exchange
 
 import com.histmersion.WireEnumValues
 import io.github.iltotore.iron.constraint.any.Pure
-import com.histmersion.lint.{tolerated, LintRule}
 enum DecisionKind:
   case KeepLeft
 
@@ -35,7 +34,8 @@ enum DecisionKind:
 
 object DecisionKind:
   type Wire = Wire.T
-  object Wire extends Newtype[String, Pure]
+  object Wire extends Newtype[String, Pure], EnumWire[DecisionKind]:
+    extension (wire: Wire) def trimmed: Wire = Wire(wire.value.trim)
 
   def wireOf(k: DecisionKind): Wire = k match
     case KeepLeft       => Wire("keep-left")
@@ -53,7 +53,5 @@ object DecisionKind:
 
   given WireEnumValues[DecisionKind]:
     def all: Array[DecisionKind] = values
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def wire(e: DecisionKind): WireEnumValues.Wire = WireEnumValues.Wire((wireOf(e)).value)
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def fromWire(s: WireEnumValues.Wire): Option[DecisionKind] = values.find(k => wireOf(k) == Wire((s).value.trim))
+    def wire(e: DecisionKind): WireEnumValues.Wire = WireEnumValues.Wire.of(wireOf(e))
+    def fromWire(s: WireEnumValues.Wire): Option[DecisionKind] = values.find(k => wireOf(k) == Wire.of(s).trimmed)

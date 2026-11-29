@@ -33,7 +33,7 @@ enum ReviewState(val wire: ReviewState.Wire, val meaning: ReviewState.Meaning) d
 @tolerated(LintRule.Derives, "pending G18 (derives instead of hand-written givens)")
 object ReviewState:
   type Wire = Wire.T
-  object Wire extends Newtype[String, Pure]:
+  object Wire extends Newtype[String, Pure], EnumWire[ReviewState]:
     extension (wire: Wire) def normalised: Wire = Wire(wire.value.trim.toLowerCase)
     extension (wire: Wire) def enumWire: WireEnumValues.Wire = WireEnumValues.Wire(wire.value)
   type Meaning = Meaning.T
@@ -43,7 +43,6 @@ object ReviewState:
   given WireEnumValues[ReviewState]:
     def all: Array[ReviewState] = values
     def wire(e: ReviewState): WireEnumValues.Wire = e.wire.enumWire
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def fromWire(s: WireEnumValues.Wire): Option[ReviewState] = parse(Wire((s).value))
+    def fromWire(s: WireEnumValues.Wire): Option[ReviewState] = parse(Wire.of(s))
   given JsonValueCodec[ReviewState] = WireEnum.codec
   given Schema[ReviewState] = WireEnum.schema
