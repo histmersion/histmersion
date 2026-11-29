@@ -14,9 +14,6 @@ import com.histmersion.upstreams.landing.RepositoryLanding
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Wikidata's `wbgetentities` (props=claims): the URL of a batch of items and their picture statements. Read by the
-  * media collections and by the host's label lookup alike. Pure.
-  */
 @atBoundary(BoundaryKind.Json, "reads Wikidata entity JSON")
 object WikidataEntities:
   type Api = Api.T
@@ -24,12 +21,10 @@ object WikidataEntities:
   type Maxlag = Maxlag.T
   object Maxlag extends Newtype[Int, Pure]
 
-  /** The Commons category property. */
   val CommonsCategory = "P373"
 
   private def enc(s: String): String = (URLEncoder.encode((s), UTF_8))
 
-  /** Pure: the `wbgetentities` URL for up to the API's batch of ids. `maxlag` 0 = not sent. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def url(api: Api, ids: List[WikidataItem.Id], maxlag: Maxlag): RepositoryLanding.Candidate.Url =
@@ -38,10 +33,6 @@ object WikidataEntities:
       s"$api?action=wbgetentities&format=json&formatversion=2&props=claims&ids=${enc((ids.mkString("|")))}$lag"
     )
 
-  /** Pure: the items of a `wbgetentities` answer, keyed by the id ASKED for (a redirected item answers under the id
-    * that was asked, with the statements of its target). `props` are the picture properties to keep; P373 is always
-    * read. An API error is a [[Problem.Upstream.BadReply]] at `asked`, the URL `json` answered, reporting `code: info`.
-    */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def items(
       json: Json,

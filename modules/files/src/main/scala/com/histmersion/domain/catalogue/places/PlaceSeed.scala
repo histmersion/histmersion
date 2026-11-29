@@ -1,17 +1,10 @@
 package com.histmersion
 package domain.catalogue.places
 
-/** The committed gazetteer seed set (`db/places`) as a list of files in IMPORT ORDER — shared by the CLI's
-  * `histmersion places seed` (which reads the files on the host) and the server's first-run import (#720, which reads
-  * the copy shipped in the bundle), so both walk the directory the same way. It only orders what a directory lists;
-  * listing and reading are the caller's (a path on the host, a store in the server).
-  */
 import com.histmersion.domain.catalogue.Place
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 object PlaceSeed:
-
-  /** One entry of a seed directory: its name, whether it is a directory, and the caller's handle to it. */
 
   final case class Entry[K](name: Entry.Name, directory: Entry.Directory, at: K)
 
@@ -21,17 +14,11 @@ object PlaceSeed:
     type Directory = Directory.T
     object Directory extends Newtype[Boolean, Pure]
 
-  /** Every JSON/GeoJSON file of a seed directory, in import order: the top-level files by name first (Natural Earth
-    * defines the `continent_*` ids everything else hangs off), then each subdirectory by name. The fallback `kind` for
-    * a file comes from its directory — `polities/` → `polity` — and a feature that declares its own `kind` always wins
-    * over it. `top` is what the seed directory holds, `list` what a subdirectory holds.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def files[K](top: List[Entry[K]], list: K => List[Entry[K]]): List[(K, Option[Place.Kind.Wire])] =
     def isSeed(e: Entry[K]) =
       !e.directory.value && (e.name.value.endsWith(".json") || e.name.value.endsWith(".geojson"))
 
-    /** `polities` → `polity`, `sites` → `site`, `regions` → `region`; anything else → no override. */
     def dirKind(name: Entry.Name) =
       val n = name.value
       val singular = if n.endsWith("ies") then n.dropRight(3) + "y"

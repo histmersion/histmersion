@@ -6,9 +6,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{movesTo, FeaturePlace}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The stall watchdog (docs/research-process-managers.md §3.3). `stallMinutes` 0 = the longest provider timeout plus 5
-  * minutes ([[stallMinutesFor]]).
-  */
 @movesTo(FeaturePlace.AutomationAgents)
 final case class AgentWatchdogConfig(
     stallMinutes: AgentWatchdogConfig.StallMinutes,

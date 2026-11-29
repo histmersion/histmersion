@@ -5,7 +5,6 @@ import hearth.kindlings.sconfigderivation.ConfigReader
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{movesTo, FeaturePlace}
 
-/** Retraction Watch: the CSV Crossref publishes, mirrored into the `retraction_watch` table. */
 @movesTo(FeaturePlace.LibraryAcquisition)
 final case class RetractionWatchConfig(csvUrl: RetractionWatchConfig.CsvUrl) derives ConfigReader
 

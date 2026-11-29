@@ -15,28 +15,10 @@ import io.github.iltotore.iron.constraint.any.Pure
 import io.github.iltotore.iron.constraint.string.ValidUUID
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The resolution file of `merge plan --resolutions` (docs/research-merge-import.md §6.3): read it, and write the
-  * template `--write-template` starts one from. Pure.
-  *
-  * {{{
-  * # resolutions.yaml — plan 7c41e9a2 · left = this collection, right = the bundle
-  * bundle: 0192f6c4-…
-  * policy:
-  *   editions: separate          # every year-gap question at once: merge | separate
-  * resolve:
-  *   S-3c1e7a2b: map:guterbock1997_perspectives
-  *   A-17b0d2aa:                 # still open
-  * }}}
-  *
-  * An id with no value is still open. Unknown keys are errors, so a typo never passes for a decision. `texts:` holds
-  * the merged text of a `file:` decision made on the web review screen (a literal block per issue id), so the file
-  * carries it and no separate file is needed.
-  */
 object MergeResolutionsFile:
   type Text = Text.T
   object Text extends Newtype[String, Pure]
 
-  /** The `bundle:` a resolution file names: a bundle's id. */
   type BundleId = BundleId.T
   object BundleId extends Newtype[String, ValidUUID]
 
@@ -97,7 +79,6 @@ object MergeResolutionsFile:
                 }
                 .sortBy(_.issue)
             case Some(_) => errors += notYaml("resolve", Problem.Io.Damage.Undecodable); Nil
-          // the merged texts of `file:` decisions made on the review screen, kept in the file itself
           val texts: Map[MergeResolution.Issue, MergeResolution.Text] = top.get("texts").flatMap(Option(_)) match
             case None                         => Map.empty
             case Some(t: java.util.Map[?, ?]) =>
@@ -139,12 +120,10 @@ object MergeResolutionsFile:
       at.toVector.map(f => Problem.Field(s"$f"))
     )
 
-  /** `ID=decision` of a `--resolve` flag. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def flag(s: MergeResolutions.Text.Flag): Either[Problem, MergeResolution] =
     MergeResolutions.Text.flag(s)
 
-  /** The template (written by [[MergeResolutionsText]], shared with the web review screen). */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def template(p: MergePlan, current: MergeResolutions): MergeResolutions.Text.Template =
     MergeResolutions.Text.template(p, current)

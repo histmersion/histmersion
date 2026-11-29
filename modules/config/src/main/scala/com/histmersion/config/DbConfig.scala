@@ -8,10 +8,6 @@ import scala.concurrent.duration.FiniteDuration
 import java.util.concurrent.TimeUnit
 import com.histmersion.lint.{movesTo, FeaturePlace}
 
-/** @param instanceLockCheckSeconds
-  *   how often the server looks whether the session holding its database's instance lock (one server per database) is
-  *   still there, and takes the lock again when the database dropped it.
-  */
 @movesTo(FeaturePlace.UtilDatabase)
 final case class DbConfig(
     url: DbConfig.Url,
@@ -31,5 +27,4 @@ object DbConfig:
   type InstanceLockCheckSeconds = InstanceLockCheckSeconds.T
   object InstanceLockCheckSeconds extends Newtype[Int, Pure]:
     extension (s: InstanceLockCheckSeconds)
-      /** The interval as a duration: at least a second. */
       def duration: FiniteDuration = FiniteDuration(math.max(1, s.value).toLong, TimeUnit.SECONDS)

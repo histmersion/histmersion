@@ -26,12 +26,6 @@ import com.histmersion.api.catalogue.Longitude
 import com.histmersion.api.catalogue.Latitude
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** A source's note in the Markdown mirror (`wiki/sources/<citekey>.md`): its YAML frontmatter carries the catalog
-  * fields and findings, its body [[Source.notes]], the agent-written article about the source. [[note]] renders a
-  * stored [[Source]] and [[parseNote]] reads one back, with the same key names and shapes as the research wiki's
-  * schema, so `export` then `seed --force` round-trips. `ocrMarkdown` (the paper's converted text, often megabytes) is
-  * not in the note: it lives in `md/<citekey>/paper.md`, referenced by `md_path`.
-  */
 @tolerated(LintRule.FileSystem, "pending G23 (files only through util.storage)")
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 object SourceNote:
@@ -43,11 +37,9 @@ object SourceNote:
   def note(s: Source): Text =
     Text(frontmatterOf(s).note(s.notes.map(n => Frontmatter.NoteBody(n.value.trim)).filter(_.value.nonEmpty)).value)
 
-  /** The YAML block between the `---` fences (with a trailing newline). */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def frontmatter(s: Source): Frontmatter.Block = frontmatterOf(s).yaml
 
-  /** Frontmatter key order — matches the notes the research wiki already writes. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def frontmatterOf(s: Source): Frontmatter =
@@ -62,7 +54,6 @@ object SourceNote:
         field("source", s.provenance.orNull),
         field("calibre_id", s.calibreId.orNull),
         field("status", s.status.toString.toLowerCase),
-        // `superseded_by` is stored as an edge; Frontmatter turns this key back into that edge.
         field("superseded_by", s.edges.find(_.kind == Edge.Kind.SupersededBy).map(_.dst.value).orNull),
         field("topics", s.topics.asJava),
         field("regions", s.regions.asJava),
@@ -97,20 +88,12 @@ object SourceNote:
 
   def parseFile(p: Path)(using files: TextFiles): Option[Source] = parseFile(p, None)
 
-  /** `confineTo` is `corpus.dir` when it is configured: `md_path` is a path out of a note's frontmatter — content an
-    * AGENT writes — and it used to be resolved and read with no bound at all. `None` keeps the old behaviour, for the
-    * host-side workflow where the server legitimately sees the user's own tree.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def parseFile(p: Path, confineTo: Option[SafePath.Base])(using files: TextFiles): Option[Source] =
     val text = Text(files.read(p).value)
     val fallbackCitekey = Citekey(p.getFileName.toString.stripSuffix(".md"))
     parseNote(text, fallbackCitekey).map(src => src.modify(_.ocrMarkdown).setTo(fullText(p, yamlMap(text), confineTo)))
 
-  /** Parse a note's text (frontmatter + body). Pure: no file access, `ocrMarkdown` left empty. The BODY becomes
-    * [[Source.notes]] — the agent-written article about the source — which is what makes [[note]] a true inverse of
-    * this function.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def parseNote(text: Text, fallbackCitekey: Citekey): Option[Source] =
     extractYaml(text).map { y =>
@@ -131,11 +114,6 @@ object SourceNote:
   private val CkLink = """\[\[([a-z][a-z0-9]*_[a-z0-9_]+)(?:\|[^\]]*)?\]\]""".r
   private val RelTag = """^(refutes|challenges|updates|supersedes)_(.+)$""".r
 
-  /** The `[[…]]` targets of a note, split by what they name: a year-bearing target is a CITATION
-    * (`Lint.looksLikeCitekey`, the rule V026 migrated the stored edges by), anything else — a topic slug like
-    * `[[bronze_age_collapse]]` — is a TOPIC. Topic slugs used to become `references` edges to things that are not
-    * sources.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def linkTargets(citekey: Citekey, noteText: Text): (List[Citekey], List[Source.Topics]) =
@@ -148,7 +126,6 @@ object SourceNote:
       .partition(t => Lint.looksLikeCitekey(Citekey(t)))
     (cites.map(Citekey(_)), topics.map(Source.Topics(_)))
 
-  /** Typed, directed reference edges out of this note. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def edgesOf(citekey: Citekey, m: Map[String, Any], noteText: Text): List[Edge] =
@@ -160,15 +137,11 @@ object SourceNote:
     val links = linkTargets(citekey, noteText)._1.map(dst => Edge(citekey, dst, Edge.Kind.References))
     (superseded ++ rel ++ links).distinct
 
-  /** The note's topics plus the topic slugs its body links to, without case-insensitive duplicates. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def withLinkedTopics(topics: List[Source.Topics], citekey: Citekey, noteText: Text): List[Source.Topics] =
     val have = topics.map(_.value.toLowerCase).toSet
     topics ++ linkTargets(citekey, noteText)._2.filterNot(t => have(t.value.toLowerCase))
 
-  /** Read the converted body `md/<citekey>/paper.md` (path in `md_path`, relative to the repo root = three parents up
-    * from `wiki/sources/<ck>.md`). None if absent.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def fullText(notePath: Path, m: Map[String, Any], confineTo: Option[SafePath.Base])(using
       files: TextFiles
@@ -189,13 +162,11 @@ object SourceNote:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def extractYaml(text: Text): Option[String] = split(text.value).map(_._1)
 
-  /** The Markdown after the closing `---` fence: the note's article (`notes`). */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def bodyOf(text: Text): Option[Source.Notes] =
     split(text.value).map(_._2).map(_.trim).filter(_.nonEmpty).map(Source.Notes(_))
 
-  /** Split a note into (yaml, body). `None` when there is no frontmatter fence at all. */
   private def split(text: String): Option[(String, String)] =
     val t = text.stripPrefix("﻿")
     if !t.startsWith("---") then None
@@ -204,7 +175,6 @@ object SourceNote:
       val end = rest.indexOf("\n---")
       if end < 0 then None
       else
-        // after the closing fence: skip the remainder of that line (it may carry trailing spaces/CR)
         val after = rest.substring(end + "\n---".length)
         val body = after.indexOf('\n') match
           case -1 => ""
@@ -216,8 +186,6 @@ object SourceNote:
       case Some(m: java.util.Map[?, ?]) => m.asScala.toMap.map((k, v) => k.toString -> v)
       case _                            => Map.empty
 
-  // ── null-safe accessors over a decoded YAML map ─────────────────────────────────────────────
-  // decoded YAML values are type-tested (E165, #879): `asMatchable` states that is intended
   private def raw(m: Map[String, Any], k: String): Option[Matchable] =
     m.get(k).flatMap(v => Option(v)).map(_.asMatchable)
   private def str(m: Map[String, Any], k: String): Option[String] =
@@ -238,10 +206,6 @@ object SourceNote:
     case Some(o)                   => o.toString.toDoubleOption
     case None                      => None
 
-  /** ORDERED, like [[ArticleNote.parse]] does. A hand-written note with `period_start: -1200` and `period_end: -1400`
-    * (an easy slip when both are negative) used to build an inverted `Period`, which Postgres rejects on the way in —
-    * so importing that one note failed the whole request with a 500 instead of reading what the author obviously meant.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def period(m: Map[String, Any]): Option[Period] =
     (long(m, "period_start"), long(m, "period_end")) match

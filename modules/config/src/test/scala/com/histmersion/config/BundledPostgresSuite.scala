@@ -10,14 +10,9 @@ import org.ekrich.config.ConfigFactory
 import scala.jdk.CollectionConverters.*
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The bundled Postgres' settings (`runtime.postgres`): sizes ([[PgSize]], [[PgBytes]]), what `auto` comes to
-  * ([[PgParameter]]), the defaults, the refusal of what is no size, and the pool against the connections
-  * ([[PgTuning.admits]]).
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class BundledPostgresSuite extends munit.FunSuite:
 
-  /** A size as the settings write it, read and written back as Postgres reads it. */
   private def shown(s: Option[PgSize]): Option[PgSize.Written] = s.collect { case PgSize.Exactly(b) => b.written }
 
   private def load(text: String, env: Map[String, String] = Map.empty) =
@@ -60,11 +55,9 @@ class BundledPostgresSuite extends munit.FunSuite:
     assertEquals(PgBytes(1610612736L).written, PgSize.Written("1536MB"))
     assertEquals(PgBytes(65536L).written, PgSize.Written("64kB"))
     assertEquals(PgBytes(3298534883328L).written, PgSize.Written("3TB"))
-    // what the settings write reads back as the same words
     assertEquals(shown(PgSize.Written("2GB").size), Some(PgSize.Written("2GB")))
     assertEquals(shown(PgSize.Written("1536MB").size), Some(PgSize.Written("1536MB")))
     assertEquals(shown(PgSize.Written("64kB").size), Some(PgSize.Written("64kB")))
-    // and the same size in another unit is written in the largest one
     assertEquals(shown(PgSize.Written("2048MB").size), Some(PgSize.Written("2GB")))
 
   test("auto: shared buffers RAM/16 within 128MB…2GB, cache RAM/2 from 512MB, work 16MB, maintenance RAM/32 64MB…1GB"):
@@ -81,7 +74,6 @@ class BundledPostgresSuite extends munit.FunSuite:
     assertEquals(PgParameter.MaintenanceWorkMem.auto(ram48).written, PgSize.Written("1GB"))
     assertEquals(PgParameter.MaintenanceWorkMem.auto(ram8).written, PgSize.Written("256MB"))
     assertEquals(PgParameter.MaintenanceWorkMem.auto(ram1).written, PgSize.Written("64MB"))
-    // whole megabytes, as auto always rounded: 48 GB and one byte is still 24 GB of cache
     assertEquals(PgParameter.EffectiveCacheSize.auto(ByteCount(51539607553L)).written, PgSize.Written("24GB"))
 
   test("each parameter's name to Postgres and its setting"):
@@ -107,7 +99,6 @@ class BundledPostgresSuite extends munit.FunSuite:
         PgTuning.Connections(100)
       )
     )
-    // what is set to auto, and what it comes to: nothing while the memory is unknown
     assertEquals(t.automatic(None), Nil)
     assertEquals(
       t.automatic(Some(ByteCount(51539607552L))).map((p, b) => p -> b.written),
@@ -155,16 +146,12 @@ class BundledPostgresSuite extends munit.FunSuite:
           "as 512MB or 2GB; auto; or \"\" for Postgres' own default)"
       )
     )
-    // the environment's value too
     assert(load("", Map("HISTMERSION_PG_MAINTENANCE_WORK_MEM" -> "lots")).isLeft)
-    // and a number of connections Postgres does not take
     assert(load("histmersion.runtime.postgres.max-connections = 0").isLeft)
     assert(load("histmersion.runtime.postgres.max-connections = 262144").isLeft)
 
   test("the pool fits when twice the application and query pools and 5 more fit in max-connections"):
-    // the defaults: 2 × (8 + 4) + 5 = 29 of 100
     assertEquals(tuning(PgTuning.Connections(100)).admits(DbPoolConfig(DbPoolConfig.Max(8))), Right(()))
-    // 2 × (43 + 4) + 5 = 99 fits, 44 does not
     assertEquals(tuning(PgTuning.Connections(100)).admits(DbPoolConfig(DbPoolConfig.Max(43))), Right(()))
     val refused = tuning(PgTuning.Connections(100)).admits(DbPoolConfig(DbPoolConfig.Max(44)))
     assertEquals(
@@ -191,22 +178,18 @@ class BundledPostgresSuite extends munit.FunSuite:
           "and restart"
       )
     )
-    // a pool under the query pool's 4 has a query pool as small: 4 × 3 + 5 = 17
     assertEquals(tuning(PgTuning.Connections(17)).admits(DbPoolConfig(DbPoolConfig.Max(3))), Right(()))
     assertEquals(
       most(tuning(PgTuning.Connections(16)).admits(DbPoolConfig(DbPoolConfig.Max(3)))),
       Some(Problem.Count(2L))
     )
-    // too few connections for any pool at all
     assertEquals(
       most(tuning(PgTuning.Connections(8)).admits(DbPoolConfig(DbPoolConfig.Max(1)))),
       Some(Problem.Count(0L))
     )
-    // a pool of 0 is the pool of 1 the database layer opens
     assertEquals(tuning(PgTuning.Connections(9)).admits(DbPoolConfig(DbPoolConfig.Max(0))), Right(()))
 
   test("the most a pool may be is the largest whose peak fits"):
-    // every pool size up to 346 is the most for some room up to 700
     val pools = (0 to 700).flatMap(DbPoolConfig.Max.most).distinct
     assertEquals(pools.size, 346)
     (0 to 300).foreach { room =>

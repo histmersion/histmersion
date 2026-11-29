@@ -11,10 +11,6 @@ import java.util.UUID
 import com.histmersion.util.data.exchange.BundleFormat
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The entity content of a bundle, in memory — every NDJSON file of [[BundleFiles.all]] as its line type. Small by
-  * construction: the large things (OCR bodies, version bodies, asset bytes, originals) are blobs, referenced by sha256
-  * and streamed separately.
-  */
 @tolerated(LintRule.FileSystem, "pending G23 (files only through util.storage)")
 @tolerated(LintRule.Prefix, "pending G9 (namespaces, not prefixes)")
 final case class BundleEntities(
@@ -39,7 +35,6 @@ final case class BundleEntities(
     eventAliases: List[Bundle.EventAlias] = Nil,
     goalAliases: List[Bundle.GoalAlias] = Nil,
     placeAliases: List[Bundle.PlaceAlias] = Nil,
-    /** The event-catalogue sets (#1647): not entities, merged by their own rules on import. */
     eventCatalogue: List[Bundle.EventCatalogue] = Nil,
     eventCandidates: List[Bundle.EventCandidate] = Nil,
     eventChecks: List[Bundle.EventCheck] = Nil,
@@ -48,9 +43,6 @@ final case class BundleEntities(
 ):
   import BundleEntities.*
 
-  /** Every file's NDJSON payload, in [[BundleFiles.all]] order — empty files included, so a bundle always has the same
-    * set of entries.
-    */
   def payloads: List[(String, Array[Byte])] =
     def stamped[A: JsonValueCodec](as: List[A]) = BundleFormat.ndjson(as.map(BundleFormat.stamp(_).line))
     def plain[A: JsonValueCodec](as: List[A]) = BundleFormat.ndjson(as.map(BundleFormat.line(_)))
@@ -83,7 +75,6 @@ final case class BundleEntities(
       Bundle.Files.Tombstones -> plain(tombstones)
     )
 
-  /** uid → (kind, rev, label) of every stamped entity. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def revs: Map[UUID, Rev] =
     def of[A: JsonValueCodec](k: Bundle.Kind, as: List[A])(uid: A => UUID, label: A => String) =
@@ -101,10 +92,8 @@ final case class BundleEntities(
       of(Bundle.Kind.Place, places)(_.uid, _.id.value) ++
       of(Bundle.Kind.Period, periods)(_.uid, _.id.value)).toMap
 
-  /** Every uid an entity line of this bundle names as its own. */
   def uids: Set[UUID] = revs.keySet
 
-  /** sha256 → what it is, for every blob these lines reference. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def blobRefs: Map[Sha256, List[BlobUse]] =
     (sources.flatMap(s =>
@@ -115,9 +104,6 @@ final case class BundleEntities(
       assets.map(a => a.sha256 -> BlobUse.AssetBytes(a.uid)))
       .groupMap(_._1)(_._2)
 
-  /** The newest change these lines carry — the manifest's `asOf`. Timestamps share one fixed-width UTC format, so text
-    * order is time order.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def asOf: Option[Bundle.Manifest.AsOf] =
     (sources.map(_.updatedAt.value) ++ findings.map(_.updatedAt.value) ++ assessments.map(_.checkedAt.value) ++
@@ -133,11 +119,6 @@ final case class BundleEntities(
       siteTypes.flatMap(_.checkedAt.map(_.value)) ++
       tombstones.map(_.deletedAt.value)).maxOption.map(Bundle.Manifest.AsOf(_))
 
-  /** Every uid these lines REFER to (as opposed to own): what must exist in the bundle or locally. `owner` is the uid
-    * whose import writes the referring line (a source's edges, aliases and assessment are written with the source). An
-    * OPTIONAL reference (the target of an edge, an event's parent, a goal's parent) is dropped when its target is gone
-    * here; a required one makes the line impossible to write.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def references: List[Reference] =
     def req(kind: Bundle.Kind, uid: UUID, owner: UUID, from: String) =
@@ -157,7 +138,6 @@ final case class BundleEntities(
           e.edges.map(g => opt(Bundle.Kind.Event, g.dstUid, e.uid, s"event ${e.id} edge ${g.kind}"))
       ) ++
       goals.flatMap(g => g.parentUid.map(opt(Bundle.Kind.Goal, _, g.uid, s"goal ${g.slug} parent")).toList) ++
-      // the owned sets: their source must at least be in the bundle or here
       edges.map(e => req(Bundle.Kind.Source, e.srcUid, e.srcUid, s"edge ${e.kind}")) ++
       unresolvedEdges.map(e => req(Bundle.Kind.Source, e.srcUid, e.srcUid, s"edge ${e.kind} to ${e.dst}")) ++
       assessments.map(a => opt(Bundle.Kind.Source, a.sourceUid, a.sourceUid, "assessment")) ++
@@ -167,9 +147,6 @@ final case class BundleEntities(
       goalAliases.map(a => opt(Bundle.Kind.Goal, a.goalUid, a.goalUid, s"old goal slug ${a.alias}")) ++
       placeAliases.map(a => opt(Bundle.Kind.Place, a.placeUid, a.placeUid, s"old place id ${a.alias}"))
 
-  /** References no line of this bundle satisfies — fine in an incremental bundle as long as the receiving side has
-    * them, a problem in a full one.
-    */
   def dangling: List[Reference] =
     val own = uids
     references.filterNot(r => own(r.uid))
@@ -178,31 +155,23 @@ object BundleEntities:
 
   final case class Rev(kind: Bundle.Kind, rev: String, label: String)
 
-  /** One uid a line refers to, the uid the referring line is written under, and which line (for the message).
-    */
   @tolerated(LintRule.BooleanParam, "pending ADR 0027 (a state is an enum, not a Boolean)")
   final case class Reference(kind: Bundle.Kind, uid: UUID, owner: UUID, from: String, required: Boolean):
-    /** The problem of this reference when its record is not `within` where it is looked for. */
     def missing(within: Problem.NotFound.Scope): Problem =
       Problem.NotFound.Dangling(kind.typeName, Problem.Raw(s"$uid"), Problem.Where(s"$from"), within)
 
-  /** What a blob is for. */
   enum BlobUse:
     case Body(sourceUid: UUID)
     case Original(sourceUid: UUID, ext: Bundle.Source.OriginalExt)
     case VersionBody(versionUid: UUID)
     case AssetBytes(assetUid: UUID)
 
-    /** The uid of the record whose line uses the blob: its import writes it only when the record is written. */
     def record: UUID = this match
       case Body(u)        => u
       case Original(u, _) => u
       case VersionBody(u) => u
       case AssetBytes(u)  => u
 
-  /** Decode the payloads read from a bundle; every bad line is reported (`<file>:<line>: why`), the good ones kept. A
-    * missing file is an empty one.
-    */
   @tolerated(LintRule.UnnamedBoolean, "pending ADR 0027 (a Boolean argument is passed by name)")
   def decode(payloads: Map[String, Array[Byte]]): (BundleEntities, List[Problem]) =
     val problems = List.newBuilder[Problem]

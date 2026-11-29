@@ -10,48 +10,27 @@ import com.github.plokhotnyuk.jsoniter_scala.core.{JsonKeyCodec, JsonReader, Jso
 import hearth.kindlings.jsoniterderivation.{JsoniterConfig, KindlingsJsonValueCodec}
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 
-/** A record's JSON codec, derived by Kindlings (`derives JsonCodec`): every field written, `None` as `null`, an enum
-  * whose cases all lack fields as its case's name (`"Case"`), any other sum type wrapped in its case's name
-  * (`{"Case":{…}}`, a case without fields as `{"Case":{}}`). An enum of words also reads the wrapped form a former
-  * version stored.
-  *
-  * Reading is lenient where the old decoders were: an absent `Option` field is `None`, an absent field with a default
-  * takes it. Any other absent field fails as missing (`missing required field "name"`), a collection without a default
-  * too.
-  */
 @atBoundary(BoundaryKind.Json, "derives the records' JSON codecs and gives the base types' and containers'")
 trait JsonCodec[A] extends JsonValueCodec[A]
 
 object JsonCodec:
   export RawJson.given
 
-  /** How a derived codec reads a key its record does not have: skipped (the default), or refused — an MCP tool's
-    * arguments, where a misspelt argument must not mean "change nothing".
-    */
   enum Unknown derives CanEqual:
     case Skipped, Refused
 
   object Unknown:
     given default: Unknown = Skipped
 
-  /** How a derived codec reads and writes: every field written, `None` as `null`; an absent collection without a
-    * default is missing, as any other required field; an empty collection (`[]`, `{}`) is read as empty even where the
-    * field's default is not, so that what is written reads back.
-    */
   def config(unknown: Unknown): JsoniterConfig =
     JsoniterConfig.default.withCirceLikeObjectEncoding.withEnumAsStrings.withRequireCollectionFields.withEmptyCollectionsAsEmpty
       .withSkipUnexpectedFields(unknown == Unknown.Skipped)
 
-  /** What a schema derived beside a codec is told of it (Kindlings' Tapir schemas read it): the codecs' own config, so
-    * a field is optional exactly where the decoder accepts it absent (an `Option`, a field with a default) and required
-    * where it does not (any other field, a collection without a default included).
-    */
   val schemas: JsoniterConfig = config(Unknown.Skipped)
 
   inline def derived[A](using unknown: Unknown): JsonCodec[A] =
     of(KindlingsJsonValueCodec.derived[A](using config(unknown)))
 
-  /** The codec of a type that cannot say `derives JsonCodec` (the problems' cases, in a module without JSON). */
   inline def derivedWords[A]: JsonCodec[A] =
     of(KindlingsJsonValueCodec.derived[A](using config(Unknown.Skipped)))
 
@@ -61,25 +40,19 @@ object JsonCodec:
       def decodeValue(in: JsonReader, default: A): A = codec.decodeValue(in, default)
       def encodeValue(x: A, out: JsonWriter): Unit = codec.encodeValue(x, out)
 
-  /** A codec over another type's: `to` writes, `from` reads or says why it cannot. */
   def mapped[A, B](to: A => B, from: B => Either[String, A])(using base: JsonValueCodec[B]): JsonCodec[A] =
     new JsonCodec[A]:
-      // jsoniter's placeholder for a value not read yet: never written, replaced once read
       private var empty: A = compiletime.uninitialized
       def nullValue: A = empty
       def decodeValue(in: JsonReader, default: A): A =
         from(base.decodeValue(in, base.nullValue)).fold(in.decodeError, identity)
       def encodeValue(x: A, out: JsonWriter): Unit = base.encodeValue(to(x), out)
 
-  /** A codec of text: `to` writes the string, `from` reads it or says why it cannot. */
   def text[A](to: A => String, from: String => Either[String, A]): JsonCodec[A] = mapped(to, from)
 
-  /** A key codec of text. */
   def key[A](to: A => String, from: String => Either[String, A]): JsonKeyCodec[A] = new JsonKeyCodec[A]:
     def decodeKey(in: JsonReader): A = from(in.readKeyAsString()).fold(in.decodeError, identity)
     def encodeKey(x: A, out: JsonWriter): Unit = out.writeKey(to(x))
-
-  // ---- the base types, written as circe wrote them ---------------------------------------------------------------
 
   given string: JsonValueCodec[String] = new JsonValueCodec[String]:
     def nullValue: String = null
@@ -101,7 +74,6 @@ object JsonCodec:
     def decodeValue(in: JsonReader, default: Short): Short = in.readShort()
     def encodeValue(x: Short, out: JsonWriter): Unit = out.writeVal(x)
 
-  /** circe wrote a double as Java prints it, and a NaN or an infinity as `null`. */
   given double: JsonValueCodec[Double] = new JsonValueCodec[Double]:
     def nullValue: Double = 0.0
     def decodeValue(in: JsonReader, default: Double): Double = in.readDouble()
@@ -119,7 +91,6 @@ object JsonCodec:
     def decodeValue(in: JsonReader, default: Boolean): Boolean = in.readBoolean()
     def encodeValue(x: Boolean, out: JsonWriter): Unit = out.writeVal(x)
 
-  /** Every digit kept, read and written as its text. */
   given bigDecimal: JsonValueCodec[BigDecimal] = new JsonValueCodec[BigDecimal]:
     def nullValue: BigDecimal = null
     def decodeValue(in: JsonReader, default: BigDecimal): BigDecimal =
@@ -133,8 +104,6 @@ object JsonCodec:
     text(_.toString, s => scala.util.Try(UUID.fromString(s)).toEither.left.map(_.getMessage))
 
   given stringKey: JsonKeyCodec[String] = key(identity, Right(_))
-
-  // ---- the containers ----------------------------------------------------------------------------------------------
 
   given option: [A] => (element: JsonValueCodec[A]) => JsonValueCodec[Option[A]] = new JsonValueCodec[Option[A]]:
     def nullValue: Option[A] = None

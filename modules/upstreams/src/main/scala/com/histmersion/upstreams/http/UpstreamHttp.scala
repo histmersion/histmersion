@@ -15,7 +15,6 @@ import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
 extension (http: Plugin.Http)
-  /** One GET answered as text (UTF-8). */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   @atBoundary(BoundaryKind.Http, "reads a plugin HTTP answer as text or JSON")
   def text(url: String, headers: Map[String, String] = Map.empty): Either[Problem, String] =
@@ -28,7 +27,6 @@ extension (http: Plugin.Http)
       )
       .map(body => String(body.value, UTF_8))
 
-  /** One GET answered as JSON; an answer that is none says so, with the URL. */
   def json(url: String, headers: Map[String, String] = Map.empty): Either[Problem, Json] =
     text(url, headers).flatMap(s =>
       RawJson

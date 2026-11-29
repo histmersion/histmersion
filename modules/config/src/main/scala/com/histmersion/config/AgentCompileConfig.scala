@@ -5,11 +5,6 @@ import hearth.kindlings.sconfigderivation.ConfigReader
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{movesTo, FeaturePlace}
 
-/** `compile-article`: the filter is read up to `maxSources` sources (one extraction each), each extraction sees
-  * `recordChars` of the record (summary, findings, notes, then the body) and keeps at most `maxClaims` claims; the
-  * writer may write `draftMaxTokens` output tokens; `review` = chain a review-article run with fix after the article is
-  * written.
-  */
 @movesTo(FeaturePlace.ResearchWorkflows)
 final case class AgentCompileConfig(
     maxSources: AgentCompileConfig.MaxSources,

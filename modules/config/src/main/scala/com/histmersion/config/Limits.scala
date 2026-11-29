@@ -8,33 +8,22 @@ import com.histmersion.lint.{tolerated, LintRule}
 
 @movesTo(FeaturePlace.Config)
 final case class Limits(
-    /** HARD cap on any caller-supplied `limit`, everywhere. */
     maxPage: Limits.MaxPage,
     search: Limits.Search,
     findings: Limits.Findings,
     snippetChars: Limits.SnippetChars,
     chunkChars: Limits.ChunkChars,
     reindexChars: Limits.ReindexChars,
-    /** Largest accepted `POST /api/ingest` upload, in bytes. */
     uploadBytes: Limits.UploadBytes,
-    /** Largest accepted base64 payload of the MCP `ingest` tool, in bytes of DECODED data. */
     inlineBytes: Limits.InlineBytes,
-    /** Largest single stored asset, in bytes — a runaway figure must not fill the row. */
     assetBytes: Limits.AssetBytes,
-    /** Cap on `fullText=true` / `section=body` without `offset` in `get_source`. */
     fullTextChars: Limits.FullTextChars,
-    /** The most sources of an article's filter its coverage (#958) reads; the counts stay exact. */
     coverageSources: Limits.CoverageSources,
-    /** `passages` (#954): search inside ONE source's body. */
     passages: PassageLimits
 ) derives ConfigReader:
-  /** `ts_headline` counts words, not characters; ~6 chars per word is the usual English average. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def snippetWords: Limits.SnippetWords = Limits.SnippetWords(math.max(1, snippetChars.value / 6))
 
-  /** Clamp a caller's `limit` into `[1, maxPage]`; `<= 0` means "the caller gave none" and yields `dflt` (itself
-    * capped). ONE definition, so no surface can forget the cap.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def page(limit: Option[PageSize], dflt: PageSize): PageSize =
     val cap = math.max(1, maxPage.value)

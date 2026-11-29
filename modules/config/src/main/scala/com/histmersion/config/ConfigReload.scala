@@ -9,10 +9,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{movesTo, FeaturePlace}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The config side of an in-place reload (docs/research-plugins.md §3.5), pure: which settings differ between the
-  * running config and the one just read, which of them a running server can take on, and the config it switches to. The
-  * server's `hot.HotGraph` rebuilds the components those settings feed ([[HotPlan]]).
-  */
 @movesTo(FeaturePlace.UtilSettings)
 object ConfigReload:
   type Key = Key.T
@@ -23,13 +19,9 @@ object ConfigReload:
 
   val Root = "histmersion"
 
-  /** The settings of a merged tree — the `histmersion { … }` block alone (a merged tree also holds the environment's
-    * variables at its root, which are no setting).
-    */
   def settings(merged: org.ekrich.config.Config): org.ekrich.config.Config =
     if merged.hasPath(Root) then merged.withOnlyPath(Root) else ConfigFactory.empty
 
-  /** Why a setting takes effect only at a restart: the part of the server it sizes or binds is built once. */
   enum SetOnce(val said: String):
     case Listener extends SetOnce("the listener is bound once")
     case RequestTimeout extends SetOnce("the listener's request timeout is set when it is bound")
@@ -42,9 +34,6 @@ object ConfigReload:
     case Access extends SetOnce("who is let in is checked against the bind addresses once, when the listener is bound")
     case LogQueue extends SetOnce("the structured log's queue, sized once")
 
-  /** The settings a running server cannot change in place, and why. The running value is kept until a restart (see
-    * [[effective]]), and the reload report lists them.
-    */
   val RestartOnly: List[(Key, SetOnce)] = List(
     Key("histmersion.server.host") -> SetOnce.Listener,
     Key("histmersion.server.port") -> SetOnce.Listener,
@@ -68,25 +57,19 @@ object ConfigReload:
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def restartOnly(key: Key): Boolean = RestartOnly.exists((k, _) => HotPlan.keyMatches(key, k))
 
-  /** Every leaf setting (a value or a list; `null` leaves none) with its value rendered. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def leaves(c: org.ekrich.config.Config): Map[Key, Rendered] =
     c.entrySet.asScala.iterator
       .map(e => Key(e.getKey) -> Rendered(e.getValue.render(ConfigRenderOptions.concise)))
       .toMap
 
-  /** The settings that differ — set in one and not the other, or set to another value — sorted. */
   def changed(before: org.ekrich.config.Config, after: org.ekrich.config.Config): List[Key] =
     val a = leaves(settings(before))
     val b = leaves(settings(after))
     (a.keySet ++ b.keySet).filter(k => a.get(k) != b.get(k)).toList.sorted
 
-  /** `changed`, split into what a running server applies and what waits for a restart. */
   def split(changed: List[Key]): (List[Key], List[Key]) = changed.partition(k => !restartOnly(k))
 
-  /** The settings the server switches to: `next`, with every restart-only setting that changed put back to its
-    * `running` value — so the config the server reports is the one it runs.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def effective(
       running: org.ekrich.config.Config,

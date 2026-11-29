@@ -4,7 +4,6 @@ import com.histmersion.plugin.Plugin.Config.given
 import hearth.kindlings.sconfigderivation.ConfigReader
 import io.github.iltotore.iron.constraint.any.Pure
 
-/** `histmersion.acquire.defaults`: the oldest publication year a discovery search considers. */
 final case class SearchDefaults(minYear: SearchDefaults.MinYear) derives ConfigReader
 
 object SearchDefaults:

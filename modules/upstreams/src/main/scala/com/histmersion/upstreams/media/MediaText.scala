@@ -6,8 +6,6 @@ import com.histmersion.upstreams.landing.RepositoryLanding
 import com.histmersion.plugin.WorkKey
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Plain text out of the bits of HTML a provider's metadata carries (Commons' `Artist` is a link to a user page). Pure.
-  */
 object MediaText:
   type FileName = FileName.T
   object FileName extends Newtype[String, Pure]
@@ -53,7 +51,6 @@ object MediaText:
     val text = hex.replaceAll("\\s+", " ").trim
     if text.length > (max).value then PlainText(text.take((max).value - 1).trim + "…") else PlainText(text)
 
-  /** Pure: a URL without its `utm_*` tracking parameters (Commons adds them to every file URL). */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def stripTracking(url: RepositoryLanding.Candidate.Url): RepositoryLanding.Candidate.Url =
@@ -64,7 +61,6 @@ object MediaText:
         else RepositoryLanding.Candidate.Url(base + "?" + kept.mkString("&"))
       case _ => url
 
-  /** Pure: a link-safe file name for a provider's file title (`File:Lions Gate.jpg` → `Lions_Gate.jpg`). */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def safeName(title: WorkKey.Title): FileName =

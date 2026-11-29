@@ -5,9 +5,6 @@ import hearth.kindlings.sconfigderivation.ConfigReader
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{movesTo, FeaturePlace}
 
-/** `plan-goal`: at most this many sub-goals, queries and works in one plan (a longer answer is sent back), each query
-  * at most `queryChars` long.
-  */
 @movesTo(FeaturePlace.AutomationAgents)
 final case class AgentPlanConfig(
     maxSubGoals: AgentPlanConfig.MaxSubGoals,

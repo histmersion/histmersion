@@ -11,9 +11,6 @@ final case class WikidataStatement(
 )
 
 object WikidataStatement:
-  /** Pure: the statements of one property to use, best first — the preferred ones when there are any (Wikidata's own
-    * rule for "the" value), else the normal ones — at most `per`.
-    */
   type BestPer = BestPer.T
   object BestPer extends Newtype[Int, Pure]
 

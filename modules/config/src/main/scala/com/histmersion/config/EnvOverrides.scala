@@ -16,15 +16,6 @@ import scala.jdk.CollectionConverters.*
 import scala.util.Try
 import com.histmersion.lint.{atBoundary, movesTo, BoundaryKind, FeaturePlace}
 
-/** The environment as a layer of HOCON: for every key of `defaults` whose value is exactly a `${?VAR}` the environment
-  * sets, that variable's value. Laid OVER a user's settings, it makes the precedence environment > user file > defaults
-  * hold although the defaults carry their overrides as substitutions (see [[ConfigLayers]] for why
-  * `user.withFallback(defaults)` alone loses them). Used for `reference.conf` and for each plugin's defaults resource.
-  * A variable is text; where the default it overrides is a list (`host = ["127.0.0.1"]`), the text is that list's
-  * elements, comma-separated (`HISTMERSION_BIND=127.0.0.1,100.101.102.103`), and a config file may give that list as
-  * the same text ([[textAsLists]]). The defaults are read without the process's own environment, which only `env`
-  * stands for. Pure.
-  */
 @atBoundary(BoundaryKind.Config, "applies HISTMERSION_* environment variables as HOCON overrides")
 @movesTo(FeaturePlace.Config)
 object EnvOverrides:
@@ -42,9 +33,6 @@ object EnvOverrides:
         case None        => acc
     }
 
-  /** `settings` (resolved) with the text at each list setting of `defaults` that a variable can set read as that list:
-    * `host = "127.0.0.1,100.101.102.103"` in a file is `host = ["127.0.0.1", "100.101.102.103"]`, as from the variable.
-    */
   def textAsLists(defaults: Config, settings: Config): Config =
     lists(defaults).foldLeft(settings) { (acc, key) =>
       Try(acc.getValue(key)).toOption match
@@ -70,7 +58,6 @@ object EnvOverrides:
       )
       .toSet
 
-  /** A variable's text as the list it gives: its comma-separated elements, trimmed, the empty ones left out. */
   private def elements(value: ConfigValue): ConfigValue =
     value.unwrapped match
       case text: String =>

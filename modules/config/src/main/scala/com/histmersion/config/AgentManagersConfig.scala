@@ -5,7 +5,6 @@ import hearth.kindlings.sconfigderivation.ConfigReader
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{movesTo, FeaturePlace}
 
-/** The process managers' supervisor (docs/research-process-managers.md §3). */
 @movesTo(FeaturePlace.AutomationManagers)
 final case class AgentManagersConfig(
     enabled: AgentManagersConfig.Enabled,
@@ -14,11 +13,9 @@ final case class AgentManagersConfig(
     backoffMinutes: AgentManagersConfig.BackoffMinutes,
     maxBackoffMinutes: AgentManagersConfig.MaxBackoffMinutes,
     maxFailures: AgentManagersConfig.MaxFailures,
-    /** The review manager's run limit; research reads the rest of `agents.managers.review`. */
     review: SimpleManagerConfig,
     enrich: SimpleManagerConfig,
     seed: SimpleManagerConfig,
-    /** A watcher's run limit; the library reads the rest of `agents.managers.watch`. */
     watch: SimpleManagerConfig,
     dailyUsd: AgentManagersConfig.DailyUsd = AgentManagersConfig.DailyUsd(0)
 ) derives ConfigReader

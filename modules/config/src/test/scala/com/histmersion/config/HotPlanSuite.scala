@@ -10,9 +10,6 @@ import scala.jdk.CollectionConverters.*
 
 import com.histmersion.config.testsupport.ComparedByValue.given
 
-/** The pure half of the hot component graph (docs/research-plugins.md §3.6) and of a config reload (§3.5): order,
-  * cycles, what a set of changed keys rebuilds; which keys changed, which apply in place and which wait for a restart.
-  */
 class HotPlanSuite extends munit.FunSuite:
 
   private val nodes = List(
@@ -38,7 +35,6 @@ class HotPlanSuite extends munit.FunSuite:
       HotPlan.order(nodes),
       Right(List("pool", "migrations", "query-pool", "lease", "plugins", "acquisition", "watch"))
     )
-    // declared out of order: still built after what it needs
     val shuffled = List(
       HotNode(HotNode.Name("b"), List(HotNode.Deps("a")), Nil),
       HotNode(HotNode.Name("c"), Nil, Nil),
@@ -108,8 +104,6 @@ class HotPlanSuite extends munit.FunSuite:
         .isLeft
     )
 
-  // ── ConfigReload ───────────────────────────────────────────────────────────────────────────────
-
   private def conf(text: String) = org.ekrich.config.ConfigFactory.parseString(text).resolve()
 
   test("changed: keys set in one and not the other, or set differently — the settings only, sorted"):
@@ -122,7 +116,6 @@ class HotPlanSuite extends munit.FunSuite:
       List("histmersion.db.url", "histmersion.plugins.x.enabled", "histmersion.plugins.y.enabled")
     )
     assertEquals(ConfigReload.changed(a, a), Nil)
-    // a list is one setting
     assertEquals(
       ConfigReload.changed(conf("histmersion.l = [1, 2]"), conf("histmersion.l = [1, 3]")),
       List("histmersion.l")
@@ -159,6 +152,6 @@ class HotPlanSuite extends munit.FunSuite:
       .fromMerged(ConfigReload.effective(first.merged, second.merged, changed))
       .fold(p => fail(p.sentences.mkString("; ")), identity)
     assertEquals(cfg.db.url, "jdbc:postgresql://h/b_test")
-    assertEquals(cfg.db.pool.max, 3) // the environment still wins
+    assertEquals(cfg.db.pool.max, 3)
     assertEquals(cfg.server.port, first.config.server.port)
     assertEquals(cfg.config.watch, false)

@@ -9,11 +9,6 @@ import scala.util.Try
 import com.histmersion.lint.{movesTo, FeaturePlace}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Every setting as it stands, from the schema, the settings file as read and the merged settings it loaded into
-  * (`merged`: environment > file > reference.conf, `histmersion { … }`). The keys a file writes in an open block (a
-  * plugin's own settings) are listed too, after reference.conf's, and `extra` keys of open blocks the caller knows of
-  * (each plugin's `enabled` and settings). Pure.
-  */
 @movesTo(FeaturePlace.UtilSettings)
 object SettingsReader:
 
@@ -58,7 +53,6 @@ object SettingsReader:
     val shown = credential.flatMap(_ => SecretForm.shown(text, field.secret).map(SettingReading.Shown(_)))
     SettingReading(field, inFile, effective, source, credential, shown, locked)
 
-  /** The keys the file writes inside the open blocks (each plugin's own settings, …). */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def openKeys(parsed: Config): List[SettingKey] =
     ConfigLayers.OpenBlocks

@@ -81,10 +81,7 @@ class SourceNoteParseSuite extends munit.FunSuite:
       s.edges.filter(_.kind == Edge.Kind.References).map(_.dst).toSet,
       Set("anthony2007_horse", "bouckaert2012_mapping")
     )
-    // appended after the declared topics; `Indo_European` is not citekey-shaped (upper case) so the
-    // link pattern never sees it
     assertEquals(s.topics, List("indo-european", "refutes_anthony2007", "bronze_age_collapse"))
-    // an already-declared topic is not duplicated
     val dup = withTopic.replace("topics: [indo-european,", "topics: [Bronze_Age_Collapse, indo-european,")
     assertEquals(
       SourceNote
@@ -102,11 +99,7 @@ class SourceNoteParseSuite extends munit.FunSuite:
       "fromfile"
     )
 
-  // ── a note whose deep-time bounds are the wrong way round ────────────────────────────────────
-
   test("inverted period_start/period_end are ORDERED, not passed through to Postgres"):
-    // an easy slip when both numbers are negative. An inverted int8range is refused by Postgres, so
-    // one such note used to fail the whole import request with a 500.
     val note =
       """---
         |citekey: zz_inverted

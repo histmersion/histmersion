@@ -10,10 +10,6 @@ import com.histmersion.upstreams.testsupport.ComparedByValue.given
 import com.histmersion.upstreams.landing.RepositoryLanding
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The upstream JSON parsers, driven by REAL responses captured from OpenAlex, Crossref, Unpaywall, Semantic Scholar,
-  * archive.org and Wikipedia (trimmed, in `src/test/resources/acquire`). Fixtures rather than mocks: when an upstream
-  * changes shape, re-capturing the fixture is what tells us.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 @tolerated(LintRule.SilentCompare, "pending G53 (no comparison of unrelated types)")
 class AcquireParseSuite extends munit.FunSuite:
@@ -23,7 +19,6 @@ class AcquireParseSuite extends munit.FunSuite:
       .parse(scala.io.Source.fromResource(s"acquire/$name").mkString)
       .fold(e => throw IllegalArgumentException(e), identity)
 
-  // ── OpenAlex ────────────────────────────────────────────────────────────────────────────────
   test("OpenAlex work → WorkRef"):
     val w = AcquireParse.openalexWork(fixture("openalex_work.json"))
     assertEquals(w.doi, Some("10.1038/nature14317"))
@@ -37,7 +32,6 @@ class AcquireParseSuite extends munit.FunSuite:
     assert(!w.isRetracted.value)
     assertEquals(w.workType, Some("article"))
     assertEquals(w.referencedWorks.head, "W434762813")
-    // the arXiv preprint is the OA location of this paywalled Nature paper
     assertEquals(w.arxivId, Some("1502.02783"))
 
   test("OpenAlex: the open locations (best first) and the licence of a gold work"):
@@ -81,7 +75,6 @@ class AcquireParseSuite extends munit.FunSuite:
     assertEquals(rows.size, 3)
     assert(rows.forall(r => r.intents.isEmpty && r.contexts.isEmpty && !r.isInfluential.value))
 
-  // ── Crossref ────────────────────────────────────────────────────────────────────────────────
   test("Crossref work → WorkRef (the metadata fallback)"):
     val w = AcquireParse.crossrefWork(fixture("crossref_work.json"))
     assertEquals(w.doi, Some("10.1038/nature14317"))
@@ -106,7 +99,6 @@ class AcquireParseSuite extends munit.FunSuite:
   test("a work with no update-to yields no notices"):
     assertEquals(AcquireParse.crossrefUpdates(fixture("crossref_work.json")), Nil)
 
-  // ── Unpaywall ───────────────────────────────────────────────────────────────────────────────
   test("Unpaywall → pdf urls best-first + oa_status"):
     val (urls, status) = AcquireParse.unpaywall(fixture("unpaywall.json"))
     assertEquals(status, Some("green"))
@@ -130,7 +122,6 @@ class AcquireParseSuite extends munit.FunSuite:
       OaAccess(isOa = OaAccess.IsOa(false), status = Some(OaAccess.Status("closed")), url = None)
     )
 
-  // ── Semantic Scholar ────────────────────────────────────────────────────────────────────────
   test("S2 citations carry intents, influence and contexts"):
     val rows = AcquireParse.s2Citations(fixture("s2_citations.json"))
     assertEquals(rows.size, 5)
@@ -140,7 +131,6 @@ class AcquireParseSuite extends munit.FunSuite:
     assert(rows.head.doi.exists(_.value.startsWith("10.")))
     assertEquals(AcquireParse.s2Next(fixture("s2_citations.json")), Some(5))
 
-  // ── archive.org ─────────────────────────────────────────────────────────────────────────────
   test("a public archive.org item lists its downloadable files"):
     val i = AcquireParse.archiveItem(ArchiveId("racesofeurope031695mbp"), fixture("archive_metadata.json"))
     assertEquals(i.title, Some("The Races Of Europe"))
@@ -174,7 +164,6 @@ class AcquireParseSuite extends munit.FunSuite:
     )
     assertEquals(AcquireParse.pickArchiveFile(Nil, None), None)
 
-  // ── Wikipedia ───────────────────────────────────────────────────────────────────────────────
   test("Wikipedia wikitext yields the DOIs it cites, cleaned of trailing markup"):
     val json = fixture("wikipedia_parse.json")
     assertEquals(AcquireParse.wikiTitle(json), Some("Late Bronze Age collapse"))

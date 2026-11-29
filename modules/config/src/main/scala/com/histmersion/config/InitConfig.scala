@@ -6,11 +6,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{movesTo, FeaturePlace}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** First-run data (#720). With `auto`, a starting server imports the bundled gazetteer (`<dataDir>/places`) and period
-  * presets (`<dataDir>/periods`) into whichever of those tables is EMPTY, as a background job; `histmersion init` runs
-  * the same on demand, and `--fetch` adds the network sources in `fetchSources` (comma-separated: gazetteer importers,
-  * `land`, `periodo`).
-  */
 @movesTo(FeaturePlace.Config)
 final case class InitConfig(auto: InitConfig.Auto, dataDir: InitConfig.DataDir, fetchSources: InitConfig.FetchSources)
     derives ConfigReader:

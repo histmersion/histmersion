@@ -4,10 +4,7 @@ import hearth.kindlings.sconfigderivation.ConfigReader
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** CORE's endpoint and its plain key (`histmersion.acquire.core.url`, `.api-key`); the budget's limits are the host's.
-  */
 final case class CoreEndpoint(url: CoreEndpoint.Url, apiKey: CoreEndpoint.ApiKey) derives ConfigReader:
-  /** The key, when one is configured. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def key: Option[CoreEndpoint.ApiKey] =
     (Option(apiKey).map((_).value.trim).filter(_.nonEmpty)).map(refactorValue => CoreEndpoint.ApiKey(refactorValue))

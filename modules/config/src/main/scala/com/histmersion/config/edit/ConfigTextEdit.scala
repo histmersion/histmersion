@@ -11,12 +11,6 @@ import scala.util.Try
 import com.histmersion.lint.{atBoundary, movesTo, BoundaryKind, FeaturePlace}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Changes to the config file's TEXT that keep everything else as it is: its comments, its order, its layout, its
-  * includes and its unknown keys (sconfig's `ConfigDocument`, which edits the parsed text, not a rendering of the
-  * tree). A setting written with a substitution or `+=`, or one that comes from an included file, is refused — never
-  * rewritten. Setting a value the file already holds changes nothing. Pure: `current` is the file as read with its
-  * includes, unresolved, and `here` tells its own origins.
-  */
 @atBoundary(BoundaryKind.Config, "edits the HOCON text of the config file, keeping comments and layout")
 @movesTo(FeaturePlace.UtilSettings)
 object ConfigTextEdit:
@@ -62,7 +56,6 @@ object ConfigTextEdit:
               else loop(tail, next, k :: changed, unchanged)
     try
       val doc = ConfigDocumentFactory.parseString(text.value)
-      // a key changed twice in one write: the last change wins, the first is not written at all
       val last = edits.reverse.distinctBy(_.key.value).reverse
       loop(last, doc, Nil, Nil)
     catch
@@ -72,9 +65,6 @@ object ConfigTextEdit:
   private val AddedBlock = """^(\s*)("[^"]*"|[A-Za-z0-9_-]+) : \{\s*$""".r
   private val AddedValue = """^(\s*)("[^"]*"|[A-Za-z0-9_-]+) : (.*)$""".r
 
-  /** The lines an edit ADDED, in the file's own style: `key {` and `key = value` where sconfig writes `key : {` and
-    * `key : value`. Only lines not in `before` are touched, and only when the result reads the same.
-    */
   private def inFileStyle(before: String, after: String): String =
     val old = before.linesIterator.toList.groupBy(identity).view.mapValues(_.size).toMap
     @tailrec def loop(rest: List[String], seen: Map[String, Int], acc: List[String]): List[String] =
@@ -94,9 +84,6 @@ object ConfigTextEdit:
       scala.util.Try(ConfigFactory.parseString(styled).root == ConfigFactory.parseString(after).root).getOrElse(false)
     if same then styled else after
 
-  /** `doc` without the blocks taking `key` out left empty (`backups { }`), up to `histmersion` — unless a block holds a
-    * comment, which stays where it was written.
-    */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   private def withoutEmptyBlocks(
       doc: org.ekrich.config.parser.ConfigDocument,
@@ -117,7 +104,6 @@ object ConfigTextEdit:
           if !empty || comments(pruned.render) < comments(d.render) then d
           else loop(pruned, block.parent)
     val root = loop(doc, key.parent)
-    // the `histmersion { }` block itself, when it is left empty and holds no comment
     val emptyRoot =
       scala.util.Try(ConfigFactory.parseString(root.render).getObject(SettingKey.Root).isEmpty).getOrElse(false)
     if emptyRoot then
@@ -127,11 +113,9 @@ object ConfigTextEdit:
 
   private def comments(text: String): Int = text.linesIterator.count(l => l.contains("#") || l.contains("//"))
 
-  /** A file that ended with a line break (or had no text) still does. */
   private def endsLikeAFile(before: String, after: String): String =
     if after.nonEmpty && !after.endsWith("\n") && (before.isEmpty || before.endsWith("\n")) then after + "\n" else after
 
-  /** What each key is to hold after `edits` (`None`: taken out); the last change of a key wins. */
   def intended(edits: List[SettingEdit]): Map[SettingKey, Option[SettingValue]] =
     edits
       .map[(SettingKey, Option[SettingValue])] {
@@ -140,9 +124,6 @@ object ConfigTextEdit:
       }
       .toMap
 
-  /** The new file, read back (with its includes, unresolved; `here` its own origins), says what each change wrote — an
-    * include after it, or a second line for the same key, would otherwise win over it.
-    */
   def verify(
       parsed: Config,
       here: ConfigOrigin => Boolean,
@@ -166,9 +147,6 @@ object ConfigTextEdit:
       .find(_.isLeft)
       .getOrElse(Right(()))
 
-  /** Did an edit take out a substitution or an include the file had (a key written twice, once with `${…}`, its plain
-    * value being the one that counts)? Those are kept exactly, so such a change is refused.
-    */
   private def dropsVerbatim(before: String, after: String): Boolean =
     count(after, "${") < count(before, "${") || count(after, "+=") < count(before, "+=") ||
       includes(after) < includes(before)
@@ -181,7 +159,6 @@ object ConfigTextEdit:
 
   private def includes(text: String): Int = text.linesIterator.count(_.trim.startsWith("include"))
 
-  /** Where the file (read with its includes, unresolved) writes `key`. */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def written(current: Config, key: SettingKey, here: ConfigOrigin => Boolean): Written =
     @tailrec def down(obj: ConfigObject, path: List[SettingKey.Segment], seen: List[String]): Written =
@@ -201,7 +178,6 @@ object ConfigTextEdit:
                 v match
                   case o: ConfigObject if Try(o.keySet).isSuccess => down(o, rest, seen :+ word.value)
                   case o: ConfigObject                            => Written.Substituted(at.getOrElse(key))
-                  // a single value where the block of `key` belongs: setting `key` replaces it
                   case other => if here(other.origin) then Written.Nowhere else Written.Elsewhere(fileOf(other.origin))
     down(current.root, key.segments, Nil)
 

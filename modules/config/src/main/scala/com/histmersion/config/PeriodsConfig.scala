@@ -6,9 +6,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{movesTo, FeaturePlace}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Named periods (#719): where `periods fetch periodo` downloads the PeriodO dump, the authorities it imports by
-  * default (comma-separated PeriodO ids) and the bundled preset seed under [[InitConfig.dataDir]].
-  */
 @movesTo(FeaturePlace.CataloguePeriods)
 final case class PeriodsConfig(
     periodoUrl: PeriodsConfig.PeriodoUrl,

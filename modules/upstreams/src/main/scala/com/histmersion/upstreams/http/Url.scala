@@ -5,9 +5,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.upstreams.landing.RepositoryLanding
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** URL assembly that keeps query values escaped. `Uri`'s interpolator would try to parse the value as a URI; building
-  * the query from pairs is what makes `q=sea peoples & co` safe.
-  */
 object Url:
   type UrlPath = UrlPath.T
   @tolerated(LintRule.G9Prefix, "pending G9 (namespaces, not prefixes)")

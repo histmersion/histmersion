@@ -1,10 +1,6 @@
 package com.histmersion
 package upstreams
 
-/** Plain text and link-safe names out of a provider's metadata (#1446): Commons' HTML author fields, its tracking
-  * parameters, its file titles. Pure.
-  */
-
 import com.histmersion.upstreams.media.MediaText
 import com.histmersion.upstreams.testsupport.ComparedByValue.given
 import com.histmersion.upstreams.landing.RepositoryLanding

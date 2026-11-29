@@ -6,7 +6,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{movesTo, FeaturePlace}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** An upstream that accepts an API key (empty = keyless, which is how they run today). */
 @movesTo(FeaturePlace.LibraryAcquisition)
 final case class KeyedServiceConfig(url: KeyedServiceConfig.Url, apiKey: ApiKey) derives ConfigReader:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")

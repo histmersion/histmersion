@@ -7,11 +7,6 @@ import com.histmersion.lint.{movesTo, FeaturePlace}
 import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.domain.automation.Approval
 
-/** What a run may change without a person: `manual` (the default) records an approval and waits, `auto` applies at
-  * once. `statusChange` covers every status an agent proposes beyond filling `unassessed` with
-  * `current`/`foundational`; `edges` covers the disagreement edges (challenges, refutes, updates, superseded_by).
-  * Anything but `auto` is manual.
-  */
 @movesTo(FeaturePlace.AutomationApprovals)
 final case class AgentApprovalsConfig(
     statusChange: AgentApprovalsConfig.Gate,
@@ -25,8 +20,6 @@ final case class AgentApprovalsConfig(
 
 object AgentApprovalsConfig:
   export Approval.Mode.Wire as Gate
-
-  /** `auto` or `checked`, in any case. */
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def isChecked(raw: Gate): Boolean =

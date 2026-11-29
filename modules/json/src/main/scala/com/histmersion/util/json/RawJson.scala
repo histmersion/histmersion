@@ -15,18 +15,11 @@ import com.github.plokhotnyuk.jsoniter_scala.core.{
 import hearth.kindlings.jsoniterjson.{Json, JsonNumber, JsonObject}
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 
-/** JSON whose shape no record of ours describes (a model's answer, a tool's input schema, a place's properties, an
-  * upstream's reply), as Kindlings' AST. A number keeps the text it was read with, so a document read and written again
-  * is the same text, as it was with circe; a string is escaped as circe escaped it.
-  */
 // Every read and write here is jsoniter's reentrant one: a codec (a record read through raw JSON, a job's detail) calls
 // these from inside another read or write, and the plain ones share one reader and writer per thread.
 @atBoundary(BoundaryKind.Json, "reads and writes JSON no record describes, as text circe wrote")
 object RawJson:
 
-  /** Two JSON values compare with `==` and `!=` (Kindlings' AST is case classes: structural equality), also under
-    * `-language:strictEquality`; the one such instance, imported by name (`RawJson.equality`) where JSON is compared.
-    */
   given equality: CanEqual[Json, Json] = CanEqual.derived
 
   given codec: JsonValueCodec[Json] = new JsonValueCodec[Json]:
@@ -85,15 +78,11 @@ object RawJson:
 
   private val reading: ReaderConfig = ReaderConfig.withAppendHexDumpToParseException(false)
 
-  /** The text as JSON, or why it is not. */
   def parse(text: String): Either[String, Json] = decode[Json](text)
 
-  /** The text as an `A`, or why it is not one, prefixed by where in the text (`findings.add[0]: unknown key 'date'`).
-    */
   def decode[A](text: String)(using codec: JsonValueCodec[A]): Either[String, A] =
     decodeAt[A](text).left.map((at, why) => if at.isEmpty then why else s"${Cursor.pathText(at)}: $why")
 
-  /** The text as an `A`, or why it is not one and the fields and indices that lead to where it broke off. */
   def decodeAt[A](text: String)(using codec: JsonValueCodec[A]): Either[(List[Cursor.Step], String), A] =
     try Right(readFromStringReentrant[A](text, reading))
     catch case e: JsonReaderException => Left(failure(text, e.getMessage))
@@ -102,9 +91,6 @@ object RawJson:
   private val Pathed = """(?s)^([^\s:.\[\]]+(?:\.[^\s:.\[\]]+|\[\d+\])*): (.*)$""".r
   private val Segment = """([^.\[\]]+)|\[(\d+)\]""".r
 
-  /** jsoniter's error (`why, offset: 0x…`) as the path to where it broke off and why; a `why` that is itself located (a
-    * nested read's) continues the path.
-    */
   private def failure(text: String, error: String): (List[Cursor.Step], String) = error match
     case Located(message, hex) =>
       val outer = Cursor.path(text, Integer.parseInt(hex, 16))
@@ -115,62 +101,45 @@ object RawJson:
     case other => (Nil, other)
 
   extension (json: Json)
-    /** Compact text. */
     def noSpaces: String = writeToStringReentrant(json)
 
-    /** Indented by two spaces, laid out as circe's `spaces2` laid it out (`"key" : value`, an empty array as `[` and
-      * `]` on two lines), so a document printed before and after reads the same.
-      */
     def spaces2: String = layout(json, " : ")
 
-    /** Indented by two spaces as people write JSON (`"key": value`), otherwise laid out as [[spaces2]]. */
     def written: String = layout(json, ": ")
 
-    /** The object without its `null` fields (only its own; nested objects keep theirs), as circe's `dropNullValues`. */
     def dropNullValues: Json = json match
       case Json.Obj(o) => Json.Obj(JsonObject(o.fields.filterNot(_._2.isNull)))
       case other       => other
 
-    /** The same value with every object's keys in order, at any depth (what circe's `spaces2SortKeys` printed). */
     def sortedKeys: Json = json match
       case Json.Obj(o)  => Json.Obj(JsonObject(o.fields.sortBy(_._1).map((k, v) => k -> v.sortedKeys)))
       case Json.Arr(vs) => Json.Arr(vs.map(_.sortedKeys))
       case other        => other
 
-    /** The same value with every object's keys sorted and its `null` fields left out, at every depth: a value always
-      * prints to the same text (circe's `Printer.noSpaces.copy(sortKeys = true, dropNullValues = true)`).
-      */
     def canonical: Json = json match
       case Json.Obj(o) =>
         Json.Obj(JsonObject(o.fields.filterNot(_._2.isNull).sortBy(_._1).map((k, v) => k -> v.canonical)))
       case Json.Arr(vs) => Json.Arr(vs.map(_.canonical))
       case other        => other
 
-    /** The same value without `null` fields at any depth (circe's printer with `dropNullValues`). */
     def withoutNulls: Json = json match
       case Json.Obj(o)  => Json.Obj(JsonObject(o.fields.filterNot(_._2.isNull).map((k, v) => k -> v.withoutNulls)))
       case Json.Arr(vs) => Json.Arr(vs.map(_.withoutNulls))
       case other        => other
 
-    /** The object with `f` applied to its fields; any other value as it is (circe's `mapObject`). */
     def mapObject(f: JsonObject => JsonObject): Json = json.asObject.fold(json)(o => Json.Obj(f(o)))
 
-    /** The array with `f` applied to its elements; any other value as it is (circe's `mapArray`). */
     def mapArray(f: Vector[Json] => Vector[Json]): Json = json.asArray.fold(json)(vs => Json.Arr(f(vs)))
 
-    /** `orElse` unless this is an array or an object (circe's `arrayOrObject`). */
     def arrayOrObject[X](orElse: => X, array: Vector[Json] => X, obj: JsonObject => X): X = json match
       case Json.Arr(vs) => array(vs)
       case Json.Obj(o)  => obj(o)
       case _            => orElse
 
-    /** The JSON as an `A`, or why it is not one. */
     def as[A](using JsonValueCodec[A]): Either[String, A] = decode[A](json.noSpaces)
 
-    /** A cursor at the document's root. */
     def cursor: Cursor = Cursor(Some(json))
 
-    /** This object with `that`'s fields over it, objects merged field by field (circe's `deepMerge`). */
     def deepMerge(that: Json): Json = (json.asObject, that.asObject) match
       case (Some(a), Some(b)) =>
         Json.Obj(b.fields.foldLeft(a) { case (acc, (k, v)) =>
@@ -188,7 +157,6 @@ object RawJson:
     def filter(keep: ((String, Json)) => Boolean): JsonObject = JsonObject(o.fields.filter(keep))
     def contains(key: String): Boolean = o.fields.exists(_._1 == key)
 
-    /** The object with `key` set to `value`, in place if it is there, else appended. */
     def updated(key: String, value: Json): JsonObject =
       if o.contains(key) then JsonObject(o.fields.map((k, v) => if k == key then k -> value else k -> v))
       else o.add(key, value)
@@ -196,12 +164,10 @@ object RawJson:
   extension (companion: Json.type)
     def fromFields(fields: Iterable[(String, Json)]): Json = Json.Obj(JsonObject.fromIterable(fields))
 
-    /** A number from a double, `null` for a NaN or an infinity. */
     def fromDoubleOrNull(d: Double): Json = Json.fromDouble(d).getOrElse(Json.Null)
     def fromDoubleOrString(d: Double): Json = Json.fromDouble(d).getOrElse(Json.fromString(d.toString))
 
   extension [A](a: A)(using codec: JsonValueCodec[A])
-    /** `a` as JSON. */
     def asJson: Json = readFromStringReentrant[Json](writeToStringReentrant(a), reading)
 
   private def layout(json: Json, colon: String): String =

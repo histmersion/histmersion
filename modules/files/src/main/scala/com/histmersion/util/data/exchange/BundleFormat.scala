@@ -18,27 +18,11 @@ import com.histmersion.api.ByteCount
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The pure half of the `.hmx` bundle (docs/research-merge-import.md §4): canonical JSON, record revisions, the
-  * deterministic bundle id, and the checks a manifest must pass. The tar stream is [[BundleTar]]; reading the database
-  * is `db.BundleExport`/`db.BundleImport`.
-  *
-  * ==Canonical JSON==
-  * One line per record: keys sorted, no whitespace, absent (`None`) fields left out rather than written as `null`. That
-  * is RFC 8785 (JCS) in spirit — the same value always prints to the same bytes — though numbers print as they were
-  * read or as the codecs write them, not by JCS's ECMAScript rule; both ends of a bundle are this code, so they agree.
-  *
-  * ==rev==
-  * `rev` is the sha256 of a record's canonical JSON without `rev`, `updatedAt` and `creator`: two records with the same
-  * content have the same rev whatever their timestamps and whoever made them (the creator is provenance, not content —
-  * ADR 0029), which is what lets an import say "unchanged" and the merge ledger remember what was merged.
-  */
 @tolerated(LintRule.Prefix, "pending G9 (namespaces, not prefixes)")
 @atBoundary(BoundaryKind.Json, "writes and reads the canonical JSON of a `.hmx` bundle record")
 object BundleFormat:
-  /** The canonical text of a JSON value. */
   def print(json: Json): String = json.canonical.noSpaces
 
-  /** Fields a rev does NOT cover. */
   val Unrevved: Set[String] = Set("rev", "updatedAt", "creator")
 
   def sha256Hex(bytes: Array[Byte]): Sha256 =
@@ -54,29 +38,21 @@ object BundleFormat:
     }
     sb.toString
 
-  /** The rev of a record already in JSON form. */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def revOf(obj: JsonObject): String =
     sha256Hex(print(Json.fromJsonObject(obj.filterKeys(k => !Unrevved(k))))).value
 
-  /** A record as its NDJSON line (no newline) and its rev. The record's own `rev` field, whatever it holds, is replaced
-    * by the computed one.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def stamp[A](a: A)(using JsonValueCodec[A]): Stamped =
     val obj = a.asJson.asObject.getOrElse(JsonObject.empty)
     val rev = revOf(obj)
     Stamped(rev, print(Json.fromJsonObject(obj.updated("rev", Json.fromString(rev)))))
 
-  /** A line that is not a stamped record carries no rev: it is printed as it is. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def line[A](a: A)(using JsonValueCodec[A]): String = print(a.asJson)
 
   final case class Stamped(rev: String, line: String)
 
-  /** Parse one line, found at `at` (`entities/sources.ndjson:3`), and for a stamped kind check that its `rev` is the
-    * rev of its content.
-    */
   @tolerated(LintRule.BooleanParam, "pending ADR 0027 (a state is an enum, not a Boolean)")
   def decodeLine[A](line: String, stamped: Boolean, at: Problem.Where)(using JsonValueCodec[A]): Either[Problem, A] =
     RawJson.parse(line).left.map(e => at.unreadable(s"$e")).flatMap { json =>
@@ -93,25 +69,20 @@ object BundleFormat:
     }
 
   extension (at: Problem.Where)
-    /** The JSON at this place is damaged: `damage`. */
     private def damaged(damage: Problem.Io.Damage): Problem = Problem.Io.Corrupt(Problem.Io.Format.Json, at, damage)
 
-    /** The JSON at this place cannot be read: `reported` is what the reader said. */
     private def unreadable(reported: String): Problem =
       at.damaged(Problem.Io.Damage.Unreadable(External.Reported.of(reported)))
 
-  /** The bundle's manifest, where a problem with it is found. */
   private val ManifestAt = Problem.Where(s"${Bundle.ManifestPath}")
-
-  // ── the bundle id ──────────────────────────────────────────────────────────────────────────
 
   /** A UUID (version 8, RFC 9562 "custom") made from the sha256 of `parts`: the same content from the same instance
     * always gets the same id, so the manifest — and with it the whole file — stays deterministic.
     */
   def contentUuid(parts: Seq[String]): UUID =
     val d = MessageDigest.getInstance("SHA-256").digest(parts.mkString("\n").getBytes(UTF_8))
-    d(6) = ((d(6) & 0x0f) | 0x80).toByte // version 8
-    d(8) = ((d(8) & 0x3f) | 0x80).toByte // variant 10
+    d(6) = ((d(6) & 0x0f) | 0x80).toByte
+    d(8) = ((d(8) & 0x3f) | 0x80).toByte
     val bb = java.nio.ByteBuffer.wrap(d, 0, 16)
     UUID(bb.getLong, bb.getLong)
 
@@ -127,8 +98,6 @@ object BundleFormat:
         files.map(f => s"${f.path} ${f.sha256}") ++ blobs.map(_.value)
     )
 
-  // ── the manifest ───────────────────────────────────────────────────────────────────────────
-
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def manifestBytes(m: Bundle.Manifest): Array[Byte] =
     (line(m) + "\n").getBytes(UTF_8)
@@ -139,9 +108,6 @@ object BundleFormat:
       .left
       .map(e => ManifestAt.unreadable(s"$e"))
 
-  /** Can THIS server read `m`? A newer format or a newer schema is refused (the importer only ever upgrades older
-    * ones); every reason is returned. `serverSchema` is the Flyway version, numeric.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def compatible(m: Bundle.Manifest, serverSchema: Option[Bundle.Manifest.SchemaVersion]): List[Problem] =
@@ -184,7 +150,6 @@ object BundleFormat:
         case _ => None
     ).flatten
 
-  /** The manifest's file list against what the tar holds: missing, unexpected and mismatching files. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def checkFiles(m: Bundle.Manifest, seen: Map[Bundle.FileInfo.Path, Bundle.FileInfo]): List[Problem] =
@@ -212,7 +177,6 @@ object BundleFormat:
     )
     missing ++ unexpected ++ differ
 
-  /** The NDJSON payload of a list of lines: one per line, each ending in `\n`. */
   def ndjson(lines: Seq[String]): Array[Byte] =
     if lines.isEmpty then Array.emptyByteArray
     else lines.mkString("", "\n", "\n").getBytes(UTF_8)
