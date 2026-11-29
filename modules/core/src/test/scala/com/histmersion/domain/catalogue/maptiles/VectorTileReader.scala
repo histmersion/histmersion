@@ -4,9 +4,6 @@ package domain.catalogue.maptiles
 import java.nio.charset.StandardCharsets
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Reads back the point layers [[VectorTileWriter]] writes — the tests' view of a tile, as MapLibre decodes it: each
-  * layer's name, extent and point features (place and properties).
-  */
 object VectorTileReader:
 
   final case class Feature(x: Int, y: Int, props: Map[String, TileValue]):
@@ -49,9 +46,7 @@ object VectorTileReader:
 
   private def unzig(n: Long): Long = (n >>> 1) ^ -(n & 1)
 
-  /** The fields of a message: number, the varint (or 64-bit) value, and a length-delimited payload's range. */
   private def fields(b: Array[Byte], from: Int, until: Int): Vector[(Int, Long, Int, Int)] =
-    // `var`: the read position
     var pos = from
     def varint(): Long =
       var r = 0L
@@ -82,7 +77,6 @@ object VectorTileReader:
     out.result()
 
   private def packed(b: Array[Byte], from: Int, until: Int): Vector[Long] =
-    // `var`: the read position
     var pos = from
     val out = Vector.newBuilder[Long]
     while pos < until do

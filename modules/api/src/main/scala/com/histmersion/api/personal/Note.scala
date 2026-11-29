@@ -28,7 +28,6 @@ final case class Note(
 
 object Note:
 
-  /** A moment of a note: when it was written, when it last changed. */
   type At = At.T
   object At extends Newtype[String, Pure]
 
@@ -55,7 +54,6 @@ object Note:
 
     val MaxChars = 50000
 
-    /** A note's text as given, with Unix line ends and no trailing space; refused when empty or too long. */
     def tidy(raw: Text): Either[Problem, Text] =
       val t = raw.value.replace("\r\n", "\n").stripTrailing
       if t.trim.isEmpty then Left(Problem.Invalid.Missing.here(Problem.Field("text")))

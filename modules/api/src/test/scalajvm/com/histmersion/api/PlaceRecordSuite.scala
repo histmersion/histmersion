@@ -7,9 +7,6 @@ import com.histmersion.api.catalogue.PlacesMarkdown
 import com.histmersion.api.views.PlaceDetail
 import com.histmersion.api.catalogue.Place
 
-/** What a place's own record says beyond its card (where its dates come from, its heritage designations, the registers
-  * that list it), in words and in the place's Markdown.
-  */
 class PlaceRecordSuite extends munit.FunSuite:
 
   test("where a place's dates come from, in words"):

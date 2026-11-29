@@ -19,11 +19,6 @@ import Answer.Entry
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The body of every failed request: `{"problems": [{"group", "case", "data", "text"}]}`, always a list. `data` is the
-  * case's fields as its derived codec writes them; `text` is its English sentence, for `curl` and for clients that do
-  * not render problems themselves. The companion maps a problem to its HTTP status, by group (and by case where a group
-  * mixes them).
-  */
 @atBoundary(
   BoundaryKind.Render,
   "maps every problem to its HTTP status and to the JSON body that lists the problems with their derived data"
@@ -31,21 +26,15 @@ import com.histmersion.lint.{tolerated, LintRule}
 final case class Answer(problems: Vector[Entry]) derives JsonCodec, KindlingsSchema
 
 object Answer:
-  /** One problem on the wire. */
   final case class Entry(group: Group, `case`: Case, data: Json, text: Sentence) derives JsonCodec, KindlingsSchema
 
-  /** The group a problem belongs to, by its name (`Invalid`). */
   type Group = Group.T
   object Group extends Newtype[String, Pure]
 
-  /** The case within the group, by its name (`Malformed`). */
   type Case = Case.T
   object Case extends Newtype[String, Pure]
 
   extension (problem: Problem)
-    /** The status of a response that fails with this problem. A path outside the directory it is confined to is one the
-      * caller chose: refused (403), not a failure of the server.
-      */
     @tolerated(
       LintRule.Unclassified,
       "pending G60 step 7 (the api's renderer names every case until Unclassified goes)"
@@ -104,24 +93,18 @@ object Answer:
       case _: Stored                      => StatusCode.InternalServerError
       case _: Relayed                     => StatusCode.InternalServerError
 
-    /** When a refused request may be sent again: the end of a spent allowance, when it is known. */
     def retryAfter: Option[EpochMs] = problem match
       case Upstream.Limited(_, until) => until
       case Upstream.Offline(_, until) => until
       case Upstream.Unasked(why)      => why.retryAfter
       case _                          => None
 
-    /** The problem as the body lists it: its group, its case, its fields and its sentence. A [[Relayed]] problem, known
-      * by its sentence alone, is the `Relayed` group and case with no fields, which reads back as the same problem. The
-      * server, the CLI and the browser write every problem so (`NewtypeCodecs.problemCodec`).
-      */
     def entry: Entry = problem match
       case relayed: Relayed => entryOf(relayed.group, relayed.productPrefix, Json.obj(), relayed.sentence)
       case typed            =>
         val (name, data) = typed.encoded
         entryOf(typed.group, name, data, Sentence(s"${typed.sentence}"))
 
-  /** An entry of the body: the group and the case by their names. */
   private def entryOf(group: Problem.Group, name: String, data: Json, sentence: Sentence): Entry =
     Entry(Group(s"${group.productPrefix}"), Case(s"$name"), data, sentence)
 
@@ -133,14 +116,11 @@ object Answer:
       case Plugin.Claim.Failed        => StatusCode.BadGateway
 
   extension (problems: Problems)
-    /** The status of a response that fails with these problems: the first one's. */
     def status: StatusCode = problems.toNonEmpty.head.status
 
-    /** The body of a response that fails with these problems. */
     def answer: Answer = Answer(problems.toVector.map(_.entry))
 
   extension (answer: Answer)
-    /** The problems a body lists; a body that lists none, or a case this client does not know, is a failure. */
     def decoded: Either[String, Problems] =
       val read = answer.problems.map(_.problem)
       read
@@ -216,7 +196,6 @@ object Answer:
   extension (entry: Entry)
     def current: Entry = translations.get(Former(entry.group, entry.`case`)).fold(entry)(_(entry))
 
-    /** The problem one entry of the body names. */
     @tolerated(
       LintRule.Unclassified,
       "pending G60 step 7 (the api's renderer names every case until Unclassified goes)"
@@ -246,19 +225,10 @@ object Answer:
         }
 
   extension (json: Json)
-    /** The problem a wire record or a stored column carries: an entry as its case ([[problem]]), on the JVM and in the
-      * browser alike; a bare string as this platform reads one ([[ProblemJson.bare]]); an entry of a case this build
-      * does not know as this platform reads one ([[ProblemJson.unknown]]: the browser shows its sentence, E19).
-      */
     def asProblem: Either[String, Problem] =
       json.asString.fold(
         json.as[Entry].flatMap(e => e.problem.left.flatMap(why => ProblemJson.unknown(e.text).toRight(why)))
       )(text => Right(ProblemJson.bare(text)))
-
-  // ---- the derived codecs of the cases' fields ----------------------------------------------------------------
-
-  // code words as strings (`"Read"`), a case's defaults honoured; one derivation for the JVM and the browser alike.
-  // Lazy: a case holding a problem writes it through `NewtypeCodecs.problemCodec`, which comes back here
 
   private lazy val invalid = JsonCodec.derivedWords[Invalid]
   private lazy val notFound = JsonCodec.derivedWords[NotFound]
@@ -275,7 +245,6 @@ object Answer:
   private lazy val stored = JsonCodec.derivedWords[Stored]
 
   extension (problem: Problem)
-    /** The case's name and its fields, as the group's derived codec writes them. */
     @tolerated(
       LintRule.Unclassified,
       "pending G60 step 7 (the api's renderer names every case until Unclassified goes)"
@@ -295,5 +264,5 @@ object Answer:
         case p: Internal     => p.asJson(using internal).asObject.getOrElse(JsonObject.empty)
         case p: Unclassified => JsonObject("Unclassified" -> p.asJson(using unclassified))
         case p: Stored       => p.asJson(using stored).asObject.getOrElse(JsonObject.empty)
-        case _: Relayed      => JsonObject.empty // never asked: [[entry]] writes a relayed problem itself
+        case _: Relayed      => JsonObject.empty
       wrapped.toList.headOption.getOrElse(("", Json.obj()))

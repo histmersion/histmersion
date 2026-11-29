@@ -9,8 +9,6 @@ import com.histmersion.api.jobs.JobKinds
 import com.histmersion.api.jobs.JobKindMeaning
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Data management's exchange jobs, as it registers them: the first-run import of reference data, and a merge apply.
-  */
 object ExchangeJobKinds:
   type PlanHash = PlanHashValue
   export MergePlan.PlanHash as PlanHashValue
@@ -34,5 +32,4 @@ object ExchangeJobKinds:
     subject = PlanHash.of(_).map(h => JobKinds.Subject(s"merge plan $h"))
   )
 
-  /** The plan a merge apply carries out, by its hash, in the job's detail. */
   val PlanHash: JobDetail.Field[Option[PlanHash]] = new JobDetail.Field(JobDetail.Field.Name("planHash"), None)

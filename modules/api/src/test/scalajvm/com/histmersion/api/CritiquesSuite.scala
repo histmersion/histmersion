@@ -5,11 +5,6 @@ import com.histmersion.util.problem.Text.sentence
 import com.histmersion.util.problem.Problem
 import com.histmersion.testsupport.ComparedByValue.given
 
-/** The critique checklist (docs/research-review-convergence.md §6.8), pure: the paragraphs "the same paragraph" is
-  * judged in, the pair states (alias resolution, both sides cited or one), the ranking and the bound of the skeptic's
-  * brief, the generated Method part and the wire forms.
-  */
-
 import hearth.kindlings.optics.syntax.*
 
 import com.histmersion.api.library.{Citekey, Title}
@@ -30,16 +25,14 @@ import com.histmersion.lint.{tolerated, LintRule}
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class CritiquesSuite extends munit.FunSuite:
 
-  /** `[[x]]` → its canonical citekey: two aliases, one article slug, the rest themselves. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private val resolve: Article.Link.Target => Option[Citekey] = t =>
     t.value match
-      case "frazer"           => Some(Citekey("frazer1922_golden")) // a short form
-      case "frazer1890_bough" => Some(Citekey("frazer1922_golden")) // an old citekey (renamed)
-      case "dying_gods"       => None // an article
+      case "frazer"           => Some(Citekey("frazer1922_golden"))
+      case "frazer1890_bough" => Some(Citekey("frazer1922_golden"))
+      case "dying_gods"       => None
       case x                  => Some(Citekey(x))
 
-  /** Every link target is itself a citekey. */
   private val selfResolve: Article.Link.Target => Option[Citekey] = t => Some(t.asCitekey)
 
   private def edge(a: Citekey, k: Coverage.Edge.Kind, b: Citekey) = Coverage.Edge(a, k, b)
@@ -91,29 +84,29 @@ class CritiquesSuite extends munit.FunSuite:
         Citekey("smith1987_dying"),
         Coverage.Edge.Kind("refutes"),
         Citekey("frazer1922_golden")
-      ), // both cited, one paragraph (via a short form)
+      ),
       edge(
         Citekey("brown1999_rites"),
         Coverage.Edge.Kind("challenges"),
         Citekey("frazer1922_golden")
-      ), // critic not cited
+      ),
       edge(
         Citekey("jones2001_myth"),
         Coverage.Edge.Kind("updates"),
         Citekey("lee1990_ritual")
-      ), // cited critic, target not cited
+      ),
       edge(
         Citekey("lee1990_ritual"),
         Coverage.Edge.Kind("challenges"),
         Citekey("jones2001_myth")
-      ), // the same two sources, other way round
+      ),
       edge(
         Citekey("brown1999_rites"),
         Coverage.Edge.Kind("references"),
         Citekey("frazer1922_golden")
-      ), // not a disagreement kind
+      ),
       edge(Citekey("x2000_a"), Coverage.Edge.Kind("refutes"), Citekey("y2001_b"))
-    ) // touches no cited source
+    )
     val reasons = List(
       CritiqueReason(
         Citekey("frazer1922_golden"),
@@ -143,7 +136,6 @@ class CritiquesSuite extends munit.FunSuite:
         mentions = CritiqueSide.Mentions(2)
       )
     )
-    // a reason on an addressed pair: the text wins
     val both = Critiques.build(
       body,
       resolve,
@@ -154,7 +146,6 @@ class CritiquesSuite extends munit.FunSuite:
       refs
     )
     assertEquals(both.map(_.state), List(CritiqueState.Addressed))
-    // an empty stored reason is no reason
     assertEquals(
       Critiques
         .build(
@@ -291,7 +282,6 @@ class CritiquesSuite extends munit.FunSuite:
     assert(text.value.contains("- c1>d: [[c1]] (not cited) challenges [[d]] (cited)"), text)
     assert(text.value.contains("(3 more open pairs not shown, for a later pass: c3>d, c4>d, c5>d)"), text)
     assert(text.value.contains("- r1>d: off the point"), text)
-    // nothing open, nothing reasoned: nothing to say
     assertEquals(
       Critiques.promptText(
         List(
@@ -425,8 +415,6 @@ class CritiquesSuite extends munit.FunSuite:
         .onlyCritiques
     )
     assert(!Article.Patch().onlyCritiques)
-
-  // ── §6.9: blocks with their lines, the criticised side, bearing pairs ─────────────────────────
 
   test("units: each paragraph with the body lines it was read from; a hand-written Not used section left out"):
     val body = Article.Body(

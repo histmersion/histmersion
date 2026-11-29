@@ -11,14 +11,8 @@ import com.histmersion.domain.media.imports.MediaRecord
 import com.histmersion.domain.catalogue.Place
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The host's half of the keyless portals (#1446): licences given as Creative Commons URLs, gazetteer ids in their URI
-  * forms and the id a place id carries, and the rule that ties a record to a place by its own place id. The real Open
-  * Context records' matches (#2571) run over the plugin's parser in the media plugins' suites.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class MediaPortalsSuite extends munit.FunSuite:
-
-  // ── licences and ids ─────────────────────────────────────────────────────────────────────────
 
   test("a Creative Commons URL is read as its licence; anything else is unknown, never guessed"):
     import Licence.*
@@ -58,8 +52,6 @@ class MediaPortalsSuite extends munit.FunSuite:
     assertEquals(ExternalIds.ofPlaceId(Place.Id("wikidata_q132564")), Some("wikidata" -> "Q132564"))
     assertEquals(ExternalIds.ofPlaceId(Place.Id("ne_city_1159148451")), None)
 
-  // ── the match by a record's own place id ─────────────────────────────────────────────────────
-
   private val petra = MediaMatch.PlaceInfo(
     MediaMatch.PlaceInfo.Id("pleiades_697725"),
     MediaMatch.PlaceInfo.Label("Petra"),
@@ -91,7 +83,7 @@ class MediaPortalsSuite extends munit.FunSuite:
   private def ext(scheme: String, id: String) = (ExternalIds.Scheme(scheme), ExternalIds.ExternalId(id))
   private val idsOnMap: MediaMatch.ResolveId = Map(
     ext("pleiades", "697725") -> Set(MediaMatch.PlaceInfo.Id("pleiades_697725")),
-    ext("geonames", "248816") -> Set(MediaMatch.PlaceInfo.Id("geonames_248816")), // Jordan
+    ext("geonames", "248816") -> Set(MediaMatch.PlaceInfo.Id("geonames_248816")),
     ext("pleiades", "1") -> Set(MediaMatch.PlaceInfo.Id("pleiades_697725"), MediaMatch.PlaceInfo.Id("elsewhere"))
   ).withDefaultValue(Set.empty)
   private val namesOnMap: MediaMatch.Resolve =

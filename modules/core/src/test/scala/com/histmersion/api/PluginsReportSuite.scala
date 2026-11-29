@@ -142,7 +142,6 @@ class PluginsReportSuite extends munit.FunSuite:
       none.contains("- plugins: 0 plugins in this binary · 0 enabled\n  - plugin set: first-party plugins only"),
       none
     )
-    // a relinked binary names its plugin set (docs/research-plugins.md §7.3)
     val set = PluginKit.pluginSet(
       List(PluginJar(PluginJar.File("hello-0.1.0.jar"), Sha256("ab"))),
       PluginSet.SpiVersion(1),
@@ -187,7 +186,6 @@ class PluginsReportSuite extends munit.FunSuite:
     )
     assert(bad.contains("- warning: w"), bad)
     assert(bad.endsWith("self-check FAILED"), bad)
-    // the binary's own checks (the time zones) are listed, and one that fails fails the verdict
     val zones =
       PluginsMarkdown.selfCheck(
         ConfigFileInfo(),

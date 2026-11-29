@@ -3,8 +3,6 @@ package api
 
 import com.histmersion.testsupport.ComparedByValue.given
 
-/** A provenance is free text; a file brought in from elsewhere classifies as a book. */
-
 import com.histmersion.api.library.Provenance
 import com.histmersion.api.library.Source
 import com.histmersion.api.library.Doi

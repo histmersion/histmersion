@@ -14,9 +14,6 @@ final case class Edge(src: Citekey, dst: Citekey, kind: Edge.Kind)
 
 object Edge:
 
-  /** The typed relationships between sources. Wire representation is the lowercase/underscore string (e.g.
-    * `superseded_by`). The enum replaces the `EdgeKind` string constants.
-    */
   enum Kind derives CanEqual:
     case References, Challenges, Refutes, Updates, SupersededBy, Supersedes,
       Confirms, Cites, FoundationalFor, CompilationOf, ReviewOf, Verifies
@@ -28,9 +25,6 @@ object Edge:
 
     private val wireMap: Map[Wire, Kind] = values.map(e => wireOf(e) -> e).toMap
 
-    /** The wire string for an edge kind: lowercase with underscores preserved. `SupersededBy` → `"superseded_by"`,
-      * `FoundationalFor` → `"foundational_for"`.
-      */
     def wireOf(e: Kind): Wire = e match
       case References      => Wire("references")
       case Challenges      => Wire("challenges")
@@ -47,7 +41,6 @@ object Edge:
 
     def fromWire(s: Wire): Option[Kind] = wireMap.get(s.lowered)
 
-    /** All wire strings, for validators and legends. */
     val allWire: List[Wire] = (values.map(wireOf).toList).map(refactorValue => refactorValue)
 
     given WireEnumValues[Kind]:

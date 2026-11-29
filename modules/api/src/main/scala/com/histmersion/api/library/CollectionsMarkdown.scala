@@ -5,7 +5,6 @@ import com.histmersion.api.Plural
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The collections' answers as Markdown, for the CLI and the MCP tools alike. */
 object CollectionsMarkdown:
   type Missing = Missing.T
   object Missing extends Newtype[Int, Pure]
@@ -28,7 +27,6 @@ object CollectionsMarkdown:
   private def who(authors: List[AuthorName]): String =
     (authors.take(3).mkString(", ") + (if authors.sizeIs > 3 then " et al." else ""))
 
-  /** A search as a table: one row per entry, with the formats of its files. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def search(entries: List[CollectionEntry]): String =
     if entries.isEmpty then ("_No matching books in the Calibre library._")
@@ -41,7 +39,6 @@ object CollectionsMarkdown:
       ((List(s"### ${entries.size} book(s)", "", "| id | title | authors | year | formats |", "|---|---|---|---:|---|")
         ++ rows ++ List("", "_Import one with `histmersion calibre import <id> --citekey <k>`._")).mkString("\n"))
 
-  /** The entries no source links, newest first, with the path of each file. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def unlinked(entries: List[CollectionEntry], total: Total): String =
     if entries.isEmpty then ("_Every Calibre entry is linked to a source._")
@@ -63,14 +60,12 @@ object CollectionsMarkdown:
             "`histmersion calibre link <citekey> <id>`._"
         )).mkString("\n")
 
-  /** The line for the records with no fetched file — never a gap. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def uncountedLine(n: Missing): String =
     s"$n ${Plural.noun(Plural.Count(n.value.toLong), Plural.Noun.Singular("record"))} without a fetched file — not counted; see the acquire list " +
       "(`histmersion queue acquire`); `--json` lists them."
 
-  /** The counted gaps as a table, then one line for the records with no fetched file. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def gaps(rows: List[CollectionGapRow]): String =
     def esc(s: String) = (s).replace("|", "\\|").replace("\n", " ").trim
@@ -97,7 +92,6 @@ object CollectionsMarkdown:
           )).mkString("\n")
     if missing == 0 then (head) else (s"$head\n\n${uncountedLine(Missing(missing))}")
 
-  /** A sync: the gaps pushed (or that would be), each push, and the summary line. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def sync(s: CollectionSync): String =
@@ -118,7 +112,6 @@ object CollectionsMarkdown:
       val failed = s.pushes.count(_.id.isEmpty)
       (table + lines.map(_ + "\n").mkString + s"pushed ${s.pushes.size - failed} source(s), $failed failed$note")
 
-  /** An update of every linked item: what changes (or changed), then what was left alone and why. */
   @tolerated(LintRule.BooleanParam, "pending ADR 0027 (a state is an enum, not a Boolean)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def updateAll(rows: List[CollectionUpdateRow], applied: Boolean): String =
@@ -158,7 +151,6 @@ object CollectionsMarkdown:
       if !(applied) && changing.nonEmpty then "\n\n_Dry run. Re-run with `--apply` (Calibre GUI closed)._" else ""
     (head + tail + hint)
 
-  /** An audit: the linked items that disagree with their records. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def audit(a: CollectionAudit): String =

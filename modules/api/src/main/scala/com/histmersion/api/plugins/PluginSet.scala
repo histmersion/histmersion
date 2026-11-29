@@ -9,9 +9,6 @@ import com.histmersion.api.json.NewtypeCodecs.given
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** @param dependencies
-  *   `None` in a record written before dependencies were recorded
-  */
 final case class PluginSet(
     digest: PluginSet.Digest,
     spiVersion: PluginSet.SpiVersion,
@@ -40,7 +37,6 @@ object PluginSet:
 
   val Resource = "META-INF/histmersion/plugin-set.json"
 
-  /** SHA-256 of no bytes. */
   val EmptyDigest = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")

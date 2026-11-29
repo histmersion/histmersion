@@ -11,21 +11,11 @@ import com.histmersion.api.catalogue.Longitude
 import com.histmersion.api.catalogue.EventSummary
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The pure half of events from catalogues: the providers' identities and terms, the mapping of their datings onto the
-  * four-point time-span, and how records from several catalogues and the events already stored are merged into ONE
-  * event.
-  */
-
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 object CatalogMerge:
 
-  /** What matched a record to an event, or why it is new: the account of the merge's decision, not a failure. */
   type Rationale = Rationale.T
   object Rationale extends Newtype[String, Pure]
-
-  /** How close two records of the same kind must be to be one event: their outer spans overlap once each is widened by
-    * `years`, and their points are within `km`.
-    */
 
   final case class Tolerance(km: Tolerance.Km, years: Tolerance.Years)
 
@@ -35,9 +25,6 @@ object CatalogMerge:
     type Years = Years.T
     object Years extends Newtype[Long, Pure]
 
-  /** Where one record goes: into a stored event (`existing`), or into the NEW event `id` (several records of one thing
-    * share it). `why` says what matched.
-    */
   enum Placement:
     case Existing(eventId: Event.Id, why: Rationale)
     case New(eventId: Event.Id, why: Rationale)
@@ -55,7 +42,6 @@ object CatalogMerge:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def outerYears(ts: TimeSpan): Option[(Long, Long)] = outer(ts).map((a, b) => (a.value, b.value))
 
-  /** Pure: do two spans overlap once widened by `years`? An undated one overlaps nothing. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def overlaps(a: TimeSpan, b: TimeSpan, years: Tolerance.Years): Boolean =
@@ -67,7 +53,6 @@ object CatalogMerge:
         Years.shift(b0, back) <= Years.shift(a1, forth)
       case _ => false
 
-  /** Pure: are two points within `km`? An unplaced one is near nothing. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def near(
       a: (Option[Latitude], Option[Longitude]),
@@ -78,20 +63,12 @@ object CatalogMerge:
       case ((Some(la), Some(lo)), (Some(lb), Some(ob))) => Geocode.distanceKm(lo, la, ob, lb).value <= km.value
       case _                                            => false
 
-  /** Two kinds are the same thing when their canonical kinds are equal (a siege is no battle here: Wikidata lists both
-    * for one fight only when it says so through the item).
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def canonical(kind: String): EventSummary.Kind =
     EventTaxonomy.canonical(EventSummary.Kind(kind))
 
   private def sameKind(a: String, b: String): Boolean = canonical(a) == canonical(b)
 
-  /** Pure: how well a candidate's span and point fit a record's — the TIE-BREAK when several qualify, compared in this
-    * order: the larger `score` (the overlap of the two outer spans over their union, 0…1: the one whose dating agrees
-    * best), then the smaller `years` (between the spans' midpoints), then the smaller `km`, then the smaller id.
-    * Undated or unplaced sides rank last on that criterion (∞), never first.
-    */
   final case class Fit(score: Fit.Score, years: Fit.Years, km: Fit.Km, id: Fit.Id)
   object Fit:
     type Score = Score.T
@@ -106,7 +83,6 @@ object CatalogMerge:
     given Ordering[Fit] =
       Ordering.by((f: Fit) => (-f.score.value, f.years.value: Double, f.km.value: Double, f.id.value: String))
 
-  /** Pure: the [[Fit]] of a candidate (`ts`, `lat`/`lon`, `id`) to a record. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def fit(r: CatalogRecord, ts: TimeSpan, lat: Option[Latitude], lon: Option[Longitude], id: Fit.Id): Fit =
@@ -121,19 +97,6 @@ object CatalogMerge:
       case _                                        => Double.PositiveInfinity
     Fit(Fit.Score(score), Fit.Years(years), Fit.Km(km), id)
 
-  /** Pure: where each record goes. A record joins, in this order of rules:
-    *   1. the stored event that already holds its catalogue key;
-    *   2. the stored event that is the same Wikidata item;
-    *   3. a stored event of the same kind, overlapping in time and near in space, that no record of the SAME catalogue
-    *      made (one catalogue's two records are two events: two eruptions of one volcano);
-    *   4. a record placed before it in this run by the same key or item, or — from ANOTHER catalogue — the same `group`
-    *      (+ overlapping time) or kind+time+space;
-    * else it makes a new event, under [[CatalogRecord.eventId]].
-    *
-    * DETERMINISTIC: the records are placed in key order (provider, then id), whatever order they came in, and where a
-    * rule finds several candidates the best [[Fit]] wins (overlap, then |Δt|, then distance, then id) — never the first
-    * in the list. The answer keeps the order of `records`.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def place(records: List[CatalogRecord], stored: List[StoredEvent], tol: Tolerance): List[(CatalogRecord, Placement)] =
     val byKey = stored.flatMap(e => e.keys.map(_ -> e.id)).groupMap(_._1)(_._2).view.mapValues(_.min).toMap
@@ -142,7 +105,6 @@ object CatalogMerge:
     def ofStored(r: CatalogRecord)(e: StoredEvent): Fit =
       fit(r, e.timeSpan, point(e)._1, point(e)._2, e.id)
     val order = records.zipWithIndex.sortBy((r, i) => (r.provider.value, r.providerId.value, i))
-    // `var`-free fold: the records placed so far, with where they went
     val placed = order.foldLeft(Vector.empty[(Int, CatalogRecord, Placement)]) { case (acc, (r, i)) =>
       def storedMatch: Option[Placement] =
         byKey
@@ -173,7 +135,6 @@ object CatalogMerge:
               )
           )
       def runMatch: Option[Placement] =
-        // the rules in order; within one rule, the best fit
         val prior = acc.toList.map((_, o, p) => (o, p))
         def pick(rule: (CatalogRecord, Placement) => Boolean): Option[Placement] =
           best(prior.filter(rule.tupled))((o, p) => fit(r, o.timeSpan, o.lat, o.lon, p.eventId)).map(_._2)

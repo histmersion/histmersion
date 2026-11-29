@@ -20,7 +20,6 @@ final case class RetractionNotice(
       api.json.Schema
 
 object RetractionNotice:
-  /** Why the work was retracted, in Retraction Watch's words: outside text, not a failure. */
   type Account = Account.T
   object Account extends Newtype[String, Pure]
   type Nature = Nature.T

@@ -100,7 +100,6 @@ object Stalls:
     type Detail = Detail.T
     object Detail extends Newtype[String, Pure]
 
-    /** What stands in the way of a wait: a spend cap, plan pools below their floors, or anything else. */
     enum Why:
       case Budget(detail: Detail)
       case Starved(detail: Detail)
@@ -108,7 +107,6 @@ object Stalls:
 
     object Why:
       extension (w: Why)
-        /** The sentence as the stall report tells it. */
         @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
         def render: Stall.Why = w match
           case Budget(d)  => Stall.Why(s"budget: $d")

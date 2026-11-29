@@ -8,10 +8,8 @@ import com.histmersion.api.json.NewtypeCodecs.given
 import com.histmersion.api.jobs.JobKinds
 import com.histmersion.api.jobs.JobKindMeaning
 
-/** The events' jobs, as the catalogue registers them: a catalogue's import, and the re-dating of its events. */
 object EventsJobKinds:
 
-  /** The catalogue an events job reads, as a person names it, in the job's detail. */
   val Catalogue: JobDetail.Field[Option[JobKinds.Subject]] = new JobDetail.Field(JobDetail.Field.Name("events"), None)
 
   val EventsImport: JobKindEntry = JobKindEntry.of(

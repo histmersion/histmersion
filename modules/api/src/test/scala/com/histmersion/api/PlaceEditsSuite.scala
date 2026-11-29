@@ -17,7 +17,6 @@ import com.histmersion.api.catalogue.{Latitude, Longitude, ManualPlaceName, Peri
 import com.histmersion.api.catalogue.Place
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** A person's gazetteer edits (#987): what a name, a language tag and a hand-added place may be. */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class PlaceEditsSuite extends munit.FunSuite:
 
@@ -196,8 +195,6 @@ class PlaceEditsSuite extends munit.FunSuite:
         .contains("- **N** → P `p`")
     )
 
-  // ── a person's kind and period for a place (V080) ───────────────────────────────────────────────
-
   test("an override: a kind (lower-cased), a period with one or both sides, a reason; or a reset alone"):
     assertEquals(
       Place.Overrides.edit(
@@ -340,8 +337,6 @@ class PlaceEditsSuite extends munit.FunSuite:
       "1 place(s) with a kind, period or point set by hand:\n\n- **Regio XII (Piscina Publica)** `pleiades_886355306`: " +
         "region, from 7 BCE _(the source says: site, undated)_ — one of the 14 regiones"
     )
-
-  // ── a person's point for a place (V081) ─────────────────────────────────────────────────────────
 
   test("a point override: both coordinates, in range, with the reason that names its source"):
     assertEquals(

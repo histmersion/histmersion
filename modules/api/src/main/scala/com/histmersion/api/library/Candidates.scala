@@ -111,7 +111,6 @@ object Candidates:
       )
     }
 
-  /** CORE holds full texts, so a work with one is open access by CORE's nature. */
   @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
   def coreWorks(json: Json): List[WorkRef] =
     json.cursor.downField("results").values.toList.flatten.map { r =>

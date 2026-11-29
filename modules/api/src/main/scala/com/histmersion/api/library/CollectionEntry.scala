@@ -9,9 +9,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.api.json.Schema
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** One item of a collection as a listing shows it (a Calibre book): its id, title, authors, year, publisher, tags,
-  * identifiers by scheme and its files.
-  */
 @tolerated(LintRule.Prefix, "pending G9 (namespaces, not prefixes)")
 @tolerated(LintRule.G9Prefix, "pending G9 (namespaces, not prefixes)")
 final case class CollectionEntry(

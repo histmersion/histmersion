@@ -10,9 +10,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.api.json.TwoStates
 
-/** `latest` and `seen` are ISO-8601 UTC strings in one fixed format (`YYYY-MM-DDTHH:MM:SS.ffffffZ`, as the store
-  * renders them), so they compare as strings.
-  */
 object UiNotices:
   enum Board(val wire: Board.Wire, val counted: Board.Counted) derives CanEqual:
     case Goals extends Board(Board.Wire("goals"), counted = Board.Counted.Uncounted)
@@ -66,7 +63,6 @@ object UiNotices:
         KindlingsSchema,
         api.json.Schema:
 
-    /** The agents at a glance, as the top bar says it. */
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def wording: String =
       def runs(n: AgentsGlance.Running) = if n == AgentsGlance.Running(1) then "1 run" else s"$n runs"

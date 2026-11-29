@@ -80,7 +80,6 @@ class StorageSuite extends munit.FunSuite:
       )
     )
     assertEquals(Storage.total(es), ByteCount(11 * GB))
-    // the same path twice: the later one is within the earlier
     val twice = Storage.nest(
       List(
         e(Storage.Entry.Key("a"), Some(Storage.Entry.Path("/x")), ByteCount(5)),
@@ -132,7 +131,7 @@ class StorageSuite extends munit.FunSuite:
             Storage.Entry.Key("originals"),
             Some(Storage.Entry.Path("/d/uploads")),
             ByteCount(40 * GB)
-          ), // nothing to do about it: not named
+          ),
           e(
             Storage.Entry.Key("gazetteer"),
             Some(Storage.Entry.Path("/c/gazetteer")),

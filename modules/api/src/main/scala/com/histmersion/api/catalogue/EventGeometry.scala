@@ -54,7 +54,6 @@ object EventGeometry:
       case _                         =>
         Left(Invalid.Inconsistent.here(NonEmptyVector.of(Field("lat"), Field("lon")), Invalid.Exclusion.Together))
 
-  /** The GeoJSON geometry types of RFC 7946 (a Feature is not one). */
   val GeometryTypes: Set[Type] =
     Set(
       Type("Point"),
@@ -98,5 +97,4 @@ object EventGeometry:
             case None =>
               Left(Invalid.Missing(Field("type"), Vector(Field("geometry"))))
 
-  // a plain decimal, never `1.0E-4`, and never with a locale's comma
   private def fmt(d: Double): String = (BigDecimal((d)).bigDecimal.stripTrailingZeros.toPlainString)

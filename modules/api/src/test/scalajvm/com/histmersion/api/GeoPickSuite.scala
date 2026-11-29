@@ -3,10 +3,6 @@ package api
 
 import com.histmersion.testsupport.ComparedByValue.given
 
-/** How `GET /api/places/geo` reads its time parameters ([[GeoPick.resolve]]) — the map's "States shown" menu over a
-  * range.
-  */
-
 import com.histmersion.api.catalogue.GeoTime
 import com.histmersion.api.catalogue.Year
 import com.histmersion.lint.{tolerated, LintRule}
@@ -24,7 +20,6 @@ class GeoPickSuite extends munit.FunSuite:
     assertEquals(GeoPick.resolve(None, Some(Year(-2000)), Some(Year(-1000)), GeoPick.Mid), At(Year(-1500)))
     assertEquals(GeoPick.resolve(None, Some(Year(-2000)), Some(Year(-1000)), GeoPick.Start), At(Year(-2000)))
     assertEquals(GeoPick.resolve(None, Some(Year(-2000)), Some(Year(-1000)), GeoPick.End), At(Year(-1000)))
-    // the middle truncates like the web map's `(a + b) / 2`, so a snapshot shares its cached year
     assertEquals(GeoPick.resolve(None, Some(Year(-3)), Some(Year(0)), GeoPick.Mid), At(Year((-3L + 0L) / 2)))
 
   test("the range picks keep the whole range; reversed bounds are put in order; one year is a snapshot"):

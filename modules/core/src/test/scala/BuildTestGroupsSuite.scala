@@ -1,6 +1,3 @@
-// project/TestGroups.scala is a build helper (no package); build.sbt adds it to core's test sources so
-// its pure functions are tested like any other.
-
 class BuildTestGroupsSuite extends munit.FunSuite:
 
   test("a group's database keeps the _test suffix, the host, the port and the parameters"):

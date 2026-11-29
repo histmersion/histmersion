@@ -24,7 +24,6 @@ object Vacuum:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   val JobKind = MaintenanceJobKinds.Vacuum.kind.value
 
-  /** A table name as Postgres stores an unquoted identifier: lower case letters, digits, `_`. */
   private val TableShape = "^[a-z_][a-z0-9_]{0,62}$".r
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
@@ -72,9 +71,6 @@ object Vacuum:
     s"$table: $deadBefore → $deadAfter dead rows, ${Backup.humanBytes(bytesBefore)} → ${Backup.humanBytes(bytesAfter)}" +
       String.format(java.util.Locale.ROOT, " (%.1f s)", ms.value / 1000.0)
 
-  /** A re-seed or a gazetteer load leaves the old row versions behind as dead tuples, which autovacuum reaches only
-    * slowly on tables that size.
-    */
   final case class Request(analyze: Request.Analyze = Request.Analyze.VacuumOnly, tables: List[Request.Tables] = Nil)
       derives StrictJson
   object Request:

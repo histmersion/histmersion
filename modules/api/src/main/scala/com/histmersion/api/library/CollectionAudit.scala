@@ -8,7 +8,6 @@ import com.histmersion.api.json.NewtypeCodecs.given
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** An audit of every linked item: those that disagree with their records, and how many items were checked. */
 @tolerated(LintRule.Prefix, "pending G9 (namespaces, not prefixes)")
 @tolerated(LintRule.G9Prefix, "pending G9 (namespaces, not prefixes)")
 final case class CollectionAudit(
@@ -20,10 +19,6 @@ final case class CollectionAudit(
 
 object CollectionAudit:
 
-  /** One linked item that disagrees with its record: the sources linked to it, the issues (`codes` and their `labels`),
-    * the record it was judged against, the item (none when it is missing), and the citekey whose record an update would
-    * write over it (`fix`, none when the item is missing).
-    */
   type Checked = Checked.T
   object Checked extends Newtype[Int, Pure]
 

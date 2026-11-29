@@ -12,9 +12,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{movesTo, FeaturePlace}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The label the UI shows for an identifier of any of the vocabularies — job types, wait codes, strategies, job kinds,
-  * approval kinds, pipelines, manager kinds, statuses and states — else the identifier humanised.
-  */
 @movesTo(FeaturePlace.ApiUi)
 object UiLabels:
   export Wording.Id as Key

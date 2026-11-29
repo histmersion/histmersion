@@ -55,7 +55,6 @@ object MediaProvider:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   val museums: Set[Id] = Set(Id(Met), Id(Cleveland), Id(ArtInstitute))
 
-  /** Covers carry the publisher's rights, no reuse licence: shown in the local UI only, never carried in a bundle. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   val covers: Set[Id] = Set(Id(Calibre), Id(OpenLibrary))
 

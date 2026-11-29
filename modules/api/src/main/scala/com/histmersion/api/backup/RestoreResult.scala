@@ -8,9 +8,6 @@ import com.histmersion.api.json.NewtypeCodecs.given
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** `pg_restore` exits 0 with "errors ignored on restore" when the dump came from a newer `pg_dump` than the server, so
-  * the lines it complained about are reported.
-  */
 final case class RestoreResult(
     file: RestoreResult.File,
     schemaVersion: RestoreResult.SchemaVersion,

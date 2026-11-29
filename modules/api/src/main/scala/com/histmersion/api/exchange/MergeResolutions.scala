@@ -102,9 +102,6 @@ object MergeResolutions:
         ).flatten.mkString("", "\n", "\n")
       )
 
-    /** YAML literal blocks: `|-` when the text has no final newline, `|` with one, `|+` with more, so the text reads
-      * back exactly.
-      */
     @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def texts(current: MergeResolutions): List[String] =
@@ -114,6 +111,5 @@ object MergeResolutions:
         "texts:" :: withText.flatMap { (id, t) =>
           val chomp = if !t.value.endsWith("\n") then "-" else if t.value.endsWith("\n\n") then "+" else ""
           val lines = t.value.stripSuffix("\n").split("\n", -1).toList
-          // with `|+` the empty last lines are the text's own trailing breaks
           s"  $id: |2$chomp" :: lines.map(l => if l.isEmpty then "" else s"    $l")
         }

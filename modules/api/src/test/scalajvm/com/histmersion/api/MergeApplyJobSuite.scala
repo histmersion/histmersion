@@ -15,10 +15,6 @@ import com.histmersion.api.exchange.ExchangeJobKinds
 import com.histmersion.api.exchange.MergePlan
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** #888: a merge apply is a `jobs` row, so `GET /api/merge/apply/{job}` answers across a restart. How a stored row
-  * reads back ([[MergeApplyJob.of]]) — above all, an apply a restart cut short is `interrupted`, never `running`
-  * forever — and how it is written for a person.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class MergeApplyJobSuite extends munit.FunSuite:
   private val Crash: Problem = Problem.Internal.Unexpected(

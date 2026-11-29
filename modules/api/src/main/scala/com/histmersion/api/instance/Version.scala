@@ -12,7 +12,6 @@ object Version:
   val name: Info.Name = Info.Name("histmersion")
   val version: Info.Version = Info.Version("0.1.0-SNAPSHOT")
 
-  /** The SPDX id of the licence the program is distributed under. */
   val licence: Licence = Licence("AGPL-3.0-or-later")
 
   final case class Info(name: Info.Name, version: Info.Version) derives JsonCodec, KindlingsSchema, api.json.Schema

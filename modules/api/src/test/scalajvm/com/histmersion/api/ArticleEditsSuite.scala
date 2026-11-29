@@ -10,9 +10,6 @@ import com.histmersion.api.research.Article.Edits.*
 import com.histmersion.api.research.Article
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Edits anchored on an article's own text: the four operations, the anchor rules (exactly once, whitespace
-  * normalised), the order they apply in, and skipped edits.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class ArticleEditsSuite extends munit.FunSuite:
   private val MissingText: Problem = Problem.Invalid.Missing.here(Problem.Field("text"))
@@ -59,14 +56,10 @@ class ArticleEditsSuite extends munit.FunSuite:
       applyAll(Body, List(e(Op.InsertBefore, Anchor("Two dates"), Some(NewText("Probably "))))).body,
       BodyText.replace("Two dates", "Probably Two dates")
     )
-    // a deleted paragraph leaves one blank line between its neighbours, not three
     val gone = applyAll(Body, List(e(Op.Delete, Anchor("The ship carried copper [[knapp2016_tin]].")))).body
     assertEquals(gone, BodyText.replace("The ship carried copper [[knapp2016_tin]].\n\n", ""))
-    // a sentence deleted mid-paragraph leaves one space
     assertEquals(applyAll(Article.Body("A b. C d. E f."), List(e(Op.Delete, Anchor("C d.")))).body, "A b. E f.")
 
-  // the Codex strict schema sends null (or "") for a field it has nothing for: a replace with no text
-  // used to read as a DELETE of its anchor
   test("a replace with null or empty text is a problem, never a delete; an anchor that is empty or null too"):
     for t <- List(None, Some(NewText("")), Some(NewText("   "))) do
       val r = applyAll(Body, List(e(Op.Replace, Anchor("by sea"), t)))
@@ -80,7 +73,6 @@ class ArticleEditsSuite extends munit.FunSuite:
       applyAll(Body, List(e(Op.InsertBefore, Anchor("by sea"), None))).results.map(_.problem),
       List(Some(MissingText))
     )
-    // from the wire: "text": null decodes as absent
     val js = """[{"op":"replace","anchor":"by sea","text":null}]"""
     val decoded = RawJson.decode[List[EditAnswer]](js).fold(e => fail(e), identity)
     assertEquals(applyAll(Body, decoded).results.map(_.problem), List(Some(ReplaceWithoutText)))
@@ -128,7 +120,6 @@ class ArticleEditsSuite extends munit.FunSuite:
       e(Op.InsertAfter, Anchor("the sea route"), Some(NewText(" from Cyprus")))
     )
     assertEquals(applyAll(Body, es).body, BodyText.replace("by sea", "by the sea route from Cyprus"))
-    // the other order: the second anchor does not exist yet
     assert(applyAll(Body, es.reverse).problems.exists(_.value.startsWith("edit 1 (insertAfter \"the sea route\")")))
 
   test("a refused edit is skipped with its reason; the rest apply"):

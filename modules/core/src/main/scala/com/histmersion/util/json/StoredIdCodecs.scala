@@ -10,10 +10,6 @@ import com.histmersion.domain.automation.Run
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Decoders for the ids a stored checkpoint, ledger or run output holds: they were plain text when those rows were
-  * written, so a row still loads whatever its id looks like. Only data read from storage uses them; the ids a person or
-  * a model hands in are checked where they come in.
-  */
 @tolerated(LintRule.Direction, "pending G12 (a domain names only lower places)")
 @atBoundary(BoundaryKind.Json, "decodes the ids held in stored checkpoint and run JSON")
 object StoredIdCodecs:

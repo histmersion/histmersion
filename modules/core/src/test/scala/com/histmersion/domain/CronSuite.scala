@@ -11,9 +11,6 @@ import com.histmersion.config.given
 import java.time.Instant
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The five-field cron of a goal's schedules: parsing, the next firing in UTC, the day-of-month / day-of-week rule,
-  * shortcuts, and what is refused.
-  */
 class CronSuite extends munit.FunSuite:
 
   private def at(s: String) = Instant.parse(s)
@@ -37,11 +34,9 @@ class CronSuite extends munit.FunSuite:
     assertEquals(next("5/20 * * * *", "2026-10-04T10:06:00Z"), Some(at("2026-10-04T10:25:00Z")))
 
   test("day of week: 0 and 7 are Sunday; restricted with day of month, EITHER matches"):
-    // 2026-10-04 is a Sunday
     assertEquals(next("0 0 * * 0", "2026-10-03T12:00:00Z"), Some(at("2026-10-04T00:00:00Z")))
     assertEquals(next("0 0 * * 7", "2026-10-03T12:00:00Z"), Some(at("2026-10-04T00:00:00Z")))
     assertEquals(next("0 0 * * 1", "2026-10-04T12:00:00Z"), Some(at("2026-10-05T00:00:00Z")))
-    // the 10th OR any Monday: Monday the 5th comes first
     assertEquals(next("0 0 10 * 1", "2026-10-04T12:00:00Z"), Some(at("2026-10-05T00:00:00Z")))
 
   test("shortcuts, months and leap days"):

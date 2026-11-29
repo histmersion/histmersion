@@ -2,9 +2,6 @@ package com.histmersion
 package domain
 import com.histmersion.util.json.RawJson.*
 
-/** Stored agent runs keep loading: every golden line (written from the codecs runs were stored with) decodes and
-  * encodes back to the same bytes, and today's values encode to exactly those lines.
-  */
 class CheckpointGoldenSuite extends munit.FunSuite:
 
   private def lines(file: String): List[String] =

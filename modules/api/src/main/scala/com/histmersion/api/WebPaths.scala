@@ -28,7 +28,6 @@ object WebPaths:
 
   val Items: Set[Items] = Set(Segment("place"), Segment("event"), Segment("run"), Segment("manager"), Segment("job"))
 
-  /** Old addresses that saved links may still use. */
   val SavedLinks: Set[SavedLinks] =
     Set(Segment("acquire"), Segment("tasks"), Segment("log"), Segment("merge"), Segment("about"), Segment("storage"))
 

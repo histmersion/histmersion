@@ -4,9 +4,6 @@ package domain.catalogue.maptiles
 import com.histmersion.testsupport.ComparedByValue.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The map's vector tiles, pure: the grid (which tiles exist, their bounds, where a point falls), the grouping rule,
-  * and the writer read back as MapLibre reads it.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class VectorTilesSuite extends munit.FunSuite:
 
@@ -33,7 +30,7 @@ class VectorTilesSuite extends munit.FunSuite:
     assertEqualsDouble(n1, TileCoord.MaxLat.value, 1e-6)
 
   test("a point falls in exactly one tile: its units are inside that tile's extent and outside its neighbour's"):
-    val (lat, lon) = (Latitude(37.97), Longitude(23.72)) // Athens
+    val (lat, lon) = (Latitude(37.97), Longitude(23.72))
     val z = TileCoord.Z(6)
     val (mx, my) = TileCoord.mercator(lat, lon)
     val t =
@@ -113,4 +110,4 @@ class VectorTilesSuite extends munit.FunSuite:
       )
     )
     val bytes = VectorTileWriter.layer(VectorTileWriter.LayerName("sites"), pts)
-    assertEquals(new String(bytes.value, "UTF-8").sliding(4).count(_ == "site"), 2) // the layer's name and the value
+    assertEquals(new String(bytes.value, "UTF-8").sliding(4).count(_ == "site"), 2)

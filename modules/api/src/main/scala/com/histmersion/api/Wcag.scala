@@ -5,7 +5,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{movesTo, FeaturePlace}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** WCAG 2.x contrast. */
 @movesTo(FeaturePlace.ApiUi)
 object Wcag:
   type Channel = Channel.T
@@ -46,5 +45,4 @@ object Wcag:
     val lb = luminance(b._1, b._2, b._3).value
     Ratio((math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05))
 
-  /** AA for normal text; large text (≥ 18.66 px bold) needs 3. */
   val AaText: Ratio = Ratio(4.5)

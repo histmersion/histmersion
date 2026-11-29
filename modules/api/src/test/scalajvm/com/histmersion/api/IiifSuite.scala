@@ -5,16 +5,10 @@ import com.histmersion.util.json.RawJson.*
 
 import com.histmersion.testsupport.ComparedByValue.given
 
-/** Pure tests for the IIIF Image API parameter parsing (plan §4.3). No database, no HTTP — only the [[Iiif]] object's
-  * parse/format logic.
-  */
-
 import com.histmersion.api.media.Iiif
 import com.histmersion.api.library.ArchiveFile
 import com.histmersion.api.media.ImageSize
 class IiifSuite extends munit.FunSuite:
-
-  // ── Region parsing ────────────────────────────────────────────────────────────────────────────
 
   test("Region.parse: full"):
     assertEquals(Iiif.Region.parse(Iiif.Region.Wire("full")), Right(Iiif.Region.Full))
@@ -59,8 +53,6 @@ class IiifSuite extends munit.FunSuite:
   test("Region.parse: rejects too few coords"):
     assert(Iiif.Region.parse(Iiif.Region.Wire("10,20,100")).isLeft)
 
-  // ── Size parsing ──────────────────────────────────────────────────────────────────────────────
-
   test("Size.parse: max"):
     assertEquals(Iiif.Size.parse(Iiif.Size.Wire("max")), Right(Iiif.Size.Max))
 
@@ -97,8 +89,6 @@ class IiifSuite extends munit.FunSuite:
   test("Size.parse: rejects negative"):
     assert(Iiif.Size.parse(Iiif.Size.Wire("-100,")).isLeft)
 
-  // ── Format parsing ────────────────────────────────────────────────────────────────────────────
-
   test("parseFormat: jpg"):
     assertEquals(Iiif.parseFormat(ArchiveFile.Format.Wire("jpg")), Right("jpg"))
 
@@ -112,15 +102,11 @@ class IiifSuite extends munit.FunSuite:
     assert(Iiif.parseFormat(ArchiveFile.Format.Wire("gif")).isLeft)
     assert(Iiif.parseFormat(ArchiveFile.Format.Wire("webp")).isLeft)
 
-  // ── Content type ──────────────────────────────────────────────────────────────────────────────
-
   test("contentType: jpg"):
     assertEquals(Iiif.contentType(Iiif.Format("jpg")), "image/jpeg")
 
   test("contentType: png"):
     assertEquals(Iiif.contentType(Iiif.Format("png")), "image/png")
-
-  // ── info.json ─────────────────────────────────────────────────────────────────────────────────
 
   test("infoJson produces valid structure"):
     val json =

@@ -21,10 +21,6 @@ import com.histmersion.api.exchange.MergeTally
 import com.histmersion.api.exchange.Bundle.uidEquality
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** How a merge plan treats named periods of this collection's own: one id added on both sides is one period when its
-  * span and label agree, else a question; one under another id here is one when its label and span are (the database
-  * compared them: `periodMatches`); what points at a matched one by id points at ours.
-  */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 final class PeriodPlan(in: MergePlanner.Input) extends PlanRun:
   import PeriodPlan.*
@@ -36,7 +32,6 @@ final class PeriodPlan(in: MergePlanner.Input) extends PlanRun:
     scala.collection.mutable.Map.empty[UUID, BundleEntities => Bundle.Period]
   private def periodIn(es: BundleEntities, u: UUID) = es.periods.find(_.uid == u).get
 
-  /** The same period: this collection's is kept. */
   private val SamePeriod: PlanMerge = new PlanMerge:
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def fold(f: UUID, o: UUID, folds: PlanFolds): Unit =
@@ -136,7 +131,6 @@ final class PeriodPlan(in: MergePlanner.Input) extends PlanRun:
             .foreach(o => q.merge(f, o.uid, SamePeriod))
     }
 
-  // a named period added on both sides under one id: ours stays, or theirs wins
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   override def decided(i: MergeIssue, folds: PlanFolds): Unit =
     (i.kind, i.entity, i.decision, i.right.map(_.uid), i.left.map(_.uid)) match
@@ -158,9 +152,6 @@ final class PeriodPlan(in: MergePlanner.Input) extends PlanRun:
 
 object PeriodPlan:
 
-  /** Periods point at their parents by id: a bundle period matched to one here under another id is pointed at under
-    * that id. Pure.
-    */
   @tolerated(LintRule.Copy, "pending G19 (lenses instead of .copy)")
   def repoint(es: BundleEntities, periods: Map[Bundle.Period.ParentId, Bundle.Period.ParentId]): BundleEntities =
     if periods.isEmpty then es
@@ -168,7 +159,6 @@ object PeriodPlan:
       es.modify(_.periods)
         .setTo(es.periods.map(p => p.parentId.flatMap(periods.get).fold(p)(x => p.copy(parentId = Some(x)))))
 
-  /** Two records of one period id that say the same: the same span and label. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def samePeriod(
       l: Bundle.Period,

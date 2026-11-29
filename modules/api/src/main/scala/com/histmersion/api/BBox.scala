@@ -11,7 +11,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{movesTo, FeaturePlace}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** `minLon > maxLon`: the box crosses the antimeridian. */
 @movesTo(FeaturePlace.Kernel)
 final case class BBox(minLon: Longitude, minLat: Latitude, maxLon: Longitude, maxLat: Latitude)
     derives JsonCodec,

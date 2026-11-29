@@ -29,7 +29,6 @@ final case class EventLinkCandidate(
       api.json.Schema
 object EventLinkCandidate:
 
-  /** Where a candidate link between an event and a source stands. */
   type Score = Score.T
   object Score extends Newtype[Double, Pure]
   type StatusValue = StatusValue.T

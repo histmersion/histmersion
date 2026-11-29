@@ -29,7 +29,6 @@ import com.histmersion.api.library.Edge
 import com.histmersion.api.research.Article
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** [[SourcesMarkdown.source]] — what MCP `get_source` returns and what the HTML article page renders. Pure. */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 @tolerated(LintRule.UnnamedBoolean, "pending ADR 0027 (a Boolean argument is passed by name)")
 class MarkdownSuite extends munit.FunSuite:
@@ -95,7 +94,6 @@ class MarkdownSuite extends munit.FunSuite:
     assert(md.contains("# 1177 BC"), md)
     assert(md.contains("[Eric H. Cline](/#author=Eric%20H.%20Cline)"), md)
     assert(md.contains("2014 · PUP · current · 1300 BCE–1100 BCE"), md)
-    // item 4: metadata is now a set of links back into the web UI, not prose
     assert(md.contains("**Topics:** [collapse](/#topic=collapse)"), md)
     assert(md.contains("**DOI:** 10.1/x"), md)
 
@@ -117,8 +115,6 @@ class MarkdownSuite extends munit.FunSuite:
       SearchResult(RowCount(1), List(Hit(hit, Nil, List(Hit.Rationale("full text matches 'x'")))))
     )
     assert(md.contains("> _CHAPTER 3_ — …the **Uluburun** wreck…"), md)
-
-  // ── paging footer (A6) ────────────────────────────────────────────────────────────────────────
 
   test("pagingFooter shows next and full set when the page does not cover the whole result"):
     val f = Markdown.pagingFooter(OffsetPage(RowCount(54), Offset(0), RowCount(20)))
@@ -203,8 +199,6 @@ class MarkdownSuite extends munit.FunSuite:
     assert(md.contains("n.d."), md)
     assert(!md.contains("?"), md)
 
-  // ── histogram collapse (A16) ──────────────────────────────────────────────────────────────────
-
   test("collapseHistogram leaves short histograms unchanged"):
     val buckets = (1 to 5)
       .map(i => TimeBucket(TimeBucket.Start(i * 100L), TimeBucket.End(i * 100 + 99L), TimeBucket.Count(i)))
@@ -230,7 +224,6 @@ class MarkdownSuite extends munit.FunSuite:
     assertEquals(result(1).count, 5)
     assertEquals(result(1).merged, 10)
 
-/** The source page's two-way hops (UX item 4) and the article's de-duplicated footer (item 23). */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class MarkdownHopsSuite extends munit.FunSuite:
 
@@ -309,7 +302,6 @@ class MarkdownHopsSuite extends munit.FunSuite:
     assert(out.contains("**Incoming (other → this)**\n- _references_ → [[drews1993_end]]"), out)
     assert(out.contains("[Bronze Age collapse](/article/bronze_age_collapse)"), out)
     assert(out.contains("**Not in the corpus yet**\n- _refutes_ → **ghost2019_absent**"), out)
-    // an article or unresolved row is never rendered as a source wikilink
     assert(!out.contains("[[bronze_age_collapse]]") && !out.contains("[[ghost2019_absent]]"), out)
 
   test("stripSourcesSection removes a TRAILING hand-written list, not a mid-article section"):

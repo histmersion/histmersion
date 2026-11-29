@@ -14,7 +14,6 @@ import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.api.{Api, Paging}
 import com.histmersion.api.json.TwoStates
 
-/** A sync: the gaps it considered, and with `apply` each push made. */
 @tolerated(LintRule.Prefix, "pending G9 (namespaces, not prefixes)")
 @tolerated(LintRule.G9Prefix, "pending G9 (namespaces, not prefixes)")
 final case class CollectionSync(
@@ -27,7 +26,6 @@ final case class CollectionSync(
 
 object CollectionSync:
 
-  /** One push of a sync: the item it became, or why it failed. */
   enum Applied derives CanEqual:
     case Applied, Previewed
   object Applied extends TwoStates[Applied]:
@@ -46,7 +44,6 @@ object CollectionSync:
     object Id extends Newtype[String, Pure]:
       given Display[T] = Display(_.value)
 
-  /** Push every counted gap into a collection (a dry run unless `apply`), considering at most `limit` gaps. */
   final case class Request(
       apply: Request.Apply = Request.Apply.DryRun,
       limit: Option[Request.Limit] = None

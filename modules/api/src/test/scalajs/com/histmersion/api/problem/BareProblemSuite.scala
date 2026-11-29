@@ -10,15 +10,9 @@ import util.problem.Problem.*
 import json.NewtypeCodecs.{list, problemCodec}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** In the browser a problem written bare is outside text, kept as it came ([[Problem.Relayed]]), even a text a master
-  * version stored in one of the shapes the JVM reads as a case: the page reads no stored shape ([[StoredShapes]] is the
-  * JVM's and the database's), as the server sends every problem typed. A typed entry reads as its case on both
-  * platforms (TypedEntrySuite).
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class BareProblemSuite extends munit.FunSuite:
 
-  /** Texts in the master shapes, which the JVM reads as cases. */
   private val MasterShapes: List[String] = List(
     StoredShapes.Interrupted,
     StoredShapes.Drained,
@@ -73,7 +67,6 @@ class BareProblemSuite extends munit.FunSuite:
       Right(Relayed(Sentence("x")))
     )
     assert(RawJson.decode[Problem](changedFields).isRight)
-    // the whole answer reads: the page shows the sentence, not "could not read the server's answer"
     RawJson.decode[Api.Error](s"""{"problems":[$unknownCase]}""") match
       case Right(e) =>
         assertEquals((e.problems.size, e.problems.head), (1, Relayed(Sentence("the server's own sentence"))))

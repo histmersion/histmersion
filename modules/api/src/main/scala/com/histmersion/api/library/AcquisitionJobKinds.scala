@@ -6,7 +6,6 @@ import com.histmersion.api.jobs.JobKinds
 import com.histmersion.api.jobs.JobKindMeaning
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The library's acquisition jobs, as it registers them: the legal re-check of the to-acquire list. */
 object AcquisitionJobKinds:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   val AcquireRecheck: JobKindEntry = JobKindEntry.of(

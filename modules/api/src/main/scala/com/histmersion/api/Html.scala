@@ -6,17 +6,6 @@ import scala.quoted.*
 import com.histmersion.lint.{movesTo, FeaturePlace}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Markup a page may put into its document as it is. A value is made in only three ways, so a text that came from
-  * outside (a title, a credit, an OCR'd body, an agent's notes) never becomes markup by accident:
-  *
-  *   - [[Html.text]] escapes a text;
-  *   - the `html"…"` interpolator ([[Html.html]]) takes the code's own literal markup and escapes every spliced value
-  *     but another `Html`;
-  *   - [[Html.sanitize]] keeps of foreign markup only the elements and attributes of an allow-list, with link and image
-  *     addresses of an allowed scheme ([[Href]]); everything else is shown as text or dropped, never run.
-  *
-  * The web page's DOM sinks and the server's HTML pages take this type, never a `String`.
-  */
 @tolerated(LintRule.Direction, "pending G12 (a domain names only lower places)")
 @movesTo(FeaturePlace.UtilMarkdown)
 type Html = Html.T
@@ -28,9 +17,6 @@ object Html:
 
   val empty: T = ""
 
-  /** The text as it reads: every character that could start markup or end a (double-quoted) attribute value escaped.
-    * The interpolator refuses a splice in a single-quoted attribute, so an apostrophe needs no escaping.
-    */
   def text(s: String): T = escape(s, apostrophe = false)
 
   def concat(parts: Iterable[T]): T = parts.mkString
@@ -42,10 +28,8 @@ object Html:
     def isEmpty: Boolean = h.isEmpty
     def nonEmpty: Boolean = !h.isEmpty
 
-    /** The markup, for the one place that hands it to the outside: a DOM sink, an HTTP body. */
     def markup: String = h
 
-  /** What the interpolator splices besides an `Html` (spliced as it is): a text or a number, escaped. */
   trait Splice[A]:
     def html(a: A): T
 
@@ -56,9 +40,6 @@ object Html:
     given double: Splice[Double] = d => d.toString
     given href: Splice[Href] = u => text(u.address)
 
-  /** `html"<b>$name</b>"`: the literal parts are the code's own markup, every splice goes through its [[Splice]] (a
-    * `String` is escaped). The parts must be literals: a `StringContext` built at run time does not compile.
-    */
   extension (inline sc: StringContext) inline def html(inline args: Any*): Html = ${ interpolate('sc, 'args) }
 
   private def interpolate(sc: Expr[StringContext], args: Expr[Seq[Any]])(using Quotes): Expr[Html] =
@@ -72,7 +53,6 @@ object Html:
     // compared by symbol: inside this object the opaque `T` is a String, so an implicit search here would take a
     // String for an Html
     val markup = Symbol.requiredModule("com.histmersion.api.Html").typeMember("T")
-    // a newtype (an Iron refined type) is its base value at run time: spliced as that value's text, escaped
     val refined = Symbol.requiredClass("io.github.iltotore.iron.RefinedType")
     def newtype(t: TypeRepr): Boolean =
       val s = t.dealiasKeepOpaques.typeSymbol
@@ -82,7 +62,6 @@ object Html:
         as.map { a =>
           val tpe = a.asTerm.tpe.widen
           if tpe.dealiasKeepOpaques.typeSymbol.equals(markup) then a.asExprOf[Html]
-          // a text or a number refined by Iron (`x.value` of a newtype) is a subtype of its base
           else if tpe <:< TypeRepr.of[String] then '{ text(${ a.asExprOf[String] }) }
           else if List(TypeRepr.of[Int], TypeRepr.of[Long], TypeRepr.of[Double], TypeRepr.of[Boolean]).exists(tpe <:< _)
           then '{ text(${ a.asExprOf[Any] }.toString) }
@@ -104,9 +83,6 @@ object Html:
     }
     '{ $all.asInstanceOf[Html] }
 
-  /** The atoms every surface draws one way — the server's pages and the web page alike (cross-platform: no JVM
-    * `URLEncoder`): the one source anchor, the one article anchor, the one confidence badge.
-    */
   object Atoms:
     def esc(s: String): String = escape(s, apostrophe = false)
 
@@ -213,13 +189,6 @@ object Html:
       }
     (if last < text.length then Right(text.substring(last)) :: pieces else pieces).reverse
 
-  /** Foreign markup through the allow-list. The tags of [[Allowed]] with the attributes listed for them (and
-    * [[GlobalAttributes]]) are written again in one form: lower-case names, double-quoted escaped values, an `href` or
-    * `src` of a refused scheme dropped ([[Href]]). A tag the allow-list refuses that a browser knows (`<script>`,
-    * `<iframe>`, `<svg>`, or an allowed one with an `on…` attribute) is shown as text; one no browser knows (a
-    * publisher's `<etal>`, `<jats:p>`) is dropped and its text kept, as a browser shows it; a comment is dropped. Text
-    * passes as it is, every `<` that starts no kept tag escaped. What it returns, it returns unchanged.
-    */
   def sanitize(untrusted: String): T =
     val out = new java.lang.StringBuilder(untrusted.length + 16)
     @tailrec def loop(i: Int): Unit =
@@ -232,7 +201,6 @@ object Html:
     loop(0)
     out.toString
 
-  /** The tags a page keeps, each with the attributes it keeps besides [[GlobalAttributes]]. */
   val Allowed: Map[String, Set[String]] =
     List(
       "abbr",
@@ -305,9 +273,6 @@ object Html:
       "time" -> Set("datetime")
     )
 
-  /** The attributes every kept tag may carry: the inert ones, and the `data-` attributes the web page's handlers read
-    * (a source or article link's preview, a chip's filter, the match counter).
-    */
   val GlobalAttributes: Set[String] = Set(
     "class",
     "id",
@@ -327,9 +292,6 @@ object Html:
 
   private val Void = Set("br", "hr", "img", "wbr", "col")
 
-  /** Elements a browser knows that the allow-list refuses: shown as text, so nothing they held is lost or run. A name
-    * outside both lists is no element a browser draws (it shows the text and ignores the tag): it is dropped.
-    */
   private val Refused: Set[String] = Set(
     "address",
     "applet",
@@ -428,7 +390,6 @@ object Html:
       end: Int
   )
 
-  /** At a `<`: writes what it starts (a kept tag, its text, or nothing) and returns where the text goes on. */
   private def markupAt(s: String, lt: Int, out: java.lang.StringBuilder): Int =
     if s.startsWith("<!--", lt) then
       s.indexOf("-->", lt + 4) match
@@ -449,21 +410,12 @@ object Html:
             case None                                                   => out
           tag.end
 
-  /** The one `target` a link may have: a new tab. Any other value (a named window, `_parent`, `_top`, a value with
-    * spaces) refuses the tag, as any other refused attribute does.
-    */
   val BlankTarget = "_blank"
 
-  /** The `rel` tokens every link with [[BlankTarget]] ends with, whatever it said: the opened page gets no handle on
-    * this one (`window.opener`) and no Referer.
-    */
   val NoOpener = "noopener noreferrer"
 
   private val NoOpenerTokens: List[String] = NoOpener.split(' ').toList
 
-  /** The `rel` of a link that opens a new tab: its own tokens (lower-case, once each, in their order) without `opener`,
-    * then [[NoOpener]]. Its other tokens (`nofollow`, `ugc`, …) are kept, and written again the value is the same.
-    */
   private def blankRel(rel: Option[String]): String =
     val own = rel.toList
       .flatMap(v => decoded(v).split("[ \t\n\f\r]+").toList)
@@ -506,15 +458,9 @@ object Html:
     else if m.group(2) != null then codePoint(Integer.parseInt(m.group(2), 16))
     else NamedEntities.getOrElse(m.group(3), m.matched)
 
-  /** An address as the browser reads it, for the entities it decodes the same way. Any other named one stays as
-    * written, and is escaped on the way out: what the browser reads is exactly what was checked.
-    */
   private def decoded(v: String): String =
     Entity.replaceAllIn(v, m => java.util.regex.Matcher.quoteReplacement(entityText(m)))
 
-  /** A value that is no address, written again: an entity this does not decode is kept (a browser reads it as the same
-    * text), every other character that could end the value escaped.
-    */
   private def reEscaped(v: String): String =
     val sb = new java.lang.StringBuilder(v.length + 8)
     @tailrec def loop(i: Int): Unit =
@@ -544,9 +490,6 @@ object Html:
     @tailrec def loop(i: Int): Int = if i >= s.length || p(s.charAt(i)) then i else loop(i + 1)
     loop(from)
 
-  /** A tag in its strict form only: a name, then attributes each after white space (a value double-, single- or
-    * unquoted), then `>` or `/>`. Anything else is no tag, and its `<` is text.
-    */
   @tolerated(LintRule.UnnamedBoolean, "pending ADR 0027 (a Boolean argument is passed by name)")
   private def tagAt(s: String, lt: Int): Option[Tag] =
     val n = s.length
@@ -580,7 +523,6 @@ object Html:
       if nameEnd >= n || !(isSpace(after) || after == '>' || s.startsWith("/>", nameEnd)) then None
       else attributes(nameEnd, Nil)
 
-  /** An attribute value at `v` and where the tag goes on after it; `None` when it is not one in the strict form. */
   private def valueAt(s: String, v: Int): Option[(String, Int)] =
     val n = s.length
     if v >= n then None

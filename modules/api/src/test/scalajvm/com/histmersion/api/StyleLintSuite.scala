@@ -4,15 +4,6 @@ package api
 import java.nio.file.{Files, Path}
 import scala.jdk.CollectionConverters.*
 
-/** Styling lives in `style.css`, not in Scala: the web UI's look must be adjustable by media queries and swappable as a
-  * theme without touching code. What code may still put on an element is DATA — a size, a position, a colour computed
-  * from a period — and only as a CSS custom property (`--d:12px`), which a stylesheet rule then uses.
-  *
-  * The same kind of reading as [[ConfigSuite]]'s "no hardcoded ports" test, over the sources that build the UI (the
-  * Scala.js front end, and `core`, which renders the server's HTML atoms). Each check reads an expression — a match in
-  * the code, an argument, an element's attributes — never a line, so a formatter that breaks an expression over lines
-  * does not change what it finds.
-  */
 class StyleLintSuite extends munit.FunSuite:
   import StyleLintSuite.*
 
@@ -62,7 +53,6 @@ class StyleLintSuite extends munit.FunSuite:
     )
     assertEquals(unannounced("// a \"form-error\" in a comment\nval x = 1"), 0)
     assertEquals(unannounced("p(cls := \"form-error\", s\"${f(\"a\", \"b\")}\",\n  role := \"alert\")"), 0)
-    // markup written as an html literal: the tag itself carries the role
     assertEquals(unannounced("val m = html\"\"\"<p class=\"form-error\" role=\"alert\">$s</p>\"\"\""), 0)
     assertEquals(unannounced("val m = html\"\"\"<p class=\"form-error\">$s</p><b role=\"alert\">x</b>\"\"\""), 1)
 
@@ -74,14 +64,11 @@ class StyleLintSuite extends munit.FunSuite:
 
 object StyleLintSuite:
 
-  /** One source: its path, text, and the text with comments and string literals masked (offsets kept). */
   final case class UiSource(path: Path, text: String):
     val mask: Array[Byte] = Mask(text)
 
-    /** The text with comments blanked: code and string literals as written. */
     lazy val withoutComments: String = text.indices.map(i => if mask(i) == Mask.Comment then ' ' else text(i)).mkString
 
-    /** The text with comments and string literals blanked: the code alone. */
     lazy val code: String = text.indices.map(i => if mask(i) == Mask.Code then text(i) else ' ').mkString
 
     def lineOf(offset: Int): Int = text.substring(0, offset).count(_ == '\n') + 1
@@ -103,13 +90,10 @@ object StyleLintSuite:
         .flatMap(d => Files.walk(d).iterator.asScala.filter(_.toString.endsWith(".scala")).toList)
         .map(p => UiSource(p, Files.readString(p)))
 
-  /** A finding: where (the line, for the reader), and the line's text. */
   final case class Hit(file: String, line: Int, text: String):
     override def toString = s"$file:$line  $text"
 
-  /** Known exceptions: (file name, a fragment of the offending line, why). */
   val allowed: List[(String, String, String)] = List(
-    // canvas plumbing: the backing store is sized in device pixels, the element in CSS pixels
     ("GraphPanel.scala", "canvas.style.width", "canvas CSS size for device-pixel-ratio scaling"),
     ("GraphPanel.scala", "canvas.style.height", "canvas CSS size for device-pixel-ratio scaling")
   )
@@ -117,7 +101,6 @@ object StyleLintSuite:
   def isAllowed(h: Hit): Boolean =
     allowed.exists((f, frag, _) => h.file == f && h.text.contains(frag))
 
-  /** Only custom properties: `--a:1px;--b:x` (spaces allowed). */
   def onlyCustomProperties(decls: String): Boolean =
     decls.split(';').map(_.trim).filter(_.nonEmpty).forall(_.startsWith("--"))
 
@@ -130,12 +113,8 @@ object StyleLintSuite:
   private val HtmlStyle = """style=\\?"([^"]*)"""".r
   val DomStyle = """\.style\.(?!setProperty\("--)\w+|cssText""".r
 
-  /** A colour VALUE: quoted hex, or rgb()/rgba() with numbers — not a function that formats one. */
   val ColourLit = """"#[0-9a-fA-F]{3,8}"|#[0-9a-fA-F]{6}\b|rgba?\(\s*\d""".r
 
-  /** Every styling the UI's code does: a Laminar style property set, a `styleAttr` whose value sets more than custom
-    * properties, an HTML `style="…"` that does, a DOM style written, a colour literal.
-    */
   def styleFindings(s: UiSource): List[Hit] =
     val laminar = LaminarStyle.findAllMatchIn(s.code).map(_.start)
     val styleAttr = StyleAttr.findAllMatchIn(s.code).filter { m =>
@@ -150,7 +129,6 @@ object StyleLintSuite:
     )).toList.distinct.sorted
       .map(s.hit)
 
-  /** The `"form-error"` literals whose element does not carry `role := "alert"` among its own attributes. */
   def unannouncedErrors(s: UiSource): List[Hit] =
     val FormError = "\"form-error\""
     Iterator
@@ -163,17 +141,11 @@ object StyleLintSuite:
 
   private val Announced = """role\s*:=\s*"alert"""".r
 
-  /** A `form-error` class written in markup (an `html"…"` literal) whose own tag, from its `<` to its `>`, says
-    * `role="alert"`.
-    */
   private def inAnnouncedTag(s: UiSource, offset: Int): Boolean =
     val open = s.text.lastIndexOf('<', offset)
     val close = s.text.indexOf('>', offset)
     open >= 0 && close > offset && s.text.substring(open, close).matches("""(?s)<[a-z][a-z0-9]*\s.*\brole="alert".*""")
 
-  /** The arguments of the call whose argument list holds `offset` (`div(a, b)` → `a`, `b`), or none when the offset is
-    * inside a block or a type argument rather than directly in an argument list.
-    */
   def elementArguments(s: UiSource, offset: Int): Option[List[String]] =
     val code = s.code
     var i = offset - 1
@@ -204,7 +176,6 @@ object StyleLintSuite:
       args.result()
     }
 
-  /** Where the argument starting at `from` ends: the first `,` or closing bracket outside nested brackets. */
   def argumentEnd(s: UiSource, from: Int): Int =
     val code = s.code
     var at = from
@@ -219,7 +190,6 @@ object StyleLintSuite:
       at += 1
     if end < 0 then code.length else end
 
-  /** What each character of a source is: code, part of a string literal (a splice `${…}` is code), or a comment. */
   object Mask:
     val Code: Byte = 0
     val Literal: Byte = 1

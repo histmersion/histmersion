@@ -9,13 +9,11 @@ import com.histmersion.api.views.PlaceDetail
 import com.histmersion.api.catalogue.{Latitude, Longitude, Place}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The point-only seed regions (2026-10-09): which points are only an atlas grid square's centre. */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 @tolerated(LintRule.SilentCompare, "pending G53 (no comparison of unrelated types)")
 class PlaceCleanupSuite extends munit.FunSuite:
 
   test("grid centres: 5°, 1° and ½° cells, both coordinates; nothing else"):
-    // the survey's points: Thessalia the province, Viennensis/Tarraconensis, Akkad
     assert(Place.Precision.gridCentre(Longitude(22.5), Latitude(37.5)))
     assert(Place.Precision.gridCentre(Longitude(-2.5), Latitude(42.5)))
     assert(Place.Precision.gridCentre(Longitude(44.5), Latitude(32.5)), "1° cell")

@@ -10,16 +10,11 @@ import com.histmersion.api.jobs.JobActions
 import com.histmersion.api.RegisteredJobKinds
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Which background jobs a person may pause and cancel, and what an action on a job in a given state does. Pure.
-  */
 object JobControlRules:
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def stoppable(kind: JobKinds.Wire): Boolean = JobActions.Stoppable.contains(kind)
 
-  /** The step that answers `action` on `job` (a kind whose runner controls its own jobs is handed the action); `Left`
-    * says why it cannot be done. `resumable`: this server holds the paused job's way to go on (a restart loses it).
-    */
   @tolerated(LintRule.BooleanParam, "pending ADR 0027 (a state is an enum, not a Boolean)")
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def decide(job: JobInfo, action: JobAction, resumable: Boolean): Either[Problem, JobControlStep] =
@@ -41,7 +36,6 @@ object JobControlRules:
           else refused(Conflict.Control.PausedBeforeRestart)
         case (JobAction.Resume, Some(_)) => refused(Conflict.Control.NotPaused)
 
-  /** The progress line a stopped job keeps: what it had done, and that it was paused or cancelled. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def stoppedLine(stop: JobStop, last: Option[JobInfo.Progress]): JobInfo.Progress =
@@ -50,5 +44,4 @@ object JobControlRules:
       case JobStop.Cancel => "cancelled"
     JobInfo.Progress(last.map(_.value.trim).filter(_.nonEmpty).fold(what)(l => s"$what after: $l"))
 
-  /** The error a cancelled job is recorded with. */
   val CancelledByPerson = "cancelled by a person"

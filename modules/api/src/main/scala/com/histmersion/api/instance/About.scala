@@ -28,11 +28,8 @@ final case class About(
     configFile: ConfigFileInfo = ConfigFileInfo(),
     agentLease: Option[AgentLeaseInfo] = None,
     plugins: PluginsReport = PluginsReport(),
-    /** Empty from an older server. */
     storage: Storage.Report = Storage.Report(),
-    /** Empty from an older server. */
     upstreams: List[UpstreamQuota] = Nil,
-    /** Absent from an older server. */
     acquireRecheck: Option[Acquire.Checks.RecheckStatus] = None
 ) derives JsonCodec,
       KindlingsSchema,

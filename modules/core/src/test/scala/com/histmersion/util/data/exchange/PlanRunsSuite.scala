@@ -21,8 +21,6 @@ import com.histmersion.api.library.Title
 import com.histmersion.api.library.Source
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Several kinds' runs of a plan as one: each stage in the given order; the first answer wins where one is asked for.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class PlanRunsSuite extends munit.FunSuite:
 
@@ -77,7 +75,6 @@ class PlanRunsSuite extends munit.FunSuite:
 
   private val seen = scala.collection.mutable.ListBuffer.empty[String]
 
-  /** Folds no run here asks anything of. */
   private object NoFolds extends PlanFolds:
     def input: MergePlanner.Input = fail("not asked")
     def localized: BundleEntities = BundleEntities()

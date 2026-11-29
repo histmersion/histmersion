@@ -184,7 +184,6 @@ object BasemapApi:
 
   val Busy = "basemap_busy"
 
-  /** The code of a refusal while a base-map job runs. */
   val BusyCode: Api.Error.Code = Api.Error.Code("basemap_busy")
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")

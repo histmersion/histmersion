@@ -1,8 +1,6 @@
 package com.histmersion
 package api
 
-/** The three-way agents control over the two switches underneath (autopilot on/off, drain on/off). */
-
 import com.histmersion.api.automation.AgentMode
 import com.histmersion.lint.{tolerated, LintRule}
 @tolerated(LintRule.SilentInterp, "pending G35 (a vocabulary renders through its wire string)")

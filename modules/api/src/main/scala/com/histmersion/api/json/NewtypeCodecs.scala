@@ -51,22 +51,10 @@ object NewtypeCodecs:
     => (base: Codec[String, m.BaseType, CodecFormat.TextPlain]) => Codec[String, T, CodecFormat.TextPlain] =
     base.asInstanceOf[Codec[String, T, CodecFormat.TextPlain]]
 
-  /** A problem in a wire record: its group, its case, its fields and its English sentence (`{"group", "case", "data",
-    * "text"}`, an [[Answer.Entry]]), so a reader keeps its type and a person still reads the sentence. One codec for
-    * the JVM (server, CLI, MCP) and the browser: each writes and reads the case, a problem nested in another's fields
-    * too.
-    *
-    * Every problem is written as its entry, in stored columns and records too. A bare string is read by the platform
-    * ([[api.problem.ProblemJson.bare]]): on the JVM it is how a master version kept a problem's text, in stored and
-    * checkpointed JSON, read through [[api.problem.StoredShapes]] (the shapes a master version wrote; any other text as
-    * [[Problem.Stored.Unrecognised]], kept whole); in the browser it is outside text, [[Problem.Relayed]].
-    */
   given problemCodec: JsonValueCodec[Problem] =
     JsonCodec.mapped[Problem, Json](_.entry.asJson, _.asProblem)
 
-  /** A problem's schema: the typed entry (named `Problem`, apart from the other records called `Entry`). */
   given problemSchema: Schema[Problem] =
     summon[KindlingsSchema[Answer.Entry]].schema.name(Schema.SName("Problem")).as[Problem]
 
-  /** Any JSON value (as tapir's circe module described circe's `Json`). */
   given jsonSchema: Schema[Json] = Schema.any

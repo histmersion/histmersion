@@ -14,7 +14,6 @@ import com.histmersion.domain.library.Isbn
 import com.histmersion.util.text.MinHash
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The matcher's normalisers, on names and titles shaped like the live corpus's. */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class MergeTextSuite extends munit.FunSuite with Bounded:
 
@@ -150,7 +149,6 @@ class MergeTextSuite extends munit.FunSuite with Bounded:
     assert(a.similarity(b).value >= 0.8, a.similarity(b).toString)
     assert(a.similarity(c).value < 0.1, a.similarity(c).toString)
     assertEquals(MinHash.of(MinHash.Text(base)), a)
-    // a text shorter than a shingle is still a signature
     assertEquals(
       MinHash
         .of(MinHash.Text("short text"))

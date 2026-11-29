@@ -4,7 +4,6 @@ package domain.catalogue.maptiles
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.TwoCases
 
-/** A tile feature's property value, as the vector tile format types it. */
 enum TileValue derives CanEqual:
   case Text(value: TileValue.Text.Value)
   case Whole(value: TileValue.Whole.Value)

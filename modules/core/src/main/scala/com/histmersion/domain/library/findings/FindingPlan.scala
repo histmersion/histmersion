@@ -32,12 +32,6 @@ import com.histmersion.api.catalogue.Latitude
 import com.histmersion.api.exchange.Bundle.uidEquality
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** How a merge plan treats findings (docs/research-merge-import.md §5.4): a finding belongs to its source; inside a
-  * pair of sources that are (or may be) one, each of the bundle's findings is matched with at most one here — the same
-  * claim folds, a near duplicate is a question (kept apart by default) —, the rest arrive under the survivor's citekey,
-  * numbered after its last; a source renamed takes its findings along; a finding added under an id another finding has
-  * here arrives under the next free one.
-  */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 final class FindingPlan(in: MergePlanner.Input) extends PlanRun:
   import FindingPlan.*
@@ -45,8 +39,8 @@ final class FindingPlan(in: MergePlanner.Input) extends PlanRun:
   private val km = MergeDecision.Kind
   private val findingSource = in.foreign.findings.map(f => f.uid -> f.sourceUid).toMap
   private val localFindingsOf = in.local.findings.groupBy(_.sourceUid)
-  private val nearIssue = mutable.Map.empty[UUID, MergeIssue.Id] // the bundle's finding → its question
-  private val findingMatches = mutable.Map.empty[UUID, List[Match]] // the bundle's source → its findings' matches
+  private val nearIssue = mutable.Map.empty[UUID, MergeIssue.Id]
+  private val findingMatches = mutable.Map.empty[UUID, List[Match]]
   private val findingLine = mutable.Map.empty[UUID, BundleEntities => Bundle.Finding]
   private val assignedIds = mutable.Set.from(in.local.findings.map(_.id))
   private def findingIn(es: BundleEntities, u: UUID) = es.findings.find(_.uid == u).get
@@ -54,7 +48,6 @@ final class FindingPlan(in: MergePlanner.Input) extends PlanRun:
   override def ownerSource(foreign: UUID, kind: Bundle.Kind): Option[UUID] =
     if kind == Bundle.Kind.Finding then findingSource.get(foreign) else None
 
-  // rows of the bundle that already have their own uid here are not matched again inside a pair
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G44PlainDef, "pending G1 (the parameter takes the newtype, not its raw value)")
   override def pairFirst(
@@ -149,8 +142,6 @@ final class FindingPlan(in: MergePlanner.Input) extends PlanRun:
 
   override def pairIssue(kind: MergeIssue.Kind): Boolean = kind == MergeIssue.Kind.FindingNearDuplicate
 
-  // the same claim folds, a near duplicate folds when decided `merge`, the rest arrive under the survivor's citekey,
-  // numbered after its last
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
   override def foldSources(
@@ -200,8 +191,6 @@ final class FindingPlan(in: MergePlanner.Input) extends PlanRun:
             .setTo(Bundle.Finding.Id(s"$citekey#${f.id.value.dropWhile(_ != '#').drop(1)}"))
       )
 
-  // a finding id a different finding has here: the bundle's is renumbered (a source whose citekey collides is renamed
-  // as a whole, its findings with it)
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
   override def relabelFirst(fates: Map[UUID, SourceFate], relabels: PlanRelabels): Unit =
@@ -247,26 +236,21 @@ object FindingPlan:
   type IdCount = IdCount.T
   object IdCount extends Newtype[Int, Pure]
 
-  /** A great-circle distance in km. */
   type Distance = Distance.T
   object Distance extends Newtype[Double, Pure]:
     extension (d: Distance)
       @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
       def within(limit: MergeSettings.FindingWithinKm): Boolean = d.value <= limit.value
 
-  /** How a bundle finding of a merged pair relates to this collection's findings of the survivor. */
   enum Match:
-    /** The same claim (and a compatible time and place): one finding. */
     case Same(right: Bundle.Finding, left: Bundle.Finding)
 
-    /** Nearly the same claim at an overlapping time: kept apart unless the user says `merge`. */
     case Near(
         right: Bundle.Finding,
         left: Bundle.Finding,
         jaccard: Match.Near.Jaccard
     )
 
-    /** Nothing here like it: a new finding of the survivor. */
     case Unmatched(right: Bundle.Finding)
 
   object Match:
@@ -278,7 +262,6 @@ object FindingPlan:
   private def text(o: Option[Bundle.Finding.Region]): Option[Bundle.Finding.Region] =
     o.map(r => Bundle.Finding.Region(r.value.trim)).filter(_.value.nonEmpty)
 
-  /** The claim as compared: folded, stopwords out, de-duplicated, sorted. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def claimKey(claim: Bundle.Finding.Claim): ClaimKey = ClaimKey(
     MergeText.significant(MergeText.tokens(MergeText.Text(claim.value))).map(_.value).distinct.sorted.mkString(" ")
@@ -288,7 +271,6 @@ object FindingPlan:
   private def claimWords(claim: Bundle.Finding.Claim): Set[String] =
     MergeText.significant(MergeText.tokens(MergeText.Text(claim.value))).map(_.value).toSet
 
-  /** Great-circle distance in km. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def km(lon1: Longitude, lat1: Latitude, lon2: Longitude, lat2: Latitude): Distance =
     val (p1, p2) = (math.toRadians(lat1.value), math.toRadians(lat2.value))
@@ -297,9 +279,6 @@ object FindingPlan:
     val a = math.pow(math.sin(dp / 2), 2) + math.cos(p1) * math.cos(p2) * math.pow(math.sin(dl / 2), 2)
     Distance(6371.0 * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a)))
 
-  /** The same place, as far as two findings say: points within `withinKm`, or the same region name (fingerprint), or
-    * one of them says nothing about where.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def samePlace(
       a: Bundle.Finding,
@@ -312,16 +291,12 @@ object FindingPlan:
       .map((x, y) => MergeText.fingerprint(MergeText.Text(x.value)) == MergeText.fingerprint(MergeText.Text(y.value)))
     points.orElse(regions).forall(identity) || points.contains(true) || regions.contains(true)
 
-  /** Caution ranks: contested is the least sure, then low, medium, high. */
   private def caution(c: Confidence): Int = c match
     case Confidence.Contested => 0
     case Confidence.Low       => 1
     case Confidence.Medium    => 2
     case Confidence.High      => 3
 
-  /** Pair each bundle finding with at most one finding here, one-to-one: the same claim first, then the nearest
-    * near-duplicate (token Jaccard ≥ `nearAtLeast` and overlapping periods).
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def matches(
       lefts: List[Bundle.Finding],
@@ -372,9 +347,6 @@ object FindingPlan:
         .getOrElse(Match.Unmatched(r))
     }
 
-  /** One finding out of two (§5.4): left's identity and claim, tags unioned, the more specific period and the point
-    * where only one has it, the more cautious confidence.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def fold(
       l: Bundle.Finding,
@@ -404,7 +376,6 @@ object FindingPlan:
       .modify(_.rev)
       .setTo(Bundle.Finding.Rev(""))
 
-  /** `<citekey>#<n>` labels for `count` new findings: after the highest number in use, never one that is taken. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
   def nextIds(

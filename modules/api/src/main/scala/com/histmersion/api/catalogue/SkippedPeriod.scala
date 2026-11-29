@@ -29,7 +29,6 @@ object SkippedPeriod:
   val Skipped: JobDetail.Field[List[SkippedPeriod]] =
     new com.histmersion.api.jobs.JobDetail.Field(JobDetail.Field.Name("skippedPeriods"), Nil)
 
-  /** How many period presets an init job skipped, in its detail. */
   @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
   val SkippedCount: JobDetail.Field[Period.ImportResult.SkippedCount] =
     new com.histmersion.api.jobs.JobDetail.Field(

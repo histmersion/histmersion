@@ -9,9 +9,6 @@ import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.api.Paging
 
-/** The library's source collections (the Calibre library, archive.org): what the server can run, and the operations
-  * `histmersion calibre …` makes over HTTP. `{name}` is the collection's registered name.
-  */
 @atBoundary(
   BoundaryKind.Http,
   "declares the Tapir endpoints of the collections routes with their request and response bodies"
@@ -182,10 +179,6 @@ object CollectionsApi:
   lazy val all =
     List(collections, collection, search, importItem, link, push, updateOne, updateAll, set, audit, gaps, sync)
 
-  /** The error code of an answer that refuses the request itself (a citekey collision, an unknown queue item): the CLI
-    * exits 1 for it, as for a bad command line.
-    */
   val Usage = "usage"
 
-  /** The error code of a request for a collection the server does not have (its plugin off, or none registered). */
   val NoCollection = "no-collection"

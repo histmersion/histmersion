@@ -16,7 +16,6 @@ import java.util.UUID
 import com.histmersion.domain.library.Citekey
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Several runs as one, each stage in the order the runs are given: what one kind's run answers first is the answer. */
 @tolerated(LintRule.Direction, "pending G12 (a domain names only lower places)")
 final class PlanRuns(runs: List[PlanRun]) extends PlanRun:
 
@@ -66,7 +65,6 @@ final class PlanRuns(runs: List[PlanRun]) extends PlanRun:
   ): Option[Either[Problem, Unit]] =
     runs.iterator.flatMap(_.citekeyArgument(issue, decision)).nextOption()
 
-  /** Every run folds; the folded source takes the bundle's body when one of them says so. */
   override def foldSources(
       right: Bundle.Source,
       left: Bundle.Source,

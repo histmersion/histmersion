@@ -55,7 +55,6 @@ object AcquireMarkdown:
       w.venue.map(_.value).getOrElse(""),
       w.workType.map(_.value).getOrElse("")
     ).filter(_.nonEmpty).mkString(" · ")
-    // OpenAlex and Unpaywall set `oaStatus` (`closed` when there is no copy); Crossref records no access at all.
     val oa =
       if (w.isOa) == Source.Candidate.IsOa.OpenAccess then s"open access (${w.oaStatus.getOrElse("?")})"
       else if w.oaStatus.isEmpty then "OA status unknown (the metadata came from Crossref, which records none)"

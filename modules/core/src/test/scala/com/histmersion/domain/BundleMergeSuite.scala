@@ -17,15 +17,11 @@ import com.histmersion.api.exchange.Bundle
 import com.histmersion.api.library.Citekey
 import com.histmersion.api.exchange.Bundle.uidEquality
 
-/** The merge's side of the `.hmx` bundle: localizing the event-catalogue sets, folding two events, and the import
-  * decisions.
-  */
 class BundleMergeSuite extends munit.FunSuite:
   private val U1 = UUID.fromString("01920000-0000-7000-8000-000000000001")
   private val U2 = UUID.fromString("01920000-0000-7000-8000-000000000002")
   private val U3 = UUID.fromString("01920000-0000-7000-8000-000000000003")
   private val I = UUID.fromString("01910000-0000-7000-8000-0000000000aa")
-  // ── the event-catalogue sets (#1647) ─────────────────────────────────────────────────────────
 
   private def event(
       extra: Bundle.Event => Bundle.Event = identity
@@ -161,16 +157,16 @@ class BundleMergeSuite extends munit.FunSuite:
     assertEquals(
       d(Some(Local.Rev("L")), ledger = Some(Ledger(Ledger.ForeignRev("F"), Some(BundlePlan.Rev("X"))))),
       Decision.KeepLocal
-    ) // theirs unchanged
+    )
     assertEquals(
       d(Some(Local.Rev("L")), ledger = Some(Ledger(Ledger.ForeignRev("E"), Some(BundlePlan.Rev("L"))))),
       Decision.FastForward
-    ) // ours unchanged
+    )
     assertEquals(
       d(Some(Local.Rev("L")), ledger = Some(Ledger(Ledger.ForeignRev("E"), Some(BundlePlan.Rev("X"))))),
       Decision.Conflict
-    ) // both changed
-    assertEquals(d(Some(Local.Rev("L"))), Decision.Conflict) // never merged
+    )
+    assertEquals(d(Some(Local.Rev("L"))), Decision.Conflict)
 
   test("tombstones: delete only what is still as the last merge left it; record the rest"):
     def t(local: Option[Local.Rev], tomb: Boolean = false, ledger: Option[Ledger] = None) =
@@ -223,7 +219,6 @@ class BundleMergeSuite extends munit.FunSuite:
     assertEquals(out(asset), Decision.SkipDeleted)
     assertEquals(out(link), Decision.SkipDeleted)
     assertEquals(out(ev), Decision.Insert)
-    // a parent outside the bundle, tombstoned here, counts as gone too
     assertEquals(BundlePlan.cascade(Map(asset -> Decision.Insert), refs.take(1), _ == src)(asset), Decision.SkipDeleted)
 
   test("counts tally every decision under its kind"):

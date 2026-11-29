@@ -9,9 +9,6 @@ import scala.annotation.tailrec
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** One figure of a source as the caller supplies it — decoded bytes, not base64 — to be stored with the source's
-  * Markdown (plan §1.8): keyed by `(citekey, name)`, which is exactly the `assets/<name>` link the body carries.
-  */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 final case class NewFigure(
     name: NewFigure.Name,
@@ -21,7 +18,6 @@ final case class NewFigure(
     height: Option[NewFigure.Height]
 ):
 
-  /** The digest the store deduplicates a source's figures by. */
   def sha256: Sha256 = NewFigure.sha256(bytes)
 
 object NewFigure:
@@ -38,7 +34,6 @@ object NewFigure:
   type Height = Height.T
   object Height extends Newtype[Int, Pure]
 
-  /** Decode a wire [[AssetInput]]; `Left` with a readable reason when the payload is unusable. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G44PlainDef, "pending G1 (the parameter takes the newtype, not its raw value)")
   def of(in: AssetInput, maxBytes: ByteCount): Either[Problem, NewFigure] =
@@ -55,7 +50,6 @@ object NewFigure:
             Invalid.Broken.here(Invalid.Rule.AssetBytes(Raw.of(name), Count(raw.length.toLong), Count.of(maxBytes)))
           )
         else
-          // a client may omit the dimensions (the seed path does); read them off the header
           val size = ImageSize.of(ImageSize.Bytes(raw))
           Right(
             NewFigure(
@@ -78,8 +72,6 @@ object NewFigure:
         .mkString
     )
 
-  /** First writer of a given sha256 wins; later duplicates are dropped (not stored twice), as are later uses of a name.
-    */
   def dedupe(figures: List[NewFigure]): List[NewFigure] =
     @tailrec def loop(
         rest: List[NewFigure],

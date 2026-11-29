@@ -8,11 +8,6 @@ import com.histmersion.config.given
 import java.nio.file.{Files, Path}
 import scala.jdk.CollectionConverters.*
 
-/** The web map's abstraction holds (docs/user-guide/contributing/architecture.md, "The map"): only the adapter package
-  * `web.map.maplibre` names the map library — its facade types, its global, its stylesheet classes, its style-document
-  * vocabulary. Everything else speaks `web.map.MapSurface`, so a change of map library is a new adapter, not a rewrite
-  * of the app. `Engines.scala` is the one place that picks the adapter.
-  */
 class MapEngineBoundarySuite extends munit.FunSuite:
 
   private val root = Path.of(sys.props.getOrElse("histmersion.repoRoot", "."))
@@ -23,7 +18,6 @@ class MapEngineBoundarySuite extends munit.FunSuite:
     if !Files.isDirectory(d) then Nil
     else Files.walk(d).iterator.asScala.filter(_.toString.endsWith(".scala")).toList
 
-  /** What only the adapter may say: its package, the library's global and names, Leaflet's. */
   private val forbidden = List(
     "web.map.maplibre",
     "maplibregl",

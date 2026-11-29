@@ -8,8 +8,6 @@ import com.histmersion.api.given
 import com.histmersion.api.json.NewtypeCodecs.given
 import io.github.iltotore.iron.constraint.any.Pure
 
-/** `value` is JSON carried as a string, so Kindlings/tapir derive its Schema without a custom one for `Json`.
-  */
 final case class AgentStateEntry(
     key: AgentStateEntry.Key,
     value: AgentStateEntry.Value,

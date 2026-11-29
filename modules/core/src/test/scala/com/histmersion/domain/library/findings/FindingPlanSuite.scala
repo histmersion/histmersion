@@ -19,7 +19,6 @@ import com.histmersion.api.library.Citekey
 import com.histmersion.api.library.Finding
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The findings of a pair that is one matched, folded and numbered (docs/research-merge-import.md §5.4). */
 class FindingPlanSuite extends munit.FunSuite:
 
   private val At = "2026-10-01T09:00:00.000000Z"
@@ -83,13 +82,11 @@ class FindingPlanSuite extends munit.FunSuite:
       FindingPlan.matches(lefts, rights, MergeSettings.FindingWithinKm(50), MergeSettings.FindingNearAtLeast(0.6))
     assertEquals(ms.collect { case FindingPlan.Match.Same(r, l) => r.id -> l.id }, List("w#1" -> "h#1"))
     assertEquals(ms.collect { case FindingPlan.Match.Near(r, l, _) => r.id -> l.id }, List("w#2" -> "h#2"))
-    // a different period is not the same finding
     assertEquals(ms.collect { case FindingPlan.Match.Unmatched(r) => r.id }, List("w#3", "w#4"))
     val f = FindingPlan.fold(lefts.head, rights.head)
     assertEquals(f.uid, lefts.head.uid)
     assertEquals(f.tags, List("home", "work"))
-    assertEquals(f.confidence, Some(Confidence.Low)) // the more cautious
-    // far apart, and in different regions: not the same place
+    assertEquals(f.confidence, Some(Confidence.Low))
     val far =
       finding(
         Bundle.Finding.Id("w#5"),

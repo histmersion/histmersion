@@ -9,7 +9,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Shared reading helpers for the collection APIs. Pure. */
 @atBoundary(BoundaryKind.Json, "reads fields out of a stored JSON document for the collection APIs")
 private[domain] object JsonRead:
   type Encoded = Encoded.T

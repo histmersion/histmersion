@@ -22,7 +22,6 @@ final case class InitPlan(
 
 object InitPlan:
 
-  /** What an init job imports, in its detail. */
   enum Gazetteer derives CanEqual:
     case Included, Skipped
   object Gazetteer extends TwoStates[Gazetteer]:

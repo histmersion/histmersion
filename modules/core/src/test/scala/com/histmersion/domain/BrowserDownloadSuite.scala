@@ -16,9 +16,6 @@ import com.histmersion.api.library.Doi
 import com.histmersion.api.catalogue.Year
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** A gold open-access work whose publisher refuses scripts, as an acquisition item: which works qualify and what the
-  * item says.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 @tolerated(LintRule.G44PlainDef, "pending G1 (the parameter takes the newtype, not its raw value)")
 class BrowserDownloadSuite extends munit.FunSuite:

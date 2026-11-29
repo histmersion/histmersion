@@ -8,9 +8,6 @@ import com.histmersion.api.given
 import com.histmersion.config.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The three-way merge of article bodies (docs/research-merge-import.md §5.4): clean when the two sides changed
-  * different places, a conflict when they changed one place differently.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class Diff3Suite extends munit.FunSuite:
 

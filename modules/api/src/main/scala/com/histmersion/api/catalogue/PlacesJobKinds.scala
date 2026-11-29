@@ -6,9 +6,6 @@ import com.histmersion.api.jobs.JobKinds
 import com.histmersion.api.jobs.JobKindMeaning
 import com.histmersion.api.jobs.JobDetail
 
-/** The gazetteer's jobs, as the catalogue registers them: a gazetteer's download, the place hierarchy, the sites'
-  * types.
-  */
 object PlacesJobKinds:
   val PlacesFetch: JobKindEntry = JobKindEntry.of(
     JobInfo.Kind("places-fetch"),

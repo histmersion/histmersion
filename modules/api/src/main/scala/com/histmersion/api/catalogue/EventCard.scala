@@ -16,10 +16,6 @@ import com.histmersion.api.catalogue.{
 import com.histmersion.api.automation.Creation
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** What an event's page shows of the catalogue: the event, its evidence and its context. The catalogue's own record
-  * ([[EventEntry]]) and the page the server answers (`EventDetail`, which adds the event's pictures) both are one, so
-  * the page renders from either.
-  */
 @tolerated(LintRule.Prefix, "pending G9 (namespaces, not prefixes)")
 @tolerated(LintRule.G9Prefix, "pending G9 (namespaces, not prefixes)")
 trait EventCard:

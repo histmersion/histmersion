@@ -4,9 +4,6 @@ package api
 import com.histmersion.lint.{atBoundary, movesTo, BoundaryKind, FeaturePlace}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** A minimal RFC 4180 reader (quoted fields, doubled quotes, embedded commas and newlines, CRLF): enough for the
-  * Retraction Watch export.
-  */
 @atBoundary(BoundaryKind.Json, "reads CSV text (the Retraction Watch export) into rows")
 @movesTo(FeaturePlace.UtilCommon)
 object Csv:

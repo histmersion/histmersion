@@ -38,7 +38,6 @@ object EventImportReport:
   type Markdown = Markdown.T
   object Markdown extends Newtype[String, Pure]
 
-  /** An events import job's report, in its detail. */
   export CatalogRecord.Provider
   enum DryRun derives CanEqual:
     case DryRun, Apply

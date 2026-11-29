@@ -1,10 +1,6 @@
 package com.histmersion
 package api
 
-/** Properties of the allow-list cleaner over random hostile input (a seeded generator: a failure names its seed and
-  * input, and replays). The output is read back by a reader of its own, not by the cleaner: every `<` must open a tag
-  * of the canonical form, on the safe list, with no event handler and no address of a script, VBScript or data scheme.
-  */
 class HtmlSanitizePropertySuite extends munit.FunSuite:
   import HtmlSanitizePropertySuite.*
 
@@ -65,7 +61,6 @@ class HtmlSanitizePropertySuite extends munit.FunSuite:
 object HtmlSanitizePropertySuite:
   val Cases = 4000
 
-  /** The elements this suite accepts in the output: inert ones only. */
   val Safe: Set[String] = Set(
     "a",
     "abbr",
@@ -153,7 +148,6 @@ object HtmlSanitizePropertySuite:
   private def read(v: String): String =
     decode(v).filterNot(c => c == '\t' || c == '\n' || c == '\r').dropWhile(_ <= ' ').toLowerCase
 
-  /** The one inline image this suite accepts: a base64 raster of a fixed list, nothing else in the address. */
   private val RasterImage = """data:image/(png|jpeg|gif|webp);base64,[a-z0-9+/]+={0,2}""".r
 
   private def scriptAddress(element: String, attribute: String, v: String): Boolean =
@@ -187,7 +181,6 @@ object HtmlSanitizePropertySuite:
             }
     }
 
-  /** `rel` tokens in several spellings: the ones a new tab must have or drop, and ones it keeps. */
   val RelTokens: Vector[String] =
     Vector("nofollow", "NoFollow", "ugc", "sponsored", "opener", "OPENER", "noopener", "noreferrer", "NOREFERRER", "me")
 
