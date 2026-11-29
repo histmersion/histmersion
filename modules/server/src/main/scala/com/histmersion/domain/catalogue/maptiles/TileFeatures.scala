@@ -5,9 +5,6 @@ import hearth.kindlings.optics.syntax.*
 import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.api.catalogue.{EventGeo, SiteTile, TileProps as P}
 
-/** A layer's tile features, from its cells and the records of its items, under the property names the map reads
-  * ([[com.histmersion.api.catalogue.TileProps]]). Pure.
-  */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 object TileFeatures:
 
