@@ -9,13 +9,9 @@ import com.histmersion.util.database.given
 import com.histmersion.util.database.NewtypeColumns.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The SQL every carried kind's lines are read with: a range as three columns, the rows a scope selects, and the uid of
-  * whatever a label names (a clock as the wire carries it is [[Timestamps.iso]]).
-  */
 @tolerated(LintRule.Direction, "pending G12 (a domain names only lower places)")
 object BundleSql:
 
-  /** A range as the three columns [[range]] reads back. */
   def rangeCols(col: Frag): Frag = sql"$col IS NULL, ${RangeSql.cols(col)}"
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
@@ -33,12 +29,10 @@ object BundleSql:
       )
     )
 
-  /** A bundle range as the `int8range` literal ([[RangeSql.bounds]]), NULL when the bundle has none. */
   @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
   def rangeLiteral(p: Option[com.histmersion.api.exchange.Bundle.Range]): Option[String] =
     p.map(r => RangeSql.bounds(r.start.map(y => y), r.end.map(y => y)))
 
-  /** A bundle range where no range means every year (`(,)`) — places, relations, types, periods. */
   @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
   def rangeOrAll(p: Option[com.histmersion.api.exchange.Bundle.Range]): String =
     RangeSql.bounds(
@@ -46,7 +40,6 @@ object BundleSql:
       p.flatMap(_.end).map(y => y)
     )
 
-  /** `WHERE` for the scope, on a table's uid and change-clock columns. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def where(scope: BundleScope, uid: Frag, clock: Frag): Frag = scope match
     case BundleScope.All       => sql"TRUE"
@@ -54,9 +47,6 @@ object BundleSql:
     case BundleScope.Uids(us)  =>
       sql"$uid = ANY(${us.map(u => u.toString)}::uuid[])"
 
-  /** The uid of whatever a label names, for a target that HAS a uid — the label of an attestation's or an asset link's
-    * target is kept, and its uid travels beside it for the matcher.
-    */
   def targetUid(tt: Frag, tid: Frag): Frag =
     sql"""CASE $tt WHEN 'finding' THEN (SELECT uid FROM findings WHERE id = $tid)
                  WHEN 'source'  THEN (SELECT uid FROM sources WHERE citekey = $tid)

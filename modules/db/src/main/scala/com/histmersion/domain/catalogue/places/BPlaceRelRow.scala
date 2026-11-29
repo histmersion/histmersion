@@ -7,7 +7,6 @@ import com.histmersion.util.database.NewtypeColumns.given
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.TwoCases
 
-/** One of a place's parents, as its bundle line reads it. */
 final private[places] case class BPlaceRelRow(
     childId: BPlaceRelRow.ChildId,
     parentId: BPlaceRelRow.ParentId,

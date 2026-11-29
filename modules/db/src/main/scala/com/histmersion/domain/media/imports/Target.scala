@@ -3,9 +3,6 @@ package domain.media.imports
 
 import io.github.iltotore.iron.constraint.any.Pure
 
-/** A place or event to ask a provider about: its Wikidata item (empty when the import needs none) and its name (for the
-  * report).
-  */
 final case class Target(targetType: Target.TargetType, id: Target.Id, qid: Target.Qid, label: Target.Label)
 
 object Target:

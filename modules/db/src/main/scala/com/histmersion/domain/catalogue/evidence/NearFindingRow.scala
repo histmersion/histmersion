@@ -7,7 +7,6 @@ import com.histmersion.domain.library.Citekey
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** A dated, placed finding near an event: how far, and the years between. */
 @tolerated(LintRule.Direction, "pending G12 (a domain names only lower places)")
 final private[evidence] case class NearFindingRow(
     id: NearFindingRow.Id,

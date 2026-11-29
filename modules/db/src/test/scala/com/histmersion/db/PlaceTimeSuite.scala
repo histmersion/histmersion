@@ -30,16 +30,6 @@ import com.histmersion.api.catalogue.Longitude
 import com.histmersion.api.catalogue.EventSummary
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The time rule of the place views (2026-10-09, [[PlaceTimeBasis]]) against a real PostGIS (HISTMERSION_TEST_DB_URL;
-  * skipped otherwise), on every surface that reads places at a time: the map feed, search and suggestions, a place's
-  * children and its subtree, and the place itself.
-  *
-  * One fixture per case, under one shapeless root: a dated site that overlaps 2500 BCE and one that does not; an
-  * undated site with no finding, one with a finding dated then, one with only an undated finding, one with an event
-  * dated 1500 BCE; a river dated by its attestation only; a present-day city; a place whose start is unknown (a stored
-  * window). Fixtures sit at 100–109°E, 55°S — a degree (≈ 64 km) apart, beyond the point tolerance — where no other
-  * suite has any; ids start with `zqtv`.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 @tolerated(LintRule.UnnamedBoolean, "pending ADR 0027 (a Boolean argument is passed by name)")
 class PlaceTimeSuite extends DbSuite with Bounded:
@@ -111,7 +101,6 @@ class PlaceTimeSuite extends DbSuite with Bounded:
     if testDb.isDefined then
       clean()
       val _ = PlaceFixtures.upsertPlaces(ds, fixtures)
-      // an unknown start (V074): the stored period is the window the time filters use
       connect(ds)(sql"UPDATE places SET start_unknown = true WHERE id = 'zqtv_su'".update.run())
       def f(i: Int, at: Int, p: Option[Period]) =
         Finding(

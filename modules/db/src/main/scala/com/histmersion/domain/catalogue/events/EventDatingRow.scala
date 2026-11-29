@@ -11,7 +11,6 @@ import com.histmersion.domain.DeepTime
 import com.histmersion.api.catalogue.Year
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** A source's dating of an event. */
 @tolerated(LintRule.Direction, "pending G12 (a domain names only lower places)")
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 final private[events] case class EventDatingRow(

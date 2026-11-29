@@ -8,7 +8,6 @@ import java.util.UUID
 import com.histmersion.util.database.NewtypeColumns.given
 import io.github.iltotore.iron.constraint.any.Pure
 
-/** A goal's link as a bundle reads it, the linked record by its uid (Magnum maps a SELECT's columns positionally). */
 final private[histmersion] case class BGoalLinkRow(
     goalUid: UUID,
     kind: BGoalLinkRow.Kind,

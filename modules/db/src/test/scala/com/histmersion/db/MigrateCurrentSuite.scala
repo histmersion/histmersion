@@ -8,9 +8,6 @@ import com.histmersion.util.database.Migrate
 import com.histmersion.util.database.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The schema version without a Flyway instance (#880), against a real Postgres (HISTMERSION_TEST_DB_URL); skipped
-  * otherwise.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class MigrateCurrentSuite extends DbSuite with Bounded:
   private given CanEqual[Thread, Thread] = CanEqual.derived
@@ -22,7 +19,6 @@ class MigrateCurrentSuite extends DbSuite with Bounded:
     val d = testPool(AppConfig.load().db.copy(url = TestDb.dbUrl.get))
     Migrate.run(d); d
 
-  /** The scribe records Flyway logs on THIS thread while `f` runs (other suites migrate concurrently). */
   private def flywayLogs(f: => Unit): List[String] =
     val buf = java.util.concurrent.ConcurrentLinkedQueue[scribe.LogRecord]()
     val me = Thread.currentThread()

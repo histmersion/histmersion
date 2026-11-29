@@ -33,10 +33,6 @@ import com.histmersion.domain.catalogue.places.PlaceScope
 import com.histmersion.domain.library.search.Search
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The gazetteer against a real PostGIS (HISTMERSION_TEST_DB_URL); skipped otherwise. Covers what cannot be asserted
-  * purely: containment, the point tolerance, period overlap, the recursive hierarchy and the `Filter.places` resolution
-  * that feeds [[FilterSql]].
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 @tolerated(LintRule.SilentCompare, "pending G53 (no comparison of unrelated types)")
 class PlaceRepoSuite extends DbSuite:
@@ -48,7 +44,6 @@ class PlaceRepoSuite extends DbSuite:
     val d = testPool(cfg.db.modify(_.url).setTo(TestDb.dbUrl.get))
     Migrate.run(d); d
 
-  // a square over Anatolia, a smaller Late-Bronze-Age polity inside it, and a point site
   private def box(minLon: Double, minLat: Double, maxLon: Double, maxLat: Double) =
     Place.Geometry(
       s"""{"type":"Polygon","coordinates":[[[$minLon,$minLat],[$maxLon,$minLat],[$maxLon,$maxLat],[$minLon,$maxLat],[$minLon,$minLat]]]}"""
@@ -109,7 +104,6 @@ class PlaceRepoSuite extends DbSuite:
       List(Place.Name(Place.Name.Value("Hattusa")), Place.Name(Place.Name.Value("Boğazkale"), Place.Name.Lang("tr"))),
       List(Place.Relation(Place.Relation.ChildId("zzp_hattusa"), Place.Relation.ParentId("zzp_hatti")))
     ),
-    // a relation to a place nobody declared → reported, not fatal
     Place.Input(
       Place(Place.Id("zzp_orphan"), Place.Label("Orphan"), Place.KindValue(Place.Kind.Site)),
       Nil,
@@ -135,7 +129,6 @@ class PlaceRepoSuite extends DbSuite:
     provenance = None,
     calibreId = None,
     findings = List(
-      // inside Hattusa/Hatti/Turkey, LBA
       Finding(
         Finding.Id("zzp_src#0"),
         Citekey("zzp_src"),
@@ -147,7 +140,6 @@ class PlaceRepoSuite extends DbSuite:
         Nil,
         Some(Confidence.High)
       ),
-      // inside Turkey but NOT inside Hatti's polygon, and after Hatti's period anyway
       Finding(
         Finding.Id("zzp_src#1"),
         Citekey("zzp_src"),
@@ -159,7 +151,6 @@ class PlaceRepoSuite extends DbSuite:
         Nil,
         None
       ),
-      // no geometry: only the region_name fallback can place it
       Finding(
         Finding.Id("zzp_src#2"),
         Citekey("zzp_src"),
@@ -171,7 +162,6 @@ class PlaceRepoSuite extends DbSuite:
         Nil,
         None
       ),
-      // nowhere near any place
       Finding(
         Finding.Id("zzp_src#3"),
         Citekey("zzp_src"),
@@ -222,7 +212,6 @@ class PlaceRepoSuite extends DbSuite:
 
   test("a finding on a border counts in EVERY containing place (counts are non-additive)"):
     seed()
-    // the shared edge of two adjoining boxes: a point ON it is within both
     val west =
       Place(Place.Id("zzp_west"), Place.Label("West"), Place.KindValue(Place.Kind.Polity), Some(box(0, 0, 10, 10)))
     val east =
@@ -269,7 +258,6 @@ class PlaceRepoSuite extends DbSuite:
         .map(_.id.value)
         .contains("zzp_hatti")
     )
-    // the Hittite Empire row is only valid inside its own period
     assert(
       PlaceFixtures
         .search(ds, Some(PlaceFixtures.SearchText("Hatti")), Some(DeepTime.SignedYear(-1300L)), PlaceFixtures.Limit(10))
@@ -322,9 +310,7 @@ class PlaceRepoSuite extends DbSuite:
     assertEquals(t.parents.map(_.id), List("zzp_asia"))
     assertEquals(t.children.map(_.id), List("zzp_hatti"))
     assert(t.findings.value >= 3, t.findings.toString)
-    // …but Hatti is not a child of Turkey in the Iron Age: the EDGE carries its own validity
     assertEquals(PlaceFixtures.get(ds, PlaceId("zzp_turkey"), Some(DeepTime.SignedYear(-700L))).get.children, Nil)
-    // Asia has no shape of its own → the union of its children's
     assert(PlaceFixtures.get(ds, PlaceId("zzp_asia"), None).get.geometry.exists(_.value.contains("olygon")))
 
   test("hierarchy: a recursive walk of the edges valid at asOf"):
@@ -336,8 +322,6 @@ class PlaceRepoSuite extends DbSuite:
       PlaceFixtures.Depth(6),
       PlaceFixtures.Limit(100)
     )
-    // undated Hattusa's only finding (1401–1351 BCE) is not of 1300 BCE: the time rule leaves it out;
-    // undated Turkey is in by its 1301–1201 BCE finding, shapeless Asia as a grouping node
     assertEquals(lba.map(r => (r.id, r.depth)), Vector(("zzp_asia", 0), ("zzp_turkey", 1), ("zzp_hatti", 2)))
     assertEquals(
       PlaceFixtures
@@ -352,7 +336,6 @@ class PlaceRepoSuite extends DbSuite:
         .last,
       "zzp_hattusa"
     )
-    // (750 BCE: undated Turkey is in by its 801–701 BCE finding)
     val iron = PlaceFixtures.hierarchy(
       ds,
       Some(DeepTime.SignedYear(-750L)),
@@ -399,8 +382,6 @@ class PlaceRepoSuite extends DbSuite:
     assert(found("zzp_asia", -1400, -1200).contains(Citekey("zzp_src")), "Hattusa → Hatti → Turkey → Asia")
     assert(found("zzp_hatti", -1400, -1200).contains(Citekey("zzp_src")))
     assert(!found("zzp_hatti", -600, -500).contains(Citekey("zzp_src")), "no finding of it is in that window")
-    // the matched finding explains WHICH place chip it satisfied — by the place's NAME, not by the
-    // gazetteer id the filter carries (item 15: `place: pleiades_589831` explains nothing)
     val f = Filter(
       places = List(Filter.Places("zzp_hattusa")),
       period = Some(Period(Year(-1400), Year(-1200))),
@@ -436,14 +417,10 @@ class PlaceRepoSuite extends DbSuite:
     assertEquals(turkey.get.id, Some("zzp_turkey"))
     assert(turkey.get.count.value >= 1)
 
-  // ── a source write must not un-locate its own findings ───────────────────────────────────────
-
   test("patching a source keeps finding_places: the write re-materialises instead of cascading"):
     seed()
     val before = PlaceFixtures.placesOf(ds, Finding.Id("zzp_src#0")).map(_.id).toSet
     assert(before.nonEmpty, "fixture: the finding starts out located")
-    // a patch that touches NOTHING spatial. This used to DELETE FROM findings, and
-    // finding_places cascades off findings(id), so every assignment vanished.
     assert(
       SourceFixtures
         .patch(
@@ -464,7 +441,7 @@ class PlaceRepoSuite extends DbSuite:
       .modify(_.findings)
       .setTo(src.findings.map {
         case f if f.id.value == "zzp_src#0" =>
-          f.modify(_.geo).setTo(Some(GeoPoint(Longitude(-30.0), Latitude(45.0)))) // out to the Atlantic
+          f.modify(_.geo).setTo(Some(GeoPoint(Longitude(-30.0), Latitude(45.0))))
         case f => f
       })
     val _ = SourceFixtures.put(ds, moved, cfg.limits.chunkChars, cfg.places.pointToleranceKm)
@@ -473,7 +450,6 @@ class PlaceRepoSuite extends DbSuite:
       Set.empty[String],
       "it is no longer inside anything"
     )
-    // …and moving it back puts it back
     val _ = SourceFixtures.put(ds, src, cfg.limits.chunkChars, cfg.places.pointToleranceKm)
     assert(PlaceFixtures.placesOf(ds, Finding.Id("zzp_src#0")).map(_.id.value).toSet.contains("zzp_hattusa"))
 
@@ -490,11 +466,8 @@ class PlaceRepoSuite extends DbSuite:
   test("the fallback tolerance matches the configured one, so they cannot drift"):
     assertEquals(FindingPlacement.DefaultToleranceKm.value, cfg.places.pointToleranceKm.value)
 
-  // ── the hierarchy walk's bounds ──────────────────────────────────────────────────────────────
-
   test("a part_of CYCLE does not repeat a place down the walk"):
     seed()
-    // close the loop: Asia is part of Hattusa, which is (transitively) part of Asia
     val _ = PlaceFixtures.upsertPlaces(
       ds,
       List(
@@ -510,7 +483,6 @@ class PlaceRepoSuite extends DbSuite:
     val ids = rows.map(_.id)
     assertEquals(ids.size, ids.distinct.size, s"a place appears twice on one walk: $ids")
     assert(ids.contains("zzp_hatti"), ids.toString)
-    // put the gazetteer back the way the other tests expect it
     val _ = PlaceFixtures.upsertPlaces(ds, List(Place.Input(asia, List(Place.Name(Place.Name.Value("Asia"))))))
 
   test("depthCap bounds a caller asking for an absurd depth"):
@@ -533,7 +505,6 @@ class PlaceRepoSuite extends DbSuite:
       depthCap = PlaceFixtures.Depth(6)
     )
     assert(deeper.size >= deep.size)
-    // …and the caller's own smaller number still wins
     assert(
       PlaceFixtures
         .hierarchy(

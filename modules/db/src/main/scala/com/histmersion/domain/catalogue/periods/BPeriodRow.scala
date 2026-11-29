@@ -9,7 +9,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.util.database.Jsonb
 import com.histmersion.TwoCases
 
-/** A named period of this collection's own, as its bundle line reads it. */
 final private[periods] case class BPeriodRow(
     uid: UUID,
     origin: UUID,

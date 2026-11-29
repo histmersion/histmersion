@@ -22,22 +22,9 @@ import com.histmersion.util.database.StoredCreator
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Deleting a source (#969) — the database half of `POST /api/sources/{ck}/delete`. The rules are
-  * [[com.histmersion.api.library.SourceDelete]]'s; this reads what a delete would touch ([[planIn]]) and does it
-  * ([[applyIn]]), in the caller's transaction.
-  *
-  * What goes by `ON DELETE CASCADE` with the `sources` row (findings and their place assignments, edges both ways,
-  * parked edges from it, chunks, figures and their links, its attestations, the assessment, old citekeys, identifiers)
-  * is COUNTED here first, so the answer says what went; what other domains hold of it is theirs to report and remove
-  * (the referrers). The `sources` row's tombstone (V031) is written by its trigger, so a bundle merge does not bring
-  * the source back.
-  */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 @atBoundary(BoundaryKind.Sql, "reads and writes the source delete tables and their row codecs")
 private[sources] object SourceDeleteRepo:
-  /** Delete `requested`, unless something refuses it. `files` names the stored originals the service removes after the
-    * commit (they are part of the answer and the log line); `logTopic` is the log entry's heading (today's date).
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def applyIn(
@@ -153,7 +140,6 @@ private[sources] object SourceDeleteRepo:
 
   private def n(q: Frag)(using DbCon): RowCount = RowCount(q.query[Int].run().headOption.getOrElse(0))
 
-  /** What of the library goes with the source. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   private def counts(ck: Citekey, aliases: RowCount, edgesIn: RowCount)(using DbCon): List[DeleteCount] =
@@ -175,8 +161,6 @@ private[sources] object SourceDeleteRepo:
       DbCon
   )(using creator: Creator.New): Unit =
     val ck = p.deletion.citekey
-    // other sources' edges to it are PARKED, exactly as an edge to a work not in the corpus is (V026):
-    // they are that source's data, and come back if this one is ingested again
     Unused(
       sql"""INSERT INTO unresolved_edges (src, dst, kind, creator)
           SELECT src, dst, kind, ${StoredCreator.column(creator)}::jsonb FROM edges WHERE dst = $ck AND src <> $ck
@@ -184,5 +168,4 @@ private[sources] object SourceDeleteRepo:
       Unused.Why.Idempotent
     )
     referrers.deleting(source, p.report)
-    // the rest goes by ON DELETE CASCADE; the row's trigger leaves its tombstone (V031)
     Unused(sql"DELETE FROM sources WHERE citekey = $ck".update.run(), Unused.Why.Held)

@@ -32,12 +32,6 @@ import com.histmersion.util.data.exchange.TestExchange
 import com.histmersion.util.storage.ContentStore
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** An event's scale (V078, #1440) and the map's events feed against a real PostGIS (HISTMERSION_TEST_DB_URL; skipped
-  * otherwise): the column and its check, the scale derived from the kind, the sub-event rule, the place's kind and the
-  * event's own geometry, a stated scale and its `auto` reset, and `EventFixtures.geo` — each event's anchor (a point,
-  * or the point-on-surface of an area), the outline of a REGIONAL event's area only, the unplaced count — and the
-  * bundle carrying a stated scale. Fixtures sit at 120–125°E, 50°S, ids start with `zqes`.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class EventScaleRepoSuite extends DbSuite with Bounded:
   private val testDb = TestDb.url
@@ -52,7 +46,6 @@ class EventScaleRepoSuite extends DbSuite with Bounded:
   private val Lat = -50.0
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def pt(lon: Longitude) = Some(s"""{"type":"Point","coordinates":[${lon.value},$Lat]}""")
-  // a 2°×2° square west of the sites; its point-on-surface is inside it
   private val Square = Some(
     """{"type":"Polygon","coordinates":[[[120,-51],[122,-51],[122,-49],[120,-49],[120,-51]]]}"""
   )
@@ -123,49 +116,49 @@ class EventScaleRepoSuite extends DbSuite with Bounded:
         BEventRow.Id("zqes_battle_area"),
         EventSummary.Kind("battle"),
         place = Some(Place.Id("zqes_area"))
-      ) // kind: local, at an area
+      )
       ev(
         BEventRow.Id("zqes_migration"),
         EventSummary.Kind("migration"),
         place = Some(Place.Id("zqes_area"))
-      ) // kind: regional, with an outline
+      )
       ev(
         BEventRow.Id("zqes_event_site"),
         EventSummary.Kind("event"),
         place = Some(Place.Id("zqes_site"))
-      ) // place kind: local
+      )
       ev(
         BEventRow.Id("zqes_event_area"),
         EventSummary.Kind("event"),
         place = Some(Place.Id("zqes_area"))
-      ) // place kind: regional
+      )
       ev(
         BEventRow.Id("zqes_drought"),
         EventSummary.Kind("natural_disaster"),
         place = Some(Place.Id("zqes_ptregion"))
-      ) // regional, point only: no outline
+      )
       ev(
         BEventRow.Id("zqes_sub"),
         EventSummary.Kind("event"),
         parent = Some(Event.Id("zqes_migration"))
-      ) // a sub-event, nothing else: local
+      )
       ev(
         BEventRow.Id("zqes_sub_area"),
         EventSummary.Kind("event"),
         place = Some(Place.Id("zqes_area")),
         parent = Some(Event.Id("zqes_migration"))
-      ) // the area decides
+      )
       ev(
         BEventRow.Id("zqes_own_point"),
         EventSummary.Kind("event"),
         geometry = pt(Longitude(123.5)).map(EventPut.Geometry(_))
-      ) // its own point: local
+      )
       ev(
         BEventRow.Id("zqes_own_area"),
         EventSummary.Kind("event"),
         geometry = Square.map(EventPut.Geometry(_))
-      ) // its own area: regional
-      ev(BEventRow.Id("zqes_unplaced"), EventSummary.Kind("battle")) // nowhere
+      )
+      ev(BEventRow.Id("zqes_unplaced"), EventSummary.Kind("battle"))
       ev(
         BEventRow.Id("zqes_stated"),
         EventSummary.Kind("battle"),
@@ -200,7 +193,6 @@ class EventScaleRepoSuite extends DbSuite with Bounded:
     val refused =
       intercept[Exception](connect(ds)(sql"UPDATE events SET scale = 'global' WHERE id = 'zqes_unplaced'".update.run()))
     assert(refused.getMessage.contains("events_scale_check"), refused.getMessage)
-    // nothing was backfilled: the derived ones stay NULL, so a changed kind still decides
     val stored =
       connect(ds)(sql"SELECT id, scale FROM events WHERE id LIKE 'zqes%'".query[(String, Option[String])].run().toMap)
     assertEquals(stored.collect { case (id, Some(s)) => id -> s }, Map("zqes_stated" -> "regional"))
@@ -234,7 +226,6 @@ class EventScaleRepoSuite extends DbSuite with Bounded:
       )
     )
     assert(!summary(BEventRow.Id("zqes_migration")).scaleStated.scaleStated)
-    // the list carries the same
     val listed = EventFixtures
       .list(
         ds,
@@ -274,7 +265,6 @@ class EventScaleRepoSuite extends DbSuite with Bounded:
       (summary(BEventRow.Id("zqes_stated")).scale, summary(BEventRow.Id("zqes_stated")).scaleStated.scaleStated),
       ("regional", true)
     )
-    // a patch of something else keeps it
     assertEquals(
       EventFixtures
         .patch(ds, BEventRow.Id("zqes_stated"), EventPatch(description = Some(EventSummary.Description("d")))),
@@ -287,12 +277,10 @@ class EventScaleRepoSuite extends DbSuite with Bounded:
     val by = g.events.map(e => e.id -> e).toMap
     assert(!by.contains(Event.Id("zqes_unplaced")))
     assert(g.unplaced.value >= 1, g.toString)
-    // a site's point, the event's own point
     assertEquals((by(Event.Id("zqes_event_site")).lon, by(Event.Id("zqes_event_site")).lat), (124.0, Lat))
     assertEquals(by(Event.Id("zqes_event_site")).anchor, "place")
     assertEquals(by(Event.Id("zqes_own_point")).anchor, "event")
     assertEquals((by(Event.Id("zqes_own_point")).lon, by(Event.Id("zqes_own_point")).lat), (123.5, Lat))
-    // an area's point-on-surface lies inside the square
     List("zqes_battle_area", "zqes_migration", "zqes_own_area").foreach { id =>
       val e = by(Event.Id(id))
       assert(
@@ -300,7 +288,6 @@ class EventScaleRepoSuite extends DbSuite with Bounded:
         s"$id at ${e.lon},${e.lat}"
       )
     }
-    // the outline: regional with an area — not a local event at the same area, not a point-only region
     assert(
       by(Event.Id("zqes_migration")).outline.exists(_.value.contains("Polygon")),
       by(Event.Id("zqes_migration")).toString

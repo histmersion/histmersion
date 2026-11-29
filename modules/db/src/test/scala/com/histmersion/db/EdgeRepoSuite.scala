@@ -23,10 +23,6 @@ import com.histmersion.api.library.Doi
 import com.histmersion.api.catalogue.Year
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** `edges` connects stored sources only (V026): the migration's data move, the write-path routing into
-  * `unresolved_edges`, promotion when the target arrives, and the graph/neighbors reads built on that invariant.
-  * Against a real Postgres (HISTMERSION_TEST_DB_URL); skipped otherwise.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class EdgeRepoSuite extends DbSuite:
   private val testDb = TestDb.url
@@ -69,7 +65,6 @@ class EdgeRepoSuite extends DbSuite:
   test("an edge to a source not stored yet is parked, listed as unresolved, and promoted when it arrives"):
     val a = s"${Prefix}a2020_x"; val b = s"${Prefix}b2021_y"
     put(source(a, edges = List(Edge(Citekey(a), Citekey(b), Edge.Kind.Challenges))))
-    // the domain read still carries it — a patch or an export must not lose it
     assertEquals(
       SourceFixtures.load(ds, domain.library.Citekey.assume(a)).get.edges,
       List(Edge(Citekey(a), Citekey(b), Edge.Kind.Challenges))
@@ -117,7 +112,6 @@ class EdgeRepoSuite extends DbSuite:
         .map(n => (n.citekey, n.target, n.title)),
       Vector((slug, NeighborTarget.Article, Some("A topic")))
     )
-    // `kinds` narrows every branch
     assertEquals(
       CitationFixtures.neighbors(
         ds,

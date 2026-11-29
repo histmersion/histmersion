@@ -25,10 +25,6 @@ import com.histmersion.api.catalogue.Longitude
 import com.histmersion.api.catalogue.Latitude
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The write paths against a real Postgres/PostGIS (HISTMERSION_TEST_DB_URL); skipped otherwise. Covers the acceptance
-  * lines of plan §1.9a that need a database: put→get, patch semantics, id allocation, the `ifUpdatedAt` precondition,
-  * the seed guard, and the export round trip.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class WriteRepoSuite extends DbSuite:
   private val testDb = TestDb.url
@@ -86,7 +82,6 @@ class WriteRepoSuite extends DbSuite:
   private def fresh(citekey: Citekey = ck): Source.UpdatedAt =
     SourceFixtures.put(ds, seedSource(citekey), chunkChars)
 
-  // ── put ──────────────────────────────────────────────────────────────────────────────────────
   test("put → get round-trip, including notes and the updatedAt token"):
     val token = fresh()
     val (d, fs) = SourceFixtures.get(ds, ck).get
@@ -130,7 +125,6 @@ class WriteRepoSuite extends DbSuite:
     assertEquals(s.period, Some(Period(Year(-2000), Year(-1500))))
     assert(s.updatedAt.isDefined)
 
-  // ── patch: the §1.9a acceptance lines ────────────────────────────────────────────────────────
   test("patch {tags:{add:[sea-peoples]}} leaves findings and body untouched"):
     val _ = fresh()
     val before = SourceFixtures.load(ds, ck).get
@@ -240,7 +234,6 @@ class WriteRepoSuite extends DbSuite:
     assertEquals(e.code, Some(Api.Error.Field.Period.code))
     assertEquals(SourceFixtures.load(ds, ck).get.period, Some(Period(Year(-2000), Year(-1500))))
 
-  // ── export ───────────────────────────────────────────────────────────────────────────────────
   test("export → parseNote round trip: frontmatter and notes survive the database"):
     val _ = fresh()
     val stored = SourceFixtures.load(ds, ck).get

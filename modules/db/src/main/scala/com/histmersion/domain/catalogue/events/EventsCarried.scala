@@ -10,9 +10,6 @@ import com.histmersion.util.data.exchange.{BundleEntry, CarriedKind, ImportRank}
 import hearth.kindlings.optics.syntax.*
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** What a bundle carries of the events: the events (renamed first, as the other side renamed them, after the places and
-  * periods they point at), their old ids, what the catalogues say about them and the corrections by hand.
-  */
 @tolerated(LintRule.FileSystem, "pending G23 (files only through util.storage)")
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 object EventsCarried:
@@ -59,5 +56,4 @@ object EventsCarried:
     (es, ls) => es.modify(_.corrections).setTo(ls)
   )
 
-  /** Every kind of the events. */
   val all: List[CarriedKind] = List(events, eventAliases, eventCatalogue, corrections)

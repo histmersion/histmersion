@@ -24,11 +24,6 @@ import com.histmersion.util.database.StoredCreator
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** What a bundle carries of the goals (docs/research-merge-import.md §4), read as the bundle's lines in a deterministic
-  * order (by uid; their links and schedules by their goal's uid, then their own key, in the "C" collation), and the
-  * import's steps that write them: the renames the other side made, the goals with their parents, links and schedules,
-  * their old slugs.
-  */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 @atBoundary(BoundaryKind.Sql, "reads and writes the goal rows for bundle export and import")
 private[goals] object GoalBundleRepo:
@@ -46,7 +41,6 @@ private[goals] object GoalBundleRepo:
                 FROM goals g LEFT JOIN goals p ON p.slug = g.parent_slug WHERE $w ORDER BY g.uid"""
       .query[BGoalRow]
       .run()
-    // a linked source, article or queue item travels by uid (a queue item's id is a local serial)
     val links = sql"""SELECT g.uid, l.kind,
                         CASE l.kind WHEN 'queue-item' THEN coalesce(q.uid::text, l.ref) ELSE l.ref END,
                         CASE l.kind WHEN 'source' THEN s.uid WHEN 'article' THEN a.uid WHEN 'queue-item' THEN q.uid END,
@@ -58,9 +52,6 @@ private[goals] object GoalBundleRepo:
       .query[BGoalLinkRow]
       .run()
       .groupBy(_.goalUid)
-    // a goal's schedules are its watcher's sweeps since phase 3 (docs/research-process-managers.md); the rows
-    // the managers have not moved into a watcher yet travel as they are. A bundle carries the cron, the
-    // sweeps and the budget — the watcher's state (paused, items, events) stays here.
     val schedules = sql"""SELECT u.uid, u.kind, u.cron, u.enabled, u.budget_usd FROM (
                        SELECT g.uid, x.kind, x.cron, x.enabled, x.budget_usd
                        FROM goal_schedules x JOIN goals g ON g.slug = x.goal_slug WHERE $w UNION ALL
@@ -138,8 +129,6 @@ private[goals] object GoalBundleRepo:
       .run()
       .map(Bundle.GoalAlias.apply)
 
-  // ── the import's steps ──────────────────────────────────────────────────────────────────────
-
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def goalRenamesIn(w: BundleImport.Writer): Unit =
@@ -157,10 +146,6 @@ private[goals] object GoalBundleRepo:
       )
     )
 
-  /** A goal's links (unioned with this collection's) and schedules (this collection's kept, #881). A linked record is
-    * found by its uid, so the link follows a rename or a merge; a queue item that is not here is left out. A schedule
-    * brought in has no next run until it is saved here: an imported collection never starts agent runs on its own.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   private def goalSets(w: BundleImport.Writer, g: Bundle.Goal)(using DbCon): Unit =
@@ -201,9 +186,6 @@ private[goals] object GoalBundleRepo:
       )
     }
 
-  /** Goals: the rows, their parents, then — after every goal is in (a link can name another goal's record, a schedule
-    * its own goal) — their sets.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def goalsIn(w: BundleImport.Writer): Unit =

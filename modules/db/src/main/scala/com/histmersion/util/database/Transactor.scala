@@ -10,31 +10,15 @@ import scala.util.Try
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The database's entry points, split by what they may do. A read needs nothing; a write needs a [[WritePermit]], so
-  * writing without one does not compile (X4 / G89): the permit comes from the maintenance gate's `guard` (an operation
-  * a restore waits for) or from a registered worker's unit (one a restore quiesces and fences off).
-  */
 trait Transactor:
-  /** `work` on a connection of its own, in autocommit mode: reads (and the named exceptions that write a cache or a log
-    * line on the way).
-    */
   def read[A](work: DbCon ?=> A): A
 
-  /** `work` in one transaction that is rolled back at its end: a consistent snapshot to read (the caller may make it
-    * `REPEATABLE READ, READ ONLY`); nothing it does is kept.
-    */
   def snapshot[A](work: DbCon ?=> A): A = read(onConnection.rollback(work))
 
-  /** `work` in one transaction, committed at its end, under `permit`. A restore waits for an operation's permit to come
-    * back and refuses a worker's while it holds the database ([[WritePermit.Gate]]).
-    */
   def write[A](work: DbCon ?=> A)(using permit: WritePermit): A =
     permit.require()
     transact(work)
 
-  /** `work` on a connection in autocommit mode, each statement its own transaction (a `VACUUM`, an import in steps),
-    * under `permit`.
-    */
   def writeAutocommit[A](work: DbCon ?=> A)(using permit: WritePermit): A =
     permit.require()
     read(onConnection.autocommit(work))
@@ -54,7 +38,6 @@ trait Transactor:
         case failed: ExecutionException => throw failed.getCause
     }
 
-  /** One committed transaction, with no permit asked: only [[write]] reaches it. */
   protected def transact[A](work: DbCon ?=> A): A
 
 object Transactor:
@@ -68,7 +51,6 @@ object Transactor:
   def onConnection(using con: DbCon): Session = new Session(con)
 
   final class Session private[Transactor] (con: DbCon):
-    /** `work` on this connection in autocommit mode, under `permit` (see [[Transactor.writeAutocommit]]). */
     def writeAutocommit[A](work: DbCon ?=> A)(using permit: WritePermit): A =
       permit.require()
       autocommit(work)
@@ -77,7 +59,6 @@ object Transactor:
       require(con.connection.getAutoCommit, "Autocommit work cannot borrow an active transaction")
       work(using con)
 
-    /** One committed transaction on this connection, under `permit` (see [[Transactor.write]]). */
     @tolerated(LintRule.UnnamedBoolean, "pending ADR 0027 (a Boolean argument is passed by name)")
     def write[A](work: DbCon ?=> A)(using permit: WritePermit): A =
       permit.require()

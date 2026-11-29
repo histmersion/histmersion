@@ -38,10 +38,6 @@ import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.TwoCases
 
-/** What a collection remembers of its merges (docs/research-merge-import.md §6.1, milestone M7):
-  * `merge list | show | ledger` read `merges`, `merge_ledger`, `uid_aliases` and `merge_decisions`; the web review
-  * screen's draft is `merge_sessions` (V051). Stateless, like every repo.
-  */
 @atBoundary(BoundaryKind.Sql, "reads and writes the merge job rows")
 object MergeRepo:
   type ListLimit = ListLimit.T
@@ -81,7 +77,6 @@ object MergeRepo:
       MergeInfo.Redirects(r.redirects.value)
     )
 
-  /** The merges, newest first. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def list(limit: PageSize)(using DbCon): List[MergeInfo] =
@@ -91,7 +86,6 @@ object MergeRepo:
       .toList
       .map(info)
 
-  /** One merge by its id or an unambiguous prefix of it: `Left` when none, or several, match. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
@@ -129,9 +123,6 @@ object MergeRepo:
             )
           )
 
-  /** One merge with its report (an apply's or an import's, as written), its resolutions and the decisions it left to
-    * remember.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def detail(idOrPrefix: MergeIdOrPrefix)(using DbCon): Either[Api.Error, MergeDetail] =
     find(idOrPrefix).map { r =>
@@ -140,7 +131,6 @@ object MergeRepo:
         .run()
         .head
       val json = Jsonb.read[Json](Jsonb.JsonText(report))
-      // an apply wrote a MergeApplyResult (it has `applied` and `tally`), an import a BundleImportResult
       val applied = json.filter(_.cursor.downField("tally").focus.isDefined).flatMap(_.as[MergeApplyResult].toOption)
       val imported = if applied.isDefined then None
       else json.flatMap(_.as[Bundle.ImportResult].toOption)
@@ -158,9 +148,6 @@ object MergeRepo:
       )
     }
 
-  /** The ledger rows of one record (a uid — the bundle's or the one here — or a citekey), of one merge, or the latest
-    * `limit`; and the redirects that name the record.
-    */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
   def ledger(uid: Option[UidText], merge: Option[MergeIdOrPrefix], limit: PageSize, rules: MergeRuleSet)(using
@@ -193,7 +180,6 @@ object MergeRepo:
       val n = math.max(1, limit.value)
       val rows = (t, m) match
         case (Some(u), _) =>
-          // the record's own row, and those of every bundle uid that redirects to it
           sql"""$select WHERE l.foreign_uid = ${u.toString}::uuid OR l.local_uid = ${u.toString}::uuid
                      OR l.foreign_uid IN (SELECT alias_uid FROM uid_aliases WHERE uid = ${u.toString}::uuid)
                      ORDER BY l.recorded_at DESC, l.foreign_uid LIMIT $n"""
@@ -232,8 +218,6 @@ object MergeRepo:
         redirects
       )
 
-  // ── the review screen's draft (V051) ──────────────────────────────────────────────────────────
-
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def session(bundle: BundleName)(using DbCon): MergeSession =
@@ -259,22 +243,14 @@ object MergeRepo:
   def dropSession(bundle: BundleName)(using DbCon): Unit =
     Unused(sql"DELETE FROM merge_sessions WHERE bundle = $bundle".update.run(), Unused.Why.Idempotent)
 
-  // ── what an import and a merge write (in the caller's transaction) ─────────────────────────────
-
-  /** One import at a time per database: two would decide against the same state and both write. */
   def lockImports()(using DbCon): Unit =
     val _ = sql"SELECT 1 FROM (SELECT pg_advisory_xact_lock(hashtext('histmersion.bundle-import'))) l".query[Int].run()
 
-  /** While on, rows keep the clocks the bundle gives them: the change-clock triggers stand aside. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def importing(on: Importing)(using DbCon): Unit =
     val setting: String = if on.importing then "on" else "off"
     val _ = sql"SELECT set_config('histmersion.importing', $setting, true)".query[String].run()
 
-  /** Record what was merged — only what changed in the ledger, and a `merges` row only when the import changed anything
-    * at all, so importing the same bundle twice writes nothing. The ledger is keyed by the BUNDLE's uid and names the
-    * local one it maps to.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def record(
@@ -325,7 +301,6 @@ object MergeRepo:
       }
       Some(id)
 
-  /** The records a merge dropped, as tombstones. */
   def tombstone(dropped: List[(UUID, Bundle.Kind, UUID)])(using DbCon): Unit =
     dropped.foreach { (u, k, origin) =>
       Unused(
@@ -335,7 +310,6 @@ object MergeRepo:
       )
     }
 
-  /** A merge's own change of rows it folded into: their clocks move. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   @tolerated(LintRule.G58Raw, "pending G58 (SQL text only through the codecs)")
@@ -346,7 +320,6 @@ object MergeRepo:
       Unused.Why.Idempotent
     )
 
-  /** One redirect per folded record: the bundle's uid names the survivor here. */
   def redirect(folds: List[Fold], mergeId: UUID)(using DbCon): Unit =
     folds.foreach { f =>
       sql"""INSERT INTO uid_aliases (alias_uid, uid, kind, merge_id) VALUES (${f.foreignUid}, ${f.localUid}, ${f.kind.wire}, $mergeId)
@@ -354,7 +327,6 @@ object MergeRepo:
         .run()
     }
 
-  /** The decisions a merge leaves to remember, by issue id. */
   def remember(decisions: List[(DecisionKey, MergeDecision)], mergeId: UUID)(using DbCon): Unit =
     decisions.foreach { (id, d) =>
       sql"""INSERT INTO merge_decisions (issue_id, decision, merge_id) VALUES ($id, ${d.wire}, $mergeId)

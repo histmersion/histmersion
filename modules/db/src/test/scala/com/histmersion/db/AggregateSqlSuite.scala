@@ -17,9 +17,6 @@ import com.histmersion.api.catalogue.Year
 import com.histmersion.api.catalogue.Longitude
 import com.histmersion.api.catalogue.Latitude
 
-/** `AggregateRepo.periodsQuery` is a pure `Filter → SQL` value like the rest of [[FilterSql]], so the histogram's
-  * predicate is asserted here WITHOUT a database (the DB behaviour lives in `AggregateRepoSuite`).
-  */
 class AggregateSqlSuite extends munit.FunSuite:
 
   private val window = Filter(period = Some(Period(Year(-2000), Year(-1000))))
@@ -31,9 +28,9 @@ class AggregateSqlSuite extends munit.FunSuite:
     )
     assert(s.sqlString.startsWith("SELECT lower(f.period), upper(f.period) - 1"), s.sqlString)
     assert(s.sqlString.contains("FROM findings f JOIN sources s ON s.citekey = f.citekey WHERE"), s.sqlString)
-    assert(s.sqlString.contains("s.tsv @@ websearch_to_tsquery"), s.sqlString) // source-level (FTS)
+    assert(s.sqlString.contains("s.tsv @@ websearch_to_tsquery"), s.sqlString)
     assert(s.sqlString.contains("f.period && int8range(?::bigint, ?::bigint, '[]')"), s.sqlString)
-    assert(s.sqlString.contains("f.region_name ILIKE ?"), s.sqlString) // finding-level
+    assert(s.sqlString.contains("f.region_name ILIKE ?"), s.sqlString)
     assertEquals(
       s.params,
       List(
@@ -57,7 +54,6 @@ class AggregateSqlSuite extends munit.FunSuite:
       s.sqlString.contains("count(*) FILTER (WHERE f.period && int8range(?::bigint, ?::bigint, '[]'))"),
       s.sqlString
     )
-    // no place/tag/bbox criterion → a source with no findings at all is still eligible
     assert(!s.sqlString.contains("fp.matched > 0"), s.sqlString)
     assert(
       s.sqlString.endsWith("AND (s.period && int8range(?::bigint, ?::bigint, '[]') OR fp.in_window > 0)"),

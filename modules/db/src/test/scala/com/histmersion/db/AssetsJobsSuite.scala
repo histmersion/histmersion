@@ -37,7 +37,6 @@ import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** V006 round-trips against a real Postgres (HISTMERSION_TEST_DB_URL); skipped otherwise. */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
 @tolerated(LintRule.SilentCompare, "pending G53 (no comparison of unrelated types)")
@@ -116,7 +115,7 @@ class AssetsJobsSuite extends DbSuite:
       ck,
       List(
         NewFigure(NewFigure.Name("page1-logo.png"), NewFigure.Mime("image/png"), png(7), None, None),
-        NewFigure(NewFigure.Name("page2-logo.png"), NewFigure.Mime("image/png"), png(7), None, None), // same bytes
+        NewFigure(NewFigure.Name("page2-logo.png"), NewFigure.Mime("image/png"), png(7), None, None),
         NewFigure(NewFigure.Name("plot.png"), NewFigure.Mime("image/png"), png(8), None, None)
       )
     )
@@ -203,7 +202,6 @@ class AssetsJobsSuite extends DbSuite:
         )
       )
       .fold(e => fail(e.problems.sentences.mkString("; ")), _ => ())
-    // re-OCR: fig-1 re-rendered under its name, fig-2's picture now numbered fig-4, fig-3 gone
     AssetFixtures.replace(
       ds,
       ck,
@@ -246,7 +244,6 @@ class AssetsJobsSuite extends DbSuite:
     SourceFixtures.upsert(ds, source(Some(Source.OcrMarkdown("new body"))), AppConfig.load().limits.chunkChars)
     assertEquals(SourceFixtures.sha256Of(ds, ck), Some(sha), "reocr depends on this pointer surviving")
 
-  // ── jobs ───────────────────────────────────────────────────────────────────────────────────
   test("job lifecycle: queued → running → done, with progress"):
     val j = Transactor(ds).write(JobRepo.create(ingestKind, Some(ck), Some(Sha256.assume("abc"))))
     assertEquals(j.status, JobState.Queued.wire)
@@ -295,9 +292,7 @@ class AssetsJobsSuite extends DbSuite:
       Transactor(ds).write(JobRepo.transition(id, JobState.Queued, JobState.Running)),
       Some(JobState.Running)
     )
-    // the second worker sees the row already moved on
     assertEquals(Transactor(ds).write(JobRepo.transition(id, JobState.Queued, JobState.Running)), None)
-    // and an illegal transition is refused by the state machine before SQL runs
     assertEquals(Transactor(ds).write(JobRepo.transition(id, JobState.Running, JobState.Queued)), None)
 
   test("failure records the reason"):

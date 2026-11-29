@@ -28,10 +28,6 @@ import com.histmersion.util.database.StoredCreator
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The events as a bundle carries them (docs/research-merge-import.md §4, §7.3): the events with their datings, edges
-  * and participants, their old ids, what the catalogues say about them and the corrections by hand — read out in a
-  * deterministic order, and written in by an import.
-  */
 @tolerated(LintRule.Derives, "pending G18 (derives instead of hand-written givens)")
 @tolerated(LintRule.Direction, "pending G12 (a domain names only lower places)")
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
@@ -40,8 +36,6 @@ private[events] object EventBundleRepo:
 
   @tolerated(LintRule.Derives, "pending G18 (derives instead of hand-written givens)")
   given given_DbCodec_BundleCorrection: DbCodec[Bundle.Correction] = DbCodec.derived
-
-  // ── out ──────────────────────────────────────────────────────────────────────────────────────
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
@@ -145,7 +139,6 @@ private[events] object EventBundleRepo:
       )
     }
 
-  /** Old event ids and goal slugs (V053) of the events and goals in scope. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def eventAliases(scope: BundleScope)(using DbCon): Vector[Bundle.EventAlias] =
     sql"""SELECT x.alias, e.uid, ${Timestamps.iso(sql"x.created_at")}
@@ -158,7 +151,6 @@ private[events] object EventBundleRepo:
       .run()
       .map((alias, uid, at) => Bundle.EventAlias(Bundle.EventAlias.Alias(alias), uid, Bundle.EventAlias.CreatedAt(at)))
 
-  /** What the catalogues say about the events in scope (`event_catalogue`): by event, then the record's key. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def eventCatalogue(scope: BundleScope)(using DbCon): Vector[Bundle.EventCatalogue] =
@@ -192,9 +184,6 @@ private[events] object EventBundleRepo:
       )
     }
 
-  /** The corrections by hand (`corrections`, V088); an event's carries its uid. The clock is the later of the person's
-    * change and the last refresh.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def corrections(scope: BundleScope)(using DbCon): Vector[Bundle.Correction] =
     val eventUid = sql"(SELECT x.uid FROM events x WHERE c.target_kind = 'event' AND x.id = c.target_id)"
@@ -209,28 +198,20 @@ private[events] object EventBundleRepo:
       .query[Bundle.Correction]
       .run()
 
-  // ── what a merge plan compares ───────────────────────────────────────────────────────────────
-
-  /** Who has each of `labels` here, by the (label, uid) rows of the query `q` makes of them. */
   private def owners(labels: List[BEventRow.Id])(q: List[BEventRow.Id] => Frag)(using
       DbCon
   ): Map[BEventRow.Id, UUID] =
     if labels.isEmpty then Map.empty
     else q(labels.distinct).query[(BEventRow.Id, UUID)].run().toMap
 
-  /** The events here among `ids` → their uids. */
   def eventsNamed(ids: List[BEventRow.Id])(using DbCon): Map[BEventRow.Id, UUID] =
     owners(ids)(ls => sql"SELECT id, uid FROM events WHERE id = ANY($ls::text[])")
 
-  /** The old event ids here among `ids` → the uid of the event each names. */
   def oldIdsNamed(ids: List[BEventRow.Id])(using DbCon): Map[BEventRow.Id, UUID] =
     owners(ids)(ls =>
       sql"SELECT x.alias, e.uid FROM event_aliases x JOIN events e ON e.id = x.event_id WHERE x.alias = ANY($ls::text[])"
     )
 
-  // ── in ───────────────────────────────────────────────────────────────────────────────────────
-
-  /** The id an event has here now, when its uid names one. */
   private def eventIdOf(u: UUID)(using DbCon): Option[BEventRow.Id] =
     sql"SELECT id FROM events WHERE uid = $u".query[BEventRow.Id].run().headOption
 
@@ -238,14 +219,10 @@ private[events] object EventBundleRepo:
   private def eventExists(id: BEventRow.Id)(using DbCon): Boolean =
     sql"SELECT 1 FROM events WHERE id = $id".query[Int].run().nonEmpty
 
-  /** Each event of the event-catalogue sets looked up once, in one step. */
   private def eventIdsOf()(using DbCon): UUID => Option[BEventRow.Id] =
     val ids = scala.collection.mutable.Map.empty[UUID, Option[BEventRow.Id]]
     u => ids.getOrElseUpdate(u, eventIdOf(u))
 
-  /** An event renamed over there: the rename here first — its datings, edges and links follow, and the old id stays an
-    * alias — then the row.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def eventRenames(w: BundleImport.Writer): Unit =
@@ -258,7 +235,6 @@ private[events] object EventBundleRepo:
       PlanQuestions.LabelTakenWhat("event")
     )((from, to) => EventRepo.rename(BEventRow.Id(from.value), BEventRow.Id(to.value)))
 
-  /** Events: the rows, then their parents (a parent may come later in uid order), then the sets. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def eventsIn(w: BundleImport.Writer): Unit =
@@ -323,7 +299,6 @@ private[events] object EventBundleRepo:
       }
     }
 
-  /** Old event ids (V053): after every event is in. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def eventAliasesIn(w: BundleImport.Writer): Unit =
     given DbCon = w.transaction
@@ -337,13 +312,6 @@ private[events] object EventBundleRepo:
         Unused.Why.Idempotent
       )
     }
-
-  // ── the event-catalogue sets (#1647) ──
-  // After every event, source and place is in: each line whose event (and source) is here, merged by its own rule
-  // (BundleEventSets) — the newer catalogue record, the newer candidate evidence with a decision kept over a
-  // proposal, the newer check, correction and site type. Like an assessment, independent of the event line's
-  // decision: these are what the importers and the person found, not the event's content. Idempotent: a line the
-  // collection already has, or has newer, writes nothing.
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
@@ -378,7 +346,6 @@ private[events] object EventBundleRepo:
           }
       }
 
-  /** The corrections by hand: the newer change wins; an event's follows the event here, a place's the place. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def correctionsIn(w: BundleImport.Writer): Unit =
@@ -395,7 +362,6 @@ private[events] object EventBundleRepo:
         .map((k, t, f, at) => (k, t, f) -> at)
         .toMap
       w.es.corrections.foreach { c =>
-        // an event's correction follows the event here (by uid); a place's names a gazetteer id
         val target: Option[String] =
           if c.targetKind.value == "event" then
             c.targetUid

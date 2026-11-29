@@ -22,10 +22,6 @@ import com.histmersion.util.jobs.JobRepo
 import com.histmersion.api.ByteCount
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The About counts against a real Postgres (HISTMERSION_TEST_DB_URL); skipped otherwise. Other suites write into the
-  * same database at the same time, so each count is compared with its own table read in the same breath, not with a
-  * fixed number.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class StatsRepoSuite extends DbSuite:
   private val testDb = TestDb.url
@@ -52,10 +48,8 @@ class StatsRepoSuite extends DbSuite:
         CorpusCounts.Presets(StatsRepo.rowsWith(TableName("periods"), StatsRepo.ColumnName("preset")).value.toInt)
       )
     )
-    // places and periods are reference data no other suite deletes: they can only have grown
     assert(c.places.value <= count("places"), c)
     assert(c.periods.value <= count("periods"), c)
-    // #904: the presets are the rows the timeline offers, not every period
     assert(c.presets.value <= c.periods.value, c)
     assert(c.presets.value <= count("periods WHERE preset IS NOT NULL"), c)
     assert(List(c.sources.value, c.findings.value, c.articles.value, c.events.value).forall(_ >= 0), c)

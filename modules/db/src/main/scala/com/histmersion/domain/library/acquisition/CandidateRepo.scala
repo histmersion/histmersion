@@ -21,9 +21,6 @@ import com.histmersion.util.database.StoredCreator
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The deterministic new-source search's store (V099, #3761): each goal's watches with their watermarks, and the
-  * candidates found, one per goal and DOI. Every method runs on the connection it is given.
-  */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 @atBoundary(BoundaryKind.Sql, "reads and writes the candidate tables and their row codecs")
 private[acquisition] object CandidateRepo:
@@ -43,7 +40,6 @@ private[acquisition] object CandidateRepo:
       lastFound: CandidateWatch.LastFound
   ) derives DbCodec
 
-  /** A goal's watches as they were last read. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def watches(goal: Goal.Slug)(using DbCon): List[CandidateWatch] =
     sql"""SELECT goal, kind, subject, index_name, to_char(watermark, 'YYYY-MM-DD'),
@@ -65,9 +61,6 @@ private[acquisition] object CandidateRepo:
         )
       )
 
-  /** A watch read: its new watermark (on success; a failed read keeps the old one, so nothing is skipped), what it
-    * found, or why it failed.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def recordWatch(
       w: CandidateWatch,
@@ -84,8 +77,6 @@ private[acquisition] object CandidateRepo:
                       watermark = coalesce(EXCLUDED.watermark, candidate_watches.watermark), last_run = now(),
                       last_error = EXCLUDED.last_error, last_found = EXCLUDED.last_found""".update.run()
 
-  /** Store a candidate: a new one (`true`), or one found again — every watch that found it kept, its state as it was.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def upsert(c: Source.Candidate)(using DbCon)(using creator: Creator.New): Boolean =
     val existed =
@@ -104,7 +95,6 @@ private[acquisition] object CandidateRepo:
     )
     !existed
 
-  /** The DOIs a goal has candidates for already (any state): a sweep does not count them as new. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def dois(goal: Goal.Slug)(using DbCon): Set[Doi] =
     sql"SELECT doi FROM source_candidates WHERE goal = $goal".query[Doi].run().toSet
@@ -126,7 +116,6 @@ private[acquisition] object CandidateRepo:
       lastSeen: Source.Candidate.LastSeen
   ) derives DbCodec
 
-  /** A page of candidates of one goal (every goal: `None`) in one state, oldest found first. */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
   def list(goal: Option[Goal.Slug], state: Source.Candidate.State, limit: Limit, offset: Offset)(using
@@ -158,7 +147,6 @@ private[acquisition] object CandidateRepo:
         )
       )
 
-  /** How many candidates there are in each state (of one goal, or of all). */
   @tolerated(LintRule.TotalOrder, "GROUP BY state: one row per state")
   def counts(goal: Option[Goal.Slug])(using DbCon): List[CandidateCount] =
     sql"""SELECT state, count(*)::int FROM source_candidates WHERE ($goal::text IS NULL OR goal = $goal)
@@ -168,14 +156,12 @@ private[acquisition] object CandidateRepo:
       .toList
       .map(CandidateCount(_, _))
 
-  /** Set the state of these candidates; how many there were. */
   def mark(ids: List[Source.Candidate.Id], state: Source.Candidate.State)(using DbCon): RowCount =
     if ids.isEmpty then RowCount(0)
     else
       val arr = ids.map(_.toString)
       RowCount(sql"UPDATE source_candidates SET state = $state WHERE id = ANY($arr::bigint[])".update.run())
 
-  /** Set the state of a goal's candidates with these DOIs (a ranking's picks). */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def markDois(goal: Goal.Slug, dois: List[Doi], state: Source.Candidate.State)(using DbCon): RowCount =
     if dois.isEmpty then RowCount(0)

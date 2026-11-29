@@ -13,7 +13,6 @@ import com.histmersion.domain.DeepTime
 import com.histmersion.util.database.Jsonb
 import com.histmersion.TwoCases
 
-/** A finding as the bundle reads it, with its source's uid. */
 final private[sources] case class BFindingRow(
     uid: UUID,
     origin: UUID,

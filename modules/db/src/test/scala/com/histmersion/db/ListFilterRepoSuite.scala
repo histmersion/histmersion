@@ -27,11 +27,6 @@ import com.histmersion.util.database.given
 import com.histmersion.api.jobs.JobState
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The server-side filters of the approvals, agent-runs and jobs lists and their facet counts (core `ListFilters`)
-  * against a real Postgres (HISTMERSION_TEST_DB_URL; skipped otherwise). Other suites write the same tables at the same
-  * time, so every fixture carries this run's tag in what the text filter (`subject`) matches, and every assertion is
-  * made under that filter.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class ListFilterRepoSuite extends DbSuite:
   private val testDb = TestDb.url
@@ -118,15 +113,11 @@ class ListFilterRepoSuite extends DbSuite:
       ids(mine.modify(_.kinds).setTo(List(ApprovalKind.Edge, ApprovalKind.GoalPlan))),
       Set(gp1, gp2, edg, rej)
     )
-    // goal: its own plan, and what a run for it proposed
     assertEquals(ids(ApprovalQuery(goal = Some(ApprovalQuery.Goal(g)))), Set(gp1, pub))
-    // the decider
     assertEquals(ids(mine.modify(_.decidedBy).setTo(List(DecidedBy.Autopilot))), Set(gp2))
     assertEquals(ids(mine.modify(_.decidedBy).setTo(List(DecidedBy.Auto))), Set(edg))
     assertEquals(ids(mine.modify(_.decidedBy).setTo(List(DecidedBy.Person))), Set(rej))
-    // a text filter takes `%` and `_` literally
     assertEquals(ids(ApprovalQuery(subject = Some(ApprovalQuery.Subject(s"$tag%")))), Set.empty[Long])
-    // the counts: per state over the kind filter; per kind over the state filter, not the kind filter
     val (states, facets) =
       connect(ds)(
         AgentRepo.approvalFacets(
@@ -170,7 +161,6 @@ class ListFilterRepoSuite extends DbSuite:
       manager = Some("seed:x"),
       origin = Some("manager")
     )
-    // an OCR job is not a run, whatever it is about
     job(s"$tag-o1", "ingest", "done", "2026-10-01T10:00:00Z", citekey = Some(s"$t-four"))
     step(a, 1, "codex:gpt-a"); step(a, 2, "codex:gpt-b"); step(b, 1, "claude-code:opus")
     def ids(q: RunQuery) =
@@ -183,7 +173,6 @@ class ListFilterRepoSuite extends DbSuite:
       Set(b)
     )
     assertEquals(ids(mine.modify(_.managers).setTo(List(RunQuery.Managers("seed:x")))), Set(c))
-    // a run with no recorded origin was a person's
     assertEquals(ids(mine.modify(_.origins).setTo(List(RunQuery.Origins("person")))), Set(b))
     assertEquals(ids(mine.modify(_.models).setTo(List(RunQuery.Models("codex:gpt-b")))), Set(a))
     assertEquals(ids(mine.modify(_.providers).setTo(List(RunQuery.Providers("claude-code")))), Set(b))
@@ -200,7 +189,6 @@ class ListFilterRepoSuite extends DbSuite:
     assertEquals(f("pipeline"), List("review-article" -> 2, "enrich-source" -> 1))
     assertEquals(f("manager").toMap, Map("review" -> 1, "seed:x" -> 1))
     assertEquals(f("model").toMap, Map("codex:gpt-a" -> 1, "codex:gpt-b" -> 1))
-    // two codex models on one run count it once for the provider
     assertEquals(f("provider"), List("codex" -> 1))
     assertEquals(
       connect(ds)(AgentRepo.runFacets(mine))._2.toMap.apply("origin").toMap,
@@ -230,7 +218,6 @@ class ListFilterRepoSuite extends DbSuite:
     )
     assertEquals(ids(mine.modify(_.status).setTo(List(JobQuery.Status("failed")))), Set(i2))
     assertEquals(ids(mine.modify(_.until).setTo(Some(Instant.parse("2026-09-03T00:00:00Z")))), Set(i1, i2))
-    // the start of an id finds that job
     assertEquals(ids(JobQuery(q = Some(JobQuery.Q(s"$tag-j3")))), Set(m1))
     val (states, facets) =
       Transactor(ds).read(
@@ -245,7 +232,6 @@ class ListFilterRepoSuite extends DbSuite:
       )
     assertEquals(states.toMap, Map("done" -> 1, "failed" -> 1))
     assertEquals(facets.toMap.apply("kind").toMap, Map("ingest" -> 1, "media-import" -> 1, "agent" -> 1))
-    // the old single-state page still reads through the same query
     assert(
       Transactor(ds)
         .read(JobRepo.page(Some(JobState.Wire("failed")), PageSize(500)))

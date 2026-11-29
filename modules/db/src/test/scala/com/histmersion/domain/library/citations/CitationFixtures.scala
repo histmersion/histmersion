@@ -8,7 +8,6 @@ import com.histmersion.api.library.Source
 import com.histmersion.domain.library.Citekey
 import com.histmersion.domain.library.Edge
 
-/** The db suites' reads of the citation graph on a database of their own. */
 object CitationFixtures:
   export CitationRepo.Since
 

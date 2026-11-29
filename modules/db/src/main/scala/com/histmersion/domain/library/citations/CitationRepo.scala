@@ -27,9 +27,6 @@ import com.histmersion.util.database.Jsonb
 import com.histmersion.api.automation.Creation
 import com.histmersion.lint.{atBoundary, tolerated, BoundaryKind, LintRule}
 
-/** The citation graph's reads: a source's typed edges both ways, the graph around it, the disagreements. The edges are
-  * written with their source (`sources.SourceRepo`): an edge is stored on the source that makes it.
-  */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 @atBoundary(BoundaryKind.Sql, "reads and writes the citation tables and their row codecs")
 private[citations] object CitationRepo:
@@ -48,11 +45,6 @@ private[citations] object CitationRepo:
   @tolerated(LintRule.Derives, "pending G18 (derives instead of hand-written givens)")
   private given DbCodec[ContradictionRow] = DbCodec.derived
 
-  /** Every edge touching `citekey`, oriented relative to it, with the far end CLASSIFIED — the one place
-    * [[NeighborTarget]] is decided. `edges` holds source→source only (V026), so those rows are `source`; a parked edge
-    * (`unresolved_edges`) is an `article` when a compiled article has that slug, else `unresolved`. Incoming edges are
-    * always from stored sources. `kinds` narrows by edge kind; empty means all.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def neighbors(citekey: Citekey, kinds: List[domain.library.Edge.Kind.Wire] = Nil)(using
       DbCon
@@ -74,10 +66,6 @@ private[citations] object CitationRepo:
             WHERE e.dst = $citekey AND ($all OR e.kind = ANY($kinds::text[]))
             ORDER BY 1, 2, 3""".query[NeighborRow].run()
 
-  /** The citation graph around `citekey`, breadth-first to `maxDepth` (capped at 4) in both directions. Every link
-    * joins two stored sources (V026's foreign keys), and a link is kept only when BOTH ends are nodes of the result —
-    * the depth cut-off never leaves a dangling line.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")

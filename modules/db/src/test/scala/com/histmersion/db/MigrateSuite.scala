@@ -41,7 +41,7 @@ class MigrateSuite extends munit.FunSuite:
     assert(!Migrate.transient(RuntimeException("boom")))
 
   test("retrying: a transient failure is run again, a real one is thrown at once"):
-    var calls = 0 // counting the attempts of a closure is what a var is for
+    var calls = 0
     val ok = Migrate.retrying(Migrate.RetryAttempts(5)) {
       calls += 1
       if calls < 3 then throw java.sql.SQLException("tuple concurrently updated", "XX000") else "done"

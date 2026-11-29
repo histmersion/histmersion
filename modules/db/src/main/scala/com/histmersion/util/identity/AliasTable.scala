@@ -8,10 +8,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.util.database.NewtypeColumns.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Where an owner keeps a kind's records and their old identifiers: the table and its identifier column, the alias
-  * table and its column naming the record. ONE resolution of an old identifier for every kind, so the rule cannot
-  * differ between them. The names are the owner's constants, never input.
-  */
 final case class AliasTable(
     kind: AliasKind,
     table: AliasTable.Table,
@@ -20,7 +16,6 @@ final case class AliasTable(
     targetColumn: AliasTable.TargetColumn
 ):
 
-  /** The identifier an OLD one was renamed to — `None` when `id` is a live identifier, or names nothing. */
   def renamedTo(ds: DataSource, id: AliasTable.Id): Option[AliasTable.Id] = connect(ds)(renamedToIn(id))
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -32,7 +27,6 @@ final case class AliasTable(
       .headOption
       .map(AliasTable.Id(_))
 
-  /** The identifier a record answers to NOW: the one an old `id` was renamed to, else `id` itself. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def current(ds: DataSource, id: AliasTable.Id): AliasTable.Id =
     val t = AliasTable.Id(id.value.trim)

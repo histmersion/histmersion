@@ -12,9 +12,6 @@ import com.augustnagro.magnum.{sql, DbCon, Frag}
 import hearth.kindlings.optics.syntax.*
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** How a merge treats figures: the ledger names one by its name; other lines point at one by uid; a plan knows which
-  * names the figures of the bundle's sources have here, and folds, renames and relabels them by [[AssetPlan]].
-  */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 object AssetMergeRules extends MergeRules:
 

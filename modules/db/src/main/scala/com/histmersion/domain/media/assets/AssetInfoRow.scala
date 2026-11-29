@@ -5,7 +5,6 @@ import com.augustnagro.magnum.DbCodec
 import com.histmersion.util.database.NewtypeColumns.given
 import io.github.iltotore.iron.constraint.any.Pure
 
-/** A figure's row as its listing reads it (Magnum maps a SELECT's columns positionally). */
 final private[assets] case class AssetInfoRow(
     name: AssetInfoRow.Name,
     mime: AssetInfoRow.Mime,

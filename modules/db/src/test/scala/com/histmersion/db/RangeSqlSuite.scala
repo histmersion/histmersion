@@ -26,13 +26,9 @@ import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** [[RangeSql]] (#1798 item 9): the pure literal/merge rules, and — on a test database — a goal or an asset patched
-  * with ONE bound (it used to be silently ignored), read back through [[RangeSql.cols]].
-  */
 @tolerated(LintRule.SilentCompare, "pending G53 (no comparison of unrelated types)")
 class RangeSqlSuite extends DbSuite:
 
-  // ── pure ───────────────────────────────────────────────────────────────────────────────────────
   test("literal: closed, open on either side, none"):
     assertEquals(
       RangeSql.literal(Some(DeepTime.SignedYear(-1200)), Some(DeepTime.SignedYear(-1000))),
@@ -110,7 +106,6 @@ class RangeSqlSuite extends DbSuite:
     )
     assertEquals(RangeSql.period(Some(DeepTime.SignedYear(-5)), None), None)
 
-  // ── on a test database ────────────────────────────────────────────────────────────────────────
   private val testDb = TestDb.url
   private lazy val cfg = AppConfig.load()
   private lazy val ds =
@@ -153,7 +148,6 @@ class RangeSqlSuite extends DbSuite:
     )
     val g2 = connect(ds)(GoalRepo.get(domain.automation.Goal.Slug("zz_period_goal"))).get
     assertEquals((g2.periodStart, g2.periodEnd), (Some(-1300L), Some(-1100L)))
-    // inverted: refused, stored period unchanged
     assert(
       Transactor(ds)
         .write(

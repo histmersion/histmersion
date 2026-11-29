@@ -15,17 +15,6 @@ import com.histmersion.api.ByteCount
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** `bundle export` (docs/research-merge-import.md §4, milestone M1): the database as a `.hmx` bundle, written to a
-  * stream, from the carried kinds of the registry.
-  *
-  * Everything is read inside ONE `REPEATABLE READ` transaction, so the bundle is a snapshot even while writes go on.
-  * The entity files are small and built in memory; the blobs are streamed one at a time from where their kind reads
-  * them (an OCR body, a version body, one asset's bytes from Postgres; a stored original from `files`), so the size of
-  * the bundle never matters to the heap.
-  *
-  * Deterministic: the same database gives the same bytes (see [[BundleTar]] and [[BundleManifest]]), which is the M1
-  * acceptance test.
-  */
 @atBoundary(BoundaryKind.Sql, "reads the database rows of a bundle export")
 object BundleExport:
 
@@ -38,7 +27,6 @@ object BundleExport:
       files: ContentStore,
       kinds: CarriedKinds
   ): Either[String, Bundle.Manifest] =
-    // a read-only snapshot: rolled back at its end, so it needs no write permit
     Transactor(ds).snapshot:
       sql"SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY".update.run()
       val scope = since.fold(BundleScope.All)(BundleScope.Since(_))
@@ -46,7 +34,6 @@ object BundleExport:
       val schema = BundleRepo.schemaVersion
       val carried = kinds.inBundleOrder.map(k => k.entry -> k.out(scope, files))
 
-      // the first use of a digest is the one read
       val blobs: Map[Sha256, BlobOut] =
         carried.flatMap(_._2.blobs).foldLeft(Map.empty[Sha256, BlobOut]) { (m, b) =>
           if m.contains(b.sha256) then m else m + (b.sha256 -> b)

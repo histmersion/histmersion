@@ -29,10 +29,6 @@ import com.histmersion.domain.library.Citekey
 import com.histmersion.api.catalogue.Year
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Renaming a citekey (V027): the foreign keys cascade, every column without one is rewritten, finding ids move,
-  * `[[links]]` in articles (versioned) and source notes follow, parked edges waiting for the new name are promoted, and
-  * the old citekey keeps resolving as an alias. Against a real Postgres (HISTMERSION_TEST_DB_URL); skipped otherwise.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class RenameRepoSuite extends DbSuite:
   private val testDb = TestDb.url
@@ -120,7 +116,6 @@ class RenameRepoSuite extends DbSuite:
         .run()
         .toList
       val tables = fks.map(_._1).toSet
-      // the live FKs the rename relies on — a missing one would make the UPDATE fail or orphan rows
       List(
         "findings",
         "assessments",
@@ -135,12 +130,10 @@ class RenameRepoSuite extends DbSuite:
       )
         .foreach(t => assert(tables(t), s"no FK from $t: $fks"))
       fks.foreach((t, n, upd, _) => assertEquals(upd, "c", s"$t.$n does not cascade on update"))
-      // ON DELETE CASCADE survived the redefinition
       fks.foreach((t, n, _, del) => assertEquals(del, "c", s"$t.$n lost its ON DELETE CASCADE"))
-      assertEquals(fks.count(_._1 == "edges"), 2) // src and dst
+      assertEquals(fks.count(_._1 == "edges"), 2)
 
   test("a rename moves every table, finding id, link and parked edge, and leaves an alias"):
-    // ── fixtures: the renamed source, a source citing it, one waiting for the NEW name ──
     put(
       source(
         Old,
@@ -229,7 +222,6 @@ class RenameRepoSuite extends DbSuite:
       sql"INSERT INTO jobs (id, kind, citekey, status, creator) VALUES ('zzrn_job', 'ingest', $Old, 'done', jsonb_build_object('kind', 'unknown'))".update
         .run()
       sql"INSERT INTO place_types (place_id, type_label, citekey) VALUES ($Place, 'capital', $Old)".update.run()
-      // role `core`: the `extent` footprint is the place's own, rebuilt by a trigger (V024)
       sql"""INSERT INTO place_footprints (place_id, role, geom, citekey)
             VALUES ($Place, 'core', ST_GeomFromText('POINT(32 39)', 4326), $Old)""".update.run()
 
@@ -237,7 +229,6 @@ class RenameRepoSuite extends DbSuite:
       .rename(ds, Old, RenameToNewRaw(New.value))
       .fold(e => fail(e.problems.sentences.mkString("; ")), identity)
 
-    // the source and everything with a foreign key
     assert(SourceFixtures.get(ds, Old).isEmpty)
     val (detail, findings) = SourceFixtures.get(ds, New).get
     assertEquals(detail.citekey.value, New.value: String)
@@ -275,7 +266,6 @@ class RenameRepoSuite extends DbSuite:
                          WHERE citekey IN ($Old, $New, $Other) ORDER BY target_type""".query[String].run().toList,
         List(s"$Other:$Other|$New|references", s"$New:$New#1")
       )
-      // the columns without a key
       List(
         sql"SELECT citekey FROM events WHERE id = $Event",
         sql"SELECT citekey FROM event_datings WHERE event_id = $Event",
@@ -305,7 +295,6 @@ class RenameRepoSuite extends DbSuite:
       )
     )
 
-    // edges in both directions followed the key; the parked ones waiting for the new name arrived
     assertEquals(
       CitationFixtures.neighbors(ds, New).map(n => (n.direction, Edge.Kind.wireOf(n.kind), n.citekey)).toSet,
       Set(
@@ -318,7 +307,6 @@ class RenameRepoSuite extends DbSuite:
     assertEquals(counts.edgesPromoted, 2)
     assertEquals(count(sql"SELECT count(*)::int FROM unresolved_edges WHERE src = $Waiter"), 0)
 
-    // the article: rewritten through the write path (a version recorded), labels/anchors/escapes kept
     val art = ArticleFixtures.load(ds, Slug).get
     assertEquals(
       art.body,
@@ -339,7 +327,6 @@ class RenameRepoSuite extends DbSuite:
     assertEquals(ArticleFixtures.sourcesCited(ds, Slug).map(_.citekey).toSet, Set(New, Other))
     assertEquals(counts.articles.map(_.value), List(Slug.value: String))
 
-    // source notes and summaries, the renamed source's own included; a longer key is left alone
     assertEquals(
       SourceFixtures.load(ds, Other).flatMap(_.notes),
       Some(s"See [[$New|Beckman]] and the short form [[$New]], not [[${Old}x]].")
@@ -347,10 +334,8 @@ class RenameRepoSuite extends DbSuite:
     assertEquals(SourceFixtures.load(ds, Other).flatMap(_.summary), Some(s"Cites [[$New#ch-2]]."))
     assertEquals(SourceFixtures.load(ds, New).flatMap(_.notes), Some(s"Self link [[$New]]."))
     assertEquals(counts.sources.toSet, Set(New, Other))
-    // 5 in the article body (not the embed) + 1 in its summary + 3 in Other + 1 in New
     assertEquals(counts.links, 10)
 
-    // the alias
     assertEquals(
       SourceFixtures.aliases(ds).filter(_.alias.value.startsWith(Prefix)),
       List(Source.Alias(Source.Alias.Value(Old.value), api.library.Citekey(New.value)))
@@ -369,7 +354,6 @@ class RenameRepoSuite extends DbSuite:
     val _ = SourceFixtures
       .rename(ds, Old, RenameToNewRaw(New.value))
       .fold(e => fail(e.problems.sentences.mkString("; ")), identity)
-    // an article written LATER with the old key links the source, recorded under the new key
     val _ = ArticleFixtures.put(
       ds,
       Article(
@@ -384,7 +368,6 @@ class RenameRepoSuite extends DbSuite:
       )
     )
     assertEquals(ArticleFixtures.backlinksForSource(ds, New).map(_.id.value), List(Slug.value: String))
-    // an edge written later to the old key is a real edge to the new one, not a parked one
     put(
       source(
         Other,
@@ -401,17 +384,14 @@ class RenameRepoSuite extends DbSuite:
       CitationFixtures.neighbors(ds, New).map(n => (n.direction, n.citekey.value, n.target)),
       Vector(("in", Other.value: String, NeighborTarget.Source))
     )
-    // a patch by the old key patches the renamed source
     assert(
       SourceFixtures
         .patch(ds, Old, Source.Patch(summary = Some(Source.Summary("patched"))), cfg.limits.chunkChars)
         .isRight
     )
     assertEquals(SourceFixtures.load(ds, New).flatMap(_.summary), Some("patched"))
-    // …but creating a source under the old key is refused rather than shadowing the alias
     val e = intercept[IllegalStateException](put(source(Old)))
     assert(e.getMessage.contains(s"renamed to '$New'"), e.getMessage)
-    // the alias follows a second rename, and renaming back to a key the source had is allowed
     val third = Citekey("zzrn1999_book")
     assert(SourceFixtures.rename(ds, New, RenameToNewRaw(third.value)).isRight)
     assertEquals(SourceFixtures.canonical(ds, Old), Some(third))
@@ -458,17 +438,14 @@ class RenameRepoSuite extends DbSuite:
     refused(Old, RenameToNewRaw("zzrn-2011"), Some(Write.CodeInvalid), "LINK-shaped")
     refused(Citekey("zzrn2000_missing"), RenameToNewRaw(New.value), Some(Write.CodeNotFound), "zzrn2000_missing")
     refused(Old, RenameToNewRaw(Other.value), Some(Write.CodeInvalid), s"citekey '$Other' already exists")
-    // a new key that is an OLD key of another source
     assert(SourceFixtures.rename(ds, Other, RenameToNewRaw("zzrnb2019_other")).isRight)
     refused(Old, RenameToNewRaw(Other.value), Some(Write.CodeInvalid), "old citekey of 'zzrnb2019_other'")
-    // renaming an old key names what it points to
     refused(
       Other,
       RenameToNewRaw(New.value),
       Some(Write.CodeInvalid),
       s"'$Other' is an old citekey of 'zzrnb2019_other' — rename 'zzrnb2019_other' instead"
     )
-    // a finding id under the new name already taken (by a source that broke the convention)
     connect(ds)(
       sql"""INSERT INTO findings (id, citekey, claim, creator) VALUES (${New.value + "#9"}, 'zzrnb2019_other', 'x', jsonb_build_object('kind', 'unknown'))""".update
         .run()
@@ -479,6 +456,5 @@ class RenameRepoSuite extends DbSuite:
       Some(Write.CodeInvalid),
       s"finding id '$New#9' already exists — '$New' would collide with it"
     )
-    // nothing moved
     assertEquals(SourceFixtures.get(ds, Old).map(_._1.citekey.value), Some(Old.value: String))
     assertEquals(SourceFixtures.aliasOf(ds, Old), None)

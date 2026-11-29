@@ -18,10 +18,6 @@ import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.TwoCases
 
-/** What the media imports ask about and what they recorded asking (#1446, V082): the places on the map and the events
-  * not asked yet by a provider, the facts a collection's match reads of a place, and `media_checks`. Every method runs
-  * on the connection it is given.
-  */
 @atBoundary(BoundaryKind.Sql, "reads and writes the import tables and their row codecs")
 private[imports] object ImportRepo:
   type Category = Category.T
@@ -48,11 +44,8 @@ private[imports] object ImportRepo:
   val Place: Target.TargetType = PictureTarget.Place.wire
   val Event: Target.TargetType = PictureTarget.Event.wire
 
-  // ── which places and events to ask ───────────────────────────────────────────────────────────
-
   private val QidRe = "^Q[1-9][0-9]*$"
 
-  /** One place's Wikidata item: an exact link first, else any; a `wikidata_q…` id names its own. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   private def placeQid(id: domain.catalogue.Place.Id)(using DbCon): Option[Target.Qid] =
@@ -64,12 +57,6 @@ private[imports] object ImportRepo:
       .headOption
       .orElse(Wikidata.qidOfPlaceId(id).map(q => Target.Qid(q.value)))
 
-  /** The places an import takes, best first: the places that hold findings (what the map shows), ONE per Wikidata item
-    * — the place most sources cite stands for every place with that item, and the others reach its pictures through the
-    * item — sites and features before regions and polities, then by sources citing, then by findings. Not asked yet by
-    * this provider (neither that place nor that item), or — `since` set, a refresh — not since then; `everyOne` (a
-    * refresh with no start) leaves none out.
-    */
   @tolerated(LintRule.TotalOrder, "LIMIT 1 over place_links of one place and scheme: external_id completes the key")
   @tolerated(LintRule.TotalOrder, "used holds one row per place: DISTINCT ON (qid) settled by place_id")
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
@@ -101,7 +88,6 @@ private[imports] object ImportRepo:
     */
   private def all(everyOne: Boolean): Frag = if everyOne then sql"true" else sql"false"
 
-  /** ` AND <alias>.checked_at >= <since>` (epoch milliseconds, written in) — nothing for none. */
   private def checkedSince(alias: Frag, since: Option[Since]): Frag =
     since.fold(sql"")(ms => sql"AND $alias.checked_at >= to_timestamp(${ms.literal}::double precision / 1000)")
 
@@ -118,11 +104,6 @@ private[imports] object ImportRepo:
                 AND ((c.target_type = 'event' AND c.target_id = e.id) OR (c.target_type = 'event' AND c.qid = e.wikidata))
                 ${checkedSince(sql"c", since)}))"""
 
-  /** The places and events an import asks about. `place`/`event` name one (an error when it has no Wikidata item);
-    * otherwise the events with an item, then the places of [[placeCandidates]] — each only when this provider has not
-    * been asked about it yet, or, with `refresh`, not since `since` (a job's start: a refresh job goes through every
-    * one once).
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
@@ -184,9 +165,6 @@ private[imports] object ImportRepo:
               .map((id, q, l, _, _, _) => Target(Place, id, q, l))
         Right(events ++ places)
 
-  /** How many places (one per Wikidata item) and events this provider has still to be asked about — since `since` for a
-    * refresh job.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def pending(provider: MediaItemRow.Provider, since: Option[Since])(using DbCon): RowCount =
     val e =
@@ -195,11 +173,6 @@ private[imports] object ImportRepo:
       sql"SELECT count(*)::int FROM (${placeCandidates(provider, since)}) x".query[Int].run().head
     RowCount(e + p)
 
-  // ── which places and events a collection or the depictions import asks (#1446) ──────────────
-
-  /** The places on the map — those holding findings — not asked yet by `check` (by place id: a collection is searched
-    * by name, so equivalents with another id are asked on their own).
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.UnnamedBoolean, "pending ADR 0027 (a Boolean argument is passed by name)")
   private def mapPlaces(
@@ -217,15 +190,10 @@ private[imports] object ImportRepo:
                 ${checkedSince(sql"k", since)}))
           ${if pleiadesOnly then sql"AND ($HasPleiades)" else sql""}"""
 
-  /** A place `u.place_id` that carries a Pleiades id: its own (`pleiades_…`) or an exact link. */
   private val HasPleiades =
     sql"""u.place_id ~ '^pleiades_[0-9]+$$' OR EXISTS (SELECT 1 FROM place_links l WHERE l.place_id = u.place_id
          AND l.scheme = 'pleiades' AND l.relation = 'exact_match' AND l.external_id ~ '^[0-9]+$$')"""
 
-  /** What a collection (`places = true`) or the depictions import (`places = false`: events) asks about: one place or
-    * event by id, else the ones not asked yet — sites and features first, then by sources citing — as [[targets]] does
-    * for Wikidata. A place needs no Wikidata item here (`qid` is empty); an event does.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
@@ -298,7 +266,6 @@ private[imports] object ImportRepo:
               .map((id, q, l) => Target(Event, id, q, l))
           )
 
-  /** How many places (`places`) or events a collection or the depictions import has still to ask. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.UnnamedBoolean, "pending ADR 0027 (a Boolean argument is passed by name)")
   def collectionPending(check: MediaItemRow.Provider, places: Places, since: Option[Since], pleiadesOnly: PleiadesOnly)(
@@ -351,9 +318,6 @@ private[imports] object ImportRepo:
         }
         .toMap
 
-  /** The Pleiades ids of places: a `pleiades_<n>` place is that record alone; another place has its exact Pleiades
-    * links, in order. Places without one are left out.
-    */
   def pleiadesIds(ids: List[domain.catalogue.Place.Id])(using
       DbCon
   ): Map[domain.catalogue.Place.Id, List[ExternalIds.ExternalId]] =
@@ -377,10 +341,6 @@ private[imports] object ImportRepo:
           .groupMap(_._1)(_._2)
     own ++ linked
 
-  /** The gazetteer ids each place carries — its own id's (`pleiades_570491` → `pleiades:570491`) and its exact
-    * Pleiades, GeoNames and Wikidata links — as [[ExternalIds]] pairs, to match a record that names its place by such
-    * an id.
-    */
   def placeExternalIds(
       ids: List[domain.catalogue.Place.Id]
   )(using DbCon): Map[domain.catalogue.Place.Id, Set[(ExternalIds.Scheme, ExternalIds.ExternalId)]] =
@@ -398,9 +358,6 @@ private[imports] object ImportRepo:
         .filter(_._2.nonEmpty)
         .toMap
 
-  /** The places ON THE MAP (holding findings) carrying each gazetteer id — as their own id (`pleiades_697725`) or an
-    * exact link.
-    */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def mapPlacesWithIds(ids: List[(ExternalIds.Scheme, ExternalIds.ExternalId)])(using
       DbCon
@@ -435,7 +392,6 @@ private[imports] object ImportRepo:
       val facts = placeFacts(hits.map(_._2).distinct)
       hits.groupMap(_._1)(_._2).view.mapValues(_.distinct.flatMap(facts.get)).toMap
 
-  /** The places ON THE MAP (holding findings) each name key names — by label or an alternative name. */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def mapPlacesNamed(keys: List[NameKey])(using DbCon): Map[NameKey, List[PlaceFacts]] =
     val ks = keys.filter(_.value.nonEmpty).distinct
@@ -454,9 +410,6 @@ private[imports] object ImportRepo:
       val facts = placeFacts(hits.map(_._2).distinct)
       hits.groupMap(_._1)(_._2).view.mapValues(_.distinct.flatMap(facts.get)).toMap
 
-  // ── what was asked ───────────────────────────────────────────────────────────────────────────
-
-  /** Record a place's Commons category (Wikidata P373) as a link of the place. Returns whether new. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def commonsCategory(placeId: domain.catalogue.Place.Id, category: Category, qid: Target.Qid)(using
       DbCon
@@ -465,9 +418,6 @@ private[imports] object ImportRepo:
           VALUES ($placeId, 'commons', $category, 'see_also', 'media:wikidata', $qid)
           ON CONFLICT (place_id, scheme, external_id) DO NOTHING""".update.run() > 0
 
-  /** Remember that `provider` was asked about a place, event or source (by its Wikidata item `qid`, when it has one),
-    * and how many pictures it gave.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def checked(
       provider: MediaItemRow.Provider,

@@ -16,10 +16,6 @@ import com.histmersion.util.database.Unused
 import com.histmersion.domain.{CreatedAt, Creator}
 import com.histmersion.lint.{atBoundary, tolerated, BoundaryKind, LintRule}
 
-/** The articles that cite a source (`[[citekey]]`, the link graph) or keep a coverage reason for it: a rename rewrites
-  * their links through the article write path (each rewrite a recorded version), a citing article refuses a delete, and
-  * a delete drops the reasons.
-  */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 @atBoundary(BoundaryKind.Sql, "counts and removes the article rows that point at a deleted source")
 final class ArticleSourceReferrer extends SourceReferrer:
@@ -65,10 +61,6 @@ final class ArticleSourceReferrer extends SourceReferrer:
         Unused.Why.Idempotent
       )
 
-  /** The articles whose body or summary cites the source: the recorded link graph (exact and old citekeys, resolved at
-    * write time), and a scan of the text for the short forms the renderer resolves to it (`[[beckman2025]]` for
-    * `beckman2025_ahhiyawa` while that is unambiguous).
-    */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   private def citing(source: SourceKeys)(using DbCon): List[(Slug, String)] =
     val ck = source.citekey
@@ -89,7 +81,6 @@ final class ArticleSourceReferrer extends SourceReferrer:
       )
     (linked ++ scanned).distinctBy(_._1).sortBy(_._1.value)
 
-  /** Articles whose coverage reasons (V066) are keyed by the source. */
   private def coverageOf(keys: List[Citekey])(using DbCon): List[DeleteReport.Coverage] =
     sql"""SELECT slug FROM articles a
           WHERE EXISTS (SELECT 1 FROM jsonb_object_keys(a.coverage_reasons) AS k(key) WHERE k.key = ANY($keys::text[]))

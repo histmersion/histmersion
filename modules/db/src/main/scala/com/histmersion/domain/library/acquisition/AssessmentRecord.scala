@@ -5,9 +5,6 @@ import com.histmersion.domain.library.Citekey
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.TwoCases
 
-/** A verdict as it is recorded against a stored source: `noticesJson` is the raw JSON of everything that was found, so
-  * a later reader can see WHY without asking Crossref again.
-  */
 final case class AssessmentRecord(
     citekey: Citekey,
     verdict: AssessmentRecord.Verdict,

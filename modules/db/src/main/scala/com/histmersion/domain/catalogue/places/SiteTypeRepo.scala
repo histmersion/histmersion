@@ -12,19 +12,12 @@ import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.TwoCases
 
-/** The refined site types of the Wikidata sites (`places.site_type`, `site_type_checked_at`). Every method runs on the
-  * connection it is given.
-  */
 @atBoundary(BoundaryKind.Sql, "reads and writes the site type tables and their row codecs")
 private[places] object SiteTypeRepo:
   enum Refresh derives CanEqual:
     case Refresh, Reuse
   object Refresh extends TwoCases[Refresh]:
     extension (refresh: Refresh) def refresh: Boolean = refresh == Refresh
-
-  /** The Wikidata sites on the map (with a finding or a picture) whose type is still to be refined: never asked, or
-    * (`refresh`) asked before `before` (epoch ms — the start of this run).
-    */
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   private def toTypeWhere(refresh: Refresh, before: Option[DeepTime.SignedYear]): Frag =
@@ -35,7 +28,6 @@ private[places] object SiteTypeRepo:
       case _            => sql"p.site_type_checked_at IS NULL"
     sql"p.import_source = 'wikidata' AND p.id ~ '^wikidata_q[1-9][0-9]*$$' AND $asked AND (EXISTS (SELECT 1 FROM finding_places fp WHERE fp.place_id = p.id) OR EXISTS (SELECT 1 FROM media_links m WHERE m.target_type = 'place' AND m.target_id = p.id))"
 
-  /** (place id, Wikidata item, the class the import kept) of the next `limit` sites to refine. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def sitesToType(
@@ -57,7 +49,6 @@ private[places] object SiteTypeRepo:
         .head
     )
 
-  /** Record the refined types (`None` = asked, none of the curated classes). */
   def setSiteTypes(types: List[(Place.Id, Option[PlaceRepo.SiteType])])(using DbCon): Unit =
     Unused(
       batchUpdate(types) { (id, t) =>

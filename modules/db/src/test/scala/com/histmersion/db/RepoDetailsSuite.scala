@@ -29,9 +29,6 @@ import com.histmersion.api.catalogue.Longitude
 import com.histmersion.api.catalogue.Latitude
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The small, sharp-edged repo fixes: the `ts_headline` word bounds, the assets contract, and the `findings_flat` upper
-  * bound.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class RepoDetailsSuite extends DbSuite:
   private val testDb = TestDb.url
@@ -86,11 +83,8 @@ class RepoDetailsSuite extends DbSuite:
       cfg.places.pointToleranceKm
     )
 
-  // ── 18: ts_headline needs MinWords < MaxWords ────────────────────────────────────────────────
-
   test("a tiny snippet budget does not blow up ts_headline (MinWords was a fixed 8)"):
     val _ = seed()
-    // limits.snippetWords is snippetChars/6, so a small `snippet-chars` puts MaxWords under 8.
     List(1, 2, 5, 7, 8, 40).map(Search.SnippetWords(_)).foreach { maxWords =>
       val r = SearchFixtures.sources(ds, Filter(q = Some(Filter.Q("sea peoples")), limit = Filter.Limit(5)), maxWords)
       assert(r.hits.nonEmpty, s"maxWords=$maxWords returned nothing")
@@ -109,8 +103,6 @@ class RepoDetailsSuite extends DbSuite:
       val Some(mx) = """MaxWords=(\d+)""".r.findFirstMatchIn(text).map(_.group(1).toInt): @unchecked
       assert(mn >= 1 && mn < mx, s"MaxWords=$mx MinWords=$mn")
     }
-
-  // ── 21 + 22: the assets contract ─────────────────────────────────────────────────────────────
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def png(byte: Byte) = NewFigure(
@@ -142,7 +134,7 @@ class RepoDetailsSuite extends DbSuite:
   test("changing a source's assets moves its updated_at token"):
     val _ = seed()
     val before = updatedAt
-    Thread.sleep(5) // the token has microsecond resolution
+    Thread.sleep(5)
     val _ = AssetFixtures.replace(ds, ck, List(png(10)))
     val afterReplace = updatedAt
     assertNotEquals(afterReplace, before, "replace() must invalidate the concurrency token")
@@ -161,8 +153,6 @@ class RepoDetailsSuite extends DbSuite:
       )
     )
     assertNotEquals(updatedAt, afterReplace, "add() must too")
-
-  // ── 23: findings_flat's inclusive upper bound ────────────────────────────────────────────────
 
   test("findings_flat.period_end is the INCLUSIVE bound, like every other projection"):
     val _ = seed()

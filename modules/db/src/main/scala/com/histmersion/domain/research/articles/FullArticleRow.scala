@@ -9,7 +9,6 @@ import com.histmersion.domain.research.Article
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Flat projection of the whole article row, for the domain read (`load`). */
 final private[articles] case class FullArticleRow(
     slug: FullArticleRow.Slug,
     title: FullArticleRow.Title,

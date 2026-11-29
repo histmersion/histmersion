@@ -24,10 +24,6 @@ import com.histmersion.util.database.given
 import com.histmersion.domain.library.search.Search
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** `sources(filter)` / `facets(...)` against a real Postgres/PostGIS (HISTMERSION_TEST_DB_URL); skipped otherwise.
-  * Three synthetic sources exercise the plan §1.0 rules: the SOURCE is the unit, a source matches through its own
-  * metadata OR its findings, and every count is DISTINCT sources.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class FilterRepoSuite extends DbSuite:
   private val testDb = TestDb.url
@@ -100,7 +96,6 @@ class FilterRepoSuite extends DbSuite:
       Nil
     )
 
-  // A: Levantine collapse, dated; two findings, only one inside the LBA window.
   private val alpha = source(
     Citekey("zzf_alpha"),
     Title("Collapse of the Bronze Age"),
@@ -138,7 +133,6 @@ class FilterRepoSuite extends DbSuite:
     )
   )
 
-  // B: steppe, far older, no overlap with A.
   private val beta = source(
     Citekey("zzf_beta"),
     Title("Steppe horses"),
@@ -165,7 +159,6 @@ class FilterRepoSuite extends DbSuite:
     )
   )
 
-  // C: UNDATED source whose findings straddle the antimeridian — matches only through them.
   private val gamma = source(
     Citekey("zzf_gamma"),
     Title("Pacific island chronology"),
@@ -203,9 +196,6 @@ class FilterRepoSuite extends DbSuite:
     )
   )
 
-  // Case-fold fixtures (plan §1.3): the same vocabulary spelled two ways. Prefixed `zzc_` so the
-  // `zzf_` assertions are untouched, and the words are unique to this suite so the shared test DB
-  // cannot pollute the counts. "Zzftolia" is on two sources, "zzftolia" on one → it is the label.
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def cased(ck: Citekey, region: Source.Regions, tag: Source.Tags) =
     source(
@@ -244,7 +234,6 @@ class FilterRepoSuite extends DbSuite:
   private def seed(d: javax.sql.DataSource): Unit =
     (List(alpha, beta, gamma) ++ cases).foreach(SourceFixtures.upsert(d, _, Limits.ChunkChars(4000)))
 
-  /** Only ever look at the synthetic rows — the test DB may hold other streams' fixtures. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def mine(r: SearchResult): List[Hit] = r.hits.filter(_.source.citekey.value.startsWith("zzf_"))
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -260,7 +249,6 @@ class FilterRepoSuite extends DbSuite:
       f.modify(_.limit).setTo(Filter.Limit(if f.limit.value <= 0 then 50 else f.limit.value)),
       words
     )
-  // scoped to this suite's fixtures (the test DB is shared with other suites' rows)
   private val own = Filter(places = List(Filter.Places("Levant"), Filter.Places("Pontic"), Filter.Places("Oceania")))
   private def facetMap(field: Facet.Field, prefix: Option[FilterSql.FacetPrefix] = None, f: Filter = own) =
     LabelFixtures
@@ -270,7 +258,7 @@ class FilterRepoSuite extends DbSuite:
 
   test("acceptance: --tag sea-peoples --from -1300 --to -1100 returns sources WITH matched findings"):
     val r = run(Filter(tags = List(Filter.Tags("sea-peoples")), period = Some(Period(Year(-1300), Year(-1100)))))
-    assertEquals(keys(r), List("zzf_alpha")) // gamma has the tag but no finding in that window
+    assertEquals(keys(r), List("zzf_alpha"))
     val hit = find(r, "zzf_alpha")
     assertEquals(hit.matched.map(_.id), List("zzf_alpha#0"))
     assertEquals(hit.matched.head.why.map(w => s"$w"), List("period"))
@@ -282,13 +270,12 @@ class FilterRepoSuite extends DbSuite:
     val r = run(Filter(period = Some(Period(Year(-1000), Year(-950)))))
     assertEquals(keys(r), List("zzf_gamma"))
     assertEquals(find(r, "zzf_gamma").matched.size, 2)
-    assertEquals(find(r, "zzf_gamma").why, Nil) // no source-level reason: the findings are the reason
+    assertEquals(find(r, "zzf_gamma").why, Nil)
 
   test("tags are AND semantics over sources.tags ∪ findings.tags"):
     assertEquals(keys(run(Filter(tags = List(Filter.Tags("steppe"))))), List("zzf_beta"))
     assertEquals(keys(run(Filter(tags = List(Filter.Tags("steppe"), Filter.Tags("migration"))))), List("zzf_beta"))
     assertEquals(keys(run(Filter(tags = List(Filter.Tags("steppe"), Filter.Tags("sea-peoples"))))), Nil)
-    // "destruction" exists only on a finding — the source still matches
     assertEquals(keys(run(Filter(tags = List(Filter.Tags("destruction"))))), List("zzf_alpha"))
 
   test("authors are any-of and case-insensitive substrings"):
@@ -301,7 +288,6 @@ class FilterRepoSuite extends DbSuite:
       find(run(Filter(authors = List(Filter.Authors("cline")))), "zzf_alpha").why.map(w => s"$w"),
       List("author: Eric H. Cline")
     )
-    // the row carries its authors, for a table of sources
     assertEquals(
       find(run(Filter(authors = List(Filter.Authors("cline")))), "zzf_alpha").source.authors,
       List("Eric H. Cline")
@@ -309,7 +295,7 @@ class FilterRepoSuite extends DbSuite:
 
   test("places match sources.regions ∪ findings.region_name"):
     assertEquals(keys(run(Filter(places = List(Filter.Places("Levant"))))), List("zzf_alpha"))
-    val r = run(Filter(places = List(Filter.Places("cyprus")))) // only a finding carries this name
+    val r = run(Filter(places = List(Filter.Places("cyprus"))))
     assertEquals(keys(r), List("zzf_alpha"))
     assertEquals(find(r, "zzf_alpha").matched.map(_.id), List("zzf_alpha#1"))
 
@@ -328,7 +314,7 @@ class FilterRepoSuite extends DbSuite:
     val r = run(Filter(q = Some(Filter.Q("Steppe horses"))))
     assertEquals(keys(r), List("zzf_beta"))
     assert(find(r, "zzf_beta").why.map(w => s"$w").contains("title matches 'Steppe horses'"))
-    assertEquals(find(r, "zzf_beta").matched, Nil) // q is not a finding-level criterion
+    assertEquals(find(r, "zzf_beta").matched, Nil)
 
   test("status and publication-year filters"):
     assertEquals(keys(run(Filter(status = List(Filter.Status("foundational"))))), List("zzf_beta"))
@@ -383,7 +369,6 @@ class FilterRepoSuite extends DbSuite:
       ),
       List("zzf_beta", "zzf_alpha", "zzf_gamma")
     )
-    // undated sources sort last on period
     assertEquals(
       keys(
         SearchFixtures
@@ -394,9 +379,9 @@ class FilterRepoSuite extends DbSuite:
 
   test("facets count DISTINCT sources, not findings"):
     val tags = facetMap(Facet.Field.Tags)
-    assertEquals(tags.get(Facet.Value("sea-peoples")), Some(2)) // alpha + gamma
-    assertEquals(tags.get(Facet.Value("island")), Some(1)) // two findings, ONE source
-    assertEquals(tags.get(Facet.Value("steppe")), Some(1)) // source tag and finding tag, one source
+    assertEquals(tags.get(Facet.Value("sea-peoples")), Some(2))
+    assertEquals(tags.get(Facet.Value("island")), Some(1))
+    assertEquals(tags.get(Facet.Value("steppe")), Some(1))
     assertEquals(tags.get(Facet.Value("destruction")), Some(1))
 
   test("facets are computed inside the current filter"):
@@ -440,8 +425,6 @@ class FilterRepoSuite extends DbSuite:
     assertEquals(keys(run(Filter(places = List(Filter.Places("%"))))), Nil)
     assertEquals(keys(run(Filter(q = Some(Filter.Q("100%"))))), Nil)
 
-  // ── the map feed: `/api/findings` through the SAME filter (plan §1.0) ────────────────────────
-  /** Findings of THIS suite's fixtures only (the test DB is shared with other suites' rows). */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def feed(f: Filter) =
     FindingFixtures
@@ -452,12 +435,10 @@ class FilterRepoSuite extends DbSuite:
     val hits = feed(Filter(bbox = Some(BBox(Longitude(170.0), Latitude(-60.0), Longitude(-170.0), Latitude(60.0)))))
     assertEquals(hits.map(_.claim).toList.sorted, List("Lapita site west of the line", "Site east of the line"))
     assertEquals(hits.flatMap(_.lon).toList.sortBy(l => l.value: Double), List(-172.0, 178.0))
-    // the Levantine/steppe findings (lon 35.78, 33.0, 40.0) are NOT in a box that wraps the Pacific
     assert(!hits.exists(_.citekey.value == "zzf_alpha"), hits.toString)
 
   test("map feed: tag= restricts it, over findings.tags ∪ sources.tags"):
     assertEquals(feed(Filter(tags = List(Filter.Tags("destruction")))).map(_.claim).toList, List("Ugarit destroyed"))
-    // a SOURCE tag qualifies every finding of that source
     assertEquals(feed(Filter(tags = List(Filter.Tags("steppe")))).map(_.claim).toList, List("Yamnaya expansion"))
     assertEquals(
       feed(Filter(tags = List(Filter.Tags("sea-peoples")))).map(_.citekey.value).toList.distinct.sorted,
@@ -474,7 +455,6 @@ class FilterRepoSuite extends DbSuite:
     assertEquals(feed(Filter(q = Some(Filter.Q("zzz no such text anywhere")))).toList, Nil)
 
   test("map feed: period and place are judged per FINDING, not per source"):
-    // alpha itself is dated -1300…-1100, but only its Ugarit finding lies in this window
     assertEquals(
       feed(Filter(period = Some(Period(Year(-1200), Year(-1180))))).map(_.claim).toList,
       List("Ugarit destroyed")
@@ -490,7 +470,6 @@ class FilterRepoSuite extends DbSuite:
       1
     )
 
-  // ── facets fold case (plan §1.3) ────────────────────────────────────────────────────────────
   private val caseScope = Filter(places = List(Filter.Places("zzftolia")))
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def casedKeys(r: SearchResult) =

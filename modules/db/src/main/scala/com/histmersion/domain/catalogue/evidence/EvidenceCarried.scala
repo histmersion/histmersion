@@ -10,10 +10,6 @@ import com.histmersion.util.data.exchange.{BundleEntry, CarriedKind, ImportRank}
 import hearth.kindlings.optics.syntax.*
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** What a bundle carries of the evidence: the attestations (after the bodies they point into, this collection's own
-  * moved first where a merge kept another body), the sources that possibly discuss an event and when they were last
-  * computed.
-  */
 @tolerated(LintRule.FileSystem, "pending G23 (files only through util.storage)")
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 object EvidenceCarried:
@@ -53,5 +49,4 @@ object EvidenceCarried:
     (es, ls) => es.modify(_.eventChecks).setTo(ls)
   )
 
-  /** Every kind of the evidence. */
   val all: List[CarriedKind] = List(attestations, eventCandidates, eventChecks)

@@ -9,9 +9,6 @@ import com.histmersion.util.data.DataOwner
 import com.histmersion.util.data.exchange.{MergeRules, PlanRules}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** How a merge treats articles: other lines point at them by uid, the ledger names one by its slug, and an article the
-  * merge writes links the bundle's sources by the citekeys they have here.
-  */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 object ArticleMergeRules extends MergeRules:
 

@@ -5,9 +5,6 @@ import com.augustnagro.magnum.DbCodec
 import com.histmersion.util.database.NewtypeColumns.given
 import io.github.iltotore.iron.constraint.any.Pure
 
-/** The facts one event's lead is computed from: its dates, tier and size, the findings near it, the sources proposed
-  * and confirmed.
-  */
 final case class LeadRow(
     id: LeadRow.Id,
     label: LeadRow.Label,

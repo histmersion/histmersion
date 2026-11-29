@@ -34,74 +34,45 @@ import com.histmersion.util.database.Unused
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** What `bundle import` and `merge apply` write for each kind of record (docs/research-merge-import.md §7.3): the
-  * [[Writer]] whose steps the carried kinds register. The transaction, the lock, the plan's checks, the blob pass and
-  * the ledger are [[BundleImporter]]'s.
-  *
-  * A foreign row is the local row with the same uid, or no row; what happens to it is [[BundlePlan]]'s decision, or the
-  * merge plan's. Rows are written in dependency order, with the bundle's own uids, origins and timestamps.
-  */
 @tolerated(LintRule.Direction, "pending G12 (a domain names only lower places)")
 @atBoundary(BoundaryKind.Sql, "writes a bundle's records into the database")
 object BundleImport:
   export com.histmersion.util.data.exchange.ImportOptions as Options
 
-  /** The ledger's foreign rev for a tombstone, which has no content to hash. */
   val DeletedRev: BundlePlan.Rev = BundlePlan.Rev(BundlePlan.DeletedRev)
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   private def importing(on: MergeRepo.Importing)(using DbCon): Unit = MergeRepo.importing(on)
 
-  // ── the writes ──────────────────────────────────────────────────────────────────────────────
-
-  /** What an import's steps compute once, the first time one asks ([[Writer.once]]): an index of the bundle's lines a
-    * kind's steps share.
-    */
   final class Once[A](val make: Writer => A)
 
-  /** Applies the decided lines, one step per kind's part. One instance per import; it remembers what the later steps
-    * need, and gives every kind's steps what they share: the lines and this collection's rows, which lines are written,
-    * what the merge decided besides them, the labels records have here now, and the rows written as this collection's
-    * own.
-    */
   final class Writer(
-      /** The bundle's lines, in this collection's uids and labels. */
       val es: BundleEntities,
       decided: List[MergePlanner.Row],
       decisionOf: Map[UUID, Decision],
-      /** Whether the line of a uid is written. */
       val writes: UUID => Boolean,
-      /** This collection's rows as lines, before the import. */
       val local: BundleEntities,
       skipAliases: Set[Citekey],
-      /** What the merge does besides writing the decided lines. */
       val merged: MergePlanner.Apply,
-      /** The import's options: the chunk size, the point tolerance, the referrers a rename runs. */
       val opts: Options,
       kinds: CarriedKinds,
       val at: CreatedAt
   )(using
-      /** The import's transaction, which every step writes in. */
       val transaction: DbCon
   ):
 
     private def decision(u: UUID): Option[Decision] = decisionOf.get(u)
 
-    /** Whether the line of `u` is a new row here. */
     def inserts(u: UUID): Boolean = decision(u).contains(Decision.Insert)
 
-    /** Whether a source alias of the bundle is left out (an alias the merge gave to another work). */
     def skipsAlias(alias: Citekey): Boolean = skipAliases(alias)
 
-    /** citekey / slug of a uid as it stands NOW (after the writes so far). */
     def citekeyOf(u: UUID): Citekey =
       sql"SELECT citekey FROM sources WHERE uid = $u".query[Citekey].run().head
 
-    /** The citekey of a source here, when its uid names one. */
     def citekeyHere(u: UUID): Option[Citekey] =
       sql"SELECT citekey FROM sources WHERE uid = $u".query[Citekey].run().headOption
 
-    /** The label a target has HERE, when its uid names a row here; else the bundle's label. */
     @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
     def targetLabel(tt: Writer.TargetType, tid: Writer.TargetId, tuid: Option[UUID]): Writer.TargetId =
       tuid
@@ -116,33 +87,25 @@ object BundleImport:
         }
         .getOrElse(tid)
 
-    /** `work` written as this collection's own: the change clocks move and a delete leaves a tombstone. */
     def asLocal(work: => Unit): Unit =
       importing(MergeRepo.Importing.Merging)
       work
       importing(MergeRepo.Importing.Importing)
 
-    // what the derived step and pass 2 need
     private val sourcesTouched = scala.collection.mutable.LinkedHashSet.empty[UUID]
     private val sourcesInserted = scala.collection.mutable.LinkedHashSet.empty[UUID]
     private val computed = scala.collection.mutable.Map.empty[Once[?], Any]
 
-    /** A source a kind's step wrote under: its finding places are placed again in the derived step. */
     def touchSource(u: UUID): Unit = sourcesTouched += u
 
-    /** The sources a step wrote under, in the order they were first touched. */
     def touchedSources: List[UUID] = sourcesTouched.toList
 
-    /** A source a step inserted: an article's `[[x]]` may name it now (every article is linked again). */
     def insertSource(u: UUID): Unit = sourcesInserted += u
 
-    /** The sources the import inserted, in the order they were. */
     def insertedSources: List[UUID] = sourcesInserted.toList
 
-    /** What `o` computes of this import, computed the first time a step asks. */
     def once[A](o: Once[A]): A = computed.getOrElseUpdate(o, o.make(this)).asInstanceOf[A]
 
-    /** Tombstones first: a row the other side deleted makes room for one it created in its place. */
     @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
     @tolerated(LintRule.G58Raw, "pending G58 (SQL text only through the codecs)")
     def tombstones(): Unit =
@@ -162,9 +125,6 @@ object BundleImport:
                 ON CONFLICT (uid) DO UPDATE SET deleted_at = EXCLUDED.deleted_at""".update.run()
         }
 
-    /** Rename what the other side renamed (the same uid, a new label), through the ordinary rename path, before the row
-      * itself is written (an upsert keeps the label it finds).
-      */
     def followRenames[A, L](
         lines: List[A],
         uid: A => UUID,

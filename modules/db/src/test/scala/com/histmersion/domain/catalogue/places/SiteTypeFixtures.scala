@@ -6,7 +6,6 @@ import javax.sql.DataSource
 import com.histmersion.domain.DeepTime
 import com.histmersion.domain.catalogue.Place
 
-/** The sites' refined types as a db suite writes and reads them. */
 object SiteTypeFixtures:
   export SiteTypeRepo.Refresh
   export PlaceRepo.SiteType

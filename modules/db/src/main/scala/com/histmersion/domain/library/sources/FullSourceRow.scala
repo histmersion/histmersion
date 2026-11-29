@@ -12,7 +12,6 @@ import com.histmersion.domain.library.Citekey
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** A source's row as a write path reads it back (Magnum maps a SELECT's columns positionally). */
 final private[sources] case class FullSourceRow(
     citekey: Citekey,
     title: FullSourceRow.Title,

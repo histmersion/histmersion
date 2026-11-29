@@ -8,14 +8,12 @@ import com.histmersion.util.database.ListSql
 import com.histmersion.util.database.given
 import com.augustnagro.magnum.{sql, Frag}
 
-/** The pure SQL fragments of the list filters (no database). */
 class ListSqlSuite extends munit.FunSuite:
 
   test("a text filter matches anywhere, its own wildcards and backslash taken literally"):
     assertEquals(ListSql.contains("tin"), "%tin%")
     assertEquals(ListSql.contains("50%_off\\"), "%50\\%\\_off\\\\%")
 
-  /** A fragment as what it sends: its text and its bound values, in order (a Frag has no value equality). */
   private def sent(f: Frag): (String, List[Any]) = (f.sqlString, f.params.toList)
 
   test("a list condition binds ONE array; none is nothing"):

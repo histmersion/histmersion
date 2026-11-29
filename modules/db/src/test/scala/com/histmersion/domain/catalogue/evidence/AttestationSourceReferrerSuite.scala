@@ -5,7 +5,6 @@ import com.histmersion.domain.library.sources.referrers.SourceKeys
 import com.histmersion.domain.library.Citekey
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** #969: which attestations of other sources lose their target when a source is deleted. */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class AttestationSourceReferrerSuite extends munit.FunSuite:
 

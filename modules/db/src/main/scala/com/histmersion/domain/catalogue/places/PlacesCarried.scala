@@ -11,9 +11,6 @@ import com.histmersion.util.data.exchange.{BundleEntry, CarriedKind, ImportRank,
 import hearth.kindlings.optics.syntax.*
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** What a bundle carries of the places: this collection's own places (renamed first, as the other side renamed them),
-  * their old ids, and the site types refined from outside.
-  */
 @tolerated(LintRule.FileSystem, "pending G23 (files only through util.storage)")
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 object PlacesCarried:
@@ -52,11 +49,7 @@ object PlacesCarried:
     (es, ls) => es.modify(_.siteTypes).setTo(ls)
   )
 
-  /** Every kind of the places. */
   val all: List[CarriedKind] = List(places, placeAliases, siteTypes)
 
-  /** Where the bundle's place ids point here, for the lines of other kinds that name a place: a place the other side
-    * renamed whose line is not written keeps its id here.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def placeHere(w: BundleImport.Writer): BPlaceRow.Id => BPlaceRow.Id = PlaceBundleRepo.placeHere(w)

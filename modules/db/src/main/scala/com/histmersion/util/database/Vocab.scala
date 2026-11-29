@@ -16,9 +16,6 @@ import com.histmersion.lint.{tolerated, LintRule}
   */
 @atBoundary(BoundaryKind.Sql, "reads and writes vocabularies as their wire strings in columns")
 object Vocab:
-  /** A vocabulary column: `parse` the stored wire string, `unknown` for anything it does not know. A NULL column reads
-    * as `unknown`, and as `None` where the column is read as an `Option` (an outer join's missing row).
-    */
 
   def codec[E](parse: WireEnumValues.Wire => Option[E], wire: E => WireEnumValues.Wire, unknown: E): DbCodec[E] =
     new DbCodec[E]:

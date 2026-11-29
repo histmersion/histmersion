@@ -31,11 +31,6 @@ import com.histmersion.db.DbSuite
 import com.histmersion.domain.catalogue.events.BEventRow
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The map's tiles (`TileRepo`, V105) against a real PostGIS (HISTMERSION_TEST_DB_URL; skipped otherwise): which sites,
-  * events and pictures a tile holds for a span (a RANGE: every item whose dates overlap it), the grouping that keeps a
-  * tile small and its counts honest, the site-type filter, the SQL Mercator against the Scala one, and the versions a
-  * write moves. Fixtures sit around 100°W 70°S, where no other suite has any; ids carry `zztile`.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class TileRepoSuite extends DbSuite:
   private val testDb = TestDb.url
@@ -60,7 +55,6 @@ class TileRepoSuite extends DbSuite:
   private val grid =
     TileGrid.of(maxZoom = TileGrid.MaxZoom(11), maxPoints = TileGrid.MaxPoints(600), cellPx = TileGrid.CellPx(32))
 
-  /** The tile of zoom `z` that holds (`lat`, `lon`). */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def tileAt(z: TileCoord.Z, lat: Latitude = Lat, lon: Longitude = Lon): TileCoord =
     val (mx, my) = TileCoord.mercator(lat, lon)
@@ -89,7 +83,6 @@ class TileRepoSuite extends DbSuite:
     val _ =
       sql"INSERT INTO places (id, label, kind, period, geom, creator) VALUES ($id, $label, 'site', ${SqlLiteral(period)}, ST_SetSRID(ST_MakePoint(${Lon.value + dx}, ${Lat.value + dy}), 4326), jsonb_build_object('kind', 'unknown'))".update
         .run()
-    // the optional columns set apart: `Param` has no null
     val _ =
       sql"UPDATE places SET import_source = $importSource, properties = $props::jsonb, site_type = $siteType WHERE id = $id".update
         .run()
@@ -146,7 +139,6 @@ class TileRepoSuite extends DbSuite:
       keysIn(connect(ds)(TileRepo.siteCells(c, grid, (lo, hi), None, SignedYear(1500)))).filter(_.contains("zztile"))
     assertEquals(shown(SignedYear(-1600), SignedYear(-1000)), Set("zztile_a", "zztile_c", "wikidata_qzztile1"))
     assertEquals(shown(SignedYear(-2600), SignedYear(-2600)), Set("zztile_b"))
-    // a single year is the range of that year; the undated import stays off the map even after modern-from
     assertEquals(shown(SignedYear(1800), SignedYear(1800)), Set("zztile_c"))
     val rec = connect(ds)(TileRepo.sitesOf(List(TileRepo.SiteId("zztile_a"), TileRepo.SiteId("zztile_c"))))
     assertEquals(
@@ -241,7 +233,6 @@ class TileRepoSuite extends DbSuite:
       .zip(counted.sortBy(c => c.gx.value: Long))
       .foreach((k, c) => assertEqualsDouble(k.sumX.value, c.sumX.value, 1e-3))
     assertEquals(counted.map(_.n.value).sum, 3)
-    // the dated site is no undated one, and the span's dated count marks no site as undated
     assertEquals(
       connect(ds)(
         TileRepo.items(TileRepo.datedSites(deep, (SignedYear(-300), SignedYear(-300)), None, SignedYear(1500)), deep)
@@ -303,7 +294,6 @@ class TileRepoSuite extends DbSuite:
     assert(PlaceFixtures.get(ds, domain.catalogue.Place.Id("zztile_r2")).get.record.isEmpty)
 
   test("grouping: a tile of more items than it keeps alone counts them by cell, and the counts add up to every item"):
-    // 900 sites on a 30 × 30 grid 0.01° apart: more than a tile keeps alone
     connect(ds):
       val _ =
         sql"INSERT INTO places (id, label, kind, period, geom, creator) SELECT 'zztile_g' || i || '_' || j, 'Zztile G', 'site', int8range(-1000 + i, -900 + j, '[]'), ST_SetSRID(ST_MakePoint($Lon + i * 0.01, $Lat + j * 0.01), 4326), jsonb_build_object('kind', 'unknown') FROM generate_series(0, 29) i, generate_series(0, 29) j".update
@@ -311,7 +301,6 @@ class TileRepoSuite extends DbSuite:
     val small =
       TileGrid.of(maxZoom = TileGrid.MaxZoom(11), maxPoints = TileGrid.MaxPoints(100), cellPx = TileGrid.CellPx(32))
     List(3, 6, 9).foreach { z =>
-      // every tile of zoom z the fixture touches
       val corners =
         for dx <- List(0.0, 0.3); dy <- List(0.0, 0.3)
         yield tileAt(TileCoord.Z(z), Latitude.assume(Lat.value + dy), Longitude.assume(Lon.value + dx))
@@ -330,13 +319,11 @@ class TileRepoSuite extends DbSuite:
           ).size <= (TileCoord.Extent.value / small.cellUnits.value) * (TileCoord.Extent.value / small.cellUnits.value)
         )
       )
-      // a cell's box holds its items, its dates' range their middles
       ours.filterNot(_.isItem).foreach { c =>
         assert(c.west.value <= c.east.value && c.south.value <= c.north.value, c.toString)
         assert(c.midLo.exists(lo => c.midHi.exists(_.value >= lo.value)), c.toString)
       }
     }
-    // at the deepest tile every item is one feature
     val deepest = connect(ds)(
       TileRepo.siteCells(tileAt(TileCoord.Z(11)), small, (SignedYear(-2000), SignedYear(2000)), None, SignedYear(1500))
     )
@@ -369,7 +356,6 @@ class TileRepoSuite extends DbSuite:
       EventFixtures.geoOf(ds, List(BEventRow.Id("zztile_e1"))).get(BEventRow.Id("zztile_e1")).map(_.label),
       Some("Zztile battle")
     )
-    // an event with no known date: only when asked for, marked, whatever the span
     connect(ds):
       val _ = sql"""INSERT INTO events (id, label, kind, geom, creator)
                     VALUES ('zztile_e3', 'Zztile quake', 'earthquake', ST_SetSRID(ST_MakePoint(${Lon.value + 0.02}, $Lat), 4326), jsonb_build_object('kind', 'unknown'))""".update
@@ -418,7 +404,7 @@ class TileRepoSuite extends DbSuite:
     assertEquals(
       after.getOrElse(TileRepo.GroupName("places"), UndatedBuild.Version(0L)).value,
       before.getOrElse(TileRepo.GroupName("places"), UndatedBuild.Version(0L)).value + 2
-    ) // the insert's transaction, then the update's
+    )
     assertEquals(after.getOrElse(TileRepo.GroupName("media"), 0L), before.getOrElse(TileRepo.GroupName("media"), 0L))
     transact(ds):
       val _ = sql"UPDATE places SET label = 'Zztile V2' WHERE id = 'zztile_v1'".update.run()

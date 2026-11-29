@@ -13,9 +13,6 @@ import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.TwoCases
 
-/** The sources a run of covers and illustrations looks at (#1446): those with figures and no illustration yet, those
-  * with an ISBN or OCLC number and no cover yet. Every method runs on the connection it is given.
-  */
 @tolerated(LintRule.Direction, "pending G12 (a domain names only lower places)")
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 @atBoundary(BoundaryKind.Sql, "reads and writes the cover tables and their row codecs")
@@ -29,8 +26,6 @@ private[covers] object CoverRepo:
   object Refresh extends TwoCases[Refresh]:
     extension (refresh: Refresh) def refresh: Boolean = refresh == Refresh
 
-  /** Sources with figures, for illustrations: those without one yet (all with `refresh`), or `only`. */
-
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def illustrationCandidates(only: Option[Only], refresh: Refresh, limit: Limit)(using DbCon): List[String] =
     sql"""SELECT s.citekey FROM sources s
@@ -40,9 +35,6 @@ private[covers] object CoverRepo:
                   AND m.target_id = s.citekey AND m.role = ${MediaRole.Illustration}))
           ORDER BY s.citekey LIMIT ${limit.value.max(1)}""".query[String].run().toList
 
-  /** Sources with an ISBN or OCLC number and no cover (all with `refresh`), not asked of Open Library yet (unless
-    * `refresh`), or `only`.
-    */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def coverCandidates(only: Option[Only], refresh: Refresh, limit: Limit)(using DbCon): List[CoverKeys] =
     sql"""SELECT s.citekey,

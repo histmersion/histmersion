@@ -32,7 +32,6 @@ import com.histmersion.lint.{tolerated, LintRule}
 object Db:
   type ActiveConnections = ActiveConnections.T
   object ActiveConnections extends Newtype[Int, Pure]:
-    /** The connections several pools have lent out together. */
     def total(each: Iterable[ActiveConnections]): ActiveConnections = ActiveConnections(each.iterator.map(_.value).sum)
 
     extension (c: ActiveConnections) def none: Boolean = c.value == 0
@@ -53,7 +52,6 @@ object Db:
   type SettingName = SettingName.T
   object SettingName extends Newtype[String, Pure]
 
-  /** The APPLICATION pool: owns the schema, runs the migrations, serves every repo. */
   @tolerated(LintRule.G46, "pending G46 (re-export, don't alias)")
   type PooledUrl = JdbcUrl
   val PooledUrl: JdbcUrl.type = JdbcUrl
@@ -94,8 +92,6 @@ object Db:
     val ds = HikariDataSource()
     ds.setDataSource(pg)
     ds.setMaximumPoolSize(math.max(1, max.value))
-    // idle connections are not free on the Postgres side, and a test run opens a pool per suite;
-    // keep one warm and let the rest go.
     ds.setMinimumIdle(1)
     ds.setPoolName(s"$name@${databaseOf(url)}")
     ds
@@ -109,10 +105,6 @@ object Db:
     pg.setPassword(password.value)
     pg
 
-  /** One connection of its own on `cfg`'s database, outside every pool, named `application` in `pg_stat_activity`: a
-    * session that must last as long as its holder wants it (the instance lock), which a pool would end whenever it
-    * retires the connection. Kept alive by TCP keep-alives, so a database that went away is noticed.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def session(cfg: DbConfig, application: ApplicationName): java.sql.Connection =
@@ -121,15 +113,11 @@ object Db:
     pg.setTcpKeepAlive(true)
     pg.getConnection()
 
-  /** The database a JDBC URL names (`jdbc:postgresql://h:p/NAME?…`), for a pool's name in the log. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   private[histmersion] def databaseOf(url: JdbcUrl): DatabaseName =
     DatabaseName(url.value.takeWhile(_ != '?').reverse.takeWhile(_ != '/').reverse)
 
-  /** Connections the pool behind `ds` has lent out now (0 for a pool that has not started, or no pool at all). A
-    * retired pool is closed only when this is 0.
-    */
   def activeConnections(ds: DataSource): ActiveConnections =
     ActiveConnections(hikari(ds).flatMap(p => Option(p.getHikariPoolMXBean)).map(_.getActiveConnections).getOrElse(0))
 
@@ -140,17 +128,6 @@ object Db:
         try Option.when(other.isWrapperFor(classOf[HikariDataSource]))(other.unwrap(classOf[HikariDataSource]))
         catch case _: SQLException => None
 
-  /** Database-level settings (V023), re-applied at every startup. `ALTER DATABASE … SET` lives in the cluster catalog,
-    * not in the schema, so a `pg_dump`/`pg_restore` without `--create` — i.e. every `histmersion restore`, or moving
-    * the data directory — silently drops it while Flyway still records V023 as applied. Idempotent; takes effect for
-    * sessions opened afterwards.
-    *
-    * `plan_cache_mode = force_custom_plan`: pgjdbc server-prepares a statement on its fifth use in a pooled connection,
-    * and Postgres then switches it to a GENERIC plan — one that cannot see the bound values. An `ILIKE ?` becomes
-    * `like_escape($n)` with no trigram index, a `= ANY(?::text[])` an array of unknown size; a place's hover counts
-    * went from 17 ms to 1.5 s on the sixth hover (2026-10-09), and a place-name search from 0.1 s to minutes. Every
-    * statement here is small next to its planning, so each is planned for its own values.
-    */
   private[histmersion] val databaseSettings: List[(SettingName, SettingValue)] =
     List(
       SettingName("random_page_cost") -> SettingValue("1.1"),
@@ -179,9 +156,6 @@ object Db:
       " WHERE last_analyze IS NULL AND last_autoanalyze IS NULL AND schemaname = 'public'" +
       " ORDER BY relname"
 
-  /** ANALYZE every table listed by [[staleStatsSql]]; returns their names. Meant for a background thread at startup: it
-    * is a no-op on a healthy database and self-heals one after a crash.
-    */
   def analyzeStale(ds: DataSource): List[String] =
     val c = ds.getConnection()
     try
@@ -195,23 +169,12 @@ object Db:
       names
     finally c.close()
 
-  /** Throw away the pooled connections of `ds` (the pool itself, or a proxy that unwraps to one), gracefully (in-flight
-    * work finishes; the connection is closed instead of returned).
-    *
-    * `pg_restore --clean` drops and recreates every type in the database, and a session that was open across that keeps
-    * PostGIS's per-session type/opclass cache from BEFORE the restore — the next spatial query then fails with "no
-    * spatial operator found for st_coveredby: opfamily …". Unpooled code never hit this because every call opened a
-    * fresh session; a pool must be told.
-    */
   def evict(ds: DataSource): Unit =
     hikari(ds).foreach { p =>
       try Option(p.getHikariPoolMXBean).foreach(_.softEvictConnections())
       catch case NonFatal(e) => scribe.warn(s"could not evict ${p.getPoolName}: ${e.getMessage}")
     }
 
-  /** Can we actually connect as the read-only role? Checked once at startup, so a misconfigured password is a log line
-    * at boot rather than a mystery 500 on the first `query`.
-    */
   def canConnect(ds: DataSource): Either[Problem, Unit] =
     try
       val c = ds.getConnection

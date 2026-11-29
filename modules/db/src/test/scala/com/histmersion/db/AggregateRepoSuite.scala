@@ -19,9 +19,6 @@ import com.histmersion.api.library.Citekey
 import com.histmersion.config.Limits
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** `periods` against a real Postgres/PostGIS (HISTMERSION_TEST_DB_URL); skipped otherwise. The bucketing itself is pure
-  * and covered by `core/AggregateSuite`.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class AggregateRepoSuite extends DbSuite:
   private val testDb = TestDb.url
@@ -31,7 +28,6 @@ class AggregateRepoSuite extends DbSuite:
     val d = testPool(base.modify(_.url).setTo(TestDb.dbUrl.get))
     Migrate.run(d); d
 
-  /** A source dated −1300…−1200 with one Anatolian finding at −1250 (the §1.7 acceptance shape). */
   private val dated = Source(
     citekey = Citekey("zz_agg_dated"),
     title = api.library.Title("Dated"),
@@ -64,7 +60,6 @@ class AggregateRepoSuite extends DbSuite:
     )
   )
 
-  /** No source-level period, but a dated finding → the finding envelope stands in for it. */
   private val undatedSourceDatedFinding = Source(
     citekey = Citekey("zz_agg_findingonly"),
     title = api.library.Title("Finding only"),
@@ -97,7 +92,6 @@ class AggregateRepoSuite extends DbSuite:
     )
   )
 
-  /** Nothing dated at all → must never appear in the histogram (plan §1.7). */
   private val undated = Source(
     citekey = Citekey("zz_agg_undated"),
     title = api.library.Title("Undated"),
@@ -118,7 +112,6 @@ class AggregateRepoSuite extends DbSuite:
     findings = Nil
   )
 
-  /** Tagged, in its own century, so a `tag=` filter can be shown to narrow the histogram. */
   private val tagged = Source(
     citekey = Citekey("zz_agg_tagged"),
     title = api.library.Title("Tagged"),
@@ -156,18 +149,14 @@ class AggregateRepoSuite extends DbSuite:
       SourceFixtures.upsert(ds, _, Limits.ChunkChars(4000))
     )
 
-  /** The window to bucket travels in the filter's `period` (as the handler sets it). */
   private def win(from: Year, to: Year, f: Filter = Filter()): Filter = f.modify(_.period).setTo(Some(Period(from, to)))
 
   test("unit=sources: one row per matching source, undated sources dropped from the histogram"):
     seed()
     val rows = SearchFixtures.periods(ds, SearchFixtures.AggregateUnit("sources"), win(Year(-2000), Year(-1000)))
     val hist = Aggregate.histogram(rows.toList, Year(-2000), Year(-1000), Aggregate.Width(100))
-    // a source with neither its own period nor a dated finding cannot overlap the window, so the
-    // window predicate already drops it in SQL (`histogram` would ignore it anyway — belt and braces)
     assert(!rows.contains(Period.Row(None, None)), rows.toString)
     assertEquals(hist.find(_.start.value == -1300).map(_.count.value > 0), Some(true))
-    // the source with only a dated finding is bucketed by the finding envelope
     assertEquals(hist.find(_.start.value == -1500).map(_.count.value > 0), Some(true))
 
   test("unit=sources: a source is in the window when its OWN period overlaps it"):
@@ -203,7 +192,6 @@ class AggregateRepoSuite extends DbSuite:
       )
     assert(bbox.contains(Period.Row(Some(Year(-1300)), Some(Year(-1200)))))
     assert(!bbox.contains(Period.Row(Some(Year(-1500)), Some(Year(-1400)))))
-    // place filters are finding-level, so a source with no findings at all cannot match
     assert(!anatolia.contains(Period.Row(None, None)))
 
   test("unit=findings: one row per finding, its own period"):
@@ -211,7 +199,6 @@ class AggregateRepoSuite extends DbSuite:
     val rows = SearchFixtures.periods(ds, SearchFixtures.AggregateUnit("findings"), win(Year(-2000), Year(-1000)))
     assert(rows.contains(Period.Row(Some(Year(-1250)), Some(Year(-1250)))))
     assert(rows.contains(Period.Row(Some(Year(-1500)), Some(Year(-1400)))))
-    // and the source-level row for zz_agg_dated (-1300..-1200) is NOT there
     assert(!rows.contains(Period.Row(Some(Year(-1300)), Some(Year(-1200)))))
 
   test("a source dated -1250 lands only in buckets covering -1250"):
@@ -234,7 +221,6 @@ class AggregateRepoSuite extends DbSuite:
     )
     assert(all.contains(Period.Row(Some(Year(-1300)), Some(Year(-1200)))), all.toString)
     assert(all.contains(Period.Row(Some(Year(-900)), Some(Year(-800)))), all.toString)
-    // only the tagged source survives — and its bucket is the only non-empty one
     assert(tagged.contains(Period.Row(Some(Year(-900)), Some(Year(-800)))), tagged.toString)
     assert(!tagged.contains(Period.Row(Some(Year(-1300)), Some(Year(-1200)))), tagged.toString)
     val hist = Aggregate.histogram(tagged.toList, Year(-2000), Year(-700), Aggregate.Width(100))

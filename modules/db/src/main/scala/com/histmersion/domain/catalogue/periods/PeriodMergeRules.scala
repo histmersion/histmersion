@@ -14,9 +14,6 @@ import com.augustnagro.magnum.{sql, DbCon, Frag}
 import hearth.kindlings.optics.syntax.*
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** How a merge treats named periods: the ledger names one by its id; a plan knows which of the bundle's periods with no
-  * uid here are one here — by id, or by label and an overlapping span.
-  */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 object PeriodMergeRules extends MergeRules:
 

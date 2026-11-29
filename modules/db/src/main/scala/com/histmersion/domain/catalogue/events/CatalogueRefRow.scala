@@ -6,7 +6,6 @@ import com.histmersion.util.database.NewtypeColumns.given
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** A catalogue's row of one event, as its card lists it. */
 final private[events] case class CatalogueRefRow(
     provider: CatalogueRefRow.Provider,
     providerId: CatalogueRefRow.ProviderId,

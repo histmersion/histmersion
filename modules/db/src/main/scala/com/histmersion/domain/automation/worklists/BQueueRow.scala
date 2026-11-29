@@ -10,7 +10,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import BQueueRow.Rationale
 import com.histmersion.util.database.Jsonb
 
-/** A work list's item as a bundle reads it (Magnum maps a SELECT's columns positionally). */
 final private[histmersion] case class BQueueRow(
     uid: UUID,
     origin: UUID,
@@ -26,7 +25,6 @@ final private[histmersion] case class BQueueRow(
 ) derives DbCodec
 
 object BQueueRow:
-  /** Why the item was added or closed, as the row holds it. */
   type Rationale = Rationale.T
   object Rationale extends Newtype[String, Pure]
   type List = List.T

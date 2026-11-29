@@ -7,7 +7,6 @@ import com.augustnagro.magnum.*
 import javax.sql.DataSource
 import com.histmersion.api.library.{Filter, GeoHit}
 
-/** The db suites' reads of the map feed on a database of their own. */
 object FindingFixtures:
   def findingsFor(ds: DataSource, filter: Filter, scope: PlaceScope = PlaceScope.empty): Vector[GeoHit] =
     connect(ds)(FindingRepo.findingsFor(filter, scope))

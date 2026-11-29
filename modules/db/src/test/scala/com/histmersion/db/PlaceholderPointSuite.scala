@@ -22,17 +22,6 @@ import com.histmersion.api.catalogue.Year
 import com.histmersion.api.library.Citekey
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** A finding whose POINT is a placeholder (2026-10-09), against a real PostGIS (HISTMERSION_TEST_DB_URL; skipped
-  * otherwise). 12 findings on "Greece" sat on 37.5 N 22.5 E, an atlas grid square's centre near Tegea, and had joined
-  * Tegea, Hysiai and the Temple of Athena Alea by the 10 km tolerance and the Peloponnese by containment. Here, at
-  * 150–156°E 40–46°S ("Zzph"):
-  *   - a placeholder takes no site by distance; when its name resolves, it belongs to that place and to the areas
-  *     covering at least a quarter of it (Mykenai's realm, which misses the point), not to an area merely covering the
-  *     point (the Peloponnesos, 15 % of Hellas);
-  *   - the representative point the geocoder gives an area is a placeholder too;
-  *   - an unnamed placeholder keeps its areas by containment and is listed by `finding-placeholder`;
-  *   - a precise point is matched as before; nobody loses their last place; a write and a rebuild agree.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class PlaceholderPointSuite extends DbSuite with Bounded:
   private val testDb = TestDb.url
@@ -56,15 +45,15 @@ class PlaceholderPointSuite extends DbSuite with Bounded:
   private def box(x0: Double, y0: Double, x1: Double, y1: Double) =
     Some(Place.Geometry(s"""{"type":"Polygon","coordinates":[[[$x0,$y0],[$x1,$y0],[$x1,$y1],[$x0,$y1],[$x0,$y0]]]}"""))
 
-  private val Hellas = "zzph_hellas" // 150–154 E, 40–44 S: area 16
-  private val Balkans = "zzph_balkans" // contains Hellas
-  private val Pelop = "zzph_pelop" // covers the grid point; 2.34 = 15 % of Hellas
-  private val Mykenai = "zzph_mykenai" // 150–152 E: 37.5 % of Hellas, misses the grid point; -1600..-1100
-  private val Tegea = "zzph_tegea" // 3.5 km from the grid point
-  private val Mantinea = "zzph_mantinea" // 7 km from the grid point, 11 km from Tegea
-  private val NearRep = "zzph_nearrep" // 3 km from Hellas' representative point
+  private val Hellas = "zzph_hellas"
+  private val Balkans = "zzph_balkans"
+  private val Pelop = "zzph_pelop"
+  private val Mykenai = "zzph_mykenai"
+  private val Tegea = "zzph_tegea"
+  private val Mantinea = "zzph_mantinea"
+  private val NearRep = "zzph_nearrep"
 
-  private val Grid = GeoPoint(Longitude(152.5), Latitude(-42.5)) // a 5° and a 1° square's centre
+  private val Grid = GeoPoint(Longitude(152.5), Latitude(-42.5))
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private lazy val rep: GeoPoint = connect(ds)(
@@ -183,17 +172,17 @@ class PlaceholderPointSuite extends DbSuite with Bounded:
             Some(Finding.Region("Zzph Hellas")),
             Some(Grid),
             Some(Period(Year(-1300), Year(-1200)))
-          ), // a model's "Greece" on round numbers
-          f(1, None, Some(Grid), Some(Period(Year(-1300), Year(-1200)))), // the same point, no name
-          f(2, Some(Finding.Region("Zzph Hellas")), Some(r)), // the geocoder's point for the name
+          ),
+          f(1, None, Some(Grid), Some(Period(Year(-1300), Year(-1200)))),
+          f(2, Some(Finding.Region("Zzph Hellas")), Some(r)),
           f(
             3,
             Some(Finding.Region("Zzph Tegea")),
             Some(GeoPoint(Longitude(152.52), Latitude(-42.53)))
-          ), // a precise point
+          ),
           f(4, Some(Finding.Region("Zzph Hellas")), Some(Grid), Some(Period(Year(-500), Year(-400))))
         )
-      ), // after the Mykenai realm
+      ),
       cfg.limits.chunkChars,
       tol
     )

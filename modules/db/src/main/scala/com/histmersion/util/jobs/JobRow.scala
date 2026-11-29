@@ -13,7 +13,6 @@ import com.histmersion.util.database.NewtypeColumns.given
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Flat projection of `jobs` (positional, like the other write-path rows). */
 final private[jobs] case class JobRow(
     id: JobRow.Id,
     kind: JobRow.Kind,

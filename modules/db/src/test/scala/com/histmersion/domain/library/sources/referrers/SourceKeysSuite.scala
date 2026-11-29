@@ -5,7 +5,6 @@ import com.histmersion.testsupport.ComparedByValue.given
 import com.histmersion.domain.library.Citekey
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** What a referrer asks of a source a delete or a rename touches. */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class SourceKeysSuite extends munit.FunSuite:
 

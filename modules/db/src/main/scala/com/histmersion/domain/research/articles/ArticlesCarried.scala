@@ -27,12 +27,6 @@ import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** What a bundle carries of research: the articles (each line stamped with its rev), their versions (each body a blob)
-  * and their old slugs.
-  *
-  * The ranks are the import's order among every owner's steps: the renames the other side made before the rows that
-  * carry the new slug; the articles before their old slugs and versions; their links in the derived step.
-  */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 object ArticlesCarried:
   type Stem = Stem.T
@@ -57,8 +51,6 @@ object ArticlesCarried:
     (es, ls) => es.modify(_.articles).setTo(ls)
   )
 
-  /** The versions: the lines without their bodies are what a merge compares, the lines with them what an export writes.
-    */
   val versions: CarriedKind = new CarriedKind:
     val owner: DataOwner = Research
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -90,7 +82,6 @@ object ArticlesCarried:
 
     override val rowsIn: List[RowsIn] = List(rows(ImportRank(45))(ArticleBundleRepo.mergedVersionsIn))
 
-  /** The entry of a set records own, by its file's stem. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def set(stem: Stem): BundleEntry = BundleEntry(s"entities/$stem.ndjson")
@@ -105,5 +96,4 @@ object ArticlesCarried:
       (es, ls) => es.modify(_.articleAliases).setTo(ls)
     )
 
-  /** Every kind of research, in the order the registry has always listed them. */
   val all: List[CarriedKind] = List(articles, versions, aliases)

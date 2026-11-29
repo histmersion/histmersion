@@ -10,9 +10,6 @@ import com.histmersion.util.data.exchange.{CarriedKind, ImportRank, ImportStage,
 import hearth.kindlings.optics.syntax.*
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** What a bundle carries of the figures' links: each line stamped with its rev; an import writes them after the blobs,
-  * once every figure they name is here.
-  */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 object AssetLinksCarried:
 

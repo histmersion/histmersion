@@ -12,9 +12,6 @@ import com.histmersion.api.catalogue.Event
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** An `events` row as the reads select it, with what its scale is derived from (its place's kind, its geometry's type)
-  * and its tier.
-  */
 @tolerated(LintRule.Direction, "pending G12 (a domain names only lower places)")
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 final private[events] case class EventRow(

@@ -5,9 +5,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.TwoCases
 
-/** A job that runs as checkpointed steps (an agent run): what its row records when it is created. Its `status`, `kind`
-  * and `params` are the owner's words, stored as given; `citekey` is the source it works on, when it works on one.
-  */
 final case class RunRow(
     kind: RunRow.Kind,
     status: RunRow.Status,

@@ -11,7 +11,6 @@ import com.histmersion.util.database.Jsonb
 import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.TwoCases
 
-/** A goal's row as a bundle reads it (Magnum maps a SELECT's columns positionally). */
 final private[histmersion] case class BGoalRow(
     uid: UUID,
     origin: UUID,

@@ -1,9 +1,6 @@
 package com.histmersion
 package domain.library.sources.referrers
 
-/** What a referrer rewrote on a rename: the columns it changed, and the records whose text links moved (with how many
-  * links moved in each).
-  */
 import com.histmersion.api.library.Rename
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}

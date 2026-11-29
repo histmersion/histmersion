@@ -9,7 +9,6 @@ import com.histmersion.util.database.NewtypeColumns.given
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.TwoCases
 
-/** A goal's schedule as a bundle reads it (Magnum maps a SELECT's columns positionally). */
 final private[histmersion] case class BGoalScheduleRow(
     goalUid: UUID,
     kind: BGoalScheduleRow.Kind,

@@ -33,7 +33,6 @@ object GoalRepo:
     sql"""g.slug, g.title, g.status, g.notes, g.tags, g.regions, ${RangeSql.cols(sql"g.period")}, g.parent_slug,
           g.updated_at::text, g.creator::text, ${StoredCreator.at(sql"g.created_at")}"""
 
-  /** One page of the goals (of one status), by slug, on the caller's connection. */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def listIn(status: Option[GoalRow.Status], limit: PageSize, offset: Offset)(using DbCon): Goal.List =
     val st = status.map(_.value.trim.toLowerCase).filter(_.nonEmpty)
@@ -59,11 +58,9 @@ object GoalRepo:
       .headOption
       .map(_.toDto)
 
-  /** Every goal, by slug — unpaged, for the `meta/GOALS.md` export. */
   def all()(using DbCon): List[Goal] =
     sql"""SELECT $cols FROM goals g ORDER BY g.slug""".query[GoalRow].run().toList.map(_.toDto)
 
-  /** A goal's direct sub-goals, by slug. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def children(slug: domain.automation.Goal.Slug)(using DbCon): List[Goal] =
     sql"""SELECT $cols FROM goals g WHERE g.parent_slug = $slug ORDER BY g.slug"""
@@ -76,9 +73,6 @@ object GoalRepo:
   def exists(slug: domain.automation.Goal.Slug)(using DbCon): Boolean =
     (sql"SELECT 1 FROM goals WHERE slug = $slug".query[Int].run().nonEmpty)
 
-  /** Create or replace a goal. Either bound of its period may be given alone (an open period); one that starts after it
-    * ends is refused.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def put(slug: domain.automation.Goal.Slug, in: Goal.Put)(using
       DbCon
@@ -88,9 +82,6 @@ object GoalRepo:
   ): Either[Api.Error, Unit] =
     periodOf(slug, in).map(putIn(slug, in, _))
 
-  /** Create a goal, never replace one, in the caller's transaction: a slug in use, or an old slug of another goal
-    * (V053), is a conflict, and so is a period that starts after it ends refused. Nothing is written then.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def createIn(slug: domain.automation.Goal.Slug, in: Goal.Put)(using
       DbCon
@@ -116,9 +107,6 @@ object GoalRepo:
           Either.cond(made > 0, (), conflict)
     }
 
-  /** The goal's period as a range literal: either bound may be given alone (an open period); one that starts after it
-    * ends is refused.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   private def periodOf(slug: domain.automation.Goal.Slug, in: Goal.Put): Either[Api.Error, Option[String]] =
@@ -147,7 +135,6 @@ object GoalRepo:
             tags = EXCLUDED.tags, regions = EXCLUDED.regions, period = EXCLUDED.period,
             parent_slug = EXCLUDED.parent_slug, updated_at = now()""".update.run()
 
-  /** A goal's fields changed as given, in the caller's transaction. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def patchIn(slug: domain.automation.Goal.Slug, p: Goal.Patch)(using DbCon): Either[Api.Error, Unit] =
@@ -190,7 +177,6 @@ object GoalRepo:
             Unused.Why.Held
           )
         )
-        // a cap of 0 (or less) clears it: the runs fall back to the server default
         p.budgetUsd.foreach { v =>
           val usd = Option.when(v.value > 0)(BigDecimal(v.value))
           Unused(
@@ -198,7 +184,6 @@ object GoalRepo:
             Unused.Why.Held
           )
         }
-        // a bound given alone replaces that bound; the other stays as stored ([[RangeSql.merge]])
         val storedRaw = sql"SELECT ${RangeSql.cols(sql"period")} FROM goals WHERE slug = $slug"
           .query[(Option[Long], Option[Long])]
           .run()
@@ -218,9 +203,6 @@ object GoalRepo:
               sql"UPDATE goals SET period = $range::int8range, updated_at = now() WHERE slug = $slug".update.run()
           }
 
-  /** Rename a goal (V042), inside the caller's transaction: the slug moves with one UPDATE (its sub-goals' parent
-    * cascades). What a bundle import does when a goal was renamed on the other side.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   private[histmersion] def renameIn(
@@ -266,7 +248,6 @@ object GoalRepo:
             ON CONFLICT (alias) DO UPDATE SET goal_slug = EXCLUDED.goal_slug""".update.run()
       Right(())
 
-  /** The slug an OLD slug was renamed to — `None` when it is a live slug, or nothing. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def renamedTo(
@@ -276,7 +257,6 @@ object GoalRepo:
       .renamedToIn(AliasTable.Id(slug.value))
       .map(id => domain.automation.Goal.Slug.assume(id.value))
 
-  /** A goal removed in the caller's transaction; false when there was none. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def deleteIn(slug: domain.automation.Goal.Slug)(using DbCon): Boolean =
     sql"DELETE FROM goals WHERE slug = $slug".update.run() > 0

@@ -7,15 +7,11 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Bytes that can be read from their start as often as needed, and their length: a bundle on disk, a file a store
-  * keeps, an upload. The bundle code reads one through this, never a path.
-  */
 @atBoundary(BoundaryKind.Process, "opens bytes (a bundle, a stored file, an upload) as a stream with a length")
 trait ByteSource:
   def size: ByteCount
   def open(): InputStream
 
-  /** `use` over the bytes, opened and buffered for it and closed after. */
   final def read[A](use: InputStream => A): A =
     val in = BufferedInputStream(open(), 1 << 16)
     try use(in)

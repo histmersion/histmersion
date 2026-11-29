@@ -29,13 +29,6 @@ import com.histmersion.api.automation.Creation
 import com.histmersion.lint.{atBoundary, tolerated, BoundaryKind, LintRule}
 import com.histmersion.TwoCases
 
-/** The figures that belong with a source's Markdown (plan §1.8).
-  *
-  * Stored as bytea keyed by `(citekey, name)`, which is exactly the `assets/<name>` link the body carries — so serving
-  * one is a primary-key lookup, and re-running a conversion replaces the set (keeping the rows of the pictures it still
-  * has, see [[replace]]). Within a source the same picture (a logo on every page) is stored ONCE: writes are
-  * deduplicated by sha256, and the later names are dropped. Every method runs on the connection it is given.
-  */
 @tolerated(LintRule.Direction, "pending G12 (a domain names only lower places)")
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 @atBoundary(BoundaryKind.Sql, "reads and writes the asset tables and their row codecs")
@@ -45,16 +38,6 @@ private[assets] object AssetRepo:
     case Replace, Keep
   object ReplaceExisting extends TwoCases[ReplaceExisting]:
     extension (replaceExisting: ReplaceExisting) def replaceExisting: Boolean = replaceExisting == Replace
-
-  /** REPLACE the whole set for one source (what a re-conversion does). Returns how many were kept after sha256
-    * deduplication.
-    *
-    * The set is replaced, the ROWS are not (#826): an asset the new set still has keeps its uid, its descriptive
-    * metadata and its asset links — the same name is updated in place, and a picture that only moved to a new name (the
-    * same sha256) is renamed, its links following by V027's ON UPDATE CASCADE. Only what the new conversion no longer
-    * has is deleted. A bundle then sees "changed" rather than "deleted + new", and a re-OCR no longer throws away
-    * hand-made links.
-    */
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def replace(citekey: Citekey, assets: List[NewFigure])(using DbCon)(using Creator.New, CreatedAt): RowCount =
@@ -74,28 +57,16 @@ private[assets] object AssetRepo:
     touch(citekey)
     n
 
-  /** Add to the set, leaving anything already stored under the same name alone (the seed importer's figures, and
-    * `POST /api/sources/{ck}/assets`). Returns how many rows were written.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def add(citekey: Citekey, assets: List[NewFigure])(using DbCon)(using Creator.New, CreatedAt): RowCount =
     val n = insert(citekey, NewFigure.dedupe(assets), replaceExisting = ReplaceExisting.Keep)
     touch(citekey)
     n
 
-  /** A source's figures are part of the source, so changing them makes `updated_at` — the concurrency token every
-    * `ifUpdatedAt` compares and the seed guard's "is the row newer than the file?" — move. It did not, so a client
-    * could patch against a token that no longer described what it had, and a reseed could overwrite freshly-attached
-    * figures.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   private def touch(citekey: Citekey)(using DbCon): Unit =
     Unused(sql"UPDATE sources SET updated_at = now() WHERE citekey = $citekey".update.run(), Unused.Why.Idempotent)
 
-  /** `replaceExisting = false` is what [[add]] documents — "leave anything already stored under the same name alone" —
-    * and it used to say `DO UPDATE`, i.e. the exact opposite: the seed importer's figures overwrote the (better) ones a
-    * conversion had produced. For [[replace]] the clause is what updates a kept row in place.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   private def insert(citekey: Citekey, assets: List[NewFigure], replaceExisting: ReplaceExisting)(using
       DbCon
@@ -103,7 +74,6 @@ private[assets] object AssetRepo:
     assets.foreach { a =>
       val sha = a.sha256
       if replaceExisting.replaceExisting then
-        // an unchanged picture is not rewritten: its row (and `updated_at`) stays as it was
         Unused(
           sql"""INSERT INTO assets (citekey, name, mime, bytes, sha256, width, height, creator, created_at)
               VALUES ($citekey, ${a.name}, ${a.mime}, ${a.bytes}, $sha, ${a.width}, ${a.height}, ${StoredCreator.column(
@@ -147,7 +117,6 @@ private[assets] object AssetRepo:
         )
       )
 
-  /** The bytes to stream, with the mime type to serve them as. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def read(citekey: Citekey, name: AssetInfoRow.Name)(using DbCon): Option[(AssetBytesRow.Mime, AssetBytesRow.Bytes)] =
     sql"SELECT mime, bytes FROM assets WHERE citekey = $citekey AND name = $name"
@@ -201,9 +170,6 @@ private[assets] object AssetRepo:
         )
       }
 
-  /** A figure's description changed: each field given, its point when both coordinates are, a bound of its period given
-    * alone replacing that bound ([[RangeSql.merge]]). The figure must exist.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")

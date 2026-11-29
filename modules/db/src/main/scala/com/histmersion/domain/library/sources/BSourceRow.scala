@@ -15,7 +15,6 @@ import com.histmersion.util.database.Jsonb
 import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.TwoCases
 
-/** A source as the bundle reads it: its columns, its body's and its original's digests and its ISBNs. */
 final private[sources] case class BSourceRow(
     uid: UUID,
     origin: UUID,

@@ -14,9 +14,6 @@ import com.histmersion.util.database.StoredCreator
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** A source's figure tied to a place, an event, a finding, a source or an article (plan §1.6): what it depicts, where
-  * it was taken, what it illustrates, whose page it is. Every method runs on the connection it is given.
-  */
 @tolerated(LintRule.Derives, "pending G18 (derives instead of hand-written givens)")
 @tolerated(LintRule.Direction, "pending G12 (a domain names only lower places)")
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
@@ -40,7 +37,6 @@ private[links] object AssetLinkRepo:
             AND ($targetId::text IS NULL OR target_id = $targetId)
           ORDER BY id""".query[AssetLink].run().toList
 
-  /** Whether the figure a link names is stored. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def figureExists(citekey: Citekey, name: AssetInfoRow.Name)(using DbCon): Boolean =
     sql"SELECT 1 FROM assets WHERE citekey = $citekey AND name = $name".query[Int].run().nonEmpty

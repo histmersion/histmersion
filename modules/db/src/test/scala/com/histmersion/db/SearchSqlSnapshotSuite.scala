@@ -26,13 +26,6 @@ import com.augustnagro.magnum.Frag
 import com.augustnagro.magnum.sql
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The SQL the filter's builders generate, recorded for every combination the search exercises: each criterion alone
-  * (text, tags, authors, places by name and by gazetteer id, topics, statuses, publication years, deep time, a box and
-  * one across the antimeridian, a title, a goal), pairs and the whole filter, every order, pages, each facet field with
-  * and without a prefix, the map feed, the counts, the snippets and the histogram's rows in both units — with an empty
-  * place scope and one that names gazetteer ids. The text and the bound parameters of each statement, so a move of the
-  * builders shows any change to the query the database is sent. `HISTMERSION_UPDATE_ORACLE=1` rewrites the file.
-  */
 class SearchSqlSnapshotSuite extends munit.FunSuite:
 
   private val file = Path.of("modules/db/src/test/resources/snapshot/search-sql.txt")
@@ -131,9 +124,6 @@ class SearchSqlSnapshotSuite extends munit.FunSuite:
 
   private def render(s: Frag): String = s"${s.sqlString}\n  params: ${s.params.map(param).mkString(", ")}"
 
-  /** A bound value with the JDBC type it is bound as, in the recording's spelling (`S` text, `I` int, `L` bigint, `D`
-    * double, `A` a text array): a value that changed type would change the recording.
-    */
   private def param(p: Any): String = p.asInstanceOf[Matchable] match
     case s: String   => s"S($s)"
     case i: Int      => s"I($i)"

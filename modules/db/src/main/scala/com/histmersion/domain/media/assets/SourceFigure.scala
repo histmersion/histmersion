@@ -4,7 +4,6 @@ package domain.media.assets
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.TwoCases
 
-/** One image figure of a source, as the illustration's choice weighs it: uid, name, size. */
 final case class SourceFigure(
     uid: SourceFigure.Uid,
     name: SourceFigure.Name,

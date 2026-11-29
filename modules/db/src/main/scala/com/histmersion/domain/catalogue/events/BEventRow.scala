@@ -12,7 +12,6 @@ import com.histmersion.util.database.Jsonb
 import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.util.identity.AliasTable
 
-/** An event as its bundle line reads it: the row, its parent's and its source's uids. */
 @tolerated(LintRule.Direction, "pending G12 (a domain names only lower places)")
 final private[events] case class BEventRow(
     uid: UUID,

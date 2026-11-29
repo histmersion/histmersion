@@ -17,15 +17,9 @@ import com.histmersion.util.database.StoredCreator
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The figures as a bundle carries them (docs/research-merge-import.md §4): this collection's assets with their
-  * source's uid, read out in uid order, the bytes of each one a blob — and written in by an import, the metadata of the
-  * ones whose bytes are here already first, the rest as their bytes arrive.
-  */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 @atBoundary(BoundaryKind.Sql, "reads and writes the asset rows for bundle export and import")
 private[assets] object AssetBundleRepo:
-
-  // ── out ──────────────────────────────────────────────────────────────────────────────────────
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def assets(scope: BundleScope)(using DbCon): Vector[AssetBundleRow] =
@@ -63,7 +57,6 @@ private[assets] object AssetBundleRepo:
       creator = StoredCreator.document(r.creator)
     )
 
-  /** The bytes of one asset, written as a blob. */
   def bytes(uid: UUID)(using DbCon): java.io.OutputStream => Unit =
     out =>
       out.write(
@@ -73,18 +66,13 @@ private[assets] object AssetBundleRepo:
           .head
       )
 
-  // ── in ───────────────────────────────────────────────────────────────────────────────────────
-
-  /** The bundle's assets by uid, computed once per import. */
   val byUid: BundleImport.Once[Map[UUID, Bundle.Asset]] = BundleImport.Once(w => w.es.assets.map(a => a.uid -> a).toMap)
 
-  /** Asset metadata whose bytes are already here (same sha): no blob needed. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def metadataIn(w: BundleImport.Writer): Unit =
     val localSha = w.local.assets.map(a => a.uid -> a.sha256).toMap
     w.es.assets.filter(a => w.writes(a.uid) && localSha.get(a.uid).contains(a.sha256)).foreach(write(w, _, None))
 
-  /** One asset written: with its bytes when they came in the bundle, else its metadata over the row here. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def write(w: BundleImport.Writer, a: Bundle.Asset, bytes: Option[AssetBytesRow.Bytes]): Unit =
     given DbCon = w.transaction
@@ -114,9 +102,6 @@ private[assets] object AssetBundleRepo:
           Unused.Why.Held
         )
 
-  // ── a merge ──────────────────────────────────────────────────────────────────────────────────
-
-  /** (source uid, asset name) → asset uid here, for the sources of `assets`. */
   def namesHere(sourceUids: List[UUID])(using DbCon): Map[(UUID, AssetBundleRow.Name), UUID] =
     if sourceUids.isEmpty then Map.empty
     else

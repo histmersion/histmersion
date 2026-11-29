@@ -1,14 +1,6 @@
 package com.histmersion
 package db
 
-/** The database the DB-backed suites run against: `HISTMERSION_TEST_DB_URL`, or `None` (the suites skip).
-  *
-  * The suites WRITE fixtures (`zz*` places, sources, articles), so the URL must name a disposable database — one whose
-  * name ends in `_test`, as `just test-db` creates. Anything else (notably the live corpus, `histmersion`, which
-  * `make dev-up` publishes on :5432) is refused with an error instead of silently seeding test polygons into the web
-  * UI, which is exactly what happened once.
-  */
-
 import com.histmersion.config.DbConfig
 import com.histmersion.util.database.Migrate
 import com.histmersion.util.database.given
@@ -26,21 +18,10 @@ object TestDb:
           "Use `just test-db`, then HISTMERSION_TEST_DB_URL=jdbc:postgresql://127.0.0.1:55432/histmersion_test."
       )
 
-  /** Set by the build for a forked test group (build.sbt `dbTestGroups`): the database the group's own
-    * `HISTMERSION_TEST_DB_URL` names is created from a connection to this one on first use, and migrated — on the one
-    * shared database some earlier suite had always migrated it, and suites came to rely on that (AliasRuleHttpSuite
-    * cleans tables before anything of its own migrates).
-    */
   val BaseEnv = "HISTMERSION_TEST_DB_BASE_URL"
 
-  /** Set where a skip would hide a hole (CI's DB-backed jobs, B8): without `HISTMERSION_TEST_DB_URL` the DB suites then
-    * fail instead of skipping, so a run that lost its database cannot pass as green.
-    */
   val RequiredEnv = "HISTMERSION_TEST_DB_REQUIRED"
 
-  /** The URL `env` names, or `None` to skip; an error when the URL is not a test database, or when none is named while
-    * `RequiredEnv` asks for one (any value but empty, `0` or `false`).
-    */
   private[db] def configured(env: Map[String, String]): Either[String, Option[String]] =
     env.get(Env).filter(_.nonEmpty) match
       case Some(u) => validate(u).map(Some(_))
@@ -65,9 +46,6 @@ object TestDb:
 
   private[db] def name(url: String): String = url.split('?').head.reverse.takeWhile(_ != '/').reverse
 
-  /** `CREATE DATABASE` the group's database unless it exists (a group of an earlier run on the same `just test-db`
-    * cluster keeps its database, as the base one is kept), then migrate it.
-    */
   private def ensureExists(base: String, url: String): Unit =
     val db = name(url)
     require(db.matches("[a-z0-9_]+"), s"unexpected test database name '$db'")
@@ -80,7 +58,7 @@ object TestDb:
       val rs = c.createStatement().executeQuery(s"SELECT 1 FROM pg_database WHERE datname = '$db'")
       if !rs.next() then
         try { val _ = c.createStatement().execute(s"CREATE DATABASE $db") }
-        catch case e: java.sql.SQLException if e.getSQLState == "42P04" => () // created meanwhile
+        catch case e: java.sql.SQLException if e.getSQLState == "42P04" => ()
     finally c.close()
     val ds = org.postgresql.ds.PGSimpleDataSource()
     ds.setURL(url)

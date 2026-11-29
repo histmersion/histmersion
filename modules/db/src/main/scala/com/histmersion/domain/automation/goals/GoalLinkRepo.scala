@@ -15,9 +15,6 @@ import com.histmersion.util.database.StoredCreator
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** What hangs off a goal (migrations V046, V049): its links (sources, articles, search queries, queue items), its
-  * approved plan and run cap, and its schedules. Stateless, like every repo.
-  */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 @atBoundary(BoundaryKind.Sql, "reads and writes the goal link tables and their row codecs")
 object GoalLinkRepo:
@@ -35,9 +32,6 @@ object GoalLinkRepo:
       queue: Option[GoalLink.Queue]
   ) derives DbCodec
 
-  /** A goal's links, each with the title of what it points at (`None` = it no longer exists; a query has no title).
-    * Sources, then articles, queries, queue items; oldest first within a kind.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def links(goal: domain.automation.Goal.Slug)(using DbCon): List[GoalLink] =
     sql"""SELECT l.kind, l.ref, l.note,
@@ -53,7 +47,6 @@ object GoalLinkRepo:
       LinkKind.parse(r.kind).map(k => GoalLink(k, r.ref, r.note, r.title, r.createdAt, r.queue))
     }
 
-  /** [[goalsOfItems]] on the caller's connection. */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def goalsOfItemsIn(
       items: List[ItemId]
@@ -70,7 +63,6 @@ object GoalLinkRepo:
           .toList
           .flatMap((ref, slug, title) => ref.toIntOption.map(i => (ItemId(i), slug, title)))
 
-  /** [[refs]] on the caller's connection. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def refsIn(goal: domain.automation.Goal.Slug, kind: LinkKind)(using DbCon): List[GoalLink.Ref] =
     sql"SELECT ref FROM goal_links WHERE goal_slug = $goal AND kind = ${kind.wire} ORDER BY created_at, ref"
@@ -78,8 +70,6 @@ object GoalLinkRepo:
       .run()
       .toList
 
-  /** Link (idempotent: an existing link keeps its note unless a new one is given). `false` = the goal does not exist.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def link(
       goal: domain.automation.Goal.Slug,
@@ -102,8 +92,6 @@ object GoalLinkRepo:
 
     sql"DELETE FROM goal_links WHERE goal_slug = $goal AND kind = ${kind.wire} AND ref = $ref".update.run() > 0
 
-  /** Every goal's links counted by kind: (goal, kind) → n. Article links count only articles that exist.
-    */
   def linkCounts()(using
       DbCon
   ): Map[
@@ -120,13 +108,9 @@ object GoalLinkRepo:
       .map((g, k, n) => (g, k) -> n)
       .toMap
 
-  /** The goals that record an approved plan. */
   def planned()(using DbCon): Set[domain.automation.Goal.Slug] =
     sql"SELECT slug FROM goals WHERE plan IS NOT NULL".query[domain.automation.Goal.Slug].run().toSet
 
-  // ── plan and run cap ───────────────────────────────────────────────────────────────────────────
-
-  /** The approved plan (its JSON) and the goal's run cap. `None` = no such goal. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def planAndBudget(
       goal: domain.automation.Goal.Slug
@@ -136,9 +120,6 @@ object GoalLinkRepo:
       .run()
       .headOption
 
-  /** Record an approved plan, and when it was approved (V054: two collections' plans for one goal are merged by "the
-    * one approved later wins").
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def setPlan(goal: domain.automation.Goal.Slug, planJson: BGoalRow.Plan)(using DbCon): Unit =
     Unused(
@@ -153,8 +134,6 @@ object GoalLinkRepo:
       sql"UPDATE goals SET budget_usd = $usd, updated_at = now() WHERE slug = $goal".update.run(),
       Unused.Why.Idempotent
     )
-
-  // ── schedules ──────────────────────────────────────────────────────────────────────────────────
 
   final private case class ScheduleRow(
       goal: Goal.Slug,
@@ -191,7 +170,6 @@ object GoalLinkRepo:
         )
       )
 
-  /** Every schedule (or one goal's), the next due first. */
   def schedules(goal: Option[domain.automation.Goal.Slug] = None)(using DbCon): List[GoalSchedule] =
     val where = goal.fold(sql"")(g => sql" WHERE goal_slug = $g")
     sql"$scheduleSelect$where ORDER BY next_run_at NULLS LAST, goal_slug, kind"
@@ -200,7 +178,6 @@ object GoalLinkRepo:
       .toList
       .flatMap(toSchedule)
 
-  /** One row here (a bundle's import, before the managers move it into its goal's watcher). */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def schedule(goal: domain.automation.Goal.Slug, kind: ScheduleKind)(using
       DbCon
@@ -211,7 +188,6 @@ object GoalLinkRepo:
       .headOption
       .flatMap(toSchedule)
 
-  /** A row here (tests, a bundle's import) before the managers move it into its goal's watcher. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def setSchedule(
       goal: domain.automation.Goal.Slug,
@@ -235,19 +211,12 @@ object GoalLinkRepo:
   def removeSchedule(goal: domain.automation.Goal.Slug, kind: ScheduleKind)(using DbCon): Boolean =
     sql"DELETE FROM goal_schedules WHERE goal_slug = $goal AND kind = ${kind.wire}".update.run() > 0
 
-  /** The goals that still have rows here: schedules the managers have not moved into a watcher yet (since phase 3 a
-    * goal's schedules ARE its `watch:<goal>` manager; a bundle's import still writes rows here, and the next managers'
-    * tick moves them).
-    */
   def scheduleGoals()(using DbCon): List[domain.automation.Goal.Slug] =
     sql"SELECT DISTINCT goal_slug FROM goal_schedules ORDER BY goal_slug"
       .query[domain.automation.Goal.Slug]
       .run()
       .toList
 
-  /** Take a goal's schedules OUT of the table, in the caller's transaction (the migration into its watcher): two
-    * servers migrating at once cannot both get them.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def takeSchedulesIn(goal: domain.automation.Goal.Slug)(using DbCon): List[GoalSchedule] =
     sql"""DELETE FROM goal_schedules WHERE goal_slug = $goal RETURNING goal_slug, kind, cron, enabled, budget_usd,

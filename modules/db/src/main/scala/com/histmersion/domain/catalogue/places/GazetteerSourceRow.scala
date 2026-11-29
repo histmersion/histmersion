@@ -11,7 +11,6 @@ import com.augustnagro.magnum.*
 import com.histmersion.util.database.NewtypeColumns.given
 import io.github.iltotore.iron.constraint.any.Pure
 
-/** One row of `gazetteer_sources` (V071). */
 final case class GazetteerSourceRow(
     key: GazetteerSourceRow.Key,
     kind: GazetteerSourceRow.Kind,
