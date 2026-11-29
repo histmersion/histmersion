@@ -47,7 +47,6 @@ import scala.util.chaining.*
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The command line of [[CalibreCmd]]. */
 @atBoundary(
   BoundaryKind.CliArgs,
   "the scallop adapter of `histmersion calibre`: declares its options, parses them into typed commands"
@@ -70,8 +69,6 @@ object LibraryArgs:
     private val limit_ = value[Int]("limit", "Max results")
     private val json_ = json()
 
-    // an EMPTY query is the whole library (`search "" --limit 2000`, the enrich-calibre audit); only a missing one is
-    // refused
     @tolerated(LintRule.UnnamedBoolean, "pending ADR 0027 (a Boolean argument is passed by name)")
     def command: Either[Problem, Cli.Command] =
       if q_.isEmpty && !unlinked_.getOrElse(false) then Left(Problem.Invalid.Missing.here(Problem.Field("query")))
@@ -95,7 +92,6 @@ object LibraryArgs:
     )
     private val json_ = json()
 
-    // the item is ticked off by the conversion: the two together cannot both hold
     def command: Either[Problem, Cli.Command] =
       if noConvert_.getOrElse(false) && item_.isDefined then
         Left(
@@ -151,7 +147,6 @@ object LibraryArgs:
       CalibreCmd.Command.Push(ckText_(), file_.toOption, replaceFlag_.getOrElse(false), json_())
     )
 
-  /** `update <citekey>` rewrites one entry, `update --all [--apply]` every linked one: one or the other. */
   final private class LeafUpdate()
       extends Leaf(
         "histmersion calibre",

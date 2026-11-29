@@ -25,10 +25,6 @@ import com.histmersion.api.catalogue.Year
 import com.histmersion.util.problem.Problems
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Build an [[ArticlePatch]] from CLI flags — pure, so the flag semantics are unit-tested without a server. Mirrors
-  * [[Patches]] on the source side: `--json` is the baseline, each flag overrides the part it names, and an absent part
-  * stays absent (= leave alone).
-  */
 object ArticlePatches:
   type CsvText = CsvText.T
   object CsvText extends Newtype[String, Pure]
@@ -91,7 +87,6 @@ object ArticlePatches:
         .modify(_.ifUpdatedAt)
         .setTo(ifUpdatedAt.orElse(base.ifUpdatedAt))
 
-  /** The `--filter-*` flags as given; [[withCoverage]] turns them into the patch's `filter`. */
   final case class FilterFlags(
       query: Option[FilterFlags.Query] = None,
       topics: Option[CsvText] = None,
@@ -117,10 +112,6 @@ object ArticlePatches:
     object Clear:
       extension (clear: Clear) def clears: Boolean = clear == Cleared
 
-  /** The coverage flags (#958) over a built patch: any `--filter-*` flag REPLACES the filter with the one the flags
-    * spell (the server validates it); `--clear-filter` sends the empty filter that clears it; each `--reason ck=text`
-    * sets one reason, `ck=` removes it. Both override `--json`.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G5TextBranch, "parses the --reason command-line argument citekey=why")
@@ -167,9 +158,6 @@ object ArticlePatches:
         else p.filter
       p.modify(_.filter).setTo(filter).modify(_.reasons).setTo(if rs.isEmpty then p.reasons else p.reasons ++ rs)
 
-  /** Each `--critique-reason src>dst=text` sets the reason of one critique-checklist pair, `src>dst=` removes it; added
-    * to those of `--json`.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
   def withCritiques(p: Article.Patch, reasons: List[CritiqueReason.Spec]): Either[Problems, Article.Patch] =

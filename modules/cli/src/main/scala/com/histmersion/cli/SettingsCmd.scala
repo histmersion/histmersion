@@ -13,15 +13,10 @@ import com.histmersion.util.console.Console
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** `histmersion config get|set|unset|restart` — the settings file. Through the server, which writes the file it reads
-  * and reloads it; with `--local`, or when the server does not answer, the file on THIS machine is read and changed
-  * directly (the same checks: the server, the database and the web UI may all be down).
-  */
 @tolerated(LintRule.G9PrefixRole, "pending G9 (namespaces, not prefixes)")
 @atBoundary(BoundaryKind.CliArgs, "parses `histmersion settings` arguments")
 object SettingsCmd:
 
-  /** The server is down: the file on this machine instead (said once, on stderr). */
   private def orLocal[A](viaServer: => Either[Cli.Error, A], viaFile: => Either[Cli.Error, A])(using
       console: Console
   ): Either[Cli.Error, A] =
@@ -53,7 +48,6 @@ object SettingsCmd:
     val done = if onlyLocal then viaFile else orLocal(c.writeSettings(w), viaFile)
     done.map(out => Output.emit(json, out)(ConfigEditMarkdown.written))
 
-  /** The settings file on this machine, read and changed by the config module's own writer. */
   private object Local:
 
     private def env = ConfigFactory.systemEnvironment()
@@ -146,7 +140,6 @@ object SettingsCmd:
         out.warnings.map(n => ConfigEdit.Written.Warnings(n.value))
       )
 
-  /** What `histmersion …` of this group was asked to do, every argument parsed. */
   enum Command extends Cli.Command:
     @tolerated(LintRule.BooleanParam, "pending ADR 0027 (a state is an enum, not a Boolean)")
     case Get(key: Option[String], prefix: Option[String], onlyLocal: Boolean, json: Cli.JsonOutput)
@@ -158,7 +151,6 @@ object SettingsCmd:
 
     def run(c: Client)(using Console): Either[Cli.Error, Unit] = Perform(c, Local.write)(this)
 
-  /** Carries out Command commands against one server. */
   final private[cli] class Perform(c: Client, local: ConfigEdit.Write => Either[Cli.Error, ConfigEdit.Written])(using
       console: Console
   ):

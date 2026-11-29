@@ -16,8 +16,6 @@ import com.histmersion.lint.{tolerated, LintRule}
 @atBoundary(BoundaryKind.CliArgs, "parses `histmersion plugin` arguments")
 object PluginCmd:
 
-  /** The install on this machine, wherever the CLI is pointed. */
-
   @tolerated(LintRule.Global, "pending G15 (no globals; everything from config)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   private[cli] def install(using console: Console): Either[Cli.Error, LocalInstall] =
@@ -53,12 +51,10 @@ object PluginCmd:
       )
     else install.map(i => PluginOps(i, Settings.app.cli.plugins))
 
-  /** The running server's plugins, when it answers. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   private def running(c: Client): (Option[PluginsReport], Boolean) =
     c.about.fold(_ => (None, false), a => (Some(a.plugins), true))
 
-  /** What `histmersion …` of this group was asked to do, every argument parsed. */
   enum Command extends Cli.Command:
     @tolerated(LintRule.BooleanParam, "pending ADR 0027 (a state is an enum, not a Boolean)")
     case Add(
@@ -94,7 +90,6 @@ object PluginCmd:
 
     def run(c: Client)(using Console): Either[Cli.Error, Unit] = Perform(c)(this)
 
-  /** Carries out Command commands against one server. */
   final private[cli] class Perform(c: Client)(using console: Console):
     @tolerated(LintRule.Global, "pending G15 (no globals; everything from config)")
     @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")

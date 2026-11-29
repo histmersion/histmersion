@@ -16,7 +16,6 @@ import org.rogach.scallop.*
 import scala.util.chaining.*
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 
-/** The command line of [[BundleCmd]]. */
 @atBoundary(
   BoundaryKind.CliArgs,
   "the scallop adapter of `histmersion bundle`: declares its options, parses them into typed commands"

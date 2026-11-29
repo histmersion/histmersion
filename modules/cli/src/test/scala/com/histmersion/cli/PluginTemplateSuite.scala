@@ -8,9 +8,6 @@ import hearth.kindlings.optics.syntax.*
 import java.nio.file.{Files, Path}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** `histmersion plugin new`: the names it derives, the files it writes and what they say. Whether the project compiles
-  * and its tests pass is checked with scala-cli outside the build, as a plugin author runs it.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
 class PluginTemplateSuite extends munit.FunSuite:
@@ -239,7 +236,6 @@ class PluginTemplateSuite extends munit.FunSuite:
       "**Updating.**",
       "histmersion plugin rm my-mirror --rebuild",
       "`enabled = false`",
-      // the JDK .sdkmanrc pins, through the build (PluginBuildVersions)
       s"GraalVM CE ${PluginTemplate.graalvmRelease(PluginBuildVersions.graalvm)} (",
       s"`sdk install java ${PluginBuildVersions.graalvm}`",
       "histmersion plugin repo --m2"

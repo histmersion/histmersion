@@ -22,12 +22,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.util.problem.Problems
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Assemble a [[SourcePatch]] from `histmersion patch` flags.
-  *
-  * `--json` carries a whole patch for the parts that have no flag (edges, per-finding replace, …); the individual flags
-  * then override the parts they name. A part nobody mentions stays absent, which is what tells the server to leave it
-  * alone.
-  */
 object Patches:
   type BodyFile = BodyFile.T
   object BodyFile extends Newtype[String, Pure]
@@ -105,7 +99,6 @@ object Patches:
       .modify(_.ifUpdatedAt)
       .setTo(ifUpdatedAt.orElse(base.ifUpdatedAt))
 
-  // ── part merges: a flag wins over the same part of --json, absent parts stay absent ────────────
   private def mergeMetadata(base: Option[MetadataPatch], title: Option[Title], status: Option[Source.Status]) =
     if title.isEmpty && status.isEmpty then base
     else
@@ -146,7 +139,6 @@ object Patches:
       val e = base.getOrElse(EdgesPatch())
       Some(e.modify(_.add).setTo(e.add ++ add).modify(_.remove).setTo(e.remove ++ remove))
 
-  // ── parsing ──────────────────────────────────────────────────────────────────────────────────
   private def csv(s: String): List[String] = s.split(",").map(_.trim).filter(_.nonEmpty).toList
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -159,9 +151,6 @@ object Patches:
       .left
       .map(e => Problem.Unclassified(Legacy.Text(s"$flag: not valid JSON for this option ($e)")))
 
-  /** `--add-edge refutes:heggarty2023_language` — an edge FROM the patched source, so only the kind and the target are
-    * given.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
   private[cli] def parseEdge(flag: String, s: String): Either[Problems, Edge.Input] =
@@ -192,7 +181,6 @@ object Patches:
           Problem.Unclassified(Legacy.Text(s"--period: expected 'start,end' as signed years, got '$s'"))
         )
 
-  /** A file a flag names, read whole — a large body (a book's OCR) cannot travel through `--json`. */
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
   private def readFile(flag: String, file: String): Either[Problems, String] =
     val p = Path.of(file)

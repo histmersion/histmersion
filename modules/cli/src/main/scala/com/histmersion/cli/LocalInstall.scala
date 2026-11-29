@@ -9,9 +9,6 @@ import scala.jdk.CollectionConverters.*
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The Histmersion installed on THIS machine, as the plugin commands see it: the bundle (`bin/`, `kit/`) and the data
-  * directory (`plugins/`, `signing/`).
-  */
 final case class LocalInstall(home: Path, data: Path):
   def bin: Path = home.resolve("bin")
   def relink: Path = bin.resolve("histmersion-relink")
@@ -23,7 +20,6 @@ final case class LocalInstall(home: Path, data: Path):
   def staging: Path = plugins.resolve(".staging")
   def signingOn: Boolean = scala.util.Try(Files.size(data.resolve("signing").resolve("gpg-key")) > 0).getOrElse(false)
 
-  /** The Maven repository a plugin compiles against: the plugin API and the plugin platform (`maven/`). */
   def mavenRepo: Path = home.resolve("maven")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def apiJar: Path =
@@ -35,10 +31,8 @@ final case class LocalInstall(home: Path, data: Path):
   def apiPom: Path =
     mavenRepo.resolve(PluginArtifacts.path(PluginArtifacts.PathName(PluginArtifacts.Api), ".pom").value)
 
-  /** The plugins' own dependencies, which `histmersion-relink --resolve` installs. */
   def lib: Path = plugins.resolve("lib")
 
-  /** What the scripts need to act on THIS install and data directory, whatever the caller's environment. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def env: Map[LocalInstall.EnvVariable, LocalInstall.EnvSetting] =
     Map(
@@ -51,10 +45,6 @@ object LocalInstall:
   object EnvSetting extends Newtype[String, Pure]
   type EnvVariable = EnvVariable.T
   object EnvVariable extends Newtype[String, Pure]
-
-  /** The install: `cli.plugins.install-dir`, else the one this executable sits in (`<home>/bin/histmersion`, through
-    * the `~/bin` symlink), else the platform default. It must hold the relink kit.
-    */
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")

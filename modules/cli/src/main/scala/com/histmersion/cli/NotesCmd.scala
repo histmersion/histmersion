@@ -13,8 +13,6 @@ import com.histmersion.util.problem.Problems
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** `histmersion notes list|show|add|edit|rm` — your notes (Markdown), each left on an item or a place on the map.
-  */
 @tolerated(LintRule.G9PrefixRole, "pending G9 (namespaces, not prefixes)")
 @atBoundary(BoundaryKind.CliArgs, "parses `histmersion notes` arguments")
 object NotesCmd:
@@ -32,7 +30,6 @@ object NotesCmd:
           Problem.Unclassified(Legacy.Text("give the note's text with --text or --file (one of them)"))
         )
 
-  /** What `histmersion …` of this group was asked to do, every argument parsed. */
   enum Command extends Cli.Command:
     case ListCmd(
         kind: Option[String],
@@ -54,7 +51,6 @@ object NotesCmd:
 
     def run(c: Client)(using Console): Either[Cli.Error, Unit] = Perform(c)(this)
 
-  /** Carries out Command commands against one server. */
   final private[cli] class Perform(c: Client)(using console: Console):
     def apply(cmd: Command): Either[Cli.Error, Unit] =
       cmd match

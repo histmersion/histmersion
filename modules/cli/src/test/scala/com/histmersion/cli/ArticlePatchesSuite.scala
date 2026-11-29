@@ -18,9 +18,6 @@ import com.histmersion.api.library.Citekey
 import com.histmersion.cli.Cli
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** `histmersion article patch` flag → [[ArticlePatch]]. Pure: the semantics of "only what you pass changes" is asserted
-  * without a server.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class ArticlePatchesSuite extends munit.FunSuite:
 
@@ -168,7 +165,6 @@ class ArticlePatchesSuite extends munit.FunSuite:
         Coverage.Reason(Citekey("nilsson1927_minoan"), Coverage.Rationale(""))
       )
     )
-    // no flag: the --json filter stands
     assertEquals(
       ArticlePatches
         .withCoverage(base, ArticlePatches.FilterFlags(), Nil)

@@ -9,9 +9,6 @@ import com.histmersion.api.exchange.Bundle
 import com.histmersion.api.ByteCount
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** `histmersion bundle …`: the subcommands parse, and the manifest of a downloaded bundle is read locally (it is
-  * printed after an export). No server.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class BundleCmdSuite extends munit.FunSuite:
 

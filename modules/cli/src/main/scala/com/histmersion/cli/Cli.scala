@@ -36,9 +36,6 @@ import com.histmersion.api.library.Filter
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Histmersion CLI — a pure HTTP client of the server (no DB access on the host). Every command maps to one `Api`
-  * endpoint and prints the shared Markdown rendering, so CLI and MCP output agree.
-  */
 @atBoundary(
   BoundaryKind.CliArgs,
   "parses the top-level `histmersion` command line and dispatches to the command parsers"
@@ -77,9 +74,6 @@ object Cli:
   object Strict:
     extension (strict: Strict) def strictly: Boolean = strict == Strictly
 
-  /** A command the command line asked for, every argument already a typed value ([[CommandLine]] builds it): each
-    * command group's ADT extends it and says how it runs against a server.
-    */
   trait Command:
     def run(c: Client)(using Console): Either[Error, Unit]
 
@@ -96,14 +90,6 @@ object Cli:
     r.skipped.take(10).foreach(s => out.println(shown"  ~ $s"))
     r.failed.take(10).foreach(f => err.println(shown"  ! $f"))
 
-  /** Seed from a directory on THIS machine: the CLI reads each note and posts its text, so a corpus the container
-    * cannot see still gets in. Progress is printed per file; the edge-unification pass a server-side seed does at the
-    * end is requested explicitly once every note is stored.
-    *
-    * `dir` may be the source-note directory (`wiki/sources`) or the wiki ROOT (`wiki`, which holds `sources/` plus the
-    * article directories) — see [[ArticleCli.WikiLayout]]. Whenever the layout has a root, the compiled articles beside
-    * `sources/` are imported too (plan §5.2 stream 2.7).
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   private def hostSeed(c: Client, dir: Path, force: Api.Overwrite)(using
@@ -133,7 +119,6 @@ object Cli:
           out.println(s"$number/$total $ck")
           c.importNote(Notes.toImport(f, force)) match
             case Right(r) =>
-              // the server cannot see the host's `md/<ck>/figures`, so the CLI uploads them (plan §1.8)
               val figureFailure =
                 if r.imported.value == 0 then None
                 else
@@ -160,20 +145,13 @@ object Cli:
       done.map(_ => ArticleCli.report(ArticleCli.importAll(c, root, force, Set(ArticleCli.WikiLayout.SourcesDir))))
     )
 
-  /** Host-side caps on what `seed` uploads per note. Deliberately conservative: the SERVER enforces its own
-    * `limits.asset-bytes`, this only keeps one request from becoming enormous.
-    */
   private val FigureBytes = ByteCount(8L * 1024 * 1024)
   private val FigureCount = Paging.Limit(200)
 
-  /** The directory a kind's notes go in under the export's directory, as the mirror's layout places them. */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   private def placed(out: Path, placement: MirrorPlacement): Path =
     placement.directory.fold(out)(d => out.resolve(d.value))
 
-  /** Delete `<sources>/<alias>.md` for every old citekey (V027). Best effort: a server without the alias endpoint, or a
-    * file that cannot be removed, is reported and does not fail the export.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   private def pruneRenamed(c: Client, sources: Path)(using console: Console): Unit =
     c.sourceAliases match
@@ -186,12 +164,6 @@ object Cli:
 
   // Declared before `search`, which reads it during object initialisation.
   private[cli] val GroupAxes = List("time", "region", "time,region", "region,time")
-
-  /** `--group` / `--depth` / `--as-of` / `--samples` (plan §1.6): the SAME filter, rendered as the nested tree instead
-    * of a flat list — WHEN and WHERE the evidence sits, before reading any of it.
-    */
-
-  /** The `--group` vocabulary, spelled once (the server parses the same set through `Tree.parseBy`). */
 
   /** The server re-chunks a bounded slice per call (a whole 89 MB corpus takes minutes — far past the HTTP timeout), so
     * the CLI drives the cursor and reports progress until nothing is left.
@@ -217,21 +189,6 @@ object Cli:
           out.println(s"reindexed $s source(s) → $ch chunk(s)")
           Right(())
 
-  /** `grep` inside one source's body, server-side (#954): the passages around each match, each with the offset
-    * `get --offset` reads on from.
-    */
-
-  /** The map feed: individual findings, filtered by the SAME flags as `search` (`--tag`, `--place`, `--from/--to`,
-    * `--bbox`, …). `--region` is kept as an alias of `--place`.
-    */
-
-  // ── backup / restore (plan §1.10) ───────────────────────────────────────────────────────────
-  // The dump is taken by the SERVER (it holds the credentials, §2.5); `--download` then streams the
-  // finished archive back here, which is how a dump on a remote server reaches this machine.
-
-  /** Ask on the terminal. A closed/piped stdin reads as null → treated as "no", so a scripted `histmersion restore` can
-    * never destroy a database by accident; use `--yes` for that.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   private[cli] def confirm(question: Question)(using console: Console): Boolean =
@@ -253,7 +210,6 @@ object Cli:
         err.println(WorkingDir.message)
         Error(Problem.Unclassified(Legacy.Text(WorkingDir.message))).exitCode.exit()
 
-  /** The exit code is decided here, at the edge. */
   private def runCommand(args: Array[String])(using console: Console): Unit =
     CommandLine.parse(args.toSeq) match
       case CommandLine.Outcome.Help(text)                   => out.println(text); sys.exit(0)
@@ -289,7 +245,6 @@ object Cli:
         e.trace.foreach(t => err.println(Error.traceLine(t)))
         e.exitCode.exit()
 
-  /** The token in the file `cli.token-file` names (none when it names none); a file that does not read is a problem. */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   private def tokenFile: Either[Problem, Option[Client.Token]] =
     Option(Settings.app.cli.tokenFile.value.trim).filter(_.nonEmpty) match
@@ -333,7 +288,6 @@ object Cli:
     def traceLine(trace: LogEvent.Trace): String =
       shown"trace $trace — what happened: histmersion log --trace $trace"
 
-  /** What `histmersion …` of this group was asked to do, every argument parsed. */
   enum TopCommand extends Command:
     @tolerated(LintRule.BooleanParam, "pending ADR 0027 (a state is an enum, not a Boolean)")
     case Vacuum(analyze: Boolean, tables: List[String], following: Following)
@@ -424,7 +378,6 @@ object Cli:
 
     def run(c: Client)(using Console): Either[Error, Unit] = PerformTop(c)(this)
 
-  /** Carries out TopCommand commands against one server. */
   final private[cli] class PerformTop(c: Client)(using console: Console):
     @tolerated(LintRule.Global, "pending G15 (no globals; everything from config)")
     @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
@@ -466,7 +419,7 @@ object Cli:
             case None    =>
               c.seed(
                 SeedRequest(SeedRequest.Dir(dir), (if force then SeedRequest.Force.Force else SeedRequest.Force.Safe))
-              ).map(report) // server-side (bind-mounted) corpus
+              ).map(report)
         case TopCommand.Reindex() =>
           reindexLoop(c, None, 0, 0)
         case TopCommand.Search(q, group, depth, asOf, samples, unit, brief, f0, json) =>
@@ -474,7 +427,6 @@ object Cli:
           group.map(_.trim).filter(_.nonEmpty) match
             case None =>
               c.sources(f).map { r =>
-                // the result says where its page starts, so the footer's `next: offset=` is right on every page
                 Output.emit(json, r)(r =>
                   if brief then SearchMarkdown.briefResults(r) else SearchMarkdown.searchResults(r)
                 )
@@ -568,7 +520,6 @@ object Cli:
         case TopCommand.Put(file) =>
           val p = Path.of(file)
           if !Files.isRegularFile(p) then Left(Error(Problem.Unclassified(Legacy.Text(s"no such file: $file"))))
-          // an explicit `put` is always deliberate → force past the "newer in DB" guard
           else c.importNote(Notes.toImport(p, force = Api.Overwrite.Overwrite)).map(report)
         case TopCommand.Patch(
               ck,

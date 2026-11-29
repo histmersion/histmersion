@@ -5,10 +5,6 @@ import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{Files, Path}
 import scala.annotation.tailrec
 
-/** The help of every command and subcommand, as `--help` prints it (the text `tools/gen-cli-docs.sh` renders), compared
-  * byte for byte with `src/test/resources/contract/cli-help.txt`. An intended change rewrites the snapshot with
-  * `HISTMERSION_UPDATE_CONTRACT=1` and shows in the diff.
-  */
 class CliHelpSnapshotSuite extends munit.FunSuite:
 
   private given console: util.console.Console = util.console.Console.standard
@@ -27,7 +23,6 @@ class CliHelpSnapshotSuite extends munit.FunSuite:
       .collect { case l if l.matches("    [a-z][a-z0-9-]*") => l.trim }
       .toList
 
-  /** Every command path in the tree, depth first, each with its help. */
   private def tree: List[(List[String], String)] =
     @tailrec def loop(todo: List[List[String]], done: List[(List[String], String)]): List[(List[String], String)] =
       todo match

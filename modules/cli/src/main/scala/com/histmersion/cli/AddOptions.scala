@@ -7,9 +7,6 @@ import scala.jdk.CollectionConverters.*
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** What `plugin add` is told. `repos`: repositories named for this install (`--repo`), as URLs, looked up before the
-  * configured ones — for the plugin itself and for its dependencies.
-  */
 final case class AddOptions(
     yes: AddOptions.Yes = AddOptions.Yes.Ask,
     unsigned: AddOptions.Unsigned = AddOptions.Unsigned.RequireSigned,

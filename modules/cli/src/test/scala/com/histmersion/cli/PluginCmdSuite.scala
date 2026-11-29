@@ -22,12 +22,6 @@ import com.histmersion.config.UserPaths
 import com.histmersion.api.plugins.PluginSet
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** `histmersion plugin …` against a TEMPORARY install and data directory: the kit's scripts are fakes
-  * (`histmersion-relink --describe` prints the JSON the test chose, `--resolve` records its arguments and answers what
-  * the test chose; `histmersion-signing` checks a fake signature), downloads go through the real curl to a local HTTP
-  * server, Maven to a fake repository it serves. Nothing touches ~/Applications/Histmersion or the user's data
-  * directory.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
 @tolerated(LintRule.UnnamedBoolean, "pending ADR 0027 (a Boolean argument is passed by name)")
@@ -59,7 +53,6 @@ class PluginCmdSuite extends munit.FunSuite:
       )
     def installed: List[String] = ops.jars.map(_.getFileName.toString)
 
-    /** What the resolver answers: its report, its refusals, its exit code. */
     def resolver(report: String = "", refusals: String = "", rc: Int = 0): Unit =
       Files.writeString(home.resolve("resolve.out"), report)
       Files.writeString(home.resolve("resolve.err"), refusals)
@@ -78,7 +71,7 @@ class PluginCmdSuite extends munit.FunSuite:
     _ =>
       val root = Files.createTempDirectory("plugin-cmd")
       val home = Files.createDirectories(root.resolve("install"))
-      val data = Files.createDirectories(root.resolve("data dir")) // a space, as in "Application Support"
+      val data = Files.createDirectories(root.resolve("data dir"))
       script(
         home.resolve("bin/histmersion-relink"),
         """if [ "$1" = --describe ]; then echo "$@" > "$HISTMERSION_HOME/describe.args"; cat "$HISTMERSION_HOME/describe.json"; exit 0; fi
@@ -161,8 +154,6 @@ class PluginCmdSuite extends munit.FunSuite:
   private def sha(algorithm: String, b: Array[Byte]) =
     MessageDigest.getInstance(algorithm).digest(b).map(x => f"$x%02x").mkString
 
-  // ── locating the install ──────────────────────────────────────────────────────────────────────
-
   env.test("locate: the configured install, the one the executable sits in, else refused without a kit"): e =>
     val env = Map(
       Environment.VariablesKey("HOME") -> Environment.VariablesValue(e.home.getParent.toString),
@@ -177,7 +168,6 @@ class PluginCmdSuite extends munit.FunSuite:
       LocalInstall.locate(cfg, RuntimeConfig.DataDir(""), env, UserPaths.OsName("Mac OS X"), None).map(_.home),
       Right(e.home)
     )
-    // ~/bin/histmersion → <install>/bin/histmersion
     val cliBin = Files.writeString(e.home.resolve("bin/histmersion"), "")
     val link = Files.createSymbolicLink(
       Files.createDirectories(e.home.getParent.resolve("userbin")).resolve("histmersion"),
@@ -221,8 +211,6 @@ class PluginCmdSuite extends munit.FunSuite:
       r
     )
 
-  // ── add ───────────────────────────────────────────────────────────────────────────────────────
-
   env.test("add <path>: described, shown, installed as <id>-<version>.jar, indexed"): e =>
     e.describe("hello", "0.1.0")
     val src = jarFile(e.home.getParent.resolve("downloads"), "histmersion-plugin-hello_3-0.1.0.jar")
@@ -260,7 +248,6 @@ class PluginCmdSuite extends munit.FunSuite:
         e.ops.add(src.toString, AddOptions(yes = AddOptions.Yes.Confirmed, sha256 = Some(AddOptions.Sha256("0" * 64))))
       assert(sum.left.exists(_.problems.sentences.mkString("; ").contains("SHA-256 mismatch")), sum)
       assertEquals(e.installed, Nil)
-      // a jar dropped in by hand already provides `portal`
       jarFile(e.plugins, "portal-2.0.jar")
       e.describe("portal", "3.0")
       val taken = e.ops.add(src.toString, AddOptions(yes = AddOptions.Yes.Confirmed))
@@ -341,7 +328,6 @@ class PluginCmdSuite extends munit.FunSuite:
         "<project>the POM</project>",
         "its POM beside it"
       )
-      // a corrupted download (the published checksum does not match) is refused
       Files.writeString(dir.resolve("hello_3-0.1.0.jar.sha1"), "0" * 40)
       val bad = e.ops.add("org.example::hello:0.1.0", AddOptions(yes = AddOptions.Yes.Confirmed))
       assert(bad.left.exists(_.problems.sentences.mkString("; ").contains("SHA-1 mismatch")), bad)
@@ -458,7 +444,6 @@ class PluginCmdSuite extends munit.FunSuite:
     assert(e.ops.add(src.toString, AddOptions(yes = AddOptions.Yes.Confirmed)).isRight)
     assertEquals(e.ops.index.jars.map(_.signer), List(Some(PluginKit.Installed.Signer("AAAA"))))
     assertEquals(Files.readString(e.data.resolve("signed-manifest")).trim, "hello-0.1.0.jar\nindex.json", "re-signed")
-    // the next version signed by another key: refused (trust on first use)
     Files.writeString(dl.resolve("hello.jar.asc"), "good\nsigner=BBBB\n")
     e.describe("hello", "0.2.0")
     val other = e.ops.add(src.toString, AddOptions(yes = AddOptions.Yes.Confirmed))
@@ -477,8 +462,6 @@ class PluginCmdSuite extends munit.FunSuite:
       "--unsigned installs anyway"
     )
     assertEquals(e.installed, List("hello-0.2.0.jar"))
-
-  // ── rm, list, status, rebuild ─────────────────────────────────────────────────────────────────
 
   env.test("rm: by id or file name; an unknown one is a usage error"): e =>
     e.describe("hello", "0.1.0")
@@ -514,7 +497,6 @@ class PluginCmdSuite extends munit.FunSuite:
     assert(lines.contains("- GPG provenance: (fake)"), lines)
     val listed = e.ops.list(None).mkString("\n")
     assert(listed.contains("- hello-0.1.0.jar — hello 0.1.0 (open) · NOT in the binary yet"), listed)
-    // after a relink the record has it
     val sha = e.ops.sha256(e.plugins.resolve("hello-0.1.0.jar"))
     val set = PluginKit.pluginSet(
       List(PluginJar(PluginJar.File("hello-0.1.0.jar"), sha)),
@@ -533,7 +515,6 @@ class PluginCmdSuite extends munit.FunSuite:
       e.ops.status(Some(PluginsReport(PluginsReport.SpiVersion(1))), true)._1.verdict,
       PluginKit.Verdict.RestartNeeded
     )
-    // linked with its POM and a lib/ jar: a changed POM or lib/ jar beside the same jar needs a rebuild
     val pom = e.plugins.resolve("hello-0.1.0.pom"); Files.writeString(pom, "<project/>")
     Files.createDirectories(e.plugins.resolve("lib"))
     Files.writeString(e.plugins.resolve("lib/dep-1.0.jar"), "dep");

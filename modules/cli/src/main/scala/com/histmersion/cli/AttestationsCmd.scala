@@ -16,7 +16,6 @@ import com.histmersion.lint.{tolerated, LintRule}
 @atBoundary(BoundaryKind.CliArgs, "parses `histmersion attestations` arguments")
 object AttestationsCmd:
 
-  /** What `histmersion …` of this group was asked to do, every argument parsed. */
   enum Command extends Cli.Command:
     case Search(ck: Option[String], tt: Option[String], ti: Option[String], limit: Option[Int], offset: Option[Int])
     case Show(id: Long)
@@ -33,7 +32,6 @@ object AttestationsCmd:
 
     def run(c: Client)(using Console): Either[Cli.Error, Unit] = Perform(c)(this)
 
-  /** Carries out Command commands against one server. */
   final private[cli] class Perform(c: Client)(using console: Console):
     @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
     def apply(cmd: Command): Either[Cli.Error, Unit] =

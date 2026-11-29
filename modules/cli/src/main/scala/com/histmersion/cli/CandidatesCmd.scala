@@ -10,13 +10,9 @@ import com.histmersion.api.library.CandidateList
 import com.histmersion.api.library.Source
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 
-/** `histmersion candidates` (#3761): the new sources the deterministic search found for the research goals — list them,
-  * sweep a goal's watches now, mark what was decided. A pure HTTP client of `AcquireApi`.
-  */
 @atBoundary(BoundaryKind.CliArgs, "parses `histmersion candidates` arguments")
 object CandidatesCmd:
 
-  /** What `histmersion …` of this group was asked to do, every argument parsed. */
   enum Command extends Cli.Command:
     case Sweep(goal: String, writes: Cli.Writes)
     case Mark(ids: List[Long], as: String)
@@ -24,7 +20,6 @@ object CandidatesCmd:
 
     def run(c: Client)(using Console): Either[Cli.Error, Unit] = Perform(c)(this)
 
-  /** Carries out Command commands against one server. */
   final private[cli] class Perform(c: Client)(using console: Console):
     def apply(cmd: Command): Either[Cli.Error, Unit] =
       cmd match

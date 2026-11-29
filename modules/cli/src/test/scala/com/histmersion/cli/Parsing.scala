@@ -1,7 +1,6 @@
 package com.histmersion
 package cli
 
-/** The command line as tests read it: the command [[CommandLine]] builds, or what it answered instead. */
 object Parsing:
   def parse(args: String*): Either[CommandLine.Outcome, Cli.Command] =
     CommandLine.parse(args) match
@@ -10,7 +9,6 @@ object Parsing:
 
   def parses(args: String*): Boolean = parse(args*).isRight
 
-  /** The help it printed: asked for, or after a refusal. */
   def help(args: String*): String =
     CommandLine.parse(args) match
       case CommandLine.Outcome.Help(t)         => t.printed

@@ -15,26 +15,9 @@ import com.histmersion.config.StorageConfig
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** How much a directory holds, measured by a BOUNDED walk — the Storage part of About ([[StorageReport]]) on the
-  * server, and the CLI's own locations. Reads the file system and nothing else; writes nothing.
-  *
-  *   - Symbolic links INSIDE the tree are not followed and not counted: a link to a big directory elsewhere is that
-  *     directory's size, not this one's, and a link loop cannot hang the walk. The root itself may be a link (a
-  *     configured directory moved to another disk) and is followed.
-  *   - A [[Budget]] caps the walk in entries and in time, shared by every walk of one measurement; a walk it stops
-  *     comes back `partial` with what it counted so far (a lower bound).
-  *   - An unreadable directory is skipped and counted in `unreadable`, never an error.
-  */
 @atBoundary(BoundaryKind.Process, "walks a directory on disk to measure how much it holds")
 object DirSize:
 
-  /** @param exists
-    *   the root is there
-    * @param partial
-    *   the budget ran out before the walk finished
-    * @param unreadable
-    *   directories or files that could not be read
-    */
   final case class Result(
       bytes: Result.Bytes,
       files: Result.Files,
@@ -52,9 +35,6 @@ object DirSize:
     type Unreadable = Unreadable.T
     object Unreadable extends Newtype[Int, Pure]
 
-  /** The caps of one measurement: at most `maxEntries` visited entries over all its walks, and no walk past
-    * `deadlineNanos` (on `clock`'s scale). Thread-safe; one per measurement.
-    */
   final class Budget(
       val maxEntries: Budget.MaxEntries,
       val deadlineNanos: Budget.DeadlineNanos,
@@ -62,7 +42,6 @@ object DirSize:
   ):
     private val used = AtomicLong(0L)
 
-    /** Count one entry; false once either cap is reached. */
     @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
     def take(): Boolean = used.incrementAndGet() <= maxEntries.value && clock() < deadlineNanos.value
     def spent: Long = used.get
@@ -95,7 +74,6 @@ object DirSize:
     else if budget.exhausted then
       Result(Result.Bytes(0L), Result.Files(0L), exists = Result.Exists.Exists, partial = Result.Partial.Partial)
     else
-      // the walk's running sums: a visitor is callback-shaped, so it accumulates into locals
       var bytes = 0L
       var files = 0L
       var partial = false
@@ -126,11 +104,9 @@ object DirSize:
         Result.Unreadable(unreadable)
       )
 
-  /** `p`, or the nearest of its parents that exists (a directory not made yet is on its parent's volume). */
   def existing(p: Path): Option[Path] =
     Iterator.iterate(p.toAbsolutePath)(_.getParent).takeWhile(_ != null).find(Files.exists(_))
 
-  /** The volume `p` is (or would be) on, with its size and the space this process may still use. */
   def volume(p: Path): Option[Storage.Volume] =
     existing(p).flatMap { e =>
       scala.util.Try {
@@ -139,7 +115,6 @@ object DirSize:
       }.toOption
     }
 
-  /** The children of `dir` (not following a link), sorted by name; empty when it is no directory. */
   def children(dir: Path): List[Path] =
     if !Files.isDirectory(dir) then Nil
     else

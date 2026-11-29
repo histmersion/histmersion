@@ -4,10 +4,6 @@ package util.problem
 import scala.compiletime.constValueTuple
 import scala.deriving.Mirror
 
-/** The review panel's and the article plan's sentences, typed in G60 step 5 (ReviewArticle's checks, PlanArticles'
-  * dropped proposals): each case, with its vocabulary's variants, renders word for word what the string the check built
-  * before said (`expected` spells that string as the old code interpolated it).
-  */
 class PanelSentencesSuite extends munit.FunSuite:
   import Problem.*
   import Problem.Content.{Decision, Discussed, PanelRule, Remedy, Requirement, Shows, Unrejectable}
@@ -19,11 +15,9 @@ class PanelSentencesSuite extends munit.FunSuite:
   private def answer(rule: PanelRule): Problem = Content.Answer(Requirement.Panel(rule))
   private def at(where: Where, rule: PanelRule): Problem = Content.Proposal(Requirement.Panel(rule), where)
 
-  /** A quote longer than the 80 characters a sentence shows of it. */
   private val quote =
     "Tin reached the Aegean by sea from the west, carried on ships that sailed past Crete and Rhodes to the Levant"
 
-  /** Each case once at least (every variant of its nested vocabulary), with the sentence the old check wrote. */
   private val panel: Vector[(Problem, String)] = Vector(
     at(Where("[[knapp2016_tin]]"), PanelRule.RecordsCited) -> "[[knapp2016_tin]]: this reviewer cites no records",
     answer(
@@ -214,7 +208,6 @@ class PanelSentencesSuite extends munit.FunSuite:
         .sentence,
       "'thin': search {topics: tin} returns 1 source; at least 2"
     )
-    // the old text: f"'$slug': ${share * 100}%.0f%% of its sources are [[$o]]'s already (less than ${max * 100}%.0f%%)"
     assertEquals(
       Content
         .Proposal(Requirement.ArticleOverlap(Share(0.756), Raw("cop"), Share(0.5)), Where("'copper-again'"))

@@ -8,7 +8,6 @@ import com.histmersion.util.problem.{Problem, Problems}
 import org.rogach.scallop.*
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 
-/** `histmersion goals|events|places rename <old> <new>`: the new label checked with the server's own rule. */
 @atBoundary(
   BoundaryKind.CliArgs,
   "the scallop adapter of `histmersion labelrename`: declares its options, parses them into typed commands"

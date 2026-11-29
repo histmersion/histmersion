@@ -13,13 +13,6 @@ import com.histmersion.config.CalibreCliConfig
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** `histmersion delete <citekey> [--apply]` — delete a source (`POST /api/sources/{ck}/delete`, #969).
-  *
-  * A DRY RUN by default: it prints what would go and what refuses it. `--apply` deletes in one transaction. There is
-  * deliberately no `--force`: an article citing the source has to be fixed first. Calibre is never touched; the linked
-  * Calibre id is printed so a person can decide, after a read-only look in the library says whether the entry is still
-  * there.
-  */
 @atBoundary(BoundaryKind.CliArgs, "parses `histmersion delete` arguments")
 object DeleteCmd:
   final case class Args(citekey: Args.Citekey, apply: Args.Apply, json: Args.Json) extends Cli.Command:
@@ -35,9 +28,6 @@ object DeleteCmd:
   val Help: String =
     "Delete a source with its findings, edges, figures and stored original — a dry run unless --apply; refused while an article cites it; Calibre is never touched"
 
-  /** The linked entry as the host's library has it (#1776), read-only: the record's `calibreId` may name an entry a
-    * person has deleted since. Not a number, or no library: unchecked, with why.
-    */
   @tolerated(LintRule.BooleanParam, "pending ADR 0027 (a state is an enum, not a Boolean)")
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
@@ -62,7 +52,6 @@ object DeleteCmd:
               Problem.Unclassified(Legacy.Text(e.sentence.linesIterator.nextOption().getOrElse(e.sentence).take(200)))
             )
 
-  /** Carries out Args commands against one server. */
   final private[cli] class Perform(c: Client)(using console: Console):
     @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
     @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
@@ -75,7 +64,6 @@ object DeleteCmd:
           calibreCheck(id, lib.libraryExists, cfg.library, lib.byId)
         }
         Output.emit(a.json, d)(Source.Delete.markdown(_, check).value)
-        // a refused dry run is not a success: a script that goes on to `--apply` would fail anyway
         if d.refused then Left(Cli.Error.answered(Source.Delete.refusal(d.citekey, d.blockers)))
         else if d.filesFailed.nonEmpty then
           Left(

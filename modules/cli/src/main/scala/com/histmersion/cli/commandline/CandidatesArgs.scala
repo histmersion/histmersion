@@ -16,7 +16,6 @@ import scala.util.chaining.*
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The command line of [[CandidatesCmd]]. */
 @atBoundary(
   BoundaryKind.CliArgs,
   "the scallop adapter of `histmersion candidates`: declares its options, parses them into typed commands"
@@ -54,7 +53,6 @@ object CandidatesArgs:
       CandidatesCmd.Command.Mark(ids_(), as_.getOrElse(Candidates.State.Seen.wire.value))
     )
 
-  /** `candidates [--goal g] [--state s]…` lists; `candidates sweep|mark` are the other commands. */
   final private class GroupCandidates()
       extends Leaf(
         "histmersion",

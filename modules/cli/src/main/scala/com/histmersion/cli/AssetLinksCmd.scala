@@ -17,7 +17,6 @@ import com.histmersion.lint.{atBoundary, BoundaryKind}
 @atBoundary(BoundaryKind.CliArgs, "parses `histmersion asset-links` arguments")
 object AssetLinksCmd:
 
-  /** What `histmersion …` of this group was asked to do, every argument parsed. */
   enum Command extends Cli.Command:
     case Search(ck: Option[String], asset: Option[String], tt: Option[String], ti: Option[String])
     case Add(
@@ -33,7 +32,6 @@ object AssetLinksCmd:
 
     def run(c: Client)(using Console): Either[Cli.Error, Unit] = Perform(c)(this)
 
-  /** Carries out Command commands against one server. */
   final private[cli] class Perform(c: Client)(using console: Console):
     def apply(cmd: Command): Either[Cli.Error, Unit] =
       cmd match

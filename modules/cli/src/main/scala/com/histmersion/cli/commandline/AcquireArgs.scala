@@ -30,7 +30,6 @@ import scala.util.chaining.*
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The command line of [[AcquireCmd]]. */
 @atBoundary(
   BoundaryKind.CliArgs,
   "the scallop adapter of `histmersion acquire`: declares its options, parses them into typed commands"
@@ -125,7 +124,6 @@ object AcquireArgs:
 
     def command: Either[Problem, Cli.Command] = Right(AcquireCmd.Command.AssessUpdateRetractions(json_()))
 
-  /** `assess <citekey|doi>` judges one paper; `assess update-retractions` refreshes the mirror. */
   final private class GroupAssess()
       extends Leaf(
         "histmersion",

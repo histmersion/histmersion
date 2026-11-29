@@ -3,10 +3,6 @@ package cli
 
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The sources of each kind's new plugin, with the placeholders `PluginTemplate` fills in (`@Name@`, `@id@`,
-  * `@Plugin@`, `@Contribution@`). Each one works as written: it compiles, its tests pass, and the server registers it
-  * with its defaults alone.
-  */
 private[cli] object KindSources:
 
   def main(kind: PluginKind): String = kind match
@@ -32,7 +28,6 @@ private[cli] object KindSources:
     case PluginKind.AiProvider      => AiProviderDefaults
     case PluginKind.SecretVault     => SecretVaultDefaults
 
-  /** The case classes that `derives ConfigReader` in the kind's sources, in the order they are written. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def configTypes(kind: PluginKind): List[String] = kind match
     case PluginKind.MediaCollection => List("ListedPicture", "@Name@Config")
@@ -60,18 +55,12 @@ private[cli] object KindSources:
       |
       |""".stripMargin
 
-  /** How a live suite starts: the mode from the environment (a replay of the case's recordings, the real site when
-    * asked, else skipped) and the plugin loaded as the server loads it. munit reports a skipped test without its
-    * reason, in a run that still passes, so the reason is printed too.
-    */
   private val LiveStart =
     """    val mode = HttpMode.fromEnv(Path.of("recordings", "@case@"))
       |    mode.left.foreach(why => println(s"SKIPPED ${getClass.getSimpleName}: $why"))
       |    assume(mode.isRight, mode.left.map(_.sentences.mkString("; ")).getOrElse(""))
       |    val harness = PluginHarness.load(Plugin.Info.Id("@id@"), config, http = mode.toOption.get).fold(e => fail(e.sentences.mkString("; ")), identity)
       |""".stripMargin
-
-  // ── source-fetcher ────────────────────────────────────────────────────────────────────────────
 
   private val SourceFetcherMain = Imports +
     """/** The settings under `histmersion.plugins.@id@`; their defaults are in `resources/META-INF/histmersion/plugins/@id@.conf`.
@@ -139,7 +128,6 @@ private[cli] object KindSources:
       |    assert(harness().fetch(WorkKey(title = Some(WorkKey.Title("A title")))).outcome.isInstanceOf[FetchOutcome.Miss])
       |""".stripMargin
 
-  /** The live check: settings and a work in, a copy (and its file) out. */
   private val SourceFetcherLive =
     """
       |/** Against the real source: does the plugin, set up as below, find and download a copy of a work the
@@ -168,8 +156,6 @@ private[cli] object KindSources:
       |enabled = false
       |base-url = "https://mirror.example"
       |""".stripMargin
-
-  // ── media-collection ──────────────────────────────────────────────────────────────────────────
 
   private val MediaCollectionMain = Imports +
     """/** One picture of a hand-kept list.
@@ -261,8 +247,6 @@ private[cli] object KindSources:
       |pictures = []
       |""".stripMargin
 
-  // ── event-catalogue ───────────────────────────────────────────────────────────────────────────
-
   private val EventCatalogueMain = Imports +
     """/** One event of a hand-kept list.
       |  *
@@ -347,8 +331,6 @@ private[cli] object KindSources:
       |events = []
       |""".stripMargin
 
-  // ── ai-provider ───────────────────────────────────────────────────────────────────────────────
-
   private val AiProviderMain = Imports +
     """/** The settings under `histmersion.plugins.@id@`; their defaults are in `resources/META-INF/histmersion/plugins/@id@.conf`.
       |  *
@@ -403,8 +385,6 @@ private[cli] object KindSources:
       |enabled = false
       |reply = "{}"
       |""".stripMargin
-
-  // ── secret-vault ──────────────────────────────────────────────────────────────────────────────
 
   private val SecretVaultMain = Imports +
     """/** The settings under `histmersion.plugins.@id@`; their defaults are in `resources/META-INF/histmersion/plugins/@id@.conf`.

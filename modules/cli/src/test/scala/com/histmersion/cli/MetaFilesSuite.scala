@@ -7,10 +7,6 @@ import java.net.InetSocketAddress
 import java.nio.file.{Files, Path}
 import com.histmersion.api.Api
 
-/** Task #906: `queue export <dir>` and `export <dir>` (both through [[Ops.writeMeta]]) write `GOALS.md` beside the
-  * three queue files, and `queue import <dir>` ([[Ops.readMeta]]) never sends it anywhere. A stand-in server answers
-  * the export routes and records every request. No database.
-  */
 class MetaFilesSuite extends munit.FunSuite:
 
   private def withServer[A](body: (Client.ServerUrl, () => List[String]) => A): A =
@@ -42,7 +38,7 @@ class MetaFilesSuite extends munit.FunSuite:
 
   test("writeMeta writes GOALS.md beside ACQUIRE.md, TASKS.md and LOG.md"):
     withServer { (url, _) =>
-      val dir = tempDir().resolve("meta") // not there yet: created on the way
+      val dir = tempDir().resolve("meta")
       val got = Ops.writeMeta(new Client(url), dir)
       assertEquals(got, Right(List("ACQUIRE.md", "TASKS.md", "LOG.md", "GOALS.md")))
       assertEquals(Files.readString(dir.resolve("GOALS.md")), s"${GoalsExport.Header}\n\ngoals body\n")

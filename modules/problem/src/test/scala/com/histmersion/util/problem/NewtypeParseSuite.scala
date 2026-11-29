@@ -38,7 +38,6 @@ class NewtypeParseSuite extends munit.FunSuite:
     assertEquals(Shelf.typeName.text, "com.histmersion.util.problem.NewtypeParseSuite.Shelf")
     assertEquals(Catalogue.Year.typeName.text, "com.histmersion.util.problem.NewtypeParseSuite.Catalogue.Year")
 
-  /** Hearth's name of `Interval.Closed[-5000, 3000]`: Iron's aliases followed to what they stand for, applied. */
   private val ClosedYears =
     "DescribedAs[DescribedAs[Greater[-5000] | StrictEqual[-5000], compileTime.+[\"Should be greater than or equal to \", -5000]] & DescribedAs[Less[3000] | StrictEqual[3000], compileTime.+[\"Should be less than or equal to \", 3000]], \"Should be included in [-5000, 3000]\"]"
 

@@ -32,14 +32,8 @@ import com.histmersion.util.problem.Problems
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** `histmersion merge plan` — what importing another collection's bundle would do, and every issue, in one run
-  * (docs/research-merge-import.md §6, milestone M3). The bundle is uploaded to the server (it is planned there, against
-  * this collection), the resolution file is read here and sent as JSON. Left is always this collection, right the
-  * bundle.
-  */
 @atBoundary(BoundaryKind.CliArgs, "parses `histmersion merge` arguments")
 object MergeCmd:
-  /** `--resolutions`, `--resolve ID=decision`…, `--editions`, as given. */
 
   final case class ResolutionFlags(
       file: Option[ResolutionFlags.File],
@@ -56,7 +50,6 @@ object MergeCmd:
     type Editions = Editions.T
     object Editions extends Newtype[String, Pure]
 
-  /** The file, then the flags over it. Every bad line is reported at once. Reads the file; else pure. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
@@ -92,9 +85,6 @@ object MergeCmd:
         )
       )
 
-  /** The merged text of every `file:<path>` decision, read here and sent along: the server cannot read this machine's
-    * files. A path that cannot be read is an error.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
@@ -105,8 +95,7 @@ object MergeCmd:
         .toOption
         .filter(_.kind == MergeDecision.Kind.File)
         .flatMap(_.argument) match
-        case None => Right(x)
-        // the resolution file carries the text itself (`texts:`, written by the web review screen)
+        case None                        => Right(x)
         case Some(_) if x.text.isDefined => Right(x)
         case Some(p)                     =>
           val path = Path.of(p.value)
@@ -123,7 +112,6 @@ object MergeCmd:
     if errors.nonEmpty then Left(Problem.Unclassified(Legacy.Text(errors.mkString("\n"))))
     else Right(r.modify(_.resolve).setTo(read.flatMap(_.toOption)))
 
-  /** Upload the bundle; refuse what is not one. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
   def upload(c: Client, f: java.io.File): Either[Cli.Error, Bundle.Upload] =
@@ -139,10 +127,8 @@ object MergeCmd:
       else Right(u)
     }
 
-  /** How often a running apply is asked about. */
   private val PollMs = 2000
 
-  /** Follow an apply job to its end: the apply takes a backup first, which can outlast the request. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
@@ -180,7 +166,6 @@ object MergeCmd:
             if next.state != MergeJobState.Running then JobFollow.Progress.clear()
             follow(c, next)
 
-  /** What `histmersion …` of this group was asked to do, every argument parsed. */
   enum Command extends Cli.Command:
     @tolerated(LintRule.BooleanParam, "pending ADR 0027 (a state is an enum, not a Boolean)")
     case Plan(
@@ -198,7 +183,6 @@ object MergeCmd:
 
     def run(c: Client)(using Console): Either[Cli.Error, Unit] = Perform(c)(this)
 
-  /** Carries out Command commands against one server. */
   final private[cli] class Perform(c: Client)(using console: Console):
     @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
     @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")

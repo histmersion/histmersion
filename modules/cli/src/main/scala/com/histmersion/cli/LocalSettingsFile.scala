@@ -14,13 +14,11 @@ import java.nio.file.{AtomicMoveNotSupportedException, Files, LinkOption, Path, 
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The settings file at `path` on this machine's disk, as `histmersion config` changes it without a server. */
 @atBoundary(BoundaryKind.Config, "reads and replaces the settings file on this machine's disk")
 final class LocalSettingsFile(val path: Path) extends SettingsFile:
 
   def shown: SettingsFile.Shown = SettingsFile.Shown(path.toString)
 
-  /** The file a symbolic link at `path` points to (the new text is written beside it), else `path`. */
   private def target: Path = if Files.isSymbolicLink(path) then path.toRealPath() else path
 
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
@@ -76,9 +74,6 @@ final class LocalSettingsFile(val path: Path) extends SettingsFile:
       Files.copy(path, bak, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES)
       Right(Some(WriteOutcome.Backup(bak.toString)))
 
-  /** The new file in place in one step, with the old one's permissions (a file holding a reference to a password may be
-    * readable by its owner alone).
-    */
   private def move(temp: Path, existed: Boolean): Either[SettingError, Unit] =
     if existed then
       Option(Files.getFileAttributeView(path, classOf[PosixFileAttributeView], LinkOption.NOFOLLOW_LINKS)).foreach { v =>

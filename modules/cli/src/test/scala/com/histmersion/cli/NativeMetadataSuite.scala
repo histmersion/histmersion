@@ -3,11 +3,6 @@ package cli
 
 import scala.jdk.CollectionConverters.*
 
-/** This module's native-image metadata is the single JDK-25 `reachability-metadata.json`. A legacy split file at the
-  * ROOT of META-INF/native-image can only come from this module (dependency jars nest theirs under <group>/<artifact>/)
-  * and means an older JDK's tracing agent was run — see CLAUDE.md, "The tracing-agent rule". `nativeImage` refuses to
-  * build in that state too.
-  */
 class NativeMetadataSuite extends munit.FunSuite:
 
   private val legacy = List(

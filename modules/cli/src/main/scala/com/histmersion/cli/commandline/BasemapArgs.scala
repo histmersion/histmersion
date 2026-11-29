@@ -14,7 +14,6 @@ import scala.util.chaining.*
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The command line of [[BasemapCmd]]. */
 @atBoundary(
   BoundaryKind.CliArgs,
   "the scallop adapter of `histmersion basemap`: declares its options, parses them into typed commands"

@@ -6,11 +6,6 @@ import scala.jdk.CollectionConverters.*
 import com.histmersion.cli.{Cli, ExitCode}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The plugin projects `histmersion plugin new` writes, compiled against the plugin API of THIS build: a template that
-  * names a type, a constructor or a method the SPI no longer has fails here, offline, in the normal test run. The main
-  * sources are compiled against the plugin API, the test sources also against the plugin testkit, with the Scala
-  * compiler the build uses; the class path is this test's own, which holds both.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class GeneratedPluginsCompileSuite extends munit.FunSuite:
 
@@ -30,7 +25,6 @@ class GeneratedPluginsCompileSuite extends munit.FunSuite:
       PluginTemplate.Request.AgentNotes.WithoutNotes
     )
 
-  /** The sources of the project, written under a fresh directory: `main` and `test`. */
   private def written(kind: PluginKind): (Path, List[Path], List[Path]) =
     val dir = Files.createTempDirectory("generated-plugin")
     val paths = PluginAuthoring
@@ -46,7 +40,6 @@ class GeneratedPluginsCompileSuite extends munit.FunSuite:
       }
     (dir, mains, tests)
 
-  /** Compile `sources`; the compiler's messages when it fails, empty when it succeeds. */
   private def compile(sources: List[Path], classpath: String, out: Path): String =
     val reporter = new StringBuilder
     val args = Array("-classpath", classpath, "-d", out.toString, "-language:strictEquality", "-color:never") ++

@@ -8,7 +8,6 @@ import com.histmersion.api.library.Source
 import com.histmersion.config.CalibreCliConfig
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** `histmersion delete <citekey> [--apply] [--json]` (#969): a dry run unless `--apply`, no `--force`. */
 @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
 @tolerated(LintRule.UnnamedBoolean, "pending ADR 0027 (a Boolean argument is passed by name)")
 class DeleteCmdSuite extends munit.FunSuite:
