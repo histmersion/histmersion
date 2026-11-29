@@ -1,22 +1,4 @@
 #!/usr/bin/env python3
-"""Validate the polity-polygon GeoJSON seed files against the places-importer contract.
-
-Stdlib only. Run:  python3 db/places/polities/validate.py db/places/polities/*.geojson
-Exit code 0 = all good, 1 = at least one error.
-
-Checks per feature:
-  * required properties present and well typed
-  * kind in {polity, region}; ids are unique across ALL files and are slug-shaped
-  * period_start < period_end (signed years, BCE negative); macro-regions may have null periods
-  * names[] entries have name+lang; part_of[] entries have parent_id + its own period,
-    the period is inside the feature's own period, and parent_id resolves to a macro-region
-    in macro_regions.geojson or to one of the known external continent ids
-  * source / source_url / licence non-empty; licence from an allow-list of open licences
-  * method in {ohm-import, agent-drawn}; agent-drawn features carry a `reference`
-  * geometry is Polygon or MultiPolygon in WGS84 lon/lat range, rings are closed,
-    have >= 4 positions, do not self-intersect, and follow the RFC 7946 right-hand rule
-    (exterior counter-clockwise, holes clockwise)
-"""
 import json, re, sys, glob, os
 
 EXTERNAL_PARENTS = {"continent_asia", "continent_europe", "continent_africa"}

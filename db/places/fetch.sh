@@ -1,9 +1,4 @@
 #!/usr/bin/env bash
-# Regenerate the committed gazetteer seed files from their upstream sources (plan §1.6a, #987).
-# Downloads into a scratch dir, runs build.py, and rewrites the JSON next to this script; then applies
-# the curated supplement (supplement/*.csv). Only needed when the upstream data moves — the outputs are
-# committed, so `histmersion places seed` works on a fresh clone with no network.
-# After editing only supplement/*.csv, `python3 build.py supplement .` is enough (no download).
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

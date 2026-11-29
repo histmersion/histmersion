@@ -1,8 +1,4 @@
 #!/usr/bin/env python3
-"""Tests of build.py's transformations (#1064). Stdlib only:
-
-    python3 -m unittest db/gazetteer/test_build.py
-"""
 import gzip, io, json, os, re, sys, tempfile, unittest, zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -27,13 +23,13 @@ def features(path):
 class GeoNames(unittest.TestCase):
     ROWS = [
         gn_row(1, "Boğazkale", 40.02, 34.61, "P", "PPLA2", population=1500, ascii_name="Bogazkale"),
-        gn_row(2, "Hamlet", 40.1, 34.7, "P", "PPL"),                          # a bare dot: dropped
-        gn_row(3, "Old Hamlet", 40.2, 34.8, "P", "PPL"),                      # kept: a historic name
-        gn_row(4, "Hotel Hattusa", 40.03, 34.62, "S", "HTL"),                 # a hotel: dropped
-        gn_row(5, "Hattusa ruins", 40.02, 34.61, "S", "ANS"),                 # an ancient site: kept
-        gn_row(6, "Somewhere far", 40.0, -100.0, "P", "PPLA"),                # outside the old window: kept
-        gn_row(7, "Quarter", 40.0, 34.0, "P", "PPLX"),                        # a section: dropped
-        gn_row(8, "Linked village", 40.0, 35.0, "P", "PPL"),                  # kept: a Wikidata link
+        gn_row(2, "Hamlet", 40.1, 34.7, "P", "PPL"),
+        gn_row(3, "Old Hamlet", 40.2, 34.8, "P", "PPL"),
+        gn_row(4, "Hotel Hattusa", 40.03, 34.62, "S", "HTL"),
+        gn_row(5, "Hattusa ruins", 40.02, 34.61, "S", "ANS"),
+        gn_row(6, "Somewhere far", 40.0, -100.0, "P", "PPLA"),
+        gn_row(7, "Quarter", 40.0, 34.0, "P", "PPLX"),
+        gn_row(8, "Linked village", 40.0, 35.0, "P", "PPL"),
     ]
     ALTS = [
         alt_row(10, 1, "hit", "Ḫattuša"),
@@ -109,10 +105,10 @@ class Wikidata(unittest.TestCase):
         self.write(d, "core", ["item", "root", "lon", "lat"], [
             [e.format("Q5684"), e.format("Q15661340"), "44.42415", "32.5363"],
             [e.format("Q5684"), e.format("Q486972"), "44.42111", "32.5425"],
-            [e.format("Q1"), e.format("Q486972"), "30.0", "40.0"],     # a plain settlement: dropped
-            [e.format("Q2"), e.format("Q486972"), "31.0", "41.0"],     # a settlement with a GeoNames id: kept
-            [e.format("Q3"), e.format("Q839954"), "-72.54583", "-13.16333"],  # an archaeological site in the Andes
-            [e.format("Q4"), e.format("Q839954"), "", ""],  # a coordinate of "unknown value": no place
+            [e.format("Q1"), e.format("Q486972"), "30.0", "40.0"],
+            [e.format("Q2"), e.format("Q486972"), "31.0", "41.0"],
+            [e.format("Q3"), e.format("Q839954"), "-72.54583", "-13.16333"],
+            [e.format("Q4"), e.format("Q839954"), "", ""],
         ])
         self.write(d, "labels", ["item", "name"], [
             [e.format("Q5684"), '"Babylon"@en'], [e.format("Q5684"), '"Βαβυλών"@grc'],
@@ -167,7 +163,6 @@ class Wikidata(unittest.TestCase):
 
 
 class WikidataTimesAndDescriptions(unittest.TestCase):
-    """The rebuilt extract (2026-10-09): precision, rank, the century guard, descriptions."""
     E = "<http://www.wikidata.org/entity/{}>"
     R = "<http://wikiba.se/ontology#{}>"
 
@@ -176,10 +171,10 @@ class WikidataTimesAndDescriptions(unittest.TestCase):
         e, r = self.E, self.R
         w = Wikidata.write
         w(self, d, "core", ["item", "root", "lon", "lat"], [
-            [e.format("Q131839713"), e.format("Q3024240"), "-3.48", "40.88"],   # Kingdom of Patones
-            [e.format("Q5684"), e.format("Q15661340"), "44.42", "32.54"],        # Babylon
-            [e.format("Q12560"), e.format("Q3024240"), "32.0", "39.0"],          # Ottoman Empire
-            [e.format("Q7"), e.format("Q3024240"), "10.0", "45.0"],              # a century typed as a year
+            [e.format("Q131839713"), e.format("Q3024240"), "-3.48", "40.88"],
+            [e.format("Q5684"), e.format("Q15661340"), "44.42", "32.54"],
+            [e.format("Q12560"), e.format("Q3024240"), "32.0", "39.0"],
+            [e.format("Q7"), e.format("Q3024240"), "10.0", "45.0"],
         ])
         w(self, d, "labels", ["item", "name"], [
             [e.format("Q131839713"), '"Kingdom of Patones"@en'], [e.format("Q5684"), '"Babylon"@en'],
@@ -295,8 +290,6 @@ class Helpers(unittest.TestCase):
 
 
 class FetchBackoff(unittest.TestCase):
-    """QLever reports a query that ran out of time as HTTP 429 (#1403 item 5): ask in pages, halving the
-    page on each further timeout; a plain 429 waits and asks again; both bounded."""
     Q = "SELECT DISTINCT ?item ?v WHERE { ?item <p> ?v . }"
     TIMEOUT = build.HttpFailure(429, '{"exception":"Timeout: the query has timed out after 60s"}')
 
@@ -305,8 +298,6 @@ class FetchBackoff(unittest.TestCase):
         return ("?item\t?v\n" + "".join(f"<q{r}>\t{r}\n" for r in rows)).encode()
 
     def endpoint(self, total, too_big_above=None, script=()):
-        """A fake endpoint holding `total` rows: a whole query, or a page bigger than `too_big_above`,
-        times out; `script` failures are raised first, in order."""
         calls, script = [], list(script)
 
         def post(text):
@@ -465,7 +456,6 @@ class FetchBackoff(unittest.TestCase):
 
 
 class Tgn(unittest.TestCase):
-    """Getty TGN from its explicit N-Triples export (#1403): a fixture shaped like the real members."""
     G = "http://vocab.getty.edu/"
 
     def triples(self, rows):
@@ -482,12 +472,12 @@ class Tgn(unittest.TestCase):
             (t(7001393), alt, term("165794-la")), (t(7001393), alt, term("156761")), (t(7001393), alt, term("1-zh")),
             (t(7001393), build._P_NOTE, f"<{g}tgn/scopeNote/38678>"),
             (t(7000001), typ, gvp + "AdminPlaceConcept>"), (t(7000001), build._P_PTYPE, f"<{g}aat/300008347>"),
-            (t(7000001), pref, term("2-en")),                                   # a plain town: dropped
+            (t(7000001), pref, term("2-en")),
             (t(7000002), typ, gvp + "AdminPlaceConcept>"), (t(7000002), build._P_PTYPE, f"<{g}aat/300000810>"),
-            (t(7000002), pref, term("3-en")),                                   # archaeological site: kept
+            (t(7000002), pref, term("3-en")),
             (t(7000003), typ, gvp + "PhysPlaceConcept>"), (t(7000003), pref, term("4-en")),
-            (t(7000003), alt, term("5-grc")),                                   # a river with an ancient name
-            (t(7000004), typ, gvp + "AdminPlaceConcept>"), (t(7000004), pref, term("6-la")),   # outside the old window
+            (t(7000003), alt, term("5-grc")),
+            (t(7000004), typ, gvp + "AdminPlaceConcept>"), (t(7000004), pref, term("6-la")),
             (t(7030632), typ, gvp + "Facet>"),
         ]
         terms = [
@@ -519,7 +509,6 @@ class Tgn(unittest.TestCase):
                      (f"<{g}aat/term/1002-de>", build._P_LITERAL, '"archäologische Stätte"@de')]
         d = tempfile.mkdtemp()
         tz, az, out = (os.path.join(d, f) for f in ("tgn.zip", "aat.zip", "tgn.ndjson.gz"))
-        # as in the real export: a concept's label links sit in the Terms file, its note link with the notes
         links = [r for r in subjects if r[1] in (pref, alt)]
         note_links = [r for r in subjects if r[1] == build._P_NOTE]
         subjects = [r for r in subjects if r not in links and r not in note_links]
@@ -591,7 +580,6 @@ class Tgn(unittest.TestCase):
 
 
 class Scopes(unittest.TestCase):
-    """The world and every language by default; `--bbox` / `--langs` for a regional extract."""
 
     def test_parse_bbox(self):
         self.assertEqual(build.parse_bbox(None), build.WORLD)
@@ -636,7 +624,6 @@ class Scopes(unittest.TestCase):
 
 
 class HeritageDating(unittest.TestCase):
-    """Heritage items and their dates (2026-10-28): which statement dated a place, and P2348 through PeriodO."""
     DUMP = {"authorities": {
         "p0ds9qj": {"source": {"title": "The British School at Athens: archaeological periods of Greece"}, "periods": {
             "p0ds9qjpdcd": {"label": "Antiquity", "start": {"in": {"year": "-0799"}},
@@ -783,9 +770,6 @@ class HeritageDating(unittest.TestCase):
 
 
 class GreeceFixture(unittest.TestCase):
-    """A committed cut of the Greece fetch (2026-10-28, `--bbox 19.3,34.7,29.7,41.8`, testdata/wikidata-greece):
-    23 items — the four Argolis monuments the old roots missed, and one of each new class, dating path and
-    keep rule — and the BSA scheme from PeriodO (p0ds9qj). Rebuilt here exactly as `build.py wikidata … --periodo`."""
     HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "testdata", "wikidata-greece")
 
     @classmethod
@@ -797,10 +781,10 @@ class GreeceFixture(unittest.TestCase):
         cls.fs = {f["@id"].rsplit("/", 1)[1]: f for f in features(out)}
 
     def test_the_four_argolis_monuments_are_kept_and_typed(self):
-        for q, cls_, p31 in (("Q3555617", "Q1785071", ["Q57831", "Q88291"]),   # Akronauplia: fortress, citadel
-                             ("Q1012861", "Q23413", ["Q23413"]),               # Larissa Castle
-                             ("Q56398298", "Q44613", ["Q44613"]),              # the Talantio monastery
-                             ("Q38280392", "Q16970", ["Q16970", "Q2031836"])):  # the Bermpaka church
+        for q, cls_, p31 in (("Q3555617", "Q1785071", ["Q57831", "Q88291"]),
+                             ("Q1012861", "Q23413", ["Q23413"]),
+                             ("Q56398298", "Q44613", ["Q44613"]),
+                             ("Q38280392", "Q16970", ["Q16970", "Q2031836"])):
             p = self.fs[q]["properties"]
             self.assertEqual((p["kind"], p["class"], p["p31"]), ("site", cls_, p31), q)
             self.assertIn("Q29048696", [h["id"] for h in p["heritage"]], f"{q}: a protected building in Greece")
@@ -824,11 +808,11 @@ class GreeceFixture(unittest.TestCase):
             self.assertNotIn("date_source", self.fs[q]["properties"])
 
     def test_dating_through_periodo(self):
-        a = self.fs["Q2827860"]  # Aigosthena: Hellenistic period, Classical Greece
+        a = self.fs["Q2827860"]
         self.assertEqual(a["when"], {"timespans": [{"start": {"in": "-480"}, "end": {"in": "-31"}}]})
         self.assertEqual(a["properties"]["date_source"], "p2348-periodo:p0ds9qjmv48+p0ds9qj2hxw")
         self.assertEqual({p["authority"] for p in a["properties"]["periodo"]}, {"p0ds9qj"})
-        m = self.fs["Q19053"]  # Mystras: Byzantine Empire → the BSA's Byzantine, 324–1453
+        m = self.fs["Q19053"]
         self.assertEqual(m["when"], {"timespans": [{"start": {"in": "324"}, "end": {"in": "1453"}}]})
         self.assertNotIn("when", self.fs["Q18419527"], "Frankokratia has no BSA period: undated, not guessed")
         self.assertNotIn("when", self.fs["Q12904804"], "Neolithic in North Macedonia: no PeriodO scheme there")
@@ -839,7 +823,7 @@ class GreeceFixture(unittest.TestCase):
         for q, c in (("Q4484", "Q12280"), ("Q952924", "Q474"), ("Q91274", "Q12518"), ("Q12506", "Q32815"),
                      ("Q747244", "Q34627"), ("Q4857720", "Q108325"), ("Q81650", "Q57821")):
             self.assertEqual(classes[q], c, q)
-        for q in ("Q6514", "Q35958"):  # designated, of no root class (straits)
+        for q in ("Q6514", "Q35958"):
             self.assertIsNone(classes[q])
             self.assertNotIn("types", self.fs[q])
             self.assertTrue(self.fs[q]["properties"]["heritage"])
@@ -859,7 +843,6 @@ class GreeceFixture(unittest.TestCase):
 
 
 class OutputDir(unittest.TestCase):
-    """Built extracts go where the server reads them by default: the XDG cache directory (#1403)."""
 
     def test_cache_dir_follows_xdg(self):
         self.assertEqual(build.cache_dir({"XDG_CACHE_HOME": "/x", "HOME": "/h"}), "/x/histmersion/gazetteer")

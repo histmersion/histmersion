@@ -38,50 +38,31 @@ import csv, gzip, hashlib, http.client, io, json, os, re, sys, time, urllib.erro
 
 csv.field_size_limit(10 ** 7)
 
-# minLon, minLat, maxLon, maxLat. The default is the whole world: every place the sources name,
-# wherever it is. `--bbox` builds a regional extract for a small install.
 WORLD = (-180.0, -90.0, 180.0, 90.0)
-# The region the extracts were cut to until 2026-10-27 (Iceland → the Tarim basin, Sri Lanka/Sahel →
-# the North Cape): `--bbox window`.
 WINDOW = (-25.0, 5.0, 100.0, 72.0)
 
-# By default a name is kept in EVERY language its source gives (a finding may name a place in any
-# script). `--langs` keeps only some, as a regional extract for a small install does; a name with NO
-# language is kept either way — GeoNames' bare variants are transliterations ("Bogazkoy") a geocoder needs.
 CORPUS_LANGS = ["en", "de", "fr", "it", "es", "pl"]
-# The ancient, classical and original languages of the world's past — a name in one is evidence the place
-# is historical (the keep rules below), so this list is used whatever `--langs` says.
 ANCIENT_LANGS = ["grc", "la", "akk", "hit", "sux", "uga", "phn", "arc", "syc", "egy", "cop", "peo", "pal",
                  "xcl", "sa", "pi", "ota", "got", "non", "ang", "gmy", "elx", "xld", "xlu", "hbo", "he",
-                 # East, South and Central Asia, Africa, the Americas
                  "lzh", "och", "ltc", "ojp", "okm", "oko", "kaw", "omy", "xct", "cmg", "otk", "sog", "kho",
                  "txb", "xto", "pra", "pka", "oty", "omx", "obr", "gez", "xmr", "nci", "emy", "qwc"]
-# The modern languages of the former window: `--langs window` (with the two lists above).
 WINDOW_MODERN_LANGS = ["el", "tr", "ar", "fa", "ru", "uk", "be", "hy", "ka", "az", "ku", "ckb", "bg", "sr", "mk",
                        "hr", "bs", "sl", "sq", "ro", "hu", "cs", "sk", "lt", "lv", "et", "fi", "sv", "no", "da",
                        "nl", "pt", "ca", "ga", "cy", "kk", "uz", "ky", "tk", "tg", "ps", "ur", "hi", "ne", "bn",
                        "pa", "mt", "am", "ber"]
 WINDOW_LANGS = frozenset(CORPUS_LANGS + ANCIENT_LANGS + WINDOW_MODERN_LANGS)
 HISTORICAL_LANGS = frozenset(ANCIENT_LANGS)
-# The languages Wikidata descriptions are fetched in when every name language is kept: the window's and
-# the world's widely written ones. One description per item is kept (English, else the native label's
-# language, else the first of these), so this caps a query, not what a card can say.
 WORLD_MODERN_LANGS = ["zh", "ja", "ko", "vi", "th", "lo", "km", "my", "id", "ms", "jv", "tl", "mn", "bo", "dz",
                       "si", "ta", "te", "kn", "ml", "mr", "gu", "or", "as", "sd", "dv", "sw", "ha", "yo", "ig",
                       "zu", "xh", "af", "so", "om", "ti", "mg", "rw", "ln", "wo", "ff", "qu", "ay", "gn", "nah",
                       "ht", "mi", "haw", "sm", "to", "fj", "iu", "kl", "ug", "tt", "ba", "sah", "eo", "is",
                       "fo", "gl", "eu", "oc", "br", "lb", "fy", "yi", "ast", "hsb", "ia"]
-# The language a title is taken from: the first of these that has one (else the first by code).
 TITLE_LANGS = ["en", "mul"] + CORPUS_LANGS[1:] + ANCIENT_LANGS + WINDOW_MODERN_LANGS + WORLD_MODERN_LANGS
 DESCRIPTION_LANGS = frozenset(CORPUS_LANGS + WINDOW_MODERN_LANGS + WORLD_MODERN_LANGS + ANCIENT_LANGS)
-# Wikidata's "mul" (one label for every language, mostly a proper name in its own script) is a name
-# with no particular language.
 NO_LANG = {"mul", "und", "zxx"}
 
 
 class Scope:
-    """Where and in which languages an extract keeps places and names: `bbox` (minLon, minLat, maxLon,
-    maxLat; the world by default) and `langs` (a set, or None for every language)."""
 
     def __init__(self, bbox=WORLD, langs=None):
         self.bbox = tuple(float(x) for x in bbox)
@@ -96,7 +77,6 @@ class Scope:
         return b[0] <= lon <= b[2] and b[1] <= lat <= b[3]
 
     def lang(self, code):
-        """The language a name is kept under: "" for none; None when it is not kept at all."""
         code = (code or "").strip()
         if not code or code in NO_LANG:
             return ""
@@ -113,7 +93,6 @@ DEFAULT_SCOPE = Scope()
 
 
 def parse_bbox(s):
-    """`world`, `window` or minLon,minLat,maxLon,maxLat."""
     s = (s or "").strip().lower()
     if s in ("", "world"):
         return WORLD
@@ -128,7 +107,6 @@ def parse_bbox(s):
 
 
 def parse_langs(s):
-    """`all` (None), `window`, or a comma-separated list of language codes."""
     s = (s or "").strip()
     if s.lower() in ("", "all"):
         return None
@@ -142,12 +120,10 @@ WIKIDATA_SOURCE = "Wikidata (wikidata.org), CC0"
 
 
 def r5(x):
-    """1e-5° ≈ 1 m, as db/places/build.py rounds."""
     return round(float(x), 5)
 
 
 def year_of(s):
-    """A signed year from GeoNames' `from`/`to` columns ("1935", "201907", "-500") or None."""
     s = (s or "").strip()
     m = re.match(r"^(-?)(\d{1,4})(\d{2})?(\d{2})?$", s)
     if not m:
@@ -156,7 +132,6 @@ def year_of(s):
 
 
 def when(start, end):
-    """LPF `when` with only the bounds that are known (an open side is left out, never guessed)."""
     span = {}
     if start is not None:
         span["start"] = {"in": str(start)}
@@ -177,7 +152,6 @@ def name_obj(toponym, lang="", span=None, historic=False):
 
 
 def dedup_names(names):
-    """One entry per (name, lang, when), sorted — deterministic and free of exact repeats."""
     seen, out = set(), []
     for n in names:
         t = n["toponym"].strip()
@@ -198,7 +172,6 @@ def dump_line(feature):
 
 
 def write_ndjson_gz(path, features):
-    """Deterministic gzip: no file name, mtime 0."""
     n = 0
     with open(path, "wb") as raw:
         with gzip.GzipFile(filename="", mode="wb", fileobj=raw, mtime=0, compresslevel=9) as gz:
@@ -216,19 +189,8 @@ def sha256(path):
     return h.hexdigest()
 
 
-# ── GeoNames ────────────────────────────────────────────────────────────────────────────────────
-# allCountries columns: geonameid name asciiname alternatenames latitude longitude feature_class
-# feature_code country_code cc2 admin1 admin2 admin3 admin4 population elevation dem timezone moddate
-# alternateNamesV2: alternateNameId geonameid isolanguage name isPreferred isShort isColloquial
-# isHistoric from to
-
-# Spots (class S) are mostly hotels, schools and banks; only these name historical geography.
 GN_SPOTS = {"ANS", "RUIN", "HSTS", "CSTL", "FT", "PYR", "PYRS", "TMPL", "TMB", "MSTY", "SHRN", "RLG", "CTRR",
             "HERM", "CH", "MSQE", "SYG", "PGDA", "MNMT", "WALLA", "BUR", "CAVE", "BDGQ"}
-# Ordinary populated places: 2.3 M in the window, most of them hamlets known only by a dot. Kept
-# when they carry something more (a population, a Wikidata link, a historical or historical-
-# language name); every other P code (seats, capitals, historical/abandoned/destroyed places) is
-# kept outright. PPLX (a section of a populated place) is dropped.
 GN_ORDINARY_P = {"PPL", "PPLL", "PPLF", "PPLS", "STLMT"}
 GN_SKIP_A = {"ADMS", "ZN", "ZNB"}
 GN_PSEUDO_LANGS = {"link", "post", "iata", "icao", "faac", "abbr", "phon", "unlc", "tcid", "wkdt", "fr_1793", "lauc"}
@@ -243,7 +205,6 @@ def gn_kind(fclass, fcode):
 
 
 def gn_candidate(fclass, fcode):
-    """Is the row of a kind the extract may keep (before the names are known)?"""
     if fclass == "P":
         return fcode != "PPLX"
     if fclass == "A":
@@ -266,7 +227,6 @@ def gn_rows(all_zip):
 
 
 def gn_alternate_names(alt_zip, wanted, scope=DEFAULT_SCOPE):
-    """geonameid → (names, wikidata ids) for the candidate ids only, in the scope's languages."""
     names, wd = {}, {}
     with zipfile.ZipFile(alt_zip) as z:
         with z.open("alternateNamesV2.txt") as fh:
@@ -359,60 +319,42 @@ def gn_feature(gid, c, population, alt, wd, stats):
     return f
 
 
-# ── Wikidata ────────────────────────────────────────────────────────────────────────────────────
-# Fetched with SPARQL against a Wikidata endpoint (default QLever, which has no 60 s limit — the same
-# queries time out on query.wikidata.org once settlements are in). Each query is ONE aspect (core
-# rows, labels, aliases, times, ids, official names), so no row explosion; they are joined here.
-
-# The endpoint `wikidata-fetch` asks by default (`--endpoint` or a first argument names another). QLever's
-# old host, qlever.cs.uni-freiburg.de, answers 308 to here since 2026 (docs/research-gazetteer-greece.md).
 WD_ENDPOINT = "https://qlever.dev/api/wikidata"
 
-# Root classes and the kind they give (P31 with the P279 subclass closure, computed by the endpoint).
-# Ordered: the first root an item reaches decides its kind and its `class`. The heritage buildings
-# (2026-10-28: the castles, monasteries and churches of the Argolis were missing,
-# docs/research-gazetteer-greece.md) come after the archaeological site, so an item of the older roots
-# keeps the class it had, and before the settlement, so a castle that is also a village is a castle.
-# Each id was checked against its Wikidata label on 2026-10-28 (the label is the comment).
 WD_ROOTS = [
-    ("Q3024240", "polity"),   # historical country
-    ("Q1620908", "region"),   # historical region
-    ("Q19953632", "region"),  # former administrative territorial entity
-    ("Q15661340", "site"),    # ancient city
-    ("Q148837", "site"),      # polis
-    ("Q839954", "site"),      # archaeological site
-    ("Q23413", "site"),       # castle
-    ("Q1785071", "site"),     # fort
-    ("Q57821", "site"),       # fortification
-    ("Q16748868", "site"),    # city walls
-    ("Q82117", "site"),       # city gate
-    ("Q91312", "site"),       # tower house
-    ("Q12518", "site"),       # tower
-    ("Q44613", "site"),       # monastery
-    ("Q108325", "site"),      # chapel
-    ("Q16970", "site"),       # church building
-    ("Q32815", "site"),       # mosque
-    ("Q34627", "site"),       # synagogue
-    ("Q474", "site"),         # aqueduct
-    ("Q12280", "site"),       # bridge
-    ("Q486972", "site"),      # human settlement
+    ("Q3024240", "polity"),
+    ("Q1620908", "region"),
+    ("Q19953632", "region"),
+    ("Q15661340", "site"),
+    ("Q148837", "site"),
+    ("Q839954", "site"),
+    ("Q23413", "site"),
+    ("Q1785071", "site"),
+    ("Q57821", "site"),
+    ("Q16748868", "site"),
+    ("Q82117", "site"),
+    ("Q91312", "site"),
+    ("Q12518", "site"),
+    ("Q44613", "site"),
+    ("Q108325", "site"),
+    ("Q16970", "site"),
+    ("Q32815", "site"),
+    ("Q34627", "site"),
+    ("Q474", "site"),
+    ("Q12280", "site"),
+    ("Q486972", "site"),
 ]
 WD_SETTLEMENT = "Q486972"
-# An item with any heritage designation (P1435) is kept whatever its class: a site the state protects is
-# a site, even when Wikidata files it under "building" or "house". Its kind is a site; it has a `class`
-# only when it also reaches a root.
 WD_HERITAGE = "P1435"
-WD_TIMES = ["P571", "P576", "P580", "P582"]  # inception, dissolved, start time, end time
-WD_IDS = ["P1566", "P1584", "P1667"]         # GeoNames, Pleiades, Getty TGN
-# National and scholarly registers an item is listed in, kept in `properties.registers` (not links: the
-# importer joins by gazetteer ids only, and these name no gazetteer place).
+WD_TIMES = ["P571", "P576", "P580", "P582"]
+WD_IDS = ["P1566", "P1584", "P1667"]
 WD_REGISTERS = [
-    "P13741",  # Archaeological Cadastre (Greece) ID — "164525:Monument"
-    "P2186",   # Wiki Loves Monuments ID — "GR-J11-0037"
-    "P9951",   # Greek Castles ID (kastra.eu)
-    "P8218",   # Archaeology in Greece Online place ID
-    "P8068",   # ToposText place ID
-    "P1936",   # Digital Atlas of the Roman Empire (DARE) ID
+    "P13741",
+    "P2186",
+    "P9951",
+    "P8218",
+    "P8068",
+    "P1936",
 ]
 
 PREFIXES = """PREFIX wd: <http://www.wikidata.org/entity/>
@@ -430,15 +372,10 @@ PREFIX schema: <http://schema.org/>
 
 
 _WD_LONLAT = "BIND(geof:longitude(?c) AS ?lon) BIND(geof:latitude(?c) AS ?lat)"
-# The languages a designation's or a period's own label is read in: English, else Wikidata's "mul".
 ITEM_LABEL_LANGS = frozenset({"en", "mul"})
 
 
 def wd_scope(scope=DEFAULT_SCOPE, band=None):
-    """The items of the root classes, or with a heritage designation (P1435, any class; `?root` unbound),
-    with a coordinate: in the whole world, or inside the scope's bbox —
-    or inside `band`, a part of it (minLon, minLat, maxLon, maxLat; [[split_band]]). A band's east and north
-    edges are open, unless they are the scope's own, so a point on the edge between two bands is in one."""
     roots = " ".join(f"wd:{q}" for q, _ in WD_ROOTS)
     where = (f"{{ VALUES ?root {{ {roots} }} ?item wdt:P31/wdt:P279* ?root . }} UNION "
              f"{{ ?item wdt:{WD_HERITAGE} ?designation . }} ?item wdt:P625 ?c .")
@@ -452,7 +389,6 @@ def wd_scope(scope=DEFAULT_SCOPE, band=None):
 
 
 def split_band(area):
-    """Two halves of a bbox, across its longer side (in degrees)."""
     w, s, e, n = area
     if e - w >= n - s:
         mid = float(f"{(w + e) / 2:g}")
@@ -470,29 +406,17 @@ def _lang_filter(var, langs):
 
 def wd_queries(scope=DEFAULT_SCOPE, band=None):
     core = wd_scope(scope, band)
-    # every aspect joins the item SET, computed first in a subquery: joined to the class closure and the
-    # coordinates directly, QLever (2026-10-28, a 30 s limit) sorts the labels before it filters by place
-    # and times out even on one square degree; over the subquery that band answers in 9 s
     s = f"{{ SELECT DISTINCT ?item WHERE {{ {core} }} }}"
     names = lambda var: _lang_filter(var, scope.langs)  # noqa: E731
-    # a statement (`p:`) query restricts the statements to the items first, in a subquery of its own: joined
-    # directly, QLever joins every statement of the property world-wide on ?st first and times out
-    # (2026-10-28: P576 timed out even on a band in the sea; over the subquery all of Greece takes 11 s)
     stmt = lambda prop: f"{{ SELECT ?item ?st WHERE {{ {s} ?item p:{prop} ?st . }} }}"  # noqa: E731
     return {
         "core": f"SELECT DISTINCT ?item ?root ?lon ?lat WHERE {{ {core if _WD_LONLAT in core else core + ' ' + _WD_LONLAT} }}",
         "labels": f"SELECT DISTINCT ?item ?name WHERE {{ {s} ?item rdfs:label ?name .{names('name')} }}",
         "aliases": f"SELECT DISTINCT ?item ?name WHERE {{ {s} ?item skos:altLabel ?name .{names('name')} }}",
-        # one query per property: a `VALUES ?prop` join makes the endpoint sort on ?prop and time out.
-        # Each time with its PRECISION (a century is not a year) and its RANK (a preferred statement
-        # overrides the normal ones, a deprecated one is wrong) — the full statement, not `wdt:`.
         **{f"time_{p}": f"SELECT DISTINCT ?item ?t ?prec ?rank WHERE {{ {stmt(p)} ?st psv:{p} ?v ; "
                         f"wikibase:rank ?rank . ?v wikibase:timeValue ?t ; wikibase:timePrecision ?prec . }}"
            for p in WD_TIMES},
         **{f"id_{p}": f"SELECT DISTINCT ?item ?v WHERE {{ {s} ?item wdt:{p} ?v . }}" for p in WD_IDS},
-        # what the item is (its own P31, for the site type: [[SiteTypes.wikidata]] on the server), the
-        # country it is in (P17: which PeriodO scheme dates its P2348), its heritage designations with
-        # their dates and rank, its time period (P2348) and the labels of both, and its register ids
         "p31": f"SELECT DISTINCT ?item ?v WHERE {{ {s} ?item wdt:P31 ?v . }}",
         "country": f"SELECT DISTINCT ?item ?v WHERE {{ {s} ?item wdt:P17 ?v . }}",
         "heritage": f"SELECT DISTINCT ?item ?v ?rank ?start ?end WHERE {{ {stmt(WD_HERITAGE)} "
@@ -507,52 +431,30 @@ def wd_queries(scope=DEFAULT_SCOPE, band=None):
         "official": f"SELECT DISTINCT ?item ?name ?start ?end WHERE {{ {stmt('P1448')} ?st ps:P1448 ?name . "
                     f"OPTIONAL {{ ?st pq:P580 ?start }} OPTIONAL {{ ?st pq:P582 ?end }} }}",
         "native": f"SELECT DISTINCT ?item ?name WHERE {{ {s} ?item wdt:P1705 ?name . }}",
-        # what the item IS ("former country in modern-day Spain"): schema:description, in the names'
-        # languages — with every language, in DESCRIPTION_LANGS: the descriptions of every item in every
-        # language do not finish on QLever (2026-10-27), and the extract keeps only English and the
-        # language of the native label anyway
-        # A regional extract asks for every language: over the item-set subquery a filter of DESCRIPTION_LANGS'
-        # ~190 codes times out in QLever's query PLANNING even on one square degree (2026-10-28), and a
-        # region's descriptions are few enough to fetch whole.
         "descriptions": f"SELECT DISTINCT ?item ?d WHERE {{ {s} ?item schema:description ?d ."
                         f"{_lang_filter('d', scope.langs if scope.langs is not None else (DESCRIPTION_LANGS if scope.world else None))} }}",
     }
 
 
-# QLever answers a query that ran out of time with HTTP 429 (or 503/504) and a body that says so —
-# the same code it uses for "too many requests". Asking again with the same query only times out again,
-# so a timeout switches to PAGES (`LIMIT`/`OFFSET` over a total order) and halves the page on each further
-# timeout; a plain "slow down" waits (Retry-After, else a growing pause) and asks again. Both are bounded.
-WD_PAGE = 250_000        # rows per page once a query has timed out whole
-WD_MIN_PAGE = 5_000      # a page that still times out at this size is given up on
-WD_RETRIES = 8           # failed attempts per request (page) before giving up
-# A world-wide query too big for one answer is asked again for each half of its area, and so on
-# ([[fetch_banded]]): ordering the whole result for pages still times out — in query planning — once it
-# holds tens of millions of rows (every description of 2.2 M items, 2026-10-27). Below this size (degrees,
-# both sides) a band falls back to pages.
+WD_PAGE = 250_000
+WD_MIN_PAGE = 5_000
+WD_RETRIES = 8
 WD_MIN_BAND = 0.5
 _TIMEOUT = re.compile(r"time[ds]?[ -]?out|timed out|cancel+ed", re.I)
-# QLever out of memory for one query ("Tried to allocate 250 kB, but only 180.3 kB were available", HTTP
-# 500, 2026-10-27): the query is too big, like a timeout — asking for less is the answer.
 _TOO_BIG = re.compile(r"tried to allocate|out of memory|memory limit", re.I)
 
 
 class QueryTimeout(RuntimeError):
-    """The endpoint ran out of time on a query asked whole (`fetch_query(pages=False)`)."""
+    pass
 
 
 class HttpFailure(Exception):
-    """A non-2xx answer: its status, the start of its body, and its Retry-After header (or None)."""
-
     def __init__(self, code, detail="", retry_after=None):
         super().__init__(f"HTTP {code}: {detail}")
         self.code, self.detail, self.retry_after = code, detail, retry_after
 
 
 def classify(code, detail):
-    """What a failed answer means: 'timeout' (the QUERY is too big — it ran out of time or of the
-    endpoint's memory: ask for less), 'busy' (the endpoint
-    asks to slow down, or its gateway lost it (502) — wait and ask again) or 'fatal' (anything else — a syntax error, a 404)."""
     if code in (429, 503, 504) and _TIMEOUT.search(detail or ""):
         return "timeout"
     if code in (500, 503) and _TOO_BIG.search(detail or ""):
@@ -562,14 +464,10 @@ def classify(code, detail):
     return "fatal"
 
 
-# QLever streams a result with HTTP 200 before it is complete; a query that runs out of time WHILE its rows
-# are exported ends in this line and the error, appended to the rows written so far (2026-10-27: the
-# world's labels stopped after 632 588 of 18.3 M rows). Such an answer is a failure, never a result.
 _EXPORT_ERROR = b"An error has occurred while exporting the query result"
 
 
 def export_failure(data):
-    """The error QLever appended to a truncated result, or None for a complete one."""
     i = data.rfind(_EXPORT_ERROR)
     if i < 0:
         return None
@@ -581,8 +479,6 @@ _SELECT = re.compile(r"^\s*SELECT\s+(?:DISTINCT\s+)?(.*?)\s+WHERE\b", re.I | re.
 
 
 def paged(query, limit, offset):
-    """The query asking for one page: `ORDER BY` every projected variable (a page of an unordered
-    result is not defined — two requests could overlap or skip rows), then `LIMIT`/`OFFSET`."""
     m = _SELECT.match(query)
     if not m:
         raise ValueError("not a SELECT … WHERE query")
@@ -592,15 +488,6 @@ def paged(query, limit, offset):
 
 def fetch_query(query, post, out, sleep=time.sleep, page=None, first_page=WD_PAGE, min_page=WD_MIN_PAGE,
                 retries=WD_RETRIES, log=lambda msg: print(msg, file=sys.stderr), pages=True):
-    """Run one SPARQL SELECT and write its TSV result to the binary file `out`; returns the number of
-    requests that succeeded. `post(query_text) -> bytes` asks the endpoint (raising [[HttpFailure]]).
-
-    Whole first (`page=None`); on a TIMEOUT in pages of `first_page` rows, each further timeout halving
-    the page (from the same offset: the pages already written stay), never below `min_page`. A BUSY answer
-    waits its Retry-After (else 60 s × attempt) and asks again. A 200 whose rows end in QLever's export
-    error ([[export_failure]]) counts as that error — a timeout then pages too. Each request gets
-    `retries` failed attempts; the header line is written once. `pages=False`: a timeout raises
-    [[QueryTimeout]] instead, with nothing written."""
     offset, attempts, done, header = 0, 0, 0, None
     while True:
         text = query if page is None else paged(query, page, offset)
@@ -647,9 +534,6 @@ def fetch_query(query, post, out, sleep=time.sleep, page=None, first_page=WD_PAG
 
 def fetch_banded(name, scope, post, out, sleep=time.sleep, retries=WD_RETRIES, min_band=WD_MIN_BAND,
                  log=lambda msg: print(msg, file=sys.stderr)):
-    """Query `name` of [[wd_queries]] over the scope, whole first; a timeout asks again for each half of
-    the area ([[split_band]], depth first, so the rows come west to east, south to north), and a band
-    smaller than `min_band` on both sides in pages ([[fetch_query]]). One header; returns the requests."""
     header, asked, todo = None, 0, [None]
     while todo:
         band = todo.pop(0)
@@ -675,9 +559,6 @@ def fetch_banded(name, scope, post, out, sleep=time.sleep, retries=WD_RETRIES, m
 
 
 def read_body(r):
-    """The whole body of an answer. QLever also ends a result that runs out of time while it is exported by
-    closing the connection mid-stream (2026-10-28: `IncompleteRead` after 8.5 MB of the labels) — a result
-    cut off, so the same [[HttpFailure]] as its appended export error: a timeout, answered by asking for less."""
     try:
         return r.read()
     except (http.client.IncompleteRead, ConnectionResetError) as e:
@@ -685,7 +566,6 @@ def read_body(r):
 
 
 def urllib_post(endpoint, user_agent, timeout=3600):
-    """`post` for [[fetch_query]]: a form POST, TSV back; a non-2xx answer becomes [[HttpFailure]]."""
     def post(query):
         body = urllib.parse.urlencode({"query": PREFIXES + query}).encode()
         req = urllib.request.Request(endpoint, data=body, method="POST", headers={
@@ -701,11 +581,6 @@ def urllib_post(endpoint, user_agent, timeout=3600):
 
 def wikidata_fetch(endpoint, out_dir, user_agent="Histmersion/0.1 (gazetteer import)", pause=5.0,
                    retries=WD_RETRIES, post=None, sleep=time.sleep, scope=DEFAULT_SCOPE):
-    """Run each query once and save its TSV. A generic User-Agent, one request at a time, a pause
-    between them, a timeout answered by asking for each half of the area ([[fetch_banded]]) and a
-    "slow down" by waiting ([[fetch_query]]). Resumable: a query whose result file is already complete is not asked again
-    (results are written to `.part` first). Records the endpoint, the time and each file's sha256 in
-    `fetch.json`."""
     post = post or urllib_post(endpoint, user_agent)
     os.makedirs(out_dir, exist_ok=True)
     meta_path = os.path.join(out_dir, "fetch.json")
@@ -744,7 +619,6 @@ _LIT = re.compile(r'^"(.*)"(?:@([A-Za-z0-9-]+)|\^\^<[^>]+>)?$', re.S)
 
 
 def tsv_rows(path):
-    """SPARQL TSV results: a header of ?vars, then N-Triples-style terms."""
     with open(path, encoding="utf-8") as fh:
         header = None
         for line in fh:
@@ -761,7 +635,6 @@ def qid(term):
 
 
 def literal(term):
-    """(text, lang) of an RDF literal term; text unescaped."""
     m = _LIT.match(term or "")
     if not m:
         return (term or "").strip().strip('"'), ""
@@ -773,13 +646,10 @@ _ESC_CHARS = {"t": "\t", "n": "\n", "r": "\r", '"': '"', "\\": "\\", "'": "'"}
 
 
 def unescape(s):
-    """N-Triples/SPARQL-TSV string escapes (\\t \\n \\" \\\\ \\uXXXX) → text."""
     return _ESC.sub(lambda m: chr(int(m.group(1)[1:], 16)) if m.group(1)[0] in "uU" else _ESC_CHARS[m.group(1)], s)
 
 
 def wd_year(term):
-    """A Wikidata time → signed year in HISTORICAL reckoning. Wikidata's RDF writes XSD 1.1 dates,
-    where year 0000 is 1 BCE: -0499 is 500 BCE."""
     text, _ = literal(term)
     m = re.match(r"^([+-]?)(\d+)-", text.strip())
     if not m:
@@ -789,10 +659,6 @@ def wd_year(term):
 
 
 def wd_range(year, precision):
-    """The years a Wikidata time value COVERS, from its precision: 11/10/9 (day, month, year) are that
-    year; 8 a decade (1760s → 1760–1769); 7 a century and 6 a millennium, counted the way Wikidata
-    names them (18th century → 1701–1800, 3rd millennium BCE → 3000–2001 BCE); anything coarser a
-    block of 10^(9-precision) years. `year` is already in historical reckoning (BCE negative)."""
     if year is None:
         return None
     if precision is None or precision >= 9:
@@ -825,18 +691,11 @@ WD_RANK_DEPRECATED = "DeprecatedRank"
 
 
 def wd_best(values):
-    """What `wdt:` would say: the preferred statements when there are any, else the normal ones;
-    never a deprecated one. `values` are (range, rank) pairs; rank '' = unknown (treated as normal)."""
     live = [(r, k) for r, k in values if WD_RANK_DEPRECATED not in k]
     pref = [r for r, k in live if WD_RANK_PREFERRED in k]
     return pref or [r for r, _ in live]
 
 
-# A year below 100 stated to the year is often a CENTURY typed as a year ("8" for the 8th century):
-# the same failure the findings extractor guards against. Such a value is dropped (the bound becomes
-# unknown — never re-read as a century, which would be a guess) when the item's description names the
-# century whose number the year is, or when it is 1..21 and its other dates lie at least this many years
-# later and within or after that century.
 CENTURY_GAP_YEARS = 500
 _CENTURY_EN = re.compile(r"\b(\d{1,2})(?:st|nd|rd|th)[- ]century\b", re.I)
 _CENTURY_ROMAN = re.compile(r"\b(?:siglo|secolo|s\.)\s+([IVXL]+)\b|\b([IVXL]+)(?:e|ème)?\s+siècle\b|\b([IVXL]+)\.\s*Jahrhundert\b")
@@ -864,26 +723,16 @@ def centuries_named(texts):
 
 
 def century_as_year(year, precision, other_years, descriptions):
-    """Is this value a century stored as a year? (see CENTURY_GAP_YEARS)"""
     if year is None or (precision is not None and precision < 9) or not (0 < abs(year) < 100):
         return False
-    # the signature is the century's NUMBER as the year ("8" beside "siglo VIII"); a year merely
-    # outside a century the text mentions ("40" beside "continuing into the 4th century") is fine
     if abs(year) > 1 and abs(year) in centuries_named(descriptions):
         return True
-    # by the other dates only a CE year that could be a century number (1..21) whose century the
-    # later evidence reaches: "8" beside 1769 is; -30 beside 640 (Roman Cyrenaica, 30 BCE–640 CE) is not
     if not (0 < year <= 21):
         return False
     return any(y - year >= CENTURY_GAP_YEARS and y >= (year - 1) * 100 + 1 for y in other_years)
 
 
 def wd_span(times, name_years=(), descriptions=(), stats=None, used=None):
-    """An item's (start, end) from its time statements: `times` maps P571/P580/P576/P582 to lists of
-    (year, precision, rank). Each side is (earliest, latest) — a year stated to the year has both
-    equal — or None when unknown. Start = the earliest of inception/start time, end = the latest of
-    dissolved/end time; a century typed as a year is dropped first (counted in stats['century']).
-    `used`, a set, receives the properties whose values made the span ([[date_source]])."""
     def side(props):
         vals = []
         for p in props:
@@ -915,7 +764,6 @@ def wd_span(times, name_years=(), descriptions=(), stats=None, used=None):
 
 
 def bound(r):
-    """LPF start/end object for an (earliest, latest) range."""
     if r is None:
         return None
     return {"in": str(r[0])} if r[0] == r[1] else {"earliest": str(r[0]), "latest": str(r[1])}
@@ -930,35 +778,16 @@ def when_ranges(start, end):
     return {"timespans": [span]} if span else None
 
 
-# ── dating: where a span came from, and P2348 through PeriodO ───────────────────────────────────
-
 def date_source(used):
-    """What a span from the time statements is named after on the place card (`properties.date_source`):
-    `wikidata-p580` when a start or end time (P580/P582) gave a bound, else `wikidata-p571` (inception),
-    else `wikidata-p576` (dissolved). None when no statement gave one."""
     for props, name in ((("P580", "P582"), "wikidata-p580"), (("P571",), "wikidata-p571"), (("P576",), "wikidata-p576")):
         if any(p in used for p in props):
             return name
     return None
 
 
-# Which PeriodO authorities date a time period (P2348) of an item in a country (P17), in order: the first
-# that defines the period wins. PeriodO's own "spatial coverage" is how an authority says where it
-# applies; a period of the Bronze Age is a date range only in a region (3200 BCE in Greece, 1800 BCE in
-# Denmark), so an item outside every country listed here keeps its P2348 undated.
-#   p0ds9qj  The British School at Athens: archaeological periods of Greece (2022)
-#   p0gtzvd  La Chronique des fouilles en ligne / Archaeology in Greece Online
-#   p0qp9rs  The Cambridge companion to the Aegean Bronze Age
-#   p03wskd  Pleiades
 PERIODO_SCHEMES = {
-    "Q41": ("p0ds9qj", "p0gtzvd", "p0qp9rs", "p03wskd"),  # Greece
+    "Q41": ("p0ds9qj", "p0gtzvd", "p0qp9rs", "p03wskd"),
 }
-# Wikidata's period items are mostly broader than any authority's (no PeriodO period links Wikidata, and
-# few labels agree: "classical antiquity" is no BSA "Classical", which is 480–323 BCE). So a curated table
-# names the PeriodO period a Wikidata period IS, where the two are the same concept; anything not in it
-# is matched by label only when the labels are the same words. Checked against both labels on
-# 2026-10-28; a period with no equivalent ("prehistory", "Frankokratia", "Early Middle Ages", "Iron Age":
-# the BSA has only an Early Iron Age) is left out on purpose.
 PERIODO_ALIASES = {
     "Q486761": "p0ds9qjpdcd",    # classical antiquity → BSA Antiquity (Archaic … Late Antique)
     "Q11772": "p0ds9qjpdcd",     # Ancient Greece → BSA Antiquity
@@ -990,7 +819,6 @@ PERIODO_ALIASES = {
 
 
 def periodo_year(raw):
-    """A PeriodO year (ISO 8601: year 0 is 1 BCE, "-0799" is 800 BCE) in historical reckoning; None for none."""
     try:
         y = int(str(raw).strip())
     except (TypeError, ValueError):
@@ -999,8 +827,6 @@ def periodo_year(raw):
 
 
 def periodo_bound(b):
-    """(earliest, latest) of a PeriodO start or stop (`{"in": {"year"}}` or `{"in": {"earliestYear",
-    "latestYear"}}`), or None."""
     i = (b or {}).get("in") or {}
     if "year" in i:
         y = periodo_year(i["year"])
@@ -1012,16 +838,12 @@ def periodo_bound(b):
 
 
 def label_key(s):
-    """A label compared with another: lower case, one space, no trailing "period", no leading "the"."""
     s = re.sub(r"\s+", " ", (s or "").strip().lower())
     s = re.sub(r"^the ", "", s)
     return re.sub(r" period$", "", s)
 
 
 def periodo_index(dump):
-    """The parts of a PeriodO dump (`d.json`, parsed) the dating reads: period id → {id, label, labels
-    (keys), authority, start, stop, wikidata (ids it is sameAs)} for every period with both bounds, and
-    authority id → title."""
     periods, titles = {}, {}
     for aid, a in sorted((dump.get("authorities") or {}).items()):
         src = a.get("source") or {}
@@ -1042,12 +864,10 @@ def periodo_index(dump):
 
 
 def load_periodo(path):
-    """[[periodo_index]] of a PeriodO dump file — plain JSON, or as served (zstd), where this Python
-    reads zstd (3.14+) — and its sha256 (pinned with the extract)."""
     raw = open(path, "rb").read()
     if raw[:4] == b"\x28\xb5\x2f\xfd":
         try:
-            from compression import zstd  # Python 3.14+
+            from compression import zstd
         except ImportError as e:
             raise RuntimeError(f"{path} is zstd-compressed: decompress it first (zstd -d)") from e
         raw = zstd.decompress(raw)
@@ -1057,10 +877,6 @@ def load_periodo(path):
 
 
 def periodo_period(qid, label, countries, periodo):
-    """The PeriodO period a Wikidata time period (`qid`, English `label`) is, for an item in `countries`:
-    in the schemes of those countries ([[PERIODO_SCHEMES]], in order), the curated alias first, then a
-    period that is `sameAs` the item, then one whose label is the same words — the first authority that
-    has one wins; two periods of one authority with that label are no answer. None when nothing matches."""
     if not periodo:
         return None
     ps = periodo["periods"]
@@ -1084,10 +900,6 @@ def periodo_period(qid, label, countries, periodo):
 
 
 def periodo_dating(periods, countries, labels, periodo):
-    """An item's span from its time periods (P2348 values, with their English labels in `labels`) through
-    PeriodO: the earliest start and the latest stop of the periods they are ([[periodo_period]]). Every
-    value must be one: an item "Neolithic" and "Middle Ages" with only the first known would be dated
-    as if it ended in 3000 BCE. Returns (start, end, [period records]) or None."""
     if not periods:
         return None
     found = []
@@ -1103,8 +915,6 @@ def periodo_dating(periods, countries, labels, periodo):
 
 
 def wd_point(row):
-    """(lon, lat) of a core row, or None: an item whose coordinate is "unknown value", or one on another
-    globe, has none the endpoint can read (the world query, with no bbox FILTER, returns it empty)."""
     try:
         return float(literal(row.get("lon"))[0]), float(literal(row.get("lat"))[0])
     except (TypeError, ValueError):
@@ -1112,9 +922,6 @@ def wd_point(row):
 
 
 def wikidata(src_dir, out, scope=DEFAULT_SCOPE, periodo=None):
-    """The Wikidata extract from the TSV results of [[wikidata_fetch]] — cut again to `scope`, so a
-    regional extract can be built from a world fetch. `periodo` ([[load_periodo]]) dates the items whose
-    only date is a time period (P2348); without it they stay undated."""
     stats = {"scope": scope.describe(), "items": 0, "kept": 0, "names": 0, "links": 0, "dated": 0, "described": 0, "century": 0,
              "unplaced": 0, "heritage": 0, "heritage_only": 0, "registers": 0, "dated_by": {}, "by_class": {},
              "p2348": 0, "p2348_unresolved": 0}
@@ -1124,7 +931,6 @@ def wikidata(src_dir, out, scope=DEFAULT_SCOPE, periodo=None):
     order = {q: i for i, (q, _) in enumerate(WD_ROOTS)}
     core = {}
     for r in tsv_rows(os.path.join(src_dir, "core.tsv")):
-        # a row of the heritage branch has no root (`?root` unbound): a designated item of another class
         q, root = qid(r.get("item")), qid(r.get("root"))
         if not q or (root is not None and root not in kinds) or (root is None and (r.get("root") or "").strip()):
             continue
@@ -1205,7 +1011,6 @@ def wikidata(src_dir, out, scope=DEFAULT_SCOPE, periodo=None):
                 ids.setdefault(q, set()).add((prop, v.strip()))
 
     def values(name, keep_rank=False):
-        """item → set of the QIDs (or literals) of a two-column aspect file (`?item ?v`)."""
         out_ = {}
         path_ = os.path.join(src_dir, f"{name}.tsv")
         if not os.path.exists(path_):
@@ -1220,7 +1025,6 @@ def wikidata(src_dir, out, scope=DEFAULT_SCOPE, periodo=None):
         return out_
 
     def item_labels(name):
-        """value QID → its label (English, else "mul")."""
         out_ = {}
         path_ = os.path.join(src_dir, f"{name}.tsv")
         if not os.path.exists(path_):
@@ -1249,8 +1053,6 @@ def wikidata(src_dir, out, scope=DEFAULT_SCOPE, periodo=None):
     heritage_labels, period_labels = item_labels("heritage_labels"), item_labels("period_labels")
 
     def keep(q):
-        # a plain present-day settlement adds nothing GeoNames lacks, unless it links to another
-        # gazetteer, is dated, is protected or listed, or has a name in a historical language
         if core[q]["root"] != WD_SETTLEMENT:
             return True
         if q in ids or q in times or q in heritage or q in registers:
@@ -1278,9 +1080,6 @@ WD_LINK = {"P1566": ("exactMatch", "gn"), "P1584": ("closeMatch", "pl"), "P1667"
 
 
 def wd_descriptions(by_lang, native_langs):
-    """LPF `descriptions`: English, then the language(s) of the item's native label (the place's
-    own language, where Wikidata has a description in it). An item with neither keeps the first of
-    the corpus languages, then the other modern and the ancient ones, so a card still says what the place is."""
     langs = (["en"] if "en" in by_lang else []) + sorted(l for l in native_langs if l != "en" and l in by_lang)
     if not langs:
         langs = next(([l] for l in CORPUS_LANGS + WINDOW_MODERN_LANGS + WORLD_MODERN_LANGS + ANCIENT_LANGS
@@ -1304,9 +1103,6 @@ def qid_order(q):
 
 
 def wd_dating(times, names, descriptions, facts, stats):
-    """(start, end, date_source, PeriodO periods) of an item: its time statements ([[wd_span]]) when they
-    give a bound; else its time periods (P2348) through PeriodO ([[periodo_dating]]); else nothing —
-    an undated item is never given a guess."""
     used = set()
     start, end = wd_span(times, _name_years(names), descriptions, stats, used)
     if start or end:
@@ -1325,10 +1121,6 @@ def wd_dating(times, names, descriptions, facts, stats):
 
 
 def wd_feature(q, core, kind, labels, names, times, ids, stats, descriptions=(), facts=None):
-    """One LPF feature. `facts` (all optional): the item's own P31 classes, countries (P17), time periods
-    (P2348) and heritage designations (P1435, as (designation, start, end)), the labels of the periods and
-    designations, its register ids, and the PeriodO index that dates the periods. Everything a feature
-    says is read from the item's own statements and fixed tables — never from another record."""
     facts = facts or {}
     title = next((labels[l] for l in TITLE_LANGS if l in labels), None) \
         or next((labels[l] for l in sorted(labels)), q)
@@ -1365,7 +1157,7 @@ def wd_feature(q, core, kind, labels, names, times, ids, stats, descriptions=(),
                                  "authorityTitle": titles.get(p["authority"], p["authority"])} for p in found]
     else:
         props["modern"] = True
-    lon, lat = min(core["points"])  # an item with several coordinates: the smallest, deterministically
+    lon, lat = min(core["points"])
     ns = dedup_names([name_obj(title, "en" if labels.get("en") == title else "")] + list(names))
     links = sorted(({"type": WD_LINK[p][0], "identifier": f"{WD_LINK[p][1]}:{v}"} for p, v in ids if p in WD_LINK),
                    key=lambda l: (l["identifier"], l["type"]))
@@ -1385,14 +1177,6 @@ def wd_feature(q, core, kind, labels, names, times, ids, stats, descriptions=(),
     return f
 
 
-# ── Getty TGN ───────────────────────────────────────────────────────────────────────────────────
-# The Getty Thesaurus of Geographic Names (ODC-By 1.0), from its EXPLICIT N-Triples export — a public
-# dump, no login: http://tgndownloads.getty.edu/VocabData/explicit.zip (1.15 GB zipped, ~27 GB of
-# N-Triples, read in place, never unpacked). Place types are AAT concepts; their English labels come
-# from the AAT explicit export (http://aatdownloads.getty.edu/VocabData/explicit.zip, 93 MB). TGN
-# places carry no links to other gazetteers: they JOIN by their own id, which Wikidata items carry
-# (P1667, ~25 700 in the window — `tgn:` links in the Wikidata extract).
-
 TGN_SOURCE = "Getty Thesaurus of Geographic Names (TGN), ODC-By 1.0"
 _G = "http://vocab.getty.edu/"
 _GVP = "<http://vocab.getty.edu/ontology#"
@@ -1405,11 +1189,8 @@ _P_PTYPE = _GVP + "placeTypePreferred>"
 _P_PREF_GVP = _GVP + "prefLabelGVP>"
 _P_START, _P_END, _P_HISTORIC = _GVP + "estStart>", _GVP + "estEnd>", _GVP + "historicFlag>"
 TGN_PLACE_CLASSES = {"AdminPlaceConcept", "PhysPlaceConcept", "PhysAdminPlaceConcept"}
-# Getty writes "the present" as 9999 and "unknown" as -9999 or so: a bound that far out is OPEN.
 TGN_OPEN_YEARS = 5000
 
-# What a place type (its AAT English label) says about the place: a historical or archaeological kind
-# is kept outright; a polity or region kind sets the kind. Order: the first match decides.
 TGN_HISTORICAL_TYPE = re.compile(r"\b(ancient|archaeolog|deserted|abandoned|former|historical|lost|ruin|necropol|"
                                  r"tell\b|tumul|hillfort|oppid|colon(y|ia)\b|classical|medieval|prehistoric)", re.I)
 TGN_POLITY_TYPE = re.compile(r"\b(nation|empire|kingdom|sovereign|state|republic|principality|sultanate|caliphate|"
@@ -1419,7 +1200,6 @@ TGN_REGION_TYPE = re.compile(r"\b(region|province|district|department|county|can
 
 
 def nt_split(line):
-    """(subject, predicate, object) of one N-Triples line as text; None for a blank or comment line."""
     line = line.strip()
     if not line or line.startswith("#"):
         return None
@@ -1435,7 +1215,6 @@ def nt_split(line):
 
 
 def nt_triples(z, member, predicates):
-    """The triples of one zip member whose predicate is one of `predicates` (cheap bytes test first)."""
     wanted = {p.encode() for p in predicates}
     with z.open(member) as fh:
         for raw in fh:
@@ -1451,8 +1230,6 @@ def nt_triples(z, member, predicates):
 
 
 def getty_id(term, kind):
-    """`<http://vocab.getty.edu/tgn/7001393>` → '7001393' for kind 'tgn' (and `…-place` for the
-    coordinate node), `<…/tgn/term/165794-la>` → '165794-la' for kind 'tgn/term'; None otherwise."""
     pre = "<" + _G + kind + "/"
     if not term.startswith(pre) or not term.endswith(">"):
         return None
@@ -1460,8 +1237,6 @@ def getty_id(term, kind):
 
 
 def nt_literal(o):
-    """(text, lang, datatype) of an N-Triples literal object; text unescaped. A bare (non-literal)
-    object gives (o, '', '')."""
     m = re.match(r'^"(.*)"(?:@([A-Za-z0-9-]+)|\^\^<([^>]+)>)?$', o, re.S)
     if not m:
         return o, "", ""
@@ -1469,8 +1244,6 @@ def nt_literal(o):
 
 
 def tgn_lang(tag):
-    """A name's language for the extract: the base language of a native-script tag ('grc', 'el'); a
-    transliteration (`el-Latn`) is no name IN that language — '' like GeoNames' bare variants."""
     tag = (tag or "").lower()
     if not tag or "-latn" in tag:
         return ""
@@ -1478,9 +1251,6 @@ def tgn_lang(tag):
 
 
 def tgn_year(o):
-    """A Getty estimated date (`"-0200"^^xsd:gYear`) as a signed year, or None when absent or a
-    sentinel for "the present"/"unknown". Getty writes BCE years negative in historical reckoning (its
-    own data, not XSD 1.1's year zero): -200 is 200 BCE."""
     text, _, _ = nt_literal(o)
     m = re.match(r"^(-?)0*(\d+)$", text.strip())
     if not m:
@@ -1503,16 +1273,11 @@ def tgn_kind(classes, type_label):
 
 
 def getty_members(z, *suffixes):
-    """The members of a Getty export whose names end with one of `suffixes`, in that order. (The
-    explicit exports keep a concept's label LINKS in the Terms file beside the terms themselves, and its
-    scope-note links beside the notes — so a pass is over every member that may hold a predicate.)"""
     names = z.namelist()
     return [m for suf in suffixes for m in names if m.endswith(suf)]
 
 
 def aat_labels(aat_zip, wanted):
-    """AAT concept id → its English label (`gvp:prefLabelGVP` when English, else the English
-    `xl:prefLabel`), for the `wanted` ids (the place types in use)."""
     if not wanted:
         return {}
     with zipfile.ZipFile(aat_zip) as z:
@@ -1538,9 +1303,6 @@ def aat_labels(aat_zip, wanted):
 
 
 def tgn(tgn_zip, aat_zip, out, scope=DEFAULT_SCOPE):
-    """The TGN extract: places in the scope whose type is historical or archaeological, or that have
-    a historic, dated or historical-language name; each with its names (language, use dates, historic
-    flag), its English scope note and its place type. Several passes over the zip, read in place."""
     stats = {"scope": scope.describe(), "window": 0, "candidates": 0, "kept": 0, "names": 0, "dated": 0,
              "described": 0}
     with zipfile.ZipFile(tgn_zip) as z:
@@ -1548,7 +1310,6 @@ def tgn(tgn_zip, aat_zip, out, scope=DEFAULT_SCOPE):
             for m in getty_members(z, *suffixes):
                 yield from nt_triples(z, m, predicates)
 
-        # 1. where: the coordinates of `<tgn/X-place>`, inside the scope
         lat, lon = {}, {}
         for s, p, o in scan(["Coordinates.nt"], [_P_LAT, _P_LONG]):
             i = getty_id(s, "tgn")
@@ -1560,10 +1321,7 @@ def tgn(tgn_zip, aat_zip, out, scope=DEFAULT_SCOPE):
         stats["window"] = len(where)
         del lat, lon
 
-        # 2. what: class, place type, labels and scope notes of those
         classes, ptype, terms, notes = {}, {}, {}, {}
-        # (in the export: the class in Subjects, the place type in PlaceTypes, the label links in Terms,
-        # the note links in ScopeNotes)
         for s, p, o in scan(["1Subjects.nt", "PlaceTypes.nt", "2Terms.nt", "ScopeNotes.nt"],
                             [_P_TYPE, _P_PTYPE, _P_PREF, _P_ALT, _P_NOTE]):
             i = getty_id(s, "tgn")
@@ -1585,7 +1343,6 @@ def tgn(tgn_zip, aat_zip, out, scope=DEFAULT_SCOPE):
         places = {i for i in where if classes.get(i, set()) & TGN_PLACE_CLASSES}
         stats["candidates"] = len(places)
 
-        # 3. names: each label's text, language, dates and historic flag
         names, title = {}, {}
         info = {}
         for s, p, o in scan(["2Terms.nt"], [_P_LITERAL, _P_START, _P_END, _P_HISTORIC]):
@@ -1615,7 +1372,6 @@ def tgn(tgn_zip, aat_zip, out, scope=DEFAULT_SCOPE):
                 title[i] = d["text"]
         del info, terms
 
-        # 4. what it is, in words: the English scope notes
         described = {}
         if notes:
             for s, _, o in scan(["ScopeNotes.nt"], [_P_VALUE]):
@@ -1657,8 +1413,6 @@ def tgn(tgn_zip, aat_zip, out, scope=DEFAULT_SCOPE):
     return stats
 
 
-# ── the manifest ────────────────────────────────────────────────────────────────────────────────
-
 def count_features(path):
     n = 0
     with gzip.open(path, "rt", encoding="utf-8") as fh:
@@ -1668,8 +1422,6 @@ def count_features(path):
 
 
 def pin(manifest, name, path, extra):
-    """Record (or update) one extract in `extracts.json`: its file name, sha256, size and feature
-    count, plus any `key=value` given (version, url, licence, attribution, title, citation)."""
     doc = json.load(open(manifest)) if os.path.exists(manifest) else {"extracts": []}
     entry = next((e for e in doc["extracts"] if e["name"] == name), None)
     if entry is None:
@@ -1688,16 +1440,12 @@ def pin(manifest, name, path, extra):
 
 
 def cache_dir(env=None):
-    """Where built extracts go by default — the directory the server reads them from (`places.sources.dir`
-    unset): `$XDG_CACHE_HOME/histmersion/gazetteer`, else `~/.cache/histmersion/gazetteer`, on macOS too."""
     env = os.environ if env is None else env
     base = (env.get("XDG_CACHE_HOME") or "").strip() or os.path.join(env.get("HOME") or os.path.expanduser("~"), ".cache")
     return os.path.join(base, "histmersion", "gazetteer")
 
 
 def out_path(name, out_dir=None, env=None):
-    """An output given as a bare file name goes to `out_dir` (`--out`), else [[cache_dir]]; a path with a
-    directory part is used as given."""
     if os.path.dirname(name):
         return name
     d = out_dir or cache_dir(env)
@@ -1709,8 +1457,6 @@ OPTIONS = ("out", "bbox", "langs", "endpoint", "periodo")
 
 
 def split_options(argv):
-    """`--out DIR`, `--bbox B`, `--langs L`, `--endpoint URL` and `--periodo FILE` (anywhere, `--x v` or
-    `--x=v`) and the remaining arguments."""
     rest, opts = [], {}
     it = iter(argv)
     for a in it:
@@ -1723,14 +1469,11 @@ def split_options(argv):
 
 
 def split_out(argv):
-    """`--out DIR` (anywhere) and the remaining arguments."""
     opts, rest = split_options(argv)
     return opts.get("out"), rest
 
 
 def fetch_args(args, endpoint=None):
-    """`wikidata-fetch`'s (endpoint, out-dir): `<endpoint> <out-dir>`, or `<out-dir>` alone with `--endpoint`
-    or [[WD_ENDPOINT]]."""
     if len(args) >= 2:
         return args[0], args[1]
     return endpoint or WD_ENDPOINT, args[0]

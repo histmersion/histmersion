@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# Regenerate the committed period-preset seed (periodo-seed.json) from the current PeriodO dump.
-# Only needed when PeriodO moves or build.py's SELECTION changes — the output is committed, so
-# `histmersion periods seed` (and a server's first start) works on a fresh install with no network.
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

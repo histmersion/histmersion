@@ -26,13 +26,9 @@ Nothing here talks to the network or the database: `fetch.sh` downloads the dump
 """
 import json, sys
 
-# Bump when SELECTION or PRESETS change: a server whose stored seed version is older re-seeds.
 VERSION = 2
 
-# (PeriodO period id, parent id or None). The parent must be a period of the SAME authority; None
-# keeps the PeriodO `broader` link when it points into the selection, and makes the period a root.
 SELECTION = [
-    # ── Palaeolithic ─────────────────────────────────────────────────────────────── ROAD (2020)
     ("p0s2rwkrjbs", None),             # Paleolithic — Africa, Europe and Asia
     ("p0s2rwkp552", "p0s2rwkrjbs"),    # Lower Paleolithic — Europe
     ("p0s2rwkjh5q", "p0s2rwkrjbs"),    # Middle Paleolithic — Eurasia
@@ -52,7 +48,6 @@ SELECTION = [
     ("p0m64tdgpvd", None), ("p0m64tddwrm", None), ("p0m64tddxxc", None),
     ("p0ds9qjsdpq", None),             # Paleolithic — Greece (BSA)
     ("p0ds9qjxdv4", None), ("p0ds9qj79hw", None), ("p0ds9qjj6zz", None),
-    # ── Mesolithic ───────────────────────────────────────────────────────────────────────────
     ("p0s2rwk5zjw", None),             # Mesolithic — Europe (ROAD)
     ("p0ds9qj2wwg", None),             # Mesolithic — Greece (BSA)
     ("p06v8w4fpkn", None),             # Mesolithic — Ukraine (FASTI)
@@ -130,7 +125,6 @@ SELECTION = [
     ("p0qk76zkc72", None), ("p0qk76z92f9", None), ("p0qk76zqqr2", None),
     ("p0qk76zkb23", None), ("p0qk76zxgwt", None), ("p0qk76zvjkw", None),
     ("p0qk76zpmnv", None), ("p0qk76zh6n2", None),
-    # ── Iron Age ─────────────────────────────────────────────────────────────────────────────
     ("p0s2rwkrbhq", None),             # Iron Age — Eurasia (ROAD)
     ("p0ds9qjrvwn", None),             # Early Iron Age — Greece (BSA)
     ("p0ds9qjpt9w", None), ("p0ds9qjwq59", None), ("p0ds9qjdx5q", None), ("p0ds9qjkzn8", None),
@@ -166,71 +160,59 @@ SELECTION = [
     ("p0m64tdm3d2", None), ("p0m64tdk66s", None), ("p0m64td3mq8", None),
 ]
 
-# The timeline presets: region heading → PeriodO ids, one authority per age and region (no two
-# authorities' "Bronze Age" for the same country). The heading is navigation; WHERE a definition
-# applies is PeriodO's own spatial coverage, shown on every row. Left out, and why:
-#   - ROAD's Eurasia-wide Neolithic, Chalcolithic, Bronze Age and Iron Age: one authority's umbrella
-#     spans, not when those ages began anywhere in particular (they stay in the store, not presets);
-#   - Pleiades' Anatolian Bronze Age (it dates the EARLY Bronze Age 2000-1750 BC): the Levantine
-#     Ceramics Project's sequence for Turkey is used instead;
-#   - the British Museum's "Indus Civilisation" beside "Harappan, or Mature" (a duplicate);
-#   - EAMENA's "Dynastic Egypt" beside the UCLA Encyclopedia's divisions (a duplicate umbrella);
-#   - China, South Asia, Central Asia: PeriodO defines no "Bronze Age" or "Iron Age" there, so they
-#     get the cultures and dynasties it does define; the Caucasus has nothing usable at all.
 PRESETS = {
-    "aegean": [  # the British School at Athens (2022)
+    "aegean": [
         "p0ds9qjsdpq", "p0ds9qj2wwg", "p0ds9qj3x2t", "p0ds9qjq7b2", "p0ds9qj9pc2", "p0ds9qjhmqs",
         "p0ds9qj9kdj", "p0ds9qjrvwn", "p0ds9qjwzmx", "p0ds9qj2hxw", "p0ds9qjmv48", "p0ds9qjwwfx",
         "p0ds9qjcznw"],
-    "anatolia": [  # the Levantine Ceramics Project (2012) for Turkey; the Hittite kingdoms; Urartu
+    "anatolia": [
         "p0m63nj6xtw", "p0m63njqxz5", "p0m63njncbv", "p0m63njngrr", "p0m63njwrjx", "p0m63nj24nd",
         "p0m63njx89q", "p0m63nj3kjh", "p083p5r9zvn", "p083p5r5nk9", "p083p5rmv3r", "p03wskd29mn"],
-    "levant-mesopotamia": [  # EAMENA (2021); ROAD's Levantine Epipalaeolithic cultures
+    "levant-mesopotamia": [
         "p0s2rwkrm8q", "p0s2rwksjfw", "p0m64tdbthk", "p0m64td3bdh", "p0m64tdz9hp", "p0m64tdfpbq",
         "p0m64td2tp9", "p0m64tdcj4g", "p0m64td6gpk", "p0m64tdf9bv", "p0m64tdm947"],
-    "iran": [  # EAMENA (2021): the Chalcolithic and Bronze Age by sub-region
+    "iran": [
         "p0m64tdp3pt", "p0m64tdhc9j", "p0m64tdqdhw", "p0m64tdttb7", "p0m64tdww6z", "p0m64tdht8m",
         "p0m64tds5vh", "p0m64tdsqhp", "p0m64tdq3k6", "p0m64tdbgsc", "p0m64tdq2q4"],
-    "egypt": [  # the UCLA Encyclopedia of Egyptology
+    "egypt": [
         "p0qk76zw52w", "p0qk76zvrnc", "p0qk76zkc72", "p0qk76z92f9", "p0qk76zqqr2", "p0qk76zkb23",
         "p0qk76zxgwt", "p0qk76zvjkw", "p0qk76zpmnv", "p0qk76zh6n2", "p0qk76zn9c9", "p0qk76zbv62"],
-    "cyprus": [  # Cypriot antiquities text panels
+    "cyprus": [
         "p0jtbzwxgdq", "p0jtbzwsrd3", "p0jtbzwjsrv", "p0jtbzw9jwb"],
-    "southeast-europe": [  # Romania (INP 2023), Bulgaria (ARIADNE 2015), Serbia (Cultural Monuments 2022)
+    "southeast-europe": [
         "p06vx8jdsqf", "p06vx8jczcj", "p06vx8jcxfv", "p06vx8j82tz", "p06vx8j3zzs", "p06vx8jcb7p",
         "p0qhb66r7js", "p0qhb66vp76", "p0qhb6659nf", "p0qhb6644wz",
         "p0ghrgfq4wb", "p0ghrgf3ffs", "p0ghrgf2rdm", "p0ghrgf3h4n"],
-    "eastern-europe": [  # FASTI: Ukraine
+    "eastern-europe": [
         "p06v8w4fpkn", "p06v8w44jbs", "p06v8w4ncv7", "p06v8w4hzqv", "p06v8w4bk7n", "p06v8w4v2r4",
         "p06v8w4jrfp", "p06v8w4t56d", "p06v8w4s5zg", "p06v8w4spfw", "p06v8w4pndh"],
-    "central-europe": [  # ARIADNE (2015): Germany/Switzerland/Czechia, Austria, Hungary, Poland
+    "central-europe": [
         "p0qhb66d5b9", "p0qhb66f8kc", "p0qhb66b3zn", "p0qhb66c6xc",
         "p0qhb66qvmt", "p0qhb66cb4k", "p0qhb66wrsn", "p0qhb66w478",
         "p0qhb667btm", "p0qhb66dv8v", "p0qhb66gpgs", "p0qhb66hvns",
         "p0qhb66sx95", "p0qhb665rjw", "p0qhb66fwwp"],
-    "italy": [  # FASTI; the British Museum's Copper Age (FASTI gives none)
+    "italy": [
         "p06v8w4bm9m", "p08m57hskv9", "p06v8w4kqqb", "p06v8w4z9mm"],
-    "iberia": [  # DB-HERITAGE: Portugal
+    "iberia": [
         "p0cwscsjj9h", "p0cwscs4mwd", "p0cwscs3csg", "p0cwscswhdc"],
-    "britain-ireland": [  # Historic England; ScAPA (Scotland); periods for the island of Ireland
+    "britain-ireland": [
         "p0kh9dsbz2g", "p0kh9dskb4p", "p0kh9ds7q8m", "p0kh9dsj33x",
         "p0xxt6tprqq", "p0xxt6tcq9w", "p0xxt6tfv6h", "p0xxt6tvdbz",
         "p06hps84bgf", "p06hps8fk76", "p06hps8vvgz", "p06hps8h2jd"],
-    "scandinavia": [  # ARIADNE (2015): Denmark, Norway
+    "scandinavia": [
         "p0qhb664686", "p0qhb66wrbs", "p0qhb66x7jw", "p0qhb66jmxk", "p0qhb66358p", "p0qhb667g25"],
-    "central-asia": ["p08m57hq9gh"],  # the British Museum: BMAC
-    "south-asia": [  # ROAD's South Asian Palaeolithic; Ancient cities (Harappan); Art history
+    "central-asia": ["p08m57hq9gh"],
+    "south-asia": [
         "p0s2rwkgzwv", "p0s2rwkchqc", "p0s2rwkj4cn", "p083p5rwkfs", "p0z5nvhtdz8", "p0z5nvhpsq5"],
-    "china": [  # the British Museum
+    "china": [
         "p08m57hfj2z", "p08m57hdt2t", "p08m57h9sf6", "p08m57hts6f", "p08m57hrc6v"],
-    "broad": [  # continent-wide definitions: ROAD's Palaeolithic and Mesolithic; the Middle Ages
+    "broad": [
         "p0s2rwkp552", "p0s2rwkjh5q", "p0s2rwk499p", "p0s2rwks8k2", "p0s2rwk5zjw",
         "p06c6g32z39", "p0jrrjbbvc7", "p08m57hbmrr"],
 }
 
 
 def region_of(p):
-    """PeriodO's own statement of where a definition applies (what the server reads as `region`)."""
     d = (p.get("spatialCoverageDescription") or "").strip()
     return d or ", ".join(c["label"].strip() for c in p.get("spatialCoverage", []) if c.get("label", "").strip())
 
