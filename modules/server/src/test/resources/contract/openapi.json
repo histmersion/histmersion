@@ -22110,6 +22110,9 @@
           },
           "disagreements" : {
             "$ref" : "#/components/schemas/Disagreements"
+          },
+          "sections" : {
+            "type" : "string"
           }
         }
       },

@@ -717,6 +717,7 @@
     ],
     "searches" : [
     ],
+    "sections" : "## Not used\n\nThe filter returns 5 sources. 3 of them are cited above; the other 2 are listed here with the reason each is left out:\n\n- [[zqdelta2010_gone]] — lost.\n- [[zqgamma1975_kings]] (superseded) — not yet assessed\n\n_Method: search {tags: [\"zq-oracle\"]} → 5; statuses: 3 current, 1 contested, 1 superseded; none debunked or retracted; disagreement edges touching the cited sources: [[zqbeta2001_cove]] refutes [[zqalpha1990_tell]]; [[zqgamma1975_kings]] superseded_by [[zqalpha1990_tell]]; disagreements checked: 2 pairs — 0 addressed, 0 reasoned, 2 open._",
     "slug" : "zq_article",
     "statuses" : [
       {
