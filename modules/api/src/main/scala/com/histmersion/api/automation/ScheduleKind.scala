@@ -3,7 +3,6 @@ package api.automation
 
 import com.histmersion.api.WireEnumValues
 import io.github.iltotore.iron.constraint.any.Pure
-import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.api.Wording
 
 enum ScheduleKind(val wire: ScheduleKind.Wire, val pipeline: Pipeline) derives CanEqual:
@@ -12,14 +11,12 @@ enum ScheduleKind(val wire: ScheduleKind.Wire, val pipeline: Pipeline) derives C
 
 object ScheduleKind:
   type Wire = Wire.T
-  object Wire extends Newtype[String, Pure]:
+  object Wire extends Newtype[String, Pure], EnumWire[ScheduleKind]:
     given Display[T] = Display(wire => Wording.humanize(Wording.Id(wire.value)))
+    extension (wire: Wire) def normalised: Wire = Wire(wire.value.trim.toLowerCase)
 
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  def parse(s: Wire): Option[ScheduleKind] = values.find(_.wire == Wire((s).value.trim.toLowerCase))
+  def parse(s: Wire): Option[ScheduleKind] = values.find(_.wire == s.normalised)
   given WireEnumValues[ScheduleKind]:
     def all: Array[ScheduleKind] = values
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def wire(e: ScheduleKind): WireEnumValues.Wire = WireEnumValues.Wire((e.wire).value)
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def fromWire(s: WireEnumValues.Wire): Option[ScheduleKind] = parse(Wire((s).value))
+    def wire(e: ScheduleKind): WireEnumValues.Wire = WireEnumValues.Wire.of(e.wire)
+    def fromWire(s: WireEnumValues.Wire): Option[ScheduleKind] = parse(Wire.of(s))

@@ -3,7 +3,6 @@ package api.library
 
 import com.histmersion.api.WireEnumValues
 import io.github.iltotore.iron.constraint.any.Pure
-import com.histmersion.lint.{tolerated, LintRule}
 
 enum MatchOutcome derives CanEqual:
   /** The same record here (by uid or ledger): imported as an update, if anything. */
@@ -23,7 +22,8 @@ enum MatchOutcome derives CanEqual:
 
 object MatchOutcome:
   type Wire = Wire.T
-  object Wire extends Newtype[String, Pure]
+  object Wire extends Newtype[String, Pure], EnumWire[MatchOutcome]:
+    extension (wire: Wire) def trimmed: Wire = Wire(wire.value.trim)
 
   def wireOf(o: MatchOutcome): Wire = o match
     case Same          => Wire("same")
@@ -33,7 +33,5 @@ object MatchOutcome:
     case DeletedHere   => Wire("deleted-here")
   given WireEnumValues[MatchOutcome]:
     def all: Array[MatchOutcome] = values
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def wire(e: MatchOutcome): WireEnumValues.Wire = WireEnumValues.Wire((wireOf(e)).value)
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def fromWire(s: WireEnumValues.Wire): Option[MatchOutcome] = values.find(o => wireOf(o) == Wire((s).value.trim))
+    def wire(e: MatchOutcome): WireEnumValues.Wire = WireEnumValues.Wire.of(wireOf(e))
+    def fromWire(s: WireEnumValues.Wire): Option[MatchOutcome] = values.find(o => wireOf(o) == Wire.of(s).trimmed)

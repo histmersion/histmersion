@@ -35,7 +35,7 @@ enum GeoPick derives CanEqual:
 @tolerated(LintRule.Derives, "pending G18 (derives instead of hand-written givens)")
 object GeoPick:
   type Wire = Wire.T
-  object Wire extends Newtype[String, Pure]:
+  object Wire extends Newtype[String, Pure], EnumWire[GeoPick]:
     extension (wire: Wire) def normalised: Wire = Wire(wire.value.trim.toLowerCase(java.util.Locale.ROOT))
     extension (wire: Wire) def enumWire: WireEnumValues.Wire = WireEnumValues.Wire(wire.value)
 
@@ -44,8 +44,7 @@ object GeoPick:
   given WireEnumValues[GeoPick]:
     def all: Array[GeoPick] = values
     def wire(e: GeoPick): WireEnumValues.Wire = e.wire.enumWire
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def fromWire(s: WireEnumValues.Wire): Option[GeoPick] = parse(Wire((s).value))
+    def fromWire(s: WireEnumValues.Wire): Option[GeoPick] = parse(Wire.of(s))
   given com.github.plokhotnyuk.jsoniter_scala.core.JsonValueCodec[GeoPick] = WireEnum.codec
   given Schema[GeoPick] = WireEnum.schema
 

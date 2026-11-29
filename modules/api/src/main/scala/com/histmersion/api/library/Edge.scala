@@ -23,7 +23,8 @@ object Edge:
 
   object Kind:
     type Wire = Wire.T
-    object Wire extends Newtype[String, Pure]
+    object Wire extends Newtype[String, Pure], EnumWire[Kind]:
+      extension (wire: Wire) def lowered: Wire = Wire(wire.value.toLowerCase)
 
     private val wireMap: Map[Wire, Kind] = values.map(e => wireOf(e) -> e).toMap
 
@@ -44,19 +45,16 @@ object Edge:
       case ReviewOf        => Wire("review_of")
       case Verifies        => Wire("verifies")
 
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def fromWire(s: Wire): Option[Kind] = wireMap.get(Wire((s).value.toLowerCase))
+    def fromWire(s: Wire): Option[Kind] = wireMap.get(s.lowered)
 
     /** All wire strings, for validators and legends. */
     val allWire: List[Wire] = (values.map(wireOf).toList).map(refactorValue => refactorValue)
 
     given WireEnumValues[Kind]:
       def all: Array[Kind] = values
-      @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-      def wire(e: Kind): WireEnumValues.Wire = WireEnumValues.Wire((wireOf(e)).value)
-      @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
+      def wire(e: Kind): WireEnumValues.Wire = WireEnumValues.Wire.of(wireOf(e))
       @tolerated(LintRule.G47Self, "pending G47 (no FQN noise)")
-      def fromWire(s: WireEnumValues.Wire): Option[Kind] = Kind.fromWire(Wire((s).value))
+      def fromWire(s: WireEnumValues.Wire): Option[Kind] = Kind.fromWire(Wire.of(s))
 
   final case class Input(dst: Citekey, kind: Kind, src: Option[Citekey] = None)
       derives StrictJson,

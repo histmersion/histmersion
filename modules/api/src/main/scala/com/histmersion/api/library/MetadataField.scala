@@ -15,7 +15,7 @@ enum MetadataField:
 @tolerated(LintRule.Derives, "pending G18 (derives instead of hand-written givens)")
 object MetadataField:
   type Wire = Wire.T
-  object Wire extends Newtype[String, Pure]
+  object Wire extends Newtype[String, Pure], EnumWire[MetadataField]
 
   def wireOf(f: MetadataField): Wire = f match
     case Year       => Wire("year")
@@ -28,11 +28,9 @@ object MetadataField:
 
   given WireEnumValues[MetadataField]:
     def all: Array[MetadataField] = values
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def wire(e: MetadataField): WireEnumValues.Wire = WireEnumValues.Wire((wireOf(e)).value)
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
+    def wire(e: MetadataField): WireEnumValues.Wire = WireEnumValues.Wire.of(wireOf(e))
     @tolerated(LintRule.G47Self, "pending G47 (no FQN noise)")
-    def fromWire(s: WireEnumValues.Wire): Option[MetadataField] = MetadataField.fromWire(Wire((s).value))
+    def fromWire(s: WireEnumValues.Wire): Option[MetadataField] = MetadataField.fromWire(Wire.of(s))
 
   given JsonValueCodec[MetadataField] = WireEnum.codec
   given Schema[MetadataField] = WireEnum.schema

@@ -80,8 +80,7 @@ object Period:
 
     given WireEnumValues[Skip]:
       def all: Array[Skip] = values
-      @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-      def wire(e: Skip): WireEnumValues.Wire = WireEnumValues.Wire((wireOf(e)).value)
+      def wire(e: Skip): WireEnumValues.Wire = WireEnumValues.Wire.of(wireOf(e))
       def fromWire(s: WireEnumValues.Wire): Option[Skip] = values.find(wire(_) == s)
 
     given com.github.plokhotnyuk.jsoniter_scala.core.JsonValueCodec[Skip] = WireEnum.codec

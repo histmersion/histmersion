@@ -31,7 +31,8 @@ object Bundle:
     @tolerated(LintRule.G9Prefix, "pending G9 (namespaces, not prefixes)")
     object IssueLetter extends Newtype[String, Pure]
     type Wire = Wire.T
-    object Wire extends Newtype[String, Pure]
+    object Wire extends Newtype[String, Pure], EnumWire[Kind]:
+      extension (wire: Wire) def normalised: Wire = Wire(wire.value.trim.toLowerCase)
 
     def wireOf(k: Kind): Wire = k match
       case Source         => Wire("source")
@@ -75,13 +76,10 @@ object Bundle:
       case Place          => IssueLetter("P")
       case Period         => IssueLetter("N")
 
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def fromWire(s: Wire): Option[Kind] = values.find(_.wire == Wire((s).value.trim.toLowerCase))
+    def fromWire(s: Wire): Option[Kind] = values.find(_.wire == s.normalised)
 
     given WireEnumValues[Kind]:
       def all: Array[Kind] = values
-      @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-      def wire(e: Kind): WireEnumValues.Wire = WireEnumValues.Wire((wireOf(e)).value)
-      @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
+      def wire(e: Kind): WireEnumValues.Wire = WireEnumValues.Wire.of(wireOf(e))
       @tolerated(LintRule.G47Self, "pending G47 (no FQN noise)")
-      def fromWire(s: WireEnumValues.Wire): Option[Kind] = Kind.fromWire(Wire((s).value))
+      def fromWire(s: WireEnumValues.Wire): Option[Kind] = Kind.fromWire(Wire.of(s))

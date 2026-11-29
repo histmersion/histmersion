@@ -1,5 +1,6 @@
 package com.histmersion
 
+import io.github.iltotore.iron.RefinedType
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 @atBoundary(BoundaryKind.Json, "lists an enum's wire spellings and how to read one back")
@@ -10,4 +11,5 @@ trait WireEnumValues[E]:
 
 object WireEnumValues:
   type Wire = Wire.T
-  object Wire extends Newtype[String, Pure]
+  object Wire extends Newtype[String, Pure]:
+    def of[T](value: T)(using RefinedType.Mirror[T]): Wire = Wire(s"$value")

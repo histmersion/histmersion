@@ -102,7 +102,8 @@ object MergeIssue:
 
   object Kind:
     type Wire = Wire.T
-    object Wire extends Newtype[String, Pure]
+    object Wire extends Newtype[String, Pure], EnumWire[Kind]:
+      extension (wire: Wire) def trimmed: Wire = Wire(wire.value.trim)
 
     def wireOf(k: Kind): Wire = k match
       case SameWork                => Wire("same-work")
@@ -129,10 +130,8 @@ object MergeIssue:
 
     given WireEnumValues[Kind]:
       def all: Array[Kind] = values
-      @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-      def wire(e: Kind): WireEnumValues.Wire = WireEnumValues.Wire((wireOf(e)).value)
-      @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-      def fromWire(s: WireEnumValues.Wire): Option[Kind] = values.find(k => wireOf(k) == Wire((s).value.trim))
+      def wire(e: Kind): WireEnumValues.Wire = WireEnumValues.Wire.of(wireOf(e))
+      def fromWire(s: WireEnumValues.Wire): Option[Kind] = values.find(k => wireOf(k) == Wire.of(s).trimmed)
 
   /** How much an issue holds the merge up. */
   enum Severity derives CanEqual:

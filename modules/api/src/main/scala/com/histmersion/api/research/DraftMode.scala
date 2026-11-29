@@ -3,7 +3,6 @@ package api.research
 
 import com.histmersion.api.WireEnumValues
 import io.github.iltotore.iron.constraint.any.Pure
-import com.histmersion.lint.{tolerated, LintRule}
 
 enum DraftMode(val wire: DraftMode.Wire) derives CanEqual:
   case Create extends DraftMode(DraftMode.Wire("create"))
@@ -11,7 +10,7 @@ enum DraftMode(val wire: DraftMode.Wire) derives CanEqual:
 
 object DraftMode:
   type Wire = Wire.T
-  object Wire extends Newtype[String, Pure]:
+  object Wire extends Newtype[String, Pure], EnumWire[DraftMode]:
     extension (wire: Wire) def normalised: Wire = Wire(wire.value.trim.toLowerCase)
     extension (wire: Wire) def enumWire: WireEnumValues.Wire = WireEnumValues.Wire(wire.value)
 
@@ -19,5 +18,4 @@ object DraftMode:
   given WireEnumValues[DraftMode]:
     def all: Array[DraftMode] = values
     def wire(e: DraftMode): WireEnumValues.Wire = e.wire.enumWire
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def fromWire(s: WireEnumValues.Wire): Option[DraftMode] = parse(Wire((s).value))
+    def fromWire(s: WireEnumValues.Wire): Option[DraftMode] = parse(Wire.of(s))
