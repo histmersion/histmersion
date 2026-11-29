@@ -12,7 +12,7 @@ object Source:
   type Text = Text.T
   object Text extends Newtype[String, Pure]
 
-  enum Status:
+  enum Status derives CanEqual:
     case Foundational, Current, Contested, Superseded, Debunked, Retracted, Unassessed
 
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")

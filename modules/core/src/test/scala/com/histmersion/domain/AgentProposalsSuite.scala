@@ -6,10 +6,10 @@ import com.histmersion.config.*
 import com.histmersion.api.given
 import com.histmersion.config.given
 
-import com.histmersion.api.automation.Agents.{ApprovalKind, ApprovalMode}
 import com.histmersion.api.library.MetadataPatch
-import com.histmersion.api.library.Edge
-import com.histmersion.api.library.Source
+import com.histmersion.api.library.{Edge as WireEdge, Source as WireSource}
+import com.histmersion.domain.KernelTransformers.patch
+import com.histmersion.domain.library.{Edge, Source}
 import com.histmersion.domain.library.Citekey
 import com.histmersion.domain.automation.Approval
 import com.histmersion.lint.{tolerated, LintRule}
@@ -41,10 +41,10 @@ class AgentProposalsSuite extends munit.FunSuite:
         Proposal.ProposalAnswer.Quote("carried ten tons of copper and one ton of tin")
       )
     ).toOption.get
-    assertEquals((p.kind, p.status), (ApprovalKind.StatusChange, Some(Source.Status.Contested)))
+    assertEquals((p.kind, p.status), (Approval.Kind.StatusChange, Some(Source.Status.Contested)))
     assertEquals(
       p.patch,
-      Source.Patch(metadata = Some(MetadataPatch(status = Some(Source.Status.Contested))))
+      WireSource.Patch(metadata = Some(MetadataPatch(status = Some(WireSource.Status.Contested))))
     )
 
   test("an edge: the quote may come from either end; references and self-edges are refused"):
@@ -61,7 +61,7 @@ class AgentProposalsSuite extends munit.FunSuite:
     ).toOption.get
     assertEquals(
       p.patch.edges.map(_.add),
-      Some(List(Edge.Input(api.library.Citekey("jones2021_tin"), Edge.Kind.SupersededBy)))
+      Some(List(WireEdge.Input(api.library.Citekey("jones2021_tin"), WireEdge.Kind.SupersededBy)))
     )
     assert(p.describe.value.contains("superseded_by"))
     assert(
@@ -162,15 +162,15 @@ class AgentProposalsSuite extends munit.FunSuite:
     )
 
   test("route: the fill rule applies, anything else waits for a person unless configured auto"):
-    val current = Proposal(ApprovalKind.StatusChange, Citekey.assume("a"), status = Some(Source.Status.Current))
-    val debunk = Proposal(ApprovalKind.StatusChange, Citekey.assume("a"), status = Some(Source.Status.Debunked))
+    val current = Proposal(Approval.Kind.StatusChange, Citekey.assume("a"), status = Some(Source.Status.Current))
+    val debunk = Proposal(Approval.Kind.StatusChange, Citekey.assume("a"), status = Some(Source.Status.Debunked))
     val edge = Proposal(
-      ApprovalKind.Edge,
+      Approval.Kind.Edge,
       Citekey.assume("a"),
       edgeKind = Some(Edge.Kind.Refutes),
       target = Some(Citekey.assume("b"))
     )
-    import ApprovalMode.*
+    import Approval.Mode.*
     assertEquals(current.route(Some(Source.Status.Unassessed), Manual, Manual), Proposal.Route.Apply)
     assertEquals(current.route(Some(Source.Status.Contested), Manual, Manual), Proposal.Route.Ask)
     assertEquals(debunk.route(Some(Source.Status.Unassessed), Manual, Manual), Proposal.Route.Ask)

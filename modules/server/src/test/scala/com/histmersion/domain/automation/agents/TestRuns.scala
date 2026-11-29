@@ -6,6 +6,7 @@ import com.histmersion.api.automation.agents.RunInfo
 import com.histmersion.util.problem.Problem
 import com.histmersion.api.automation.Stopped
 import io.scalaland.chimney.dsl.*
+import com.histmersion.domain.KernelTransformers.patch
 
 import com.histmersion.server.agents.*
 

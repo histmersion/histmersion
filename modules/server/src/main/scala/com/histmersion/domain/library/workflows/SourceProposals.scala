@@ -10,15 +10,14 @@ import com.histmersion.util.problem.Text.{sentence, sentences}
 
 import io.scalaland.chimney.dsl.*
 
-import com.histmersion.api.automation.Agents.ApprovalState
+import com.histmersion.api.automation.Agents.{ApprovalKind, ApprovalState}
 import com.histmersion.api.automation.ListFilters
 import com.histmersion.config.AgentsConfig
 import com.histmersion.domain.automation.agents.*
 
-import com.histmersion.api.automation.Approval
+import com.histmersion.domain.automation.Approval
 import com.histmersion.api.library.Source
 import com.histmersion.domain.library.Citekey
-import com.histmersion.domain.library.Edge
 import com.histmersion.domain.automation.Run
 import com.histmersion.util.jobs.Job
 import com.histmersion.util.database.Jsonb
@@ -42,10 +41,10 @@ final class SourceProposals(
     proposals: Checkpointed[Proposal]
 ):
   def proposedBefore(p: Proposal): Boolean = approvals.proposedBefore(
-    p.kind,
+    p.kind.transformInto[ApprovalKind],
     p.citekey,
-    p.status.transformInto[Option[domain.library.Source.Status]],
-    p.edgeKind.transformInto[Option[Edge.Kind]],
+    p.status,
+    p.edgeKind,
     p.target
   )
 
@@ -73,11 +72,11 @@ final class SourceProposals(
   )(using WritePermit)(using Creator.New) =
     approvals.record(
       runId.map(r => Job.Id(r.value)),
-      p.kind,
+      p.kind.transformInto[ApprovalKind],
       p.citekey,
-      p.status.transformInto[Option[domain.library.Source.Status]],
+      p.status,
       now.transformInto[Option[domain.library.Source.Status]],
-      p.edgeKind.transformInto[Option[Edge.Kind]],
+      p.edgeKind,
       p.target,
       Jsonb.JsonText(proposals.write(p).text),
       state,
@@ -91,7 +90,7 @@ final class SourceProposals(
     // the status it had matters to a status change only (an edge leaves the status alone)
     val now = if p.kind == Approval.Kind.StatusChange then status(p.citekey) else None
     p.route(
-      now.transformInto[Option[Source.Status]],
+      now.transformInto[Option[domain.library.Source.Status]],
       cfg.approvals.statusMode.transformInto[Approval.Mode],
       cfg.approvals.edgeMode.transformInto[Approval.Mode]
     ) match

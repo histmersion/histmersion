@@ -35,11 +35,12 @@ import com.histmersion.domain.*
 import com.histmersion.config.given
 import com.histmersion.domain.given
 
-import com.histmersion.api.automation.Agents.ApprovalKind
+import com.histmersion.domain.automation.Approval
 import com.histmersion.domain.ReviewArticle.*
 import com.histmersion.domain.ReviewLedger.*
 import com.histmersion.api.research.{CritiquePair, CritiqueReason, CritiqueRef, CritiqueSide, CritiqueState}
-import com.histmersion.api.library.{Citekey, Edge}
+import com.histmersion.api.library.Citekey
+import com.histmersion.domain.library.Edge
 import com.histmersion.domain.ReviewArticle
 import com.histmersion.domain.research.Slug
 import com.histmersion.domain.ReviewLedger
@@ -105,7 +106,7 @@ class ReviewCritiqueSuite extends munit.FunSuite:
     )
   private def edgeProposal(src: domain.library.Citekey, dst: domain.library.Citekey) =
     Proposal(
-      ApprovalKind.Edge,
+      Approval.Kind.Edge,
       src,
       edgeKind = Some(Edge.Kind.Refutes),
       target = Some(dst),

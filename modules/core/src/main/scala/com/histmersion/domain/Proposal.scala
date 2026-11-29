@@ -1,11 +1,9 @@
 package com.histmersion
 package domain
 
-import com.histmersion.api.library.EdgesPatch
-import com.histmersion.api.library.MetadataPatch
-import com.histmersion.api.automation.Approval
-import com.histmersion.api.library.Edge
-import com.histmersion.api.library.Source
+import com.histmersion.domain.automation.Approval
+import com.histmersion.domain.library.Edge
+import com.histmersion.domain.library.Source
 import com.histmersion.lint.tolerated
 import com.histmersion.lint.LintRule
 import io.github.iltotore.iron.constraint.any.Pure
@@ -16,7 +14,6 @@ import com.histmersion.util.problem.Problem.Invalid
 import com.histmersion.util.problem.Problem.Raw
 import com.histmersion.util.problem.Problem.Where
 
-@tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
 final case class Proposal(
     kind: Approval.Kind,
     citekey: library.Citekey,
@@ -34,16 +31,6 @@ final case class Proposal(
         s"edge [[$citekey]] ${edgeKind.fold("?")(Edge.Kind.wireOf)} [[${target.fold("?")(_.value)}]]"
       )
     case k => Proposal.Description(s"${k.wire} (not a source change)")
-
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
-  def patch: Source.Patch = kind match
-    case Approval.Kind.StatusChange =>
-      Source.Patch(metadata = Some(MetadataPatch(status = status)))
-    case Approval.Kind.Edge =>
-      Source.Patch(edges = Some(EdgesPatch(add = (for k <- edgeKind; t <- target
-      yield Edge.Input(com.histmersion.api.library.Citekey(t.value), k)).toList)))
-    case _ => Source.Patch()
 
 object Proposal:
 

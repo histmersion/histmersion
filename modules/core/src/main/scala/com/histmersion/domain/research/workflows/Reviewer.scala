@@ -26,7 +26,7 @@ import com.histmersion.domain.research.workflows.FindingAnswer
 import com.histmersion.domain.ReviewArticle.EvidenceCheck
 import com.histmersion.domain.ReviewArticle.NoEvidence
 import com.histmersion.api.research.CritiqueState
-import com.histmersion.api.automation.Approval
+import com.histmersion.domain.automation.Approval
 import com.histmersion.domain.Proposal
 import com.histmersion.domain.research.workflows.CritiqueRule
 import com.histmersion.domain.research.workflows.Fix

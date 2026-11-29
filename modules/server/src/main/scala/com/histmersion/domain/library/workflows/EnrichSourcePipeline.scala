@@ -34,13 +34,14 @@ import com.histmersion.domain.automation.worklists.QueueItemId
 import com.histmersion.api.Write
 import com.histmersion.config.*
 import com.histmersion.domain.*
-import com.histmersion.api.automation.Agents.{ApprovalKind, Pipeline, Role}
+import com.histmersion.api.automation.Agents.{Pipeline, Role}
+import com.histmersion.domain.automation.Approval
 import com.histmersion.domain.EnrichSource.*
 
 import com.histmersion.api.automation.{AgentsMarkdown, Queue}
 import com.histmersion.api.catalogue.{Geocode, Period}
 import com.histmersion.domain.library.Citekey
-import com.histmersion.api.library.{Finding, Source as ApiSource}
+import com.histmersion.api.library.Finding
 import com.histmersion.domain.library.sources.SourcesControllers
 import com.histmersion.domain.library.Doi
 import com.histmersion.api.library.Confidence
@@ -388,13 +389,13 @@ final class EnrichSourcePipeline(
   )(using Creator.New): StatusRouted =
     if p.fieldsSet.contains(Patched.FieldsSet("status")) then
       StatusRouted(Some(StatusRouted.Applied(c.status.wire.value)), None, StatusRouted.Note("filled by the patch"))
-    else if c.status == ApiSource.Status.Unassessed then
+    else if c.status == domain.library.Source.Status.Unassessed then
       StatusRouted(None, None, StatusRouted.Note("no status proposed"))
     else if a.retracted.value then
       StatusRouted(None, None, StatusRouted.Note(s"${c.status.wire} not proposed: the source is retracted"))
     else
       val proposal = Proposal(
-        ApprovalKind.StatusChange,
+        Approval.Kind.StatusChange,
         ck,
         status = Some(c.status),
         evidence = Proposal.Evidence(

@@ -110,7 +110,7 @@ class EnrichSourceSuite extends munit.FunSuite:
       .toOption
       .get
     assertEquals(v.period, Some(Period(Year(-1600), Year(-1200))))
-    assertEquals(v.status, Source.Status.Current)
+    assertEquals(v.status, library.Source.Status.Current)
     assertEquals(v.tags, List("bronze_age", "tin_trade"))
     assertEquals(ws, Nil)
 
@@ -338,7 +338,7 @@ class EnrichSourceSuite extends munit.FunSuite:
     List(EnrichSource.Tag("tin")),
     Some(Period(Year(-1600), Year(-1200))),
     None,
-    Source.Status.Current,
+    library.Source.Status.Current,
     Classified.StatusEvidence("cited")
   )
 
@@ -366,7 +366,7 @@ class EnrichSourceSuite extends munit.FunSuite:
       loaded.patch(
         classified
           .modify(_.status)
-          .setTo(Source.Status.Debunked)
+          .setTo(library.Source.Status.Debunked)
           .modify(_.statusEvidence)
           .setTo(Classified.StatusEvidence("refuted by X")),
         Nil,

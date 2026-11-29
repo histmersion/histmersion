@@ -14,7 +14,6 @@ import com.histmersion.util.problem.Problem
 import com.histmersion.util.problem.Problem.Content
 import com.histmersion.util.problem.Text.sentence
 import com.histmersion.util.problem.Text.sentences
-import com.histmersion.api.library.Source
 import com.histmersion.domain.AgentVerify.*
 import com.histmersion.domain.AgentVerify
 import com.histmersion.domain.EnrichSource.Last
@@ -49,7 +48,7 @@ object Classification:
       val period = c.period.map(p => p.convert(maxAbsYear, None))
       val summary = Option(c.summary.value).map(_.trim).filter(_.nonEmpty)
       val evidence = Option(c.statusEvidence.value).map(_.trim).getOrElse("")
-      val noEvidence = Option.when(status.exists(_ != Source.Status.Unassessed) && evidence.isEmpty)(
+      val noEvidence = Option.when(status.exists(_ != library.Source.Status.Unassessed) && evidence.isEmpty)(
         Content.Answer(Content.Requirement.StatusEvidence)
       )
       val problems = status.left.toOption.toList ++

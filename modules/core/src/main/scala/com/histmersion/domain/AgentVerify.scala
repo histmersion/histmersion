@@ -7,7 +7,7 @@ import com.histmersion.api.catalogue.Period
 
 import com.histmersion.util.text.ComparedText
 import com.histmersion.api.library.Confidence
-import com.histmersion.api.library.Source
+import com.histmersion.domain.library.Source
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.domain.library.Citekey
 import com.histmersion.domain.research.Slug

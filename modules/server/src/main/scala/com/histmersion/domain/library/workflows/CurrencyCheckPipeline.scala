@@ -21,7 +21,7 @@ import com.histmersion.util.json.JsonCodec
 
 import com.histmersion.api.VocabularyCodecs.given
 import com.histmersion.api.library.Acquire
-import com.histmersion.api.library.Edge
+import com.histmersion.domain.library.Edge
 import com.histmersion.domain.automation.goals.GoalService
 import com.histmersion.domain.automation.agents.AgentRepo
 import com.histmersion.domain.automation.Goal
@@ -121,7 +121,7 @@ final class CurrencyCheckPipeline(
               site.citations
                 .neighbors(
                   p.citekey,
-                  p.edgeKind.map(k => domain.library.Edge.Kind.Wire(Edge.Kind.wireOf(k).value)).toList
+                  p.edgeKind.map(Edge.Kind.wireOf).toList
                 )
                 .exists(n => n.direction.value == "out" && p.target.exists(_.value == n.citekey.value))
             !known && (approvals.propose(ctx, p) match

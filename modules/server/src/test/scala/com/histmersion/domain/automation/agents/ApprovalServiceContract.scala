@@ -22,8 +22,9 @@ import com.histmersion.domain.automation.approvals.ApprovalQuery
 import com.histmersion.util.jobs.{Job, RunRow}
 
 import java.time.Instant
-import com.histmersion.api.library.Edge
-import com.histmersion.api.library.Source
+import com.histmersion.domain.library.Edge
+import com.histmersion.domain.library.Source
+import io.scalaland.chimney.dsl.*
 import com.histmersion.util.database.Jsonb
 import com.histmersion.domain.library.Citekey
 import com.histmersion.util.database.TestPermits.given
@@ -51,42 +52,26 @@ abstract class ApprovalServiceContract extends EngineStoreSuite:
   ) =
     s.sourceApprovals.record(
       None,
-      p.kind,
+      p.kind.transformInto[ApprovalKind],
       p.citekey,
-      io.scalaland.chimney.Transformer
-        .derive[Option[Source.Status], Option[domain.library.Source.Status]]
-        .transform(p.status),
-      io.scalaland.chimney.Transformer
-        .derive[Option[Source.Status], Option[domain.library.Source.Status]]
-        .transform(current),
-      io.scalaland.chimney.Transformer
-        .derive[Option[Edge.Kind], Option[domain.library.Edge.Kind]]
-        .transform(p.edgeKind),
+      p.status,
+      current,
+      p.edgeKind,
       p.target,
       Jsonb.write(p),
       st,
       result
     )
   private def before(s: EngineStores, p: Proposal) =
-    s.sourceApprovals.proposedBefore(
-      p.kind,
-      p.citekey,
-      io.scalaland.chimney.Transformer
-        .derive[Option[Source.Status], Option[domain.library.Source.Status]]
-        .transform(p.status),
-      io.scalaland.chimney.Transformer
-        .derive[Option[Edge.Kind], Option[domain.library.Edge.Kind]]
-        .transform(p.edgeKind),
-      p.target
-    )
+    s.sourceApprovals.proposedBefore(p.kind.transformInto[ApprovalKind], p.citekey, p.status, p.edgeKind, p.target)
   private val status = Proposal(
-    ApprovalKind.StatusChange,
+    Approval.Kind.StatusChange,
     Citekey("zz2020_a"),
     Some(Source.Status.Contested),
     evidence = Proposal.Evidence("e")
   )
   private val edge =
-    Proposal(ApprovalKind.Edge, Citekey("zz2020_a"), None, Some(Edge.Kind.Refutes), Some(Citekey("zz2021_b")))
+    Proposal(Approval.Kind.Edge, Citekey("zz2020_a"), None, Some(Edge.Kind.Refutes), Some(Citekey("zz2021_b")))
 
   stest("a source's open proposal is not doubled; once decided, it may be proposed again; ever proposed is known") {
     s =>

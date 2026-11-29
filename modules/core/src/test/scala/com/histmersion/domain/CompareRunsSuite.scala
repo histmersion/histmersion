@@ -346,7 +346,7 @@ class CompareRunsSuite extends munit.FunSuite:
                 Nil,
                 Some(Period(Year(-1600), Year(-1200))),
                 None,
-                Source.Status.Current,
+                library.Source.Status.Current,
                 Classified.StatusEvidence("")
               ).asJson.noSpaces
             )

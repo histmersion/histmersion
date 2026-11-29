@@ -9,9 +9,9 @@ import com.histmersion.testsupport.CheckpointCodecs.given
 import com.histmersion.testsupport.ComparedByValue.given
 
 import com.histmersion.util.database.Jsonb
-import com.histmersion.api.automation.Approval
-import com.histmersion.api.library.Edge
-import com.histmersion.api.library.Source
+import com.histmersion.domain.automation.Approval
+import com.histmersion.domain.library.Edge
+import com.histmersion.domain.library.Source
 import com.histmersion.domain.library.Citekey
 import com.histmersion.lint.{tolerated, LintRule}
 

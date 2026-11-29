@@ -9,10 +9,10 @@ import com.histmersion.config.*
 import com.histmersion.api.given
 import com.histmersion.config.given
 
-import com.histmersion.api.automation.Agents.ApprovalKind
+import com.histmersion.domain.automation.Approval
 import CurrencyCheckRules.*
 import com.histmersion.api.library.FollowupRow
-import com.histmersion.api.library.Edge
+import com.histmersion.domain.library.Edge
 import com.histmersion.api.library.Title
 import com.histmersion.api.catalogue.Year
 import com.histmersion.api.library.Doi
@@ -39,7 +39,7 @@ class CurrencyCheckRulesSuite extends munit.FunSuite:
       case CurrencyAction.Propose(p) =>
         assertEquals(
           (p.kind, p.citekey, p.edgeKind, p.target),
-          (ApprovalKind.Edge, "new2024_x", Some(Edge.Kind.Refutes), Some("old2000_y"))
+          (Approval.Kind.Edge, "new2024_x", Some(Edge.Kind.Refutes), Some("old2000_y"))
         )
         assert(p.evidence.value.contains("we refute X"), p.evidence)
       case other => fail(s"expected a proposal, got $other")

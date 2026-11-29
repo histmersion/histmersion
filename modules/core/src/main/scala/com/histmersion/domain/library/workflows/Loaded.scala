@@ -3,6 +3,7 @@ package domain.library.workflows
 
 import com.histmersion.api.catalogue.Period
 import com.histmersion.api.library.Source
+import io.scalaland.chimney.dsl.*
 import com.histmersion.domain.library.Citekey
 import com.histmersion.domain.library.Doi
 import com.histmersion.lint.tolerated
@@ -66,13 +67,14 @@ object Loaded:
     ): (Source.Patch, List[Description], Option[Description]) =
       def merge[A](have: List[A], add: List[A]): Option[List[A]] =
         Option.when(add.exists(a => !have.contains(a)))((have ++ add).distinct)
+      val classified = c.status.transformInto[Source.Status]
       val setStatus = Option.when(
         l.status == Source.Status.Unassessed.wire &&
-          (c.status == Source.Status.Current || c.status == Source.Status.Foundational)
-      )(c.status)
+          (classified == Source.Status.Current || classified == Source.Status.Foundational)
+      )(classified)
       val proposal =
-        Option.when(setStatus.isEmpty && c.status != Source.Status.Unassessed && c.status.wire != l.status)(
-          Description(s"${c.status.wire}: ${c.statusEvidence}")
+        Option.when(setStatus.isEmpty && classified != Source.Status.Unassessed && classified.wire != l.status)(
+          Description(s"${classified.wire}: ${c.statusEvidence}")
         )
       val p = Source.Patch(
         metadata = setStatus.map(s => MetadataPatch(status = Some(s))),

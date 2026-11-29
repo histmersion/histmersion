@@ -2,7 +2,7 @@ package com.histmersion
 package domain.library.workflows
 
 import com.histmersion.api.catalogue.Period
-import com.histmersion.api.library.Source
+import com.histmersion.domain.library.Source
 import com.histmersion.domain.EnrichSource.Topic
 import com.histmersion.domain.EnrichSource.Region
 import com.histmersion.domain.EnrichSource.Tag

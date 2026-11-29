@@ -679,9 +679,9 @@ class AgentEngineSuite extends DbSuite with RunTranscripts:
     val (a, h) = handlers(c); seed(h)
     val p =
       Proposal(
-        ApprovalKind.StatusChange,
+        Approval.Kind.StatusChange,
         Ck,
-        status = Some(Source.Status.Contested),
+        status = Some(domain.library.Source.Status.Contested),
         evidence = Proposal.Evidence("e")
       )
     val first = TestRuns.proposals(a, h, ds).propose(None, p)
@@ -712,7 +712,7 @@ class AgentEngineSuite extends DbSuite with RunTranscripts:
         .exists(_.code.exists(_.value == Write.CodeNotFound))
     )
     assert(a.decide(id, Approval.Outcome("maybe"), DecisionRequest()).isLeft)
-    val p2 = p.modify(_.status).setTo(Some(Source.Status.Debunked))
+    val p2 = p.modify(_.status).setTo(Some(domain.library.Source.Status.Debunked))
     val id2 = TestRuns.proposals(a, h, ds).propose(None, p2) match
       case SourceProposals.Outcome.Recorded(i, _) => Approval.Id(i.value)
       case other                                  => fail(s"expected an open approval, got $other")
@@ -768,9 +768,9 @@ class AgentEngineSuite extends DbSuite with RunTranscripts:
       .propose(
         None,
         Proposal(
-          ApprovalKind.StatusChange,
+          Approval.Kind.StatusChange,
           Ck,
-          status = Some(Source.Status.Debunked),
+          status = Some(domain.library.Source.Status.Debunked),
           evidence = Proposal.Evidence("e")
         )
       )

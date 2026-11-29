@@ -32,7 +32,7 @@ import com.histmersion.api.ListPatch
 import com.histmersion.api.research.{CritiqueReason, CritiqueRef}
 import com.histmersion.api.library.{EdgesPatch, FindingsPatch, MetadataField, MetadataPatch, WorkRef}
 import com.histmersion.api.catalogue.{Geocode, Period}
-import com.histmersion.api.automation.Approval
+import com.histmersion.domain.KernelTransformers.patch
 import com.histmersion.api.library.Edge
 import com.histmersion.api.library.Source
 import com.histmersion.api.library.Finding
@@ -146,15 +146,15 @@ object CheckpointGolden:
   val proposals: Golden[Proposal] = Golden(
     "proposal.ndjson",
     Proposal(
-      Approval.Kind.StatusChange,
+      automation.Approval.Kind.StatusChange,
       library.Citekey("smith1987_tin"),
-      status = Some(Source.Status.Superseded),
+      status = Some(library.Source.Status.Superseded),
       evidence = Proposal.Evidence("Doe shows the route is later."),
       quote = Some(Proposal.Quote("the route is later"))
     ) ::
       Proposal.EdgeKinds.map(k =>
         Proposal(
-          Approval.Kind.Edge,
+          automation.Approval.Kind.Edge,
           library.Citekey("doe2001_tin"),
           edgeKind = Some(k),
           target = Some(library.Citekey("smith1987_tin")),
@@ -162,7 +162,7 @@ object CheckpointGolden:
           quote = Some(Proposal.Quote("we disagree"))
         )
       ) ++
-      Approval.Kind.values.toList.map(k => Proposal(k, library.Citekey("smith1987_tin")))
+      automation.Approval.Kind.values.toList.map(k => Proposal(k, library.Citekey("smith1987_tin")))
   )
 
   /** What [[AgentProposals.Proposal.patch]] writes for each proposal. */
@@ -178,10 +178,10 @@ object CheckpointGolden:
       List(EnrichSource.Tag("tin")),
       Some(Period(Year(-2500), Year(-2000))),
       Some(StatedPeriod.Name("Early Bronze Age")),
-      Source.Status.Current,
+      library.Source.Status.Current,
       Classified.StatusEvidence("It is cited as current.")
     ) ::
-      Source.Status.values.toList.map(s =>
+      library.Source.Status.values.toList.map(s =>
         Classified(Classified.Summary("A summary."), Nil, Nil, Nil, None, None, s, Classified.StatusEvidence(""))
       )
   )
@@ -664,7 +664,7 @@ private object EnrichSourceSamples:
     List(EnrichSource.Tag("tin"), EnrichSource.Tag("trade")),
     Some(Period(Year(-2500), Year(-2000))),
     None,
-    Source.Status.Current,
+    library.Source.Status.Current,
     Classified.StatusEvidence("cited as current")
   )
 
@@ -691,6 +691,6 @@ private object EnrichSourceSamples:
       .setTo(List(EnrichSource.Region("Aegean")))
       .modify(_.tags)
       .setTo(List(EnrichSource.Tag("tin"), EnrichSource.Tag("trade")))
-      .patch(classified.modify(_.status).setTo(Source.Status.Contested), Nil, None)
+      .patch(classified.modify(_.status).setTo(library.Source.Status.Contested), Nil, None)
       ._1
   )

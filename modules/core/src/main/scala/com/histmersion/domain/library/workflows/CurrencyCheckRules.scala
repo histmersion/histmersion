@@ -5,8 +5,8 @@ import com.histmersion.domain.Proposal
 
 import com.histmersion.api.library.{Acquire, FollowupRow}
 
-import com.histmersion.api.automation.Approval
-import com.histmersion.api.library.Edge
+import com.histmersion.domain.automation.Approval
+import com.histmersion.domain.library.Edge
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.domain.library.Citekey
 import com.histmersion.domain.automation.Goal

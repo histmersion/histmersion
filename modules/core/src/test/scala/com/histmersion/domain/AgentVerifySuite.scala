@@ -11,7 +11,7 @@ import com.histmersion.config.given
 
 import com.histmersion.domain.AgentVerify.*
 import com.histmersion.api.catalogue.Period
-import com.histmersion.api.library.Source
+import com.histmersion.domain.library.Source
 import com.histmersion.api.catalogue.Year
 import com.histmersion.lint.{tolerated, LintRule}
 

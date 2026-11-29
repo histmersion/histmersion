@@ -409,7 +409,7 @@ class ReviewArticleSuite extends munit.FunSuite:
         List(ok, bad),
         SkepticAnswer.ClaimsChecked(3)
       ).checkSkeptic(last = ReviewArticle.CheckSkepticLast(false), isCk, record.get, minRatio).toOption.get
-    assertEquals(r.proposals.map(_.status), List(Some(Source.Status.Contested)))
+    assertEquals(r.proposals.map(_.status), List(Some(library.Source.Status.Contested)))
     assert(ws.exists(_.contains("not in the record")), ws)
 
   test("merge: dedupe by where + problem, worst verdict, C and S on the same passage both kept"):

@@ -141,7 +141,7 @@ class EmptyAnswerFieldsSuite extends munit.FunSuite:
       .checkClassification(CheckClassificationMaxAbsYear(50000), last = Last(true))
       .toOption
       .get
-    assertEquals(c.status, Source.Status.Current)
+    assertEquals(c.status, domain.library.Source.Status.Current)
     assert(ws.exists(_.value.contains("status evidence is empty")), ws)
 
   private val window =

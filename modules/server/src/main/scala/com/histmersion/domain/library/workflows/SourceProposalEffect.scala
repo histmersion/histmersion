@@ -2,6 +2,7 @@ package com.histmersion
 package domain.library.workflows
 
 import com.histmersion.domain.Proposal
+import com.histmersion.domain.KernelTransformers.patch
 import com.histmersion.util.problem.{Problem, Problems}
 
 import com.histmersion.domain.automation.agents.Checkpointed
