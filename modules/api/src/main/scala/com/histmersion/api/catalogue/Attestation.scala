@@ -91,8 +91,7 @@ object Attestation:
   ) derives JsonCodec,
         KindlingsSchema,
         api.json.Schema:
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def page: OffsetPage = OffsetPage(total, offset, RowCount(attestations.size))
+    def page: OffsetPage = OffsetPage(total, offset, RowCount.of(attestations))
 
   object List:
 
@@ -102,7 +101,7 @@ object Attestation:
         total,
         rows,
         Offset((offset).value),
-        OffsetPage(total, Offset((offset).value), RowCount(rows.size)).next
+        OffsetPage(total, Offset((offset).value), RowCount.of(rows)).next
       )
 
   final case class Patch(

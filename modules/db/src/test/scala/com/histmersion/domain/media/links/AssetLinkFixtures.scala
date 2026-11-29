@@ -18,7 +18,6 @@ import com.histmersion.lint.{tolerated, LintRule}
 
 /** The figures' links' repository as the db suites reach it from outside the feature. */
 object AssetLinkFixtures:
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def list(
       ds: DataSource,
       citekey: Option[Citekey],
@@ -27,7 +26,7 @@ object AssetLinkFixtures:
       targetId: Option[Target.Id]
   ): AssetLink.List =
     val rows = connect(ds)(AssetLinkRepo.list(citekey, asset, targetType, targetId))
-    AssetLink.List.of(RowCount(rows.size), rows, UnreadPage.Offset(0))
+    AssetLink.List.of(RowCount.of(rows), rows, UnreadPage.Offset(0))
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")

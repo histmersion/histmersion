@@ -104,13 +104,12 @@ final class MarkerPane(
   def shown: List[(DomMarker, Boolean)] =
     (live.map(_ -> false) ++ leaving.map(_ -> true)).filterNot(_._1.el.classList.contains(ClusterMotion.Pending))
 
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  def size: MarkerPane.MarkerCount = MarkerPane.MarkerCount(markers.size)
+  def size: MarkerPane.MarkerCount = MarkerPane.MarkerCount.of(markers)
 
   def reposition(v: View): Unit = markers.foreach(_.place(v))
 
 object MarkerPane:
   type MarkerCount = MarkerCount.T
-  object MarkerCount extends Newtype[Int, Pure]
+  object MarkerCount extends Newtype[Int, Pure], CountOf
   type RetireMs = RetireMs.T
   object RetireMs extends Newtype[Int, Pure]

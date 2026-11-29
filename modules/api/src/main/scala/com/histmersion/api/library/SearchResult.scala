@@ -23,8 +23,7 @@ final case class SearchResult(
 ) derives JsonCodec,
       KindlingsSchema,
       api.json.Schema:
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  def page: OffsetPage = OffsetPage(total, offset, RowCount(hits.size))
+  def page: OffsetPage = OffsetPage(total, offset, RowCount.of(hits))
 object SearchResult:
   type Total = Total.T
   object Total extends Newtype[Int, Pure]:
@@ -36,5 +35,5 @@ object SearchResult:
       total.rows,
       hits,
       Offset((offset).value),
-      OffsetPage(total.rows, Offset((offset).value), RowCount(hits.size)).next
+      OffsetPage(total.rows, Offset((offset).value), RowCount.of(hits)).next
     )

@@ -382,7 +382,7 @@ private[sources] object SourceRepo:
     if chunks.nonEmpty then
       val _ = batchUpdate(chunks)(c => sql"""INSERT INTO source_chunks (citekey, ord, heading, body)
               VALUES ($citekey, ${c.ord}, ${c.heading}, ${c.body})""".update)
-    RowCount(chunks.size)
+    RowCount.of(chunks)
 
   /** The sources after `after`, in citekey order, each with its body's length: what a re-chunk of the corpus walks. */
   def bodiesAfter(after: Option[Citekey])(using DbCon): Vector[(Citekey, BodyChars)] =
@@ -420,7 +420,7 @@ private[sources] object SourceRepo:
         Unused.Why.Idempotent
       )
     }
-    RowCount(moves.size)
+    RowCount.of(moves)
 
   /** Resolve wikilink targets to real citekeys, the same way [[resolveEdges]] resolves edge targets: an exact citekey
     * wins, otherwise the UNIQUE `<target>_%` prefix match does. The wiki writes `[[allentoft2015]]` for

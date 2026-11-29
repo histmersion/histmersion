@@ -113,7 +113,7 @@ private[periods] object PeriodRepo:
                 region = EXCLUDED.region, parent_id = EXCLUDED.parent_id, dataset = EXCLUDED.dataset,
                 preset = coalesce(EXCLUDED.preset, periods.preset)""".update
       }
-      RowCount(ps.size)
+      RowCount.of(ps)
 
   /** Take every preset that is NOT one of `ids` off the menu (the row itself stays). */
   def retainPresets(ids: List[PeriodRow.Id])(using DbCon): RowCount =

@@ -75,7 +75,7 @@ object AssetLinkService:
           named(targetId.map(_.value)).map(Target.Id(_))
         )
       )
-      AssetLink.List.of(RowCount(rows.size), rows, UnreadPage.Offset(0))
+      AssetLink.List.of(RowCount.of(rows), rows, UnreadPage.Offset(0))
 
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def create(in: AssetLink.Put)(using WritePermit)(using Creator.New): Either[Api.Error, AssetLink] =
@@ -113,7 +113,7 @@ object AssetLinkService:
         )
         .sortBy[Long](_.id.value)
         .toList
-      AssetLink.List.of(RowCount(rows.size), rows, UnreadPage.Offset(0))
+      AssetLink.List.of(RowCount.of(rows), rows, UnreadPage.Offset(0))
 
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def create(in: AssetLink.Put)(using WritePermit)(using Creator.New): Either[Api.Error, AssetLink] =

@@ -45,8 +45,7 @@ class SeedImportSuite extends DbSuite:
     () => SourceSettings(SourceSettings.ChunkChars(4000), SourceSettings.ToleranceKm(25.0)),
     TestCreators.clock
   )
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  private lazy val seed = SeedImport(sources, (_, figures) => RowCount(figures.size))
+  private lazy val seed = SeedImport(sources, (_, figures) => RowCount.of(figures))
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def run(dir: java.nio.file.Path, force: SeedImport.RunForce = SeedImport.RunForce.Safe) =

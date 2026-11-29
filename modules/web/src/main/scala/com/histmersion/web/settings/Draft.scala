@@ -17,8 +17,7 @@ final class Draft:
   def forget(key: ConfigEdit.Field.Key): Unit = held.update(_ - key)
   def clear(): Unit = held.set(Map.empty)
   def isEmpty: Signal[Boolean] = held.signal.map(_.isEmpty)
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  def count: Signal[Draft.Count] = held.signal.map(m => Draft.Count(m.size))
+  def count: Signal[Draft.Count] = held.signal.map(m => Draft.Count.of(m))
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def changes: List[ConfigEdit.Change] = held
     .now()
@@ -42,7 +41,7 @@ final class Draft:
 
 object Draft:
   type Count = Count.T
-  object Count extends Newtype[Int, Pure]
+  object Count extends Newtype[Int, Pure], CountOf
   type Text = Text.T
   object Text extends Newtype[String, Pure]:
     given Display[T] = Display(_.value)

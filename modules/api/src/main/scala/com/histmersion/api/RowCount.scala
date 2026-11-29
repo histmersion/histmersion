@@ -8,4 +8,4 @@ import com.histmersion.lint.{tolerated, LintRule}
 
 @movesTo(FeaturePlace.Kernel)
 type RowCount = RowCount.T
-object RowCount extends Newtype[Int, Pure]
+object RowCount extends Newtype[Int, Pure], CountOf

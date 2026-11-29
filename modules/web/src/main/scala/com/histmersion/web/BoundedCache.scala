@@ -26,8 +26,7 @@ final class BoundedCache[K, V](
   // `var`: the summed weight of `entries`, kept with every change
   private var total = 0L
 
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  def size: BoundedCache.Stats.Entries = BoundedCache.Stats.Entries(entries.size)
+  def size: BoundedCache.Stats.Entries = BoundedCache.Stats.Entries.of(entries)
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def weight: BoundedCache.Stats.Weight = BoundedCache.Stats.Weight(total)
   def keys: List[K] = entries.keys.toList
@@ -117,7 +116,7 @@ object BoundedCache:
 
   object Stats:
     type Entries = Entries.T
-    object Entries extends Newtype[Int, Pure]
+    object Entries extends Newtype[Int, Pure], CountOf
     type MaxEntries = MaxEntries.T
     object MaxEntries extends Newtype[Int, Pure]
     type Weight = Weight.T

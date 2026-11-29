@@ -137,7 +137,7 @@ object FocusService:
         .filter(_.kind == domain.automation.Goal.LinkKind.Source)
         .groupBy(_.goal.value)
         .view
-        .map((g, ls) => domain.automation.Goal.Slug.assume(g) -> RowCount(ls.size))
+        .map((g, ls) => domain.automation.Goal.Slug.assume(g) -> RowCount.of(ls))
         .toMap
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     private def changeFocus(slug: domain.automation.Goal.Slug, mustExist: Boolean)(

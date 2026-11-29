@@ -126,7 +126,7 @@ private[assets] object AssetRepo:
           Unused.Why.Idempotent
         )
     }
-    RowCount(assets.size)
+    RowCount.of(assets)
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
