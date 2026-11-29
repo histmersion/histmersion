@@ -1,11 +1,7 @@
-// Find names drawn only in part: after a session of pans and zooms, every display tile on screen is checked
-// against protomaps-leaflet's own label index — a name the index holds but a tile that it overlaps did not
-// draw at its last render (or one a tile drew that the index no longer holds) shows as a cut-off name.
-// usage: node diag-labels.mjs <origin> <style> <w> <h> <dpr> <maxLabeledTiles|default> [rounds]
 import { chromium } from '../../modules/web/node_modules/playwright/index.mjs';
 
 const [origin, style, w, h, dpr, ml, rounds = 6] = process.argv.slice(2);
-const shot = process.env.SHOT;   // where to save the last view (optional)
+const shot = process.env.SHOT;
 const browser = await chromium.launch({ headless: true });
 const ctx = await browser.newContext({ viewport: { width: +w, height: +h }, deviceScaleFactor: +dpr });
 const page = await ctx.newPage();
@@ -18,7 +14,7 @@ await page.addInitScript(([ml]) => {
       get: () => function (...a) { const m = f.apply(v, a); window.__testMap = m; return m; } });
   } });
   let p;
-  window.__drawn = new Map();   // "z:x:y" → Set of label texts drawn at the tile's last render
+  window.__drawn = new Map();
   Object.defineProperty(window, 'protomapsL', { configurable: true, get: () => p, set: v => {
     const orig = v.leafletLayer;
     p = { ...v, leafletLayer: o => {

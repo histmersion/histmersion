@@ -1,12 +1,3 @@
-// The study's renderer measurement (docs/research-map-styles.md): the same gestures as the app's perf budgets
-// (perf-paths.mjs: a 40-step drag + four wheel zooms, then six wheel zooms) over
-//   app-natural    the app's current Natural preset (protomaps-leaflet canvas + our relief layer)
-//   gl-readable    the prototype Readable style, native MapLibre
-//   gl-physical    the prototype Physical style, native MapLibre
-//   gl-leaflet     the Readable style in Leaflet through maplibre-gl-leaflet, with N DOM markers on top
-//   gl-markers     native MapLibre with the same N points as a circle layer
-// in headless Chromium, software GL (SwiftShader: the app's budget conditions) or the GPU (--gpu).
-//   node perf.mjs <app-origin> <proto-origin> [--gpu] [--runs 3] [--only kind,kind]
 import { chromium } from '../../modules/web/node_modules/playwright/index.mjs';
 import { probe, measure, memory, pct, trackRequests, quiet } from '../../modules/web/test/perf-lib.mjs';
 
@@ -15,7 +6,7 @@ const [app, proto] = args;
 const gpu = args.includes('--gpu');
 const runs = args.includes('--runs') ? +args[args.indexOf('--runs') + 1] : 3;
 const only = args.includes('--only') ? args[args.indexOf('--only') + 1].split(',') : null;
-const VIEW = [37.9, 25.4, 7];   // the app's terrain budget view (perf-paths.mjs terrainMap)
+const VIEW = [37.9, 25.4, 7];
 const launch = () => chromium.launch({ headless: true,
   args: gpu ? ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] : [] });
 
@@ -37,7 +28,7 @@ async function gestures(page, sel) {
 }
 
 async function one(kind) {
-  const browser = await launch();   // a browser per run: a crashed GPU process never spoils the next run
+  const browser = await launch();
   try { return await run(browser, kind); } finally { await browser.close(); }
 }
 
@@ -70,7 +61,7 @@ async function run(browser, kind) {
     const t0 = await page.evaluate(() => performance.now());
     await page.evaluate(([a, b, zz]) => window.__testMap.setView([a, b], zz, { animate: false }), [lat, lon, z]);
     await page.waitForFunction(() => document.querySelector('.terrain-relief canvas') && document.querySelector('.terrain-labels canvas'), null, { timeout: 60000 });
-    await quiet(page);   // as perf-paths.mjs terrainMap: every tile and name requested and answered
+    await quiet(page);
     drawnMs = Math.round(await page.evaluate(() => performance.now()) - t0);
   } else {
     const style = kind === 'gl-physical' ? 'physical' : 'readable';
@@ -79,7 +70,7 @@ async function run(browser, kind) {
     await page.route('**/*', r => { const u = new URL(r.request().url()); return (u.origin === proto || !u.protocol.startsWith('http')) ? r.continue() : r.abort(); });
     await page.goto(`${proto}/?style=${style}&mode=${mode}&lat=${lat}&lon=${lon}&z=${z}&markers=${markers}&shot=1`);
     await page.waitForFunction(() => window.__idle === true, null, { timeout: 90000 });
-    drawnMs = Math.round(await page.evaluate(() => window.__idleAt - window.__t0));   // map created → first 'idle' (every tile drawn)
+    drawnMs = Math.round(await page.evaluate(() => window.__idleAt - window.__t0));
     renderer = await page.evaluate(() => { const gl = document.createElement('canvas').getContext('webgl2'); const d = gl && gl.getExtension('WEBGL_debug_renderer_info'); return d ? gl.getParameter(d.UNMASKED_RENDERER_WEBGL) : null; });
   }
   await page.waitForTimeout(1000);

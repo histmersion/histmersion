@@ -3,8 +3,6 @@ package com.histmersion.spike.host
 import com.histmersion.plugin.*
 import org.ekrich.config.{ConfigFactory, ConfigParseOptions}
 
-/** `plugin-host <config.conf>`: loads the plugins on the classpath, decodes their blocks, starts the
-  * enabled ones and asks each for one work. Prints what happened; exit 1 on a plugin error. */
 object Main:
   def main(args: Array[String]): Unit =
     val runtime = if System.getProperty("org.graalvm.nativeimage.imagecode") != null then "native" else "jvm"
@@ -15,7 +13,6 @@ object Main:
       val http = new PluginHttp:
         def get(url: String, headers: Map[String, String]) = Left("the spike host has no network")
       def log(m: String) = println(s"  [$runtime] $m")
-    // do resources of the same name from several jars all reach parseResources (reference.conf)?
     val ref = ConfigFactory.parseResources("reference.conf")
     println(s"[$runtime] reference.conf: from-host=${ref.hasPath("spike-reference.from-host")} " +
       s"from-hello=${ref.hasPath("spike-reference.from-hello")}")

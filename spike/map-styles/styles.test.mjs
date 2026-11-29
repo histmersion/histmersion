@@ -1,4 +1,3 @@
-// The prototype styles' pure parts: node --test spike/map-styles/styles.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { toGlZooms, sources, readable, physical, READABLE, PHYSICAL } from './styles.mjs';
@@ -21,7 +20,6 @@ test('zooms move from the 256-pixel grid to MapLibre\'s: layer ranges and zoom s
   assert.deepEqual(l.paint.w, ['interpolate', ['linear'], ['zoom'], 7, 0.7, 9, ['match', ['get', 'k'], 'a', 1, 2]]);
   assert.deepEqual(l.layout.s, ['step', ['zoom'], 1, 8, 2]);
   assert.equal(l.paint.c, '#fff');
-  // a filter on the data's own min_zoom is left alone (Protomaps' min_zoom is on MapLibre's grid)
   assert.deepEqual(l.filter, ['<=', ['get', 'min_zoom'], ['+', ['zoom'], 0.5]]);
 });
 
@@ -62,7 +60,6 @@ test('Physical: the sea by depth at every zoom, under the land; the land tint tr
   assert.ok(ids.indexOf('sea-depth') < ids.indexOf('earth') && ids.indexOf('sea-shade') < ids.indexOf('earth'));
   const tint = st.layers.find(l => l.id === 'tint')['color-relief-color'] ?? st.layers.find(l => l.id === 'tint').paint['color-relief-color'];
   assert.deepEqual(tint.slice(3, 5), [0, 'rgba(224, 231, 204, 0)']);
-  // darker with depth: each deeper stop has a lower luminance
   const L = h => parseInt(h.slice(1, 3), 16) + parseInt(h.slice(3, 5), 16) + parseInt(h.slice(5, 7), 16);
   for (let i = 1; i < PHYSICAL.depth.length; i++) assert.ok(L(PHYSICAL.depth[i - 1][1]) < L(PHYSICAL.depth[i][1]));
 });
@@ -86,7 +83,6 @@ test('names in the chosen language, then English, then the local name; local = t
 });
 
 test('the colours the study measured', () => {
-  // WCAG relative-luminance contrast, the values quoted in docs/research-map-styles.md §1.3
   const lum = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255)
     .map(c => c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4).reduce((s, c, i) => s + c * [0.2126, 0.7152, 0.0722][i], 0);
   const cr = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return Math.round((x + 0.05) / (y + 0.05) * 10) / 10; };
@@ -95,7 +91,6 @@ test('the colours the study measured', () => {
   assert.ok(cr(READABLE.country, READABLE.land) >= 4.5);
   assert.ok(cr(PHYSICAL.place, '#e0e7cc') >= 4.5);
   assert.ok(cr(PHYSICAL.waterText, PHYSICAL.water) >= 4.5);
-  // Physical's water names on the 1 000 m tint, and on their halo over the deep basins
   const depth = m => PHYSICAL.depth.find(([d]) => d === m)[1];
   assert.ok(cr(PHYSICAL.waterText, depth(-1000)) >= 4.5);
   assert.ok(cr(PHYSICAL.waterText, '#d6e9f6') >= 4.5);

@@ -4,13 +4,9 @@ import com.histmersion.plugin.*
 import hearth.kindlings.sconfigderivation.ConfigReader
 import com.histmersion.plugin.PluginConfig.given
 
-/** The plugin's own config: a case class, its reader DERIVED. Keys are kebab-case in HOCON
-  * (`max-items`), as everywhere in Histmersion. */
 final case class HelloConfig(greeting: String, maxItems: Int, mirrors: List[String], greeter: String)
     derives ConfigReader
 
-/** Chosen BY NAME from the config (`greeter`), so native-image cannot see the class statically: the
-  * reflective lookup only works because the plugin jar carries its own reachability metadata. */
 trait Greeter:
   def greet(who: String): String
 
@@ -20,8 +16,6 @@ final class LoudGreeter extends Greeter:
 final class QuietGreeter extends Greeter:
   def greet(who: String) = s"(${who.toLowerCase})"
 
-/** The provider: a public class with a no-argument constructor, named in
-  * META-INF/services/com.histmersion.plugin.SourceFetcherPlugin. */
 final class HelloPlugin extends SourceFetcherPlugin[HelloConfig]:
   val info = PluginInfo("hello", PluginKind.SourceFetcher, "0.1.0", Spi.Version)
 
