@@ -12,12 +12,21 @@ final case class CommentScope(
     excludedDirectories: List[String],
     exemptRoots: List[(String, String)],
     exemptDirectories: List[(String, String)],
-    exemptFixtures: String
+    exemptFixtures: String,
+    exemptFixtureRoots: List[(String, String)]
 ):
   import CommentScope.*
 
   private def under(path: String, directory: String): Boolean =
     path.startsWith(s"$directory/") || path.contains(s"/$directory/")
+
+  private def fixtureUnder(path: String, root: String): Boolean =
+    path.startsWith(s"$root/") && {
+      val relative = path.stripPrefix(s"$root/")
+      val head = relative.takeWhile(_ != '/')
+      if relative.contains('/') then head.endsWith("-fixture") || head.endsWith("-fixtures")
+      else head.contains("fixture") && head.endsWith(".scala")
+    }
 
   def includes(path: String): Boolean =
     !excludedRoots.exists(root => path.startsWith(s"$root/")) && !excludedDirectories.exists(under(path, _))
@@ -32,6 +41,7 @@ final case class CommentScope(
       .collectFirst { case (root, why) if path.startsWith(s"$root/") => why }
       .orElse(exemptDirectories.collectFirst { case (directory, why) if under(path, directory) => why })
       .orElse(Option.when(language == SourceLanguage.Html && path.contains("/src/test/resources/"))(exemptFixtures))
+      .orElse(exemptFixtureRoots.collectFirst { case (root, why) if fixtureUnder(path, root) => why })
 
   def file(root: Path, path: String): Option[CommentedFile] =
     val absolute = root.resolve(path)
@@ -53,7 +63,9 @@ object CommentScope:
     excludedDirectories = List("target", "node_modules"),
     exemptRoots = List("modules/db/src/main/resources/db/migration" -> "applied Flyway migration (migrations.tsv)"),
     exemptDirectories = List("vendor" -> "vendored third-party code"),
-    exemptFixtures = "test fixture page (data, not code)"
+    exemptFixtures = "test fixture page (data, not code)",
+    exemptFixtureRoots =
+      List("tools/refactor" -> "refactor tool fixture (input, expected output and expect markers its checks read)")
   )
 
   def listed(root: Path): Vector[String] =

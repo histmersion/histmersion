@@ -20,6 +20,9 @@ Not counted (the scanner exempts them, and you never delete them):
 - **Applied Flyway migrations** (`modules/db/src/main/resources/db/migration/`): editing one changes its checksum, which
   `architecture/migrations.tsv` pins.
 - **Vendored code** (any `vendor/` directory) and **test fixture pages** (HTML under `src/test/resources/`).
+- **The refactor tools' fixtures**: `tools/refactor/*fixture*.scala` and every file in a `tools/refactor/*-fixture/` or
+  `*-fixtures/` tree. Their checks read the `// expect:` and `// assert:` markers, input and expected trees must differ
+  only by the rewrite, and `tools/lint/fixture-findings.txt` pins line positions. Their driver scripts are code.
 - **Functional comments**: `//> using`, `// scalafmt:`, `// format: off|on`, `// scalafix:`, `// nowarn`, shebangs,
   `# type:`, `# noqa`, `# pragma`, `# fmt:`, PEP 723 `# /// script` headers, `# shellcheck`, eslint/`@ts-`/`/*!`
   directives.

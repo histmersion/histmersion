@@ -132,6 +132,18 @@ class SourceCommentsSuite extends munit.FunSuite:
     assert(scope.exemption("modules/server/src/test/resources/acquire/a.html", SourceLanguage.Html).isDefined)
     assert(scope.exemption("modules/server/src/main/resources/web/index.html", SourceLanguage.Html).isEmpty)
 
+  test("the refactor tools' fixtures are exempt; their drivers and other tools are not"):
+    val scope = CommentScope.default
+    val language = SourceLanguage.Scala
+    assert(scope.exemption("tools/refactor/clock-fixtures.scala", language).isDefined)
+    assert(scope.exemption("tools/refactor/fixtures.scala", language).isDefined)
+    assert(scope.exemption("tools/refactor/g47-fixture/input/api/Wire.scala", language).isDefined)
+    assert(scope.exemption("tools/refactor/cli-error-fixtures/Expected.scala", language).isDefined)
+    assert(scope.exemption("tools/refactor/error-types-fixtures.sh", SourceLanguage.Shell).isEmpty)
+    assert(scope.exemption("tools/refactor/DeleteComments.scala", language).isEmpty)
+    assert(scope.exemption("tools/refactor/lib/fixture.scala", language).isEmpty)
+    assert(scope.exemption("modules/core/src/test/scala/x/clock-fixtures.scala", language).isEmpty)
+
   test("an exempt file counts no comment"):
     val file =
       CommentScope.default.parsed("modules/db/src/main/resources/db/migration/V1__a.sql", "-- one\nselect 1;\n")
