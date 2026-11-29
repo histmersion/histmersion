@@ -6,7 +6,7 @@ import com.histmersion.api.research.critiquepairing.Mention
 import com.histmersion.api.research.critiquepairing.MissedPair
 import scala.annotation.tailrec
 import com.histmersion.util.json.JsonCodec
-import com.histmersion.api.LatinFold
+import com.histmersion.util.text.LatinFold
 import com.histmersion.api.given
 import com.histmersion.api.json.NewtypeCodecs.given
 import io.github.iltotore.iron.constraint.any.Pure

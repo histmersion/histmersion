@@ -61,6 +61,7 @@ object Contracts:
   val Modules: List[String] = List(
     "problem",
     "json",
+    "text",
     "values",
     "api",
     "config",
@@ -519,6 +520,7 @@ object Contracts:
     private val SharedProblem = "com.histmersion.util.problem."
     private val SharedJson = "com.histmersion.util.json."
     private val SharedNonEmpty = "com.histmersion.util.nonempty."
+    private val SharedText = "com.histmersion.util.text."
     private val ProblemRenderers = "com.histmersion.api.problem."
 
     private def layer(s: SourceFile): List[Violation] =
@@ -528,7 +530,8 @@ object Contracts:
           .findAllMatchIn(s.code)
           .filterNot(n =>
             n.group(1) == "api" || n.group(1) == "web" || n.group(1) == "lint" || s.code.startsWith(SharedProblem, n.start) ||
-              s.code.startsWith(SharedJson, n.start) || s.code.startsWith(SharedNonEmpty, n.start)
+              s.code.startsWith(SharedJson, n.start) || s.code.startsWith(SharedNonEmpty, n.start) ||
+              s.code.startsWith(SharedText, n.start)
           )
         val own = if m == "api" && !s.pkg.startsWith("com.histmersion.api") then List(0) else Nil
         counted("layer", s, "the client names a package outside api", outside.map(_.start).toList.take(1)) ++

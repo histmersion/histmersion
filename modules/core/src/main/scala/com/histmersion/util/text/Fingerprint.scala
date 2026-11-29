@@ -1,7 +1,6 @@
 package com.histmersion
 package util.text
 
-import com.histmersion.api.LatinFold
 import io.github.iltotore.iron.*
 
 import java.text.Normalizer

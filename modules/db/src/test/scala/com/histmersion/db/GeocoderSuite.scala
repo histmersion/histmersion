@@ -15,7 +15,9 @@ import com.histmersion.domain.library.sources.SourceFixtures
 
 import com.histmersion.domain.catalogue.places.{FindingPlacement, GeocodeSettings, PlaceFixtures}
 
-import com.histmersion.api.{GeoPoint, LatinFold}
+import com.histmersion.api.GeoPoint
+import com.histmersion.util.text.{LatinFold, Toponym}
+import com.histmersion.domain.catalogue.Geocode.Key as PlaceKey
 import com.histmersion.config.*
 import com.histmersion.domain.*
 
@@ -129,8 +131,10 @@ class GeocoderSuite extends DbSuite with Bounded:
 
   // ── the key: SQL and Scala must agree ────────────────────────────────────────────────────────
 
-  test("histmersion_place_key (V067) equals Geocode.key for every folded letter, mark, separator and apostrophe"):
-    val chars = (LatinFold.tableChars ++ ('̀' to 'ͯ') ++ Geocode.Separators ++ Geocode.Apostrophes ++
+  test(
+    "histmersion_place_key (V067) equals the domain's Geocode.Key.of for every folded letter, mark, separator and apostrophe"
+  ):
+    val chars = (LatinFold.tableChars ++ ('̀' to 'ͯ') ++ Toponym.Separators ++ Toponym.Apostrophes ++
       ('A' to 'Z') ++ ('a' to 'z') ++ ('0' to '9') ++ "Ἀωжא€".toSet).toList.sorted
     val samples = chars.map(c => s"x${c}y") ++ List(
       "Kraków",
@@ -160,8 +164,8 @@ class GeocoderSuite extends DbSuite with Bounded:
         .toList
     val diffs = samples
       .zip(got)
-      .filter((s, g) => Geocode.key(s).value != g)
-      .map((s, g) => s"'$s': scala '${Geocode.key(s)}' sql '$g'")
+      .filter((s, g) => PlaceKey.of(s).value != g)
+      .map((s, g) => s"'$s': scala '${PlaceKey.of(s)}' sql '$g'")
     assertEquals(diffs, Nil)
 
   // ── the real failures ────────────────────────────────────────────────────────────────────────

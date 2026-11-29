@@ -326,9 +326,20 @@ lazy val json = projectMatrix
   .jvmPlatform(scalaVersions = Seq(scala3))
   .jsPlatform(scalaVersions = Seq(scala3))
 
+lazy val text = projectMatrix
+  .in(file("modules/text"))
+  .dependsOn(lint)
+  .settings(
+    name := "histmersion-text",
+    description := "Latin diacritic folding and the gazetteer's name key, shared by the wire contract and the server"
+  )
+  .settings(commonDeps)
+  .jvmPlatform(scalaVersions = Seq(scala3))
+  .jsPlatform(scalaVersions = Seq(scala3))
+
 lazy val values = projectMatrix
   .in(file("modules/values"))
-  .dependsOn(newtype, problem, lint)
+  .dependsOn(newtype, problem, text, lint)
   .settings(
     name := "histmersion-values",
     description := "The model's newtypes and vocabularies the server-side modules share, on Iron alone (JVM)"
@@ -340,7 +351,7 @@ lazy val values = projectMatrix
 lazy val api = projectMatrix
   .in(file("modules/api"))
   .dependsOn(nonEmptyDerivation % Provided, lint)
-  .dependsOn(newtype, problem, json)
+  .dependsOn(newtype, problem, json, text)
   .settings(
     name := "histmersion-api",
     description := "The wire contract: records, Tapir endpoints, jsoniter codecs and schemas, Markdown (JVM and Scala.js)"
@@ -1048,6 +1059,12 @@ lazy val server = project
         conv.toPath((problem.jvm(scala3) / Compile / packageBin).value).toFile,
         conv.toPath((problem.jvm(scala3) / Compile / packageSrc).value).toFile
       )
+      module(
+        (text.jvm(scala3) / projectID).value,
+        conv.toPath((text.jvm(scala3) / makePom).value).toFile,
+        conv.toPath((text.jvm(scala3) / Compile / packageBin).value).toFile,
+        conv.toPath((text.jvm(scala3) / Compile / packageSrc).value).toFile
+      )
       // JSON, which plugin-api's POM names
       module(
         (json.jvm(scala3) / projectID).value,
@@ -1314,7 +1331,7 @@ lazy val web = project
 lazy val root = project
   .in(file("."))
   .aggregate(
-    (lint.projectRefs ++ newtype.projectRefs ++ nonEmpty.projectRefs ++ nonEmptyDerivation.projectRefs ++ problem.projectRefs ++ json.projectRefs ++ values.projectRefs ++ api.projectRefs ++ core.projectRefs ++ pluginsFetchers.projectRefs ++
+    (lint.projectRefs ++ newtype.projectRefs ++ nonEmpty.projectRefs ++ nonEmptyDerivation.projectRefs ++ problem.projectRefs ++ json.projectRefs ++ text.projectRefs ++ values.projectRefs ++ api.projectRefs ++ core.projectRefs ++ pluginsFetchers.projectRefs ++
       pluginsEvents.projectRefs ++ pluginsMedia.projectRefs ++
       pluginsGazetteers.projectRefs ++ pluginsAiHttp.projectRefs ++ pluginsCalibre.projectRefs)*
   )

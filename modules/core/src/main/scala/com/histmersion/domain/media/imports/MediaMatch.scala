@@ -1,7 +1,7 @@
 package com.histmersion
 package domain.media.imports
 
-import com.histmersion.api.catalogue.Geocode
+import com.histmersion.domain.catalogue.Geocode
 import com.histmersion.domain.DeepTime
 import com.histmersion.domain.catalogue.places.ExternalIds
 import com.histmersion.Period
@@ -13,7 +13,7 @@ import com.histmersion.lint.{tolerated, LintRule}
 /** How a collection record is tied to a place on the map — conservatively, and with the reason recorded (#1446). Pure.
   *
   *   - **Geography**, never coordinates: a record's place field (a find-spot, a city, a country, a map's location) is
-  *     compared with the place's name and alternative names by the gazetteer's name key ([[Geocode.key]] =
+  *     compared with the place's name and alternative names by the gazetteer's name key ([[Geocode.Key.of]] =
   *     `histmersion_place_key`), whole value against whole name. A value marked uncertain (`?`, "probably", "said to
   *     be") is never used.
   *   - **Most specific first** (a museum object): the first field whose value names ANY place on the map decides. It
@@ -24,7 +24,6 @@ import com.histmersion.lint.{tolerated, LintRule}
   *   - **Dates** (an object): its range must overlap the place's period — the place's own, else the span of the
   *     findings it holds. A record or place without dates is not matched.
   */
-@tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 object MediaMatch:
 
   /** Why a record is not tied to the place: the narration of the match's decision, not a failure. */
@@ -76,7 +75,7 @@ object MediaMatch:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G44PlainDef, "pending G1 (the parameter takes the newtype, not its raw value)")
   def keyOf(v: MediaRecord.Geography.Value): PlaceInfo.Keys =
-    if uncertain(v) then PlaceInfo.Keys("") else PlaceInfo.Keys(Geocode.key(v.value).value)
+    if uncertain(v) then PlaceInfo.Keys("") else PlaceInfo.Keys(Geocode.Key.of(v.value).value)
 
   /** Pure: do two periods overlap? */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")

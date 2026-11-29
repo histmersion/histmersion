@@ -6,7 +6,8 @@ import com.histmersion.api.catalogue.geocode.KindHint
 import com.github.plokhotnyuk.jsoniter_scala.core.JsonValueCodec
 import sttp.tapir.Schema
 import com.histmersion.api.WireEnumValues
-import com.histmersion.api.{LatinFold, WireEnum}
+import com.histmersion.api.WireEnum
+import com.histmersion.util.text.Toponym
 import com.histmersion.api.given
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.api.library.Finding
@@ -32,30 +33,12 @@ object Geocode:
   type DistanceKm = DistanceKm.T
   object DistanceKm extends Newtype[Double, Pure]
   type Key = Key.T
-  object Key extends Newtype[String, Pure]
+  object Key extends Newtype[String, Pure]:
+    def of(s: String): Key = Key(Toponym.key(s))
   type KindRank = KindRank.T
   object KindRank extends Newtype[Int, Pure]
 
-  /** Must equal the separator list of the SQL function `histmersion_place_key`. */
-  val Separators: Set[Char] =
-    (" \u00a0\t\n\r!\"#$%&()*+,-./:;<=>?@[\\]^_{|}~" +
-      "\u2010\u2011\u2012\u2013\u2014\u2015\u201c\u201d\u201e\u00ab\u00bb\u00b7\u2026").toSet
-
-  /** Apostrophe-likes, dropped ("Rus'" = "Rus"). Must equal the SQL function `histmersion_place_key`'s. */
-  val Apostrophes: Set[Char] = "'`\u00b4\u2018\u2019\u02bc\u02b9".toSet
-
-  private val Aside = "\\([^)]*\\)".r
-
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  def key(s: String): Key =
-    val b = new StringBuilder((s).length)
-    Aside.replaceAllIn((s), " ").foreach { c =>
-      if Apostrophes.contains(c) then ()
-      else if Separators.contains(c) then b += ' '
-      else LatinFold.foldChar((c)).foreach(f => b += (if f >= 'A' && f <= 'Z' then (f + 32).toChar else f))
-    }
-    val spaced = b.result().replaceAll(" {2,}", " ").dropWhile(_ == ' ').reverse.dropWhile(_ == ' ').reverse
-    if spaced.startsWith("the ") then Key(spaced.drop(4)) else Key(spaced)
+  def key(s: String): Key = Key.of(s)
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")

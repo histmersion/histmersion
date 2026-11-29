@@ -303,6 +303,19 @@ class ContractsSuite extends munit.FunSuite:
       List((1, "api:scalajvm:api/problem/ProblemJson.scala:2"))
     )
 
+  test("the client may name the shared text folding, as it does the problem and JSON modules, and no other package"):
+    def found(code: String) =
+      Rules
+        .all(List(file("api:api/catalogue/Geocode.scala", code, "com.histmersion.api.catalogue")))
+        .filter(_.rule == "layer")
+        .map(v => (v.count, v.at))
+    assertEquals(found("import com.histmersion.util.text.{LatinFold, Toponym}\nobject Geocode\n"), Nil)
+    assertEquals(found("import com.histmersion.util.problem.Problem\nobject Geocode\n"), Nil)
+    assertEquals(
+      found("import com.histmersion.util.text.LatinFold\nimport com.histmersion.domain.Place\nobject Geocode\n"),
+      List((1, "api:api/catalogue/Geocode.scala:2"))
+    )
+
   test("a type pattern on the problems' NonEmptyVector is a violation outside the problem module"):
     val code =
       """object Answers:

@@ -5,7 +5,7 @@ import com.histmersion.util.problem.{External, Problem}
 import com.histmersion.util.problem.Problem.{Count, Invalid, Millis, Raw}
 import com.histmersion.util.ocr.Chunk
 
-import com.histmersion.api.LatinFold
+import com.histmersion.util.text.LatinFold
 import com.histmersion.api.catalogue.MatchSpan
 import com.histmersion.api.library.{PassageHit, PassageResult}
 

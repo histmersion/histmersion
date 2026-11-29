@@ -6,7 +6,7 @@ import com.histmersion.api.automation.queue.Docket
 
 import com.histmersion.util.problem.Problem
 import com.histmersion.util.problem.Text.sentence
-import com.histmersion.api.LatinFold
+import com.histmersion.util.text.LatinFold
 import com.histmersion.api.automation.Queue
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.domain.library.Doi

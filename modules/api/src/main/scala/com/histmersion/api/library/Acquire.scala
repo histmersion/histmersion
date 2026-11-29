@@ -7,7 +7,8 @@ import com.histmersion.api.automation.queue.QueueItem
 import com.histmersion.util.problem.Problem
 import com.histmersion.util.problem.Text.sentence
 
-import com.histmersion.api.{Csv, LatinFold}
+import com.histmersion.api.Csv
+import com.histmersion.util.text.LatinFold
 import com.histmersion.api.given
 import com.histmersion.api.json.NewtypeCodecs.given
 import com.histmersion.api.Plural
