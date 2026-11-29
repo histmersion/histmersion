@@ -4,9 +4,8 @@ package domain.catalogue.evidence
 import com.histmersion.api.exchange.Bundle
 
 import com.histmersion.api.given
-import com.histmersion.util.data.exchange.BundleImport
 import com.histmersion.util.data.{DataOwner, TableName}
-import com.histmersion.util.data.exchange.{BundleEntry, CarriedKind, ImportRank, ImportStage, RowsIn}
+import com.histmersion.util.data.exchange.{BundleEntry, CarriedKind, ImportRank}
 
 import hearth.kindlings.optics.syntax.*
 import com.histmersion.lint.{tolerated, LintRule}
@@ -21,15 +20,14 @@ object EvidenceCarried:
 
   private val Catalogue = DataOwner("catalogue")
 
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  private def afterBlobs(rank: Int)(write: BundleImport.Writer => Unit) =
-    RowsIn(ImportStage.AfterBlobs, ImportRank(rank), write)
-
   val attestations: CarriedKind = CarriedKind.records[Bundle.Attestation](
     Catalogue,
     Bundle.Kind.Attestation,
     TableName("attestations"),
-    List(afterBlobs(101)(EvidenceBundleRepo.attestationFixes), afterBlobs(103)(EvidenceBundleRepo.attestationsIn))
+    List(
+      ImportRank(101).afterBlobs(EvidenceBundleRepo.attestationFixes),
+      ImportRank(103).afterBlobs(EvidenceBundleRepo.attestationsIn)
+    )
   )(scope => EvidenceBundleRepo.attestations(scope).toList)(
     a => CarriedKind.RecordsClock.of(a.updatedAt),
     (es, ls) => es.modify(_.attestations).setTo(ls)
