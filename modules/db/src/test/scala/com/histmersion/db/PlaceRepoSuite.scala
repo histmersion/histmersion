@@ -51,7 +51,6 @@ class PlaceRepoSuite extends DbSuite:
     Migrate.run(d); d
 
   // a square over Anatolia, a smaller Late-Bronze-Age polity inside it, and a point site
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def box(minLon: Double, minLat: Double, maxLon: Double, maxLat: Double) =
     Place.Geometry(
       s"""{"type":"Polygon","coordinates":[[[$minLon,$minLat],[$maxLon,$minLat],[$maxLon,$maxLat],[$minLon,$maxLat],[$minLon,$minLat]]]}"""

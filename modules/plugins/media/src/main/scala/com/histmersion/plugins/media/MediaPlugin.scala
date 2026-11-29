@@ -31,7 +31,6 @@ object MediaPlugin:
     Problem.Plugin.Rejected(Problem.Plugin.Id(plugin), Problem.Raw(item), refusal)
 
   /** The provider's rights field `field` does not mark the record open: it states `stated`, when it states anything. */
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def notOpen[A](field: Problem.Field, stated: Option[A]): Problem.Plugin.Refusal =
     Problem.Plugin.Refusal.NotOpen(field, stated.toVector.map(v => Problem.Raw(s"$v")))
 

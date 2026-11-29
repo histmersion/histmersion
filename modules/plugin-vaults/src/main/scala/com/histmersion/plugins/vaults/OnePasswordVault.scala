@@ -36,7 +36,6 @@ final class OnePasswordVault(
       v <- Vaults.answer(name, ref, Subprocess.run(argv, env, None, timeout), classify(uri))
     yield v
 
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def classify(uri: String)(err: String): Option[Problem] =
     if err.contains("not currently signed in") || err.contains("sign in") || err.contains("authorization") ||
       err.contains("session expired") || err.contains("locked")

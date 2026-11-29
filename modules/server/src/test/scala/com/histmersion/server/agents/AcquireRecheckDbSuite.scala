@@ -226,7 +226,6 @@ class AcquireRecheckDbSuite extends DbSuite with RunTranscripts:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def jobKey(id: SpatialHierarchyResult.Job.Id): Job.Id =
     Job.Id.applyUnsafe(id.value)
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def item(h: ServerWiring, n: String): Queue.QueueItem.Id =
     h.workLists
       .addOverRest(

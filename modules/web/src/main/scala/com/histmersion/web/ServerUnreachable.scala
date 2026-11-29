@@ -20,7 +20,6 @@ object ServerUnreachable:
   /** A failure the page itself threw (a callback, a decoder): a bug, kept with its class and message. Its id is the
     * page's own: no server log holds it.
     */
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def unexpected(thrown: Throwable): Api.Error =
     Api.Error(
       Problem.Internal.Unexpected(

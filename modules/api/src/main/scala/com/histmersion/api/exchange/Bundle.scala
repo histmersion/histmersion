@@ -66,7 +66,6 @@ object Bundle:
     def issueLetter: String = Kind.letterOf(this)
 
     /** The kind as a problem names the type of its record: a reader reads it as the kind's own name (`source`). */
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def typeName: Problem.TypeName = Problem.TypeName(s"Bundle.Kind.$productPrefix")
 
   object Kind:

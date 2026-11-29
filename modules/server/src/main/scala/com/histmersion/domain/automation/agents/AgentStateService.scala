@@ -56,7 +56,6 @@ object AgentStateService:
     private val Updated = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss").withZone(ZoneOffset.UTC)
 
     /** `updated_at::text` in a UTC session: seconds, the fraction without its trailing zeros, the offset. */
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     private def updatedText(at: Instant): AgentStateEntry.UpdatedAt =
       val micros = at.getNano / 1000
       val fraction = if micros == 0 then "" else "." + f"$micros%06d".reverse.dropWhile(_ == '0').reverse

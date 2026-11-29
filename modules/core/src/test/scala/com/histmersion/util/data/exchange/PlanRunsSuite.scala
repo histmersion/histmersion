@@ -39,7 +39,6 @@ class PlanRunsSuite extends munit.FunSuite:
             api.exchange.Bundle.Alias.CreatedAt("2026-01-01T00:00:00.000000Z")
           )
         )
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     override def notices: List[PairQuestions.InfoLine] = List(PairQuestions.InfoLine(s"$name notice"))
     override def ownerSource(foreign: UUID, kind: api.exchange.Bundle.Kind): Option[UUID] =
       Option.when(answers)(uid(name))
@@ -58,7 +57,6 @@ class PlanRunsSuite extends munit.FunSuite:
     override def dropped: Set[UUID] = Set(uid(name))
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     override def bodyIssue(right: UUID): Option[MergeIssue.Id] = Option.when(answers)(MergeIssue.Id(name))
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     override def citekeyArgument(
         issue: MergeIssue,
         decision: MergeDecision

@@ -81,7 +81,6 @@ class ImportedPlaceTimeSuite extends DbSuite with db.Bounded:
 
   private val Lon = -150.0
   private val Lat = -60.0
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def pt(dx: Double = 0) = Some(
     GazGeometry.GeoJson(GazGeometry.GeoJson.Text(s"""{"type":"Point","coordinates":[${Lon + dx},$Lat]}"""))
   )

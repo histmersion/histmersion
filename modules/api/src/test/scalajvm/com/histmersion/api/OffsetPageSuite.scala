@@ -68,7 +68,6 @@ class OffsetPageSuite extends munit.FunSuite:
     )
 
   private val g = Goal(Goal.Slug("g1"), Goal.Title("A goal"), Goal.StatusValue("planned"))
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def ev(i: Int) = EventSummary(
     Event.Id(s"e$i"),
     EventSummary.Label(s"Event $i"),

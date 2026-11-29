@@ -1015,7 +1015,6 @@ object Source:
             )
 
     /** Postgres rejects an inverted int8range. */
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     private[api] def periodOf(start: Option[Year], end: Option[Year], what: String): Either[Problem, Option[Period]] =
       def sane(v: Year) = v >= Filter.Earliest && v <= Filter.Latest
       (start, end) match
@@ -1040,7 +1039,6 @@ object Source:
             )
           )
 
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     private[api] def outOfRange(
         what: String,
         field: String,

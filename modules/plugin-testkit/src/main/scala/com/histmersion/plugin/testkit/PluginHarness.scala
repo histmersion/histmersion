@@ -236,7 +236,6 @@ final class PluginHarness private (
         }
         MediaReport(verdicts, failure, logged, asked)
 
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def judge(name: PluginMedia.Provider, col: MediaCollection, http: Plugin.Http, allow: LicencePolicy)(
       answered: Either[Problem, MediaItem]
   ): MediaVerdict =
@@ -488,7 +487,6 @@ object PluginHarness:
       )
     yield harness
 
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def configText(config: String | Path): Either[Problem, String] = config match
     case p: Path =>
       if Files.isRegularFile(p) then Right(Files.readString(p, UTF_8))

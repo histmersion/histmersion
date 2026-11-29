@@ -25,7 +25,6 @@ class MigrateRaceSuite extends DbSuite with Bounded:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private lazy val admin = testPool(cfg.db.modify(_.url).setTo(DbConfig.Url(testDb.get)))
   private val created = scala.collection.mutable.ListBuffer.empty[String]
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private val role = Migrate.RoleName(s"histmersion_race_${java.lang.Long.toHexString(System.nanoTime)}")
 
   private def exec(ds: DataSource, stmt: String): Unit =

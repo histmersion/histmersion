@@ -65,7 +65,6 @@ object AutoEnrich:
       case NoSource            => "no such source"
 
     /** The job's progress note: enrichment is not queued, and why. */
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def notQueued: Note = Note(s"enrichment not queued: $said")
 
   /** One earlier `enrich-source` run of the source: its id and state. */
@@ -101,7 +100,6 @@ object AutoEnrich:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def queued(runId: Run.Id): Note = Note(s"enrichment queued: run $runId")
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def notQueued(problems: Problems): Note = Note(s"enrichment not queued: ${problems.sentences.mkString("; ")}")
 
   /** The note when the source went to the enrich manager (docs/research-process-managers.md, phase 2): its item, and —

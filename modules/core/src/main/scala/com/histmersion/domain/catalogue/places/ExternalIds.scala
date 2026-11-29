@@ -49,5 +49,4 @@ object ExternalIds:
         com.histmersion.domain.catalogue.places.Wikidata.qidOfPlaceId(placeId).map(q => Wikidata -> ExternalId(q.value))
       )
 
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def show(id: (Scheme, ExternalId)): Shown = Shown(s"${id._1}:${id._2}")

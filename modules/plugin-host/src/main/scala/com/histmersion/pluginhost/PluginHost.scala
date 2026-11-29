@@ -477,7 +477,6 @@ object PluginHost:
             catch case NonFatal(e) => Left(vaultThrew(e, s"$name"))
 
   /** The vault of this name threw instead of answering: logged under its problem's id. */
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def vaultThrew(e: Throwable, vault: String): Problem =
     Problem.from(e, Problem.Where(s"secret vault $vault"), Problem.Internal.Id.mint())
 

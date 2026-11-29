@@ -38,7 +38,6 @@ final class BackupJobs(
   def running: Boolean = current.get().exists(!_.result.isDone)
 
   /** Start a dump (or join the running one) and wait up to `waitSeconds` for it. */
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
   def start(now: Instant): Either[Api.Error, Backup.Status] =
     val job = current.get() match

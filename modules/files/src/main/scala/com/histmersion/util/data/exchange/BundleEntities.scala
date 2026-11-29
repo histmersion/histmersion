@@ -183,7 +183,6 @@ object BundleEntities:
   @tolerated(LintRule.BooleanParam, "pending ADR 0027 (a state is an enum, not a Boolean)")
   final case class Reference(kind: Bundle.Kind, uid: UUID, owner: UUID, from: String, required: Boolean):
     /** The problem of this reference when its record is not `within` where it is looked for. */
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def missing(within: Problem.NotFound.Scope): Problem =
       Problem.NotFound.Dangling(kind.typeName, Problem.Raw(s"$uid"), Problem.Where(s"$from"), within)
 
@@ -204,7 +203,6 @@ object BundleEntities:
   /** Decode the payloads read from a bundle; every bad line is reported (`<file>:<line>: why`), the good ones kept. A
     * missing file is an empty one.
     */
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.UnnamedBoolean, "pending ADR 0027 (a Boolean argument is passed by name)")
   def decode(payloads: Map[String, Array[Byte]]): (BundleEntities, List[Problem]) =
     val problems = List.newBuilder[Problem]

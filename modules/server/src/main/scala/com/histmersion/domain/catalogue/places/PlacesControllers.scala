@@ -49,10 +49,6 @@ final class PlacesControllers(
     "pending G44 (a controller hands the wire value to the domain's parse, not .value)"
   )
   private def page(raw: Int): PageSize = PageSize.applyUnsafe(math.max(1, raw))
-  @tolerated(
-    LintRule.G44Conversion,
-    "pending G44 (a controller hands the wire value to the domain's parse, not .value)"
-  )
   private def notFound(id: String): Api.Error =
     Api.Error(Problem.NotFound.Entity(Problem.TypeName.of(Place.Id), Problem.Raw(s"$id")))
 

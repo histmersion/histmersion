@@ -150,7 +150,6 @@ object BundleService:
             .Unclassified(Legacy.Text(s"bundles directory ${store.where()} is not usable: ${e.message.sentence}"))
         )
 
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
     private def write(part: Reservation, since: Option[BundleScope.Since.At]) =
       val written =

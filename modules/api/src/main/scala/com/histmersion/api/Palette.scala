@@ -88,6 +88,5 @@ object Palette:
       List("--graph-hover", "--graph-label", "--graph-label-hover", "--place-pick", "--place-preview").map(CssVar(_)) ++
       mapLabelTokens
 
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   val mapLabelTokens: List[CssVar] =
     for tone <- List("light", "dark"); part <- List("ink", "halo", "note") yield CssVar(s"--map-label-$part-$tone")

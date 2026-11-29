@@ -86,7 +86,6 @@ class MediaRepoSuite extends DbSuite with Bounded:
     val _ = sql"DELETE FROM events WHERE id LIKE 'zqmd%'".update.run()
     val _ = sql"DELETE FROM places WHERE id LIKE 'zqmd%'".update.run()
 
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def pt(lon: Double) = Some(Place.Geometry(s"""{"type":"Point","coordinates":[$lon,-40]}"""))
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")

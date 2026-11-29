@@ -330,7 +330,6 @@ object Supervisor:
       written.left.foreach(_ => scala.util.Try(Files.deleteIfExists(scratch)))
       written
 
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     private def attempt[A](op: Problem.Io.Access)(run: => A): Either[Problem, A] =
       try Right(run)
       catch case e: java.io.IOException => Left(Problem.Io.File(op, Problem.Io.Path(s"$file"), External.Reported.of(e)))
@@ -410,7 +409,6 @@ object Supervisor:
     * [[PgTuning.admits]]). `started` is the config [[start]] was given.
     */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
   def reloadSource(
       started: AppConfig,

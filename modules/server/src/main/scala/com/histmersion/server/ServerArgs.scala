@@ -25,7 +25,6 @@ object ServerArgs:
       |  --help, -h      this text""".stripMargin)
 
   /** Pure: the mode, or the usage error. */
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
   def parse(args: List[String]): Either[Problem, ServerMode] =
     args match

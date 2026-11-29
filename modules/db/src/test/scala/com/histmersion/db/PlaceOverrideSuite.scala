@@ -57,7 +57,6 @@ class PlaceOverrideSuite extends DbSuite with Bounded:
   override def beforeEach(context: BeforeEach): Unit = if testDb.isDefined then clean()
   override def afterSuite(): Unit = if testDb.isDefined then clean()
 
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def pt(lon: Double, lat: Double) = Some(Place.Geometry(s"""{"type":"Point","coordinates":[$lon,$lat]}"""))
 
   private val Regio = DPlace.Id("zzpo_regio")

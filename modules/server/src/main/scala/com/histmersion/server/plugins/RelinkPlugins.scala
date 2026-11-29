@@ -170,7 +170,6 @@ object RelinkPlugins:
   def sha256(p: Path): Sha256 = Sha256(digestHex(p))
 
   /** The jar `jar`'s plugins could not even be listed: why, as the plugin host words it. */
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def jarFailed(jar: Path, e: Throwable): String =
     Problem.Plugin.Load(Problem.Plugin.Id(s"${jar.getFileName}"), PluginHost.failure(e)).sentence
 

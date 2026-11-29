@@ -44,7 +44,6 @@ object Backup:
 
   def timestamp(at: Instant): String = (Stamp.format(at.truncatedTo(ChronoUnit.SECONDS)))
 
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def fileName(at: Instant): Result.File = Result.File(s"$Prefix${timestamp(at)}$Extension")
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")

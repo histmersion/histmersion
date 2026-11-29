@@ -1692,7 +1692,6 @@ class ReviewArticleSuite extends munit.FunSuite:
   private val spotEv = evidenceCheck(records2.contains, records2.get, minRatio)
   private val spotBody = Article.Body(Good + "\nThe tin came from Central Asia [[tin2024_iso]].\n")
   private val cited2 = Set(Citekey("knapp2016_tin"), Citekey("tin2024_iso"))
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def read(ck: String, tool: ToolUse.Tool = ToolUse.Tool("get_source")) =
     AgentVerify.ToolUse(tool, ToolUse.Input(s"""{"citekey":"$ck","section":"findings"}"""))
   private val spotTin = SpotCheckAnswer(
@@ -1858,7 +1857,6 @@ class ReviewArticleSuite extends munit.FunSuite:
   /** The sentences the code of every version wrote (the mechanical lint, the coverage drift, the cold reader's count,
     * the model's free text), as stored: the first come from `mechanical` itself.
     */
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private val storedSentences: List[Finding.Problem] =
     mechanical(
       Slug("a"),

@@ -495,7 +495,6 @@ object Article:
       export Edits.{Anchor, NewText as Text}
 
     final case class Applied(body: Body, results: scala.List[EditResult]):
-      @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
       def problems: scala.List[Applied.Issue] =
         results.flatMap(r => r.problem.map(p => Applied.Issue(s"${r.label}: ${p.sentence}")))
       @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")

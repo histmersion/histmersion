@@ -140,7 +140,6 @@ object ModelChains:
         .collectFirst { case (u, s) if a >= u && (a / u).isWhole => s"${(a / u).toBigInt}$s" }
         .getOrElse(a.bigDecimal.stripTrailingZeros.toPlainString))
 
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     private def amount(raw: String): Either[Problem, BigDecimal] =
       val t = (raw).trim.stripPrefix("$")
       val (num, mult) = t.lastOption match

@@ -235,7 +235,6 @@ class StorageProbeSuite extends munit.FunSuite:
 
   // ── the cache ────────────────────────────────────────────────────────────────────────────────
 
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def report(n: Int) = Storage.Report(measuredAt = Some(Storage.Report.MeasuredAt(s"m$n")))
 
   test("the cache: the first request waits for the first measurement; then it is reused until the TTL"):

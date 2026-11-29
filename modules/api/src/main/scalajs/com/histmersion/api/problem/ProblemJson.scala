@@ -14,7 +14,6 @@ import com.histmersion.lint.{tolerated, LintRule}
 private[api] object ProblemJson:
 
   /** The outside text, as it came. */
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def bare(text: String): Problem = Problem.Relayed(Problem.Sentence(s"$text"))
 
   /** An entry whose case this page does not know (owner decision E19): a tab left open across an upgrade meets a case
