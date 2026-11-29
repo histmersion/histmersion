@@ -32,9 +32,6 @@ final class JobPool(
 
   private val held = java.util.concurrent.ConcurrentHashMap.newKeySet[Job.Id]()
 
-  /** The thread hosting the Ox scope. A `var` because the pool is started by the composition root AFTER construction
-    * (no side effects in initialisers) and stopped by tests.
-    */
   private var scope: Option[Thread] = None
 
   private val gate = Object()

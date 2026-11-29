@@ -1690,9 +1690,6 @@ object Problem:
     object ExceptionName extends Newtype[String, Pure]:
       def of(thrown: Throwable): ExceptionName = ExceptionName(s"${thrown.getClass.getName}")
 
-  /** A failure not classified yet: the text the code before the closed `Problem` wrote. Only the change that brings
-    * every construction site over writes it; each later change replaces some with their cases, until none is left.
-    */
   @tolerated(LintRule.ProblemField, "pending G60 (a problem's fields are newtypes or enums)")
   final case class Unclassified(text: Legacy.Text) extends Problem
 
@@ -1731,10 +1728,6 @@ object Problem:
       case _: Stored       => Group.Stored
       case _: Relayed      => Group.Relayed
 
-    /** TEMPORARY (G60 step 1, counted by `G60fromString`): the words of an [[Unclassified]] problem as its site wrote
-      * them, and the [[Text.sentence]] of any other case, for the code that still builds one problem's text into
-      * another's until its slice. Goes with `Unclassified`.
-      */
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def legacyText: String = problem match
       case Unclassified(text) => s"$text"

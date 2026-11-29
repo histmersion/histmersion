@@ -6,9 +6,7 @@ object Dependencies {
     val scalafix = "0.14.9"
     val scalafixScala = "2.13.18"
     val tapir = "1.14.1"
-    val sttp = "4.1.3" // sttp client4 (CLI → server HTTP client); what tapir 1.14.1 is built with
-    // io.netty — tapir-netty-server-sync brings netty-all 4.2.19; overridden build-wide to the newest 4.2 patch for its
-    // security fixes (4.2.20: two out-of-bounds reads in netty-buffer, among others). Drop when tapir brings it.
+    val sttp = "4.1.3"
     val netty = "4.2.21.Final"
     val chimp = "0.6.0"
     val jsoniter =

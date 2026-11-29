@@ -43,7 +43,6 @@ object MotionPref:
             changed()
           }
           val d = mq.asInstanceOf[js.Dynamic]
-          // Safari before 14 knows only the older addListener
           if js.typeOf(d.addEventListener) == "function" then d.addEventListener("change", listener)
           else d.addListener(listener)
         }

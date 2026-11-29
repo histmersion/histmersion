@@ -276,7 +276,6 @@ object AcquireMarkdown:
   def calibreGaps(g: CalibreGaps): String =
     if g.gaps.isEmpty then ("_Every stored source is in Calibre._")
     else
-      // An older server's listing has no `storedOriginal`: the column only when the server sent it.
       val said = g.gaps.exists(_.storedOriginal.isDefined)
       val rows = g.gaps.map(x =>
         List(

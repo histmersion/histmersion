@@ -74,8 +74,6 @@ object SourcesMarkdown:
           s"- ${f.claim}${if tail.nonEmpty then s"  \n  _${tail}_" else ""}"
         }
         s"\n\n## Findings (${findings.size})\n${items.mkString("\n")}"
-    // Normalised here as well as at import: older bodies still carry `/Users/…/figures/x.png` links, which a
-    // browser resolves against the server root and draws 0×0.
     val body =
       if !(fullText) then ""
       else

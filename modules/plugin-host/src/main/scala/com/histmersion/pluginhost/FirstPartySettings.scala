@@ -34,10 +34,6 @@ object FirstPartySettings:
 
   private val Media = ConfigReload.Key("histmersion.media")
 
-  /** The first-party plugins and what each reads of the host's settings. The command-line AI runtimes read their
-    * settings at each use, from the host (until they move into plugins of their own): no path, and a host key never
-    * rebuilds them.
-    */
   val all: List[FirstPartySettings] =
     List("archive-org", "oa-unpaywall", "oa-core", "oa-openalex", "pmc", "arxiv").map(entry(_, fetcher)) ++
       List(
