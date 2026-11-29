@@ -14,21 +14,6 @@ import com.histmersion.domain.library.ArxivId
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The host side of source fetching (docs/research-plugins.md §5.1): the [[SourceFetcher]]s the plugins registered, run
-  * as ONE chain until one finds a copy. The fetchers know how to ask their upstream; everything around them is decided
-  * here, once, for every fetcher alike:
-  *
-  *   - **the order** — `histmersion.acquire.chain` first, as listed, then every other registered fetcher in
-  *     registration order (so a newly installed plugin's fetcher runs without a config change);
-  *   - **the legal gate** — [[FetchChain.runs]]: an [[Access.Unauthorised]] fetcher runs only when
-  *     `acquire.allow-unauthorised = true`, and NEVER on the legal path (`fetchLegal`, a watcher's auto-ingest, an
-  *     archive.org import), whatever that switch says;
-  *   - **the PDF check** — a copy that calls itself a PDF and is not one is no copy;
-  *   - **the memo** — one per fetch of one work, shared by every fetcher ([[Fetch.Context.memo]]);
-  *   - **the log** — every answer but a copy is logged with its reason, one line per fetcher (a miss as
-  *     `acquire: <id>: no copy — <why>`), so a fetch that found nothing says which steps ran and why each missed; a
-  *     refusal is not asked again; an exception is a miss.
-  */
 final class FetchChain(
     steps: List[FetchChain.Step],
     allowUnauthorised: FetchChain.AllowUnauthorised,

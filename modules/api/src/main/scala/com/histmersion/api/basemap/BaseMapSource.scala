@@ -16,9 +16,6 @@ object BaseMapSource:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   val All: List[All] = List(AllValue(Auto), AllValue(Local), AllValue(Online))
 
-  /** The "Muted" online base map's tiles (Humanitarian OSM, OSM France): the one tile server besides `ui.tiles` the
-    * page may ask, so the server's Content-Security-Policy lists it too.
-    */
   val MutedTiles: BasemapApi.TileTemplate =
     BasemapApi.TileTemplate("https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png")
 

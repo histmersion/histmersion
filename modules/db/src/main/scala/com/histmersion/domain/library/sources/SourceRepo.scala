@@ -121,10 +121,6 @@ private[sources] object SourceRepo:
       DbCon
   )(using Creator.New, CreatedAt): Either[Api.Error, Source.UpdatedAt] =
     val citekey = canonical(requested).getOrElse(requested)
-    // FOR UPDATE, not a plain read: `ifUpdatedAt` is a compare-and-swap, and two patches that both
-    // read the row before either wrote it BOTH saw the token they were given and BOTH succeeded —
-    // the second silently discarding the first. READ COMMITTED gives no protection on its own; the
-    // row lock does, and it is taken before the token is compared.
     lockRow(citekey)
     load(citekey) match
       case None           => Left(Write.notFound(apiCitekey(citekey)))
@@ -177,12 +173,6 @@ private[sources] object SourceRepo:
             cited_by_count=EXCLUDED.cited_by_count,
             influential_citations=EXCLUDED.influential_citations, updated_at=now()""".update.run()
 
-    // UPSERT the findings; delete only the ids this write no longer carries.
-    //
-    // It used to be DELETE-everything-then-INSERT, and `finding_places.finding_id` is
-    // `REFERENCES findings(id) ON DELETE CASCADE` — so EVERY write, `patch_source {notes}`
-    // included, silently threw away the gazetteer assignment of every finding of that source. The
-    // web UI then showed the source as "unlocated" until somebody ran `places rebuild`.
     val keep = s.findings.map(_.id)
     Unused(
       sql"""DELETE FROM findings

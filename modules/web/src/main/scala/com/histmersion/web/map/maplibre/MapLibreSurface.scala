@@ -40,8 +40,6 @@ final class MapLibreSurface(
       touchPitch = false,
       fadeDuration = 150,
       refreshExpiredTiles = false,
-      // the page follows the container's size itself ([[resize]], from MapView's observer): MapLibre's own
-      // observer resized it a second time, 50 ms later, sending every move event again
       trackResize = false,
       transformRequest = ((url: String, _: String) => Auth.mapRequest(url)): js.Function2[String, String, js.Object]
     )
@@ -330,8 +328,6 @@ final class MapLibreSurface(
               )
             )
         case scala.util.Failure(e) =>
-          // a fetch cut short by leaving the page (Firefox answers NetworkError before `pagehide`) or by a
-          // newer choice is no failure: asked once more a moment later, it is reported only when that fails too
           if mine == generation && !leaving && !e.getMessage.contains("AbortError") then
             if retry then {
               val _ = dom.window.setTimeout(() => if mine == generation && !leaving then make(retry = false), 1000)

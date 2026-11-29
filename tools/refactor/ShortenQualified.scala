@@ -264,7 +264,6 @@ class ShortenQualified(config: ShortenQualified.Config, excluded: Set[String]) e
       })
       case _ => Nil
     }
-    /** The symbol an import selector names; Scala 3 may record none, then the path is compared with the target's. */
     def dottedSym(sym: String): String = sym.stripSuffix("#").stripSuffix(".").stripSuffix("/").replaceAll("[^/.#]+\\$package\\.", "").replaceAll("[/.#]", ".")
     def importedSym(imp: Importer, n: Name, target: String): String = {
       val direct = symOf(n)
@@ -276,7 +275,6 @@ class ShortenQualified(config: ShortenQualified.Config, excluded: Set[String]) e
     }
     def importBinds(imp: Importer, name: String, wantType: Boolean, target: String): Option[Set[String]] = {
       val q0 = symOf(imp.ref match { case Term.Select(_, n) => n; case n => n })
-      // Scala 3 records no occurrence for package names in imports: read the path as a package then
       val q = if (q0.nonEmpty) q0 else imp.ref.syntax.stripPrefix("_root_.").replace('.', '/') + "/"
       imp.importees.foldLeft(Option(Set.empty[String])) { (acc, ie) =>
         acc.flatMap { found =>
@@ -355,9 +353,7 @@ class ShortenQualified(config: ShortenQualified.Config, excluded: Set[String]) e
         val a = it.next()
         if (a.is[Defn.EnumCase] || a.is[Defn.RepeatedEnumCase]) inEnumCase = true
         val r: Option[Res] = a match {
-          // an enum case's own signature cannot refer to the enum's members ("illegal reference ... from enum case")
           case t: Template if inEnumCase && t.parent.exists(_.is[Defn.Enum]) => None
-          // in an enum body the cases are visible like an import: a same-named definition further out makes them ambiguous
           case t: Template if t.parent.exists(_.is[Defn.Enum]) && enumCaseNamed(t, name) && t.parent.exists(e => resolve(name, wantType, target, e) != NotFound) => Some(Other)
           case b: Term.Block => fromBindings(statsBindings(b, b.stats)).orElse(importsBefore(b.stats, child))
           case t: Template =>
@@ -443,8 +439,6 @@ class ShortenQualified(config: ShortenQualified.Config, excluded: Set[String]) e
     }
     def headExcepted(pkgSym: String): Boolean = headExceptions.exists(pkgSym.startsWith)
     def inDerives(t: Tree): Boolean = t.parent.exists { case tp: Template => tp.derives.exists(_ eq t); case _ => false }
-    /** Scala 3 records no occurrence for a path in a derives clause: its symbols are read from the project index by path,
-      * when every qualifier is a package and the package has exactly one type of the last name. */
     def symbolsByPath(segs: List[Name]): Option[List[String]] = {
       val names = segs.map(_.value)
       val pkgs = names.init.scanLeft("")((acc, nm) => acc + nm + "/").tail

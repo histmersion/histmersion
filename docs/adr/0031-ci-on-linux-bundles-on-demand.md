@@ -84,6 +84,14 @@ Even on pilot pushes, 2 of 6 `macos` jobs were red.
   `--self-check`, then `smoke.sh`, and on Linux it installs and uninstalls the systemd service.
 - **At the first release, `bundle.yml` becomes a required check of the release tag.** Windows bundles come after the
   refactor, as a separate row.
+- **The budgets measure live-sized work** (added 2026-11-29). The test database is empty, so `perf-fixtures.mjs` feeds
+  the page synthetic data sized to the real corpus from a fixed seed (#1949), so every run measures the same work: 500
+  findings, a page of sources and their cards, 2 400 events, a year's ~140 polities and a whole range's ~1 600,
+  articles. Nothing there is corpus data; every name starts with "Zz". The full load (#4718) holds what the page holds
+  with every layer on over a period: 500 findings, 200 sites, 200 pictures, 1 500 events, all dated in −1600…−1100 over
+  5° W–55° E, 28–52° N, and 140 polity shapes. Its points stand around 80 centres (within 1.5° of one), as the
+  corpus's evidence clusters at its sites, so a 1920×1080 window draws 206–345 markers over zooms 5–7, as a restored
+  copy of the live corpus did (2026-10-25: at most 328); the same counts scattered evenly drew 400–670.
 
 ## Consequences
 
@@ -126,3 +134,4 @@ Even on pilot pushes, 2 of 6 `macos` jobs were red.
 - `modules/web/test/browser.test.mjs`: `withPage`'s `gpu` option, and `answeredWithin`.
 - `scripts/bundle/tests/relink-test.sh`: signing per platform.
 - `modules/web/test/README.md`: how the shards and the stand-in work.
+- `modules/web/test/perf-fixtures.mjs`: `politiesAtYear`, `fullLoad` and the live-sized feeds.

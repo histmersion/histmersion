@@ -1,14 +1,4 @@
 #!/usr/bin/env bash
-# PreToolUse hook (Bash|Monitor): refuse ad-hoc scripted file edits. Hand edits go through the Edit/Write tools, which
-# fail unless the old text matches exactly; mechanical multi-file rewrites are a tool committed to the repository
-# (e.g. histmersion's tools/refactor/), reviewed and re-runnable, never a throwaway sed/perl/python one-liner.
-# (User, 2026-11-17: rules must live in config, not in memory, because memory is forgotten mid-session.)
-# Denies:
-#   A. in-place editors: sed -i / --in-place, perl|ruby -i (-pi, -i.bak), awk -i inplace;
-#   B. inline interpreter code (python, node, ruby, perl) that writes files (open(..,'w'), write_text, os.replace, ...);
-#   C. A or B inside an UNTRACKED script the command runs (.py .sh .rb .pl .js); git-tracked scripts are allowed;
-#   D. shell redirection or tee into a source/config/doc file (.scala .sbt .java .py .md .tsv .json .conf ...)
-#      outside the temp directories (/tmp, /private/tmp, /var/folders): logs and scratch output stay allowed.
 set -u
 input=$(cat)
 cwd=$(printf '%s' "$input" | jq -r '.cwd // empty' 2>/dev/null)
@@ -38,7 +28,6 @@ elif has '(^|[^[:alnum:]_.-])(python3?|node|ruby|perl)([[:space:]]|$)' &&
      has "open\([^)]*,[[:space:]]*(mode[[:space:]]*=[[:space:]]*)?['\"][wax]|\.open\([[:space:]]*['\"][wax]|\.write_(text|bytes)\(|os\.(replace|rename)\(|shutil\.(copy|copyfile|copy2|move)\(|fileinput|writeFileSync|File\.write|IO\.write"; then
   reason="an inline or untracked script writes files"
 else
-  # `tee` only as a command word (after start, space or a pipe), never inside a name like BuiltinGazetteers.scala
   targets=$(printf '%s' "$flat" | grep -oE '(>>?|(^|[[:space:]|])tee([[:space:]]+-a)?[[:space:]])[[:space:]]*"?[^[:space:]|;&<>"]+' |
             sed -E 's/^[[:space:]|]*(>>?|tee([[:space:]]+-a)?)[[:space:]]*"?//')
   while IFS= read -r t; do

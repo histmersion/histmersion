@@ -9,7 +9,6 @@ final class SecurityHeaders(headers: () => List[(String, String)]) extends Chann
 
   override def write(ctx: ChannelHandlerContext, msg: AnyRef, promise: ChannelPromise): Unit =
     msg match
-      // an interim answer (`100 Continue`) is a bare status line a client reads before sending the body: no headers
       case r: HttpResponse if !r.status().codeClass().equals(HttpStatusClass.INFORMATIONAL) =>
         val hs = r.headers()
         headers().foreach((name, value) => if !hs.contains(name) then { val _ = hs.set(name, value) })
@@ -26,17 +25,6 @@ object SecurityHeaders:
       "X-Frame-Options" -> "DENY"
     )
 
-  /** What a page of this server may load. Scripts, styles, fonts and frames: this server only (MapLibre's workers start
-    * from `blob:` addresses; styles may be inline, for the values a view sets as CSS custom properties). Connections:
-    * this server and `tiles`, the tile servers the online base maps fetch from (MapLibre fetches raster tiles; the
-    * vector maps, their glyphs and the relief come from this server). No plugin objects, no `<base>` elsewhere, no form
-    * sent elsewhere, and no site may frame a page.
-    *
-    * Images stay open to any web address, the one directive the settings cannot list: a media provider's thumbnail and
-    * a picture's provider page come from the provider's own hosts (Commons, Europeana, museum IIIF servers, whatever a
-    * media plugin returns), and a stored summary, note or full text may show an image from any host. `data:` there is
-    * the favicon and the inline raster pictures `Href.image` lets through.
-    */
   def contentSecurityPolicy(tiles: List[String]): String = List(
     "default-src 'self'",
     "script-src 'self'",

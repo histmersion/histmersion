@@ -22,18 +22,6 @@ object Sloth extends AutoPlugin {
     }
   )
 
-  /** Copy every classpath jar to `target/sloth/` and run Sloth over it (in place, with the whole classpath as type
-    * hierarchy so stack-map frames resolve). A copy is re-patched only when the original's CONTENT changed — its
-    * SHA-256 is kept beside the copy. (Timestamps were the signal once, and a rebuilt jar of our own went unnoticed:
-    * the native binaries shipped stale code.) Returns the classpath to hand to native-image.
-    *
-    * Speed (docs/research-build-speed.md §4): our own jars (`histmersion-*`, compiled by Scala 3.8 — no Unsafe lazy
-    * vals) are copied, not patched; the Sloth runs go side by side (one JVM per jar, at most half the cores), reading
-    * the ORIGINAL jars as hierarchy (patching changes method bodies, never a type) so no run reads a jar another is
-    * rewriting; and a patched, verified jar is kept in `store` (the checkout's target/sloth-store, keyed by the
-    * original's and Sloth's SHA-256) so the CLI reuses what the server's image patched instead of patching the same 30
-    * jars again.
-    */
   def patch(log: Logger, sloth: Option[File], entries: Seq[File], outDir: File, store: File): Seq[File] =
     sloth match {
       case None =>

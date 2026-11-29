@@ -124,9 +124,6 @@ object HttpPolicy:
   enum Trust derives CanEqual:
     case Jdk
 
-    /** macOS keychains, exported as PEM by `security find-certificate -a -p <keychain>` (the JDK's `KeychainStore-ROOT`
-      * reads the same roots, but through a JNI library the native image lacks).
-      */
     case Keychains(paths: List[Trust.Keychains.Paths])
 
     case Bundle(paths: List[Trust.Bundle.Paths])

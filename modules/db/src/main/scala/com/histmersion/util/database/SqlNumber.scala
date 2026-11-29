@@ -16,8 +16,5 @@ object SqlNumber:
     t => base.text(t.asInstanceOf[m.BaseType])
 
 extension [A](a: A)(using n: SqlNumber[A])
-  /** The number written into the statement as a literal, for the places whose planner must see the value (a map tile's
-    * arithmetic, a deep-time window the partial indexes match); everything else binds its values.
-    */
   @tolerated(LintRule.G58Raw, "pending G58 (SQL text only through the codecs)")
   def literal: SqlLiteral = SqlLiteral(n.text(a))

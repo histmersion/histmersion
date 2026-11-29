@@ -37,8 +37,6 @@ final class ArchiveOrg(archive: Endpoint, http: Plugin.Http):
         ).value
       )
       .map(AcquireParse.archiveSearch)
-      // the search index returns only identifiers reliably; the item metadata (title, creator,
-      // restriction) comes from /metadata, one call per hit
       .map(_.map(i => info(i.identifier).getOrElse(i)))
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")

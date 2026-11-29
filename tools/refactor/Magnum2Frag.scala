@@ -259,9 +259,6 @@ class Magnum2Frag(config: Magnum2Frag.Config) extends SemanticRule("Magnum2Frag"
           }
       }
     }
-    /** Iron's `.value` of a newtype is an `IronType`, which has no codec: `x.value` binds as `x` (through
-      * `NewtypeColumns`, its base type's codec), `xs.map(_.value)` as `xs`.
-      */
     var usesNewtype = false
     def isIronValue(n: Term.Name): Boolean = n.value == "value" && sym(n).startsWith("io/github/iltotore/iron/")
     def unvalue(v: Term): Option[String] = {

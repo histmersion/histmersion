@@ -1,5 +1,4 @@
 SCALAFIX_VERSION=${SCALAFIX_VERSION:-0.14.9}
-# scalafix-cli is published per full Scala version; this one only runs the CLI, any target Scala 2.13/3 version works.
 SCALAFIX_CLI_SCALA=${SCALAFIX_CLI_SCALA:-2.13.18}
 
 scalafix_cli() {

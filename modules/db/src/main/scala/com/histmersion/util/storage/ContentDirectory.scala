@@ -23,9 +23,6 @@ final class ContentDirectory(dir: Path) extends ContentStore:
       .flatMap(Option(_))
       .map(p => ByteSource.file(p) -> ContentStore.Ext(p.getFileName.toString.drop(sha256.value.length + 1)))
 
-  /** Written to a temporary file, hashed, and moved into place only when the content IS `sha256`: the directory is
-    * content-addressed, and whoever reads it trusts the name.
-    */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def store(sha256: Sha256, ext: ContentStore.Ext, in: InputStream): Either[Problem, Unit] =
     if find(sha256).isDefined then

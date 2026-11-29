@@ -6,14 +6,6 @@ import java.sql.{PreparedStatement, ResultSet, Types}
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Magnum DbCodec instances for the domain vocabularies. Each reads/writes the lowercase wire string that Postgres
-  * stores. Placed here (db module) because core has no Magnum dependency.
-  *
-  * ONE rule for a value the vocabulary does not know (#1798 item 11): it reads as the vocabulary's UNKNOWN — the value
-  * that claims nothing — never as a confident member. Confidence has no such member, so an unknown confidence reads as
-  * NOT STATED (`None`), never as `high`, which is what the store once did. Writes are checked where they enter
-  * ([[Write]]: an unknown word is refused).
-  */
 @atBoundary(BoundaryKind.Sql, "reads and writes vocabularies as their wire strings in columns")
 object Vocab:
 

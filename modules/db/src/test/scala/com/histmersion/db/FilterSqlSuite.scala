@@ -107,7 +107,6 @@ class FilterSqlSuite extends munit.FunSuite:
     )
     assert(!s.sqlString.contains("f.citekey = s.citekey AND fp.place_id"), s.sqlString)
     assertEquals(s.params.head, List("zz_region", "zz_child", "zz_grandchild"))
-    // a 451-place scope is still ONE parameter (a generic plan of 451 `?`s went bad; JDBC caps at 32 767)
     val big = PlaceScope(Map(PlaceScope.Value("zz_big") -> (1 to 451).map(i => Place.Id.assume(s"zz_$i")).toList))
     assertEquals(
       FilterSql.where(Filter(places = List(Filter.Places("zz_big"))), big).params.count(_.isInstanceOf[List[?]]),
@@ -703,8 +702,6 @@ class FilterSqlSuite extends munit.FunSuite:
     assertEquals(s.sqlString, "e.outer_span && int8range(?::bigint, ?::bigint, '[]')")
     assertEquals(sent(FilterSql.eventWhere(Filter())), ("TRUE", Nil))
 
-  // #769: inside a Magnum sql"…" the interpolator processes escapes, so `ESCAPE '\'` written there
-  // reached Postgres as `ESCAPE ''` and a `_` in the search never matched. No source may spell it so.
   test("no repo spells the LIKE escape clause in a form that loses its backslash"):
     import java.nio.file.{Files, Path}
     import scala.jdk.CollectionConverters.*

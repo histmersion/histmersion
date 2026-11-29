@@ -48,6 +48,28 @@ report must classify every shipped library against the AGPL. Performance drivers
 - The live-volume drivers record digests, counts and timings only. A value the corpus holds (a tag, a place id, a
   citekey, a slug) is looked up at run time and recorded under a symbolic name, never itself.
 
+**The sbt side of the shards** (`project/CiShard.scala`, added 2026-11-29; every project, inert unless the environment
+asks)
+- `ciSuites` writes `target/ci/suites/<project>.tsv`, one `<project> TAB <suite>` row per defined suite (what the shards
+  must cover between them; `sbt ciSuites` at the root writes every aggregated project's), and
+  `target/ci/sources/<project>.tsv`, the project's test source directories, which `classify.py` scans.
+- `HISTMERSION_CI_SHARD_FILE=<file>` (rows `<project> TAB <suite>`, as `plan.py` writes them) narrows every project's
+  suites to the file's, so `sbt 'testOnly *'` at the root runs exactly one shard.
+- `HISTMERSION_CI_REPORT_DIR=<dir>` records each finished suite in `<dir>/<project>.tsv` as `<project> TAB <suite> TAB
+  <result> TAB passed TAB failed TAB errors TAB skipped TAB ignored TAB millis` (an aborted suite is `error`; millis is
+  the sum of its tests' durations, a duration of -1 meaning not measured counts as 0), and every skipped test with its
+  reason in `<project>.skips.tsv`. `check.py` holds the union of the shards' reports to the suites listed: each run
+  exactly once.
+- munit names an event `<suite>.<test>`, so an event belongs to the longest started group its name is or starts with.
+- `build-versions.properties` is written only when its text changed, through a temporary file and an atomic move:
+  several sbt processes may load the same checkout.
+
+**Tools that read the CLI's help** (added 2026-11-29)
+- `check_skills.sh` and `gen-cli-docs.sh` match the help text, not the exit status, and capture it before matching:
+  under `pipefail` a pipeline inherits the CLI's exit 1 even when the match succeeded. They merge stdout and stderr (an
+  error's help goes to stderr) and match the Usage block anywhere or drop the `WARNING:` lines, because the runtime may
+  print an `Unsafe` or native-access warning first (ADR 0035).
+
 ## Consequences
 
 - Worktrees can build in parallel without corrupting each other's results.
@@ -57,4 +79,5 @@ report must classify every shipped library against the AGPL. Performance drivers
 
 `scripts/dev/` (`sbt.sh`, `cache-isolation-check.sh`, `seed-cache.sh`, `affected.py`, `test-weights.py`,
 `third_party_licences.py`), `scripts/ci/` (`classify.py`, `plan.py`, `check.py`), `scripts/perf/*_live.py`,
-`project/TestGroups.scala`.
+`project/TestGroups.scala`, `project/CiShard.scala`, `project/Dependencies.scala` (`BuildVersions.write`),
+`tools/check_skills.sh`, `tools/gen-cli-docs.sh`.

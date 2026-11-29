@@ -50,8 +50,6 @@ object Html:
       case _ => report.errorAndAbort("html\"…\" works on a string literal only", sc)
     if parts.init.exists(p => p.endsWith("'") || p.matches("(?s).*=\\s*")) then
       report.errorAndAbort("html\"…\": a splice in an attribute goes inside double quotes (attr=\"$value\")", sc)
-    // compared by symbol: inside this object the opaque `T` is a String, so an implicit search here would take a
-    // String for an Html
     val markup = Symbol.requiredModule("com.histmersion.api.Html").typeMember("T")
     val refined = Symbol.requiredClass("io.github.iltotore.iron.RefinedType")
     def newtype(t: TypeRepr): Boolean =

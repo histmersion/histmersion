@@ -118,11 +118,6 @@ object AccessPolicy:
           Cidr.everything.filter(_.family == Cidr.numbered(a)._1)
         case None => Cidr.everything
 
-  /** Every address `binds` lists besides a wildcard (`0.0.0.0` or `::`, the first one listed), each paired with it: a
-    * wildcard already listens on every address of the port, so a second listener on it fails to bind (Linux refuses an
-    * address under a wildcard bound on its port) or takes that address's connections from the wildcard's (macOS lets
-    * it). `0.0.0.0` and `::1` overlap too: the JDK binds `0.0.0.0` as the dual-stack `::`.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def overlaps(binds: NonEmptyVector[ServerConfig.Host]): Vector[Problem] =
     val all = binds.toVector.zipWithIndex

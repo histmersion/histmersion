@@ -26,7 +26,6 @@ object MapLibreEngine extends MapEngine:
       .Try {
         val c = dom.document.createElement("canvas").asInstanceOf[dom.HTMLCanvasElement]
         val gl2 = Option(c.getContext("webgl2"))
-        // a canvas gives one kind of context: WebGL 1 is asked of another canvas
         val gl = gl2
           .orElse(Option(dom.document.createElement("canvas").asInstanceOf[dom.HTMLCanvasElement].getContext("webgl")))
           .map(_.asInstanceOf[js.Dynamic])
@@ -39,8 +38,6 @@ object MapLibreEngine extends MapEngine:
               webgl2 = Capabilities.Webgl2.Unsupported
             )
           case Some(g) =>
-            // RENDERER names the GPU in Firefox (which warns that the debug extension is going away); Chromium
-            // answers a generic name there and the GPU only through the extension
             val plain = Capabilities.Renderer(g.getParameter(g.RENDERER).toString)
             val renderer =
               if !Capabilities.genericRenderer(plain) then plain
@@ -49,7 +46,6 @@ object MapLibreEngine extends MapEngine:
                 if ext != null && !js.isUndefined(ext) then
                   Capabilities.Renderer(g.getParameter(ext.UNMASKED_RENDERER_WEBGL).toString)
                 else plain
-            // the probe's context is left to the garbage collector: losing it on purpose makes Firefox warn
             Capabilities(
               webgl = Capabilities.Webgl.Supported,
               software = (if Capabilities.isSoftware(renderer) then Capabilities.Software.Software

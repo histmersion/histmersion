@@ -8,12 +8,6 @@ import io.netty.handler.codec.http.*
 import io.netty.util.ReferenceCountUtil
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The netty gate in front of the agent MCP endpoint, on every request whatever the method: no live run token → 401; a
-  * token for another agent's path → 403; the bare `/mcp/agent` is routed to the token's own agent
-  * (`/mcp/agent/<agent>`, whose MCP server holds only that agent's tools). A refusal is answered as every endpoint
-  * answers a problem ([[Refusal]]), and a refused request's body chunks are dropped, as in
-  * [[com.histmersion.util.access.AccessGate]], which every request passes first.
-  */
 final class RunTokenGate(tokens: RunTokens) extends ChannelInboundHandlerAdapter:
   private var discarding = false
 

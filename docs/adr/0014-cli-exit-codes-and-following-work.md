@@ -67,6 +67,17 @@ the command. The owner decided (E15) that the code is worked out from the proble
 - `ExitOnProblemsSuite` searches the CLI's sources for a site that gives an exit code; its own pattern is assembled
   from two halves, so that the search does not find the suite itself.
 
+**Local failures and the mirror export** (added 2026-11-29)
+- A working directory macOS will not let the binary read fails on the first `user.dir` read with a bare stack trace
+  (#901). Only the commands that resolve a local path read it (`ingest <file>`, `export <dir>`, `config path`, …), so
+  it is not probed up front; the entry point catches every `Throwable` that `WorkingDir.denied` recognises (the failure
+  often arrives inside an `ExceptionInInitializerError`, a `LinkageError` that `NonFatal` lets through) and prints what
+  to do instead of the trace.
+- A partial export must not look like success, since the mirror on disk would be silently stale: notes that failed to
+  export fail the command. The compiled articles, the bookkeeping queues and the goals are part of the same mirror.
+- A full export removes the notes of renamed citekeys: otherwise a renamed source's note lingers under its old citekey,
+  and a later `seed` of the mirror would bring the old name back.
+
 ## Consequences
 
 - A script can tell a usage error, a refusal, an unreachable server and an unknown outcome apart, and knows from the

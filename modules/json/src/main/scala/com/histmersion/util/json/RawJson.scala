@@ -15,8 +15,6 @@ import com.github.plokhotnyuk.jsoniter_scala.core.{
 import hearth.kindlings.jsoniterjson.{Json, JsonNumber, JsonObject}
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 
-// Every read and write here is jsoniter's reentrant one: a codec (a record read through raw JSON, a job's detail) calls
-// these from inside another read or write, and the plain ones share one reader and writer per thread.
 @atBoundary(BoundaryKind.Json, "reads and writes JSON no record describes, as text circe wrote")
 object RawJson:
 

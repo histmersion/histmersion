@@ -31,7 +31,7 @@ object StrictEqualityRepair {
       val starts = { val b = scala.collection.mutable.ArrayBuffer(0); text.zipWithIndex.foreach { case (ch, i) => if (ch == '\n') b += i + 1 }; b }
       var edits = List.empty[(Int, Int, String)]
       es.foreach { case (_, line, col, tys) =>
-        val off = starts(line - 1) + col // the compiler reports 0-based columns
+        val off = starts(line - 1) + col
         val hit = tree.collect { case i: Term.ApplyInfix if (i.op.value == "==" || i.op.value == "!=") && i.pos.start == off && i.argClause.values.size == 1 => i }.headOption
         (hit, tys) match {
           case (Some(i), Some((ta, tb))) =>

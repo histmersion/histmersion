@@ -159,9 +159,6 @@ object BackupService:
     private def timeoutS = math.max(1, backups.timeoutSeconds.value: Int)
     private def store: Store = storage.store(Location.Backups)
 
-    /** `backups.pg-bin-dir` wins when set (homebrew's libpq is keg-only, so `pg_dump` is off PATH on a macOS dev box);
-      * otherwise the search path. The failure message says exactly what to do.
-      */
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     private def exe(name: String): Either[Api.Error, ProcessLaunch.Command] =
       val key = Store.Key.applyUnsafe(name)

@@ -63,9 +63,6 @@ after(async () => {
   if (recordTo) writeFileSync(recordTo, JSON.stringify(recorded, null, 1));
 });
 
-/** The figures an engine cannot measure from a page (engine.mjs): Firefox has no CDP, so no heap, no
-  * listener count and no layout-object count. Only these are skipped, only there; any other missing figure
-  * fails, and in Chromium every figure is required. */
 const UNMEASURABLE = isChromium ? new Set() : new Set(['heapMB', 'heapTotalMB', 'listeners', 'layoutObjects']);
 
 const get = (o, path) => path.split('.').reduce((v, k) => v?.[k], o);
@@ -179,9 +176,6 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 390, height: 844
       assert.ok(m.zooms - m.notAnimated >= 1 && m.motionFrames >= 3, `the zooms animate their regroup: ${JSON.stringify(m)}`);
       if (isChromium) within('fullLoadZoom', m);
       else {
-        // Firefox has no Long Tasks API: a 10 ms timer arriving late stands in (perf-lib), and these very zooms
-        // with the map still ("Map motion: never") measure 52–60 ms there at 1920×1080. What is held is that the
-        // animation adds no long task of its own: within 50 ms, or within 20 ms of the same zooms held still
         await paths.fullLoadView(page, baseURL, { motion: 'never' });
         const still = await paths.fullLoadZooms(page);
         if (report) console.log(`# fullLoadZoom still ${JSON.stringify(still)}`);

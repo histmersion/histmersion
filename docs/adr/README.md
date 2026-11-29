@@ -67,3 +67,13 @@ audited and moved here.
 | [0031](0031-ci-on-linux-bundles-on-demand.md) | Every PR check runs on Linux; the per-platform bundles are built on demand |
 | [0032](0032-lint-rules-with-in-source-suppressions.md) | The checks are stateless lint rules; a finding is fixed or tolerated in the source, with a reason |
 | [0033](0033-sbt-kubuszok-and-build-time-ledger-sites.md) | The build follows sbt-kubuszok; the ledger sites are written by the build, once, before any test JVM |
+| [0034](0034-dependency-versions-and-library-alignment.md) | Dependency versions follow the libraries built on them, and their quirks are met in one place |
+| [0035](0035-native-image-build-and-jdk-constraints.md) | The native images are built by a task of our own, and the code avoids what native-image and the JDK break |
+| [0036](0036-persistence-on-postgres-jdbc-and-magnum.md) | Persistence on Postgres through JDBC and Magnum: pools, planner-shaped SQL and safe writes |
+| [0037](0037-security-boundaries.md) | Security boundaries: what a model may reach, what a browser may send, what a page may load |
+| [0038](0038-fetching-and-upstream-quirks.md) | Fetching runs as one chain, and each upstream's quirks are met in its own client |
+| [0039](0039-web-page-and-browser-quirks.md) | The web page meets each browser's quirks in one place, and the browser tests name what an engine cannot measure |
+| [0040](0040-concurrency-processes-and-failure-at-the-edges.md) | Concurrency, child processes and failures at the process edge |
+| [0041](0041-refactor-tooling-quirks.md) | The refactor tools read the project's own SemanticDB and back off where Scala 3 refuses an edit |
+| [0042](0042-agent-hook-refuses-scripted-edits.md) | An agent hook refuses ad-hoc scripted file edits |
+| [0043](0043-base-map-styles.md) | The base map styles: OSM Carto's readable map and a Patterson-style physical map |

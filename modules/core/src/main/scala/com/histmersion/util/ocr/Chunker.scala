@@ -4,21 +4,6 @@ package util.ocr
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Splits a Markdown body into FTS chunks — pure, no I/O, no config lookups.
-  *
-  * Why: Postgres caps a single `tsvector` at ~1 MB, and `ocr_markdown` routinely exceeds that, so the body cannot be
-  * indexed as one row. Chunks are cut on Markdown headings first (each chunk then has a meaningful title for snippets)
-  * and, inside a section, on paragraph boundaries, so a chunk never exceeds `maxChars` (config
-  * `histmersion.limits.chunk-chars`).
-  *
-  * Guarantees (all unit-tested):
-  *   - NUL bytes are stripped (Postgres `text` rejects them).
-  *   - `ord` is 0-based and strictly increasing in document order.
-  *   - a chunk never ends in the middle of a word, unless a single token is itself longer than `maxChars` (not a word —
-  *     an OCR artefact; it is hard-split so chunks stay bounded).
-  *   - no chunk is empty or blank; a heading with no text of its own produces no chunk (its sub-sections carry it in
-  *     their breadcrumb).
-  */
 object Chunker:
 
   type ChunkMarkdown = ChunkMarkdown.T

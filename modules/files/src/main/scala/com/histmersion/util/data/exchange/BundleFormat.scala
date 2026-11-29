@@ -76,9 +76,6 @@ object BundleFormat:
 
   private val ManifestAt = Problem.Where(s"${Bundle.ManifestPath}")
 
-  /** A UUID (version 8, RFC 9562 "custom") made from the sha256 of `parts`: the same content from the same instance
-    * always gets the same id, so the manifest — and with it the whole file — stays deterministic.
-    */
   def contentUuid(parts: Seq[String]): UUID =
     val d = MessageDigest.getInstance("SHA-256").digest(parts.mkString("\n").getBytes(UTF_8))
     d(6) = ((d(6) & 0x0f) | 0x80).toByte

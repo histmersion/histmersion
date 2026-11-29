@@ -271,7 +271,6 @@ class PlaceRepoSuite extends DbSuite:
         .contains("zzp_hatti")
     )
 
-  // #769: `ESCAPE '\'` inside a Magnum sql"…" reached Postgres as `ESCAPE ''`, so `_` never matched
   test("search: `_` and `%` in the query are literal characters"):
     seed()
     val _ = PlaceFixtures.upsertPlaces(

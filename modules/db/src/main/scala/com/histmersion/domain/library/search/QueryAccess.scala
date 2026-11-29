@@ -30,9 +30,6 @@ object QueryAccess:
   def provision(admin: DataSource, q: QueryConfig): Either[Problem, Unit] =
     val c = admin.getConnection
     try
-      // A restore into a FRESH cluster (disaster recovery) finds V011 recorded as applied but no role:
-      // roles live in the cluster, not in the dump that `--no-privileges` restores. Create it here,
-      // with V011's attributes, so the read-only hatch never silently runs as the application role.
       val create = c.prepareStatement(
         "SELECT format('CREATE ROLE %I LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION', ?)" +
           " WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = ?)"
@@ -49,9 +46,6 @@ object QueryAccess:
         try { val _ = st.execute(ddl) }
         finally st.close()
       }
-      // The grants repeat V011 on purpose: a restore runs `--no-privileges` (so a dump taken under
-      // other role names still loads) and a migration already recorded as applied never runs again.
-      // `%s` takes the unused second argument so every statement shares one shape.
       val alters = List(
         ("ALTER ROLE %I LOGIN PASSWORD %L", q.password.value),
         (s"ALTER ROLE %I SET statement_timeout = %L", math.max(1, q.timeoutMs.value).toString),

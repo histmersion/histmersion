@@ -39,8 +39,6 @@ def semanticdb_dirs():
                   glob.glob(f'target/out/*/scala-{SCALA}/*/*classes/META-INF/semanticdb'))
 
 def targetroots():
-    """Scalafix is told the SemanticDB roots of the build's Scala, or it reads the first one on the class path, which may
-    describe an older text (a `scala-<older>` directory)."""
     return ' '.join(f'--semanticdb-targetroots {os.path.dirname(os.path.dirname(d))}' for d in semanticdb_dirs())
 
 def sh(cmd, log=None, timeout=3000):
@@ -208,8 +206,6 @@ def main():
         errs = compile_errors(clog)
         unedited = [e for e in errs if not fr.get(e[0])]
         if errs and len(unedited) == len(errs):
-            # errors only in files no edit touched: zinc's incremental compile can leave a companion half-known
-            # ("object X does not take parameters"); a clean build of those projects decides
             projs = sorted({project_of(e[0]) for e in unedited if project_of(e[0])})
             print(f'  {len(errs)} errors in unedited files only: clean build of {projs}', flush=True)
             clog = os.path.join(work, f'compile-{n}-clean.log')
@@ -217,7 +213,6 @@ def main():
             errs = compile_errors(clog)
         rcline = open(f'{os.path.join(work, f"compile-{n}.log")}.summary').read()
         if not errs and 'rc=0' not in rcline:
-            # backend crashes name a class only: back off the edits inside that object
             emit = re.findall(r'Error while emitting (\S+)', re.sub(r'\x1b\[[0-9;]*m', '', open(clog, errors='ignore').read()))
             keys = []
             for cls in dict.fromkeys(emit):
@@ -262,8 +257,6 @@ def main():
                 if not fk: unmapped += [(p, l, c) for (l, c) in where]
                 keys += fk
             if a.rule == 'g46' and unmapped:
-                # an export changes typing order (a lost case-class apply, a cycle) where no edit is: back off the exports
-                # whose owner path names an identifier of the failing line
                 for (p, line, col) in unmapped:
                     try: src = open(p, encoding='utf-8').read().split('\n')[line - 1]
                     except Exception: continue
@@ -274,7 +267,6 @@ def main():
                         if segs[-1][:1].islower(): continue
                         if segs[-1] in bare or re.search(r'\b' + re.escape('.'.join(segs[-2:])) + r'\b', src): keys.append(r[6])
             if a.rule == 'g46' and unmapped:
-                # "object N in package P does not take parameters": an export elsewhere in P changed the typing order
                 text = re.sub(r'\x1b\[[0-9;]*m', '', open(clog, errors='ignore').read())
                 text = re.sub(r'\n\[error\]\s+\|\s*', ' ', text)
                 for pkg in set(re.findall(r'object \w+ in\s+package ([\w.]+) does not take parameters', text)):

@@ -52,23 +52,6 @@ object Hot:
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     override def toString = s"HotDataSource(${pool.name})"
 
-  /** The hot component graph (docs/research-plugins.md §3.6): Ox has no `Hotswap`, so this is one.
-    *
-    *   - A NODE is built from the config and the current values of its dependencies, inside its OWN Ox scope, on a
-    *     thread of its own: what the build acquires with `useInScope`/`releaseAfterScope` is released when that scope
-    *     ends, which is when the node's value is retired (or at once, when the build fails).
-    *   - A RELOAD computes the nodes the changed keys concern plus everything that depends on them ([[HotPlan.plan]]),
-    *     builds them in that order into a new generation beside the running one, and publishes it — one
-    *     `AtomicReference` swap — only when every one of them built. A failed build publishes nothing and closes what
-    *     the reload had built.
-    *   - A user PINS a generation ([[Hot.use]], [[pinned]], [[pin]]): its components are not closed while the pin is
-    *     held. A retired component is closed once nobody pins it and its own `idle` check holds (a pool: no connection
-    *     out); the reload waits for that up to a bound, then reports what is still in use, which goes on draining in
-    *     the background — it is never closed under its user.
-    *
-    * The pin is a thread-local: the HTTP layer pins each request, and work handed to another thread carries its pin
-    * over explicitly ([[carry]]). `C` is the config type (the server's is `HotConfig`).
-    */
   final class Graph[C](initial: C, log: Graph.Log = Graph.Log.scribe) extends Pinning:
     import Graph.*
 

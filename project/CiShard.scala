@@ -5,20 +5,6 @@ import sbt.protocol.testing.TestResult
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{Files, Path, StandardOpenOption}
 
-/** CI's test shards (.github/workflows/ci.yml, scripts/ci/): every project, inert unless the environment asks.
-  *
-  *   - `ciSuites` writes `target/ci/suites/<project>.tsv`, one `<project> TAB <suite>` row per defined test suite: what
-  *     the shards must cover between them (`sbt ciSuites` at the root writes every aggregated project's file); and
-  *     `target/ci/sources/<project>.tsv`, the project's test source directories, which scripts/ci/classify.py scans to
-  *     class each suite as unit or IT.
-  *   - `HISTMERSION_CI_SHARD_FILE=<file>` (rows `<project> TAB <suite>`, as scripts/ci/plan.py writes them) narrows
-  *     every project's suites to the file's: `sbt 'testOnly *'` at the root then runs exactly one shard.
-  *   - `HISTMERSION_CI_REPORT_DIR=<dir>` records each finished suite as `<project> TAB <suite> TAB <result> TAB passed
-  *     TAB failed TAB errors TAB skipped TAB ignored TAB millis` in `<dir>/<project>.tsv` (a suite that aborted is
-  *     `error`; millis is the sum of its tests' durations), and every skipped test with its reason in
-  *     `<dir>/<project>.skips.tsv`; scripts/ci/check.py holds the union of the shards' reports to the suites listed:
-  *     each run exactly once.
-  */
 object CiShard extends AutoPlugin {
   override def trigger = allRequirements
   override def requires = plugins.JvmPlugin
@@ -101,9 +87,6 @@ final class CiSuiteReport(project: String, dir: Path) extends TestsListener {
   def doComplete(finalResult: TestResult): Unit = ()
   def startGroup(name: String): Unit = synchronized(counts.getOrElseUpdate(name, new Counts))
 
-  /** The suite an event belongs to: the longest started group its name is, or starts with (munit names an event
-    * `<suite>.<test>`).
-    */
   private def suiteOf(name: String): String =
     counts.keys.filter(g => name == g || name.startsWith(g + ".")).maxByOption(_.length).getOrElse(name)
 
@@ -111,7 +94,7 @@ final class CiSuiteReport(project: String, dir: Path) extends TestsListener {
     event.detail.foreach { (e: TEvent) =>
       val suite = suiteOf(e.fullyQualifiedName)
       val c = counts.getOrElseUpdate(suite, new Counts)
-      c.millis += math.max(0L, e.duration) // -1: the framework did not measure it
+      c.millis += math.max(0L, e.duration)
       e.status match {
         case Status.Success                                    => c.passed += 1
         case Status.Failure                                    => c.failed += 1

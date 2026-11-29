@@ -54,6 +54,10 @@ scalafix --rules file:rules/MyRule.scala --scala-version 2.13.16 \
   --sourceroot . --semanticdb-targetroots <dir-with-META-INF/semanticdb> --classpath <cp> <files>
 ```
 
+`scalafix-cli` is published per full Scala version (`scalafix-cli_2.13.18`). The version in its artifact name only runs
+the CLI: `scripts/lib.sh` fetches it for `SCALAFIX_CLI_SCALA` (2.13.18 by default), and it rewrites any target Scala
+2.13 or 3 version given with `--scala-version`.
+
 ## Review the result
 
 1. **Compile and run the tests** of every changed module. Compile errors mean a shape the samples missed.

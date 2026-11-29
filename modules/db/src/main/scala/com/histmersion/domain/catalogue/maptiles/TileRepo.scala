@@ -59,9 +59,6 @@ private[maptiles] object TileRepo:
         Unused.Why.Idempotent
       )
 
-  /** The tile's box as a PostGIS envelope; a tile at the grid's top or bottom edge reaches the pole, so a place beyond
-    * Web Mercator's last latitude is drawn on the edge rather than nowhere.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def envelope(c: TileCoord): Frag =

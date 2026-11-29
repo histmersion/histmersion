@@ -8,10 +8,6 @@ import scala.scalajs.js
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** What the browser can draw: `software` when its WebGL is rasterised on the CPU (SwiftShader, llvmpipe…) — the GL map
-  * then breaks the interaction budgets (docs/research-map-styles.md §3.2) and the app draws its cheapest map.
-  * `renderer` is the string it was told.
-  */
 final case class Capabilities(
     webgl: Capabilities.Webgl,
     software: Capabilities.Software,
@@ -47,9 +43,6 @@ object Capabilities:
       Some(Problem.Unclassified(Legacy.Text("this browser draws WebGL 1 only, not WebGL 2")))
     else None
 
-  /** A renderer name that hides the GPU (Chromium's and Safari's answer to `RENDERER`): ask the debug extension
-    * instead. Pure.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def genericRenderer(renderer: Renderer): Boolean =
     val r = renderer.value.trim.toLowerCase

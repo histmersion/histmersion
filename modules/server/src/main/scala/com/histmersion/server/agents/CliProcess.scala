@@ -9,19 +9,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{atBoundary, movesTo, BoundaryKind, FeaturePlace}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** One CLI process per step attempt: in an empty temporary working directory (no project `AGENTS.md`, `.codex/`,
-  * `.claude/` or `opencode.json` is read), the user message on stdin, stdout read LINE BY LINE as it arrives (a quota
-  * guard can stop the process mid-step), stderr kept for the error, a timeout, and the whole process tree killed on
-  * cancel.
-  *
-  * #1650 (a step that hung for hours past its timeout): the timeout must cover EVERYTHING the call waits on. stdin is
-  * written from its own thread (a CLI that never reads it, given a prompt larger than the pipe buffer, used to block
-  * the write before the timeout even started); the readers are joined with a bound (a grandchild that inherited stdout
-  * keeps the pipe open after the CLI exits); and a kill takes the descendants first, then the parent, then checks
-  * again. The CLI is started as the leader of its own process group where the platform lets us (`setsid`, else
-  * `perl -e setpgrp`), so a kill also reaches a grandchild that outlived its parent — `Process.descendants` no longer
-  * sees an orphan.
-  */
 @tolerated(LintRule.FileSystem, "pending G23 (files only through util.storage)")
 @tolerated(LintRule.Process, "pending G39 (processes only through util.process)")
 @atBoundary(BoundaryKind.Process, "starts a provider CLI as a child process and streams its output")
@@ -104,10 +91,6 @@ object CliProcess:
   final private class ProcessTree(val p: Process, val grouped: Boolean):
     val seen: java.util.Set[ProcessHandle] = java.util.concurrent.ConcurrentHashMap.newKeySet[ProcessHandle]()
 
-    /** Remember the descendants it has now. macOS's process-table read (`sysctl KERN_PROC`) fails now and then while
-      * processes come and go ("Cannot allocate memory"): that look is skipped, the next one (every PollMillis, and
-      * again before each kill) sees them.
-      */
     def look(): Unit =
       try
         p.descendants().forEach { d =>
@@ -150,8 +133,6 @@ object CliProcess:
   ): Run =
     val pb = ProcessBuilder().directory(dir.toFile)
     env(pb.environment())
-    // in a process group of its own only when the executable resolves: a missing one must still fail
-    // at start ("cannot run …"), not as the wrapper's exit status
     val grouped = groupPrefix.nonEmpty && resolve(argv.head, Option(pb.environment().get("PATH")), dir).isDefined
     pb.command((if grouped then groupPrefix ++ argv.map(_.value) else argv.map(_.value)).asJava)
     val p = try pb.start()
@@ -182,7 +163,6 @@ object CliProcess:
         stderr.synchronized { val _ = stderr.append(s.takeRight(4000)) }
       catch case _: java.io.IOException => ()
     }
-    // its own thread: a CLI that does not read its stdin must not hold the timeout off (#1650)
     val tIn = Thread.ofVirtual().start { () =>
       val w = p.outputWriter(StandardCharsets.UTF_8)
       try w.write(stdin.value)
