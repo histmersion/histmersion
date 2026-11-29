@@ -2,13 +2,6 @@ import scalafix.v1._
 import scala.meta._
 import metaconfig.{ConfDecoder, Configured, generic}
 
-/** G1/G2 batch 6, cluster A: a wire enum's object holds `object Wire extends Newtype[String, Pure]`, a
-  * `def parse(s: Wire) = values.find(_.wire == Wire((s).value.trim.toLowerCase))` and a `given WireEnumValues[E]` whose
-  * `def wire(e: E) = WireEnumValues.Wire((e.wire).value)`. The two operations go on the enum's own Wire companion
-  * (`extension (wire: Wire) def normalised: Wire`, `def enumWire: WireEnumValues.Wire`), where `.value` is the type's
-  * own, and the sites call them. Only a Wire object without a body of its own is extended; `skip` lists files left
-  * alone (another lane reshapes them).
-  */
 object WireOntoType {
   case class Config(skip: List[String] = Nil)
   object Config {

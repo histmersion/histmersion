@@ -30,10 +30,10 @@ object Candidates:
     case Author extends WatchKind(WatchKind.Wire("author"))
   object WatchKind:
     type Wire = Wire.T
-    object Wire extends Newtype[String, Pure]
+    object Wire extends Newtype[String, Pure]:
+      extension (wire: Wire) def normalised: Wire = Wire(wire.value.trim.toLowerCase)
 
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def parse(s: Wire): Option[WatchKind] = values.find(_.wire == Wire((s).value.trim.toLowerCase))
+    def parse(s: Wire): Option[WatchKind] = values.find(_.wire == s.normalised)
 
   enum State(val wire: State.Wire):
     case New extends State(State.Wire("new"))
@@ -42,10 +42,10 @@ object Candidates:
     case Dismissed extends State(State.Wire("dismissed"))
   object State:
     type Wire = Wire.T
-    object Wire extends Newtype[String, Pure]
+    object Wire extends Newtype[String, Pure]:
+      extension (wire: Wire) def normalised: Wire = Wire(wire.value.trim.toLowerCase)
 
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def parse(s: Wire): Option[State] = values.find(_.wire == Wire((s).value.trim.toLowerCase))
+    def parse(s: Wire): Option[State] = values.find(_.wire == s.normalised)
 
   val Indexes: List[Indexes] =
     List(Index("openalex"), Index("crossref"), Index("europepmc"), Index("arxiv"), Index("core"))

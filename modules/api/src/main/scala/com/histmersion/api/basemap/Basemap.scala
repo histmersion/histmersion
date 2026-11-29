@@ -384,12 +384,12 @@ object Basemap:
     type Wires = Wires.T
     object Wires extends Newtype[String, Pure]
     type Wire = Wire.T
-    object Wire extends Newtype[String, Pure]
+    object Wire extends Newtype[String, Pure]:
+      extension (wire: Wire) def normalised: Wire = Wire(wire.value.trim.toLowerCase(java.util.Locale.ROOT))
     type Title = Title.T
     object Title extends Newtype[String, Pure]
 
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def parse(s: Wire): Option[Layer] = values.find(_.wire == Wire((s).value.trim.toLowerCase(java.util.Locale.ROOT)))
+    def parse(s: Wire): Option[Layer] = values.find(_.wire == s.normalised)
 
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def parseMany(s: Wires): Either[Problem, List[Layer]] =

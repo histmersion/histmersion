@@ -2,7 +2,6 @@ package com.histmersion
 package domain.automation
 
 import io.github.iltotore.iron.constraint.any.Pure
-import com.histmersion.lint.{tolerated, LintRule}
 enum Pipeline(
     val wire: Pipeline.Wire,
     val version: Pipeline.Version,
@@ -103,13 +102,13 @@ enum Pipeline(
 
 object Pipeline:
   type Wire = Wire.T
-  object Wire extends Newtype[String, Pure]
+  object Wire extends Newtype[String, Pure]:
+    extension (wire: Wire) def normalised: Wire = Wire(wire.value.trim.toLowerCase)
   type Version = Version.T
   object Version extends Newtype[Int, Pure]
   type Describe = Describe.T
   object Describe extends Newtype[String, Pure]
 
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  def parse(s: Wire): Option[Pipeline] = values.find(_.wire == Wire((s).value.trim.toLowerCase))
+  def parse(s: Wire): Option[Pipeline] = values.find(_.wire == s.normalised)
 
   val Fallback: Pipeline = ReviewArticle

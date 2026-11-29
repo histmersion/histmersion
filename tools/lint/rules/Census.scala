@@ -5,9 +5,6 @@ import scala.meta.*
 import scalafix.lint.LintSeverity
 import scalafix.v1.*
 
-/** Measurement only (tools/lint/census.conf): one info diagnostic per guideline toleration, naming the findings it
-  * covers, so a batch can pick the tolerations whose findings share one mechanical shape. Never part of lint.conf.
-  */
 object Census:
 
   def covers(findings: List[Finding], mark: Mark, defs: List[Tree]): List[Finding] =
