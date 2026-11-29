@@ -33,7 +33,6 @@ object CiShard extends AutoPlugin {
 
   private def env(name: String): Option[String] = sys.env.get(name).map(_.trim).filter(_.nonEmpty)
 
-  /** The suites of `project` a shard file lists. */
   private def shardSuites(file: File, project: String): Set[String] =
     IO.readLines(file)
       .map(_.split("\t", -1).toList)
@@ -46,7 +45,6 @@ object CiShard extends AutoPlugin {
       val names = (Test / definedTestNames).value.distinct.sorted
       val out = (ThisBuild / baseDirectory).value / "target" / "ci" / "suites" / s"$id.tsv"
       IO.writeLines(out, names.map(n => s"$id\t$n"))
-      // where the suites' sources are, for scripts/ci/classify.py (unit or IT): relative to the build's root
       val root = (ThisBuild / baseDirectory).value.toPath
       val dirs = (Test / unmanagedSourceDirectories).value.filter(_.isDirectory).map(d => root.relativize(d.toPath))
       IO.writeLines(
@@ -78,9 +76,6 @@ object CiShard extends AutoPlugin {
   )
 }
 
-/** Appends one row per finished suite of `project` to `<dir>/<project>.tsv`, and each skipped test with its reason to
-  * `<dir>/<project>.skips.tsv` (CiShard). Thread-safe: forked groups report side by side.
-  */
 final class CiSuiteReport(project: String, dir: Path) extends TestsListener {
   import sbt.testing.{Event as TEvent, Status}
 
