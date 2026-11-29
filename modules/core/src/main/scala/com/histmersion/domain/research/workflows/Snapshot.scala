@@ -3,7 +3,7 @@ package domain.research.workflows
 
 import hearth.kindlings.optics.syntax.*
 import com.histmersion.api.research.CitedSource
-import com.histmersion.api.research.Coverage
+import com.histmersion.domain.research.Coverage
 import com.histmersion.domain.research.CritiquePair
 import com.histmersion.api.research.Article
 import io.github.iltotore.iron.constraint.any.Pure
@@ -25,7 +25,7 @@ final case class Snapshot(
     cited: List[CitedSource] = Nil,
     critiques: List[CritiquePair] = Nil
 ):
-  def generated: Option[Article.Coverage.Sections] = coverage.map(Article.Coverage.sections)
+  def generated: Option[Coverage.Sections] = coverage.map(_.sections)
 
 object Snapshot:
 

@@ -10,7 +10,8 @@ object Event:
 
   type Id = Id.T
 
-  object Id extends Newtype[String, Match["[a-z0-9][a-z0-9_.-]{0,120}"]]
+  object Id extends Newtype[String, Match["[a-z0-9][a-z0-9_.-]{0,120}"]]:
+    def stored[W](wire: W)(using RefinedType.Mirror[W]): Id = assume(s"$wire")
 
   type Uid = Uid.T
 

@@ -12,6 +12,7 @@ import com.histmersion.api.json.NewtypeCodecs.given
 import com.histmersion.api.library.Source
 import com.histmersion.api.library.Citekey
 import io.github.iltotore.iron.constraint.any.Pure
+import io.github.iltotore.iron.RefinedType
 import com.histmersion.api.library.Title
 import com.histmersion.api.catalogue.Year
 import com.histmersion.api.library.AuthorName
@@ -33,22 +34,27 @@ final case class Coverage(
     drift: List[Coverage.Drift],
     eventLeads: List[ArticleEventLead] = Nil,
     critiques: List[CritiquePair] = Nil,
-    disagreements: Coverage.Disagreements = Coverage.Disagreements.Unchecked
+    disagreements: Coverage.Disagreements = Coverage.Disagreements.Unchecked,
+    sections: Coverage.Sections = Coverage.Sections("")
 ) derives JsonCodec,
       KindlingsSchema,
       api.json.Schema:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def capped: Boolean = ((checked).value < (total).value)
-  def unplaced: List[Citekey] = drift.filter(_.kind == DriftKind.Unplaced).flatMap(_.citekeys)
 object Coverage:
 
+  type Sections = Sections.T
+  object Sections extends Newtype[String, Pure]
   type FilterLine = FilterLine.T
   @tolerated(LintRule.G9Prefix, "pending G9 (namespaces, not prefixes)")
-  object FilterLine extends Newtype[String, Pure]
+  object FilterLine extends Newtype[String, Pure]:
+    def stored[W](wire: W)(using RefinedType.Mirror[W]): FilterLine = FilterLine(s"$wire")
   type Total = Total.T
-  object Total extends Newtype[Int, Pure]
+  object Total extends Newtype[Int, Pure]:
+    def stored[W](wire: W)(using RefinedType.Mirror[W]): Total = Total(s"$wire".toInt)
   type Checked = Checked.T
-  object Checked extends Newtype[Int, Pure]
+  object Checked extends Newtype[Int, Pure]:
+    def stored[W](wire: W)(using RefinedType.Mirror[W]): Checked = Checked(s"$wire".toInt)
 
   final case class Drift(kind: DriftKind, citekeys: List[Citekey]) derives JsonCodec, KindlingsSchema, api.json.Schema
 

@@ -37,6 +37,7 @@ import com.histmersion.api.json.NewtypeCodecs.given
 import com.histmersion.api.library.Citekey
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.api.text.WikiLinks
+import com.histmersion.util.text.SearchSyntax
 import com.histmersion.api.RowCount
 import com.histmersion.api.personal.UnreadPage
 import com.histmersion.api.automation.Creation
@@ -105,19 +106,11 @@ object Article:
     object Export extends Newtype[String, Pure]
     type Markdown = Markdown.T
     object Markdown extends Newtype[String, Pure]
-    type Method = Method.T
-    object Method extends Newtype[String, Pure]
-    type NotUsed = NotUsed.T
-    object NotUsed extends Newtype[String, Pure]
-    type Sections = Sections.T
-    object Sections extends Newtype[String, Pure]
 
     type DisagreementKinds = DisagreementKindsValue
     @tolerated(LintRule.G46, "pending G46 (re-export, don't alias)")
     type DisagreementKindsValue = DisagreementKind
     val DisagreementKindsValue: DisagreementKind.type = DisagreementKind
-    export Article.Slug as ComputeSlug
-    export api.research.Coverage.Total as ComputeTotal
 
     val DisagreementKinds: scala.List[DisagreementKinds] = scala.List(
       DisagreementKind("challenges"),
@@ -126,204 +119,14 @@ object Article:
       DisagreementKind("superseded_by")
     )
 
-    private val Stated: Set[Source.Status] = Set(
-      Source.Status.Contested,
-      Source.Status.Superseded,
-      Source.Status.Debunked,
-      Source.Status.Retracted,
-      Source.Status.Unassessed
-    )
-
-    private val Disputed: scala.List[Source.Status] =
-      scala.List(Source.Status.Contested, Source.Status.Superseded, Source.Status.Debunked, Source.Status.Retracted)
-
-    @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    @tolerated(LintRule.SilentCompare, "pending G53 (no comparison of unrelated types)")
-    def compute(
-        slug: ComputeSlug,
-        filter: Filter,
-        total: ComputeTotal,
-        hits: scala.List[api.research.Coverage.Source],
-        citedInFilter: Set[Citekey],
-        cited: scala.List[Citekey],
-        reasons: Map[Citekey, Rationale],
-        edges: scala.List[api.research.Coverage.Edge],
-        searches: scala.List[CoverageSearch]
-    ): Coverage =
-      val citedSet = cited.toSet
-      val read = hits.distinctBy(_.citekey).sortBy(_.citekey.value)
-      val readSet = read.map(_.citekey).toSet
-      val notUsed = read
-        .filterNot(s => citedSet(s.citekey))
-        .map(s => api.research.Coverage.Entry(s, reasons.get(s.citekey)))
-      val capped = read.size < total.value
-      val outside =
-        cited.distinct.filterNot(ck => citedInFilter(ck) || readSet(ck))
-      val statuses =
-        Source.Status.values.toList.flatMap(st =>
-          Option(read.count(_.status == st)).filter(_ > 0).map(n => StatusCount(st, StatusCount.Count(n)))
-        )
-      val keptEdges = edges
-        .filter(e => DisagreementKinds.contains(e.kind) && (citedSet(e.from) || citedSet(e.to)))
-        .distinct
-        .sortBy(e => (e.from.value, e.kind.value, e.to.value))
-      val drift = scala
-        .List(
-          api.research.Coverage
-            .Drift(DriftKind.Unplaced, notUsed.filter(_.reason.isEmpty).map(_.source.citekey)),
-          api.research.Coverage
-            .Drift(DriftKind.ReasonForCited, reasons.keys.toList.filter(citedSet).sorted),
-          api.research.Coverage.Drift(
-            DriftKind.ReasonOutside,
-            if capped then Nil else reasons.keys.toList.filterNot(ck => readSet(ck) || citedSet(ck)).sorted
-          )
-        )
-        .filter(_.citekeys.nonEmpty)
-      api.research.Coverage(
-        slug,
-        filter,
-        filter.shownLine,
-        total,
-        api.research.Coverage.Checked(read.size),
-        read.filter(s => citedSet(s.citekey)),
-        notUsed,
-        outside,
-        statuses,
-        keptEdges,
-        searches,
-        api.research.Coverage.Reason.list(reasons),
-        drift
-      )
-
-    @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
-    def unplacedAfter(
-        c: Coverage,
-        cited: Set[Citekey],
-        reasons: Map[Citekey, Rationale]
-    ): scala.List[Citekey] =
-      c.notUsed.map(_.source.citekey).filterNot(ck => cited(ck) || reasons.contains(ck))
-
     /** HTML comments, so Obsidian and the page do not show them. */
     val GeneratedStart = "<!-- generated from the article's filter: edits here are not kept -->"
     val GeneratedEnd = "<!-- end of generated sections -->"
 
-    val NotUsedHeading = "Not used"
-
-    @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def sections(c: Coverage): Sections = Sections(s"${notUsed(c)}\n\n${method(c)}")
-
     @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def exported(c: Coverage): Export =
-      Export(s"$GeneratedStart\n\n${sections(c)}\n\n$GeneratedEnd")
-
-    @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def notUsed(c: Coverage): NotUsed =
-      val src = Plural.noun(Plural.Count((c.total).value.toLong), Plural.Noun.Singular("source"))
-      val citedN = c.cited.size
-      val n = c.notUsed.size
-      val scope = if (c.capped) == (true) then s"; the first ${c.checked} (by citekey) were checked" else ""
-      val lead =
-        if c.total == api.research.Coverage.Total(0) then "_The filter returns no source._"
-        else if n == 0 then
-          if (c.capped) == (true) then
-            s"_The filter returns ${c.total} $src; all ${c.checked} checked are cited above._"
-          else
-            s"_${
-                if c.total == api.research.Coverage.Total(1) then "The one source"
-                else s"All ${c.total} sources"
-              } the filter returns ${if c.total == api.research.Coverage.Total(1) then "is" else "are"} cited above._"
-        else
-          val citedText = if citedN == 0 then "None of them is"
-          else
-            Plural.count(
-              Plural.CountN((citedN).toLong),
-              Plural.CountSingular("of them is"),
-              Plural.CountPlural("of them are")
-            )
-          s"The filter returns ${c.total} $src$scope. $citedText cited above; " +
-            s"${if n == 1 then "the other one is" else s"the other $n are"} listed here with the reason ${
-                if n == 1 then "it is" else "each is"
-              } left out:"
-      val groups = c.notUsed.groupBy(_.reason).toList.sortBy((r, es) => (r.isEmpty, es.map(_.source.citekey.value).min))
-      val lines = groups.map { (reason, es) =>
-        val who =
-          es.sortBy(_.source.citekey.value)
-            .map(e => s"[[${e.source.citekey}]]${statusNote(e.source.status)}")
-            .mkString(", ")
-        s"- $who — ${reason.fold("not yet assessed")(endSentence)}"
-      }
-      NotUsed(s"## $NotUsedHeading\n\n$lead" + (if lines.isEmpty then "" else "\n\n" + lines.mkString("\n")))
-
-    @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    private def statusNote(s: Source.Status): String = if Stated(s) then (s" (${s.wire})") else ("")
-
-    @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    private def endSentence(s: Rationale): String =
-      val t = s"$s"
-      if t.endsWith(".") || t.endsWith("?") || t.endsWith("!") then t else s"$t."
-
-    @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def method(c: Coverage): Method =
-      val statuses =
-        if c.statuses.isEmpty then Nil
-        else
-          val have = c.statuses.map(s => s"${s.count} ${s.status.wire}").mkString(", ")
-          val none = Disputed.filterNot(d => c.statuses.exists(_.status == d)).map(_.wire.value)
-          val noneText = if none.isEmpty then "" else s"; none ${orList(none)}"
-          scala.List(s"statuses${if (c.capped) == (true) then s" of the ${c.checked} checked" else ""}: $have$noneText")
-      val searches = c.searches.map { s =>
-        val cites =
-          if s.cited.isEmpty then "none of them cited" else s"cited: ${s.cited.map(ck => s"[[$ck]]").mkString(", ")}"
-        s"further search ${escape(Filter.quoted(s.query.value))} → ${s.total} ($cites)"
-      }
-      val outside = Option
-        .when(c.citedOutside.nonEmpty)(
-          s"cited from outside the filter: ${c.citedOutside.map(ck => s"[[$ck]]").mkString(", ")}"
-        )
-        .toList
-      val edges =
-        if c.edges.isEmpty then
-          "no challenges, refutes, updates or superseded_by edge touches a cited source (not evidence of agreement)"
-        else
-          s"disagreement edges touching the cited sources: ${c.edges.map(e => s"[[${e.from}]] ${e.kind} [[${e.to}]]").mkString("; ")}"
-      val parts =
-        s"${escape(c.filterLine.value)} → ${c.total}" :: statuses ++ searches ++ outside ++ scala.List(edges) ++
-          c.disagreements.method.toList
-      Method(s"_Method: ${parts.mkString("; ")}._")
-
-    private def orList(xs: scala.List[String]): String = xs match
-      case Nil        => ("")
-      case one :: Nil => ((one))
-      case _          => (s"${xs.init.mkString(", ")} or ${xs.last}")
-
-    /** An `_` or `*` of a user's query would end the Method line's Markdown emphasis. */
-    private def escape(s: String): String = ((s).replace("*", "\\*").replace("_", "\\_"))
-
-    private def isHeading(l: String) = (l).trim.startsWith("#")
-    private def level(l: String) = (l).trim.takeWhile(_ == '#').length
-
-    @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def withoutNotUsed(text: Body): Body =
-      val lines = (text).value.split("\n", -1).toList
-      lines.indexWhere(l =>
-        isHeading((l)) && l.trim.replaceAll("^#+\\s*", "").trim.toLowerCase.startsWith("not used")
-      ) match
-        case -1 => Body((text).value)
-        case i  =>
-          val lv = level((lines(i)))
-          val rest = lines.drop(i + 1)
-          val end = rest.indexWhere(l => isHeading((l)) && level((l)) <= lv)
-          Body((lines.take(i) ++ (if end < 0 then Nil else rest.drop(end))).mkString("\n"))
-
-    def hasMethodLine(text: String): Boolean = ((text).linesIterator.exists(_.trim.startsWith("_Method")))
+      Export(s"$GeneratedStart\n\n${c.sections}\n\n$GeneratedEnd")
 
     @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -358,7 +161,7 @@ object Article:
               if (c.capped) == (true) then s", ${(c.total).value - (c.checked).value} not checked" else ""
             })\n\n### Drift\n\n$drift" +
           (if critiques.value.isEmpty then ""
-           else s"\n\n$critiques") + s"\n\n### Generated sections\n\n${sections(c)}" +
+           else s"\n\n$critiques") + s"\n\n### Generated sections\n\n${c.sections}" +
           (if c.eventLeads.isEmpty then "" else "\n\n" + ArticleEventLead.markdown(c.eventLeads))
       )
 
@@ -738,8 +541,8 @@ object Article:
 
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def line: String =
-      def list(xs: scala.List[String]) = xs.map(Filter.quoted).mkString("[", ", ", "]")
-      val parts = query.map(q => s"query: ${Filter.quoted(((q).value))}").toList ++
+      def list(xs: scala.List[String]) = xs.map(SearchSyntax.quoted).mkString("[", ", ", "]")
+      val parts = query.map(q => s"query: ${SearchSyntax.quoted(s"$q")}").toList ++
         Option.when(topics.nonEmpty)(s"topics: ${list(topics.map(_.value))}") ++
         Option.when(tags.nonEmpty)(s"tags: ${list(tags.map(_.value))}") ++
         Option.when(status.nonEmpty)(s"status: ${list(status.map(_.value))}") ++
@@ -774,8 +577,6 @@ object Article:
           "Further free-text searches the writer ran; reported in the Method note, not part of the set every source of which must be cited or given a reason"
         )
       )
-
-    private[api] def quoted(s: String): String = ("\"" + (s).replace("\\", "\\\\").replace("\"", "\\\"") + "\"")
 
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def normalise(f: Filter): Either[Problem, Option[Filter]] =

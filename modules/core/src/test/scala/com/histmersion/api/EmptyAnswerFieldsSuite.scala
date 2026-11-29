@@ -35,7 +35,7 @@ import com.histmersion.util.json.RawJson.*
 import com.histmersion.util.json.RawJson
 import com.histmersion.util.problem.Problem
 import com.histmersion.util.problem.Text.sentence
-import com.histmersion.api.research.Coverage
+import com.histmersion.domain.research.Coverage
 import com.histmersion.api.automation.Goal.Rationale as WorkRationale
 import com.histmersion.domain.library.workflows.AcquisitionSweepRules.Rationale as PickRationale
 

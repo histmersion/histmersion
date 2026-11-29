@@ -119,7 +119,7 @@ object DraftAnswer:
       val reasons =
         (evidence.notUsed
           .filterNot(n => citesAll(n.citekey))
-          .map(n => com.histmersion.api.library.Citekey(n.citekey.value) -> n.reason)
+          .map(n => com.histmersion.api.library.Citekey(n.citekey.value) -> Coverage.Rationale(n.reason.value))
           .toMap ++ writerReasons)
       val unexplained =
         evidence.used.filterNot(ck => citesAll(ck) || reasons.contains(com.histmersion.api.library.Citekey(ck.value)))
@@ -129,7 +129,7 @@ object DraftAnswer:
         )
         .toList ++
         Option
-          .when(Article.Coverage.hasMethodLine(text.value))(Content.Answer(Content.Requirement.MethodGenerated))
+          .when(domain.research.Coverage.hasMethodLine(text.value))(Content.Answer(Content.Requirement.MethodGenerated))
           .toList
       val soft: List[Problem] =
         mech

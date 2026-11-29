@@ -53,6 +53,7 @@ import com.histmersion.domain.research.Slug
 import com.histmersion.domain.automation.agents.ToolUse
 import com.histmersion.api.library.Filter
 import com.histmersion.api.catalogue.Year
+import com.histmersion.Year as KernelYear
 import com.histmersion.domain.automation.Run
 import com.histmersion.lint.{tolerated, LintRule}
 
@@ -859,35 +860,32 @@ class ReviewArticleSuite extends munit.FunSuite:
 
   /** `Good` with its hand-written Not used section removed: what an article with a filter holds. */
   private val Generated = Good.substring(0, Good.indexOf("## Not used")).trim + "\n"
-  private val cov = Article.Coverage.compute(
-    Article.Coverage.ComputeSlug("tin"),
-    Article.Filter(topics = List(Filter.Topics("tin"))),
-    Article.Coverage.ComputeTotal(3),
+  private val cov = research.Coverage.compute(
+    Slug("tin"),
+    research.Coverage.Filter(topics = List(research.Coverage.Filter.Topics("tin"))),
+    research.Coverage.Line.stored(Article.Filter(topics = List(Filter.Topics("tin"))).shownLine),
+    RowCount(3),
     List(
-      Coverage.Source(
-        api.library.Citekey("knapp2016_tin"),
-        api.library.Title("Tin"),
-        Some(Year(2016)),
-        Source.Status.Current
+      research.Coverage
+        .Source(Citekey("knapp2016_tin"), Title("Tin"), Some(KernelYear(2016)), library.Source.Status.Current),
+      research.Coverage.Source(
+        Citekey("egypt2001_old"),
+        Title("Egypt"),
+        Some(KernelYear(2001)),
+        library.Source.Status.Current
       ),
-      Coverage.Source(
-        api.library.Citekey("egypt2001_old"),
-        api.library.Title("Egypt"),
-        Some(Year(2001)),
-        Source.Status.Current
-      ),
-      Coverage.Source(
-        api.library.Citekey("iso2024_new"),
-        api.library.Title("Isotopes"),
-        Some(Year(2024)),
-        Source.Status.Contested
+      research.Coverage.Source(
+        Citekey("iso2024_new"),
+        Title("Isotopes"),
+        Some(KernelYear(2024)),
+        library.Source.Status.Contested
       )
     ),
-    Set(api.library.Citekey("knapp2016_tin")),
-    List(ApiCitekey("knapp2016_tin")),
+    Set(Citekey("knapp2016_tin")),
+    List(Citekey("knapp2016_tin")),
     Map(
-      api.library.Citekey("egypt2001_old") -> Coverage.Rationale("about Egypt"),
-      api.library.Citekey("knapp2016_tin") -> Coverage.Rationale("stale")
+      Citekey("egypt2001_old") -> research.Coverage.Rationale("about Egypt"),
+      Citekey("knapp2016_tin") -> research.Coverage.Rationale("stale")
     ),
     Nil,
     Nil
@@ -966,7 +964,7 @@ class ReviewArticleSuite extends munit.FunSuite:
     Nil,
     Nil
   )
-  private def fixCov(a: FixerAnswer, last: LastRound = LastRound(false), c: Option[Coverage] = Some(cov)) =
+  private def fixCov(a: FixerAnswer, last: LastRound = LastRound(false), c: Option[research.Coverage] = Some(cov)) =
     a.checkFix(
       unplaced,
       Slug("tin"),
@@ -1620,7 +1618,7 @@ class ReviewArticleSuite extends munit.FunSuite:
       Finding.Fix("record the filter")
     )
     val m = merged.modify(_.findings).setTo(merged.findings :+ cover)
-    def run(a: FixerAnswer, c: Option[Coverage]) =
+    def run(a: FixerAnswer, c: Option[research.Coverage]) =
       a.checkFix(
         m,
         Slug("tin"),

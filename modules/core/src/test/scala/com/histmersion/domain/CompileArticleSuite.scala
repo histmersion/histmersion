@@ -68,7 +68,7 @@ class CompileArticleSuite extends munit.FunSuite:
     val sent =
       ExtractAnswer(
         ExtractAnswer.Relevant(true),
-        Coverage.Rationale("tin trade"),
+        research.Coverage.Rationale("tin trade"),
         List(good, made, conf)
       ).checkExtract(Citekey("ck"), record, minRatio, MaxClaims(10), last = Last(false))
     assert(
@@ -79,7 +79,7 @@ class CompileArticleSuite extends munit.FunSuite:
     )
     val (kept, warns) = ExtractAnswer(
       ExtractAnswer.Relevant(true),
-      Coverage.Rationale("tin trade"),
+      research.Coverage.Rationale("tin trade"),
       List(good, made, conf)
     ).checkExtract(Citekey("ck"), record, minRatio, MaxClaims(10), last = Last(true)).toOption.get
     assertEquals(kept.claims.map(_.claim), List("The ship carried tin."))
@@ -88,13 +88,13 @@ class CompileArticleSuite extends munit.FunSuite:
 
   test("extraction: an irrelevant source must say why, and lands in Not used"):
     assert(
-      ExtractAnswer(ExtractAnswer.Relevant(false), Coverage.Rationale(" "), Nil)
+      ExtractAnswer(ExtractAnswer.Relevant(false), research.Coverage.Rationale(" "), Nil)
         .checkExtract(Citekey("ck"), record, minRatio, MaxClaims(10), last = Last(false))
         .isLeft
     )
     val (e, _) = ExtractAnswer(
       ExtractAnswer.Relevant(false),
-      Coverage.Rationale("about Egypt, not the Aegean"),
+      research.Coverage.Rationale("about Egypt, not the Aegean"),
       Nil
     ).checkExtract(Citekey("ck"), record, minRatio, MaxClaims(10), last = Last(false)).toOption.get
     assertEquals(e.notUsed.map(r => s"$r"), Some("about Egypt, not the Aegean"))
@@ -117,7 +117,7 @@ class CompileArticleSuite extends munit.FunSuite:
   private val extracted = List(
     Extracted(Citekey("a2019_tin"), List(claim(Citekey("a2019_tin")), claim(Citekey("a2019_tin"))), None),
     Extracted(Citekey("b2024_iso"), List(claim(Citekey("b2024_iso"))), None),
-    Extracted(Citekey("c2001_old"), Nil, Some(Coverage.Rationale("about Egypt")))
+    Extracted(Citekey("c2001_old"), Nil, Some(research.Coverage.Rationale("about Egypt")))
   )
   private val ev = evidence(
     Goal.Plans.ArticleDraft.Filter("search {topics:[tin]}"),
@@ -138,7 +138,7 @@ class CompileArticleSuite extends munit.FunSuite:
     )
     assertEquals(ev.disputed, List("b2024_iso"))
     assertEquals(ev.claims, Map("a2019_tin" -> 2, "b2024_iso" -> 1, "c2001_old" -> 0))
-    assertEquals(ev.notUsed, List(NotUsed(Citekey("c2001_old"), Coverage.Rationale("about Egypt"))))
+    assertEquals(ev.notUsed, List(NotUsed(Citekey("c2001_old"), research.Coverage.Rationale("about Egypt"))))
     assertEquals(ev.used, List("a2019_tin", "b2024_iso"))
     val text = ev.evidenceText(extracted)
     assert(

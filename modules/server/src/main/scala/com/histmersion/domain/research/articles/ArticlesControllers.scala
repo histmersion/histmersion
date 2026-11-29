@@ -13,8 +13,12 @@ import com.histmersion.domain.research.{CritiquePair, CritiquePairing, CritiqueR
 import com.histmersion.domain.research.workflows.ResearchTransformers.{
   citekeyIn,
   coverageEdgeIn,
+  coverageSourceIn,
+  coverageView,
   critiquePairOut,
-  yearIn
+  eventLeadIn,
+  yearIn,
+  yearOut
 }
 
 import com.histmersion.util.problem.{Legacy, Problem}
@@ -383,7 +387,7 @@ final class ArticlesControllers(
         v.modify(_.formatting)
           .setTo(formatting(v.article.body, v.article.summary))
           .modify(_.coverage)
-          .setTo(store.load(Slug.assume(v.article.slug.value)).flatMap(coverageOf))
+          .setTo(store.load(Slug.assume(v.article.slug.value)).flatMap(coverageOf).map(coverageView.transform))
       )
 
   // ── coverage: the article's filter against the live corpus ───────────────────────────────────
@@ -397,12 +401,14 @@ final class ArticlesControllers(
   )
   def coverage(slug: Slug): Either[Api.Error, Coverage] =
     store.load(store.canonical(slug)).toRight(notFound(slug)).flatMap { a =>
-      coverageOf(a).toRight(
-        error(
-          Problem.Invalid.Broken(Problem.Invalid.Rule.FilterRecorded, Vector(Problem.Field(s"article '${a.slug}'"))),
-          Write.CodeNotFound
+      coverageOf(a)
+        .map(coverageView.transform)
+        .toRight(
+          error(
+            Problem.Invalid.Broken(Problem.Invalid.Rule.FilterRecorded, Vector(Problem.Field(s"article '${a.slug}'"))),
+            Write.CodeNotFound
+          )
         )
-      )
     }
 
   /** The coverage of one stored article, `None` when it records no filter: the filter's source set (at most
@@ -411,12 +417,11 @@ final class ArticlesControllers(
     * sources, and the writer's further searches — handed to the pure [[ArticleCoverage.compute]].
     */
   @tolerated(LintRule.Copy, "pending G19 (lenses instead of .copy)")
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(
     LintRule.G44Conversion,
     "pending G44 (a controller hands the wire value to the domain's parse, not .value)"
   )
-  def coverageOf(a: Article): Option[Coverage] =
+  def coverageOf(a: Article): Option[domain.research.Coverage] =
     a.filter.map { af =>
       val f = af.toFilter
       val scope = scopeOf(f)
@@ -427,19 +432,24 @@ final class ArticlesControllers(
       val edges = coverageReads.edgesTouching(cited, disagreementKinds)
       val searches = af.extraQueries.map { q =>
         val (n, in) = coverageReads.members(Filter(q = Some(Filter.Q(q.value))), PlaceScope.empty, cited)
-        CoverageSearch(CoverageSearch.Query(q.value), CoverageSearch.Total(n.value), cited.filter(in).map(apiCitekey))
+        domain.research.Coverage.Search(
+          domain.research.Coverage.Search.Text(q.value),
+          domain.research.Coverage.Search.Total(n.value),
+          cited.filter(in)
+        )
       }
       val pairs = critiquesOf(a.body, links, edges, store.critiqueReasons(slugOf(a)))
-      Article.Coverage
+      domain.research.Coverage
         .compute(
-          Article.Coverage.ComputeSlug(a.slug.value),
-          af,
-          Article.Coverage.ComputeTotal(total.value),
-          hits,
-          inFilter.map(apiCitekey),
-          cited.map(apiCitekey),
-          a.reasons.map((k, v) => k -> v),
-          edges,
+          slugOf(a),
+          af.transformInto[domain.research.Coverage.Filter],
+          domain.research.Coverage.Line.stored(af.shownLine),
+          total,
+          hits.transformInto[List[domain.research.Coverage.Source]],
+          inFilter,
+          cited,
+          a.reasons.transformInto[Map[Citekey, domain.research.Coverage.Rationale]],
+          edges.transformInto[List[domain.research.Coverage.Edge]],
           searches
         )
         .copy(
@@ -447,11 +457,11 @@ final class ArticlesControllers(
             a.body,
             (cited ++ hits.map(h => Citekey.assume(h.citekey.value))).distinct,
             f.period
-          ),
-          critiques = pairs.transformInto[List[api.research.CritiquePair]],
-          disagreements = Coverage.Disagreements(
-            CritiquePair.markdown(pairs).transformInto[Coverage.Disagreements.Markdown],
-            CritiquePair.methodPart(pairs).transformInto[Option[Coverage.Disagreements.Method]]
+          ).transformInto[List[domain.research.Coverage.EventLead]],
+          critiques = pairs,
+          disagreements = domain.research.Coverage.Disagreements(
+            CritiquePair.markdown(pairs).transformInto[domain.research.Coverage.Disagreements.Markdown],
+            CritiquePair.methodPart(pairs).transformInto[Option[domain.research.Coverage.Disagreements.Method]]
           )
         )
     }
@@ -467,7 +477,10 @@ final class ArticlesControllers(
     "pending G44 (a controller hands the wire value to the domain's parse, not .value)"
   )
   private def bodyLinks(body: Article.Body): WikiLinks.Occurrence.Target => Option[LinkTarget] =
-    pageLinks(Article.Links.targets(WikiLinks.Body(Article.Coverage.withoutNotUsed(body).value)))
+    pageLinks(Article.Links.targets(WikiLinks.Body(withoutNotUsed(body).value)))
+
+  private def withoutNotUsed(body: Article.Body): domain.research.Article.Body =
+    domain.research.Coverage.withoutNotUsed(body.transformInto[domain.research.Article.Body])
 
   @tolerated(
     LintRule.G44Conversion,
@@ -475,7 +488,7 @@ final class ArticlesControllers(
   )
   private def citedOf(body: Article.Body, links: WikiLinks.Occurrence.Target => Option[LinkTarget]): List[Citekey] =
     Article.Links
-      .targets(WikiLinks.Body(Article.Coverage.withoutNotUsed(body).value))
+      .targets(WikiLinks.Body(withoutNotUsed(body).value))
       .flatMap(t => links(t).collect { case r: Source.Ref => Citekey.assume(r.citekey.value) })
       .distinct
 
@@ -804,7 +817,9 @@ final class ArticlesControllers(
       .load(currentSlug(slug))
       .map(a =>
         domain.research.Article
-          .Note(ArticleNote.render(a, coverageOf(a).map(c => Article.Coverage.exported(c).value)))
+          .Note(
+            ArticleNote.render(a, coverageOf(a).map(c => Article.Coverage.exported(coverageView.transform(c)).value))
+          )
       )
       .toRight(notFound(slug))
 

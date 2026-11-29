@@ -178,7 +178,7 @@ class ArticleCoverageHttpSuite extends DbSuite:
         assert(md.contains(s"- [[$NoWhy]], [[$Dispute]] (contested) — not yet assessed"), md)
         assert(md.contains("The filter returns 5 sources. 2 of them are cited above; the other 3 are listed"), md)
         assert(md.contains(s"[[$Critic]] challenges [[$Cited2]]"), md)
-        assertEquals(ArticleMarkdown.article(view, List(Article.Part("coverage"))), Article.Coverage.sections(c))
+        assertEquals(ArticleMarkdown.article(view, List(Article.Part("coverage"))), c.sections)
         // the "Sources cited" footer lists what the body cites — not the generated list
         assert(!view.sourcesCited.exists(_.citekey == NoWhy), view.sourcesCited)
 

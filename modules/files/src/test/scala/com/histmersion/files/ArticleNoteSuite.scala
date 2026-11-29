@@ -2,19 +2,12 @@ package com.histmersion
 package files
 import com.histmersion.util.problem.Problem
 
-import hearth.kindlings.optics.syntax.*
-
 import com.histmersion.api.given
 import com.histmersion.testsupport.ComparedByValue.given
 import com.histmersion.domain.research.articles.ArticleNote
 import com.histmersion.api.catalogue.Period
 import com.histmersion.api.research.Article
-import com.histmersion.api.library.Source
-import com.histmersion.api.research.Coverage
 import com.histmersion.api.catalogue.Year
-import com.histmersion.api.library.Filter
-import com.histmersion.api.library.Citekey
-import com.histmersion.api.library.Title
 import com.histmersion.lint.{tolerated, LintRule}
 
 /** `wiki/<kind>/<slug>.md` ⇄ [[Article]] (plan §5.2 stream 2.7). The shapes asserted here are the ones the existing
@@ -119,57 +112,3 @@ class ArticleNoteSuite extends munit.FunSuite:
     assertEquals(Article.lede(Article.Body("# T\n\n_A lede._\n")), Some("A lede."))
     assertEquals(Article.lede(Article.Body("# T\n\n**A lede.**\n")), Some("A lede."))
     assertEquals(Article.lede(Article.Body("# T\n\nsome *emphasis* inside\n")), Some("some *emphasis* inside"))
-
-  test(
-    "#958: the filter and reasons travel in the frontmatter; the generated sections are exported and dropped on import"
-  ):
-    val a = Article(
-      slug = Article.Slug("theseus_origins"),
-      title = Article.Title("Theseus"),
-      kind = Article.KindValue("myth"),
-      body = Article.Body("# Theseus\n\nAn Attic hero [[walker1995_theseus]]."),
-      summary = Some(Article.SummaryText("Where the hero Theseus came from.")),
-      filter = Some(
-        Article.Filter(
-          query = Some(Filter.Q("Theseus")),
-          topics = List(Filter.Topics("greek_myth")),
-          from = Some(Year(-1500)),
-          to = Some(Year(-400)),
-          extraQueries = List(Article.Filter.ExtraQueries("synoikism"))
-        )
-      ),
-      reasons = Map(
-        Citekey("graves2017_greek") -> Coverage.Rationale("retells the myths"),
-        Citekey("nilsson1927_minoan") -> Coverage.Rationale("Attic origin only in passing")
-      )
-    )
-    val c = Article.Coverage.compute(
-      a.slug,
-      a.filter.get,
-      Article.Coverage.ComputeTotal(1),
-      List(Coverage.Source(Citekey("graves2017_greek"), Title("Greek Myths"), Some(Year(2017)), Source.Status.Current)),
-      Set.empty,
-      List(Citekey("walker1995_theseus")),
-      a.reasons,
-      Nil,
-      Nil
-    )
-    val text = ArticleNote.render(a, Some(Article.Coverage.exported(c).value))
-    assert(
-      text.contains(
-        "filter:\n  query: Theseus\n  topics:\n  - greek_myth\n  from: -1500\n  to: -400\n  extra_queries:\n  - synoikism\n"
-      ),
-      text
-    )
-    assert(text.contains("reasons:\n  graves2017_greek: retells the myths\n"), text)
-    assert(
-      text.contains("## Not used") && text.contains(Article.Coverage.GeneratedStart) && text.contains("_Method: "),
-      text
-    )
-    val back = ArticleNote.parse(text, Article.Slug("zz"), Article.KindValue("zz")).get
-    assertEquals(back.body, a.body, "the generated sections never reach the stored body")
-    assertEquals((back.filter, back.reasons), (a.filter, a.reasons))
-    // and the round trip stays byte-stable
-    assertEquals(ArticleNote.render(back, Some(Article.Coverage.exported(c).value)), text)
-    // an article with none exports exactly as before
-    assert(!ArticleNote.render(a.modify(_.filter).setTo(None).modify(_.reasons).setTo(Map.empty)).contains("filter:"))

@@ -514,7 +514,7 @@ final class ReviewArticlePipeline(
       unwritten: Option[domain.research.workflows.Fix.Body],
       reasons: List[CritiqueReason]
   ): Either[Problems, Snapshot] =
-    site.articles.get(slug).left.map(_.problems).flatMap { v =>
+    site.articles.get(slug, ArticlesControllers.GetBrief(true)).left.map(_.problems).flatMap { v =>
       val a = v.article
       val body = unwritten.getOrElse(a.body)
       if body.value.trim.isEmpty then Left(Problem.Run.Needs(Problem.Run.Need.Body(Problem.Raw.of(slug))))
@@ -538,7 +538,7 @@ final class ReviewArticlePipeline(
             text,
             a.updatedAt.map(u => Snapshot.UpdatedAt(u.value)),
             Snapshot.Truncated(cut),
-            v.coverage,
+            site.articleStore.load(canonical).flatMap(site.articles.coverageOf),
             cited,
             critiques
           )

@@ -7,6 +7,7 @@ import com.histmersion.api.Plural
 import com.histmersion.api.given
 import com.histmersion.api.json.NewtypeCodecs.given
 import io.github.iltotore.iron.constraint.any.Pure
+import io.github.iltotore.iron.RefinedType
 import com.histmersion.lint.{tolerated, LintRule}
 
 @tolerated(LintRule.G9Prefix, "pending G9 (namespaces, not prefixes)")
@@ -33,7 +34,8 @@ object ArticleEventLead:
   type Size = Size.T
   object Size extends Newtype[String, Pure]
   type FindingsNear = FindingsNear.T
-  object FindingsNear extends Newtype[Int, Pure]
+  object FindingsNear extends Newtype[Int, Pure]:
+    def stored[W](wire: W)(using RefinedType.Mirror[W]): FindingsNear = FindingsNear(s"$wire".toInt)
   export CatalogRecord.Provider
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")

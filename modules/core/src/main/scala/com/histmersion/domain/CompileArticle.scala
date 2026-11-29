@@ -25,7 +25,7 @@ import com.histmersion.api.library.Confidence
 import com.histmersion.api.research.DraftMode
 import com.histmersion.api.library.Source
 import com.histmersion.api.research.Article
-import com.histmersion.api.research.Coverage
+import com.histmersion.domain.research.Coverage
 import com.histmersion.api.json.NewtypeCodecs.given
 import com.histmersion.util.json.StoredIdCodecs.given
 import io.github.iltotore.iron.constraint.any.Pure
@@ -131,13 +131,11 @@ object CompileArticle:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def cited(text: Article.Body, isCitekey: Citekey => Boolean): List[Citekey] =
     AgentVerify
-      .wikilinks(AgentVerify.Text(withoutNotUsed(text).value))
+      .wikilinks(
+        AgentVerify.Text(domain.research.Coverage.withoutNotUsed(domain.research.Article.Body(text.value)).value)
+      )
       .flatMap(w => Citekey.option(w.value))
       .filter(isCitekey)
-
-  /** `text` without its "Not used" section (heading to the next heading of the same or higher level). */
-  @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
-  def withoutNotUsed(text: Article.Body): Article.Body = Article.Coverage.withoutNotUsed(text)
 
   /** What the article would read after the draft is applied: the whole body (create), or the current body with the text
     * appended (under `section`, else at the end).

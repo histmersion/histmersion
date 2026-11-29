@@ -31,8 +31,8 @@ import com.histmersion.util.json.StoredIdCodecs.given
 import hearth.kindlings.optics.syntax.*
 
 import com.histmersion.api.WireEnum
-import com.histmersion.api.research.{CitedSource, Coverage, DriftKind}
-import com.histmersion.domain.research.{CritiquePair, CritiqueReason, CritiqueRef}
+import com.histmersion.api.research.{CitedSource, Coverage as WireCoverage}
+import com.histmersion.domain.research.{Coverage, CritiquePair, CritiqueReason, CritiqueRef}
 import com.histmersion.api.checks.Lint
 import com.histmersion.api.given
 
@@ -373,21 +373,24 @@ object ReviewArticle:
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def coverageDrift(c: Coverage, from: Merged.Round): List[domain.research.workflows.Finding] =
-    def keys(cks: List[ApiCitekey]) =
+    def keys(cks: List[library.Citekey]) =
       val shown = cks.take(40).map(ck => s"[[$ck]]").mkString(", ")
       if cks.size > 40 then s"$shown (+${cks.size - 40} more)" else shown
     c.drift.zipWithIndex.map { (d, i) =>
       val (sev, problem, fix) = d.kind match
-        case DriftKind.Unplaced =>
+        case Coverage.Drift.Kind.Unplaced =>
           (
             domain.research.workflows.Severity.Major,
             domain.research.workflows.Finding.Defect.of(
               domain.research.workflows.Finding.Defect.Cause
-                .UnplacedSources(domain.research.workflows.Finding.Defect.Count(d.citekeys.size), d.citekeys.take(40))
+                .UnplacedSources(
+                  domain.research.workflows.Finding.Defect.Count(d.citekeys.size),
+                  d.citekeys.take(40).map(ck => ApiCitekey(ck.value))
+                )
             ),
             "cite each one where its record bears on the question, or give its reason in `reasons` (read the record first)"
           )
-        case DriftKind.ReasonForCited =>
+        case Coverage.Drift.Kind.ReasonForCited =>
           (
             domain.research.workflows.Severity.Minor,
             domain.research.workflows.Finding.Defect(
@@ -395,7 +398,7 @@ object ReviewArticle:
             ),
             "remove the reason (an empty one in `reasons`)"
           )
-        case DriftKind.ReasonOutside =>
+        case Coverage.Drift.Kind.ReasonOutside =>
           (
             domain.research.workflows.Severity.Minor,
             domain.research.workflows.Finding.Defect(
@@ -408,7 +411,7 @@ object ReviewArticle:
         Reviewer.Mechanical,
         sev,
         CoverageKind,
-        domain.research.workflows.Finding.Where(Article.Coverage.NotUsedHeading),
+        domain.research.workflows.Finding.Where(Coverage.NotUsedHeading),
         domain.research.workflows.Finding.Quote(""),
         problem,
         domain.research.workflows.Finding.Fix(fix)
@@ -1052,13 +1055,13 @@ object ReviewArticle:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
   def checkReasons(
-      stated: List[Coverage.Reason],
+      stated: List[WireCoverage.Reason],
       coverage: Option[Coverage],
       body: domain.research.workflows.Fix.Body,
       isCitekey: library.Citekey => Boolean,
       m: Merged,
       applied: Set[domain.research.workflows.Fix.Applied]
-  ): (List[Coverage.Reason], List[Problem]) =
+  ): (List[WireCoverage.Reason], List[Problem]) =
     coverage match
       case None =>
         (
@@ -1068,13 +1071,14 @@ object ReviewArticle:
             .toList
         )
       case Some(c) =>
-        val citedAfter = wikilinks(Article.Coverage.withoutNotUsed(body).value)
+        val citedAfter = wikilinks(Coverage.withoutNotUsed(domain.research.Article.Body(body.value)).value)
           .filter(t => library.Citekey.option(t).exists(isCitekey))
           .map(com.histmersion.api.library.Citekey(_))
           .toSet
-        val inFilter = (c.notUsed.map(_.source.citekey) ++ c.cited.map(_.citekey)).toSet
-        val stored = c.reasons.map(r => r.citekey -> r.reason).toMap
-        val checked: List[Either[Problem, Coverage.Reason]] = stated.map { r =>
+        val inFilter =
+          (c.notUsed.map(_.source.citekey) ++ c.cited.map(_.citekey)).map(ck => ApiCitekey(ck.value)).toSet
+        val stored = c.reasons.map((ck, r) => ApiCitekey(ck.value) -> WireCoverage.Rationale(r.value))
+        val checked: List[Either[Problem, WireCoverage.Reason]] = stated.map { r =>
           val ck = com.histmersion.api.library.Citekey(
             Option(r.citekey).map(_.value.trim.stripPrefix("[[").stripSuffix("]]").trim.toLowerCase).getOrElse("")
           )
@@ -1086,19 +1090,24 @@ object ReviewArticle:
           else if !inFilter(ck) then refused(PanelRule.FilterReturns)
           else if citedAfter(ck) then refused(PanelRule.LeftOut)
           else
-            Coverage.Reason
+            WireCoverage.Reason
               .merge(Map.empty, List(r.modify(_.citekey).setTo(ck)))
               .map(_ => r.modify(_.citekey).setTo(ck))
         }
         val ok = checked.collect { case Right(r) => r }
-        val merged = Coverage.Reason.merge(stored, ok).getOrElse(stored)
+        val merged = WireCoverage.Reason.merge(stored, ok).getOrElse(stored)
         val unplacedIds = m.findings
           .filter(f =>
             f.reviewer == Reviewer.Mechanical && f.kind == CoverageKind &&
               f.major && f.problem.isUnplacedSources
           )
           .map(_.id)
-        val left = Article.Coverage.unplacedAfter(c, citedAfter, merged)
+        val left = c
+          .unplacedAfter(
+            citedAfter.map(ck => library.Citekey.assume(ck.value)),
+            merged.map((ck, r) => library.Citekey.assume(ck.value) -> Coverage.Rationale(r.value))
+          )
+          .map(ck => ApiCitekey(ck.value))
         val still = Option.when(unplacedIds.exists(applied) && left.nonEmpty)(
           Content.Answer(
             Content.Requirement.Panel(

@@ -249,7 +249,7 @@ object Pages:
       case None    => (body, "")
     val numbers = numbering(FullText.Shown.Markdown(argument), links)
     // the generated sections (#958) follow the body; like a hand-written Not used, their links get no number
-    val generated = p.coverage.fold("")(c => "\n\n" + Article.Coverage.sections(c).value)
+    val generated = p.coverage.fold("")(c => "\n\n" + c.sections.value)
     val prose = MarkdownHtml.render(
       FullText.Shown.Markdown(
         linkProse(FullText.Shown.Markdown(argument), links, numbers.get).value +

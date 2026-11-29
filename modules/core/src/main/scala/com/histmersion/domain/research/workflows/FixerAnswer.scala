@@ -76,7 +76,7 @@ object FixerAnswer:
         text: library.Citekey => Option[AgentVerify.SourceBody],
         minRatio: CritiqueRule.MinRatio,
         last: LastRound,
-        coverage: Option[Coverage] = None,
+        coverage: Option[research.Coverage] = None,
         critiques: List[CritiquePair] = Nil,
         guards: Option[FixGuards] = None
     ): Either[List[Problem], (Fix, List[String])] =

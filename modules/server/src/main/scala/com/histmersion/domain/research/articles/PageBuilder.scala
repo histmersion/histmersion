@@ -116,9 +116,8 @@ final class PageBuilder(
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def article(slug: Slug, q: Option[Search.Query]): Option[(Title, Html)] =
     articles.get(slug).toOption.map { v =>
-      val generated = v.coverage.fold(List.empty[WikiLinks.Occurrence.Target])(c =>
-        Article.Links.targets(WikiLinks.Body(Article.Coverage.sections(c).value))
-      )
+      val generated = v.coverage
+        .fold(List.empty[WikiLinks.Occurrence.Target])(c => Article.Links.targets(WikiLinks.Body(c.sections.value)))
       val links =
         articles.pageLinks(
           Article.Links.targets(WikiLinks.Body(v.article.body.value)) ++

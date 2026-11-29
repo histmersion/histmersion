@@ -24,7 +24,7 @@ import com.histmersion.domain.research.workflows.Fix
 import com.histmersion.domain.ReviewArticle.findQuote
 import com.histmersion.domain.ReviewArticle.normalise
 import com.histmersion.domain.ReviewArticle.key
-import com.histmersion.api.research.Coverage
+import com.histmersion.domain.research.Coverage
 import com.histmersion.api.library.Citekey as ApiCitekey
 
 final case class Finding(

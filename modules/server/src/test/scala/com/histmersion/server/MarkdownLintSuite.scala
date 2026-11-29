@@ -14,7 +14,9 @@ import com.histmersion.config.*
 import com.histmersion.domain.*
 import MarkdownLint.Scan
 import com.histmersion.api.checks.{FormatField, FormatIssue, FormatRule, FormatSeverity}
-import com.histmersion.api.research.CoverageSearch
+import com.histmersion.domain.research.workflows.ResearchTransformers.given
+import com.histmersion.domain.research.workflows.ResearchTransformers.coverageView
+import io.scalaland.chimney.dsl.*
 import com.histmersion.api.library.Source
 import com.histmersion.api.research.Article
 import com.histmersion.api.research.Coverage
@@ -444,22 +446,34 @@ class MarkdownLintSuite extends munit.FunSuite:
     "#958: the generated coverage sections have no formatting problem, and the page renders them as a list and one note"
   ):
     val src = (ck: Citekey, st: Source.Status) => Coverage.Source(ck, api.library.Title(ck.value), Some(Year(2000)), st)
-    val c = Article.Coverage.compute(
-      Article.Coverage.ComputeSlug("tin"),
-      Article.Filter(query = Some(Filter.Q("tin_trade *x*")), topics = List(Filter.Topics("bronze_age"))),
-      Article.Coverage.ComputeTotal(812),
-      List(
-        src(Citekey("knapp2016_tin"), Source.Status.Current),
-        src(Citekey("egypt2001_old"), Source.Status.Contested),
-        src(Citekey("iso2024_new"), Source.Status.Current)
-      ),
-      Set(Citekey("knapp2016_tin")),
-      List(Citekey("knapp2016_tin"), Citekey("other2020_x")),
-      Map(Citekey("egypt2001_old") -> Coverage.Rationale("About Egypt, not the Aegean")),
-      List(Coverage.Edge(Citekey("crit2022_x"), Coverage.Edge.Kind("superseded_by"), Citekey("knapp2016_tin"))),
-      List(CoverageSearch(CoverageSearch.Query("synoikism"), CoverageSearch.Total(3), Nil))
+    val filter = Article.Filter(query = Some(Filter.Q("tin_trade *x*")), topics = List(Filter.Topics("bronze_age")))
+    val c = coverageView.transform(
+      research.Coverage.compute(
+        research.Slug("tin"),
+        filter.transformInto[research.Coverage.Filter],
+        research.Coverage.Line.stored(filter.shownLine),
+        RowCount(812),
+        List(
+          src(Citekey("knapp2016_tin"), Source.Status.Current),
+          src(Citekey("egypt2001_old"), Source.Status.Contested),
+          src(Citekey("iso2024_new"), Source.Status.Current)
+        ).transformInto[List[research.Coverage.Source]],
+        Set(library.Citekey("knapp2016_tin")),
+        List(library.Citekey("knapp2016_tin"), library.Citekey("other2020_x")),
+        Map(library.Citekey("egypt2001_old") -> research.Coverage.Rationale("About Egypt, not the Aegean")),
+        List(
+          research.Coverage.Edge(
+            library.Citekey("crit2022_x"),
+            research.Coverage.Edge.Kind("superseded_by"),
+            library.Citekey("knapp2016_tin")
+          )
+        ),
+        List(
+          research.Coverage.Search(research.Coverage.Search.Text("synoikism"), research.Coverage.Search.Total(3), Nil)
+        )
+      )
     )
-    val md = Scan.Text("# Tin\n\nTin moved [[knapp2016_tin]].\n\n" + Article.Coverage.sections(c))
+    val md = Scan.Text("# Tin\n\nTin moved [[knapp2016_tin]].\n\n" + c.sections)
     assertEquals(body(md), Nil)
     val page = Pages
       .article(

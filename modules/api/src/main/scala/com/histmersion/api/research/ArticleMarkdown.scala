@@ -40,7 +40,7 @@ object ArticleMarkdown:
     trimmed + created + coverage(v) + backlinks(v.backlinks) + footer + FormatMarkdown.notice(v.formatting)
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
-  private def coverage(v: Article.View): String = (v.coverage.fold("")(c => "\n\n" + Article.Coverage.sections(c)))
+  private def coverage(v: Article.View): String = (v.coverage.fold("")(c => "\n\n" + c.sections))
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private[api] def metaLine(kind: String, regions: List[String], period: String, tags: List[String]): String =
@@ -99,7 +99,7 @@ object ArticleMarkdown:
             case i  => s"${body.take(i)}\n\n$line${body.drop(i)}"
       out += head
 
-    if show.contains("coverage") then v.coverage.foreach(c => out += Article.Coverage.sections(c).value)
+    if show.contains("coverage") then v.coverage.foreach(c => out += c.sections.value)
 
     if show.contains("backlinks") then
       val bl = backlinks(v.backlinks, truncate = (true))

@@ -136,7 +136,7 @@ class ResearchStepGoldenSuite extends munit.FunSuite:
       "compile-extracted.ndjson",
       List(
         Extracted(ck, List(claim, claim.copy(date = None, place = None, confidence = Confidence.Contested)), None),
-        Extracted(Citekey("doe2001_tin"), Nil, Some(Coverage.Rationale("No finding on the question.")))
+        Extracted(Citekey("doe2001_tin"), Nil, Some(domain.research.Coverage.Rationale("No finding on the question.")))
       )
     ),
     Golden(
@@ -149,7 +149,7 @@ class ResearchStepGoldenSuite extends munit.FunSuite:
           Map(ck -> Support.ClaimCount(2), Citekey("doe2001_tin") -> Support.ClaimCount(0)),
           List(EdgeFact(Citekey("doe2001_tin"), Article.Coverage.DisagreementKind("challenges"), ck)),
           List(Citekey("doe2001_tin")),
-          List(NotUsed(Citekey("roe1990_tin"), Coverage.Rationale("Wrong region.")))
+          List(NotUsed(Citekey("roe1990_tin"), domain.research.Coverage.Rationale("Wrong region.")))
         ),
         Support(ArticleDraft.Filter(""), RowCount(0), Nil, Map.empty, Nil, Nil, Nil)
       )
