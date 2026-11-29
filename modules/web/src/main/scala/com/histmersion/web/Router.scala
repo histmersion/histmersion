@@ -35,7 +35,6 @@ object Router:
     settle()
     window.addEventListener("popstate", (_: dom.PopStateEvent) => settle())
 
-  /** Read the address: an old one ([[Route.legacy]]) is replaced by its new page in place (no history step). */
   private def settle(): Unit =
     val path = window.location.pathname
     query.set(Pages.UrlQuery(window.location.search))

@@ -13,7 +13,6 @@ final case class TimeHistogram(
     to: TimeHistogram.To,
     bucket: TimeHistogram.Bucket,
     buckets: List[TimeBucket],
-    // Defaults keep the `by=time` JSON byte-identical for older clients.
     by: TimeHistogram.By = TimeHistogram.By("time"),
     unit: TimeHistogram.Unit = Histogram.Unit("sources"),
     total: TimeHistogram.Total = TimeHistogram.Total(0),

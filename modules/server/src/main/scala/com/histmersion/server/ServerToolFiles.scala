@@ -11,9 +11,6 @@ import com.histmersion.util.storage.HandedFile
 import com.histmersion.lint.{atBoundary, movesTo, BoundaryKind, FeaturePlace}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The files this server can see, for the MCP `ingest` tool's `path`: confined to `corpus.dir` when that is set; when
-  * it is not, the old behaviour stands and the operator is told why.
-  */
 @atBoundary(BoundaryKind.Process, "reads the file named by the MCP ingest tool, inside the allowed directory")
 @movesTo(FeaturePlace.Server)
 final class ServerToolFiles(cfg: () => AppConfig) extends ToolFiles:

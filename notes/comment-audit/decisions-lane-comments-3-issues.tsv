@@ -1,0 +1,22 @@
+path	lines	language	category	reason
+modules/api/src/main/scala/com/histmersion/api/library/AcquireMarkdown.scala	279	scala	excuse	older server's listing without storedOriginal: issue draft (notes/comment-audit/issues.md, "AcquireMarkdown")
+modules/api/src/main/scala/com/histmersion/api/library/SourcesMarkdown.scala	77-78	scala	excuse	older bodies with host-path figure links normalised at render: issue draft (notes/comment-audit/issues.md, "SourcesMarkdown")
+modules/api/src/main/scala/com/histmersion/api/library/TimeHistogram.scala	16	scala	excuse	byte-identical JSON for older clients: issue draft (notes/comment-audit/issues.md, "TimeHistogram")
+modules/cli/src/main/scala/com/histmersion/cli/Cli.scala	165	scala	keep	pending (R): initialisation-order dependency: restructure (GroupAxes as a def), pending
+modules/plugin-host/src/main/scala/com/histmersion/pluginhost/FirstPartySettings.scala	37-40	scala	excuse	CLI AI runtimes read host settings until they are plugins: issue draft (notes/comment-audit/issues.md, "FirstPartySettings")
+modules/problem/src/main/scala/com/histmersion/util/problem/Legacy.scala	6	scala	excuse	temporary home of unclassified text: issue #55 (G60 tail)
+modules/problem/src/main/scala/com/histmersion/util/problem/Problem.scala	1693-1695	scala	excuse	Unclassified and the G60 temporary: issue #55 (G60 tail)
+modules/problem/src/main/scala/com/histmersion/util/problem/Problem.scala	1734-1737	scala	excuse	Unclassified and the G60 temporary: issue #55 (G60 tail)
+modules/server/src/main/scala/com/histmersion/server/ServerToolFiles.scala	14-16	scala	excuse	unconfined when corpus.dir is unset: issue draft (notes/comment-audit/issues.md, "ServerToolFiles"); confinement: ADR-0037
+modules/server/src/main/scala/com/histmersion/util/jobs/BackgroundJob.scala	141	scala	keep	pending (K): scalafmt folds the catch onto one line that does not parse without it: issue draft (notes/comment-audit/issues.md, "BackgroundJob")
+modules/server/src/main/scala/com/histmersion/util/jobs/JobPool.scala	35-37	scala	excuse	a var because the pool starts after construction: issue draft (notes/comment-audit/issues.md, "JobPool")
+modules/server/src/main/scala/com/histmersion/util/plugins/LegacyPlugins.scala	16-31	scala	excuse	split plugin ids still honoured: issue #10
+modules/web/src/main/scala/com/histmersion/web/Router.scala	38	scala	excuse	Route.legacy addresses: issue draft (notes/comment-audit/issues.md, "Router")
+modules/web/src/main/scala/com/histmersion/web/map/MotionPref.scala	46	scala	excuse	Safari before 14: issue draft (notes/comment-audit/issues.md, "MotionPref")
+modules/web/src/main/scala/com/histmersion/web/settings/PeopleSection.scala	7	scala	excuse	one person for now: issue draft (notes/comment-audit/issues.md, "PeopleSection")
+project/Dependencies.scala	9-11	scala	excuse	netty override until tapir brings it: issue draft (notes/comment-audit/issues.md, "netty"); versions: ADR-0034
+tools/refactor/plugin-capabilities/LocalFiles.scala	16-18	scala	keep	pending (K): template of the exempt plugin-api SPI docs (PluginCapabilityAdapters copies it): owner decision on exempting the templates
+tools/refactor/plugin-capabilities/LocalFiles.scala	5-7	scala	keep	pending (K): template of the exempt plugin-api SPI docs (PluginCapabilityAdapters copies it): owner decision on exempting the templates
+tools/refactor/plugin-capabilities/Processes.scala	12	scala	keep	pending (K): template of the exempt plugin-api SPI docs (PluginCapabilityAdapters copies it): owner decision on exempting the templates
+tools/refactor/plugin-capabilities/Processes.scala	18	scala	keep	pending (K): template of the exempt plugin-api SPI docs (PluginCapabilityAdapters copies it): owner decision on exempting the templates
+tools/refactor/plugin-capabilities/Processes.scala	5-7	scala	keep	pending (K): template of the exempt plugin-api SPI docs (PluginCapabilityAdapters copies it): owner decision on exempting the templates

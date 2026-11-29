@@ -4,7 +4,6 @@ package web.settings
 import com.histmersion.web.{Route, RouteLink, SettingsSection}
 import com.raquo.laminar.api.L.*
 
-/** Settings › People and access: one person for now. */
 object PeopleSection:
   def pane: HtmlElement =
     div(

@@ -13,22 +13,6 @@ import com.histmersion.util.process.ProcessLaunch
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Plugin ids that were SPLIT, and how their settings are still honoured (docs/research-plugins.md §20.2).
-  *
-  * `oa-index` (one built-in plugin registering the `unpaywall`, `core`, `openalex` and `landing` fetchers) became four
-  * plugins on 2026-10-18 (D4): `oa-unpaywall`, `oa-core`, `oa-openalex`, `oa-landing`. A config written for it keeps
-  * working, with a deprecation warning in every report (`--self-check`, `/api/about`, `histmersion about`):
-  *
-  *   - `histmersion.plugins.oa-index.enabled` applies to each of the four, unless that plugin's own block sets
-  *     `enabled` (`oa-index.enabled = false` switches all four off);
-  *   - another key of the block goes to the successor whose defaults have that key, unless it sets the key itself; a
-  *     key no successor has is reported and ignored (it was an error in `oa-index` too);
-  *   - `HISTMERSION_PLUGIN_OA_INDEX_ENABLED` stands for each successor's `HISTMERSION_PLUGIN_<ID>_ENABLED` that is not
-  *     set — with the precedence it always had (the environment over the file);
-  *   - `oa-index` in `histmersion.plugins.order` is replaced, in place, by the four.
-  *
-  * Pure: config in, config and warnings out. Applied before [[PluginHost.build]] by [[Plugins.load]].
-  */
 object LegacyPlugins:
 
   final case class Split(id: Plugin.Id, into: List[Plugin.Id])
