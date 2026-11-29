@@ -91,7 +91,6 @@ object Transactor:
           transactionOpen = false
         result
       catch
-        // records and rethrows: every Throwable, or a fatal one would be replaced by a cleanup failure below
         case error: (Throwable @nowarn("id=E235")) =>
           primary = error
           throw error
@@ -102,7 +101,6 @@ object Transactor:
             action
             true
           catch
-            // collected, then rethrown or suppressed on the primary: every Throwable, so each cleanup step still runs
             case error: (Throwable @nowarn("id=E235")) =>
               if cleanup == null then cleanup = error
               else if cleanup ne error then cleanup.addSuppressed(error)

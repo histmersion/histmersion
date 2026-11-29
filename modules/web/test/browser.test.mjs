@@ -29,7 +29,6 @@ function answeredWithin(what, t, max = 100) {
 }
 
 async function withPage(viewport, run, { source, outside, setup, path, gpu } = {}) {
-  // Firefox has no mobile emulation: a narrow viewport with touch is its phone (the layout follows the width)
   const context = await browser.newContext({ viewport, isMobile: isChromium && viewport.width < 760, hasTouch: true });
   if (gpu && noGpu) await standInGpu(context);
   try {
@@ -65,12 +64,6 @@ async function settledAt(page, spec, lat, lon) {
   }, [spec, lat, lon]);
 }
 
-// A marker stands still: the same element at the same place for `ms`, the map not moving and the list not
-// loading. Hovering before that races the first draw (#2705): the hover card waits 180 ms of rest
-// (HoverIntent), and a marker that moves out from under the pointer in that time (a late camera or layout
-// change while a cold server answers the first requests — the base map's style, the list) or is drawn
-// anew (the events feed is asked again for each view) drops its pending card, and a pointer that does not
-// move sends no second `mouseover`, so the card never comes.
 async function idleMarker(page, spec, ms = 400) {
   await page.waitForFunction(([s, ms]) => {
     const m = window.__testMap.markers(s)[0];
@@ -170,8 +163,6 @@ test('a year-slider drag changes the filter without dismissing the drawer', asyn
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
       await cdp.detach();
     } else {
-      // no touch driver outside Chromium (CDP): the same drag with the real mouse — real pointer events
-      // (pointer capture needs a pointer the browser knows), the drawer's swipe handling seeing them too
       await page.mouse.move(x, y);
       await page.mouse.down();
       for (let step = 1; step <= 8; step++) await page.mouse.move(x - step * 8, y);

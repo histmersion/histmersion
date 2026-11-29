@@ -1,8 +1,3 @@
-// Live-sized, synthetic feeds for the speed and memory budgets (#1949): the test database is empty,
-// so the map is fed what the real corpus feeds it — 500 findings, a page of sources and their cards,
-// 2 400 events, a year's ~140 polities and a whole range's 1 600, articles — from a fixed seed, so every
-// run measures the same work. Nothing here is corpus data; every name starts with "Zz".
-
 import { routeTiles } from './tile-fixtures.mjs';
 
 function rng(seed) {
@@ -75,7 +70,6 @@ function polities(n, vertices, seed) {
   }) };
 }
 
-/** A year's states, and a whole range's ("All states in period"): the live corpus has ~140 and ~1 600. */
 export const politiesAtYear = polities(140, 120, 3);
 export const politiesOverRange = polities(1600, 120, 4);
 
@@ -113,12 +107,6 @@ export async function routeFixtures(page) {
   await page.route(/\/api\/facets(\?|$)/, r => json(r, facets(new URL(r.request().url()).searchParams.get('prefix') ?? '')));
 }
 
-/** What the page really holds with every layer on over a period (#4718): 500 findings, 200 sites, 200 pictures,
-  * 1 500 events — all dated inside −1600…−1100, over Europe, the Mediterranean and the Near East (5° W–55° E,
-  * 28–52° N) — and 140 polity shapes alive in the period. The points stand around 80 centres (within 1.5° of
-  * one), as the corpus's evidence clusters at its sites: a 1920×1080 window then draws 206–345 markers over
-  * zooms 5–7, as the live corpus does (a restored copy, 2026-10-25: at most 328) — the same counts scattered
-  * evenly drew 400–670. `routeFullLoad` serves the feeds (the events by the view's area, as the server does). */
 export const fullLoad = (() => {
   const r = rng(7);
   const centres = Array.from({ length: 80 }, () => [28 + r() * 24, -5 + r() * 60]);

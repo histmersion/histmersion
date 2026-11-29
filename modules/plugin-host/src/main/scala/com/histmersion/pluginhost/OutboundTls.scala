@@ -18,15 +18,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The roots an acquisition request trusts (#1568, [[HttpPolicy.trust]]): the JDK's, and — only when `acquire.tls` asks
-  * — the operating system's and a PEM file's, merged into ONE trust store behind the JDK's own PKIX trust manager. So a
-  * chain is verified exactly as before (path, validity, revocation settings, host name — the HTTP client still checks
-  * that), just against more roots.
-  *
-  * Why not the JDK's `KeychainStore-ROOT`: on the JVM it reads the macOS roots, but in the native image its JNI library
-  * (`libosxsecurity`, which needs `libjava`) is not there — `UnsatisfiedLinkError` (measured with GraalVM 25.0.1).
-  * `security find-certificate -a -p` prints the same roots as PEM and works in both.
-  */
 @atBoundary(BoundaryKind.Process, "builds the TLS trust store from the JDK, the OS keychain and a PEM file")
 object OutboundTls:
   type Summary = Summary.T

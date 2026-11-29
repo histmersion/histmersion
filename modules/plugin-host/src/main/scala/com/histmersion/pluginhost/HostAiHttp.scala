@@ -77,8 +77,7 @@ final class HostAiHttp extends AiHttp:
       )
     catch
       case e: InterruptedException => throw e
-      // the message only: never the request, which may carry a key in a header
-      case NonFatal(e) => Left(failureOf(e, url, timeoutSeconds))
+      case NonFatal(e)             => Left(failureOf(e, url, timeoutSeconds))
 
   def failureOf(e: Throwable, url: String, timeoutSeconds: Int): Problem =
     val asked = HttpTransport.Url(url)

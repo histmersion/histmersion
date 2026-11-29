@@ -12,13 +12,6 @@ import com.histmersion.util.time.TimeEquality.offsetEquality
 import com.histmersion.lint.{movesTo, FeaturePlace}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The binary's time zones come from the JDK's own tzdb (`lib/tzdb.dat`, which native-image embeds). The build excludes
-  * `scala-java-time-tzdb` — a time-zone database for Scala.js that scribe's perfolation drags onto the JVM class path,
-  * holding its own `java.time.zone.TzdbZoneRulesProvider`, which GraalVM 25.4's builder refuses there (build.sbt).
-  * Zones are not optional: pgjdbc sends the default zone to Postgres on every connection, and HTTP dates parse through
-  * the zone rules. So `--self-check` resolves a few zones with a known offset, on both sides of a DST change, and a
-  * binary linked without the data fails the check instead of the first query.
-  */
 @movesTo(FeaturePlace.ServerInstance)
 object TimeZoneCheck:
   type Report = Report.T

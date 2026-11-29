@@ -197,8 +197,6 @@ object MobileChrome:
     dom.document.addEventListener(
       "keydown",
       { (e: dom.KeyboardEvent) =>
-        // the drawer takes this Escape, not the window manager (which runs after, on `window`) — unless a
-        // panel opened inside the drawer (the map options) is open: that Escape is the panel's alone
         val panelOpen = dom.document.querySelector(".viewport-toggle [role=dialog]:not(.is-hidden)") != null
         if e.key == "Escape" && !e.defaultPrevented && drawer.now().isDefined && !panelOpen then
           e.preventDefault()

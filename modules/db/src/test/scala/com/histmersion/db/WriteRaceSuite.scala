@@ -72,8 +72,6 @@ class WriteRaceSuite extends DbSuite:
       cfg.places.pointToleranceKm
     )
 
-  // Repeated, because ONE round can pass for the wrong reason (the threads simply not overlapping).
-  // Without the row lock several of these rounds see two winners.
   private val Rounds = 20
 
   test("two concurrent patch_source calls against the same token: exactly one wins"):

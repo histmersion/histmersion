@@ -93,7 +93,6 @@ object WikidataCatalogue:
       to: CatalogDating.HistoricalYear,
       lang: WikidataSettings.LabelLanguage
   ): Query =
-    // the query service compares astronomical years; `to`/`from` are historical
     val toA = CatalogDating.toAstronomical(to)
     val fromF = from.fold("")(f => s" && YEAR(?t) >= ${CatalogDating.toAstronomical(f)}")
     Query(

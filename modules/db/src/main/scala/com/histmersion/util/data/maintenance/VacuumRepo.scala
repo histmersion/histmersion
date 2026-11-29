@@ -10,9 +10,6 @@ import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.TwoCases
 
-/** `VACUUM` for `histmersion maintenance vacuum`. VACUUM cannot run inside a transaction block, so it runs on a
-  * connection in autocommit mode — never in a transaction.
-  */
 @atBoundary(BoundaryKind.Sql, "runs vacuum and reads table maintenance state")
 object VacuumRepo:
   enum Analyze derives CanEqual:

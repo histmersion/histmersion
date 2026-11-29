@@ -46,8 +46,6 @@ object Cidr:
     case Dotted(a, b, c, d) =>
       val octets = List(a, b, c, d).map(_.toInt)
       Option.when(octets.forall(_ <= 255))(InetAddress.getByAddress(octets.map(_.toByte).toArray))
-    // a text with a colon is only ever parsed as an IPv6 literal, never looked up; `::ffff:a.b.c.d` comes back as the
-    // IPv4 address it maps
     case Colons() if !text.contains('%') => Try(InetAddress.getByName(text)).toOption
     case _                               => None
 

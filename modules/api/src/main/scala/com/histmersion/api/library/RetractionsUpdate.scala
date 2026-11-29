@@ -11,9 +11,6 @@ import com.histmersion.api.json.NewtypeCodecs.given
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.api.json.TwoStates
 
-/** The refresh downloads ~30 MB and rewrites ~60 000 rows, far longer than one HTTP request may take, so `POST` starts
-  * it and `GET` is polled until `running` is false.
-  */
 final case class RetractionsUpdate(
     rows: RetractionsUpdate.Rows,
     source: RetractionsUpdate.Source,

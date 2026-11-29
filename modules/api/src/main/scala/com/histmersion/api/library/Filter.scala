@@ -77,9 +77,6 @@ object Filter:
   val Earliest: Year = Year(-1000000000L)
   val Latest: Year = Year(1000000000L)
 
-  /** Postgres rejects an inverted range (`range lower bound must be less than or equal to range upper bound`), so a
-    * nonsense bound is clamped before it can build one.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def clamp(v: Year): Year = Year(math.max(Earliest.value, math.min(Latest.value, v.value)))
 

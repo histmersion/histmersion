@@ -46,9 +46,6 @@ final case class AppConfig(
 ) derives ConfigReader
 
 object AppConfig:
-  /** reference.conf with the environment's overrides — no user file. What tests and `about`-less tools read. Must run
-    * on a platform thread (main), not an Ox virtual thread: the env read uses GraalVM StackValue under native-image.
-    */
 
   def load(): AppConfig = load(ConfigFactory.systemEnvironment())
 
@@ -65,9 +62,6 @@ object AppConfig:
       env: org.ekrich.config.Config,
       file: Option[java.nio.file.Path]
   ): Either[Problems, LoadedConfig] =
-    // Parse reference.conf and resolve ${?ENV} overrides from the given environment only — deliberately
-    // NOT ConfigFactory.load(), which folds ALL system properties into HOCON (dotted keys like
-    // `io.netty.allocator.type` then collide and blow up sconfig under native-image).
     val reference = ConfigLayers.reference
     file match
       case None =>
@@ -117,8 +111,6 @@ object AppConfig:
     for
       known <- resolved(reference.resolve(ConfigResolveOptions.noSystem))
       keys <- ConfigLayers.check(user, known)
-      // the file's OWN values are checked, not what the environment leaves of them: a mistyped
-      // setting that an env var happens to shadow today is still a broken file
       asFiled <- resolved(EnvOverrides.textAsLists(reference, user.withFallback(reference).withFallback(env).resolve()))
       _ <- ConfigLayers.typeCheck(keys.settings, asFiled, known)
       merged <- resolved(ConfigLayers.merged(reference, user, env))

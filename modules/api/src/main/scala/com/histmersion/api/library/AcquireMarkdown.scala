@@ -239,7 +239,6 @@ object AcquireMarkdown:
             "downloaded here (no DRM circumvention)."
         )
       else Nil
-    // No stripMargin: every table row starts with '|', which stripMargin would eat.
     (List(
       s"### ${i.title.getOrElse(i.identifier)}",
       "",
@@ -261,7 +260,6 @@ object AcquireMarkdown:
       case None if r.steps.exists(s => s.step == Ingest.StepName("fetch") && ((s.ok) == Ingest.Step.Ok.Ok)) =>
         "**PDF:** not fetched — the source already has its original"
       case None => "**PDF:** none found through legal open access"
-    // No stripMargin: `assessment` embeds tables, whose rows start with '|'.
     (List(
       s"### ${if (r.created) == Ingest.Report.Created.Created then "Ingested" else "Updated"} `${r.citekey}`",
       "",

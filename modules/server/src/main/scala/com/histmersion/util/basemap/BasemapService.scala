@@ -95,8 +95,6 @@ final class BasemapService(
                     )
                     .map { opened =>
                       opened.foreach(f => open.put(p, (s, f)))
-                      // an archive replaced while a request reads it: the old channel stays readable
-                      // on macOS and Linux until closed; requests that hold it finish first
                       old.foreach(o => BasemapService.closeLater(o._2))
                       opened
                     }

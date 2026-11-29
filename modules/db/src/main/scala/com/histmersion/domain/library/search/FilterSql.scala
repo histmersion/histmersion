@@ -41,12 +41,6 @@ object FilterSql:
   type FacetPrefix = FacetPrefix.T
   object FacetPrefix extends Newtype[String, Pure]
 
-  /** `\` is the escape character in every `LIKE`/`ILIKE` below, so a user's `%`/`_` is literal.
-    *
-    * Inside a Magnum `sql"…"` the clause must be spelt `ESCAPE '\\'`: the interpolator processes escapes like `s"…"`,
-    * so a bare `'\'` reached Postgres as `ESCAPE ''` (no escape character at all), every `\_` in the pattern then
-    * needed a literal backslash, and a search for `ZZR_` matched nothing (#769).
-    */
   private val Esc = sql" ESCAPE '\\'"
   def escapeLike(s: String): String = LikePattern.escape(s)
   def contains(s: String): String = LikePattern.contains(s)
@@ -135,12 +129,6 @@ object FilterSql:
   def sourceKeys(f: Filter, scope: PlaceScope = PlaceScope.empty): Frag =
     sql"SELECT s.citekey FROM sources s WHERE ${where(f, scope)}"
 
-  /** [[sourceKeys]] as an ARRAY computed ONCE per statement (an init-plan): `x = ANY(…)` against it is
-    * `x IN (sourceKeys)`. Written as `IN (sub-select)` the planner pulls the sources back into a nested loop and
-    * evaluates the filter's correlated sub-plans once per ARTICLE LINK — 164 to 1 955 times instead of once per source;
-    * a free-text place chip's article list took 240 ms, a polity's 15 s (2026-10-09). The set is at most the corpus'
-    * citekeys, small by construction.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   private def sourceKeySet(f: Filter, scope: PlaceScope): Frag =
     sql"ARRAY(${sourceKeys(f, scope)})"

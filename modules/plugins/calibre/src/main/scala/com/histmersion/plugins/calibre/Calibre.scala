@@ -514,7 +514,6 @@ object Calibre:
       out: Processes.Result.Out,
       libraryDir: Library.Value
   ): Either[Problems, List[Book]] =
-    // `sqlite3 -json` prints NOTHING for an empty result, not `[]` — that was "exhausted input"
     if out.value.trim.isEmpty then Right(Nil)
     else
       RawJson

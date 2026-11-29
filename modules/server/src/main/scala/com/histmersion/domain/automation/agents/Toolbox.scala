@@ -8,9 +8,6 @@ import com.histmersion.domain.Creator
 import sttp.ai.core.agent.AgentTool
 import sttp.shared.Identity
 
-/** The engine's toolbox: the tools the domains contribute, by name. A step's allowlist is the ONLY way a tool reaches a
-  * model: sttp-ai answers "Tool not found" for a call to anything not offered.
-  */
 final class Toolbox(contributed: List[ToolContribution]):
   private val byName = contributed.map(c => c.name -> c).toMap
 

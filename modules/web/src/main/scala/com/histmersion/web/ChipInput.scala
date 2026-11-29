@@ -253,9 +253,6 @@ object ChipInput:
     )
   end view
 
-  /** What a suggestion shows: the display form (`_` as a space), as a plain text node — Laminar escapes it, so it must
-    * NOT be HTML-escaped first (that shows `&amp;` literally). The value itself is what gets committed.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private[web] def hintLabel(value: Chip.Choice): HintLabel = HintLabel(Fmt.display(UiLabels.Text(value.value)).value)

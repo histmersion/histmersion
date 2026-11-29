@@ -61,8 +61,6 @@ object GuidelineInventory {
   case class PlainDef(symbol: String, module: String, path: String, line: Int, name: String, params: Map[Int, (String, String)], public: Boolean, boundary: Boolean)
   case class PlainCall(callee: String, index: Int, newtype: String, path: String, line: Int)
 
-  /** Symbol information of every current SemanticDB document under `roots` (a document counts only when its md5 matches the
-    * source on disk). Scalafix's own symbol table reads class files, which lose Scala 3 opaque aliases across files. */
   def buildIndex(roots: List[String]): ConcurrentHashMap[String, s.SymbolInformation] = {
     val index = new ConcurrentHashMap[String, s.SymbolInformation]()
     val files = roots.filter(r => Files.isDirectory(Paths.get(r))).flatMap { r =>
@@ -657,7 +655,6 @@ class GuidelineInventory(val policy: GuidelineInventory.Policy, boundaryKinds: M
       val name = callee.displayName
       val owner = callee.owner.displayName
       if (v.startsWith("com/augustnagro/magnum/") || v.startsWith("java/sql/")) {
-        // outside the project's SemanticDB: Scalafix's own symbol table (class files) knows the result's class
         val result = scala.util.Try(callee.info).toOption.flatten.map(_.signature).collect {
           case m: MethodSignature => m.returnType
         }.collect { case TypeRef(_, sym, args) => (sym.value, args) }
@@ -666,7 +663,6 @@ class GuidelineInventory(val policy: GuidelineInventory.Policy, boundaryKinds: M
           case ("scala/Long#", _) => "Long"
           case ("scala/Array#", List(TypeRef(_, a, _))) if a.value == "scala/Int#" || a.value == "scala/Long#" => "Int[]"
         }.orElse {
-          // a Scala 3 library's class files carry no signature Scalafix (2.13) reads: Magnum's two writes, by name
           if (v == "com/augustnagro/magnum/Update#run().") Some("Int")
           else if (v.startsWith("com/augustnagro/magnum/") && name == "batchUpdate") Some("BatchUpdateResult")
           else None
@@ -1128,9 +1124,6 @@ class GuidelineInventory(val policy: GuidelineInventory.Policy, boundaryKinds: M
     patches.asPatch
   }
 
-  /** The document's SemanticDB was written from other text than the file's (its md5 differs). Scalafix keeps the
-    * document it loaded behind a scalafix-private accessor, so it is read reflectively; a document it cannot read is
-    * taken as current. */
   private def staleSemanticdb(doc: SemanticDocument): Boolean = scala.util.Try {
     val internal = doc.getClass.getMethod("internal").invoke(doc)
     val textDocument = internal.getClass.getMethod("textDocument").invoke(internal).asInstanceOf[s.TextDocument]

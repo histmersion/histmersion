@@ -165,8 +165,6 @@ object BundlePlan:
     def held(ds: Map[java.util.UUID, Decision])(u: java.util.UUID): Boolean = ds.get(u).contains(Decision.Held)
     def writing(ds: Map[java.util.UUID, Decision])(u: java.util.UUID): Boolean =
       ds.get(u).exists(d => d == Decision.Insert || d == Decision.FastForward)
-    // every round turns at least one writing line into a non-writing one, so it ends within
-    // `decisions.size` rounds
     @annotation.tailrec
     def loop(ds: Map[java.util.UUID, Decision]): Map[java.util.UUID, Decision] =
       val needing = refs.filter(r => r.required && writing(ds)(r.owner))

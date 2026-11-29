@@ -153,9 +153,7 @@ object SourceNote:
         .map(_.resolve(rel))
         .filter(SafePath.within(confineTo, _))
         .filter(files.exists(_))
-        .map(f =>
-          Source.OcrMarkdown(files.read(f).value.filterNot(_.toInt == 0))
-        ) // Postgres text rejects NUL bytes (present in some OCR output)
+        .map(f => Source.OcrMarkdown(files.read(f).value.filterNot(_.toInt == 0)))
     }
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")

@@ -166,8 +166,6 @@ final class ServerGraph private (
                   f,
                   math.max(50, c.watchDebounceMs.value).toLong,
                   () => {
-                    // a reload rebuilds this very node (when `config.*` changed) and closes this scope: never run
-                    // it on the watcher's own fork
                     val _ = Thread.ofVirtual().name("histmersion-config-reload").start { () =>
                       val _ = reload()
                     }
@@ -243,7 +241,7 @@ object ServerGraph:
           try
             val v = Migrate.run(p)
             Db.ensureDatabaseSettings(p)
-            Db.evict(p) // sessions opened before this miss database-level settings
+            Db.evict(p)
             scribe.info(s"schema version $v (${redact(ctx.config.app.db.url.value)})")
             forkDiscard(analyze(p))
             Right(v)

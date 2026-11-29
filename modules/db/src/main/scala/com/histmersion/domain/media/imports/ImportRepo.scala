@@ -83,9 +83,6 @@ private[imports] object ImportRepo:
                 AND ((k.target_type = 'place' AND k.target_id = c.place_id) OR k.qid = c.qid)
                 ${checkedSince(sql"k", since)})"""
 
-  /** `true` (a refresh with no start: every one is asked again) or `false`, written in: the planner drops the
-    * `NOT EXISTS` it guards when it is `true`.
-    */
   private def all(everyOne: Boolean): Frag = if everyOne then sql"true" else sql"false"
 
   private def checkedSince(alias: Frag, since: Option[Since]): Frag =
@@ -144,9 +141,6 @@ private[imports] object ImportRepo:
             )
       case (None, None) =>
         val n = limit.value.max(1)
-        // a refresh without a job's start re-asks every one. Not as "not since now" by this
-        // process's clock (#1567): that is whole milliseconds, a check is stamped with the
-        // database's microseconds, so a check made in the same millisecond counted as newer
         val asOf = if refresh.refresh then since else None
         val everyOne = refresh.refresh && since.isEmpty
         val events = sql"${eventCandidates(provider, asOf, everyOne)} ORDER BY e.id LIMIT ${n.literal}"

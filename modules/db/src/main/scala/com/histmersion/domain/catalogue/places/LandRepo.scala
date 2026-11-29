@@ -28,9 +28,6 @@ private[places] object LandRepo:
     )
     RowCount(sql"SELECT count(*)::int FROM land".query[Int].run().head)
 
-  /** Statistics for a freshly loaded `land`: clipping runs right after, so the planner uses the index rather than
-    * guess.
-    */
   def analyze()(using DbCon): Unit =
     val _ = sql"ANALYZE land".update.run()
 

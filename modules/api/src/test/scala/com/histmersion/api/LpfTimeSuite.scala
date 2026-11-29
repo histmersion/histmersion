@@ -5,10 +5,6 @@ import com.histmersion.util.json.RawJson
 
 import com.histmersion.testsupport.ComparedByValue.given
 
-/** The LPF reader's years and timespans (#1403). Shared: it runs on the JVM AND under Scala.js, so a regex the JS
-  * backend cannot compile (a look-behind) fails here rather than in the browser.
-  */
-
 import com.histmersion.api.catalogue.{Lpf, Period}
 import com.histmersion.api.catalogue.Year
 import com.histmersion.lint.{tolerated, LintRule}

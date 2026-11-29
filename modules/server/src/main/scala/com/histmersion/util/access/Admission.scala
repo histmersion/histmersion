@@ -137,10 +137,6 @@ object Admission:
         case _ if isPublic(request.method, request.path)       => Right(Public)
         case _ => Left(Problem.Refused.Unauthenticated(Problem.Refused.Credential.ApiKey))
 
-  /** A change's page is the server's own when its `Origin` (or, without one, its `Referer`) is an accepted origin. A
-    * request with neither is no browser page's (the CLI, an MCP client) and carries no cookie a page could ride on, so
-    * it passes; an origin that does not parse (`null`, from a sandboxed frame or a file) does not.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def sameSite(request: Request, policy: AccessPolicy): Boolean =
     request.origin.orElse(request.referer) match

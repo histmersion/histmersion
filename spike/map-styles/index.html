@@ -33,9 +33,6 @@ document.getElementById('style').value = opt.style;
 document.getElementById('lang').value = opt.lang;
 for (const id of ['style', 'lang']) document.getElementById(id).onchange = e => { q.set(id, e.target.value); location.search = q; };
 
-// ── elevation tiles, deepest-available: the extract to its zoom, a focus region deeper; elsewhere a deeper
-// tile is cut from its nearest ancestor and resampled bilinearly IN METRES (resampling terrarium's bytes
-// would mix the high and low byte), then encoded back to terrarium PNG ─────────────────────────────────
 const decode = (d, i) => d[i] * 256 + d[i + 1] + d[i + 2] / 256 - 32768;
 async function demTile(z, x, y, version, signal) {
   const r = await fetch(`/api/basemap/terrain/${z}/${x}/${y}?v=${version}`, { signal });
@@ -86,8 +83,6 @@ const status = await (await fetch('/api/basemap')).json();
 const style = (opt.style === 'physical' ? physical : readable)(status, { lang: opt.lang, origin: location.origin, contours: q.get('contours') !== '0' });
 const wantContours = style.contours; delete style.contours;
 
-// contours (physical, from zoom 11) — maplibre-contour isolines from the same elevation tiles, where a focus
-// region holds them (outside one the extract's coarse relief would draw blobs, not contours)
 if (wantContours && status.layers.find(l => l.layer === 'terrain')?.focus?.length) {
   const mlc = (await import('/node_modules/maplibre-contour/dist/index.mjs')).default;
   const t = status.layers.find(l => l.layer === 'terrain');

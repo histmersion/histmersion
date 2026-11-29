@@ -28,11 +28,6 @@ object Challenge:
       (page.contains("<title>just a moment") || page.contains("challenge-platform") ||
         page.contains("<title>attention required")))
 
-  /** An Anubis page (OAPEN's file server runs one): its proof-of-work challenge or its refusal, whatever the status
-    * (200 by default, 401/403 as configured). Its markers are its own — the challenge's `anubis_challenge` script, its
-    * assets under `/.within.website/x/` — and a file never starts with them, so any status counts; a PDF is never read
-    * as one.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def isAnubis(body: Body): Boolean =

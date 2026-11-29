@@ -99,7 +99,6 @@ class ReExportAliases(config: ReExportAliases.Config, excluded: Set[String]) ext
     val text = doc.input.text
     def strip(s: String): String = s.replace("_root_.", "")
     def hasComment(start: Int, end: Int): Boolean = doc.tokens.exists(t => t.is[Token.Comment] && t.start >= start && t.end <= end)
-    /** Scala 3 refuses to export a member of the object the export stands in ("already a member"): such pairs stay. */
     def ownOwner(t: Tree, qual: Term.Ref): Boolean =
       ownOwnerSym(t, qual match { case Term.Select(_, n) => n.symbol.value; case n: Term.Name => n.symbol.value; case _ => "" })
     def ownOwnerSym(t: Tree, q: String): Boolean = {
@@ -113,8 +112,6 @@ class ReExportAliases(config: ReExportAliases.Config, excluded: Set[String]) ext
     }
     val idx = index(config.semanticdbRoots)
     val packageExports = config.packageExports
-    /** The object a value finally denotes: an alias of an alias (`val X: a.B.Y.type = a.B.Y` where `a.B.Y` is itself such a
-      * val) is followed, because Scala 3 cannot re-export an export forwarder. None when the chain is not plain. */
     def finalObject(sym: String, depth: Int = 0): Option[String] =
       if (depth > 8) None
       else Option(idx.get(sym)) match {
@@ -134,8 +131,6 @@ class ReExportAliases(config: ReExportAliases.Config, excluded: Set[String]) ext
       if (o.isEmpty || sym.contains("`") || o.contains("$package")) None
       else Some(o.stripSuffix("/").stripSuffix(".").replaceAll("[/.]", "."))
     }
-    /** An export in the companion of a class suppresses the synthetic `apply` and the creator application `X(...)`
-      * ("does not take parameters"). */
     def inCaseCompanion(t: Tree): Boolean = t.parent.flatMap(_.parent).flatMap(_.parent) match {
       case Some(o: Defn.Object) => o.parent.toList.flatMap(_.children).exists {
         case c: Defn.Class => c.name.value == o.name.value
@@ -152,9 +147,6 @@ class ReExportAliases(config: ReExportAliases.Config, excluded: Set[String]) ext
             tn.symbol.value.nonEmpty && key(tn.symbol.value) == key(vn.symbol.value) &&
             !hasComment(t.pos.start, v.pos.end) && !excluded(path + "@" + t.pos.start) && !ownOwner(t, tq) && (config.companionExports || !inCaseCompanion(t)) =>
         finalObject(vn.symbol.value) match {
-          // an export from a package (top-level newtypes) of another module crashes the backend ("Error while emitting"),
-          // one from the module's own package can break creator applications of classes there: such pairs stay unless
-          // `packageExports` allows the same-module ones
           case Some(obj) if packageLevel(obj) && !(packageExports && Option(uris.get(obj)).exists(_.startsWith(moduleOf(path)))) => None
           case Some(obj) if key(obj) == key(vn.symbol.value) => Some(Pair(t, v, strip(tq.syntax), tn.value, t.name.value))
           case Some(obj) => pathOf(obj).filterNot(o => ownOwnerSym(t, Symbol(obj).owner.value)).map(o => Pair(t, v, o, Symbol(obj).displayName, t.name.value))
@@ -209,8 +201,6 @@ class ReExportAliases(config: ReExportAliases.Config, excluded: Set[String]) ext
       case t: Template => t.body.stats
       case p: Pkg => p.body.stats
     }
-    // pairs that stay (and other vals of a singleton type) must not point at a pair that becomes an export forwarder:
-    // the backend crashes on a singleton type of a forwarder ("Error while emitting")
     val pinnedHere: Set[String] = ReExportAliases.pinned(config.semanticdbRoots, config.scope, config.packageExports,
       if (config.rewritten.nonEmpty && Files.isRegularFile(Paths.get(config.rewritten)))
         Some(Files.readAllLines(Paths.get(config.rewritten), UTF_8).asScala.map(_.trim).filter(_.nonEmpty).toSet) else None,

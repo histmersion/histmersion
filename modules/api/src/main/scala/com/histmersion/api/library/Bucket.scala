@@ -25,11 +25,6 @@ final case class Bucket(
 ) derives JsonCodec,
       KindlingsSchema
 object Bucket:
-  /** [[Bucket]] is recursive, so its schema is a `KindlingsSchema[Bucket]` (the `derives` clause), not a given
-    * `Schema[Bucket]`: a typed `given` is visible in its own right-hand side, so the derivation would find it at the
-    * `children` field and the lazy val would wait on itself forever on first use (tapir's own `Schema.derived` hangs
-    * the same way). Ask for it with `Bucket.schema`; do not add a given `Schema[Bucket]` here.
-    */
   type Label = Label.T
   object Label extends Newtype[String, Pure]
   type Key = Key.T

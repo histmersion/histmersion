@@ -32,7 +32,6 @@ object Runner:
           val pb = new ProcessBuilder(cmd.asJava)
           env.foreach((k, v) => pb.environment().put(k.value, v.value))
           val p = pb.start()
-          // drain stderr beside stdout: a full stderr pipe would block the child
           val err =
             java.util.concurrent.CompletableFuture.supplyAsync(() => new String(p.getErrorStream.readAllBytes, UTF_8))
           val out = new String(p.getInputStream.readAllBytes, UTF_8)

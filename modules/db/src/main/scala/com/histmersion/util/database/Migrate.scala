@@ -16,11 +16,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Flyway schema versioning. Migrations are SQL resources under `db/migration/V###__name.sql`, enumerated by the
-  * build-generated `db/migration/index.txt` (Flyway's classpath scanning does not work inside a native image; this
-  * provider works everywhere). The chain was squashed into `V109__schema.sql` on 2026-11-02; a database the chain
-  * before it built is given a baseline at 109 instead ([[squashHistory]]).
-  */
 @tolerated(LintRule.Direction, "pending G12 (a domain names only lower places)")
 @atBoundary(BoundaryKind.Sql, "runs the Flyway migrations")
 object Migrate:
@@ -130,7 +125,6 @@ object Migrate:
               true
           finally st.close()
         catch
-          // rolls back and rethrows: every Throwable, so no failure leaves the history change half done
           case e: (Throwable @nowarn("id=E235")) =>
             c.rollback()
             throw e
@@ -161,14 +155,8 @@ object Migrate:
       finally st.close()
     finally c.close()
 
-  /** SQLSTATEs of a collision with a concurrent writer of the same CLUSTER catalog row: a role created twice
-    * (`unique_violation`, `duplicate_object`), a serialization failure or a deadlock.
-    */
   private val TransientStates = Set("23505", "42710", "40001", "40P01")
 
-  /** Whether `e` (or a cause) is a collision with another session that a retry resolves — including Postgres's "tuple
-    * concurrently updated" (XX000), what two `ALTER ROLE … SET` on one role meet.
-    */
   def transient(e: Throwable): Boolean =
     Iterator.iterate(e)(_.getCause).takeWhile(_ != null).take(16).exists {
       case s: java.sql.SQLException =>

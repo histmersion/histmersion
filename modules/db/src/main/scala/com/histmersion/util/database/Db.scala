@@ -16,18 +16,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Postgres connection pools from the HOCON config (see [[AppConfig]] / reference.conf).
-  *
-  * **Pooled.** `PGSimpleDataSource` opens a fresh TCP connection, TLS handshake and startup packet for every
-  * `connect`/`transact` — i.e. for every repo call — which is most of the latency of a cheap query. HikariCP is
-  * reflection-free enough for native-image (the tracing agent captures what it needs) and the pool is small on purpose:
-  * the server is the only database client and only a handful of netty threads ever ask.
-  *
-  * **Owned, never cached.** Each call builds a NEW pool, and whoever asked for it owns it and closes it: the server's
-  * hot component graph (`server/hot`, docs/research-plugins.md §3.6) holds its pools in the scope of the node that
-  * built them, so a config reload can swap the database; a test suite holds its own in a fixture. There is no
-  * process-wide pool — a static cache keyed by URL is exactly what made a change of database a restart.
-  */
 @atBoundary(BoundaryKind.Sql, "opens the Postgres connection pools")
 object Db:
   type ActiveConnections = ActiveConnections.T
@@ -69,22 +57,6 @@ object Db:
       PoolName("histmersion")
     )
 
-  /** Build a pool the way a NATIVE IMAGE can.
-    *
-    * Two things about HikariCP are reflective, and both are avoided here rather than papered over with reachability
-    * metadata:
-    *
-    *   - `HikariDataSource(config)` copies the config with `copyStateTo`, which walks
-    *     `HikariConfig.class.getDeclaredFields()`. Under native-image that array comes back EMPTY, so NOTHING is copied
-    *     and the pool starts with a null DataSource, a null URL and a null pool name — `PoolBase.newConnection` then
-    *     dies on an NPE before the server can bind. The no-arg `HikariDataSource` IS a `HikariConfig`, so configuring
-    *     it directly copies nothing.
-    *   - given a JDBC URL, Hikari resolves the driver through `DriverManager`/`ServiceLoader`. Handed a constructed
-    *     `PGSimpleDataSource` it never looks one up.
-    *
-    * Neither is a workaround for a missing agent run: both are the shapes that have no reflection in them at all, which
-    * is the rule this codebase already follows for everything else.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def pooled(url: PooledUrl, user: Login, password: Password, max: PoolMax, name: PoolName): HikariDataSource =
@@ -146,10 +118,6 @@ object Db:
       finally st.close()
     finally c.close()
 
-  /** Tables the statistics collector has never seen analyzed. Postgres's cumulative statistics are reset by a crash
-    * (e.g. a full disk), after which autovacuum has no row counts to act on and would leave these tables unanalyzed
-    * until enough new writes accumulate.
-    */
   @tolerated(LintRule.TotalOrder, "pg_stat_user_tables of one schema: relname is unique in it")
   private[histmersion] val staleStatsSql: String =
     "SELECT relname FROM pg_stat_user_tables" +

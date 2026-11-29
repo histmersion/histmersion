@@ -13,18 +13,6 @@ import scala.concurrent.duration.Deadline
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The right to write to the database for the extent of one block. Only a [[WritePermit.Gate]] issues one: every write
-  * transaction ([[Transactor.write]], [[Transactor.writeAutocommit]]) takes one, so a write cannot be opened without
-  * one (a compile error), and so it runs either
-  *   - inside an operation a restore waits for (a [[WritePermit.Kind.Operation]] permit: [[WritePermit.Gate.permit]],
-  *     the maintenance gate's `guard`), or
-  *   - inside a unit of a registered worker (a [[WritePermit.Kind.Worker]] permit: [[WritePermit.Gate.unit]]), which a
-  *     restore quiesces, waits for (bounded) and fences off: each write through it is refused once the restore holds
-  *     the database, and for good when the unit began before it.
-  *
-  * A permit lives as long as the block it was issued for. Kept past it (captured by a thread that outlives the block),
-  * it no longer writes: [[Transactor.write]] refuses a permit whose block has ended.
-  */
 final class WritePermit private (gate: Gate, val kind: Kind):
   @volatile private var open = true
 

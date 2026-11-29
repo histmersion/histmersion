@@ -165,9 +165,6 @@ object Cli:
   // Declared before `search`, which reads it during object initialisation.
   private[cli] val GroupAxes = List("time", "region", "time,region", "region,time")
 
-  /** The server re-chunks a bounded slice per call (a whole 89 MB corpus takes minutes — far past the HTTP timeout), so
-    * the CLI drives the cursor and reports progress until nothing is left.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   @annotation.tailrec
@@ -198,14 +195,8 @@ object Cli:
 
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
   def run(args: Array[String])(using console: Console): Unit =
-    // #901: a working directory macOS will not let this binary read fails on the first `user.dir`
-    // read with a bare stack trace. Only the commands that resolve a local path read it (`ingest
-    // <file>`, `export <dir>`, `config path`…) — `search`, `calibre gaps` and the rest never do, so it
-    // is NOT probed up front: a command that needs it says what to do instead of the trace
     try runCommand(args)
     catch
-      // every Throwable, narrowed by the guard: the failure often arrives inside an ExceptionInInitializerError, a
-      // LinkageError that NonFatal would let through
       case t: (Throwable @nowarn("id=E235")) if WorkingDir.denied(t) =>
         err.println(WorkingDir.message)
         Error(Problem.Unclassified(Legacy.Text(WorkingDir.message))).exitCode.exit()
@@ -589,12 +580,8 @@ object Cli:
                 case Left(e) => Some(shown"$ck: ${e.problems.sentences.mkString("; ")}")
             }
             Cli.out.println(s"exported ${total - failed.size} note(s) to $sources, failed ${failed.size}")
-            // a renamed source's note would otherwise linger under its OLD citekey — and a later
-            // `seed` of the mirror would try to bring the old name back — so a full export removes it
             if only.isEmpty then pruneRenamed(c, sources)
             failed.take(10).foreach(f => err.println(s"  ! $f"))
-            // a partial export must not look like success — the mirror on disk would be silently stale
-            // the compiled wiki (2.7), the bookkeeping queues (2.8) and the goals are part of the same mirror on disk
             val meta =
               if noMeta then Right(())
               else

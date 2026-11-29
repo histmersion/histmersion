@@ -19,9 +19,6 @@ import com.histmersion.lint.{tolerated, LintRule}
 @atBoundary(BoundaryKind.Http, "sends HTTP requests with sttp")
 final class SttpTransport(timeoutSeconds: SttpTransport.TimeoutSeconds, tls: Option[javax.net.ssl.SSLContext] = None)
     extends HttpTransport:
-  // HTTP/1.1 on every request: java.net.http negotiates HTTP/2 by ALPN, and some hosts that offer h2
-  // then drop the stream — Europe PMC's www.ebi.ac.uk answered every h2 request with "EOF reached while
-  // reading" while HTTP/1.1 got a 200. One download per request gains nothing from h2's multiplexing.
   private val backend = tls.fold(HttpClientSyncBackend(customizeRequest = SttpTransport.http11)) { ctx =>
     HttpClientSyncBackend.usingClient(
       java.net.http.HttpClient

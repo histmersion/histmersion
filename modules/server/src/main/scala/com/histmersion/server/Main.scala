@@ -28,15 +28,10 @@ import com.histmersion.lint.{tolerated, LintRule}
     case Left(err) =>
       console.err.println(s"histmersion-server: ${err.sentence}\n\n${ServerArgs.Usage}")
       sys.exit(1)
-  // netty's pooled allocator mishandles ByteBuf refCnt under native-image → use unpooled buffers.
-  // (Safe: config never parses system properties, so these dotted keys don't reach sconfig.)
   System.setProperty("io.netty.allocator.type", "unpooled")
   System.setProperty("io.netty.leakDetection.level", "disabled")
   val startupClock = java.time.Clock.systemUTC()
   val core = CoreBudget(() => startupClock.instant())
-  // eager, on the main thread (native-image StackValue constraint): reference.conf < the user config
-  // file < the environment. A broken file stops the start — running on settings the user did not
-  // ask for is worse than not running. A reload reads the file again with THIS environment.
   val (loadedConfig, generation) = AppConfig.loadWithUserFile() match
     case Right(l) =>
       l.file.path.foreach(p =>
@@ -86,12 +81,9 @@ import com.histmersion.lint.{tolerated, LintRule}
         case r: Raised =>
           r.problems.sentences.foreach(s => scribe.error(s"Histmersion does not start: $s"))
           sys.exit(3)
-        // the process edge: every Throwable ends it with exit 3, or the threads started so far could keep it alive
         case e: (Throwable @nowarn("id=E235")) =>
           scribe.error(s"Histmersion could not start its bundled runtime: ${e.getMessage}")
           sys.exit(3)
-  // a LaunchAgent (launchd names its job in XPC_SERVICE_NAME) or a systemd unit (INVOCATION_ID) starts the
-  // server again when it exits with an error: there, Settings can restart it by ending it with that code
   val underService =
     environment.get(Environment.VariablesKey("XPC_SERVICE_NAME")).exists(_.value.contains("histmersion")) || environment
       .get(Environment.VariablesKey("INVOCATION_ID"))
@@ -124,14 +116,12 @@ import com.histmersion.lint.{tolerated, LintRule}
         case r: Raised =>
           r.problems.sentences.foreach(s => scribe.error(s"Histmersion does not start: $s"))
           sys.exit(3)
-        // the process edge: every Throwable ends it with exit 3, or the threads started so far could keep it alive
         case e: (Throwable @nowarn("id=E235")) =>
           scribe.error(s"Histmersion failed to start: ${e.getClass.getName}: ${e.getMessage}", e)
           sys.exit(3)
     val bound =
       try srv.start()
       catch
-        // the process edge: every Throwable ends it with exit 3, or the threads started so far could keep it alive
         case e: (Throwable @nowarn("id=E235")) =>
           scribe.error(s"Histmersion could not listen on ${srv.binds.toVector.mkString(", ")}: ${e.getMessage}", e)
           sys.exit(3)

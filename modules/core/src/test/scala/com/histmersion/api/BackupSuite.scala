@@ -210,8 +210,6 @@ class BackupSuite extends munit.FunSuite:
     assertEquals(Backup.humanBytes(ByteCount(2500000)), "2.5 MB")
     assertEquals(Backup.humanBytes(ByteCount(3200000000L)), "3.2 GB")
 
-  // The size lands in a Markdown API response, so it must read the same on every machine. JDK 25's
-  // CLDR gives `en_PL` a decimal COMMA, which silently turned "2.5 MB" into "2,5 MB" on the JDK bump.
   test("humanBytes does not follow the default locale (it is wire data, not UI)"):
     val saved = Locale.getDefault
     try

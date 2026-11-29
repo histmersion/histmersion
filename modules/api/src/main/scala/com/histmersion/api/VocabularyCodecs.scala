@@ -20,10 +20,6 @@ import com.histmersion.api.exchange.Bundle
 import com.histmersion.lint.{atBoundary, movesTo, BoundaryKind, FeaturePlace}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Every file of another module that derives a codec or schema imports `com.histmersion.api.VocabularyCodecs.given`:
-  * without it Kindlings derives its own instance for a vocabulary field, spelled differently (an enum with parameters
-  * as an object), and nothing fails to compile.
-  */
 @tolerated(LintRule.Derives, "pending G18 (derives instead of hand-written givens)")
 @tolerated(LintRule.Direction, "pending G12 (a domain names only lower places)")
 @atBoundary(BoundaryKind.Json, "gives each vocabulary its JSON encoder, decoder and schema")

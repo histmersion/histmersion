@@ -17,13 +17,9 @@ object NativeImage extends AutoPlugin {
 
   override def projectSettings: Seq[Setting[?]] = Seq(
     nativeImageOptions := Nil,
-    // UNCACHED: sbt 2 caches task results by default, but the binary this writes is not part of the
-    // result — a restored CI cache reported the task done and no binary existed (bundle.yml, 2026-09-25)
     nativeImage := Def.uncached {
       val log = streams.value.log
-      val conv = fileConverter.value // sbt 2.0: classpath entries are virtual file refs
-      // Runtime's class path: the server's first-party plugins are its runtime dependencies, and % Provided jars
-      // (chimney-iron) stay off it
+      val conv = fileConverter.value
       val entries = (Runtime / fullClasspath).value.map(a => conv.toPath(a.data).toFile)
       val cp = Sloth
         .patch(
@@ -40,8 +36,6 @@ object NativeImage extends AutoPlugin {
       checkNoLegacyConfigs((Compile / resourceDirectory).value / "META-INF" / "native-image")
       val ni = (pinnedGraalVmHome() / "bin" / "native-image").getAbsolutePath
       log.info(s"native-image → $out")
-      // HISTMERSION_NATIVE_XMX: a cap on the builder's heap (a JVM size, e.g. 12g; default none — the server
-      // image needs more than 9 GB of heap, and a smaller cap only fails with OutOfMemoryError)
       val xmx = sys.env.get("HISTMERSION_NATIVE_XMX").map(_.trim).filter(_.nonEmpty).map(x => s"-J-Xmx$x")
       val par =
         sys.env.get("HISTMERSION_NATIVE_PARALLELISM").map(_.trim).filter(_.nonEmpty).map(p => s"--parallelism=$p")
@@ -50,9 +44,6 @@ object NativeImage extends AutoPlugin {
       if rc != 0 then sys.error(s"native-image failed (exit $rc)")
       log.info(s"native image built → $out")
     },
-    // the module's Runtime classpath in target/classpath.txt, so the app can be run under the tracing agent
-    // directly (no sbt classes polluting the collected metadata). UNCACHED for the reason nativeImage is: the file
-    // is not the task's result, so a cache hit would skip writing it (sbt 2.1 warns that `target` is no cache input)
     writeClasspath := Def.uncached {
       val conv = fileConverter.value
       val cp = (Runtime / fullClasspath).value

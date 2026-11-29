@@ -41,8 +41,6 @@ else
   CLI_CMD=("$java_bin" -cp "$(cat "$cpfile")" com.histmersion.cli.histmersionCli); CLI_DESC="the JVM build ($cpfile)"
 fi
 
-# The help goes to stdout (an error's help to stderr), and
-# the runtime may prepend Unsafe/native-access warnings there too. Merge the streams and drop those.
 help_of() { "${CLI_CMD[@]}" "$@" --help 2>&1 | grep -v '^WARNING:' || true; }
 
 subcommands_of() {

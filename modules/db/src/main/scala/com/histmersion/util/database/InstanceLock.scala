@@ -10,14 +10,6 @@ import scala.util.control.NonFatal
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** One server per database: a session-level advisory lock, held on a connection of its own (never a pooled one, which
-  * the pool may close and so release it) for as long as the server runs on the database. A second server finds it held
-  * and refuses to start, before it migrates, reconciles or starts any worker; a server that ends, or whose connection
-  * dies, gives it up with its session.
-  *
-  * Advisory locks belong to one database, so servers on other databases of the same cluster never meet here; the key is
-  * a pair of 32-bit numbers, a space apart from the one-number keys the transaction locks take.
-  */
 final class InstanceLock private (connection: Connection):
   import InstanceLock.ValidSeconds
 

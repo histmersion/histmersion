@@ -10,8 +10,6 @@ export function probe() {
     new PerformanceObserver(list => { for (const e of list.getEntries()) P.longTasks.push({ start: e.startTime, duration: e.duration }); })
       .observe({ type: 'longtask', buffered: true });
   } else {
-    // no Long Tasks API (Firefox): a 10 ms timer that arrives more than 50 ms late was held up by a task
-    // at least that long — the same threshold, measured from outside the task
     P.longTaskSource = 'timer';
     let last = performance.now();
     setInterval(() => {
@@ -101,9 +99,6 @@ export function trackRequests(page) {
   page.__requests = st;
 }
 
-/** Until no request has been in flight for `ms` (Playwright's `networkidle` is a load state: once
-  * reached it is never waited for again, whatever the page asks for later). A request that has had
-  * its response for 5 s counts as finished (a cancelled one is not always reported). */
 export async function quiet(page, ms = 400, timeout = 30000) {
   const st = page.__requests;
   if (!st) return page.waitForLoadState('networkidle');
@@ -134,8 +129,6 @@ export async function measure(page, gesture) {
     return { inputs: P.inputs, longTasks: P.longTasks, frames: P.frames }; });
   const lat = raw.inputs.map(i => i.latency);
   const gaps = raw.frames.slice(1).map((t, i) => t - raw.frames[i]);
-  // the refresh period, never shorter than 60 Hz's: the budgets are set for 60 frames a second, and a browser
-  // that paints headless at 120 Hz (Firefox) would otherwise count a 60 Hz frame as dropped
   const period = Math.max(pct(gaps, 25) || 16.7, 16.7);
   return {
     wallMs: wall,

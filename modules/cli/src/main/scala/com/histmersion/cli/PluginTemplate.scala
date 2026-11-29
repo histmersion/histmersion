@@ -156,11 +156,6 @@ object PluginTemplate:
       "@graalvmRelease@" -> graalvmRelease(PluginBuildVersions.graalvm)
     ).foldLeft(text) { case (t, (k, v)) => t.replace(k, v) }
 
-  /** The fields Scala 3 lazy vals keep their value in (`<name>$lzy<n>`): a native image reaches them through a
-    * VarHandle, which needs them registered. The generated classes have one each: the plugin's `configReader` and the
-    * derived reader in every config companion. The compiler numbers the fields of one name through the source file, in
-    * the order they are written.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def nativeMetadata(r: Request): String =

@@ -62,7 +62,6 @@ object PluginHost:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def discover(loader: ClassLoader): (List[Plugin], List[Problem]) =
     val it = ServiceLoader.load(classOf[Plugin], loader).iterator
-    // ServiceLoader's iterator is lazy and may throw per provider: walk it by hand, keeping going
     @annotation.tailrec
     def loop(acc: List[Plugin], errs: List[Problem]): (List[Plugin], List[Problem]) =
       val step =

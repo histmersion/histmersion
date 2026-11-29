@@ -84,9 +84,7 @@ final class JobPool(
   private def runOne(id: Job.Id)(using WritePermit): Unit =
     try TraceScope.resumed(Transactor(ds).read(JobRepo.traceOf(id)))(run(id))
     catch
-      case e: InterruptedException => throw e
-      // a worker must outlive one bad job, a deep recursion included (its stack is unwound here): record the failure
-      // and take the next id
+      case e: InterruptedException                   => throw e
       case e @ (NonFatal(_) | _: StackOverflowError) =>
         val failed = Transactor(ds).write(
           JobRepo.transition(
