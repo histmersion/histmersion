@@ -1,5 +1,3 @@
-# Shared helpers for the scripts of the scalafix skill. Source it, don't run it.
-
 SCALAFIX_VERSION=${SCALAFIX_VERSION:-0.14.9}
 # scalafix-cli is published per full Scala version; this one only runs the CLI, any target Scala 2.13/3 version works.
 SCALAFIX_CLI_SCALA=${SCALAFIX_CLI_SCALA:-2.13.18}
@@ -14,10 +12,9 @@ scalafix_cli() {
   fi
 }
 
-# Sets the globals $work (a temp copy, removed on exit), $scala_version, $classpath and $sources.
 prepare_project() {
   local project=$1
-  work=$(cd "$(mktemp -d)" && pwd -P)  # symlinks resolved, or scalafix can't match the SemanticDB paths (/var vs /private/var on macOS)
+  work=$(cd "$(mktemp -d)" && pwd -P)
   trap 'rm -rf "$work"' EXIT
   cp -R "$project"/. "$work"/
   rm -rf "$work/.scala-build" "$work/.bsp" "$work/.metals"
@@ -38,8 +35,6 @@ prepare_project() {
   sources=$(cd "$work" && find . -name '*.scala' -not -path './.*' | sed 's|^\./||' | sort)
 }
 
-# Turns a rule argument into a --rules value: a path to a .scala file becomes `file:<absolute path>`,
-# anything else (a built-in rule like `ProcedureSyntax`, `dependency:...`) is passed through.
 rule_spec() {
   case "$1" in
     *.scala) echo "file:$(cd "$(dirname "$1")" && pwd)/$(basename "$1")" ;;
@@ -61,10 +56,6 @@ run_scalafix() {
     $sources)
 }
 
-# Checks the lints reported in the scalafix log against `// assert: RuleName` markers in the sources.
-# A marker expects a lint on its line whose category is RuleName (or RuleName.<id>); `// assert:` alone accepts any.
-# Lints on lines without a marker are unexpected. Prints OK/FAIL, returns 1 on a mismatch.
-# Without any marker in the sources, it only lists the reported lints.
 check_lints() {
   local log=$1 expected actual
   # shellcheck disable=SC2086

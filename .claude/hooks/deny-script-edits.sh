@@ -14,7 +14,6 @@ input=$(cat)
 cwd=$(printf '%s' "$input" | jq -r '.cwd // empty' 2>/dev/null)
 text=$(printf '%s' "$input" | jq -r '.tool_input | .. | strings' 2>/dev/null)
 
-# C: add the contents of untracked scripts the command names.
 scripts=$(printf '%s\n' "$text" | grep -oE '[^[:space:]"'\''<>|;&()]+\.(py|sh|rb|pl|js)\b' | sort -u | head -20)
 while IFS= read -r f; do
   [ -n "$f" ] || continue

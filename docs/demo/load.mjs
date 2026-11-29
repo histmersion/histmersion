@@ -1,13 +1,3 @@
-// Load the demo collection (dataset.json) into a THROWAWAY Histmersion server through its REST API —
-// the same calls the CLI and the MCP tools make. Refuses a server that already holds any source, so
-// it cannot write into a real collection by mistake (scripts/docs/screenshots.sh starts the server on
-// a `*_test` database of its own).
-//
-//   node docs/demo/load.mjs http://127.0.0.1:55590
-//
-// The parts no endpoint writes (a museum picture with its credit line, the source licences, two
-// approvals, fixed timestamps) are in extras.sql, which the screenshot script applies with psql after
-// this; see README.md.
 import { readFile } from 'node:fs/promises';
 
 const base = (process.argv[2] || process.env.HISTMERSION_SERVER_URL || '').replace(/\/$/, '');
@@ -26,12 +16,10 @@ async function call(method, path, body) {
 const enc = encodeURIComponent;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-// ── the guard: a throwaway database only ───────────────────────────────────────────────────────
 const { counts } = await call('GET', '/api/about');
 if (counts.sources > 0 || counts.articles > 0)
   throw new Error(`refusing to load: the server already holds ${counts.sources} source(s) — use an empty, throwaway one`);
 
-// ── wait for the bundled gazetteer and period presets the server imports on its first start ────
 for (let i = 0; ; i++) {
   const { counts: c, jobs } = await call('GET', '/api/about');
   if (c.places > 0 && c.presets > 0 && jobs.running === 0 && jobs.queued === 0) break;
@@ -39,7 +27,6 @@ for (let i = 0; ; i++) {
   await sleep(1000);
 }
 
-// ── sources: every record first, then the edges between them ───────────────────────────────────
 for (const s of dataset.sources) {
   const { citekey, licence, edges, ...put } = s;
   await call('PUT', `/api/sources/${enc(citekey)}`, put);
@@ -47,7 +34,6 @@ for (const s of dataset.sources) {
 for (const s of dataset.sources)
   if (s.edges?.length) await call('PATCH', `/api/sources/${enc(s.citekey)}`, { edges: { add: s.edges } });
 
-// the gazetteer's hierarchy (what lies inside what), then which findings fall in which places
 {
   const { job } = await call('POST', '/api/places/build-hierarchy');
   for (let i = 0; job; i++) {
@@ -59,20 +45,17 @@ for (const s of dataset.sources)
   await call('POST', '/api/places/rebuild');
 }
 
-// ── events and the passages that attest them ───────────────────────────────────────────────────
 for (const e of dataset.events) {
   const { id, ...put } = e;
   await call('PUT', `/api/events/${enc(id)}`, put);
 }
 for (const a of dataset.attestations) await call('POST', '/api/attestations', a);
 
-// ── the article, with its filter and the reasons for the sources it leaves out ─────────────────
 {
   const { slug, ...put } = dataset.article;
   await call('PUT', `/api/articles/${enc(slug)}`, put);
 }
 
-// ── a research goal, its managers (created paused: nothing runs) and the bookkeeping ───────────
 {
   const { slug, links, ...put } = dataset.goal;
   await call('PUT', `/api/goals/${enc(slug)}`, put);
@@ -80,7 +63,6 @@ for (const a of dataset.attestations) await call('POST', '/api/attestations', a)
 }
 for (const m of dataset.managers) {
   const { items, ...create } = m;
-  // the review and enrich managers exist from the server's first start (paused); the others are made
   const id = create.goal ? `${create.kind}:${create.goal}` : create.kind;
   const known = await call('GET', `/api/agents/managers/${enc(id)}`).then(() => true, () => false);
   if (!known) await call('POST', '/api/agents/managers', { ...create, paused: true });

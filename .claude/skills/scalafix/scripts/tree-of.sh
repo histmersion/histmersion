@@ -15,5 +15,4 @@ if [ $# -eq 0 ]; then
   sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'
   exit 2
 fi
-# --workspace keeps the build cache out of the skill directory
 exec scala-cli run --server=false -q --workspace "${TMPDIR:-/tmp}/scalafix-skill-tree-of" "$(dirname "$0")/TreeOf.scala" -- "$@"

@@ -1,21 +1,4 @@
 #!/usr/bin/env bash
-# Runs a Scalafix rule on a copy of a scala-cli project and checks the result.
-#
-# Usage: run-rule.sh [--apply] <rule> <project-dir> [expected-dir]
-#
-#   <rule> is a rule file (rules/MyRule.scala) or the name of a built-in rule (ProcedureSyntax).
-#   Published rules (dependency:...) only run through sbt-scalafix, see references/applying.md.
-#
-#   1. copies <project-dir> to a temporary directory (the original is only modified with --apply),
-#   2. compiles it with SemanticDB,
-#   3. runs the rule,
-#   4. checks the reported lints against the `// assert: RuleName` markers in the sources (if there are any),
-#   5. prints the diff between the original and the rewritten sources,
-#   6. if [expected-dir] is given, diffs the result against the expected sources,
-#   7. compiles the rewritten sources with the project's own compiler options,
-#   8. with --apply, and only if everything above succeeded, copies the changed files back to <project-dir>.
-#
-# Exit code 0 means: the rule ran, the lints match the markers, the result matches [expected-dir] (if given), and it compiles.
 set -uo pipefail
 . "$(dirname "$0")/lib.sh"
 

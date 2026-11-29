@@ -3,7 +3,6 @@
 
 import scala.meta._
 
-/** Prints the Scalameta tree of a code snippet. Run it with tree-of.sh. */
 object TreeOf {
   def main(args: Array[String]): Unit = {
     val (flags, rest) = args.toList.partition(_.startsWith("--"))
@@ -11,7 +10,6 @@ object TreeOf {
     val code = rest.mkString(" ")
     implicit val d: Dialect = dialect
 
-    // A snippet is usually an expression or a statement; fall back to a whole source file.
     val parsed: Either[String, Tree] =
       Seq[String => Parsed[Tree]](_.parse[Term], _.parse[Stat], _.parse[Source])
         .map(_(code))
@@ -33,7 +31,6 @@ object TreeOf {
   }
 
   private def pretty(t: Tree, depth: Int = 0): String = {
-    // Recent Scalameta versions print `structure` over many lines; join it and break it only where it's too long.
     val flat = t.structure.replaceAll("\\(\\s*\n\\s*", "(").replaceAll(",\\s*\n\\s*", ", ").replaceAll("\\s*\n\\s*\\)", ")")
     if (flat.length + depth * 2 <= 100 || t.children.isEmpty) flat
     else {
