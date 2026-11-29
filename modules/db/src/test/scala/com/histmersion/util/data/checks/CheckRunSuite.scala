@@ -3,9 +3,7 @@ package util.data.checks
 
 import com.augustnagro.magnum.DbCon
 
-/** One run reads each input once, whichever check asks first; another run reads it again. */
 class CheckRunSuite extends munit.FunSuite:
-  // the inputs here read no database: the connection is never touched
   private given DbCon = null.asInstanceOf[DbCon]
 
   test("an input is read once per run, and again by the next run"):

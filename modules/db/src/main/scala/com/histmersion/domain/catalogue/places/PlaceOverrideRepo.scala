@@ -25,14 +25,6 @@ import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.TwoCases
 
-/** A person's kind, period and point for a place (V080, V081): `histmersion places set`, MCP `place_override`.
-  *
-  * The override is a row of `place_overrides`; the DATABASE puts it over whatever kind and period any writer of
-  * `places` sends (the `places_override` trigger), so `places seed`, a gazetteer load, a bundle or a lint fix can never
-  * undo it, and it remembers what the source says, so a reset restores that without a re-import. Setting or resetting
-  * one re-matches that place's findings in the same transaction ([[FindingPlaceRepo.materialisePlaces]]): a kind
-  * decides how a place takes findings — a site by the point tolerance, a point-only region only by an explicit match.
-  */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 @atBoundary(BoundaryKind.Sql, "reads and writes the place override tables and their row codecs")
 private[places] object PlaceOverrideRepo:
@@ -63,9 +55,6 @@ private[places] object PlaceOverrideRepo:
   @tolerated(LintRule.Derives, "pending G18 (derives instead of hand-written givens)")
   private given DbCodec[Place.Override] = DbCodec.derived
 
-  /** The place's label, kind, STATED period (an unknown start reads as none) and point (when it is a point; `hasShape`
-    * when its geometry is a line or an area).
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   private def rowOf(id: BPlaceRow.Id)(using DbCon): Option[Row] =
     sql"""SELECT p.label, p.kind, ${PlaceRepo.startCol},
@@ -79,9 +68,6 @@ private[places] object PlaceOverrideRepo:
   private def linked(id: BPlaceRow.Id)(using DbCon): List[String] =
     sql"SELECT finding_id FROM finding_places WHERE place_id = $id".query[String].run().toList
 
-  /** Apply `edit` to place `id` and re-match its findings. `Left` when there is no such place, or a reset finds no
-    * override.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
@@ -102,8 +88,6 @@ private[places] object PlaceOverrideRepo:
         val had = linked(id)
         val done: Either[Api.Error, Unit] = edit match
           case Place.OverrideEdit.Reset =>
-            // the override goes first: while it exists the trigger would put it back
-            // (a point override's source geometry is put back as it was; `point IS NULL` = the geometry stays)
             val gone = sql"""DELETE FROM place_overrides WHERE place_id = $id
                            RETURNING source_kind, source_period::text, source_start_unknown,
                                      point IS NOT NULL, ST_AsText(source_geom)"""
@@ -136,15 +120,12 @@ private[places] object PlaceOverrideRepo:
               )
             )
           case Place.OverrideEdit.Put(kind, period, reason, point) =>
-            // a side not given keeps what the override had (open, the first time)
             val hasPeriod = period.isDefined
             val range = period.map((lo, hi) => RangeSql.bounds(lo.map(y => y), hi.map(y => y)))
             val hasLo = period.flatMap(_._1).isDefined
             val hasHi = period.flatMap(_._2).isDefined
             val lon = point.map(_.lon)
             val lat = point.map(_.lat)
-            // a new override remembers what the place says now (the source's); a changed one keeps that —
-            // and the source's geometry is remembered the first time a point is set
             Unused(
               sql"""INSERT INTO place_overrides (place_id, kind, period, reason, source_kind, source_period,
                                                      source_start_unknown, point, source_geom, creator)
@@ -170,7 +151,6 @@ private[places] object PlaceOverrideRepo:
                           updated_at = now()""".update.run(),
               Unused.Why.Held
             )
-            // a point set by hand replaces a point only: a shape a source gave since then stays
             Unused(
               sql"""UPDATE places p SET kind = coalesce(o.kind, p.kind), period = coalesce(o.period, p.period),
                           start_unknown = CASE WHEN o.period IS NULL THEN p.start_unknown ELSE false END,
@@ -223,10 +203,6 @@ private[places] object PlaceOverrideRepo:
     sql"""SELECT count(*)::int FROM unnest(${ids.distinct}::text[]) AS f(id)
           WHERE NOT EXISTS (SELECT 1 FROM finding_places fp WHERE fp.finding_id = f.id)""".query[RowCount].run().head
 
-  /** Merge place `from` into `into` ([[PlaceReviewRepo.mergeIn]]: findings, links, children, events, attestations and
-    * asset links move, `from` is deleted and stays an old id of `into`, which no seed import re-creates) and match
-    * `into`'s findings again.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def merge(from: BPlaceRow.Id, into: BPlaceRow.Id, toleranceKm: FindingPlacement.Implementation.ToleranceKm)(using
@@ -278,10 +254,6 @@ private[places] object PlaceOverrideRepo:
           )
         )
 
-  /** Remove place `id` when nothing refers to it — no event, attestation, asset link, child place, name added by hand,
-    * nor a finding it is the ONLY place of — and remember the removal, so no seed import brings it back
-    * (`place_removals`, V080).
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def remove(id: BPlaceRow.Id, reason: Option[PlaceRationale])(using DbCon): Either[Api.Error, Place.Gone] =
@@ -341,7 +313,6 @@ private[places] object PlaceOverrideRepo:
             )
       }
 
-  /** The overrides, by place id; `id` narrows to one place. */
   def list(id: Option[BPlaceRow.Id])(using DbCon): List[Place.Override] =
     sql"""SELECT o.place_id, p.label, o.kind,
                  ${RangeSql.cols(sql"o.period")},

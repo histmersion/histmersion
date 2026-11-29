@@ -9,24 +9,17 @@ import com.augustnagro.magnum.{sql, DbCon, Frag}
 import com.histmersion.util.database.joined
 import com.histmersion.util.database.NewtypeColumns.given
 
-/** The merge rules a plan and the ledger run over, from the registry. */
 final class MergeRuleSet(val all: List[MergeRules]):
 
-  /** The ledger's label of a row: `CASE l.kind WHEN … END` over every kind that names its records, each kind bound
-    * through its codec.
-    */
   def ledgerLabelSql: Frag =
     val whens = all.flatMap(r => r.ledgerLabel.map(label => sql"WHEN ${r.kind.wire} THEN ($label)"))
     sql"CASE l.kind ${whens.joined(sql"\n                       ")} END"
 
-  /** The tables of the kinds lines can refer to, in `carried`'s tables. */
   def referableTables(carried: CarriedKinds): List[TableName] =
     all.filter(_.referable).map(r => carried.tableOf(r.kind)).distinct
 
-  /** The planners' rules the kinds register, each once, in registration order. */
   def planning: List[PlanRules] = all.flatMap(_.planning).distinct
 
-  /** What the plan knows of this collection, every kind's share added in turn. */
   def gather(
       bundle: BundleEntities,
       localized: BundleEntities,

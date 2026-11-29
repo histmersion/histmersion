@@ -38,18 +38,11 @@ import com.histmersion.api.catalogue.EventSummary
 import com.histmersion.domain.research.Slug
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The interactive-latency rewrites (docs/research-interactive-performance.md) return EXACTLY what the shapes they
-  * replaced returned, against a real Postgres (HISTMERSION_TEST_DB_URL); skipped otherwise. Each test runs the new
-  * query and a REFERENCE — the old SQL, kept here verbatim, or the rule computed the plain way — over the same database
-  * and compares the whole answers, so the other suites' fixtures in a shared test database only make the comparison
-  * stronger.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class InteractiveQueriesSuite extends DbSuite with Bounded:
   private val testDb = TestDb.url
   override def munitIgnore: Boolean = testDb.isEmpty
 
-  // the reference search reads its hits as the repository does (Magnum 2 derives a row codec only where asked)
   private given DbCodec[Place.Hit] = DbCodec.derived
 
   private lazy val cfg = AppConfig.load()
@@ -62,7 +55,6 @@ class InteractiveQueriesSuite extends DbSuite with Bounded:
       s"""{"type":"Polygon","coordinates":[[[$minLon,$minLat],[$maxLon,$minLat],[$maxLon,$maxLat],[$minLon,$maxLat],[$minLon,$minLat]]]}"""
     )
 
-  // a region > polity > site chain far from every other fixture, plus look-alike labels for search
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private val places = List(
     Place.Input(
@@ -114,7 +106,6 @@ class InteractiveQueriesSuite extends DbSuite with Bounded:
       ),
       List(Place.Name(Place.Name.Value("Zzia East")))
     ),
-    // contains the query but does not START with it, and is only findable by a period-scoped name
     Place.Input(
       Place(Place.Id("zzi_hidden"), Place.Label("Hidden Place"), Place.KindValue(Place.Kind.Site)),
       List(
@@ -130,7 +121,6 @@ class InteractiveQueriesSuite extends DbSuite with Bounded:
       Place(Place.Id("zzi_exact"), Place.Label("Zzia"), Place.KindValue(Place.Kind.Site)),
       List(Place.Name(Place.Name.Value("Zzia")))
     ),
-    // a present-day GeoNames/Wikidata place (made one in beforeAll): never in a search before modern-from
     Place.Input(
       Place(
         Place.Id("zzi_wd_now"),
@@ -279,8 +269,6 @@ class InteractiveQueriesSuite extends DbSuite with Bounded:
       List("zzi_art_a", "zzi_art_b").foreach(s => ArticleFixtures.delete(ds, Slug.applyUnsafe(s)))
       List("zzi_ev_a", "zzi_ev_b", "zzi_ev_none").foreach(e => EventFixtures.delete(ds, BEventRow.Id(e)))
 
-  // ── the filters a reader builds: place ids (one, two), id + name, name, + tag, ± a period ──────
-
   private val periods = List(None, Some(Period(Year(-1500), Year(-1200))), Some(Period(Year(-1000), Year(-700))))
   private val filters: List[Filter] =
     for
@@ -298,9 +286,7 @@ class InteractiveQueriesSuite extends DbSuite with Bounded:
 
   private def scope(f: Filter) = PlaceFixtures.scopeFor(ds, f.places, f.period)
 
-  /** The source predicate as it was: the place ids through a CORRELATED `EXISTS`. */
   private def correlated(sql: Frag): Frag =
-    // the old text with the new one's parameters, bound by its own writer: the same values in the same places
     Frag(
       sql.sqlString
         .replace(
@@ -329,7 +315,6 @@ class InteractiveQueriesSuite extends DbSuite with Bounded:
       assertEquals(citekeys(feed), citekeys(correlated(feed)), f.toString)
       assertEquals(FindingFixtures.findingsFor(ds, f, sc).size, citekeys(feed).size, f.toString)
     }
-    // the fixtures are actually exercised: the region reaches the town's finding through the hierarchy
     assert(
       citekeys(
         FilterSql.sourceKeys(
@@ -401,11 +386,6 @@ class InteractiveQueriesSuite extends DbSuite with Bounded:
         .sources,
       2
     )
-
-  // ── place search: the single statement, verbatim, as the reference ────────────────────────────
-  // With the time rule (2026-10-09): the statement as the time-views branch wrote it — the window
-  // CTE `tw` in front and `PlaceFixtures.inTimeSql` where `p.period @> asOf` was — so the rank-first
-  // rewrite is held to the rule, not to the plain period containment it replaced.
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def referenceSearch(
@@ -499,12 +479,10 @@ class InteractiveQueriesSuite extends DbSuite with Bounded:
       )
 
   test("place search: the label-prefix fast path and the full path both reach the fixtures"):
-    // "Zzia" has five label prefixes (Zzia, Zzia Land/Realm/Town/East): 3 come from the prefix pass alone
     assertEquals(
       PlaceFixtures.search(ds, Some(PlaceFixtures.SearchText("Zzia")), None, PlaceFixtures.Limit(3)).head.id,
       "zzi_exact"
     )
-    // the period-scoped name is the only way to "Hidden Place": present in its window, absent outside
     val inWindow = PlaceFixtures.search(
       ds,
       Some(PlaceFixtures.SearchText("Zzia Hidden")),
@@ -523,7 +501,6 @@ class InteractiveQueriesSuite extends DbSuite with Bounded:
         )
         .exists(_.id.value == "zzi_hidden")
     )
-    // a present-day import: by label and by name only from modern-from (the pre-modern passes skip it)
     List("Zzia Wiki", "Wikizz").foreach { q =>
       assert(
         !PlaceFixtures
@@ -538,14 +515,6 @@ class InteractiveQueriesSuite extends DbSuite with Bounded:
         q
       )
     }
-
-  // ── the map's base layers: the single statement, verbatim, as the reference ──────────────────
-  // With the time rule (2026-10-09): the statement as the time-views branch wrote it — the window
-  // CTE, `PlaceFixtures.inTimeSql` in place of `p.period @> asOf`, the `basis` column and the ranking of
-  // dated before findings, timeless and modern — so the split base layer and the tier-aware pairs are
-  // held to the rule, not to the plain period containment it replaced. Since V090 the layer reads the
-  // stored shape columns and draws an area's stored web outline; the fixtures are boxes and points,
-  // which that simplification (and its 4 decimals) leaves as they are, so the reference stays verbatim.
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def referenceGeoQuery(
@@ -562,7 +531,6 @@ class InteractiveQueriesSuite extends DbSuite with Bounded:
       Some(sql"$BaseLayerSql"),
       k.map(v => sql"p.kind = $v"),
       asOf.map(_ => sql"NOT $UndatedImportSql"),
-      // region-cleanup's rule: an undated polity known only by a point is on no map at a year
       asOf.map(_ => sql"$UndatedPolityPointSql")
     ).flatten
     val live =
@@ -582,8 +550,6 @@ class InteractiveQueriesSuite extends DbSuite with Bounded:
     )
 
   test("the base layers draw exactly what the single statement drew"):
-    // two overlapping polities in different tiers (one shadows the other), an imported site with a
-    // finding (drawn) and one without (not drawn)
     val _ = PlaceFixtures.upsertPlaces(
       ds,
       List(
@@ -625,8 +591,6 @@ class InteractiveQueriesSuite extends DbSuite with Bounded:
           ),
           List(Place.Name(Place.Name.Value("Zzi Imported Miss")))
         ),
-        // the time rule's bases among equal (point) areas: an undated curated site shown only by a
-        // finding dated then, a physical feature at any time, a present-day place from modern-from
         Place.Input(
           Place(
             Place.Id("zzi_und_site"),
@@ -655,8 +619,6 @@ class InteractiveQueriesSuite extends DbSuite with Bounded:
           ),
           List(Place.Name(Place.Name.Value("Zzi Modern Town")))
         ),
-        // region-cleanup: an undated polity known only by a point (never on a map at a year, even with a
-        // finding dated then), a dated one (drawn as usual), and an undated people (drawn by its findings)
         Place.Input(
           Place(
             Place.Id("zzi_und_pol"),

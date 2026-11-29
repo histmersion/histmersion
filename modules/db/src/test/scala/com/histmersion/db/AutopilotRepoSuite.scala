@@ -11,11 +11,6 @@ import com.histmersion.domain.automation.autopilot.AutopilotRepo
 import javax.sql.DataSource
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The autopilot's one row: the migration makes it, a read only reads (it runs in a read-only transaction, where an
-  * insert fails), a database without the row reads as the row the migration makes and writes nothing, and the first
-  * write makes it again. In a migrated database of its own beside HISTMERSION_TEST_DB_URL's, dropped afterwards;
-  * skipped without it.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class AutopilotRepoSuite extends DbSuite:
   private val testDb = TestDb.url
@@ -30,7 +25,6 @@ class AutopilotRepoSuite extends DbSuite:
   private def rows(ds: DataSource): Int =
     connect(ds)(sql"SELECT count(*)::int FROM agent_autopilot".query[Int].run().head)
 
-  /** `f` in a read-only transaction: any write it attempts fails. */
   private def readOnly[A](ds: DataSource)(f: DbCon ?=> A): A =
     transact(ds) {
       val _ = sql"SET TRANSACTION READ ONLY".update.run()

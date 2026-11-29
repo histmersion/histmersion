@@ -16,9 +16,6 @@ import com.histmersion.util.database.given
 import com.histmersion.domain.research.Article
 import com.histmersion.domain.library.search.Search
 
-/** `ArticleFixtures.listWhere` is a pure function of the query parameters — asserted here without a database, like
-  * `FilterSql` on the source side.
-  */
 class ArticleSqlSuite extends munit.FunSuite:
 
   private def where(kind: Option[Article.Kind] = None, text: Option[Search.Query] = None, f: Filter = Filter()) =
@@ -27,7 +24,6 @@ class ArticleSqlSuite extends munit.FunSuite:
   test("no parameters selects everything"):
     assertEquals(where().sqlString, "TRUE")
     assertEquals(where(Some(Article.Kind("  ")), Some(Search.Query(""))).sqlString, "TRUE")
-    // sort and paging are not criteria
     assertEquals(
       where(f = Filter(sort = Sort.Year, limit = Filter.Limit(5), offset = Filter.Offset(10))).sqlString,
       "TRUE"

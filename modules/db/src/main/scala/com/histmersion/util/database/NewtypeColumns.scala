@@ -16,14 +16,6 @@ import com.histmersion.api.json.NewtypeCodecs.{problemCodec, vector}
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The column codec of every newtype, from its base type's. A value its constraint refuses fails the read, naming the
-  * column and the value: the stored data breaks a rule the code relies on, and that should be loud. NULL passes
-  * through, for `Option`'s codec to read as `None`.
-  *
-  * A [[Problem]] column (`jsonb`) holds every problem's derived entry, `{"group", "case", "data", "text"}`, in an
-  * array: readable in SQL through `text` (`error -> 0 ->> 'text'`), and read back as the cases they were written from.
-  * A bare string (the text a master version kept) reads through `api.problem.StoredShapes`.
-  */
 @tolerated(LintRule.Derives, "pending G18 (derives instead of hand-written givens)")
 @atBoundary(BoundaryKind.Sql, "reads and writes a newtype column from its base type's codec")
 object NewtypeColumns:
@@ -51,7 +43,6 @@ object NewtypeColumns:
       def writeSingle(entity: List[T], ps: PreparedStatement, pos: Int): Unit =
         base.writeSingle(entity.map(_.asInstanceOf[m.BaseType]), ps, pos)
 
-  /** The stored value as the newtype, or the read fails naming the column and the value. */
   private def checked[T](m: RefinedType.Mirror[T], rs: ResultSet, pos: Int, raw: m.BaseType): T =
     m.ops
       .either(raw)
@@ -60,9 +51,6 @@ object NewtypeColumns:
         _.asInstanceOf[T]
       )
 
-  /** A problems' column (a job's, a step's, a watch's, a plan pool's): every problem's entry, in order, in a JSON
-    * array.
-    */
   given problemsColumn: DbCodec[NonEmptyVector[Problem]] =
     jsonbColumn[Vector[Problem]].biMap(
       all =>
@@ -72,9 +60,6 @@ object NewtypeColumns:
       problems => NonEmptyVector.toVector(problems)
     )
 
-  /** A `jsonb` column of `A`'s JSON: bound as an untyped parameter (the column's own type takes it, so no `::jsonb` is
-    * needed at the call), read as its text. A document that does not decode fails the read, naming the column.
-    */
   private def jsonbColumn[A](using codec: JsonValueCodec[A]): DbCodec[A] = new DbCodec[A]:
     val cols: IArray[Int] = IArray(Types.OTHER)
     def queryRepr: String = "?"

@@ -11,7 +11,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.TwoCases
 
-/** One row of [[PlaceRepo.get]] — a [[PlaceSummary]] plus the geometry and the finding count. */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
 final private[places] case class PlaceDetailRow(

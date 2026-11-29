@@ -9,9 +9,6 @@ import com.histmersion.util.database.NewtypeColumns.given
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** A source's figures take the source's licence (#1446): the figures with no licence whose source records one. Runs on
-  * the connection it is given.
-  */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 @atBoundary(BoundaryKind.Sql, "reads and writes the figure tables and their row codecs")
 private[figures] object FigureRepo:
@@ -20,7 +17,6 @@ private[figures] object FigureRepo:
        WHERE a.provider IS NULL AND (a.license IS NULL OR btrim(a.license) = '')
          AND s.license IS NOT NULL AND btrim(s.license) <> ''"""
 
-  /** Count (and with `apply`, write) the figures with no licence whose source records one. */
   @tolerated(LintRule.TotalOrder, "GROUP BY a.citekey: column 1 is unique")
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")

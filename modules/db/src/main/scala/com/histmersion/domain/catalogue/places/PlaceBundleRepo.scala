@@ -23,16 +23,10 @@ import com.histmersion.util.database.StoredCreator
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The places as a bundle carries them (docs/research-merge-import.md §4, §7.3): this collection's own places with
-  * their names, parents, links and types, their old ids and the site types refined from outside — read out in a
-  * deterministic order, and written in by an import.
-  */
 @tolerated(LintRule.Direction, "pending G12 (a domain names only lower places)")
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 @atBoundary(BoundaryKind.Sql, "reads and writes the place rows for bundle export and import")
 private[places] object PlaceBundleRepo:
-
-  // ── out ──────────────────────────────────────────────────────────────────────────────────────
 
   private def rangeOf(isNull: Boolean, lo: Option[Long], hi: Option[Long]): Option[Bundle.Range] =
     range(
@@ -40,10 +34,6 @@ private[places] object PlaceBundleRepo:
       lo.map(util.data.exchange.Bundle.RangeLower(_)),
       hi.map(util.data.exchange.Bundle.RangeUpper(_))
     )
-
-  /** The places of this collection's own (`dataset = 'local'`, V052) in scope — or, with `alsoIds`, any place with one
-    * of those ids as well (what a merge compares the bundle's against).
-    */
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
@@ -133,9 +123,6 @@ private[places] object PlaceBundleRepo:
         )
       }
 
-  /** Old place ids (V055) of the places a bundle carries — this collection's own (as [[places]]): a gazetteer seed
-    * place travels as the reference fingerprint, not as a row.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def placeAliases(scope: BundleScope)(using DbCon): Vector[Bundle.PlaceAlias] =
     sql"""SELECT x.alias, p.uid, ${Timestamps.iso(sql"x.created_at")}
@@ -148,9 +135,6 @@ private[places] object PlaceBundleRepo:
       .run()
       .map((a, u, c) => Bundle.PlaceAlias(Bundle.PlaceAlias.Alias(a), u, Bundle.PlaceAlias.CreatedAt(c)))
 
-  /** The site types refined from outside (`places.site_type`, V085) — of ANY place, the gazetteer's seeds included —
-    * and the places asked about with no answer (so the other side does not ask again).
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def siteTypes(scope: BundleScope)(using DbCon): Vector[Bundle.SiteType] =
     sql"""SELECT p.id, p.site_type, ${Timestamps.iso(sql"p.site_type_checked_at")} FROM places p
@@ -166,26 +150,20 @@ private[places] object PlaceBundleRepo:
           .SiteType(Bundle.SiteType.PlaceId(id), v.map(Bundle.SiteType.Value(_)), c.map(Bundle.SiteType.CheckedAt(_)))
       )
 
-  // ── what a merge plan compares ───────────────────────────────────────────────────────────────
-
-  /** Who has each of `ids` here, by the (label, uid) rows of the query `q` makes of them. */
   private def owners(ids: List[BPlaceRow.Id])(q: List[BPlaceRow.Id] => Frag)(using
       DbCon
   ): Map[BPlaceRow.Id, UUID] =
     if ids.isEmpty then Map.empty
     else q(ids.distinct).query[(BPlaceRow.Id, UUID)].run().toMap
 
-  /** The places here among `ids` → their uids. */
   def placesNamed(ids: List[BPlaceRow.Id])(using DbCon): Map[BPlaceRow.Id, UUID] =
     owners(ids)(ls => sql"SELECT id, uid FROM places WHERE id = ANY($ls::text[])")
 
-  /** The old place ids here among `ids` → the uid of the place each names. */
   def oldIdsNamed(ids: List[BPlaceRow.Id])(using DbCon): Map[BPlaceRow.Id, UUID] =
     owners(ids)(ls =>
       sql"SELECT x.alias, p.uid FROM place_aliases x JOIN places p ON p.id = x.place_id WHERE x.alias = ANY($ls::text[])"
     )
 
-  /** Which of `ids` name a place here. */
   def present(ids: List[BPlaceRow.Id])(using DbCon): Set[BPlaceRow.Id] =
     if ids.isEmpty then Set.empty
     else
@@ -194,12 +172,6 @@ private[places] object PlaceBundleRepo:
         .run()
         .toSet
 
-  /** A bundle place with no id here that names a place here: the same label (reduced as the gazetteer reduces it: case,
-    * filler words, punctuation) and kind, and — when both have a geometry — points within `merge.place-within-km` or
-    * shapes overlapping by `merge.place-overlap-at-least` (the intersection over the union); two places without a
-    * geometry match on the label alone. The nearest (most overlapping) place wins; a local place is preferred to a seed
-    * one.
-    */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def matchPlaces(ps: List[Bundle.Place], cfg: MergeSettings)(using DbCon): Map[UUID, BPlaceRow.Id] =
     val norm = PlaceSql.normLabel(sql"p.label")
@@ -224,11 +196,6 @@ private[places] object PlaceBundleRepo:
         .map(b.uid -> _)
     }.toMap
 
-  // ── in ───────────────────────────────────────────────────────────────────────────────────────
-
-  /** A place the other side renamed whose line is not written here (this collection's version was kept) keeps its id:
-    * the bundle's events and child places that name the new id point at it.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def placeHere(w: BundleImport.Writer): BPlaceRow.Id => BPlaceRow.Id =
@@ -240,9 +207,6 @@ private[places] object PlaceBundleRepo:
         .toMap
     id => kept.get(id.value).fold(id)(BPlaceRow.Id(_))
 
-  /** A place renamed over there (#888): the rename here first — its names, parents, footprints, events and finding
-    * assignments follow by key, and the old id stays an alias — then the row.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def placeRenames(w: BundleImport.Writer): Unit =
@@ -260,9 +224,6 @@ private[places] object PlaceBundleRepo:
       )
     )
 
-  /** Places of the other collection's own (V052): before the events that point at them. Their sets (names, parents,
-    * links, types) are replaced; a parent that is neither here nor in the bundle is left out.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def placesIn(w: BundleImport.Writer): Unit =
@@ -327,7 +288,6 @@ private[places] object PlaceBundleRepo:
       }
     }
 
-  /** Old place ids (V055), as old slugs: never one that is a place id here, never one another place has. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def placeAliasesIn(w: BundleImport.Writer): Unit =
     given DbCon = w.transaction
@@ -342,7 +302,6 @@ private[places] object PlaceBundleRepo:
       )
     }
 
-  /** The site types the other side refined: the newer answer wins, as for the event-catalogue sets. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def siteTypesIn(w: BundleImport.Writer): Unit =

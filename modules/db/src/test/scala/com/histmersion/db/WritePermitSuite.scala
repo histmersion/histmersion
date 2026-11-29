@@ -13,18 +13,13 @@ import java.util.logging.Logger
 import javax.sql.DataSource
 import scala.concurrent.duration.*
 
-/** The maintenance gate's mechanism (G89): permits for the writes, admission for every connection, and the epoch that
-  * fences off work begun before a restore. No database: the connections are a stub's.
-  */
 class WritePermitSuite extends munit.FunSuite:
   import WritePermit.Refusal
 
-  /** A transactor whose transaction just runs the work: what `write` checks is the permit, not the database. */
   private object Runs extends Transactor:
     def read[A](work: DbCon ?=> A): A = work(using null.asInstanceOf[DbCon])
     def transact[A](work: DbCon ?=> A): A = work(using null.asInstanceOf[DbCon])
 
-  /** A data source that counts the connections asked of it (and hands out none). */
   final private class Counting extends DataSource:
     val asked = AtomicInteger(0)
     def getConnection(): Connection = { val _ = asked.incrementAndGet(); null.asInstanceOf[Connection] }
@@ -37,7 +32,6 @@ class WritePermitSuite extends munit.FunSuite:
     def unwrap[T](iface: Class[T]): T = throw java.sql.SQLException("not a wrapper")
     def isWrapperFor(iface: Class[?]): Boolean = false
 
-  /** `f` on a thread of its own; its outcome once it ends. */
   private def onAnotherThread[A](f: => A): () => Either[Throwable, A] =
     val out = AtomicReference[Either[Throwable, A]]()
     val t = Thread.ofPlatform().start(() => out.set(scala.util.Try(f).toEither))
@@ -86,9 +80,9 @@ class WritePermitSuite extends munit.FunSuite:
     val inner = Counting()
     val ds = gate.dataSource(inner)
     assert(gate.drain())
-    val _ = ds.getConnection() // draining: the workers still record where they stopped
+    val _ = ds.getConnection()
     gate.close()
-    val _ = ds.getConnection() // the restore's own thread
+    val _ = ds.getConnection()
     onAnotherThread(ds.getConnection())() match
       case Left(r: Raised) =>
         assertEquals(r.problems.toVector, Vector(Problem.Conflict.Busy(Problem.Conflict.Activity.Restore)))
@@ -105,7 +99,6 @@ class WritePermitSuite extends munit.FunSuite:
     val unit = onAnotherThread(gate.unit {
       begun.countDown()
       restored.await(10, TimeUnit.SECONDS)
-      // the unit, and a thread it starts, after the restore
       val child = onAnotherThread(gate.stale)()
       (gate.permit(1), scala.util.Try(ds.getConnection()).toEither.left.map(_.getClass.getSimpleName), child)
     })
@@ -139,7 +132,7 @@ class WritePermitSuite extends munit.FunSuite:
       val kind = summon[WritePermit].kind
       begun.countDown()
       drained.await(10, TimeUnit.SECONDS)
-      val whileDraining = Runs.write(1) // the worker records where it stopped
+      val whileDraining = Runs.write(1)
       closed.countDown()
       while gate.stageNow != WritePermit.Stage.Closed do Thread.sleep(5)
       val whileClosed = scala.util.Try(Runs.write(2)).toEither.left.map(_.getClass.getSimpleName)
@@ -167,7 +160,6 @@ class WritePermitSuite extends munit.FunSuite:
     assert(gate.drain())
     val refused = intercept[Raised](gate.writing(Runs.write(1)))
     assertEquals(refused.problems.toVector, Vector(Problem.Conflict.Busy(Problem.Conflict.Activity.Restore)))
-    // a request's read, on another thread, while the restore waits for the writes: no permit, a connection
     assert(onAnotherThread(ds.getConnection())().isRight)
     assertEquals(onAnotherThread(Runs.read(7))(), Right(7))
     gate.reopen()

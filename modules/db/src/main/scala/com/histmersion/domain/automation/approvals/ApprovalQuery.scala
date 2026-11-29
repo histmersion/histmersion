@@ -10,9 +10,6 @@ import com.augustnagro.magnum.{sql, Frag}
 import com.histmersion.util.database.NewtypeColumns.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** What the approvals list is filtered by (core `ListFilters.ApprovalFilter`, validated): `state` None = every state;
-  * the lists match any of their values.
-  */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 final case class ApprovalQuery(
     state: Option[ApprovalState] = None,
@@ -38,10 +35,6 @@ object ApprovalQuery:
   type Goal = Goal.T
   object Goal extends Newtype[String, Pure]
 
-  /** Who decided an approval, in SQL — `ListFilters.DecidedBy.of`, the same rules. The state and the answers are bound
-    * through their codecs, the two prefixes as LIKE patterns (the code's own constants: no quote, `%` or `_` in them —
-    * `ListFiltersSuite` holds that); the expression is used both to filter and to count (`GROUP BY 1`).
-    */
   val decidedByExpr: Frag =
     import ListFilters.DecidedBy
     sql"""(CASE WHEN state = ${ApprovalState.Open.wire} THEN NULL

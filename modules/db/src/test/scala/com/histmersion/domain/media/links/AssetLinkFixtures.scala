@@ -16,7 +16,6 @@ import com.histmersion.api.personal.UnreadPage
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The figures' links' repository as the db suites reach it from outside the feature. */
 object AssetLinkFixtures:
   def list(
       ds: DataSource,

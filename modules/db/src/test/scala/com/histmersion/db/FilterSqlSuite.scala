@@ -29,18 +29,13 @@ import com.histmersion.domain.library.Citekey
 import com.augustnagro.magnum.Frag
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** `Filter → SQL` is a pure function (plan §1.0), so it is tested WITHOUT a database: the SQL text and the bound
-  * parameters are asserted directly.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class FilterSqlSuite extends munit.FunSuite:
 
   private def where(f: Filter, scope: PlaceScope = PlaceScope.empty): Frag = FilterSql.where(f, scope)
 
-  /** A fragment as what it sends: its text and its bound values, in order (a Frag has no value equality). */
   private def sent(f: Frag): (String, List[Any]) = (f.sqlString, f.params.toList)
 
-  /** The bound values, to pick some out by type (every JVM value is Matchable; `Frag.params` is a `Seq[Any]`). */
   private def bound(f: Frag): List[Matchable] = f.params.toList.map(_.asInstanceOf[Matchable])
 
   test("empty filter → TRUE, no parameters"):
@@ -52,7 +47,7 @@ class FilterSqlSuite extends munit.FunSuite:
     assertEquals(sent(s), sent(Search.ftsPredicate(Search.FtsPredicateQ("collapse"))))
     assert(s.sqlString.contains("s.tsv @@ websearch_to_tsquery('english', ?)"), s.sqlString)
     assert(s.sqlString.contains("FROM source_chunks fts_p WHERE fts_p.citekey = s.citekey"), s.sqlString)
-    assertEquals(s.params, List("collapse", "collapse")) // one per tsquery occurrence
+    assertEquals(s.params, List("collapse", "collapse"))
 
   test("a blank q is not a filter"):
     assertEquals(sent(where(Filter(q = Some(Filter.Q("   "))))), ("TRUE", Nil))
@@ -62,7 +57,7 @@ class FilterSqlSuite extends munit.FunSuite:
     val one = "(EXISTS (SELECT 1 FROM unnest(s.tags) x WHERE lower(x) = lower(?))" +
       " OR EXISTS (SELECT 1 FROM findings f, unnest(f.tags) x" +
       " WHERE f.citekey = s.citekey AND lower(x) = lower(?)))"
-    assertEquals(s.sqlString, s"$one AND $one") // one required predicate per tag → AND semantics
+    assertEquals(s.sqlString, s"$one AND $one")
     assert(s.sqlString.contains("FROM findings f, unnest(f.tags) x"), s.sqlString)
     assertEquals(
       s.params,
@@ -103,7 +98,6 @@ class FilterSqlSuite extends munit.FunSuite:
       Map(PlaceScope.Value("zz_region") -> List(Place.Id("zz_region"), Place.Id("zz_child"), Place.Id("zz_grandchild")))
     )
     val s = FilterSql.where(Filter(places = List(Filter.Places("zz_region"))), scope)
-    // computed once (a hashed sub-plan), never re-run per source or per article link
     assert(
       s.sqlString.contains(
         "s.citekey IN (SELECT f.citekey FROM findings f JOIN finding_places fp" +
@@ -221,27 +215,21 @@ class FilterSqlSuite extends munit.FunSuite:
       Filter(q = Some(Filter.Q("collapse")), limit = Filter.Limit(5), offset = Filter.Offset(10)),
       Search.SnippetWords(30)
     )
-    // CTE scans source_chunks once for best chunk rank per citekey
     assert(s.sqlString.startsWith("WITH fts_m AS MATERIALIZED"), s.sqlString)
     assert(s.sqlString.contains("best_chunks AS (SELECT DISTINCT ON (citekey)"), s.sqlString)
-    // each matching chunk is ranked once, not once per sort-key arm
     val (ranking, rest) = s.sqlString.splitAt(s.sqlString.indexOf("best_chunks AS"))
     assertEquals("ts_rank_cd\\(".r.findAllIn(ranking).length, 1, ranking)
     val bestChunks = rest.take(rest.indexOf(") SELECT"))
     assert(!bestChunks.contains("ts_rank_cd"), bestChunks)
     assert(s.sqlString.contains("DISTINCT ON (citekey)"), s.sqlString)
-    // body_hit comes from the CTE join, snippets are NULL (deferred to snippetsQuery)
     assert(s.sqlString.contains("(bc.citekey IS NOT NULL) AS body_hit"), s.sqlString)
     assert(s.sqlString.contains("NULL::text AS snippet"), s.sqlString)
-    // ranking uses the CTE's precomputed rank, not a correlated subquery
     assert(s.sqlString.contains("LEFT JOIN best_chunks bc ON bc.citekey = s.citekey"), s.sqlString)
     assert(s.sqlString.contains("ORDER BY (ts_rank_cd(s.tsv"), s.sqlString)
     assert(s.sqlString.contains("coalesce(bc.rank, 0)"), s.sqlString)
     assert(s.sqlString.endsWith("LIMIT ? OFFSET ?"), s.sqlString)
-    // no LATERAL, no ts_headline, no MaxFragments option string
     assert(!s.sqlString.contains("LATERAL"), s.sqlString)
     assert(!s.sqlString.contains("ts_headline"), s.sqlString)
-    // CTE params (2 tsquery occurrences: match + the single rank) + WHERE (2) + ORDER BY rank (1)
     assertEquals(bound(s).collect { case t: String => t }.count(_ == "collapse"), 5)
     assertEquals(s.params.takeRight(2), List(5, 10))
 
@@ -268,10 +256,8 @@ class FilterSqlSuite extends munit.FunSuite:
       Search.SnippetWords(30),
       List(Citekey.assume("a"), Citekey.assume("b"))
     )
-    // inner subquery: DISTINCT ON to find best chunk per citekey (no ts_headline)
     assert(s.sqlString.contains("DISTINCT ON (citekey) citekey, ord"), s.sqlString)
     assert(s.sqlString.contains("citekey IN (?, ?)"), s.sqlString)
-    // outer query: ts_headline only for those N rows
     assert(s.sqlString.contains("ts_headline('english', sc.body,"), s.sqlString)
     assert(s.sqlString.contains("INNER JOIN ("), s.sqlString)
     assert(s.sqlString.contains("best.citekey = sc.citekey AND best.ord = sc.ord"), s.sqlString)
@@ -279,7 +265,6 @@ class FilterSqlSuite extends munit.FunSuite:
       s.params.contains("MaxFragments=1, MaxWords=30, MinWords=8, StartSel=**, StopSel=**, HighlightAll=false"),
       s.params.toString
     )
-    // inner: tsv match + two rank occurrences (3 tsquery); outer: one tsquery for ts_headline
     assertEquals(bound(s).collect { case t: String => t }.count(_ == "collapse"), 4)
 
   test("snippetsQuery with empty citekeys returns a no-op"):
@@ -288,18 +273,15 @@ class FilterSqlSuite extends munit.FunSuite:
     assertEquals(s.params, Nil)
 
   test("orderBySql: relevance ranks by FTS when there is a query, by citations when there is not"):
-    // legacy path (useCte = false): correlated subquery
     val ranked = FilterSql.orderBySql(Filter(q = Some(Filter.Q("collapse"))))
     assert(ranked.sqlString.startsWith("ORDER BY (ts_rank_cd(s.tsv, websearch_to_tsquery"), ranked.sqlString)
     assert(ranked.sqlString.endsWith(" DESC, s.cited_by_count DESC NULLS LAST, s.citekey"), ranked.sqlString)
-    assertEquals(ranked.params, List.fill(3)("collapse")) // one per tsquery in rankExpr
-    // CTE path: uses precomputed rank
+    assertEquals(ranked.params, List.fill(3)("collapse"))
     val ctePath = FilterSql.orderBySql(Filter(q = Some(Filter.Q("collapse"))), useCte = true)
     assert(ctePath.sqlString.contains("coalesce(bc.rank, 0)"), ctePath.sqlString)
     assert(!ctePath.sqlString.contains("source_chunks"), ctePath.sqlString)
-    assertEquals(ctePath.params, List("collapse")) // one tsquery for ts_rank_cd on source
+    assertEquals(ctePath.params, List("collapse"))
     assertEquals(sent(FilterSql.orderBySql(Filter())), (FilterSql.orderBy(Sort.Relevance).sqlString, Nil))
-    // an explicit sort always wins over relevance ranking
     assertEquals(
       sent(FilterSql.orderBySql(Filter(q = Some(Filter.Q("x")), sort = Sort.Title))),
       (FilterSql.orderBy(Sort.Title).sqlString, Nil)
@@ -339,13 +321,9 @@ class FilterSqlSuite extends munit.FunSuite:
 
   test("facetsQuery groups values case-insensitively and labels them with the commonest spelling"):
     val s = FilterSql.facetsQuery(Facet.Field.Places, None, Filter(), PageSize(10))
-    // one bucket for Anatolia/anatolia …
     assert(s.sqlString.contains("GROUP BY lower(v)"), s.sqlString)
-    // … labelled by the most frequent original spelling, ordered by distinct sources then the label
     assert(s.sqlString.contains("mode() WITHIN GROUP (ORDER BY v)"), s.sqlString)
     assert(s.sqlString.contains("ORDER BY count(DISTINCT s.citekey) DESC, lower(v) ASC"), s.sqlString)
-
-  // ── the finding-level predicate (map feed + histogram) ──────────────────────────────────────
 
   test("sourceOnly drops every finding-level criterion, keeping the source-level ones"):
     val f = Filter(
@@ -362,7 +340,6 @@ class FilterSqlSuite extends munit.FunSuite:
     val s = FilterSql.sourceOnly(f)
     assertEquals((s.tags, s.places, s.period, s.bbox), (Nil, Nil, None, None))
     assertEquals((s.q, s.authors, s.topics, s.status, s.years), (f.q, f.authors, f.topics, f.status, f.years))
-    // …so the source-level predicate never reaches into findings
     assert(!FilterSql.sourceWhere(f).sqlString.contains("FROM findings"), FilterSql.sourceWhere(f).sqlString)
 
   test("findingPlaceWhere: tags over findings.tags ∪ sources.tags, AND semantics"):
@@ -439,8 +416,8 @@ class FilterSqlSuite extends munit.FunSuite:
     )
     assert(s.sqlString.startsWith("SELECT f.citekey, s.title, f.claim, f.region_name"), s.sqlString)
     assert(s.sqlString.contains("FROM findings f JOIN sources s ON s.citekey = f.citekey WHERE"), s.sqlString)
-    assert(s.sqlString.contains("s.tsv @@ websearch_to_tsquery"), s.sqlString) // source-level q (FTS)
-    assert(s.sqlString.contains("unnest(f.tags)"), s.sqlString) // finding-level tag
+    assert(s.sqlString.contains("s.tsv @@ websearch_to_tsquery"), s.sqlString)
+    assert(s.sqlString.contains("unnest(f.tags)"), s.sqlString)
     assert(s.sqlString.endsWith("ORDER BY lower(f.period) NULLS LAST, f.citekey, f.id LIMIT ? OFFSET ?"), s.sqlString)
     assertEquals(
       s.params,
@@ -472,7 +449,6 @@ class FilterSqlSuite extends munit.FunSuite:
       n.sqlString.startsWith("SELECT count(*)::int FROM findings f JOIN sources s ON s.citekey = f.citekey WHERE"),
       n.sqlString
     )
-    // the same WHERE, word for word, and no ORDER BY / LIMIT
     val where = (s: String) => s.substring(s.indexOf(" WHERE "))
     assert(feed.sqlString.contains(where(n.sqlString)), s"${n.sqlString}\n${feed.sqlString}")
     assert(!n.sqlString.contains("LIMIT") && !n.sqlString.contains("ORDER BY"), n.sqlString)
@@ -487,8 +463,6 @@ class FilterSqlSuite extends munit.FunSuite:
     assert(FilterSql.facetValues(Facet.Field.Places).sqlString.contains("f.region_name"))
     assertEquals(FilterSql.facetValues(Facet.Field.Status).sqlString, "SELECT s.status")
 
-  // ── pure match explanation ──────────────────────────────────────────────────────────────────
-  // the columns arrive as `text[]` lists, so a value containing a comma still matches exactly
   private val row = FilterSql.SourceRow(
     citekey = Citekey("cline2014_collapse"),
     title = api.library.Title("1177 BC: The Year Civilization Collapsed"),
@@ -551,9 +525,7 @@ class FilterSqlSuite extends munit.FunSuite:
   test("sourceWhy explains a phrase query, whose words are never in the text verbatim"):
     val f = Filter(q = Some(Filter.Q("\"year civilization\"")))
     assertEquals(FilterSql.sourceWhy(f, row).map(w => s"$w"), List("title matches '\"year civilization\"'"))
-    // every word must be there: a half-match is not claimed as a title match
     assertEquals(FilterSql.sourceWhy(Filter(q = Some(Filter.Q("civilization pottery"))), row), Nil)
-    // an excluded term is not something the source "matches"
     assertEquals(
       FilterSql.sourceWhy(Filter(q = Some(Filter.Q("collapsed -pottery"))), row).map(w => s"$w"),
       List("title matches 'collapsed -pottery'")
@@ -563,8 +535,6 @@ class FilterSqlSuite extends munit.FunSuite:
     assertEquals(FilterSql.sourceWhy(Filter(), row), Nil)
 
   test("a value containing a COMMA still explains itself, and still renders comma-joined"):
-    // "Stocker, Sharon R." is ONE author and "trade, long-distance" is ONE tag; splitting the
-    // column on ',' turned each into two values that matched nothing.
     val r = row
       .modify(_.tags)
       .setTo(List(Filter.Tags("trade, long-distance")))
@@ -583,9 +553,7 @@ class FilterSqlSuite extends munit.FunSuite:
       FilterSql.sourceWhy(Filter(authors = List(Filter.Authors("stocker"))), r).map(w => s"$w"),
       List("author: Stocker, Sharon R.")
     )
-    // …and a tag that is merely a PIECE of one does not match
     assertEquals(FilterSql.sourceWhy(Filter(tags = List(Filter.Tags("trade"))), r), Nil)
-    // the wire shape is now a proper list
     assertEquals(r.toHit.topics, List("collapse", "trade"))
 
   test("findingWhy compares exact tag values"):
@@ -675,8 +643,6 @@ class FilterSqlSuite extends munit.FunSuite:
     assertEquals(FilterSql.findingWhy(f, fm(None, Some(Longitude(0.0)), Some(Latitude(-13.8)), None, None, Nil)), Nil)
     assertEquals(FilterSql.findingWhy(f, fm(None, None, None, None, None, Nil)), Nil)
 
-  // ── the title quick-filter, and the lists related to the source set (#406) ─────────────────
-
   test("title: a case-insensitive substring of the source title, % and _ escaped"):
     val s = where(Filter(title = Some(Filter.Title("  sea_peoples "))))
     assertEquals(s.sqlString, "s.title ILIKE ? ESCAPE '\\'")
@@ -705,7 +671,6 @@ class FilterSqlSuite extends munit.FunSuite:
   test("articleWhere: the period is part of the source set (the articles of the Sources list)"):
     val f = Filter(period = Some(Period(Year(-1300), Year(-1100))))
     val s = FilterSql.articleWhere(f)
-    // the source set is an ARRAY init-plan, computed once per statement (never per article link)
     assert(
       s.sqlString.contains("al.target = ANY(ARRAY(SELECT s.citekey FROM sources s WHERE " + where(f).sqlString + "))"),
       s.sqlString
@@ -744,7 +709,7 @@ class FilterSqlSuite extends munit.FunSuite:
     import java.nio.file.{Files, Path}
     import scala.jdk.CollectionConverters.*
     val dir = Path.of(sys.props.getOrElse("histmersion.repoRoot", ".")).resolve("modules/db/src/main/scala")
-    val broken = "ESCAPE '\\'" // as written in source: ESCAPE, a quote, ONE backslash, a quote
+    val broken = "ESCAPE '\\'"
     assert(Files.isDirectory(dir), s"no $dir")
     val bad = Files
       .walk(dir)

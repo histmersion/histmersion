@@ -9,7 +9,6 @@ import com.histmersion.domain.library.LibraryPlan
 import com.histmersion.util.data.exchange.{MergeRules, PlanRules}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** How a merge treats findings: the ledger names one by its id; no line points at one by uid. */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 object FindingMergeRules extends MergeRules:
 

@@ -1,9 +1,6 @@
 package com.histmersion
 package domain.catalogue.events
 
-/** What a write of placed records did: events created, events an import made before refreshed, catalogue rows written,
-  * and what became of the refreshed events' corrections by hand.
-  */
 import com.histmersion.api.catalogue.Correction
 import com.histmersion.lint.{tolerated, LintRule}
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")

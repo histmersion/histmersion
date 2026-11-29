@@ -13,9 +13,6 @@ import com.histmersion.util.database.Unused
 import com.histmersion.domain.{CreatedAt, Creator}
 import com.histmersion.lint.{atBoundary, tolerated, BoundaryKind, LintRule}
 
-/** The events a source is the primary source of, the relations and participants sourced to it (they refuse a delete),
-  * and the datings it gives (they go with it).
-  */
 @tolerated(LintRule.Direction, "pending G12 (a domain names only lower places)")
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 @atBoundary(BoundaryKind.Sql, "counts and removes the event rows that point at a deleted source")
@@ -26,7 +23,6 @@ final class EventSourceReferrer extends SourceReferrer:
     RenamedReferences(
       List(
         "events.citekey" -> sql"UPDATE events SET citekey = $to WHERE citekey = $from".update.run(),
-        // (event_id, citekey) is the key: a dating already recorded under the new name wins
         "event_datings.citekey" ->
           sql"""UPDATE event_datings d SET citekey = $to WHERE d.citekey = $from
                 AND NOT EXISTS (SELECT 1 FROM event_datings o WHERE o.event_id = d.event_id AND o.citekey = $to)""".update

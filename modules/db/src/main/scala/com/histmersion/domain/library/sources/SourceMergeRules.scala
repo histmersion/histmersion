@@ -9,7 +9,6 @@ import com.histmersion.domain.library.LibraryPlan
 import com.histmersion.util.data.exchange.{MergeRules, PlanRules}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** How a merge treats sources: other lines point at them by uid, and the ledger names one by its citekey. */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 object SourceMergeRules extends MergeRules:
 

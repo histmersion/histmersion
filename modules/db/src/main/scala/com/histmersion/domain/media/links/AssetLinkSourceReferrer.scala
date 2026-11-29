@@ -14,7 +14,6 @@ import com.histmersion.util.database.Unused
 import com.histmersion.domain.{CreatedAt, Creator}
 import com.histmersion.lint.{atBoundary, tolerated, BoundaryKind, LintRule}
 
-/** The figures of a source (they go with it) and the links of other figures to it or to one of its findings. */
 @tolerated(LintRule.Direction, "pending G12 (a domain names only lower places)")
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 @atBoundary(BoundaryKind.Sql, "counts and removes the asset link rows that point at a deleted source")
@@ -51,7 +50,6 @@ final class AssetLinkSourceReferrer extends SourceReferrer:
     if links.nonEmpty then
       Unused(sql"DELETE FROM asset_links WHERE id::text = ANY($links::text[])".update.run(), Unused.Why.Idempotent)
 
-  /** Other figures' links to the source or one of its findings. */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   private def linksTo(source: SourceKeys)(using DbCon): List[AssetLink.Id] =
     val (ck, keys, hash) = (source.citekey, source.keys, source.findingPrefix)

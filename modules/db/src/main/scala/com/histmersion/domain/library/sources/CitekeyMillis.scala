@@ -6,7 +6,6 @@ import com.histmersion.util.database.NewtypeColumns.given
 import com.histmersion.domain.library.Citekey
 import io.github.iltotore.iron.constraint.any.Pure
 
-/** A source's last write, in epoch milliseconds. */
 final private[sources] case class CitekeyMillis(citekey: Citekey, millis: CitekeyMillis.Millis) derives DbCodec
 
 object CitekeyMillis:

@@ -9,7 +9,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The agents' scratch state (`agent_state`): a JSON value under a key, with when it was last set. */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 @atBoundary(BoundaryKind.Sql, "reads and writes the agent state tables and their row codecs")
 private[agents] object AgentStateRepo:

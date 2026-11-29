@@ -22,7 +22,6 @@ import com.histmersion.api.library.Citekey
 import com.histmersion.api.library.Doi
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Round-trips against a real Postgres/PostGIS (HISTMERSION_TEST_DB_URL); skipped otherwise. */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class RepoSuite extends DbSuite:
   private val testDb = TestDb.url

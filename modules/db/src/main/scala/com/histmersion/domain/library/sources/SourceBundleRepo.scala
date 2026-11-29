@@ -45,15 +45,9 @@ import com.histmersion.util.database.StoredCreator
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The sources as a bundle carries them (docs/research-merge-import.md §4): each source with its findings, its edges in
-  * and out, its parked edges, its old citekeys and its assessment, read out in a deterministic order (by uid; owned
-  * sets by their source's uid, then their own key, in the "C" collation); and written in by an import, a source's body
-  * and stored original as their blobs arrive.
-  */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 @atBoundary(BoundaryKind.Sql, "reads and writes the source rows for bundle export and import")
 private[sources] object SourceBundleRepo:
-  // ── out ──────────────────────────────────────────────────────────────────────────────────────
 
   @tolerated(LintRule.TotalOrder, "array_agg ORDER BY the value: rows tied on it hold the same value")
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
@@ -104,7 +98,6 @@ private[sources] object SourceBundleRepo:
       )
     }
 
-  /** The out-edges of the sources in scope — a source carries its whole set. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def edges(scope: BundleScope)(using DbCon): Vector[Bundle.Edge] =
     sql"""SELECT a.uid, b.uid, e.kind FROM edges e
@@ -162,7 +155,6 @@ private[sources] object SourceBundleRepo:
       .run()
       .map(Bundle.Alias.apply)
 
-  /** A source row as its bundle line; `originals` says whether the stored original goes along. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def sourceLine(r: BSourceRow, originals: ContentStore): Bundle.Source =
@@ -198,9 +190,6 @@ private[sources] object SourceBundleRepo:
       creator = StoredCreator.document(r.creator)
     )
 
-  // ── in ───────────────────────────────────────────────────────────────────────────────────────
-
-  /** The sources whose body an import wrote or changed: their search chunks are rebuilt in the derived step. */
   private val changedBodies = BundleImport.Once(_ => scala.collection.mutable.LinkedHashSet.empty[UUID])
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   private def bodiesChanged(w: BundleImport.Writer): scala.collection.mutable.LinkedHashSet[UUID] =
@@ -211,8 +200,6 @@ private[sources] object SourceBundleRepo:
   def sourcesIn(w: BundleImport.Writer, referrers: SourceReferrers)(using Creator.New): Unit =
     given DbCon = w.transaction
     given CreatedAt = w.at
-    // `rename-left`: a source here gives its citekey up first, to the bundle's work that has it; the
-    // old citekey does not stay an alias (it is the other work's now)
     w.merged.renames.foreach { (_, from, to) =>
       w.asLocal {
         SourceRepo
@@ -229,7 +216,6 @@ private[sources] object SourceBundleRepo:
     val localCk = w.local.sources.map(s => s.uid -> s.citekey).toMap ++
       w.merged.renames.map((u, _, to) => u -> to)
     w.es.sources.filter(s => w.writes(s.uid)).foreach { s =>
-      // renamed over there: the whole rename here first (findings, links, aliases follow)
       localCk.get(s.uid).filter(_ != s.citekey).foreach { old =>
         w.asLocal {
           SourceRepo
@@ -275,7 +261,6 @@ private[sources] object SourceBundleRepo:
           Unused.Why.Held
         )
       w.touchSource(s.uid)
-      // the ISBNs (doi and sha256 are derived from the row by V032's trigger)
       Unused(
         sql"DELETE FROM source_identifiers WHERE source_uid = ${s.uid} AND scheme = 'isbn'".update.run(),
         Unused.Why.Idempotent
@@ -291,7 +276,6 @@ private[sources] object SourceBundleRepo:
         )
     }
 
-  /** A source's whole edge set travels with it: both sets are emptied for every source written, then its edges. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def edgesIn(w: BundleImport.Writer): Unit =
     given DbCon = w.transaction
@@ -301,7 +285,6 @@ private[sources] object SourceBundleRepo:
       Unused(sql"DELETE FROM unresolved_edges WHERE src = $ck".update.run(), Unused.Why.Idempotent)
     }
     w.es.edges.filter(e => w.writes(e.srcUid)).foreach { e =>
-      // a target deleted here: the edge is left out (reported by the reference check)
       w.citekeyHere(e.dstUid).foreach { dst =>
         val src = w.citekeyOf(e.srcUid)
         Unused(
@@ -331,7 +314,6 @@ private[sources] object SourceBundleRepo:
   def aliasesIn(w: BundleImport.Writer): Unit =
     given DbCon = w.transaction
     w.es.aliases.filterNot(a => w.skipsAlias(domain.library.Citekey.assume(a.alias.value))).foreach { a =>
-      // never an alias equal to the source's own citekey (a key renamed back here, #827)
       val n = sql"""INSERT INTO source_aliases (alias, citekey, created_at)
             SELECT ${a.alias}, citekey, ${a.createdAt}::timestamptz FROM sources
             WHERE uid = ${a.sourceUid} AND citekey <> ${a.alias}
@@ -362,7 +344,6 @@ private[sources] object SourceBundleRepo:
               updated_at = EXCLUDED.updated_at""".update.run()
     }
 
-  /** The newer verdict wins (§4); a source that is not here (deleted, skipped) has none. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def assessmentsIn(w: BundleImport.Writer): Unit =
     given DbCon = w.transaction
@@ -382,7 +363,6 @@ private[sources] object SourceBundleRepo:
       )
     }
 
-  /** What a merge changes in a body it took from the bundle: the figures it renamed. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def bodyRenamesIn(w: BundleImport.Writer): Unit =
     given DbCon = w.transaction
@@ -397,7 +377,6 @@ private[sources] object SourceBundleRepo:
       bodiesChanged(w) += u
     }
 
-  /** The search chunks of a changed body, the finding places of a touched source, a new source's parked edges. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def derivedIn(w: BundleImport.Writer): Unit =
@@ -418,7 +397,6 @@ private[sources] object SourceBundleRepo:
     }
     w.insertedSources.foreach(u => SourceRepo.promote(w.citekeyOf(u)))
 
-  /** A source's body into its row; a stored original into `files`. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def blobIn(use: BlobUse, sha: Sha256, w: BundleImport.Writer, files: ContentStore): Option[BlobSink] =

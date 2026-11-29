@@ -21,15 +21,9 @@ import com.histmersion.util.database.StoredCreator
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The articles as a bundle carries them (docs/research-merge-import.md §4): each article, its versions (their bodies
-  * as blobs) and its old slugs, read out in a deterministic order (by uid; the old slugs by alias, in the "C"
-  * collation); and written in by an import: the renames the other side made, the rows, the versions a merge records, a
-  * version's body as its blob arrives, and the links of what was written.
-  */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 @atBoundary(BoundaryKind.Sql, "reads and writes the article rows for bundle export and import")
 private[articles] object ArticleBundleRepo:
-  // ── out ──────────────────────────────────────────────────────────────────────────────────────
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
@@ -71,7 +65,6 @@ private[articles] object ArticleBundleRepo:
         sql"v.created_at"
       )} ORDER BY v.uid""".query[BVersionRow].run()
 
-  /** Old article slugs (V042) of the articles in scope. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def articleAliases(scope: BundleScope)(using DbCon): Vector[Bundle.ArticleAlias] =
     sql"""SELECT x.alias, a.uid, ${Timestamps.iso(sql"x.created_at")}
@@ -98,7 +91,6 @@ private[articles] object ArticleBundleRepo:
       creator = StoredCreator.document(r.creator)
     )
 
-  /** The bytes of a version's body, written as a blob. */
   def versionBody(uid: UUID)(using DbCon): java.io.OutputStream => Unit =
     out =>
       out.write(
@@ -108,18 +100,13 @@ private[articles] object ArticleBundleRepo:
           .head
       )
 
-  // ── in ───────────────────────────────────────────────────────────────────────────────────────
-
-  /** The articles an import kept beside one here (`both`): their links are written in the derived step. */
   private val copiedArticles = BundleImport.Once(_ => scala.collection.mutable.LinkedHashSet.empty[UUID])
 
-  /** The bundle's versions by uid, for their bodies as they arrive. */
   private val versionsByUid = BundleImport.Once(w => w.es.versions.map(v => v.uid -> v).toMap)
 
   private def slugOf(u: UUID)(using DbCon): Slug =
     sql"SELECT slug FROM articles WHERE uid = $u".query[Slug].run().head
 
-  /** Rename what the other side renamed (the same uid, a new slug), through the ordinary rename path. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def articleRenamesIn(w: BundleImport.Writer): Unit =
@@ -139,9 +126,6 @@ private[articles] object ArticleBundleRepo:
       )
     )
 
-  /** The articles: the text a merge replaces kept as a version first, the rows, and an article kept beside one here
-    * (`both`).
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def articlesIn(w: BundleImport.Writer): Unit =
     given DbCon = w.transaction
@@ -165,8 +149,6 @@ private[articles] object ArticleBundleRepo:
               kind = EXCLUDED.kind, body = EXCLUDED.body, summary = EXCLUDED.summary, tags = EXCLUDED.tags,
               regions = EXCLUDED.regions, period = EXCLUDED.period, updated_at = EXCLUDED.updated_at""".update.run()
     }
-    // an article kept beside one here (`both`), and the bundle's texts the merge replaced or
-    // rewrote, recorded as versions: the next merge finds them in this collection's history
     w.merged.copies.foreach { a =>
       Unused(
         sql"""INSERT INTO articles (uid, slug, title, kind, body, summary, tags, regions, period, creator, created_at)
@@ -181,7 +163,6 @@ private[articles] object ArticleBundleRepo:
       w.once(copiedArticles) += a.uid
     }
 
-  /** Old slugs, as old citekeys: never one that is a slug here, never one another article has. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def articleAliasesIn(w: BundleImport.Writer): Unit =
     given DbCon = w.transaction
@@ -196,7 +177,6 @@ private[articles] object ArticleBundleRepo:
       )
     }
 
-  /** The versions a merge records beside the article texts it wrote. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def mergedVersionsIn(w: BundleImport.Writer): Unit =
     given DbCon = w.transaction
@@ -211,7 +191,6 @@ private[articles] object ArticleBundleRepo:
       )
     }
 
-  /** A version's text into its row. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def blobIn(use: BlobUse, w: BundleImport.Writer): Option[BlobSink] =
     given DbCon = w.transaction
@@ -229,9 +208,6 @@ private[articles] object ArticleBundleRepo:
         })
       case _ => None
 
-  /** The links of the articles written — of every article when a new source can turn an `[[x]]` that named nothing into
-    * a source link.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def articleLinksIn(w: BundleImport.Writer): Unit =
     given DbCon = w.transaction

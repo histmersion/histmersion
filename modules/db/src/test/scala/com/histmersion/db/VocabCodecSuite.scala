@@ -21,10 +21,6 @@ import com.histmersion.domain.library.Citekey
 import com.histmersion.api.catalogue.Year
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The vocabulary codecs (#1798 item 11): a stored value the vocabulary does not know reads as its UNKNOWN — a
-  * confidence as "not stated", a status as unassessed, a place's dating as unknown — never as a confident member (an
-  * unknown confidence used to read as `high`).
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class VocabCodecSuite extends DbSuite:
   private val testDb = TestDb.url
@@ -108,9 +104,6 @@ class VocabCodecSuite extends DbSuite:
     assertEquals(s.status, Source.Status.Unassessed)
     connect(ds)(sql"DELETE FROM sources WHERE citekey = $ck".update.run())
 
-/** [[Jsonb]] (#1946): one rule for a jsonb column — what does not decode reads as the fallback or as absent, never as
-  * an exception; nulls are dropped only when asked.
-  */
 class JsonbCodecSuite extends DbSuite:
   import com.histmersion.util.json.JsonCodec
 

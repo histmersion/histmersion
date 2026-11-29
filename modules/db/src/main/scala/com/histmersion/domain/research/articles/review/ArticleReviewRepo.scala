@@ -16,10 +16,6 @@ import com.histmersion.domain.automation.Run
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** What the review manager and the review ledgers record about articles, read for their review state: per article the
-  * newest `article-review` item, the ledger's findings COUNTED in SQL (a ledger runs to hundreds of KB; a list page
-  * never decodes one), the pass a running review is in, and the approvals about it that wait for a person.
-  */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 @atBoundary(BoundaryKind.Sql, "reads and writes the article review tables and their row codecs")
 private[review] object ArticleReviewRepo:
@@ -64,15 +60,11 @@ private[review] object ArticleReviewRepo:
     val Title: domain.Title.type = domain.Title
     export Goal.Status.Wire as Status
 
-  /** The approval kinds that leave an article waiting for a person. */
   val WaitingKinds: List[ApprovalRow.Kind] =
     List(ApprovalRow.Kind("article-filter"), ApprovalRow.Kind("article-publish"))
 
   private val ts = sql"""'YYYY-MM-DD"T"HH24:MI:SS"Z"'"""
 
-  /** The review facts of each of `slugs`, and the time of its item's last change (UTC). A slug the manager and the
-    * ledgers know nothing of maps to empty facts.
-    */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def facts(
       slugs: List[domain.research.Slug]
@@ -133,7 +125,6 @@ private[review] object ArticleReviewRepo:
       .toList
       .groupMap(_.subject)(r => ReviewApproval(ReviewApproval.Id(r.id.value), ReviewApproval.Kind(r.kind.value)))
 
-  /** When each of `runs` started (UTC), for the runs still recorded. */
   def runStarts(runs: List[Run.Id])(using DbCon): Map[Run.Id, String] =
     if runs.isEmpty then Map.empty
     else
@@ -144,7 +135,6 @@ private[review] object ArticleReviewRepo:
         .map((id, at) => Run.Id.assume(id) -> at)
         .toMap
 
-  /** The research goals that link the article (`goal_links` of kind `article`), by slug. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def goals(slug: domain.research.Slug)(using DbCon): List[ReviewGoal] =

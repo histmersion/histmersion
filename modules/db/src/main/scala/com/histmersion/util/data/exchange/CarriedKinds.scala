@@ -15,26 +15,19 @@ import com.augustnagro.magnum.DbCon
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The carried kinds an export and an import run over, from the registry. The entries come in the bundle format's order
-  * (the manifest lists them so, and a bundle is byte for byte the same whoever registered first); the steps of an
-  * import in their stage and rank.
-  */
 @tolerated(LintRule.FileSystem, "pending G23 (files only through util.storage)")
 final class CarriedKinds private (val inBundleOrder: List[CarriedKind]):
 
-  /** The table of a kind of record. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def tableOf(kind: Bundle.Kind): TableName =
     inBundleOrder
       .collectFirst { case k if k.record.contains(kind) && k.table.isDefined => k.table.get }
       .getOrElse(throw IllegalStateException(s"no carried kind keeps ${kind.wire} records"))
 
-  /** The steps of `stage`, in rank order (registration order among equal ranks). */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def steps(stage: ImportStage): List[RowsIn] =
     inBundleOrder.flatMap(_.rowsIn).filter(_.stage == stage).sortBy(s => (s.rank.value: Int))
 
-  /** Every kind's lines in `scope`, in the bundle's in-memory form: what a merge compares a bundle's lines with. */
   def entities(scope: BundleScope, files: ContentStore)(using DbCon): BundleEntities =
     @annotation.tailrec
     def loop(rest: List[CarriedKind], acc: BundleEntities): BundleEntities = rest match
@@ -42,15 +35,10 @@ final class CarriedKinds private (val inBundleOrder: List[CarriedKind]):
       case Nil       => acc
     loop(inBundleOrder, BundleEntities())
 
-  /** Where the first kind that owns `use` puts it. */
   def sink(use: BlobUse, sha256: Sha256, writer: BundleImport.Writer, files: ContentStore): Option[BlobSink] =
     inBundleOrder.iterator.flatMap(_.blobIn(use, sha256, writer, files)).nextOption()
 
 object CarriedKinds:
-
-  /** The kinds in the format's order, or what is wrong with them: an entry no kind carries, one carried twice, one the
-    * format does not have.
-    */
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def of(kinds: List[CarriedKind]): Either[List[Problem], CarriedKinds] =
@@ -67,6 +55,5 @@ object CarriedKinds:
       problems
     )
 
-  /** The registry's kinds; an inconsistent registry is a programming error, found at start. */
   def apply(kinds: List[CarriedKind]): CarriedKinds =
     of(kinds).fold(ps => throw IllegalStateException(ps.map(_.sentence).mkString("; ")), identity)

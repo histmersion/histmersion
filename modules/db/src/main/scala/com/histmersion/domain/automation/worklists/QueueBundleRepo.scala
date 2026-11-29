@@ -14,9 +14,6 @@ import com.histmersion.api.automation.Queue
 import com.histmersion.util.database.{StoredCreator, Timestamps}
 import com.histmersion.lint.{atBoundary, tolerated, BoundaryKind, LintRule}
 
-/** What a bundle carries of the work lists: their items, read as the bundle's lines by uid, and the import's step that
-  * writes them.
-  */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 @atBoundary(BoundaryKind.Sql, "reads and writes the queue rows for bundle export and import")
 private[worklists] object QueueBundleRepo:

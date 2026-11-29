@@ -8,7 +8,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.util.database.Jsonb
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** An article's version as a bundle reads it: its body by digest and length, carried as a blob. */
 final private[articles] case class BVersionRow(
     uid: UUID,
     origin: UUID,

@@ -3,9 +3,6 @@ package domain.automation.agents
 
 import io.github.iltotore.iron.constraint.any.Pure
 
-/** What the runs list is filtered by (core `ListFilters.RunFilter`, validated): the lists match any of their values;
-  * `since` / `until` bound `created_at` (until exclusive); `q` = text in the target.
-  */
 final case class RunQuery(
     status: List[RunQuery.Status] = Nil,
     pipelines: List[RunQuery.Pipelines] = Nil,

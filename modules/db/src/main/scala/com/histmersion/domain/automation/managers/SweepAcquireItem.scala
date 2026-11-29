@@ -10,10 +10,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.TwoCases
 
-/** An open acquisition item a watcher's sweep created, found by structure: the sweep run that picked the DOI, the
-  * watcher, the goal it linked the item to, and the pick as the ranking saw it (`isOa` = it marked the work open
-  * access).
-  */
 @tolerated(LintRule.Direction, "pending G12 (a domain names only lower places)")
 final case class SweepAcquireItem(
     item: SweepAcquireItem.Item,
@@ -32,7 +28,6 @@ final case class SweepAcquireItem(
 ) derives DbCodec
 
 object SweepAcquireItem:
-  /** Why the ranking picked the DOI, as it said it: narration, not a failure. */
   type Rationale = Rationale.T
   object Rationale extends Newtype[String, Pure]
   type Item = Item.T

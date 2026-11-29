@@ -10,7 +10,6 @@ import com.augustnagro.magnum.*
 import com.histmersion.util.database.NewtypeColumns.given
 import io.github.iltotore.iron.constraint.any.Pure
 
-/** A finding's row with its id, as a write path reads it back. */
 final private[sources] case class FindingIdRow(
     id: FindingIdRow.Id,
     claim: FindingIdRow.Claim,

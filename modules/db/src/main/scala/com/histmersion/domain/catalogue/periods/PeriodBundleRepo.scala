@@ -18,14 +18,9 @@ import com.histmersion.util.database.StoredCreator
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The named periods as a bundle carries them (docs/research-merge-import.md §4, §7.3): this collection's own, read out
-  * in a deterministic order, and written in by an import.
-  */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 @atBoundary(BoundaryKind.Sql, "reads and writes the period rows for bundle export and import")
 private[periods] object PeriodBundleRepo:
-
-  /** The named periods of this collection's own in scope, or with one of `alsoIds`. */
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
@@ -54,13 +49,10 @@ private[periods] object PeriodBundleRepo:
       )
     }
 
-  /** Which of `ids` name a period here. */
   def present(ids: List[BPeriodRow.Id])(using DbCon): Set[BPeriodRow.Id] =
     if ids.isEmpty then Set.empty
     else sql"SELECT id FROM periods WHERE id = ANY(${ids.distinct}::text[])".query[BPeriodRow.Id].run().toSet
 
-  /** A bundle period with no id here that names a period here: the same label (reduced) and spans sharing a year.
-    */
   def matchPeriods(ps: List[Bundle.Period])(using DbCon): Map[UUID, BPeriodRow.Id] =
     val norm = PlaceSql.normLabel(sql"p.label")
     ps.flatMap { b =>
@@ -80,7 +72,6 @@ private[periods] object PeriodBundleRepo:
         .map(b.uid -> _)
     }.toMap
 
-  /** Named periods of the other collection's own (V052), then their parents. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def periodsIn(w: BundleImport.Writer): Unit =
     given DbCon = w.transaction

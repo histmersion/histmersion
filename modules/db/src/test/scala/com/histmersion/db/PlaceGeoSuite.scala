@@ -19,10 +19,6 @@ import com.histmersion.domain.catalogue.places.BPlaceRow
 import com.histmersion.util.database.NewtypeColumns.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The map layer draws each state ONCE (`PlaceFixtures.geoJson`): pure checks of the query, and — against a disposable
-  * Postgres (`TestDb`) — the de-duplication on real shapes. Fixtures sit around 150–171°E, 36–41°S, where no other
-  * fixture lives.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class PlaceGeoSuite extends DbSuite:
 
@@ -33,13 +29,10 @@ class PlaceGeoSuite extends DbSuite:
       PlaceFixtures.Limit(50)
     )
     assert(q.sqlString.contains("hi.tier < lo.tier"), q.sqlString)
-    // a lone tier has no pairs: each side keeps only the tiers that can be in one
     assert(q.sqlString.contains("WHERE tier > (SELECT min(tier) FROM live)) lo"), q.sqlString)
     assert(q.sqlString.contains("hi.norm = lo.norm"), q.sqlString)
     assert(q.sqlString.contains("NOT IN (SELECT id FROM shadowed)"), q.sqlString)
     assert(q.sqlString.contains("ORDER BY l.area DESC"), q.sqlString)
-    // the window of the time rule first (year, year, year ≥ modern-from), then the live set in its two
-    // halves (curated, imported with a finding), each with the layer's own filters
     val half = List(PlaceFixtures.UninformativeLabel, "polity")
     assertEquals(
       q.params,
@@ -77,11 +70,9 @@ class PlaceGeoSuite extends DbSuite:
         PlaceFixtures.Limit(10)
       )
       .sqlString
-    // BaseLayerSql in its two halves: the curated places (V075's partial index), the imported with a finding
     val curated = PlaceFixtures.CuratedSql.sqlString
     val undatedImport = PlaceFixtures.UndatedImportSql.sqlString
     assert(timed.contains(s"AND $curated UNION ALL "), timed)
-    // at a year the imported half says it holds dated imports only, the predicate of `places_dated_import` (V076)
     assert(
       timed.contains(
         s"AND NOT $curated AND ${PlaceFixtures.DatedImportSql.sqlString}" +
@@ -137,9 +128,6 @@ class PlaceGeoSuite extends DbSuite:
       q.sqlString
     )
     assert(q.sqlString.contains("p.period && int8range(-2000::bigint, -1000::bigint, '[]')"), q.sqlString)
-    // a layer of areas: the two small tiers (sketches, OHM) find their partners through the index of
-    // V090 (`places_area_time_geom`: non-site, period && …, geom && …), each partner held to `live`'s
-    // own predicate — never every shape against every shape
     assert(!q.sqlString.contains(PlaceFixtures.rangeShadowedSql.sqlString), q.sqlString)
     assert(
       q.sqlString.contains("FROM (SELECT * FROM live WHERE tier = 3) s CROSS JOIN LATERAL") &&
@@ -157,7 +145,6 @@ class PlaceGeoSuite extends DbSuite:
       q.sqlString
     )
     assert(q.sqlString.contains(PlaceFixtures.rangeShadowTestSql.sqlString), q.sqlString)
-    // the stored shape columns (V090), not the polygon read again per row
     assert(q.sqlString.contains("p.label_norm AS norm, p.shape_area AS area, p.shape_box AS bb"), q.sqlString)
     assert(!q.sqlString.contains("ST_Area(p.geom)") && !q.sqlString.contains("p.geom::box2d"), q.sqlString)
     assert(
@@ -167,7 +154,6 @@ class PlaceGeoSuite extends DbSuite:
     assert(q.sqlString.contains("min(es) OVER (PARTITION BY kind, coalesce(nullif(norm, ''), id))"), q.sqlString)
     assert(q.sqlString.contains("FROM (SELECT * FROM shown ORDER BY area DESC"), q.sqlString)
     val half = List(PlaceFixtures.UninformativeLabel, "polity")
-    // the live set's two halves, then the two pair halves (each holds a partner to the same filters)
     assertEquals(
       q.params,
       List(
@@ -178,7 +164,6 @@ class PlaceGeoSuite extends DbSuite:
       ) ++ half ++ half ++
         half ++ half ++ List(50)
     )
-    // the plain pairing — a site or kindless layer, and the reference below: the small tiers against `live`
     val plain =
       PlaceFixtures.geoJsonTimeQuery(
         Some(domain.catalogue.Place.Kind.Wire("polity")),
@@ -226,7 +211,6 @@ class PlaceGeoSuite extends DbSuite:
       )
       .sqlString
     assert(late.contains("max(ee) OVER") && late.contains("WHERE v.ee = v.anchor"), late)
-    // a year is what it always was: none of the range's machinery
     val year = PlaceFixtures.geoJsonTimeQuery(
       Some(domain.catalogue.Place.Kind.Wire("polity")),
       GeoTime.At(Year(-1500)),
@@ -246,8 +230,6 @@ class PlaceGeoSuite extends DbSuite:
 
   test("the pair test skips the polygon intersection only where the boxes rule it out"):
     val t = PlaceFixtures.rangeShadowTestSql.sqlString
-    // the same name first; then the boxes' overlap (never negative: two negative sides would multiply
-    // to a positive area) bounds the intersection from above; only then the polygons
     assert(
       t.contains(
         " WHERE pr.same_name OR (greatest(0, least(ST_XMax(pr.lbb), ST_XMax(pr.hbb))" +
@@ -257,8 +239,6 @@ class PlaceGeoSuite extends DbSuite:
       t
     )
     assert(t.indexOf("ST_Intersects") < t.indexOf("ST_Intersection"), t)
-
-  // ── against Postgres ──────────────────────────────────────────────────────────────────────────
 
   private val testDb = TestDb.url
   private lazy val ds =
@@ -365,17 +345,11 @@ class PlaceGeoSuite extends DbSuite:
     assertEquals(r.places, fixtures.size)
     assertEquals(
       shownAt(-1900),
-      // agent_mk: same state by name; agent_crete: inside a Cliopatria shape; vassal: same source → kept
       Set("zzq_clio_mk", "zzq_clio_vassal", "zzq_agent_alone")
     )
-    // OHM beats Cliopatria for the same state
     assertEquals(shownAt(-2400), Set("zzq_ohm_ok"))
-    // before Cliopatria's Middle Kingdom starts, the agent sketch is all there is
     assertEquals(shownAt(-2030), Set("zzq_agent_mk", "zzq_agent_alone"))
 
-  // the "States shown" menu over a range (GeoPick): successive versions of one state (same label) are
-  // one shape, the earliest or the latest; a different state on the same land (Phrygia after Hatti) is
-  // its own; an agent sketch is shadowed only by a shape it coexists with. Fixtures at 172–179°E.
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private val ranged = List(
     polity(
@@ -450,18 +424,14 @@ class PlaceGeoSuite extends DbSuite:
   test("over a range: every state alive in it, one version each — the earliest or the latest"):
     assume(testDb.nonEmpty, "HISTMERSION_TEST_DB_URL is not set")
     val _ = PlaceFixtures.upsertPlaces(ds, ranged)
-    // the first year of Hatti in the range shows two shapes of it (as the map at -1600 does)
     assertEquals(
       shownOver(-1600, -700, latest = false),
       Set("zzr_hatti_a", "zzr_hatti_vassal", "zzr_agent_gap", "zzr_phrygia")
     )
     assertEquals(shownOver(-1600, -700, latest = true), Set("zzr_hatti_c", "zzr_agent_gap", "zzr_phrygia"))
-    // clipped to the range: Hatti's first version there is b, its last c; the sketch coexists with c → shadowed
     assertEquals(shownOver(-1450, -1300, latest = false), Set("zzr_hatti_b"))
     assertEquals(shownOver(-1450, -1300, latest = true), Set("zzr_hatti_c"))
-    // where no better shape lives at the same time, the sketch is drawn
     assertEquals(shownOver(-1185, -1105, latest = false), Set("zzr_hatti_c", "zzr_agent_gap"))
-    // a snapshot is unchanged: at -1300 the sketch is shadowed, Hatti c drawn
     assertEquals(
       "\"id\":\"(zzr_[a-z_]+)\"".r
         .findAllMatchIn(
@@ -479,7 +449,6 @@ class PlaceGeoSuite extends DbSuite:
       Set("zzr_hatti_c")
     )
 
-  /** The whole answer of a geo statement, row by row. */
   private def rows(q: Frag): Vector[String] =
     import com.augustnagro.magnum.*
     connect(ds)(
@@ -507,7 +476,6 @@ class PlaceGeoSuite extends DbSuite:
 
   test("over a range, pairing through the index of V090 shadows exactly what pairing all of `live` does"):
     assume(testDb.nonEmpty, "HISTMERSION_TEST_DB_URL is not set")
-    // the sketches (tier 3) and OHM (tier 1) of both fixture sets, beside whatever the shared database holds
     val _ = PlaceFixtures.upsertPlaces(ds, fixtures ++ ranged)
     for
       (lo, hi) <- List(
@@ -546,7 +514,6 @@ class PlaceGeoSuite extends DbSuite:
         ),
         s"$lo..$hi latest=$latest limit=$limit"
       )
-    // and the collapse did happen: OHM over Cliopatria, Cliopatria over the sketch of the same state
     val over = rows(
       PlaceFixtures.geoJsonTimeQuery(
         Some(domain.catalogue.Place.Kind.Wire("polity")),
@@ -559,10 +526,7 @@ class PlaceGeoSuite extends DbSuite:
       over.take(600)
     )
 
-  // V090: what the area layer reads of a shape is stored with it. Fixtures at 156–159°E in 3000 CE,
-  // where nothing else lives.
   private def circle(cx: Double, cy: Double, r: Double, n: Int): String =
-    // formatted against Locale.ROOT: the default locale may write a decimal comma (AGENTS.md)
     val pts = (0 to n).map { i =>
       val a = 2 * math.Pi * (i % n) / n
       String.format(java.util.Locale.ROOT, "[%.6f,%.6f]", cx + r * math.cos(a), cy + r * math.sin(a))
@@ -602,7 +566,6 @@ class PlaceGeoSuite extends DbSuite:
       ),
       Nil
     )
-    // a self-intersecting sketch: stored (and simplified) like any other, marked invalid
     val bowtie = polity(
       Place.Id("zzs_bowtie"),
       Place.Label("Zzs Bowtie"),
@@ -635,13 +598,10 @@ class PlaceGeoSuite extends DbSuite:
       )
       c.map(r => r._1 -> r).toMap
     val first = check()
-    // a point is written from `geom` as before; nothing stored for it
     assertEquals(first("zzs_dot")._6, None)
-    // a large area loses its detail below the tolerance (0.02° for a shape this large) and stays within it
     val (_, _, _, _, _, web, raw, dist, _, _) = first("zzs_round")
     assert(web.get < raw.get / 2, s"$web of $raw vertices")
-    assert(dist.get <= 0.02 + 1e-3, s"Hausdorff $dist") // + the 3-decimal rounding of a shape this large
-    // a city state (0.05°) is simplified to a hundredth of its size: its box is drawn as it is
+    assert(dist.get <= 0.02 + 1e-3, s"Hausdorff $dist")
     assertEquals(first("zzs_tiny")._6, first("zzs_tiny")._7)
     val valid = connect(ds)(
       sql"SELECT id, shape_valid FROM places WHERE left(id, 4) = 'zzs_' AND shape_dim = 2 ORDER BY id"
@@ -649,7 +609,6 @@ class PlaceGeoSuite extends DbSuite:
         .run()
     )
     assertEquals(valid, Vector(("zzs_bowtie", false), ("zzs_round", true), ("zzs_tiny", true)))
-    // the map draws the stored outline
     val drawn = PlaceFixtures
       .geoJsonAt(
         ds,
@@ -660,7 +619,6 @@ class PlaceGeoSuite extends DbSuite:
       .value
     val stored = connect(ds)(sql"SELECT web_geojson FROM places WHERE id = 'zzs_round'".query[String].run().head)
     assert(drawn.contains(s""""geometry":$stored"""), drawn.take(300))
-    // a re-import with a new label and shape: every column follows
     val _ = PlaceFixtures.upsertPlaces(
       ds,
       List(
@@ -682,7 +640,6 @@ class PlaceGeoSuite extends DbSuite:
     )
     assertEquals(norm._1, "zzssquare")
     assertEqualsDouble(norm._2, 4.0, 1e-9)
-    // the shapes are the columns moved out of line, so the row's small ones stay in it
     val storage = connect(ds)(
       sql"""SELECT attname, attstorage::text FROM pg_attribute
       WHERE attrelid = 'places'::regclass AND attname IN ('geom', 'geom_clipped') ORDER BY attname"""
@@ -691,7 +648,6 @@ class PlaceGeoSuite extends DbSuite:
     )
     assertEquals(storage, Vector(("geom", "x"), ("geom_clipped", "x")))
 
-  // #368: Pleiades' nameless sites ("Unnamed place" beside Misrata) were drawn with that as a label
   test("sites whose label names nothing are not drawn; a label that says more is"):
     assume(testDb.nonEmpty, "HISTMERSION_TEST_DB_URL is not set")
     def site(id: Place.Id, label: Place.Label) =
@@ -724,8 +680,6 @@ class PlaceGeoSuite extends DbSuite:
     val shown = "\"id\":\"(zzq_site_[a-z_]+)\"".r.findAllMatchIn(json.value).map(_.group(1)).toSet
     assertEquals(shown, Set("zzq_site_gate", "zzq_site_named"))
 
-  // #987: the Natural Earth cities are undated, so they were valid at every year the map is read at;
-  // since the time rule (2026-10-09) they are drawn from `places.modern-from` on, never before it
   test("a present-day (modern) place is drawn only once the map reaches the modern era"):
     assert(
       PlaceFixtures
@@ -764,7 +718,6 @@ class PlaceGeoSuite extends DbSuite:
     )
     val shown =
       "\"id\":\"(zzq_(?:modern|ancient|unflagged)_[a-z]+)\"".r.findAllMatchIn(json.value).map(_.group(1)).toSet
-    // undated and with no finding, the other two are in no time view either (the time rule)
     assertEquals(shown, Set.empty[String])
     val modernEra = "\"id\":\"(zzq_(?:modern|ancient|unflagged)_[a-z]+)\"".r
       .findAllMatchIn(
@@ -795,7 +748,6 @@ class PlaceGeoSuite extends DbSuite:
       .toSet
     assertEquals(allTime, Set("zzq_ancient_site", "zzq_unflagged_site"))
 
-  // #362: footprints were a one-off copy (V016) — re-imported polities kept "traced by hand after …"
   test("a place's extent footprint follows the place on insert and re-import"):
     assume(testDb.nonEmpty, "HISTMERSION_TEST_DB_URL is not set")
     def fp = PlaceFixtures
@@ -834,7 +786,6 @@ class PlaceGeoSuite extends DbSuite:
       Vector((Some("drawn by an AI agent"), Some(Period(Year(-1500), Year(-1100)))))
     )
 
-  // #357: generalised outlines ran out to sea; with land loaded a polity is drawn on land only
   test("with land loaded a polity is drawn clipped to it, and its published shape is kept"):
     assume(testDb.nonEmpty, "HISTMERSION_TEST_DB_URL is not set")
     def area(sql: String) =
@@ -842,7 +793,6 @@ class PlaceGeoSuite extends DbSuite:
       try { val rs = c.createStatement().executeQuery(sql); rs.next(); rs.getDouble(1) }
       finally c.close()
     try
-      // land is the western half of the polity's box
       val pieces = PlaceFixtures.replaceLand(ds, List(BPlaceRow.Geom(box(140, -40, 142, -36))))
       assert(pieces.value >= 1, pieces.toString)
       val before = polity(
@@ -853,7 +803,7 @@ class PlaceGeoSuite extends DbSuite:
         Year(-1200),
         None
       )
-      val _ = PlaceFixtures.upsertPlaces(ds, List(before)) // the trigger clips it on the way in
+      val _ = PlaceFixtures.upsertPlaces(ds, List(before))
       assertEqualsDouble(area("SELECT ST_Area(geom_clipped) FROM places WHERE id = 'zzq_clip_early'"), 8.0, 1e-6)
       assertEqualsDouble(area("SELECT ST_Area(geom) FROM places WHERE id = 'zzq_clip_early'"), 16.0, 1e-6)
       val drawn = PlaceFixtures
@@ -864,13 +814,11 @@ class PlaceGeoSuite extends DbSuite:
           PlaceFixtures.Limit(500)
         )
         .value
-      assert(drawn.contains("142"), drawn.take(400)) // the clip edge, not 144
+      assert(drawn.contains("142"), drawn.take(400))
       assert(!drawn.matches("(?s).*zzq_clip_early.*144.*"), drawn.take(400))
-      // new land: reclip recomputes everything
       val _ = PlaceFixtures.replaceLand(ds, List(BPlaceRow.Geom(box(140, -40, 143, -36))))
       assert(PlaceFixtures.reclip(ds).value >= 1)
       assertEqualsDouble(area("SELECT ST_Area(geom_clipped) FROM places WHERE id = 'zzq_clip_early'"), 12.0, 1e-6)
-      // the stored web outline (V090) follows the new clip
       val redrawn = PlaceFixtures
         .geoJson(
           ds,

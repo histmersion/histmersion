@@ -4,7 +4,6 @@ package domain.media.assets
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The licence fields a re-read refreshes on a stored picture (the bytes stay). */
 final case class Rights(
     license: Rights.License,
     licenseUrl: Option[Rights.LicenseUrl],

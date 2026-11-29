@@ -26,11 +26,6 @@ import com.histmersion.api.automation.Run
 import com.histmersion.domain.automation.Goal
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Keyset paging of the jobs, agent-runs and approvals lists (core `Paging`, V086) against a real Postgres
-  * (HISTMERSION_TEST_DB_URL; skipped otherwise). Other suites write jobs and approvals at the same time, so each
-  * fixture is kept apart: its jobs carry a status of their own, its runs a goal of their own, its approvals sit in
-  * 1971, older than anything another suite writes.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class PagingRepoSuite extends DbSuite:
   private val testDb = TestDb.url
@@ -53,7 +48,6 @@ class PagingRepoSuite extends DbSuite:
   private def runWire(w: Run.State.Wire) =
     domain.automation.Run.State.Wire(w.value)
 
-  /** `n` jobs of `status`/`kind`: two share each second (ties broken by id), newest = the highest index. */
   private def jobs(
       prefix: String,
       status: String,
@@ -69,7 +63,7 @@ class PagingRepoSuite extends DbSuite:
               VALUES ($id, $kind, $status, $at::timestamptz, $goal, jsonb_build_object('kind', 'unknown'))""".update
           .run()
       }
-    ids.reverse // newest first
+    ids.reverse
 
   override def afterSuite(): Unit =
     if testDb.nonEmpty then
@@ -92,10 +86,8 @@ class PagingRepoSuite extends DbSuite:
       Transactor(ds).read(JobRepo.page(pageStatus(st), PageSize(3), before = jobCursor(p2.last.id.value))).toOption.get
     assertEquals(p3.map(_.id).toList, all.drop(6))
     assert(!more3, "the last page says nothing is older")
-    // ties: -006 and -007 share their second; -007 (the higher id) comes first
     assertEquals(all.take(2), List(s"$tag-j-007", s"$tag-j-006"))
     assertEquals(Transactor(ds).read(JobRepo.stateCounts).find(_._1.value == st), Some(st -> 7))
-    // the old list reads the same order
     assertEquals(Transactor(ds).read(JobRepo.list(Some(JobState.Wire(st)), PageSize(7))).map(_.id).toList, all)
 
   test("jobs: upTo is every row down to that one; a filter narrows the page, not the cursor's place"):
@@ -108,11 +100,9 @@ class PagingRepoSuite extends DbSuite:
     val (whole, none) =
       Transactor(ds).read(JobRepo.page(pageStatus(st), PageSize(10), upTo = jobCursor(all.last))).toOption.get
     assertEquals((whole.size, none), (6, false))
-    // more rows down to the upTo row than the limit: the newest `limit`, and more
     val (cut, cutMore) =
       Transactor(ds).read(JobRepo.page(pageStatus(st), PageSize(2), upTo = jobCursor(all.last))).toOption.get
     assertEquals((cut.map(_.id).toList, cutMore), (all.take(2), true))
-    // a cursor from another state still marks a place: the page is this state's rows older than it
     val other = s"$tag-o-1"
     transact(ds)(
       sql"""INSERT INTO jobs (id, kind, status, created_at, creator)
@@ -158,7 +148,6 @@ class PagingRepoSuite extends DbSuite:
       connect(ds)(AgentRepo.stateCounts(Some(goalSlug))).toMap.map((state, count) => (state.value: String) -> count),
       Map(RunState.Done.wire.value -> 5, RunState.Paused.wire.value -> 1)
     )
-    // an OCR job is not a run, wherever it sits
     jobs(s"$tag-x", RunState.Done.wire.value, 1, "ingest", Some(goal))
     assertEquals(connect(ds)(AgentRepo.stateCounts(Some(goalSlug))).toMap.get(runWire(RunState.Done.wire)), Some(5))
     assert(connect(ds)(AgentRepo.page(None, PageSize(10), Some(goalSlug), upTo = runCursor(s"$tag-nope"))).isLeft)
@@ -173,8 +162,7 @@ class PagingRepoSuite extends DbSuite:
               VALUES ('status-change', ${s"$tag-a$i"}, 'contested', '{}'::jsonb, $state, $at::timestamptz, jsonb_build_object('kind', 'unknown'))
               RETURNING id""".query[Long].run().head
       }
-    val newest = ids.reverse // ids grow with i, and so does created_at
-    // above the newest fixture lies everything other suites wrote; page from just above it
+    val newest = ids.reverse
     val probe = transact(ds):
       sql"""INSERT INTO approvals (kind, citekey, proposal, state, created_at, creator)
             VALUES ('status-change', ${s"$tag-top"}, '{}'::jsonb, 'zz', '1971-01-02T00:00:00Z'::timestamptz, jsonb_build_object('kind', 'unknown'))

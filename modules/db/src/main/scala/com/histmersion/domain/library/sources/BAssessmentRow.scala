@@ -7,7 +7,6 @@ import com.histmersion.util.database.NewtypeColumns.given
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.TwoCases
 
-/** A source's assessment as the bundle reads it, with the source's uid. */
 final private[sources] case class BAssessmentRow(
     sourceUid: UUID,
     checkedAt: BAssessmentRow.CheckedAt,

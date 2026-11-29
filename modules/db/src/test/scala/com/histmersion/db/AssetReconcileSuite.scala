@@ -5,7 +5,6 @@ import com.histmersion.domain.media.assets.{NewFigure, Reconciled}
 import com.histmersion.util.database.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** What a re-conversion does to the asset rows already stored (#826) — pure, no database. */
 class AssetReconcileSuite extends munit.FunSuite:
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -23,7 +22,6 @@ class AssetReconcileSuite extends munit.FunSuite:
       Reconciled(renames = List(name("b") -> name("e"), name("d") -> name("f")), deletes = List(NewFigure.Name("c")))
     )
     assertEquals(Reconciled.of(List(name("a") -> sha('1')), List(name("a") -> sha('1'))), Reconciled(Nil, Nil))
-    // a name match wins over a sha256 match elsewhere: `b` keeps its name even though `a`'s picture moved there
     assertEquals(
       Reconciled.of(List(name("a") -> sha('1'), name("b") -> sha('2')), List(name("b") -> sha('1'))),
       Reconciled(Nil, List(NewFigure.Name("a")))

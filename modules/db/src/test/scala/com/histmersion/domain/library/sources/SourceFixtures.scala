@@ -32,10 +32,6 @@ import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The db suites' reads and writes of the library's sources on a database of their own, each in a transaction of its
-  * own as the service runs them. A rename follows into every domain's records through the same referrers the server
-  * registers.
-  */
 object SourceFixtures:
   export SourceRepo.{Limit, Name}
 
@@ -97,7 +93,6 @@ object SourceFixtures:
   ): ReindexResult =
     SourceRepairs(db(ds)).reindexChunks(Chunker.ChunkMaxChars(chunkChars.value), after, maxSources, maxChars)
 
-  /** The server's referrers, in its order (`Deps.sourceReferrers`). */
   val referrers: SourceReferrers = SourceReferrers(
     List(
       AttestationSourceReferrer(),
@@ -111,7 +106,6 @@ object SourceFixtures:
     )
   )
 
-  /** Edges stored as acquisition stores them (routed by their target); how many were new. */
   def addEdges(ds: DataSource, edges: List[Edge]): RowCount =
     if edges.isEmpty then RowCount(0) else transact(ds)(SourceRepo.insertEdges(edges))
 

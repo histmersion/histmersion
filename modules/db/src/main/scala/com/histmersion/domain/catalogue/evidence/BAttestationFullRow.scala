@@ -9,7 +9,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.util.database.Jsonb
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** An attestation, as its bundle line reads it: the row, its source's and its target's uids. */
 final private[evidence] case class BAttestationFullRow(
     uid: UUID,
     origin: UUID,

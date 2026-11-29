@@ -31,10 +31,6 @@ import com.histmersion.domain.library.search.Search
 import com.histmersion.domain.library.sources.Citekeys
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The article store against a real Postgres (HISTMERSION_TEST_DB_URL); skipped otherwise. Covers the acceptance lines
-  * of plan §5.2 stream 2.7 that need a database: put/patch, the link graph maintained from the body, backlinks in both
-  * directions, the cited-sources footer, and FTS.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class ArticleRepoSuite extends DbSuite:
   private val testDb = TestDb.url
@@ -46,7 +42,6 @@ class ArticleRepoSuite extends DbSuite:
 
   private val slug = Slug("zz_article_sea")
 
-  /** A source to cite, so a `[[citekey]]` in an article body is classifiable as a source link. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def seedSource(ck: String, notes: Option[Source.Notes] = None) =
     SourceFixtures.put(
@@ -105,8 +100,6 @@ class ArticleRepoSuite extends DbSuite:
     assert(r.createdAt.exists(_.shown.endsWith("Z")), r.createdAt)
 
   test("text[] columns round-trip as real arrays: a comma inside one value stays one value"):
-    // the read used to be `array_to_string(tags, ', ')` split on ',' — "trade, long-distance" came
-    // back as two tags, and list/get/load disagreed with each other
     reset()
     val tags = List("trade, long-distance", "sea-peoples")
     val _ = ArticleFixtures.put(
@@ -164,11 +157,8 @@ class ArticleRepoSuite extends DbSuite:
       (cited.title, cited.year, cited.status),
       (Some("Title of zz_cline2014_year"), Some(2014L), Some(Source.Status.Foundational))
     )
-    // the article link is stored too — it is what makes the target's backlinks work
     val _ =
       ArticleFixtures.put(ds, article(Article.Body("# Other\n\n[[zz_article_sea]]"), Article.Slug("zz_article_other")))
-    // article backlinks only: a source note left behind by another test in this suite may also
-    // mention this slug (that path is asserted separately, below)
     assertEquals(
       ArticleFixtures.backlinks(ds, slug).filter(_.kind.value == "article").map(_.id),
       List("zz_article_other")
@@ -262,9 +252,9 @@ class ArticleRepoSuite extends DbSuite:
         .map(_.slug.value)
         .filter(_.startsWith("zz_article"))
 
-    assertEquals(slugs(q = Some(Search.Query("Medinet"))), List(slug.value: String)) // body (weight C)
-    assertEquals(slugs(q = Some(Search.Query("\"Sea Peoples\""))), List(slug.value: String)) // title phrase (weight A)
-    assertEquals(slugs(q = Some(Search.Query("loose"))), List(slug.value: String)) // summary (weight B)
+    assertEquals(slugs(q = Some(Search.Query("Medinet"))), List(slug.value: String))
+    assertEquals(slugs(q = Some(Search.Query("\"Sea Peoples\""))), List(slug.value: String))
+    assertEquals(slugs(q = Some(Search.Query("loose"))), List(slug.value: String))
     assert(slugs(kind = Some(domain.research.Article.Kind("concept"))).contains(slug.value))
     assertEquals(slugs(q = Some(Search.Query("zzznothingmatchesthis"))), Nil)
 
@@ -280,8 +270,6 @@ class ArticleRepoSuite extends DbSuite:
 
   test("list: total ignores limit/offset"):
     reset()
-    // a title nothing else in the suite (or in a suite sharing this database) uses: `total` counts
-    // every matching row, so a fixture left behind by another test would make this flaky
     val onlyMine =
       (b: Article.Body, s: Article.Slug) => article(b, s).modify(_.title).setTo(Article.Title("zz total marker"))
     val _ = ArticleFixtures.put(ds, onlyMine(Article.Body("# T\n\nbody"), Article.Slug(slug.value)))
@@ -332,7 +320,7 @@ class ArticleRepoSuite extends DbSuite:
     val _ = ArticleFixtures.put(ds, article(Article.Body("# T\n\n[[zz_cline2014_year]]")))
     assert(ArticleFixtures.delete(ds, slug))
     assertEquals(ArticleFixtures.get(ds, slug), None)
-    assertEquals(ArticleFixtures.sourcesCited(ds, slug), Nil) // ON DELETE CASCADE took the links with it
+    assertEquals(ArticleFixtures.sourcesCited(ds, slug), Nil)
     assert(!ArticleFixtures.delete(ds, slug))
 
   test("load → render → parse → put round-trips byte-identically"):
@@ -348,15 +336,11 @@ class ArticleRepoSuite extends DbSuite:
     assert(ArticleFixtures.slugs(ds).contains(slug))
     assert(ArticleFixtures.updatedAtMillis(ds).get(slug).exists(_.value > 0L))
 
-  // ── article versions (V013) ─────────────────────────────────────────────────────────────────
-
   test("put → patch → patch creates two versions; listVersions and getVersion return them"):
     reset()
-    // 1. Create the article (first put — no previous row, so no version record)
     val _ = ArticleFixtures.put(ds, article(Article.Body("# T\n\noriginal body")))
     assertEquals(ArticleFixtures.listVersions(ds, slug).size, 0, "a fresh article has no previous versions")
 
-    // 2. Patch it — rewrites the body; the ORIGINAL is now version 1
     val _ = ArticleFixtures.patch(ds, slug, Article.Patch(body = Some(Article.Body("# T\n\nrewritten body"))))
     val v1 = ArticleFixtures.listVersions(ds, slug)
     assertEquals(v1.size, 1, "after one patch, one previous version")
@@ -368,15 +352,12 @@ class ArticleRepoSuite extends DbSuite:
     assertEquals(full1.get.body, "# T\n\noriginal body")
     assertEquals(full1.get.slug, slug.value: String)
 
-    // 3. Patch again — the "rewritten body" becomes version 2
     val _ = ArticleFixtures.patch(ds, slug, Article.Patch(body = Some(Article.Body("# T\n\nthird version body"))))
     val v2 = ArticleFixtures.listVersions(ds, slug)
     assertEquals(v2.size, 2, "after two patches, two previous versions")
-    // newest first
     val full2 = ArticleFixtures.getVersion(ds, slug, ArticleFixtures.VersionId(v2.head.id.value))
     assertEquals(full2.get.body, "# T\n\nrewritten body")
 
-    // 4. The current article has the third body
     assertEquals(ArticleFixtures.load(ds, slug).get.body, "# T\n\nthird version body")
 
   test("put on an existing article also creates a version (the body being replaced)"):
@@ -443,7 +424,6 @@ class ArticleRepoSuite extends DbSuite:
     assertEquals(ArticleFixtures.load(ds, slug).get.filter, Some(f), "a patch that does not name the filter keeps it")
     val _ = ArticleFixtures.patch(ds, slug, Article.Patch(filter = Some(Article.Filter())))
     assertEquals(ArticleFixtures.load(ds, slug).get.filter, None)
-    // an article written before V066 (no filter, no reasons) reads as such
     val _ = ArticleFixtures.put(ds, article(Article.Body("# T\n\nbody"), Article.Slug("zz_article_other")))
     assertEquals(
       ArticleFixtures

@@ -23,29 +23,19 @@ import com.histmersion.lint.{tolerated, LintRule}
 @atBoundary(BoundaryKind.Sql, "reads and writes the bundle bookkeeping rows")
 given DbCodec[InstanceInfo] = DbCodec.derived
 
-/** The bundle's view of this collection itself (docs/research-merge-import.md §4): the instance, the fingerprint of the
-  * reference data and the schema version. The owners read their own lines (`<Kind>BundleRepo`).
-  */
 object BundleRepo:
-
-  // ── this instance ──────────────────────────────────────────────────────────────────────────
 
   def instance(using DbCon): InstanceInfo =
     sql"SELECT id, label, ${Timestamps.iso(sql"created_at")} FROM instance".query[InstanceInfo].run().head
 
-  /** Name this instance; a blank label clears it. */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def setLabel(label: Option[InstanceInfo.Label])(using DbCon): InstanceInfo =
     val l = label.map(_.value.trim).filter(_.nonEmpty)
     Unused(sql"UPDATE instance SET label = $l".update.run(), Unused.Why.Held)
     instance
 
-  // ── reads, one per file ────────────────────────────────────────────────────────────────────
-
-  /** The gazetteer and the named periods, fingerprinted: not carried, compared ([[BundleReference]]). */
   @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
   private[histmersion] def reference(using DbCon): com.histmersion.api.exchange.Bundle.Reference =
-    // the SEED rows only: a place or period of this collection's own travels in the bundle itself
     def digest(table: Frag): (Int, String) =
       sql"""SELECT count(*)::int, coalesce(md5(string_agg(id, ',' ORDER BY id COLLATE "C")), '')
                   FROM $table WHERE dataset = 'seed'"""
@@ -61,9 +51,6 @@ object BundleRepo:
       com.histmersion.api.exchange.Bundle.Reference.PeriodsDigest(dq)
     )
 
-  // ── the schema ─────────────────────────────────────────────────────────────────────────────
-
-  /** The Flyway version of this database, read in the caller's transaction ("33"). */
   @tolerated(
     LintRule.TotalOrder,
     "flyway_schema_history: installed_rank is its key (Flyway's table, not in the migrations)"

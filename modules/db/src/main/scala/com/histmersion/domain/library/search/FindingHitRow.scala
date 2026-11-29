@@ -11,7 +11,6 @@ import com.histmersion.api.catalogue.Place
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** One row of `FilterSql.findingsQuery`. */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 final private[search] case class FindingHitRow(
     citekey: Citekey,
@@ -24,7 +23,6 @@ final private[search] case class FindingHitRow(
     periodEnd: Option[Year],
     periodName: Option[FindingHitRow.PeriodName],
     tags: List[FindingHitRow.Tags],
-    /** The gazetteer labels / ids this finding was materialised into (plan §1.6a). */
     places: List[FindingHitRow.Places] = Nil,
     placeIds: List[FindingHitRow.PlaceIds] = Nil
 ) derives DbCodec:

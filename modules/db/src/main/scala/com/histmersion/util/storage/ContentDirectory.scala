@@ -8,7 +8,6 @@ import java.nio.file.{Files, Path, StandardCopyOption}
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** A [[ContentStore]] in a directory: `<dir>/<sha256>.<ext>`. */
 @atBoundary(BoundaryKind.Process, "stores and finds content files named by hash in a directory")
 final class ContentDirectory(dir: Path) extends ContentStore:
 

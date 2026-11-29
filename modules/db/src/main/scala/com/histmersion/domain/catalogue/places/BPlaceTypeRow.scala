@@ -10,7 +10,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.TwoCases
 
-/** One of a place's types, as its bundle line reads it. */
 @tolerated(LintRule.Direction, "pending G12 (a domain names only lower places)")
 final private[places] case class BPlaceTypeRow(
     placeId: Place.Id,

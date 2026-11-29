@@ -9,9 +9,6 @@ import com.histmersion.util.data.exchange.Bundle
 import com.histmersion.util.storage.ContentStore
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The carried kinds and merge rules an export, an import and a plan run over: every entry of the format once, in its
-  * order, whoever registered first; the import's steps in stage and rank order; each kind of record's table.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class CarriedKindsSuite extends munit.FunSuite:
 
@@ -82,7 +79,6 @@ class CarriedKindsSuite extends munit.FunSuite:
     val rules = TestExchange.rules
     val label = rules.ledgerLabelSql
     val kindsNamed = List("source", "finding", "article", "asset", "event", "goal", "place", "period", "queue-item")
-    // each kind bound through its codec, one `WHEN ? THEN (…)` per kind, in the parameters' order
     kindsNamed.foreach(k => assert(label.params.map(_.toString).contains(k), k))
     assertEquals(label.sqlString.split("WHEN \\? THEN \\(", -1).length - 1, label.params.size)
     assert(label.sqlString.startsWith("CASE l.kind WHEN") && label.sqlString.endsWith(" END"))

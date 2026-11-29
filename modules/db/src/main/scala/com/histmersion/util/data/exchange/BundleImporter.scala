@@ -27,19 +27,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.domain.library.Citekey
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** `bundle import` and `merge apply` over the registry's carried kinds (docs/research-merge-import.md §6–§7): ONE
-  * transaction, holding the import lock, in two passes over the bundle:
-  *
-  *   1. read the manifest and the entity files ([[BundleReader]]); plan every line ([[MergePlans]]); check — and report
-  *      ALL of — what would make the import wrong. Any of those, or `dryRun`, and nothing is written. Otherwise the
-  *      kinds' rows are written, stage by stage and rank by rank, with the bundle's own uids, origins and timestamps;
-  *   2. stream the blobs, each checked against its sha256 as it is consumed, into the kind that owns its use; then what
-  *      hangs off them, and the derived state.
-  *
-  * Rows written from the bundle keep its timestamps: the change-clock triggers stand aside while
-  * `histmersion.importing` is on. The derived steps run with it off, so a LOCAL row the import changes moves and is
-  * exported next time like any other change. Then the ledger and the `merges` row ([[MergeRepo.record]]).
-  */
 @tolerated(LintRule.Direction, "pending G12 (a domain names only lower places)")
 object BundleImporter:
   type BackupFile = BackupFile.T
@@ -89,24 +76,20 @@ object BundleImporter:
       Nil
     )
 
-  /** The issue as a problem line names it. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def named(i: MergeIssue): IssueName =
     IssueName(s"${i.id} ${i.entity.wire} ${i.right.orElse(i.left).fold("")(_.label)} — ${i.title}")
 
   extension (i: MergeIssue)
-    /** The issue as a problem that holds the import up until it is decided. */
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     private def holdingUp: Problem = Problem.Conflict.Held(Problem.Where(s"${named(i)}"), Problem.Conflict.Hold.Open)
 
-    /** Does `problem` say that carrying out this issue's decision is `merge apply`'s? */
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     private def carriedBy(problem: Problem): Boolean = problem match
       case Problem.Conflict.Held(subject, Problem.Conflict.Hold.Carries(_)) => s"$subject" == s"${i.id}"
       case _                                                                => false
 
-  /** What the decided rows do, per kind of record, for the kinds they touch. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def counted(decided: List[MergePlanner.Row]): List[Bundle.KindCounts] =
     Bundle.Kind.values.toList
@@ -115,14 +98,6 @@ object BundleImporter:
         c.inserted.value + c.updated.value + c.unchanged.value + c.keptLocal.value + c.conflicts.value + c.deleted.value + c.skippedDeleted.value + c.held.value > 0
       )
 
-  // ── pass 1: plan, validate, write the rows ───────────────────────────────────────────────────
-
-  /** The merge plan (M3) decides every line: the same record here (by uid, a redirect or the ledger) as M2 did, and
-    * everything else as the matcher and the resolutions say. The import carries out what M2 can — inserts,
-    * fast-forwards, deletions, a conflict decided `keep-left`/`keep-right`, a record left out (`keep-left` on a taken
-    * label), two works kept apart (`both`) — and refuses, with the plan's issues, while any issue is open or a decision
-    * needs `merge apply` (M5).
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def importIn(
@@ -146,7 +121,6 @@ object BundleImporter:
     val decisionOf: Map[UUID, Decision] = decided.map(d => d.uid -> d.decision).toMap
     def writes(uid: UUID): Boolean = decisionOf.get(uid).exists(d => d == Decision.Insert || d == Decision.FastForward)
 
-    // ── what holds it up: the plan's problems, its open issues, decisions only merge apply can do ──
     val holding = plan.issues.filter(_.open)
     val problems: List[Problem] =
       plan.problems ++ holding.map(_.holdingUp) ++ plan.resolutionErrors ++ planned.needsApply
@@ -190,9 +164,6 @@ object BundleImporter:
       )
       result(applied = Bundle.ImportResult.Applied.Applied, mergeId)
 
-  /** Every kind's steps over the decided lines: the rows, the blobs, what hangs off them and the derived state. Inside
-    * the caller's transaction; the importing flag is left on.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def writeAll(
@@ -223,7 +194,6 @@ object BundleImporter:
         at
       )
     kinds.steps(ImportStage.Rows).foreach(_.write(w))
-    // ── pass 2: the blobs ──
     if needed.nonEmpty then
       val failures = bundle.read(in => blobs(in, needed, w, files, kinds))
       if failures.nonEmpty then throw ImportAbort(failures)
@@ -232,7 +202,6 @@ object BundleImporter:
     kinds.steps(ImportStage.Derived).foreach(_.write(w))
     MergeRepo.importing(MergeRepo.Importing.Importing)
 
-  /** sha256 → its uses, for the blobs a WRITTEN row needs (an unchanged row's blob is skipped). */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def neededBlobs(es: BundleEntities, writes: UUID => Boolean): Map[Sha256, List[BlobUse]] =
@@ -242,10 +211,6 @@ object BundleImporter:
       .flatMap((sha, uses) => Sha256.option(sha.value).map(_ -> uses))
       .toMap
 
-  /** Stream the bundle's blobs and hand the ones `needed` names to the kinds that own their uses; every failure is
-    * returned. A blob any use keeps in the database is held in memory (an OCR body or an asset, bounded by
-    * `limits.asset-bytes`) and checked first; one only file stores take is streamed into them.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G44PlainDef, "pending G1 (the parameter takes the newtype, not its raw value)")
   private def blobs(
@@ -290,20 +255,6 @@ object BundleImporter:
     loop()
     failures.result()
 
-  // ── merge apply (M5) ──────────────────────────────────────────────────────────────────────────
-
-  /** `merge apply` (docs/research-merge-import.md §6.1, §6.4): carry out the plan of a bundle — the folds of matched
-    * records included — in ONE transaction, after a backup.
-    *
-    * Refused (nothing written, no backup taken) while the plan has a problem, an open issue or an unusable resolution,
-    * while a `file:` decision has no text, and when the plan's hash is not `planHash` — the collection, the bundle or
-    * the resolutions changed since the plan the user reviewed. A plan with nothing to change is applied as a no-op: no
-    * backup, no write. Otherwise `backup` runs (the server takes a `pg_dump`; a refusal of it refuses the apply), then
-    * the writes; then the redirects (`uid_aliases`, one per folded record), the ledger (local uid = the survivor), the
-    * `merges` row with the plan hash, the backup and the resolutions, the remembered decisions, a `/review-article`
-    * task per merged article and a `log` entry. Last, the same bundle is planned again inside the transaction: what
-    * that plan would still change is reported — 0 when the merge is idempotent.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def apply(
       ds: DataSource,
@@ -425,7 +376,6 @@ object BundleImporter:
         case Right(dump) =>
           writeAll(bundle, input, planned, opts, files, kinds)
           val ap = planned.apply
-          // what the merge leaves behind: redirects, dropped records, its own changes' clocks
           MergeRepo.tombstone(ap.tombstones)
           val folded = planned.rows.filter(r => r.decision == Decision.FastForward && ap.touch(r.uid))
           folded.groupBy(_.kind).foreach((k, rs) => MergeRepo.touch(kinds.tableOf(k), rs.map(_.uid).distinct))
@@ -468,7 +418,6 @@ object BundleImporter:
             counts,
             MergeFollowUps.DumpRecordRef(dump)
           )
-          // the same bundle, planned again over what was just written: nothing should be left to do
           val (_, again) = MergePlans.plan(bundle, m, loaded, resolutions, merge, files, opts.chunkChars, kinds, rules)
           report
             .modify(_.mergeId)

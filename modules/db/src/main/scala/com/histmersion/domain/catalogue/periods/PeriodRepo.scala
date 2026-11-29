@@ -15,10 +15,6 @@ import com.histmersion.util.database.StoredCreator
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Named historical periods (`periods`, V016) — the timeline's presets and the PeriodO definitions behind them: the
-  * search, the single-period reads and the write path. The period is `int8range '[]'`, so the inclusive upper bound
-  * read back is `upper − 1`. Every method runs on the connection it is given.
-  */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 @atBoundary(BoundaryKind.Sql, "reads and writes the period tables and their row codecs")
 private[periods] object PeriodRepo:
@@ -51,9 +47,6 @@ private[periods] object PeriodRepo:
       .run()
       .map(_.toPeriod)
 
-  /** The periods whose label holds `q` (a literal substring, any case), of the region `region` (any case), overlapping
-    * `from..to` (either bound alone is a span too), by start, then label, then id.
-    */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def search(
       q: Option[SearchText],
@@ -77,11 +70,9 @@ private[periods] object PeriodRepo:
   def count(using DbCon): RowCount =
     RowCount(sql"SELECT count(*)::int FROM periods".query[Int].run().head)
 
-  /** The periods the web timeline offers as presets (those filed under a region heading). */
   def presetCount(using DbCon): RowCount =
     RowCount(sql"SELECT count(*)::int FROM periods WHERE preset IS NOT NULL".query[Int].run().head)
 
-  /** Where each of `ids` sits now: every stored id → its parent (`None` = top level). Ids with no row are absent. */
   def placement(ids: List[PeriodRow.Id])(using DbCon): Map[PeriodRow.Id, Option[PeriodRow.Label]] =
     if ids.isEmpty then Map.empty
     else
@@ -90,9 +81,6 @@ private[periods] object PeriodRepo:
         .run()
         .toMap
 
-  /** Upsert in the order given — parents first, because `parent_id` is a foreign key checked per row. A row with no
-    * `preset` leaves a stored one alone.
-    */
   def upsert(ps: List[HistoricalPeriod], dataset: Dataset)(using
       DbCon
   )(using
@@ -115,14 +103,12 @@ private[periods] object PeriodRepo:
       }
       RowCount.of(ps)
 
-  /** Take every preset that is NOT one of `ids` off the menu (the row itself stays). */
   def retainPresets(ids: List[PeriodRow.Id])(using DbCon): RowCount =
     RowCount(
       sql"""UPDATE periods SET preset = NULL
           WHERE preset IS NOT NULL AND NOT (id = ANY($ids::text[]))""".update.run()
     )
 
-  /** Delete the SEED rows that are not among `ids`; a collection's own (`local`) periods are never touched. */
   def deleteSeedExcept(ids: List[PeriodRow.Id])(using DbCon): RowCount =
     RowCount(
       sql"""DELETE FROM periods WHERE dataset = 'seed' AND NOT (id = ANY($ids::text[]))""".update.run()

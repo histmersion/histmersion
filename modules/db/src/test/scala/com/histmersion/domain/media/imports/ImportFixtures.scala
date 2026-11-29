@@ -7,7 +7,6 @@ import com.histmersion.domain.media.assets.MediaItemRow
 import javax.sql.DataSource
 import com.histmersion.domain.catalogue.places.ExternalIds
 
-/** The imports' repository as the db and server suites reach it from outside the feature. */
 object ImportFixtures:
   export ImportRepo.{Category, Limit, NameKey, Places, PleiadesOnly, Refresh, Since}
 

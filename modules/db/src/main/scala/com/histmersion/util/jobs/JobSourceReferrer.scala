@@ -12,9 +12,6 @@ import com.histmersion.util.database.NewtypeColumns.given
 import com.histmersion.domain.{CreatedAt, Creator}
 import com.histmersion.lint.{atBoundary, tolerated, BoundaryKind, LintRule}
 
-/** The jobs that wrote or write a source: their records follow a rename and stay as history, and a job not finished yet
-  * refuses a delete (it would write the source back).
-  */
 @tolerated(LintRule.Direction, "pending G12 (a domain names only lower places)")
 @atBoundary(BoundaryKind.Sql, "counts and removes the job rows that point at a deleted source")
 final class JobSourceReferrer extends SourceReferrer:

@@ -22,16 +22,10 @@ import com.histmersion.util.database.StoredCreator
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The evidence as a bundle carries it (docs/research-merge-import.md §4, §7.3): the attestations, the sources that
-  * possibly discuss an event and when they were last computed — read out in a deterministic order, and written in by an
-  * import.
-  */
 @tolerated(LintRule.Direction, "pending G12 (a domain names only lower places)")
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 @atBoundary(BoundaryKind.Sql, "reads and writes the evidence rows for bundle export and import")
 private[evidence] object EvidenceBundleRepo:
-
-  // ── out ──────────────────────────────────────────────────────────────────────────────────────
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
@@ -72,10 +66,6 @@ private[evidence] object EvidenceBundleRepo:
         )
       )
 
-  /** The sources that possibly discuss the events in scope (`event_link_candidates`). An incremental bundle carries
-    * those recomputed after `since` and every DECISION (a status change does not move `computed_at`, and the decisions
-    * are few).
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def eventCandidates(scope: BundleScope)(using DbCon): Vector[Bundle.EventCandidate] =
@@ -103,7 +93,6 @@ private[evidence] object EvidenceBundleRepo:
         )
       }
 
-  /** When the candidates of the events in scope were last computed (`event_link_checks`). */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def eventChecks(scope: BundleScope)(using DbCon): Vector[Bundle.EventCheck] =
     sql"""SELECT e.uid, ${Timestamps.iso(sql"k.checked_at")}
@@ -116,9 +105,6 @@ private[evidence] object EvidenceBundleRepo:
       .run()
       .map((uid, at) => Bundle.EventCheck(uid, Bundle.EventCheck.CheckedAt(at)))
 
-  // ── in ───────────────────────────────────────────────────────────────────────────────────────
-
-  /** Each event of the candidates and checks looked up once, in one step. */
   private def eventIdsOf()(using DbCon): UUID => Option[BEventRow.Id] =
     val ids = scala.collection.mutable.Map.empty[UUID, Option[BEventRow.Id]]
     u =>
@@ -127,7 +113,6 @@ private[evidence] object EvidenceBundleRepo:
         sql"SELECT id FROM events WHERE uid = $u".query[BEventRow.Id].run().headOption
       )
 
-  /** The candidates: the newer evidence, a decision kept over a proposal (BundleEventSets). */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def candidatesIn(w: BundleImport.Writer): Unit =
@@ -161,7 +146,6 @@ private[evidence] object EvidenceBundleRepo:
                   .run(): Unit
       }
 
-  /** When the candidates were last computed: the newer check. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def checksIn(w: BundleImport.Writer): Unit =
@@ -182,9 +166,6 @@ private[evidence] object EvidenceBundleRepo:
           }
       }
 
-  /** This collection's own attestations a merge moved into the body it kept, or dropped: written as this collection's
-    * own rows, so their clocks move and a drop leaves a tombstone.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def attestationFixes(w: BundleImport.Writer): Unit =
     given DbCon = w.transaction
@@ -202,7 +183,6 @@ private[evidence] object EvidenceBundleRepo:
         }
       }
 
-  /** The attestations, once their sources and what they attest are in: a target by its label here. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def attestationsIn(w: BundleImport.Writer): Unit =

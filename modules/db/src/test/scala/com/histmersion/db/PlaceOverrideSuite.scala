@@ -26,13 +26,6 @@ import com.histmersion.api.library.Citekey
 import com.histmersion.util.identity.AliasTable
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** A person's kind and period for a place (V080), against a real PostGIS (HISTMERSION_TEST_DB_URL; skipped otherwise):
-  * setting one re-matches the place's findings; every writer of `places` — a re-seed, a gazetteer-style upsert, the
-  * place-kind lint — keeps it, and the source's value is remembered; it follows a rename; a reset restores the source's
-  * kind and period; the place-kind lint no longer lists a place a person decided. A merge moves a place into the one it
-  * is the same as, a removal deletes one nothing refers to; no seed import brings either back. Around 150–152°E
-  * 30–32°S; ids `zzpo…`.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class PlaceOverrideSuite extends DbSuite with Bounded:
   private val testDb = TestDb.url
@@ -192,7 +185,6 @@ class PlaceOverrideSuite extends DbSuite with Bounded:
     seed()
     val _ = put(kind = Some(Place.OverrideEdit.Put.Kind(DPlace.Kind.Region)), from = Some(Year(-7)))
     assertEquals(row(Regio), ("region", "[-7,)", false))
-    // the seed again, now with a period of its own: the override wins, the source's period is remembered
     val _ = PlaceFixtures.upsertPlaces(
       ds,
       List(
@@ -208,12 +200,10 @@ class PlaceOverrideSuite extends DbSuite with Bounded:
       PlaceFixtures.overrides(ds, Some(Regio)).map(o => (o.sourceKind, o.sourcePeriodStart, o.sourcePeriodEnd)),
       List(("site", Some(1700L), Some(2100L)))
     )
-    // a gazetteer-style write (start unknown) and a lint-style UPDATE alike
     connect(ds):
       val _ = sql"UPDATE places SET kind = 'feature', start_unknown = true WHERE id = $Regio".update.run()
     assertEquals(row(Regio), ("region", "[-7,)", false))
     assertEquals(PlaceFixtures.overrides(ds, Some(Regio)).map(_.sourceKind), List("feature"))
-    // a later set changes only what it names
     val _ = put(to = Some(Year(410)))
     assertEquals(row(Regio), ("region", "[-7,411)", false))
     assertEquals(PlaceFixtures.overrides(ds, Some(Regio)).map(_.kind), List(Some("region")))
@@ -246,7 +236,6 @@ class PlaceOverrideSuite extends DbSuite with Bounded:
         .map(_.code),
       Left(Some(Write.CodeNotFound))
     )
-    // after the reset, the next seed writes the source's kind freely
     connect(ds):
       val _ = sql"UPDATE places SET kind = 'feature' WHERE id = $Regio".update.run()
     assertEquals(row(Regio)._1, "feature")
@@ -294,7 +283,6 @@ class PlaceOverrideSuite extends DbSuite with Bounded:
     assertEquals(PlaceFixtures.renamedTo(ds, AliasTable.Id("zzpo_dup")).map(_.value: String), Some(City))
     assertEquals(PlaceFixtures.links(ds, City).map(_.externalId).toList, List("zzpo1"))
     assertEquals(placesOf(1), Set(Regio, City))
-    // the seed sends the duplicate again: it is left out, the rest of the batch goes in
     val res = PlaceFixtures.upsertPlaces(
       ds,
       List(Place.Input(dup, List(Place.Name(Place.Name.Value("Withdrawn: Zzpo Roma")))), Place.Input(regio(), Nil)),
@@ -310,7 +298,6 @@ class PlaceOverrideSuite extends DbSuite with Bounded:
 
   test("a removal is refused while something refers to the place; done, no re-seed brings it back"):
     seed()
-    // the city is the only place of both findings once the Regio is a region
     val _ = put(kind = Some(Place.OverrideEdit.Put.Kind(DPlace.Kind.Region)))
     val refused = PlaceFixtures.remove(ds, City, None)
     assert(
@@ -371,8 +358,6 @@ class PlaceOverrideSuite extends DbSuite with Bounded:
       "deleting the removal lets the seed bring it back"
     )
 
-  // ── a point set by hand (V081) ────────────────────────────────────────────────────────────────
-
   private def geom(id: DPlace.Id): String =
     connect(ds)(sql"SELECT ST_AsText(geom) FROM places WHERE id = $id".query[String].run().head)
 
@@ -409,14 +394,12 @@ class PlaceOverrideSuite extends DbSuite with Bounded:
       PlaceFixtures.overrides(ds, Some(Tribe)).map(o => (o.lat, o.lon, o.sourceLat, o.sourceLon)),
       List((Some(-30.9), Some(150.9), Some(-31.6), Some(151.5)))
     )
-    // the seed again, with its own (changed) point: the person's point stays, the source's is remembered
     val _ = PlaceFixtures.upsertPlaces(ds, List(tribe(pt(151.4, -31.5))), Dataset.Seed)
     assertEquals(geom(Tribe), "POINT(150.9 -30.9)")
     assertEquals(
       PlaceFixtures.overrides(ds, Some(Tribe)).map(o => (o.sourceLat, o.sourceLon)),
       List((Some(-31.5), Some(151.4)))
     )
-    // a lint-style UPDATE alike; a later kind changes only the kind
     connect(ds):
       val _ = sql"UPDATE places SET geom = ST_SetSRID(ST_MakePoint(1, 1), 4326) WHERE id = $Tribe".update.run()
     assertEquals(geom(Tribe), "POINT(150.9 -30.9)")
@@ -431,7 +414,6 @@ class PlaceOverrideSuite extends DbSuite with Bounded:
         .toOption
         .get
     assertEquals((k.kindAfter, k.latAfter), ("people", Some(-30.9)))
-    // reset: the source's kind and its latest point come back
     val back = PlaceFixtures.setOverride(ds, Tribe, Place.OverrideEdit.Reset, tol).toOption.get
     assertEquals((back.kindAfter, back.latAfter, back.lonAfter), ("region", Some(1.0), Some(1.0)))
     assertEquals(PlaceFixtures.overrides(ds, Some(Tribe)), Nil)
@@ -442,7 +424,6 @@ class PlaceOverrideSuite extends DbSuite with Bounded:
       Some(Place.Geometry("""{"type":"Polygon","coordinates":[[[151,-32],[152,-32],[152,-31],[151,-31],[151,-32]]]}"""))
     val _ = PlaceFixtures.upsertPlaces(ds, List(tribe(square)), Dataset.Seed)
     assertEquals(movePoint(Tribe, Longitude(150.9), Latitude(-30.9)).left.map(_.code), Left(Some(Write.CodeInvalid)))
-    // back to a point, moved by hand; then the source gives the shape again — the shape wins
     val _ = PlaceFixtures.upsertPlaces(ds, List(tribe(pt(151.5, -31.6))), Dataset.Seed)
     val _ = movePoint(Tribe, Longitude(150.9), Latitude(-30.9))
     val _ = PlaceFixtures.upsertPlaces(ds, List(tribe(square)), Dataset.Seed)
@@ -459,7 +440,6 @@ class PlaceOverrideSuite extends DbSuite with Bounded:
 
   test("the place-grid-point lint leaves a place alone once a person set its point"):
     seed()
-    // a Pleiades region the lint had moved to its Wikidata item's point (a capital, not the region)
     val id = DPlace.Id("pleiades_zzpo_parthia")
     val _ = PlaceFixtures.upsertPlaces(
       ds,
@@ -487,7 +467,6 @@ class PlaceOverrideSuite extends DbSuite with Bounded:
       1
     )
     assertEquals(geom(id), "POINT(151.1 -31.3)")
-    // the person puts back Pleiades' own point — the grid square's centre — and the lint stops offering the move
     val _ = movePoint(
       id,
       Longitude(152.5),

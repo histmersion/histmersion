@@ -22,11 +22,6 @@ import com.histmersion.api.library.Citekey
 import com.histmersion.api.catalogue.Year
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The fixtures of [[RegionCleanupSuite]] and [[PlaceReviewSuite]]: a city with two Regiones, an Athenian tribe beside
-  * Athens, provinces and a site on atlas grid squares' centres, a withdrawn duplicate and its replacement, a deme filed
-  * as a region. Around 140–145°E 45–50°S, where no other suite has any; ids are `pleiades_99910…` and `zzrc…`, the
-  * source `zzrc_src`.
-  */
 trait RegionCleanupFixtures extends DbSuite with Bounded:
   protected val testDb = TestDb.url
   override def munitIgnore: Boolean = testDb.isEmpty
@@ -55,9 +50,9 @@ trait RegionCleanupFixtures extends DbSuite with Bounded:
   protected val Regio2 = "pleiades_999100002"
   protected val Aiantis = "pleiades_999100003"
   protected val Athens = "zzrc_athens"
-  protected val Thess = "pleiades_999100004" // a province on a 5° cell's centre
-  protected val Achaia = "pleiades_999100005" // a region on a ½° cell's centre
-  protected val Grid = "pleiades_999100006" // a SITE on a 1° cell's centre
+  protected val Thess = "pleiades_999100004"
+  protected val Achaia = "pleiades_999100005"
+  protected val Grid = "pleiades_999100006"
   protected val Dup = "pleiades_999100007"
   protected val Into = "pleiades_999100008"
   protected val Peir = "pleiades_999100009"
@@ -165,21 +160,21 @@ trait RegionCleanupFixtures extends DbSuite with Bounded:
       1,
       Some(Finding.Region("Zzrc Regio I (Porta Capena)")),
       Some(GeoPoint(Longitude(140.0), Latitude(-50.0)))
-    ), // named, placed on the city
+    ),
     f(2, Some(Finding.Region("Zzrc Athens")), Some(GeoPoint(Longitude(140.21), Latitude(-50.02)))),
     f(
       3,
       Some(Finding.Region("Zzrc Aiantis")),
       Some(GeoPoint(Longitude(140.2), Latitude(-50.0)))
-    ), // on the tribe's own point
+    ),
     f(
       4,
       Some(Finding.Region("near the grid site")),
       Some(GeoPoint(Longitude(143.52), Latitude(-46.51)))
-    ), // 2 km from a grid centre
-    f(5, Some(Finding.Region("Zzrc Achaia")), None), // a name, no point
+    ),
+    f(5, Some(Finding.Region("Zzrc Achaia")), None),
     f(6, Some(Finding.Region("Zzrc Hellas")), Some(GeoPoint(Longitude(142.5), Latitude(-47.5))))
-  ) // round numbers ON a grid centre
+  )
 
   protected def seed(): Unit =
     val _ =
@@ -209,7 +204,6 @@ trait RegionCleanupFixtures extends DbSuite with Bounded:
       cfg.places.pointToleranceKm
     )
 
-  /** The fixture places finding `n` belongs to. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   protected def at(n: Int): Set[Place.Id] =
     PlaceFixtures

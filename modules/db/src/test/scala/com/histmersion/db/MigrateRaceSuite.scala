@@ -13,10 +13,6 @@ import com.histmersion.util.database.Migrate
 import com.histmersion.util.database.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Two servers migrating fresh databases of ONE cluster at the same moment (#828): the role V011 creates is
-  * cluster-global, so both used to try to create it and the second failed. Works in databases of its own
-  * (`histmersion_race_*_test`) and a throwaway role, both dropped afterwards. Skipped without HISTMERSION_TEST_DB_URL.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class MigrateRaceSuite extends DbSuite with Bounded:
   private val testDb = TestDb.url
@@ -45,7 +41,6 @@ class MigrateRaceSuite extends DbSuite with Bounded:
       finally { rs.close(); ps.close() }
     finally c.close()
 
-  /** Run `n` copies of `f` released together by a barrier; every outcome, in order. */
   private def together[A](n: Int)(f: Int => A): List[scala.util.Try[A]] =
     val pool = Executors.newFixedThreadPool(n)
     val barrier = CyclicBarrier(n)
@@ -66,7 +61,7 @@ class MigrateRaceSuite extends DbSuite with Bounded:
     val outcomes = together(8)(_ => Migrate.ensureRole(admin, role))
     assert(outcomes.forall(_.isSuccess), outcomes.collect { case scala.util.Failure(e) => e.getMessage })
     assert(roleExists(role))
-    Migrate.ensureRole(admin, role) // and again, alone: idempotent
+    Migrate.ensureRole(admin, role)
 
   test("two fresh databases of one cluster migrate at the same moment"):
     val names = List("a", "b").map(n => s"histmersion_race_${n}_test")

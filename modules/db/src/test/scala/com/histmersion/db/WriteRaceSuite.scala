@@ -23,12 +23,6 @@ import com.histmersion.domain.library.Citekey
 import com.histmersion.domain.research.Slug
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** `ifUpdatedAt` is a compare-and-swap, and it was not one: `patch` read the row, compared the token, then wrote — with
-  * nothing stopping a second patch from doing all three in between. Both saw the token they were given, both
-  * "succeeded", and the first writer's edit was gone.
-  *
-  * These tests race two real threads against one row; exactly one must win.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class WriteRaceSuite extends DbSuite:
   private val testDb = TestDb.url
@@ -39,7 +33,6 @@ class WriteRaceSuite extends DbSuite:
     val d = testPool(cfg.db.modify(_.url).setTo(TestDb.dbUrl.get))
     Migrate.run(d); d
 
-  /** Run `a` and `b` at the same moment (a latch, not a hope) and collect both outcomes. */
   private def race[A](a: => A, b: => A): (A, A) =
     val start = CountDownLatch(1)
     val pool = Executors.newFixedThreadPool(2)
@@ -104,7 +97,6 @@ class WriteRaceSuite extends DbSuite:
       )
       assertEquals(List(a, b).count(_.isRight), 1, s"round $round: a=$a b=$b — a lost update slipped through")
       assertEquals(List(a, b).collectFirst { case Left(e) => e }.get.code, Some(Write.CodePrecondition))
-      // …and the stored row is whichever one won, never a mixture
       assert(Set(Some("A"), Some("B")).contains(SourceFixtures.load(ds, ck).get.summary.map(_.value)))
     }
 

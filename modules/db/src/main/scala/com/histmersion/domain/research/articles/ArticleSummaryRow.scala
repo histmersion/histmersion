@@ -10,9 +10,6 @@ import com.histmersion.domain.DeepTime
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** A list row as the database has it: [[ArticleSummary]] without the review state, which the server derives from other
-  * tables.
-  */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 final private[articles] case class ArticleSummaryRow(
     slug: ArticleSummaryRow.Slug,

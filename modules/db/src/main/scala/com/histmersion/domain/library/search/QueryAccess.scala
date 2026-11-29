@@ -12,14 +12,8 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The read-only `histmersion_query` role behind `POST /api/query`: its pool and its provisioning. */
 @atBoundary(BoundaryKind.Sql, "opens the read-only query pool and provisions its role")
 object QueryAccess:
-
-  /** The READ-ONLY pool behind `POST /api/query` — the `histmersion_query` role of migration V011, which holds nothing
-    * but SELECT. Deliberately tiny: the hatch is an interactive escape valve, not a serving path
-    * ([[DbPoolConfig.Max.query]], which the bundled Postgres' connections are checked against too).
-    */
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
@@ -32,16 +26,6 @@ object QueryAccess:
       Db.PoolName("histmersion-query")
     )
 
-  /** Give the `histmersion_query` role (created by migration V011) its password and its statement timeout, running as
-    * the application role.
-    *
-    * Neither value can live in the migration: the password must not be committed, and the timeout is config. Neither
-    * can be a bind parameter either — `ALTER ROLE` takes no parameters — so Postgres itself renders the statement
-    * through `format(%I, %L)`, which is the quoting rule for identifiers and literals and cannot be talked out of it.
-    *
-    * `Left` when the application role may not `ALTER ROLE` (it is not a superuser and has no CREATEROLE). The caller
-    * decides what to do about it; nothing here throws.
-    */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def provision(admin: DataSource, q: QueryConfig): Either[Problem, Unit] =
     val c = admin.getConnection

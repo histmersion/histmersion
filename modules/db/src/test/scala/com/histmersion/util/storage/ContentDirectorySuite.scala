@@ -7,9 +7,6 @@ import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.Files
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** A content-addressed directory: found by digest, stored only when the content is its name, an unsafe extension
-  * replaced; and the bytes of a file or an array read again from the start.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class ContentDirectorySuite extends munit.FunSuite:
 
@@ -34,7 +31,7 @@ class ContentDirectorySuite extends munit.FunSuite:
     assertEquals(
       store.store(sha(data), ContentStore.Ext("txt"), java.io.ByteArrayInputStream(data.value)),
       Right(())
-    ) // already there
+    )
     assertEquals(Files.list(dir).count(), 1L)
 
   test("an extension is kept only when short and alphanumeric"):

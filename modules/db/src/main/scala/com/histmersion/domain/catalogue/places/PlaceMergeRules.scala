@@ -14,10 +14,6 @@ import com.augustnagro.magnum.{sql, DbCon, Frag}
 import hearth.kindlings.optics.syntax.*
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** How a merge treats places: the ledger names one by its id; a plan knows which of the bundle's place ids and old ids
-  * name a place here, which of the bundle's places with no uid here are one here — by id, or by label and geometry (the
-  * plan's `merge.place-*` settings) — and which of the places the bundle's events point at are here.
-  */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 object PlaceMergeRules extends MergeRules:
 
@@ -33,11 +29,8 @@ object PlaceMergeRules extends MergeRules:
       in: MergePlanner.Input,
       settings: MergeSettings
   )(using DbCon): MergePlanner.Input =
-    // the bundle's places that have no uid here are matched by id, else by label and geometry; the rows here they
-    // could be one with are read too, whatever their dataset
     val ownUids = in.local.places.map(_.uid).toSet
     val added = localized.places.filterNot(p => ownUids(p.uid))
-    // …and a place of ours the bundle renamed: whether its new id is some other place's here (#888)
     val ownIds = in.local.places.map(p => p.uid -> p.id).toMap
     val renamedIds = localized.places.filter(p => ownIds.get(p.uid).exists(_ != p.id)).map(_.id)
     val idsHere = PlaceBundleRepo.present((added.map(_.id) ++ renamedIds).map(id => BPlaceRow.Id(id.value)))

@@ -4,7 +4,6 @@ package domain.media.covers
 import com.augustnagro.magnum.*
 import javax.sql.DataSource
 
-/** The covers' repository as the db suites reach it from outside the feature. */
 object CoverFixtures:
   export CoverRepo.{Limit, Only, Refresh}
 

@@ -8,7 +8,6 @@ import com.augustnagro.magnum.*
 import javax.sql.DataSource
 import com.histmersion.api.library.{Facet, Filter}
 
-/** The db suites' reads of the labels' vocabulary on a database of their own. */
 object LabelFixtures:
   def facets(
       ds: DataSource,

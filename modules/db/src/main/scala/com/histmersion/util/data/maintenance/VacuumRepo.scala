@@ -20,9 +20,6 @@ object VacuumRepo:
   object Analyze extends TwoCases[Analyze]:
     extension (analyze: Analyze) def analyze: Boolean = analyze == Analyze
 
-  /** One table's dead row versions (the statistics collector's count) and its size with indexes and TOAST.
-    */
-
   final case class TableState(deadRows: TableState.DeadRows, bytes: TableState.Bytes)
 
   object TableState:
@@ -32,7 +29,6 @@ object VacuumRepo:
     type Bytes = ByteCount
     val Bytes: ByteCount.type = ByteCount
 
-  /** The ordinary tables of the `public` schema — what a vacuum may name. */
   def tables(using DbCon): Set[String] =
     sql"SELECT tablename FROM pg_tables WHERE schemaname = 'public'".query[String].run().toSet
 
@@ -46,9 +42,6 @@ object VacuumRepo:
       .map(TableState.apply)
       .getOrElse(TableState(TableState.DeadRows(0), TableState.Bytes(0)))
 
-  /** Run `VACUUM [(ANALYZE)]` on one table, on a connection outside any transaction. The name must have passed
-    * [[Vacuum.plan]] (shape and existence).
-    */
   def vacuum(table: String, analyze: Analyze)(using con: DbCon): Unit =
     val c = con.connection
     val st = c.createStatement()

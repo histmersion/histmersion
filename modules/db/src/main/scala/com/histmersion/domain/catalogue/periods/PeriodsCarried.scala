@@ -10,7 +10,6 @@ import com.histmersion.util.data.exchange.{CarriedKind, ImportRank, ImportStage,
 import hearth.kindlings.optics.syntax.*
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** What a bundle carries of the named periods: this collection's own, after the places and before the events. */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 object PeriodsCarried:
 
@@ -24,5 +23,4 @@ object PeriodsCarried:
     (es, ls) => es.modify(_.periods).setTo(ls)
   )
 
-  /** Every kind of the periods. */
   val all: List[CarriedKind] = List(periods)

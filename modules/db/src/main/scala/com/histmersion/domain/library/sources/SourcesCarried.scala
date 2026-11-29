@@ -30,12 +30,6 @@ import com.augustnagro.magnum.sql
 import com.histmersion.domain.Creator
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** What a bundle carries of the library: the sources (each line stamped with its rev, its body and its stored original
-  * blobs), their findings, the edges they make and the ones still parked, their assessments and their old citekeys.
-  *
-  * The ranks are the import's order among every owner's steps: a source's rows, then what hangs off it; its body's
-  * figure renames after the blobs; its chunks, finding places and parked edges in the derived step.
-  */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 object SourcesCarried:
   type Stem = Stem.T
@@ -46,7 +40,6 @@ object SourcesCarried:
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   private def rows(rank: ImportRank)(write: BundleImport.Writer => Unit) = RowsIn(ImportStage.Rows, rank, write)
 
-  /** The bytes of a source's body, written as a blob. */
   private def body(uid: java.util.UUID)(using DbCon): java.io.OutputStream => Unit =
     out =>
       out.write(
@@ -56,8 +49,6 @@ object SourcesCarried:
           .head
       )
 
-  /** The sources: the lines without their blobs are what a merge compares, the lines with them what an export writes.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def sources(referrers: SourceReferrers)(using Creator.New): CarriedKind = new CarriedKind:
     val owner: DataOwner = Library
@@ -118,7 +109,6 @@ object SourcesCarried:
     (es, ls) => es.modify(_.findings).setTo(ls)
   )
 
-  /** The entry of a set records own, by its file's stem. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def set(stem: Stem): BundleEntry = BundleEntry(s"entities/${stem.value}.ndjson")
@@ -157,7 +147,6 @@ object SourcesCarried:
       (es, ls) => es.modify(_.aliases).setTo(ls)
     )
 
-  /** Every kind of the library, in the order the registry has always listed them. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def all(referrers: SourceReferrers)(using Creator.New): List[CarriedKind] =
     List(sources(referrers), findings, edges, unresolvedEdges, assessments, aliases)

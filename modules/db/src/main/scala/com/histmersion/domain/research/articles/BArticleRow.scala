@@ -12,7 +12,6 @@ import com.histmersion.util.database.Jsonb
 import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.TwoCases
 
-/** An article as a bundle reads it, its period in its three columns (Magnum maps a SELECT's columns positionally). */
 final private[articles] case class BArticleRow(
     uid: UUID,
     origin: UUID,

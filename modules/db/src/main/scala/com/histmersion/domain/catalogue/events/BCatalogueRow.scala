@@ -8,7 +8,6 @@ import com.histmersion.util.database.NewtypeColumns.given
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** What a catalogue says about an event, as its bundle line reads it. */
 final private[events] case class BCatalogueRow(
     eventUid: UUID,
     provider: BCatalogueRow.Provider,

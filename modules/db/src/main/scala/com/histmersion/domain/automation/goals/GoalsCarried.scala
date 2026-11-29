@@ -10,11 +10,6 @@ import com.histmersion.util.data.exchange.{BundleEntry, CarriedKind, ImportRank}
 import hearth.kindlings.optics.syntax.*
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** What a bundle carries of the goals: the goals (with their links and schedules) and their old slugs.
-  *
-  * The ranks are the import's order among every owner's steps: every rename before the rows that carry the new label;
-  * the goals before their old slugs.
-  */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 object GoalsCarried:
 

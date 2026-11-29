@@ -10,7 +10,6 @@ import com.histmersion.util.database.Jsonb
 import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.TwoCases
 
-/** An asset as a bundle reads it: its line's fields, the size of its bytes, its period's inclusive bounds. */
 final private[assets] case class AssetBundleRow(
     uid: UUID,
     origin: UUID,

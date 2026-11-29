@@ -14,9 +14,6 @@ import com.histmersion.util.database.Migrate
 import com.histmersion.api.catalogue.Lpf
 import com.histmersion.util.database.given
 
-/** A one-ended LPF timespan is stored OPEN (#1403): `[start,)` / `(,end]`, never the one known year — for the place,
-  * its names and its relations. Against a real PostGIS (HISTMERSION_TEST_DB_URL).
-  */
 class PlaceOpenSideSuite extends DbSuite:
   private val testDb = TestDb.url
   override def munitIgnore: Boolean = testDb.isEmpty

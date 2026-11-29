@@ -23,10 +23,6 @@ import com.histmersion.api.catalogue.Year
 import com.histmersion.domain.catalogue.events.EventSelection
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** V089 (#1768) against a real PostGIS (HISTMERSION_TEST_DB_URL; skipped otherwise): the generated `events.outer_span`
-  * is TimeSpan.outer — an open-ended event covers the end it states, not every year after it — and the map's feed
-  * (`/api/events/geo`) and the list follow it. Ids start `zqos`.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class EventOuterSpanSuite extends DbSuite:
   private val testDb = TestDb.url
@@ -57,7 +53,6 @@ class EventOuterSpanSuite extends DbSuite:
       )
     )
 
-  /** The stored span as (lower, inclusive upper), `None` for an unbounded side. */
   private def span(id: String): (Option[Long], Option[Long]) =
     connect(ds)(sql"""SELECT CASE WHEN lower_inf(outer_span) THEN NULL ELSE lower(outer_span) END,
                              CASE WHEN upper_inf(outer_span) THEN NULL ELSE upper(outer_span) - 1 END

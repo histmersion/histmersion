@@ -6,7 +6,6 @@ import com.histmersion.util.database.given_DbCodec_List
 import com.histmersion.util.database.NewtypeColumns.given
 import io.github.iltotore.iron.constraint.any.Pure
 
-/** A stored event as the import's merge reads it, with its catalogue keys as `provider|id`. */
 final private[events] case class StoredEventRow(
     id: StoredEventRow.Id,
     kind: StoredEventRow.Kind,

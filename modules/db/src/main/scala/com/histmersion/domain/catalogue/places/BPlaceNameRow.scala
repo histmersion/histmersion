@@ -8,7 +8,6 @@ import com.histmersion.domain.catalogue.Place
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.TwoCases
 
-/** One of a place's names, as its bundle line reads it. */
 final private[places] case class BPlaceNameRow(
     placeId: Place.Id,
     name: BPlaceNameRow.Name,
