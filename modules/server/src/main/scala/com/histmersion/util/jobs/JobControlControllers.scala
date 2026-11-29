@@ -8,9 +8,6 @@ import com.histmersion.util.data.maintenance.WriteGate
 import com.histmersion.domain.Creator
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** `POST /api/jobs/{id}/{action}`, the `job_control` tool and `histmersion jobs pause|resume|cancel`: a write, under
-  * the maintenance gate.
-  */
 final class JobControlControllers(jobs: JobControlService, maintenance: WriteGate):
 
   @tolerated(

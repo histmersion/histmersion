@@ -10,9 +10,6 @@ import com.histmersion.api.library.Filter
 import com.histmersion.api.catalogue.Year
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The tile service's pure half: what a request's key reads (and what it leaves out), its ETag and the browser's
-  * revalidation, and the cache's bound.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class MapTilesSuite extends munit.FunSuite:
 
@@ -38,7 +35,6 @@ class MapTilesSuite extends munit.FunSuite:
       ),
       k
     )
-    // a write to a group the layer reads is a new key; to another one, not
     assertNotEquals(
       MapTiles.key(TileLayer.Sites, c, q(), v.updated(TileRepo.GroupName("places"), UndatedBuild.Version(4L))),
       k
@@ -47,7 +43,6 @@ class MapTilesSuite extends munit.FunSuite:
       MapTiles.key(TileLayer.Sites, c, q(), v.updated(TileRepo.GroupName("media"), UndatedBuild.Version(9L))),
       k
     )
-    // another layer's options and a filter's paging do not split a tile
     assertEquals(
       MapTiles.key(
         TileLayer.Sites,
@@ -98,7 +93,7 @@ class MapTilesSuite extends munit.FunSuite:
     val cache = TileCache(() => ByteCount(10L))
     cache.put(MapTiles.TileKey("a"), VectorTileWriter.VectorTile(Array.fill(4)(0)))
     cache.put(MapTiles.TileKey("b"), VectorTileWriter.VectorTile(Array.fill(4)(0)))
-    assert(cache.get(MapTiles.TileKey("a")).isDefined) // a is now the most recent
+    assert(cache.get(MapTiles.TileKey("a")).isDefined)
     cache.put(MapTiles.TileKey("c"), VectorTileWriter.VectorTile(Array.fill(4)(0)))
     assertEquals(
       (

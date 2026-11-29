@@ -3,7 +3,6 @@ package util.data.maintenance
 
 import io.github.iltotore.iron.constraint.any.Pure
 
-/** Which part of a resumable piece of upkeep to run: the records after `after`, at most `limit` of them. */
 final case class MaintenanceSlice(after: Option[MaintenanceSlice.After], limit: Option[MaintenanceSlice.Limit])
 
 object MaintenanceSlice:

@@ -32,13 +32,6 @@ import com.histmersion.util.database.TestCreators.given
 import com.histmersion.util.database.TestCreators
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** What the network gazetteers store: each fixture imported through the real runner (download from a loopback server,
-  * transform, batch upsert, `finding_places` rebuilt) into a scratch database of its own, then its `places`,
-  * `place_names` and `place_relations` rows (sorted; without the columns a clock, a fresh id or the instance fills);
-  * then the names `places fetch` and `init.fetch-sources` take, and an unknown one's error. Against a real PostGIS
-  * (HISTMERSION_TEST_DB_URL; skipped otherwise). The transcript is `traffic/gazetteers-stored.txt`, compared byte for
-  * byte (`HISTMERSION_UPDATE_TRAFFIC=1` rewrites it).
-  */
 class GazetteerStoreSuite extends DbSuite:
   private val testDb = TestDb.url
   override def munitIgnore: Boolean = testDb.isEmpty
@@ -58,11 +51,8 @@ class GazetteerStoreSuite extends DbSuite:
   private def zipped(name: String): Array[Byte] =
     GazetteerLoopback.zip(List("__MACOSX/._x" -> "mac".getBytes(UTF_8), "cliopatria.geojson" -> fixture(name)))
 
-  // ── the code under test: the plugins' sources run by the host's runner ──────────────────────
-
   private lazy val sources = ServerPlugins.offline.registries.gazetteerSources
 
-  /** The host's gazetteer client, its requests sent to the loopback server instead of the source's host. */
   private def http: Plugin.Http =
     val wire = PluginGazetteers.transport(cfg.places)
     PluginGazetteers.http(new HttpTransport:
@@ -81,8 +71,6 @@ class GazetteerStoreSuite extends DbSuite:
       dryRun = GazetteerControllers.DryRun.Applied,
       cfg.places.pointToleranceKm
     )
-
-  // ── the transcript ──────────────────────────────────────────────────────────────────────────
 
   private def steady(json: List[String]): String =
     json.map { j =>
@@ -125,7 +113,6 @@ class GazetteerStoreSuite extends DbSuite:
     run(Registries.GazetteerSourcesKey("chronontology"), "chronontology-more.json", fixture("chronontology-more.json"))
     run(Registries.GazetteerSourcesKey("cliopatria"), "cliopatria.geojson again, zipped", zipped("cliopatria.geojson"))
     sb ++= "## stored after the second imports\n" + stored
-    // the names the server takes, and what it says to one it does not know
     val h = ServerWiring(Deps(cfg, ds))
     sb ++= s"## names\ninit.fetch-sources: ${Bootstrap.sources.mkString(", ")}\n"
     sb ++= s"places fetch nowhere: ${h.gazetteer.fetch(Caller.Local, Api.ExternalPlaces.Source("nowhere"), apply = Api.Apply.DryRun).left.map(e => s"Error(${e.problems.sentences.mkString("; ")},${e.code})")}\n"

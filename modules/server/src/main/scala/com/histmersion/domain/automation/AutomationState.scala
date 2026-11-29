@@ -12,10 +12,6 @@ import com.histmersion.domain.automation.agents.AgentStateRecord
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The engine's rows held in memory, one record the `InMemory` services of its features share (each reads and changes
-  * its own part, through lenses): the autopilot's row; the goals, their links, the schedules not moved yet and what the
-  * focus recorded, the goals' old slugs; the approvals; the agents' scratch state.
-  */
 final case class AutomationState(
     autopilot: Option[AutopilotRowState],
     goals: Map[AutomationState.GoalsKey, GoalRecord],
@@ -88,6 +84,5 @@ object AutomationState:
       LastEventId(0L)
     )
 
-  /** An instant as the repositories read one back (`to_char` to the second, UTC). */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def text(at: Instant): Timestamp = Timestamp(at.truncatedTo(ChronoUnit.SECONDS).toString)

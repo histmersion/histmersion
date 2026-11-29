@@ -9,7 +9,6 @@ import com.histmersion.api.catalogue.Longitude
 import com.histmersion.domain.media.MediaState
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The pictures' layer of the map: how a drawn picture reads. */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class MediaMapLayerSuite extends munit.FunSuite:
 
@@ -68,7 +67,6 @@ class MediaMapLayerSuite extends munit.FunSuite:
       Some(TileValue.Text(TileValue.Text.Value("https://creativecommons.org/licenses/by-sa/3.0/")))
     )
     assertEquals(props.get(TilePoint.PropKey(P.Author)), Some(TileValue.Text(TileValue.Text.Value("Ann"))))
-    // the full size is the uid's own file: the map makes its URL, the tile does not carry one per picture
     assertEquals(
       props.get(TilePoint.PropKey(P.ThumbUrl)),
       Some(TileValue.Text(TileValue.Text.Value("/media/u1/thumb")))

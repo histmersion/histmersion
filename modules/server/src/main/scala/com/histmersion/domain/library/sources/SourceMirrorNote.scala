@@ -10,7 +10,6 @@ import com.histmersion.domain.library.Citekey
 import com.histmersion.api.Write
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** A source's note in the Markdown mirror: its frontmatter and its notes, as the sources' controllers render it. */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 final class SourceMirrorNote(sources: SourcesControllers) extends Mirror.Note:
   val records: Mirror.Records = LibraryData.SourceNotes

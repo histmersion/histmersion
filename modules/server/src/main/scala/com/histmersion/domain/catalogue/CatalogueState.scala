@@ -9,13 +9,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.api.catalogue.Place
 
-/** The catalogue's rows held in memory, one record the `InMemory` services of its features share (each reads and
-  * changes its own part, through lenses): the named periods and the bundled seeds' versions; the attestations and the
-  * last id given one; the events, the old ids of renamed ones, the corrections by hand and the last id given one, the
-  * catalogues' records by event and the parts of each catalogue read; the events' proposed links and the events whose
-  * links were computed; the Wikidata sites whose type is refined; the gazetteer's places, the old ids of renamed and
-  * merged ones, the kinds and periods a person set and the ids a person removed.
-  */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 final case class CatalogueState(
     periods: Vector[StoredPeriod],

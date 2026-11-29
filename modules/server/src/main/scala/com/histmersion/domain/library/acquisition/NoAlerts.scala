@@ -7,7 +7,6 @@ import com.histmersion.domain.*
 import com.histmersion.domain.library.Doi
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** No citation or author alerts (a test, or a server built without them). */
 object NoAlerts extends CitationAlerts:
   private val off = Left(Problem.Config.Unavailable(Problem.Config.Capability.CitationAlerts))
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")

@@ -18,9 +18,6 @@ import com.histmersion.domain.HttpPolicy
 import com.histmersion.config.AppConfig
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The polite client (#1446): its User-Agent, its pace, and what it does with 429/503 and MediaWiki's maxlag — all
-  * against a fake provider and a fake clock.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class PolitenessSuite extends munit.FunSuite:
 
@@ -144,7 +141,6 @@ class PolitenessSuite extends munit.FunSuite:
     assertEquals(p.requests, 3)
 
   test("a maxlag answer is waited out and asked again; the second answer is used"):
-    // `var`: the fake's state — maxlag first, then the answer
     var calls = 0
     val http = FakeMediaHttp { _ =>
       calls += 1
@@ -189,14 +185,11 @@ class PolitenessSuite extends munit.FunSuite:
     assertEquals(p.file(HttpTransport.Url("https://u/x.png"), Polite.Mime("image/jpeg")).map(_._2), Right("image/png"))
     assertEquals(p.file(HttpTransport.Url("https://u/x"), Polite.Mime("image/jpeg")).map(_._2), Right("image/jpeg"))
 
-  // ── a refusal taken as rate limiting (#2561: the Met's firewall after ~2 000 requests) ──────────
-
   private val metHost = Polite.Host("collectionapi.metmuseum.org")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def metUrl(i: Int) = HttpTransport.Url(s"https://$metHost/public/collection/v1/objects/$i")
 
   test("a 403 after answers waits each backoff step and asks again; the host's pace then halves per refusal"):
-    // `var`: the answers the fake host gives, in turn
     var answers = List(200, 403, 403, 200, 200)
     val http = FakeMediaHttp { _ =>
       val code = answers.head; answers = answers.tail
@@ -210,7 +203,6 @@ class PolitenessSuite extends munit.FunSuite:
     assert(p.get(metUrl(1)).isRight)
     assert(p.get(metUrl(2)).isRight, "the third answer, after two waits")
     assert(p.get(metUrl(3)).isRight)
-    // the pace before the second request, the two waits, then four times the pace: two refusals halved it twice
     assertEquals(slept.toList, List(250L, 60000L, 300000L, 1000L))
     assertEquals(p.intervalMs(metHost), 1000L)
     assertEquals(http.requests.size, 5)

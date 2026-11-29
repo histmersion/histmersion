@@ -25,16 +25,11 @@ import com.histmersion.plugin.Doi
 import com.histmersion.config.ConfigReload
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Histmersion's own acquisition plugins, found on the class path and registered through the plugin host like any
-  * plugin, with the host's `histmersion.acquire` settings supplied: on by default in today's order, each one switched
-  * off by config.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class FetcherPluginsSuite extends munit.FunSuite:
 
   private val cfg = AppConfig.load().acquire
 
-  /** Never asked: registering opens nothing. */
   private object Offline extends Http:
     @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -58,9 +53,6 @@ class FetcherPluginsSuite extends munit.FunSuite:
       .loadWithUserText(ConfigFactory.parseMap(env.asJava), user)
       .fold(e => fail(e.sentences.mkString("; ")), identity)
 
-  /** As the server builds it: discovered, a former plugin's settings (oa-index) mapped first ([[LegacyPlugins]]), the
-    * host's settings supplied.
-    */
   private def generation(user: String = "", env: Map[String, String] = Map.empty, http: Http = Offline): Generation =
     ServerPlugins.fetchers(
       loaded(user, env),
@@ -94,10 +86,8 @@ class FetcherPluginsSuite extends munit.FunSuite:
   private def state(g: Generation, id: String): Option[String] =
     g.report.plugins.find(_.id.value == id).map(_.state.value)
 
-  /** Today's order, which the default `acquire.chain` keeps. */
   private val Today = List("archive-org", "unpaywall", "core", "openalex", "pmc", "arxiv", "landing", "pmc-text")
 
-  /** The open-access index plugins (D4) and the one fetcher each registers. */
   private val OaPlugins =
     List("oa-unpaywall" -> "unpaywall", "oa-core" -> "core", "oa-openalex" -> "openalex", "oa-landing" -> "landing")
 
@@ -133,9 +123,8 @@ class FetcherPluginsSuite extends munit.FunSuite:
     assertEquals(state(g, "oa-unpaywall"), Some("registered"))
     assertEquals(chain(g), Today.filterNot(_ == "openalex"))
 
-  /** Records every request; Unpaywall and CORE answer with no OA location, so nothing is downloaded. */
   final private class Recording extends Http:
-    var asked: List[(String, Map[String, String])] = Nil // a test double's record of calls
+    var asked: List[(String, Map[String, String])] = Nil
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     private def record(url: Http.Url, headers: Map[CoreQuota.HeaderName, CoreQuota.HeaderValue]): Unit =
       asked = asked :+ (url.value -> headers.map((k, v) => k.value -> v.value))
@@ -151,7 +140,6 @@ class FetcherPluginsSuite extends munit.FunSuite:
         headers: Map[CoreQuota.HeaderName, CoreQuota.HeaderValue]
     ): Either[Problem, HttpAnswer.Body] =
       record(url, headers); Right(HttpAnswer.Body("{}".getBytes("UTF-8")))
-    // CORE is asked once, not retried, through its budget
     override def once(url: Http.Url, headers: Map[CoreQuota.HeaderName, CoreQuota.HeaderValue]) =
       record(url, headers);
       Right(HttpAnswer(HttpAnswer.Code(200), Map.empty, HttpAnswer.Body("{}".getBytes("UTF-8"))))
@@ -217,8 +205,6 @@ class FetcherPluginsSuite extends munit.FunSuite:
     )
     assertEquals(chain(g), Today.filterNot(_ == "core"))
 
-  // ── the former oa-index plugin's settings (LegacyPlugins) ───────────────────────────────────────
-
   test("no oa-index setting: nothing mapped, no warning"):
     val g = migrated()
     assertEquals(g.report.warnings, Nil)
@@ -252,7 +238,6 @@ class FetcherPluginsSuite extends munit.FunSuite:
       g.report.warnings.exists(_.value.contains("HISTMERSION_PLUGIN_OA_INDEX_ENABLED is deprecated")),
       g.report.warnings.toString
     )
-    // the environment over the file, as before the split
     assertEquals(
       state(
         migrated(
@@ -330,19 +315,14 @@ class FetcherPluginsSuite extends munit.FunSuite:
     assertEquals(c.plan.map(_._1.value).toSet, Today.toSet)
     assertEquals(notes, Nil)
 
-  // ── the landing step reads an index only while its plugin is on (§20.2) ─────────────────────
-
   private val LandingDoi = domain.library.Doi("10.9999/landing.1")
-  private val UpPage = "https://repo-u.example.org/item/1" // Unpaywall's repository location
-  private val OaPage = "https://repo-o.example.org/item/1" // OpenAlex's
-  private val DcPage = "https://repo-d.example.org/item/1" // where DataCite says the DOI resolves
+  private val UpPage = "https://repo-u.example.org/item/1"
+  private val OaPage = "https://repo-o.example.org/item/1"
+  private val DcPage = "https://repo-d.example.org/item/1"
   private val host = cfg
 
-  /** The three indexes answer with one repository location each; every page is a 404, so the chain reads each page it
-    * is given and finds no copy — the requests are the whole record.
-    */
   final private class Indexes(c: AcquireConfig) extends Http:
-    var asked: List[String] = Nil // a test double's record of calls
+    var asked: List[String] = Nil
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
     private def answer(request: Http.Url): Either[Problem, HttpAnswer.Body] =
@@ -376,9 +356,6 @@ class FetcherPluginsSuite extends munit.FunSuite:
           .map(e => Problem.Unclassified(Legacy.Text(e)))
       )
 
-  /** The index steps and the landing step of a generation built over `http`, run in today's order with one memo for the
-    * work, as an ingest runs them.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def runIndexes(user: String, http: Indexes, hostSettings: String = HostContact): Generation =
     val g = generation(hostSettings + user, http = http)
@@ -403,7 +380,6 @@ class FetcherPluginsSuite extends munit.FunSuite:
   test("landing, all indexes on: each upstream asked ONCE for the work (records shared), every location read"):
     val h = Indexes(host)
     runIndexes("", h)
-    // byte-identical to the requests before the landing step followed the plugin switches
     assertEquals(
       h.asked,
       List(
@@ -468,7 +444,6 @@ class FetcherPluginsSuite extends munit.FunSuite:
 
   test("reload: switching an index plugin on or off rebuilds it alone; oa-unpaywall's contact rebuilds oa-landing too"):
     val g = generation()
-    // the landing step asks, fetch by fetch, which index plugins its generation registered
     List("oa-unpaywall", "oa-openalex", "oa-landing").foreach { id =>
       val carried = Plugins.carried(g, List(ConfigReload.Key(s"histmersion.plugins.$id.enabled")))
       assertEquals(
@@ -477,12 +452,10 @@ class FetcherPluginsSuite extends munit.FunSuite:
         id
       )
     }
-    // … but it asks Unpaywall with oa-unpaywall's own contact, which it is supplied at registration
     assertEquals(
       Plugins.carried(g, List(ConfigReload.Key("histmersion.plugins.oa-unpaywall.contact-email"))).keySet,
       Set("archive-org", "oa-core", "oa-openalex", "pmc", "arxiv")
     )
-    // a host key every fetcher reads rebuilds them all; one no fetcher reads, none
     assertEquals(Plugins.carried(g, List(ConfigReload.Key("histmersion.acquire.landing.max-pages"))), Map.empty)
     assertEquals(Plugins.carried(g, Nil).keySet.size, 7)
 

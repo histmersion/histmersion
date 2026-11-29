@@ -7,10 +7,6 @@ import java.nio.file.{Files, Path}
 import java.util.concurrent.TimeoutException
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** #1650: a CLI step must never outlive its timeout, whatever the CLI does — not read its stdin, sleep, or leave a
-  * grandchild holding its stdout — and a kill takes the whole process tree. Fake CLIs are shell scripts; nothing is
-  * spent.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class CliProcessSuite extends munit.FunSuite:
   override val munitTimeout = scala.concurrent.duration.Duration(90, "s")

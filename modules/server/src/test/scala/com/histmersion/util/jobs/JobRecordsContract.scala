@@ -17,9 +17,6 @@ import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The one-piece jobs' rows, the same on the database and in memory: created `queued`, moved by compare-and-set (a
-  * second claim is refused), progress only while running, the error and progress of the last move kept.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
 @tolerated(LintRule.G9Prefix, "pending G9 (namespaces, not prefixes)")

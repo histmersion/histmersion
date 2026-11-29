@@ -30,10 +30,6 @@ import com.histmersion.util.data.diagnostics.ShownStore
 import com.histmersion.api.ByteCount
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The Storage part of About: the locations come from the config (the same resolvers the writers use), are measured
-  * within the caps, and the cache measures once per TTL, in the background. All of it in a temp directory: no live data
-  * directory, cache or database is read.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class StorageProbeSuite extends munit.FunSuite:
 
@@ -55,7 +51,6 @@ class StorageProbeSuite extends munit.FunSuite:
     Files.createDirectories(p.getParent)
     Files.write(p, Array.fill[Byte](bytes)(1))
 
-  /** A config whose every directory is under `d` (the defaults left empty resolve under `d` too). */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def config(d: Path, bundled: Boolean = false): AppConfig =
     val base = AppConfig.load()
@@ -127,7 +122,7 @@ class StorageProbeSuite extends munit.FunSuite:
     assertEquals(locs(ShownStore.Key("backups")), Some("data/backups"))
     assertEquals(locs(ShownStore.Key("originals")), Some("data/uploads"))
     assertEquals(locs(ShownStore.Key("bundles")), Some("data/bundles"))
-    assertEquals(locs(ShownStore.Key("gazetteer")), Some("cache/histmersion/gazetteer")) // XDG cache (#1403)
+    assertEquals(locs(ShownStore.Key("gazetteer")), Some("cache/histmersion/gazetteer"))
     assertEquals(locs(ShownStore.Key("gazetteer-data")), Some("data/gazetteer"))
     assertEquals(locs(ShownStore.Key("gazetteer-lpf")), Some("data/gazetteer/lpf"))
     assertEquals(locs(ShownStore.Key("basemap")), Some("cache/histmersion/basemap"))
@@ -141,8 +136,7 @@ class StorageProbeSuite extends munit.FunSuite:
     assert(
       !locs.contains(ShownStore.Key("acquire-spool")) && !locs.contains(ShownStore.Key("corpus")),
       locs
-    ) // not configured: nothing of ours
-    // not bundled: no cluster, no install
+    )
     val dev =
       figures
         .spots(StorageLocations.measured(config(d), env(d), UserPaths.OsName("Linux"), None), StorageLocations.install)
@@ -173,7 +167,6 @@ class StorageProbeSuite extends munit.FunSuite:
       file(d.resolve("install/bin/histmersion-server"), 1500)
       file(d.resolve("cache/histmersion/basemap/vector.pmtiles"), 2_000_000)
       file(d.resolve("cache/histmersion/basemap/.terrain.part/0001"), 1000)
-      // the tiles read on demand: the map outside the region (#3760)
       file(d.resolve("cache/histmersion/basemap/vector-cache/tiles/3/0/0.mvt"), 3000)
       val cfg = config(d, bundled = true)
       val p = StorageLocations.measured(cfg, env(d), UserPaths.OsName("Linux"), None)
@@ -233,8 +226,6 @@ class StorageProbeSuite extends munit.FunSuite:
     assert(r.entries.exists(_.partial.partial), r.entries)
     assert(r.problems.exists(_.value.contains("storage.max-entries")), r.problems)
 
-  // ── the cache ────────────────────────────────────────────────────────────────────────────────
-
   private def report(n: Int) = Storage.Report(measuredAt = Some(Storage.Report.MeasuredAt(s"m$n")))
 
   test("the cache: the first request waits for the first measurement; then it is reused until the TTL"):
@@ -250,7 +241,6 @@ class StorageProbeSuite extends munit.FunSuite:
     now = 59999
     assertEquals(c.get(StorageCache.WaitMillis(1000)).measuredAt, Some("m1"))
     assertEquals(runs.get, 1)
-    // stale: answered at once, marked measuring, while the next runs (inline here, so it is done after)
     now = 60001
     val stale = c.get(StorageCache.WaitMillis(1000))
     assertEquals((stale.measuredAt, stale.measuring), (Some("m1"), true))

@@ -35,37 +35,6 @@ import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** What the library answers, on a crafted collection, recorded on the code before the library's sources, findings,
-  * citations, labels and search moved into their own domain:
-  *
-  *   - sources: put (with findings, edges to a source not stored yet, to an article and to a work), refused puts, every
-  *     read of one source (the record with and without its body, each Markdown section, a heading, a slice, passages,
-  *     the note, the formatting report and its repair, the resolution of an id), patched field by field (metadata and
-  *     its clearing, summary, body, notes, topics, regions, period, tags, findings — one removed, one added, the stable
-  *     ids — and edges), the refusals (a stale token, a strict patch, an unknown key), through REST and the MCP tools;
-  *     a note imported; the chunks rebuilt;
-  *   - citations: neighbors, the graph and the contradictions over every kind of edge, an edge parked and promoted, the
-  *     short forms resolved;
-  *   - search: the filtered search under every criterion (text, tags, authors, places by name and by gazetteer id,
-  *     topics, statuses, publication years, deep time, a box and one over the antimeridian, every order, pages), the
-  *     legacy search, every facet field with prefixes, the map feed and its pages, the histogram and its trees in every
-  *     grouping and unit and its refusals, the read-only query and its refusals, the schema; the MCP tools on the same;
-  *   - referrers: a source renamed (an old citekey kept as an alias, a rename back) and one deleted (a dry run, the
-  *     refusals, the delete), with every row research, media, automation and the catalogue hold of them before and
-  *     after — article texts and links, coverage reasons, figures' links, attestations, events, goal links, the work
-  *     lists;
-  *   - the exchange (`exchange.txt`, recorded on the code before the library's carried kinds and merge rules moved): a
-  *     collection's whole bundle and the part since a shared history, imported into an empty collection and into one
-  *     that holds that history, and merged into one that went on too — findings and a body changed on both sides, edges
-  *     added on both, a citekey renamed on one and edited under its old name on the other, works matched by DOI and by
-  *     their fingerprint, a citekey taken by two works, a source deleted —, every round of the plan, the resolution
-  *     file, the apply, the merges, the ledger and the library's rows;
-  *   - the checks (`lint.txt`): a collection on which every library rule finds something, the place rules included, the
-  *     report, the safe fixes, the place rules' repairs named, and the rows after.
-  *
-  * Uids are written as the record they name, timestamps as `TS`, durations as `N`, today's date as `DAY`.
-  * `HISTMERSION_UPDATE_ORACLE=1` rewrites the files. Skipped without HISTMERSION_TEST_DB_URL.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class LibraryOracleSuite extends DbSuite:
   private val testDb = TestDb.url
@@ -81,8 +50,6 @@ class LibraryOracleSuite extends DbSuite:
 
   override def afterSuite(): Unit =
     if testDb.isDefined then scratch.dropAll()
-
-  // ── the server ─────────────────────────────────────────────────────────────────────────────
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def cfgFor(name: String): AppConfig =
@@ -156,7 +123,6 @@ class LibraryOracleSuite extends DbSuite:
     if ended || left == 0 then s"${r.statusCode} $body"
     else { Thread.sleep(100); awaitJob(url, id, left - 1) }
 
-  /** An MCP tool's answer, its Markdown text. */
   private def tool(url: String, name: String, args: Json): String =
     val r = raw(
       HttpRequest
@@ -186,8 +152,6 @@ class LibraryOracleSuite extends DbSuite:
 
   private def exec(ds: DataSource, statement: Frag): Unit =
     connect(ds)(statement.update.run(): Unit)
-
-  // ── the crafted collection ─────────────────────────────────────────────────────────────────
 
   private def polygon(lon0: Double, lat0: Double, lon1: Double, lat1: Double): String =
     s"""{"type":"Polygon","coordinates":[[[$lon0,$lat0],[$lon1,$lat0],[$lon1,$lat1],[$lon0,$lat1],[$lon0,$lat0]]]}"""
@@ -304,7 +268,6 @@ class LibraryOracleSuite extends DbSuite:
     val _ = ImageIO.write(img, "png", out)
     java.util.Base64.getEncoder.encodeToString(out.toByteArray)
 
-  /** Writes, each recorded with its answer. */
   private def craft(url: String, ds: DataSource): String =
     val log = StringBuilder()
     def step(name: String, answer: String): String =
@@ -426,7 +389,6 @@ class LibraryOracleSuite extends DbSuite:
       "put refused: strict, a formatting error",
       send("PUT", s"$url/api/sources/zqx2000_x?strict=true", """{"title":"x","notes":"<div> never closed"}""")
     )
-    // the other domains' records that point at the sources
     val _ = step(
       "article citing alpha, its short form, epsilon",
       send(
@@ -533,7 +495,6 @@ class LibraryOracleSuite extends DbSuite:
     val _ = step("a task mentioning alpha", post(s"$url/api/queue/tasks", """{"text":"check zqalpha1990_tell"}"""))
     log.result()
 
-  /** Reads of one source over REST and MCP, and its patches field by field. */
   private def sources(url: String): String =
     val log = StringBuilder()
     def step(name: String, answer: String): String =
@@ -590,7 +551,6 @@ class LibraryOracleSuite extends DbSuite:
       "lint" -> Json.obj("source" -> ck.asJson)
     )
     tools.foreach((n, a) => step(s"tool $n ${a.noSpaces}", tool(url, n, a)))
-    // patches, field by field
     val g = "zqgamma1975_kings"
     val patches = List(
       "metadata" -> """{"metadata":{"title":"Kings of Zqland, revised","authors":["Zqauthor, Ann","Zqhelper, Di"],"year":1976,"venue":"Zq Review","doi":"10.9999/zq.1976","status":"contested","provenance":"zq-press","calibreId":"77"}}""",
@@ -685,7 +645,6 @@ class LibraryOracleSuite extends DbSuite:
     val _ = step("reindex after", post(s"$url/api/reindex?after=zqbeta2001_cove&limit=1"))
     log.result()
 
-  /** The citation graph over every kind of edge. */
   private def citations(url: String): String =
     val log = StringBuilder()
     def step(name: String, answer: String): String =
@@ -721,7 +680,6 @@ class LibraryOracleSuite extends DbSuite:
     tools.foreach((n, a) => step(s"tool $n ${a.noSpaces}", tool(url, n, a)))
     log.result()
 
-  /** Every criterion of the filter, the facets, the map feed, the histogram, the query. */
   private def search(url: String): String =
     val log = StringBuilder()
     def step(name: String, answer: String): String =
@@ -861,7 +819,6 @@ class LibraryOracleSuite extends DbSuite:
     val _ = step("GET /api/schema/tables", get(s"$url/api/schema/tables"))
     log.result()
 
-  /** A rename, a rename back, the refusals; a delete's dry run, its refusals, the delete. */
   private def referrers(url: String, ds: DataSource, names: () => Map[String, String]): String =
     val log = StringBuilder()
     def step(name: String, answer: String): String =
@@ -922,8 +879,6 @@ class LibraryOracleSuite extends DbSuite:
     log ++= s"== rows after the delete\n${rows(ds, names())}"
     log.result()
 
-  // ── normalisation ──────────────────────────────────────────────────────────────────────────
-
   private val UuidRe =
     "\\b[A-Z]-[0-9a-f]{8}\\b|[0-9a-f]{64}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}".r
   private val TimeRe =
@@ -932,7 +887,6 @@ class LibraryOracleSuite extends DbSuite:
   private val DurationRe = "(\"(?:durationMs|elapsedMs|tookMillis|ageSeconds)\" ?: ?)\\d+".r
   private val MsRe = "· \\d+ ms".r
 
-  /** uid → the record it names. */
   @tolerated(LintRule.G58Raw, "pending G58 (SQL text only through the codecs)")
   private def names(ds: DataSource): Map[String, String] =
     val queries = List(
@@ -968,7 +922,6 @@ class LibraryOracleSuite extends DbSuite:
       case Right(j) => normalise(j.sortedKeys.spaces2, names)
       case Left(_)  => normalise(text, names)
 
-  /** A recorded answer: its status, then its body as sorted JSON when it is JSON. */
   private def answers(text: String, names: Map[String, String]): String =
     text.linesIterator
       .map { l =>
@@ -977,7 +930,6 @@ class LibraryOracleSuite extends DbSuite:
       }
       .mkString("", "\n", "\n")
 
-  /** The tables whose rows name a source, every row, normalised. */
   private val Tables = List(
     "sources" -> "citekey, title, year, status, tags, notes, summary, calibre_id",
     "source_aliases" -> "*",
@@ -1026,9 +978,6 @@ class LibraryOracleSuite extends DbSuite:
       assert(Files.exists(file), s"$file is missing; write it with HISTMERSION_UPDATE_ORACLE=1")
       assertNoDiff(actual, Files.readString(file, UTF_8))
 
-  // ── the exchange and the checks ────────────────────────────────────────────────────────────
-
-  /** A source as the exchange test writes it: every field the bundle carries, `fields` over the defaults. */
   private def xput(title: String, year: Option[Int], fields: (String, Json)*): String =
     val defaults = List(
       "title" -> title.asJson,
@@ -1067,9 +1016,6 @@ class LibraryOracleSuite extends DbSuite:
   private val ZxBody =
     "# Zxtown\n\n## The walls\n\nThe walls of Zxtown were raised in the Zx period.\n\n## The gate\n\nThe gate faced the sea.\n"
 
-  /** The collection the exchange test starts from: sources with findings and edges (one to a work not stored), a body,
-    * a renamed citekey.
-    */
   private def craftExchange(url: String): String =
     val log = StringBuilder()
     def step(name: String, answer: String): Unit = log ++= s"== $name\n$answer\n"
@@ -1112,11 +1058,9 @@ class LibraryOracleSuite extends DbSuite:
     )
     log.result()
 
-  /** After the shared history both collections go on. */
   private def editExchange(lib: String, home: String): String =
     val log = StringBuilder()
     def step(name: String, answer: String): Unit = log ++= s"== $name\n$answer\n"
-    // findings changed on both sides, the body edited on both (a conflict), edges added on both
     step(
       "lib: one's findings, body and edges",
       send(
@@ -1164,13 +1108,11 @@ class LibraryOracleSuite extends DbSuite:
         )
       )
     )
-    // a renamed citekey at lib, the old one at home followed by an edit there
     step(
       "lib: rename two",
       post(s"$lib/api/sources/zxtwo2005_kingdom/rename", """{"newCitekey":"zxtwo2005_hittites"}""")
     )
     step("home: patch two", send("PATCH", s"$home/api/sources/zxtwo2005_kingdom", """{"tags":{"add":["zx-home"]}}"""))
-    // one work under two citekeys with one DOI; one under two citekeys with no DOI and the same title, authors, year
     step(
       "lib: a work by DOI",
       send(
@@ -1218,23 +1160,17 @@ class LibraryOracleSuite extends DbSuite:
         )
       )
     )
-    // a citekey taken on both sides by different works
     step("lib: a taken citekey", send("PUT", s"$lib/api/sources/zxtaken2020_x", xput("Lib's Work", Some(2020))))
     step(
       "home: the same citekey",
       send("PUT", s"$home/api/sources/zxtaken2020_x", xput("Home's Other Work", Some(2020)))
     )
-    // a source deleted at lib
     step("lib: delete three", post(s"$lib/api/sources/zxthree1903_prolegomena/delete", """{"apply":true}"""))
     log.result()
 
-  /** A collection where every library rule finds something: the gazetteer the place rules ask, then a source for each
-    * rule.
-    */
   private def craftChecks(url: String, ds: DataSource): String =
     val log = StringBuilder()
     def step(name: String, answer: String): Unit = log ++= s"== $name\n$answer\n"
-    // four sites on one point make it a placeholder; a region of the same name lies far away
     val sites = (1 to 4)
       .map(i =>
         s"""{"@id":"zx_pt$i","type":"Feature","properties":{"title":"${if i == 1 then "Zxville" else s"Zxpoint $i"}"},
@@ -1295,8 +1231,6 @@ class LibraryOracleSuite extends DbSuite:
     put("zxp2016_superseded", xput("Superseded", Some(2016), one, "status" -> "superseded".asJson))
     put("zxq2017_notes", xput("Note format", Some(2017), one, "notes" -> "<div> never closed".asJson))
     put("zxr2018_orphan", xput("Orphan", Some(2018), one))
-    // the place rules: a finding on the old geocoder's point (the site; the current one takes the region), one with
-    // a name and no point, one on the placeholder point whose name nothing resolves
     put(
       "zxs2019_places",
       xput(
@@ -1319,7 +1253,6 @@ class LibraryOracleSuite extends DbSuite:
         )
       )
     )
-    // what the tables hold besides the writes: a stored original's digest twice, a body's chunks gone
     exec(
       ds,
       sql"UPDATE sources SET sha256 = 'aa' || repeat('0', 62) WHERE citekey IN ('zxg2007_doia', 'zxh2008_doib')"
@@ -1327,9 +1260,6 @@ class LibraryOracleSuite extends DbSuite:
     exec(ds, sql"DELETE FROM source_chunks WHERE citekey = 'zxi2009_stale'")
     log.result()
 
-  /** Every entry of a bundle: its name and size; a line file's lines; a blob by its length; the manifest without the
-    * moment it was made, its id and its digests.
-    */
   private def bundleText(bundle: Array[Byte], names: Map[String, String]): String =
     val in = java.util.zip.GZIPInputStream(java.io.ByteArrayInputStream(bundle))
     val out = StringBuilder()
@@ -1361,7 +1291,6 @@ class LibraryOracleSuite extends DbSuite:
     loop()
     out.toString
 
-  /** uid → the record it names, over every database the exchange test made. */
   @tolerated(LintRule.G58Raw, "pending G58 (SQL text only through the codecs)")
   private def xnames(dss: List[(String, DataSource)]): Map[String, String] =
     val queries = List(
@@ -1400,7 +1329,6 @@ class LibraryOracleSuite extends DbSuite:
             else k -> walk(v)
           })
       )
-    // the arrays a plan orders by its issue ids, which hash random uids: sorted by their normalised text
     def sortIssues(j: Json): Json =
       j.arrayOrObject(
         j,
@@ -1418,7 +1346,6 @@ class LibraryOracleSuite extends DbSuite:
       case Left(_) => normalise(text, names)
     stamps(t)
 
-  /** A plan's short hash, a dump's moment, a short id. */
   private def stamps(t: String): String =
     ShortRe.replaceAllIn(PlanRe.replaceAllIn(StampRe.replaceAllIn(t, "STAMP"), "plan PLAN"), "SHORT")
   private val StampRe = "\\d{8}T\\d{6}Z(?:-\\d+)?".r
@@ -1426,9 +1353,6 @@ class LibraryOracleSuite extends DbSuite:
   private val IssueArrays =
     Set("issues", "resolve", "resolutions", "resolutionErrors", "problems", "decisions", "remembered")
 
-  /** An issue id → `<letter>-issue:<kind>:<label>`, the label being the record's on either side (a second issue of the
-    * same kind and label numbered by its text).
-    */
   private def issueNames(plans: List[String]): Map[String, String] =
     val issues = plans
       .flatMap(p => RawJson.parse(p.dropWhile(_ != '{')).toOption)
@@ -1457,7 +1381,6 @@ class LibraryOracleSuite extends DbSuite:
       )
       .toMap
 
-  /** The library's tables and the identity rows that name its records, every row, normalised. */
   private val LibraryTables = List(
     "sources" -> "citekey, title, authors, doi, year, venue, status, topics, regions, tags, summary, notes, period::text, ocr_markdown, sha256, origin",
     "source_aliases" -> "alias, citekey",
@@ -1507,9 +1430,6 @@ class LibraryOracleSuite extends DbSuite:
     if j.contains("\"done\"") || j.contains("\"failed\"") || left == 0 then j
     else { Thread.sleep(100); awaitApply(url, job, left - 1) }
 
-  /** A merge of `bundle` into the collection at `url`: the first plan, every open issue answered keep-right, the plan
-    * again, the resolution file, the apply, the merges, the merge and the ledger.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def mergeInto(url: String, bundle: Array[Byte]): List[(String, String)] =
     val up = ok(postBytes(s"$url/api/bundle/upload", bundle))
@@ -1567,7 +1487,6 @@ class LibraryOracleSuite extends DbSuite:
     val all =
       List("lib" -> lib, "home" -> home, "copy" -> copy, "inc" -> inc, "checks" -> checks, "fixed" -> fixed)
     val crafted = withServer("xlib")(craftExchange)
-    // home and inc import lib once: the shared history
     val first = withServer("xlib")(url => bytes(s"$url/api/bundle"))
     val homeFirst = withServer("xhome")(url => ok(postBytes(s"$url/api/bundle/import", first)))
     val incFirst = withServer("xinc")(url => ok(postBytes(s"$url/api/bundle/import", first)))
@@ -1580,7 +1499,6 @@ class LibraryOracleSuite extends DbSuite:
     val imported = withServer("xcopy")(url => ok(postBytes(s"$url/api/bundle/import", whole)))
     val incremental = withServer("xinc")(url => ok(postBytes(s"$url/api/bundle/import", part)))
     val merged = withServer("xhome")(url => mergeInto(url, whole))
-    // the checks: every rule, the safe fixes, the place rules' repairs named
     val (checked, fixes, named, after) = withServer("xchecks") { url =>
       val w = craftChecks(url, checks)
       val report = get(s"$url/api/lint")
@@ -1600,7 +1518,6 @@ class LibraryOracleSuite extends DbSuite:
         shaOf(first).value -> "BUNDLE-FIRST",
         shaOf(part).value -> "BUNDLE-PART"
       )
-    // the resolution file lists its issues in the order of their ids
     def template(text: String): String =
       val (head, rest) = stamps(normalise(text, names2)).linesIterator.toList.span(_ != "resolve:")
       (head ++ rest.take(1) ++ rest.drop(1).sorted).mkString("", "\n", "\n")

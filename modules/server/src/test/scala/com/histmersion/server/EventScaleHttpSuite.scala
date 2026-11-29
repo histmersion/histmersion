@@ -18,10 +18,6 @@ import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** An event's scale (#1440) over real HTTP and MCP: PUT and PATCH take it and refuse a value that is none, `auto`
-  * forgets it, `GET /api/events/geo` answers (and is not read as the event `geo`), and the `patch_event` tool writes
-  * the same through the one handler. Skipped without HISTMERSION_TEST_DB_URL.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class EventScaleHttpSuite extends munit.FunSuite:
   private val testDb = TestDb.url
@@ -64,7 +60,6 @@ class EventScaleHttpSuite extends munit.FunSuite:
         val d0 = RawJson.decode[EventDetail](pb).fold(e => fail(e), identity)
         assertEquals((d0.event.scale, d0.event.scaleStated), ("local", false))
 
-        // a value that is no scale is refused, and nothing changes
         val (bs, bb) = patch(s"$url/api/events/$Id", """{"scale":"global"}""")
         assertEquals(bs, 400, bb)
         assert(bb.contains("(one of: local, regional, auto)"), bb)
@@ -80,7 +75,6 @@ class EventScaleHttpSuite extends munit.FunSuite:
         assertEquals(s2, 200, b2)
         assert(b2.contains("\"scale\":\"regional\""), b2)
 
-        // the map feed — before `events/{id}`, so `geo` is not an event id
         val (gs, gb) = get(s"$url/api/events/geo?text=Zqes%20HTTP")
         assertEquals(gs, 200, gb)
         val geo = RawJson.decode[EventGeo.List](gb).fold(e => fail(s"$e: $gb"), identity)
@@ -88,7 +82,6 @@ class EventScaleHttpSuite extends munit.FunSuite:
         assertEquals((ours.lat, ours.lon, ours.anchor, ours.scale), (34.55, 36.5, "event", "regional"))
         assertEquals(ours.outline, None, "a point has no outline to draw")
 
-        // MCP: the tool is listed, and patches through the same handler
         assert(mcp(url, """{"jsonrpc":"2.0","id":1,"method":"tools/list"}""")._2.contains("\"patch_event\""))
         val (ms, mb) = mcp(
           url,
@@ -128,7 +121,6 @@ class EventScaleHttpSuite extends munit.FunSuite:
         assert(wb.contains("is not an event geometry GeoJSON"), wb)
         assertEquals(get(s"$url/api/events/$geoId")._1, 404, "a refused PUT creates nothing")
 
-        // the shape is right but PostGIS cannot read the coordinates: its words, still a 400
         val (cs, cb) = put(
           s"$url/api/events/$geoId",
           """{"label":"Zqes bad","geometry":"{\"type\":\"Point\",\"coordinates\":\"x\"}"}"""
@@ -152,7 +144,6 @@ class EventScaleHttpSuite extends munit.FunSuite:
           "a refused PATCH changes nothing"
         )
 
-        // "" clears it
         val (cl, clb) = patch(s"$url/api/events/$geoId", """{"geometry":""}""")
         assertEquals(cl, 200, clb)
         assertEquals(RawJson.decode[EventDetail](clb).map(_.geometry), Right(None))

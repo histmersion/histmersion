@@ -7,7 +7,6 @@ import scala.jdk.CollectionConverters.*
 
 import com.histmersion.testsupport.TypeNamesShown
 
-/** The problem sentences the oracle transcripts recorded name types as a reader does, never by their code names. */
 class TranscriptSentencesSuite extends munit.FunSuite:
 
   private def transcripts: Vector[Path] =

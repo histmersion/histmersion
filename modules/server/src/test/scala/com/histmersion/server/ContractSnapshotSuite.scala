@@ -32,15 +32,6 @@ import com.histmersion.server.agents.ClaudeCode
 import com.histmersion.domain.library.acquisition.CoreBudget
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The surfaces clients and agents depend on, written to `src/test/resources/contract/` and compared byte for byte: the
-  * OpenAPI document of every REST endpoint, the MCP `tools/list`, every agent role's tools and answer schemas, the
-  * plugin report of a stock generation and the settings view of `reference.conf`. A refactoring that changes any of
-  * them fails here; an intended change rewrites them with `HISTMERSION_UPDATE_CONTRACT=1` and shows in the diff.
-  *
-  * No database: the handlers run over a data source that refuses every connection, which is what the `query` tool's
-  * description falls back to when the schema cannot be read. The environment is empty, so no setting of the machine
-  * running the suite reaches a snapshot.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class ContractSnapshotSuite extends munit.FunSuite:
 
@@ -76,7 +67,6 @@ class ContractSnapshotSuite extends munit.FunSuite:
   test("openapi.json: the OpenAPI document of Api.all"):
     val doc = OpenApiDocument.of(Api.all)
     check("openapi.json", OpenApiDocument.json(Api.all).spaces2)
-    // an enum without its WireEnum schema is derived from its case objects: anonymous `type`, `type1`, ... schemas
     val anonymous = doc.components.toList.flatMap(_.schemas.keys).filter(_.matches("type[0-9]*")).sorted
     assertEquals(anonymous, Nil, "a wire enum lacks `given Schema[E] = WireEnum.schema` (and its codec)")
 
@@ -145,10 +135,6 @@ class ContractSnapshotSuite extends munit.FunSuite:
       .fold(e => throw AssertionError(e.toString), identity)
     check("settings.json", withoutProcessEnvironment(page.asJson).spaces2)
 
-  /** sconfig resolves `${?VAR}` in reference.conf against the process environment whatever environment the load is
-    * given, so a variable set where the suite runs (a forked test group sets `HISTMERSION_SHUTDOWN_GRACE`) shows in
-    * that setting's effective value. The snapshot shows the default there instead.
-    */
   private def withoutProcessEnvironment(page: Json): Json =
     def field(f: Json): Json =
       val set = f.cursor.get[String]("envVar").toOption.exists(sys.env.contains)
@@ -157,7 +143,6 @@ class ContractSnapshotSuite extends munit.FunSuite:
       s.mapObject(o => o.updated("fields", o("fields").fold(Json.arr())(_.mapArray(_.map(field)))))
     page.mapObject(o => o.updated("sections", o("sections").fold(Json.arr())(_.mapArray(_.map(section)))))
 
-/** A data source with no database behind it: every connection is refused. */
 private object RefusingDataSource extends javax.sql.DataSource:
   private given Stores = Stores.disk
   private given Resources = Resources.classpath(getClass.getClassLoader)

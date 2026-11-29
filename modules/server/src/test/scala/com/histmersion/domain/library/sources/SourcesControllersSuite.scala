@@ -28,11 +28,6 @@ import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** A source's controllers over the in-memory services: a citekey that is not one, a strict write refused by the
-  * formatting check, an old citekey followed, a section that is not one, passages of a source not there, a delete's dry
-  * run naming the stored originals and its apply removing them, and every write refused while the maintenance lock is
-  * held.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class SourcesControllersSuite extends munit.FunSuite:
 

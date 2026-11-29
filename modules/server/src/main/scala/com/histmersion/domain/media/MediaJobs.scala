@@ -15,20 +15,13 @@ import com.histmersion.util.database.WritePermit
 import com.histmersion.domain.Creator
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Media's runs — an import, the sources' pictures, as one request or as a job — one at a time: the polite pace is per
-  * run, and two runs would ask twice as fast. A job is a `jobs` row a person may pause, resume or cancel between its
-  * batches; a write takes the maintenance guard.
-  */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 final class MediaJobs(ds: DataSource, maintenance: WriteGate, pins: WorkCarrier, stops: JobStops):
 
-  /** What runs now, when something does. */
   private val busy = AtomicReference[Option[BackgroundJob.Work]](None)
 
-  /** Media jobs share the one-request runs' mark: one media run of any sort at a time. */
   private val jobSlot = BackgroundJob.Slot(busy)
 
-  /** `body` run now as `what`, unless another media run holds the slot. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
   def exclusive[A](what: BackgroundJob.Work)(body: => Either[Api.Error, A]): Either[Api.Error, A] =
@@ -46,17 +39,11 @@ final class MediaJobs(ds: DataSource, maintenance: WriteGate, pins: WorkCarrier,
         )
       )
 
-  /** `work` behind the maintenance guard (`what` names the write). */
   def guarded[A](what: WriteGate.OperationName)(work: WritePermit ?=> Either[Api.Error, A]): Either[Api.Error, A] =
     maintenance.guard(what)(work)
 
-  /** Whether a maintenance run holds the lock: a job stops between its batches. */
   def held: Boolean = maintenance.active
 
-  /** Start `body` as a `jobs` row of `kind` ([[BackgroundJob]]): `histmersion jobs <id>` follows it, a restart fails it
-    * as `interrupted` like every other unfinished job, and a person may pause, resume or cancel it between its batches.
-    * `body` returns the summary the finished job shows, or why it failed.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def start(kind: Job.Kind, describe: JobKinds.Subject)(
       body: (JobInfo.Progress => Unit) => WritePermit ?=> Either[Problems, BackgroundJob.Outcome.Summary]

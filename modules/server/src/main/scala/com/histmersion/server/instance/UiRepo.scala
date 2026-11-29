@@ -11,20 +11,10 @@ import com.histmersion.util.database.Timestamps
 import com.histmersion.domain.automation.Run
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 
-/** The web UI's toolbar notices (migration V083, core [[UiNotices]]): each watched list's count and newest change, read
-  * in ONE statement; the per-window "seen" marks are the person's (`domain.personal.seen`). Stateless.
-  *
-  * A board's `latest` is the newest `updated_at` (or, for an approval, its proposal or decision) of the rows that still
-  * exist; `note` blocks of a queue are export scaffolding and never count.
-  */
 @atBoundary(BoundaryKind.Sql, "reads and writes the ui tables and their row codecs")
 object UiRepo:
-  /** UTC, microseconds, one fixed format — so two instants compare as strings ([[UiNotices.fresh]]). */
   private val Latest = Timestamps.iso(sql"b.latest")
 
-  /** Every board's counter, in [[Board]]'s order, with the reader's `seen` marks (board → ISO instant). A board with no
-    * rows yet counts 0 and has no `latest`; one never opened has no `seen`.
-    */
   def counters(seen: Map[Board.Wire, UiNotices.Counter.Seen])(using DbCon): Counters =
     val rows =
       sql"""WITH b(board, n, latest) AS (
@@ -46,9 +36,6 @@ object UiRepo:
       UiNotices.counter(b, Some(n.getOrElse(UiNotices.Counter.Count(0))), latest, seen.get(b.wire))
     })
 
-  /** The research agents at a glance: the agent runs running and queued, and the autopilot's switch and drain (off and
-    * not draining while it was never switched).
-    */
   def agents(using DbCon): UiNotices.AgentsGlance = (agentsGlance)
 
   private[instance] def agentsGlance(using DbCon): UiNotices.AgentsGlance =

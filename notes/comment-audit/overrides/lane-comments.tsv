@@ -91,3 +91,56 @@ modules/db/src/test/scala/com/histmersion/db/FilterSqlSuite.scala	741-742	scala	
 modules/db/src/test/scala/com/histmersion/db/LoggingSuite.scala	5-8	scala	keep	info-carrying: dependency constraint (slf4j-api 2.x binding found by ServiceLoader): pending ADR
 modules/db/src/test/scala/com/histmersion/db/PlaceRepoSuite.scala	286	scala	keep	info-carrying: Magnum quirk regression (ESCAPE '\' reached Postgres as ESCAPE ''): pending ADR (persistence)
 modules/db/src/test/scala/com/histmersion/db/WriteRaceSuite.scala	82-83	scala	keep	info-carrying: test design (repeated: one round can pass without overlap): pending ADR
+modules/web/index.html	13	html	keep	info-carrying: load-order constraint (MapLibre on window before the app; module scripts run in order): pending ADR (web)
+modules/web/src/main/scala/com/histmersion/web/ChipInput.scala	276-278	scala	keep	info-carrying: Laminar behaviour (it escapes text nodes: must not be HTML-escaped first): pending ADR (web)
+modules/web/src/main/scala/com/histmersion/web/MobileChrome.scala	240-241	scala	keep	info-carrying: event-order decision (the drawer takes Escape before the window manager on window): pending ADR (web)
+modules/web/src/main/scala/com/histmersion/web/Router.scala	50	scala	keep	info-carrying: excuse (old addresses replaced in place, Route.legacy): pending issue
+modules/web/src/main/scala/com/histmersion/web/map/Capabilities.scala	11-14	scala	keep	info-carrying: browser quirk (software-rasterised WebGL breaks the GL map): pending ADR (web)
+modules/web/src/main/scala/com/histmersion/web/map/Capabilities.scala	52-54	scala	keep	info-carrying: browser quirk (Chromium and Safari hide the GPU in RENDERER): pending ADR (web)
+modules/web/src/main/scala/com/histmersion/web/map/MotionPref.scala	56	scala	keep	info-carrying: excuse (Safari before 14 knows only addListener; compatibility shim): pending issue
+modules/web/src/main/scala/com/histmersion/web/map/maplibre/MapLibre.scala	9-13	scala	keep	info-carrying: vendored MapLibre GL JS version and licence: pending NOTICE/ADR (web)
+modules/web/src/main/scala/com/histmersion/web/map/maplibre/MapLibreEngine.scala	35	scala	keep	info-carrying: browser constraint (a canvas gives one kind of context): pending ADR (web)
+modules/web/src/main/scala/com/histmersion/web/map/maplibre/MapLibreEngine.scala	48-49	scala	keep	info-carrying: browser quirk (RENDERER in Firefox vs Chromium, debug extension): pending ADR (web)
+modules/web/src/main/scala/com/histmersion/web/map/maplibre/MapLibreEngine.scala	58	scala	keep	info-carrying: browser quirk (losing the probe context on purpose makes Firefox warn): pending ADR (web)
+modules/web/src/main/scala/com/histmersion/web/map/maplibre/MapLibreSurface.scala	44-45	scala	keep	info-carrying: MapLibre behaviour (its own resize observer resized a second time): pending ADR (web)
+modules/web/src/main/scala/com/histmersion/web/map/maplibre/MapLibreSurface.scala	371-372	scala	keep	info-carrying: browser quirk (Firefox answers NetworkError before pagehide): pending ADR (web)
+modules/web/src/main/scala/com/histmersion/web/settings/PeopleSection.scala	7	scala	keep	info-carrying: excuse (one person for now): pending issue
+modules/web/test/browser.test.mjs	38	javascript	keep	info-carrying: browser quirk (Firefox has no mobile emulation): pending ADR (web tests)
+modules/web/test/browser.test.mjs	78-83	javascript	keep	info-carrying: test timing decision (hover only once a marker stands still, else it races): pending ADR (web tests)
+modules/web/test/browser.test.mjs	190-191	javascript	keep	info-carrying: browser quirk (no touch driver outside Chromium CDP): pending ADR (web tests)
+modules/web/test/engine.mjs	1-6	javascript	keep	info-carrying: test engine choice and GPU paths: pending ADR (web tests)
+modules/web/test/perf-lib.mjs	23-24	javascript	keep	info-carrying: browser quirk (no Long Tasks API in Firefox; timer stand-in): pending ADR (web tests)
+modules/web/test/perf-lib.mjs	128-130	javascript	keep	info-carrying: Playwright behaviour (networkidle is a load state, reached once): pending ADR (web tests)
+modules/web/test/perf-lib.mjs	167-168	javascript	keep	info-carrying: budget decision (60 Hz refresh floor; Firefox paints headless at 120 Hz): pending ADR (web tests)
+modules/web/test/perf.test.mjs	111-113	javascript	keep	info-carrying: browser quirk (Firefox has no CDP: no heap, listener, layout counts): pending ADR (web tests)
+modules/web/test/perf.test.mjs	236-238	javascript	keep	info-carrying: browser quirk (no Long Tasks API in Firefox): pending ADR (web tests)
+modules/server/src/main/scala/com/histmersion/domain/automation/agents/RunTokenGate.scala	11-16	scala	keep	info-carrying: security design (the run-token gate in front of the agent MCP endpoint): pending ADR (security)
+modules/server/src/main/scala/com/histmersion/domain/automation/agents/Toolbox.scala	11-13	scala	keep	info-carrying: security invariant (a step's allowlist is the only way a tool reaches a model): pending ADR (security)
+modules/server/src/main/scala/com/histmersion/domain/library/ingest/ToolFiles.scala	7-9	scala	keep	info-carrying: security decision (a model-chosen path is confined to corpus.dir): pending ADR (security)
+modules/server/src/main/scala/com/histmersion/server/Main.scala	37-38	scala	keep	info-carrying: native-image quirk (netty pooled allocator mishandles refCnt: unpooled buffers): pending ADR
+modules/server/src/main/scala/com/histmersion/server/Main.scala	45-47	scala	keep	info-carrying: native-image constraint (config read eagerly on the main thread, StackValue): pending ADR
+modules/server/src/main/scala/com/histmersion/server/Main.scala	107	scala	keep	info-carrying: decision (process edge: every Throwable exits 3, else started threads keep it alive): pending ADR
+modules/server/src/main/scala/com/histmersion/server/Main.scala	111-112	scala	keep	info-carrying: platform behaviour (launchd and systemd restart the server; how it detects them): pending ADR
+modules/server/src/main/scala/com/histmersion/server/Main.scala	146	scala	keep	info-carrying: decision (process edge: every Throwable exits 3): pending ADR
+modules/server/src/main/scala/com/histmersion/server/Main.scala	154	scala	keep	info-carrying: decision (process edge: every Throwable exits 3): pending ADR
+modules/server/src/main/scala/com/histmersion/server/ServerGraph.scala	199-200	scala	keep	info-carrying: concurrency constraint (a reload closes this node's scope: never run it on the watch thread): pending ADR
+modules/server/src/main/scala/com/histmersion/server/ServerGraph.scala	284	scala	keep	info-carrying: Postgres behaviour (sessions opened before miss database-level settings): pending ADR (persistence)
+modules/server/src/main/scala/com/histmersion/server/ServerToolFiles.scala	14-16	scala	keep	info-carrying: security decision (ingest paths confined to corpus.dir): pending ADR (security)
+modules/server/src/main/scala/com/histmersion/server/TimeZoneCheck.scala	15-21	scala	keep	info-carrying: native-image constraint (tzdb embedded; what the build excludes): pending ADR
+modules/server/src/main/scala/com/histmersion/server/agents/CliProcess.scala	12-24	scala	keep	info-carrying: decision (CLI step in an empty temp working directory, no project agent files): pending ADR (security)
+modules/server/src/main/scala/com/histmersion/server/agents/CliProcess.scala	123-126	scala	keep	info-carrying: macOS quirk (sysctl KERN_PROC process-table read fails now and then): pending ADR
+modules/server/src/main/scala/com/histmersion/server/agents/CliProcess.scala	170-171	scala	keep	info-carrying: decision (own process group only when the executable resolves): pending ADR
+modules/server/src/main/scala/com/histmersion/server/agents/CliProcess.scala	202	scala	keep	info-carrying: decision (stdin on its own thread: a CLI not reading stdin must not hold the timeout off): pending ADR
+modules/server/src/main/scala/com/histmersion/server/hot/Hot.scala	80-96	scala	keep	info-carrying: design (hot component graph; Ox has no Hotswap): pending ADR
+modules/server/src/main/scala/com/histmersion/util/access/AccessPolicy.scala	165-169	scala	keep	info-carrying: JDK behaviour (a wildcard bind covers both families): pending ADR (security)
+modules/server/src/main/scala/com/histmersion/util/access/Admission.scala	180-183	scala	keep	info-carrying: security decision (Origin, else Referer, decides a change's page is the server's own): pending ADR (security)
+modules/server/src/main/scala/com/histmersion/util/access/Cidr.scala	60-61	scala	keep	info-carrying: security decision (a text with a colon is parsed as IPv6, never looked up): pending ADR (security)
+modules/server/src/main/scala/com/histmersion/util/access/SecurityHeaders.scala	22	scala	keep	info-carrying: HTTP behaviour (100 Continue is a bare status line: no headers): pending ADR (security)
+modules/server/src/main/scala/com/histmersion/util/access/SecurityHeaders.scala	42-52	scala	keep	info-carrying: CSP decisions (what a page may load, MapLibre workers): pending ADR (security)
+modules/server/src/main/scala/com/histmersion/util/basemap/BasemapService.scala	114-115	scala	keep	info-carrying: OS behaviour (a replaced archive stays readable until closed): pending ADR
+modules/server/src/main/scala/com/histmersion/util/data/backup/BackupService.scala	188-190	scala	keep	info-carrying: platform quirk (homebrew libpq is keg-only: pg_dump off PATH): pending ADR
+modules/server/src/main/scala/com/histmersion/util/jobs/JobPool.scala	55-57	scala	keep	info-carrying: excuse (a var because the pool starts after construction): pending issue
+modules/server/src/main/scala/com/histmersion/util/jobs/JobPool.scala	127-128	scala	keep	info-carrying: decision (a worker outlives a bad job, deep recursion included): pending ADR
+modules/server/src/main/scala/com/histmersion/util/mcp/ChimpJson.scala	14-17	scala	keep	info-carrying: library constraint (Chimp reads tool arguments with circe; the one bridge to jsoniter): pending ADR
+modules/server/src/main/scala/com/histmersion/util/mcp/ToolInputs.scala	6-9	scala	keep	info-carrying: decoding decision (an omitted field takes its Scala default): pending ADR
+modules/server/src/main/scala/com/histmersion/util/plugins/LegacyPlugins.scala	16-31	scala	keep	info-carrying: excuse (split plugin ids' settings still honoured; compatibility shim): pending issue

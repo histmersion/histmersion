@@ -41,7 +41,6 @@ import com.histmersion.domain.Creator
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The store as a few maps, with the gazetteer facts and ids the keyless portals read. */
 final class PortalStore(
     facts: Map[Place.Id, PlaceFacts],
     named: Map[ImportService.PlaceKey, List[PlaceFacts]],
@@ -117,13 +116,6 @@ final class PortalStore(
     byId.view.filterKeys(ids.toSet).toMap
   override def pleiadesIds(ids: List[Place.Id]) = pleiades.view.filterKeys(ids.toSet).toMap
 
-/** The keyless portals (#1446) end to end against FAKE providers (trimmed real answers of 2026-10-17) and an in-memory
-  * store, each its plugin's collection as the host builds it: Open Context's records (the host's collection import)
-  * judged by their own licence, tied by their own place id or their site's name and their dates, completed from the
-  * media item only when stored; the Commons files a Pleiades place record links (the host's import of a collection of
-  * its targets' own pictures), judged by their licence on Commons, the rest counted — and no request leaving this
-  * machine.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class PortalsSuite extends munit.FunSuite:
 
@@ -159,8 +151,6 @@ class PortalsSuite extends munit.FunSuite:
           ConverterClient.Thumb.Height(250)
         )
       )
-
-  // ── Open Context ─────────────────────────────────────────────────────────────────────────────
 
   private val petra =
     PlaceFacts(
@@ -259,8 +249,6 @@ class PortalsSuite extends munit.FunSuite:
   test(
     "Open Context, real Domuztepe records (#2571): tied by the site its context names, though a place 'I' and the province are on the map"
   ):
-    // the map as it was when the full run stored 0: a place called "I" (the records' operation "I"),
-    // Kahramanmaraş carrying the province's GeoNames id the records give
     val dom = PlaceFacts(
       PlaceFacts.Id("wikidata_q4165990"),
       PlaceFacts.Label("Domuztepe"),
@@ -382,8 +370,6 @@ class PortalsSuite extends munit.FunSuite:
     assert(!store.saved.contains(ProviderAsset.Key(Bowls6)))
     assert(r.failed.exists(f => f.value.contains(Bowls6) && f.value.contains("differs")), r.failed.toString)
 
-  // ── Pleiades ─────────────────────────────────────────────────────────────────────────────────
-
   private val zygouries =
     Target(Target.TargetType("place"), Target.Id("pleiades_757208100"), Target.Qid(""), Target.Label("Zygouries"))
 
@@ -392,7 +378,6 @@ class PortalsSuite extends munit.FunSuite:
       case Array(k, v) if k == name => java.net.URLDecoder.decode(v, "UTF-8")
     }
 
-  /** Commons' imageinfo: every title asked is a CC BY-SA 4.0 file with an author. */
   private def info(titles: List[String], width: String): String =
     val pages = titles.zipWithIndex.map { (t, i) =>
       s"""{"pageid":${i + 1},"ns":6,"title":${Json

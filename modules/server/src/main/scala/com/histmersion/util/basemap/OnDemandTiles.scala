@@ -20,22 +20,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import scala.annotation.nowarn
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** A layer's tiles read when a page shows them, beyond what was downloaded (docs/research-terrain-basemap.md,
-  * "On-demand relief"; #3760 for the map and the sea floor): the server reads just those tiles from the provider — by
-  * HTTP range requests from its planet archive ([[OnDemandTiles.Source.Planet]], the access its documentation shows for
-  * extracts), or one GET a tile from a tile URL ([[OnDemandTiles.Source.Template]]) — `transform`s each (the vector
-  * layer drops what the download drops) and keeps it in a bounded cache ([[DiskLru]], files `.<ext>`) in `store`, next
-  * to the extract, so an area seen once shows again offline.
-  *
-  * A planet's header, root and the leaf directories read (11 KB each, 4 096 tiles) are kept on the disk too, under
-  * `remote/`, with the file's size and ETag: when the provider replaces the file (another ETag), they are read again;
-  * the tiles kept stay.
-  *
-  * Politeness: at most `concurrency` requests at a time and `requestsPerSecond` begun each second; one request per tile
-  * (two when its leaf directory is new); a tile asked for twice at once is read once. After a failed request (offline)
-  * none is made for `retryAfterSeconds` — the page gets no tile there, quickly, and asks again later. `http`, `now` and
-  * `sleep` are the seams a test substitutes.
-  */
 @tolerated(LintRule.Global, "pending G15 (no globals; everything from config)")
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 final class OnDemandTiles(
@@ -64,7 +48,6 @@ final class OnDemandTiles(
   private def done(written: Either[Store.Error, ?]): Unit =
     written.left.foreach(e => throw IOException(e.message.sentence))
 
-  /** What the planet file is: its header and root, the leaves read, its size and ETag. */
   final private case class Remote(
       url: RangeHttp.Url,
       header: PmTiles.Header,
@@ -72,7 +55,6 @@ final class OnDemandTiles(
       file: RemoteFile
   )
 
-  // the open remote description (re-read when the file changes) and when requests may start again; under the lock
   @volatile private var remote: Option[Remote] = None
   @volatile private var offlineUntil = 0L
   private var nextStart = 0L
@@ -98,16 +80,13 @@ final class OnDemandTiles(
       )
     )
 
-  /** Whether `z` is one this serves (deeper than the extract's `extractMax`, to the configured depth). */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def serves(z: PmTiles.Zoom, extractMax: BasemapFetch.Plan.MaxZoom): Boolean =
     cfg().enabled.value && z.value > extractMax.value && z.value <= cfg().maxZoom.value
 
-  /** Whether it serves tile `z` at all (on, and not deeper than its configured depth) — outside the extract. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def servesAt(z: PmTiles.Zoom): Boolean = cfg().enabled.value && z.value >= 0 && z.value <= cfg().maxZoom.value
 
-  /** One request to the provider: within the concurrency and the rate. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def request[A](f: => Either[Problem, A]): Either[Problem, A] =
     if !gate.tryAcquire(60, TimeUnit.SECONDS) then Left(Problem.Conflict.Busy(Problem.Conflict.Activity.TileRequests))
@@ -130,7 +109,6 @@ final class OnDemandTiles(
     "etag" -> r.file.etag.fold(Json.Null)(e => Json.fromString(e.value))
   )
 
-  /** The planet's description: in memory, else from `remote/` (when it names the same URL), else read. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def described(): Either[Problem, Remote] =
     val u = planetUrl()
@@ -198,7 +176,6 @@ final class OnDemandTiles(
         }
       })
 
-  /** The provider replaced its file: forget what was read of it (the tiles kept stay). */
   private def forget(): Unit = synchronized {
     remote = None
     leaves.clear()
@@ -231,7 +208,6 @@ final class OnDemandTiles(
         }
     }
 
-  /** The planet's entry for a tile, through its leaf directories. */
   private def entry(
       r: Remote,
       z: PmTiles.Zoom,
@@ -297,9 +273,6 @@ final class OnDemandTiles(
       case Left(OnDemandTiles.Changed) => forget(); once()
       case other                       => other
 
-  /** The tile `z/x/y`: from the cache, else from the provider (then cached). `Right(None)`: there is none (outside the
-    * configured zooms, or the provider has none); `Left`: it could not be read now.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def tile(
       z: PmTiles.Zoom,
@@ -339,7 +312,6 @@ final class OnDemandTiles(
                 mine.complete(r)
                 r
               catch
-                // answers the waiting readers and rethrows: every Throwable, or they would wait out their timeout
                 case e: (Throwable @nowarn("id=E235")) =>
                   mine.complete(
                     Left(ProblemLog.unexpected(e, Problem.Where(s"reading tile ${key.value}")))
@@ -362,12 +334,8 @@ object OnDemandTiles:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private val Head = Store.Key.applyUnsafe("head.bin")
 
-  /** The provider's file changed under a read (another ETag or size). */
   val Changed: Problem = Problem.Upstream.Changed(Problem.Upstream.Name("the provider"))
 
-  /** Where tiles are read from: a PMTiles planet archive (range requests), or a tile URL with `{z}/{x}/{y}` (one GET a
-    * tile; a 404 is "none").
-    */
   enum Source:
     case Planet(url: () => RangeHttp.Url)
     case Template(url: () => UrlTemplate)

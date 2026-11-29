@@ -6,7 +6,6 @@ import com.histmersion.util.jobs.Job
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.TwoCases
 
-/** @param created false when the citekey already existed and was enriched rather than replaced */
 final case class IngestOutcome(
     citekey: Citekey,
     created: IngestOutcome.Created,

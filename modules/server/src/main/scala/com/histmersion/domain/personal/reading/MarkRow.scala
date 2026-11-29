@@ -9,7 +9,6 @@ import com.histmersion.UserId
 
 import com.augustnagro.magnum.DbCodec
 
-/** A read mark as the table answers it. */
 final private[reading] case class MarkRow(
     kind: ItemKind,
     key: ItemKey,

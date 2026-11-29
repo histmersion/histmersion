@@ -15,11 +15,6 @@ import java.nio.file.Files
 import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 
-/** Settings over HTTP against a running server and a settings file of its own: `GET /api/settings`, a change `POST`ed,
-  * written into the file with its comments and reloaded into the server; a refused change leaving the file as it was;
-  * the first-run setup due on `/api/config` until it is marked done; the restart refused where no service would start
-  * the server again. Skipped without HISTMERSION_TEST_DB_URL.
-  */
 class SettingsHttpSuite extends DbSuite:
   private val testDb = TestDb.url
   override def munitIgnore: Boolean = testDb.isEmpty
@@ -95,7 +90,6 @@ class SettingsHttpSuite extends DbSuite:
       assert(Files.readString(dir.resolve("histmersion.conf.bak")).contains("limits.search = 5"))
       val (_, after) = get(s"$url/api/settings?prefix=limits.search")
       assert(after.contains("\"effective\":\"7\""), after.take(600))
-      // the old version is gone: a change made against it is refused, not lost over the new text
       val (s2, stale) =
         post(s"$url/api/settings", s"""{"changes":[{"key":"limits.search","value":"9"}],"version":"$version"}""")
       assertEquals(s2, 409, stale)
@@ -114,7 +108,6 @@ class SettingsHttpSuite extends DbSuite:
     }
 
   test("the first-run setup is due for a file that sets nothing of its own, until it is marked done"):
-    // the database URL comes from the environment layer here: the file itself is only comments
     val fromEnv = ConfigFactory.parseMap(
       java.util.Map.of("HISTMERSION_DB_URL", testDb.getOrElse(""), "HISTMERSION_SPOOL_DIR", spool.toString)
     )

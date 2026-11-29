@@ -22,9 +22,6 @@ import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The parts of the server-side backup machinery that need no database and no `pg_dump`: the maintenance lock, and the
-  * listing/resolution that keeps a client-supplied name inside `backups.dir`.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class BackupSuite extends munit.FunSuite:
 
@@ -41,8 +38,6 @@ class BackupSuite extends munit.FunSuite:
       }
       val _ = Files.deleteIfExists(d)
   )
-
-  // ── the maintenance lock ─────────────────────────────────────────────────────────────────────
 
   test("guard runs the operation when no restore is in progress"):
     val m = WriteGate()
@@ -67,7 +62,6 @@ class BackupSuite extends munit.FunSuite:
 
   test("a second concurrent restore is refused, and the lock is released afterwards"):
     val m = WriteGate()
-    // the inner attempt cannot take the flag the outer one holds, so its Left is what comes back
     val nested: Either[Api.Error, String] = m.exclusively(WriteGate.OperationName("restore"))(
       m.exclusively(WriteGate.OperationName("restore"))(Right("inner"))
     )
@@ -80,8 +74,6 @@ class BackupSuite extends munit.FunSuite:
     intercept[RuntimeException](m.exclusively(WriteGate.OperationName("restore"))(throw new RuntimeException("boom")))
     assertEquals(m.active, false)
 
-  // ── listing and name resolution ──────────────────────────────────────────────────────────────
-
   tmp.test("an empty (or absent) backups directory lists nothing rather than failing") { d =>
     assertEquals(BackupFixtures.service(cfgWith(d)).list, Right(Nil))
     assertEquals(BackupFixtures.service(cfgWith(d.resolve("not-created-yet"))).list, Right(Nil))
@@ -90,7 +82,7 @@ class BackupSuite extends munit.FunSuite:
   tmp.test("the listing is newest first, and ignores everything that is not a dump") { d =>
     val names = List("histmersion-20260824T101112Z.dump", "histmersion-20260825T101112Z.dump")
     names.foreach(n => Files.writeString(d.resolve(n), "x"))
-    Files.writeString(d.resolve("histmersion-20260826T101112Z.dump.part"), "half-written") // in flight
+    Files.writeString(d.resolve("histmersion-20260826T101112Z.dump.part"), "half-written")
     Files.writeString(d.resolve("notes.txt"), "unrelated")
     val listed = BackupFixtures.service(cfgWith(d)).list.toOption.get
     assertEquals(listed.map(_.file), List("histmersion-20260825T101112Z.dump", "histmersion-20260824T101112Z.dump"))
@@ -103,7 +95,6 @@ class BackupSuite extends munit.FunSuite:
     Files.writeString(d.resolve(name.value), "x")
     val svc = BackupFixtures.service(cfgWith(d))
     assertEquals(svc.archive(name).map(_.toPath), Right(d.toAbsolutePath.normalize.resolve(name.value)))
-    // present on disk but never listed → refused
     assertEquals(
       svc.resolve(PreparedBackup.File("histmersion-20260101T000000Z.dump")).left.map(_.code),
       Left(Some(Write.CodeNotFound))
@@ -121,7 +112,6 @@ class BackupSuite extends munit.FunSuite:
         "sub/histmersion.dump"
       ).map(PreparedBackup.File(_))
       escapes.foreach(n => assert(svc.resolve(n).isLeft, s"should have been refused: '$n'"))
-      // and nothing it returned can point outside the directory
       assert(svc.resolve(PreparedBackup.File(s"../${outside.getFileName}")).isLeft)
     finally { val _ = Files.deleteIfExists(outside) }
   }
@@ -139,13 +129,7 @@ class BackupSuite extends munit.FunSuite:
     assert(err.left.exists(_.problems.sentences.mkString("; ").contains("HISTMERSION_PG_BIN_DIR")), err.toString)
   }
 
-  // ── the timeout that could never fire ────────────────────────────────────────────────────────
-
   tmp.test("a hung pg_dump is KILLED at the timeout instead of hanging the request") { d =>
-    // The old `run` read the merged output stream to EOF and only then called `waitFor(timeout)`.
-    // A pipe reaches EOF when the child closes stdout, i.e. when it exits — so `waitFor` was always
-    // handed an already-dead process and the timeout was decorative. This stands in a `pg_dump`
-    // that lives far longer than the configured budget.
     val bin = Files.createDirectory(d.resolve("bin"))
     val fake = bin.resolve("pg_dump")
     Files.writeString(fake, "#!/bin/sh\necho starting\nsleep 30\n")
@@ -172,14 +156,12 @@ class BackupSuite extends munit.FunSuite:
     assert(r.isLeft, r.toString)
     assert(r.left.exists(_.problems.sentences.mkString("; ").contains("timed out")), r.toString)
     assert(elapsed < 15000, s"the timeout took ${elapsed}ms to fire — it never fired before")
-    // …and the half-written archive is not left behind in the listing
     assertEquals(svc.list, Right(Nil))
     Files.deleteIfExists(fake)
     Files.deleteIfExists(bin)
   }
 
   tmp.test("a fast command's output still comes back, in order") { d =>
-    // the output now goes to a file rather than a pipe; it must still be readable afterwards
     val bin = Files.createDirectory(d.resolve("bin"))
     val fake = bin.resolve("pg_dump")
     Files.writeString(fake, "#!/bin/sh\necho one\necho two >&2\nexit 3\n")
@@ -197,9 +179,6 @@ class BackupSuite extends munit.FunSuite:
     Files.deleteIfExists(bin)
   }
 
-  // ── backups as jobs: a dump outlives the request that started it ────────────────────────────
-
-  /** A stand-in `pg_dump` that sleeps, then writes the `-f` target (or fails when `fail` is set). */
   private def fakeDump(d: Path, sleepS: Int, fail: Boolean = false): Path =
     val bin = Files.createDirectories(d.resolve("bin"))
     val fake = bin.resolve("pg_dump")
@@ -235,7 +214,7 @@ class BackupSuite extends munit.FunSuite:
       "histmersion-20260103T000000Z-2.dump"
     )
     old.foreach(n => Files.writeString(d.resolve(n), "old"))
-    Files.writeString(d.resolve("my-own-copy.dump"), "the user's") // not ours: never pruned
+    Files.writeString(d.resolve("my-own-copy.dump"), "the user's")
     val base = cfgWith(d)
     val svc = BackupFixtures.service(
       base
@@ -283,7 +262,6 @@ class BackupSuite extends munit.FunSuite:
     val first = j.start(Instant.now())
     assertEquals(first.map(_.stateOf), Right(Some(Backup.State.Running)), first.toString)
     assert(j.running)
-    // a second request while it runs joins the same job instead of dumping twice
     assertEquals(j.start(Instant.now()).map(_.file), first.map(_.file))
     val deadline = System.nanoTime() + 15_000_000_000L
     while j.running && System.nanoTime() < deadline do Thread.sleep(100)

@@ -7,9 +7,6 @@ import com.histmersion.domain.DeepTime
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** A picture as the in-memory store holds it: a row of `assets` — a source's figure (its `citekey`) or a provider's
-  * picture (its `provider` and key) — with its point and inclusive span when it has them.
-  */
 @tolerated(LintRule.Direction, "pending G12 (a domain names only lower places)")
 final case class HeldAsset(
     uid: AssetService.AssetUid,

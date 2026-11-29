@@ -29,19 +29,13 @@ import com.histmersion.util.problem.Problems
 import com.histmersion.domain.Creator
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The bundle and merge endpoints, MCP tools and `histmersion bundle|merge` commands (docs/research-merge-import.md):
-  * the raw inputs parsed, the maintenance guard of every write, the [[BundleService]] call. An upload is the file the
-  * HTTP layer streamed the body into.
-  */
 final class BundleControllers(bundles: BundleService, maintenance: WriteGate):
 
   def instance: InstanceInfo = bundles.instance
 
-  /** Name this instance; a blank label clears it. */
   def setInstance(label: Option[InstanceInfo.Label]): Either[Api.Error, InstanceInfo] =
     maintenance.guard(WriteGate.OperationName("instance"))(Right(bundles.setLabel(label)))
 
-  /** `GET /api/bundle?since=` — the bundle file and its download name. */
   def exportBundle(
       since: Option[BundleScope.Since.At]
   ): Either[Api.Error, (HandedFile, BundleControllers.Disposition)] =
@@ -52,30 +46,21 @@ final class BundleControllers(bundles: BundleService, maintenance: WriteGate):
       .flatMap(bundles.exportBundle)
       .map((f, m) => f -> BundleControllers.disposition(m))
 
-  /** `POST /api/bundle/verify`. */
   def verify(upload: HandedFile): Either[Problems, Bundle.VerifyResult] = readable(upload).map(bundles.verify)
 
-  /** `POST /api/bundle/import?dryRun=`. A write: refused while a restore holds the lock. Planned with no resolutions:
-    * any open issue refuses it (decide them, then `POST /api/merge/import`).
-    */
   def importBundle(dryRun: ImportOptions.DryRun, upload: HandedFile): Either[Api.Error, Bundle.ImportResult] =
     maintenance.guard(WriteGate.OperationName("bundle/import"))(
       readable(upload).left.map(Api.Error(_)).flatMap(bundles.importBundle(_, dryRun))
     )
 
-  /** `POST /api/bundle/upload` — keep the bundle under its sha256 so it can be planned and imported by name. The
-    * manifest is read back, and what reading the file found wrong is reported.
-    */
   def upload(upload: HandedFile): Either[Api.Error, Bundle.Upload] =
     readable(upload).left.map(Api.Error(_)).flatMap(bundles.keep)
 
-  /** `POST /api/merge/plan` (and MCP `merge_plan`) — pure: reads, never writes. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G44PlainDef, "pending G1 (the parameter takes the newtype, not its raw value)")
   def plan(req: MergePlan.Request): Either[Api.Error, MergePlan] =
     BundleControllers.sha256(req.bundle.value).left.map(Api.Error(_)).flatMap(bundles.plan(_, req.resolutions))
 
-  /** `POST /api/merge/import` — import an uploaded bundle with resolutions. A write. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G44PlainDef, "pending G1 (the parameter takes the newtype, not its raw value)")
   def importUploaded(req: MergeImportRequest): Either[Api.Error, Bundle.ImportResult] =
@@ -92,12 +77,6 @@ final class BundleControllers(bundles: BundleService, maintenance: WriteGate):
           )
         )
 
-  /** `POST /api/merge/apply` — carry out the reviewed plan of an uploaded bundle (M5). A write, and the one that takes
-    * a backup first (`histmersion backup`'s `pg_dump`, into `backups.dir`). It runs as a background job
-    * ([[MergeApplyJobs]]): the request waits up to `merge.apply-wait-seconds` and then answers where it is, so a large
-    * collection's backup does not time the request out. A successful apply drops the review screen's draft of the
-    * bundle (its decisions are remembered by issue id).
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(
     LintRule.G44Conversion,
@@ -112,7 +91,6 @@ final class BundleControllers(bundles: BundleService, maintenance: WriteGate):
         .map(Api.Error(_))
         .flatMap(bundles.applyKept(_, MergeRow.PlanHash(req.planHash.value), req.resolutions))
 
-  /** `GET /api/merge/apply/{job}` — the job is a `jobs` row, so it answers across a restart (#888). */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(
     LintRule.G44Conversion,
@@ -134,20 +112,17 @@ final class BundleControllers(bundles: BundleService, maintenance: WriteGate):
         )
       )
 
-  /** `GET /api/merge/sessions/{bundle}`. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G44PlainDef, "pending G1 (the parameter takes the newtype, not its raw value)")
   def session(bundle: Api.Merge.Id): Either[Problems, MergeSession] =
     BundleControllers.sha256(bundle.value).map(bundles.session)
 
-  /** `PUT /api/merge/sessions/{bundle}`. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G44PlainDef, "pending G1 (the parameter takes the newtype, not its raw value)")
   def putSession(bundle: Api.Merge.Id, r: MergeResolutions): Either[Api.Error, MergeSession] =
     maintenance.guard(WriteGate.OperationName("merge/session")):
       BundleControllers.sha256(bundle.value).left.map(Api.Error(_)).map(bundles.putSession(_, r))
 
-  /** `POST /api/merge/resolutions` — the YAML of a resolution file, read; every bad line at once. */
   @tolerated(
     LintRule.G44Conversion,
     "pending G44 (a controller hands the wire value to the domain's parse, not .value)"
@@ -202,12 +177,9 @@ object BundleControllers:
   type Disposition = Disposition.T
   object Disposition extends Newtype[String, Pure]
 
-  /** How many merges `merge list` shows, and ledger rows `merge ledger`, unless asked. */
-
   val ListLimit: PageSize = PageSize(50)
   val LedgerLimit: PageSize = PageSize(200)
 
-  /** A bundle's name on the server: its sha256, 64 lower-case hex digits. Pure. */
   @tolerated(
     LintRule.G44Conversion,
     "pending G44 (a controller hands the wire value to the domain's parse, not .value)"
@@ -223,7 +195,6 @@ object BundleControllers:
         )
       )
 
-  /** `since` must be a moment: ISO-8601 with an offset (`2026-10-03T09:12:00Z`), as `asOf` is. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(
     LintRule.G44Conversion,
@@ -247,7 +218,6 @@ object BundleControllers:
             )
           )
 
-  /** `attachment; filename="histmersion-<label or id>-<asOf>.hmx"`. Pure. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def disposition(m: Bundle.Manifest): Disposition =
     val who = m.instance.label.map(_.value.trim).filter(_.nonEmpty).getOrElse(m.instance.id.toString.take(8))

@@ -30,16 +30,11 @@ import com.histmersion.domain.Creator
 import com.histmersion.lint.{movesTo, FeaturePlace}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The base map wired into the server: its store, the configuration read at each use, its fetch run as a background
-  * job, the sea floor the settings choose, and the providers' client under the product's outbound-HTTP policy.
-  */
 @movesTo(FeaturePlace.Server)
 object BasemapWiring:
-  /** The base map of `deps`, reading its providers over the network. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def service(deps: Deps): BasemapService = service(deps, () => http(deps.cfg.basemap)(using deps.clock))
 
-  /** The base map of `deps`; `http` and `freeSpace` are the seams a test substitutes for the network and the disk. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def service(deps: Deps, http: () => RangeHttp, freeSpace: Store => ByteCount = _.usableSpace): BasemapService =
     BasemapService(
@@ -51,9 +46,6 @@ object BasemapWiring:
       freeSpace
     )(using deps.clock)
 
-  /** The client of the base map's providers: HTTP/1.1 (one stream per request; the providers are CDNs), following
-    * redirects.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def http(cfg: BasemapConfig)(using clock: java.time.Clock): RangeHttp =
@@ -72,13 +64,11 @@ object BasemapWiring:
       Retries
     )(using clock)
 
-  /** The grid of `basemap.bathymetry.source`. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def seaFloor(source: SeaFloorSource): SeaFloorGrid = source match
     case SeaFloorSource.Etopo1 => SeaFloorGrid.Etopo1
     case SeaFloorSource.Gebco  => SeaFloorGrid.Gebco
 
-  /** [[HttpPolicy]]: 1, 2, 4 … s after a dropped connection; a slow-down answer after its `Retry-After`. */
   val Retries: RetryPolicy = new RetryPolicy:
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def backoffMs(attempt: Int): RetryWait.Ms = RetryWait.Ms(HttpPolicy.backoffMs(HttpPolicy.Attempt(attempt)).value)
@@ -103,9 +93,6 @@ object BasemapWiring:
         case HttpPolicy.Step.Wait(ms, _) => Some(RetryWait(RetryWait.Ms(ms.value), code))
         case _                           => None
 
-  /** The fetch as one of the server's background jobs: behind its write guard, pinned to the caller's generation, and
-    * stoppable by a person.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def jobs(deps: Deps): BasemapJobs = new BasemapJobs:
     private val slot = BackgroundJob.Slot()

@@ -21,9 +21,6 @@ import com.histmersion.domain.library.ArxivId
 import com.histmersion.util.storage.Blob
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The Europe PMC / PMC Article Datasets step of the OA chain (#1523), against a fake upstream that answers from the
-  * responses captured on 2026-10-11 — no network.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class PmcFetchSuite extends munit.FunSuite:
 
@@ -36,11 +33,10 @@ class PmcFetchSuite extends munit.FunSuite:
   private val Pdf: Array[Byte] = ("%PDF-1.4\n" + ("x" * 2048)).getBytes("ISO-8859-1")
   private val Xml: Array[Byte] = scala.io.Source.fromResource("jats/article.xml").mkString.getBytes("UTF-8")
 
-  /** A fake upstream: answers by URL prefix, records every request and the headers it carried. */
   final private class FakeUpstream(cfg: AcquireConfig, routes: PartialFunction[String, Either[String, Array[Byte]]])
       extends Http:
     var asked: List[(Http.Url, Map[CoreQuota.HeaderName, CoreQuota.HeaderValue])] =
-      Nil // a test double: the simplest record of calls
+      Nil
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
     private def answer(
@@ -93,7 +89,6 @@ class PmcFetchSuite extends munit.FunSuite:
 
   private def recordId(record: String) = if record.contains("manuscript") then "PMC6748862" else "PMC6091220"
 
-  /** The record's MD5s are of the REAL files; the fake serves its own bytes, so swap in their MD5. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def withMd5(record: String, bytes: Array[Byte], ext: String): String =
     val md5 = OaFetch.md5(OaFetch.Bytes(bytes)).getOrElse(fail("no MD5 in this runtime"))
@@ -161,7 +156,6 @@ class PmcFetchSuite extends munit.FunSuite:
       search
     )
     assert(search.contains("resultType=core") && search.contains("format=json"), search)
-    // no PMCID: the dataset is never asked
     assert(!http.asked.exists(_._1.value.startsWith(c.pmcDataset.url.value)), http.asked.mkString("\n"))
 
   test("a PDF whose MD5 does not match the record is not taken"):
@@ -190,7 +184,6 @@ class PmcFetchSuite extends munit.FunSuite:
     val arxivAt = urls.indexWhere(_.startsWith(c.arxiv.url.value))
     val xmlAt = urls.indexWhere(_.endsWith(".xml"))
     assert(arxivAt >= 0 && arxivAt < xmlAt, urls.mkString("\n"))
-    // the record and the search are asked once, shared by the PDF and the text steps
     assertEquals(urls.count(_.startsWith(c.europepmc.url.value)), 1)
     assertEquals(urls.count(_.startsWith(c.pmcDataset.url.value + "/metadata/")), 1)
 
@@ -231,10 +224,8 @@ class PmcFetchSuite extends munit.FunSuite:
     assertEquals(AcquisitionControllers.hostOf(None), None)
     assertEquals(AcquisitionControllers.hostOf(Some("not a url")), None)
 
-  // ── the JATS original in the ingest job ───────────────────────────────────────────────────────
-
   final private class Sidecar extends ConverterClient:
-    var calls: List[ConverterClient.Filename] = Nil // a test double: which files reached the sidecar
+    var calls: List[ConverterClient.Filename] = Nil
     def convert(file: Blob, filename: ConverterClient.Filename, quality: ConverterClient.HighQuality) =
       calls = calls :+ filename
       Right(ConvertedDoc(ConvertedDoc.Markdown("from the sidecar"), pages = ConvertedDoc.Pages(3)))

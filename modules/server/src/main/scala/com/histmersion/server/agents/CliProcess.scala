@@ -28,7 +28,6 @@ import com.histmersion.lint.{tolerated, LintRule}
 @movesTo(FeaturePlace.AutomationAgents)
 object CliProcess:
 
-  /** What a run printed; `stopped` = `onLine` asked for it to end (the quota guard), with why. */
   type CannotStartHint = CannotStartHint.T
   object CannotStartHint extends Newtype[String, Pure]
   type RunStdin = RunStdin.T
@@ -57,21 +56,15 @@ object CliProcess:
     type Stopped = Stopped.T
     object Stopped extends Newtype[String, Pure]
 
-  /** Raised when the executable cannot be started at all. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def cannotStart(command: ClaudeCode.Argument, e: java.io.IOException, hint: CannotStartHint): java.io.IOException =
     java.io.IOException(s"cannot run '$command' (${e.getMessage}) — $hint")
 
-  /** What the engine watches of a step's processes (the stall watchdog): every process a step starts is registered
-    * while it lives, and every line it prints is a heartbeat. Set per run thread by [[withHooks]] and inherited by the
-    * threads a run forks (its parallel steps).
-    */
   final case class Hooks(register: Process => Unit, unregister: Process => Unit, beat: () => Unit)
 
   private val hooks = InheritableThreadLocal[Hooks]()
 
-  /** Run `f` with `h` as this thread's (and its forks') hooks. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def withHooks[A](h: Hooks)(f: => A): A =
     val before = hooks.get()
@@ -81,17 +74,10 @@ object CliProcess:
 
   private def current: Option[Hooks] = Option(hooks.get())
 
-  /** How long the readers may take to drain after the CLI exited (a well-behaved one closes its pipes as it exits)
-    * before whatever still holds them is killed.
-    */
   val DrainMillis = 5000L
 
-  /** How often the process tree is looked at while the CLI runs (the descendants seen are remembered, so a kill reaches
-    * one whose parent has since exited).
-    */
   private val PollMillis = 250L
 
-  /** The prefix that starts a command as the leader of a new process group, if this platform has one. */
   private lazy val groupPrefix: List[String] =
     val setsid = List("/usr/bin/setsid", "/bin/setsid").find(f => Files.isExecutable(Path.of(f)))
     setsid
@@ -103,7 +89,6 @@ object CliProcess:
       )
       .getOrElse(Nil)
 
-  /** `command` resolved the way `execvp` would against `path` (None: not found, or not executable). */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   private[agents] def resolve(command: ClaudeCode.Argument, path: Option[String], dir: Path): Option[Path] =
@@ -115,7 +100,6 @@ object CliProcess:
         .map(d => Path.of(d).resolve(command.value))
         .find(f => Files.isRegularFile(f) && Files.isExecutable(f))
 
-  /** One live CLI: the process, whether it leads its own group, and every descendant seen so far. */
   @tolerated(LintRule.BooleanParam, "pending ADR 0027 (a state is an enum, not a Boolean)")
   final private class ProcessTree(val p: Process, val grouped: Boolean):
     val seen: java.util.Set[ProcessHandle] = java.util.concurrent.ConcurrentHashMap.newKeySet[ProcessHandle]()
@@ -139,7 +123,6 @@ object CliProcess:
       if grouped then signalGroup(p.pid, "TERM")
       p.destroy()
       if !p.waitFor(5, TimeUnit.SECONDS) then { val _ = p.destroyForcibly() }
-      // re-check: a descendant that ignored the TERM, or one started in the meantime
       look()
       if grouped then signalGroup(p.pid, "KILL")
       seen.asScala.filter(_.isAlive).foreach { d =>
@@ -153,7 +136,7 @@ object CliProcess:
       val _ = k.waitFor(2, TimeUnit.SECONDS)
     catch
       case e: InterruptedException => Thread.currentThread().interrupt()
-      case _: Exception            => () // no `kill` (or the group is gone): the per-process kills above still ran
+      case _: Exception            => ()
 
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def run(
@@ -179,7 +162,7 @@ object CliProcess:
     val stdout = ConcurrentLinkedQueue[Run.Lines]()
     val stderr = StringBuilder()
     val stopped =
-      java.util.concurrent.atomic.AtomicReference[Option[Run.Stopped]](None) // set once by the reader thread
+      java.util.concurrent.atomic.AtomicReference[Option[Run.Stopped]](None)
     val tOut = Thread.ofVirtual().start { () =>
       try
         p.inputReader(StandardCharsets.UTF_8).lines().forEach { l =>
@@ -191,7 +174,7 @@ object CliProcess:
               tree.kill()
             }
         }
-      catch case _: java.io.UncheckedIOException => () // the pipe closed under us (a kill)
+      catch case _: java.io.UncheckedIOException => ()
     }
     val tErr = Thread.ofVirtual().start { () =>
       try
@@ -203,14 +186,14 @@ object CliProcess:
     val tIn = Thread.ofVirtual().start { () =>
       val w = p.outputWriter(StandardCharsets.UTF_8)
       try w.write(stdin.value)
-      catch case _: java.io.IOException => () // the CLI may close its stdin early (a stopped run)
+      catch case _: java.io.IOException => ()
       finally
         try w.close()
         catch case _: java.io.IOException => ()
     }
     try
       val deadline = System.nanoTime() + math.max(1, timeoutSeconds.value).toLong * 1000000000L
-      var exited = false // the wait loop's flag; local to this call
+      var exited = false
       while !exited do
         tree.look()
         val left = deadline - System.nanoTime()
@@ -220,7 +203,6 @@ object CliProcess:
             s"${Path.of(argv.head.value).getFileName} did not finish within $timeoutSeconds s"
           )
         exited = p.waitFor(math.min(PollMillis * 1000000L, left), TimeUnit.NANOSECONDS)
-      // the CLI is gone; whatever still holds its pipes (a grandchild) has DrainMillis, then is killed
       tOut.join(java.time.Duration.ofMillis(DrainMillis))
       tErr.join(java.time.Duration.ofMillis(500))
       if tOut.isAlive || tErr.isAlive then
@@ -239,18 +221,15 @@ object CliProcess:
       )
     catch
       case e: InterruptedException =>
-        tree.kill() // a cancelled run: the CLI and whatever it started go with it
+        tree.kill()
         throw e
     finally
       if p.isAlive || tree.seen.asScala.exists(_.isAlive) then tree.kill()
-      // a member of its group nobody saw (started and orphaned between two looks) goes too
       else if grouped then signalGroup(p.pid, "KILL")
       h.foreach(_.unregister(p))
 
-  /** Kill `p` and every descendant it has now (the descendants first, then the parent, then a check). */
   def kill(p: Process): Unit = ProcessTree(p, grouped = false).kill()
 
-  /** A scratch working directory, removed with everything in it afterwards. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def withDir[A](prefix: WithDirPrefix)(f: Path => A): A =
@@ -264,7 +243,6 @@ object CliProcess:
         }
       finally files.close()
 
-  /** An owner-only file (it may carry a run token). */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def privateFile(f: Path, text: PrivateFileText): Path =
     Files.writeString(f, text.value, StandardCharsets.UTF_8)

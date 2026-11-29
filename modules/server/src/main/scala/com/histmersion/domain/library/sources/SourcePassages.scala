@@ -10,9 +10,6 @@ import com.histmersion.domain.library.Citekey
 import com.histmersion.domain.Title
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The sources' bodies as the catalogue's evidence reads them: by their current citekey, searched chunk by chunk, and
-  * the sources that name a phrase (the full-text index's phrase search, a mechanism over SQL).
-  */
 final class SourcePassages(db: Transactor)(using timer: Timer) extends Passage.Source:
   def canonical(citekey: Citekey): Option[Citekey] = db.read(SourceRepo.canonical(citekey))
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")

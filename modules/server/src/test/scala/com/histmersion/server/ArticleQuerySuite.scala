@@ -7,9 +7,6 @@ import com.histmersion.domain.Highlight
 import com.histmersion.domain.library.Citekey
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The `?q=` article surface (plan §1.4): links keep the query, the match control appears only when something matched,
-  * and highlighting survives the flexmark output (links included).
-  */
 @tolerated(LintRule.UnnamedBoolean, "pending ADR 0027 (a Boolean argument is passed by name)")
 class ArticleQuerySuite extends munit.FunSuite:
 
@@ -41,5 +38,5 @@ class ArticleQuerySuite extends munit.FunSuite:
   test("highlighting a rendered article never touches the citekey links it contains"):
     val html = MarkdownHtml.render(FullText.Shown.Markdown("See [egypt_2020](/source/egypt_2020) on Egypt."))
     val (out, n) = Highlight.pattern(Highlight.Term("egypt")).fold((html, 0))(api.Html.marked(html, _))
-    assertEquals(n, 2) // the link TEXT and the word — not the href
+    assertEquals(n, 2)
     assert(out.markup.contains("""<a href="/source/egypt_2020">"""), out.markup)

@@ -23,19 +23,6 @@ import com.histmersion.util.database.WritePermit
 import com.histmersion.domain.Creator
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The import of a collection of its targets' own pictures ([[MediaMatchRule.Own]]: a Wikidata item's statements, the
-  * files a gazetteer record or a depiction search names): the collection is asked about the whole batch at once
-  * ([[MediaCollection.searchTargets]]) and states each picture's licence; the host reads every statement, judges it
-  * against the collection's allowlist and counts what it read. A dry run stops there. Otherwise each accepted picture
-  * not stored yet is completed in one batch ([[MediaCollection.completeAll]]: its thumbnail), downloaded — the
-  * provider's own rendition, at most `media.max-bytes` — and stored; a stored one is linked and, with `refresh`, has
-  * its licence re-read; every use is linked to its target in its role, and each target the collection asked about and
-  * answered is recorded as asked. A stored picture whose licence a re-read no longer allows is KEPT, and listed for
-  * review.
-  *
-  * @param name
-  *   the collection's name in the registry
-  */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 final class OwnImport(name: MediaImporter.ImporterName, col: MediaCollection, fetch: Polite, cfg: MediaConfig):
 
@@ -48,9 +35,6 @@ final class OwnImport(name: MediaImporter.ImporterName, col: MediaCollection, fe
     BuiltinMedia.licencesFor(BuiltinMedia.LicencesForName(name.value), cfg)
   )
 
-  /** What the host decided about one picture: its licence key for the counts, and the item and rights when it may be
-    * stored, else why not.
-    */
   final private case class Verdict(licence: Option[String], decision: Either[String, (MediaItem, Rights)])
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -61,7 +45,6 @@ final class OwnImport(name: MediaImporter.ImporterName, col: MediaCollection, fe
         MediaTarget.Id.Value(t.id.value)
       )
 
-  /** A use's Wikidata statement as the host checks it: one that is no item is left out, with a warning. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def wikidataOf(u: MediaUse): Option[Wikidata.Id] =
     val (q, why) = SpiValues.kept(u.wikidata)(SpiValues.wikidataOf)
@@ -81,7 +64,6 @@ final class OwnImport(name: MediaImporter.ImporterName, col: MediaCollection, fe
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def providerKey(key: MediaItem.Key): AssetService.ProviderKey = AssetService.ProviderKey(key.value)
 
-  /** The host's reading of an item's stated licence, and its judgement. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def judge(item: MediaItem): Verdict =
     item.rights match
@@ -259,7 +241,6 @@ final class OwnImport(name: MediaImporter.ImporterName, col: MediaCollection, fe
     failed ++= completed.failed.map(f => s"${f.line}")
     val firstUse = uses.groupBy(_.item.key).view.mapValues(_.head).toMap
 
-    // `var`s: the counts of what this run wrote
     var stored, updated = 0
     val uids = scala.collection.mutable.Map.empty[MediaItem.Key, AssetService.AssetUid]
     accepted.toList.sortBy(_._1.value).foreach { case (key, (item, r)) =>
@@ -367,9 +348,6 @@ final class OwnImport(name: MediaImporter.ImporterName, col: MediaCollection, fe
       .modify(_.failed)
       .setTo(failed.result().map(MediaImportReport.Failed(_)))
 
-  /** The picture and its thumbnail — the provider's own copies; the picture must not pass `max-bytes`. A failed
-    * thumbnail leaves the picture without one (the card skips it).
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def download(
       item: MediaItem,

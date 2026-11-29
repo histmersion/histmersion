@@ -19,22 +19,14 @@ import com.histmersion.util.database.WritePermit
 import com.histmersion.domain.Creator
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The `jobs` rows of merge applies (kind `merge-apply`): one is `running` from its start (it runs on its own thread,
-  * never queued), with its bundle and its plan; it ends `done` with its report or `failed` with why. A restart fails an
-  * unfinished one as `interrupted`, like every other job.
-  */
 @tolerated(LintRule.Repository, "pending G11 (a repository stays inside its feature)")
 trait MergeApplyRuns:
-  /** Is a merge apply running? One at a time. */
   def running: Boolean
 
-  /** A new running row for the bundle and plan; its id. */
   def start(bundle: Sha256, planHash: MergeRow.PlanHash)(using WritePermit)(using Creator.New): Job.Id
 
-  /** How the run ended; a row a restart already failed is left as it is. */
   def finish(id: Job.Id, outcome: Either[Problems, MergeApplyResult])(using WritePermit): Unit
 
-  /** One merge apply as the API answers it; `None` for an unknown id (or another kind of job). */
   def status(id: Job.Id): Option[MergeApplyJob]
 
 object MergeApplyRuns:
@@ -52,10 +44,8 @@ object MergeApplyRuns:
         scribe.warn(s"merge apply $id ended, but its row was no longer running (a restart failed it): left as it is")
     def status(id: Job.Id): Option[MergeApplyJob] = Transactor(ds).read(JobRepo.mergeApply(id))
 
-  /** One run as the in-memory twin keeps it. */
   final case class Run(bundle: Sha256, planHash: MergeRow.PlanHash, outcome: Option[Either[Problems, MergeApplyResult]])
 
-  /** The rows in memory, keyed by id; ids are numbered in start order. */
   final class InMemory(state: AtomicReference[Map[Job.Id, Run]] = AtomicReference(Map.empty[Job.Id, Run]))
       extends MergeApplyRuns:
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")

@@ -25,10 +25,6 @@ final class SemanticScholar(cfg: AcquireConfig, http: Http) extends CitationsCli
   private def headers =
     cfg.semanticScholar.key.map(k => CoreQuota.HeaderName("x-api-key") -> CoreQuota.HeaderValue(k.value)).toMap
 
-  /** Semantic Scholar is the only source of citation INTENTS (`background|methodology|result`) and of the
-    * `isInfluential` flag, which is what makes a follow-up worth reading. When it is down or rate limited we fall back
-    * to OpenAlex's plain citation list — fewer signals, but never nothing.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def citing(
       work: WorkRef,

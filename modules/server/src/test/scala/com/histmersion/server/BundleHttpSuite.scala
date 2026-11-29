@@ -47,10 +47,6 @@ import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The portable bundle over real HTTP: `GET/PUT /api/instance`, `GET /api/bundle`, `POST /api/bundle/verify` and
-  * `POST /api/bundle/import` — the wiring, the write gate, the download name, and an instance importing its own bundle
-  * changing nothing. The behaviour in depth is `db.BundleSuite`'s. Skipped without HISTMERSION_TEST_DB_URL.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class BundleHttpSuite extends DbSuite with db.Bounded:
   private val testDb = TestDb.url
@@ -113,7 +109,6 @@ class BundleHttpSuite extends DbSuite with db.Bounded:
     withServer { url =>
       val inst = decode[InstanceInfo](String(get(s"$url/api/instance").body, "UTF-8"))
 
-      // naming the instance is a write: gated
       assertEquals(put(s"$url/api/instance", """{"label":"zz-work"}""", None).statusCode, 401)
       val named = put(s"$url/api/instance", """{"label":"zz-work"}""", Some(Key))
       assertEquals(named.statusCode, 200, named.body)
@@ -132,7 +127,6 @@ class BundleHttpSuite extends DbSuite with db.Bounded:
         .flatMap(_ => BundleFormat.parseManifest(r.readAll()).toOption)
         .getOrElse(fail("no manifest"))
       assertEquals(m.instance, Bundle.Instance(inst.id, Some(Bundle.Instance.Label("zz-work"))))
-      // the same bytes again: the export is deterministic
       assert(java.util.Arrays.equals(get(s"$url/api/bundle").body, exp.body))
 
       assertEquals(get(s"$url/api/bundle?since=yesterday").statusCode, 400)
@@ -168,11 +162,9 @@ class BundleHttpSuite extends DbSuite with db.Bounded:
       )
       assertEquals(pl.statusCode, 200, pl.body)
       val plan = decode[MergePlan](pl.body)
-      // its own bundle: every source the same record by uid, nothing to decide; a resolution for no issue is an error
       assertEquals(plan.open, Nil)
       assertEquals(plan.matches.byUid.value, plan.matches.sources.value)
       assert(plan.resolutionErrors.exists(_.sentence.startsWith("S-00000000")), pl.body)
-      // a name that is no upload: 404; not a sha256: 400
       assertEquals(postJson(s"$url/api/merge/plan", s"""{"bundle":"${"0" * 64}"}""").statusCode, 404)
       assertEquals(postJson(s"$url/api/merge/plan", """{"bundle":"../../etc/passwd"}""").statusCode, 400)
 
@@ -180,16 +172,12 @@ class BundleHttpSuite extends DbSuite with db.Bounded:
       assertEquals(im.statusCode, 200, im.body)
       assert(decode[Bundle.ImportResult](im.body).dryRun.dryRun, im.body)
 
-      // merge apply: a plan that is not the one reviewed is refused; its own bundle changes nothing,
-      // so the apply is a no-op (no backup is taken); and it is not an MCP tool
       val stale = postJson(s"$url/api/merge/apply", s"""{"bundle":"${u.sha256}","planHash":"0badc0de"}""")
       assertEquals(stale.statusCode, 200, stale.body)
-      // the apply is a job (its backup can outlast a request): a quick one answers done, with its result
       val sj = decode[MergeApplyJob](stale.body)
       assertEquals(sj.state, MergeJobState.Done, stale.body)
       val st = sj.result.getOrElse(fail(stale.body))
       assert(!st.applied.applied && st.problems.exists(_.sentence.contains("not 0badc0de")), stale.body)
-      // …and can be asked about again by its id
       val again = get(s"$url/api/merge/apply/${sj.job}")
       assertEquals(again.statusCode, 200)
       assertEquals(decode[MergeApplyJob](String(again.body, "UTF-8")).result.map(_.planHash), Some(st.planHash))
@@ -206,7 +194,6 @@ class BundleHttpSuite extends DbSuite with db.Bounded:
       val tools = postJson(s"$url/mcp", """{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}""")
       assert(!tools.body.contains("merge_apply"), "merge apply must not be an MCP tool")
 
-      // the MCP tool reads the same plan
       val mcp = postJson(
         s"$url/mcp",
         s"""{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"merge_plan","arguments":{"bundle":"${u.sha256}"}}}"""
@@ -219,8 +206,6 @@ class BundleHttpSuite extends DbSuite with db.Bounded:
     withServer { url =>
       val ds = testPool(cfg.db)
       val sha = "a" * 64
-      // the review screen's draft: empty until written, the whole set replaced, gated like any write
-      // (dropped again at the end, so the next run on this database starts from an empty draft too)
       try
         assertEquals(
           decode[MergeSession](String(get(s"$url/api/merge/sessions/$sha").body, "UTF-8")).resolutions,
@@ -237,7 +222,6 @@ class BundleHttpSuite extends DbSuite with db.Bounded:
         assertEquals(get(s"$url/api/merge/sessions/not-a-sha").statusCode, 400)
       finally com.augustnagro.magnum.transact(ds)(MergeRepo.dropSession(MergeRepo.BundleName(sha)))
 
-      // a resolution file read on the server (the web screen's upload); every bad line at once
       val yaml = "bundle: 0192f6c4-0000-7000-8000-000000000000\nresolve:\n  S-1234abcd: keep-right\n"
       val parsed = post(s"$url/api/merge/resolutions", yaml.getBytes("UTF-8"))
       assertEquals(parsed.statusCode, 200, parsed.body)
@@ -249,7 +233,6 @@ class BundleHttpSuite extends DbSuite with db.Bounded:
       assertEquals(bad.statusCode, 400, bad.body)
       assert(bad.body.contains("unknown merge resolution 'what'"), bad.body)
 
-      // merge list | show | ledger over what an import left
       import com.augustnagro.magnum.*
       val (mid, src) = transact(ds) {
         val m = sql"""INSERT INTO merges (bundle_id, bundle_sha256, from_instance, from_label, plan_hash, backup)
@@ -299,8 +282,6 @@ class BundleHttpSuite extends DbSuite with db.Bounded:
           sql"DELETE FROM sources WHERE citekey = 'zzmerge2020_ledger'".update.run()
         }
 
-      // label renames: the old label keeps resolving, and a write to it goes to the goal under its new
-      // slug (#1799), the answer naming that slug
       assertEquals(put(s"$url/api/goals/zz-goal-a", """{"title":"A goal"}""", Some(Key)).statusCode, 200)
       val rg = postJson(s"$url/api/goals/zz-goal-a/rename", """{"to":"zz-goal-b"}""")
       assertEquals(rg.statusCode, 200, rg.body)
@@ -320,7 +301,6 @@ class BundleHttpSuite extends DbSuite with db.Bounded:
         """{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"rename_label","arguments":{"kind":"goal","from":"zz-goal-b","to":"zz-goal-a"}}}"""
       )
       assert(viaMcp.body.contains("Goal renamed"), viaMcp.body)
-      // renaming back to the old slug drops that alias: the slug is the goal's own again
       assertEquals(decode[Goal](String(get(s"$url/api/goals/zz-goal-a").body, "UTF-8")).slug, "zz-goal-a")
       assertEquals(decode[Goal](String(get(s"$url/api/goals/zz-goal-b").body, "UTF-8")).slug, "zz-goal-a")
       val _ = http.send(
@@ -333,9 +313,6 @@ class BundleHttpSuite extends DbSuite with db.Bounded:
       )
     }
 
-  // #888: the apply jobs were kept in memory — a restart answered 404 to the CLI's poll, and an apply
-  // the server stopped under was never reported. In a database of its own, so no other suite's
-  // apply is refused while this one holds a "running" row.
   test("merge apply jobs outlive a restart: a finished one answers its report, one cut short is interrupted"):
     val name = "histmersion_bundlehttp_restart_test"
     def exec(stmt: String): Unit =
@@ -357,7 +334,7 @@ class BundleHttpSuite extends DbSuite with db.Bounded:
         finally b.stop()
       }
     try
-      var job = MergeApplyJob.Job("") // the apply of the first run, asked about in the second
+      var job = MergeApplyJob.Job("")
       serve { url =>
         val sha = decode[Bundle.Upload](post(s"$url/api/bundle/upload", get(s"$url/api/bundle").body).body).sha256
         val ap =
@@ -365,7 +342,6 @@ class BundleHttpSuite extends DbSuite with db.Bounded:
         assertEquals(ap.state, MergeJobState.Done)
         job = ap.job
       }
-      // the server stopped while an apply ran (its row still says running)
       val cut = Transactor(testPool(own.db))
         .write(JobRepo.startMergeApply(MergeRepo.BundleName("c" * 64), MergeRow.PlanHash("feedbeef")))
       serve { url =>
@@ -380,10 +356,8 @@ class BundleHttpSuite extends DbSuite with db.Bounded:
         val i = decode[MergeApplyJob](String(get(s"$url/api/merge/apply/$cut").body, "UTF-8"))
         assertEquals((i.state, i.bundle, i.planHash), (MergeJobState.Interrupted, "c" * 64, "feedbeef"))
         assert(i.problems.exists(_.sentences.exists(_.contains("never half applied"))), i.toString)
-        // …and it no longer blocks the next apply
         val sha = decode[Bundle.Upload](post(s"$url/api/bundle/upload", get(s"$url/api/bundle").body).body).sha256
         assertEquals(postJson(s"$url/api/merge/apply", s"""{"bundle":"$sha","planHash":"0badc0de"}""").statusCode, 200)
-        // the jobs list shows it, by what it is
         val jobs = decode[List[JobInfo]](String(get(s"$url/api/jobs").body, "UTF-8"))
         assert(
           jobs.exists(j =>

@@ -15,9 +15,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.util.basemap.PmTiles
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** A store in memory, for tests of the code that is given one: the same keys, the same answers, no disk. Its files
-  * cannot be handed to another program.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 final class MemoryStore private (
     val location: Location,
@@ -159,7 +156,6 @@ final class MemoryStore private (
   )
 
 object MemoryStore:
-  /** The modification times of an in-memory store: one later than the last for each write. */
 
   type Name = Name.T
   object Name extends Newtype[String, Pure]

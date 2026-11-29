@@ -11,9 +11,6 @@ import com.histmersion.api.catalogue.{Latitude, Longitude}
 import java.nio.{ByteBuffer, ByteOrder}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The GeoTIFF reader over grids written the way GEBCO writes its own (little-endian, one band of uncompressed signed
-  * 16-bit rows in strips, a tie point and a pixel scale), and the ones it refuses.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class GeoTiffSuite extends munit.FunSuite:
   import GeoTiffSuite.*
@@ -25,7 +22,6 @@ class GeoTiffSuite extends munit.FunSuite:
       (o, l) => Right(RangeHttp.ResponseBytes(b.slice(o.value.toInt, o.value.toInt + l.value.toInt)))
     )
 
-  /** A 4 × 4 grid at 0°E 10°N, one degree a pixel, with the given TIFF fields. */
   private def small(
       compression: Int = 1,
       sampleFormat: Int = 2,
@@ -114,12 +110,8 @@ class GeoTiffSuite extends munit.FunSuite:
     assert(why(small(georeferenced = false)).contains("not a GeoTIFF"))
 
 object GeoTiffSuite:
-  /** Where the samples begin in [[tiff]]'s files. */
   val DataAt = 1024
 
-  /** A little-endian GeoTIFF of `width` × `height` signed 16-bit samples, one row a strip: the directory first, the
-    * samples from [[DataAt]], the directory's arrays after them.
-    */
   @tolerated(LintRule.BooleanParam, "pending ADR 0027 (a state is an enum, not a Boolean)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def tiff(
@@ -140,8 +132,7 @@ object GeoTiffSuite:
     val dataBytes = cols * rows * 2
     val buf = ByteBuffer.allocate(DataAt + dataBytes + rows * 8 + 256).order(ByteOrder.LITTLE_ENDIAN)
     buf.put("II".getBytes).putShort(42).putInt(8)
-    // arrays after the directory
-    var at = DataAt + dataBytes // the next free byte for an array
+    var at = DataAt + dataBytes
     def array(write: ByteBuffer => Unit, size: Int): Int = { val o = at; buf.position(o); write(buf); at += size; o }
     val offsets = array(b => (0 until rows).foreach(r => b.putInt(DataAt + r * cols * 2)), rows * 4)
     val counts = array(b => (0 until rows).foreach(_ => b.putInt(cols * 2)), rows * 4)

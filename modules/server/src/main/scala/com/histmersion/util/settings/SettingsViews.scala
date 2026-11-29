@@ -9,7 +9,6 @@ import com.histmersion.api.Api
 import com.histmersion.api.settings.ReloadReport
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Settings as the wire shows them ([[SettingShown]]: a credential's value never crosses). */
 object SettingsViews:
 
   @tolerated(LintRule.BooleanParam, "pending ADR 0027 (a state is an enum, not a Boolean)")
@@ -41,9 +40,6 @@ object SettingsViews:
   private def sectionDoc(id: String): String =
     SettingKey.either(s"${SettingKey.Root}.$id").toOption.fold("")(k => ConfigSchema.reference.blockDoc(k).value)
 
-  /** One setting as the wire shows it; `automatic` (the bundled Postgres' sizes set to `auto`, and what each comes to
-    * on this machine) gives the setting it sizes its `resolved` value.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def field(r: SettingReading, automatic: List[(PgParameter, PgBytes)] = Nil): ConfigEdit.Field =

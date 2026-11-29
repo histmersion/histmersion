@@ -29,7 +29,6 @@ import com.histmersion.domain.CreatorControllers
 import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.TwoCases
 
-/** The collections as one MCP tool, `collection`: the same controllers the REST routes call, every answer Markdown. */
 object CollectionsTools:
   import com.histmersion.util.mcp.ToolInputs.given
 

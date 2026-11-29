@@ -31,10 +31,6 @@ import com.histmersion.api.automation.Creation
 import com.histmersion.domain.CreatorControllers
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Media's agent tools, in their place among `/mcp`'s: a source's figures, a figure's description, its links. The
-  * imports and the sources' pictures are not tools, on purpose (an operator's decision; a picture is for the reader).
-  * `sourceExists` says whether a citekey names a source (the library's), for an empty answer's wording.
-  */
 @tolerated(LintRule.Direction, "pending G12 (a domain names only lower places)")
 object MediaTools:
   private given Creator.New = Creator.New.Unattributed(Creator.Surface.Mcp)

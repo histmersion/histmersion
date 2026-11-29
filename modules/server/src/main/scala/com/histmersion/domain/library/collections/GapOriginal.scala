@@ -7,25 +7,17 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.api.library.AuthorName
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Where the file a push would add comes from, as the gaps and the sync report it. */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 enum GapOriginal(val label: GapOriginal.Label) derives CanEqual:
-  /** A host-side copy (`cli.calibre.originals-dir`): the CLI's own classification, never the server's. */
   case Local extends GapOriginal(GapOriginal.Label("local"))
 
-  /** The original the server stores. */
   case Stored extends GapOriginal(GapOriginal.Label("stored"))
 
-  /** The server did not say: counted, and the push tries. */
   case Unknown extends GapOriginal(GapOriginal.Label("unknown"))
 
-  /** No file anywhere — a metadata-only record: nothing to push, so not a gap. */
   case Missing extends GapOriginal(GapOriginal.Label("none"))
 
 object GapOriginal:
-  /** A gap counts when there is an original to push and the source is not already in Calibre (provenance `calibre`, or
-    * a Calibre id). A record with no original anywhere is listed, never counted.
-    */
   type Label = Label.T
   object Label extends Newtype[String, Pure]
 

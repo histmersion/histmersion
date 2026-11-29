@@ -14,10 +14,6 @@ import scala.util.Using
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The settings file `key` of `store` (the settings file's directory), named `shown` in messages: the file the server
-  * read its settings from. Its text and its includes are read as a load reads them, which needs the file on disk; a
-  * store in memory has none to give, and every read and change of it is refused.
-  */
 @tolerated(LintRule.G9Prefix, "pending G9 (namespaces, not prefixes)")
 @atBoundary(BoundaryKind.Config, "reads and replaces the server's settings file in its store")
 final class StoredSettingsFile(store: Store, key: Store.Key, val shown: SettingsFile.Shown) extends SettingsFile:
@@ -93,18 +89,15 @@ final class StoredSettingsFile(store: Store, key: Store.Key, val shown: Settings
         .map(io)
         .map(_ => Some(WriteOutcome.Backup(s"$shown.bak")))
 
-  /** A parse of the file at `where`, its messages naming the settings file. */
   private def parsed(parse: Either[Problem, Option[Config]], where: String): Either[SettingError, Config] =
     parse.left
       .map(m => SettingError.Unreadable(readAt(where, m)))
       .flatMap(_.toRight(SettingError.Unreadable(Problem.Io.Wrong(Problem.Io.Path.of(shown), Problem.Io.Kind.Present))))
 
-  /** `problem`, found reading the settings at `where`: kept whole, shown naming the settings file. */
   private def readAt(where: String, problem: Problem): Problem =
     Problem.Config.ReadAt(Problem.Io.Path.of(shown), Problem.Io.Path(where), NonEmptyVector.of(problem))
 
   private def io(e: Store.Error): SettingError = SettingError.Io(e.message)
 
-  /** `op` on the settings file failed: `e`, as the file system said. */
   private def failed(op: Problem.Io.Access, e: IOException): Problem =
     Problem.Io.File(op, Problem.Io.Path.of(shown), External.Reported.of(e))

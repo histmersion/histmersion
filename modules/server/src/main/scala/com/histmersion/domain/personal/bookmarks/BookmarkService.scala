@@ -16,14 +16,9 @@ import com.histmersion.util.database.WritePermit
 import com.histmersion.domain.Creator
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** A person's bookmarks. A target reaches here checked; an item is bookmarked once, so bookmarking it again answers its
-  * bookmark (renamed when a label is given). A removed bookmark is kept as its tombstone. An item's key and title are
-  * its owner's as they are when the bookmarks are read.
-  */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 @tolerated(LintRule.G9PrefixRole, "pending G9 (namespaces, not prefixes)")
 trait BookmarkService:
-  /** Newest first, `size` of them, those whose name, title or key hold every word. */
   def list(user: UserId, kind: Option[MarkKind], words: SearchWords, size: PageSize): List[Bookmark]
   @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
   def add(
@@ -41,7 +36,6 @@ trait BookmarkService:
       at: MarkTime
   )(using WritePermit): Option[Bookmark]
 
-  /** The bookmark as it was before it was removed. */
   @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
   def remove(user: UserId, id: com.histmersion.api.personal.Bookmark.Id, at: MarkTime)(using
       WritePermit
@@ -59,7 +53,6 @@ object BookmarkService:
   private def page(all: List[Bookmark], words: SearchWords, size: PageSize): List[Bookmark] =
     (if words.isEmpty then all else all.filter(_.matches(words))).take(size.value)
 
-  /** The target with its item's uid, when its owner holds the item. */
   private def resolved(target: MarkTarget, items: Referables): MarkTarget =
     target.itemRef.fold(target)(r => target.resolved(items.resolve(r.kind, r.key).toOption.flatMap(_.uid)))
 
@@ -114,8 +107,6 @@ object BookmarkService:
         before
       }.map(s => shown(List(s), items).head)
 
-  /** The bookmarks held in `state`, beside the notes and read marks of the same person, by the rules the table keeps.
-    */
   final class InMemory(
       state: AtomicReference[PersonalState],
       items: Referables,

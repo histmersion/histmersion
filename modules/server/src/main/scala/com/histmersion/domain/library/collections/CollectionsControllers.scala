@@ -35,9 +35,6 @@ import com.histmersion.util.problem.Problems
 import com.histmersion.domain.Creator
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The collections' endpoints and tools over [[CollectionsService]]: the citekey checked where one is named, every
-  * write behind the maintenance lock.
-  */
 final class CollectionsControllers(service: CollectionsService, maintenance: WriteGate):
 
   @tolerated(

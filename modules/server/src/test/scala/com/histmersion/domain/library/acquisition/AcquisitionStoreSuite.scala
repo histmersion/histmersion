@@ -18,9 +18,6 @@ import com.histmersion.util.database.TestCreators.given
 import com.histmersion.util.database.TestCreators
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** A contract of the acquisition's services, run once in memory and once on the database (a scratch database per test,
-  * gated on HISTMERSION_TEST_DB_URL), each holding the library's rows alone.
-  */
 abstract class AcquisitionStoreSuite extends DbSuite:
   protected def fresh(test: String): Option[AcquisitionStores]
 
@@ -29,7 +26,6 @@ abstract class AcquisitionStoreSuite extends DbSuite:
 
 object AcquisitionStoreSuite:
 
-  /** The services in memory, the acquisition's sharing one state, the library's another. */
   trait InMemory extends AcquisitionStoreSuite:
     protected def fresh(test: String): Option[AcquisitionStores] =
       val state = AtomicReference(AcquisitionState.empty)
@@ -45,7 +41,6 @@ object AcquisitionStoreSuite:
         val queues = q
         def goal(slug: String) = ())
 
-  /** The services on a scratch database of their own per test. */
   trait OnDatabase extends AcquisitionStoreSuite:
     private val testDb = TestDb.url
     override def munitIgnore: Boolean = testDb.isEmpty

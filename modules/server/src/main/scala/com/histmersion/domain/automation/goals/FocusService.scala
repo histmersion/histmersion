@@ -12,42 +12,29 @@ import java.util.concurrent.atomic.AtomicReference
 import com.histmersion.util.database.WritePermit
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The focus's reads of every goal at once, as the engine's other features reach them — each goal with what the focus
-  * recorded about it, the goals linked to sources and articles, each goal's last stop and its sources — and what the
-  * focus records: a goal joining and leaving the active set, a person's pin and priority.
-  */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 trait FocusService:
-  /** Every goal with what the focus recorded about it, by slug. */
   def goals(): List[FocusRepo.GoalRow]
 
-  /** The goals linked to each of `refs` by a link of `kind`. */
   @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
   def goalsOf(
       kind: domain.automation.Goal.LinkKind.Wire,
       refs: List[com.histmersion.api.automation.Goal.Plans.GoalLink.Ref]
   ): Map[com.histmersion.api.automation.Goal.Plans.GoalLink.Ref, List[domain.automation.Goal.Slug]]
 
-  /** Per goal: the outcome of its last settled model-using item when it stopped or failed. */
   def lastStops(): Map[domain.automation.Goal.Slug, GoalFocus.Rationale]
 
-  /** Per goal: how many sources it links. */
   def sourceCounts(): Map[domain.automation.Goal.Slug, RowCount]
 
-  /** The goal became active at `now`, `why`. */
   def joined(slug: domain.automation.Goal.Slug, why: GoalFocus.Rationale, now: Instant)(using WritePermit): Unit
 
-  /** The goal left the active set at `now`, `why`. */
   def left(slug: domain.automation.Goal.Slug, why: GoalFocus.Rationale, now: Instant)(using WritePermit): Unit
 
-  /** A person's pin; false = no such goal. */
   def pin(slug: domain.automation.Goal.Slug, pinned: FocusRepo.GoalRow.Pinned)(using WritePermit): Boolean
 
-  /** A person's priority; false = no such goal. */
   def priority(slug: domain.automation.Goal.Slug, n: FocusRepo.GoalRow.Priority)(using WritePermit): Boolean
 
 object FocusService:
-  /** A goal as the focus reads it. */
   type Goal = FocusRepo.GoalRow
   def apply(db: Transactor): FocusService = Implementation(db)
 
@@ -71,7 +58,6 @@ object FocusService:
     def priority(slug: domain.automation.Goal.Slug, n: FocusRepo.GoalRow.Priority)(using WritePermit): Boolean =
       db.write(FocusRepo.priority(slug, n))
 
-  /** The focus in memory, over the shared state's goals, links and managers' items. */
   final class InMemory(state: AtomicReference[AutomationState], clock: Clock) extends FocusService:
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     private def t(at: Option[Instant]): Option[String] = at.map(i => AutomationState.text(i).value)

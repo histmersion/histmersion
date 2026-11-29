@@ -13,14 +13,10 @@ import com.histmersion.config.AcquireConfig
 import com.histmersion.lint.{movesTo, FeaturePlace}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Where each storage location lives, worked out from today's settings at each call — so the directories are where they
-  * always were, and a reload that moves one is followed.
-  */
 @tolerated(LintRule.G9Prefix, "pending G9 (namespaces, not prefixes)")
 @movesTo(FeaturePlace.Server)
 object StorageLocations:
 
-  /** The directory of `location` under `cfg`; `None` where the configuration places none. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def root(
@@ -71,7 +67,6 @@ object StorageLocations:
       case Location.PostgresTools => nonBlank(cfg.backups.pgBinDir.value).map(Path.of(_))
       case Location.Executables   => None
 
-  /** The directories of the executables' search path `path` (`PATH`), each a store, in order. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def searchPath(path: Option[Environment.VariablesValue]): List[Store] =
     path.toList
@@ -79,21 +74,14 @@ object StorageLocations:
       .filter(_.nonEmpty)
       .map(d => Storage.at(Location.Executables, Path.of(d)))
 
-  /** A configured directory: `None` when the setting is empty, a leading `~` the environment's `HOME`. */
   private def configured(s: String, env: UserPaths.Lookup): Option[Path] =
     nonBlank(s).map(p => Path.of(AgentTrees.expandIn(p, env)))
 
   private def nonBlank(s: String): Option[String] = Option(s).map(_.trim).filter(_.nonEmpty)
 
-  /** The install's own places About › Storage shows beside the owners' stores: no owner's data. */
   val install: List[Location] =
     List(Location.Install, Location.Converter, Location.RelinkKit, Location.Toolchain, Location.Plugins, Location.Logs)
 
-  /** Where About › Storage measures each location: found from `cfg` and the environment `env` the way the code that
-    * writes there finds it, absolute and normalised. A directory only a setting names is measured only when the setting
-    * is made; the bundled database's files and the install only in a bundle (`runtime.enabled`, or the executable in a
-    * bundle's layout when `HISTMERSION_RUNTIME` is not set).
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def measured(cfg: AppConfig, env: UserPaths.Lookup, osName: UserPaths.OsName, exe: Option[Path]): Storage =
@@ -136,9 +124,6 @@ object StorageLocations:
       case Location.Scratch => Some(temp)
     Storage(l => place(l).map(_.toAbsolutePath.normalize), () => temp)
 
-  /** The settings file `loaded` was read from, in the store of its directory ([[Location.UserConfig]]) and named in
-    * messages as the load names it; `None` when it was read from none.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def settingsFile(loaded: LoadedConfig, storage: Storage): Option[SettingsFile] =
@@ -149,7 +134,6 @@ object StorageLocations:
         .map(StoredSettingsFile(storage.store(Location.UserConfig), _, SettingsFile.Shown(p.toString)))
     )
 
-  /** `acquire.spool-dir`, or `<java.io.tmpdir>/histmersion-acquire` when it is empty — absolute and normalised. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def spool(dir: AcquireConfig.SpoolDir): Path =
@@ -159,11 +143,9 @@ object StorageLocations:
       .toAbsolutePath
       .normalize
 
-  /** The JVM's temporary directory: what a container gets for scratch. */
   @tolerated(LintRule.Global, "pending G15 (no globals; everything from config)")
   def temp: Path = Path.of(System.getProperty("java.io.tmpdir"))
 
-  /** The server's storage over the configuration `cfg` returns at each call. */
   def storage(
       cfg: () => AppConfig,
       loaded: () => LoadedConfig,

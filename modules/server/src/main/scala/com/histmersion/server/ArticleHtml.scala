@@ -12,7 +12,6 @@ import com.histmersion.server.instance.WebBundle
 import com.histmersion.lint.{movesTo, FeaturePlace}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Pure helpers for the article pages. */
 @movesTo(FeaturePlace.Server)
 object ArticleHtml:
   type Url = Url.T
@@ -46,10 +45,6 @@ object ArticleHtml:
     if full then html"""<p class="toggle"><a href="$to">▲ hide full text</a></p>"""
     else html"""<p class="toggle"><a href="$to">▼ show full text (whole paper)</a></p>"""
 
-  /** The match counter + jump control for `?q=`; empty when nothing matched (or no query). the web bundle's page entry
-    * point wires the link and the `n` shortcut to the `<mark id="hl…">` elements — and the control NAMES that shortcut,
-    * because a keyboard shortcut nobody is told about is a shortcut nobody uses (item 14).
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def matchNav(matches: MatchNavMatches): Html =
@@ -83,8 +78,4 @@ object ArticleHtml:
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def shell(bundle: WebBundle): Shell = page(_, _, _, bundle)
 
-  /** The reader's theme (the web UI's `Theme`, kept in `localStorage`), applied before the stylesheet paints so a page
-    * never flashes the other theme first; the stylesheet follows the system without it. A file, not an inline script:
-    * the Content-Security-Policy runs none.
-    */
   val ThemeScript: Html = html"""<script src="/web/theme.js"></script>"""

@@ -25,10 +25,6 @@ import com.histmersion.db.TestDb
 import com.histmersion.util.database.TestPermits.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The contract a service of the person's keeps: it behaves the same in memory and in the database (a scratch database
-  * of the suite's own, gated on HISTMERSION_TEST_DB_URL) — each scenario runs over both, the collection's sources
-  * changing under the marks as a rename, a merge or a deletion changes them.
-  */
 abstract class PersonalServiceContract(prefix: String) extends DbSuite:
 
   protected val t0 = Instant.parse("2026-10-30T12:00:00.123456789Z")
@@ -38,7 +34,6 @@ abstract class PersonalServiceContract(prefix: String) extends DbSuite:
   protected val all = PageSize(10)
   protected val source = SourceReferable.Kind
 
-  /** The services over one store, and how the collection's sources change under them. */
   final protected case class World(
       bookmarks: BookmarkService,
       notes: NoteService,

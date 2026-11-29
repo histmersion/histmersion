@@ -13,15 +13,10 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Launching child processes (the bundled database's tools, the converter, dumps): the one place a process is started.
-  * Working directories and log files are store handles.
-  */
 @atBoundary(BoundaryKind.Process, "starts and controls operating-system processes")
 trait Processes:
-  /** Start the process; `Left` with why it could not be. */
   def start(launch: ProcessLaunch): Either[Problem, RunningProcess]
 
-  /** Start the process, read its output and wait for it to end. */
   def run(launch: ProcessLaunch): Either[Problem, ProcessResult]
 
 object Processes:
@@ -81,11 +76,9 @@ object Processes:
     def destroyForcibly(): Unit =
       val _ = p.destroyForcibly()
 
-  /** Processes that never start: each launch is recorded and answered by `answer` (its exit code and output). */
   final class InMemory(answer: ProcessLaunch => ProcessResult) extends Processes:
     private val launched = AtomicReference(List.empty[ProcessLaunch])
 
-    /** The launches asked for, in order. */
     def launches: List[ProcessLaunch] = launched.get.reverse
 
     def start(launch: ProcessLaunch): Either[Problem, RunningProcess] =

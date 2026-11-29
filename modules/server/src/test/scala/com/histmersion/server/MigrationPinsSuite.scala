@@ -6,19 +6,6 @@ import java.nio.file.{Files, Path}
 import java.security.MessageDigest
 import scala.jdk.CollectionConverters.*
 
-/** G93: an applied migration never changes. Each Flyway migration's SHA-256 is pinned in `architecture/migrations.tsv`;
-  * this suite fails when a pinned file's bytes change, when a pinned file disappears, and when a migration has no pin.
-  *
-  * A database that ran a migration keeps its old result whatever the file says now: the squashed `V109__schema.sql` is
-  * baselined with no checksum on a database the old chain built, so Flyway would neither re-run nor refuse an edited
-  * copy, and a column added there would exist on fresh databases only (notes/fable-architecture-review.md A5).
-  *
-  *   - A new migration appends its pin: `HISTMERSION_UPDATE_ARCHITECTURE=1 sbt 'server/testOnly *MigrationPinsSuite'`.
-  *     The update mode only appends; it refuses while a pinned file changed or went away, and it creates the file only
-  *     when git has never had it (a deleted file is restored from git, never regenerated: that would pin any edit).
-  *   - History may still be rewritten on purpose before publishing (owner decision: no compatibility engineering), but
-  *     only explicitly: a re-pin is the owner's own signed commit of the pins file, which agents may not write.
-  */
 class MigrationPinsSuite extends munit.FunSuite:
   import MigrationPinsSuite.*
 
@@ -90,10 +77,8 @@ object MigrationPinsSuite:
   val PinsFile: Path = Path.of(PinsPath)
   val MigrationsDir: Path = Path.of("modules/db/src/main/resources/db/migration")
 
-  /** A migration's file name and the SHA-256 (hex) of its bytes. */
   final case class Pin(file: String, sha256: String) derives CanEqual
 
-  /** How a migration differs from its pin. */
   enum Drift derives CanEqual:
     case Changed(file: String, pinned: String, now: String)
     case Gone(file: String)
@@ -113,9 +98,6 @@ object MigrationPinsSuite:
     private val Hex = "[0-9a-f]{64}".r
     private val Version = "^[VR]([0-9]+(?:[._][0-9]+)*)__.*".r
 
-    /** Flyway's order: the version's numbers (each padded, so they compare as numbers), then the name; a file with no
-      * version last.
-      */
     def order(file: String): (String, String) = file match
       case Version(v) => (v.split("[._]").map(n => "0" * math.max(0, 20 - n.length) + n).mkString("."), file)
       case _          => ("~", file)
@@ -123,7 +105,6 @@ object MigrationPinsSuite:
     def sha256(bytes: Array[Byte]): String =
       MessageDigest.getInstance("SHA-256").digest(bytes).map(b => f"${b & 0xff}%02x").mkString
 
-    /** The migrations under `dir`, each pinned to its bytes now. */
     def of(dir: Path): Vector[Pin] =
       val stream = Files.list(dir)
       try
@@ -137,7 +118,6 @@ object MigrationPinsSuite:
     def render(pins: Vector[Pin]): List[String] =
       Header :: pins.sortBy(p => order(p.file)).map(p => s"${p.file}\t${p.sha256}").toList
 
-    /** The file's pins; a malformed row, or a file pinned twice, is an error, never a row skipped. */
     def parse(lines: List[String]): Either[String, Vector[Pin]] =
       val rows = lines.filterNot(l => l.startsWith("#") || l.isBlank).map { l =>
         l.split("\t", -1).toList match
@@ -162,7 +142,6 @@ object MigrationPinsSuite:
       }
       wrong ++ actual.toList.filterNot(p => known(p.file)).map(p => Drift.Unpinned(p.file, p.sha256))
 
-    /** The pins with the new migrations' appended; refused while a pinned one changed or went away. */
     def appended(pinned: Vector[Pin], actual: Vector[Pin]): Either[List[Drift], Vector[Pin]] =
       val drifts = check(pinned, actual)
       val added = drifts.collect { case Drift.Unpinned(f, h) => Pin(f, h) }

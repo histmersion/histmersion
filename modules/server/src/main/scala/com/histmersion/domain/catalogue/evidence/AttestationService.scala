@@ -18,13 +18,9 @@ import com.histmersion.domain.{CreatedAt, Creator}
 import java.time.Clock
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** What attests a data point: an attestation names a source, a target (a finding, an event, an event's dating, a place,
-  * an edge) and where in the source it is said (quote, offsets, page, IIIF region, CTS URN).
-  */
 @tolerated(LintRule.Direction, "pending G12 (a domain names only lower places)")
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 trait AttestationService:
-  /** Those of a source, a target kind and a target id (each optional), by id, one page of them. */
   def list(
       citekey: Option[Citekey],
       targetType: Option[Attestation.TargetType],
@@ -35,10 +31,8 @@ trait AttestationService:
 
   def get(id: Attestation.Id): Option[Attestation]
 
-  /** A new attestation, with its id; the citekey and target are stored as given (checked by the caller). */
   def create(in: Attestation.Put)(using WritePermit)(using Creator.New): Attestation
 
-  /** Change the fields `p` names; the others stay. */
   def patch(id: Attestation.Id, p: Attestation.Patch)(using WritePermit): Either[Api.Error, Attestation]
 
   def delete(id: Attestation.Id)(using WritePermit): Boolean
@@ -84,7 +78,6 @@ object AttestationService:
     def delete(id: Attestation.Id)(using WritePermit): Boolean =
       db.write(AttestationRepo.delete(id))
 
-  /** The same rules over the shared in-memory state; ids are given in order, as the database's sequence gives them. */
   final class InMemory(state: AtomicReference[CatalogueState]) extends AttestationService:
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def list(

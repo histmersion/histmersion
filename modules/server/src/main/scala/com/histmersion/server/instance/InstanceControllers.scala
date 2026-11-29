@@ -34,11 +34,6 @@ import com.histmersion.util.database.Migrate
 import com.histmersion.util.data.maintenance.WriteGate
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** This server as REST, MCP and the CLI ask about it, over the diagnostics: its version and health, About (the build,
-  * the job queue, the newest backup, the store's counts, the storage, the plugins, the agent lease, the metered
-  * upstreams and the acquisition list's re-check), the web page's settings, the toolbar's counters and the windows'
-  * seen marks, and the config reload. Each part of About that cannot be read becomes a `problems` line.
-  */
 final class InstanceControllers(
     deps: Deps,
     converter: () => ConverterState,
@@ -51,14 +46,10 @@ final class InstanceControllers(
     acquireRecheck: Instant => Option[Acquire.Checks.RecheckStatus],
     setupDue: () => Boolean
 ):
-  /** Read at each use: a config reload switches it (Deps). */
   private def cfg = deps.cfg
 
   def version: Version.Info = Version.Info(Version.name, Version.version)
 
-  /** The Storage part of About: measured in the background, at most once per `storage.ttl-seconds` ([[StorageCache]]),
-    * so `about` itself never walks a disk.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(
     LintRule.G44Conversion,
@@ -89,9 +80,6 @@ final class InstanceControllers(
     ttlMillis = () => StorageCache.TimeToLive(cfg.storage.ttlSeconds.value * 1000L)
   )
 
-  /** `POST /api/config/reload` (MCP `config`, `histmersion config reload`): the config file read again and the server
-    * switched to it in place — docs/research-plugins.md §3.5.
-    */
   def configReload(): ReloadReport = deps.reloader()
 
   @tolerated(
@@ -116,10 +104,6 @@ final class InstanceControllers(
           Some(Health.Converter(conv.render.value))
         )
 
-  /** `GET /api/about` — the build, the health report, the job queue, the newest backup and the store's counts. Each
-    * part that cannot be read becomes a `problems` line, never a failed request: this is the page someone opens BECAUSE
-    * something looks wrong.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(
     LintRule.G44Conversion,
@@ -175,7 +159,6 @@ final class InstanceControllers(
       acquireRecheck = Try(acquireRecheck(now)).toOption.flatten
     )
 
-  /** The corpus About counts: what the owners count of their records. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(
     LintRule.G44Conversion,
@@ -195,7 +178,6 @@ final class InstanceControllers(
       CorpusCounts.Presets(count("presets"))
     )
 
-  /** The last storage measurement, with its age as of `now`. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(
     LintRule.G44Conversion,
@@ -210,9 +192,6 @@ final class InstanceControllers(
           .map(t => Storage.Report.AgeSeconds(math.max(0L, now.getEpochSecond - t.getEpochSecond)))
       )
 
-  /** `GET /api/ui/counters` — the lists' counts and "something new" marks ([[UiNotices]]), and, where the server runs
-    * agents, what they are doing (the top bar's status).
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(
     LintRule.G44Conversion,
@@ -225,9 +204,6 @@ final class InstanceControllers(
     if cfg.agents.enabled.value then counters.modify(_.agents).setTo(Some(Transactor(deps.ds).read(UiRepo.agents)))
     else counters
 
-  /** `POST /api/ui/seen/{board}` — the reader opened that window, which showed items up to `mark.at`. Answers the
-    * counters after the mark moved.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(
     LintRule.G44Conversion,
@@ -255,9 +231,6 @@ final class InstanceControllers(
         val _ = seen.mark(UserId.Local, SeenBoard(b.wire.value), at)
         uiCounters
 
-  /** The `ui` config block, plus whether the page must send the key (`keyRequired`: it was not let in as a trusted
-    * network's) — never the key itself — and the plugins (their settings with secrets as references, never values).
-    */
   @tolerated(
     LintRule.G44Conversion,
     "pending G44 (a controller hands the wire value to the domain's parse, not .value)"
@@ -273,9 +246,6 @@ final class InstanceControllers(
     buildId = deps.webBundle.id
   )
 
-  /** `ui.base-map-source` resolved ([[BaseMapSource]]): `auto` becomes `local` once the stored extract can draw one of
-    * the vector styles whole — a `stat` and a cached header read.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(
     LintRule.G44Conversion,

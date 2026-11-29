@@ -40,41 +40,29 @@ import com.histmersion.util.database.WritePermit
 import com.histmersion.domain.{CreatedAt, Creator}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The library's sources: a record with its findings and the edges it makes, its old citekeys, its rename and delete
-  * (what other domains hold of it follows through the referrers), and its body as read by part.
-  */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 trait SourceService:
 
-  /** The citekey a source has now: `id` itself, or the source an old citekey was renamed to. */
   def current(id: Citekey): Option[Citekey]
 
-  /** The source `citekey` was renamed to, when it is an old citekey. */
   def aliasOf(citekey: Citekey): Option[Citekey]
 
-  /** The old citekeys that name `citekey` now. */
   def aliasesOf(citekey: Citekey): Set[Citekey]
 
-  /** Every old citekey and the source it names now, by old citekey. */
   def aliases: List[Source.Alias]
 
   def citekeys: List[Citekey]
 
-  /** `citekey -> its last write` in epoch milliseconds, for the seed's staleness guard. */
   def updatedAtMillis: Map[Citekey, CitekeyMillis.Millis]
 
   def calibreId(citekey: Citekey): Option[FullSourceRow.CalibreId]
 
-  /** A source as read: the record and its findings, in id order. */
   def get(citekey: Citekey): Option[(Source.Detail, List[Finding.Row])]
 
-  /** A source as written: the record with its findings and edges. */
   def load(citekey: Citekey): Option[Source]
 
-  /** The citation-link view of the stored sources among `citekeys`, in citekey order. */
   def refs(citekeys: List[Citekey]): List[Source.Ref]
 
-  /** The citekey each wikilink target names: exact, an old citekey, or the one source a short form fits. */
   def resolveLinks(targets: List[WikiLinks.Occurrence.Target]): Map[WikiLinks.Occurrence.Target, Citekey]
 
   def toc(citekey: Citekey): List[TocEntry]
@@ -82,13 +70,10 @@ trait SourceService:
   def bodyUnderHeading(citekey: Citekey, heading: SourceService.Heading): FullSourceRow.OcrMarkdown
   def bodyChunks(citekey: Citekey): List[Chunk]
 
-  /** The source's converted text as stored, where its figures are linked from. */
   def markdown(citekey: Citekey): FullSourceRow.OcrMarkdown
 
-  /** Replace everything under `source.citekey`; the new last-write token. */
   def put(source: Source, caller: Caller)(using WritePermit)(using Creator.New): Source.UpdatedAt
 
-  /** Merge `patch` into the source `requested` names (an old citekey follows); the new last-write token. */
   def patch(requested: Citekey, patch: Source.Patch, caller: Caller)(using
       WritePermit
   )(using Creator.New): Either[Api.Error, Source.UpdatedAt]
@@ -97,10 +82,8 @@ trait SourceService:
       WritePermit
   )(using Creator.New): Either[Api.Error, Rename.Counts]
 
-  /** What deleting the source would do; nothing is changed. */
   def deletion(citekey: Citekey): Either[Api.Error, SourceDeletePlan]
 
-  /** Delete the source unless something refuses it; `files` names its stored originals, `day` is the log's topic. */
   def delete(
       citekey: Citekey,
       day: SourceReferrers.Day,
@@ -108,46 +91,32 @@ trait SourceService:
       caller: Caller
   )(using WritePermit)(using Creator.New): Either[Api.Error, SourceDeletePlan]
 
-  /** Promote the parked edges whose target now names one stored source; how many. */
   def resolveEdges(caller: Caller)(using WritePermit)(using Creator.New): RowCount
-
-  // ── what acquisition, ingest and the collections read and write of a source ───────────────
 
   def exists(citekey: Citekey): Boolean
 
-  /** `lower(doi) -> citekey` for the whole corpus. */
   def doiIndex: Map[Doi, Citekey]
 
-  /** The citekey of the source holding `doi` (the first by citekey), if one does. */
   def citekeyOfDoi(doi: Doi): Option[Citekey]
 
-  /** Store edges routed by their target (one to a source not stored yet is parked); how many were new. */
   def addEdges(edges: List[Edge], caller: Caller)(using WritePermit)(using Creator.New): RowCount
 
-  /** The digest of the source's stored original. */
   def original(citekey: Citekey): Option[Sha256]
 
-  /** The source that holds an original with this digest. */
   def holderOf(sha256: Sha256): Option[Citekey]
 
-  /** The digests of the stored originals of those of `citekeys` that have one. */
   def originals(citekeys: List[Citekey]): Map[Citekey, Sha256]
 
   def setOriginal(citekey: Citekey, sha256: Sha256, caller: Caller)(using WritePermit): Unit
 
-  /** The licence the source is published under, classified as it is read (Q26). */
   def licence(citekey: Citekey): Option[Licence]
 
-  /** `licence` recorded as the source's when it has none; `true` when it was written. */
   def recordLicence(citekey: Citekey, licence: Licence.Id, caller: Caller)(using WritePermit): Boolean
 
-  /** The sources not in Calibre yet, in citekey order, at most `limit` (none: all). */
   def calibreGaps(limit: Option[PageSize]): List[CalibreGap]
 
-  /** What a push of the source into Calibre names it by. */
   def calibrePushMeta(citekey: Citekey): Option[CalibreGap]
 
-  /** The Calibre id written back after a push. */
   def setCalibreId(citekey: Citekey, calibreId: FullSourceRow.CalibreId, caller: Caller)(using
       WritePermit
   ): Either[Api.Error, Unit]
@@ -261,10 +230,6 @@ object SourceService:
         if SourceRepo.setCalibreId(citekey, calibreId).value == 0 then Left(Write.notFound(ApiCitekey(citekey.value)))
         else Right(())
 
-  /** The sources the library holds in memory, as a database holding only the library's rows answers: no other domain
-    * stores anything of a source, so a rename rewrites no other record and nothing refuses a delete; `clock` stands in
-    * for the database's `now()`.
-    */
   final class InMemory(state: AtomicReference[LibraryState], clock: Clock, settings: () => SourceSettings)
       extends SourceService:
 
@@ -278,14 +243,8 @@ object SourceService:
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     private def fk(id: Finding.Id): LibraryState.Stored.FindingUidsKey = LibraryState.Stored.FindingUidsKey(id.value)
 
-    /** A citekey this library is handed (an api source's) or holds (a key of its state), parsed: one that is none is
-      * [[Citekey.parse]]'s problem.
-      */
     private def held(raw: String): Either[Problem, Citekey] = Citekey.parse(raw)
 
-    /** [[held]] where the answer has no room for a problem (a lookup, a listing, the write inside the state's update):
-      * a key that is no citekey is raised as its problem ([[Raised]]), as the database would refuse the row.
-      */
     private def heldKey(raw: String): Citekey = held(raw).fold(problem => throw Raised(problem), identity)
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     private def apiKey(ck: Citekey): ApiCitekey = ApiCitekey(ck.value)
@@ -396,7 +355,6 @@ object SourceService:
             )
         )
 
-    /** The precedence of the database's resolution: the citekey itself, an old citekey, a short form. */
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     private def resolveIn(
         st: LibraryState,
@@ -471,11 +429,6 @@ object SourceService:
     def markdown(citekey: Citekey): FullSourceRow.OcrMarkdown =
       FullSourceRow.OcrMarkdown(state.get.sources.get(sk(citekey)).flatMap(_.source.ocrMarkdown).fold("")(_.value))
 
-    // ── writes ───────────────────────────────────────────────────────────────────────────────
-
-    /** The source written under its citekey: its findings kept by id, its edges routed by their targets, the parked
-      * edges that named it promoted.
-      */
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     private def written(st: LibraryState, s: Source, at: Instant): LibraryState =
       val ck = heldKey(s.citekey.value)
@@ -714,8 +667,6 @@ object SourceService:
         )
       )
 
-    // ── delete ───────────────────────────────────────────────────────────────────────────────
-
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
     private def doiKey(doi: Option[com.histmersion.api.library.Doi]): Option[String] =
@@ -825,8 +776,6 @@ object SourceService:
           .using(_ -- moves.map(_._1))
       }
       RowCount(moved)
-
-    // ── what acquisition, ingest and the collections read and write of a source ─────────────
 
     def exists(citekey: Citekey): Boolean = state.get.sources.contains(sk(citekey))
 

@@ -20,10 +20,6 @@ import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** `GET /api/tiles/{layer}/{z}/{x}/{y}` through the wire: a vector tile of the layer, its ETag and the browser's
-  * revalidation (304), a write that makes the kept tile stale, a filter that changes the tile, and a bad layer or tile
-  * refused. Fixtures `zztilehttp` at 100°E 70°S. Skipped without HISTMERSION_TEST_DB_URL.
-  */
 class TilesHttpSuite extends munit.FunSuite:
   private val testDb = TestDb.url
   override def munitIgnore: Boolean = testDb.isEmpty
@@ -76,16 +72,13 @@ class TilesHttpSuite extends munit.FunSuite:
       assertEquals(f.flatMap(_.text("label")), Some("Zztilehttp A"))
       assertEquals(f.flatMap(_.whole("periodStart")), Some(-2000L))
       assertEquals(f.flatMap(_.whole("z")), Some(8L))
-      // the browser's copy is current: 304, no body
       val (s2, b2, e2, _) = get(u, etag)
       assertEquals((s2, b2.length, e2), (304, 0, etag))
-      // a write to what the layer reads: the kept tile is stale at once
       connect(ds)(sql"UPDATE places SET label = 'Zztilehttp B' WHERE id = 'zztilehttp_a'".update.run())
       val (s3, b3, e3, _) = get(u, etag)
       assertEquals(s3, 200)
       assertNotEquals(e3, etag)
       assert(VectorTileReader.read(b3).flatMap(_.features).exists(_.text("label").contains("Zztilehttp B")))
-      // another span is another tile: the site is not in it
       val (_, b4, _, _) = get(s"$url/api/tiles/sites/${tilePath(8)}?from=-1000&to=-900")
       assert(!VectorTileReader.read(b4).flatMap(_.features).exists(_.text("k").contains("zztilehttp_a")))
     }

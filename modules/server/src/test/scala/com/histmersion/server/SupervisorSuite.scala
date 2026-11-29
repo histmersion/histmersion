@@ -23,7 +23,6 @@ import com.histmersion.lint.{tolerated, LintRule}
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class SupervisorSuite extends munit.FunSuite:
 
-  // independent of the environment the suite runs in (CI sets HISTMERSION_PG_BIN_DIR, HISTMERSION_BIND, …)
   private val base =
     val c = AppConfig.load()
     c.modify(_.backups)
@@ -91,13 +90,10 @@ class SupervisorSuite extends munit.FunSuite:
     val auto = PgTuning(
       PgSize.Auto,
       PgSize.Auto,
-      PgSize.Exactly(PgBytes(16777216L)), // 16 MB
-      PgSize.Exactly(PgBytes(67108864L)), // 64 MB
+      PgSize.Exactly(PgBytes(16777216L)),
+      PgSize.Exactly(PgBytes(67108864L)),
       PgTuning.Connections(100)
     )
-    // the sizes the start before typed sizes passed on a 48 GB machine (2048MB, 24576MB, 16MB), each in its largest
-    // whole unit, and initdb's own maintenance_work_mem and max_connections (64MB and 100: `postgres -C` on a fresh
-    // cluster)
     assertEquals(
       Supervisor.pgSettings(auto, Some(ByteCount(51539607552L))),
       List(
@@ -108,10 +104,8 @@ class SupervisorSuite extends munit.FunSuite:
         "max_connections" -> "100"
       )
     )
-    // RAM/16, never under initdb's 128 MB
     assertEquals(Supervisor.pgSettings(auto, Some(ByteCount(8589934592L))).head, "shared_buffers" -> "512MB")
     assertEquals(Supervisor.pgSettings(auto, Some(ByteCount(1073741824L))).head, "shared_buffers" -> "128MB")
-    // the RAM unknown: `auto` is left to Postgres, an explicit size still applies
     assertEquals(
       Supervisor.pgSettings(auto, None),
       List("work_mem" -> "16MB", "maintenance_work_mem" -> "64MB", "max_connections" -> "100")
@@ -144,13 +138,11 @@ class SupervisorSuite extends munit.FunSuite:
     val said =
       "histmersion.db.pool.max is 44, more than the 100 connections of histmersion.runtime.postgres.max-connections " +
         "leave room for: at most 43"
-    // the check is the start's first step: no directory is made, no Postgres run
     val e = intercept[IllegalStateException](
       Supervisor.start(crowded, paths, None, InstanceLock.Holds(InstanceLock.Holder("histmersion-server test")))
     )
     assert(e.getMessage.startsWith(said), e.getMessage)
     assert(!java.nio.file.Files.exists(Path.of("/nonexistent")))
-    // a reload's pool, against the connections the running Postgres was started with
     val source = Supervisor.reloadSource(base.modify(_.runtime).setTo(rc("/h", "/d")), () => fail("not read"), paths)
     assert(source.prepare(crowded).left.exists(_.sentence.startsWith(said)), s"${source.prepare(crowded)}")
 
@@ -162,8 +154,6 @@ class SupervisorSuite extends munit.FunSuite:
     assertEquals(c.backups.dir, "/d/backups")
     assertEquals(c.backups.pgBinDir, "/h/pg/bin")
     assertEquals(c.converter.spoolDir, "/d/uploads")
-    // the addresses the server listens on are the settings': loopback by default, else the config file's or
-    // HISTMERSION_BIND's list — the bundle no longer replaces them
     def bundled(env: Map[String, String], text: String): Vector[String] =
       val read = AppConfig
         .loadWithUserText(

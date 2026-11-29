@@ -10,7 +10,6 @@ import com.histmersion.testsupport.ComparedByValue.given
 import java.nio.file.Files
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The PMTiles codec, reader and writer (pure, no network, no database). */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class PmTilesSuite extends munit.FunSuite:
 
@@ -22,7 +21,6 @@ class PmTilesSuite extends munit.FunSuite:
     assertEquals(PmTiles.tileId(PmTiles.Zoom(1), PmTiles.TileColumn(1), PmTiles.TileRow(0)), 4L)
     assertEquals(PmTiles.tileId(PmTiles.Zoom(2), PmTiles.TileColumn(0), PmTiles.TileRow(0)), 5L)
     assertEquals(PmTiles.zoomBase(PmTiles.Zoom(12)), 5592405L)
-    // go-pmtiles: ZxyToID(3, 3, 3) = 31… check by the inverse instead, over whole zooms
     for z <- 0 to 6; x <- 0L until (1L << z); y <- 0L until (1L << z) do
       assertEquals(
         PmTiles.zxy(PmTiles.tileId(PmTiles.Zoom(z), PmTiles.TileColumn(x), PmTiles.TileRow(y))),
@@ -164,7 +162,6 @@ class PmTilesSuite extends munit.FunSuite:
     val dir = Files.createTempDirectory("pmtiles")
     val out = dir.resolve("big.pmtiles")
     val w = BasemapFixtures.writer(out)
-    // irregular gaps and lengths: 40 000 entries that do not compress into one root
     val rnd = scala.util.Random(7)
     val ids = Iterator.iterate(0L)(_ + 2 + rnd.nextInt(5)).take(40000).map(PmTiles.Entry.TileId(_)).toVector
     ids.foreach(id =>
@@ -189,7 +186,6 @@ class PmTilesSuite extends munit.FunSuite:
     try
       val before =
         f.tile(PmTiles.Zoom(2), PmTiles.TileColumn(1), PmTiles.TileRow(1)).fold(e => fail(e.sentence), identity).get
-      // an interrupted thread reading: the JDK closes the shared channel
       val t = Thread.ofVirtual().unstarted { () =>
         Thread.currentThread().interrupt();
         scala.util.Try(f.tile(PmTiles.Zoom(3), PmTiles.TileColumn(2), PmTiles.TileRow(2)))

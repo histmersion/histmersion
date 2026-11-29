@@ -23,10 +23,6 @@ import com.histmersion.util.storage.Blob
 import com.histmersion.util.ocr.Pixels
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The answers of every first-party media collection's provider, the settings that switch them all on at no pause, the
-  * places and events a map holds for them, and what an import stored — the fixtures the media traffic and the media
-  * oracle run the imports over. Nothing reaches the network: [[route]] answers every request.
-  */
 object MediaWire:
 
   def fx(name: String): String = FakeMediaHttp.fixture(name)
@@ -38,13 +34,9 @@ object MediaWire:
       case Array(k, v) if k == name => java.net.URLDecoder.decode(v, "UTF-8")
     }
 
-  /** The fixture's imageinfo titles: a batch naming one of them is answered by the fixture, any other by [[info]]. */
   private lazy val fixtureTitles: Set[String] =
     "\"title\":\"(File:[^\"]+)\"".r.findAllMatchIn(fx("imageinfo.json")).map(_.group(1)).toSet
 
-  /** Commons' imageinfo for any titles: CC BY-SA, but a title naming "NC" is CC BY-NC and one naming "anon" has no
-    * author.
-    */
   private def info(titles: List[String], width: String): String =
     val pages = titles.zipWithIndex.map { (t, i) =>
       val meta =
@@ -75,7 +67,6 @@ object MediaWire:
       case "252447" => json(obj.replace("\"excavation\": \"Mycenae\"", "\"excavation\": \"Argos\""))
       case _        => Right(HttpAnswer(HttpAnswer.Code(404), Map.empty, HttpAnswer.Body.Empty))
 
-  /** Every provider's answers, by the URL's host and path; anything else is a picture (its bytes name its URL). */
   def route(url: String): Either[String, HttpAnswer] =
     if url.contains("action=wbgetentities") then
       val ids = param(url, "ids").getOrElse("")
@@ -103,9 +94,6 @@ object MediaWire:
     else if url.contains("api.europeana.eu/record/v2/") then json(fx("eu-record.json"))
     else FakeMediaHttp.bytes(jpeg(url), "image/jpeg")
 
-  /** Answers from `answer` ([[route]] by default); every request written down, in order (a job runs on a thread of its
-    * own).
-    */
   final class Wire(answer: String => Either[String, HttpAnswer] = route) extends HttpTransport:
     private val out = StringBuilder()
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -126,7 +114,6 @@ object MediaWire:
       s
     }
 
-  /** Thumbnails made here: one per call, named after the file. */
   final class Thumbs extends ConverterClient:
     @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
     def convert(
@@ -155,7 +142,6 @@ object MediaWire:
 
   val env: Map[String, String] = Map("ZQMT_SI_KEY" -> "si-fixture-key", "ZQMT_EU_KEY" -> "eu-fixture-key")
 
-  /** Every collection at no pause, the keyed two switched on with keys from [[env]]. */
   val text: String =
     """histmersion.media {
       |  request-interval-ms = 0
@@ -200,7 +186,6 @@ object MediaWire:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def span(from: Long, to: Long) = Some(Period(Year(from), Year(to)))
 
-  /** The places on the map (each holds a finding), their Wikidata and Pleiades links, and two events. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def seed(ds: DataSource): Unit =
     val _ = PlaceFixtures.upsertPlaces(
@@ -318,7 +303,6 @@ object MediaWire:
         .run()
       ()
 
-  /** Rows as stored, without the columns a run's clock or a fresh uid fills; pictures by their bytes' digest. */
   def stored(ds: DataSource): String =
     connect(ds):
       val assets =

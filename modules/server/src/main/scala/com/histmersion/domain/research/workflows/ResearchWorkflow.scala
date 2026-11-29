@@ -18,10 +18,6 @@ import com.histmersion.domain.automation.TargetKind
 import com.histmersion.util.database.WritePermit
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** One of research's pipelines as the workflow it registers: its identifier, version, target, roles and description are
-  * the pipeline's; a role's agents may use the tools the definitions of the pipeline's step agents in that role list;
-  * `outputs` compares its runs' outputs.
-  */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 final class ResearchWorkflow(
     impl: PipelineDef,

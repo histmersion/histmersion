@@ -3,11 +3,6 @@ package server
 
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The one Markdown renderer of the pages, over random hostile Markdown (a seeded generator: a failure names its seed
-  * and input): raw HTML blocks, inline HTML, Markdown links and images with script addresses, half-open tags. The
-  * output is read back by this suite's own reader: no `<script>` element, no event-handler attribute, no `href`/`src`
-  * of a script, VBScript or data scheme. And what the pages rely on still renders: tables, links, images, code.
-  */
 class MarkdownHtmlSafetySuite extends munit.FunSuite:
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -27,7 +22,6 @@ class MarkdownHtmlSafetySuite extends munit.FunSuite:
     )
     decoded.replace("&amp;", "&").filterNot(c => c == '\t' || c == '\n' || c == '\r').dropWhile(_ <= ' ').toLowerCase
 
-  /** The one inline image this suite accepts: a base64 raster of a fixed list, nothing else in the address. */
   private val RasterImage = """data:image/(png|jpeg|gif|webp);base64,[a-z0-9+/]+={0,2}""".r
 
   private def scriptAddress(element: String, attribute: String, v: String): Boolean =

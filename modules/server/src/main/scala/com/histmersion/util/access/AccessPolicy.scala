@@ -11,10 +11,6 @@ import com.histmersion.util.nonempty.NonEmptyVector
 import com.histmersion.util.problem.{Problem, Problems}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Who the server lets in, read from the `auth` settings once, when the listener is bound: each listed network and what
-  * a request from it gets, the names a request may give as its `Host`, the page origins that may send changes besides
-  * the server's own, and the networks a reverse proxy in front of it connects from.
-  */
 final case class AccessPolicy private (
     networks: List[AccessPolicy.Network],
     hosts: Set[AccessPolicy.HostName],
@@ -24,8 +20,6 @@ final case class AccessPolicy private (
 ):
   import AccessPolicy.*
 
-  /** The policy in one line for the log: each network and what it gets, the proxy networks, and the names answered to.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def summary: String =
     val listed =
@@ -36,35 +30,22 @@ final case class AccessPolicy private (
       else s"; forwarded requests from ${proxies.mkString(", ")} judged by the client address they report"
     s"$listed$proxied; answers to ${hosts.toList.map(h => s"$h").sorted.mkString(", ")}"
 
-  /** What a request from `peer` gets: the requirement of the longest listed prefix that holds it, if any does. */
   def requirementOf(peer: InetAddress): Option[Requirement] =
     networks.filter(_.cidr.holds(peer)).maxByOption(_.cidr.prefix).map(_.requires)
 
-  /** Whether `address` is a declared proxy's: it is in a proxy network. A forwarded request is read only from such a
-    * peer, and the hops of the chain it reports that are such addresses are passed over ([[ForwardedChain]]).
-    */
   def proxiedFrom(address: InetAddress): Boolean = proxies.exists(_.holds(address))
 
-  /** Whether a request may give `host` (a `Host` header, its port ignored) as the name it asked for. */
   def answersTo(host: HostName): Boolean = hosts.contains(host)
 
-  /** Whether a page at `origin` may send changes to the server listening on `port`: one of the names it answers to, at
-    * that port, over HTTP or HTTPS, or one of the listed origins.
-    */
   def acceptsChangesFrom(origin: Origin, port: Port): Boolean =
     origins
       .contains(origin) || (answersTo(origin.host) && origin.port == port && Origin.Schemes.contains(origin.scheme))
 
-  /** Whether listening on every address of `binds` leaves a network open, each address checked on its own: one it can
-    * be reached from that no listed network covers, or one only authenticated networks cover while no key is set. Each
-    * open address is reported once, by the first range it is reached from that is open ([[reachOf]]).
-    */
   @tolerated(LintRule.BooleanParam, "pending ADR 0027 (a state is an enum, not a Boolean)")
   @tolerated(LintRule.UnnamedBoolean, "pending ADR 0027 (a Boolean argument is passed by name)")
   def exposure(binds: NonEmptyVector[ServerConfig.Host], keySet: Boolean): Either[Problems, Unit] =
     Problems.from(binds.toVector.flatMap(b => exposureOf(b, keySet).left.toOption)).toLeft(())
 
-  /** Whether listening on `bind` leaves a network open ([[exposure]] of one address). */
   @tolerated(LintRule.BooleanParam, "pending ADR 0027 (a state is an enum, not a Boolean)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.UnnamedBoolean, "pending ADR 0027 (a Boolean argument is passed by name)")
@@ -76,12 +57,6 @@ final case class AccessPolicy private (
         Left(Problem.Config.Exposed(Problem.Raw(s"$bind"), Problem.Raw(s"$range"), why))
       }
 
-  /** Whether a public URL of `publicUrl` needs a declared proxy that is missing: it is HTTPS, which this server does
-    * not serve itself, so a reverse proxy forwards to it; when loopback (where a proxy on this machine connects from)
-    * is trusted and no proxy network covers it, a proxy that does not mark what it forwards would hand every client the
-    * owner's trust. Loopback is covered when a proxy network holds `127.0.0.1` or `::1`, as it is trusted when a
-    * trusted network holds either.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def proxyNeeded(publicUrl: ServerConfig.PublicUrl): Either[Problem, Unit] =
     val https = Origin.parse(s"$publicUrl").exists(_.scheme == "https")
@@ -90,9 +65,6 @@ final case class AccessPolicy private (
       Left(Problem.Config.ProxyUndeclared(Problem.Raw(s"$publicUrl")))
     else Right(())
 
-  /** The first reason `range` is open: an address no network covers, or one only an authenticated network covers with
-    * no key. Walks the listed networks' boundaries inside the range, so it is exact, not sampled.
-    */
   private def uncovered(range: Cidr, keySet: Boolean): Option[Problem.Config.Exposure] =
     val inside = networks.filter(n => n.cidr.family == range.family)
     val cuts = (inside.flatMap(n => List(n.cidr.first, n.cidr.last + 1)) :+ range.first)
@@ -109,48 +81,32 @@ final case class AccessPolicy private (
       .nextOption()
 
 object AccessPolicy:
-  /** What a request from a listed network gets. */
   enum Requirement derives CanEqual:
-    /** In, with nothing to show: it acts as the policy's [[AccessPolicy.trustedAs]]. */
     case Trusted
 
-    /** In with a valid credential (the API key), for reads and writes alike. */
     case Authenticated
 
-    /** Never in, whatever it carries. */
     case Refused
 
-  /** Who a trusted request acts as. */
   enum Principal derives CanEqual:
-    /** The person the install belongs to. */
     case Owner
 
-  /** A listed network and what a request from it gets. */
   final case class Network(cidr: Cidr, requires: Requirement)
 
-  /** A host name as a `Host` header or an origin gives it: lower case, an IPv6 address in brackets, no trailing dot. */
   type HostName = HostName.T
   object HostName extends Newtype[String, io.github.iltotore.iron.constraint.any.Pure]:
-    /** The name a `Host` header asks for, without its port. */
     def ofHeader(header: String): HostName =
       val h = header.trim
       val name = if h.startsWith("[") then h.takeWhile(_ != ']') + "]" else h.takeWhile(_ != ':')
       of(name)
 
-    /** A name written in a setting or a URL: an IPv6 address gets its brackets. */
     def of(name: String): HostName =
       val n = name.trim.toLowerCase(Locale.ROOT).stripSuffix(".")
       HostName(if n.contains(':') && !n.startsWith("[") then s"[$n]" else n)
 
-  /** A TCP port. */
   type Port = Port.T
   object Port extends Newtype[Int, io.github.iltotore.iron.constraint.any.Pure]
 
-  /** The addresses a listener on `bind` can be reached from. Loopback is reached from loopback only (`localhost` from
-    * both families'); an address of one family from that whole family (the operating system routes to it from any
-    * interface); either wildcard, and a name that is no literal address, from everywhere. `0.0.0.0` too: the JDK opens
-    * its server sockets dual-stack and binds the IPv4 wildcard as `::`, so IPv6 clients reach it as well.
-    */
   def reachOf(bind: ServerConfig.Host): List[Cidr] =
     if isLocalhost(bind) then Cidr.loopback
     else
@@ -176,9 +132,6 @@ object AccessPolicy:
       }
     }
 
-  /** Every address `binds` lists again after its first entry, however it is written ([[sameAddress]]): a second
-    * listener cannot bind what the first holds. Each repeat is paired with the first entry, both as written.
-    */
   def repeats(binds: NonEmptyVector[ServerConfig.Host]): Vector[Problem] =
     val all = binds.toVector
     all.zipWithIndex.flatMap { (b, i) =>
@@ -188,7 +141,6 @@ object AccessPolicy:
         .map(first => Problem.Config.BindRepeated(Problem.Raw.of(first), Problem.Raw.of(b)))
     }
 
-  /** `binds` with each address once, at its first entry ([[repeats]] names the others). */
   def once(binds: NonEmptyVector[ServerConfig.Host]): NonEmptyVector[ServerConfig.Host] =
     NonEmptyVector.of(
       binds.head,
@@ -197,22 +149,16 @@ object AccessPolicy:
       }*
     )
 
-  /** Whether two bind entries name one address: two literals of one number (`::1`, `[::1]` and `0:0:0:0:0:0:0:1`; an
-    * IPv4-mapped `::ffff:127.0.0.1` and `127.0.0.1`), or one name in any case, with or without its trailing dot. No
-    * name is looked up: `localhost` and `127.0.0.1` are two entries.
-    */
   def sameAddress(a: ServerConfig.Host, b: ServerConfig.Host): Boolean =
     def address(bind: ServerConfig.Host): Either[String, (Cidr.Family, BigInt)] =
       Cidr.literal(bindText(bind)).map(Cidr.numbered).toRight(bindText(bind).toLowerCase(Locale.ROOT).stripSuffix("."))
     address(a) == address(b)
 
-  /** A page origin: scheme, host and port (the scheme's default port when the text names none). */
   final case class Origin(scheme: String, host: HostName, port: Port)
 
   object Origin:
     val Schemes: Set[String] = Set("http", "https")
 
-    /** The origin of an `Origin` header, a `Referer` or a URL setting; `None` for `null` and anything unparsable. */
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def parse(text: String): Option[Origin] =
       Try(URI(text.trim)).toOption.flatMap { u =>
@@ -223,17 +169,10 @@ object AccessPolicy:
         yield Origin(scheme, HostName.of(host), Port(port))
       }
 
-  /** The names every install answers to: the loopback ones. */
   val LoopbackNames: Set[HostName] = Set(HostName("localhost"), HostName("127.0.0.1"), HostName("[::1]"))
 
-  /** The addresses a proxy on this machine connects from. */
   private val LoopbackPeers: List[InetAddress] = List("127.0.0.1", "::1").flatMap(Cidr.literal)
 
-  /** The policy of a listener bound to every address of `server.host`, or every reason it must not start: a setting
-    * that is wrong, an address listed twice ([[repeats]]), a wildcard listed beside another address ([[overlaps]]), an
-    * address that leaves a network open ([[exposure]]), or an HTTPS public URL in front of a trusted loopback no proxy
-    * network covers ([[proxyNeeded]]). A repeated address is checked once, at its first entry.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.UnnamedBoolean, "pending ADR 0027 (a Boolean argument is passed by name)")
   def forListener(auth: AuthConfig, server: ServerConfig): Either[Problems, AccessPolicy] =
@@ -244,10 +183,6 @@ object AccessPolicy:
       Problems.from(repeats(server.host) ++ overlaps(binds) ++ open ++ unproxied).toLeft(p)
     }
 
-  /** The policy the `auth` settings and the listener's own (its bind addresses, its public URL) describe, or every
-    * setting that is wrong. One network named in two lists contradicts itself: the later list is named, against the
-    * earlier (trusted, authenticated, refused).
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def from(auth: AuthConfig, server: ServerConfig): Either[Problems, AccessPolicy] =
     val lists = List(
@@ -268,8 +203,6 @@ object AccessPolicy:
     val principal = s"${auth.trustedAs}".trim.toLowerCase(Locale.ROOT) match
       case "owner" => Right(Principal.Owner)
       case other   => Left(unknown(TrustedAsKey, other))
-    // a proxy network may overlap any list, the trusted one above all (a proxy on this machine): it says only where a
-    // forwarded request may come from, not what it gets
     val proxies =
       auth.proxyNetworks.map(n => s"$n").map(raw => Cidr.parse(raw).toRight(malformed(ProxyNetworksKey, raw)))
     val problems: Vector[Problem] =

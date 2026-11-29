@@ -17,9 +17,6 @@ import com.histmersion.config.ConverterConfig
 import com.histmersion.util.jobs.Job
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** A whole book legitimately converts for far longer than an article: the client asks the sidecar for the page count
-  * and allows `pages × seconds-per-page` when that beats the configured timeout.
-  */
 class ConverterClientSuite extends munit.FunSuite:
 
   private val base = AppConfig.load().converter
@@ -105,7 +102,6 @@ class ConverterClientSuite extends munit.FunSuite:
       "scanned is capped at pages"
     )
 
-  /** A stand-in sidecar: `/inspect` reports `pages`, `/convert` answers after `convertMs`. */
   private def withSidecar(pages: Option[Int], convertMs: Long)(f: String => Unit): Unit =
     val srv = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
     def answer(ex: com.sun.net.httpserver.HttpExchange, code: Int, body: String): Unit =
@@ -162,7 +158,6 @@ class ConverterClientSuite extends munit.FunSuite:
       )
     }
 
-/** #692: what `/api/health` says about the sidecar, from the probe and the job it is converting. */
 class ConverterStateSuite extends munit.FunSuite:
   test("a failed probe during a conversion is busy (healthy); without one it is down"):
     assertEquals(ConverterState.of(ConverterState.Probe("ok"), None), ConverterState.Ok)

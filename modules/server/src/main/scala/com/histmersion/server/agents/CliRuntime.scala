@@ -24,10 +24,6 @@ import com.histmersion.domain.automation.agents.GenSettings
 import com.histmersion.lint.{movesTo, FeaturePlace}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** What the CLI runtimes (`claude-code`, `codex`, `opencode`) share: the definitions, the generated trees they launch,
-  * the run tokens their steps reach the agent MCP endpoint with, and the plan pools their streams report to. One per
-  * server.
-  */
 @movesTo(FeaturePlace.AutomationAgents)
 final class CliRuntime(
     val app: AppConfig,
@@ -37,19 +33,13 @@ final class CliRuntime(
   val tokens: RunTokens = RunTokens()
   val trees: AgentTrees = AgentTrees(app, definitions, paths)
 
-  /** Wired by [[AgentsControllers]] (it needs the DataSource); `var` only for that late attachment. */
   @volatile var pools: Option[PoolSink] = None
 
-  /** Every address the server listens on is `127.x`, `::1` or `localhost`: nobody else can reach the server, so nobody
-    * else can spend a plan.
-    */
   def loopback: Boolean = app.server.host.forall(ClaudeCode.Env.isLoopback)
 
-  /** The agent MCP endpoint as a CLI reaches it (one URL; the run token decides the tools). */
   def agentMcpUrl: GenSettings.AgentMcpUrl = trees.settings(AgentTrees.SettingsVersion("")).agentMcpUrl
   def quotaUrl: GenSettings.QuotaUrl = trees.settings(AgentTrees.SettingsVersion("")).quotaUrl
 
-  /** A token for one step attempt, alive a little longer than the CLI may run. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def grant(call: LlmCall[?], agent: Option[AgentDef], timeoutSeconds: CliProcess.RunTimeoutSeconds): Option[RunGrant] =
     agent.map(a =>
@@ -57,9 +47,6 @@ final class CliRuntime(
     )
 
 object CliRuntime:
-  /** `roster`: the agent tools the engine's toolbox holds and the contributed roles (what a definition may list and
-    * take).
-    */
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def apply(app: AppConfig, roster: AgentRoster, paths: UserPaths = AgentTrees.NoEnvironment)(using

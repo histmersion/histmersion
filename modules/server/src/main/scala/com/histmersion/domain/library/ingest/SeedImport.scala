@@ -18,14 +18,6 @@ import com.histmersion.domain.Creator
 import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.TwoCases
 
-/** Seed the library from a folder of `wiki/sources/` notes. Idempotent (a put by citekey).
-  *
-  * The database — not the Markdown — is the store of record, so a reseed must never silently wipe agent enrichment: a
-  * note whose file is OLDER than the stored source's last write is SKIPPED and reported in [[SeedResult.skipped]].
-  * `force` overrides that (the deliberate re-import). A note's figures of the old file pipeline are stored with the
-  * source by `addFigures` (media's), and the body's `…/figures/<name>` links normalised to `assets/<name>` in the same
-  * write.
-  */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 final class SeedImport(
     sources: SourceService,
@@ -69,7 +61,6 @@ final class SeedImport(
                 Right(None)
       catch case NonFatal(e) => Left(s"$name: ${e.getMessage}")
     }
-    // unify short tag targets → full citekeys (all sources now present)
     val resolved = sources.resolveEdges(Caller.Local)
     SeedResult(
       SeedResult.Imported(outcomes.count(_ == Right(None))),
@@ -84,7 +75,6 @@ object SeedImport:
   object RunForce extends TwoCases[RunForce]:
     extension (runForce: RunForce) def runForce: Boolean = runForce == Force
 
-  /** True when the stored source is strictly newer than the file — writing the file would lose work. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def isStale(
       stored: Map[Citekey, CitekeyMillis.Millis],

@@ -49,11 +49,6 @@ import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Media from outside providers (#1446) through the server: an import against a FAKE provider into the test database
-  * (HISTMERSION_TEST_DB_URL; skipped otherwise), then what the web UI and the CLI read — the place card's thumbnail,
-  * the thumbnail bytes served locally, the list, facets and one picture, an event's Wikidata item, the import's
-  * refusals, the figure-licence count. No live network.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class MediaHttpSuite extends DbSuite:
   private val testDb = TestDb.url

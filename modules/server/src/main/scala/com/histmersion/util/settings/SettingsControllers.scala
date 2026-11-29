@@ -8,10 +8,6 @@ import com.histmersion.config.edit.*
 import com.histmersion.api.Api
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** `GET|POST /api/settings`, `POST /api/server/restart`, the `config` tool's `get`, `set`, `unset` and `restart`, and
-  * `histmersion config get|set|unset|restart` over the server. `knownKeys`: keys of open blocks listed although the
-  * file does not set them (each plugin's `enabled` and settings).
-  */
 final class SettingsControllers(
     settings: SettingsService,
     restarts: RestartService,
@@ -41,12 +37,8 @@ final class SettingsControllers(
         .map(SettingsViews.error)
     yield SettingsViews.page(snap, restarts.available)
 
-  /** The changes, each value read as its setting's kind; then the reload, when asked for and something changed. */
   def write(w: ConfigEdit.Write): Either[Api.Error, ConfigEdit.Written] = writeChecked(w, _ => Right(()))
 
-  /** [[write]] for an agent (the MCP `config` tool): refused before anything is written when a change touches a setting
-    * only a person changes ([[SettingPolicy.PersonHeld]]).
-    */
   def writeByAgent(w: ConfigEdit.Write): Either[Api.Error, ConfigEdit.Written] =
     writeChecked(
       w,
@@ -58,7 +50,6 @@ final class SettingsControllers(
         )
     )
 
-  /** [[write]], once `allowed` let the parsed changes through. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(
     LintRule.G44Conversion,

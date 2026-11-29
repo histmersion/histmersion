@@ -14,12 +14,6 @@ import com.histmersion.util.database.given
 import com.histmersion.util.database.literal
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** How an owner's table names its records, so that references to them are resolved and described in one place: the
-  * table (aliased `t` in the expressions), the expression of a record's key and title, its uid column where the kind
-  * has uids, and its alias table where renames leave one. A uid that is gone is followed through the merges' redirects
-  * (`uid_aliases`) and then the tombstones. Takes the connection it runs on; the names are the owner's constants, never
-  * input.
-  */
 final case class RecordTable(
     kind: ItemKind,
     table: RecordTable.Table,
@@ -46,7 +40,6 @@ final case class RecordTable(
         .run()
         .toList
 
-  /** Old keys → (the key now, uid, title). */
   @tolerated(LintRule.G58Raw, "pending G58 (SQL text only through the codecs)")
   private def byAliases(keys: List[ItemKey])(using DbCon): Map[ItemKey, (ItemKey, Option[ItemUid], Option[Title])] =
     aliases.filter(_ => keys.nonEmpty).fold(Map.empty) { a =>
@@ -71,7 +64,6 @@ final case class RecordTable(
         .toMap
     }
 
-  /** Merged-away uid → the uid that answers for it now, through every merge since. */
   @tolerated(LintRule.TotalOrder, "DISTINCT ON (start): an alias chain has one record per hop count")
   private def redirects(uids: Set[ItemUid])(using DbCon): Map[ItemUid, ItemUid] =
     if uids.isEmpty then Map.empty
@@ -140,8 +132,6 @@ final case class RecordTable(
     (byUid ++ byKey).toMap
 
 object RecordTable:
-
-  /** How many merges in a row are followed. */
 
   type Table = Table.T
   object Table extends Newtype[String, Pure]

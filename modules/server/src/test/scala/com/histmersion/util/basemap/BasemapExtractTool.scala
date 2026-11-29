@@ -24,21 +24,10 @@ import com.histmersion.api.basemap.Basemap
 import com.histmersion.util.problem.Text.sentences
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Measuring tools for docs/research-terrain-basemap.md (and how the browser fixture's vector extract was made), with
-  * the fetch's own code — never run by the tests:
-  *
-  *   - `extract <build|latest> <bbox> <maxZoom> <out.pmtiles> [drop|keep-all]` — a Protomaps extract, through the
-  *     network, with the default drop list or unfiltered;
-  *   - `sizes <keep-all.pmtiles>` — per zoom, what an unfiltered extract stores against the default drop list and the
-  *     pre-2026-10-19 keep list (distinct contents, gzip as stored).
-  *
-  * `sbt "server/Test/runMain com.histmersion.util.basemap.basemapExtract extract latest 22.5,35,28.5,40.5 9 /tmp/v.pmtiles"`
-  */
 @main def basemapExtract(args: String*): Unit = BasemapExtractTool.run(args.toList)
 
 object BasemapExtractTool:
 
-  /** The keep list the extract used before the drop list (earth, water, natural land cover). */
   val OldKeep: Map[Mvt.LayerName, Mvt.Rule] = Map(
     Mvt.LayerName("earth") -> Mvt.Rule(),
     Mvt.LayerName("water") -> Mvt.Rule(drop =
@@ -63,19 +52,15 @@ object BasemapExtractTool:
     )
   )
 
-  /** The store of `p`'s directory and `p`'s name in it. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def at(p: Path): (Store, Store.Key) =
     val a = p.toAbsolutePath
     (BasemapFixtures.store(a.getParent), Store.Key.applyUnsafe(a.getFileName.toString))
 
-  /** The work store of an extract written to `out`: `<out>.work` beside it. */
   private def workOf(out: Path): (Store, Store.Key) = at(out.resolveSibling(out.getFileName.toString + ".work"))
 
-  /** The failure of a step, as the tool's own error. */
   private def orDie[A](r: Either[Problem, A]): A = r.fold(p => sys.error(p.sentence), identity)
 
-  /** The politeness the configuration asks for. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def paceOf(cfg: BasemapConfig): BasemapFetch.Pace = BasemapFetch.Pace(
@@ -84,7 +69,6 @@ object BasemapExtractTool:
     BasemapFetch.Pace.Overfetch(cfg.overfetch.value)
   )
 
-  /** The region an archive's header covers. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def boxOf(h: PmTiles.Header): BBox =
@@ -118,7 +102,6 @@ object BasemapExtractTool:
       subset(Path.of(in), BBox.parse(BBox.Text(bbox)).get, PmTiles.Zoom(z.toInt), Path.of(out))
     case _ => sys.error("extract <build|latest> <bbox> <maxZoom> <out> [keep-all] | sizes <file>")
 
-  /** Every layer's `kind`s at zoom `z` of an archive, counted over its tiles (what a style can select). */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def kinds(file: Path, z: Basemap.Zoom): Unit =
     val f = orDie(BasemapFixtures.open(file))
@@ -137,9 +120,6 @@ object BasemapExtractTool:
         .foreach(l => Mvt.kinds(raw, l).getOrElse(Nil).foreach(k => counts((l.value, k.value)) += 1))
     counts.toList.sortBy(_._1).foreach { case ((l, k), n) => println(s"$l\t$k\t$n") }
 
-  /** The relief of a region from zoom `z0` to `z1` (a focus region, as `fetch --focus` stores it): its download
-    * measured from the directories alone, or written to `out`.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def relief(
@@ -263,7 +243,6 @@ object BasemapExtractTool:
       )
     val h = f.header
     val b = boxOf(h)
-    // per zoom: (all, default drop, old keep) bytes of distinct contents, and the layers' share
     val seen = Array.fill(3)(collection.mutable.HashSet.empty[String])
     def digest(a: PmTiles.CompressedBytes) =
       MessageDigest.getInstance("SHA-1").digest(a.value).map(x => f"$x%02x").mkString

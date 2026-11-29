@@ -17,9 +17,6 @@ import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** What the figures' links answer, the same on the database and in memory: a link needs its figure, follows its rename
-  * and goes with it.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 @tolerated(LintRule.G44PlainDef, "pending G1 (the parameter takes the newtype, not its raw value)")
 @tolerated(LintRule.G9Prefix, "pending G9 (namespaces, not prefixes)")

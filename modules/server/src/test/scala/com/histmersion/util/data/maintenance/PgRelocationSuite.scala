@@ -64,7 +64,7 @@ class PgRelocationSuite extends munit.FunSuite:
       Files.write(
         bin.resolve("pg_config"),
         b("x") ++ Array[Byte](0) ++ b("/build/env/default/share") ++ Array.fill[Byte](236)(0)
-      ) // a 260-byte slot, as conda pads them
+      )
       Files.writeString(bin.resolve("tool-config"), "prefix=/build/env/default\n")
       Files.writeString(bin.resolve("unrelated"), "nothing to see")
       val here = pg.toRealPath().toString

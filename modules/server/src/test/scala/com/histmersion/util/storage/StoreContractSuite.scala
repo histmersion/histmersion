@@ -12,9 +12,6 @@ import scala.util.Using
 import com.histmersion.util.basemap.PmTiles
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** What every [[Store]] does, run on a store on disk and on one in memory: the in-memory store is what tests of the
-  * code given a store run on, so it must answer as the disk does.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 abstract class StoreContractSuite extends munit.FunSuite:
   def fresh(): Store

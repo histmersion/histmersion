@@ -29,10 +29,6 @@ import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** `passages` (#954) over real HTTP and MCP against a seeded multi-heading body: hits, the offset round trip through
-  * `get_source`'s body slice, headings, limit, errors, and an old (renamed) citekey resolving. Skipped without
-  * HISTMERSION_TEST_DB_URL.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class PassagesHttpSuite extends DbSuite:
   private val testDb = TestDb.url
@@ -140,10 +136,8 @@ class PassagesHttpSuite extends DbSuite:
         assert(view.body.startsWith(p.text.value), s"offset ${p.offset}: ${view.body.take(200)} vs ${p.text}")
         assert(p.matches.forall(m => p.text.value.substring(m.start.value, m.end.value).equalsIgnoreCase("skyros")), p)
       }
-      // accents optional, and the heading of the second top-level section
       val h = passages(url, Ck, "Hattusa")
       assertEquals(h.passages.map(_.heading), List(Some("Hittite parallels")))
-      // regex, and limit truncating what is shown but not what is counted
       val lim = passages(url, Ck, "\\b(theseus|theseia)\\b", "&regex=true&limit=1&context=0")
       assertEquals((lim.matches, lim.total, lim.passages.size), (2, 2, 1))
     }

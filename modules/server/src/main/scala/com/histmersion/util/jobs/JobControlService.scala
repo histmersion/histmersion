@@ -18,13 +18,7 @@ import com.histmersion.util.database.WritePermit
 import com.histmersion.domain.Creator
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Pause, resume and cancel a job: a long background job cooperatively (it stops at its next part boundary, keeping
-  * what it did; resumed, it skips that), an agent run by its own control.
-  */
 trait JobControlService:
-  /** Answer `action` on job `id`, with the job as it stands after it. A pause or cancel of a running background job is
-    * asked of it: the answer is still `running`, and the job stops after its current part.
-    */
   def control(id: Job.Id, action: JobAction)(using WritePermit, Creator.New): Either[Api.Error, JobInfo]
 
 object JobControlService:
@@ -39,7 +33,6 @@ object JobControlService:
   private def conflict(why: String) =
     Api.Error(Problem.Unclassified(Legacy.Text(why)), Some(Api.Error.Code(JobActions.CodeConflict)))
 
-  /** Over the jobs table; `runs` is the agent runs' own pause, resume and cancel. */
   def apply(
       ds: DataSource,
       stops: JobStops,
@@ -82,22 +75,17 @@ object JobControlService:
         }
       }
 
-  /** The same answers over jobs held in memory (tests). A running job's body is the test's: it asks
-    * [[JobStops.requestedFor]] between its parts and reports how it stopped with [[stopped]].
-    */
   final class InMemory(
       jobs: AtomicReference[Map[JobInfo.Id, JobInfo]],
       stops: JobStops,
       runs: (Job.Id, JobAction) => (WritePermit, Creator.New) ?=> Either[Api.Error, Unit] = (_, _) => Right(())
   ) extends JobControlService:
 
-    /** A job, as the store would hold it. */
     def put(job: JobInfo): Unit = jobs.updateAndGet(_ + (job.id -> job)): Unit
 
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def get(id: Job.Id): Option[JobInfo] = jobs.get.get(JobInfo.Id(id.value))
 
-    /** A running job's body stopped as asked, after `progress`: paused (resumed by `resume`) or cancelled. */
     def stopped(id: Job.Id, progress: Option[JobInfo.Progress], resume: () => Either[Problem, Unit]): Unit =
       stops.requestedFor(id).foreach { stop =>
         stops.answered(id)

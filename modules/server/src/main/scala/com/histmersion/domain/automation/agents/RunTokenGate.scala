@@ -15,7 +15,6 @@ import com.histmersion.lint.{tolerated, LintRule}
   * [[com.histmersion.util.access.AccessGate]], which every request passes first.
   */
 final class RunTokenGate(tokens: RunTokens) extends ChannelInboundHandlerAdapter:
-  // `var`: this connection is between a refused request's head and its last chunk
   private var discarding = false
 
   private def refuse(ctx: ChannelHandlerContext, req: HttpRequest, problem: Problem): Unit =

@@ -26,10 +26,6 @@ import com.histmersion.api.catalogue.EventsJobKinds
 import com.histmersion.domain.Creator
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The event catalogues' operations as REST, MCP and the CLI reach them: the catalogues, an import (a job, dry run or
-  * not), a re-derivation of the stored records' dating (a job), and the corrections by hand. `page` is the page size a
-  * request's limit makes, from a default.
-  */
 @tolerated(LintRule.G9PrefixRole, "pending G9 (namespaces, not prefixes)")
 final class EventImportsControllers(
     imports: EventImports,
@@ -96,7 +92,6 @@ final class EventImportsControllers(
   def rederiveJob(caller: Caller, req: EventRederiveRequest)(using Creator.New): Either[Api.Error, JobInfo] =
     for
       provider <- req.provider.map(_.value.trim).filter(_.nonEmpty) match
-        // no network: a built-in catalogue switched off since still has its records to re-derive
         case Some(p) =>
           imports
             .resolveStored(CatalogRecord.Provider(p))
@@ -118,7 +113,6 @@ final class EventImportsControllers(
       }
     yield job
 
-  /** `GET /api/events/corrections`: the corrections of catalogue events, conflicts first. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(
     LintRule.G44Conversion,

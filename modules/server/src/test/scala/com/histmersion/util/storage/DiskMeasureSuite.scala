@@ -7,7 +7,6 @@ import java.nio.file.{Files, Path}
 import java.util.Comparator
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** A store on disk measured by a bounded walk: what About › Storage reports of each directory. */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class DiskMeasureSuite extends munit.FunSuite:
 
@@ -62,7 +61,6 @@ class DiskMeasureSuite extends munit.FunSuite:
 
   tmp.test("the time cap stops the walk too"): d =>
     (1 to 20).foreach(i => file(d.resolve(s"f$i.bin"), 10))
-    // a clock that passes the deadline after five reads
     var t = 0L
     val r = at(d).measure(
       MeasureBudget(MeasureBudget.MaxEntries(Long.MaxValue), MeasureBudget.DeadlineNanos(5L), () => { t += 1; t })

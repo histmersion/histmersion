@@ -5,9 +5,6 @@ import com.histmersion.util.problem.Text.sentence
 import com.histmersion.testsupport.ComparedByValue.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Terrarium PNGs: what the encoder writes is a PNG any reader takes, with the elevation in its pixels, and the decoder
-  * reads it back.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class TerrariumPngSuite extends munit.FunSuite:
 

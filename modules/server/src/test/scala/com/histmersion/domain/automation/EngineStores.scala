@@ -16,10 +16,6 @@ import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The engine features' services over one store — the database's scratch copy or the shared in-memory state — and how a
-  * contract makes the rows of other domains a feature reads (an article, a source) and runs a service's `…In` operation
-  * in a transaction of its own.
-  */
 @tolerated(LintRule.G9Prefix, "pending G9 (namespaces, not prefixes)")
 trait EngineStores:
   def sourceApprovals: SourceApprovalService
@@ -35,7 +31,6 @@ trait EngineStores:
   def source(citekey: Citekey, title: Title): Unit
   def within[A](work: DbCon ?=> A): A
 
-  /** A new queued agent run of `pipeline` on `target` (for `goal`, by `manager`'s `item`); its id. */
   def run(
       target: RunRow.Target,
       goal: Option[RunRow.Goal] = None,

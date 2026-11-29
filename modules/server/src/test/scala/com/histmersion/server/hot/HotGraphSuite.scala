@@ -14,17 +14,12 @@ import scala.jdk.CollectionConverters.*
 import com.histmersion.config.HotNode
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The hot component graph without a database (docs/research-plugins.md §3.6): nodes built in scopes of their own, a
-  * reload rebuilding what the changed keys concern and its dependents, a failed build publishing nothing, pins keeping
-  * a generation open, retired scopes closed once free.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
 class HotGraphSuite extends munit.FunSuite:
 
   type Conf = Map[String, String]
 
-  /** A resource whose opening and closing is recorded. */
   final class Res(val name: String, log: ConcurrentLinkedQueue[String]):
     log.add(s"open $name")
     @volatile var closed = false
@@ -94,7 +89,6 @@ class HotGraphSuite extends munit.FunSuite:
       assertEquals(f.schema.use(identity), "migrated pool-b")
       assertEquals(f.query.use(_.name), "query-q1-on-pool-b")
       assert(f.loose.peek eq looseBefore, "an untouched node is carried over as it is")
-      // dependents closed before what they depend on
       assertEquals(f.closed, List("close query-q1-on-pool-a", "close pool-a"))
       assertEquals(f.graph.config("db"), "b")
     }
@@ -111,7 +105,6 @@ class HotGraphSuite extends munit.FunSuite:
 
   test("a failed build publishes nothing and closes what the reload had built"):
     withFixture { f =>
-      // the pool builds, the query role does not: nothing changes, the new pool is closed again
       val e = f.graph.reload(
         Map("db" -> "b", "query" -> "bad", "other" -> "x"),
         List(HotNode.Name("db"), HotNode.Name("query"))
@@ -128,7 +121,6 @@ class HotGraphSuite extends munit.FunSuite:
       assertEquals(f.query.use(_.name), "query-q1-on-pool-a")
       assert(f.closed.contains("close pool-b"), f.closed.toString)
       assert(!f.closed.exists(_.contains("pool-a")), f.closed.toString)
-      // the first node failing: same
       val e2 = f.graph.reload(Map("db" -> "broken", "query" -> "q1", "other" -> "x"), List(HotNode.Name("db")))
       assert(e2.swap.exists(_.sentences.mkString("; ").contains("cannot connect")), e2.toString)
       assertEquals(f.pool.use(_.name), "pool-a")
@@ -166,7 +158,6 @@ class HotGraphSuite extends munit.FunSuite:
           seen.add(f.pool.use(_.name))
           pinned.countDown()
           release.await()
-          // after the reload: still the generation it started on
           seen.add(f.pool.use(_.name))
           seen.add(f.query.use(_.name))
           seen.add(f.graph.config("db"))
@@ -176,15 +167,13 @@ class HotGraphSuite extends munit.FunSuite:
       val o = f.graph
         .reload(Map("db" -> "b", "query" -> "q1", "other" -> "x"), List(HotNode.Name("db")), drain = 200.millis)
         .fold(p => fail(p.sentences.mkString("; ")), identity)
-      // the bound passed with the old generation still pinned: reported, not closed
       assertEquals(o.draining.size, 3, o.draining.toString)
       assert(o.draining.exists(_.value.startsWith("pool (generation 0")), o.draining.toString)
       assert(!f.closed.exists(_.contains("pool-a")), f.closed.toString)
-      assertEquals(f.pool.use(_.name), "pool-b") // a new user sees the new generation
+      assertEquals(f.pool.use(_.name), "pool-b")
       release.countDown()
       user.join(5000)
       assertEquals(seen.asScala.toList, List("pool-a", "pool-a", "query-q1-on-pool-a", "a"))
-      // the drain closes them once the pin is gone
       val deadline = System.nanoTime() + 5.seconds.toNanos
       while f.graph.stillDraining.nonEmpty && System.nanoTime() < deadline do Thread.sleep(10)
       assertEquals(f.graph.stillDraining, Nil)
@@ -206,7 +195,6 @@ class HotGraphSuite extends munit.FunSuite:
       val deadline = System.nanoTime() + 5.seconds.toNanos
       while !f.closed.contains("close pool-a") && System.nanoTime() < deadline do Thread.sleep(10)
       assert(f.closed.contains("close pool-a"), f.closed.toString)
-      // a dropped carry releases its pin too
       val dropped = f.graph.carry(f.pool.use(_.name))
       f.graph
         .reload(Map("db" -> "c", "query" -> "q1", "other" -> "x"), List(HotNode.Name("db")), drain = 50.millis)
@@ -233,7 +221,7 @@ class HotGraphSuite extends munit.FunSuite:
           .fold(p => fail(p.sentences.mkString("; ")), identity)
       assertEquals(o.draining.size, 1)
       assert(!log.contains("close pool-a"))
-      out.set(0) // the last connection came back
+      out.set(0)
       val deadline = System.nanoTime() + 5.seconds.toNanos
       while !log.contains("close pool-a") && System.nanoTime() < deadline do Thread.sleep(10)
       assert(log.contains("close pool-a"))
@@ -260,7 +248,7 @@ class HotGraphSuite extends munit.FunSuite:
         graph
           .reload(Map("db" -> "b"), List(HotNode.Name("db")), drain = 50.millis)
           .fold(p => fail(p.sentences.mkString("; ")), identity)
-        assertEquals(pool.use(identity), "a") // this thread's own pin
+        assertEquals(pool.use(identity), "a")
       }
       assertEquals(seen.asScala.toList, List("b"))
     finally graph.close(1.second)

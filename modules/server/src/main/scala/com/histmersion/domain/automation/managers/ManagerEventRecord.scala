@@ -5,7 +5,6 @@ import java.time.Instant
 import com.histmersion.domain.automation.Run
 import io.github.iltotore.iron.constraint.any.Pure
 
-/** A manager's event as [[ManagerService.InMemory]] holds it. */
 final case class ManagerEventRecord(
     id: ManagerEventRecord.Id,
     managerId: ManagerEventRecord.ManagerId,

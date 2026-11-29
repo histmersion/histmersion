@@ -36,10 +36,6 @@ import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** What the library's sources answer, the same on the database and in memory: a source written whole and in part, its
-  * findings kept by id, its edges routed and promoted, its body read by part, renamed with its old citekey kept and its
-  * links followed, deleted with what goes counted.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
 @tolerated(LintRule.G9Prefix, "pending G9 (namespaces, not prefixes)")
@@ -135,14 +131,12 @@ abstract class SourceServiceContract extends LibraryStoreSuite:
       s.citations.neighbors(A, Nil).map(r => (r.citekey.value: String, r.target)),
       List(("zq_article", NeighborTarget.Unresolved), (B.value, NeighborTarget.Unresolved))
     )
-    // the target arrives: its parked edge becomes an edge between two sources
     val _ = s.sources.put(source(B, Title("Cove")), Me)
     assertEquals(
       s.citations.neighbors(A, Nil).map(r => (r.direction, r.citekey.value: String, r.target)),
       List(("out", "zq_article", NeighborTarget.Unresolved), ("out", B.value, NeighborTarget.Source))
     )
     assertEquals(s.citations.neighbors(B, Nil).map(r => (r.direction, r.citekey.value: String)), List(("in", A)))
-    // a put again keeps the findings' uids by id
     val uid0 = rows.head.uid
     val _ = s.sources.put(source(A, Title("Walls"), List(finding(A, 0, Finding.Claim("a gate, again")))), Me)
     assertEquals(s.sources.get(A).get._2.map(r => (r.claim, r.uid)), List(("a gate, again", uid0)))
@@ -268,7 +262,6 @@ abstract class SourceServiceContract extends LibraryStoreSuite:
         List(("in", "challenges", C), ("in", "cites", C), ("out", "refutes", B))
       )
       assertEquals(s.sources.rename(A, Citekey("zqx2000_x"), Me).left.map(_.code), Left(Some(Write.CodeInvalid)))
-      // renamed back: the alias goes
       assert(s.sources.rename(Citekey("zqa1991_walls"), A, Me).isRight)
       assertEquals(s.sources.aliases, List(Source.Alias(Source.Alias.Value("zqa1991_walls"), api(A))))
   }
@@ -368,7 +361,7 @@ abstract class SourceServiceContract extends LibraryStoreSuite:
         C.value -> "zqc1976_kings"
       )
     )
-    assertEquals(s.sources.resolveEdges(Me), 0) // a self-edge by a short form stays parked, an ambiguous one too
+    assertEquals(s.sources.resolveEdges(Me), 0)
     val _ = s.sources.put(
       source(
         Citekey("zqd2005_new"),

@@ -9,9 +9,6 @@ import sttp.tapir.server.ServerEndpoint
 import com.histmersion.domain.Creator
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The person's endpoints bound to their controllers, in the order route matching needs: `reading/unread` and
-  * `reading/opened` before `reading`. Every request is the local person's until there are accounts.
-  */
 object PersonalRoutes:
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(

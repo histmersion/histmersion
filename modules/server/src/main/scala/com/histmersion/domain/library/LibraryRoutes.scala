@@ -14,11 +14,6 @@ import com.histmersion.domain.Creator
 import com.histmersion.domain.CreatorControllers
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The library's endpoints bound to its features' controllers, in the order route matching needs (`sources/{ck}/lint`
-  * and `…/view` before `sources/{ck}`, `sources/{ck}/export` before the write paths). The endpoints of other owners
-  * that sit between them keep their places: the articles citing a source, Markdown checked before it is stored, an id
-  * resolved to a source or an article, the seed, a source's note, the chunks' rebuild.
-  */
 object LibraryRoutes:
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(

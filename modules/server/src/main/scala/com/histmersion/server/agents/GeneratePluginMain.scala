@@ -11,9 +11,6 @@ import com.histmersion.domain.automation.agents.Prompts
 import com.histmersion.util.storage.Location
 import com.histmersion.lint.{movesTo, FeaturePlace}
 
-/** `just plugin`: writes the checked-in Claude Code plugin under the repository root, its definitions holding the agent
-  * tools and roles the engine is given today.
-  */
 @movesTo(FeaturePlace.Server)
 @main def generatePlugin(root: String): Unit =
   given Stores = Stores.disk

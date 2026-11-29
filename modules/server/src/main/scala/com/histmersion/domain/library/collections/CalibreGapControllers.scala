@@ -18,9 +18,6 @@ import com.histmersion.api.Api
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The sources not in Calibre yet, what a push names one by, and the Calibre id written back after a push — what the
-  * Calibre collection and the CLI's host-side push read and write.
-  */
 final class CalibreGapControllers(
     sources: SourceService,
     originals: StoredOriginals,
@@ -35,14 +32,12 @@ final class CalibreGapControllers(
   )
   @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
   def gaps(limit: Option[CalibreGapControllers.Limit]): CalibreGaps =
-    // capped like every other listing: `calibreGaps(None)` used to mean LIMIT Int.MaxValue
     val limits = cfg().limits
     val page = limits.page(
       limit.flatMap(l => PageSize.option(l.value)),
       PageSize.assume(math.max(1, limits.maxPage.value))
     )
     val gaps = sources.calibreGaps(Some(page))
-    // which originals the server can hand the host's push (`GET /api/sources/{ck}/original`)
     def held(ck: com.histmersion.api.library.Citekey): Citekey = Citekey.assume(ck.value)
     val hashes = sources.originals(gaps.map(g => held(g.citekey)))
     val stored = if hashes.isEmpty then Set.empty[Sha256] else originals.hashes

@@ -12,40 +12,22 @@ import com.histmersion.util.database.WritePermit
 import com.histmersion.util.database.Unused
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The gazetteer's geometry operations, a mechanism over PostGIS with no in-memory twin (as the map's tiles): which
-  * places each finding belongs to rebuilt from scratch, the hierarchy built from spatial containment, the land the
-  * polities are clipped to replaced and every polity clipped again, and the places' checks' repairs (a kind, a grid
-  * point, a point-only area).
-  */
 @tolerated(LintRule.Direction, "pending G12 (a domain names only lower places)")
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 trait PlaceGeometry:
 
-  /** `finding_places` from scratch: the findings' points, areas and names matched to every place again. */
   def rebuildFindingPlaces(toleranceKm: GeocodeSettings.ToleranceKm)(using WritePermit): Place.RebuildResult
 
-  /** A `part_of` edge from every point place to each polygon place that contains it. */
   def buildHierarchy()(using WritePermit): SpatialHierarchyResult
 
-  /** The land replaced by `geometries` (GeoJSON) in one transaction; the pieces stored. */
   def replaceLand(geometries: List[PlaceDetailRow.Geometry])(using WritePermit): RowCount
 
-  /** Every polity clipped to the land again, a batch per transaction; how many are clipped now. */
   def reclip()(using WritePermit): RowCount
 
-  /** `place-kind`'s repair: the places it lists reclassified, the withdrawn ones merged into their replacement, their
-    * findings matched again (reclassified, merged).
-    */
   def reclassify(toleranceKm: GeocodeSettings.ToleranceKm)(using WritePermit): (RowCount, RowCount)
 
-  /** `place-grid-point`'s repair: the places it lists moved from a grid square's centre to their linked record's point;
-    * how many moved.
-    */
   def relocate(toleranceKm: GeocodeSettings.ToleranceKm)(using WritePermit): RowCount
 
-  /** `place-imported-point-area`'s repair: the listed places no evidence names removed, `batch` per transaction, until
-    * none is left or `budgetMs` is spent (call again while `remaining > 0`).
-    */
   def removePointAreas(settings: PointAreaRepo.Settings)(using WritePermit): PointAreaRepo.Removal
 
 object PlaceGeometry:
@@ -93,7 +75,6 @@ object PlaceGeometry:
         val chunks = todo.grouped(math.max(1, s.batch.value)).toList
         val named =
           if todo.isEmpty then Map.empty[PointAreaRepo.NameKey, Set[Citekey]] else db.read(PointAreaRepo.nameKeysIn())
-        // one pass over the chunks while time is left; at least one chunk per call, so a call progresses
         @tailrec
         def go(
             rest: List[List[domain.catalogue.Place.Id]],

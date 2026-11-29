@@ -14,16 +14,11 @@ import com.histmersion.domain.library.Citekey
 import com.histmersion.lint.{atBoundary, movesTo, BoundaryKind, FeaturePlace}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The notes of a folder the person names for a seed, read where they are: the frontmatter of each `*.md` (its
-  * converted body from `md_path`, confined to `corpus.dir` when that is set) and the figures beside it.
-  */
 @tolerated(LintRule.G9Prefix, "pending G9 (namespaces, not prefixes)")
 @atBoundary(BoundaryKind.Process, "reads the Markdown notes and figures of a seed folder")
 @movesTo(FeaturePlace.Server)
 final class SeedNoteFiles(dir: Path, confineTo: Option[SafePath.Base])(using TextFiles) extends SeedFolder:
 
-  // `Files.list` holds an OS directory handle; on a corpus-sized seed, leaking one per call
-  // eventually exhausts the process's file descriptors.
   def notes: List[SeedFolder.Note] =
     scala.util.Using.resource(Files.list(dir)) { s =>
       s.iterator.asScala
@@ -53,9 +48,6 @@ final class SeedNoteFiles(dir: Path, confineTo: Option[SafePath.Base])(using Tex
 
 object SeedNoteFiles:
 
-  /** Every image in a figures directory. Silently empty when the directory is absent — most notes have no figures, and
-    * that is not an import failure.
-    */
   def load(dir: Path, maxBytes: ByteCount): List[NewFigure] =
     if !Files.isDirectory(dir) then Nil
     else
@@ -70,10 +62,6 @@ object SeedNoteFiles:
         maxBytes
       )
 
-  /** Where a note's figures live. `wiki/sources/<ck>.md` is three levels below the corpus root, the same arithmetic the
-    * frontmatter uses to resolve `md_path`; the figures sit next to the converted body. Falls back to the
-    * `md/<citekey>/figures` convention when the note carries no `md_path`.
-    */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def dirFor(notePath: Path, noteText: Figures.NoteText, citekey: Citekey): Option[Path] =
     val root = Option(notePath.getParent)

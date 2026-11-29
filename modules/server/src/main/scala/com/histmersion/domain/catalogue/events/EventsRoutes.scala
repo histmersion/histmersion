@@ -9,9 +9,6 @@ import sttp.shared.Identity
 import sttp.tapir.server.ServerEndpoint
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The events' endpoints bound to their controllers, in their old order; `page` is an event's page (get, put and patch
-  * one), which shows its pictures and the articles citing its sources beside the catalogue's record.
-  */
 object EventsRoutes:
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")

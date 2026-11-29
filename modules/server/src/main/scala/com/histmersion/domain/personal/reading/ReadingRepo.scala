@@ -11,7 +11,6 @@ import com.augustnagro.magnum.*
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The `read_marks` table. Takes the connection it runs on. */
 @atBoundary(BoundaryKind.Sql, "reads and writes the reading tables and their row codecs")
 private[reading] object ReadingRepo:
 
@@ -40,7 +39,6 @@ private[reading] object ReadingRepo:
       .run()
       .headOption
 
-  /** The records of `kind` the person marked read. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def read(user: UserId, kind: ItemKind)(using DbCon): List[ItemRef] =
     sql"""SELECT target_kind, target_id, target_uid FROM read_marks
@@ -50,7 +48,6 @@ private[reading] object ReadingRepo:
       .map(ItemRef.apply)
       .toList
 
-  /** Mark read (keeping when it was first marked) or not read yet. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def setRead(user: UserId, ref: ItemRef, targetLabel: Option[TargetLabel], read: ReadingService.Read, at: MarkTime)(
       using DbCon

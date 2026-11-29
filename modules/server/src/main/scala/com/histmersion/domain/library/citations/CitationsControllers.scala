@@ -12,10 +12,6 @@ import com.histmersion.domain.library.Edge
 import com.histmersion.domain.Creator
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The citation graph over REST and MCP. Each row's far end arrives classified ([[NeighborTarget]]), so every renderer
-  * (MCP, the CLI over HTTP, the HTML page) links sources, articles and unresolved targets without a second lookup. A
-  * citekey asked for is resolved first.
-  */
 final class CitationsControllers(citations: CitationService, sources: SourceService, maintenance: WriteGate):
 
   private def canonical(id: Citekey): Citekey = sources.current(id).getOrElse(id)
@@ -30,7 +26,6 @@ final class CitationsControllers(citations: CitationService, sources: SourceServ
   def contradictions(citekey: Option[Citekey], since: Option[CitationService.Since]): ContradictionsResult =
     citations.contradictions(citekey.map(canonical), since)
 
-  /** `POST /api/edges/resolve`: the parked edges whose target now names one stored source, promoted. */
   @tolerated(
     LintRule.G44Conversion,
     "pending G44 (a controller hands the wire value to the domain's parse, not .value)"

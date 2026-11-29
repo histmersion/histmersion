@@ -16,10 +16,6 @@ import java.util.concurrent.{CountDownLatch, TimeUnit}
 import com.histmersion.config.CodexConfig
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** A retention pass over a TEMPORARY Codex home (#2582) — never the live one: old transcripts go, new ones and the
-  * login stay, the SQLite files are vacuumed through the configured command, and nothing happens while a run holds the
-  * home.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
 class CodexHomeSuite extends munit.FunSuite:

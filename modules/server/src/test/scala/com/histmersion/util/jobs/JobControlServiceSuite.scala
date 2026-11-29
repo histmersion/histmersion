@@ -32,9 +32,6 @@ import com.histmersion.util.data.maintenance.WriteGate
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Pause, resume and cancel: the in-memory service, then a long background job on a test database (gated on
-  * HISTMERSION_TEST_DB_URL) that stops at a part boundary and, resumed, does only the parts it had not done.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class JobControlServiceSuite extends DbSuite:
 
@@ -114,7 +111,6 @@ class JobControlServiceSuite extends DbSuite:
         .exists(_.problems.sentences.mkString("; ").contains("pause, resume, cancel"))
     )
 
-  // ── a real job on a test database ────────────────────────────────────────────────────────────
   private val testDb = TestDb.url
   private lazy val ds =
     val d = testPool(AppConfig.load().db.copy(url = TestDb.dbUrl.get))
@@ -130,9 +126,6 @@ class JobControlServiceSuite extends DbSuite:
     else if left == 0 then fail(s"job $id is ${j.status}, not $status (${j.progress})")
     else { Thread.sleep(25); until(id, status, left - 1) }
 
-  /** A job of six parts, resumable by parts: it skips a part it has done, reports after each. `hold` = the part that
-    * waits for the test before it finishes.
-    */
   final private class SixParts(hold: Int):
     val done = AtomicReference(Set.empty[Int])
     val ran = AtomicReference(Vector.empty[Int])

@@ -10,14 +10,8 @@ import io.netty.util.ReferenceCountUtil
 import com.histmersion.api.Api
 import com.histmersion.util.problem.Problem
 
-/** A request a netty gate refuses before any endpoint sees it, answered as every endpoint answers a failure: the
-  * problem's status and the `{"problems": [...]}` body of [[Api.Error]] (a 401 also names the scheme it wants).
-  */
 final case class Refusal(problem: Problem):
 
-  /** Answers `request` on `ctx` and releases it. Whether its body is still to come (and must be dropped) is the
-    * caller's: it is when `request` is not its own last chunk.
-    */
   def answer(ctx: ChannelHandlerContext, request: HttpRequest): Unit =
     val error = Api.Error(problem)
     val status = error.status

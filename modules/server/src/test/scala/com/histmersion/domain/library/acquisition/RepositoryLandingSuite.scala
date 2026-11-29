@@ -9,9 +9,6 @@ import com.histmersion.config.AppConfig
 import com.histmersion.upstreams.landing.RepositoryLanding
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Repository landing pages (#1580): which pages are a repository's, what their tags name, Zenodo's files. Pure; the
-  * recorded pages and records are exercised end to end in the server's `LandingFetchSuite`.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class RepositoryLandingSuite extends munit.FunSuite:
   import RepositoryLanding.*
@@ -154,7 +151,6 @@ class RepositoryLandingSuite extends munit.FunSuite:
         rules
       )
     )
-    // a repository page pointing at a publisher's PDF: that PDF is not taken
     val off = Html("""<meta name="citation_pdf_url" content="https://link.springer.com/content/pdf/10.1007/x.pdf">""")
     assertEquals(
       pdfsOf(PdfsOfPageUrl("https://repository.example.ac.uk/1"), PdfsOfIndexSaysRepository(true), off, rules),
@@ -231,7 +227,6 @@ class RepositoryLandingSuite extends munit.FunSuite:
         )
       )
     )
-    // one index's "repository" outweighs another's "publisher" for the same URL
     assertEquals(
       distinct(
         List(

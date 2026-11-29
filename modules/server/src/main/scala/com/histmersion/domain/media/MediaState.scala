@@ -7,10 +7,6 @@ import com.histmersion.domain.media.imports.HeldCheck
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Media's rows held in memory, one record the `InMemory` services of its features share (each reads and changes its
-  * own part, through lenses): the pictures, where they are shown, the figures' links and the last id given one, and
-  * what each provider was asked about.
-  */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 final case class MediaState(
     assets: Vector[HeldAsset],

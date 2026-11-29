@@ -10,9 +10,6 @@ import com.histmersion.pluginhost.FetchChain
 import com.histmersion.api.plugins.PluginDescription
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The legal chain's generation, which makes the acquisition list due for a re-check again: a legal fetcher or a
-  * fetcher plugin's setting changes it; a fetcher the config marks unauthorised never does. Pure.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 @tolerated(LintRule.UnnamedBoolean, "pending ADR 0027 (a Boolean argument is passed by name)")
 class FetcherGenerationSuite extends munit.FunSuite:

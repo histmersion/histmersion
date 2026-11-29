@@ -5,9 +5,6 @@ import com.histmersion.util.storage.Store
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.TwoCases
 
-/** A child process to start: its command line, the store it runs in (its working directory), the variables added to the
-  * environment it inherits, where its output goes and whether its errors go with it.
-  */
 final case class ProcessLaunch(
     command: List[ProcessLaunch.Command],
     workingStore: Option[Store] = None,

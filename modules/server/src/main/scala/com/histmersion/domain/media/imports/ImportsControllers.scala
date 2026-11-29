@@ -29,14 +29,6 @@ import com.histmersion.domain.Creator
 import com.histmersion.domain.automation.workflows.InTreeWorkflow
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Media from outside providers (#1446): the collections `media import` can run, one import run (a dry run, or one
-  * place or event), and the import as a JOB over every place not asked yet. Every collection — first-party or a
-  * plugin's — comes from the calling thread's generation (`collections`, with the plugin that registered each) and is
-  * run by the host's one import under the allowlist the host keeps for it. `limits` gives a request's limit its bounds.
-  *
-  * Not an MCP tool, on purpose: an import is an operator's decision that sends traffic to a third party. `lint --rule
-  * media-licence` is how an agent sees the media's state.
-  */
 final class ImportsControllers(
     imports: ImportService,
     store: MediaStore,
@@ -51,9 +43,6 @@ final class ImportsControllers(
     clock: java.time.Clock
 ):
 
-  /** The importer an import request names, or why it cannot run (unknown, its plugin switched off, or its own
-    * `media.<provider>.enabled` off).
-    */
   @tolerated(
     LintRule.G44Conversion,
     "pending G44 (a controller hands the wire value to the domain's parse, not .value)"
@@ -64,9 +53,6 @@ final class ImportsControllers(
       .left
       .map(why => ImportsControllers.error(why, Write.CodeInvalid))
 
-  /** The place or event a request names, as the domain's ids: a blank one names none, a malformed one is no place or
-    * event that exists. A place wins over an event.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(
     LintRule.G44Conversion,
@@ -98,7 +84,6 @@ final class ImportsControllers(
         case _ => Right(None)
     yield (place, event)
 
-  /** `GET /api/media/providers`: what `media import` can run, as the registries hold it. */
   @tolerated(
     LintRule.G44Conversion,
     "pending G44 (a controller hands the wire value to the domain's parse, not .value)"
@@ -119,10 +104,6 @@ final class ImportsControllers(
       InTreeWorkflow.MediaImporting
     )
 
-  /** One import run, answered when it ends: a dry run (at most `media.max-limit`), or a real one of ONE place or event.
-    * A real run over many is a job ([[importJob]], #1491): asked here it outlived the CLI's request while the server
-    * kept going.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(
     LintRule.G44Conversion,
@@ -162,7 +143,6 @@ final class ImportsControllers(
           }
         }
       }
-    // a dry run stores nothing but runs the importer, which may: under the gate too
     if req.dryRun.dryRun then jobs.guarded(WriteGate.OperationName("media_import"))(go)
     else if !ImportsControllers.single(req) then
       Left(
@@ -178,10 +158,6 @@ final class ImportsControllers(
       )
     else jobs.guarded(WriteGate.OperationName("media_import"))(go)
 
-  /** The import as a job: `media.import-batch` items at a time, most-cited sites first, each batch recorded before the
-    * next (so a stopped job resumes after the last one), until none is left, `limit` targets are done, or a batch gets
-    * no answer at all.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(
     LintRule.G44Conversion,
@@ -202,7 +178,6 @@ final class ImportsControllers(
         val single = ImportsControllers.single(req)
         val refresh = (if req.refresh.refresh then ImportService.Refresh.Refresh else ImportService.Refresh.Reuse)
         targetsOf(req).flatMap { (place, event) =>
-          // the one target must exist (and have an item) before a job is started for it
           val check =
             if single then
               imp
@@ -217,7 +192,6 @@ final class ImportsControllers(
               (if single then s"${imp.title} of ${req.place.map(_.value).orElse(req.event.map(_.value)).getOrElse("")}"
                else s"${imp.title} of ${cap.fold(s"every ${imp.over}")(n => s"up to $n ${imp.over}")} not asked yet") +
                 (if req.refresh.refresh then " (refresh)" else "")
-            // a refresh asks again what was asked before this job started — a resumed job too
             val since = Option.when(req.refresh.refresh)(ImportService.Since(clock.millis()))
             jobs.start(ImportsControllers.ImportJobKind, JobKinds.Subject(what)) { progress =>
               given Creator.New = importer(imp)
@@ -227,11 +201,6 @@ final class ImportsControllers(
         }
     }
 
-  /** The job's body. Progress is `n/total` (#1491): the total is counted once, at the start — the places/events not
-    * asked yet (since this job's start, for a refresh), capped by `limit`. A failed picture is a line in the report,
-    * never the end of the job; a batch that throws is reported and ends it (its targets are not recorded as asked, so
-    * the next job resumes there, not past it).
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(
     LintRule.G44Conversion,
@@ -260,7 +229,6 @@ final class ImportsControllers(
         imp.targets(place, event, ImportService.TargetsLimit(batch.min(left)), refresh, since) match
           case Left(e)    => acc.modify(_.failed).using(_ :+ MediaImportReport.Failed(e.sentence))
           case Right(Nil) => acc
-          // none of the last batch's checks were recorded: asking again would spin on the same ones
           case Right(targets) if !single && targets.forall(t => seen(ImportsControllers.seenKey(t))) =>
             acc
               .modify(_.failed)
@@ -285,7 +253,6 @@ final class ImportsControllers(
               case scala.util.Success(r) =>
                 val next = MediaImportReport.combine(acc, r.modify(_.batches).setTo(MediaImportReport.Batches(1)))
                 progress(ImportsControllers.progressLine(next, total, run.requests))
-                // a batch the provider did not answer at all ends the job (the next one resumes) rather than spin
                 if single || (r.items.value == 0 && r.failed.nonEmpty) then next
                 else loop(next, seen ++ targets.map(ImportsControllers.seenKey))
     val out = loop(
@@ -326,14 +293,10 @@ object ImportsControllers:
   )
   private[imports] def seenKey(t: Target): SeenKey = SeenKey(s"${t.targetType}:${t.id}")
 
-  /** Pure: does the request name one place or event (not "every one not asked yet")? */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def single(req: MediaImportRequest): Boolean =
     req.place.exists(_.value.trim.nonEmpty) || req.event.exists(_.value.trim.nonEmpty)
 
-  /** Pure: a running import job's progress line — `n/total` asked (a total of 0 or less is unknown, and a total passed
-    * by the asked count is the asked count: places cited meanwhile join in).
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(
     LintRule.G44Conversion,
@@ -351,7 +314,6 @@ object ImportsControllers:
       ).flatten.mkString(" · ")
     )
 
-  /** Pure: a finished import job's line in `histmersion jobs`. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(
     LintRule.G44Conversion,

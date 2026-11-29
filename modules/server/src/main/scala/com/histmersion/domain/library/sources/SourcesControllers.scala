@@ -36,13 +36,6 @@ import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.domain.automation.agents.ToolResultCap
 import com.histmersion.TwoCases
 
-/** A source over REST and MCP: read whole or by section, its passages, its note, written whole or in part, renamed,
-  * deleted, its formatting checked and repaired, a note imported. Every citekey asked for is resolved first (an old one
-  * names the source it was renamed to); every write is refused while maintenance holds the database.
-  *
-  * `figures` are media's (a source's illustration, a note's figures), `formatting` research's prose lint, `mentions`
-  * the "Mentioned in articles" part research writes of a source, `originals` where its stored files are.
-  */
 @tolerated(LintRule.Direction, "pending G12 (a domain names only lower places)")
 final class SourcesControllers(
     sources: SourceService,
@@ -56,8 +49,6 @@ final class SourcesControllers(
     clock: Clock
 )(using timer: Timer):
 
-  /** A citekey as a client sent it, or the 400 that refuses it: the one place a request's citekey becomes a domain one.
-    */
   @tolerated(
     LintRule.G44Conversion,
     "pending G44 (a controller hands the wire value to the domain's parse, not .value)"
@@ -105,9 +96,6 @@ final class SourcesControllers(
       notes.map(n => SourceNote.Text(n.value))
     )
 
-  /** THE citekey resolution (V027): the citekey a source has NOW, when `id` is an old one it was renamed from;
-    * otherwise `id` unchanged (and a later lookup reports it unknown).
-    */
   def canonical(id: Citekey): Citekey = currentOf(id).getOrElse(id)
 
   @tolerated(
@@ -132,18 +120,11 @@ final class SourcesControllers(
 
   def citekeys: List[Citekey] = sources.citekeys
 
-  /** Every old citekey and the source it names now. */
   def aliases: List[Source.Alias] = sources.aliases
 
-  /** The note as it would live on disk — frontmatter YAML + the `notes` body. */
   def note(citekey: Citekey): Either[Api.Error, SourceNote.Text] =
     sources.load(canonical(citekey)).map(SourceNote.note).toRight(notFound(citekey))
 
-  // ── writes ─────────────────────────────────────────────────────────────────────────────────
-
-  /** Create or REPLACE everything under one citekey. An OLD citekey follows the alias (#1799): the put replaces the
-    * source it was renamed to — it never creates a second source under the old name, which the alias would then shadow.
-    */
   @tolerated(LintRule.UnnamedBoolean, "pending ADR 0027 (a Boolean argument is passed by name)")
   def put(
       citekey: Citekey,
@@ -161,7 +142,6 @@ final class SourcesControllers(
           val _ = sources.put(s, Caller.Local); get(ck).left.map(Api.Error(_)).map(withFormatting)
         }
 
-  /** Merge only the parts present in the patch (read + merge + write in one transaction). */
   @tolerated(LintRule.UnnamedBoolean, "pending ADR 0027 (a Boolean argument is passed by name)")
   def patch(
       citekey: Citekey,
@@ -169,13 +149,11 @@ final class SourcesControllers(
       strict: SourcesControllers.PatchStrict = SourcesControllers.PatchStrict.Lenient
   )(using Creator.New): Either[Api.Error, Source.WithFindings] =
     maintenance.guard(WriteGate.OperationName("patch_source")):
-      // only what this patch writes is gated: a strict patch of the tags is not refused for old notes
       strictGate(strict.patchStrict, issuesOf(p.summary, p.notes))
         .flatMap(_ => sources.patch(citekey, p, Caller.Local))
         .flatMap(_ => get(citekey).left.map(Api.Error(_)))
         .map(withFormatting)
 
-  /** `POST /api/sources/{ck}/rename` — everything the rename touches is the service's and the referrers'. */
   @tolerated(
     LintRule.G44Conversion,
     "pending G44 (a controller hands the wire value to the domain's parse, not .value)"
@@ -203,10 +181,6 @@ final class SourcesControllers(
           }
         }
 
-  /** `POST /api/sources/{ck}/delete` (#969) — a dry run unless `apply`. Applied, the database half is one transaction
-    * (refused while anything cites the source), and the stored originals are removed after the commit, best effort. Not
-    * an MCP tool, like deleting an article: a person's decision.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(
     LintRule.G44Conversion,
@@ -221,7 +195,6 @@ final class SourcesControllers(
     else
       maintenance.guard(WriteGate.OperationName("delete_source")):
         val today = LocalDate.now(clock.withZone(ZoneOffset.UTC)).toString
-        // the files are named inside the transaction (they are in its log line) and go only after it committed
         sources
           .delete(
             ck,
@@ -240,10 +213,6 @@ final class SourcesControllers(
               )
           }
 
-  /** An IMPORT of a note must not land under an OLD citekey — the one exception to following the alias: a note named by
-    * an old citekey is a stale mirror file the export leaves behind (and prunes), and its findings are numbered under
-    * the old name.
-    */
   private def notAnAlias(ck: Citekey): Either[Api.Error, Citekey] =
     sources.aliasOf(ck) match
       case Some(now) =>
@@ -252,9 +221,6 @@ final class SourcesControllers(
         )
       case None => Right(ck)
 
-  /** Seed ONE note from raw text (the host-side path of `histmersion seed`, for a corpus dir the SERVER cannot see).
-    * Applies the seed's "stored row is newer than the file" guard whenever the client sends the file's mtime.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(
     LintRule.G44Conversion,
@@ -291,14 +257,9 @@ final class SourcesControllers(
                     )
                   )
                 else
-                  // `body` is the converted paper text the client read from `md_path`; NUL bytes occur in some
-                  // OCR output and Postgres `text` rejects them.
                   val withBody = req.body.map(_.value.filterNot(_.toInt == 0)).filter(_.nonEmpty) match
                     case Some(b) => parsed.modify(_.ocrMarkdown).setTo(Some(Source.OcrMarkdown(b)))
                     case None    => parsed
-                  // figures of the old file pipeline (plan §1.8): every `…/figures/<name>` spelling is
-                  // normalised to the canonical `assets/<name>` and the OCR's picture-text dumps folded
-                  // away, and any base64 payloads that travelled with the note stored
                   val normalised =
                     withBody
                       .modify(_.ocrMarkdown)
@@ -317,23 +278,16 @@ final class SourcesControllers(
                       .putFigures(ck, req.assets)
                       .map(_ => SeedResult(SeedResult.Imported(1), Nil, SeedResult.EdgesResolved(0), Nil))
 
-  // ── formatting: what in the agent-written Markdown will not display as meant ─────────────────
-
-  /** A source's formatting problems, its links resolved against the corpus. */
   def formatIssues(summary: Option[Source.Summary], notes: Option[Source.Notes]): List[FormatIssue] =
     issuesOf(summary, notes)
 
   private def withFormatting(sw: Source.WithFindings): Source.WithFindings =
     sw.modify(_.formatting).setTo(issuesOf(sw.source.summary, sw.source.notes))
 
-  /** `strict`: refuse a write whose text has a formatting ERROR; otherwise the problems ride along in the response, and
-    * the write goes through.
-    */
   private def strictGate(strict: Boolean, issues: => List[FormatIssue]): Either[Api.Error, Unit] =
     if !strict then Right(())
     else formatting.refusal(issues).fold(Right(()))(m => Left(Write.invalid(m)))
 
-  /** `GET /api/sources/{citekey}/lint`. */
   @tolerated(
     LintRule.G44Conversion,
     "pending G44 (a controller hands the wire value to the domain's parse, not .value)"
@@ -345,9 +299,6 @@ final class SourcesControllers(
         FormatReport(FormatReport.Subject(sw.source.citekey.value), formatIssues(sw.source.summary, sw.source.notes))
       )
 
-  /** `POST /api/sources/{citekey}/lint/fix` — the wording-safe repairs to summary and notes, written as one patch
-    * guarded by the `updatedAt` just read, then the report of what is left.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(
     LintRule.G44Conversion,
@@ -383,14 +334,6 @@ final class SourcesControllers(
         write.flatMap(_ => lint(ck)).map(_.modify(_.fixed).setTo(done.map(FormatReport.Fixed(_))))
       }
 
-  // ── reading one source by part ─────────────────────────────────────────────────────────────
-
-  /** `get_source` as Markdown, with image links made ABSOLUTE (plan §1.8) so an image-capable MCP client can fetch the
-    * figures. The ONE renderer both MCP and the article page go through.
-    *
-    * Sectioning (A1/A7/A18): `section` selects what to return; `heading` filters to chunks under one heading;
-    * `offset`/`chars` slice the body.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(
     LintRule.G44Conversion,
@@ -466,11 +409,6 @@ final class SourcesControllers(
         SourcesControllers.Markdown(text)
       }
 
-  /** `passages` (#954): find text inside ONE source's body — what `get --full | grep` is in a shell. The body is read
-    * once (chunks, or the raw text of an unchunked source) and searched in memory by [[PassageFinder]], so the offsets
-    * are those [[bodySlice]] uses. An old citekey resolves like every read; an unknown one is a 404, an empty query or
-    * a bad regex a 400.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(
     LintRule.G44Conversion,
@@ -505,7 +443,6 @@ final class SourcesControllers(
           .map(m => Write.invalid(m))
       }
 
-  /** Read the body (from chunks or raw `ocr_markdown`), optionally filtered by heading and sliced. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(
     LintRule.G44Conversion,

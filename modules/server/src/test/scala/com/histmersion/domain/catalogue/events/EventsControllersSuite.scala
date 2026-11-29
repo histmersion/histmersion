@@ -27,10 +27,6 @@ import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The events' controllers over the in-memory service: an old id resolved before a read or a write, the scale, the
-  * geometry and the Wikidata item checked before a write, the card added to what is read, the rename's rule and a held
-  * lock.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
 class EventsControllersSuite extends munit.FunSuite:

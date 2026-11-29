@@ -27,9 +27,6 @@ import com.histmersion.util.database.TestCreators.given
 import com.histmersion.util.database.TestCreators
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The seed over a folder of notes, against a real Postgres (HISTMERSION_TEST_DB_URL; skipped otherwise): a note older
-  * than the stored source is skipped and `force` overwrites it, and an exported note imports back to the same note.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class SeedImportSuite extends DbSuite:
   private given TextFiles = new DiskTextFiles
@@ -57,25 +54,21 @@ class SeedImportSuite extends DbSuite:
     val _ =
       Files.writeString(dir.resolve(s"$ckS.md"), s"---\ncitekey: $ckS\ntitle: From file\ntags: [fromfile]\n---\nbody\n")
 
-    // 1st seed: nothing stored yet → imported
     val first = run(dir)
     assertEquals(first.imported, 1)
     assertEquals(first.skipped, Nil)
 
-    // an agent enriches the row → updated_at now newer than the file's mtime
     assert(
       sources
         .patch(ckS, Source.Patch(tags = Some(ListPatch(add = List(ListPatch.Add("enriched"))))), Caller.Local)
         .isRight
     )
 
-    // 2nd seed: the file is older than the row → skipped, enrichment preserved
     val second = run(dir)
     assertEquals(second.imported, 0)
     assertEquals(second.skipped.map(_.value: String), List(ckS))
     assert(sources.load(ckS).get.tags.exists(_.value == "enriched"))
 
-    // --force: the file wins and the enrichment is gone (the deliberate re-import)
     val forced = run(dir, force = SeedImport.RunForce.Force)
     assertEquals(forced.imported, 1)
     assertEquals(forced.skipped, Nil)
@@ -113,7 +106,7 @@ class SeedImportSuite extends DbSuite:
     )
     assert(
       !SeedImport.isStale(Map.empty, Citekey.assume("a"), SeedNote.ModifiedMillis(1L))
-    ) // unknown citekey: always import
+    )
 
   test("export then re-import (force) leaves identical frontmatter — the §1.9a round trip"):
     val ck = Citekey("zz_seed_roundtrip")

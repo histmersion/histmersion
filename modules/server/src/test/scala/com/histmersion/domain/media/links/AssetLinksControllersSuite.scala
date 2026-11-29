@@ -23,9 +23,6 @@ import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The figures' links' controllers over the in-memory services: a source and a target named by an old identifier are
-  * resolved first; a link that is not there is not found; a held lock refuses every write.
-  */
 class AssetLinksControllersSuite extends munit.FunSuite:
 
   private val renamed = Map(

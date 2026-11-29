@@ -20,15 +20,11 @@ import com.histmersion.domain.library.Edge
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The citation graph: a source's typed edges both ways (each far end classified), the graph around it, the
-  * disagreements — edges that challenge, refute, update or supersede, and the statuses that say so.
-  */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 @tolerated(LintRule.G9PrefixRole, "pending G9 (namespaces, not prefixes)")
 trait CitationService:
   def neighbors(citekey: Citekey, kinds: List[Edge.Kind.Wire]): List[NeighborRow]
 
-  /** Breadth-first to `depth` (0–4) both ways; a link is kept only when both ends are nodes. */
   def graph(citekey: Citekey, depth: CitationService.Depth): Source.Graph
 
   def contradictions(citekey: Option[Citekey], since: Option[CitationService.Since]): ContradictionsResult
@@ -39,7 +35,6 @@ object CitationService:
   type Since = Since.T
   object Since extends Newtype[Long, Pure]
 
-  /** The edge kinds that disagree. */
   @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
   val Disagreeing: Set[com.histmersion.api.library.Edge.Kind] =
     Set(
@@ -49,7 +44,6 @@ object CitationService:
       com.histmersion.api.library.Edge.Kind.SupersededBy
     )
 
-  /** The statuses that disagree on their own. */
   val DisagreeingStatuses: Set[Source.Status] =
     Set(Source.Status.Contested, Source.Status.Superseded, Source.Status.Debunked, Source.Status.Retracted)
 
@@ -64,9 +58,6 @@ object CitationService:
     def contradictions(citekey: Option[Citekey], since: Option[Since]): ContradictionsResult =
       db.read(CitationRepo.contradictions(citekey, since.map(y => CitationRepo.Since(y.value))))
 
-  /** The graph over the sources the library holds in memory, as a database holding only the library's rows answers: no
-    * article is stored, so a parked edge's target is unresolved.
-    */
   final class InMemory(state: AtomicReference[LibraryState]) extends CitationService:
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")

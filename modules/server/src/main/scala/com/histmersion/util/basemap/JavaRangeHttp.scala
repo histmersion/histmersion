@@ -13,10 +13,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The real client: java.net.http over `client` (the composition root's: HTTP/1.1, one stream per request — the
-  * providers are CDNs — following redirects), as the product's `userAgent`, a slow-down answer asked again when
-  * `policy` says so, at most `retries` times.
-  */
 @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
 @atBoundary(BoundaryKind.Http, "fetches byte ranges over java.net.http for basemap downloads")
 final class JavaRangeHttp(
@@ -39,11 +35,6 @@ final class JavaRangeHttp(
     range.foreach((o, l) => b.header("Range", s"bytes=${o.value}-${o.value + l.value - 1}"))
     b.build()
 
-  /** Send, asking again on a slow-down answer or a dropped connection. The body is a STREAM, read only once the answer
-    * is known to be the one asked for — an answer that is not (a 200 with the whole 100 GB file) is closed unread,
-    * which cancels it.
-    */
-  /** An answer of `status` that is no file: the upstream's problem, with the URL. */
   private def answered[A](url: RangeHttp.Url, status: Int): Either[Problem, A] =
     Left(
       Problem.Upstream.Http.here(url.upstream, url.address, Problem.Upstream.Status(status), External.ReplyExcerpt(""))
@@ -81,7 +72,6 @@ final class JavaRangeHttp(
       Option(r.headers.firstValue("ETag").orElse(null)).map(RemoteFile.Etag(_))
     )
 
-  /** The answer's body when `ok` accepts it, closed unread otherwise. */
   private def reading[A](r: HttpResponse[InputStream])(
       ok: HttpResponse[InputStream] => Either[Problem, A]
   ): Either[Problem, A] =

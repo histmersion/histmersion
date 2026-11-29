@@ -8,10 +8,6 @@ import java.nio.file.{Files, Path}
 import com.histmersion.domain.library.Citekey
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** `Spool.write` writes `<citekey>/paper.<ext>` in the acquisition spool. Defence in depth: the citekey must parse, AND
-  * the store's key must stay inside it — a path-traversal guard should not rest on one regex being read correctly. Pure
-  * filesystem, no database.
-  */
 class SpoolSuite extends munit.FunSuite:
 
   private val tmp = FunFixture[Path](
@@ -28,7 +24,6 @@ class SpoolSuite extends munit.FunSuite:
 
   private val bytes = "%PDF-1.4".getBytes("UTF-8")
 
-  /** The spool over `d`: the file each write names. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def write(d: Path, citekey: String, ext: Spool.Extension): Either[String, Path] =
     val spool = Spool(Storage.at(Location.Spool, d))

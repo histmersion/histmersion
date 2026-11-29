@@ -14,10 +14,6 @@ import com.histmersion.domain.Creator
 import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.TwoCases
 
-/** How periods come in: the bundled seed (its rows upserted, its presets made the only presets, its version recorded),
-  * a PeriodO dataset a client sends, and the live PeriodO dump's configured collections. `seed` reads the bundled
-  * file's text and `download` fetches a URL; both are the composition's.
-  */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 final class PeriodImports(
     periods: PeriodService,
@@ -26,14 +22,12 @@ final class PeriodImports(
     download: PeriodSources.PeriodoUrl => Either[Problem, PeriodImports.Document]
 ):
 
-  /** The bundled seed, parsed. */
   private def bundled: Either[Problem, PeriodODataset] = seed().flatMap(parsed)
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def parsed(document: PeriodImports.Document): Either[Problem, PeriodODataset] =
     PeriodO.parse(document.value)
 
-  /** Apply the bundled seed — with `replace`, the seed rows it no longer has are deleted as well. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def applySeed(
       replace: PeriodImports.Replace
@@ -52,14 +46,12 @@ final class PeriodImports(
         .setTo(Period.ImportResult.Removed(removed))
     }
 
-  /** Is the bundled seed newer than the one last applied here? */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def seedOutdated: Boolean =
     bundled.toOption
       .flatMap(_.version)
       .exists(v => periods.seedVersion(PeriodService.SeedName(PeriodImports.SeedName)).forall(_.value < v.value))
 
-  /** The live PeriodO dump, the named collections only (the configured ones when none is named). */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
   def fetch(collections: List[PeriodSources.Collections])(using
@@ -79,9 +71,6 @@ final class PeriodImports(
         else Right(())
     yield write(d, Dataset.Seed)
 
-  /** Upsert a dataset. A raw PeriodO dump (no curated overlay) is grouped under one node per authority, and every
-    * period already in the store keeps its place; a curated seed places its own rows ([[PeriodO.toPeriods]]).
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.UnnamedBoolean, "pending ADR 0027 (a Boolean argument is passed by name)")
   def write(d: PeriodODataset, dataset: Dataset)(using WritePermit)(using Creator.New): Period.ImportResult =
@@ -104,7 +93,6 @@ object PeriodImports:
   @tolerated(LintRule.G9Prefix, "pending G9 (namespaces, not prefixes)")
   object DatasetBody extends Newtype[String, Pure]
 
-  /** The text of a PeriodO dataset: the bundled seed or a dump. */
   type Document = Document.T
   object Document extends Newtype[String, Pure]
   enum Replace derives CanEqual:
@@ -112,12 +100,8 @@ object PeriodImports:
   object Replace extends TwoCases[Replace]:
     extension (replace: Replace) def replace: Boolean = replace == Replace
 
-  /** The `seed_versions` name of the bundled period seed. */
-
   val SeedName = "periods"
 
-  /** How many skipped period definitions an import result or a job names one by one (all are counted). */
   val SkippedListed = 50
 
-  /** The network source of periods, as `periods fetch` and `init.fetch-sources` name it. */
   val PeriodOSource = "periodo"

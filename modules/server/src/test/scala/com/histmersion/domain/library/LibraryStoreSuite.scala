@@ -13,10 +13,6 @@ import com.histmersion.db.DbSuite
 import com.histmersion.db.TestDb
 import com.histmersion.util.database.TestCreators
 
-/** A contract of the library's services, run once on the in-memory stores and once on the database (a scratch database
-  * per test, gated on HISTMERSION_TEST_DB_URL), each holding the library's rows alone: no referrer is registered, as no
-  * other domain's records are there. [[fresh]] gives each test empty stores, or none on a run with no such store.
-  */
 abstract class LibraryStoreSuite extends DbSuite:
   protected def fresh(test: String): Option[LibraryStores]
 
@@ -27,14 +23,12 @@ object LibraryStoreSuite:
 
   val Settings: SourceSettings = SourceSettings(SourceSettings.ChunkChars(4000), SourceSettings.ToleranceKm(25.0))
 
-  /** A clock that moves a millisecond each read, as the database's `now()` differs between transactions. */
   final class Ticking extends Clock:
     private val at = AtomicLong(1_700_000_000_000L)
     def getZone: ZoneId = ZoneOffset.UTC
     override def withZone(zone: ZoneId): Clock = this
     def instant(): Instant = Instant.ofEpochMilli(at.incrementAndGet())
 
-  /** The stores in memory, sharing one state. */
   trait InMemory extends LibraryStoreSuite:
     protected def fresh(test: String): Option[LibraryStores] =
       val state = AtomicReference(LibraryState.empty)
@@ -42,7 +36,6 @@ object LibraryStoreSuite:
         val sources = SourceService.InMemory(state, Ticking(), () => Settings)
         val citations = CitationService.InMemory(state))
 
-  /** The stores on a scratch database of their own per test. */
   trait OnDatabase extends LibraryStoreSuite:
     private val testDb = TestDb.url
     override def munitIgnore: Boolean = testDb.isEmpty

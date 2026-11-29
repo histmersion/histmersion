@@ -17,7 +17,6 @@ import com.histmersion.util.database.StoredCreator
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The `notes` table. Takes the connection it runs on; a removed note stays as its tombstone. */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 @tolerated(LintRule.G9PrefixRole, "pending G9 (namespaces, not prefixes)")
 @atBoundary(BoundaryKind.Sql, "reads and writes the note tables and their row codecs")
@@ -30,7 +29,6 @@ private[notes] object NoteRepo:
                n.target_label, ${Timestamps.iso(sql"n.created_at")}, ${Timestamps.iso(sql"n.updated_at")}
           FROM notes n"""
 
-  /** Last changed first; every one when no `size` is given. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def list(user: UserId, kind: Option[MarkKind], item: Option[Note.Item], size: Option[PageSize])(using

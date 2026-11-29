@@ -6,7 +6,6 @@ import com.histmersion.config.{AcquireConfig, AppConfig}
 import com.histmersion.util.problem.Problem
 import org.ekrich.config.ConfigFactory
 
-/** An agent's ingest asks the legal chain; asking for more needs a person's setting. */
 class AgentChainSuite extends munit.FunSuite:
 
   private val legal = Ingest.Request.LegalOnly.LegalOnly

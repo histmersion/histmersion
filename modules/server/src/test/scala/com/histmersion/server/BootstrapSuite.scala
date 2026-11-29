@@ -33,11 +33,6 @@ import com.histmersion.util.database.TestCreators.given
 import com.histmersion.util.database.TestCreators
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Named periods and the first-run job against a real Postgres (#719, #720); skipped without HISTMERSION_TEST_DB_URL.
-  * The network is a function the test supplies, and the data directory is a temporary one holding the REAL committed
-  * period seed — never the 16 000-place gazetteer, whose import re-materialises `finding_places` for the whole test
-  * database other suites assert on.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
 class BootstrapSuite extends DbSuite:
@@ -55,7 +50,6 @@ class BootstrapSuite extends DbSuite:
   private val dump = scala.io.Source.fromResource("periods/periodo_dump.json").mkString
   private val fixtureIds = List("zzqauthiron", "zzqauthlba", "zzqauthbronze", "zzqauth", "zzqother01", "zzqother")
 
-  /** A data directory with ONLY the period seed in it (no `places/`). */
   private def dataDir(): Path =
     val d = Files.createTempDirectory("histmersion-init")
     Files.createDirectories(d.resolve("periods"))
@@ -74,7 +68,6 @@ class BootstrapSuite extends DbSuite:
       .setTo(base.init.modify(_.dataDir).setTo(InitConfig.DataDir(dir.toString)))
     Bootstrap(Deps(cfg, ds), net)
 
-  /** The periods as the server's controllers reach them, over `b`'s service and imports. */
   extension (b: Bootstrap)
     private def ctl: PeriodsControllers = PeriodsControllers(b.periods, b.periodImports, WriteGate())
     def seedPeriods(replace: PeriodImports.Replace = PeriodImports.Replace.Merge) = ctl.seed(Caller.Local, replace)
@@ -85,7 +78,6 @@ class BootstrapSuite extends DbSuite:
   private lazy val periods = PeriodService(Transactor(ds), TestCreators.clock)
 
   private def clean(): Unit =
-    // the fixture's ids (text), then the seed's (newtypes): each bound through its own codec
     fixtureIds.foreach(id => transact(ds)(sql"DELETE FROM periods WHERE id = $id".update.run()))
     seedIds.reverse.foreach(id => transact(ds)(sql"DELETE FROM periods WHERE id = $id".update.run()))
     transact(ds)(sql"DELETE FROM seed_versions WHERE name = ${Bootstrap.PeriodSeed}".update.run())
@@ -97,19 +89,17 @@ class BootstrapSuite extends DbSuite:
     val r = bootstrap(dataDir()).seedPeriods().fold(e => fail(e.problems.sentences.mkString("; ")), identity)
     assertEquals(r.periods, seedIds.size)
     assertEquals(r.roots, 0)
-    // #771: the seed's two EAMENA Palaeolithic periods start in 14,000,000 BC — reported, not stored
     assertEquals(r.skipped.map(_.id), List("p0m64tdgpvd", "p0m64tdp282"))
     assertEquals(r.skippedCount, 2)
     assertEquals(periods.get(HistoricalPeriod.Id("p0m64tdp282")), None)
     val b = bootstrap(dataDir())
     val lm =
       b.period(HistoricalPeriod.Id("p0ds9qjh4dh"))
-        .fold(e => fail(e.problems.sentences.mkString("; ")), identity) // Late Minoan (BSA)
+        .fold(e => fail(e.problems.sentences.mkString("; ")), identity)
     assertEquals(lm.period.period, Period(Year(-1700), Year(-1050)))
     assertEquals(lm.parent.map(_.label), Some("Bronze Age Minoan"))
     assert(lm.children.map(_.label).contains("Late Minoan I"), lm.children.toString)
     assert(lm.period.authority.exists(_.value.startsWith("PeriodO p0ds9qjh4dh · The British School at Athens")))
-    // the web timeline's presets are the seed's, each under its region heading
     val seed = PeriodO.parse(seedText).toOption.get
     assertEquals(r.presets, seed.presets.size)
     val aegean = periods.get(HistoricalPeriod.Id("p0ds9qjq7b2")).fold(fail("no Bronze Age (Greece)"))(identity)
@@ -117,7 +107,6 @@ class BootstrapSuite extends DbSuite:
       (aegean.label, aegean.region, aegean.preset),
       ("Bronze Age", Some("Greece"), Some(PresetRegion.Aegean))
     )
-    // ROAD's Eurasia-wide Bronze Age is still a period, but not a preset
     assertEquals(
       periods.get(HistoricalPeriod.Id("p0s2rwkwbsz")).map(p => (p.label, p.preset)),
       Some(("Bronze Age", None))
@@ -128,12 +117,10 @@ class BootstrapSuite extends DbSuite:
     bootstrap(dataDir()).seedPeriods().fold(e => fail(e.problems.sentences.mkString("; ")), identity)
     assertEquals(periods.count(), before)
 
-  // the presets of an install seeded before V062 were the parentless rows, under ROAD's umbrella
   test("a newer bundled seed re-applies itself on start: old nesting undone, the presets become the seed's"):
     val b = bootstrap(dataDir())
     b.seedPeriods().fold(e => fail(e.problems.sentences.mkString("; ")), identity)
-    assertEquals(b.plan(fetch = false, onlyEmpty = true).periodPresets, false) // current: nothing to do
-    // an older install: version 1, the BSA's Bronze Age under ROAD's, a preset the seed does not name
+    assertEquals(b.plan(fetch = false, onlyEmpty = true).periodPresets, false)
     periods.setSeedVersion(PeriodService.SeedName(Bootstrap.PeriodSeed), PeriodService.SeedVersion(1))
     transact(ds):
       val _ = sql"UPDATE periods SET parent_id = 'p0s2rwkwbsz', preset = NULL WHERE id = 'p0ds9qjq7b2'".update.run()
@@ -160,13 +147,13 @@ class BootstrapSuite extends DbSuite:
     assert(r.left.exists(_.problems.sentences.mkString("; ").contains("no period seed at")), r.toString)
 
   test("periods fetch periodo: the named collection only, under one authority node; re-runnable"):
-    var asked = List.empty[HttpDownload.Url] // a test double is the one place a var is the simplest thing
+    var asked = List.empty[HttpDownload.Url]
     val b = bootstrap(dataDir(), url => { asked = asked :+ url; Right(HttpDownload.Text(dump)) })
     val r = b
       .fetchPeriods(PeriodSources.PeriodoUrl("periodo"), List(PeriodSources.Collections("zzqauth")))
       .fold(e => fail(e.problems.sentences.mkString("; ")), identity)
     assertEquals(asked.map(_.value: String), List(base.periods.periodoUrl.value: String))
-    assertEquals(r.periods, 4) // 3 periods + the authority node
+    assertEquals(r.periods, 4)
     assertEquals(r.roots, 1)
     assertEquals(periods.get(HistoricalPeriod.Id("zzqother01")), None)
     val node = b.period(HistoricalPeriod.Id("zzqauth")).fold(e => fail(e.problems.sentences.mkString("; ")), identity)
@@ -174,7 +161,6 @@ class BootstrapSuite extends DbSuite:
     assertEquals(node.period.period, Period(Year(-3000), Year(-500)))
     assertEquals(node.children.map(_.id).toSet, Set("zzqauthbronze", "zzqauthiron"))
     assertEquals(periods.get(HistoricalPeriod.Id("zzqauthlba")).flatMap(_.parentId), Some("zzqauthbronze"))
-    // somebody moves a period; a re-fetch leaves it where it is
     transact(ds)(sql"UPDATE periods SET parent_id = NULL WHERE id = 'zzqauthiron'".update.run())
     b.fetchPeriods(PeriodSources.PeriodoUrl("periodo"), List(PeriodSources.Collections("zzqauth")))
       .fold(e => fail(e.problems.sentences.mkString("; ")), identity)
@@ -211,9 +197,8 @@ class BootstrapSuite extends DbSuite:
       .getOrElse(fail("the init job did not finish"))
     assertEquals(end.state, JobState.Failed)
     assert(end.problems.exists(_.sentences.exists(_.contains("gazetteer: no gazetteer seed at"))), end.toString)
-    assert(end.progress.exists(_.value.contains("period presets:")), end.toString) // the periods still went in
+    assert(end.progress.exists(_.value.contains("period presets:")), end.toString)
     assert(Transactor(ds).read(JobRepo.list(None, PageSize(50))).exists(_.id == job.id), "`histmersion jobs` lists it")
-    // #770: the job says what it imports from the start; #771: and which period definitions it left out
     assertEquals(
       job.detail.flatMap(InitPlan.Detail.of),
       Some(InitPlan(gazetteer = InitPlan.Gazetteer.Included, periodPresets = InitPlan.Presets.Included))

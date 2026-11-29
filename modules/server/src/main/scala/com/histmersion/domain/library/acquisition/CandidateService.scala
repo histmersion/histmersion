@@ -19,16 +19,10 @@ import com.histmersion.util.database.WritePermit
 import com.histmersion.domain.Creator
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The new-source search's records: each goal's watches with their watermarks, and the candidates found, one per goal
-  * and DOI.
-  */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 trait CandidateService:
-  /** A goal's watches as they were last read, by kind, subject and index. */
   def watches(goal: Goal.Slug): List[CandidateWatch]
 
-  /** A watch read: its new watermark (none on a failed read, which keeps the old one), what it found, or why it failed.
-    */
   def recordWatch(
       watch: CandidateWatch,
       watermark: Option[CandidateWatch.Watermark],
@@ -36,13 +30,10 @@ trait CandidateService:
       found: CandidateWatch.LastFound
   )(using WritePermit)(using Creator.New): Unit
 
-  /** Store a candidate: a new one (`true`), or one found again. */
   def upsert(candidate: Source.Candidate)(using WritePermit)(using Creator.New): Boolean
 
-  /** The DOIs a goal has candidates for, in any state. */
   def dois(goal: Goal.Slug): Set[Doi]
 
-  /** A page of the candidates of one goal (every goal: `None`) in one state, oldest found first. */
   def list(
       goal: Option[Goal.Slug],
       state: Source.Candidate.State,
@@ -50,13 +41,10 @@ trait CandidateService:
       offset: Offset
   ): List[Source.Candidate]
 
-  /** How many candidates there are in each state, in the states' order. */
   def counts(goal: Option[Goal.Slug]): List[CandidateCount]
 
-  /** Set the state of these candidates; how many there were. */
   def mark(ids: List[Source.Candidate.Id], state: Source.Candidate.State)(using WritePermit): RowCount
 
-  /** Set the state of a goal's candidates with these DOIs. */
   def markDois(goal: Goal.Slug, dois: List[Doi], state: Source.Candidate.State)(using WritePermit): RowCount
 
 object CandidateService:
@@ -91,7 +79,6 @@ object CandidateService:
     def markDois(goal: Goal.Slug, dois: List[Doi], state: Source.Candidate.State)(using WritePermit): RowCount =
       if dois.isEmpty then RowCount(0) else db.write(CandidateRepo.markDois(goal, dois, state))
 
-  /** The candidates and watches in memory; `clock` stands in for the database's `now()`, ids count from 1. */
   final class InMemory(state: AtomicReference[AcquisitionState], clock: Clock) extends CandidateService:
     private val Stamp = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss'Z'").withZone(ZoneOffset.UTC)
     private def now: String = Stamp.format(clock.instant())

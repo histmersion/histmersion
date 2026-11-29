@@ -8,7 +8,6 @@ import io.github.iltotore.iron.constraint.any.Pure
   * `corpus.dir` when that is set. The composition root answers it.
   */
 trait ToolFiles:
-  /** The file at `path`: why it may not be read, or `None` when there is no file there. */
   def file(path: ToolFiles.Path): Either[Problem, Option[Upload]]
 
 object ToolFiles:

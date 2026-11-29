@@ -7,9 +7,6 @@ import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.Files
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The stored originals over a store, on disk and in memory alike: found by digest, stored only when the content is its
-  * name, under a safe extension, never half written.
-  */
 class StoreContentsSuite extends munit.FunSuite:
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")

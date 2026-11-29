@@ -5,9 +5,6 @@ import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{Files, Path}
 import scala.jdk.CollectionConverters.*
 
-/** The versions live in one place, project/Dependencies.scala; the files that cannot read it, because a tool reads them
-  * before sbt runs or a person reads them, must name the same ones.
-  */
 class BuildVersionsSuite extends munit.FunSuite:
 
   private def lines(path: String): List[String] = Files.readAllLines(Path.of(path), UTF_8).asScala.toList

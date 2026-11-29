@@ -8,11 +8,6 @@ import com.vladsch.flexmark.html.HtmlRenderer
 import com.histmersion.lint.{movesTo, FeaturePlace}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** flexmark, configured once for every server page. flexmark copies raw HTML through, and the pages rely on it (the
-  * wikilink anchors are spliced in as inline HTML before it runs), so what it writes goes through the allow-list
-  * ([[Html.sanitize]]): a `<script>`, an `on…` attribute or a `javascript:` link in a stored text is shown as text or
-  * dropped, never run.
-  */
 @tolerated(LintRule.Direction, "pending G12 (a domain names only lower places)")
 @movesTo(FeaturePlace.UtilCommon)
 object MarkdownHtml:

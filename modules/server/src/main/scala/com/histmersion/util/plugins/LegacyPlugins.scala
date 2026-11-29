@@ -31,8 +31,6 @@ import com.histmersion.lint.{tolerated, LintRule}
   */
 object LegacyPlugins:
 
-  /** A former plugin id and the plugins that took its place, in their chain order. */
-
   final case class Split(id: Plugin.Id, into: List[Plugin.Id])
 
   val OaIndex: Split =
@@ -43,14 +41,11 @@ object LegacyPlugins:
 
   val All: List[Split] = List(OaIndex)
 
-  /** The former ids: no plugin may take one (its settings would be read as the successors'). */
   def ids: Set[Plugin.Id] = All.map(_.id).toSet
 
-  /** The plugins a key of `id` concerns: the successors of a former id, else the id itself. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def expand(id: Plugin.Id): List[Plugin.Id] = All.find(_.id == id).fold(List(id))(_.into)
 
-  /** The environment variable the host reads for a plugin's `enabled` (its defaults declare it). */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def enabledEnv(id: Plugin.Id): ProcessLaunch.EnvironmentKey =
@@ -64,9 +59,6 @@ object LegacyPlugins:
     type Warnings = Warnings.T
     object Warnings extends Newtype[String, Pure]
 
-  /** Map every former id's settings onto its successors. `known(id)`: the keys of plugin `id`'s defaults (`enabled`
-    * aside), which decide where a key other than `enabled` goes.
-    */
   def migrate(user: Config, env: Config, known: Plugin.Id => Set[SettingsService.ConfigPath]): Migrated =
     All.foldLeft(Migrated(user, env, Nil)) { (m, split) =>
       val (u1, w1) = block(m.user, split, known)
@@ -81,7 +73,6 @@ object LegacyPlugins:
 
   private def has(c: Config, p: String): Boolean = Try(c.hasPathOrNull(p)).getOrElse(false)
 
-  /** The former block's keys onto the successors; the block itself removed. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def block(
       user: Config,
@@ -127,7 +118,6 @@ object LegacyPlugins:
               .map(Migrated.Warnings(_))
           )
 
-  /** `order`: the former id replaced in place by its successors not listed already. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def order(user: Config, env: Config, split: Split): (Config, List[Migrated.Warnings]) =
     val at = s"${PluginHost.Root}.${PluginHost.OrderKey}"
@@ -146,7 +136,6 @@ object LegacyPlugins:
         )
       case _ => (user, Nil)
 
-  /** The former `enabled` variable for each successor's that is not set. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def environment(env: Config, split: Split): (Config, List[Migrated.Warnings]) =
     val old = enabledEnv(split.id).value
@@ -170,7 +159,6 @@ object LegacyPlugins:
   private def successors(split: Split): String =
     s"'${split.id}' is ${split.into.size} plugins now (${split.into.map(_.value).mkString(", ")})"
 
-  /** A key as one HOCON path element (an environment variable's name or a block's key). */
   private object ConfigQuote:
 
     def apply(k: String): String = org.ekrich.config.ConfigUtil.quoteString(k)

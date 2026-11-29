@@ -9,9 +9,6 @@ import com.histmersion.util.storage.{ByteSource, Location, MeasureBudget, Storag
 import com.histmersion.util.storage.Store
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** About › Storage over stores in memory: an entry per registered store (the install's only when named), in About's
-  * order, the base map's files and its registered caches in its detail.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class StorageFiguresSuite extends munit.FunSuite:
 

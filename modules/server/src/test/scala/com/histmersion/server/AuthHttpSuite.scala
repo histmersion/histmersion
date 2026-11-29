@@ -16,12 +16,6 @@ import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Who the server lets in, over real HTTP on loopback. The peer of every request here is 127.0.0.1, so the two sides of
-  * the trust decision are two settings: the default (loopback trusted as the owner) and [[KeyedLoopback]] (loopback
-  * listed as an authenticated network, standing for a client on another one). Every refusal is the gate's — 421 for a
-  * foreign `Host`, 403 for another site's change, 401 for a missing key — and is answered as every endpoint answers a
-  * problem. Skipped without HISTMERSION_TEST_DB_URL.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class AuthHttpSuite extends munit.FunSuite:
   private val testDb = TestDb.url
@@ -60,7 +54,6 @@ class AuthHttpSuite extends munit.FunSuite:
       .POST(HttpRequest.BodyPublishers.ofByteArray(bytes))
     http.send(key.fold(b)(k => b.header("Authorization", s"Bearer $k")).build(), HttpResponse.BodyHandlers.ofString())
 
-  /** The status line's code of a GET sent with `host` as its `Host` header, which the JDK client will not set. */
   private def statusWithHost(port: Int, host: String, path: String): Int =
     val socket = Socket("127.0.0.1", port)
     try
@@ -71,10 +64,8 @@ class AuthHttpSuite extends munit.FunSuite:
       in.readLine().split(' ')(1).toInt
     finally socket.close()
 
-  /** The accepted upload's job converts through this stub, never the live sidecar on :8100. */
   private val converter = OfflineConverter()
 
-  /** A server on loopback over the test database, with `auth` as its access settings, and one backup archive. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def withServer(auth: AuthConfig => AuthConfig)(body: (String, Int) => Unit): Unit =
     val backups = Files.createTempDirectory("zz-access-backups")
@@ -108,7 +99,6 @@ class AuthHttpSuite extends munit.FunSuite:
       val served = send(s"$url/api/backups/$Dump", key = Some(Key))
       assertEquals((served.status, served.body), (200, "DUMP"))
 
-      // the other sensitive reads
       List("/api/backups", "/api/settings", "/api/agent-state", "/api/jobs", "/api/config").foreach { p =>
         assertEquals(send(s"$url$p").status, 401, p)
       }
@@ -117,20 +107,17 @@ class AuthHttpSuite extends munit.FunSuite:
       assert(config.body.contains("\"keyRequired\":true"), config.body)
       assert(!config.body.contains(Key), "the key is never served: " + config.body)
 
-      // the public allow-list: the probes and the page that asks for the key
       assertEquals(send(s"$url/api/health").status, 200)
       assertEquals(send(s"$url/api/version").status, 200)
       assertEquals(send(s"$url/").status, 200)
       assertEquals(send(s"$url/web/style.css").status, 200)
 
-      // writes as before: a JSON write, a raw-body upload, a body-less delete
       val source = s"$url/api/sources/$ck"
       assertEquals(send(source, "PUT", Some("""{"title":"auth gated"}""")).status, 401)
       assertEquals(send(source, "PUT", Some("""{"title":"auth gated"}"""), Some(Key)).status, 200)
       val pdf = "%PDF-1.4\n%auth test\n".getBytes(UTF_8)
       val refused = upload(s"$url/api/ingest?citekey=zz_http_auth_upload&filename=a.pdf", pdf, None)
       assertEquals(refused.statusCode, 401, refused.body)
-      // a refused body is drained, not left in the connection: the next requests are answered
       assertEquals(send(s"$url/api/health").status, 200)
       val accepted = upload(s"$url/api/ingest?citekey=zz_http_auth_upload&filename=a.pdf", pdf, Some(Key))
       assertEquals(accepted.statusCode, 202, accepted.body)
@@ -184,10 +171,9 @@ class AuthHttpSuite extends munit.FunSuite:
         assert(refused.body.contains("CrossSite"), refused.body)
         assertEquals(put(List("Origin" -> s"http://127.0.0.1:$port")), 200)
         assertEquals(put(List("Origin" -> s"http://localhost:$port")), 200)
-        assertEquals(put(Nil), 200) // the CLI and MCP clients send no Origin
+        assertEquals(put(Nil), 200)
       }
 
-  /** A server over the test database listening on every address of `binds` (each on an ephemeral port of its own). */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def withListener(auth: AuthConfig => AuthConfig, binds: NonEmptyVector[ServerConfig.Host])(
       body: Vector[String] => Unit
@@ -224,8 +210,6 @@ class AuthHttpSuite extends munit.FunSuite:
     }
 
   test("a refused network is answered 403 with its own rule, the public probes included"):
-    // IPv4 loopback refused, so the peer of these requests stands for a refused network; the bind's whole reach is
-    // accounted for, so the server starts with no key
     val refusedLoopback: AuthConfig => AuthConfig = _.modify(_.trustedNetworks)
       .setTo(List(AuthConfig.Network("::1/128")))
       .modify(_.refusedNetworks)
@@ -238,7 +222,6 @@ class AuthHttpSuite extends munit.FunSuite:
         assertEquals(refused.authenticate, None, "a refused network is not asked for a key")
     }
 
-  /** Each header a proxy marks what it forwards with, as a proxy would set it. */
   private val marks = List(
     "Forwarded" -> "for=203.0.113.9;proto=https",
     "X-Forwarded-For" -> "203.0.113.9",
@@ -337,7 +320,6 @@ class AuthHttpSuite extends munit.FunSuite:
     }
 
   test("with no proxy network, or none holding the peer, a forwarded request is refused (403), the probes included"):
-    // empty, and a load balancer's networks elsewhere: either way loopback is no proxy's
     val elsewhere = proxyNetworks(AuthConfig.Network("192.168.1.2/32"), AuthConfig.Network("fd00::/8"))
     for auth <- List(proxyNetworks(), elsewhere) do
       withServer(auth) { (url, _) =>

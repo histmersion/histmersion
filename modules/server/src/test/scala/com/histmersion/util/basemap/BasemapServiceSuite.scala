@@ -31,10 +31,6 @@ import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The fetch JOB end to end, with a fake provider (a local archive behind [[BasemapFixtures.LocalRange]]) and a fake
-  * disk: a dry run, a fetch that writes both layers, the free-space refusal, the provider's list of builds. Job rows
-  * need a test database (gated on HISTMERSION_TEST_DB_URL).
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class BasemapServiceSuite extends DbSuite:
   private val testDb = TestDb.url
@@ -51,12 +47,10 @@ class BasemapServiceSuite extends DbSuite:
       .getOrElse(fail(s"no job $id"))
     if j.isTerminal || left == 0 then j else { Thread.sleep(25); await(id, left - 1) }
 
-  /** The tile as a vector tile's bytes, gunzipped. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def plain(b: BasemapApi.Tile.Bytes): PmTiles.PlainBytes =
     PmTiles.gunzip(PmTiles.CompressedBytes(b.value)).toOption.get
 
-  /** A service over `dir`, its provider serving `vector`/`terrain` fixture archives from `src`. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def service(
       dir: Path,
@@ -159,7 +153,6 @@ class BasemapServiceSuite extends DbSuite:
         else v.text(url)
       def bytes(url: RangeHttp.Url, o: ByteOffset, l: ByteCount) = pick(url).bytes(url, o, l)
       def download(url: RangeHttp.Url, o: ByteOffset, l: ByteCount, to: Reservation) = pick(url).download(url, o, l, to)
-      // the sea floor's tiles: whole files, one a tile; the bucket has none for x = 0
       @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
       @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
       override def file(url: RangeHttp.Url) =
@@ -197,7 +190,6 @@ class BasemapServiceSuite extends DbSuite:
       j.progress.exists(p => p.value.contains("would download") && p.value.contains("20261019.pmtiles")),
       j.progress.toString
     )
-    // the size of each zoom (#3760): a download ahead can stop at a cheaper zoom
     assert(
       j.progress.exists(p => p.value.contains("by zoom — zoom 0: 1 tile, ") && p.value.contains(" · zoom 4: ")),
       j.progress.toString
@@ -222,7 +214,6 @@ class BasemapServiceSuite extends DbSuite:
       st.layers.map(l => (l.layer, l.maxZoom)),
       List(("vector", Some(4)), ("terrain", Some(3)), ("labels", Some(6)), ("bathymetry", Some(3)))
     )
-    // the default download draws Physical whole; Readable's roads, places and borders need --keep-all, and the status says so
     assertEquals(st.hints.size, 1, st.hints.toString)
     assert(
       st.hints.head.value.startsWith("Readable needs boundaries, places and roads") && st.hints.head.value
@@ -236,7 +227,6 @@ class BasemapServiceSuite extends DbSuite:
     val names = st.layers.find(_.layer == Basemap.Layer.Wire("labels")).get
     assertEquals((names.source, names.tileType), (Some("Natural Earth"), Some("application/vnd.mapbox-vector-tile")))
     assert(names.attribution.value.contains("Natural Earth"), names.attribution)
-    // the Pindus, its name in the tile of zoom 5 that holds 21°E 40°N (it shows from zoom 6)
     val (nb, _, nenc, _, ncode) =
       svc
         .tile(
@@ -257,14 +247,12 @@ class BasemapServiceSuite extends DbSuite:
     assertEquals((mime, enc, code.code), ("application/vnd.mapbox-vector-tile", Some("gzip"), 200))
     val layers = Mvt.layerNames(plain(bytes)).toOption.get
     assert(!layers.contains(Mvt.LayerName("roads")) && !layers.contains(Mvt.LayerName("places")), layers.toString)
-    // outside the region: read on demand (#3760; switched off it is a 204 — the on-demand test)
     assertEquals(
       svc
         .tile(Basemap.Layer.Wire("vector"), Basemap.Zoom(4), Basemap.Tile.Column(0), Basemap.Tile.Row(0))
         .map(_._5.code),
       Right(200)
     )
-    // a subset: only the layers and geometries a style draws — the sea's name without the polygons
     val (sb, _, senc, _, scode) =
       svc
         .tile(
@@ -318,7 +306,6 @@ class BasemapServiceSuite extends DbSuite:
       "an image is never cut"
     )
     val gone = svc.remove(Basemap.RemoveQuery()).fold(e => fail(e.problems.sentences.mkString("; ")), identity)
-    // the four layers, and the map cache the tile outside the region filled
     assertEquals(
       gone.removed.map(r => Path.of(r.value).getFileName.toString).sorted,
       List("bathymetry.pmtiles", "labels.pmtiles", "terrain.pmtiles", "vector-cache", "vector.pmtiles")
@@ -336,7 +323,6 @@ class BasemapServiceSuite extends DbSuite:
       ).succeeded
     )
     val before = svc.status
-    // the names' hint, beside Readable's (the default download leaves its roads, places and borders out)
     assertEquals(before.hints.size, 2, before.hints.toString)
     assert(before.hints.exists(_.value.contains("histmersion basemap fetch --layer labels")), before.hints.toString)
     val readable = before.hints.filter(_.value.startsWith("Readable needs"))
@@ -365,7 +351,6 @@ class BasemapServiceSuite extends DbSuite:
     "--keep-all stores the vector layer unfiltered; an extract from before the drop list is said, with the one fetch that broadens it"
   ):
     val dir = Files.createTempDirectory("basemap")
-    // an older extract: no record of what it kept
     BasemapFixtures.vectorArchive(dir.resolve("vector.pmtiles"), maxZoom = PmTiles.Zoom(3))
     val (svc, _, _) = service(dir)
     val old = svc.status
@@ -458,7 +443,6 @@ class BasemapServiceSuite extends DbSuite:
     )
     val base = svc.status.layers.find(_.layer == Basemap.Layer.Wire("terrain")).get
     assertEquals((base.maxZoom, base.deepest, base.onDemand.map(_.tiles)), (Some(3), Some(5), Some(0L)))
-    // a focus region (named in the config): zooms 4–5 only, beside the extract, which stays as it was
     val dry =
       await(
         svc
@@ -480,7 +464,6 @@ class BasemapServiceSuite extends DbSuite:
     val st = svc.status.layers.find(_.layer == Basemap.Layer.Wire("terrain")).get
     assertEquals(st.maxZoom, Some(3), "the extract is not replaced")
     assertEquals(st.focus.map(f => (f.name, f.minZoom, f.maxZoom)), List(("crete", 4, 5)))
-    // a tile of the focus region: from its archive, the provider not asked
     val asked = t.requests.get
     val (fb, fmime, _, _, fcode) =
       svc
@@ -500,20 +483,17 @@ class BasemapServiceSuite extends DbSuite:
       )
     )
     assertEquals(t.requests.get, asked)
-    // elsewhere at zoom 5: read now from the provider, then cached
     val (ob, _, _, _, ocode) = svc
       .tile(Basemap.Layer.Wire("terrain"), Basemap.Zoom(5), Basemap.Tile.Column(0), Basemap.Tile.Row(0))
       .fold(e => fail(e.problems.sentences.mkString("; ")), identity)
     assertEquals((ocode.code, String(ob.value)), (200, "RIFF5/0/0"))
     assertEquals(svc.status.layers.find(_.layer == Basemap.Layer.Wire("terrain")).get.onDemand.map(_.tiles), Some(1L))
-    // deeper than on-demand goes: none
     assertEquals(
       svc
         .tile(Basemap.Layer.Wire("terrain"), Basemap.Zoom(6), Basemap.Tile.Column(0), Basemap.Tile.Row(0))
         .map(_._5.code),
       Right(204)
     )
-    // a regional relief fetch deeper than the extract becomes a focus region of its own
     assert(
       await(
         svc
@@ -607,7 +587,6 @@ class BasemapServiceSuite extends DbSuite:
     "#2719: the sea floor from GEBCO — its GeoTIFF rows read by range, made into tiles; ETOPO1 outside the region; GEBCO credited"
   ):
     val dir = Files.createTempDirectory("basemap")
-    // the grid's 90° tile north-east of 0,0 at a coarse 0.25° (360 × 360): its depth falls 1 m a row southwards
     val tif = Files.createTempDirectory("gebco").resolve("n90_s0_w0_e90.tif")
     Files.write(
       tif,
@@ -690,7 +669,6 @@ class BasemapServiceSuite extends DbSuite:
         .fold(e => fail(e.problems.sentences.mkString("; ")), _.id)
     )
     assert(dry.succeeded, dry.toString)
-    // rows 196–219 (latitudes 41–35) of 720 bytes, in requests of at most 1 MB: one
     assert(
       dry.progress.exists(p =>
         p.value.contains(
@@ -725,8 +703,6 @@ class BasemapServiceSuite extends DbSuite:
       assertEquals((code.code, mime), (200, "image/png"))
       val (m, w) = TerrariumPng.decode(Png.PngBytes(b.value)).fold(e => fail(e.sentence), identity)
       m(py * w.value + px)
-    // zoom 3, tile 4/3 holds 0–45°E, 0–41°N: pixel (142, 22) is about 25°E 38°N, inside the region (the grid's
-    // row 208); pixel (2, 254), near 0°N 0°E, far outside it (ETOPO1's tile)
     assertEqualsDouble(
       elevation(Basemap.Zoom(3), Basemap.Tile.Column(4), Basemap.Tile.Row(3), 142, 22).toDouble,
       -208.0,
@@ -768,7 +744,6 @@ class BasemapServiceSuite extends DbSuite:
       (vec.maxZoom, vec.deepest, vec.onDemand.map(o => (o.enabled, o.tiles))),
       (Some(4), Some(5), Some((true, 0L)))
     )
-    // a tile far outside the region (x 0 at zoom 3 is the Pacific): from the build the extract came from, thinned
     val asked = v.requests.get
     val (b, mime, enc, _, code) = svc
       .tile(Basemap.Layer.Wire("vector"), Basemap.Zoom(3), Basemap.Tile.Column(0), Basemap.Tile.Row(0))
@@ -777,7 +752,6 @@ class BasemapServiceSuite extends DbSuite:
     val text = String(plain(b).value, "ISO-8859-1")
     assert(text.contains("earth") && !text.contains("highway"), "thinned as the download is: the roads dropped")
     assert(v.requests.get > asked, "read from the provider")
-    // again: from the cache, nothing asked; deeper than the extract inside the region too
     val again = v.requests.get
     assertEquals(
       svc
@@ -798,7 +772,6 @@ class BasemapServiceSuite extends DbSuite:
       Right(200)
     )
     assertEquals(svc.status.layers.find(_.layer == Basemap.Layer.Wire("vector")).get.onDemand.map(_.tiles), Some(2L))
-    // inside the region at its zooms: the extract's own tile, the provider not asked
     val inside = v.requests.get
     assertEquals(
       svc
@@ -812,7 +785,6 @@ class BasemapServiceSuite extends DbSuite:
       Right(200)
     )
     assertEquals(v.requests.get, inside)
-    // the sea floor outside the region: one GET, then cached
     val gets = BasemapServiceSuite.seaGets.get
     val (sb, smime, _, _, scode) = svc
       .tile(Basemap.Layer.Wire("bathymetry"), Basemap.Zoom(3), Basemap.Tile.Column(1), Basemap.Tile.Row(1))
@@ -825,12 +797,10 @@ class BasemapServiceSuite extends DbSuite:
       Right(200)
     )
     assertEquals(BasemapServiceSuite.seaGets.get - gets, 1)
-    // the caches are removed with the others
     val c = svc
       .remove(Basemap.RemoveQuery(Basemap.RemoveQuery.Layer("none"), cache = Basemap.RemoveQuery.Cache.Cache))
       .fold(e => fail(e.problems.sentences.mkString("; ")), identity)
     assertEquals(c.removed.map(r => Path.of(r.value).getFileName.toString).sorted, List("sea-cache", "vector-cache"))
-    // switched off: nothing outside the region
     val dir2 = Files.createTempDirectory("basemap")
     val (off, v2, _) = service(dir2, seaAndMap = false)
     assert(
@@ -865,7 +835,6 @@ class BasemapServiceSuite extends DbSuite:
         .fold(e => fail(e.problems.sentences.mkString("; ")), _.id)
     )
     assert(j.succeeded, j.toString)
-    // zooms 0–2 of the world: 1 + 4 + 16 tiles
     assert(
       j.progress.exists(p =>
         p.value.contains("21 tiles") && p.value.contains("zoom 1: 4 tiles") && p.value.contains("zoom 2: 16 tiles")
@@ -882,7 +851,6 @@ class BasemapServiceSuite extends DbSuite:
 object BasemapServiceSuite:
   val seaGets = java.util.concurrent.atomic.AtomicInteger(0)
 
-  /** Two Natural Earth-shaped files: a range in the region and one far away; a river in it. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   val Ranges: RangeHttp.ResponseText = RangeHttp.ResponseText("""{"type":"FeatureCollection","features":[
       |{"type":"Feature","properties":{"FEATURECLA":"Range/mtn","NAME":"Pindus Mts.","NAME_EN":"Pindus","MIN_LABEL":6},

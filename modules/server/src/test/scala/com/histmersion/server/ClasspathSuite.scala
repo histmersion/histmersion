@@ -3,11 +3,6 @@ package server
 
 import scala.io.Source
 
-/** JSON is jsoniter-scala, so circe and Typelevel's libraries (cats, jawn) are on a shipped class path only where a
-  * library that still speaks them brings them: Chimp (the MCP server) and sttp-ai (the agent loop) and its test kit.
-  * Any other route — a module of ours, a new dependency — fails, naming the chain that brought it. The CLI has none of
-  * them at all: its parser is scallop (G62b), which depends on the Scala library only.
-  */
 class ClasspathSuite extends munit.FunSuite:
   import ClasspathSuite.*
 
@@ -50,11 +45,8 @@ object ClasspathSuite:
   ):
     def module: String = s"$organization:$name"
 
-  /** The organisations whose libraries arrive only through a carrier. */
   val Carried: Set[String] = Set("io.circe", "org.typelevel")
 
-  /** The libraries that may still bring them: Chimp and sttp-ai speak circe, and Histmersion meets each in one adapter.
-    */
   val Carriers: Set[String] = Set(
     "com.softwaremill.chimp:chimp-core_3",
     "com.softwaremill.chimp:chimp-server_3",
@@ -68,9 +60,6 @@ object ClasspathSuite:
       Row(c(0), c(1), c(2), c(3), c(4), c(5).split(",").toList.filter(_.nonEmpty))
     }
 
-  /** The chains (module first) by which `module` arrives other than through a carrier: up its callers, past any other
-    * library, to a module of ours or the project itself.
-    */
   def unexplained(module: String, byName: Map[String, Row], seen: Set[String] = Set.empty): List[List[String]] =
     if Carriers(module) || seen(module) then Nil
     else

@@ -9,7 +9,6 @@ import com.histmersion.domain.personal.bookmarks.Bookmark
 import com.histmersion.domain.personal.notes.Note
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** What the server checks of a personal mark a client sent, once, where the api value becomes the domain's. */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class PersonalChecksSuite extends munit.FunSuite:
 

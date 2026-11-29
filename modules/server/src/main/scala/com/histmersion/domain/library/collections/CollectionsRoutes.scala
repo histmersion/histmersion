@@ -11,8 +11,6 @@ import com.histmersion.domain.Creator
 import com.histmersion.domain.CreatorControllers
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The collections' endpoints bound to their controllers. Every request is the local person's until there are accounts.
-  */
 object CollectionsRoutes:
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(

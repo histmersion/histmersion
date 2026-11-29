@@ -20,9 +20,6 @@ import com.histmersion.api.Api
 import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.TwoCases
 
-/** Assembles the typed page models from the library's and research's controllers — the one impure step between the
-  * database and [[Pages]]. Each page resolves its links with ONE [[ArticlesControllers.pageLinks]] call.
-  */
 @tolerated(LintRule.Direction, "pending G12 (a domain names only lower places)")
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 final class PageBuilder(
@@ -32,7 +29,6 @@ final class PageBuilder(
     articles: ArticlesControllers
 ):
 
-  /** `(title, inner HTML)` of `/source/{citekey}`, `?q=` terms highlighted. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
   def source(ck: Citekey, full: PageBuilder.SourceFull, q: Option[Search.Query]): Option[(Title, Html)] =
@@ -113,7 +109,6 @@ final class PageBuilder(
       (Title(s.title.value), highlighted(Pages.source(page, ck => links(ck)), term))
     }
 
-  /** `(title, inner HTML)` of `/article/{slug}`, `?q=` terms highlighted. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def article(slug: Slug, q: Option[Search.Query]): Option[(Title, Html)] =
     articles.get(slug).toOption.map { v =>

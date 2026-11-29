@@ -6,9 +6,6 @@ import com.histmersion.domain.media.{MediaStores, MediaStoreSuite}
 import com.histmersion.util.database.TestPermits.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The figures' licence fill, on a collection whose figures' sources record no licence: nothing to fill, on the
-  * database and in memory.
-  */
 @tolerated(LintRule.G9Prefix, "pending G9 (namespaces, not prefixes)")
 abstract class FigureServiceContract extends MediaStoreSuite:
 

@@ -7,11 +7,6 @@ import com.histmersion.plugin.Access
 import com.histmersion.pluginhost.{FetchChain, Registries}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** What the LEGAL acquisition chain is, as the acquisition list's re-check compares it: the legal fetchers in the order
-  * they run, each fetcher plugin's version, state and effective settings (secrets as their references, as every report
-  * shows them), and whether a contact e-mail and a CORE key are there. A fetcher the config marks unauthorised is left
-  * out: the re-check never asks one. Pure.
-  */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 object FetcherGeneration:
 

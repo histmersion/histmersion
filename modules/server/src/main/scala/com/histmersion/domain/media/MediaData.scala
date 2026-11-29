@@ -10,18 +10,13 @@ import com.histmersion.util.data.maintenance.{CacheHolding, CacheName, CacheSpec
 
 import com.augustnagro.magnum.DbCon
 
-/** What the media says about the data it owns: its tables, what a bundle carries of it and how a merge treats it, the
-  * thumbnails it keeps, and the check of the pictures' licences.
-  */
 object MediaData extends DataContribution:
   val owner: DataOwner = DataOwner("media")
 
   val tables: List[OwnedTable] = OwnedTable.all("assets", "asset_links", "media_links", "media_checks")
 
-  /** The figures and their links. */
   override val carried: List[CarriedKind] = MediaExchange.carried
 
-  /** How a merge treats figures and their links. */
   override val mergeRules: List[MergeRules] = MediaExchange.mergeRules
 
   override val caches: List[CacheSpec] = List(

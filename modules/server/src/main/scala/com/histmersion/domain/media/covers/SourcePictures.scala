@@ -41,14 +41,6 @@ import com.histmersion.domain.Creator
 import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.TwoCases
 
-/** A source's picture on its hover card (#1446): a book's COVER — the local Calibre library's own (the CLI reads it
-  * host-side and uploads it, [[storeCover]]) or the Open Library Covers API's by ISBN/OCLC ([[openLibrary]]) — and a
-  * paper's ILLUSTRATION: one of the figures its conversion already stored, chosen by [[FigurePick]] ([[illustrate]]).
-  * No model is involved anywhere.
-  *
-  * Thumbnails come from the OCR sidecar ([[ConverterClient.thumbnail]]): the native server has no image codec that
-  * works (ImageIO hangs under native-image on macOS). Without one, the card shows the picture's own bytes.
-  */
 @tolerated(LintRule.Direction, "pending G12 (a domain names only lower places)")
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 final class SourcePictures(
@@ -65,7 +57,6 @@ final class SourcePictures(
 
   private def rules = cfg.illustrations.figureRules
 
-  /** The thumbnail of `bytes`, or `None` (logged) when the sidecar makes none. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def thumbnail(bytes: AssetService.Bytes, name: String): Option[ConverterClient.Thumb] =
     converter.thumbnail(
@@ -79,11 +70,6 @@ final class SourcePictures(
         scribe.info(s"media: no thumbnail for $name (${why.sentence}) — the card shows the picture itself")
         None
 
-  // ── illustrations ─────────────────────────────────────────────────────────────────────────────
-
-  /** Choose (and unless `dryRun`, link) a source's illustration. `Right(line)` when it has one now, `Left(reason)` when
-    * none of its figures fits. A source that already has this very figure keeps it.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
   def illustrate(
@@ -125,9 +111,6 @@ final class SourcePictures(
             assets.setSourcePicture(citekey, uid, MediaRole.Wire(MediaRole.Illustration), None)
           Right(line)
 
-  // ── covers ────────────────────────────────────────────────────────────────────────────────────
-
-  /** A cover from the Open Library Covers API, by the source's ISBN (else OCLC number). */
   def openLibrary(
       keys: CoverKeys,
       dryRun: SourcePictures.DryRun,
@@ -230,14 +213,10 @@ final class SourcePictures(
           )
           got
 
-  /** The polite client every Open Library call goes through — ONE per server, so its own, slower pace holds across runs
-    * and the OCR jobs' covers alike (calls are serialised on it).
-    */
   @tolerated(LintRule.Copy, "pending G19 (lenses instead of .copy)")
   lazy val openLibraryClient: Polite =
     Polite(http, cfg.copy(requestIntervalMs = cfg.covers.requestIntervalMs))
 
-  /** Pure: an image's type from its first bytes (`None` unless JPEG, PNG, GIF or WebP). */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private[covers] def sniff(b: AssetService.Bytes): Option[AssetService.Mime] =
     def at(i: Int) = if b.value.length > i then b.value(i) & 0xff else -1
@@ -248,7 +227,6 @@ final class SourcePictures(
       Some(AssetService.Mime("image/webp"))
     else None
 
-  /** Store `bytes` (read from the local Calibre library by the CLI) as the source's cover. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
   def storeCover(p: SourceCoverParams, bytes: AssetService.Bytes)(using
@@ -313,11 +291,6 @@ final class SourcePictures(
               )
               assets.show(uid).toRight(Api.Error(Problem.Unclassified(Legacy.Text(s"cover of '$ck' not stored"))))
 
-  // ── a run over the corpus ─────────────────────────────────────────────────────────────────────
-
-  /** Covers (Open Library) and illustrations for the sources a request names; `progress` hears how far it got. A dry
-    * run reads the database only.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def run(req: MediaCoversRequest, progress: JobInfo.Progress => Unit = _ => ())(using
       WritePermit
@@ -327,13 +300,11 @@ final class SourcePictures(
       (if req.refresh.refresh then CoverService.CandidatesRefresh.Refresh else CoverService.CandidatesRefresh.Reuse)
     val named = req.citekey.map(_.value.trim).filter(_.nonEmpty)
     val only = named.flatMap(c => Citekey.option(c).map(k => sources.current(k).map(cur => cur.citekey).getOrElse(k)))
-    // a citekey that cannot be one names no source
     val nobody = named.isDefined && only.isEmpty
     val limit = CoverService.CandidatesLimit(req.limit.map(_.value).filter(_ > 0).getOrElse(Int.MaxValue))
     val skipped = List.newBuilder[String]
     val failed = List.newBuilder[String]
     val lines = List.newBuilder[MediaSourceLine]
-    // `var`: the sources looked at so far
     var seen = Set.empty[String]
 
     if req.covers.included then
@@ -385,9 +356,6 @@ final class SourcePictures(
       failed.result().map(MediaCoversReport.Failed(_))
     )
 
-  /** After a conversion stored a source's figures: its illustration, and — when its record holds an ISBN or OCLC number
-    * and it has no cover yet — Open Library's cover. Best-effort: a note for the job's progress line, never a failure.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def afterIngest(citekey: Citekey)(using WritePermit)(using Creator.New): Option[SourcePictures.AfterIngestText] =
     try
@@ -417,14 +385,9 @@ object SourcePictures:
   type OpenLibraryText = OpenLibraryText.T
   object OpenLibraryText extends Newtype[String, Pure]
 
-  /** Why no Open Library cover was kept: nothing to ask or to keep (`Skipped`), or Open Library could not be asked
-    * (`Failed`, reported as an error).
-    */
   enum CoverRefusal:
     case Skipped(why: OpenLibraryText)
     case Failed(why: OpenLibraryText)
-
-  /** Pure: a figure row as [[FigurePick]] weighs it, before the text's links to it are counted. */
 
   def toFigure(f: SourceFigure): FigurePick.Figure =
     f.into[FigurePick.Figure].enableDefaultValues.transform

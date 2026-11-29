@@ -40,12 +40,6 @@ import com.histmersion.domain.Creator
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The recorded traffic of `archive search|info|import`: every request the server sends to archive.org for them, on the
-  * wire below the outbound policy (URL and every header, in order), and what each answers — the search hits, an item,
-  * the lending-only refusal, an import's report and the stored record. The answers are fixtures; nothing reaches the
-  * network. The transcript is `traffic/archive.txt`, compared byte for byte (`HISTMERSION_UPDATE_TRAFFIC=1` rewrites
-  * it): moving archive.org behind the library's collections changes no request.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class ArchiveTrafficSuite extends DbSuite:
   private val testDb = TestDb.url
@@ -201,7 +195,6 @@ class ArchiveTrafficSuite extends DbSuite:
 
 object ArchiveTrafficSuite:
 
-  /** The archive.org operations as the server runs them, over the generation `g` (built on `wire`). */
   final case class Surface(
       search: (Search.Query, Option[CollectionsService.Limit]) => Either[Api.Error, ArchiveSearchResult],
       info: ArchiveId => Either[Api.Error, ArchiveItem],

@@ -16,10 +16,6 @@ import com.histmersion.config.ServerConfig
 import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 
-/** `POST /api/sources/{ck}/rename` over real HTTP, with a write key configured: the write gate, the answer, and the old
-  * citekey still answering every read — the JSON routes, the resolver, the export, the article page's links, the MCP
-  * tool, and `/source/{old}` redirecting to the new URL. Skipped without HISTMERSION_TEST_DB_URL.
-  */
 class RenameHttpSuite extends DbSuite:
   private val testDb = TestDb.url
   override def munitIgnore: Boolean = testDb.isEmpty
@@ -30,7 +26,6 @@ class RenameHttpSuite extends DbSuite:
   private val Other = "zzhttpb2020_other"
   private val Slug = "zzhttp_article"
 
-  // the JDK client does NOT follow redirects by default — which is what lets the 301 be asserted
   private val http = HttpClient.newHttpClient()
   private def send(req: HttpRequest): HttpResponse[String] = http.send(req, HttpResponse.BodyHandlers.ofString())
   private def req(url: String, key: Option[String]) =
@@ -114,10 +109,9 @@ class RenameHttpSuite extends DbSuite:
         s""""articles":["$Slug"]""",
         s""""sources":["$New"]""",
         "\"links\":3"
-      ) // the article body, its summary (the lede, derived) and the source note
+      )
         .foreach(s => assert(r.body.contains(s), s"missing $s in ${r.body}"))
 
-      // JSON reads by the OLD citekey answer with the source under its NEW one
       val g = get(s"$url/api/sources/$Old")
       assertEquals(g.statusCode, 200, g.body)
       assert(g.body.contains(s""""citekey":"$New""""), g.body)
@@ -129,19 +123,15 @@ class RenameHttpSuite extends DbSuite:
       assert(get(s"$url/api/sources/$Old/articles").body.contains(Slug))
       assert(get(s"$url/api/source-aliases").body.contains(s"""{"alias":"$Old","citekey":"$New"}"""))
 
-      // the page: the old URL is a permanent redirect to the canonical one, query kept
       val p = get(s"$url/source/$Old?full=true&q=hittite")
       assertEquals(p.statusCode, 301, p.body)
       assertEquals(p.headers.firstValue("location").orElse(""), s"/source/$New?full=true&q=hittite")
       assertEquals(get(s"$url/source/$New").statusCode, 200)
       assertEquals(get(s"$url/source/zzhttp1900_none").statusCode, 404)
-      // the article was rewritten and links the new page; its previous text is a version
       val art = get(s"$url/article/$Slug")
       assert(art.body.contains(s"/source/$New"), art.body)
       assert(get(s"$url/api/articles/$Slug/versions").body.contains(Slug))
 
-      // #1799: a write naming the OLD key follows the alias — a rename by it renames the source under
-      // its current key, a put by it replaces that source (never a second one shadowing the alias)
       val again = json("POST", renameUrl, s"""{"newCitekey":"zzhttp1999_book"}""")
       assertEquals(again.statusCode, 200, again.body)
       assert(again.body.contains(s""""oldCitekey":"$New"""") && again.body.contains("zzhttp1999_book"), again.body)
@@ -155,7 +145,6 @@ class RenameHttpSuite extends DbSuite:
       assertEquals(get(s"$url/api/sources/$Old").statusCode, 200, "the old key still resolves: no source shadows it")
       assertEquals(json("POST", s"$url/api/sources/$New/rename", s"""{"newCitekey":"$Other"}""").statusCode, 409)
       assertEquals(json("POST", s"$url/api/sources/zzhttp1900_none/rename", body).statusCode, 404)
-      // a PATCH by the old key patches the renamed source
       val patched = json("PATCH", s"$url/api/sources/$Old", """{"summary":"via the alias"}""")
       assertEquals(patched.statusCode, 200, patched.body)
       assert(patched.body.contains(s""""citekey":"$New""""), patched.body)

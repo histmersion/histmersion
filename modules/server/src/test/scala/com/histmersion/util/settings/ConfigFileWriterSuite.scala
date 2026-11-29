@@ -17,9 +17,6 @@ import com.histmersion.config.edit.SettingPolicy
 import com.histmersion.config.edit.SettingValue
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The settings editor over each place a settings file is kept: the command line's file on its own disk, the server's
-  * in the store of its directory. Both must change a file exactly alike.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 @tolerated(LintRule.SilentInterp, "pending G35 (a vocabulary renders through its wire string)")
 abstract class ConfigFileWriterSuite(fileAt: Path => SettingsFile) extends munit.FunSuite:
@@ -102,7 +99,6 @@ abstract class ConfigFileWriterSuite(fileAt: Path => SettingsFile) extends munit
     val back = ConfigFactory.parseFile(f.toFile)
     assert(!back.hasPath("histmersion.acquire.contact-email"))
     assertEquals(back.root.render(org.ekrich.config.ConfigRenderOptions.concise).length > 0, true)
-    // the round trip: what the file says is what it said before, setting for setting
     def leaves(c: Config) = c.entrySet.asScala.map(e => e.getKey -> e.getValue.unwrapped).toMap
     assertEquals(leaves(back), leaves(ConfigFactory.parseString(Commented)))
     assert(
@@ -136,7 +132,6 @@ abstract class ConfigFileWriterSuite(fileAt: Path => SettingsFile) extends munit
       refused(f, set(K("acquire.candidates.indexes"), SettingValue.Items(Nil))).isInstanceOf[SettingError.Substitution]
     )
     assertEquals(read(f), written)
-    // the rest of the file can still be changed, and the substitution stays exactly as written
     ok(f, set(K("backups.keep"), num(4)))
     assert(read(f).contains("ui.tiles = ${?MY_TILES}") && read(f).contains("indexes += crossref"), read(f))
 
@@ -309,7 +304,6 @@ abstract class ConfigFileWriterSuite(fileAt: Path => SettingsFile) extends munit
     assert(!added.contains(" : "), s"no sconfig-style colons: $added")
     ok(f, unset(K("backups.keep")), unset(K("acquire.contact-email")))
     assertEquals(read(f).trim, "# mine")
-    // a block that holds a comment stays, emptied or not
     val g = fileWith("histmersion {\n  backups {\n    # kept for later\n    keep = 3\n  }\n}\n")
     ok(g, unset(K("backups.keep")))
     assert(read(g).contains("# kept for later") && read(g).contains("backups"), read(g))

@@ -15,15 +15,6 @@ import com.histmersion.domain.library.collections.CollectionsService
 import com.histmersion.domain.library.collections.RefusingCollectionLibrary
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** What the composition registers, written as text to `src/test/resources/oracle/registries/` and compared byte for
-  * byte, recorded on the code before the transition adapters and `Handlers` went (slice 12, part 2): every owner's data
-  * contribution in the registry's order (its tables, stores, backup share, carried kinds with their import steps, merge
-  * rules, mirror notes, caches, upkeep and checks), the lint order, the alias kinds; and, on a server's composition,
-  * the engine's registry (workflows, agent tools, manager kinds, objectives, the approval kinds an effect applies), the
-  * REST routes in the order they are matched (the MCP tools' order is `ContractSnapshotSuite`'s `mcp-tools.json`).
-  * `HISTMERSION_UPDATE_ORACLE=1` rewrites it. No database: the composition runs over one that refuses every connection,
-  * as `ContractSnapshotSuite`'s does.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 @tolerated(LintRule.SilentInterp, "pending G35 (a vocabulary renders through its wire string)")
 class RegistrySnapshotSuite extends munit.FunSuite:

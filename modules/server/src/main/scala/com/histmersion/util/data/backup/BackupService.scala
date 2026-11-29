@@ -21,37 +21,22 @@ import com.histmersion.api.ByteCount
 import com.histmersion.api.Sha256
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The database's dumps: `pg_dump` / `pg_restore` against the database this server is configured for (the CLI holds no
-  * credentials, so the dump is taken here), the archives in the backups store (`backups.dir`), their listing and
-  * housekeeping (`backups.keep`), and what a restore must not drop unasked — the registry's guarded tables. Archives
-  * are custom-format (`-Fc`: compressed, selective-restore capable).
-  */
 trait BackupService:
 
-  /** A dump into `histmersion-<UTC timestamp>.dump`, named but not started. */
   def prepare(now: Instant): Either[Api.Error, PreparedBackup]
 
-  /** A dump, run to its end. */
   def create(now: Instant): Either[Api.Error, Backup.Result] = prepare(now).flatMap(_.run())
 
-  /** The archives, newest first by when they were taken ([[Backup.newestFirst]]). */
   def list: Either[Api.Error, List[Backup.Info]]
 
-  /** The ONLY way a client-supplied name names an archive: syntactically safe AND present in the listing. A name that
-    * is neither cannot escape the store.
-    */
   def resolve(file: PreparedBackup.File): Either[Api.Error, Store.Key]
 
-  /** The archive `file` itself, for the download (`GET /api/backups/{file}`). */
   def archive(file: PreparedBackup.File): Either[Api.Error, HandedFile]
 
-  /** `pg_restore --clean --if-exists` of `archive`: how long it took, and what `pg_restore` complained of. */
   def restore(archive: Store.Key): Either[Api.Error, (BackupService.RestoreDuration, List[BackupService.RestoreNote])]
 
-  /** The rows the guarded tables hold: a restore over any of them needs `force`. */
   def guardedRows: RowCount
 
-  /** The refusal of a restore over `rows` guarded rows. */
   def refusal(rows: RowCount): Api.Error
 
 object BackupService:
@@ -59,11 +44,6 @@ object BackupService:
   object RestoreDuration extends Newtype[Long, Pure]
   type RestoreNote = RestoreNote.T
   object RestoreNote extends Newtype[String, Pure]
-
-  /** Over the backups store of `storage`, the client tools found in `backups.pg-bin-dir` (its store) or else on
-    * `searchPath`, launched through `processes`; the guarded tables of `registry` counted through `transactor`.
-    * `settings` is read at each use (a config reload switches it).
-    */
 
   def apply(
       settings: () => AppConfig,
@@ -76,7 +56,6 @@ object BackupService:
 
   private val CreatedAt = DateTimeFormatter.ISO_INSTANT.withZone(ZoneOffset.UTC)
 
-  /** The pending suffix of a dump being written: the listing shows only finished archives. */
   private val Pending = ".part"
 
   private def guards(registry: DataContributions): List[GuardedTable] = registry.backups.flatMap(_._2.guarded)
@@ -97,7 +76,6 @@ object BackupService:
     val noun = guards(registry).map(_.noun).distinct.mkString("/")
     problem(s"the database still holds $rows $noun(s); restoring would drop them — re-run with force")
 
-  /** The archives of `store`, newest first; `where` names it in the error. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def listing(store: Store): Either[Api.Error, List[Backup.Info]] =
     if !store.isDirectory(Store.Key.Root) then Right(Nil)
@@ -134,7 +112,6 @@ object BackupService:
       key <- Store.Key.either(name.value).left.map(m => problem(m))
     yield key
 
-  /** The name of a new archive taken at `now`, not taken by an archive nor by a dump being written. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def freshName(store: Store, now: Instant): PreparedBackup.File =
     PreparedBackup.File(
@@ -146,9 +123,6 @@ object BackupService:
         .value
     )
 
-  /** Delete the archives beyond `keep` — AFTER a dump succeeded, never the one just written. Best effort: a file that
-    * will not go is logged and stays; the backup itself still succeeded.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def pruned(store: Store, keep: Backup.Retention, keeping: PreparedBackup.File): List[Backup.Result.Pruned] =
     listing(store).toOption.toList.flatMap { rows =>
@@ -213,14 +187,6 @@ object BackupService:
               )
             )
 
-    /** Run a command with `PGPASSWORD` set, its merged output going to a log file in a scratch store. Returns (exit
-      * code, the output's last lines).
-      *
-      * The output goes to a FILE, not a pipe. Reading a pipe to EOF and *then* calling `waitFor(timeout)` is not a
-      * timeout at all: the read only ends when the process closes its stdout, i.e. when it exits — so a hung `pg_dump`
-      * hung the request forever. Redirecting to a file lets the process write freely (no pipe-buffer deadlock either)
-      * while `waitFor` does the actual bounding, and the output is read back afterwards.
-      */
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     private def run(cmd: List[ProcessLaunch.Command]): Either[Api.Error, (ProcessResult.ExitCode, List[String])] =
       val scratch = storage.scratch(Storage.ScratchPurpose("histmersion-pg-"))
@@ -241,7 +207,7 @@ object BackupService:
             val ended = p.waitFor(Processes.WaitTimeout(timeoutS.toLong), TimeUnit.SECONDS)
             if !ended then
               p.destroyForcibly()
-              val _ = p.waitFor(Processes.WaitTimeout(5L), TimeUnit.SECONDS) // let the kill land before reading the log
+              val _ = p.waitFor(Processes.WaitTimeout(5L), TimeUnit.SECONDS)
               (ProcessResult.ExitCode(Int.MinValue), tail(scratch.store, log))
             else (p.waitFor(), tail(scratch.store, log))
           }
@@ -259,9 +225,6 @@ object BackupService:
           }
       finally scratch.close()
 
-    /** The captured output, bounded: a `pg_restore` complaining about every statement can write megabytes, and only the
-      * last handful of lines ever reaches an error message.
-      */
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     private def tail(logs: Store, log: Store.Key): List[String] =
       scala.util
@@ -272,17 +235,11 @@ object BackupService:
     private def target: Either[Api.Error, Backup.PgTarget] =
       Backup.parseJdbc(Backup.JdbcUrl(settings().db.url.value)).left.map(m => problem(s"cannot back up: ${m.sentence}"))
 
-    /** A non-zero exit becomes an `ApiError` quoting the last output lines — the actual `pg_*` message, not a stack
-      * trace.
-      */
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     private def succeeded(what: String, res: (ProcessResult.ExitCode, List[String])): Either[Api.Error, Unit] =
       if res._1.value == 0 then Right(())
       else Left(problem(s"$what failed (exit ${res._1.value}): ${res._2.takeRight(5).mkString("; ")}"))
 
-    /** `pg_dump -Fc` into the archive's reservation (`<name>.part`), moved into place only on success, so the listing
-      * never shows a half-written archive.
-      */
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def prepare(now: Instant): Either[Api.Error, PreparedBackup] =
       for
@@ -332,14 +289,6 @@ object BackupService:
       val dir = store
       resolving(dir, file).flatMap(k => dir.onDiskFile(k).left.map(e => problem(e.message.sentence)))
 
-    /** `pg_restore --clean --if-exists`. NOTE: `pg_restore` exits 0 even when it skipped statements the server did not
-      * understand (a dump taken by a newer `pg_dump` emits `SET transaction_timeout`, which Postgres < 17 rejects), so
-      * its complaints are returned as warnings rather than swallowed.
-      *
-      * `--no-owner --no-privileges`: everything restored belongs to the role doing the restore, and the dump's GRANTs
-      * are skipped, so a dump taken on an installation with other role names loads cleanly. The caller re-issues the
-      * read-only role's grants afterwards.
-      */
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def restore(archive: Store.Key): Either[Api.Error, (RestoreDuration, List[RestoreNote])] =
       for
@@ -363,9 +312,6 @@ object BackupService:
 
     def refusal(rows: RowCount): Api.Error = refusalOver(registry, rows)
 
-  /** Dumps that are files of `store` holding `dumped` (no `pg_dump` runs), restores that change nothing, and guarded
-    * rows that are `rows` (a test sets them). It lists, names, prunes and refuses as the database implementation does.
-    */
   final class InMemory(
       store: Store,
       keep: InMemory.Keep,

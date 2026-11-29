@@ -12,9 +12,6 @@ import com.histmersion.domain.Creator
 import com.histmersion.domain.CreatorControllers
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The event links' endpoints bound to their controllers, in their old order: matched before `events/{id}`, which would
-  * read `events/leads` as an event id.
-  */
 object EventLinksRoutes:
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -26,7 +23,6 @@ object EventLinksRoutes:
   def apply(links: EventLinksControllers): List[ServerEndpoint[Any, Identity]] =
     given Creator.New = Creator.New.Unattributed(Creator.Surface.Rest)
     val me = Caller.Local
-    // an id that is no event id names no event
     def eventId(id: com.histmersion.api.catalogue.Event.Id) =
       Event.Id
         .option(id.value)

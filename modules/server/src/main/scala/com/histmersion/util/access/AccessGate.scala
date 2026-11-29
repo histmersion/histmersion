@@ -10,23 +10,12 @@ import io.netty.util.ReferenceCountUtil
 import com.histmersion.config.AuthConfig
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The netty gate every request passes first, whatever its method ([[Admission.decide]] says how a request is let in).
-  * A request it lets in carries the admission in [[Admission.Header]] (any value the client sent is removed first); a
-  * refused one is answered here ([[Refusal]]) and its body chunks are dropped up to its last, so the connection stays
-  * usable.
-  *
-  * It sits directly after the HTTP codec, where a request is a head followed by its chunks: further on, the streams
-  * handler turns every request with a body into a streamed one. The key is read at each request (a reload may set,
-  * change or clear it); the networks, names and origins are the policy the listener was bound with. One instance per
-  * connection: `discarding` is that connection's state.
-  */
 final class AccessGate(
     policy: AccessPolicy,
     apiKey: () => AuthConfig.ApiKey,
     liveRunToken: Admission.Bearer => Boolean,
     agent: Admission.AgentPaths
 ) extends ChannelInboundHandlerAdapter:
-  // `var`: this connection is between a refused request's head and its last chunk
   private var discarding = false
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")

@@ -19,12 +19,6 @@ import com.histmersion.util.database.WritePermit
 import com.histmersion.domain.Creator
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** `POST /api/maintenance/vacuum`: VACUUM of registered tables as a [[BackgroundJob]] (kind `vacuum`) — a vacuum of
-  * `place_names` (3.7 GB) runs for minutes, past any request timeout. It answers at once with the job; `histmersion
-  * jobs <id>` follows it, and a restart fails it as `interrupted` like every other unfinished job. One at a time; each
-  * table is its own statement outside any transaction, so a failure or a restore stops the job between tables, never
-  * inside one.
-  */
 final class VacuumJobs(
     ds: DataSource,
     gate: WriteGate,
@@ -34,13 +28,10 @@ final class VacuumJobs(
 ):
   private val transactor = Transactor(ds)
 
-  /** One vacuum at a time ([[BackgroundJob]]). */
   private val slot = BackgroundJob.Slot()
 
-  /** Is a vacuum job running? A restore waits for it rather than drop tables under it. */
   def isRunning: Boolean = slot.isRunning
 
-  /** The tables a vacuum may name: the registered ones the database has. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def vacuumable: Set[Vacuum.Table] =
     transactor

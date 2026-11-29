@@ -18,9 +18,6 @@ import scala.jdk.CollectionConverters.*
 import com.histmersion.api.plugins.PluginDescription
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The relink kit's JVM tool against a REAL third-party plugin jar: modules/plugin-fixtures/hello, built by sbt and
-  * never on the server's class path.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class PluginToolSuite extends munit.FunSuite:
 
@@ -43,7 +40,6 @@ class PluginToolSuite extends munit.FunSuite:
     val line = String(in.readAllBytes(), UTF_8).linesIterator.find(_.startsWith("hello=")).get
     Path.of(line.stripPrefix("hello="))
 
-  /** The hello-deps fixture (its POM lists hello-lib) and hello-lib's jar, from the fixture repository. */
   private lazy val (helloDeps: Path, helloLib: Path) =
     val in = getClass.getClassLoader.getResourceAsStream("plugin-fixtures.txt")
     val repo =
@@ -59,7 +55,6 @@ class PluginToolSuite extends munit.FunSuite:
       }
   )
 
-  /** A copy of `src` with `services` as its ServiceLoader file and `extra` entries added. */
   private def variant(
       src: Path,
       out: Path,
@@ -178,7 +173,6 @@ class PluginToolSuite extends munit.FunSuite:
       RelinkPlugins.hostIds(loader).contains(PluginDescription.Id("keepassxc")),
       RelinkPlugins.hostIds(loader).keys
     )
-    // the open-access indexes (D4), and the former id their settings are still read under
     assert(
       Set("oa-unpaywall", "oa-core", "oa-openalex", "oa-landing")
         .map(PluginDescription.Id(_))
@@ -256,7 +250,6 @@ class PluginToolSuite extends munit.FunSuite:
       set.digest,
       PluginKit.digest(List(PluginJar.File(hello.getFileName.toString) -> RelinkPlugins.sha256(hello)))
     )
-    // its own native-image metadata registers the resource, as a plugin jar's does
     val jf = JarFile(jar.toFile)
     try
       val meta = String(

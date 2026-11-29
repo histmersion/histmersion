@@ -17,19 +17,10 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.util.problem.Problems
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Server-side implementation of the IIIF Image API Level 1 (plan §4.3).
-  *
-  * Reads an asset's bytes from the database, decodes with `ImageIO`, applies the requested region and size transforms,
-  * and encodes the result in the requested format. Uses only JDK classes (`java.awt.image.BufferedImage`,
-  * `javax.imageio.ImageIO`) — no extra dependency.
-  *
-  * `baseUrl` is this server's public URL, read at each request.
-  */
 @tolerated(LintRule.Direction, "pending G12 (a domain names only lower places)")
 final class IiifControllers(assets: AssetService, baseUrl: () => IiifControllers.BaseUrl):
   import IiifControllers.Filename
 
-  /** Serve the IIIF info.json for an asset. Returns the JSON document or a left with an error. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(
     LintRule.G44Conversion,
@@ -49,9 +40,6 @@ final class IiifControllers(assets: AssetService, baseUrl: () => IiifControllers
             val id = s"${baseUrl()}/iiif/${enc(citekey.value)}/${enc(safeName.value)}"
             Right(Iiif.infoJson(Iiif.ImageId(id), ImageSize.Width(img.getWidth), ImageSize.Height(img.getHeight)))
 
-  /** Serve a IIIF image request. Parses all IIIF parameters, applies region/size, encodes to the requested format, and
-    * returns `(bytes, contentType)`.
-    */
   def image(
       citekey: Citekey,
       name: AssetService.AssetName,
@@ -60,7 +48,6 @@ final class IiifControllers(assets: AssetService, baseUrl: () => IiifControllers
       rotationStr: Iiif.Rotation,
       filename: Filename
   ): Either[Api.Error, (AssetService.Bytes, AssetService.Mime)] =
-    // parse the filename as `default.{format}`
     val safeName = assets.safeName(name)
     for
       format <- parseFilename(filename).left.map(Api.Error(_))
@@ -70,9 +57,6 @@ final class IiifControllers(assets: AssetService, baseUrl: () => IiifControllers
       result <- render(citekey, safeName, region, size, format)
     yield result
 
-  // ── internals ──────────────────────────────────────────────────────────────────────────────
-
-  /** Parse `default.jpg` or `default.png`. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(
     LintRule.G44Conversion,
@@ -91,7 +75,6 @@ final class IiifControllers(assets: AssetService, baseUrl: () => IiifControllers
           )
         )
 
-  /** Level 1 supports rotation `0` only. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def validateRotation(s: Iiif.Rotation): Either[Problems, Unit] =
     s.value.trim match
@@ -102,7 +85,6 @@ final class IiifControllers(assets: AssetService, baseUrl: () => IiifControllers
             .here(Problem.TypeName.of(Iiif.Rotation), Problem.Raw.of(s), Vector(Problem.Raw("0")))
         )
 
-  /** Load the asset, decode it, apply transforms, and encode to the output format. */
   @tolerated(
     LintRule.G44Conversion,
     "pending G44 (a controller hands the wire value to the domain's parse, not .value)"
@@ -143,12 +125,10 @@ final class IiifControllers(assets: AssetService, baseUrl: () => IiifControllers
   private def undecodable(name: AssetService.AssetName): Problem =
     Problem.Io.Corrupt(Problem.Io.Format.Image, Problem.Where(s"asset '$name'"), Problem.Io.Damage.Undecodable)
 
-  /** Decode raw bytes into a BufferedImage. Returns None when ImageIO cannot read them. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def decodeImage(bytes: AssetService.Bytes): Option[BufferedImage] =
     Option(ImageIO.read(new ByteArrayInputStream(bytes.value)))
 
-  /** Crop the image to the requested region. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(
     LintRule.G44Conversion,
@@ -161,7 +141,6 @@ final class IiifControllers(assets: AssetService, baseUrl: () => IiifControllers
         val (x, y, w, h) = (xr.value, yr.value, wr.value, hr.value)
         val imgW = img.getWidth
         val imgH = img.getHeight
-        // clamp to image bounds
         val cx = math.max(0, math.min(x, imgW))
         val cy = math.max(0, math.min(y, imgH))
         val cw = math.max(1, math.min(w, imgW - cx))
@@ -181,14 +160,12 @@ final class IiifControllers(assets: AssetService, baseUrl: () => IiifControllers
           )
         else Right(img.getSubimage(cx, cy, cw, ch))
 
-  /** Scale the image to the requested size. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def applySize(img: BufferedImage, size: Iiif.Size): Either[Problems, BufferedImage] =
     val srcW = img.getWidth
     val srcH = img.getHeight
     size match
       case Iiif.Size.Max | Iiif.Size.ScaleUp =>
-        // Level 1: max returns the image at its native size (no upscaling for Max, allow for ScaleUp)
         Right(img)
 
       case Iiif.Size.Width(wr) =>
@@ -207,7 +184,6 @@ final class IiifControllers(assets: AssetService, baseUrl: () => IiifControllers
         Right(scaleImage(img, w.value, h.value))
 
       case Iiif.Size.BestFit(maxW, maxH) =>
-        // scale to fit within the bounding box, maintaining aspect ratio
         val scaleW = maxW.value.toDouble / srcW
         val scaleH = maxH.value.toDouble / srcH
         val scale = math.min(scaleW, scaleH)
@@ -215,7 +191,6 @@ final class IiifControllers(assets: AssetService, baseUrl: () => IiifControllers
         val h = math.max(1, (srcH * scale).round.toInt)
         Right(scaleImage(img, w, h))
 
-  /** Scale an image to the given dimensions using bilinear interpolation. */
   private def scaleImage(src: BufferedImage, w: Int, h: Int): BufferedImage =
     if w == src.getWidth && h == src.getHeight then src
     else
@@ -229,12 +204,10 @@ final class IiifControllers(assets: AssetService, baseUrl: () => IiifControllers
       g.dispose()
       dst
 
-  /** Use TYPE_INT_ARGB for images with transparency, TYPE_INT_RGB otherwise. */
   private def effectiveType(img: BufferedImage): Int =
     if img.getColorModel.hasAlpha then BufferedImage.TYPE_INT_ARGB
     else BufferedImage.TYPE_INT_RGB
 
-  /** Encode a BufferedImage to the requested format. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(
     LintRule.G44Conversion,
@@ -245,7 +218,6 @@ final class IiifControllers(assets: AssetService, baseUrl: () => IiifControllers
       format: Iiif.Format
   ): Either[Problems, (AssetService.Bytes, AssetService.Mime)] =
     val out = new ByteArrayOutputStream()
-    // JPEG cannot encode alpha; convert to RGB if needed
     val toEncode =
       if format.value == "jpg" && img.getColorModel.hasAlpha then
         val rgb = new BufferedImage(img.getWidth, img.getHeight, BufferedImage.TYPE_INT_RGB)

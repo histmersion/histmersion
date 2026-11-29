@@ -8,12 +8,8 @@ import java.util.zip.{CRC32, Deflater, Inflater}
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Elevation tiles as Terrarium PNGs (the encoding MapLibre's `raster-dem` reads as `terrarium`): metres + 32768 spread
-  * over red (×256), green (×1) and blue (×1/256), one 8-bit RGB pixel a sample.
-  */
 object TerrariumPng:
 
-  /** The place in the data that a problem names: where in a PNG its pixels are. */
   private val AtImageData: Problem.Where = Problem.Where("the image data")
   type TileSize = TileSize.T
   object TileSize extends Newtype[Int, Pure]
@@ -23,7 +19,6 @@ object TerrariumPng:
   private val RgbaColourType = 6
   private val SubFilter = 1
 
-  /** A square tile of `size` × `size` elevations (row by row, metres) as a Terrarium PNG. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def encode(metres: Array[Float], size: TileSize): Png.PngBytes =
     val side: Int = size.value
@@ -39,8 +34,7 @@ object TerrariumPng:
         val b = ((v - v.toInt) * 256).toInt
         val at = row + 1 + x * 3
         raw(at) = r.toByte; raw(at + 1) = g.toByte; raw(at + 2) = b.toByte
-      // the Sub filter: each byte minus the same channel of the pixel to its left
-      var i = row + rowLength - 1 // from the end, so every left neighbour is still unfiltered
+      var i = row + rowLength - 1
       while i > row + 3 do { raw(i) = (raw(i) - raw(i - 3)).toByte; i -= 1 }
     val out = ByteArrayOutputStream()
     out.write(Signature)
@@ -62,7 +56,6 @@ object TerrariumPng:
     chunk(out, "IEND", Array.emptyByteArray)
     Png.PngBytes(out.toByteArray)
 
-  /** A Terrarium PNG's elevations (metres, row by row) and its width: 8-bit RGB or RGBA, not interlaced. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def decode(file: Png.PngBytes): Either[Problem, (Array[Float], TileSize)] =
@@ -85,7 +78,7 @@ object TerrariumPng:
         )
       else
         val idat = ByteArrayOutputStream()
-        var at = 8 // the next chunk
+        var at = 8
         while at + 8 <= png.length do
           val len = b.getInt(at); val kind = new String(png, at + 4, 4, "US-ASCII")
           if kind == "IDAT" then idat.write(png, at + 8, len)
@@ -159,7 +152,7 @@ object TerrariumPng:
     try
       inf.setInput(z)
       val out = new Array[Byte](expected)
-      var n = 0 // bytes inflated so far
+      var n = 0
       while n < expected && !inf.finished() && !inf.needsInput() do n += inf.inflate(out, n, expected - n)
       Either.cond(
         n == expected,

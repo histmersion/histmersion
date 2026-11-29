@@ -7,9 +7,6 @@ import com.histmersion.plugin.Header
 import com.histmersion.domain.CoreQuota
 import io.scalaland.chimney.dsl.*
 
-/** The host's [[Http]] as the plugin SPI's client: plugins get bytes, and parse what they asked for; a metered call is
-  * sent [[Http.once]], answered with its status and headers.
-  */
 import com.histmersion.plugin.Plugin
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}

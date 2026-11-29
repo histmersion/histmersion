@@ -29,11 +29,6 @@ import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The contract the events keep: every field read back, with its datings, edges (both ends) and participants in their
-  * order; the list narrowed by text, kind, historicity, period and tier, in time order and paged; the map drawing the
-  * placed, well-dated ones and counting the rest; a patch changing only what it names; a rename leaving an alias, and
-  * refused onto a taken or an aliased id; a delete once.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 @tolerated(LintRule.G9Prefix, "pending G9 (namespaces, not prefixes)")
 abstract class EventServiceContract extends CatalogueStoreSuite:
@@ -170,7 +165,6 @@ abstract class EventServiceContract extends CatalogueStoreSuite:
           parentId = parent
         )
       )
-    // the first pair written against the order it is read in, the second along it
     tie(Event.Id("zzt_b"), EventSummary.Label("Zzt battle"), None)
     tie(Event.Id("zzt_a"), EventSummary.Label("Zzt battle"), None)
     tie(Event.Id("zzt_c"), EventSummary.Label("Zzt battle 2"), None)

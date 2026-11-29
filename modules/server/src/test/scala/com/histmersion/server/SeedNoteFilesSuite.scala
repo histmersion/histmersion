@@ -8,7 +8,6 @@ import com.histmersion.domain.media.figures.Figures
 import java.nio.file.{Files, Path}
 import com.histmersion.domain.library.Citekey
 
-/** Where the seed finds the old pipeline's figures beside a note, and how it reads them (plan §1.8) — no database. */
 class SeedNoteFilesSuite extends munit.FunSuite:
 
   test("mdPathOf reads the frontmatter key, quoted or not"):
@@ -49,7 +48,7 @@ class SeedNoteFilesSuite extends munit.FunSuite:
     val dir = Files.createTempDirectory("histmersion-figs-size")
     val png = new Array[Byte](24)
     Array[Byte](0x89.toByte, 'P', 'N', 'G', 13, 10, 26, 10).copyToArray(png)
-    png(19) = 40; png(23) = 30 // width = 40, height = 30 (big-endian)
+    png(19) = 40; png(23) = 30
     Files.write(dir.resolve("a.png"), png)
     val a = SeedNoteFiles.load(dir, ByteCount(1024)).head
     assertEquals((a.width, a.height), (Some(40), Some(30)))

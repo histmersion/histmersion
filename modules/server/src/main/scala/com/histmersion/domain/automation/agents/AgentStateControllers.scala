@@ -8,7 +8,6 @@ import com.histmersion.util.data.maintenance.WriteGate
 import com.histmersion.api.Api
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The agents' scratch state as REST, MCP and the CLI reach it; every write holds the maintenance guard. */
 final class AgentStateControllers(store: AgentStateService, maintenance: WriteGate):
   @tolerated(
     LintRule.G44Conversion,

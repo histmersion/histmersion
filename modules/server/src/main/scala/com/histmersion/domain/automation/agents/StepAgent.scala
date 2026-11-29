@@ -7,9 +7,6 @@ import scala.compiletime.asMatchable
 import scala.jdk.CollectionConverters.*
 import io.github.iltotore.iron.constraint.any.Pure
 
-/** The steps of the engine's pipelines, each run as one agent definition. A test holds every one of them to a
-  * definition that parses.
-  */
 enum StepAgent(val wire: StepAgent.Wire) derives CanEqual:
   case Probe extends StepAgent(StepAgent.Wire("probe"))
   case EnrichClassify extends StepAgent(StepAgent.Wire("enrich-classify"))

@@ -5,13 +5,6 @@ import com.histmersion.util.json.RawJson
 import com.histmersion.util.json.RawJson.*
 import com.histmersion.util.problem.{External, Problem}
 
-/** Natural Earth land for clipping polities to the coastline (V025) — `histmersion places fetch land`.
-  *
-  * Source: https://www.naturalearthdata.com (public domain), via the nvkelso/natural-earth-vector GeoJSON mirror. 1:10
-  * m land plus the minor-islands layer, which carries the small Aegean and Dalmatian islands the land layer drops. Not
-  * gazetteer places: the rows go to `land`, never to `places`, so "land" is neither searchable nor a place a finding
-  * can be assigned to.
-  */
 import com.histmersion.api.catalogue.Place
 import com.histmersion.server.HttpDownload
 import com.histmersion.util.database.WritePermit
@@ -26,7 +19,6 @@ object NaturalEarthLand:
     "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_minor_islands.geojson"
   )
 
-  /** The polygon geometries of a GeoJSON FeatureCollection, each as its own GeoJSON text. Pure. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def geometries(rawJson: String): Either[Problem, List[PlaceDetailRow.Geometry]] =
     RawJson
@@ -62,9 +54,6 @@ object NaturalEarthLand:
           })
       }
 
-  /** Download both layers (`download`: a url's text), replace the land, re-clip every polity. The result's `places` is
-    * the number of polities now drawn clipped; `failed` carries the piece count as a note.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def run(
       download: HttpDownload.Url => Either[Problem, HttpDownload.Text],

@@ -6,7 +6,6 @@ import java.time.Instant
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.TwoCases
 
-/** What the focus recorded about one goal, as [[FocusService.InMemory]] holds it. */
 final case class FocusRecord(
     active: FocusRecord.Active,
     pinned: FocusRecord.Pinned,

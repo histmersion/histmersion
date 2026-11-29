@@ -44,15 +44,9 @@ import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The articles' controllers over the in-memory services, with no source stored: a slug that is not one and a strict
-  * write refused by the formatting check, an old slug followed by every read and write, a coverage with no source, a
-  * note imported (stale, under an old slug, fresh), the versions of no article, and every write refused while the
-  * maintenance lock is held.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class ArticlesControllersSuite extends munit.FunSuite:
 
-  /** The library's reads as a database with no source answers them. */
   private val noSources = new CoverageService:
     def sourceSet(filter: Filter, scope: PlaceScope, cap: ArticleRepo.Limit): (RowCount, List[Coverage.Source]) =
       (RowCount(0), Nil)
@@ -60,14 +54,12 @@ class ArticlesControllersSuite extends munit.FunSuite:
       (RowCount(0), Set.empty)
     def edgesTouching(citekeys: List[Citekey], kinds: List[Edge.Kind.Wire]): List[Coverage.Edge] = Nil
 
-  /** The engine's records as a database with no manager item, ledger, run or goal answers them. */
   private val noReviews = new ReviewStateService:
     def facts(slugs: List[Slug]) =
       slugs.map(_ -> (ArticleReviewStatus.Facts(), None)).toMap
     def runStarts(runs: List[Run.Id]): Map[Run.Id, ArticleReviewStatus.RunStart] = Map.empty
     def goals(slug: Slug): List[ReviewGoal] = Nil
 
-  /** Not reached by these tests: the list is a mechanism over the library's filter SQL. */
   private val noSearch = new ArticleSearch:
     def list(
         f: Filter,

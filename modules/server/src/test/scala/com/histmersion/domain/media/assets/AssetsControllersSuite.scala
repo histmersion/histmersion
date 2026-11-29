@@ -23,10 +23,6 @@ import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The pictures' controllers over the in-memory service: a figure's URL under an old citekey, an upload to a source
-  * that is not there or that does not decode, a picture's uid that is not one, and every write refused while the
-  * maintenance lock is held.
-  */
 class AssetsControllersSuite extends munit.FunSuite:
 
   private val sources = new MediaSources:

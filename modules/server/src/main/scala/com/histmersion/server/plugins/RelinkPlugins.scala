@@ -35,29 +35,6 @@ import com.histmersion.config.UserPaths.pathEquality
 import com.histmersion.lint.{movesTo, FeaturePlace}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The JVM-side tool of the relink kit (docs/research-plugins.md §7.4): run by `bin/histmersion-relink` and the JVM
-  * launcher with the kit's jars on the class path, as [[pluginTool]] — never part of the server's native image (nothing
-  * the server's entry point reaches calls it).
-  *
-  * {{{
-  *   describe [--lib <dir>] <jar>…           the plugins in each jar, as JSON (PluginJar)
-  *   check [--lib <dir>] <kit dir> <jar>…    refuse what cannot be linked: no plugin, a foreign SPI, an id
-  *                                           taken, a class the kit, a dependency or another plugin
-  *                                           already has
-  *   plugin-set [--lib <dir>] <out.jar> <record.json> <mode> <kit dir> <jar>…
-  *                                           the plugin-set jar for the image class path, and its record
-  *   kit-manifest <kit dir> <version> <commit|-> <graalvm>
-  *                                           kit.json and SHA256SUMS over every file of the kit
-  * }}}
-  *
-  * `--lib` names the plugins directory's `lib/`: the plugins' own dependencies (its `classpath` file lists them), which
-  * the plugins are loaded with.
-  *
-  * Exit codes: 0 done, 1 usage, 2 refused (`check`), 3 failed. Describing a jar INSTANTIATES its providers and
-  * registers each with its defaults (enabled, nothing else set; no HTTP — the host's client refuses every request), to
-  * learn what it contributes and on what terms: that runs the plugin's code, in this short-lived JVM, as installing it
-  * will.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 @movesTo(FeaturePlace.UtilPlugins)
 @main def pluginTool(args: String*): Unit =
@@ -141,12 +118,6 @@ object RelinkPlugins:
         console.errorLine(Usage)
         ExitCode(1)
 
-  // ── the plugins' dependencies ─────────────────────────────────────────────────────────────────
-
-  /** The files a plugin set is linked with besides its jars, as `histmersion plugin status` reads them: the POM beside
-    * each jar (`x-1.0.jar` → `x-1.0.pom`, when there is one) and each dependency jar as `lib/<name>`, with their
-    * SHA-256.
-    */
   def linkedFiles(jars: List[Path], deps: List[Path]): List[(PluginFile.File, Sha256)] =
     val poms = jars
       .map(j => j.resolveSibling(j.getFileName.toString.stripSuffix(".jar") + ".pom"))
@@ -155,7 +126,6 @@ object RelinkPlugins:
       .filter(Files.isRegularFile(_))
       .map(d => PluginFile.File.inLib(d.getFileName.toString) -> sha256(d))
 
-  /** The jars `lib/classpath` lists, in its order; none when there is no such file. */
   def dependencyJars(lib: Path): List[Path] =
     val listing = lib.resolve("classpath")
     if !Files.isRegularFile(listing) then Nil
@@ -164,12 +134,9 @@ object RelinkPlugins:
   private def withDependencies(deps: List[Path], parent: ClassLoader): ClassLoader =
     if deps.isEmpty then parent else URLClassLoader(deps.map(_.toAbsolutePath.toUri.toURL).toArray, parent)
 
-  // ── describe ──────────────────────────────────────────────────────────────────────────────────
-
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def sha256(p: Path): Sha256 = Sha256(digestHex(p))
 
-  /** The jar `jar`'s plugins could not even be listed: why, as the plugin host words it. */
   private def jarFailed(jar: Path, e: Throwable): String =
     Problem.Plugin.Load(Problem.Plugin.Id(s"${jar.getFileName}"), PluginHost.failure(e)).sentence
 
@@ -186,7 +153,6 @@ object RelinkPlugins:
     finally in.close()
     md.digest().map(b => f"$b%02x").mkString
 
-  /** The plugins `jar` provides — only providers loaded FROM it, not from `parent`. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def describe(jar: Path, parent: ClassLoader): PluginJar =
     val abs = jar.toAbsolutePath.normalize
@@ -238,9 +204,6 @@ object RelinkPlugins:
       Problem.Unclassified(Legacy.Text("no HTTP while a plugin is being described"))
     )
 
-  /** Register `p` alone, enabled, with its defaults, into throw-away registries: what it provides and the access its
-    * source fetchers declare.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def dryRun(p: Plugin): PluginDescription =
@@ -276,9 +239,6 @@ object RelinkPlugins:
         .flatMap(s => NonEmptyVector.from(s.errors.toVector))
     )
 
-  // ── check ─────────────────────────────────────────────────────────────────────────────────────
-
-  /** The class files of a jar (`module-info` and multi-release copies left out: neither is a duplicate). */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def classesOf(jar: Path): Set[ClassName] =
     val z = ZipFile(jar.toFile)
@@ -291,9 +251,6 @@ object RelinkPlugins:
         .toSet
     finally z.close()
 
-  /** Pure: the classes each plugin jar shares with the kit or with an earlier plugin jar. The image has one class
-    * loader: a second copy of a class is a conflict, never a choice (§7.1).
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
   def duplicates(kit: Set[ClassName], plugins: List[(PluginJar.File, Set[ClassName])]): List[Problem] =
@@ -324,14 +281,10 @@ object RelinkPlugins:
           loop(tail, seen ++ classes.map(_ -> name.value), acc ++ msg)
     loop(plugins, kit.map(_ -> "the kit"), Nil)
 
-  /** Everything that refuses linking these plugin jars, with their dependency jars `deps`, into this kit, and a line
-    * per plugin found.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def check(kit: Path, jars: List[Path], deps: List[Path], loader: ClassLoader): (List[Note], List[Problem]) =
     val described = jars.map(j => describe(j, loader))
     val taken = hostIds(loader)
-    // an id provided twice among the plugin jars, or already in the binary
     @tailrec def idRefusals(
         rest: List[PluginJar],
         t: Map[PluginDescription.Id, String],
@@ -362,9 +315,6 @@ object RelinkPlugins:
     )
     (lines, idProblems ++ dups)
 
-  /** The ids the binary itself has: the plugins on the kit's class path (the first-party ones among them) and the ones
-    * the host supplies itself.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def hostIds(loader: ClassLoader): Map[PluginDescription.Id, String] =
     val discovered = PluginHost.discover(loader)._1.map(p => PluginDescription.Id(p.info.id.value))
@@ -376,7 +326,6 @@ object RelinkPlugins:
         ) -> s"this Histmersion (a former first-party plugin, now ${s.into.mkString(", ")})"
       )
 
-  /** The plugin-set jar written to `out`, through a temporary file beside it and a rename. */
   def writePluginSet(out: Path, set: PluginSet): Unit =
     val tmp = out.resolveSibling(out.getFileName.toString + ".tmp")
     val stream = Files.newOutputStream(tmp)
@@ -396,15 +345,12 @@ object RelinkPlugins:
         .map(n => kit.resolve("lib").resolve(n))
     else Nil
 
-  // ── the kit ───────────────────────────────────────────────────────────────────────────────────
-
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def kitLabel(kit: Path): Option[PluginSet.Kit] =
     val f = kit.resolve("kit.json")
     if Files.isRegularFile(f) then PluginKit.parseKit(Files.readString(f)).toOption.map(m => PluginSet.Kit(m.label))
     else None
 
-  /** The manifest over every file under `kit` (the manifests themselves excluded). */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def kitManifest(
       kit: Path,

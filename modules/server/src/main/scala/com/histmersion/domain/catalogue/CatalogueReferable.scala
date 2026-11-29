@@ -6,9 +6,6 @@ import com.histmersion.util.database.Transactor
 import com.histmersion.util.identity.{AliasColumns, RecordTable, TableReferable}
 import com.augustnagro.magnum.sql
 
-/** Events and places as others point at them: an event by its id and uid, a place by its id; both by the ids a rename
-  * left.
-  */
 final class CatalogueReferable(db: Transactor)
     extends TableReferable(db, List(CatalogueReferable.Events, CatalogueReferable.Places))
 

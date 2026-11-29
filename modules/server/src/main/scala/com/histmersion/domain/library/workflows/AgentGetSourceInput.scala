@@ -13,9 +13,6 @@ import com.histmersion.domain.library.sources.SourceService
 import com.histmersion.domain.library.sources.SourcesControllers
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** `get_source` as an agent calls it: no `fullText` (`section: "body"` says the same), and a body slice (`offset`,
-  * `chars`, `heading`) without a section reads the body — the MCP tool would answer the summary and ignore the slice.
-  */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 final case class AgentGetSourceInput(
     citekey: Citekey,
@@ -36,9 +33,6 @@ final case class AgentGetSourceInput(
       )
 object AgentGetSourceInput:
 
-  /** What a model typed as the citekey is looked up as it stands: a key that names no source answers "not found", not a
-    * refused turn.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private given JsonValueCodec[Citekey] = JsonCodec.text[Citekey](_.value, s => Right(Citekey.assume(s)))
 

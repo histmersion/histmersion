@@ -27,17 +27,12 @@ import com.histmersion.domain.CreatorControllers
 import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.TwoCases
 
-/** The gazetteer for agents: `places` (search, or show one place with its hierarchy), `place_names` (a person's names),
-  * `place_override` (a person's kind, period and point; merge, remove) and `add_place`.
-  */
 object PlacesTools:
 
-  /** What a refusal for a missing place id adds: where to find one. */
   private val FindPlaceId: McpOut.Markdown = "Find the place id with `places`."
 
   import com.histmersion.util.mcp.ToolInputs.given
 
-  /** Input of the `places` tool. */
   final case class PlacesInput(
       query: Option[PlacesInput.Query] = None,
       name: Option[PlacesInput.Name] = None,
@@ -67,7 +62,6 @@ object PlacesTools:
       .modify(_.id)(_.description("Place id to look up directly"))
       .modify(_.asOf)(_.description("Signed year the gazetteer is read at (omit for all rows)"))
 
-  /** Input of the `place_override` tool (V080). */
   @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
   final case class PlaceOverrideInput(
       placeId: Option[PlaceOverrideInput.PlaceId] = None,
@@ -122,7 +116,6 @@ object PlacesTools:
       .modify(_.mergeInto)(_.description("The id of the place this one is the same as: merge it there"))
       .modify(_.remove)(_.description("true: delete this place (only when nothing refers to it)"))
 
-  /** Input of the `place_names` tool (#987). */
   final case class PlaceNamesInput(
       placeId: Option[PlaceNamesInput.PlaceId] = None,
       name: Option[PlaceNamesInput.Name] = None,
@@ -175,9 +168,6 @@ object PlacesTools:
     given Creator.New = Creator.New.Unattributed(Creator.Surface.Mcp)
     val me = Caller.Local
     List(
-      /** The gazetteer (plan §1.6a). One tool with two modes so a model does not have to pick between four
-        * near-identical ones: no `id` → search, `id` → show that place with its hierarchy.
-        */
       tool("places")
         .description(
           "The GAZETTEER: places with geometry, alternate/period names and a temporally scoped " +
@@ -219,7 +209,6 @@ object PlacesTools:
                 )
               )
         },
-      /** A person's names for a place (#987): list, add or remove — the names a re-seed never deletes. */
       tool("place_names")
         .description(
           "Names ADDED BY HAND to gazetteer places — the names every re-seed keeps (an import replaces a " +
@@ -263,7 +252,6 @@ object PlacesTools:
               )
               r.fold(McpOut.error, x => ToolResult.text(PlacesMarkdown.placeNameChanged(x)))
         },
-      /** A person's kind and period for a place (V080): list, set or reset — kept by every re-import. */
       tool("place_override")
         .description(
           "Curate a gazetteer place by hand, over what its source says — KIND (site | region | " +
@@ -354,7 +342,6 @@ object PlacesTools:
                     )
           }
         },
-      /** A place of a person's own (#987). */
       tool("add_place")
         .description(
           "Add a POINT place to the gazetteer that it does not have — only after `places` found nothing " +

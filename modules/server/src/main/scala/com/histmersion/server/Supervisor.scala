@@ -29,23 +29,6 @@ import com.histmersion.util.plugins.PluginKit
 import com.histmersion.lint.{movesTo, FeaturePlace}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The native bundle (nothing installed system-wide): the server runs the bundled PostgreSQL and OCR converter as its
-  * own child processes. Enabled by `runtime.enabled` (`HISTMERSION_RUNTIME=true`).
-  *
-  * {{{
-  *   <home>/bin/histmersion-server        this process
-  *   <home>/pg/{bin,lib,share}       PostgreSQL 18 + PostGIS (runtime/postgres, conda-forge)
-  *   <home>/converter/{python,app.py,models}   scripts/bundle/converter.sh
-  *   <home>/db/{places,periods}      the first-run gazetteer and period presets (scripts/bundle/server.sh)
-  *   <data>/pg                       the cluster (initdb on first run)
-  *   <data>/logs/{postgres,converter}.log
-  *   <data>/backups  <data>/uploads  <data>/bundles
-  * }}}
-  *
-  * Postgres listens on 127.0.0.1 only and never on a Unix socket: macOS caps a socket path at 103 bytes, which a data
-  * directory under "Application Support" can exceed. The converter is restarted with backoff when it dies; both stop in
-  * reverse order when the server does.
-  */
 @movesTo(FeaturePlace.Server)
 object Supervisor:
 
@@ -62,7 +45,6 @@ object Supervisor:
     def models: Path = converterDir.resolve("models")
     def initData: Path = home.resolve("db")
 
-  /** Where the bundle and its data live. Pure: `exe` is this executable, `env` the environment. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
@@ -89,9 +71,6 @@ object Supervisor:
       )
     yield Layout(h.toAbsolutePath.normalize, d.toAbsolutePath.normalize)
 
-  /** The server options every start uses: loopback TCP only, no Unix socket (see the class doc), and the memory
-    * settings ([[pgSettings]]).
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private[server] def pgOptions(
@@ -124,20 +103,12 @@ object Supervisor:
       ProcessLaunch.Command("start")
     )
 
-  /** Pure: the `-c` settings the bundled Postgres starts with, given the machine's RAM: each memory parameter's size
-    * ([[PgTuning.sizes]]: `auto` by [[PgParameter.auto]], left to Postgres while the RAM is unknown or the setting is
-    * empty), then `max_connections`. Every value is a typed size or count written by this code, so nothing can ride
-    * along into the `-o` string.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private[server] def pgSettings(t: PgTuning, ramBytes: Option[ByteCount]): List[(String, String)] =
     t.sizes(ramBytes).map((p, bytes) => p.name -> s"${bytes.written}") :+
       ("max_connections" -> s"${t.maxConnections}")
 
-  /** The machine's physical memory, when the platform says: `hw.memsize` on macOS, `MemTotal` on Linux. Read once, by
-    * the entry point ([[SystemContext.memory]]).
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def physicalMemory(osName: UserPaths.OsName): Option[ByteCount] =
@@ -209,11 +180,6 @@ object Supervisor:
       ProcessLaunch.Command(port.value.toString)
     )
 
-  /** The configuration with every endpoint and directory pointed at the bundle. Settings the user changed explicitly (a
-    * backups dir other than the default, a pg-bin-dir) are kept, and so are the addresses the server listens on
-    * (`server.host`): loopback only unless the config file or `HISTMERSION_BIND` (comma-separated) lists others, such
-    * as a tailnet address.
-    */
   @tolerated(LintRule.Copy, "pending G19 (lenses instead of .copy)")
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -243,25 +209,18 @@ object Supervisor:
         .modify(_.dir)
         .setTo(if cfg.bundles.dir.value == DefaultBundlesDir then BundlesConfig.Dir(l.bundles.toString)
         else cfg.bundles.dir),
-      // the first-run data ships inside the bundle (scripts/bundle/server.sh copies db/ there)
       init = cfg.init
         .modify(_.dataDir)
         .setTo(if cfg.init.dataDir.value == DefaultInitDataDir then InitConfig.DataDir(l.initData.toString)
         else cfg.init.dataDir)
     )
 
-  /** `backups.dir`'s reference.conf value — relative, i.e. meaningless for a bundle. */
   private val DefaultBackupsDir = "backups"
 
-  /** `bundles.dir`'s reference.conf value — relative too. */
   private val DefaultBundlesDir = "bundles"
 
-  /** `init.data-dir`'s reference.conf value — the repo's `db/`, relative to a checkout. */
   private val DefaultInitDataDir = "db"
 
-  /** True when `exe` sits in a bundle (`<home>/bin/<exe>` beside `<home>/pg/bin/pg_ctl`): running the bundled server
-    * needs no configuration at all.
-    */
   def bundled(exe: Option[Path]): Boolean =
     exe
       .flatMap(e => Option(e.toAbsolutePath.getParent))
@@ -271,25 +230,16 @@ object Supervisor:
   def currentExecutable: Option[Path] =
     scala.util.Try(ProcessHandle.current().info().command().toScala).toOption.flatten.map(Path.of(_))
 
-  // ── effects ──────────────────────────────────────────────────────────────────────────────────
-
   private val stopping = AtomicBoolean(false)
   private val converter = AtomicReference[Option[RunningProcess]](None)
   private val processes: Processes = Processes()
 
-  /** What became of a plugin file at the start. */
   enum PluginFile:
-    /** It is not there, or already in the form this version reads. */
     case Kept
 
-    /** It held a plugin's problem bare, and now holds it in a list. */
     case Rewritten
 
   extension (l: Layout)
-    /** The plugin files an earlier version wrote with a bare problem (the set recorded beside the binary, the plugins
-      * index), rewritten once into the list form this one reads; a file that cannot be rewritten is left as it is, and
-      * said so.
-      */
     private def rewritePluginFiles(): Unit =
       List(
         l.home.resolve("bin").resolve("histmersion-server.plugin-set.json") -> PluginKit.parseSet,
@@ -302,10 +252,6 @@ object Supervisor:
       }
 
   extension (file: Path)
-    /** The plugin file brought into the form this version reads ([[util.plugins.PluginKit.listedProblems]]), when it
-      * holds a bare problem; `read` is today's reader of its kind. The new text must read with it; it is written beside
-      * the file and moved over it in one step. A `Left` leaves the file exactly as it was.
-      */
     private[server] def rewrittenOnce[A](read: String => Either[Problem, A]): Either[Problem, PluginFile] =
       if !Files.isRegularFile(file) then Right(PluginFile.Kept)
       else
@@ -317,7 +263,6 @@ object Supervisor:
           }
         yield outcome
 
-    /** `text` written beside the file, then moved over it in one step; the scratch file is removed when that fails. */
     private def replacedBy(text: String): Either[Problem, Unit] =
       val scratch = file.resolveSibling(s"${file.getFileName}.rewrite")
       val written =
@@ -334,16 +279,6 @@ object Supervisor:
       try Right(run)
       catch case e: java.io.IOException => Left(Problem.Io.File(op, Problem.Io.Path(s"$file"), External.Reported.of(e)))
 
-  /** Start (or adopt) the bundled Postgres and the converter, register their shutdown, and return the configuration
-    * that points at them. Throws with an actionable message when the bundle is incomplete — the server cannot run
-    * without its database — or when the database pool does not fit in the connections Postgres is started with
-    * ([[PgTuning.admits]]), before anything is started. `memory` is the machine's, which `auto` sizes from.
-    *
-    * One server per database: once its database is up, the instance lock is taken there in `holds` (kept for the
-    * process's life); another server holding it ends the start with [[Raised]] ([[Problem.Conflict.ServerHeld]]) before
-    * the converter starts and before a shutdown hook is registered — that hook would stop the Postgres the other server
-    * runs on.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def start(cfg: AppConfig, paths: UserPaths, memory: Option[ByteCount], holds: InstanceLock.Holds): AppConfig =
@@ -402,12 +337,6 @@ object Supervisor:
     Runtime.getRuntime.addShutdownHook(Thread(() => shutdown(l)))
     configured
 
-  /** How a config reload is fitted to the running bundle (docs/research-plugins.md §3.5): every reloaded config is
-    * pointed at the bundled Postgres and converter the way [[start]] pointed the first one (the children themselves,
-    * `runtime.*`, are restart-only), and a database the reload names is created in the bundled cluster before a pool
-    * opens on it — once its pool is known to fit in the connections the running Postgres was started with (`started`'s,
-    * [[PgTuning.admits]]). `started` is the config [[start]] was given.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
   def reloadSource(
@@ -444,7 +373,6 @@ object Supervisor:
       if rc != 0 then throw IllegalStateException(s"initdb failed (exit $rc): ${out.takeRight(5).mkString("; ")}")
     finally { val _ = Files.deleteIfExists(pw) }
 
-  /** `CREATE DATABASE` on first run (the cluster starts with only `postgres`). */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def ensureDatabase(cfg: AppConfig): Unit =
@@ -462,9 +390,6 @@ object Supervisor:
         scribe.info(s"runtime: created database ${target.database.value}")
     finally c.close()
 
-  /** Run the converter; when it exits unexpectedly, restart it after 1, 2, 4 … 60 s (reset once a run has lasted a
-    * minute).
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def superviseConverter(l: Layout, port: RuntimeConfig.ConverterPort): Unit =
@@ -508,7 +433,6 @@ object Supervisor:
     val (rc, out) = run(pgStop(l), l)
     if rc != 0 then scribe.error(s"Histmersion: postgres stop failed (exit $rc): ${out.mkString("; ")}")
 
-  /** Run a Postgres tool with the bundle's environment; returns (exit code, output lines). */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def run(cmd: List[ProcessLaunch.Command], l: Layout): (Int, List[String]) =
     processes

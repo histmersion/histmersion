@@ -31,13 +31,6 @@ import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Every `histmersion calibre …` command, run end to end over a fixture library: a server on port 0 over a database of
-  * this suite's own, seeded with sources, and the CLI as a separate process (its stdout, stderr and exit code are what
-  * a person sees), with the fake `calibredb` and the logging `sqlite3` of [[CalibreFixture]] — whose argument logs are
-  * part of the transcript. Writes run against a COPY of the fixture library. The transcript is `calibre/commands.txt`,
-  * compared byte for byte (`HISTMERSION_UPDATE_TRAFFIC=1` rewrites it); only what differs between runs is normalised:
-  * the scratch directories, the server's port, job ids and timestamps.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 @tolerated(LintRule.UnnamedBoolean, "pending ADR 0027 (a Boolean argument is passed by name)")
 class CalibreCommandsSuite extends DbSuite:
@@ -75,7 +68,6 @@ class CalibreCommandsSuite extends DbSuite:
       None
     )
 
-  /** The sources the commands act on; `stored` ones get an original in the spool. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def seed(ds: javax.sql.DataSource, spool: Path, chunk: Limits.ChunkChars): Unit =
     def put(s: Source, stored: Boolean = false): Unit =
@@ -173,9 +165,6 @@ class CalibreCommandsSuite extends DbSuite:
         .setTo(Some(Source.Provenance("calibre")))
     )
 
-  /** One step of the scenario: a CLI command (with the host-side originals directory or not), or a change made through
-    * the server between two commands.
-    */
   private enum Step:
     @tolerated(LintRule.BooleanParam, "pending ADR 0027 (a state is an enum, not a Boolean)")
     case Run(args: List[String], originals: Boolean = false)
@@ -257,7 +246,6 @@ class CalibreCommandsSuite extends DbSuite:
     run("audit")
   )
 
-  /** The same commands, the same answers: the transcript of the whole scenario. */
   test("every calibre command over a fixture library — output, exit codes and calibredb calls"):
     val work = Files.createDirectories(Path.of("target/calibre-commands").toAbsolutePath)
     val runDir = Files.createTempDirectory(work, "run-")
@@ -349,9 +337,6 @@ class CalibreCommandsSuite extends DbSuite:
         Files.writeString(work.resolve("commands.actual.txt"), transcript, UTF_8)
         assertEquals(transcript, expected, s"the calibre commands changed — see ${work.resolve("commands.actual.txt")}")
 
-  /** A server without the calibre collection (the plugin off): the CLI reads the library on this machine, as before the
-    * server could, and answers the same.
-    */
   test("without the server's calibre collection the CLI runs the commands itself, with the same answers"):
     val work = Files.createDirectories(Path.of("target/calibre-commands").toAbsolutePath)
     val runDir = Files.createTempDirectory(work, "fallback-")
@@ -414,9 +399,6 @@ class CalibreCommandsSuite extends DbSuite:
 
 object CalibreCommandsSuite:
 
-  /** The plugins the test server runs with: the offline generation and the calibre plugin over the fixture library,
-    * with a GUI process that never runs.
-    */
   def plugins(lib: CalibreFixture): Generation =
     CalibreFixture.refuseRealLibrary(lib.dir)
     val g = ServerPlugins.offlineWith(
@@ -433,10 +415,6 @@ object CalibreCommandsSuite:
     assert(g.registries.sourceCollections.contains(Registries.SourceCollectionsKey("calibre")), g.report.toString)
     g
 
-  /** The CLI's own Calibre tools: the fixture's where the command runs on this machine (a host-side original), else
-    * programs that do not exist — the server runs the command, so the CLI never starts one, and the transcript is the
-    * proof.
-    */
   @tolerated(LintRule.BooleanParam, "pending ADR 0027 (a state is an enum, not a Boolean)")
   def tools(lib: CalibreFixture, hostSide: Boolean): Map[String, String] =
     if hostSide then
@@ -449,10 +427,6 @@ object CalibreCommandsSuite:
 
   def shellWord(s: String): String = if s.isEmpty then "\"\"" else s
 
-  /** The CLI as its own process (the installed binary's entry point on this class path), in `env` alone. */
-  /** The class path this suite was loaded from (sbt's test worker loads it through a class loader of its own), every
-    * entry absolute: the CLI runs in a directory of its own.
-    */
   private lazy val classPath: String =
     @scala.annotation.tailrec
     def urls(l: ClassLoader, acc: List[String]): List[String] = l match
@@ -471,8 +445,6 @@ object CalibreCommandsSuite:
       (List(
         launcher,
         "--sun-misc-unsafe-memory-access=allow",
-        // the output is read as UTF-8: with the environment cleared, a JVM on Linux has no locale and would print
-        // `—` and `·` as `?` (macOS's native encoding is UTF-8 whatever the environment)
         "-Dstdout.encoding=UTF-8",
         "-Dstderr.encoding=UTF-8",
         "-cp",
@@ -494,7 +466,6 @@ object CalibreCommandsSuite:
   private val Time = "\\d{4}-\\d{2}-\\d{2}[T ]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|[+-]\\d{2}:?\\d{2})?".r
   private val Original = "/[^\\s\"]*histmersion-original-[0-9]+".r
 
-  /** What differs between two runs: the scratch directories, the port, a job's id, a clock reading. */
   def normalise(text: String, dirs: List[Path], url: String): String =
     val named = List("<library>", "<master>", "<spool>", "<originals>", "<home>", "<run>")
     val replaced = dirs.zip(named).foldLeft(text) { case (t, (d, n)) => t.replace(d.toString, n) }

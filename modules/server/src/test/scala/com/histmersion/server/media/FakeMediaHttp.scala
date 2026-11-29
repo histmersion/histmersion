@@ -17,9 +17,6 @@ import org.ekrich.config.ConfigFactory
 import scala.jdk.CollectionConverters.*
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** A provider that never opens a socket (#1446): answers come from `route`, every request is recorded with its headers,
-  * and the waits a polite client would sleep are recorded instead.
-  */
 final class FakeMediaHttp(route: String => Either[String, HttpAnswer]) extends HttpTransport:
   val requests = scala.collection.mutable.ListBuffer.empty[(String, Map[String, String])]
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -32,7 +29,6 @@ final class FakeMediaHttp(route: String => Either[String, HttpAnswer]) extends H
     route(url.value).left.map(m => Problem.Unclassified(Legacy.Text(m)))
 
 object FakeMediaHttp:
-  /** The answer a fake server gives: its status, its headers and body as they go over the wire. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def answer(code: Int, headers: Map[String, String], body: Array[Byte]): Either[String, HttpAnswer] =
     Right(
@@ -51,14 +47,12 @@ object FakeMediaHttp:
 
   def fixture(name: String): String = scala.io.Source.fromResource(s"media/$name")(using scala.io.Codec.UTF8).mkString
 
-  /** The default media config with no pause between requests. */
   lazy val cfg: MediaConfig =
     AppConfig
       .load(org.ekrich.config.ConfigFactory.empty)
       .media
       .copy(requestIntervalMs = MediaConfig.RequestIntervalMs(0))
 
-  /** A [[Polite]] over `http` whose sleeps are recorded, not slept, on a clock that sleeping advances. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def polite(
       http: HttpTransport,
@@ -66,7 +60,6 @@ object FakeMediaHttp:
       refusalBackoffMs: List[Polite.RefusalBackoffMs] = Nil
   ): (Polite, scala.collection.mutable.ListBuffer[Polite.IntervalMs]) =
     val slept = scala.collection.mutable.ListBuffer.empty[Polite.IntervalMs]
-    // `var`: the fake clock, advanced by every recorded sleep
     var now = Polite.EpochMs(1_000_000L)
     (
       new Polite(
@@ -79,10 +72,6 @@ object FakeMediaHttp:
       slept
     )
 
-  /** The first-party collection registered as `name`, as the host builds it: its plugin discovered on the class path
-    * and supplied the host's settings `settings` (a `histmersion.conf` text: `histmersion.media.*`, and a keyed one's
-    * `histmersion.plugins.<id>` block), its secret references read from `env`.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def collection(
       name: Registries.MediaCollectionsKey,
@@ -95,9 +84,6 @@ object FakeMediaHttp:
       throw IllegalStateException(s"no media collection '$name' registered: ${g.report}")
     )
 
-  /** [[collection]] as the host's collection import runs one searched by a place's name: stored under its provider,
-    * judged by its own allowlist in `c`.
-    */
   def builtin(
       name: BuiltinMedia.EntryName,
       settings: String = "",

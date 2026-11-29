@@ -7,11 +7,6 @@ import java.util.concurrent.ConcurrentHashMap
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Per-step run tokens (docs/research-agent-runtimes.md §2.4): each CLI step attempt gets a fresh random token bound to
-  * its agent definition, and the agent MCP endpoint serves ONLY that agent's tools to it — the layer no runtime can
-  * talk its way around. In memory on purpose: a token lives as long as one process, and a restarted server has no
-  * running step.
-  */
 final class RunTokens(using wallClock: java.time.Clock):
   private val grants = ConcurrentHashMap[RunGrant.Token, RunGrant]()
   private val random = java.security.SecureRandom()
@@ -41,7 +36,6 @@ final class RunTokens(using wallClock: java.time.Clock):
 
   def revoke(token: RunTokens.Token): Unit = { val _ = grants.remove(token) }
 
-  /** The grant of a live token; an expired one is dropped. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def check(
       token: RunTokens.Token,
@@ -54,7 +48,6 @@ final class RunTokens(using wallClock: java.time.Clock):
         None
     }
 
-  /** The grant a `Bearer <token>` header carries. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def bearer(
       header: String,
@@ -74,11 +67,8 @@ object RunTokens:
   type TtlMillis = TtlMillis.T
   object TtlMillis extends Newtype[Long, Pure]
 
-  /** The agent MCP endpoint: `/mcp/agent` (the run token picks the agent) and `/mcp/agent/<agent>`. */
-
   val Path = "/mcp/agent"
 
-  /** Where the quota-guard mod reports. */
   val QuotaPath = "/api/agents/quota/claude"
 
   def isAgentPath(path: String): Boolean = path == Path || path.startsWith(Path + "/")

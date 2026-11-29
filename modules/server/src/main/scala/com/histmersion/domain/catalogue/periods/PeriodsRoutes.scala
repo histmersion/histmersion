@@ -9,9 +9,6 @@ import sttp.tapir.server.ServerEndpoint
 import com.histmersion.domain.Creator
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The periods' endpoints bound to their controllers, in the order route matching needs: `periods/{id}` after the
-  * search, the writes after both.
-  */
 object PeriodsRoutes:
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(

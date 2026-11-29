@@ -3,7 +3,6 @@ package domain.automation.worklists
 
 import io.github.iltotore.iron.constraint.any.Pure
 
-/** What an import did: the rows it wrote and the rows it removed first. */
 final case class ImportCounts(written: ImportCounts.Written, removed: ImportCounts.Removed)
 
 object ImportCounts:

@@ -16,9 +16,6 @@ import com.histmersion.api.ocr.ConvertedDoc
 import com.histmersion.lint.{movesTo, FeaturePlace}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Media's services and controllers, built over one server's `deps`: `http` fetches the providers' pictures and Open
-  * Library's covers, `converter` makes thumbnails; the sources its figures and covers belong to are the library's.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 @movesTo(FeaturePlace.Server)
 final class MediaWiring(deps: Deps, http: HttpTransport, converter: ConverterClient):
@@ -27,19 +24,15 @@ final class MediaWiring(deps: Deps, http: HttpTransport, converter: ConverterCli
   def this(deps: Deps, http: HttpTransport) = this(deps, http, MediaWiring.NoThumbnails)
   def this(deps: Deps) = this(deps, MediaWiring.NoThumbnails)
 
-  /** The pictures and where they are shown. */
   val assetStore: AssetService = AssetService(deps.transactor, deps.clock)
 
-  /** What the imports ask about and what they recorded asking. */
   val importStore: ImportService = ImportService(deps.transactor)
 
-  /** The sources the figures and covers belong to. */
   val sources: MediaSources =
     SourceMedia(
       SourceService(deps.transactor, Deps.sourceReferrers, () => LibraryWiring.settings(deps.cfg), deps.clock)
     )
 
-  /** One media run at a time. */
   val jobs: MediaJobs = MediaJobs(deps.ds, deps.maintenance, deps.pins, deps.jobStops)
 
   val assets: AssetsControllers = AssetsControllers(assetStore, sources, () => deps.cfg, deps.maintenance)
@@ -73,7 +66,6 @@ final class MediaWiring(deps: Deps, http: HttpTransport, converter: ConverterCli
       deps.clock
     )
 
-  /** The sources' covers and illustrations. */
   val pictures: SourcePictures =
     SourcePictures(
       assetStore,
@@ -89,12 +81,10 @@ final class MediaWiring(deps: Deps, http: HttpTransport, converter: ConverterCli
 
   val figures: FiguresControllers = FiguresControllers(FigureService(deps.transactor), deps.maintenance)
 
-  /** The pictures as a layer of the map. */
   val mapLayer: MediaMapLayer = MediaMapLayer(assetStore)
 
 object MediaWiring:
 
-  /** A converter that makes no thumbnails (tests; a server whose sidecar is down still serves cards). */
   object NoThumbnails extends ConverterClient:
     @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
     def convert(

@@ -38,7 +38,6 @@ import com.histmersion.domain.Creator
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The store as a few maps, with the gazetteer facts the matches read. */
 final class CollStore(facts: Map[Place.Id, PlaceFacts], named: Map[ImportService.PlaceKey, List[PlaceFacts]])
     extends MediaStore:
   val saved = scala.collection.mutable.LinkedHashMap.empty[ProviderAsset.Key, (AssetService.AssetUid, ProviderAsset)]
@@ -103,11 +102,6 @@ final class CollStore(facts: Map[Place.Id, PlaceFacts], named: Map[ImportService
   override def placeFacts(ids: List[Place.Id]) = facts.view.filterKeys(ids.toSet).toMap
   override def mapPlacesNamed(keys: List[ImportService.PlaceKey]) = named.view.filterKeys(keys.toSet).toMap
 
-/** The collections (#1446) end to end against FAKE providers (trimmed real answers; loc.gov's follow its documented
-  * shape) and an in-memory store: each first-party plugin's collection, as the host builds it, run by the host's
-  * collection import — what a dry run lists for a person to judge, what is refused and why, what a real run stores,
-  * links (with the match's reason) and records as asked — and that no request leaves this machine.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class CollectionsSuite extends munit.FunSuite:
 
@@ -185,7 +179,6 @@ class CollectionsSuite extends munit.FunSuite:
     )
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private val facts = List(mycenae, greece, cyprus).map(f => Place.Id.assume(f.id.value) -> f).toMap
-  // Pleiades' and GeoNames' Mycenae are one site (3 km): the name resolves to it once
   private val named = Map(
     ImportService.PlaceKey("mycenae") -> List(mycenae, mycenaeGn),
     ImportService.PlaceKey("greece") -> List(greece),
@@ -218,8 +211,6 @@ class CollectionsSuite extends munit.FunSuite:
       cfg.modify(_.requestIntervalMs).setTo(MediaConfig.RequestIntervalMs(col.conf.requestIntervalMs.value))
     )
     CollectionImport(col, polite, cfg, conv).run(targets, dryRun, refresh = CollectionImport.Refresh.Reuse, store)
-
-  // ── the Met ──────────────────────────────────────────────────────────────────────────────────
 
   private def metObject(id: Long, f: String => String = identity): Either[String, HttpAnswer] =
     FakeMediaHttp.json(f(fx("met-object.json").replace("252448", id.toString)))
@@ -331,8 +322,6 @@ class CollectionsSuite extends munit.FunSuite:
     assert(r.failed.exists(_.value.contains("search for pleiades_570491")), r.failed.toString)
     assert(store.checks.isEmpty)
 
-  // ── Chicago and Cleveland ────────────────────────────────────────────────────────────────────
-
   private def aic(): FakeMediaHttp = FakeMediaHttp { url =>
     if url.startsWith("https://api.artic.edu/api/v1/artworks/search?") then FakeMediaHttp.json(fx("aic-search.json"))
     else if url.startsWith("https://www.artic.edu/iiif/2/") then
@@ -364,11 +353,8 @@ class CollectionsSuite extends munit.FunSuite:
       else Left(s"unexpected $url")
     }
     val r = run(FakeMediaHttp.builtin(Cleveland), http, List(target(cyprus)), dryRun = DryOn)
-    // the earring (500–400 BCE) and the bull protome (2000–1000 BCE); the 1700s cloth's culture is uncertain
     assertEquals(r.samples.map(_.key), List("1916.131", "1974.38"))
     assertEquals(http.requests.size, 1, "one search answers the records")
-
-  // ── the Library of Congress ──────────────────────────────────────────────────────────────────
 
   test("LoC: a public-domain map linked as a map of the place it names; a later one refused; nothing else asked"):
     val http = FakeMediaHttp { url =>
@@ -411,8 +397,6 @@ class CollectionsSuite extends munit.FunSuite:
     assertEquals(http.requests.size, 1, "asked once, not retried, and not asked again for the next place")
     assert(store.checks.isEmpty)
 
-  // ── equivalents ──────────────────────────────────────────────────────────────────────────────
-
   test("a name naming the place's equivalents (same item, or within same-site-km) is not ambiguous; another place is"):
     val far = PlaceFacts(
       PlaceFacts.Id("other_mycenae"),
@@ -437,8 +421,6 @@ class CollectionsSuite extends munit.FunSuite:
     assert(
       SearchedCollection.distanceKm(Latitude(37.73), Longitude(22.756), Latitude(37.731), Longitude(22.757)).value < 0.2
     )
-
-  // ── roles ────────────────────────────────────────────────────────────────────────────────────
 
   test("the roles a collection's pictures may play are the place and event roles the host stores"):
     assertEquals(

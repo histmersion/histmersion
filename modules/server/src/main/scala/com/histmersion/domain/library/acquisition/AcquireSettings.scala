@@ -7,7 +7,6 @@ import com.histmersion.upstreams.landing.RepositoryLanding
 import com.histmersion.lint.{tolerated, LintRule}
 
 extension (c: AcquireConfig)
-  /** The identifier every acquisition upstream sees: the product, never the contact. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def agent: String = HttpPolicy.userAgent(HttpPolicy.UserAgent(c.userAgent.value)).value
 

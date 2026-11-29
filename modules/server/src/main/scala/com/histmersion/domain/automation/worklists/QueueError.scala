@@ -3,7 +3,6 @@ package domain.automation.worklists
 
 import com.histmersion.util.problem.Problem
 
-/** Why a change to a work-list item was refused. */
 enum QueueError:
   case NotFound(id: QueueItemId)
 

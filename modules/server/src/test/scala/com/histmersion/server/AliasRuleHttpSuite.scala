@@ -26,11 +26,6 @@ import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The alias rule over real HTTP and MCP (#1799, #890): for every renamed kind — source, article, event, goal, place —
-  * a put, a patch, a delete and a rename naming the OLD identifier go to the record under its current one, and the
-  * answer names the current one; a reference (an attestation's target) is stored against the current id; a
-  * `place=<old id>` filter selects what `place=<new id>` does. Skipped without HISTMERSION_TEST_DB_URL.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class AliasRuleHttpSuite extends DbSuite with db.Bounded:
   private val testDb = TestDb.url
@@ -69,7 +64,6 @@ class AliasRuleHttpSuite extends DbSuite with db.Bounded:
       finally b.stop()
     }
 
-  /** A previous run's rows and aliases must not be in the way. */
   private def clean(): Unit =
     val ds = testPool(AppConfig.load().db.copy(url = TestDb.dbUrl.get))
     com.augustnagro.magnum.transact(ds):
@@ -98,7 +92,6 @@ class AliasRuleHttpSuite extends DbSuite with db.Bounded:
       assertEquals(decode[Goal](ok(put(s"$url/api/goals/zz-alias-g1", """{"title":"Replaced"}"""))).slug, "zz-alias-g2")
       val (_, m) = mcp(url, "patch_goal", """{"slug":"zz-alias-g1","status":"seeding"}""")
       assert(m.contains("`zz-alias-g1` is an old slug of this goal — it went to `zz-alias-g2`"), m)
-      // a rename by the old slug renames the goal under its current one
       assertEquals(
         decode[LabelRenamed](ok(post(s"$url/api/goals/zz-alias-g1/rename", """{"to":"zz-alias-g3"}"""))).from,
         "zz-alias-g2"
@@ -118,7 +111,6 @@ class AliasRuleHttpSuite extends DbSuite with db.Bounded:
       val (_, me) = mcp(url, "patch_event", """{"id":"zz_alias_e1","label":"Alias event again"}""")
       assert(me.contains("it went to `zz_alias_e2`"), me)
       assertEquals(decode[EventDetail](ok(get(s"$url/api/events/zz_alias_e2"))).event.label, "Alias event again")
-      // a reference names the event by its current id
       ok(put(s"$url/api/sources/zzalias2020_src", """{"title":"Alias source","body":"The battle of Qadesh."}"""))
       val a = decode[Attestation](
         ok(
@@ -172,8 +164,6 @@ class AliasRuleHttpSuite extends DbSuite with db.Bounded:
         ).article.slug,
         "zz_alias_a2"
       )
-      // the one exception: an IMPORTED note filed under the old slug is a stale mirror file — refused,
-      // naming the current slug, instead of creating an article that shadows the alias
       val (is, ib) = post(
         s"$url/api/articles/import",
         """{"text":"---\nslug: zz_alias_a1\ntitle: Stale\nkind: concept\n---\n# Stale\n","force":true}"""
@@ -212,7 +202,6 @@ class AliasRuleHttpSuite extends DbSuite with db.Bounded:
       val byOld = decode[SearchResult](ok(get(s"$url/api/sources?place=zz_alias_p1&tag=zz-alias-place")))
       assertEquals((byNew.total.value: Int), 1, "the finding is placed at the renamed place")
       assertEquals(byOld.hits.map(_.source.citekey), byNew.hits.map(_.source.citekey))
-      // a write by the old id names the place it went to
       val n = ok(post(s"$url/api/places/zz_alias_p1/names", """{"name":"Zzalias Höyük"}"""))
       assert(n.contains("zz_alias_p2"), n)
       assertEquals(

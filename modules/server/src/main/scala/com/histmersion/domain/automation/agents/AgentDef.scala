@@ -10,9 +10,6 @@ import scala.jdk.CollectionConverters.*
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** One canonical agent definition, `agents/<name>.md`: a runtime-neutral manifest in the YAML header and the prompt
-  * body, which speaks of tools by `{{tool:<name>}}` placeholder.
-  */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 final case class AgentDef(
     name: AgentDef.Name,
@@ -31,11 +28,6 @@ final case class AgentDef(
 ):
   def runsOn(r: AgentRuntime): Boolean = runtimes.contains(r)
 
-  /** The definition as the fingerprint of generated trees reads it: its fields as a case class prints them, each tool
-    * by the name the toolbox's enumeration gave it (`GetSource` for `get_source`), its web access as its case was
-    * called (`Search`) — the fingerprint installed trees and their manifests were generated under, so a tree generated
-    * from the same definitions is not rewritten.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def fingerprint: AgentDef.Fingerprint =
     AgentDef.Fingerprint(
@@ -52,8 +44,6 @@ final case class AgentDef(
 object AgentDef:
   type Fingerprint = Fingerprint.T
   object Fingerprint extends Newtype[String, Pure]
-
-  /** `get_source` as `GetSource`. */
 
   export StepAgent.Wire as Name
   type Description = Description.T
@@ -72,7 +62,6 @@ object AgentDef:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def enumerated(t: ToolName): String = t.value.split('_').map(_.capitalize).mkString
 
-  /** A web access as its enumeration printed it when the fingerprint was first taken (`search` as `Search`). */
   def enumerated(w: WebAccess): String = w match
     case WebAccess.WebSearch => "Search"
     case other               => other.toString

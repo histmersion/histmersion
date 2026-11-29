@@ -20,13 +20,8 @@ import com.histmersion.util.database.WritePermit
 import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.TwoCases
 
-/** What the media imports ask about and what they recorded asking (#1446): the places on the map and the events a
-  * provider has not been asked about, the facts a collection's match reads of a place, and the checks — that a provider
-  * was asked, and how many pictures it gave.
-  */
 trait ImportService:
 
-  /** The places (one per Wikidata item) and events a provider asks about: one by id, or those not asked yet. */
   def targets(
       provider: ImportService.Provider,
       place: Option[Place.Id],
@@ -38,7 +33,6 @@ trait ImportService:
 
   def pending(provider: ImportService.Provider, since: Option[ImportService.Since]): ImportService.PendingCount
 
-  /** The places on the map (`places`) or the events with an item a collection asks about. */
   def collectionTargets(
       check: ImportService.CheckName,
       places: ImportService.Places,
@@ -65,12 +59,10 @@ trait ImportService:
       ids: List[(ExternalIds.Scheme, ImportService.ExternalId)]
   ): Map[(ExternalIds.Scheme, ImportService.ExternalId), List[PlaceFacts]]
 
-  /** A place's Commons category recorded as a link of the place; whether it is new. */
   def commonsCategory(placeId: Place.Id, category: ImportService.CommonsCategory, qid: Wikidata.Id)(using
       WritePermit
   ): Boolean
 
-  /** That `provider` was asked about a target, and how many pictures it gave. */
   def checked(
       provider: ImportService.Provider,
       targetType: ImportService.TargetType,
@@ -201,10 +193,6 @@ object ImportService:
     )(using WritePermit): Unit =
       db.write(ImportRepo.checked(provider, targetType, targetId, found, qid.map(q => Target.Qid(q.value))))
 
-  /** Media's checks alone, in memory: no place, event or finding is held, so nothing is on the map to ask about — a
-    * place or event named by id is not there, a batch is empty, no place has facts — and a Commons category has no
-    * place to be recorded on. `clock` stamps a check as the database's `clock_timestamp()` does.
-    */
   final class InMemory(state: AtomicReference[MediaState], clock: Clock) extends ImportService:
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     private def one(place: Option[Place.Id], event: Option[Event.Id]): Option[Problem] =

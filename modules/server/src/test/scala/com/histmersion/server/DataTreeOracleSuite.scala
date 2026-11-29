@@ -47,14 +47,6 @@ import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The files a run of the server leaves in its directories, as a smoke run makes them: one scratch root holding the
-  * settings file, the data directory, the converter's and the acquisition's spools, the backups and bundles directories
-  * and the base map; a server started over it, a setting changed twice, a config reload, a document uploaded and
-  * converted, a file spooled by an acquisition; the base map fetched, a focus region added, tiles read from the extract
-  * and on demand, a focus region removed. Then every path under the root, relative, with its kind and a file's size, is
-  * compared with `oracle/data-tree.txt`, recorded on the code before the file code moved behind the storage area.
-  * `HISTMERSION_UPDATE_ORACLE=1` rewrites it. Skipped without HISTMERSION_TEST_DB_URL.
-  */
 class DataTreeOracleSuite extends DbSuite:
   private val testDb = TestDb.url
   override def munitIgnore: Boolean = testDb.isEmpty
@@ -114,7 +106,6 @@ class DataTreeOracleSuite extends DbSuite:
     if st == "done" || st == "failed" || left == 0 then b
     else { Thread.sleep(100); awaitHttp(url, id, left - 1) }
 
-  /** The server over the scratch root: two setting changes, a reload, an upload converted. */
   private def serverRun(): Unit =
     Files.createDirectories(configFile.getParent)
     Files.writeString(configFile, settingsText("limits.search = 5"))
@@ -154,7 +145,6 @@ class DataTreeOracleSuite extends DbSuite:
       finally b.stop()
     }
 
-  /** The base map over fixture archives, as the base-map suite fetches it. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def basemapRun(): Unit =
     val src = Files.createTempDirectory("histmersion-data-tree-src")
@@ -291,7 +281,6 @@ class DataTreeOracleSuite extends DbSuite:
         .isRight
     )
 
-  /** A file the acquisition spools for the converter. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def spoolRun(): Unit =
     val base =
@@ -305,23 +294,12 @@ class DataTreeOracleSuite extends DbSuite:
         .isRight
     )
 
-  /** A test database URL as long as the one the oracle was recorded with (59 characters; the oracle keeps only sizes).
-    * A run's own URL (each worktree tests on a database of its own) is written as this one before a text file is
-    * measured, so the oracle does not depend on which test database a run uses.
-    */
   private val RecordedDbUrl = "jdbc:postgresql://127.0.0.1:55473/histmersion_recorded_test"
 
-  /** A text file's content as the oracle measures it: the root's own path written as `ROOT`, the test database's URL as
-    * [[RecordedDbUrl]].
-    */
   private def normalised(text: String): String =
     val rooted = text.replace(root.toString, "ROOT")
     testDb.filter(_.nonEmpty).fold(rooted)(url => rooted.replace(url, RecordedDbUrl))
 
-  /** Every path under the root: `<kind> <relative path>[ <size>]`, sorted. A text file's size is taken as
-    * [[normalised]] (the settings name the root and the database); an archive's is left out (its metadata carries the
-    * time it was made).
-    */
   private def tree(): String =
     Files
       .walk(root)

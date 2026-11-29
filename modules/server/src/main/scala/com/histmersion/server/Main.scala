@@ -16,15 +16,9 @@ import com.histmersion.util.problem.Raised
 import com.histmersion.lint.{movesTo, FeaturePlace}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The server binary: the command line, the config and the plugins on the main thread, the bundled runtime when there
-  * is one, then [[Composition]] and the listener.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 @movesTo(FeaturePlace.Server)
 @main def histmersionServer(args: String*): Unit =
-  // the command line first: an argument the server does not know ends it HERE, before the config, the
-  // bundled runtime or the database is touched. The usage and the self-check report are the binary's
-  // own output to a terminal, the one place this server writes to stdout/stderr directly.
   val console = Console.system
   val mode = ServerArgs.parse(args.toList) match
     case Right(ServerMode.Help) =>
@@ -38,8 +32,6 @@ import com.histmersion.lint.{tolerated, LintRule}
   // (Safe: config never parses system properties, so these dotted keys don't reach sconfig.)
   System.setProperty("io.netty.allocator.type", "unpooled")
   System.setProperty("io.netty.leakDetection.level", "disabled")
-  // the ONE CORE budget of this process: every plugin generation's `core` fetcher and the new-source
-  // search's `core` index spend from it (kept in the database once it is open)
   val startupClock = java.time.Clock.systemUTC()
   val core = CoreBudget(() => startupClock.instant())
   // eager, on the main thread (native-image StackValue constraint): reference.conf < the user config
@@ -52,15 +44,11 @@ import com.histmersion.lint.{tolerated, LintRule}
         else scribe.info(s"no config file at $p (defaults and environment only)")
       )
       l.file.warnings.foreach(w => scribe.warn(w.sentence))
-      // the plugins, also on the main thread and before anything is opened: each block layered over
-      // the plugin's defaults, type-checked, decoded, its secrets resolved, registered (staged). A
-      // plugin that fails contributes nothing and the server still starts; --self-check says so.
       (l, ServerPlugins.load(l, core = core))
     case Left(err) =>
       err.sentences.foreach(scribe.error(_))
       sys.exit(3)
   val loaded = loadedConfig.config
-  // the environment the settings were read with, and the paths and the clock: the only reads of them
   val environment = Environment.of(loadedConfig.env)
   val osName = UserPaths.OsName(System.getProperty("os.name", ""))
   val system =
@@ -78,19 +66,13 @@ import com.histmersion.lint.{tolerated, LintRule}
       )
       sys.exit(if generation.report.ok && zones._1 then 0 else 2)
     case _ => ()
-  // who is let in, against the bind address: a server its settings would leave open to a network nobody vouched for
-  // stops HERE, before the bundled runtime or the database is started, saying which settings to change
   AccessPolicy.forListener(loaded.auth, loaded.server).left.foreach { problems =>
     problems.sentences.foreach(s => scribe.error(s"Histmersion does not start: $s"))
     sys.exit(3)
   }
   val reread = () => AppConfig.loadWithUserFile(loadedConfig.env, loadedConfig.file.path)
-  // the native bundle: run the bundled Postgres + converter as children and point the config at them;
-  // a reloaded config is pointed at them the same way (the children themselves are restart-only)
   val explicit = environment.nonBlank(Environment.VariablesKey("HISTMERSION_RUNTIME")).map(_.value.toLowerCase)
   val bundled = loaded.runtime.enabled.value || (explicit.isEmpty && Supervisor.bundled(Supervisor.currentExecutable))
-  // one server per database: this process's instance locks, taken by the bundled runtime as soon as its database is up
-  // (before it starts the converter or would stop the database on exit) and by the database node of the composition
   val holds = InstanceLock.Holds(InstanceLock.Holder.thisProcess())
   val (cfg, source) =
     if !bundled then (loaded, ConfigSource(reread))
@@ -117,7 +99,7 @@ import com.histmersion.lint.{tolerated, LintRule}
   val restart = Option.when(underService) { () =>
     val code = cfg.server.restartExitCode
     val _ = Thread.ofVirtual().start { () =>
-      Thread.sleep(500) // the answer goes out first
+      Thread.sleep(500)
       scribe.info(s"restarting: exit ${code.value}, for the service to start the server again")
       sys.exit(code.value)
     }
@@ -139,7 +121,6 @@ import com.histmersion.lint.{tolerated, LintRule}
           holds = Some(holds)
         )
       catch
-        // a typed refusal (another server holds the database): its sentences, and exit 3
         case r: Raised =>
           r.problems.sentences.foreach(s => scribe.error(s"Histmersion does not start: $s"))
           sys.exit(3)
@@ -147,7 +128,6 @@ import com.histmersion.lint.{tolerated, LintRule}
         case e: (Throwable @nowarn("id=E235")) =>
           scribe.error(s"Histmersion failed to start: ${e.getClass.getName}: ${e.getMessage}", e)
           sys.exit(3)
-    // every address of server.host; one that cannot be bound (taken, not this machine's) stops the start
     val bound =
       try srv.start()
       catch

@@ -10,10 +10,6 @@ import java.nio.{ByteBuffer, ByteOrder}
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** A single-band elevation grid in a GeoTIFF, as far as reading it by range needs: where it lies (its north-west corner
-  * and the size of a pixel, in degrees), its size in pixels, where each row's signed 16-bit samples begin in the file,
-  * and the value that marks no data.
-  */
 final case class GeoTiffGrid(
     west: Degrees,
     north: Degrees,
@@ -32,9 +28,6 @@ final case class GeoTiffGrid(
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def south: Degrees = Degrees(north.value - height.value * stepY.value)
 
-  /** The pixels whose area meets `b` (half-open on the east and south edges, so a grid that only touches the box is not
-    * read); None when none does.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def window(b: BBox): Option[GridWindow] =
     val c0 = math.floor((b.minLon.value - west.value) / stepX.value).toInt.max(0)
@@ -45,16 +38,13 @@ final case class GeoTiffGrid(
       GridWindow(GridWindow.First(r0), GridWindow.Last(r1), GridWindow.FirstCol(c0), GridWindow.LastCol(c1))
     )
 
-  /** The window's rows as range requests of whole rows, each at most `maxBytes` (and at least one row): rows that
-    * follow each other in the file share a request.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def runs(w: GridWindow, maxBytes: ByteCount): List[RowRun] =
     val rowLength = rowBytes.value
     val perRun = math.max(1L, maxBytes.value / rowLength).toInt
     val last = w.last.value
     val out = List.newBuilder[RowRun]
-    var start = w.first.value // the first row of the run being built
+    var start = w.first.value
     var r = w.first.value + 1
     while r <= last + 1 do
       val contiguous = r <= last && rowOffsets(r).value == rowOffsets(r - 1).value + rowLength
@@ -69,7 +59,6 @@ final case class GeoTiffGrid(
       r += 1
     out.result()
 
-  /** The pixel whose area holds (`lon`, `lat`), fractional: its column and row, centres at `.5`. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def pixelAt(lon: Degrees, lat: Degrees): (GeoTiffGrid.PixelX, GeoTiffGrid.PixelY) =
     (
@@ -79,7 +68,6 @@ final case class GeoTiffGrid(
 
 object GeoTiffGrid:
 
-  /** The place in the data that a problem names: where in a TIFF its tags are. */
   private val AtDirectory: Problem.Where = Problem.Where("the image file directory")
   type PixelX = PixelX.T
   object PixelX extends Newtype[Double, Pure]
@@ -88,7 +76,6 @@ object GeoTiffGrid:
   type NoData = NoData.T
   object NoData extends Newtype[Short, Pure]
 
-  // TIFF and GeoTIFF tag numbers (TIFF 6.0; OGC GeoTIFF 1.1; GDAL's no-data tag)
   private val ImageWidth = 256; private val ImageLength = 257; private val BitsPerSample = 258
   private val Compression = 259; private val StripOffsets = 273; private val SamplesPerPixel = 277
   private val RowsPerStrip = 278; private val PlanarConfiguration = 284; private val TileWidth = 322
@@ -105,7 +92,6 @@ object GeoTiffGrid:
 
   private def le(b: Array[Byte]) = ByteBuffer.wrap(b).order(ByteOrder.LITTLE_ENDIAN)
 
-  /** One image file directory: its entries, and their values read from the file as asked. */
   final private class Directory(entries: Map[Int, Entry], bytesAt: (Long, Int) => Either[Problem, Array[Byte]]):
     def has(tag: Int): Boolean = entries.contains(tag)
     private def raw(tag: Int): Either[Problem, Option[(Entry, Array[Byte])]] = entries.get(tag) match
@@ -131,14 +117,9 @@ object GeoTiffGrid:
           .toRight(Problem.Io.Flaw.NoTag(Problem.Count(tag.toLong)).in(Problem.Io.Format.GeoTiff, AtDirectory))
       )
 
-  /** A value the directory holds that is no value of its type: Iron's description of why. */
   private def refused(description: String): Problem =
     Problem.Io.Damage.Unreadable(External.Reported.of(description)).in(Problem.Io.Format.GeoTiff, AtDirectory)
 
-  /** Read the grid from the start of its file (`head`), asking `read(offset, length)` for whatever lies beyond it (the
-    * strip offsets of a large grid). A little-endian classic TIFF holding one band of uncompressed signed 16-bit
-    * samples in strips — GEBCO's GeoTIFFs — and nothing else: anything else is refused with what it is.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def parse(
       head: RangeHttp.ResponseBytes,
@@ -255,7 +236,6 @@ object GeoTiffGrid:
       val north = tie(4) + tie(1) * scale(1) + (if point then scale(1) / 2 else 0)
       GeoTiffGrid(Degrees(west), Degrees(north), stepX, stepY, w, h, offsets, noData)
 
-  /** Where each row begins: its strip's offset, plus the rows before it in that strip. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def rowOffsets(
       strips: Vector[Long],
@@ -276,6 +256,5 @@ object GeoTiffGrid:
       }
       .map(_ => b.result())
 
-  /** The GeoKey directory's `GTRasterTypeGeoKey`: 1 = a pixel is an area, 2 = a point. */
   private def rasterType(keys: Vector[Long]): Option[Long] =
     keys.drop(4).grouped(4).collectFirst { case Vector(id, 0L, 1L, v) if id == RasterTypeGeoKey => v }

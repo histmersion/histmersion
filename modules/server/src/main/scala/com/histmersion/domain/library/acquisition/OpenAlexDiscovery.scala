@@ -11,7 +11,6 @@ import com.histmersion.upstreams.PageSize
 import com.histmersion.domain.library.Doi
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Discovery over OpenAlex and Crossref ([[upstreams.OpenAlexCrossref]]), its records as the wire shows them. */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 final class OpenAlexDiscovery(client: OpenAlexCrossref) extends DiscoveryClient:
   private def problem(p: Problem) = p

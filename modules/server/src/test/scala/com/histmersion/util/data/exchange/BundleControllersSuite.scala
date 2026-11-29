@@ -17,8 +17,6 @@ import com.histmersion.api.ByteCount
 import com.histmersion.api.Api
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The pure parts of the bundle endpoints, and the stored-originals directory a bundle reads and fills. No database.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class BundleControllersSuite extends munit.FunSuite:
 
@@ -81,7 +79,7 @@ class BundleControllersSuite extends munit.FunSuite:
     assert(o.store(sha, ContentStore.Ext("pdf"), java.io.ByteArrayInputStream("not it".getBytes(UTF_8))).isLeft)
     assertEquals(o.find(sha), None)
     assertEquals(o.store(sha, ContentStore.Ext("../evil"), java.io.ByteArrayInputStream(data)), Right(()))
-    assertEquals(o.find(sha).map(_._2), Some("bin")) // an unsafe extension is not used
-    assertEquals(o.store(sha, ContentStore.Ext("pdf"), java.io.ByteArrayInputStream(data)), Right(())) // already there
+    assertEquals(o.find(sha).map(_._2), Some("bin"))
+    assertEquals(o.store(sha, ContentStore.Ext("pdf"), java.io.ByteArrayInputStream(data)), Right(()))
     assertEquals(Files.list(dir).count(), 1L)
     assertEquals(ContentStore.safeExt(ContentStore.Ext("PDF")), "pdf")

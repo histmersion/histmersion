@@ -24,17 +24,11 @@ import com.histmersion.api.library.{
 import com.histmersion.api.Api
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The collections' rules on the in-memory service (the database one runs the same rules; the calibre commands' suite
-  * runs it end to end): what a listing leaves out, what a push sends and records, what an update and an audit are
-  * given, how gaps count, and the refusals — no such collection, a collection the library does not link to, a write the
-  * collection does not declare.
-  */
 class CollectionsServiceSuite extends munit.FunSuite:
 
   private def book(id: CollectionId, title: CollectionItem.Title) =
     CollectionItem(id, Some(title), List(CollectionItem.Authors("An Author")), Some(Year(2000)))
 
-  /** A shelf of three books that records what it was asked to write. */
   @tolerated(LintRule.BooleanParam, "pending ADR 0027 (a state is an enum, not a Boolean)")
   final private class Shelf(writes: Boolean) extends SourceCollection:
     val written = scala.collection.mutable.ListBuffer.empty[String]

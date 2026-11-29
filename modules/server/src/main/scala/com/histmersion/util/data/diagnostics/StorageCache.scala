@@ -10,17 +10,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import scala.util.control.NonFatal
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The last [[StorageFigures]] measurement, reused for `ttl` and measured again in the background after it — ONE
-  * measurement at a time, however many Abouts ask. A request that finds nothing measured yet waits up to `wait` for the
-  * first one, then answers "measuring…"; one that finds an old measurement gets it at once (marked measuring) while the
-  * next one runs.
-  *
-  * @param prepare
-  *   called on the requesting thread (it pins the work to that thread's config generation), returns the measurement to
-  *   run on another thread
-  * @param spawn
-  *   runs it (a virtual thread; a test runs it inline or holds it)
-  */
 @tolerated(LintRule.Global, "pending G15 (no globals; everything from config)")
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 @tolerated(LintRule.G9Prefix, "pending G9 (namespaces, not prefixes)")
@@ -52,7 +41,6 @@ final class StorageCache(
             )
           case _: InterruptedException => Storage.Report(measuring = Storage.Report.Measuring.Measuring)
 
-  /** The measurement under way, or a new one. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def kick(): CompletableFuture[Storage.Report] =
     running.get match

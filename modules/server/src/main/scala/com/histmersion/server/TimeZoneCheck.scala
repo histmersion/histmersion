@@ -24,15 +24,11 @@ object TimeZoneCheck:
   type Report = Report.T
   object Report extends Newtype[String, Pure]
 
-  /** How many region ids the JDK knows. */
   type ZoneCount = ZoneCount.T
   object ZoneCount extends Newtype[Int, Pure]
 
-  /** The tzdb version the JDK carries. */
   type TzdbVersion = TzdbVersion.T
   object TzdbVersion extends Newtype[String, Pure]
-
-  /** A zone, an instant, and the offset the zone has then (tzdb rules in force since 2008 or earlier). */
 
   final case class Probe(zone: Probe.Zone, at: Instant, offset: ZoneOffset)
 
@@ -53,9 +49,6 @@ object TimeZoneCheck:
     Probe(Probe.Zone("Australia/Lord_Howe"), Summer, ZoneOffset.ofHoursMinutes(10, 30))
   )
 
-  /** Pure over the lookups: (ok, the self-check line). `offset` resolves a zone at an instant, `zones` is how many
-    * region ids there are, `version` the tzdb version, `default` the default zone's id.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def report(
       probes: List[Probe],
@@ -81,7 +74,6 @@ object TimeZoneCheck:
       )
     else (false, Report(s"time zones: BROKEN — ${problems.mkString("; ")}"))
 
-  /** The check against this JDK (or binary). */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def jdk(): (Boolean, Report) =
     def err(t: Throwable) = ProblemLog.unexpected(t, Problem.Where("the time-zone check"))

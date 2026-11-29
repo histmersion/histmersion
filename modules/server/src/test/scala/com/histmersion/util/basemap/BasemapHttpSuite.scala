@@ -31,10 +31,6 @@ import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The terrain base map over HTTP, on a server whose `basemap.dir` holds a fixture extract: the status, a tile as
-  * stored (gzip-encoded vector, image terrain), 204 outside the extract, 404 for an unknown layer, the fetch's
-  * refusals, and the removal (behind the API key, as every write). Skipped without HISTMERSION_TEST_DB_URL.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 @tolerated(LintRule.UnnamedBoolean, "pending ADR 0027 (a Boolean argument is passed by name)")
 class BasemapHttpSuite extends DbSuite:
@@ -72,7 +68,6 @@ class BasemapHttpSuite extends DbSuite:
                 .modify(_.enabled)
                 .setTo(BasemapOnDemandConfig.Enabled(onDemand && base.basemap.terrain.onDemand.enabled.value))
             ),
-          // the map and the sea floor outside the extract are read from the network: never in this suite (#3760)
           vector = base.basemap.vector
             .modify(_.onDemand)
             .setTo(base.basemap.vector.onDemand.modify(_.enabled).setTo(BasemapOnDemandConfig.Enabled(false))),
@@ -90,7 +85,6 @@ class BasemapHttpSuite extends DbSuite:
   test("status, tiles as stored, 204 outside, 404 for no such layer, and the refusals"):
     val dir = Files.createTempDirectory("basemap-http")
     withServer(dir) { url =>
-      // nothing downloaded yet: the status says so, and how to fetch it
       val s0 = RawJson.decode[Basemap.Status](String(get(url).body)).fold(e => fail(e.toString), identity)
       assert(!s0.available.available)
       assertEquals(s0.fetchCommand, "histmersion basemap fetch")
@@ -118,14 +112,12 @@ class BasemapHttpSuite extends DbSuite:
       assertEquals(get(s"$url/terrain/5/0/0").statusCode, 204, "deeper than the extract")
       assertEquals(get(s"$url/roads/1/0/0").statusCode, 404)
 
-      // the fetch is a write: the key; a bad region is refused before any job starts
       assertEquals(send("POST", s"$url/fetch?bbox=1,2,3", None)._1, 401)
       val (c, b) = send("POST", s"$url/fetch?bbox=1,2,3", Some("k3y"))
       assertEquals(c, 400, b)
       assert(b.contains("is not a focus bounding box (e.g. 19,34,30,42, world)"), b)
       assertEquals(send("POST", s"$url/fetch?maxZoom=40", Some("k3y"))._1, 400)
 
-      // removing: the files go, and the status follows
       val (rc, rb) = send("DELETE", s"$url?layer=terrain", Some("k3y"))
       assertEquals(rc, 200, rb)
       assert(rb.contains("terrain.pmtiles"), rb)
@@ -154,14 +146,13 @@ class BasemapHttpSuite extends DbSuite:
       assertEquals(st.missing(Basemap.StyleState.Id("readable")), List("boundaries", "places", "roads"))
       assertEquals(st.missing(Basemap.StyleState.Id("physical")), Nil)
       assertEquals(source(), "local", "Physical draws nothing the default drop list leaves out")
-      Thread.sleep(5) // a new stamp: the archive is opened again
+      Thread.sleep(5)
       BasemapFixtures.vectorArchive(
         dir.resolve("vector.pmtiles"),
         maxZoom = PmTiles.Zoom(3),
         Json.obj("histmersion" -> Json.obj("keepAll" -> Json.True))
       )
       assertEquals(source(), "local", "a --keep-all extract: the page asks no other host")
-      // the page's cut: only the kinds and properties it reads
       val t = get(s"$url/vector/3/4/3?layers=water:p~sea&keys=kind,name")
       assertEquals(t.statusCode, 200)
       val fs =
@@ -176,7 +167,6 @@ class BasemapHttpSuite extends DbSuite:
       )
     }
 
-  /** The browser fixture's base map (modules/web/test/fixtures/basemap). */
   private def fixture: Path =
     Iterator
       .iterate(Path.of(sys.props("user.dir")).toAbsolutePath)(_.getParent)
@@ -186,8 +176,6 @@ class BasemapHttpSuite extends DbSuite:
       .getOrElse(fail("the browser fixture is not in the repository"))
 
   test("the status names the relief deeper than the extract on the wire: each focus region and the on-demand relief"):
-    // the page decides the contours from these keys (layers[terrain].focus, .onDemand): a status without them
-    // keeps the contours off everywhere
     val dir = Files.createTempDirectory("basemap-http")
     Files.copy(fixture.resolve("terrain.pmtiles"), dir.resolve("terrain.pmtiles"))
     Files.createDirectories(dir.resolve("terrain-focus"))
@@ -211,7 +199,6 @@ class BasemapHttpSuite extends DbSuite:
         )
         assertEquals(od.get[Int]("maxZoom"), Right(AppConfig.load().basemap.terrain.onDemand.maxZoom))
         assert(od.get[Long]("maxBytes").isRight && od.get[String]("dir").isRight, od.focus.toString)
-        // and the typed status a page decodes says the same
         val st = RawJson.decode[Basemap.Status](String(get(url).body)).fold(e => fail(e.toString), identity)
         val info = st.layers.find(_.layer == Basemap.Layer.Wire("terrain")).get
         assertEquals(info.focus.map(_.name), List("argolid"))
@@ -222,7 +209,6 @@ class BasemapHttpSuite extends DbSuite:
       }
 
   test("the relief deeper than any archive holds: cut from its nearest ancestor, resampled in metres, a terrarium PNG"):
-    // the browser fixture's relief: the extract to zoom 6, the Argolid focus region at 9–11; nothing on demand
     val dir = Files.createTempDirectory("basemap-http")
     Files.copy(fixture.resolve("terrain.pmtiles"), dir.resolve("terrain.pmtiles"))
     Files.createDirectories(dir.resolve("terrain-focus"))
@@ -243,25 +229,19 @@ class BasemapHttpSuite extends DbSuite:
               i.pixels.value.map(px => TerrainResample.metres(TerrainResample.Pixel(px)).value)
             }
           )
-      // zoom 8 over Naxos (no focus region there): from the extract's zoom-6 tile, a PNG
       val naxos = tile(Basemap.Zoom(8), Longitude(25.45), Latitude(37.05))
       assertEquals(naxos.statusCode, 200)
       assertEquals(naxos.headers.firstValue("content-type").orElse(""), "image/png")
       val hs = heights(naxos)
       assert(hs.max > 300 && hs.min < 5, s"the island and its sea: ${hs.min} … ${hs.max}")
-      // zoom 10 inside the Argolid: the focus region's own tile, as stored
       val mycenae = tile(Basemap.Zoom(10), Longitude(22.756), Latitude(37.73))
       assertEquals((mycenae.statusCode, mycenae.headers.firstValue("content-type").orElse("")), (200, "image/webp"))
-      // zoom 11 at the Argolid's edge outside it (Nafplio's gulf, south of the region): cut from the extract
       assertEquals(
         tile(Basemap.Zoom(11), Longitude(22.80), Latitude(37.50)).headers.firstValue("content-type").orElse(""),
         "image/png"
       )
-      // deeper than every archive: none (the map draws its deepest tile larger)
       assertEquals(tile(Basemap.Zoom(12), Longitude(25.45), Latitude(37.05)).statusCode, 204)
-      // outside every region: none
       assertEquals(tile(Basemap.Zoom(9), Longitude(-40.0), Latitude(10.0)).statusCode, 204)
-      // the tiles' URLs change with the focus regions: a resampled tile is never kept past a new region
       Files.delete(dir.resolve("terrain-focus/argolid.pmtiles"))
       val after = RawJson.decode[Basemap.Status](String(get(url).body)).fold(e => fail(e.toString), identity)
       assertNotEquals(after.layers.find(_.layer == Basemap.Layer.Wire("terrain")).get.version, t.version)

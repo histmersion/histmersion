@@ -8,13 +8,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.TwoCases
 
-/** Just enough of the Mapbox Vector Tile protobuf (https://github.com/mapbox/vector-tile-spec) to thin a tile WITHOUT
-  * decoding its geometry: keep the named layers, and inside them drop the features whose `kind` is listed. Everything
-  * kept is copied byte for byte, so the result is as valid as the input. Pure.
-  *
-  * This is what keeps the terrain base map free of modern features: roads, buildings, places, boundaries, POIs and
-  * transit never reach the disk ([[BasemapLayers]]).
-  */
 object Mvt:
   type GeomType = GeomType.T
   object GeomType extends Newtype[Int, Pure]
@@ -44,13 +37,10 @@ object Mvt:
   type Varint = Varint.T
   object Varint extends Newtype[Long, Pure]
 
-  /** A protobuf field: its number, wire type and raw bytes (the whole field, tag included), and for a length-delimited
-    * field its payload's range in `src`.
-    */
   final private case class Field(number: Int, wireType: Int, start: Int, end: Int, payloadStart: Int)
 
   final private class Reader(val b: Array[Byte], from: Int, until: Int):
-    var pos: Int = from // the next unread byte
+    var pos: Int = from
 
     def hasNext: Boolean = pos < until
 
@@ -96,7 +86,6 @@ object Mvt:
   private def string(b: Array[Byte], f: Field): String =
     String(b, f.payloadStart, f.end - f.payloadStart, StandardCharsets.UTF_8)
 
-  /** The names of a tile's layers, in order. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def layerNames(tile: TileBytes): Either[Problem, List[LayerName]] =
@@ -119,10 +108,6 @@ object Mvt:
           Problem.Io.Damage.Unreadable(External.Reported.of(e)).in(Problem.Io.Format.Mvt, Problem.Where("the tile"))
         )
 
-  /** Which features of one layer stay: those whose string `kind` is in `keep` (every kind when it is empty) and not in
-    * `drop`. A feature without a `kind` stays unless `keep` is given. `props`: only these property keys stay (every one
-    * when `None`) — a page's cut drops the names in a hundred languages it does not show.
-    */
   final case class Rule(
       keep: Set[Rule.Keep] = Set.empty,
       drop: Set[Rule.Drop] = Set.empty,
@@ -155,9 +140,6 @@ object Mvt:
     type Props = Props.T
     object Props extends Newtype[String, Pure]
 
-  /** The tile with the layers `rules` names thinned by their [[Rule]] (a `none` rule drops the layer) and the others
-    * kept when `others`, dropped otherwise. A layer left with no feature is dropped too.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def filter(
@@ -182,7 +164,6 @@ object Mvt:
       TileBytes(out.toByteArray)
     }
 
-  /** One layer with only the features `rule` keeps; `None` when none is left. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def thinLayer(b: Array[Byte], layer: Field, rule: Rule): Option[Array[Byte]] =
     val fs = fields(b, layer.payloadStart, layer.end)
@@ -219,10 +200,6 @@ object Mvt:
           fs.foreach(f => if !gone(f.start) then out.write(b, f.start, f.end - f.start))
           Some(out.toByteArray)
 
-  /** A layer's fields without the features `gone` and with only the property keys `wanted`: the key and value tables
-    * rebuilt from what the features left still use, every feature's tags renumbered, its id, type and geometry copied
-    * byte for byte.
-    */
   private def withProps(
       b: Array[Byte],
       fs: Vector[Field],
@@ -231,8 +208,8 @@ object Mvt:
       wanted: Set[String]
   ): Array[Byte] =
     val valueFields = fs.filter(f => f.number == 4 && f.wireType == 2)
-    val keyIndex = keys.indices.filter(i => wanted(keys(i))).zipWithIndex.toMap // old key index → new
-    val values = scala.collection.mutable.LinkedHashMap.empty[Int, Int] // old value index → new
+    val keyIndex = keys.indices.filter(i => wanted(keys(i))).zipWithIndex.toMap
+    val values = scala.collection.mutable.LinkedHashMap.empty[Int, Int]
     val out = ByteArrayOutputStream(fs.lastOption.fold(0)(_.end) - fs.headOption.fold(0)(_.start))
     fs.foreach { f =>
       if f.number == 2 && f.wireType == 2 then
@@ -259,7 +236,6 @@ object Mvt:
     }
     out.toByteArray
 
-  /** A feature's packed `tags` (key index, value index, …). */
   private def tags(b: Array[Byte], feature: Field): Vector[Int] =
     fields(b, feature.payloadStart, feature.end).find(f => f.number == 2 && f.wireType == 2) match
       case scala.None => Vector.empty
@@ -269,7 +245,6 @@ object Mvt:
         while r.hasNext do out += r.varint().toInt
         out.result()
 
-  /** A `Value`'s string, when it is one (field 1). */
   private def stringValue(b: Array[Byte], v: Field): Option[String] =
     fields(b, v.payloadStart, v.end).find(f => f.number == 1 && f.wireType == 2).map(string(b, _))
 
@@ -279,25 +254,17 @@ object Mvt:
     out.write(payload)
 
   private def writeVarint(out: ByteArrayOutputStream, v: Long): Unit =
-    var x = v // seven bits at a time
+    var x = v
     while (x & ~0x7fL) != 0 do
       out.write(((x & 0x7f) | 0x80).toInt)
       x >>>= 7
     out.write(x.toInt)
 
-  // ── building tiles (the test fixtures; a test-only encoder would duplicate the varint code) ────────
-
-  /** A layer of `features` (each: its geometry type 1–3, its command-encoded geometry, its string properties). Extent
-    * 4096, version 2.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def layer(name: LayerName, features: List[(GeomType, Vector[GeometryCommand], Map[PropKey, PropText])]): LayerBytes =
     typedLayer(name, features.map((g, c, p) => (g, c, p.toList.map((k, v) => (k, v.value: String | Long)))))
 
-  /** The same with text or whole-number properties (a number as `sint_value`, as the Protomaps builds store
-    * `min_zoom`), in the order given.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def typedLayer(
@@ -331,26 +298,20 @@ object Mvt:
     writeVarint(out, (5L << 3) | 0); writeVarint(out, 4096)
     LayerBytes(out.toByteArray)
 
-  /** Protobuf's zig-zag encoding of a signed number (geometry deltas, `sint_value`). Pure. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def zigzag(n: SignedNumber): Varint = Varint(zig(n.value))
 
   private def zig(n: Long): Long = (n << 1) ^ (n >> 63)
 
-  /** A point's geometry commands: MoveTo(1) and its zig-zagged position. Pure. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def pointGeometry(x: PointX, y: PointY): Vector[GeometryCommand] =
     Vector(GeometryCommand(9), GeometryCommand(zig(x.value.toLong).toInt), GeometryCommand(zig(y.value.toLong).toInt))
 
-  /** A (multi)line's geometry commands: per part MoveTo its first point, LineTo the rest — positions as deltas from the
-    * previous point, parts of fewer than two points skipped. Pure.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def lineGeometry(parts: Seq[Seq[(PointX, PointY)]]): Vector[GeometryCommand] =
     val out = Vector.newBuilder[Int]
-    // `var`s: the cursor the deltas are taken from, carried across parts as the spec requires
     var cx = 0
     var cy = 0
     parts.filter(_.size >= 2).foreach { part =>
@@ -368,16 +329,12 @@ object Mvt:
     }
     out.result().map(GeometryCommand(_))
 
-  /** A tile of encoded layers. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def tile(layers: List[LayerBytes]): TileBytes =
     val out = ByteArrayOutputStream()
     layers.foreach(l => writeField(out, 3, l.value))
     TileBytes(out.toByteArray)
 
-  /** Every feature of every layer: its layer, geometry type (1 point, 2 line, 3 polygon) and properties as text
-    * (numbers and booleans written out) — what the measuring tools and the tests read. Pure.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def features(tile: TileBytes): Either[Problem, List[(LayerName, GeomType, Map[PropKey, PropText])]] =
@@ -406,7 +363,6 @@ object Mvt:
       }
     }
 
-  /** A `Value` as text, whatever its type. */
   private def anyValue(b: Array[Byte], v: Field): String =
     fields(b, v.payloadStart, v.end).headOption.fold("") { f =>
       f.number match
@@ -429,7 +385,6 @@ object Mvt:
         case _ => ""
     }
 
-  /** The kinds (string `kind` values) of one layer's features — what a test or a size report reads. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def kinds(tile: TileBytes, layerName: LayerName): Either[Problem, List[Kind]] =

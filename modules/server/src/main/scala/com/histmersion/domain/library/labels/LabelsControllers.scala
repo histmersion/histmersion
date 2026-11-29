@@ -9,7 +9,6 @@ import com.histmersion.domain.library.search.FilterSql
 import com.histmersion.util.problem.Problems
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** `GET /api/facets` — the vocabulary of one dimension inside the current filter. */
 final class LabelsControllers(labels: LabelService, filters: SearchFilters):
   @tolerated(
     LintRule.G44Conversion,

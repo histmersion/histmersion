@@ -9,19 +9,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.TwoCases
 
-/** Makes the bundled PostgreSQL work from wherever the bundle was put.
-  *
-  * conda-forge's PostgreSQL does not relocate at runtime: it looks for its libraries, extensions and share/ tree at the
-  * absolute prefix it was installed at (the pixi environment on the build machine). conda solves this at install time
-  * by rewriting that prefix inside every file, and so do we: `pg/.prefix` records the prefix the files currently carry
-  * (written by `scripts/bundle/postgres.sh`), and when it differs from where `pg/` actually is, every file is patched
-  * and the marker updated. A bundle that is moved again is simply relocated again.
-  *
-  * Text files get a plain replacement. In binaries the prefix sits inside NUL-terminated strings — conda pads the path
-  * constants to fixed 260-byte slots — so a string is rewritten in place and NUL-padded, never moving a byte after it;
-  * a string whose new form would not fit is left alone and counted. On macOS every patched Mach-O file is re-signed ad
-  * hoc, or arm64 refuses to run it.
-  */
 @tolerated(LintRule.FileSystem, "pending G23 (files only through util.storage)")
 object PgRelocation:
   type BytePattern = BytePattern.T
@@ -56,9 +43,6 @@ object PgRelocation:
     type TooLong = TooLong.T
     object TooLong extends Newtype[Int, Pure]
 
-  /** Rewrite `from` → `to` in `bytes`. Binary data (it holds a NUL) is patched string by string in place; text is
-    * replaced outright. Returns the new bytes and how many strings did not fit.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def patch(bytes: FileBytes, from: PatchFrom, to: PatchTo): (FileBytes, PatchCount) =
@@ -77,16 +61,13 @@ object PgRelocation:
         var pad = end
         while pad < d.length && d(pad) == 0 do pad += 1
         val s = replaceAll(d.slice(start, end), f, t)
-        if s.length <= pad - start - 1 then // at least one terminating NUL stays
+        if s.length <= pad - start - 1 then
           System.arraycopy(s, 0, d, start, s.length)
           java.util.Arrays.fill(d, start + s.length, pad, 0.toByte)
         else tooLong += 1
         i = indexOf(d, f, end)
       (FileBytes(d), PatchCount(tooLong))
 
-  /** Relocate the PostgreSQL in `pg` if its marker names another place. `None` when there is nothing to do: no marker
-    * (a pixi environment used in place) or already at home. The re-signing runs through `processes`.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def relocate(pg: Store, macOS: MacOsMode, processes: Processes): Option[Result] =
@@ -106,7 +87,7 @@ object PgRelocation:
             val (out, skipped) = patch(FileBytes(bytes), PatchFrom(fb), PatchTo(tb))
             pg.write(k, ByteSource.Content(out.value))
               .left
-              .foreach(e => throw java.io.IOException(e.message.sentence)) // in place: keeps the permissions
+              .foreach(e => throw java.io.IOException(e.message.sentence))
             files += 1
             tooLong += skipped.value
             if macOS.macOsMode && isMachO(out.value) then

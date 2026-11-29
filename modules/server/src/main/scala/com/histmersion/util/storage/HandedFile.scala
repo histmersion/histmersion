@@ -4,13 +4,9 @@ package util.storage
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** A store's file as the supporting areas hand it to another program (a child process's directory or log), and a file
-  * the HTTP layer hands in (an upload, kept where the server put it).
-  */
 type HandedFile = java.io.File
 
 object HandedFile:
-  /** A handed-in file's bytes. */
   final case class Snapshot(name: Snapshot.Name, size: Snapshot.Size, bytes: ByteSource)
 
   object Snapshot:

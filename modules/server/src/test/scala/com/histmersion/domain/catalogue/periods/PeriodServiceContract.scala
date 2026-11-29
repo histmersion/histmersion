@@ -12,10 +12,6 @@ import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The contract the named periods keep: parents written before their parts and the inclusive span read back, the
-  * placement a re-import keeps, an idempotent upsert, the presets and the search by label, region and span, the seed's
-  * deletions and version, a label search with `_` and `%` literal.
-  */
 @tolerated(LintRule.G9Prefix, "pending G9 (namespaces, not prefixes)")
 abstract class PeriodServiceContract extends CatalogueStoreSuite:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -59,7 +55,6 @@ abstract class PeriodServiceContract extends CatalogueStoreSuite:
     val p = s.periods
     def tie(id: HistoricalPeriod.Id, label: HistoricalPeriod.Label) =
       hp(id, Year(-3101), Year(-1200)).modify(_.label).setTo(label)
-    // the first pair written against the order it is read in, the second along it
     p.write(
       List(
         tie(HistoricalPeriod.Id("zzt_b"), HistoricalPeriod.Label("Zzt Bronze Age")),

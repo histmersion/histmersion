@@ -39,11 +39,6 @@ import com.histmersion.domain.library.workflows.LibraryAgentTools
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The agent tools under `agents.tools` against a real Postgres (#token-diet, 2026-10-16): a record keeps its findings
-  * and loses the notes' tail, a body read without `chars` is a short slice that says where to read on, `passages` still
-  * finds a quotation past the slice, and `query` shows few rows. Exactly what the agent MCP endpoint answers (it calls
-  * the same tools). Skipped without HISTMERSION_TEST_DB_URL; writes only `zztool*` rows of a `*_test` database.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class AgentToolCapSuite extends DbSuite:
   private val testDb = TestDb.url

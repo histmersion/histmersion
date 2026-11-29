@@ -15,21 +15,11 @@ import scala.collection.mutable
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Writes a clustered PMTiles v3 archive: tiles are [[add]]ed in ascending tile-id order, identical contents are stored
-  * once (a sea of identical ocean tiles costs one tile), consecutive ids that share a content become one run, and
-  * [[finish]] completes the file `out` is reserved for, replacing what is at its key in one step.
-  *
-  * ONE file, written once: the first 16 KiB are reserved for the header and the root directory (where the spec requires
-  * them), the tile data follows as tiles arrive, and the metadata and leaf directories go after it — the spec lets
-  * those sections lie anywhere. So a multi-gigabyte extract never needs twice its size on disk, and memory holds only
-  * the entries and one digest per content.
-  */
 @tolerated(LintRule.G9Prefix, "pending G9 (namespaces, not prefixes)")
 final class PmTilesWriter(out: Reservation):
 
   private val data: OutputStream = BufferedOutputStream(out.output(), 1 << 16)
-  data.write(new Array[Byte](PmTiles.RootBytes)) // the header and root directory's place
-  // `var`s and mutable collections: the writer's running state, never visible outside it
+  data.write(new Array[Byte](PmTiles.RootBytes))
   private var dataLength = 0L
   private val entries = mutable.ArrayBuffer.empty[PmTiles.Entry]
   private val seen = mutable.HashMap.empty[String, (ByteOffset, PmTiles.Entry.Length)]
@@ -39,7 +29,6 @@ final class PmTilesWriter(out: Reservation):
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def tileCount: PmTiles.Header.AddressedTiles = PmTiles.Header.AddressedTiles(addressed)
 
-  /** Add tile `id` (strictly greater than the last one added) with its stored bytes. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def add(id: PmTiles.Entry.TileId, bytes: PmTiles.TileBytes): Unit =
     val raw: Array[Byte] = bytes.value
@@ -60,9 +49,6 @@ final class PmTilesWriter(out: Reservation):
         entries(entries.size - 1) = e.modify(_.runLength).using(r => PmTiles.Entry.RunLength(r.value + 1))
       case _ => entries += PmTiles.Entry(id, offset, length, PmTiles.Entry.RunLength(1))
 
-  /** Complete the archive and return its size. `template` supplies the tile type, compression, zooms, bounds and
-    * centre; the offsets and counts are this writer's.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def finish(template: PmTiles.Header, metadata: Json): ByteCount =
     val ic = PmTiles.Compression.Gzip
@@ -108,7 +94,6 @@ final class PmTilesWriter(out: Reservation):
     out.writeAt(ByteOffset.applyUnsafe(0L), ByteSource.Content(headerBytes ++ rootBytes))
     out.commit().fold(e => throw Raised(e.message), _.size)
 
-  /** Give up: remove what was written. */
   def abort(): Unit =
     scala.util.Try(data.close())
     out.discard()
@@ -117,13 +102,9 @@ object PmTilesWriter:
   type EntriesPerLeaf = EntriesPerLeaf.T
   object EntriesPerLeaf extends Newtype[Int, Pure]
 
-  /** A writer of the archive `key` of `store`, written beside it until [[PmTilesWriter.finish]]. */
   def apply(store: Store, key: Store.Key): PmTilesWriter =
     new PmTilesWriter(store.reserve(key).fold(e => throw Raised(e.message), identity))
 
-  /** The root directory and the leaf section for `entries`: one root when it fits in the first 16 KiB, else leaves of 4
-    * 096 entries (doubled until their index fits). Pure.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def directories(
       entries: Vector[PmTiles.Entry],

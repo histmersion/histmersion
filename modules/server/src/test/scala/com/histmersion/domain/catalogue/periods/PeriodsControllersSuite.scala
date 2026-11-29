@@ -15,10 +15,6 @@ import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The periods' controllers over the in-memory service, no server and no database: a PeriodO dump sent and fetched (one
-  * collection, under one node per authority), the bundled seed missing, an unknown source and dataset refused, one
-  * period shown with its parent and parts, and every write refused while the maintenance lock is held.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
 class PeriodsControllersSuite extends munit.FunSuite:

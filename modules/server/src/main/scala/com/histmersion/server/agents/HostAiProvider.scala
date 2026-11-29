@@ -9,10 +9,6 @@ import com.histmersion.domain.Title
 import com.histmersion.lint.{movesTo, FeaturePlace}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** An AI provider that is Histmersion's OWN code (the three CLI runtimes), registered through the plugin host like any
-  * other (docs/research-plugins.md §22, D2) but run by the host's own clients with its `agents.providers.<name>.*`
-  * settings, unchanged and read at each call. The SPI's `turn` is never called for it.
-  */
 @tolerated(LintRule.Direction, "pending G12 (a domain names only lower places)")
 @movesTo(FeaturePlace.AutomationAgents)
 final case class HostAiProvider(plugin: HostAiProvider.Plugin, kind: ProviderKind) extends AiProvider, HostOwned:

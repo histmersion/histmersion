@@ -14,9 +14,6 @@ import com.histmersion.config.CommaList
 import com.histmersion.domain.library.ArxivId
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The host side of source fetching (docs/research-plugins.md §5.1): order, the legal gate, the PDF check, the memo and
-  * how answers combine — over fake fetchers, no network.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
 class FetchChainSuite extends munit.FunSuite:
@@ -28,7 +25,6 @@ class FetchChainSuite extends munit.FunSuite:
   private val FetchedDoi = domain.library.Doi("10.1234/x")
   private val doi = WorkKey(doi = Some(Doi("10.1234/x")))
 
-  /** A fake fetcher answering `answer`, counting its calls. */
   final private class Fake(val access: Access, answer: (WorkKey, Fetch.Context) => Fetch) extends SourceFetcher:
     val calls = java.util.concurrent.atomic.AtomicInteger(0)
     def fetch(work: WorkKey, ctx: Fetch.Context): Fetch =
@@ -47,8 +43,6 @@ class FetchChainSuite extends munit.FunSuite:
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
   private def miss(access: Access = Access.Open) =
     Fake(access, (_, _) => Fetch.Miss(Fetch.Absence.NotHeld, Problem.Unclassified(Legacy.Text("none"))))
-
-  // ── pure parts ──────────────────────────────────────────────────────────────────────────────
 
   test("order: the configured ids first, as listed, then the other registered ones in registration order"):
     assertEquals(
@@ -133,8 +127,6 @@ class FetchChainSuite extends munit.FunSuite:
     assertEquals(FetchChain.describe(WorkKey(title = Some(WorkKey.Title("T")))), "\"T\"")
     assertEquals(FetchChain.describe(WorkKey()), "a work with no identifier")
 
-  // ── the chain ───────────────────────────────────────────────────────────────────────────────
-
   test("within one fetcher, firstFound takes the first copy and tries nothing after it"):
     val asked = java.util.concurrent.atomic.AtomicInteger(0)
     val copy = Fetch.Found(FetchedFile(FetchedFile.Source("b"), None, Pdf, FetchedFile.Extension("pdf")))
@@ -152,7 +144,6 @@ class FetchChainSuite extends munit.FunSuite:
     assertEquals(got.map(_.source), Right("b"))
     assertEquals((a.calls.get, b.calls.get, c.calls.get), (1, 1, 0))
 
-  /** Is it the chain's "no copy"? */
   private def copy(p: Problem): Boolean = p match
     case _: Problem.NotFound.Copy => true
     case _                        => false
@@ -287,7 +278,7 @@ class FetchChainSuite extends munit.FunSuite:
     assertEquals(on.calls.get, 1)
 
   test("fetchWork hands every identifier to the fetchers; fetch/fetchLegal pass the DOI and the arXiv id"):
-    val seen = scala.collection.mutable.ListBuffer.empty[WorkKey] // a test double's record of calls
+    val seen = scala.collection.mutable.ListBuffer.empty[WorkKey]
     val spy = Fake(
       Access.Open,
       (w, _) => { seen += w; Fetch.Miss(Fetch.Absence.NotHeld, Problem.Unclassified(Legacy.Text("none"))) }

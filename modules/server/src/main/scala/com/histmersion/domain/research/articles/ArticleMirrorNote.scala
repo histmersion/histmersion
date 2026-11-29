@@ -10,9 +10,6 @@ import com.histmersion.domain.research.Slug
 import com.histmersion.api.Write
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** An article's note in the Markdown mirror, with its generated coverage sections, as the articles' controllers render
-  * it.
-  */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 final class ArticleMirrorNote(articles: ArticlesControllers) extends Mirror.Note:
   val records: Mirror.Records = ResearchData.ArticleNotes

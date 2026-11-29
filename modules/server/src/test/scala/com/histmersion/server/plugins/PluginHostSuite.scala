@@ -32,12 +32,9 @@ import com.histmersion.pluginhost.Registries
 import com.histmersion.config.ConfigReload
 import com.histmersion.lint.{tolerated, LintRule}
 
-// ── test plugins (their defaults are under src/test/resources/META-INF/histmersion/plugins/) ──────
-
 final case class EchoConfig(greeting: String, maxItems: Int, mirrors: List[String], token: Option[Secret])
     derives ConfigReader
 
-/** Records what it was given; registers nothing. */
 final class EchoPlugin(
     seen: scala.collection.mutable.Buffer[String] = scala.collection.mutable.Buffer.empty,
     override val info: Plugin.Info =
@@ -51,7 +48,6 @@ final class EchoPlugin(
 
 final case class MakerConfig(vault: String, fail: String) derives ConfigReader
 
-/** Registers a fake vault: `<vault>:<ref>` resolves to `v(<ref>)`; `missing` is an error. Counts calls. */
 final class MakerPlugin(
     calls: AtomicInteger = AtomicInteger(),
     id: Plugin.Info.Id = Plugin.Info.Id("maker"),
@@ -79,9 +75,6 @@ final class MakerPlugin(
       _ <- if c.fail.isEmpty then Right(()) else Left(Problem.Unclassified(Legacy.Text(c.fail)))
     yield ()
 
-/** Registers a vault that answers in batches: every `resolveAll` call is recorded with what it asked; `missing` is an
-  * error, `unanswered` is left out of the answer. `resolve` alone is counted apart.
-  */
 final class BatchVaultPlugin(
     batches: scala.collection.mutable.Buffer[List[String]],
     singles: AtomicInteger,
@@ -117,7 +110,6 @@ final class BatchVaultPlugin(
 
 final case class ConsumerConfig(token: Secret, extra: List[Secret]) derives ConfigReader
 
-/** Needs secrets; records the values it got (the test asserts on them, nothing else ever sees them). */
 final class ConsumerPlugin(
     got: scala.collection.mutable.Buffer[String],
     id: Plugin.Info.Id = Plugin.Info.Id("consumer")
@@ -136,7 +128,6 @@ final class ThrowingPlugin extends Plugin:
   override def defaultsResource = Plugin.DefaultsResource("META-INF/histmersion/plugins/maker.conf")
   def register(c: MakerConfig, ctx: Plugin.Context) = throw new RuntimeException("bang")
 
-/** Uses a library that is not on the class path: what a plugin installed without its dependencies does. */
 final class MissingLibraryPlugin extends Plugin:
   type Config = MakerConfig
   val info = Plugin.Info(Plugin.Info.Id("needs-lib"), Plugin.Info.Version("0"), Plugin.Info.SpiVersion(Spi.Version))
@@ -173,8 +164,6 @@ class PluginHostSuite extends munit.FunSuite:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def statusOf(g: Generation, id: String): PluginStatus =
     g.report.plugins.find(_.id.value == id).getOrElse(fail(s"no $id"))
-
-  // ── the pure config contract (spike A's tests, moved over and extended) ───────────────────
 
   test("block: env overrides the defaults declare > the user's keys > the defaults; env keys are not kept"):
     val user = conf("histmersion.plugins.x { a = 2, b = 3 }")
@@ -389,8 +378,6 @@ class PluginHostSuite extends munit.FunSuite:
         ) == Left(Problem.Plugin.Vault(Problem.Plugin.Id("op"), Problem.Plugin.Retrieval.NoVault))
     )
 
-  // ── a generation ────────────────────────────────────────────────────────────────────────────
-
   test("a plugin is disabled unless enabled; its settings are still reported"):
     val (g, _) = build(List(EchoPlugin()), "")
     val st = statusOf(g, "echo")
@@ -434,13 +421,11 @@ class PluginHostSuite extends munit.FunSuite:
     assertEquals(statusOf(g, "consumer").state.value: String, PluginState.Registered.wire.value: String)
     assertEquals(got.toList, List("v(a)", "v(a)", "e-val", "v(b)"))
     assertEquals(calls.get, 2, "one vault call per reference per generation (a, b), then the generation's cache")
-    // the values never reach the report
     assert(!g.report.toString.contains("v(a)") && !g.report.toString.contains("e-val"), g.report)
     assertEquals(statusOf(g, "consumer").settings.find(_.key.value == "token").map(_.value), Some("fake:a"))
 
   test("a consumer ordered before its vault waits for it (deferred, then registered)"):
     val got = scala.collection.mutable.Buffer.empty[String]
-    // "consumer" sorts before "maker", and order puts it first explicitly too
     val (g, _) = build(
       List(MakerPlugin(), ConsumerPlugin(got)),
       """histmersion.plugins { order = [consumer, maker], maker.enabled = true, consumer { enabled = true, token = "fake:t" } }"""
@@ -546,7 +531,6 @@ class PluginHostSuite extends munit.FunSuite:
       List(MakerPlugin(id = Plugin.Info.Id("maker"), escape = escaped), MakerPlugin(id = Plugin.Info.Id("other"))),
       """histmersion.plugins { order = [maker, other], maker.enabled = true, other.enabled = true }"""
     )
-    // `other` reads maker.conf too, so both register a vault named `fake`
     assertEquals(statusOf(g, "maker").state.value: String, PluginState.Registered.wire.value: String)
     assertEquals(
       statusOf(g, "other").errors,
@@ -712,9 +696,6 @@ class PluginHostSuite extends munit.FunSuite:
     val (off, _) = build(plugins, "")
     assertEquals(off.registries.secretVaults.size, 0)
 
-  // ── the real thing: the built-in vaults on the server's class path ──────────────────────────
-
-  /** The vault plugins among the first-party ones on the server's class path. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def vaults(found: List[Plugin]): List[Plugin] =
     found.filter(p => Set("1password", "bitwarden", "keepassxc")(p.info.id.value))
@@ -829,8 +810,6 @@ class PluginHostSuite extends munit.FunSuite:
     )
     assert(!(g.report.toString + logs.lines.mkString).contains("value-of"))
 
-  // ── a config reload: only the plugins whose block changed (docs/research-plugins.md §3.5) ────────
-
   test("reload: an unchanged plugin is carried over, a changed one registered again"):
     val seen = scala.collection.mutable.Buffer.empty[String]
     val calls = AtomicInteger()
@@ -844,7 +823,6 @@ class PluginHostSuite extends munit.FunSuite:
     val (g1, _) = build(plugins, before)
     assertEquals(g1.rebuilt.toSet, Set("echo", "maker", "consumer"))
     assertEquals(makerUp.size, 1)
-    // only echo's block changed: maker (a vault, unchanged) and consumer (disabled) are carried
     val changed = List(ConfigReload.Key("histmersion.plugins.echo.greeting"))
     val carried = Plugins.carried(g1, changed)
     assertEquals(carried.keySet, Set("maker", "consumer"))
@@ -871,7 +849,6 @@ class PluginHostSuite extends munit.FunSuite:
     assertEquals(Plugins.carried(g1, List(ConfigReload.Key("histmersion.plugins.order"))), Map.empty)
     assertEquals(Plugins.carried(g1, List(ConfigReload.Key("histmersion.acquire.chain"))), Map.empty)
     assertEquals(Plugins.carried(g1, List(ConfigReload.Key("histmersion.plugins"))), Map.empty)
-    // keys no plugin reads do not count
     assertEquals(
       Plugins.carried(g1, List(ConfigReload.Key("histmersion.limits.search"))).keySet,
       Set("echo", "maker")

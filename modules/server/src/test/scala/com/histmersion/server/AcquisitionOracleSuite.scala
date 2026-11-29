@@ -56,35 +56,6 @@ import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** What acquisition, ingest and the collections answer, recorded on the code before they moved into the library's
-  * domain. A server on its own scratch database, every upstream a fixture on a loopback port (never the network), the
-  * acquisition chain the first-party fetcher plugins over it, a fixture converter, and a fixture Calibre library:
-  *
-  *   - `discovery.txt`: discover (a query, `notInDb`, a year and an order), meta by DOI, arXiv id and citekey,
-  *     Wikipedia's references, a paper's deposited references (dry and applied), its follow-ups (dry and applied), the
-  *     assessment (dry, applied, a retraction, a status kept and forced), the Retraction Watch mirror's refresh; the
-  *     MCP `discover`, `refs`, `assess`, `followups` tools;
-  *   - `ingest.txt`: ingest by DOI with an open-access copy (its job, the source written, its stored original, its
-  *     references and assessment, its licence), again (the original kept) and with `refetch`, by arXiv id, with no copy
-  *     (the drop-in, a browser download on the acquisition list), `legalOnly`, an unknown DOI, a file uploaded, the
-  *     same bytes under another citekey (refused, then forced), the MCP `ingest` tool with a payload, a re-OCR, an
-  *     upload ticking an acquisition item off; the MCP `ingest_doi` tool; then, on a second server whose config
-  *     switches `acquire.allow-unauthorised` on with a fixture fetcher the config marks unauthorised: a person's ingest
-  *     (asked), `legalOnly` (not asked) and the re-check (not asked);
-  *   - `acquire.txt`: the acquisition list (add, done, rm, the listing with its checks, export), the re-check (a dry
-  *     run, a pass with its job lines), a goal's candidates (a dry sweep, a sweep, the list, a mark, the counts, a
-  *     second sweep with CORE's budget spent), the upstream quotas `about` shows; the MCP `candidates` tool;
-  *   - `collections.txt`: the Calibre library over a fixture copy (the collections, its info, gaps, audit, a push, a
-  *     sync dry and applied, the acquisition surface's gaps, meta and pushed) and archive.org (search, info, a
-  *     lending-only item refused, an import); the MCP `collection` and `archive` tools;
-  *   - `licence.txt`: the sources' licences as `query` reads them, the figures' licence fill, a source's export, and
-  *     the datasets' credits the web page shows;
-  *   - each part's rows: the sources, edges, assessments, the acquisition list and its checks, candidates and watches,
-  *     the upstream quota, the jobs; and every request the upstreams received, in order.
-  *
-  * Uids are `UUID`, timestamps `TS`, days `DAY`, the fixture's port `PORT`, scratch directories `TMP`.
-  * `HISTMERSION_UPDATE_ORACLE=1` rewrites the files. Skipped without HISTMERSION_TEST_DB_URL.
-  */
 class AcquisitionOracleSuite extends DbSuite:
   private val testDb = TestDb.url
   override def munitIgnore: Boolean = testDb.isEmpty
@@ -100,9 +71,6 @@ class AcquisitionOracleSuite extends DbSuite:
   override def afterSuite(): Unit =
     if testDb.isDefined then scratch.dropAll()
 
-  // ── the upstreams: one loopback server, a fixture per path ─────────────────────────────────
-
-  /** Every upstream on one loopback port, each under its own path; what was asked is kept in order. */
   final private class Upstreams:
     val seen = ConcurrentLinkedQueue[String]()
     private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
@@ -136,7 +104,6 @@ class AcquisitionOracleSuite extends DbSuite:
 
     def pdf(name: String): Array[Byte] = s"%PDF-1.4\n% zq fixture $name\n${"z" * 12288}\n%%EOF\n".getBytes(UTF_8)
 
-    /** A synthetic OpenAlex work. */
     @tolerated(LintRule.BooleanParam, "pending ADR 0027 (a state is an enum, not a Boolean)")
     def work(
         doi: String,
@@ -172,7 +139,6 @@ class AcquisitionOracleSuite extends DbSuite:
         "referenced_works" -> refs.map(r => s"https://openalex.org/$r").asJson
       )
 
-    /** The works the fixture knows, by DOI. */
     lazy val works: Map[String, Json] = Map(
       "10.5555/zq.open" -> work(
         "10.5555/zq.open",
@@ -323,11 +289,10 @@ class AcquisitionOracleSuite extends DbSuite:
       case "/archive/download/zqbook/zqbook.pdf" => (200, "application/pdf", pdf("zqbook"))
       case _                                     => missing
 
-    /** arXiv's Atom answer with no entry: the candidates' query finds nothing new there. */
     private val emptyFeed =
       """<?xml version="1.0" encoding="UTF-8"?><feed xmlns="http://www.w3.org/2005/Atom"><title>arXiv Query</title></feed>"""
 
-    var port: Int = 0 // set once the upstreams listen: the fixture names its own files by URL
+    var port: Int = 0
 
     def answer(path: String, query: String): (Int, String, Array[Byte]) =
       path match
@@ -344,8 +309,6 @@ class AcquisitionOracleSuite extends DbSuite:
         case p if p.startsWith("/europepmc/") => js("""{"resultList":{"result":[]}}""")
         case p if p.startsWith("/core/")      => js("""{"totalHits":0,"results":[]}""")
         case _                                => missing
-
-  // ── a fetcher the config marks unauthorised (a fixture: it only counts and misses) ─────────
 
   private val unauthorisedAsked = java.util.concurrent.atomic.AtomicInteger(0)
 
@@ -366,7 +329,6 @@ class AcquisitionOracleSuite extends DbSuite:
               Fetch.Miss(Fetch.Absence.NotHeld, Problem.Unclassified(Legacy.Text("the zq fixture has no copy")))
         )
 
-  /** An open fetcher a plugin adds: it has one work, and states that copy's licence. */
   final private class ZqShelfPlugin extends Plugin:
     type Config = ZqOracleConfig
     val info =
@@ -395,9 +357,6 @@ class AcquisitionOracleSuite extends DbSuite:
                 Fetch.Miss(Fetch.Absence.NotHeld, Problem.Unclassified(Legacy.Text("the zq shelf has only one work")))
         )
 
-  // ── the converter: every document converts, deterministically ──────────────────────────────
-
-  /** A converter that never leaves the process: a body naming the file and its size, two pages, one figure. */
   final private class FixtureConverter extends ConverterClient:
     private val Png =
       "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
@@ -423,8 +382,6 @@ class AcquisitionOracleSuite extends DbSuite:
           )
         )
       )
-
-  // ── the server ─────────────────────────────────────────────────────────────────────────────
 
   private def userText(up: Upstreams, lib: CalibreFixture, allowUnauthorised: Boolean): String =
     val u = up.url
@@ -462,9 +419,6 @@ class AcquisitionOracleSuite extends DbSuite:
        |}
        |""".stripMargin
 
-  /** The acquisition settings whose URL is not the fixture's: every upstream is a loopback fixture, never the network
-    * (a URL left at its default reached the real arXiv, whose 429s made a sweep slow and its watch's error vary).
-    */
   private def offFixture(merged: org.ekrich.config.Config, fixture: String): List[String] =
     merged
       .getConfig("histmersion.acquire")
@@ -557,7 +511,6 @@ class AcquisitionOracleSuite extends DbSuite:
     val r = raw(HttpRequest.newBuilder(URI.create(url)))
     s"${r.statusCode} ${String(r.body, UTF_8)}"
 
-  /** A file's answer: its status, length and digest. */
   private def fileOf(url: String): String =
     val r = raw(HttpRequest.newBuilder(URI.create(url)))
     val sha = java.security.MessageDigest.getInstance("SHA-256").digest(r.body).map(b => f"${b & 0xff}%02x").mkString
@@ -595,7 +548,6 @@ class AcquisitionOracleSuite extends DbSuite:
     if ended || left == 0 then s"${r.statusCode} $body"
     else { Thread.sleep(100); awaitJob(url, id, left - 1) }
 
-  /** Wait for every job the answer names, then record each. */
   private def jobsOf(url: String, answer: String): String =
     "\"jobId\"\\s*:\\s*\"([^\"]+)\"|job `?([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})".r
       .findAllMatchIn(answer)
@@ -605,7 +557,6 @@ class AcquisitionOracleSuite extends DbSuite:
       .map(id => s"job: ${awaitJob(url, id)}")
       .mkString("\n")
 
-  /** An MCP tool's answer, its Markdown text. */
   private def tool(url: String, name: String, args: Json): String =
     val r = raw(
       HttpRequest
@@ -645,7 +596,6 @@ class AcquisitionOracleSuite extends DbSuite:
       )
       .noSpaces
 
-  /** A recorder: each step's name, its answer, and the requests the upstreams received for it. */
   final private class Log(up: Upstreams):
     private val out = StringBuilder()
     def step(name: String)(answer: => String): String =
@@ -657,8 +607,6 @@ class AcquisitionOracleSuite extends DbSuite:
       a
     def note(text: String): Unit = out ++= text + "\n"
     def result: String = out.result()
-
-  // ── the parts ──────────────────────────────────────────────────────────────────────────────
 
   private def seed(url: String, log: Log): Unit =
     val _ = log.step("put zqa_cited (holds 10.5555/zq.cited)")(
@@ -873,7 +821,6 @@ class AcquisitionOracleSuite extends DbSuite:
     val _ = s("recheck (the watcher's path: not asked)")(recheck(url))
     s("asked")(s"${unauthorisedAsked.get} time(s)")
 
-  /** A re-check of every open item, and its job once it has run. */
   private def recheck(url: String): String =
     val r = post(s"$url/api/queue/acquire/recheck", """{"all":true}""")
     val job = RawJson.parse(r.drop(4)).toOption.flatMap(_.cursor.downField("job").downField("id").as[String].toOption)
@@ -1013,13 +960,10 @@ class AcquisitionOracleSuite extends DbSuite:
         .mkString("\n")
     )
 
-  // ── normalisation ──────────────────────────────────────────────────────────────────────────
-
   private val UuidRe = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}".r
   private val TimeRe =
     "\\d{4}-\\d{2}-\\d{2}[T ]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|[+-]\\d{2}(?::?\\d{2})?)?".r
 
-  /** A day anywhere, inside a query string too (`%5B2025-11-01+TO`): the sweeps' look-back starts from today. */
   private val DayRe = "(?<![0-9])\\d{4}-\\d{2}-\\d{2}(?![0-9])".r
   private val DurationRe = "(\"(?:durationMs|elapsedMs|tookMillis|ageSeconds|tookMs)\" ?: ?)\\d+".r
   private val MsRe = "\\b\\d+ ms\\b".r
@@ -1035,7 +979,6 @@ class AcquisitionOracleSuite extends DbSuite:
       case Right(j) => normalise(j.sortedKeys.spaces2, port)
       case Left(_)  => normalise(text, port)
 
-  /** A recorded answer: its status, then its body as sorted JSON when it is JSON. */
   private def answers(text: String, port: Int): String =
     text.linesIterator
       .map { l =>
@@ -1044,7 +987,6 @@ class AcquisitionOracleSuite extends DbSuite:
       }
       .mkString("", "\n", "\n")
 
-  /** The tables acquisition, ingest and the collections write, every row, normalised. */
   private val Tables = List(
     "sources" -> ("citekey, title, authors, doi, year, venue, status, source, license, calibre_id, " +
       "sha256 IS NOT NULL AS has_original, length(coalesce(ocr_markdown, '')) AS body, cited_by_count, summary"),

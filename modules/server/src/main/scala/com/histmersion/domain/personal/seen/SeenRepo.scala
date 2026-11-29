@@ -11,7 +11,6 @@ import java.time.Instant
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The `ui_seen` table: one mark per board. Takes the connection it runs on. */
 @atBoundary(BoundaryKind.Sql, "reads and writes the seen tables and their row codecs")
 private[seen] object SeenRepo:
 
@@ -22,7 +21,6 @@ private[seen] object SeenRepo:
       .map((b, at) => b -> MarkTime.parse(at))
       .toMap
 
-  /** The mark moved forward to `at` (the database's now when none); the mark kept. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def mark(board: SeenBoard, at: Option[Instant])(using DbCon): MarkTime =
     val asked = at.map(_.toString)

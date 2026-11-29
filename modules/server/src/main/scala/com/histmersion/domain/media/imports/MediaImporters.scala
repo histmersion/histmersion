@@ -17,9 +17,6 @@ import com.histmersion.domain.Title
 import com.histmersion.config.MediaPluginCollectionsConfig
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The collections `media import` can run, from the plugins' registry of the calling thread's generation: the
-  * first-party ones and a third party's alike.
-  */
 @tolerated(LintRule.Direction, "pending G12 (a domain names only lower places)")
 @tolerated(LintRule.Helper, "pending G63 (no free-standing helper objects)")
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
@@ -27,9 +24,6 @@ object MediaImporters:
   type ImporterKey = ImporterKey.T
   object ImporterKey extends Newtype[String, Pure]
 
-  /** Pure: the registered collection `asked` names (an alias resolved), or why none: unknown, or its plugin switched
-    * off.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
@@ -56,10 +50,6 @@ object MediaImporters:
         )
       )
 
-  /** The import `asked` names, or why there is none: unknown, its plugin switched off, or the collection's own check
-    * says no (its `media.<provider>.enabled` off, no key set). Every collection is run by the host's own import under
-    * the allowlist the host keeps for it ([[BuiltinMedia.licencesFor]]).
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def resolve(
@@ -88,9 +78,6 @@ object MediaImporters:
         )
     }
 
-  /** Every registered collection, as `histmersion media providers` lists it. `pluginOf` names the plugin that
-    * registered a collection; `allowFor` the allowlist a third party's is judged by.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
   def infos(
@@ -99,7 +86,6 @@ object MediaImporters:
       allowFor: Registries.MediaCollectionsKey => MediaPluginCollectionsConfig.Licences
   ): List[MediaProvider.Info] =
     ordered(collections.keys.toList).flatMap(n => collections.get(n).map(n -> _)).map { (n, c) =>
-      // a reserved name is registered by its first-party plugin alone
       val own = BuiltinMedia.entry(BuiltinMedia.EntryName(n.value))
       val firstParty = own.isDefined
       MediaProvider.Info(
