@@ -21,38 +21,35 @@ object Event:
     type Wire = Wire.T
     object Wire extends Newtype[String, Pure]
 
-    val Before = "before"
-    val Meets = "meets"
-    val Overlaps = "overlaps"
-    val During = "during"
-    val Starts = "starts"
-    val Finishes = "finishes"
-    val Equals = "equals"
-    val Causes = "causes"
-    val Enables = "enables"
-    val Triggers = "triggers"
-    val RespondsTo = "responds_to"
-    val FallsWithin = "falls_within"
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
+    val Before: Wire = Wire("before")
+    val Meets: Wire = Wire("meets")
+    val Overlaps: Wire = Wire("overlaps")
+    val During: Wire = Wire("during")
+    val Starts: Wire = Wire("starts")
+    val Finishes: Wire = Wire("finishes")
+    val Equals: Wire = Wire("equals")
+    val Causes: Wire = Wire("causes")
+    val Enables: Wire = Wire("enables")
+    val Triggers: Wire = Wire("triggers")
+    val RespondsTo: Wire = Wire("responds_to")
+    val FallsWithin: Wire = Wire("falls_within")
     val allen: Set[Wire] =
-      Set(Wire(Before), Wire(Meets), Wire(Overlaps), Wire(During), Wire(Starts), Wire(Finishes), Wire(Equals))
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    val causal: Set[Wire] = Set(Wire(Causes), Wire(Enables), Wire(Triggers), Wire(RespondsTo), Wire(FallsWithin))
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
+      Set(Before, Meets, Overlaps, During, Starts, Finishes, Equals)
+    val causal: Set[Wire] = Set(Causes, Enables, Triggers, RespondsTo, FallsWithin)
     val all: List[Wire] =
       List(
-        Wire(Before),
-        Wire(Meets),
-        Wire(Overlaps),
-        Wire(During),
-        Wire(Starts),
-        Wire(Finishes),
-        Wire(Equals),
-        Wire(Causes),
-        Wire(Enables),
-        Wire(Triggers),
-        Wire(RespondsTo),
-        Wire(FallsWithin)
+        Before,
+        Meets,
+        Overlaps,
+        During,
+        Starts,
+        Finishes,
+        Equals,
+        Causes,
+        Enables,
+        Triggers,
+        RespondsTo,
+        FallsWithin
       )
 
   object LinkStatus:

@@ -3,7 +3,6 @@ package domain.media
 
 import io.github.iltotore.iron.*
 import io.github.iltotore.iron.constraint.any.Pure
-import com.histmersion.lint.{tolerated, LintRule}
 
 object Asset:
 
@@ -15,10 +14,9 @@ object Asset:
     type Wire = Wire.T
     object Wire extends Newtype[String, Pure]
 
-    val Event = "event"
-    val Finding = "finding"
-    val Place = "place"
-    val Source = "source"
-    val Article = "article"
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    val all: List[Wire] = List(Wire(Event), Wire(Finding), Wire(Place), Wire(Source), Wire(Article))
+    val Event: Wire = Wire("event")
+    val Finding: Wire = Wire("finding")
+    val Place: Wire = Wire("place")
+    val Source: Wire = Wire("source")
+    val Article: Wire = Wire("article")
+    val all: List[Wire] = List(Event, Finding, Place, Source, Article)
