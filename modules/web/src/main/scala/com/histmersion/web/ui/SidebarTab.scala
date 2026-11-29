@@ -11,7 +11,6 @@ enum SidebarTab(val key: SidebarTab.Key, val label: SidebarTab.Label) derives Ca
   case Pictures extends SidebarTab(SidebarTab.Key("pictures"), SidebarTab.Label("Pictures"))
 
 object SidebarTab:
-  /** The tab a kept key names; an old link's `bytime`/`byregion` (tabs no longer shown) is the sources'. */
   type Key = Key.T
   object Key extends Newtype[String, Pure]
   type Label = Label.T

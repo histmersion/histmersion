@@ -9,13 +9,8 @@ import com.histmersion.web.map.{LatLon, MapSurface, TheMap}
 import org.scalajs.dom
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Opening a bookmark or a note back where it was left: a source or an article in Library's reading pane, a goal on its
-  * page, a place or an event in Explore's detail, a picture full size, a place on the map at its point (and its years),
-  * a saved view with its filters, its span and the map where it was, a period as the span.
-  */
 object OpenBack:
 
-  /** The zoom a point on the map opens at when it was kept without one. */
   val PointZoom = 8.0
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")

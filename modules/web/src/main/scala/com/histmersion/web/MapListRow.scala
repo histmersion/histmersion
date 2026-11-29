@@ -8,9 +8,6 @@ import com.histmersion.api.ItemKind
 import com.histmersion.api.Html
 import io.github.iltotore.iron.constraint.any.Pure
 
-/** One row of the Places or Pictures tab: its key, name, a note, the icon's markup, its page and how a plain click
-  * opens it.
-  */
 final case class MapListRow(
     key: MapListRow.Key,
     label: MapListRow.Label,

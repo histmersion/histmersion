@@ -20,7 +20,6 @@ import com.histmersion.api.ByteCount
 import com.histmersion.api.plugins.PluginDescription
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** #716/#717/#718 — the map's place card, click-to-filter and the About window, in their pure parts. */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
 class PlaceHoverSuite extends munit.FunSuite:
@@ -30,7 +29,6 @@ class PlaceHoverSuite extends munit.FunSuite:
     UiState.store = Store.Memory()
     UiState.loadHash(UiState.UrlHash(""))
 
-  /** A fake clock, as in ThrottleSuite: `later` queues, `advance` runs what is due. */
   final private class Clock:
     var t: Double = 0
     private val queue = mutable.ListBuffer.empty[(Double, HoverIntent.TimerId, () => Unit)]
@@ -51,12 +49,10 @@ class PlaceHoverSuite extends munit.FunSuite:
   test("#716: sweeping across places fetches nothing; resting on one fires it once") {
     val c = Clock(); val fired = mutable.ListBuffer.empty[String]
     val i = HoverIntent[String](HoverIntent.DelayMs(180), fired += _, c.later, c.cancel)
-    // the pointer crosses three shapes in quick succession
     i.enter("a"); c.advance(50); i.leave("a")
     i.enter("b"); c.advance(50)
     i.enter("c"); c.advance(100)
     assertEquals(fired.toList, Nil)
-    // …and rests on the last one: one card, however long it stays or wiggles
     c.advance(100)
     assertEquals(fired.toList, List("c"))
     i.enter("c"); c.advance(1000)
@@ -67,7 +63,7 @@ class PlaceHoverSuite extends munit.FunSuite:
     val c = Clock(); val fired = mutable.ListBuffer.empty[String]
     val i = HoverIntent[String](HoverIntent.DelayMs(100), fired += _, c.later, c.cancel)
     i.enter("a")
-    i.leave("b") // a mouseout from another shape arriving late
+    i.leave("b")
     assert(i.isPending("a"))
     c.advance(100)
     assertEquals(fired.toList, List("a"))
@@ -108,7 +104,6 @@ class PlaceHoverSuite extends munit.FunSuite:
     assertEquals(c.where, "part of Anatolia, Near East")
     assertEquals(c.facts, List("12 sources · 1 finding · 0 articles · 2 events"))
     assertEquals(c.identifier, "hatti")
-    // a disputed shape says so; no counts asked for, none shown; a site with no parents and no period
     val bare =
       Preview.card(
         d.copy(
@@ -121,7 +116,6 @@ class PlaceHoverSuite extends munit.FunSuite:
     assertEquals(bare.byline, "Site · contested extent")
     assertEquals(bare.where, "")
     assertEquals(bare.facts, Nil)
-    // CE years too
     assertEquals(
       Preview.card(d.modify(_.place).setTo(named("x", "X", "polity", Some(Year(-30)), Some(Year(476))))).byline,
       "Polity · 30 BCE–476 CE"
@@ -129,7 +123,6 @@ class PlaceHoverSuite extends munit.FunSuite:
   }
 
   test("#716: the card sits beside the pointer and flips at the viewport's edges") {
-    // room on both sides: below-right
     assertEquals(
       Preview.pointPlacement(
         Preview.PointPlacementX(100),
@@ -141,7 +134,6 @@ class PlaceHoverSuite extends munit.FunSuite:
       ),
       (114.0, 114.0)
     )
-    // near the right and bottom edges: above-left of the pointer
     assertEquals(
       Preview.pointPlacement(
         Preview.PointPlacementX(1150),
@@ -153,7 +145,6 @@ class PlaceHoverSuite extends munit.FunSuite:
       ),
       (936.0, 686.0)
     )
-    // a phone narrower than the card: pinned to the gutter, never off-screen
     val (x, _) = Preview.pointPlacement(
       Preview.PointPlacementX(200),
       Preview.PointPlacementY(100),
@@ -167,7 +158,6 @@ class PlaceHoverSuite extends munit.FunSuite:
 
   test("a card never leaves the viewport: flipped, shifted, else capped so it scrolls") {
     import Preview.Fit
-    // fits below: placed there, allowed the whole room below
     assertEquals(
       Preview.pointFit(
         Preview.ScreenPixels(100),
@@ -179,7 +169,6 @@ class PlaceHoverSuite extends munit.FunSuite:
       ),
       Fit(Fit.X(114), Fit.Y(114), Fit.MaxH(800 - 10 - 114))
     )
-    // too tall below, fits above: above the pointer, never over its top edge
     val up = Preview.pointFit(
       Preview.ScreenPixels(100),
       Preview.ScreenPixels(700),
@@ -190,7 +179,6 @@ class PlaceHoverSuite extends munit.FunSuite:
     )
     assertEquals(up, Fit(Fit.X(114), Fit.Y(700 - 14 - 500), Fit.MaxH(700 - 14 - 10)))
     assert(up.y.value >= 10)
-    // too tall for either side: the roomier side, capped to it (the content scrolls)
     val big = Preview.pointFit(
       Preview.ScreenPixels(100),
       Preview.ScreenPixels(300),
@@ -210,7 +198,6 @@ class PlaceHoverSuite extends munit.FunSuite:
       Preview.PointFitVh(800)
     )
     assertEquals(bigUp, Fit(Fit.X(114), Fit.Y(10), Fit.MaxH(600 - 14 - 10)))
-    // a short window with the pointer in the middle: the full height, over the pointer
     assertEquals(
       Preview.pointFit(
         Preview.ScreenPixels(100),
@@ -222,7 +209,6 @@ class PlaceHoverSuite extends munit.FunSuite:
       ),
       Fit(Fit.X(114), Fit.Y(10), Fit.MaxH(280))
     )
-    // under a link: the same rules
     assertEquals(
       Preview.underFit(
         Preview.ScreenPixels(500),
@@ -236,7 +222,6 @@ class PlaceHoverSuite extends munit.FunSuite:
       ),
       Fit(Fit.X(380), Fit.Y(10), Fit.MaxH(700 - 6 - 10))
     )
-    // every fit stays inside, for any pointer and size
     for x <- 0 to 1200 by 150; y <- 0 to 800 by 100; h <- List(50, 400, 790, 2000) do
       val f = Preview.pointFit(
         Preview.ScreenPixels(x),
@@ -258,7 +243,7 @@ class PlaceHoverSuite extends munit.FunSuite:
     assertEquals(
       UiState.toggledPlace(List("anatolia"), UiState.ToggledPlaceId("hatti")),
       List("hatti")
-    ) // narrows, never widens
+    )
     assertEquals(UiState.toggledPlace(List("hatti"), UiState.ToggledPlaceId("hatti")), Nil)
     assertEquals(UiState.toggledPlace(List("anatolia", "hatti"), UiState.ToggledPlaceId("hatti")), List("anatolia"))
   }
@@ -269,11 +254,9 @@ class PlaceHoverSuite extends munit.FunSuite:
     assertEquals(UiState.toFilter().places, List("hatti"))
     assert(UiState.activeChips().exists(c => c.key.value == "placeIds" && c.value.value == "hatti"))
     assert(UiState.hashString.value.contains("placeId=hatti"), UiState.hashString.value)
-    // the same place again: cleared, and gone from the hash
     assert(!UiState.togglePlace(UiState.TogglePlaceId("hatti")))
     assertEquals(UiState.placeIds.now(), Nil)
     assert(!UiState.hashString.value.contains("placeId"), UiState.hashString.value)
-    // the chip's ✕ is the same field
     UiState.togglePlace(UiState.TogglePlaceId("troy"))
     UiState.removeChip(UiState.RemoveChipKey("placeIds"), UiState.FilterTerm("troy"))
     assertEquals(UiState.placeIds.now(), Nil)
@@ -335,7 +318,7 @@ class PlaceHoverSuite extends munit.FunSuite:
     assertEquals(row("Backups", "last backup").value, "1 d ago")
     assertEquals(row("Store", "gazetteer places").value, "15000")
     assertEquals(row("Store", "periods").value, "40")
-    assertEquals(row("Store", "period presets").value, "12") // #904: presets counted apart from all periods
+    assertEquals(row("Store", "period presets").value, "12")
     assertEquals(row("Server", "config file").value, "none")
     val withFile =
       AboutView.sections(

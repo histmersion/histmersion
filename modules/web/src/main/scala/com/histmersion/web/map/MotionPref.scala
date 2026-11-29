@@ -9,13 +9,6 @@ import scala.util.Try
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** THE answer to "should the map animate now?" (#4718). Every motion of the map reads it: the clusters' regroup on a
-  * zoom ([[ClusterMotion]]), the names' easing (`MapLabels`), the camera's zoom and pan easing (`MapLibreSurface`:
-  * every call the app makes, and MapLibre's own gestures through its `reduceMotion` option), and the stylesheet's map
-  * transitions (the root element's `data-map-motion`). The choice is `UiState.mapMotion` (per device), handed over by
-  * [[choose]]; the system's setting is followed live (a `matchMedia` change listener). In Node (the unit tests) there
-  * is no system setting: it reads as off.
-  */
 object MotionPref:
   enum SystemReduced derives CanEqual:
     case Reduced, Full
@@ -32,14 +25,11 @@ object MotionPref:
 
   val Query = "(prefers-reduced-motion: reduce)"
 
-  // `var`s: read by `animate()` from anywhere, at once — a Var's value set inside an Airstream transaction
-  // would read the old one until it ends
   private var choiceNow: MapMotion = MapMotion.System
   private var systemNow: SystemReduced = SystemReduced.Full
   private var installed = false
   private val state: Var[(MapMotion, SystemReduced)] = Var((MapMotion.System, SystemReduced.Full))
 
-  /** Read the system's setting and follow its changes (once; also done by the first read). */
   def install(): Unit =
     if !installed then
       installed = true
@@ -59,7 +49,6 @@ object MotionPref:
         }
       changed()
 
-  /** The reader's choice (from `UiState.mapMotion`). */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def choose(m: MapMotion): Unit =
     install()
@@ -68,21 +57,16 @@ object MotionPref:
 
   def choice: MapMotion = choiceNow
 
-  /** Does the system ask for reduced motion? */
   def systemReduced: Boolean = { install(); systemNow.reduced }
 
-  /** Should the map animate now? */
   def animate(): Boolean = { install(); MapMotion.animates(choice, systemNow) }
 
-  /** Whether the map animates, as it changes. */
   val animates: Signal[Animates] =
     state.signal.map((m, r) => (if MapMotion.animates(m, r) then Animates.Animates else Animates.Still))
 
-  /** Whether the menu says the map is still because the system asks for it. */
   val heldBySystem: Signal[HeldBySystem] =
     state.signal.map((m, r) => (if MapMotion.heldBySystem(m, r) then HeldBySystem.Held else HeldBySystem.Free))
 
-  /** For a test: the system's setting as if the browser had reported it. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   private[web] def systemChanged(reduced: SystemReduced): Unit =
     installed = true

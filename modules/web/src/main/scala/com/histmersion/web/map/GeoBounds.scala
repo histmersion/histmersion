@@ -7,7 +7,6 @@ import scala.scalajs.js
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** A region: south, west, north, east (east may pass 180 across the antimeridian). */
 final case class GeoBounds(south: GeoBounds.South, west: GeoBounds.West, north: GeoBounds.North, east: GeoBounds.East)
     derives CanEqual:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -25,7 +24,6 @@ final case class GeoBounds(south: GeoBounds.South, west: GeoBounds.West, north: 
   def valid: Boolean = south.value <= north.value && west.value <= east.value && !south.value.isNaN && !west.value.isNaN
 
 object GeoBounds:
-  /** The bounds of a GeoJSON geometry's coordinates (`None` for none). Pure over the parsed object. */
 
   type South = South.T
   object South extends Newtype[Double, Pure]
@@ -38,7 +36,6 @@ object GeoBounds:
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def ofGeometry(g: js.Dynamic): Option[GeoBounds] =
-    // `var`s: one pass over every coordinate of the geometry
     var s = Double.MaxValue
     var w = Double.MaxValue
     var n = -Double.MaxValue

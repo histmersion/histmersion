@@ -7,7 +7,6 @@ import scala.scalajs.js
 import scala.scalajs.js.annotation.*
 import io.github.iltotore.iron.constraint.any.Pure
 
-/** A feature a query returned: its properties, its layer and source. */
 @js.native
 trait RenderedFeature extends js.Object:
   val id: js.UndefOr[js.Any] = js.native

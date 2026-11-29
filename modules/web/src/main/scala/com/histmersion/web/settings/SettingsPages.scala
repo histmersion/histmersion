@@ -8,15 +8,10 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.web.{:=, given}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Settings' pages: one per section of its side navigation, each over the settings file as the server reads it now
-  * (read when a page opens).
-  */
 object SettingsPages:
   type Lead = Lead.T
   object Lead extends Newtype[String, Pure]:
     given Display[T] = Display(_.value)
-
-  /** What a section's page says under its title. Pure. */
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def lead(s: SettingsSection): Option[Lead] = s match

@@ -8,14 +8,8 @@ import com.histmersion.api.{Href, Html}
 import com.histmersion.api.Html.html as markup
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** A picture opened full-screen: a figure in a page (its `/assets/` image), or a stored picture shown small on the map
-  * or a card — any `<img>` that names its full size in `data-full` ([[attrs]]), shown with its title, who made it, its
-  * licence's name linked to its text, and the provider's page. A click on it (not on a link in its caption) or Escape
-  * closes it.
-  */
 object Lightbox:
 
-  /** What a full-size view shows: the picture and what its licence asks to be said beside it. */
   final case class Item(
       src: String,
       alt: String,
@@ -28,11 +22,9 @@ object Lightbox:
       provider: Option[String] = None
   )
 
-  // the data attributes an `<img>` names its full-size view in
   private val Full = "data-full"
   private val keys = List("title", "credit", "author", "license", "license-url", "source-url", "provider")
 
-  /** Pure: the attributes of a thumbnail that opens `item` full size (escaped, each with a leading space). */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def attrs(item: Item): Html =
     val vals = List(item.title, item.credit, item.author, item.license, item.licenseUrl, item.sourceUrl, item.provider)
@@ -45,7 +37,6 @@ object Lightbox:
         }
     )
 
-  /** Pure: the item an image's attributes (`attr`, absent → None) and `src`/`alt` describe. */
   def fromAttrs(attr: String => Option[String], src: String, alt: String): Item =
     def a(k: String) = attr(s"data-lb-$k").map(_.trim).filter(_.nonEmpty)
     Item(
@@ -60,9 +51,6 @@ object Lightbox:
       a("provider")
     )
 
-  /** Pure: the caption under the picture (escaped): its title, then the credit (and the author when the credit does not
-    * name them), the licence's name linked to its text, and the provider's page.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def captionHtml(i: Item): Html =
@@ -73,7 +61,6 @@ object Lightbox:
       case (None, Some(a))                      => Some(Html.text(a))
       case _                                    => None
     val lic = i.license.map(l => LicenseName.html(l, i.licenseUrl))
-    // the provider's page: a link only to an address of an allowed scheme
     val page = i.sourceUrl.flatMap(Href.link).map { u =>
       val where = i.provider
         .map(p => MediaProvider.title(MediaProvider.Id(p)).value)
@@ -88,18 +75,13 @@ object Lightbox:
         (if line.isEmpty then Html.empty
          else markup"""<div class="lightbox-credit">${Html.join(line, markup" · ")}</div>""") ++ markup"</figcaption>"
 
-  /** Pure: does an image with these `src` and `data-full` open in the lightbox? A page's figure (`/assets/`) or a
-    * picture that names its full size.
-    */
   def opens(src: String, full: Option[String]): Boolean =
     full.exists(_.nonEmpty) || (src != null && src.contains("/assets/"))
 
-  // `var`: the lightbox shown now
   private var shown: Option[dom.Element] = None
 
   def isOpen: Boolean = shown.isDefined
 
-  /** A click anywhere: on an image that opens full size, the lightbox (answers whether it took the click). */
   def onClick(ev: dom.MouseEvent): Boolean =
     val img = Option(ev.target).collect { case e: dom.Element => e }.flatMap(el => Option(el.closest("img")))
     img.exists { imgEl =>
@@ -128,7 +110,6 @@ object Lightbox:
     fig.appendChild(img)
     HtmlSink.append(fig, captionHtml(item))
     box.appendChild(fig)
-    // a link in the caption opens its page; anywhere else closes the view
     box.addEventListener(
       "click",
       (e: dom.MouseEvent) =>

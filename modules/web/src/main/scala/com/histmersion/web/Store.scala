@@ -11,10 +11,6 @@ import scala.util.Try
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Key-value persistence for [[Persist.Local]] fields: the browser's `localStorage` in the app, an in-memory map in
-  * tests (Node has none). Every access is guarded — private browsing and a full quota must degrade to "not remembered",
-  * never to a broken page.
-  */
 @atBoundary(BoundaryKind.Dom, "reads and writes the browser's localStorage")
 trait Store:
   def get(key: String): Option[String]

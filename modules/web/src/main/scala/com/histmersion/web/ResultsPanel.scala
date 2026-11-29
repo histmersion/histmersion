@@ -13,19 +13,11 @@ import com.histmersion.api.UiLabels
 import com.histmersion.api.RowCount
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The results on Explore's right: "On the map" (what the map's view holds) or "Everywhere", the tabs — sources,
-  * articles, events, places, pictures, each with its count —, the sort, and the rows, every one a real link (a plain
-  * click shows its detail here, a modifier click or ↗ opens its page in a tab). An item chosen — in a list or on the
-  * map — replaces the results with its detail ([[ResultDetail]]) until "← Results". Its width is dragged; on a phone it
-  * is the bottom sheet.
-  */
 object ResultsPanel:
   enum KeepWidth derives CanEqual:
     case Keep, Reset
   object KeepWidth:
     extension (keepWidth: KeepWidth) def keeps: Boolean = keepWidth == Keep
-
-  /** The width, px: the one this browser kept, else the default. */
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   val width: Var[ResultsWidth.Width] = Var(
@@ -41,13 +33,11 @@ object ResultsPanel:
     width.set(ResultsWidth.clamp(w, viewport))
     if keep.keeps then ResultsWidth.keep(width.now())
 
-  /** The item whose detail replaces the results. */
   val selected: Var[Option[Preview.Target]] = Var(None)
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def show(t: Preview.Target): Unit =
     selected.set(Some(t))
-    // on a phone the list is a sheet at the bottom: the detail must be where the reader looks
     if Viewport.narrowNow && UiState.sheet.now() == Sheet.Peek then UiState.set(UiState.sheet := Sheet.Half)()
 
   def back(): Unit = selected.set(None)
@@ -65,7 +55,6 @@ object ResultsPanel:
 
   private val sorts = List("relevance", "cited", "period", "year", "title")
 
-  /** Pure: a tab's label with its count, when known. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def tabLabel(label: UiLabels.Text, count: Option[RowCount]): UiLabels.Text =
@@ -128,7 +117,6 @@ object ResultsPanel:
     val detail = selected.signal.map(_.isDefined)
     div(
       cls := "sidebar results-panel",
-      // the bottom sheet's height in the narrow layout (the classes do nothing on a wide screen)
       cls <-- UiState.sheet.signal.map(s => s"sheet-${s.wire}"),
       sheetHandle,
       div(
@@ -213,19 +201,12 @@ object ResultsPanel:
       child.maybe <-- selected.signal.map(_.map(ResultDetail.element))
     )
 
-  /** The bottom sheet's grab handle (shown only in the narrow layout): a tap moves the sheet one step up (from full
-    * back to the strip); a vertical drag lets go at the nearest of the three.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def sheetHandle: HtmlElement =
-    // `var`s: the drag in progress — where it started, and whether it moved enough to be a drag
     var startY = 0.0
     var dragged = false
     def h = dom.window.innerHeight.toDouble
 
-    /** A length token of the stylesheet's, in px. Measured, not parsed: the tokens are `clamp()` and `calc()` of the
-      * screen's size, which only layout resolves.
-      */
     def px(name: String) =
       scala.util
         .Try {
@@ -253,9 +234,8 @@ object ResultsPanel:
       },
       onPointerMove --> { ev =>
         if ev.buttons != 0
-        then // pressed: a mouse hovering over the handle is not a drag
+        then
           if math.abs(ev.clientY - startY) > 12 then dragged = true
-          // the sheet follows the finger; the stylesheet uses the height while `sheet-dragging` is on
           if dragged then
             sheetOf(ev).foreach { el =>
               el.classList.add("sheet-dragging")
@@ -276,9 +256,6 @@ object ResultsPanel:
       }
     )
 
-  /** The ONE title quick-filter, above the tab strip: it narrows every tab (sources by title, articles by title, events
-    * by label) through [[UiState.title]].
-    */
   private def titleFilter: HtmlElement =
     div(
       cls := "title-filter",

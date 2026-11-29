@@ -15,17 +15,11 @@ import com.histmersion.api.Paging
 import com.histmersion.api.Offset
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** A shelf of My library in place of the table: the person's bookmarks, notes, what they have not marked read (the
-  * tab's sources or articles, a page at a time) or what they opened lately. A row opens back where it was left — a
-  * source or an article in the reading pane beside it, anything else where it lives — and a dot marks a source or an
-  * article not marked read.
-  */
 @tolerated(LintRule.G9Prefix, "pending G9 (namespaces, not prefixes)")
 object ShelfList:
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   private def isRead(i: Target.Identity): Boolean = MyItems.readNow(i)
 
-  /** The section a source's or an article's row is read in. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   private def sectionOf(k: ItemKind): Option[LibrarySection] = k match
     case ItemKind.Source  => Some(LibrarySection.Sources)

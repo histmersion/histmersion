@@ -17,57 +17,31 @@ import com.histmersion.api.Html
 import com.histmersion.api.Html.html as markup
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The base map (docs/user-guide/exploring/web-ui.md, "The base map"; docs/research-map-styles.md):
-  *
-  *   - **Readable** and **Physical**, the two vector styles drawn from this server's own extracts (`GET
-  *     /api/basemap/{layer}/{z}/{x}/{y}`) — today's landscape, with a notice saying so;
-  *   - the **online** raster maps (OpenStreetMap's tiles: Standard, Muted, Dark), unless the page is `local`
-  *     (`ui.base-map-source`): then it asks no other host for anything.
-  *
-  * One menu chooses among them; a small options panel (names on or off, their language, contours in Physical, the sea's
-  * depth) lies over the vector styles, per viewer ([[UiState.mapOptions]]). The map surface draws the choice
-  * ([[BaseMapSpec]]); without a GPU ([[Capabilities.software]]) the vector styles are drawn without their relief — the
-  * cheapest drawing — and a line of the notice says so.
-  */
 @tolerated(LintRule.Helper, "pending G63 (no free-standing helper objects)")
 object BaseMaps:
   val status: Var[Option[Basemap.Status]] = Var(None)
 
-  /** Whether the page has only the local maps (`ui.base-map-source` resolved to `local`). */
   val localOnly: Var[Boolean] = Var(false)
 
-  /** The base map drawn — the choice as [[effective]] maps it: what the names' tone follows. */
   val shown: Var[BaseMap] = Var(BaseMap.Standard)
 
-  /** The browser draws its WebGL in software: the cheapest drawing of every map. */
   val software: Var[Boolean] = Var(false)
 
-  /** The map's view, once it is still (its zoom and region): what the contours' line follows. */
   val view: Var[Option[(Double, GeoBounds)]] = Var(None)
 
-  // ── pure parts ──────────────────────────────────────────────────────────────────────────────────
-
-  /** The local style an extract draws best: Readable when it can draw it whole, else Physical. Pure. */
   def defaultLocal(s: Option[Basemap.Status]): BaseMap =
     if s.exists(st => st.available.available && st.missing(BaseStyles.Readable.id).isEmpty) || s.isEmpty then
       BaseMap.Readable
     else BaseMap.Physical
 
-  /** The base map drawn for the kept choice `b`: on a `local` page an online choice is the default local style, so a
-    * browser's earlier choice never reaches another host. Pure.
-    */
   @tolerated(LintRule.BooleanParam, "pending ADR 0027 (a state is an enum, not a Boolean)")
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def effective(b: BaseMap, local: Boolean, s: Option[Basemap.Status]): BaseMap =
     if local && b.online then defaultLocal(s) else b
 
-  /** The choices the menu offers: the two styles, and the online maps unless the page is `local`. Pure. */
   @tolerated(LintRule.BooleanParam, "pending ADR 0027 (a state is an enum, not a Boolean)")
   def choices(local: Boolean): List[BaseMap] = if local then BaseMap.vectors else BaseMap.values.toList
 
-  /** A choice's label: a vector style says when the data is missing, or when the download left out layers it draws.
-    * Pure.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def optionLabel(b: BaseMap, s: Option[Basemap.Status]): String =
@@ -77,48 +51,32 @@ object BaseMaps:
       shown"${b.label} — needs the full download"
     else b.label.value
 
-  /** The notice over a vector style. */
   val PastNotice: String =
     "Today's terrain. Coastlines, rivers, lakes and vegetation were different in the past."
 
-  /** The line added without a GPU. */
   val SoftwareNotice: String =
     "This browser draws maps without a GPU: the relief is left out to keep the map quick."
 
   val BaseMapPage: String = "exploring/web-ui.md#the-base-map"
 
-  /** The docs section on downloading the full extract. */
   val OfflinePage = "how-to/offline.md#the-one-time-download"
 
-  /** The notice when the extracts are not on the server: what to run. */
   def missingNotice(s: Option[Basemap.Status]): String =
     val cmd = s.map(_.fetchCommand).getOrElse(Basemap.FetchCommand)
     s"This map is not downloaded on this server. Run `$cmd` on the machine that runs it (a few hundred MB to a few GB), " +
       "then choose it again."
 
-  /** The notice over a style drawn without some of its layers: which, and what to run. Pure. */
   def lackingNotice(missing: List[String]): String =
     s"This map also draws ${missing.mkString(", ")}, which the download on this server left out. Run " +
       s"`${Basemap.KeepAllCommand}` on the machine that runs it, then choose the map again."
 
-  /** The credit line's link to every dataset's credit (Settings › Credits): the places, boundaries and events drawn
-    * over the base map are credited there.
-    */
   val allCreditsLink: Html =
     markup"""<a class="map-credits-all" href="${Route.Settings(SettingsSection.Credits).path}">Data sources</a>"""
 
-  /** Pure: the credits line — each source's credit once, in order, separated by a middle dot. A credit is markup a
-    * base-map spec (a setting) or a map style carries, so it goes through the allow-list: its links stay, of an allowed
-    * scheme; nothing in it runs.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def creditsHtml(credits: Seq[BaseMapSpec.Raster.Attribution]): Html =
     Html.join(credits.map(_.value.trim).filter(_.nonEmpty).distinct.map(Html.sanitize), markup" · ")
 
-  /** How far the notice's corner rises so it clears the right-hand corner's controls: their height and a gap when the
-    * two would overlap side by side, else nothing — and nothing when that would take it past the `room` above it in the
-    * map (an opened legend as tall as the map lies over it instead). Pure.
-    */
   def noticeLift(
       noticeLeft: Double,
       noticeRight: Double,
@@ -130,9 +88,6 @@ object BaseMaps:
     val lift = if noticeRight > creditsLeft && creditsRight > noticeLeft then creditsHeight + 4 else 0
     if lift > room then 0.0 else lift
 
-  /** The languages offered for the names: English, each place's own, and those both the map's data and Natural Earth's
-    * names carry.
-    */
   val Languages: List[(String, String)] = List(
     "en" -> "English",
     "local" -> "Local (own script)",
@@ -149,7 +104,6 @@ object BaseMaps:
     "zh-Hans" -> "中文"
   )
 
-  /** The online raster map of `b` (`ui.tiles` for Standard and Dark). Pure. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def raster(b: BaseMap, ui: UiConfig): BaseMapSpec.Raster =
@@ -165,9 +119,6 @@ object BaseMaps:
               else BaseMapSpec.Raster.Dark.Light)
     )
 
-  /** What is drawn for base map `b` (already [[effective]]), the server's status and the viewer's options: the spec,
-    * the notice, and how deep the map zooms. Pure.
-    */
   @tolerated(LintRule.BooleanParam, "pending ADR 0027 (a state is an enum, not a Boolean)")
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -200,32 +151,24 @@ object BaseMaps:
             val notice = if lacking.nonEmpty then (lackingNotice(lacking.map(_.value)), true) else (PastNotice, false)
             (spec, Some(notice), Basemap.Zoom(st.mapMaxZoom.value))
           case None =>
-            // not downloaded: the online Standard stands in (none on a local page), and the notice says what to run
             (
               if local then BaseMapSpec.Blank else raster(BaseMap.Standard, ui),
               Some((missingNotice(s), true)),
               Basemap.Zoom(if local then ui.tilesMaxZoom.value else ui.tilesMaxZoom.value)
             )
 
-  // ── on the map ──────────────────────────────────────────────────────────────────────────────────
-
-  /** The base map drawn now (a small map elsewhere on the page draws the same). */
-  // `var`: set with every change of the base map
   var current: BaseMapSpec = BaseMapSpec.Blank
 
-  // `var`s: the page's settings and its map, once installed
   private var ui: UiConfig = null
   private var surface: MapSurface = null
   private var noticeEl: Option[dom.HTMLElement] = None
 
-  /** Before the map is made: the page's `ui.base-map-source`. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def configure(config: UiConfig): Unit =
     ui = config
     localOnly.set(config.baseMapSource.value == BaseMapSource.Local)
 
-  /** Ask the server again (on start, and when a vector style is chosen). */
   @tolerated(LintRule.RawRequest, "pending G107 (requests through the one Request type)")
   def refresh(): Unit =
     ApiClient
@@ -241,12 +184,9 @@ object BaseMaps:
     software.set(m.capabilities.software.software)
     view.set(Some((m.zoom.value, m.bounds)))
     val _ = m.on(MapEventKind.MoveEnd)(_ => view.set(Some((m.zoom.value, m.bounds))))
-    // the credits are shown at first; the reader's first pan or zoom folds them to their (i) button
     val _ = m.on(MapEventKind.MoveStart)(e => if e.native.isDefined && !moved then { moved = true; foldAfterMove() })
-    // a base map drawn: its credits are known (they follow its sources and the layers drawn)
     val _ = m.on(MapEventKind.BaseMapReady)(_ => if m.credits != drawnCredits then drawFoot())
     refresh()
-    // a page with only the local maps, never told otherwise by this browser: its best local style
     status.signal.foreach { s =>
       if localOnly.now() && !UiState.stored(UiState.baseMap) && UiState.baseMap.now().online then
         UiState.set(UiState.baseMap := defaultLocal(s))()
@@ -265,37 +205,22 @@ object BaseMaps:
       m.container.classList.toggle("basemap-vector", eb.vector.isDefined && spec.isInstanceOf[BaseMapSpec.Vector])
     }
 
-  /** The map's foot, bottom left (#3759): the notice over a vector style (or what to run), and under it the base map's
-    * credits — one box, where MapLibre's ⓘ button and its folded credits used to sit in the right-hand corner under the
-    * legend. Without a notice (an online map) the box holds the credits alone; without either it is gone.
-    */
   private def setNotice(n: Option[(String, Boolean)], lacking: Boolean): Unit =
     notice = n.map((t, w) => (t, w, lacking))
     drawFoot()
 
-  // `var`s: the notice drawn now (its text, whether it warns, whether it is the lacking-layers one), and the
-  // credits drawn with it
   private var notice: Option[(String, Boolean, Boolean)] = None
   private var drawnCredits: Seq[BaseMapSpec.Raster.Attribution] = Nil
-  // whether the reader opened (or closed) the foot with its (i) button: kept when it is drawn again; whether the
-  // reader has moved the map yet; how far the foot's corner is lifted now
   private var footOpen: Option[Boolean] = None
   private var moved = false
   private var noticeLifted = 0.0
 
-  /** Pure: is the foot open — the reader's choice, else open until the first pan or zoom, and open whenever it says the
-    * map is not (wholly) downloaded.
-    */
   @tolerated(LintRule.BooleanParam, "pending ADR 0027 (a state is an enum, not a Boolean)")
   def footOpenNow(chosen: Option[Boolean], moved: Boolean, warns: Boolean): Boolean = chosen.getOrElse(warns || !moved)
 
-  /** Pure: does the folded foot keep a credit in sight? The online OpenStreetMap tiles (and OSM France's) require
-    * theirs to stay visible on the map.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def keepsOsmCredit(b: BaseMap): Boolean = b.online
 
-  /** The first pan or zoom: the credits fold to the (i) button, unless the reader chose otherwise. */
   private def foldAfterMove(): Unit =
     noticeEl.foreach { box =>
       if footOpen.isEmpty && !notice.exists(_._2) then
@@ -312,8 +237,6 @@ object BaseMaps:
     if notice.nonEmpty || credits.nonEmpty then
       val box = dom.document.createElement("div").asInstanceOf[dom.HTMLElement]
       box.className = if notice.exists(_._2) then "map-foot is-missing hd-map-control" else "map-foot hd-map-control"
-      // open at first (the credits must be seen without any interaction), folded to its (i) button after the
-      // reader's first pan or zoom; opened with the button it shows the notice about the past landscape too
       val open = footOpenNow(footOpen, moved, notice.exists(_._2))
       HtmlSink.replace(
         box,
@@ -328,7 +251,6 @@ object BaseMaps:
       )
       MapFold.set(box, (if open then MapFold.Open.Open else MapFold.Open.Folded))
       box.classList.toggle("is-expanded", footOpen.contains(true))
-      // the online OpenStreetMap tiles' credit stays in sight, folded or not
       if keepsOsmCredit(shown.now()) then
         val osm = dom.document.createElement("span").asInstanceOf[dom.HTMLElement]
         osm.className = "map-credits-keep"
@@ -363,7 +285,6 @@ object BaseMaps:
       if credits.nonEmpty then
         val c = dom.document.createElement("div").asInstanceOf[dom.HTMLElement]
         c.className = "map-credits"
-        // the sources' own credit lines (their links included), as the map library showed them
         HtmlSink.replace(c, markup"${creditsHtml(credits)} · $allCreditsLink")
         Option(c.querySelector(".map-credits-all")).foreach(
           _.addEventListener(
@@ -381,7 +302,6 @@ object BaseMaps:
       noticeLifted = 0.0
       surface.container.style.setProperty("--terrain-notice-lift", "0px")
 
-  // the notice's watcher of the right-hand corner (the credits, the legend), made once
   private lazy val cornerWatch: Option[scala.scalajs.js.Dynamic] =
     val ro = scala.scalajs.js.Dynamic.global.ResizeObserver
     Option.when(!scala.scalajs.js.isUndefined(ro)) {
@@ -393,9 +313,6 @@ object BaseMaps:
       o
     }
 
-  /** The notice shares the map's foot with the right-hand corner (the credits, the legend and its key): where they
-    * would meet, the notice's corner rises above that corner.
-    */
   private def fitNotice(): Unit =
     val _ = cornerWatch
     noticeEl.foreach { n =>
@@ -406,7 +323,6 @@ object BaseMaps:
         .map(_.getBoundingClientRect())
         .filter(r => r.width > 0 && r.height > 0)
       val nr = n.getBoundingClientRect()
-      // the room above the notice as it would stand unlifted, to the map's top or the controls in its corner
       val above = surface
         .corner(Corner.TopLeft)
         .children
@@ -430,8 +346,6 @@ object BaseMaps:
       noticeLifted = lift
       surface.container.style.setProperty("--terrain-notice-lift", s"${lift}px")
     }
-
-  // ── the controls ────────────────────────────────────────────────────────────────────────────────
 
   private val open: Var[Boolean] = Var(false)
 
@@ -470,7 +384,6 @@ object BaseMaps:
       )
     )
 
-  /** The button that opens the options: the map's motion on every map, and the vector styles' own options. */
   private def optionsButton: HtmlElement =
     button(
       typ := "button",
@@ -488,12 +401,10 @@ object BaseMaps:
       onClick --> { _ => open.update(!_) }
     )
 
-  /** The names' language unless the viewer chose one: `basemap.labels.language`, as the server reports it. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def defaultLanguage: String =
     if ui == null || ui.mapLanguage.value.isEmpty then "en" else ui.mapLanguage.value
 
-  /** The languages the menu offers: [[Languages]], and the configured default when it is not among them. Pure. */
   def languageChoices(default: String): List[(String, String)] =
     if Languages.exists(_._1 == default) then Languages else Languages :+ (default -> default)
 
@@ -501,21 +412,14 @@ object BaseMaps:
 
   private def setPrefs(f: MapPrefs => MapPrefs): Unit = UiState.set(UiState.mapOptions := f(UiState.mapOptions.now()))()
 
-  /** The relief as the server has it, when it can be drawn. */
   private def relief(s: Option[Basemap.Status]): Option[Basemap.LayerInfo] =
     s.flatMap(_.layers.find(l => l.layer == Basemap.Layer.Terrain.wire && l.present.present && l.error.isEmpty))
 
-  /** Relief deeper than the extract: a focus region downloaded, or the on-demand relief on. Pure. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def deeperRelief(i: Basemap.LayerInfo): Boolean = i.focus.nonEmpty || i.onDemand.exists(_.enabled.enabled)
 
-  /** The app zoom from which Physical draws its contours (its style's `contours` layer: MapLibre zoom 10). */
   val ContoursFromZoom: Double = 11.0
 
-  /** Why the contours cannot be drawn anywhere, if they cannot: only Physical draws them, with a GPU, from relief
-    * deeper than the extract — a focus region (`basemap fetch --layer terrain --focus`) or the on-demand relief
-    * (`basemap.terrain.on-demand`). Pure.
-    */
   @tolerated(LintRule.BooleanParam, "pending ADR 0027 (a state is an enum, not a Boolean)")
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def contoursWhy(b: BaseMap, s: Option[Basemap.Status], soft: Boolean): Option[String] =
@@ -531,16 +435,11 @@ object BaseMaps:
           )
         case _ => None
 
-  /** Do a region of the view and a focus region's box meet? Pure. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def meets(v: GeoBounds, b: BBox): Boolean =
     v.south.value <= b.maxLat.value && v.north.value >= b.minLat.value && v.west.value <= b.maxLon.value && v.east.value >= b.minLon.value
 
-  /** Why the contours, possible on this map, are not drawn in this view (zoom `z`, region `v`): zoomed out too far, or
-    * outside every focus region with the on-demand relief off (the contours there follow the extract's coarse relief).
-    * `None`: they are drawn. Pure.
-    */
   def contoursNote(s: Option[Basemap.Status], z: Double, v: GeoBounds): Option[String] =
     relief(s).flatMap { i =>
       val inFocus = i.focus.exists(f => BBox.parse(f.bbox).exists(meets(v, _)))
@@ -553,9 +452,6 @@ object BaseMaps:
       else None
     }
 
-  /** Why the sea cannot be coloured by its depth, if it cannot: with a GPU, from the sea floor (`basemap fetch --layer
-    * bathymetry`). Pure.
-    */
   @tolerated(LintRule.BooleanParam, "pending ADR 0027 (a state is an enum, not a Boolean)")
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def seaDepthWhy(b: BaseMap, s: Option[Basemap.Status], soft: Boolean): Option[String] =
@@ -580,7 +476,6 @@ object BaseMaps:
       role := "dialog",
       aria.label := "map options",
       cls("is-hidden") <-- open.signal.map(!_),
-      // the vector styles' own options: on an online map, a line that says where they are
       div(
         cls := "map-options-vector",
         cls("is-hidden") <-- onVector.map(!_),
@@ -689,10 +584,6 @@ object BaseMaps:
       )
     )
 
-  /** The map's motion (#4718), on every base map: follow the system's reduced-motion setting, always animate, or never
-    * ([[MotionPref]]); and, when it follows the system and the system asks for reduced motion, a line that says why
-    * nothing moves.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def motionOption: HtmlElement =
     div(
@@ -720,10 +611,8 @@ object BaseMaps:
       )
     )
 
-  /** The line under "Map motion" while the system's setting keeps the map still. */
   val MotionNote = "Animations are off because your system asks for reduced motion."
 
-  /** The panel's first control a reader can reach (an online map hides the vector styles' options). */
   private def firstControl(): Option[dom.HTMLElement] =
     dom.document
       .querySelectorAll("#map-options input, #map-options select")
@@ -731,9 +620,6 @@ object BaseMaps:
       .map(_.asInstanceOf[dom.HTMLElement])
       .find(e => e.offsetParent != null && !e.asInstanceOf[js.Dynamic].disabled.asInstanceOf[Boolean])
 
-  /** Where the panel goes: under its button, its right edge at the button's — moved left or right to stay inside the
-    * window. Pure.
-    */
   def placement(
       buttonLeft: Double,
       buttonRight: Double,
@@ -744,16 +630,10 @@ object BaseMaps:
     val x = math.max(8.0, math.min(windowWidth - width - 8, buttonRight - width))
     (if buttonLeft < 0 then 8.0 else x, buttonBottom + 4)
 
-  /** Which side of its button the panel opens on: under it, its top `top` px from the window's top; or over it, its
-    * bottom `bottom` px from the window's bottom.
-    */
   enum PanelSide:
     case Below(top: Double)
     case Above(bottom: Double)
 
-  /** Pure: under the button, unless less than `minBelow` px is left under it and more is above — the button low in a
-    * tablet's map & tools drawer, where the panel would be squeezed into a strip.
-    */
   def panelSide(buttonTop: Double, buttonBottom: Double, windowHeight: Double, minBelow: Double): PanelSide =
     val below = windowHeight - buttonBottom - 4
     if below < minBelow && buttonTop - 4 > below then PanelSide.Above(windowHeight - buttonTop + 4)
@@ -780,7 +660,6 @@ object BaseMaps:
     open.set(false)
     Option(dom.document.getElementById("map-options-button")).foreach(_.asInstanceOf[dom.HTMLElement].focus())
 
-  /** The base-map controls of the map's toolbar: the menu and the options. */
   def controls: HtmlElement =
     div(
       cls := "btn-group map-base-group",

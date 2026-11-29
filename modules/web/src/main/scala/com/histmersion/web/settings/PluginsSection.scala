@@ -9,16 +9,11 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.web.{:=, given}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Settings › Plugins: every plugin in this server — what it adds, whether it works — each turned on or off in the
-  * settings file; and the plugins added to this install (`histmersion plugin add`).
-  */
 object PluginsSection:
   type Capability = Capability.T
   object Capability extends Newtype[String, Pure]
   type State = State.T
   object State extends Newtype[String, Pure]
-
-  /** What became of a plugin, in words. Pure. */
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -29,7 +24,6 @@ object PluginsSection:
     case Some(PluginState.Refused)    => State(s"Not loaded: ${p.reasons}")
     case None                         => State(Wording.humanize(Wording.Id(p.state.value)))
 
-  /** What a plugin adds, in words (`source-fetcher:oa-core` → "Finds papers"). Pure. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def provides(p: PluginStatus): List[Capability] =

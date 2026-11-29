@@ -6,9 +6,6 @@ import com.histmersion.api.UiLabels
 import io.github.iltotore.iron.constraint.any.Pure
 import ResearchSection.{Agents, Label, Slug}
 
-/** Research's sections, in the order of its side navigation. `agents`: shown only where the server runs research
-  * agents.
-  */
 enum ResearchSection(
     val slug: ResearchSection.Slug,
     val label: ResearchSection.Label,

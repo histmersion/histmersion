@@ -8,9 +8,6 @@ import com.histmersion.api.library.Label
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The one chip: a readable label (never an underscore — [[Label.display]]), an optional prefix, and an optional remove
-  * button. Editable chip inputs, the empty-state list, article cards and the link preview all draw theirs with it.
-  */
 object Chip:
   type Choice = Choice.T
   object Choice extends Newtype[String, Pure]
@@ -53,7 +50,6 @@ object Chip:
       )
     )
 
-  /** A chip for a stored VALUE: the label is its display form. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def value(v: Choice, remove: Option[() => Unit] = None, prefix: Option[Prefix] = None): HtmlElement =

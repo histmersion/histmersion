@@ -12,9 +12,6 @@ import com.histmersion.api.library.Filter
 import com.histmersion.web.ui.Layout
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The typed UiState: codecs, the hash round trip, merging a filter link, local persistence — and the reported layer
-  * bug (#383). Runs in Node: no `location`, no `localStorage`, so the hash is not mirrored and the store is in memory.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 @tolerated(LintRule.UnnamedBoolean, "pending ADR 0027 (a Boolean argument is passed by name)")
 class UiStateSuite extends munit.FunSuite:
@@ -59,7 +56,6 @@ class UiStateSuite extends munit.FunSuite:
     assertEquals(UiState.inView.now(), true)
     assertEquals(UiState.open.now(), List(WindowKey.Source(WindowKey.Source.Citekey("a2020_b")), WindowKey.Jobs))
     assert(h.value.contains("open=source%3Aa2020_b") && h.value.contains("open=jobs"), h)
-    // layers are a local preference, never in a shared link
     assert(!h.value.contains("layers"), h)
   }
 
@@ -84,7 +80,6 @@ class UiStateSuite extends munit.FunSuite:
     assertEquals(UiState.tags.now(), List("bronze", "sea_peoples"))
     assertEquals(UiState.topics.now(), List("collapse"))
     assertEquals(UiState.q.now(), Some("ugarit"))
-    // …and a scalar replaces
     UiState.addHash(UiState.UrlHash("#q=hittites"))
     assertEquals(UiState.q.now(), Some("hittites"))
   }
@@ -100,14 +95,11 @@ class UiStateSuite extends munit.FunSuite:
   }
 
   test("#383: restored layers — the toggle AND the layer are on, and ONE click turns both off") {
-    // what the browser remembered from the last visit
     UiState.store.put("histmersion.ui.layers", """["boundaries"]""")
     UiState.restoreLocal()
 
-    // the map: a LayerSync following UiState.layers, exactly as MapView subscribes it
     val onMap = scala.collection.mutable.Set.empty[MapLayer]
     val sync = LayerSync(attach = onMap += _, detach = onMap -= _)
-    // the toggle button: shows UiState.layerOn(l), clicks set(!shown)
     var shown = false
     val owner = new ManualOwner
     UiState.layers.signal.foreach(sync(_))(using owner)
@@ -116,15 +108,13 @@ class UiStateSuite extends munit.FunSuite:
     assert(shown, "the button shows the restored layer as on")
     assertEquals(onMap.toSet, Set(MapLayer.Boundaries), "…and the layer is on the map")
 
-    UiState.setLayer(MapLayer.Boundaries, !shown) // one click
+    UiState.setLayer(MapLayer.Boundaries, !shown)
     assert(!shown, "one click turns the button off")
     assertEquals(onMap.toSet, Set.empty[MapLayer], "…and the layer with it")
     assertEquals(UiState.store.get("histmersion.ui.layers"), Some("[]"), "…and remembers that")
     owner.killSubscriptions()
   }
 
-  // #383 in the browser: a click runs inside an Airstream transaction, where Var.set is deferred —
-  // the store was written BEFORE the new value landed, so the layer came back off after a reload
   test("a layer switched on from an event handler (inside a transaction) is remembered as on") {
     UiState.setLayer(MapLayer.Sites, false)
     com.raquo.airstream.core.Transaction(_ => UiState.setLayer(MapLayer.Sites, true))
@@ -133,7 +123,6 @@ class UiStateSuite extends munit.FunSuite:
     UiState.setLayer(MapLayer.Sites, false)
   }
 
-  // found in the browser: after back/forward the URL named other windows than the ones shown
   test("windows reconcile to the URL state: close the extra ones, open the missing ones, nothing twice") {
     val src = WindowKey.Source(WindowKey.Source.Citekey("a2020_b")); val acq = WindowKey.Acquire;
     val jobs = WindowKey.Jobs
@@ -151,7 +140,6 @@ class UiStateSuite extends munit.FunSuite:
   }
 
   test("sources are on when nothing is remembered, even beside a remembered set of layers") {
-    // a browser from before the switch existed: layers remembered, sources never written
     UiState.store.put("histmersion.ui.layers", """["boundaries"]""")
     UiState.restoreLocal()
     assertEquals(UiState.sources.now(), true)
@@ -167,7 +155,6 @@ class UiStateSuite extends munit.FunSuite:
     UiState.set(UiState.sources := true)()
     UiState.restoreLocal()
     assertEquals(UiState.sources.now(), true)
-    // a local preference, never in a shared link
     assert(!UiState.hashString.value.contains("sources"), UiState.hashString)
   }
 
@@ -184,8 +171,6 @@ class UiStateSuite extends munit.FunSuite:
     assertEquals(WindowManager.filterHash("#cite-3"), None)
     assertEquals(WindowManager.filterHash("/source/a2020_b"), None)
   }
-
-  // ── #406: one title quick-filter for every tab; #402: the more-filters row starts open ──────
 
   test("title: in the hash, round-trips, reaches the filter, and \"clear all\" clears it (not a chip)") {
     UiState.set(UiState.title := Some("kadesh"), UiState.tags := List("bronze"))()

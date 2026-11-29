@@ -12,11 +12,6 @@ import com.histmersion.api.library.Title
 import com.histmersion.web.{:=, given}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Writing a note: what it is left on, a plain text box (Markdown) with a preview of what it will look like, and Save
-  * or Cancel — nothing is saved until Save. What is typed is kept by this browser as a draft ([[NoteDrafts]]) until
-  * then, so a reload or a closed tab loses nothing; Cancel throws the draft away. One editor is open at a time; Escape
-  * closes it and keeps the draft.
-  */
 object NoteEditor:
 
   final private case class Session(target: Target, title: Title, note: Option[Note], back: Option[dom.HTMLElement])
@@ -25,7 +20,6 @@ object NoteEditor:
 
   def isOpen: Boolean = session.now().isDefined
 
-  /** A new note on `target`. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def write(target: Target, title: Title): Unit = open(Session(target, title, None, focused))
 

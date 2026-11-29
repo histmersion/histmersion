@@ -8,7 +8,6 @@ import scala.scalajs.js
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The clustering of points on screen, pure: which points are drawn as one bubble at a zoom. */
 object Clustering:
   type GroupKey = GroupKey.T
   object GroupKey extends Newtype[String, Pure]
@@ -22,7 +21,6 @@ object Clustering:
   type InViewMargin = InViewMargin.T
   object InViewMargin extends Newtype[Double, Pure]
 
-  /** World pixels of a point at zoom `z` on the 256-pixel grid (Web Mercator). Pure. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def world(lat: LatLon.Lat, lon: LatLon.Lon, z: Double): (Double, Double) =
@@ -31,10 +29,6 @@ object Clustering:
     val s = math.sin(math.toRadians(l))
     ((lon.value + 180) / 360 * scale, (0.5 - math.log((1 + s) / (1 - s)) / (4 * math.Pi)) * scale)
 
-  /** Greedy grouping, in the points' order (the rule markercluster had): a point joins the nearest group whose FIRST
-    * point is within `radius` px, else starts one. Answers each point's group number (0, 1, … in the order the groups
-    * were started). Pure; one pass with a grid of `radius` cells.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def group(xs: Array[Double], ys: Array[Double], radius: GroupRadius): Array[Int] =
     val n = xs.length
@@ -45,8 +39,6 @@ object Clustering:
       while i < n do { out(i) = i; i += 1 }
       out
     else
-      // cell → the groups seeded there; a JS map over a number key (cells are whole numbers well inside
-      // 2^53: the grid of a world at zoom 20 is 2^28 / radius cells a side)
       val cells = js.Map.empty[Double, js.Array[Int]]
       val seedX = js.Array[Double]()
       val seedY = js.Array[Double]()
@@ -87,9 +79,6 @@ object Clustering:
         i += 1
       out
 
-  /** The groups of `pts` at zoom `z`: each group's keys (in the points' order) and where its bubble stands — the mean
-    * of its points. Pure.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G44PlainDef, "pending G1 (the parameter takes the newtype, not its raw value)")
   def groups(pts: Seq[(GroupKey, LatLon)], z: ZoomLevel, radius: GroupRadius): Vector[(Vector[GroupKey], LatLon)] =
@@ -118,7 +107,6 @@ object Clustering:
       (keys(k).toVector, LatLon(LatLon.Lat(lat(k) / keys(k).length), LatLon.Lon(lon(k) / keys(k).length)))
     )
 
-  /** Is `at` on `s`'s screen, or within `margin` px of it (the copy of the world nearest the view)? */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def inView(s: MapSurface, at: LatLon, margin: InViewMargin): Boolean =
@@ -128,9 +116,6 @@ object Clustering:
     val q = s.project(LatLon(at.lat, LatLon.Lon(at.lon.value + 360 * math.round((c - at.lon.value) / 360).toDouble)))
     q.x.value >= -m && q.y.value >= -m && q.x.value <= w.value + m && q.y.value <= h.value + m
 
-  /** What a cluster layer draws of `groups` on `s`: the points drawn alone and the bubbles (their points), those in
-    * view and a margin of a quarter of the view. Pure but for the projection.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def drawn(
       groups: Vector[(Vector[GroupKey], LatLon)],
@@ -144,13 +129,9 @@ object Clustering:
       shown.collect { case (ks, _) if ks.size > 1 => GroupLabel(s"${ks.head}|${ks.size}") -> ks }.toMap
     )
 
-  /** Pure: do `pts` all stand at one spot — a bubble no zoom can part? */
   def onePlace(pts: Seq[LatLon]): Boolean =
     pts.nonEmpty && pts.forall(p => p.lat == pts.head.lat && p.lon == pts.head.lon)
 
-  /** The zoom a map at `zoom` clusters at: the nearest whole zoom (the bubbles regroup as the map passes the middle
-    * between two). Pure.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def level(zoom: MapSurface.Zoom): ZoomLevel = ZoomLevel(math.round(zoom.value).toInt)

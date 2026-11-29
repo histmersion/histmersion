@@ -7,10 +7,6 @@ import scala.scalajs.js
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Runs `f` once the calls have stopped for `quietMs`, with the latest arguments — for work too heavy to repeat while a
-  * drag goes on (a whole range's boundaries: megabytes per answer), where [[Throttle]] would still fire every interval.
-  * `later`/`cancel` are injectable for a test.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 final class Debounce[A](
     quietMs: Debounce.QuietMs,
@@ -19,7 +15,6 @@ final class Debounce[A](
       Debounce.TimerId(dom.window.setTimeout(() => g(), ms.value)),
     cancel: Debounce.TimerId => Unit = id => dom.window.clearTimeout(id.value)
 ):
-  // `var`s: the one pending run and its timer
   private var pending: Option[A] = None
   private var timer: Debounce.TimerId = Debounce.TimerId(0)
 
@@ -29,7 +24,6 @@ final class Debounce[A](
     pending = Some(a)
     timer = later(Debounce.Delay(quietMs.value.toDouble), () => { val p = pending; pending = None; p.foreach(f) })
 
-  /** Drop the pending run. */
   def cancelPending(): Unit =
     if pending.isDefined then cancel(timer)
     pending = None

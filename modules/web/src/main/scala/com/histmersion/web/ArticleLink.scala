@@ -9,9 +9,6 @@ import com.raquo.laminar.api.L.*
 import scala.scalajs.js
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The one article link: `<a class="art-ref" data-slug href="/article/slug">` — the shape the server renders
-  * ([[Atoms.articleLink]]), so [[Preview]] previews it the same everywhere.
-  */
 object ArticleLink:
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")

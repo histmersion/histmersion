@@ -1,8 +1,3 @@
-// Phase 8 of the web UI: bookmarks, notes and read marks; My library's shelves; "Save this view"; the one context
-// menu and its keyboard path; the map's and the timeline's lock and start; the results column's width (#7780) and
-// its rows' own actions (#7781). These tests WRITE the person's bookmarks, notes and read marks to the test
-// server's database (a *_test one, never a person's own) and take them away again; the two that write the
-// settings file run only when HISTMERSION_TEST_CONFIG_FILE names the test server's own file.
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { configOverride, isChromium, launch } from './engine.mjs';
@@ -46,7 +41,6 @@ async function withPage(viewport, run, { path = '/explore', fixtures = 'explore'
   }
 }
 
-/** Every bookmark and note of the test server's person taken away, read marks set back. */
 async function clearMine(page) {
   await page.evaluate(async () => {
     const del = (p) => fetch(p, { method: 'DELETE' });
@@ -60,8 +54,6 @@ async function clearMine(page) {
 
 const api = (page, path) => page.evaluate(async p => (await fetch(p)).json(), path);
 
-// ── #7781: a row's actions are the row's own ─────────────────────────────────────────────────────────────
-
 test('#7781: a result row\'s bookmark and new-tab actions sit inside that row, at its right, as tall as it', async () => {
   await withPage(desk, async page => {
     await page.locator('#list .hit-source .row-actions').nth(2).waitFor();
@@ -71,7 +63,6 @@ test('#7781: a result row\'s bookmark and new-tab actions sit inside that row, a
       assert.ok(a.y >= r.y - 0.5 && a.y + a.height <= r.y + r.height + 0.5, `row ${i}: the actions stay inside their row`);
       assert.ok(Math.abs(a.x + a.width - (r.x + r.width)) <= 2, `row ${i}: the actions are at the row's right`);
       assert.ok(a.height >= r.height - 2, `row ${i}: the actions are as tall as the row (${a.height} of ${r.height})`);
-      // what the pointer meets over the new-tab icon belongs to this row, not to the one below
       const tab = await row.locator('.new-tab').boundingBox();
       const owner = await page.evaluate(([x, y]) => {
         const el = document.elementFromPoint(x, y);
@@ -79,15 +70,12 @@ test('#7781: a result row\'s bookmark and new-tab actions sit inside that row, a
       }, [tab.x + tab.width / 2, tab.y + tab.height - 2]);
       assert.equal(owner, i, `row ${i}: the new-tab icon's bottom edge is still row ${i}'s`);
     }
-    // the actions light with their row's hover
     const row = page.locator('#list .hit-source').first();
     await row.hover();
     const lit = await row.locator('.row-actions').evaluate(el => getComputedStyle(el).borderLeftColor);
     assert.notEqual(lit, 'rgba(0, 0, 0, 0)', 'the hovered row draws its actions\' edge');
   });
 });
-
-// ── #7780: the results column ──────────────────────────────────────────────────────────────────────────────
 
 async function tabsFit(page) {
   return page.evaluate(() => {
@@ -124,11 +112,9 @@ test('#7780: the results column resizes by keyboard and by drag, is remembered, 
     await page.keyboard.press('Home');
     const narrowest = await width();
     assert.ok(narrowest < w0, 'Home: the narrowest');
-    // at its narrowest the tabs scroll rather than clip
     const m = await tabsFit(page);
     assert.ok(m.scroll > m.client ? await page.locator('.results-panel .tabs').evaluate(el => getComputedStyle(el).overflowX) === 'auto' : true,
       'a tab row wider than the column scrolls');
-    // a drag, then a reload: the width is kept
     const box = await handle.boundingBox();
     await page.mouse.move(box.x + box.width / 2, box.y + 200);
     await page.mouse.down();
@@ -150,8 +136,6 @@ test('#7780: the results column resizes by keyboard and by drag, is remembered, 
   });
 });
 
-// ── bookmarks ─────────────────────────────────────────────────────────────────────────────────────────────
-
 test('bookmarks: an item from a result row and from the reading pane, listed in My library and opened back', async () => {
   await withPage(desk, async page => {
     const first = page.locator('#list .hit-source').first();
@@ -160,7 +144,6 @@ test('bookmarks: an item from a result row and from the reading pane, listed in 
     const saved = await api(page, '/api/bookmarks');
     assert.equal(saved.length, 1);
     assert.deepEqual([saved[0].target.kind, saved[0].target.id], ['source', 'zz_src_0']);
-    // clicking again takes it away
     const removed = written(page, '/api/bookmarks');
     await first.locator('.row-bookmark').click();
     assert.ok((await removed).ok(), 'the bookmark is taken away');
@@ -196,19 +179,15 @@ test('"Save this view": the filters, the span and the map kept under a name, lis
     assert.equal(b.label, 'Zz Argolid view');
     assert.ok(Math.abs(b.target.lat - 37.6) < 0.01 && Math.abs(b.target.zoom - 7) < 0.01, 'the map position is kept');
     const span = await page.evaluate(() => location.hash);
-    // move away, then open the view back
     await page.evaluate(() => window.__testMap.setView([10, 10], 3));
     await page.locator('#tl-all-time').click();
     await page.locator('.saved-view-open').click();
     await page.waitForFunction(() => Math.abs(window.__testMap.getCenter().lat - 37.6) < 0.05 && Math.abs(window.__testMap.getZoom() - 7) < 0.05);
     assert.equal(await page.evaluate(() => location.hash), span, 'the filters and the span are back');
-    // and it is a bookmark in My library
     await page.goto(new URL('/library?shelf=bookmarks', baseURL).href);
     assert.match(await page.locator('.shelf-row').first().innerText(), /Saved view[\s\S]*Zz Argolid view/);
   });
 });
-
-// ── notes ─────────────────────────────────────────────────────────────────────────────────────────────────
 
 test('notes: written with a preview, the draft kept, saved, changed, listed where they were left, deleted', async () => {
   await withPage(desk, async page => {
@@ -218,7 +197,6 @@ test('notes: written with a preview, the draft kept, saved, changed, listed wher
     await text.fill('Zz compare with **Langgut**');
     await page.keyboard.press('Escape');
     await page.locator('.note-editor').waitFor({ state: 'detached' });
-    // the unsaved text is kept by the browser
     await page.locator('.reading-item .item-note').click();
     await page.locator('.note-draft-restored').waitFor();
     assert.equal(await text.inputValue(), 'Zz compare with **Langgut**');
@@ -229,21 +207,18 @@ test('notes: written with a preview, the draft kept, saved, changed, listed wher
     assert.match(await page.locator('.reading-item .note-card').innerText(), /Your note · just now[\s\S]*Zz compare with Langgut/);
     assert.equal(await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('histmersion.noteDraft.')).length), 0,
       'a saved note leaves no draft');
-    // changed
     await page.locator('.reading-item .note-edit').click();
     await text.fill('Zz changed note');
     await page.locator('.note-save').click();
     await page.locator('.reading-item .note-card', { hasText: 'Zz changed note' }).waitFor();
     const [n] = await api(page, '/api/notes');
     assert.deepEqual([n.target.kind, n.target.id, n.text], ['source', 'zz_lib_2', 'Zz changed note']);
-    // My notes lists it, and opens back to it
     await page.goto(new URL('/library?shelf=notes', baseURL).href);
     const row = page.locator('.shelf-row').first();
     assert.match(await row.innerText(), /Note on a source[\s\S]*Zz changed note/);
     await row.locator('.shelf-title').click();
     await page.waitForURL(u => new URL(u).search.includes('item=zz_lib_2'));
     await page.locator('.reading-item[data-key="zz_lib_2"] .note-card').waitFor();
-    // deleted (the dialog is accepted)
     await page.locator('.reading-item .note-delete').click();
     await page.locator('.reading-item .note-card').waitFor({ state: 'detached' });
     assert.deepEqual(await api(page, '/api/notes'), []);
@@ -268,7 +243,6 @@ test('a note at a place on the map: left from the map\'s menu by keyboard, shown
     const [n] = await api(page, '/api/notes');
     assert.equal(n.target.kind, 'point');
     assert.ok(Math.abs(n.target.lat - 37.6) < 0.05 && Math.abs(n.target.lon - 22.8) < 0.05, 'left at the map\'s centre');
-    // the layer is off by default; on, the note is a marker that opens the note
     assert.equal(await page.locator('.hd-note-marker').count(), 0, 'the notes layer starts off');
     if (!(await page.locator('#layers-panel').isVisible())) await page.locator('#layers-btn').click();
     await page.locator('.layer-group[data-layer="notes"] .btn--toggle').click();
@@ -278,7 +252,6 @@ test('a note at a place on the map: left from the map\'s menu by keyboard, shown
     await page.keyboard.press('Enter');
     await page.locator('.note-popup .note-card', { hasText: 'Zz a bridge here?' }).waitFor();
     await page.locator('.layer-group[data-layer="notes"] .btn--toggle').click();
-    // My notes opens it back at its place
     await page.goto(new URL('/library?shelf=notes', baseURL).href);
     await page.locator('.shelf-row .shelf-title').click();
     await page.waitForURL(u => new URL(u).pathname === '/explore');
@@ -286,11 +259,8 @@ test('a note at a place on the map: left from the map\'s menu by keyboard, shown
   });
 });
 
-// ── read marks and My library ───────────────────────────────────────────────────────────────────────────────
-
 test('read marks: a dot for not read, Mark as read and unread, "Not read yet" and "Recently opened"', async () => {
   await withPage(desk, async page => {
-    // two real sources, so the server's "Not read yet" has something of its own to list
     await page.evaluate(async () => {
       for (const [ck, t] of [['zz_mark_a', 'Zz mark A'], ['zz_mark_b', 'Zz mark B']])
         await fetch(`/api/sources/${ck}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ title: t }) });
@@ -306,7 +276,6 @@ test('read marks: a dot for not read, Mark as read and unread, "Not read yet" an
     await row1.locator('.unread-dot').waitFor({ state: 'detached' });
     await read.click();
     await row1.locator('.unread-dot').waitFor();
-    // Recently opened lists what was opened, newest first
     await page.locator('.lib-row[data-key="zz_lib_4"]').click();
     await page.locator('.reading-item[data-key="zz_lib_4"]').waitFor();
     await page.locator('.my-library [data-shelf="recent"]').click();
@@ -316,7 +285,6 @@ test('read marks: a dot for not read, Mark as read and unread, "Not read yet" an
     const recent = (await page.locator('.shelf-row .shelf-title').allInnerTexts()).slice(0, 2);
     assert.match(recent[0], /^Zz library source 4\b/);
     assert.match(recent[1], /Zz library source 1\b/);
-    // Not read yet: the server's own sources, less what is marked read
     await page.locator('.my-library [data-shelf="unread"]').click();
     await page.locator('.shelf-row', { hasText: 'Zz mark B' }).waitFor();
     await page.locator('.shelf-row', { hasText: 'Zz mark B' }).locator('.shelf-title').click();
@@ -325,8 +293,6 @@ test('read marks: a dot for not read, Mark as read and unread, "Not read yet" an
     assert.ok(await page.locator('.shelf-row', { hasText: 'Zz mark A' }).count() === 1);
   }, { path: '/library', fixtures: 'library' });
 });
-
-// ── the context menu and its keyboard path ────────────────────────────────────────────────────────────────────
 
 test('the context menu: a right click and Shift+F10 on a row, the "⋯" button in the reading pane, copies', async () => {
   await withPage(desk, async page => {
@@ -338,7 +304,6 @@ test('the context menu: a right click and Shift+F10 on a row, the "⋯" button i
     assert.deepEqual(labels.map(l => l.trim()), ['Copy the text', 'Copy as Markdown', 'Copy the link', 'Bookmark', 'Open in a new tab']);
     await page.keyboard.press('Escape');
     await menu.waitFor({ state: 'detached' });
-    // the keyboard: focus the row, Shift+F10, ↓, Escape gives the focus back
     await row.focus();
     await page.keyboard.press('Shift+F10');
     await menu.waitFor();
@@ -356,7 +321,6 @@ test('the context menu: a right click and Shift+F10 on a row, the "⋯" button i
     await menu.waitFor();
     await page.keyboard.press('Escape');
     assert.equal(await page.evaluate(() => document.activeElement.classList.contains('hit-source')), true, 'the focus is back on the row');
-    // Bookmark from the menu
     await row.click({ button: 'right' });
     const added = written(page, '/api/bookmarks');
     await menu.locator('[role^=menuitem]', { hasText: 'Bookmark' }).click();
@@ -373,8 +337,6 @@ test('the context menu: a right click and Shift+F10 on a row, the "⋯" button i
       `[Zz library source 0: a study of the long past](${origin}/source/zz_lib_0) — A, B, C et al., 1950 [[zz_lib_0]]`);
   }, { path: '/library', fixtures: 'library', permissions: ['clipboard-read', 'clipboard-write'] });
 });
-
-// ── the map's and the timeline's lock, start and periods ───────────────────────────────────────────────────
 
 test('lock the map: no wheel or drag moves it, it says so, and Unlock frees it', async () => {
   await withPage(desk, async page => {
@@ -408,7 +370,7 @@ test('lock the timeline by its menu\'s keyboard path; keep its years as one of m
     await page.locator('.tl-menu-btn').focus();
     await page.keyboard.press('Enter');
     await page.locator('.context-menu[aria-label="Timeline actions"]').waitFor();
-    await page.keyboard.press('Enter'); // the first: Lock the timeline
+    await page.keyboard.press('Enter');
     await page.locator('.tl-lock-note').waitFor();
     const s0 = await span();
     await page.locator('#tl-all-time').click();
@@ -417,7 +379,6 @@ test('lock the timeline by its menu\'s keyboard path; keep its years as one of m
     assert.equal(await span(), s0, 'the locked timeline keeps its years');
     await page.locator('.tl-unlock').click();
     await page.locator('.tl-lock-note').waitFor({ state: 'hidden' });
-    // my periods: the years shown, kept under a name, then chosen from "Zoom to period"
     await page.locator('.tl').click({ button: 'right', position: { x: 20, y: 5 } });
     await page.locator('.context-menu [role^=menuitem]', { hasText: 'Add these years to my periods' }).click();
     await page.locator('#tl-period-name').fill('Zz my crisis years');
@@ -434,7 +395,6 @@ test('lock the timeline by its menu\'s keyboard path; keep its years as one of m
   });
 });
 
-/** Tests that WRITE the server's settings file run only when HISTMERSION_TEST_CONFIG_FILE names that very file. */
 async function writableSettings(page, t) {
   const want = process.env.HISTMERSION_TEST_CONFIG_FILE;
   const file = await page.evaluate(async () => (await (await fetch('/api/settings?prefix=setup')).json()).file);
@@ -456,7 +416,6 @@ const written = (page, path) =>
   page.waitForResponse(r => new URL(r.url()).pathname.startsWith(path) && r.request().method() !== 'GET');
 
 async function unset(page, keys) {
-  // a change the page itself made a moment ago may still move the file's version: read it again on a 409
   const answer = await page.evaluate(async ks => {
     let last = [0, ''];
     for (let i = 0; i < 3 && last[0] !== 200; i++) {

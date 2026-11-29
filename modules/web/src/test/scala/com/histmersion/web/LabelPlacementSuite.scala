@@ -7,10 +7,6 @@ import com.histmersion.api.Geo.{Latitude, Longitude}
 import com.histmersion.web.LabelPlacement.*
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** #1442 / #1447 — every region and polity is named at its shape's centre or, near the screen edge, in its visible
-  * part; sized by the whole shape on screen; hidden only by collisions (larger shapes first). The placement is pure;
-  * these are its rules.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class LabelPlacementSuite extends munit.FunSuite:
 
@@ -47,7 +43,6 @@ class LabelPlacementSuite extends munit.FunSuite:
     assertEqualsDouble(p.y, 5.0, 0.15)
 
   test("a U-shaped state is named inside one of its arms, never in the bay its centroid falls in"):
-    // a U: two 2-wide arms joined by a 2-high base; the centroid (5, ~4) is in the open middle
     val u = Vector(ring((0, 0), (10, 0), (10, 10), (8, 10), (8, 2), (2, 2), (2, 10), (0, 10)))
     val p = anchor(u)
     assert(signedDistance(p.x, p.y, u) > 0, s"$p is outside the shape")
@@ -67,7 +62,6 @@ class LabelPlacementSuite extends munit.FunSuite:
     assertEquals(thin(short, 400), short)
 
   test("a multipolygon is named in its largest part when that part is most of its land; its size is all the parts"):
-    // a Cyprus-sized island and a large mainland part
     val small = Seq(
       Seq(
         (Latitude(35.0), Longitude(33.0)),
@@ -97,7 +91,6 @@ class LabelPlacementSuite extends munit.FunSuite:
       "a ring of two points names nothing"
     )
 
-  /** A 4 × 4 grid of small square islands, 0.2° a side, 1° apart — no island is half the land. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private val islands: Seq[Seq[Seq[(Latitude, Longitude)]]] =
     for i <- 0 until 4; j <- 0 until 4 yield
@@ -125,7 +118,6 @@ class LabelPlacementSuite extends munit.FunSuite:
     val s = shape(islands).get
     val one = shape(Seq(islands.head)).get
     val z = 5.0
-    // the 1442 rule: a shape under 44 px a side on screen was not named — each island is ~4 px here
     assert(math.sqrt(one.size0) * math.pow(2, z) < 44.0)
     assert(tier(s, z).isDefined, "named")
     val c = s.home
@@ -150,21 +142,16 @@ class LabelPlacementSuite extends munit.FunSuite:
     assertEqualsDouble(polyArea(clip(donut, Rect(0, 0, 6, 12))), 72.0 - 18.0, 1e-9)
 
   test("tier: the size of a name follows the whole shape on screen; only a shape a few pixels across has none"):
-    val size0 = 1.0 // 1 px² at zoom 0 → side 2^z px
-    assertEquals(tier(size0, 1.0, 2), None) // 4 px across
-    assertEquals(tier(size0, 1.0, 3), Some(Tier.S)) // 8 px: named, small — the collisions decide
+    val size0 = 1.0
+    assertEquals(tier(size0, 1.0, 2), None)
+    assertEquals(tier(size0, 1.0, 3), Some(Tier.S))
     assertEquals(tier(size0, 1.0, 6), Some(Tier.S))
-    assertEquals(tier(size0, 1.0, 8), Some(Tier.M)) // 256 px
-    assertEquals(tier(size0, 1.0, 9), Some(Tier.L)) // 512 px
-    // zooming in never shrinks a name
+    assertEquals(tier(size0, 1.0, 8), Some(Tier.M))
+    assertEquals(tier(size0, 1.0, 9), Some(Tier.L))
     val tiers = (0 to 12).flatMap(z => tier(0.05, 0.3, z)).map(_.ordinal)
     assertEquals(tiers, tiers.sorted)
-    // a narrow shape (tiny area, long) is named by its extent, never dropped for being thin
     assert(tier(1e-6, 1.0, 4).isDefined)
 
-  // ── placement in a viewport ──────────────────────────────────────────────────────────────────────
-
-  /** A 5° × 8° box around (35, 30) and a 1200 × 800 px viewport at zoom 6 centred on `c`. */
   private val box = shape(
     Seq(
       Seq(
@@ -181,7 +168,6 @@ class LabelPlacementSuite extends munit.FunSuite:
   private def viewAt(c: Pt, w: Double = 1200, h: Double = 800, scale: Double = z6): Rect =
     Rect(c.x - w / 2 / scale, c.y - h / 2 / scale, c.x + w / 2 / scale, c.y + h / 2 / scale)
 
-  /** Is a `halfW` × `halfH` name at `p` wholly inside `view`? */
   private def onScreen(p: Pt, view: Rect, halfW: Double, halfH: Double, scale: Double = z6): Boolean =
     p.x - halfW / scale >= view.minX && p.x + halfW / scale <= view.maxX &&
       p.y - halfH / scale >= view.minY && p.y + halfH / scale <= view.maxY
@@ -192,7 +178,6 @@ class LabelPlacementSuite extends munit.FunSuite:
       assertEquals(place(box, v, z6, 50, 8, prev = Some(Pt(0, 0))), Some(box.home), s"pan $dx")
 
   test("place: the centre off screen → the name moves into the visible part, whole on screen"):
-    // the viewport's left edge cuts the box 150 px in from its right side
     val right = project(Latitude(35.0), Longitude(34.0))
     val v = Rect(right.x - 150 / z6, right.y - 400 / z6, right.x - 150 / z6 + 1200 / z6, right.y + 400 / z6)
     assert(!v.contains(box.home))
@@ -200,7 +185,6 @@ class LabelPlacementSuite extends munit.FunSuite:
     assert(onScreen(p, v, 50, 8), s"$p is not wholly on screen")
     val outline = box.parts.head.rings
     assert(signedDistance(p.x, p.y, outline) > 0, "on the shape")
-    // the centre near the edge: on screen, but the name would not fit there → it moves inward
     val near =
       Rect(box.home.x - 20 / z6, box.home.y - 400 / z6, box.home.x - 20 / z6 + 1200 / z6, box.home.y + 400 / z6)
     assert(near.contains(box.home))
@@ -217,12 +201,10 @@ class LabelPlacementSuite extends munit.FunSuite:
     )
     val p = place(box, v(0), z6, 50, 8).get
     assertEquals(place(box, v(10), z6, 50, 8, prev = Some(p)), Some(p))
-    // only 30 px of the shape is on screen: the name is pulled on screen, still over that sliver
     val sliver = Rect(right.x - 30 / z6, right.y - 400 / z6, right.x - 30 / z6 + 1200 / z6, right.y + 400 / z6)
     val q = place(box, sliver, z6, 50, 8).get
     assert(onScreen(q, sliver, 50, 8), q.toString)
     assert((q.x - 50 / z6) < right.x, "the name overlaps what is left of the shape")
-    // the shape wholly off screen
     assertEquals(place(box, viewAt(Pt(right.x + 1000 / z6, right.y)), z6, 50, 8), None)
 
   test("place: a small island in the band along the screen edge keeps its name beside it"):
@@ -239,7 +221,6 @@ class LabelPlacementSuite extends munit.FunSuite:
       )
     ).get
     val c = isle.home
-    // the island 20 px from the left edge; a 100 px name cannot be centred on it and stay on screen
     val v = Rect(c.x - 20 / z6, c.y - 400 / z6, c.x - 20 / z6 + 1200 / z6, c.y + 400 / z6)
     val p = place(isle, v, z6, 50, 8).get
     assert(onScreen(p, v, 50, 8), p.toString)
@@ -294,7 +275,7 @@ class LabelPlacementSuite extends munit.FunSuite:
     }
     val v = viewAt(project(Latitude(40), Longitude(25)), 1400, 900, math.pow(2, 5))
     def pass() = shapes.flatMap(s => place(s, v, math.pow(2, 5), 50, 8))
-    (0 until 5).foreach(_ => pass()) // warm the JIT
+    (0 until 5).foreach(_ => pass())
     val t0 = System.nanoTime()
     val placedN = pass().length
     val ms = (System.nanoTime() - t0) / 1e6
@@ -304,7 +285,6 @@ class LabelPlacementSuite extends munit.FunSuite:
   test("glide: the centre on screen → the centre; else the last exact place pulled into what is on screen"):
     val v = viewAt(box.home)
     assertEquals(glide(box, v, z6, 50, 8, None), Some(box.home))
-    // panned so the centre is off the left edge: the name heads for the visible part, whole on screen
     val right = project(Latitude(35.0), Longitude(34.0))
     val off = Rect(right.x - 150 / z6, right.y - 400 / z6, right.x - 150 / z6 + 1200 / z6, right.y + 400 / z6)
     val g = glide(box, off, z6, 50, 8, Some(box.home)).get
@@ -316,17 +296,15 @@ class LabelPlacementSuite extends munit.FunSuite:
       ).y,
       "within the shape's box"
     )
-    // the exact place of a settled view is a fixed point: a frame does not move it
     val exact = place(box, off, z6, 50, 8).get
     assertEquals(glide(box, off, z6, 50, 8, Some(exact)), Some(exact))
-    // nothing of the shape on screen → nowhere
     assertEquals(glide(box, viewAt(Pt(right.x + 1000 / z6, right.y)), z6, 50, 8, Some(exact)), None)
 
   test("glide: a pan moves the target continuously — no step larger than the pan itself"):
     val right = project(Latitude(35.0), Longitude(34.0))
     var prev = Option.empty[Pt]
     for i <- 0 to 60 do
-      val shift = 300.0 + i * 5 // the left edge sweeps across the shape's right side, 5 px a frame
+      val shift = 300.0 + i * 5
       val v = Rect(right.x - shift / z6, right.y - 400 / z6, right.x - shift / z6 + 1200 / z6, right.y + 400 / z6)
       val g = glide(box, v, z6, 50, 8, Some(box.home))
       g.foreach { p =>
@@ -336,13 +314,11 @@ class LabelPlacementSuite extends munit.FunSuite:
 
   test("cull hysteresis: a shown name keeps its slot until the overlap is real; a hidden one returns only when clear"):
     val big = Box("big", 100, 100, 80, 14, rank = 50)
-    // 4 px of clear space: more than PadPx, less than PadPx + AppearPadPx
     val near = Box("near", 100 + 40 + 30 + PadPx + 4, 100, 60, 12, rank = 5)
     assertEquals(cull(Seq(big, near), shown = Set("big", "near")), Set("big", "near"), "shown: it stays")
     assertEquals(cull(Seq(big, near), shown = Set("big")), Set("big"), "hidden: it waits until clearly apart")
     val clear = near.modify(_.cx).setTo((100 + 40 + 30 + PadPx + AppearPadPx + 1: Double))
     assertEquals(cull(Seq(big, clear), shown = Set("big")), Set("big", "clear".replace("clear", "near")))
-    // two names drifting together then apart: shown, hidden at the touch, back only past the margin
     val states =
       (0 to 40).map(i => 100 + 40 + 30 + PadPx + 20 - i).map(cx => near.modify(_.cx).setTo((cx.toDouble: Double)))
     var shown = Set("big", "near")
@@ -358,7 +334,6 @@ class LabelPlacementSuite extends munit.FunSuite:
     val small = Box("small", 120, 104, 60, 12, rank = 5)
     val far = Box("far", 400, 400, 60, 12, rank = 1)
     assertEquals(cull(Seq(small, big, far)), Set("big", "far"))
-    // just past the padding: both stay
     val beside = small.modify(_.cx).setTo((100 + 40 + 30 + PadPx + 1: Double))
     assertEquals(cull(Seq(big, beside)), Set("big", "small"))
 

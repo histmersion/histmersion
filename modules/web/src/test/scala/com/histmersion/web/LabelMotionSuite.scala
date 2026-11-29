@@ -4,9 +4,6 @@ package web
 import com.histmersion.web.LabelMotion.*
 import com.histmersion.web.LabelPlacement.{Pt, Rect}
 
-/** #1447 — a map name never jumps: it eases toward its target, a new target only bends its path, it fades and grows in
-  * and out, and scales a little with a zoom before settling.
-  */
 class LabelMotionSuite extends munit.FunSuite:
 
   test("damp: reaches its target without overshoot, from either side, at any frame rate"):
@@ -25,12 +22,10 @@ class LabelMotionSuite extends munit.FunSuite:
     val dt = 1.0 / 60
     for _ <- 0 until 6 do m = m.toward(Pt(10, 0), dt, reduced = false)
     val before = m
-    // the end of the pan computes a better place: one frame later the name is a small step on
     val after = m.toward(Pt(4, 6), dt, reduced = false)
     val step = math.hypot(after.p.x - before.p.x, after.p.y - before.p.y)
     val speed = math.hypot(before.vx, before.vy) * dt
     assert(step <= speed * 1.5 + 0.2, s"step $step vs the previous frame's $speed")
-    // and with reduced motion it snaps
     assertEquals(m.toward(Pt(4, 6), dt, reduced = true).p, Pt(4, 6))
 
   test("within: a name easing behind a pan is pushed along by the screen edge, its velocity kept"):
@@ -38,7 +33,6 @@ class LabelMotionSuite extends munit.FunSuite:
     val inner = Rect(0, 0, 10, 10)
     assertEquals(m.within(inner), Motion(Pt(0, 3), -2, 0))
     assertEquals(Motion(Pt(4, 4), 1, 1).within(inner), Motion(Pt(4, 4), 1, 1))
-    // a pan of 1 unit a frame moves the edge, and the pushed name, by exactly that much: no jump
     val path = (0 until 5).map(i => m.within(Rect(i.toDouble, 0, 10 + i, 10)).p.x)
     assertEquals(path.sliding(2).map(w => w(1) - w(0)).toSet, Set(1.0))
 
@@ -60,6 +54,5 @@ class LabelMotionSuite extends munit.FunSuite:
     assert(zoomScale(7, 6, reduced = false) > 1 && zoomScale(7, 6, reduced = false) < 2)
     assert(zoomScale(5, 6, reduced = false) < 1)
     assertEquals(zoomScale(7, 6, reduced = true), 1.0)
-    // 80 px wide in the small class, 100 px in the next: drawn at 0.8 so the width is unchanged
     assertEqualsDouble(rebase(1.0, 80, 100, reduced = false) * 100, 80.0, 1e-9)
     assertEquals(rebase(1.0, 80, 100, reduced = true), 1.0)

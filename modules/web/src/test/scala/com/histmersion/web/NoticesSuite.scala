@@ -6,9 +6,6 @@ import com.histmersion.testsupport.ComparedByValue.given
 import com.histmersion.api.instance.UiNotices.{Board, Counter}
 import com.histmersion.api.instance.UiNotices
 
-/** The pure parts of the toolbar's notices: which window watches which board, which open windows are marked read and at
-  * what, and what a button says.
-  */
 class NoticesSuite extends munit.FunSuite:
 
   private val t1Latest = Counter.Latest("2026-10-11T08:00:00.000000Z")
@@ -42,7 +39,6 @@ class NoticesSuite extends munit.FunSuite:
       "one goal's window is not the goals list"
     )
     assertEquals(Notices.boardOf(WindowKey.Jobs), None)
-    // every board is a page of Research's, which marks it read while it is shown
     val pages = List(
       Route.Research(ResearchSection.Goals),
       Route.Research(ResearchSection.Decisions),
@@ -74,7 +70,6 @@ class NoticesSuite extends munit.FunSuite:
     val kept = Notices.seenAt(c(Board.Wire("tasks"), Some(t2Latest), Some(t2Seen)), t1Seen)
     assertEquals(kept.seen, Some(t2Seen))
     assert(!kept.fresh.fresh)
-    // a change after the mark is news again
     assert(Notices.seenAt(c(Board.Wire("tasks"), Some(t2Latest), None), t1Seen).fresh.fresh)
 
   test("the phone's tools button marks news among the boards it shows"):

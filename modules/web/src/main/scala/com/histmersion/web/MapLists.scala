@@ -21,10 +21,6 @@ import com.histmersion.api.personal.ItemKey
 import com.histmersion.api.library.Title
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The Places and Pictures tabs of the results: "On the map", what the map's sites and pictures layers hold in its view
-  * (with what they only count there); "Everywhere", the places named by the filter's words, or every picture of the
-  * span.
-  */
 object MapLists:
   type Asked = Asked.T
   object Asked extends Newtype[String, Pure]
@@ -42,7 +38,6 @@ object MapLists:
   type TotalCount = TotalCount.T
   object TotalCount extends Newtype[Int, Pure]
 
-  /** Pure: the count line — `12 places on the map`, `40 listed of 312 (zoom in to list the rest)`. */
   type PaneName = PaneName.T
   object PaneName extends Newtype[String, Pure]
 
@@ -62,7 +57,6 @@ object MapLists:
       else s"$count$where · $listed listed${if onMap.onMap then ", zoom in to list the rest" else ""}"
     )
 
-  /** Pure: a site's row note — its type, its dates, or that it has none. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def siteNote(p: SitePoint): SiteNote =
@@ -136,17 +130,13 @@ object MapLists:
       () => PointKinds.Media.open(PointKinds.Media.key(h), h, org.scalajs.dom.document.body)
     )
 
-  // ── the state, following the map and the filter ───────────────────────────────────────────────────
-
   val places: Var[MapListState] = Var(MapListState(Nil, MapListState.Total(0), MapListState.Note("")))
   val pictures: Var[MapListState] = Var(MapListState(Nil, MapListState.Total(0), MapListState.Note("")))
   private val placesLatest = Latest()
   private val picturesLatest = Latest()
 
-  // `var`: what the lists were last asked for everywhere (asked again only when it changed)
   private var askedEverywhere: Option[Asked] = None
 
-  /** The lists follow the map's layers as they read their tiles, the view, and the filter. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def follow(config: UiConfig): Unit =
     given Owner = unsafeWindowOwner
@@ -157,7 +147,6 @@ object MapLists:
       val _ = surface.on(MapEventKind.MoveEnd)(_ => if UiState.inView.now() then refresh(config))
     }
 
-  /** Read both lists again: from the map's layers, or (everywhere) from the server when what is asked changed. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def refresh(config: UiConfig): Unit =
@@ -277,7 +266,6 @@ object MapLists:
       m => pictures.set(MapListState(Nil, MapListState.Total(0), MapListState.Note(s"Could not list pictures: $m")))
     )
 
-  /** One tab's list. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def pane(state: Var[MapListState], name: PaneName): HtmlElement =
     div(

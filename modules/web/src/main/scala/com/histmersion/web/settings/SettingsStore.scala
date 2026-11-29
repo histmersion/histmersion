@@ -14,9 +14,6 @@ import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.web.{:=, given}
 import com.histmersion.api.json.TwoStates
 
-/** The settings as the server reads its settings file, for every Settings page: read once when a page opens and again
-  * after each change; and the change itself — written into the file by the server, then applied.
-  */
 object SettingsStore:
   enum SaveLiteralConsent derives CanEqual:
     case Consented, Withheld
@@ -29,14 +26,12 @@ object SettingsStore:
   def current: Signal[Option[Either[Problem, ConfigEdit.Page]]] = page.signal
   def now: Option[ConfigEdit.Page] = page.now().flatMap(_.toOption)
 
-  /** What the last change did, or why it was refused. */
   def lastResult: Signal[Option[Either[Problem, ConfigEdit.Written]]] = result.signal
 
   @tolerated(LintRule.RawRequest, "pending G107 (requests through the one Request type)")
   def load(): Unit =
     ApiClient.settings().onComplete(r => page.set(Some(r.toEither.left.map(message))))
 
-  /** `changes` written against the version read; the page is read again either way. */
   @tolerated(LintRule.RawRequest, "pending G107 (requests through the one Request type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def save(
@@ -65,14 +60,10 @@ object SettingsStore:
     case other         =>
       Problem.Unclassified(Legacy.Text(Option(other.getMessage).getOrElse("the server could not be reached")))
 
-  /** A field of the page read now. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def field(key: ConfigEdit.Field.Key): Signal[Option[ConfigEdit.Field]] =
     page.signal.map(_.flatMap(_.toOption).flatMap(_.field(key)))
 
-  /** What a change did, in a few lines: what changed, what waits for a restart (with the restart, where the server can
-    * do it), the warnings, and a reload that went wrong.
-    */
   def notice: HtmlElement =
     div(
       cls := "settings-notice",

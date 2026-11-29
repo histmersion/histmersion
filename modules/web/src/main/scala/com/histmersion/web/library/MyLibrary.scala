@@ -13,9 +13,6 @@ import com.histmersion.api.Offset
 import com.histmersion.web.{:=, given}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Library's part of the filter panel: "My library" above the filters, the shelves of the collection the lists read
-  * from, and "Show these on the map" under them. Both show only beside Library's lists.
-  */
 object MyLibrary:
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
@@ -28,7 +25,6 @@ object MyLibrary:
   private val everything = Var(Option.empty[RowCount])
   private val unread = Var(Option.empty[RowCount])
 
-  /** The shelf the address names. */
   val shelf: Signal[Shelf] = Router.search.map(LibraryAddress.shelf).distinct
 
   private def section: LibrarySection = Router.now() match
@@ -53,7 +49,6 @@ object MyLibrary:
       .zip(ApiClient.unread(ItemKind.Article.wire, Paging.Limit(1), Offset(0)))
       .foreach((s, a) => unread.set(Some(RowCount(s.total.value + a.total.value))))
 
-  /** "My library", for the top of the filter panel. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G44PlainDef, "pending G1 (the parameter takes the newtype, not its raw value)")
   def panelTop: HtmlElement =
@@ -84,7 +79,6 @@ object MyLibrary:
       }
     )
 
-  /** "Show these on the map", for the foot of the filter panel: Explore with the same filters. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def panelFoot: HtmlElement =
     a(

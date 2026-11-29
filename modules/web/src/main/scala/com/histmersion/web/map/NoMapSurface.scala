@@ -10,16 +10,10 @@ import com.histmersion.api.Html
 import com.histmersion.web.HtmlSink
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The map that could not be drawn: the browser has no WebGL 2 (or WebGL is off), or the engine failed to start.
-  * Instead of a blank or a crashing page, the map's place says why and what to do ([[NoMap.message]]), and the app
-  * works on: every call is answered and draws nothing, markers are kept off screen, so the list, the timeline and the
-  * windows behave as with a map.
-  */
 @tolerated(LintRule.G9Prefix, "pending G9 (namespaces, not prefixes)")
 final class NoMapSurface(el: dom.HTMLElement, why: Problem, caps: Capabilities, maxZoom0: MapSurface.MaxZoom)
     extends MapSurface:
 
-  // `var`s: the view the app asked for, kept so it reads back what it set; the max zoom
   private var at = LatLon(LatLon.Lat(37.0), LatLon.Lon(30.0))
   private var z = 5.0
   private var maxZ = maxZoom0
@@ -30,7 +24,6 @@ final class NoMapSurface(el: dom.HTMLElement, why: Problem, caps: Capabilities, 
   note.setAttribute("role", "alert")
   HtmlSink.replace(note, NoMap.html(why))
   el.appendChild(note)
-  // the markers' panes live here, hidden: nothing of them is ever shown
   private val overlay = dom.document.createElement("div").asInstanceOf[dom.HTMLElement]
   overlay.className = "map-unavailable-overlay is-hidden"
   el.appendChild(overlay)
@@ -73,7 +66,6 @@ final class NoMapSurface(el: dom.HTMLElement, why: Problem, caps: Capabilities, 
       dy: MapSurface.PanByDy,
       animate: MapSurface.PanByAnimate = MapSurface.PanByAnimate.Instant
   ): Unit = ()
-  // far outside any view: a marker placed here is hidden, never moved ([[MarkerPane]])
   def project(p: LatLon): ScreenPt = ScreenPt(ScreenPt.X(-1e6), ScreenPt.Y(-1e6))
   def unproject(p: ScreenPt): LatLon = at
   def resize(): Unit = ()
@@ -106,5 +98,4 @@ final class NoMapSurface(el: dom.HTMLElement, why: Problem, caps: Capabilities, 
   def capabilities: Capabilities = caps
   def destroy(): Unit = { note.remove(); overlay.remove() }
 
-  /** Why there is no map (what the message says first). */
   def unavailable: Problem = why

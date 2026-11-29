@@ -17,15 +17,11 @@ import com.histmersion.api.catalogue.MapArea
 import com.histmersion.api.ByteCount
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The About window's "Map regions" panel: pick a named region or type a box, see what it would download zoom by zoom
-  * (a dry run of the fetch job), download it and follow the job, and remove what was downloaded. Over the base map's
-  * REST: `GET /api/basemap`, `POST /api/basemap/fetch`, `GET /api/jobs/{id}`, `DELETE /api/basemap`.
-  */
 @tolerated(LintRule.G9PrefixRole, "pending G9 (namespaces, not prefixes)")
 object MapRegionsView:
   import MapRegions.*
 
-  private var jobPollMs = 1000 // set from /api/config before any window opens
+  private var jobPollMs = 1000
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -38,12 +34,10 @@ object MapRegionsView:
   private val depth = Var(ZoomText(""))
   private val job = Var(Option.empty[JobInfo])
 
-  /** The fetch whose dry run succeeded last: downloading asks for the same, so its size was seen. */
   private val checked = Var(Option.empty[Basemap.FetchQuery])
   private val error = Var(Option.empty[String])
   private val confirmAll = Var(false)
 
-  /** The window is open (no polling into a closed one); mutable like the About window's own. */
   private var mounted = false
 
   @tolerated(LintRule.RawRequest, "pending G107 (requests through the one Request type)")
@@ -86,7 +80,6 @@ object MapRegionsView:
         error.set(None)
         follow(ApiClient.basemapFetch(q), Option.when(dryRun.dryRun)(q))
 
-  /** Follow the job until it ends; a dry run that succeeds marks its fetch as checked. */
   private def follow(started: Future[JobInfo], dry: Option[Basemap.FetchQuery]): Unit =
     started.onComplete(_.fold(e => error.set(Some(e.getMessage)), j => { job.set(Some(j)); poll(j.id, dry) }))
 
@@ -150,7 +143,6 @@ object MapRegionsView:
               children <-- status.signal.map(
                 _.toList.flatMap(choices).map(c => option(value := c.id.value, c.label))
               ),
-              // the options are made again when the status is read again: the choice is set again after them
               controlled(
                 value <-- status.signal.combineWith(pick.signal).map(_._2.value),
                 onChange.mapToValue --> (v => choose(RegionChoice.Id(v)))
@@ -259,7 +251,6 @@ object MapRegionsView:
         )
     )
 
-  /** What is downloaded now: the map's region and each detailed-relief region, each with its remove. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def downloaded(s: Basemap.Status): HtmlElement =

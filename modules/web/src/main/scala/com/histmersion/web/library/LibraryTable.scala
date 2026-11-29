@@ -13,15 +13,9 @@ import com.histmersion.web.ui.ContextMenu
 import com.histmersion.web.marks.ItemMenu
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** A page of a Library list as a table: a source's title and authors, year, status and period; an article's title and
-  * kind, and period. Every title is a real link to the item's page: a plain click chooses the row (the reading pane
-  * shows it), ⌘/Ctrl/middle click opens the page in a new tab, and Enter on a focused title opens the page here. ↑ and
-  * ↓ move the choice while a title has the focus.
-  */
 object LibraryTable:
   private val colScope = htmlAttr("scope", com.raquo.laminar.codecs.StringAsIsCodec)
 
-  /** Choose `key` in `section`'s list: a step in the history (`push`), or the arrow keys' quiet move. */
   type Choose = (TableRow.Key, Router.Push) => Unit
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
@@ -36,7 +30,6 @@ object LibraryTable:
     div(
       cls := "library-table-wrap",
       onKeyDown --> { ev =>
-        // Enter on a title opens its page here: the browsers do not agree on the click it would make
         val title = Option(ev.target.asInstanceOf[dom.Element].closest("a.lib-title"))
         if ev.key == "Enter" && !ev.altKey && !ev.metaKey && !ev.ctrlKey && !ev.shiftKey then
           title.foreach { a =>
@@ -102,7 +95,6 @@ object LibraryTable:
       cls := "lib-row",
       cls("is-chosen") <-- on,
       dataAttr("key") := r.key.value,
-      // a click anywhere on the row chooses it, as on its title
       onClick --> { ev =>
         val t = ev.target.asInstanceOf[dom.Element]
         if t.closest("a") == null && Router.plain(ev) then choose(r.key, Router.Push.Push)

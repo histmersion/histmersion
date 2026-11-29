@@ -1,11 +1,3 @@
-// The map's tiled layers (sites, pictures, events: `/api/tiles`, docs/map-layers.md) at a corpus's real
-// density, every layer on: what one view asks for and holds at zooms 2–10 over a single year and over
-// -3000..2000, the pan and the timeline drag on top of it, and playback. With HISTMERSION_PERF_BUNDLE an
-// older bundle (the layers' JSON feeds) is measured the same way: its feed requests count as the tiles. READ-ONLY: GETs, map moves and
-// the timeline only. Prints JSON (`--md`: the Markdown rows of docs/research-web-perf.md).
-//
-//   HISTMERSION_SERVER_URL=http://127.0.0.1:18437 node modules/web/test/perf-tiles.mjs [--md]
-
 import { chromium } from 'playwright';
 import { gpuArgs } from './engine.mjs';
 import { measure, newPerfPage, quiet } from './perf-lib.mjs';
@@ -22,7 +14,6 @@ const views = [[2, [20, 20]], [4, [38, 20]], [6, [41.9, 12.5]], [8, [41.9, 12.5]
 const browser = await chromium.launch({ headless: true, args: gpuArgs(),
   executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined });
 
-/** Every tile request the page (and the map's workers) made: when it started, how long it took, its bytes. */
 const tileLog = [];
 function trackTiles(page) {
   page.on('requestfinished', async r => {
@@ -32,7 +23,6 @@ function trackTiles(page) {
   });
 }
 
-/** The tile requests since `mark` (`Date.now()`): how many, their bytes and durations. */
 async function tilesSince(page, mark) {
   const rs = tileLog.filter(e => e.at >= mark);
   const d = rs.map(r => r.ms).sort((a, b) => a - b);
@@ -42,14 +32,12 @@ async function tilesSince(page, mark) {
     maxMs: Math.round(d[d.length - 1] ?? 0) };
 }
 
-/** Until every tiled layer has read the tiles of the view (the map has them all) and nothing is in flight. */
 async function tilesIn(page) {
   await quiet(page, 500, 60000);
   await page.waitForFunction(() => window.__testMap.isDrawn(), null, { timeout: 60000 }).catch(() => {});
   await quiet(page, 300, 60000);
 }
 
-/** What the map holds and draws now. */
 const held = page => page.evaluate(() => ({ points: window.__testMap.points(), tiled: window.__testMap.tiled?.() ?? null,
   drawn: window.__testMap.markersIn(['markers', 'events', 'sites']) }));
 
@@ -76,7 +64,6 @@ try {
         longTaskMax: Math.round(Math.max(0, ...lt)), ...(await held(page)) });
     }
   }
-  // the gestures on top of a whole range at a world view and at a regional one
   for (const [zoom, at] of [[3, [30, 20]], [6, [41.9, 12.5]]]) {
     await page.goto(new URL('/explore#from=-3000&to=2000', baseURL).href);
     await page.reload();

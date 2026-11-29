@@ -9,9 +9,6 @@ import org.scalajs.dom.window
 import scala.scalajs.js
 import io.github.iltotore.iron.constraint.any.Pure
 
-/** One piece of UI state, typed. The web UI's SINGLE source of truth: every component reads a field's `signal`/`now()`
-  * and commits through [[UiState.set]] — nothing keeps its own copy.
-  */
 final class Field[A](
     val key: Field.Key,
     val hashKey: Field.HashKey,
@@ -22,14 +19,12 @@ final class Field[A](
     val chip: Field.Chip = Field.Chip.Chip
 )(using val codec: FieldCodec[A]):
   private val v = Var(initial)
-  // `var`: `from`/`to` default to the CONFIGURED span, known only once `/api/config` has answered
   private var dflt: A = initial
 
   def default: A = dflt
   def now(): A = v.now()
   def signal: StrictSignal[A] = v.signal
 
-  /** Write WITHOUT committing (no hash, no reload) — a live drag; commit with [[UiState.set]]. */
   def set(a: A): Unit = v.set(a)
   def update(f: A => A): Unit = v.update(f)
   def clear(): Unit = v.set(dflt)
@@ -39,11 +34,9 @@ final class Field[A](
   private[web] def encoded: List[Field.Token] = codec.encode(now())
   private[web] def load(vs: List[Field.Token]): Unit = v.set(codec.decode(vs).getOrElse(dflt))
 
-  /** Add hash values: merged into a list field, replacing a scalar one. */
   private[web] def add(vs: List[Field.Token]): Unit =
     if codec.multi then load((encoded ++ vs).distinct) else load(vs)
 
-  /** Remove ONE chip value (a list keeps the others; a scalar goes back to its default). */
   private[web] def remove(value: Field.Token): Unit = load(encoded.filterNot(_ == value))
 
 object Field:

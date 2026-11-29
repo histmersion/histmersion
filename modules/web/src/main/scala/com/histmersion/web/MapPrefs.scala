@@ -19,10 +19,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.api.json.TwoStates
 
-/** A viewer's options over the vector styles ([[BaseMaps]]): names on or off, their language, the contours (Physical),
-  * the sea's depth in each style (`depthPhysical`, `depthReadable`). `None`: the default (names on, English — or
-  * `basemap.labels.language` — contours on, the depth on in Physical and off in Readable).
-  */
 final case class MapPrefs(
     names: Option[MapPrefs.Names] = None,
     language: Option[MapPrefs.Language] = None,
@@ -32,12 +28,10 @@ final case class MapPrefs(
 ) derives JsonCodec,
       CanEqual:
 
-  /** Is the sea drawn by its depth in `style`: the viewer's choice, else the style's default. Pure. */
   def seaDepth(style: VectorStyle): Boolean = style match
     case VectorStyle.Physical => depthPhysical.fold(MapPrefs.depthByDefault(style))(_.shown)
     case VectorStyle.Readable => depthReadable.fold(MapPrefs.depthByDefault(style))(_.shown)
 
-  /** The viewer's choice of the depth in `style`; the style's default is kept as no choice. Pure. */
   def withSeaDepth(style: VectorStyle, on: MapPrefs.SeaDepth): MapPrefs =
     val v = Option.when(on.shown != MapPrefs.depthByDefault(style))(on.shown)
     style match
@@ -56,9 +50,6 @@ object MapPrefs:
   object SeaDepth extends TwoStates[SeaDepth]:
     extension (seaDepth: SeaDepth) def shown: Boolean = seaDepth == Shown
 
-  /** Physical is the map of the land's form, its sea coloured by depth; Readable keeps OSM Carto's flat water unless
-    * the viewer asks for the depth.
-    */
   enum Names derives CanEqual:
     case Shown, Hidden
   object Names extends TwoStates[Names]:
@@ -80,7 +71,6 @@ object MapPrefs:
 
   def depthByDefault(style: VectorStyle): Boolean = style == VectorStyle.Physical
 
-  /** Kept as one JSON value; anything unreadable is no options at all. */
   given FieldCodec[MapPrefs]:
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def encode(a: MapPrefs) =

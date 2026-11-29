@@ -68,15 +68,11 @@ object ResultsList:
 
   private val content = Var[List[HtmlElement]](Nil)
 
-  /** How many sources the filter selects (the Sources tab's count), once answered. */
   val total: Var[Option[RowCount]] = Var(None)
   private val countText = Var(UiLabels.Text(""))
   private val isBusy = Var(false)
   private val isError = Var(false)
 
-  /** The "show more" button's label (none while a cluster is picked or every source is shown), and whether its page is
-    * on its way.
-    */
   private val moreLabel = Var(Option.empty[UiLabels.Text])
   private val moreLoading = Var(false)
 
@@ -148,10 +144,6 @@ object ResultsList:
     moreLoading.set(false)
     moreLabel.set(nextLabel())
 
-  /** List what a map bubble (or a dot of coincident findings) holds: its findings by source — a row opens the source —
-    * then its other dots (`others`: sites, events, pictures, each with its kind's icon), whose row opens what it is
-    * ([[DotCluster]]: a site's or an event's card pinned under the row, a picture's popup on the map).
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G44PlainDef, "pending G1 (the parameter takes the newtype, not its raw value)")
   def pick(
@@ -160,7 +152,6 @@ object ResultsList:
       onZoom: Option[() => Unit],
       others: List[(DotEntry, dom.Element => Unit)] = Nil
   ): Unit =
-    // on a phone the list is a sheet at the bottom: a picked cluster must be where the reader looks
     if Viewport.narrowNow && UiState.sheet.now() == Sheet.Peek then UiState.set(UiState.sheet := Sheet.Half)()
     val bySource = scala.collection.mutable.LinkedHashMap
       .empty[Citekey, (Citekey, GeoHit.Title, scala.collection.mutable.ListBuffer[GeoHit])]
@@ -221,7 +212,6 @@ object ResultsList:
     content.set(header :: rows ++ others.map(otherRow))
     moreLabel.set(None)
 
-  /** A kind's icon at the head of a picked row, as a card's title has it. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   private def pickIcon(icon: Glyphs.Name, kind: String): HtmlElement =
     span(
@@ -230,7 +220,6 @@ object ResultsList:
       onMountCallback(ctx => HtmlSink.replace(ctx.thisNode.ref, Glyphs.svg(icon)))
     )
 
-  /** A picked dot that is not a finding: its icon, its name, its kind and years; a click or Enter opens it. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def otherRow(entry: DotEntry, open: dom.Element => Unit): HtmlElement =
@@ -253,7 +242,6 @@ object ResultsList:
 
   private val Marked = "\\*\\*(.+?)\\*\\*".r
 
-  /** A search snippet: its text, each `**match**` the search marked as a `<mark>`. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def snippetHtml(text: UiLabels.Text): Html =
@@ -284,7 +272,6 @@ object ResultsList:
       )
     )
 
-  /** The next page's size: the request's own limit (at least 20). */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def pageSize: Paging.Limit = Paging.Limit(pageParams.fold(20)(p => math.max(p.limit.value, 20)))
 
@@ -294,7 +281,6 @@ object ResultsList:
       ResultsPaging.moreLabel(RowCount(pageTotal.value - pageHits.length), ResultsPaging.PageNumber(pageSize.value))
     )
 
-  /** "show more": the next page from the server, appended; a failure says so in the count line. */
   @tolerated(LintRule.RawRequest, "pending G107 (requests through the one Request type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
@@ -318,9 +304,6 @@ object ResultsList:
       }
     }
 
-  /** A source's row: its link (in Explore's results a plain click shows its detail there; elsewhere it opens its
-    * window), what it is, why it matched, and "open in a new tab".
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G44PlainDef, "pending G1 (the parameter takes the newtype, not its raw value)")
@@ -422,7 +405,6 @@ object ResultsList:
         ul(
           cls := "empty-chips",
           chips.map { c =>
-            // a chosen place is named by its label and kind, never by its id (#places-fix)
             if c.key == UiState.placeIds.key then
               li(
                 child <-- PlacesInput

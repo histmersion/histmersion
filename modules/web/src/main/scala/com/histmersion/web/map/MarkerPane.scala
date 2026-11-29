@@ -8,9 +8,6 @@ import scala.scalajs.js
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** One pane of DOM markers over the map: each at its map point, moved every frame the map moves (one `transform` write
-  * per marker in view; one far outside the view is hidden, not moved).
-  */
 final class MarkerPane(
     val el: dom.HTMLElement,
     surface: MapSurface,
@@ -20,8 +17,6 @@ final class MarkerPane(
   private val markers = js.Set[DomMarker]()
   private val retiring = js.Set[DomMarker]()
 
-  // the pointer and the keyboard, for every marker of the pane at once (one set of listeners, not one per
-  // marker: a few thousand points are drawn and re-drawn as the map zooms)
   private def markerOf(t: dom.EventTarget): Option[DomMarker] =
     Option(t)
       .collect { case e: dom.Element => e }
@@ -77,9 +72,6 @@ final class MarkerPane(
       if m.el.parentNode eq host then { val _ = host.removeChild(m.el) }
       m.removed()
 
-  /** Take `m` off the pane now (it no longer follows the map, answers the pointer or counts), but leave its element
-    * drawn for `ms` more — a marker merging into a bubble flies into it first.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def retire(m: DomMarker, ms: MarkerPane.RetireMs): Unit =
     if markers.contains(m) then

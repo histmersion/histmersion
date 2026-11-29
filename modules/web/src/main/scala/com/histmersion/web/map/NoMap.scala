@@ -16,9 +16,7 @@ object NoMap:
   type MessageText = MessageText.T
   object MessageText extends Newtype[String, Pure]
 
-  /** A shape set that draws nothing and reads back the ids it was given. */
   final class Shapes(val id: Shapes.Id) extends ShapeSet:
-    // `var`: the ids the app set, read back as it set them
     private var current: Seq[ShapeFeature.Id] = Nil
     def set(shapes: Seq[ShapeFeature]): Unit = current = shapes.map(_.id)
     def restyle(id: ShapeFeature.Id, colour: ShapeFeature.Colour, alpha: ShapeFeature.Alpha): Unit = ()
@@ -28,7 +26,6 @@ object NoMap:
     type Id = Id.T
     object Id extends Newtype[String, Pure]
 
-  /** Tiles that are never asked for: no map, no features. */
   object Tiles extends PointTiles:
 
     def setTiles(template: Option[BasemapApi.TileTemplate]): Unit = ()
@@ -37,7 +34,6 @@ object NoMap:
     def loaded: Boolean = true
     def notifying: Boolean = false
 
-  /** Pure: the message in the map's place — why, then what to do; the rest of the app works without it. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def message(why: Problem): (MessageText, MessageText) =

@@ -12,10 +12,6 @@ import com.histmersion.web.ui.Layout
 import com.histmersion.api.UiLabels
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** A bare corpus identifier met in free text (`cline2014_year`, `achilles_origins`): shown readable at once, then —
-  * when it names a stored source or article — upgraded to that link ("Cline 2014", the article's title). Lookups are
-  * cached; an identifier that names nothing stays readable text.
-  */
 object IdentLink:
   type Id = Id.T
   object Id extends Newtype[String, Pure]
@@ -32,7 +28,6 @@ object IdentLink:
       BoundedCache.MaxEntries(Layout.identCacheSize.value)
     )
 
-  /** The lookups' figures, for [[Diagnostics]]. */
   def cacheStats: BoundedCache.Stats = BoundedCache.stats(cache)
 
   @tolerated(LintRule.RawRequest, "pending G107 (requests through the one Request type)")

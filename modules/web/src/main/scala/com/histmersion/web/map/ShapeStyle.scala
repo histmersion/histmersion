@@ -7,10 +7,6 @@ import scala.scalajs.js
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** How a set of shapes is drawn: a fill (`fillOpacity` 0: none) and an outline in the feature's colour (or `colour`, a
-  * fixed CSS colour), `dash` for the features marked dashed, points as circles of `circleRadius`. `interactive`: the
-  * set answers the pointer ([[MapSurface.shapesAt]]).
-  */
 @tolerated(LintRule.G9Prefix, "pending G9 (namespaces, not prefixes)")
 final case class ShapeStyle(
     fillOpacity: ShapeStyle.FillOpacity = ShapeStyle.FillOpacity(0.0),

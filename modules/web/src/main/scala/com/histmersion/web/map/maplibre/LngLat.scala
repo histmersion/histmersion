@@ -7,7 +7,6 @@ import scala.scalajs.js
 import scala.scalajs.js.annotation.*
 import com.histmersion.api.Geo
 
-/** A longitude and latitude. */
 @js.native
 trait LngLat extends js.Object:
   val lng: Geo.Longitude = js.native

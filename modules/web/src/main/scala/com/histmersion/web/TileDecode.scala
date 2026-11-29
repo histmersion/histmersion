@@ -18,7 +18,6 @@ import com.histmersion.api.library.Citekey
 import com.histmersion.api.exchange.Bundle
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The pure half of the tiled layers: a tile feature as the app's own point records. */
 object TileDecode:
   private def str(p: js.Dictionary[js.Any], k: String): Option[String] =
     p.get(k).filter(v => v != null && !js.isUndefined(v)).map(_.toString)
@@ -28,11 +27,9 @@ object TileDecode:
   private def long(p: js.Dictionary[js.Any], k: String): Option[Year] =
     num(p, k).map(d => Year(d.toLong))
 
-  /** Is it a cell of several items (it carries their count)? */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def isCell(f: TilePointFeature): Boolean = num(f.props, P.Count).exists(_ > 1)
 
-  /** A cell of `kind`: its count, dates' range and box (none of them missing: its own point). */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def cell(f: TilePointFeature, kind: DotKind): TileCellPoint =

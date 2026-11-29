@@ -10,24 +10,12 @@ import com.histmersion.api.instance.UiNotices
 import com.histmersion.api.catalogue.Year
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The narrow (phone) layout's own controls. There the page is the map; everything else is shown on demand:
-  *   - the app bar: ☰ filters, the search box, ⏱ the timeline, and the map & tools drawer;
-  *   - the FILTERS drawer (the filter bar, restyled) slides in from the left — ☰, or a swipe in from the left edge;
-  *   - the MAP & TOOLS drawer (the layer switches, the base map, the tools) slides in from the right — its button, or a
-  *     swipe in from the right edge;
-  *   - a drawer closes on a swipe back, a tap on the dimmed map, Escape, or when a tool is chosen;
-  *   - the timeline folds away under the bar until ⏱ — on a tablet it starts unfolded: there is room.
-  * All of it is hidden on a wide screen by the stylesheet; its state is this object's alone (not in the URL — a shared
-  * link opens on the map).
-  */
 object MobileChrome:
   type Name = Name.T
   object Name extends Newtype[String, Pure]:
     given Display[T] = Display(_.value)
   type SpanLabel = SpanLabel.T
   object SpanLabel extends Newtype[String, Pure]
-
-  /** A drawer: which edge it comes from. */
 
   enum Drawer(val edge: Edge):
     case Filters extends Drawer(Edge.Left)
@@ -36,20 +24,15 @@ object MobileChrome:
   enum Edge:
     case Left, Right
 
-  // ── pure ──────────────────────────────────────────────────────────────────────────────────────
-
-  /** How far a finger must travel sideways for a swipe, and how much more sideways than up or down. */
   val SwipeMinPx = 40.0
   val SwipeRatio = 1.5
 
-  /** Is a gesture of (`dx`, `dy`) a horizontal swipe TOWARDS the middle from `edge` (so, opening)? */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def swipesIn(edge: Edge, dx: Double, dy: Double): Boolean =
     horizontal(dx, dy) && (edge match
       case Edge.Left  => dx > 0
       case Edge.Right => dx < 0)
 
-  /** …and back out towards `edge` (so, closing the drawer that came from it)? */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def swipesOut(edge: Edge, dx: Double, dy: Double): Boolean =
     horizontal(dx, dy) && (edge match
@@ -59,21 +42,13 @@ object MobileChrome:
   private def horizontal(dx: Double, dy: Double) =
     math.abs(dx) >= SwipeMinPx && math.abs(dx) > SwipeRatio * math.abs(dy)
 
-  /** The filters that are set but not visible in the bar (the search is): the ☰ badge. */
   def hiddenFilterCount(chips: List[UiState.ActiveChip]): Int = chips.count(_.key != UiState.q.key)
 
-  /** Whether the timeline is unfolded when the page comes into `mode`: on a tablet, whose map keeps most of the screen
-    * with it open; on a phone it waits for ⏱.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def timelineOpenIn(mode: Viewport.Mode): Boolean = mode == Viewport.Mode.Tablet
 
-  // ── state ─────────────────────────────────────────────────────────────────────────────────────
-
-  /** The open drawer — one at a time. */
   val drawer: Var[Option[Drawer]] = Var(None)
 
-  /** Whether the timeline is unfolded under the bar. */
   val timelineOpen: Var[Boolean] = Var(false)
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
@@ -82,14 +57,11 @@ object MobileChrome:
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def toggle(d: Drawer): Unit = drawer.update(cur => if cur.contains(d) then None else Some(d))
 
-  /** Root classes for `.histmersion-app`: which drawer is open, whether the timeline is. */
   def rootClasses: Modifier[HtmlElement] = List(
     cls("drawer-filters") <-- drawer.signal.map(_.contains(Drawer.Filters)),
     cls("drawer-maptools") <-- drawer.signal.map(_.contains(Drawer.MapTools)),
     cls("timeline-open") <-- timelineOpen.signal
   )
-
-  // ── view ──────────────────────────────────────────────────────────────────────────────────────
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -112,7 +84,6 @@ object MobileChrome:
         cls := "field mb-search",
         placeholder := "search…",
         aria.label := "search",
-        // the same state as the filter bar's box: typing in either is typing in both
         controlled(
           value <-- UiState.q.signal.map(_.getOrElse("")),
           onInput.mapToValue --> (v => UiState.setSearch(Api.Search.Text(v)))
@@ -135,16 +106,12 @@ object MobileChrome:
         aria.label := "map layers and tools",
         title := "map layers and tools",
         aria.expanded <-- drawer.signal.map(_.contains(Drawer.MapTools)),
-        // the tools in that drawer: a window there has something new (Notices)
         cls("has-news") <-- Notices.anyFresh(b => b != UiNotices.Board.Approvals || RunsView.enabled.now().enabled),
         Icon(Icon.Layers),
         onClick --> (_ => toggle(Drawer.MapTools))
       )
     )
 
-  /** The span the map shows, short: `3500 BCE–500 BCE`. With the timeline folded, this is what says which time the map
-    * is at.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def spanLabel(config: UiConfig): Signal[SpanLabel] =
@@ -156,7 +123,6 @@ object MobileChrome:
       )
     }
 
-  /** A drawer's heading: its name and a close button. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def drawerHead(name: Name): HtmlElement =
     div(
@@ -171,17 +137,13 @@ object MobileChrome:
       )
     )
 
-  /** The dimmed map behind an open drawer: a tap closes it. */
   def scrim: HtmlElement =
     div(cls := "drawer-scrim", cls("shown") <-- drawer.signal.map(_.isDefined), onClick --> (_ => close()))
 
-  /** Thin strips along the left and right edges of the map that catch a swipe in, so the map does not pan instead.
-    */
   def edges: List[HtmlElement] = List(edgeStrip(Edge.Left, Drawer.Filters), edgeStrip(Edge.Right, Drawer.MapTools))
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   private def edgeStrip(edge: Edge, d: Drawer): HtmlElement =
-    // `var`: the primary pointer whose captured gesture began on this strip.
     var gesture = Option.empty[(Double, Double, Double)]
     div(
       cls := s"edge-grab edge-${edge.toString.toLowerCase}",
@@ -200,10 +162,8 @@ object MobileChrome:
       onPointerCancel --> { e => if gesture.exists(_._1 == e.pointerId) then gesture = None }
     )
 
-  /** A swipe on an open drawer towards its edge closes it; Escape closes it too. Installed once. */
   def install(): Unit =
     Viewport.modeSignal.foreach(m => timelineOpen.set(timelineOpenIn(m)))(using unsafeWindowOwner)
-    // `var`: a primary-pointer gesture owned by the drawer, never a nested control.
     var gesture = Option.empty[(Double, Drawer, Double, Double)]
     def drawerAt(t: dom.EventTarget): Option[Drawer] = t match
       case el: dom.Element =>

@@ -74,8 +74,6 @@ class PreviewSuite extends munit.FunSuite:
     assertEquals(InPage.nextIndex(2, 3), 0)
     assertEquals(InPage.nextIndex(0, 0), -1)
 
-  // ── a place's card says what the place is (2026-10-09) ─────────────────────────────────────────
-
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private val patones = PlaceDetail(
     Place.Summary(
@@ -197,7 +195,6 @@ class PreviewSuite extends munit.FunSuite:
       Preview.card(anatolia).facts.headOption.map(_.value),
       Some(Place.TimeBasis.FindingsNote.value)
     )
-    // across all time nothing is filtered, so nothing needs saying; a dated place never says it
     assert(
       !Preview
         .card(anatolia.modify(_.asOf).setTo(None))

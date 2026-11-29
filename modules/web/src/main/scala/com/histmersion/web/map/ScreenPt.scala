@@ -6,7 +6,6 @@ import org.scalajs.dom
 import scala.scalajs.js
 import io.github.iltotore.iron.constraint.any.Pure
 
-/** A screen point, CSS pixels from the map container's top-left corner. */
 final case class ScreenPt(x: ScreenPt.X, y: ScreenPt.Y)
 
 object ScreenPt:

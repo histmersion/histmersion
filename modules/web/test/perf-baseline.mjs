@@ -1,12 +1,3 @@
-// The web UI's speed and memory on a real corpus (#1949): every interactive path of perf-paths.mjs,
-// measured in Chromium against HISTMERSION_SERVER_URL, printed as JSON (and as the Markdown rows of
-// docs/research-web-perf.md with --md). READ-ONLY: it only GETs, moves the map and the timeline,
-// hovers, types into filters and opens an article; it clicks nothing that writes.
-//
-//   HISTMERSION_SERVER_URL=http://localhost:8000 node test/perf-baseline.mjs [--runs 3] [--md] [--soak 100]
-//
-// `--soak N` also replays the soak session N times and reports the memory before and after.
-
 import { chromium } from 'playwright';
 import { memory, newPerfPage, quiet } from './perf-lib.mjs';
 import * as paths from './perf-paths.mjs';
@@ -72,7 +63,6 @@ if (soakN > 0) {
 }
 await browser.close();
 
-/** The median of each numeric field over the runs (nested objects too). */
 function median(rows) {
   const first = rows[0];
   if (first === null || typeof first !== 'object') {

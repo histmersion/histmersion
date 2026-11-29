@@ -14,10 +14,6 @@ import com.histmersion.web.ErrorLine
 import com.histmersion.web.{:=, given}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Settings › Keys and passwords: every key and password a setting refers to — only whether it is set and how it is
-  * referred to, never its value. A plugin's is written as a REFERENCE (an environment variable, a password manager's
-  * entry, or — when you say so — the value itself); one that is the value itself is the server's environment's alone.
-  */
 object KeysSection:
   type Name = Name.T
   object Name extends Newtype[String, Pure]:
@@ -27,7 +23,6 @@ object KeysSection:
   type State = State.T
   object State extends Newtype[String, Pure]
 
-  /** The ways a reference is written: its scheme, the name shown, what the entry box asks for. */
   type ReferenceEntry = ReferenceEntry.T
   @tolerated(LintRule.G9Prefix, "pending G9 (namespaces, not prefixes)")
   object ReferenceEntry extends Newtype[String, Pure]
@@ -64,7 +59,6 @@ object KeysSection:
 
     def of(scheme: Scheme): Form = values.find(_.scheme == scheme).getOrElse(Env)
 
-  /** The reference a form and its entry write, or why not. Pure. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
@@ -75,7 +69,6 @@ object KeysSection:
       Left(Problem.Unclassified(Legacy.Text(s"$t is not an environment variable's name.")))
     else Right(Reference(s"${form.scheme}:$t"))
 
-  /** The keys that hold the value itself, by what they open. */
   private val Named: Map[String, String] = Map(
     "auth.api-key" -> "This server's own key for changes",
     "db.password" -> "The database's password",
@@ -87,9 +80,6 @@ object KeysSection:
     "agents.providers.local.api-key" -> "A local AI server"
   )
 
-  /** A credential's name for a person: its plugin and what it is (`1Password: service account token`), or what it
-    * opens. Pure.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def name(relative: ConfigEdit.Field.LocalKey): Name =
@@ -100,7 +90,6 @@ object KeysSection:
         )
       case _ => Name(Named.getOrElse(relative.value, Wording.humanize(Wording.Id(relative.value.replace('.', ' ')))))
 
-  /** How a credential is held, in words. Pure. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def state(c: ConfigEdit.Credential): State = c.form.value match

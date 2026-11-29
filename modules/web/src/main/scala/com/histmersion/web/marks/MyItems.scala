@@ -12,10 +12,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.api.library.Title
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The person's bookmarks, notes and read marks, as the page holds them: read once when it opens, changed in place by
-  * each write the server accepted, so every row, header and list shows the same state at once. A change refused says
-  * why ([[problem]]).
-  */
 object MyItems:
   enum Loaded derives CanEqual:
     case Loaded, Pending
@@ -25,10 +21,8 @@ object MyItems:
   val bookmarks: Var[List[Bookmark]] = Var(Nil)
   val notes: Var[List[Note]] = Var(Nil)
 
-  /** By [[Target.identity]]. */
   val marks: Var[Map[Target.Identity, ReadMark]] = Var(Map.empty)
 
-  /** The last change that did not go through, and why. */
   val problem: Var[Option[Problem]] = Var(None)
   val loaded: Var[Loaded] = Var(Loaded.Pending)
 
@@ -58,8 +52,6 @@ object MyItems:
     f.onComplete(_.fold(refused, ok))
     f
 
-  // ── bookmarks ───────────────────────────────────────────────────────────────────────────────────
-
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def bookmarkOf(identity: Target.Identity): Signal[Option[Bookmark]] =
     bookmarks.signal.map(_.find(_.target.identity.contains(identity)))
@@ -87,14 +79,11 @@ object MyItems:
       bookmarks.update(_.map(x => if x.id == n.id then n else x))
     )
 
-  /** Bookmark the item, or take its bookmark away. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def toggle(ref: ItemRef): Unit =
     ref.identity.flatMap(i => bookmarks.now().find(_.target.identity.contains(i))) match
       case Some(b) => remove(b): Unit
       case None    => add(ref.target, None, ref.title): Unit
-
-  // ── notes ───────────────────────────────────────────────────────────────────────────────────────
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def notesOn(identity: Target.Identity): Signal[List[Note]] =
@@ -117,8 +106,6 @@ object MyItems:
   def removeNote(n: Note): Future[Note] =
     tracked(ApiClient.removeNote(n.id))(_ => notes.update(_.filterNot(_.id == n.id)))
 
-  // ── read marks ──────────────────────────────────────────────────────────────────────────────────
-
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def isRead(ref: ItemRef): Signal[Boolean] =
     ref.identity.fold(Val(false): Signal[Boolean])(i => marks.signal.map(_.get(i).exists(_.read.read)))
@@ -135,9 +122,6 @@ object MyItems:
       ): Unit
     }
 
-  /** The person opened `ref` (Library's reading pane, an item's detail): kept for "Recently opened" when the page may
-    * write; nothing is marked read.
-    */
   @tolerated(LintRule.RawRequest, "pending G107 (requests through the one Request type)")
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def opened(ref: ItemRef): Unit =

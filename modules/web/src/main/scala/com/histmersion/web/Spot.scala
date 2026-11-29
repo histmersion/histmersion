@@ -9,11 +9,9 @@ import com.histmersion.api.library.GeoHit
 import com.histmersion.api.catalogue.Latitude
 import com.histmersion.api.catalogue.Longitude
 
-/** Findings at one point: one marker, counting them all (a point holds several claims). */
 final case class Spot(lat: Latitude, lon: Longitude, items: List[GeoHit])
 
 object Spot:
-  /** Pure: findings grouped by their exact point, in the order they came. */
 
   def of(points: Iterable[GeoHit]): List[Spot] =
     val spots =

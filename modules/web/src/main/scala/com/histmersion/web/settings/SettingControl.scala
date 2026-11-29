@@ -8,16 +8,10 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.web.{:=, given}
 
-/** One setting in a form: its name and what it does, the control for its kind, and where its value comes from — the
-  * default, the settings file, or an environment variable that wins over the file. A setting the file writes with a
-  * substitution or in an included file is shown, not changed.
-  */
 object SettingControl:
   type Text = Text.T
   object Text extends Newtype[String, Pure]:
     given Display[T] = Display(_.value)
-
-  /** The name a setting is shown by: its last word, as words (`contact-email` → "Contact email"). Pure. */
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -97,8 +91,6 @@ object SettingControl:
           )
         )
 
-  /** Where the value comes from, and the way back to the default. */
-  /** The default, in words: "On by default" for a flag, else "Default: …". Pure. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def defaultText(kind: ConfigEdit.Field.Kind, default: Draft.Text): Text =

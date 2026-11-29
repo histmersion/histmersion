@@ -16,7 +16,6 @@ import com.histmersion.api.catalogue.Longitude
 import com.histmersion.api.catalogue.Latitude
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The base map's choices and what each draws, on the fake engine's terms (no browser). */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 @tolerated(LintRule.UnnamedBoolean, "pending ADR 0027 (a Boolean argument is passed by name)")
 class BaseMapsSuite extends munit.FunSuite:
@@ -182,7 +181,6 @@ class BaseMapsSuite extends munit.FunSuite:
         ()
       case other => fail(other.toString)
     assertEquals((notice.map(_._1), z), (Some(BaseMaps.PastNotice), Basemap.Zoom(16)))
-    // a lacking download says so; without a GPU the cheapest drawing
     val (s2, n2, _) =
       BaseMaps.plan(
         BaseMap.Readable,
@@ -194,7 +192,6 @@ class BaseMapsSuite extends munit.FunSuite:
       )
     assert(s2.asInstanceOf[BaseMapSpec.Vector].reduced.reduced)
     assert(n2.exists((t, warn) => warn && t.contains("roads")))
-    // the configured language (`basemap.labels.language`) unless the viewer chose one; offered in the menu
     BaseMaps
       .plan(
         BaseMap.Readable,
@@ -211,7 +208,6 @@ class BaseMapsSuite extends munit.FunSuite:
       case other => fail(other.toString)
     assertEquals(BaseMaps.languageChoices("de"), BaseMaps.Languages)
     assertEquals(BaseMaps.languageChoices("pl").last, "pl" -> "pl")
-    // not downloaded: the online Standard stands in — none on a local page
     assert(
       BaseMaps
         .plan(BaseMap.Readable, Some(status(false)), MapPrefs(), ui, local = false, soft = false)

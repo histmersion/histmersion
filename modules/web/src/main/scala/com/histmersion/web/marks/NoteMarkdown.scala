@@ -5,10 +5,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.api.library.Citekey
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The little Markdown a note is written in, read for its preview: headings (`#`), paragraphs, lists (`-`, `*`, `1.`),
-  * quotes (`>`), code blocks (```), and in a line `**strong**`, `*emphasis*`, `` `code` ``, `[text](https://…)` and
-  * `[[citekey]]`. Anything else is plain text. Pure: the page builds the elements from this, never HTML from the text.
-  */
 object NoteMarkdown:
   type Href = Href.T
   object Href extends Newtype[String, Pure]:
@@ -46,7 +42,6 @@ object NoteMarkdown:
   private val Number = """^\s*\d+[.)]\s+(.*)$""".r
   private val QuoteL = """^\s*>\s?(.*)$""".r
 
-  /** Only addresses a person can follow safely: the web, mail, or a page of this server. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def safeHref(h: Href): Option[Href] =
@@ -102,7 +97,6 @@ object NoteMarkdown:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def inlinesOf(s: String): List[Inline] =
     val out = List.newBuilder[Inline]
-    // `var`: where the text not yet taken by a token starts
     var at = 0
     Token.findAllMatchIn(s).foreach { m =>
       if m.start > at then out += Inline.Text(s.substring(at, m.start))

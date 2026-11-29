@@ -46,7 +46,6 @@ class LightboxSuite extends munit.FunSuite:
   test("the caption: title, credit, the licence's name linked to its text, the provider's page") {
     val c = Lightbox.captionHtml(item).value
     assert(c.contains("""<div class="lightbox-title">Lions_Gate.jpg</div>"""), c)
-    // the credit names the author already: not twice
     assert(c.contains("Photo: A. Author, via Commons ·"), c)
     assert(!c.contains("A. Author · Photo"), c)
     assert(c.contains("""href="https://creativecommons.org/licenses/by-sa/3.0/""""), c)

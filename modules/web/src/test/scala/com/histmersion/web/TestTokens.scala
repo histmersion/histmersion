@@ -4,9 +4,6 @@ package web
 import com.histmersion.web.ui.ThemeTokens
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The colour tokens for suites that compute colours: the tests run in Node, where there is no stylesheet to read them
-  * from. The ramp is the shipped one (web/style.css), so the colours the tests expect are the ones the page shows.
-  */
 object TestTokens:
   val values: Map[String, String] = Map(
     "--ramp-0" -> "rgb(68,1,84)",

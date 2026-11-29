@@ -12,23 +12,6 @@ import com.histmersion.api.library.Filter
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** One controller for the list tabs that follow the global filter (Articles, Events — #1798 item 5): on a UiState
-  * change it recomputes the query, skips an unchanged one, debounces, drops answers to superseded requests
-  * ([[Latest]]), shows the sidebar's count line ([[ResultsPaging]], `· loading…` while a request is out), an error line
-  * (never stuck loading), the empty text, and ONE "show N more (M left)" that reveals the loaded rows and then fetches
-  * the next page from the server.
-  *
-  * @param name
-  *   the CSS prefix (`articles` → `articles-pane`, `articles-list`)
-  * @param singular
-  *   the row's noun in the count line (`article`); `noun` its plural
-  * @param query
-  *   the query, a pure function of the UiState
-  * @param fetch
-  *   one page of the answer at an offset: its rows, the total and the count line's extras
-  * @param page
-  *   how many rows "show more" reveals
-  */
 final class FilterTab[Q, Row](
     name: FilterTab.Name,
     singular: Plural.Noun.Singular,
@@ -43,7 +26,6 @@ final class FilterTab[Q, Row](
 
   val state: Var[TabState[Row]] = Var(TabState[Row]())
   private val latest = Latest()
-  // `var`s: the query last sent (to skip an unchanged one) and the pending debounce
   private var lastQuery: Option[Q] = None
   private var timer: Int = 0
 
@@ -77,7 +59,6 @@ final class FilterTab[Q, Row](
       )
     )
 
-  /** Called on every UiState change: refetch only when the query has changed, after the debounce. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def refresh(): Unit =
     val q = query()
@@ -86,7 +67,6 @@ final class FilterTab[Q, Row](
       dom.window.clearTimeout(timer)
       timer = dom.window.setTimeout(() => load(), debounceMs().value)
 
-  /** The first page of the current query, now. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
   def load(): Unit =
@@ -98,7 +78,6 @@ final class FilterTab[Q, Row](
       m => state.update(TabState.failed(_, Problem.Unclassified(Legacy.Text(m))))
     )
 
-  /** "show more": the loaded rows first, then the next page from the server. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
   def more(): Unit =

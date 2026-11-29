@@ -21,11 +21,6 @@ import com.histmersion.lint.{tolerated, LintRule}
 
 object ArticlesTab:
 
-  /** The tab ([[FilterTab]]): the GLOBAL filter (title included), as the Sources tab sends it — the server relates it
-    * to articles (see [[Api.ArticleQuery]]), so the two lists cannot disagree about what is filtered. A page at a time;
-    * "show more" fetches past the first.
-    */
-
   @tolerated(LintRule.RawRequest, "pending G107 (requests through the one Request type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private val tab = FilterTab[Api.ArticleQuery, Article.Summary](
@@ -52,14 +47,10 @@ object ArticlesTab:
 
   def pane: HtmlElement = tab.pane
 
-  /** How many the list holds, once it has an answer (its tab's count). */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   val total: Signal[Option[RowCount]] =
     tab.state.signal.map(s => Option.when(s.loaded.loaded)(RowCount(math.max(s.total.value, s.rows.size))))
 
-  /** An article's row: its link (in Explore's results a plain click shows its detail there; elsewhere it opens its
-    * window) and "open in a new tab".
-    */
   @tolerated(LintRule.BooleanParam, "pending ADR 0027 (a state is an enum, not a Boolean)")
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -101,7 +92,6 @@ object ArticlesTab:
       )
     )
 
-  /** The count line's per-kind counts: `200 concepts`, `3 indexes`, the largest first. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def kindCounts(kinds: List[Article.KindCount]): List[String] =
     Article.List
@@ -116,14 +106,12 @@ object ArticlesTab:
           .value
       )
 
-  /** An article's review state as a coloured badge, what it means on hover. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G44PlainDef, "pending G1 (the parameter takes the newtype, not its raw value)")
   def reviewBadge(b: ReviewBadge): HtmlElement =
     span(cls := reviewClass(b.state), title := b.detail, Wording.capitalize(b.label.value))
 
-  /** The badge's classes: the stylesheet colours each state (as the article page's badge). */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def reviewClass(state: ReviewState): String = s"job-state review-state state-${state.wire}"
@@ -146,7 +134,6 @@ object ArticlesTab:
       case Some("articles") => load()
       case _                => ()
 
-  /** Called on every UiState change: refetch only when the query this tab sends has changed. */
   def refresh(): Unit = tab.refresh()
 
   def load(): Unit = tab.load()

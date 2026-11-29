@@ -16,22 +16,15 @@ import com.histmersion.api.Html
 import com.histmersion.web.{:=, given}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The map's "My notes" layer: each note left at a place on the map, as a marker of the map's own kind — off until
-  * switched on under Layers. A click or Enter on one shows the note there, to read, change or delete.
-  */
 object NoteMarkers:
 
-  // `var`/map: whether the layer is on, and the markers drawn by note id
   private var on = false
   private val drawn = mutable.LinkedHashMap.empty[Note.Id, DomMarker]
-  // the note shown in a popup, unmounted when the next one opens
   private var shown: Option[RootNode] = None
 
-  /** The notes the layer draws: those left at a point. Pure. */
   def placed(ns: List[Note]): List[Note] =
     ns.filter(n => n.target.kind == ItemKind.Point && n.target.lat.isDefined && n.target.lon.isDefined)
 
-  /** Follow the notes as they are written, changed and deleted. */
   def install(): Unit =
     MyItems.notes.signal.foreach(ns => if on then draw(ns))(using unsafeWindowOwner)
 
@@ -82,7 +75,6 @@ object NoteMarkers:
         if e.key == "Enter" || e.key == " " then { e.preventDefault(); show(n) }
     m
 
-  /** The note at its place, in the map's popup. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def show(n: Note): Unit =

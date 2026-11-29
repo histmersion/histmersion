@@ -6,30 +6,18 @@ import com.histmersion.api.Html
 import com.histmersion.api.Html.html
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** THE icon registry of the map (#1449): monochrome inline SVG, drawn with `currentColor`, so a marker keeps the colour
-  * its dot has (the period ramp, the confidence desaturation) and only its SHAPE says what it is — an event's kind
-  * ([[com.histmersion.api.catalogue.EventTaxonomy]]), a site's type ([[com.histmersion.api.catalogue.SiteTypes]]).
-  * Inline, so a marker costs no request and a hover stays local.
-  *
-  * The icons are Lucide's (https://lucide.dev, v0.460.0), vendored — only the ones used — under the ISC licence
-  * (portions MIT, from Feather); the notice is `web/vendor/lucide/LICENSE.txt`. Generated from the package's `icons`
-  * directory (one `.svg` per icon): the elements inside each `<svg>`, unchanged.
-  */
 object Glyphs:
   type ExtraClass = ExtraClass.T
   object ExtraClass extends Newtype[String, Pure]
   type Name = Name.T
   object Name extends Newtype[String, Pure]
 
-  /** Name → the SVG elements of a 24×24 Lucide icon. */
   @tolerated(LintRule.G46, "pending G46 (re-export, don't alias)")
   type BadgeName = Name
   val BadgeName: Name.type = Name
 
   private[web] val inner: Map[String, Html] = Map(
     "activity" -> html"""<path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2" />""",
-    // not Lucide: an exclamation mark alone (Lucide's `circle-alert` without its circle, drawn larger) —
-    // the glyph of a thing on the map whose type is not known
     "alert-mark" -> html"""<path d="M12 4.5v10" /><path d="M12 19.5h.01" />""",
     "anchor" -> html"""<path d="M12 22V8" /><path d="M5 12H2a10 10 0 0 0 20 0h-3" /><circle cx="12" cy="5" r="3" />""",
     "arrow-big-right" -> html"""<path d="M6 9h6V5l7 7-7 7v-4H6V9z" />""",
@@ -83,9 +71,6 @@ object Glyphs:
     "zap" -> html"""<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z" />"""
   )
 
-  /** Pure: an icon as an inline `<svg>` (`.glyph`: size and stroke in the stylesheet; colour `currentColor`), or empty
-    * for an unknown name.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def svg(name: Name, extraClass: ExtraClass = ExtraClass("")): Html =
@@ -94,15 +79,10 @@ object Glyphs:
       html"""<svg class="$cls" viewBox="0 0 24 24" aria-hidden="true" focusable="false">$body</svg>"""
     }
 
-  /** Pure: an icon as a map BADGE draws it (`.glyph.glyph--badge`): the strokes twice — a wider, dark halo under the
-    * light ink — so a white line stays readable on a pale period colour. Two strokes, no CSS filter: thousands of
-    * markers draw it. Empty for an unknown name.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def badge(name: BadgeName): Html = badges.getOrElseUpdate(name.value, badgeOf(name))
 
-  // one string per icon, built once: thousands of markers share it
   private val badges = scala.collection.mutable.HashMap.empty[String, Html]
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")

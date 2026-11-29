@@ -8,11 +8,6 @@ import com.histmersion.api.Html
 import com.histmersion.api.Html.html
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The map's overlays that fold away on a phone: its foot (the past-landscape notice and the credits) and its legend
-  * (the colour ramp and the key). In the narrow layout each is a small button until the reader opens it; opened, it
-  * fits the map less its gutters and scrolls inside itself, the button that closes it staying where it was tapped. In
-  * the wide layout the button is not shown and the overlay is always open.
-  */
 object MapFold:
   enum Changed derives CanEqual:
     case Changed, Unchanged
@@ -29,12 +24,8 @@ object MapFold:
   object Open:
     extension (open: Open) def open: Boolean = open == Open
 
-  /** The class an opened overlay carries. */
   val OpenClass = "is-open"
 
-  /** Pure: an overlay's button, which opens and closes the part `controls` (an element id); `label` names the overlay
-    * to a screen reader, `inner` is what it shows.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def toggleHtml(cls: ClassName, controls: ControlsId, label: Label, inner: Html, open: Open): Html =
     html"""<button type="button" class="btn btn--sm $cls" aria-controls="$controls" """ ++
@@ -42,12 +33,10 @@ object MapFold:
           if open.open then "true" else "false"
         }" aria-label="$label" title="$label">$inner</button>"""
 
-  /** Open or close `box`, its button saying which. */
   def set(box: dom.Element, open: Open): Unit =
     box.classList.toggle(OpenClass, open.open)
     Option(box.querySelector("button[aria-expanded]")).foreach(_.setAttribute("aria-expanded", open.open.toString))
 
-  /** `box`'s button opens and closes it, Escape inside it closes it; `changed` hears the new state. */
   def wire(box: dom.Element, changed: Changed => Unit = _ => ()): Unit =
     Option(box.querySelector("button[aria-expanded]")).foreach { b =>
       b.addEventListener(
@@ -69,9 +58,6 @@ object MapFold:
           Option(box.querySelector("button[aria-expanded]")).foreach(_.asInstanceOf[dom.HTMLElement].focus())
     )
 
-  /** The map's size as the overlays read it (`--map-w`/`--map-h`): an opened one fits inside the map, whatever the
-    * layout around it (a short desktop window's map is a small part of the page).
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def followSize(surface: MapSurface): Unit =

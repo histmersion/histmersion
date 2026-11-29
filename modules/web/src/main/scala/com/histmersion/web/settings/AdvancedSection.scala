@@ -11,10 +11,6 @@ import com.histmersion.web.ErrorLine
 import com.histmersion.web.{:=, given}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Settings › Advanced (all settings): every setting of the settings file, generated from the defaults
-  * (reference.conf), grouped by its block with the words that document each — for what the other pages do not show. One
-  * Save writes every change made here.
-  */
 object AdvancedSection:
   type Query = Query.T
   object Query extends Newtype[String, Pure]
@@ -22,7 +18,6 @@ object AdvancedSection:
   object SectionName extends Newtype[String, Pure]:
     given Display[T] = Display(_.value)
 
-  /** Does a setting match what was typed in the filter (its key or its words)? Pure. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def matches(f: ConfigEdit.Field, q: Query): Boolean =
@@ -69,7 +64,6 @@ object AdvancedSection:
         .map(_.map(s => block(s, draft, query.signal.map(Query(_)))))
     )
 
-  /** The blocks whose names say little as words. */
   private val Names = Map(
     "db" -> "Database",
     "ui" -> "The web page",
@@ -85,14 +79,12 @@ object AdvancedSection:
     "query" -> "Read-only queries"
   )
 
-  /** A block's name for a person. Pure. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def sectionName(id: ConfigEdit.Section.Id): SectionName = SectionName(
     Names.getOrElse(id.value, Wording.humanize(Wording.Id(id.value)))
   )
 
-  /** One block, folded until opened (or while the filter finds something in it). */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def block(s: ConfigEdit.Section, draft: Draft, query: Signal[Query]): HtmlElement =
