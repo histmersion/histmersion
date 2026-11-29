@@ -13,12 +13,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** `loc`: the Library of Congress JSON API (https://www.loc.gov/apis/json-and-yaml/), no key: the maps format
-  * (`/maps/?q=&fo=json`) narrowed to the Geography and Map Division, then each candidate's item (`/item/{id}/?fo=json`)
-  * for its rights and files. A map is taken as public domain only when BOTH its rights advisory says "No known
-  * restrictions" and its date is no later than `max-year` (1928: US works published before 1929). Its `location` list
-  * is where it is of. A 403 is loc.gov's bot challenge to automated clients — reported as such, never worked around.
-  */
 @atBoundary(BoundaryKind.Json, "reads the loc collection collection's JSON answers into media records")
 final class LocCollection(conf: CollectionSettings, thumbPx: LocCollection.ThumbPx)
     extends MuseumCollection(conf, MuseumCollection.Provider("Library of Congress"), MuseumCollection.Key("media.loc")):

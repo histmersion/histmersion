@@ -17,7 +17,6 @@ import com.histmersion.lint.{tolerated, LintRule}
 
 @atBoundary(BoundaryKind.Json, "reads the NOAA catalogue answer into event records")
 final class NoaaCatalogue(cfg: NoaaSettings) extends EventCatalogue:
-  // a U.S. federal work: public domain; NCEI asks to be cited
   def title = EventCatalogue.Title("NOAA NCEI Natural Hazards")
   def licence = Licence("public-domain")
   def citation =

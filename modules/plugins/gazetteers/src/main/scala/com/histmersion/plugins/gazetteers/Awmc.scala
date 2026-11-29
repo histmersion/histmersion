@@ -11,15 +11,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Classical-world geographic features from the Ancient World Mapping Center (AWMC).
-  *
-  * Source: https://github.com/AWMC/geodata License: ODbL (Open Database License) Coverage: Classical antiquity — 2620
-  * regional names with Pleiades IDs, plus political extents.
-  *
-  * Primary dataset: `regional_names_linework.geojson` — named regions, peoples, mountains, etc. with TITLE, TYPE, PID
-  * (Pleiades ID). Geometry is MultiLineString (label placement lines), not polygons — but the Pleiades link lets us
-  * match to sites with real geometry.
-  */
 @atBoundary(BoundaryKind.Json, "reads the AWMC download into place records")
 object Awmc extends DownloadedGazetteer:
   type Ordinal = Ordinal.T

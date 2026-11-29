@@ -1,0 +1,37 @@
+path	lines	language	category	reason
+modules/api/src/main/scala/com/histmersion/api/library/AcquireMarkdown.scala	279	scala	keep	pending (I): older server's listing without storedOriginal: issue draft (handoff-comments-3 "AcquireMarkdown")
+modules/api/src/main/scala/com/histmersion/api/library/SourcesMarkdown.scala	77-78	scala	keep	pending (I): older bodies with host-path figure links normalised at render: issue draft (handoff-comments-3 "SourcesMarkdown")
+modules/api/src/main/scala/com/histmersion/api/library/TimeHistogram.scala	16	scala	keep	pending (I): byte-identical JSON for older clients: issue draft (handoff-comments-3 "TimeHistogram")
+modules/cli/src/main/scala/com/histmersion/cli/Cli.scala	165	scala	keep	pending (R): initialisation-order dependency: restructure (GroupAxes as a def), pending
+modules/core/src/main/scala/com/histmersion/domain/catalogue/events/CatalogProvider.scala	23-24	scala	decision	catalogue terms and citation: NOTICE (event catalogues)
+modules/core/src/main/scala/com/histmersion/domain/catalogue/events/CatalogProvider.scala	34	scala	decision	catalogue terms and citation: NOTICE (event catalogues)
+modules/plugin-host/src/main/scala/com/histmersion/pluginhost/FirstPartySettings.scala	37-40	scala	keep	pending (I): CLI AI runtimes read host settings until they are plugins: issue draft (handoff-comments-3 "FirstPartySettings")
+modules/plugins/events/src/main/scala/com/histmersion/plugins/events/GvpCatalogue.scala	21-22	scala	decision	catalogue terms and citation: NOTICE (event catalogues)
+modules/plugins/events/src/main/scala/com/histmersion/plugins/events/NoaaCatalogue.scala	20	scala	decision	catalogue terms and citation: NOTICE (event catalogues)
+modules/plugins/gazetteers/src/main/scala/com/histmersion/plugins/gazetteers/Awmc.scala	14-22	scala	decision	dataset source and licence: NOTICE; data shape: ADR-0038
+modules/plugins/gazetteers/src/main/scala/com/histmersion/plugins/gazetteers/ChronOntology.scala	13-21	scala	decision	dataset source and licence: NOTICE; data shape: ADR-0038
+modules/plugins/gazetteers/src/main/scala/com/histmersion/plugins/gazetteers/Cliopatria.scala	14-24	scala	decision	dataset source and licence: NOTICE; slices and parents: ADR-0038
+modules/plugins/media/src/main/scala/com/histmersion/plugins/media/ArtInstituteCollection.scala	14-18	scala	decision	collection licence rule: NOTICE; API quirks and acceptance rule: ADR-0038 (Smithsonian key header: ADR-0037)
+modules/plugins/media/src/main/scala/com/histmersion/plugins/media/ClevelandCollection.scala	13-18	scala	decision	collection licence rule: NOTICE; API quirks and acceptance rule: ADR-0038 (Smithsonian key header: ADR-0037)
+modules/plugins/media/src/main/scala/com/histmersion/plugins/media/LocCollection.scala	16-21	scala	decision	collection licence rule: NOTICE; API quirks and acceptance rule: ADR-0038 (Smithsonian key header: ADR-0037)
+modules/plugins/media/src/main/scala/com/histmersion/plugins/media/MetCollection.scala	14-19	scala	decision	collection licence rule: NOTICE; API quirks and acceptance rule: ADR-0038 (Smithsonian key header: ADR-0037)
+modules/plugins/media/src/main/scala/com/histmersion/plugins/media/OpenContext.scala	17-24	scala	decision	collection licence rule: NOTICE; API quirks and acceptance rule: ADR-0038 (Smithsonian key header: ADR-0037)
+modules/plugins/media/src/main/scala/com/histmersion/plugins/media/PleiadesLinks.scala	16-20	scala	decision	collection licence rule: NOTICE; API quirks and acceptance rule: ADR-0038 (Smithsonian key header: ADR-0037)
+modules/plugins/media/src/main/scala/com/histmersion/plugins/media/Smithsonian.scala	17-26	scala	decision	collection licence rule: NOTICE; API quirks and acceptance rule: ADR-0038 (Smithsonian key header: ADR-0037)
+modules/problem/src/main/scala/com/histmersion/util/problem/Legacy.scala	6	scala	keep	pending (I): temporary home of unclassified text: issue #55 (G60 tail)
+modules/problem/src/main/scala/com/histmersion/util/problem/Problem.scala	1693-1695	scala	keep	pending (I): Unclassified and the G60 temporary: issue #55 (G60 tail)
+modules/problem/src/main/scala/com/histmersion/util/problem/Problem.scala	1734-1737	scala	keep	pending (I): Unclassified and the G60 temporary: issue #55 (G60 tail)
+modules/server/src/main/scala/com/histmersion/server/ServerToolFiles.scala	14-16	scala	keep	pending (I): unconfined when corpus.dir is unset: issue draft (handoff-comments-3 "ServerToolFiles"); confinement: ADR-0037
+modules/server/src/main/scala/com/histmersion/util/jobs/BackgroundJob.scala	141	scala	keep	pending (K): scalafmt folds the catch onto one line that does not parse without it: issue draft (handoff-comments-3 "BackgroundJob")
+modules/server/src/main/scala/com/histmersion/util/jobs/JobPool.scala	35-37	scala	keep	pending (I): a var because the pool starts after construction: issue draft (handoff-comments-3 "JobPool")
+modules/server/src/main/scala/com/histmersion/util/plugins/LegacyPlugins.scala	16-31	scala	keep	pending (I): split plugin ids still honoured: issue #10
+modules/web/src/main/scala/com/histmersion/web/Router.scala	38	scala	keep	pending (I): Route.legacy addresses: issue draft (handoff-comments-3 "Router")
+modules/web/src/main/scala/com/histmersion/web/map/MotionPref.scala	46	scala	keep	pending (I): Safari before 14: issue draft (handoff-comments-3 "MotionPref")
+modules/web/src/main/scala/com/histmersion/web/map/maplibre/MapLibre.scala	9-13	scala	decision	vendored MapLibre version: NOTICE; global facade: ADR-0039
+modules/web/src/main/scala/com/histmersion/web/settings/PeopleSection.scala	7	scala	keep	pending (I): one person for now: issue draft (handoff-comments-3 "PeopleSection")
+project/Dependencies.scala	9-11	scala	keep	pending (I): netty override until tapir brings it: issue draft (handoff-comments-3 "netty"); versions: ADR-0034
+tools/refactor/plugin-capabilities/LocalFiles.scala	16-18	scala	keep	pending (K): template of the exempt plugin-api SPI docs (PluginCapabilityAdapters copies it): owner decision on exempting the templates
+tools/refactor/plugin-capabilities/LocalFiles.scala	5-7	scala	keep	pending (K): template of the exempt plugin-api SPI docs (PluginCapabilityAdapters copies it): owner decision on exempting the templates
+tools/refactor/plugin-capabilities/Processes.scala	12	scala	keep	pending (K): template of the exempt plugin-api SPI docs (PluginCapabilityAdapters copies it): owner decision on exempting the templates
+tools/refactor/plugin-capabilities/Processes.scala	18	scala	keep	pending (K): template of the exempt plugin-api SPI docs (PluginCapabilityAdapters copies it): owner decision on exempting the templates
+tools/refactor/plugin-capabilities/Processes.scala	5-7	scala	keep	pending (K): template of the exempt plugin-api SPI docs (PluginCapabilityAdapters copies it): owner decision on exempting the templates

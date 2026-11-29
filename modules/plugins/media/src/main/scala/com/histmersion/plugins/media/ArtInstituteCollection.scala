@@ -11,11 +11,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** `aic`: the Art Institute of Chicago API (https://api.artic.edu/docs/), no key. A search answers the fields asked
-  * for; `is_public_domain` marks the works whose images are released under CC0 — any other is refused. Images come from
-  * its IIIF server, `{iiif}/{image_id}/full/{w},/0/default.jpg` (843 px is the size it caches and recommends). The
-  * place field is `place_of_origin`; years are signed already.
-  */
 @atBoundary(BoundaryKind.Json, "reads the art institute collection collection's JSON answers into media records")
 final class ArtInstituteCollection(conf: CollectionSettings, thumbPx: ArtInstituteCollection.ThumbPx)
     extends MuseumCollection(

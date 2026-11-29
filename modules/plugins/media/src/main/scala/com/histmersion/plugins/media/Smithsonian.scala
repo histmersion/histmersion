@@ -14,16 +14,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The Smithsonian Open Access API (https://edan.si.edu/openaccess/apidocs/): `GET {api}/search?q=&rows=
-  * &type=edanmdm&row_group=objects` with an api.data.gov key (sent as the `X-Api-Key` header, which api.data.gov
-  * accepts in place of `api_key`, so the key never sits in a URL that could be logged). The answer is
-  * `{status, responseCode, response: {rows: [...], rowCount, message}}`; each row is an EDAN `edanmdm` record — the
-  * same schema as the Smithsonian's open-data dump (`content.descriptiveNonRepeating`, `content.indexedStructured`,
-  * `content.freetext`). A record is used only through an image media item whose OWN `usage.access` is `CC0`; any other
-  * is refused. Place fields: `freetext.place` (each value's comma parts, most specific first), then
-  * `indexedStructured.geoLocation` from its finest level down. Dates: `freetext.date` entries labelled as the object's
-  * date (never an accession or collection date), read by [[FreeTextDates]]. Pure.
-  */
 @atBoundary(BoundaryKind.Json, "reads the smithsonian collection's JSON answers into media records")
 object Smithsonian:
 

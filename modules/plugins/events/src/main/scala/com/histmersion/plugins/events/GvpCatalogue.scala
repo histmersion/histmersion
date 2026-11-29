@@ -18,8 +18,6 @@ import com.histmersion.lint.{tolerated, LintRule}
 
 @atBoundary(BoundaryKind.Json, "reads the Global Volcanism Program answer into event records")
 final class GvpCatalogue(cfg: GvpEvents) extends EventCatalogue:
-  // volcano.si.edu (its terms page) did not answer on 2026-10-14; the Smithsonian's general Terms of
-  // Use allow non-commercial, educational use with attribution, and the GVP asks to be cited as below.
   def title = EventCatalogue.Title("Smithsonian Global Volcanism Program")
   def licence = Licence("Smithsonian Terms of Use (non-commercial use with attribution)")
   def citation =
