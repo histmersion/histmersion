@@ -1,6 +1,6 @@
 # The plugin SPI's public surface (SpiSurfaceSuite): the SPI version, then one line per class, constructor and
 # method. A changed line needs a new Spi.Version.
-spi-version 3
+spi-version 4
 com.histmersion.plugin.Access class
 com.histmersion.plugin.Access fromOrdinal(int): com.histmersion.plugin.Access
 com.histmersion.plugin.Access new()
@@ -4044,6 +4044,7 @@ com.histmersion.plugin.Processes$RunArgv$ constraint(): com.histmersion.Newtype$
 com.histmersion.plugin.Processes$RunArgv$ either(java.lang.Object): scala.util.Either
 com.histmersion.plugin.Processes$RunArgv$ given_TypeTest_L_T(scala.reflect.TypeTest): io.github.iltotore.iron.Refined$given_TypeTest_L_T
 com.histmersion.plugin.Processes$RunArgv$ new()
+com.histmersion.plugin.Processes$RunArgv$ of(scala.collection.immutable.Seq): scala.collection.immutable.List
 com.histmersion.plugin.Processes$RunArgv$ option(java.lang.Object): scala.Option
 com.histmersion.plugin.Processes$RunArgv$ refused(java.lang.Object, hearth.typename.TypeName): com.histmersion.Newtype$Refusal
 com.histmersion.plugin.Processes$RunArgv$ typeName(hearth.typename.TypeName): com.histmersion.Newtype$TypeName
@@ -4220,6 +4221,7 @@ com.histmersion.plugin.Secret$Ref$ParseText$ either(java.lang.Object): scala.uti
 com.histmersion.plugin.Secret$Ref$ParseText$ given_TypeTest_L_T(scala.reflect.TypeTest): io.github.iltotore.iron.Refined$given_TypeTest_L_T
 com.histmersion.plugin.Secret$Ref$ParseText$ new()
 com.histmersion.plugin.Secret$Ref$ParseText$ option(java.lang.Object): scala.Option
+com.histmersion.plugin.Secret$Ref$ParseText$ read(org.ekrich.config.ConfigValue): scala.util.Either
 com.histmersion.plugin.Secret$Ref$ParseText$ refused(java.lang.Object, hearth.typename.TypeName): com.histmersion.Newtype$Refusal
 com.histmersion.plugin.Secret$Ref$ParseText$ typeName(hearth.typename.TypeName): com.histmersion.Newtype$TypeName
 com.histmersion.plugin.Secret$Ref$ParseText$ unapply(java.lang.Object): scala.Option

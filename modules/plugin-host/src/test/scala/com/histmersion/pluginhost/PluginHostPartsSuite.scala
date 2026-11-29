@@ -230,12 +230,12 @@ class PluginHostPartsSuite extends munit.FunSuite:
     assertEquals(PluginHost.foreignSpi(spi1), Some(Some(1)))
     assertEquals(
       PluginHost.failure(spi1),
-      Problem.Plugin.Fault.SpiMismatch(Problem.Raw("1"), Problem.Raw("3"))
+      Problem.Plugin.Fault.SpiMismatch(Problem.Raw("1"), Problem.Raw("4"))
     )
     assertEquals(
       Problem.Plugin.Load(Problem.Plugin.Id("old"), PluginHost.failure(spi1)).sentence,
-      "plugin old did not load: it was built against plugin SPI 1; this Histmersion speaks SPI 3 — rebuild the " +
-        "plugin against SPI 3"
+      "plugin old did not load: it was built against plugin SPI 1; this Histmersion speaks SPI 4 — rebuild the " +
+        "plugin against SPI 4"
     )
     val wrapped = java.util.ServiceConfigurationError(
       "com.histmersion.plugin.Plugin: Provider com.example.OldPlugin could not be instantiated",
@@ -247,12 +247,12 @@ class PluginHostPartsSuite extends munit.FunSuite:
   test("another SPI type a plugin links against differently is another SPI; other errors are not"):
     val other = NoSuchMethodError("'scala.Option com.histmersion.plugin.WorkKey.year()'")
     assertEquals(PluginHost.foreignSpi(other), Some(None))
-    assertEquals(PluginHost.failure(other), Problem.Plugin.Fault.ForeignSpi(Problem.Raw("3")))
+    assertEquals(PluginHost.failure(other), Problem.Plugin.Fault.ForeignSpi(Problem.Raw("4")))
     assert(
       Problem.Plugin
         .Load(Problem.Plugin.Id("x"), PluginHost.failure(other))
         .sentence
-        .startsWith("plugin x did not load: it was built against another plugin SPI; this Histmersion speaks SPI 3")
+        .startsWith("plugin x did not load: it was built against another plugin SPI; this Histmersion speaks SPI 4")
     )
     assertEquals(PluginHost.foreignSpi(NoSuchMethodError("'void org.example.Lib.go()'")), None)
     assertEquals(
