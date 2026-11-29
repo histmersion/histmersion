@@ -16,4 +16,4 @@ object Spi:
     * take one ([[Fetch.Refusal]]). `plugin-api-api.txt` holds the surface each version names; `SpiSurfaceSuite` fails
     * when the surface changes and this number does not.
     */
-  inline val Version = 3
+  inline val Version = 4
