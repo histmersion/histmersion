@@ -11,8 +11,6 @@ class TransactionPreviewVerification extends SyntacticRule("TransactionPreviewVe
       println(label + ": PASS")
     }
     run("classpath",List("sbt","--server","-batch","set every scalafmtOnCompile := false","show server/Test/fullClasspath"))
-    // `sbt show`'s lines, one `[info] * Attributed(…)` per entry (sbt 2.1's `export` prints nothing on a cache hit), or
-    // an older log's `export` line, `List(…)`
     val lines = Files.readAllLines(logs.resolve("classpath.log")).asScala.toList
     val shown = lines.collect { case l if l.startsWith("[info] * Attributed(") && l.endsWith(")") => l.stripPrefix("[info] * Attributed(").stripSuffix(")") }
     val exported = lines.filter(s => s.startsWith("List(") && s.endsWith(")") && s.contains("magnum_3"))
@@ -21,7 +19,6 @@ class TransactionPreviewVerification extends SyntacticRule("TransactionPreviewVe
       .replace("${OUT}",Paths.get("target/out").toAbsolutePath.toString)
       .replace("${CSR_CACHE}",Paths.get(System.getProperty("user.home"),"Library/Caches/Coursier/v1").toString))
     require(entries.forall(p => Files.isRegularFile(Paths.get(p))),"Unresolved evaluated classpath entry")
-    // the build's Scala, as sbt writes it from project/Dependencies.scala
     val scalaVersion = Files.readAllLines(Paths.get("target/build-versions.properties")).asScala.collectFirst { case l if l.startsWith("scala=") => l.stripPrefix("scala=") }
       .getOrElse(sys.error("target/build-versions.properties names no scala=: load the build once"))
     run("preview",List("scala-cli","compile","target/transaction-repair-preview","--server=false","-S",scalaVersion,

@@ -1,6 +1,4 @@
 #!/usr/bin/env python3
-"""Splits a compile log's errors into bundles of whole files, one bundle per repair agent.
-usage: bundles.py <build.log> <round> <agents> <errors per bundle>"""
 import collections, os, re, sys
 log, rnd, agents, cap = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4])
 t = [re.sub(r'\x1b\[[0-9;]*m', '', l) for l in open(log, errors='ignore').read().split('\n')]

@@ -18,7 +18,6 @@ class CodecCompiledReferences(val policy: CodecCompiledReferences.Policy) extend
     val built = Files.readAllLines(Paths.get(policy.build,"sources.tsv")).asScala.drop(1).map(_.split("\t",-1)).toList
     require(Files.readString(Paths.get(policy.build,"status.txt")).startsWith("PASS\n"))
     built.foreach(r => require(hash(Files.readAllBytes(Paths.get(r(0)))) == r(1),"Source differs from successful build"))
-    // the build's Scala, as sbt writes it from project/Dependencies.scala
     val scalaVersion = Files.readAllLines(Paths.get("target/build-versions.properties")).asScala.collectFirst { case l if l.startsWith("scala=") => l.stripPrefix("scala=") }
       .getOrElse(sys.error("target/build-versions.properties names no scala=: load the build once"))
     val base = Paths.get(s"target/out/jvm/scala-$scalaVersion")

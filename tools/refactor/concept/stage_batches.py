@@ -1,6 +1,4 @@
 #!/usr/bin/env python3
-"""One batch set for a stage: every unconstrained newtype of its modules, with the concepts each may name.
-usage: stage_batches.py <stage dir> <size>"""
 import collections, json, os, subprocess, sys
 OUT, SIZE = sys.argv[1], int(sys.argv[2])
 rows = json.load(open(f'{OUT}/rows.json'))

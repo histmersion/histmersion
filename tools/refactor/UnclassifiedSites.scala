@@ -8,26 +8,6 @@ import java.util.concurrent.{ConcurrentHashMap, ConcurrentLinkedQueue}
 import scala.meta.internal.{semanticdb => s}
 import scalafix.lint.LintSeverity
 
-/** Read-only inventory of what G60 has left to classify (speed plan C, `UnclassifiedSites`): every construction of the
-  * temporary `Problem.Unclassified` (`G60fromString`), every read of `legacyText`, and every definition whose failure is
-  * a String (`Either[String, _]` as its declared result). One row per site:
-  *
-  *   kind, scope, module, dir, path, line, enclosing, shape, wrapper, template, splices, extra
-  *
-  *  - `kind`: `Unclassified`, `legacyText` or `Either[String]`;
-  *  - `dir`: the module and the first two packages under `com/histmersion` (`server:domain/library`): the batch (D);
-  *  - `shape` (unclassified only), the first that applies: `relay` (splices another problem's `.sentence` or
-  *    `.legacyText`), `getMessage` (an exception's message: `getMessage`, `Unclassified.of(e)`, `Legacy.Text.of(e)`),
-  *    `exception` (splices a Throwable), `lifted` (the text is a lambda's parameter: `.map(e => Unclassified(...e))`),
-  *    `multi-line`, `interpolation`, `literal`, `expression`;
-  *  - `wrapper`: the call around the construction (`Left`, `Api.Error`, `Cli.Error`, `.left.map(λ)`, ...);
-  *  - `template`: the text, splices marked `{expr}` (as SentenceSites writes it);
-  *  - `splices`: each splice with the type SemanticDB records for its name (`p: Path`), `?` when it records none;
-  *  - `extra`: for `lifted`, the call the lambda's text comes from (`lifted-from=<symbol>`); for `Either[String]` its type.
-  *
-  * With `summary`, it also writes the counts by scope, module and directory, by kind and shape. With `emitLints` each row
-  * is a lint `UnclassifiedSites.<kind>` (the fixtures' check), and with `expected` the rows must be that file's.
-  */
 object UnclassifiedSites {
   case class Config(
     report: String = "refactor-audit/g60/unclassified.tsv",
@@ -38,7 +18,6 @@ object UnclassifiedSites {
     unclassified: String = "com/histmersion/util/problem/Problem.Unclassified.",
     legacyText: String = "com/histmersion/util/problem/Problem.legacyText(",
     legacy: String = "com/histmersion/util/problem/Legacy.Text.",
-    // `{scalaVersion}` is Scalafix's --scala-version: the build's (target/build-versions.properties)
     semanticdbRoots: List[String] = List("target/out/jvm/scala-{scalaVersion}", "target/out/sjs1/scala-{scalaVersion}"),
     emitLints: Boolean = false,
     expected: String = ""
@@ -56,7 +35,6 @@ object UnclassifiedSites {
   val Header: String = "kind\tscope\tmodule\tdir\tpath\tline\tenclosing\tshape\twrapper\ttemplate\tsplices\textra"
   def clean(text: String): String = text.replace("\\", "\\\\").replace("\t", "\\t").replace("\r", "\\r").replace("\n", "\\n")
 
-  /** The counts of the rows by scope, module and directory, then kind and shape: the batches of speed plan D. */
   def summary(rows: List[Row]): List[String] = {
     val head = "scope\tmodule\tdir\tkind\tshape\tcount"
     def group(rs: List[Row], key: Row => (String, String, String, String, String)) =
@@ -69,7 +47,6 @@ object UnclassifiedSites {
 
   private val indexes = new ConcurrentHashMap[List[String], ConcurrentHashMap[String, s.SymbolInformation]]()
   def index(roots: List[String]): ConcurrentHashMap[String, s.SymbolInformation] = indexes.computeIfAbsent(roots, r => buildIndex(r))
-  /** The symbols of every current SemanticDB document under `roots` (a document counts when its md5 is the file's). */
   private def buildIndex(roots: List[String]): ConcurrentHashMap[String, s.SymbolInformation] = {
     val index = new ConcurrentHashMap[String, s.SymbolInformation]()
     val files = roots.filter(r => Files.isDirectory(Paths.get(r))).flatMap { r =>
@@ -112,7 +89,6 @@ class UnclassifiedSites(config: UnclassifiedSites.Config, index: ConcurrentHashM
     write(config.report, lines)
     write(config.summary, summary(all))
     if (config.expected.nonEmpty) {
-      // empty last cells are trailing tabs, which an editor may strip from the expected file
       def trimmed(l: String) = l.replaceAll("\\s+$", "")
       val want = Files.readAllLines(Paths.get(config.expected), UTF_8).asScala.toList.filter(_.nonEmpty).map(trimmed)
       val got = lines.map(trimmed)
@@ -123,7 +99,6 @@ class UnclassifiedSites(config: UnclassifiedSites.Config, index: ConcurrentHashM
     }
   }
 
-  // ---- types as SemanticDB records them ----------------------------------------------------------------------------
   private def display(sym: String): String = {
     val trimmed = sym.stripSuffix("#").stripSuffix(".")
     val last = trimmed.split("[/.#]").lastOption.getOrElse(trimmed)
@@ -138,7 +113,6 @@ class UnclassifiedSites(config: UnclassifiedSites.Config, index: ConcurrentHashM
     case u: s.UnionType => u.types.map(show).mkString(" | ")
     case _ => "?"
   }
-  /** The file as SemanticDB names it (relative to the source root): `modules/...`. */
   private def relative(doc: SemanticDocument): String = {
     val abs = doc.input match { case Input.File(p, _) => p.toString; case Input.VirtualFile(p, _) => p; case o => o.toString }
     config.roots.map(r => abs.indexOf(r + "/")).filter(_ >= 0).sorted.headOption.map(abs.substring).getOrElse(abs)
@@ -165,7 +139,6 @@ class UnclassifiedSites(config: UnclassifiedSites.Config, index: ConcurrentHashM
   private def throwable(t: Term)(implicit doc: SemanticDocument): Boolean =
     termType(t).exists(n => n.endsWith("Throwable") || n.endsWith("Exception") || n.endsWith("Error"))
 
-  // ---- templates (as SentenceSites writes them) --------------------------------------------------------------------
   private def splice(t: Tree): String = "{" + t.syntax.replaceAll("\\s+", " ").replace('{', '(').replace('}', ')') + "}"
   private def literal(text: String): String = text.replace("{", "{{").replace("}", "}}")
   private def spliced(t: Term): List[Term] = t match {
@@ -199,7 +172,6 @@ class UnclassifiedSites(config: UnclassifiedSites.Config, index: ConcurrentHashM
     case other => splice(other)
   }
 
-  // ---- places ------------------------------------------------------------------------------------------------------
   private def ancestors(t: Tree): List[Tree] = t.parent.toList.flatMap(p => p :: ancestors(p))
   private def enclosing(t: Tree, file: String)(implicit doc: SemanticDocument): String = {
     def named(a: Tree): Option[Symbol] = a match {
@@ -216,7 +188,6 @@ class UnclassifiedSites(config: UnclassifiedSites.Config, index: ConcurrentHashM
     }
     ancestors(t).iterator.flatMap(a => named(a).toList).find(s => !s.isNone && !s.isLocal).map(_.value).getOrElse(file)
   }
-  /** The call around a construction: its function's name (`Left`, `Api.Error`), or the method a lambda is given to. */
   private def wrapper(t: Tree): String = {
     def name(fun: Term): String = fun match {
       case Term.Select(q @ Term.Select(_, Term.Name("left")), n) => s".left.${n.value}"
@@ -246,7 +217,6 @@ class UnclassifiedSites(config: UnclassifiedSites.Config, index: ConcurrentHashM
     }
     up(t, lambda = false)
   }
-  /** The lambda whose parameter the text is, and the call the lambda is given to: `.map(e => ...)` on `parse(x)`. */
   private def liftedFrom(text: Term, at: Tree)(implicit doc: SemanticDocument): Option[String] = text match {
     case n: Term.Name if n.symbol.isLocal => ancestors(at).collectFirst {
         case f: Term.Function if f.paramClause.values.exists(p => p.name.value == n.value) => f
@@ -318,7 +288,6 @@ class UnclassifiedSites(config: UnclassifiedSites.Config, index: ConcurrentHashM
     })
   }
 
-  /** `Either[String, A]` as written (the failure a bare String). */
   private def isEitherString(t: Type): Boolean = t match {
     case Type.Apply.After_4_6_0(Type.Name("Either"), args) => args.values.headOption.exists {
         case Type.Name("String") => true

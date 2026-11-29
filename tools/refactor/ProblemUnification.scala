@@ -7,27 +7,9 @@ import scala.jdk.CollectionConverters._
 import java.util.concurrent.ConcurrentHashMap
 import scala.meta.internal.{semanticdb => s}
 
-/** G60 step 1: the five String `Problem` newtypes (values `com.histmersion.Problem`, `api.Problem`, `domain.Problem`,
-  * `plugin.Problem`, `pluginresolver.Problem`) become the one closed `com.histmersion.util.problem.Problem`. Only where
-  * SemanticDB resolves a name to one of the five:
-  *
-  *  - `Problem(x)` (also `api.Problem(x)`, a renamed `ApiProblem(x)`, `Problem.assume(x)`) becomes
-  *    `Problem.Unclassified(Legacy.Text(x))`; `Problem(_)` becomes a lambda; `Problem.of(t)` (values) reads `t.getMessage`;
-  *  - a re-wrap `Problem(p.value)`, where `p` is one of the five, becomes `p`; so do `p.transformInto[Problem]` and the
-  *    core's `FailureTransformers` (`valuesAsDomain`, `apiAsDomain`, `domainAsApi`); `xs.map(_.transformInto[Problem])`
-  *    and `.left.map(...)` of it go as a whole;
-  *  - `p.value`, `p.toString` and `$p` in an interpolation read the problem's sentence: `p.sentence` (the api's renderer
-  *    `api.problem.Text`) in a module that sees the api, `p.legacyText` (the problem module's temporary accessor) in one
-  *    that does not; `ps.mkString(...)` over problems maps them to it first;
-  *  - `Problem.T`, `api.Problem`, a renamed `ApiProblem` as a type become `Problem`;
-  *  - the imports of the five go, `com.histmersion.util.problem.{Legacy, Problem}` and `Text.sentence` come in as used.
-  *
-  * What it cannot decide (an unresolved receiver, a `+` on a problem, a collection of problems interpolated) is listed in
-  * `report`, one row per place, for the compile-error pass. */
 object ProblemUnification {
   case class Config(
     report: String = "refactor-audit/concept-table/scratch/problem-unification.tsv",
-    // `{scalaVersion}` is Scalafix's --scala-version: the build's (target/build-versions.properties)
     semanticdbRoots: List[String] = List("target/out/jvm/scala-{scalaVersion}", "target/out/sjs1/scala-{scalaVersion}"),
     debug: Boolean = false,
     apiModules: List[String] = List("api", "core", "db", "server", "cli", "web", "files", "plugin-host", "plugin-testkit")
@@ -55,7 +37,6 @@ object ProblemUnification {
       val p = Paths.get(u)
       if (!Files.isRegularFile(p)) "" else java.security.MessageDigest.getInstance("MD5").digest(Files.readAllBytes(p)).map(b => f"${b & 255}%02X").mkString
     })
-    // a document counts only when it describes the file as it is on disk: leftovers of older builds describe older texts
     files.asJava.parallelStream().forEach { f =>
       s.TextDocuments.parseFrom(Files.readAllBytes(f)).documents.filter(d => md5(d.uri) == d.md5).foreach { d =>
         d.symbols.foreach(i => index.putIfAbsent(if (i.symbol.startsWith("local")) d.uri + "::" + i.symbol else i.symbol, i))
@@ -146,7 +127,6 @@ class ProblemUnification(config: ProblemUnification.Config, index: ConcurrentHas
       }
     def isProblem(t: Term): Boolean = termType(t).exists(isProblemType)
     def isIronValue(n: Name): Boolean = n.value == "value" && n.symbol.value.startsWith(iron)
-    /** The term names the old object: `Problem`, `api.Problem`, `ApiProblem`. */
     def objRef(t: Term): Boolean = t match {
       case n: Term.Name => isObj(n.symbol)
       case Term.Select(_, n) => isObj(n.symbol)
@@ -169,7 +149,6 @@ class ProblemUnification(config: ProblemUnification.Config, index: ConcurrentHas
     }}
 
     doc.tree.traverse {
-      // ---- constructions --------------------------------------------------------------------------------------
       case a: Term.Apply if !inImport(a) && !handled(a) && (objRef(a.fun) || (a.fun match {
             case Term.Select(q, n) => objRef(q) && (constructNames(n.value) || n.value == "of")
             case _ => false
@@ -177,7 +156,6 @@ class ProblemUnification(config: ProblemUnification.Config, index: ConcurrentHas
         val isOf = a.fun match { case Term.Select(q, n) => objRef(q) && n.value == "of"; case _ => false }
         a.argClause.values match {
           case List(sel @ Term.Select(q, n)) if isIronValue(n) && isProblem(q) && !isOf =>
-            // re-wrap: Problem(p.value) is p
             patches ::= (removeRange(a.pos.start, q.pos.start) + removeRange(q.pos.end, a.pos.end))
             handled += sel
           case List(p: Term.Placeholder) =>
@@ -189,11 +167,9 @@ class ProblemUnification(config: ProblemUnification.Config, index: ConcurrentHas
             patches ::= Patch.addRight(arg, if (isOf) ".getMessage)" else ")")
           case _ => report(a, "construction with several arguments")
         }
-      // ---- p.value, p.toString ----------------------------------------------------------------------------------
       case sel @ Term.Select(q, n) if !inImport(sel) && !handled(sel) && (isIronValue(n) || n.value == "toString") && isProblem(q) =>
         usesReader = true
         patches ::= Patch.replaceTree(n, reader)
-      // ---- transformInto[Problem] and the core's transformers ---------------------------------------------------
       case at @ Term.ApplyType.After_4_6_0(sel @ Term.Select(q, n), targs) if n.value == "transformInto" && targs.values.size == 1 &&
           (targs.values.head match {
             case t: Type.Name => isAlias(t.symbol)
@@ -203,7 +179,6 @@ class ProblemUnification(config: ProblemUnification.Config, index: ConcurrentHas
         dropConversion(at, q)
       case sel @ Term.Select(q, n) if transformers(n.value) && !inImport(sel) =>
         dropConversion(sel, q)
-      // ---- interpolation ---------------------------------------------------------------------------------------
       case i: Term.Interpolate =>
         if (config.debug) i.args.foreach { a =>
           val t = a match { case b: Term.Block if b.stats.size == 1 => b.stats.head; case o => o }
@@ -221,7 +196,6 @@ class ProblemUnification(config: ProblemUnification.Config, index: ConcurrentHas
           case n: Term.Name if termType(n).exists(containsProblem) => report(n, "a value holding problems interpolated")
           case _ =>
         }
-      // ---- mkString over problems, + on a problem --------------------------------------------------------------
       case sel @ Term.Select(q, n) if n.value == "mkString" && termType(q).exists(t => dealias(t) match {
             case r: s.TypeRef => r.typeArguments.exists(isProblemType)
             case _ => false
@@ -230,14 +204,12 @@ class ProblemUnification(config: ProblemUnification.Config, index: ConcurrentHas
         patches ::= Patch.addRight(q, s".map(_.$reader)")
       case inf: Term.ApplyInfix if inf.op.value == "+" && (isProblem(inf.lhs) || inf.argClause.values.exists(isProblem)) =>
         report(inf, "+ on a problem")
-      // ---- types -----------------------------------------------------------------------------------------------
       case t @ Type.Select(q, Type.Name("T")) if (q match { case n: Term.Name => isObj(n.symbol); case Term.Select(_, n) => isObj(n.symbol); case _ => false }) =>
         keepsName = true; patches ::= Patch.replaceTree(t, "Problem")
       case t @ Type.Select(_, n) if isAlias(n.symbol) && !inImport(t) =>
         keepsName = true; patches ::= Patch.replaceTree(t, "Problem")
       case t: Type.Name if isAlias(t.symbol) && !inImport(t) =>
         keepsName = true; if (t.value != "Problem") patches ::= Patch.replaceTree(t, "Problem")
-      // ---- other references to the object (Problem.of handled above) --------------------------------------------
       case n: Term.Name if isObj(n.symbol) && !inImport(n) && !n.parent.exists(p => p.is[Term.Select] || p.is[Type]) && !n.parent.exists { case a: Term.Apply => a.fun eq n; case _ => false } =>
         report(n, "the old object used as a value")
       case sel @ Term.Select(q, n) if objRef(q) && !inImport(sel) && !constructNames(n.value) && n.value != "of" && !sel.parent.exists(_.is[Type]) =>
@@ -246,7 +218,6 @@ class ProblemUnification(config: ProblemUnification.Config, index: ConcurrentHas
 
     def dropConversion(whole: Term, q: Term): Unit = q match {
       case p: Term.Placeholder =>
-        // xs.map(_.transformInto[Problem]) / e.left.map(...) go as a whole
         val lambda = ancestors(whole).collectFirst { case f: Term.AnonymousFunction => f }
         lambda.flatMap(f => f.parent.flatMap(_.parent)) match {
           case Some(app @ Term.Apply.After_4_6_0(Term.Select(recv, m), _)) if Set("map")(m.value) =>
@@ -261,7 +232,6 @@ class ProblemUnification(config: ProblemUnification.Config, index: ConcurrentHas
         patches ::= removeRange(q.pos.end, whole.pos.end)
     }
 
-    // ---- imports ------------------------------------------------------------------------------------------------
     doc.tree.traverse {
       case i: Importer =>
         val ref = i.ref.syntax

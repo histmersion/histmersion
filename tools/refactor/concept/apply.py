@@ -1,8 +1,4 @@
 #!/usr/bin/env python3
-"""Applies the concept table: renames each generated newtype to its concept, or to the plain type, across all modules.
-
-usage: apply.py [--write]   Without --write only reports what it would do.
-"""
 import collections, glob, json, re, subprocess, sys
 import os
 OUT = os.environ.get('CONCEPT_OUT', 'refactor-audit/concept-table')
@@ -27,7 +23,7 @@ for p in sorted(glob.glob(f'{OUT}/out2/*.tsv')):
             continue
         f, d = a[0], a[1].strip()
         if d == 'native' and rows[f]['field']:
-            continue  # a record's field keeps its type; only predicate results and private helpers go plain
+            continue
         if d != 'native' and not d.removeprefix('new:').startswith('com.histmersion.'):
             short = d.removeprefix('new:'); head = short.split('.')[0]; parts = f.split('.')
             prefix = '.'.join(parts[:parts.index(head)]) if head in parts else f.rsplit('.', 1)[0].rsplit('.', 1)[0] if False else '.'.join(p for p in parts if p[0].islower())
@@ -93,7 +89,6 @@ for f, r in rows.items():
     if f.startswith('com.histmersion.api.') and r['name'] == 'Year' and r['pure'] and f != YEAR and r['base'] in ('Int', 'Long'):
         table[f] = YEAR
 table.pop(YEAR, None)
-# classifiers work batch by batch, so a concept every batch needs was invented several times: one per base type
 SHARED = {'Year', 'Citekey', 'Slug', 'Doi', 'Isbn', 'Pmid', 'Pmcid', 'ArxivId', 'Offset', 'PageSize'}
 canon = {}
 for t, c in new.items():
@@ -144,7 +139,6 @@ def index():
             e[m.group(2)] = (f, n, ind, l)
             stack.append((ind, m.group(3)))
     return idx
-# a new owner must not shadow a real type of the same name: its concepts go onto that type
 idx0 = index()
 byShort = collections.defaultdict(list)
 for q, e in idx0.items():
@@ -191,7 +185,6 @@ for t in list(newbase):
         if v == t:
             table[f] = t2
 print('new concepts that already existed: reused', reused, 'renamed', renamed)
-# one alternation over every name, longest first, so one pass does them all
 names = sorted(table, key=len, reverse=True)
 stat = collections.Counter()
 if names:
@@ -210,7 +203,6 @@ if names:
         s = src[f]
         if any(True for _ in [0]) and 'com.histmersion' in s:
             src[f] = rx.sub(sub, s)
-# definitions of renamed types go, matched by full path: two owners in one file may share a short name
 byPath = collections.defaultdict(set)
 for f in table:
     byPath[rows[f]['path']].add(f)
@@ -248,7 +240,6 @@ for path, fs in byPath.items():
     src[path] = '\n'.join(out)
 print('forwarding aliases', aliased)
 print('definitions removed', removed, 'with a body, kept', kept_body, 'references', dict(stat))
-# new concepts go into the deepest existing owner
 idx = index()
 grouped = collections.defaultdict(list)
 for t, b in newbase.items():

@@ -2,25 +2,6 @@ import scalafix.v1._
 import scala.meta._
 import metaconfig.{ConfDecoder, Configured, generic}
 
-/** G58 slice 2: SQL text a helper built as a String, and spliced as `${SqlLiteral(helper(...))}`, becomes a `Frag` the
-  * helper builds from `Frag` columns. The helpers' definitions are changed by hand (they return `Frag` and take `Frag`
-  * columns); this rule follows at their call sites:
-  *
-  *   - `calls`: a call of a configured function (`fun`, matched on its spelling: `RangeSql.start`, `ts`) has each
-  *     String literal at the positions `sqlArgs` written as a `sql"..."` fragment of the same text (`"f.period"` ->
-  *     `sql"f.period"`), and is renamed to `to` when given (`ts(...)` -> `Timestamps.iso(...)`). Wrapped in
-  *     `SqlLiteral(...)`, the wrapper goes: the call is a `Frag` now and nests in place. `imports` are added to a file
-  *     where a call was rewritten.
-  *   - `names`: `SqlLiteral(x)`, where `x` (or `a.b.x`) is a configured name whose definition is a `Frag` now, becomes
-  *     `x`.
-  *
-  * `files` restricts an entry to the files whose path ends with one of them, or lies under one ending in `/` (the
-  * short names `t`, `at`, `cols` mean different things in different files). The `SqlLiteral` importee goes where none is left; `sql` is imported where a
-  * fragment was written and the file had no `sql` in scope. What it cannot rewrite (a non-literal argument at an SQL
-  * position, a triple-quoted literal with a backslash, which `sql"""..."""` would read as an escape, a bare call
-  * spliced into an `s"..."` or joined with `+`, where a `Frag` would put its `toString` into the text) is kept and
-  * listed in `report` for the hand fixes. Syntactic: what the compiler then refuses is fixed by hand.
-  */
 object Magnum3Frag {
   case class Call(fun: String, to: String = "", sqlArgs: List[Int] = List(0), files: List[String] = Nil, imports: List[String] = Nil)
   object Call {
@@ -48,7 +29,6 @@ class Magnum3Frag(config: Magnum3Frag.Config) extends SyntacticRule("Magnum3Frag
   override def withConfiguration(c: Configuration): Configured[Rule] =
     c.conf.getOrElse("Magnum3Frag")(this.config).map(new Magnum3Frag(_))
 
-  /** `files` names a file by the end of its path, or a directory by a part ending in `/`. */
   private def inFile(path: String, files: List[String]): Boolean =
     files.isEmpty || files.exists(f => path.endsWith(f) || (f.endsWith("/") && path.contains("/" + f)))
 
@@ -72,7 +52,6 @@ class Magnum3Frag(config: Magnum3Frag.Config) extends SyntacticRule("Magnum3Frag
 
     def callOf(a: Term.Apply): Option[Call] = calls.find(_.fun == a.fun.syntax)
 
-    /** A String literal as the `sql"..."` of the same text, or None (with the reason) when that would change it. */
     def asFrag(l: Lit.String): Either[String, String] = {
       val src = l.syntax
       val triple = src.startsWith("\"\"\"")
@@ -85,7 +64,6 @@ class Magnum3Frag(config: Magnum3Frag.Config) extends SyntacticRule("Magnum3Frag
 
     def line(t: Tree): String = s"${path.split('/').last}:${t.pos.startLine + 1}"
 
-    /** The call with its SQL arguments as fragments and its new name; its other arguments as they are. */
     def render(a: Term.Apply, c: Call): String = {
       val args = a.argClause.values.zipWithIndex.map { case (arg, i) =>
         arg match {
@@ -123,9 +101,7 @@ class Magnum3Frag(config: Magnum3Frag.Config) extends SyntacticRule("Magnum3Frag
           case _ => Patch.empty
         }
     }
-    // calls not wrapped in SqlLiteral, and not inside one already rewritten as a whole
     def insideWrapped(t: Tree): Boolean = t.parent.exists(p => wrapped.contains(p) || insideWrapped(p))
-    // A bare call spliced into text (an `s"..."`, a `+`) stays: a Frag there would put its toString into the SQL.
     def inText(t: Tree): Boolean = t.parent match {
       case Some(b: Term.Block)                              => inText(b)
       case Some(c: Term.ArgClause) if c.parent.exists(_.is[Term.ApplyInfix]) => inText(c)
@@ -145,7 +121,6 @@ class Magnum3Frag(config: Magnum3Frag.Config) extends SyntacticRule("Magnum3Frag
     }
 
     val rewritten = (outer ++ bare).filterNot(_.isEmpty)
-    // every mention of SqlLiteral outside the imports, less the wrappers this run removes
     val remainingLiterals = doc.tree.collect {
       case t @ Term.Name("SqlLiteral") if !t.parent.exists(_.is[Importee]) => t
     }.size - outer.count(!_.isEmpty)

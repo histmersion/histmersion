@@ -1,16 +1,4 @@
 #!/usr/bin/env bash
-#
-# Verify that the skills only name things that actually exist:
-#
-#   * every `histmersion <cmd> [<sub>]` mentioned in skills/*/SKILL.md is a real command
-#     (its `--help` prints a Usage block; the OUTPUT is the test)
-#   * every MCP tool name mentioned is present in the live server's tools/list
-#
-# Usage:
-#   ./tools/check_skills.sh
-#   HISTMERSION_CLI=/path/to/histmersion-cli HISTMERSION_SERVER_URL=http://localhost:8000 ./tools/check_skills.sh
-#
-# Exit 0 when everything resolves, 1 otherwise (suitable for CI).
 
 set -uo pipefail
 
@@ -22,7 +10,6 @@ SERVER_URL="${HISTMERSION_SERVER_URL:-http://localhost:8000}"
 # Forms the skills quote deliberately as WRONG ("`histmersion queue show` errors — use `histmersion queue tasks`").
 IGNORE_CMDS=( "queue show" )
 
-# ── locate the CLI: an explicit override, a built native image, or `histmersion` on PATH ──────────────
 CLI="${HISTMERSION_CLI:-}"
 [[ -z "$CLI" ]] && CLI="$(find target/out/jvm -type f -name histmersion-cli -perm -u+x 2>/dev/null | head -1)"
 [[ -z "$CLI" ]] && CLI="$(find ../../histmersion/target/out/jvm -type f -name histmersion-cli -perm -u+x 2>/dev/null | head -1)"
@@ -43,8 +30,6 @@ ignored() { local c="$1" i; for i in "${IGNORE_CMDS[@]}"; do [[ "$c" == "$i" ]] 
 # JDK 25 native binaries print an Unsafe WARNING on stderr before the Usage block — match anywhere.
 resolves() { local out; out="$($CLI $1 --help 2>&1)"; [[ "$out" == *Usage:* ]]; }
 
-# ── 1. CLI commands ─────────────────────────────────────────────────────────────────────────────
-# `histmersion <cmd> [<sub>]`, with a guard so a URL ending in "…/histmersion sbt test" is not a match.
 CMDS=()
 while IFS= read -r line; do CMDS+=("$line"); done < <(
   grep -rhoE '(^|[^-/[:alnum:]])histmersion [a-z][a-z-]+( [a-z][a-z-]+)?' skills/*/SKILL.md \
@@ -66,7 +51,6 @@ for c in "${CMDS[@]}"; do
   fi
 done
 
-# ── 2. MCP tool names ───────────────────────────────────────────────────────────────────────────
 echo
 echo "── MCP tools named in skills/*/SKILL.md ──"
 LIVE="$(curl -s -X POST "$SERVER_URL/mcp" \
@@ -82,8 +66,6 @@ if [[ -z "$LIVE" ]]; then
 fi
 echo "  $(printf '%s\n' "$LIVE" | wc -l | tr -d ' ') tools live"
 
-# Every backticked snake_case identifier is a tool candidate (`get_source`, `get_source {…}`);
-# report the ones that are live, and flag any that LOOKS like a tool (verb_noun) but is not.
 MENTIONED=()
 while IFS= read -r line; do MENTIONED+=("$line"); done < <(
   grep -rhoE '`(mcp__histmersion__)?[a-z][a-z_]+[` {]' skills/*/SKILL.md \

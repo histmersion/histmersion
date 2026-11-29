@@ -1,6 +1,4 @@
 #!/usr/bin/env python3
-"""Fixes what compiler diagnostics fully determine after a type became plain: a leftover `.value`, an emptied object, a
-`val X: T.type = T` alias of a plain type.  usage: repair.py <build.log>"""
 import collections, re, subprocess, sys
 log = open(sys.argv[1], errors='ignore').read().split('\n')
 ansi = re.compile(r'\x1b\[[0-9;]*m')
@@ -18,7 +16,6 @@ for f, ps in edits.items():
     ls = open(f).read().split('\n')
     for ln, col in sorted(ps, reverse=True):
         s = ls[ln - 1]
-        # the diagnostic's column points at the selected name
         if s[col:col + 5] == 'value' and s[col - 1:col] == '.' and not re.match(r'\w', s[col + 5:col + 6] or ' '):
             ls[ln - 1] = s[:col - 1] + s[col + 5:]; n += 1
     open(f, 'w').write('\n'.join(ls))

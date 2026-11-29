@@ -2,16 +2,6 @@ import scalafix.v1._
 import scala.meta._
 import metaconfig.{ConfDecoder, Configured, generic}
 
-/** G58 (Magnum 2.0): a value spliced into `sql"..."` is bound through ITS codec, and Magnum 2 refuses a value without
-  * one at compile time (1.3.1 bound it with `setObject` through `AnyCodec`). Iron's `.value` of a newtype is an
-  * `IronType[A, C]`, which has no codec, so `${x.value}` in a `sql"..."` becomes `$x`: the newtype, bound through
-  * `NewtypeColumns` (its base type's codec, so the same JDBC call). A file where that happens, or one named in
-  * `importInto` (the files whose newtype splices the compiler reported without a codec in scope), gets
-  * `import com.histmersion.util.database.NewtypeColumns.given` when it has none.
-  *
-  * Syntactic: only a path (`a`, `a.b`, `a.b.get`) followed by `.value`, only as a whole splice of a `sql` interpolation.
-  * Whatever is not a newtype fails to compile afterwards and is fixed by hand.
-  */
 object MagnumTypedBinds {
   case class Config(importInto: List[String] = Nil)
   object Config {
@@ -52,7 +42,6 @@ class MagnumTypedBinds(config: MagnumTypedBinds.Config) extends SyntacticRule("M
           case Term.Block(List(s @ Term.Select(q, Term.Name("value")))) if isPath(q) => s
         }
     }.flatten
-    // `${x.value}` -> `${x}` (scalafmt's redundant-braces rewrite makes it `$x` where it can)
     val patches = strips.map(s => Patch.replaceTree(s, s.asInstanceOf[Term.Select].qual.syntax))
     val hasImport = doc.tree.collect {
       case i: Importer if i.syntax == Import || (i.ref.syntax == "com.histmersion.util.database.NewtypeColumns" &&

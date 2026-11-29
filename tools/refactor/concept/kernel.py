@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Every newtype defined now in the given modules, as `fqn (Base)`.  usage: kernel.py <out file> <module dir>..."""
 import re, subprocess, sys
 files = [f for f in subprocess.check_output(['git', 'ls-files', 'modules']).decode().split() if f.endswith('.scala') and '/src/main/' in f]
 OWN = re.compile(r'(\s*)(?:private(?:\[\w+\])? |protected |final |case |sealed |abstract )*(?:object|class|enum|trait) (\w+)')

@@ -1,15 +1,4 @@
 #!/usr/bin/env python3
-"""Applies ReExportAliases (g46) or ShortenQualified (g47) to some modules and backs off every edit the compiler or the
-SemanticDB comparison (tools/refactor/SymbolOracle.scala) rejects, until the module compiles and every occurrence denotes the
-same symbol as before. Rejected edits are appended to tools/refactor/<rule>-exclusions.tsv with the reason.
-
-usage: qualified-round.py <g46|g47> <work-dir> <compile-command> --modules modules/api ... --projects api apiJS ...
-
-<compile-command> is called as `<compile-command> <log> <sbt task>...`: it writes the whole sbt output to <log> and prints
-`rc=<exit code>` (tools/refactor/qualified-compile.sh). `--projects root` compiles every project of the build.
-
-Starts from the committed sources of the modules (git checkout), so it can be rerun. Needs a SemanticDB build of the current
-sources (the build has semanticdbEnabled; sbt writes it to `meta`/`test-meta` beside each project's classes)."""
 import os, re, shutil, subprocess, sys, glob, argparse
 
 ap = argparse.ArgumentParser()
@@ -23,7 +12,6 @@ ap.add_argument('--check-modules', nargs='*', default=[], help='modules only com
 ap.add_argument('--check-projects', nargs='*', default=[])
 ap.add_argument('--no-pkg', action='store_true')
 ap.add_argument('--no-package-prefixes', action='store_true', help='g47: never keep a project subpackage as the head')
-# ContractsSuite's layer contract reads `com.histmersion.api` in the text of these modules' main domain files
 ap.add_argument('--package-head-except', nargs='*',
                 default=[f'modules/{m}/src/main/=com.histmersion.api' for m in ('core', 'db', 'server', 'files', 'config', 'plugin-host')],
                 help='g47: <path prefix>=<package>: no package head inside the package in those files')
@@ -37,20 +25,15 @@ work = os.path.abspath(a.work)
 os.makedirs(work, exist_ok=True)
 snap = os.path.join(work, 'snapshot')
 ledger = os.path.join(work, 'ledger.tsv')
-# what the rule keeps as it is, with the rule's reason: added to the exclusions when the round is done
 skipped = os.path.join(work, 'skipped.tsv')
 conf = os.path.join(work, 'rule.conf')
 mods = [m.rstrip('/') for m in a.modules]
 checked = mods + [m.rstrip('/') for m in a.check_modules]
-# the build's Scala: sbt writes target/build-versions.properties from project/Dependencies.scala whenever it loads
 SCALA = subprocess.run(['bash', 'tools/refactor/scalafix.sh', '--print', 'scala'], check=True, capture_output=True,
                        text=True).stdout.strip()
-# Scalafix at the build's versions, run with the build's Scala as --scala-version
 SCALAFIX = "SCALAFIX_JAVA_OPTS='-Xmx6g -Xss8m' bash tools/refactor/scalafix.sh"
 
 def semanticdb_dirs():
-    """The SemanticDB directories of the build's Scala: `meta`/`test-meta` beside each project's classes (an older layout
-    kept them under `classes`)."""
     return sorted(glob.glob(f'target/out/*/scala-{SCALA}/*/meta/META-INF/semanticdb') +
                   glob.glob(f'target/out/*/scala-{SCALA}/*/test-meta/META-INF/semanticdb') +
                   glob.glob(f'target/out/*/scala-{SCALA}/*/*classes/META-INF/semanticdb'))
@@ -71,7 +54,7 @@ def take_snapshot():
             src = os.path.join(d, m)
             if os.path.isdir(src):
                 shutil.copytree(src, os.path.join(snap, d.replace('target/out/', '', 1), m))
-    os.makedirs(os.path.join(snap, 'src'), exist_ok=True)  # the committed sources, whatever the working tree holds
+    os.makedirs(os.path.join(snap, 'src'), exist_ok=True)
     sh(f"git archive HEAD {' '.join(checked)} | tar -x -C {os.path.join(snap, 'src')}")
 
 def exclusions():
@@ -86,8 +69,6 @@ def exclude(keys, reason):
     return new
 
 def record_skipped():
-    """The rule's own reasons for what it keeps (skipped.tsv: path, key, reason, spelling) become exclusions, so every finding
-    is either rewritten or listed with a reason."""
     if not os.path.exists(skipped): return 0
     have = exclusions()
     rows = [l.rstrip('\n').split('\t') for l in open(skipped) if l.strip()]
@@ -110,13 +91,12 @@ def write_conf():
 
 def run_rule(n):
     sh('git checkout -- ' + ' '.join(mods))
-    if True:  # the rule, its index and the snapshot need SemanticDB of the committed sources (mostly sbt cache hits)
+    if True:
         tasks = ' '.join(f'{p}/compile {p}/Test/compile' for p in a.projects + a.check_projects)
         sh(f'{a.compile} {os.path.join(work, f"compile-pristine-{n}.log")} {tasks}', log=os.path.join(work, f'pristine-{n}.summary'), timeout=3000)
     files = ' '.join(f'--files {m}' for m in mods) + ' ' + targetroots()
     rew = os.path.join(work, 'rewritten.txt')
     if a.rule == 'g46':
-        # pinning needs the pairs that really get rewritten: iterate the rule until that set is stable
         if os.path.exists(rew): os.remove(rew)
         prev = None
         for it in range(6):
@@ -136,7 +116,7 @@ def run_rule(n):
     write_conf()
     rc = sh(f'{SCALAFIX} --config {conf} --sourceroot . --auto-classpath '
             f'--auto-classpath-roots target/out {files}', log=os.path.join(work, f'scalafix-{n}.log'), timeout=5400)
-    if rc not in (0, 1):  # 1: files changed (nothing else is reported as an error)
+    if rc not in (0, 1):
         print(open(os.path.join(work, f'scalafix-{n}.log')).read()[-4000:])
     rows = [l.rstrip('\n').split('\t') for l in open(ledger)] if os.path.exists(ledger) else []
     return rows
@@ -154,7 +134,6 @@ def line_starts(path):
     return s
 
 def keys_at(rows, path, off):
-    """The edits a problem at `off` (an offset in the rewritten file) belongs to."""
     rs = rows.get(path, [])
     if a.rule == 'g46':
         hit = [r for r in rs if int(r[4]) <= off <= int(r[5])]
@@ -163,7 +142,6 @@ def keys_at(rows, path, off):
     if drops:
         best = max(drops, key=lambda r: int(r[4]))
         if off - int(best[4]) < 400:
-            # an edit that needs an added import: the import is the likelier cause (cycles), back it off for the file
             imported = {n for r in rs if r[1] in ('import', 'pkg') and '@import:' in r[6] for n in r[6].split('@import:', 1)[1].split(',')}
             imported |= {n for r in rs if r[1] == 'import' for n in re.findall(r'import \S+\.([^.\s]+)', r[7].replace('\\n', '\n'))}
             first = best[7].split('|', 1)[1].split(' ')[0].split('.')[0] if '|' in best[7] else ''
@@ -207,8 +185,6 @@ def compile_errors(log):
     return list(dict.fromkeys(out))
 
 def drop_kept():
-    """`kept:` rows are the rule's own verdicts of the last run, recomputed at the end of this one: dropped first, so a
-    better rule gets to try those places again (the compiler's and the comparison's rejections stay)."""
     if not os.path.exists(EXCL): return
     lines = open(EXCL).read().split('\n')
     keep = [l for l in lines if not (l.split('\t')[1:2] and l.split('\t')[1].startswith('kept: '))]
@@ -268,7 +244,7 @@ def main():
             print('  compile failed without a located error:\n' + rcline[:2000], flush=True); return 7
         if errs:
             keys, unmapped = [], []
-            pending = {}  # file -> errors not at an edit nor on an edited line
+            pending = {}
             for (p, line, col) in errs:
                 if not os.path.exists(p): unmapped.append((p, line, col)); continue
                 ls = line_starts(p)
@@ -281,8 +257,6 @@ def main():
                 keys += k
             mapped_files = {k.split('@')[0] for k in keys}
             for p, where in pending.items():
-                # cascades in a file where other errors were mapped wait for the next round; otherwise the package clause
-                # or the added imports are the likely cause
                 if p in mapped_files: continue
                 fk = fallback_keys(fr, p) if fr.get(p) else []
                 if not fk: unmapped += [(p, l, c) for (l, c) in where]
@@ -297,7 +271,7 @@ def main():
                     for r in rows:
                         owner = r[7].split(' ', 1)[1].split('.{')[0]
                         segs = owner.split('.')
-                        if segs[-1][:1].islower(): continue  # a package owner: nothing in a typing order
+                        if segs[-1][:1].islower(): continue
                         if segs[-1] in bare or re.search(r'\b' + re.escape('.'.join(segs[-2:])) + r'\b', src): keys.append(r[6])
             if a.rule == 'g46' and unmapped:
                 # "object N in package P does not take parameters": an export elsewhere in P changed the typing order

@@ -5,12 +5,6 @@ import java.nio.file.{Files, Paths}
 import java.nio.charset.StandardCharsets.UTF_8
 import scala.jdk.CollectionConverters._
 
-/** G94: writes the reviewed reason of each dropped write answer the guideline inventory found (`discardedOutcome`), as
-  * `Unused(<answer>, Unused.Why.<Why>)` in place of `val _ = <answer>` or of the bare statement. The plan is a reviewed
-  * TSV of `path, line, callee, why` rows (the inventory's path and line, the callee's name as a check, the reason);
-  * every row must match exactly one call starting on its line, or the run fails naming it. The import of `Unused` is
-  * added where the file lacks it. A rewrite only: the reasons are the plan's, decided site by site.
-  */
 object AcceptOutcome {
   case class Policy(plan: String = "")
   object Policy {
@@ -52,7 +46,6 @@ class AcceptOutcome(rows: List[AcceptOutcome.Row]) extends SyntacticRule("Accept
         case n: Term.Name => n.value
         case _ => ""
       }
-      // the outermost call starting on the line whose callee is the plan's
       val calls = doc.tree.collect { case a: Term.Apply => a }
       val patches = mine.map { r =>
         val found = calls.filter(a => a.pos.startLine + 1 == r.line && calleeName(a) == r.callee)

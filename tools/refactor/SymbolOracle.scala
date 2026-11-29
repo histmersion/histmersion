@@ -8,17 +8,6 @@ import scala.jdk.CollectionConverters._
 import scala.meta._
 import scala.meta.internal.{semanticdb => s}
 
-/** The check behind ShortenQualified and ReExportAliases: every symbol occurrence of a rewritten file must denote the same
-  * symbol as before, in the same order.
-  *
-  *   compare <snapshot-dir> <ledger.tsv> <out.tsv> [renames.tsv]
-  *
-  * <snapshot-dir> holds the SemanticDB files of the modules before the rewrite (at the same paths as under target/out) and the
-  * sources before it under `src/`. Ignored on both sides: package symbols, occurrences in imports and package clauses, and the
-  * ledger's ranges (the qualifiers a rewrite dropped, the regions ReExportAliases replaced, the lines it added). Each
-  * difference is written to <out.tsv>: path, kind (changed|stale), offset after, line after, symbol before, symbol after.
-  * [renames.tsv] (symbol before TAB symbol after) lists the symbols a rewrite replaces on purpose, e.g. a parent
-  * `io/github/iltotore/iron/RefinedType#` that became `com/histmersion/Newtype#`: a before-occurrence of one counts as the other. */
 object SymbolOracle {
   final case class Row(path: String, kind: String, origStart: Int, origEnd: Int, newStart: Int, newEnd: Int)
   final case class Occ(sym: String, role: Int, start: Int, end: Int)
@@ -43,7 +32,6 @@ object SymbolOracle {
     if (s0.endsWith("_=`.") && !s0.startsWith("local")) s0.replaceAll("`([^`]+)_=`\\.$", "$1.") else s0
   }
 
-  /** Ranges (start, end) of imports and package-clause references. */
   def ignoredRanges(text: String): List[(Int, Int)] =
     dialects.Scala3(text).parse[Source] match {
       case Parsed.Success(tree) => tree.collect {
@@ -66,7 +54,6 @@ object SymbolOracle {
       .sortBy(o => (o.start, o.end))
   }
 
-  /** Indices of `b` not matched in a longest common subsequence of `a` and `b` (Myers, O((N+M)D)). */
   def unmatched(a: Vector[(String, Int)], b: Vector[(String, Int)]): (List[Int], List[Int]) = {
     var lo = 0
     while (lo < a.size && lo < b.size && a(lo) == b(lo)) lo += 1
@@ -74,7 +61,6 @@ object SymbolOracle {
     while (ha > lo && hb > lo && a(ha - 1) == b(hb - 1)) { ha -= 1; hb -= 1 }
     val ma = a.slice(lo, ha); val mb = b.slice(lo, hb)
     if (ma.isEmpty && mb.isEmpty) return (Nil, Nil)
-    // Myers: shortest edit script, then walk it back to the unmatched indices
     val n = ma.size; val m = mb.size; val max = n + m; val off = max
     val v = Array.fill(2 * max + 2)(0)
     val trace = scala.collection.mutable.ArrayBuffer.empty[Array[Int]]
@@ -151,7 +137,6 @@ object SymbolOracle {
                 changedFiles += 1
                 val la = offsets(ta)
                 def lineOf(off: Int): Int = { val i = java.util.Arrays.binarySearch(la, off); (if (i >= 0) i else -i - 2) + 1 }
-                // pair removed and added occurrences by order, so each row names what a position denoted before and after
                 val pairs = ub.zipAll(ua, -1, -1)
                 pairs.foreach { case (ib, ia) =>
                   val a = if (ib >= 0) Some(oa(ib)) else None
@@ -161,7 +146,7 @@ object SymbolOracle {
                     b.map(_.start).getOrElse(-1)).mkString("\t")
                 }
               }
-            case _ if tb == ta => // unchanged and not recompiled: nothing to compare
+            case _ if tb == ta =>
             case _ => rows += List(bd.uri, "stale", -1, -1, "", "", -1).mkString("\t")
           }
         }

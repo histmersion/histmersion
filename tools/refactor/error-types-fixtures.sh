@@ -1,8 +1,4 @@
 #!/usr/bin/env bash
-# The fixtures of ErrorTypesToProblems (tools/refactor/ErrorTypesToProblems.scala), through the scalafix skill's
-# run-rule.sh: the collect pass over a copy of error-types-fixture/input changes nothing and reports the verdicts in
-# error-types-fixture/expected-report.tsv; the apply pass turns input/ into expected/ and the result compiles.
-# Run from the worktree root: bash tools/refactor/error-types-fixtures.sh
 set -euo pipefail
 here=tools/refactor/error-types-fixture
 run_rule=.claude/skills/scalafix/scripts/run-rule.sh

@@ -7,35 +7,6 @@ import scala.collection.mutable
 import scala.jdk.CollectionConverters._
 import scala.meta.internal.{semanticdb => s}
 
-/** X4 / G89: every write transaction holds a write permit, by type.
-  *
-  * `Transactor#transact` / `#autocommit` (and `Transactor.Session#transact`) open a write without a permit. This rule
-  * moves each call in main code to the permit-taking entry point (`write`, `writeAutocommit`) and gives the def around
-  * it a `(using WritePermit)` clause, then follows the permit up the call graph, over the whole code base at once:
-  *
-  *   - a def that calls a def needing a permit needs one too, unless the call sits inside the block of a permit
-  *     provider (`WriteGate#guard`, `WritePermit.Gate#permit`, or any def listed in `providers`), which holds one;
-  *   - a def needing a permit makes every def it overrides need one, and every other def overriding those (a service
-  *     trait's method, its implementation and its `InMemory` twin keep one signature), test sources included;
-  *   - a call inside a function literal passed to anything but a call known to run it at once (`synchronous`: the
-  *     standard collections, Option, Either, Try) does NOT carry the permit across: a thread, a worker, a stored
-  *     callback or a constructor may run it after the block, and a permit lives as long as its block. Such a
-  *     site, an endpoint in a `boundaryFiles` file (it must hold the gate itself: `WriteGate#guard`), a def that
-  *     overrides a method outside the project, and a call outside any def (a val, a constructor) are not rewritten
-  *     past: they are listed as `stop` rows for a hand-written permit source.
-  *
-  * Test sources: a file that calls a def needing a permit outside a provider block gets `testImport` (a standing test
-  * permit), and overrides there get the clause like any other.
-  *
-  * Re-runnable: a def that already takes a `WritePermit` is left as it is, a call already on `write` is no seed.
-  * `apply = false` (the default) changes nothing and writes the listing (`report`): one row per rewritten call, added
-  * clause, test import and stop. Global: the plan is computed once from every source under `roots` and its current
-  * SemanticDB (a document counts only when its md5 matches the file), then each file gets its share.
-  *
-  *   sbt 'server/Test/compile'   # current SemanticDB of every module
-  *   bash tools/refactor/scalafix.sh --config tools/refactor/write-permit.conf --sourceroot . --files modules   # dry run
-  *   bash tools/refactor/scalafix.sh --config tools/refactor/write-permit-apply.conf --sourceroot . --files modules
-  */
 object WritePermitRewrite {
   case class Config(
       roots: List[String] = List("modules"),
@@ -50,20 +21,14 @@ object WritePermitRewrite {
         "com/histmersion/util/data/maintenance/WriteGate#guard().",
         "com/histmersion/util/database/WritePermit.Gate#permit()."
       ),
-      /** Calls that run a function literal passed to them before they return: a permit is carried into it. Any other
-        * call taking a function literal (a thread, a worker, a stored callback, a constructor) defers it: stop.
-        */
       synchronous: List[String] = List("scala/util/Either#", "scala/util/Try", "scala/Option#", "scala/collection/",
         "scala/package.List", "scala/util/Using", "scala/util/control/", "java/util/Optional#",
         "com/histmersion/util/data/maintenance/WriteGate#guard().",
         "com/histmersion/util/database/WritePermit.Gate#permit()."),
       deferred: List[String] = List("scala/collection/immutable/LazyList", "scala/collection/Iterator#", "scala/collection/View"),
-      /** Calls whose (by-name) argument runs later, on another thread: a permit must never be captured into one. */
       deferredCalls: List[String] = List("com/histmersion/util/jobs/Pinning#carry().",
         "com/histmersion/util/jobs/Pinning#carryWork().", "com/histmersion/util/jobs/WorkCarrier#carryWork()."),
-      /** `path:line` of a transaction that only reads (a SELECT opened with `transact`): it becomes `read`. */
       reads: List[String] = Nil,
-      /** Files whose calls are left as they are (the transactor itself). */
       exclude: List[String] = List("modules/db/src/main/scala/com/histmersion/util/database/Transactor.scala"),
       boundaryFiles: String =".*(Controllers|Routes|Tools)\\.scala",
       projectPrefix: String = "com/histmersion/",
@@ -79,9 +44,6 @@ object WritePermitRewrite {
     implicit val decoder: ConfDecoder[Config] = generic.deriveDecoder(Config()).noTypos
   }
 
-  /** An edit at a character offset of one file: `replace` the token starting there, or `insert` after the token ending
-    * there.
-    */
   sealed trait Edit { def offset: Int }
   final case class Replace(offset: Int, text: String) extends Edit
   final case class Insert(offset: Int, text: String) extends Edit
@@ -108,7 +70,6 @@ object WritePermitRewrite {
   private def md5(bytes: Array[Byte]): String =
     java.security.MessageDigest.getInstance("MD5").digest(bytes).map(b => f"${b & 255}%02X").mkString
 
-  /** One source with its current SemanticDB. */
   final class Src(val path: String, val text: String, val tree: Source, val doc: s.TextDocument) {
     val test: Boolean = path.contains("/src/test/")
     private val byRange: Map[(Int, Int, Int, Int), s.SymbolOccurrence] = doc.occurrences.flatMap { o =>
@@ -119,14 +80,11 @@ object WritePermitRewrite {
       byRange.get((p.startLine, p.startColumn, p.endLine, p.endColumn))
     }
     def symbol(t: Tree): Option[String] = occurrence(t).map(_.symbol).map(key)
-    /** Local symbols are per document. */
     def key(sym: String): String = if (sym.startsWith("local")) path + "::" + sym else sym
   }
 
-  /** A def (or an abstract declaration) of the code base. */
   final case class DefSite(unit: Src, tree: Tree, name: Term.Name, symbol: String, groups: List[Member.ParamClauseGroup])
 
-  /** A reference from inside a def's body (or from outside any def, `owner = None`). */
   final case class Ref(unit: Src, name: Term.Name, symbol: String, owner: Option[String], covered: Boolean,
                        async: Option[String], lambda: Option[String])
 
@@ -145,7 +103,6 @@ object WritePermitRewrite {
     }
     val info: Map[String, s.SymbolInformation] = units.flatMap(u => u.doc.symbols.map(i => u.key(i.symbol) -> i)).toMap
 
-    // ---- defs, overrides, references -------------------------------------------------------------------------
     val defs = mutable.Map.empty[String, DefSite]
     val refs = mutable.ListBuffer.empty[Ref]
     val seedCalls = mutable.ListBuffer.empty[(Src, Term.Name, Option[String], Boolean, Option[String])]
@@ -176,7 +133,6 @@ object WritePermitRewrite {
           visit(f, owner, covered, async, lambda)
           args.values.foreach { v =>
             val fn = literal(v)
-            // a function literal carries the permit only into a call known to run it before it returns
             val deferred = fn && !callee.exists(c => config.synchronous.exists(p => c.startsWith(p)) &&
               !config.deferred.exists(p => c.startsWith(p))) || callee.exists(config.deferredCalls.contains)
             val starts = if (deferred) callee.orElse(Some("?" + f.syntax.takeRight(60))) else async
@@ -196,7 +152,6 @@ object WritePermitRewrite {
       defs.keys.map(k => k -> info.get(k).toList.flatMap(_.overriddenSymbols.map(_.toString))).toMap
     val overriders: Map[String, List[String]] =
       overrides.toList.flatMap { case (k, os) => os.map(_ -> k) }.groupBy(_._1).map { case (k, v) => k -> v.map(_._2) }
-    // a def the permit may reach: one of the modules that write (the plugin SPI and its plugins never see a permit)
     val project = (sym: String) => sym.startsWith(config.projectPrefix) &&
       defs.get(sym).exists(d => config.writingModules.exists(m => d.unit.path.startsWith(m))) || sym.contains("::local")
     val takesPermit: Set[String] =defs.values.filter { d =>
@@ -209,8 +164,7 @@ object WritePermitRewrite {
       case _ => false
     })
 
-    // ---- propagation -----------------------------------------------------------------------------------------
-    val needs = mutable.LinkedHashMap.empty[String, String] // def -> why
+    val needs = mutable.LinkedHashMap.empty[String, String]
     val stops = mutable.ListBuffer.empty[String]
     val queue = mutable.Queue.empty[String]
     def need(sym: String, why: String): Unit =
@@ -236,7 +190,6 @@ object WritePermitRewrite {
       }
     val seedRows = mutable.ListBuffer.empty[String]
     def at(u: Src, n: Term.Name): String = u.path + ":" + (n.pos.startLine + 1)
-    /** What the call becomes: `read` for a transaction listed as one that only reads, else its seed's entry point. */
     def target(u: Src, n: Term.Name): String =
       if (config.reads.contains(at(u, n))) "read" else config.seeds(u.key(u.occurrence(n).get.symbol))
     seedCalls.foreach { case (u, n, owner, covered, async) =>
@@ -251,7 +204,6 @@ object WritePermitRewrite {
     while (queue.nonEmpty) {
       val sym = queue.dequeue()
       val d = defs(sym)
-      // one signature for the whole override family
       overrides(sym).filter(project).foreach(o => need(o, s"overridden by ${d.name.value}"))
       overriders.getOrElse(sym, Nil).foreach(o => need(o, s"overrides ${d.name.value}"))
       refsTo.getOrElse(sym, Nil).filterNot(r => r.covered || r.unit.test).foreach { r =>
@@ -259,10 +211,8 @@ object WritePermitRewrite {
         reached(r.owner, r.unit, r.name, r.async, d.name.value)
       }
     }
-    // the calls whose function literal a permit is carried into: each must run its function before it returns
     val lambdaRows = lambdas.toList.sortBy(-_._2).map { case (callee, n) => List("lambda", "", n.toString, callee, "").mkString("\t") }
 
-    // ---- edits -----------------------------------------------------------------------------------------------
     val edits = mutable.Map.empty[String, mutable.ListBuffer[Edit]]
     def add(path: String, e: Edit): Unit = edits.getOrElseUpdate(path, mutable.ListBuffer.empty) += e
     val rows = mutable.ListBuffer.empty[String]
@@ -293,8 +243,6 @@ object WritePermitRewrite {
       rows += List("test-import", path, (rs.head.name.pos.startLine + 1).toString, s"${rs.size} call(s), first ${rs.head.name.value}", "").mkString("\t")
     }
     rows ++= stops.distinct
-    // Magnum's own `transact` on a DataSource bypasses the transactor: rewritten by hand (`Transactor(ds).write`, or
-    // `Transactor(ds).snapshot` for a read-only snapshot), since the call's shape differs
     rows ++= refs.filter(r => !r.unit.test && r.symbol.startsWith("com/augustnagro/magnum/") && r.name.value == "transact")
       .map(r => List("stop", r.unit.path, (r.name.pos.startLine + 1).toString,
         "Magnum transact on a DataSource: Transactor(ds).write (or .snapshot when it only reads)", "").mkString("\t"))
@@ -335,7 +283,6 @@ class WritePermitRewrite(config: WritePermitRewrite.Config) extends SyntacticRul
         case Insert(at, text) => tokens.find(t => t.pos.end == at && !t.is[Token.Whitespace]).map(t => Patch.addRight(t, text)).getOrElse(Patch.empty)
       }
       val present = doc.tree.collect { case i: Importer => i.syntax }.toSet
-      // present when imported as it is, or by name inside a braced list of the same package
       def has(text: String): Boolean = {
         val (pkg, name) = (text.split('.').init.mkString("."), text.split('.').last)
         present.contains(text) || present.exists(i => i.startsWith(pkg + ".{") && i.split("[{},\\s]+").contains(name))

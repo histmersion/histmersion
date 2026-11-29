@@ -179,3 +179,34 @@ db/periods/build.py	161	python	keep	info-carrying: SELECTION label: restructure 
 db/periods/build.py	162	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
 db/periods/build.py	163	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
 db/periods/build.py	165	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+tools/check_skills.sh	22	shell	keep	info-carrying: forms the skills quote deliberately as wrong: rename IGNORE_CMDS (e.g. QUOTED_AS_WRONG_CMDS)
+tools/check_skills.sh	41-43	shell	keep	info-carrying: external quirk (JDK 25 native binaries print an Unsafe warning; with pipefail a pipeline inherits the CLI's exit 1): pending ADR on developer tooling (extend ADR-0012)
+tools/gen-cli-docs.sh	58-59	shell	keep	info-carrying: external quirk (help on stdout, an error's help on stderr, runtime warnings prepended): pending ADR on developer tooling (extend ADR-0012)
+tools/refactor/GuidelineInventory.scala	71-72	scala	keep	info-carrying: tooling quirk (Scalafix's symbol table reads class files, which lose Scala 3 signatures; the project-wide SemanticDB index is used instead): pending ADR on the refactor tooling
+tools/refactor/GuidelineInventory.scala	714	scala	keep	info-carrying: tooling quirk (outside the project's SemanticDB, Scalafix's class-file symbol table knows the result class): pending ADR on the refactor tooling
+tools/refactor/GuidelineInventory.scala	723	scala	keep	info-carrying: tooling quirk (a Scala 3 library's class files carry no signature Scalafix 2.13 reads; Magnum's writes matched by name): pending ADR on the refactor tooling
+tools/refactor/GuidelineInventory.scala	1213-1215	scala	keep	info-carrying: tooling quirk (Scalafix keeps the loaded SemanticDB behind a private accessor, read reflectively): pending ADR on the refactor tooling
+tools/refactor/ReExportAliases.scala	127	scala	keep	info-carrying: Scala 3 limit (no export of a member of the object the export stands in): pending ADR on the refactor tooling (G46)
+tools/refactor/ReExportAliases.scala	141-142	scala	keep	info-carrying: Scala 3 limit (an export forwarder cannot be re-exported): pending ADR on the refactor tooling (G46)
+tools/refactor/ReExportAliases.scala	162-163	scala	keep	info-carrying: Scala 3 behaviour (an export in a class's companion suppresses the synthetic apply): pending ADR on the refactor tooling (G46)
+tools/refactor/ReExportAliases.scala	180-182	scala	keep	info-carrying: Scala 3 backend crash (an export from another module's package: "Error while emitting"): pending ADR on the refactor tooling (G46), and a compiler issue
+tools/refactor/ReExportAliases.scala	239-240	scala	keep	info-carrying: Scala 3 backend crash (a singleton type of an export forwarder): pending ADR on the refactor tooling (G46), and a compiler issue
+tools/refactor/ShortenQualified.scala	305	scala	keep	info-carrying: SemanticDB quirk (Scala 3 may record no symbol for an import selector): pending ADR on the refactor tooling
+tools/refactor/ShortenQualified.scala	318	scala	keep	info-carrying: SemanticDB quirk (no occurrence for package names in imports): pending ADR on the refactor tooling
+tools/refactor/ShortenQualified.scala	402	scala	keep	info-carrying: Scala 3 rule (an enum case's signature cannot refer to the enum's members): pending ADR on the refactor tooling
+tools/refactor/ShortenQualified.scala	404	scala	keep	info-carrying: Scala 3 scoping (enum cases visible like an import in the enum body): pending ADR on the refactor tooling
+tools/refactor/ShortenQualified.scala	493-494	scala	keep	info-carrying: SemanticDB quirk (no occurrence for a path in a derives clause): pending ADR on the refactor tooling
+tools/refactor/SymbolOracle.scala	34-35	scala	keep	info-carrying: SemanticDB quirks (Predef.String is java.lang.String; export forwarders recorded as methods): pending ADR on the refactor tooling
+tools/refactor/SymbolOracle.scala	41-42	scala	keep	info-carrying: SemanticDB quirk (a var assignment recorded as setter or var depending on incremental compile): pending ADR on the refactor tooling
+tools/refactor/StrictEqualityRepair.scala	45	scala	keep	info-carrying: compiler quirk (diagnostic columns are 0-based): pending ADR on the refactor tooling
+tools/refactor/Magnum2Frag.scala	304-306	scala	keep	info-carrying: Iron/Magnum quirk (an IronType has no codec; bind the newtype through NewtypeColumns): pending persistence ADR
+tools/refactor/qualified-round.py	59-60	python	keep	info-carrying: tooling quirk (Scalafix reads the first SemanticDB root on the class path, possibly an older text): pending ADR on the refactor tooling
+tools/refactor/qualified-round.py	235-236	python	keep	info-carrying: zinc quirk (an incremental compile can leave a companion half-known; a clean build decides): pending ADR on the refactor tooling
+tools/refactor/qualified-round.py	244	python	keep	info-carrying: compiler quirk (a backend crash names only a class): pending ADR on the refactor tooling
+tools/refactor/qualified-round.py	291-292	python	keep	info-carrying: compiler behaviour (an export changes typing order where no edit is): pending ADR on the refactor tooling
+tools/refactor/qualified-round.py	303	python	keep	info-carrying: compiler behaviour ("does not take parameters" from an export elsewhere in the package): pending ADR on the refactor tooling
+tools/refactor/plugin-capabilities/LocalFiles.scala	5-7	scala	keep	public-API Scaladoc template: PluginCapabilityAdapters copies this file into plugin-api, where the doc is the exempt SPI doc; exempt the template directory or keep
+tools/refactor/plugin-capabilities/LocalFiles.scala	16-18	scala	keep	public-API Scaladoc template (PluginCapabilityAdapters): exempt the template directory or keep
+tools/refactor/plugin-capabilities/Processes.scala	5-7	scala	keep	public-API Scaladoc template (PluginCapabilityAdapters): exempt the template directory or keep
+tools/refactor/plugin-capabilities/Processes.scala	12	scala	keep	public-API Scaladoc template (PluginCapabilityAdapters): exempt the template directory or keep
+tools/refactor/plugin-capabilities/Processes.scala	18	scala	keep	public-API Scaladoc template (PluginCapabilityAdapters): exempt the template directory or keep

@@ -7,37 +7,17 @@ import scala.jdk.CollectionConverters._
 import java.util.concurrent.ConcurrentHashMap
 import scala.meta.internal.{semanticdb => s}
 
-/** G47: no fully-qualified noise.
-  *  1. a single `package com.histmersion.x.y` clause becomes `package com.histmersion` / `package x.y`;
-  *  2. `_root_.` goes where the rest of the path still resolves to the same symbol;
-  *  3. a path rooted at `_root_` or at a project package (`com.histmersion.a.B.C`) gets the shortest spelling that resolves to the
-  *     SAME symbol in its scope, adding an import of the top-level symbol when that is the shortest; with `packagePrefixes`,
-  *     a path no name or import can spell keeps the shortest suffix headed by a project subpackage in scope;
-  *  4. inside `T` or its companion, `T.Member` (or `a.b.T.Member`) loses the qualifier where `Member` resolves to the same symbol.
-  * Resolution is a conservative model of Scala 3 scoping (locals, parameters, template members with inherited ones from the
-  * project-wide SemanticDB index, imports, package members, the root imports); the compiler and a SemanticDB comparison of
-  * every occurrence before and after (tools/refactor/SymbolOracle.scala) are the final check, and what they reject is listed in
-  * `exclusions` and left as it is. Every edit is written to `ledger` with its old and new offsets. */
 object ShortenQualified {
   case class Config(
     exclusions: String = "",
     ledger: String = "",
-    // `{scalaVersion}` is Scalafix's --scala-version: the build's (target/build-versions.properties)
     semanticdbRoots: List[String] = List("target/out/jvm/scala-{scalaVersion}", "target/out/sjs1/scala-{scalaVersion}", ".semanticdb"),
     projectPackage: String = "com/histmersion/",
     chainPackages: Boolean = true,
     shorten: Boolean = true,
     addImports: Boolean = true,
-    // a path rooted at `_root_` or at the project package that neither a shorter name nor an import can spell (a same-named
-    // type of another layer is in scope: `api.library.Source` in a `domain.library` file) keeps the shortest suffix that
-    // starts at a project subpackage the (chained) package clause puts in scope, e.g. `api.library.Source`
     packagePrefixes: Boolean = false,
-    // `<path prefix>=<package>`: in files under the prefix, no package head inside that package (`api.library.Source`):
-    // the layer contract reads `com.histmersion.api` in a domain file's text, so there the path keeps its spelling or
-    // gets an import, which still names the package
     packageHeadExcept: List[String] = Nil,
-    // where a path rooted at `_root_` or at the project package keeps that spelling, a row `path TAB key TAB reason TAB
-    // spelling` (qualified-round.py adds them to the exclusions once the round is done)
     skipped: String = ""
   )
   object Config {
@@ -45,20 +25,15 @@ object ShortenQualified {
     implicit val decoder: ConfDecoder[Config] = generic.deriveDecoder(Config()).noTypos
   }
 
-  /** What the project-wide SemanticDB knows: symbol information, and the members of every package by name. */
   final class Index(val infos: ConcurrentHashMap[String, s.SymbolInformation], val packageMembers: Map[String, Map[String, Set[String]]], val packages: Set[String]) {
-    /** Every indexed symbol by owner: export forwarders are members SemanticDB lists in no class declarations. */
     lazy val children: Map[String, List[(String, String)]] = infos.values.asScala.toList.map(i => (ownerOf(i.symbol), (i.displayName, i.symbol))).groupBy(_._1).map { case (k, v) => k -> v.map(_._2) }
   }
   private val indexes = new ConcurrentHashMap[List[String], Index]()
   def index(roots: List[String]): Index = indexes.computeIfAbsent(roots, r => buildIndex(r))
 
   def ownerOf(sym: String): String = Symbol(sym).owner.value
-  /** The package a top-level symbol is imported from (top-level definitions live in `<File>$package`). */
   def importOwner(sym: String): String = { val o = ownerOf(sym); if (o.endsWith("$package.")) ownerOf(o) else o }
-  /** A namespace object: a lowercase object (`iron.constraint.any`) that only groups definitions, like a package. */
   def namespaceObject(sym: String): Boolean = sym.endsWith(".") && !sym.endsWith("().") && Symbol(sym).displayName.headOption.exists(_.isLower)
-  /** Import owners: packages, or a chain of namespace objects in a package. */
   def importablePath(owner: String): Boolean = owner.nonEmpty && owner != "_root_/" && (isPackage(owner) || namespaceObject(owner) && importablePath(ownerOf(owner)))
   def dotted(owner: String): String = owner.stripSuffix("/").stripSuffix(".").split("[/.]").map(p => Term.Name(p).syntax).mkString(".")
   def isPackage(sym: String): Boolean = sym.endsWith("/")
@@ -103,7 +78,6 @@ object ShortenQualified {
     if (abs.startsWith(here)) here.relativize(abs).toString else p
   }
 
-  /** The names the root imports (`java.lang.*`, `scala.*`, `scala.Predef.*`) bind, each with the symbol it denotes. */
   val rootTypes: Map[String, String] = Map(
     "String" -> "scala/Predef.String#", "Map" -> "scala/Predef.Map#", "Set" -> "scala/Predef.Set#", "Class" -> "scala/Predef.Class#",
     "Function" -> "scala/Predef.Function#", "List" -> "scala/package.List#", "Seq" -> "scala/package.Seq#", "IndexedSeq" -> "scala/package.IndexedSeq#",
@@ -152,7 +126,6 @@ object ShortenQualified {
     "Character" -> "java/lang/Character#", "Runtime" -> "java/lang/Runtime#", "ProcessBuilder" -> "java/lang/ProcessBuilder#",
     "Process" -> "java/lang/Process#"
   ).filter(_._2.nonEmpty)
-  /** Owners whose members the root imports bring in, highest precedence first. */
   val rootOwners: List[String] = List("scala/Predef.", "scala/", "java/lang/")
 }
 
@@ -176,10 +149,8 @@ class ShortenQualified(config: ShortenQualified.Config, excluded: Set[String]) e
   case object Other extends Res
   case object NotFound extends Res
 
-  /** A name some scope binds: the name, whether it is a type (else a term), and the symbol. */
   final case class Binding(name: String, isType: Boolean, symbol: String)
 
-  /** `a.b.C#` and `a.b.C.` (a class and its companion, a type alias and its value) count as one entity; overloads too. */
   def key(sym: String): String = {
     val noDisamb = sym.replaceAll("\\(\\+?\\d*\\)\\.$", ".").replaceAll("[^/.#]+\\$package\\.", "")
     val k = noDisamb.stripSuffix("#").stripSuffix(".")
@@ -198,7 +169,6 @@ class ShortenQualified(config: ShortenQualified.Config, excluded: Set[String]) e
     def termSym(sym: String): Boolean = !sym.endsWith("#") && !sym.endsWith("/") && !(sym.contains("[") && sym.endsWith("]"))
     def isTypeSym(sym: String): Boolean = sym.endsWith("#") || sym.endsWith("]")
 
-    // ---- every name the file binds or uses unqualified, for the import check -------------------------------------------
     def isDef(n: Name): Boolean = n.parent.exists { case m: Member => m.name eq n; case _ => false }
     lazy val fileDefs: Map[String, Set[String]] = doc.tree.collect {
       case n: Name if isDef(n) => n.value -> symOf(n)
@@ -214,11 +184,8 @@ class ShortenQualified(config: ShortenQualified.Config, excluded: Set[String]) e
       case n: Type.Name if !isDef(n) && !inImportOrPkg(n) && !(n.parent.exists { case Type.Select(_, nn) => nn eq n; case _ => false }) => n.value -> symOf(n)
     }.groupBy(_._1).map { case (k, v) => k -> v.map(_._2).filter(_.nonEmpty).toSet }
 
-    // ---- the file's package clauses, and whether it gets chained ----------------------------------------------------------
     val topPkgs: List[Pkg] = doc.tree match { case src: Source => src.stats.collect { case p: Pkg => p }; case _ => Nil }
     val projectDots = config.projectPackage.stripSuffix("/").replace('/', '.')
-    /** Chaining puts the members of the project package (subpackages `util`, `api`, ...; top-level types) in scope between the
-      * file's own package and the root imports: only safe when no bare name the root imports resolve is one of them. */
     lazy val chainPkg: Option[Pkg] = topPkgs match {
       case List(p) if config.chainPackages && !excluded(path + "@pkg") && !p.body.stats.exists(_.is[Pkg]) &&
           p.ref.syntax.startsWith(projectDots + ".") && !doc.tokens.exists(t => t.is[Token.Comment] && t.pos.start >= p.ref.pos.start && t.pos.end <= p.ref.pos.end) &&
@@ -231,14 +198,11 @@ class ShortenQualified(config: ShortenQualified.Config, excluded: Set[String]) e
     def fullPkg(p: Pkg): String = (ancestors(p).collect { case q: Pkg => q.ref.syntax }.reverse :+ p.ref.syntax).mkString(".")
     def pkgSym(dotted: String): String = dotted.replace('.', '/') + "/"
 
-    // ---- members of classes (declared and inherited) ------------------------------------------------------------------
     val memberCache = new java.util.HashMap[String, Option[Map[String, Set[String]]]]()
-    /** The own members of a class whose parents are not all known. */
     val ownOnly = new java.util.HashMap[String, Map[String, Set[String]]]()
-    /** The members of a class/object/trait by name, inherited ones included; None when some parent is unknown. */
     def members(cls: String): Option[Map[String, Set[String]]] = {
       if (memberCache.containsKey(cls)) return memberCache.get(cls)
-      memberCache.put(cls, Some(Map.empty)) // cycle guard
+      memberCache.put(cls, Some(Map.empty))
       val res: Option[Map[String, Set[String]]] = info(cls).map(_.signature) match {
         case Some(cs: s.ClassSignature) =>
           val own: Map[String, Set[String]] = (cs.declarations.toList.flatMap(_.symlinks).flatMap(d => info(d).map(i => i.displayName -> d)) ++ idx.children.getOrElse(cls, Nil))
@@ -262,12 +226,10 @@ class ShortenQualified(config: ShortenQualified.Config, excluded: Set[String]) e
       else members(owner) match {
         case Some(m) => Some(m.getOrElse(name, Set.empty).filter(x => if (wantType) isTypeSym(x) else termSym(x)))
         case None =>
-          // parents unknown: an own member of that name still decides
           val own = Option(ownOnly.get(owner)).map(_.getOrElse(name, Set.empty).filter(x => if (wantType) isTypeSym(x) else termSym(x))).getOrElse(Set.empty)
           if (own.nonEmpty) Some(own) else None
       }
 
-    // ---- bindings that a scope introduces ------------------------------------------------------------------------------
     def patVars(p: Tree): List[Binding] = p.collect {
       case Pat.Var(n) => Binding(n.value, false, symOf(n))
       case v: Type.Var => Binding(v.name.value, true, symOf(v.name))
@@ -312,7 +274,6 @@ class ShortenQualified(config: ShortenQualified.Config, excluded: Set[String]) e
         if (path == dottedSym(target)) target else "?" + path
       }
     }
-    /** The bindings an import statement makes for `name`: Some(symbols) (maybe empty), or None when a wildcard's members are unknown. */
     def importBinds(imp: Importer, name: String, wantType: Boolean, target: String): Option[Set[String]] = {
       val q0 = symOf(imp.ref match { case Term.Select(_, n) => n; case n => n })
       // Scala 3 records no occurrence for package names in imports: read the path as a package then
@@ -337,7 +298,6 @@ class ShortenQualified(config: ShortenQualified.Config, excluded: Set[String]) e
           _: Term.PolyFunction | _: Type.Lambda | _: Type.PolyFunction | _: Defn.Object => true
       case _ => false
     }
-    /** The parameters a binder declares (its own parameter clauses, not those of nested binders or bodies). */
     def paramBindings(b: Tree): List[Binding] = {
       def go(t: Tree): List[Binding] = t match {
         case p: Term.Param => if (p.name.value.isEmpty || p.name.value == "_") Nil else List(Binding(p.name.value, false, symOf(p.name)))
@@ -352,9 +312,7 @@ class ShortenQualified(config: ShortenQualified.Config, excluded: Set[String]) e
     val statsCache = new java.util.IdentityHashMap[Tree, List[Binding]]()
     def statsBindings(owner: Tree, stats: List[Stat]): List[Binding] = { val c = statsCache.get(owner); if (c != null) c else { val r = stats.flatMap(statBindings); statsCache.put(owner, r); r } }
 
-    /** Planned file-level imports: name -> symbol. */
     val plannedImports = scala.collection.mutable.LinkedHashMap.empty[String, String]
-    /** Unqualified names this rewrite introduces: name -> symbols. */
     val plannedUses = scala.collection.mutable.Map.empty[String, Set[String]]
 
     def ownerSymbolOf(templ: Template): String = templ.parent match {
@@ -372,13 +330,11 @@ class ShortenQualified(config: ShortenQualified.Config, excluded: Set[String]) e
       case c: Defn.RepeatedEnumCase => c.cases.exists(_.value == name)
       case _ => false
     }
-    /** What `name` (a type when `wantType`) denotes at `at`, compared with `target`. */
     def resolve(name: String, wantType: Boolean, target: String, at: Tree): Res = {
       def judge(syms: Set[String]): Option[Res] = if (syms.isEmpty) None else Some(if (syms.forall(same(_, target))) Same else Other)
       def fromBindings(bs: List[Binding]): Option[Res] = judge(bs.filter(b => b.name == name && b.isType == wantType).map(_.symbol).toSet)
       def importsBefore(stats: List[Tree], child: Tree): Option[Res] = {
         val imps = stats.collect { case i: Import if i.pos.end <= at.pos.start => i }.flatMap(_.importers)
-        // explicit selectors take precedence over wildcards
         val explicit = imps.flatMap(i => i.importees.collect {
           case Importee.Name(n) if n.value == name => importedSym(i, n, target)
           case Importee.Rename(f, t) if t.value == name => importedSym(i, f, target)
@@ -387,8 +343,8 @@ class ShortenQualified(config: ShortenQualified.Config, excluded: Set[String]) e
         else {
           val got = imps.map(i => importBinds(i, name, wantType, target))
           val known = got.flatten.flatten.toSet
-          if (known.exists(x => !same(x, target))) Some(Other) // a known wildcard brings another `name`
-          else if (got.exists(_.isEmpty)) None // unknown wildcard: let the compiler judge, look further out
+          if (known.exists(x => !same(x, target))) Some(Other)
+          else if (got.exists(_.isEmpty)) None
           else judge(known)
         }
       }
@@ -425,7 +381,6 @@ class ShortenQualified(config: ShortenQualified.Config, excluded: Set[String]) e
         if (r.isDefined) return r.get
         child = a
       }
-      // the root imports
       if (wantType) rootTypes.get(name) match {
         case Some(s) => return if (same(s, target)) Same else Other
         case None =>
@@ -442,7 +397,6 @@ class ShortenQualified(config: ShortenQualified.Config, excluded: Set[String]) e
     lazy val fileImports: List[Importer] = doc.tree.collect { case i: Import => i.importers }.flatten
     lazy val filePackages: List[String] = topPkgs.flatMap(p => p :: p.collect { case q: Pkg => q }).map(fullPkg).map(pkgSym)
 
-    /** May `import <pkg>.<name>` go at the top of this file, for `target`? Only when the name means nothing else anywhere in it. */
     def importable(name: String, target: String): Boolean = {
       if (!importablePath(importOwner(target)) || excluded(path + "@import:" + name)) return false
       if (plannedImports.get(name).exists(s => !same(s, target))) return false
@@ -457,7 +411,6 @@ class ShortenQualified(config: ShortenQualified.Config, excluded: Set[String]) e
       true
     }
 
-    // ---- the chains -----------------------------------------------------------------------------------------------------
     def segments(t: Tree): Option[List[Name]] = t match {
       case n: Term.Name => Some(List(n))
       case Term.Select(q, n) => segments(q).map(_ :+ n)
@@ -515,7 +468,6 @@ class ShortenQualified(config: ShortenQualified.Config, excluded: Set[String]) e
     if (config.shorten) chains.foreach { case (node, names) =>
       val rooted = names.head.value == "_root_"
       val segs = if (rooted) names.tail else names
-      // spelled from the root: `_root_.…` or `com.histmersion.…` (the G47root and G47fqn findings), not a relative path
       val spelledFromRoot = rooted || segs.head.value == config.projectPackage.takeWhile(_ != '/')
       val recorded = segs.map(symOf)
       val syms = if (recorded.forall(_.nonEmpty) || !spelledFromRoot || !inDerives(node)) recorded else symbolsByPath(segs).getOrElse(recorded)
@@ -530,9 +482,7 @@ class ShortenQualified(config: ShortenQualified.Config, excluded: Set[String]) e
         val fqn = rooted || projectRooted || relativeProject
         val encl = enclosingKeys(node)
         def selfDroppable(i: Int): Boolean = (0 until i).exists(j => !isPackage(syms(j)) && encl(key(syms(j))) && !isNewtypeObject(syms(j)) && !(j + 1 < n && segs(j + 1).value == "T"))
-        // the dropped qualifier must statically own what stays: `Family.CcBy.wire` is never `wire` (that is this.wire)
         def candidateOk(i: Int): Boolean = i > 0 && !isPackage(syms(i)) && (fqn || selfDroppable(i)) && key(importOwner(syms(i))) == key(syms(i - 1))
-        // candidates: drop segs [0, i)
         val order = (n - 1 to 1 by -1).filter(candidateOk)
         def wantType(i: Int): Boolean = i == n - 1 && lastIsType
         val chosen: Option[(Int, Option[String])] = order.collectFirst { case i if resolve(segs(i).value, wantType(i), syms(i), node) == Same => (i, None) }
@@ -552,7 +502,6 @@ class ShortenQualified(config: ShortenQualified.Config, excluded: Set[String]) e
             }
           }
           .orElse {
-            // a project subpackage as the head: `com.histmersion.api.library.Source` -> `api.library.Source`
             if (!config.packagePrefixes || !spelledFromRoot) None
             else (n - 1 to 1 by -1).find { i =>
               isPackage(syms(i)) && syms(i).startsWith(config.projectPackage) && syms(i) != config.projectPackage && !headExcepted(syms(i)) &&
@@ -594,7 +543,6 @@ class ShortenQualified(config: ShortenQualified.Config, excluded: Set[String]) e
           val start = names.head.pos.start
           val end = segs(i).pos.start
           val removed = doc.input.text.substring(start, end)
-          // only names, dots and blanks: a parenthesized qualifier (`(a.B).c`) or a comment stays as it is
           if (removed.matches("[\\p{L}\\p{N}_$`.\\s]*") && end > start) {
             plannedUses.update(segs(i).value, plannedUses.getOrElse(segs(i).value, Set.empty) + syms(i))
             val toks = doc.tokens.filter(t => t.start >= start && t.end <= end && t.start < end)
@@ -609,7 +557,6 @@ class ShortenQualified(config: ShortenQualified.Config, excluded: Set[String]) e
         skip(chainKey, "a segment has no SemanticDB symbol", node)
     }
 
-    // ---- package chaining and imports -------------------------------------------------------------------------------
     val importLines = plannedImports.toList.map { case (nm, sym) =>
       val pkg = dotted(importOwner(sym))
       s"import $pkg.${Term.Name(nm).syntax}"
@@ -633,7 +580,7 @@ class ShortenQualified(config: ShortenQualified.Config, excluded: Set[String]) e
           val text = importLines.map("\n" + _).mkString
           patch += Patch.addRight(last.tokens.last, text).atomic
           edits += Edit(last.pos.end, last.pos.end, text, "import", importKey, "")
-        case None if chainPkg.exists(_ eq p) => // folded into the package clause above
+        case None if chainPkg.exists(_ eq p) =>
         case None =>
           val text = "\n" + importLines.map("\n" + _).mkString
           patch += Patch.addRight(p.ref.tokens.last, text).atomic

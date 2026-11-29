@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Cuts the rows the rules left into batches by owner, each with the concepts its classifier may name."""
 import json, re, os, sys, collections
 OUT = 'refactor-audit/concept-table'
 SIZE = int(sys.argv[1]) if len(sys.argv) > 1 else 130

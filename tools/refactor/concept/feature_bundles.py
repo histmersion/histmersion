@@ -1,6 +1,4 @@
 #!/usr/bin/env python3
-"""The next bundles of a big module, whole files in feature order with the foundation first.
-usage: feature_bundles.py <log> <round> <agents> <errors per bundle> <path marker>   writes rounds/<round>/bundle-N.txt"""
 import collections, os, re, sys
 log, rnd, agents, cap, mark = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4]), sys.argv[5]
 t = [re.sub(r'\x1b\[[0-9;]*m', '', l) for l in open(log, errors='ignore').read().split('\n')]

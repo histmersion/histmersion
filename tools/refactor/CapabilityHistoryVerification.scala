@@ -28,7 +28,7 @@ class CapabilityHistoryVerification extends SyntacticRule("CapabilityHistoryVeri
       } == 1
     }
     require(selected >= 0,"Need an independently identifiable fixture observation")
-    val cli = List("bash","tools/refactor/scalafix.sh") // the build's Scalafix; the fixture names its own --scala-version
+    val cli = List("bash","tools/refactor/scalafix.sh")
     def run(label: String, mode: String, expected: Int, extra: List[String] = Nil): Unit = {
       val conf = root.resolve(label + ".conf")
       write(conf,List("rules = [\"file:tools/refactor/CapabilityHistory.scala\"]",s"CapabilityHistory { mode = $mode, report = \"$report\", ledger = \"$ledger\" }") ++ extra)

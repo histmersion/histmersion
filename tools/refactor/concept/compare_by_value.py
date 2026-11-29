@@ -1,6 +1,4 @@
 #!/usr/bin/env python3
-"""Adds the compare-by-value import to test files where the compiler refused to compare a newtype with a literal.
-usage: compare_by_value.py <build.log> <import line>"""
 import re, sys
 t = [re.sub(r'\x1b\[[0-9;]*m', '', l) for l in open(sys.argv[1], errors='ignore')]
 imp = sys.argv[2]; n = 0

@@ -4,17 +4,6 @@ import metaconfig.{ConfDecoder, Configured, generic}
 import java.nio.file.{Files, Paths, StandardOpenOption}
 import java.nio.charset.StandardCharsets.UTF_8
 
-/** G53 (`-language:strictEquality`): adds `derives CanEqual` to the definitions whose values are compared with `==`/`!=`.
-  *
-  *  - every `enum` (`allEnums`): its values are a closed set, so comparing two of them is always meaningful;
-  *  - a case class, class or trait whose symbol is listed in `types` (fully qualified, `.`-separated, as the compiler
-  *    names it in "Values of types X and X cannot be compared with == or !="): the records the code compares with a
-  *    value of the same type. The list comes from the compile errors of the module, never from the text of the file.
-  *
-  * A `derives` clause that exists gets `, CanEqual` appended; otherwise ` derives CanEqual` follows the header (name,
-  * type parameters, constructor, parents). A definition that already derives `CanEqual` is left alone, and so is every
-  * comparison between two different types: those are decided by hand, never given a blanket instance.
-  */
 object DeriveCanEqual {
   case class Config(
       report: String = "",
@@ -26,7 +15,6 @@ object DeriveCanEqual {
     implicit val decoder: ConfDecoder[Config] = generic.deriveDecoder(Config()).noTypos
   }
 
-  /** `com/histmersion/domain/Licence.Family#` as the compiler prints it: `com.histmersion.domain.Licence.Family`. */
   def dotted(sym: Symbol): String = sym.value.stripSuffix("#").stripSuffix(".").replace('/', '.').replace('#', '.')
 }
 
@@ -52,7 +40,6 @@ class DeriveCanEqual(config: DeriveCanEqual.Config) extends SemanticRule("Derive
 
   private def nonEmpty(t: Tree): Boolean = t.pos != Position.None && t.pos.end > t.pos.start
 
-  /** The last tree of the header: parents, else the constructor, else the type parameters, else the name. */
   private def headerEnd(name: Tree, tparams: Type.ParamClause, ctor: Ctor.Primary, templ: Template): Tree =
     templ.inits.lastOption
       .orElse(Some(ctor).filter(c => nonEmpty(c) && c.paramClauses.nonEmpty))
