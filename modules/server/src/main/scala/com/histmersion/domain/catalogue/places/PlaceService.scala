@@ -269,7 +269,7 @@ object PlaceService:
         val skip = batch
           .map(_.place.id)
           .filter(id =>
-            s0.placeRemovals(CatalogueState.PlaceRemovals(id.value)) || s0.placeAliases
+            s0.placeRemovals(CatalogueState.PlaceRemovals.ofPlace(id)) || s0.placeAliases
               .contains(id)
           )
           .toSet
@@ -646,14 +646,14 @@ object PlaceService:
         .sortBy(m => (m.placeId.value, m.name.value, m.lang.value))
         .toList
 
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def add(in: Place.Input)(using WritePermit)(using Creator.New): Either[Api.Error, Place.Summary] =
       val id = in.place.id
       val s = state.get
       def claimed(clash: Problem.Conflict.Clash) =
         invalid(Problem.Conflict.Claimed(Problem.TypeName.of(Place.Id), Problem.Raw.of(id), clash))
       if find(id).isDefined then Left(claimed(Problem.Conflict.Clash.Taken))
-      else if s.placeRemovals(CatalogueState.PlaceRemovals(id.value)) then Left(claimed(Problem.Conflict.Clash.Removed))
+      else if s.placeRemovals(CatalogueState.PlaceRemovals.ofPlace(id)) then
+        Left(claimed(Problem.Conflict.Clash.Removed))
       else if s.placeAliases.contains(id) then
         Left(
           claimed(

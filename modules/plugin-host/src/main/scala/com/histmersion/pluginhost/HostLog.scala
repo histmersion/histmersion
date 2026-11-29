@@ -14,14 +14,13 @@ trait HostLog:
   def plugin: Plugin.Log =
     val self = this
     new Plugin.Log:
-      @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-      def info(message: Plugin.Log.Line): Unit = self.info(HostLog.Line(message.value))
-      @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-      def warn(message: Plugin.Log.Line): Unit = self.warn(HostLog.Line(message.value))
+      def info(message: Plugin.Log.Line): Unit = self.info(HostLog.Line.ofPlugin(message))
+      def warn(message: Plugin.Log.Line): Unit = self.warn(HostLog.Line.ofPlugin(message))
 
 object HostLog:
   type Line = Line.T
-  object Line extends Newtype[String, Pure]
+  object Line extends Newtype[String, Pure]:
+    def ofPlugin(line: Plugin.Log.Line): Line = Line(s"$line")
 
   val scribe: HostLog = new HostLog:
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")

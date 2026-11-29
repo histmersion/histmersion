@@ -14,15 +14,15 @@ import com.histmersion.lint.{tolerated, LintRule}
 final case class UnpaywallConfig(contactEmail: Option[UnpaywallConfig.ContactEmail], acquire: UpstreamSettings)
     derives ConfigReader:
   /** The contact Unpaywall is asked with: the plugin's own, else Histmersion's. */
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def email: Option[UnpaywallConfig.ContactEmail] =
-    UnpaywallConfig.own(contactEmail).orElse(acquire.contact.map(c => UnpaywallConfig.ContactEmail(c.value)))
+    UnpaywallConfig.own(contactEmail).orElse(acquire.contact.map(c => UnpaywallConfig.ContactEmail.ofUpstream(c)))
 
 object UnpaywallConfig:
   /** A contact as a block states it: trimmed, a blank one none. */
 
   type ContactEmail = ContactEmail.T
-  object ContactEmail extends Newtype[String, Pure]
+  object ContactEmail extends Newtype[String, Pure]:
+    def ofUpstream(contact: UpstreamSettings.ContactEmail): ContactEmail = ContactEmail(s"$contact")
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def own(contact: Option[ContactEmail]): Option[ContactEmail] =

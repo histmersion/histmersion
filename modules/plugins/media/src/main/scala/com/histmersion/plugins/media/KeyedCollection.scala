@@ -27,13 +27,11 @@ abstract class KeyedCollection(
     needs: KeyedCollection.Needs,
     settings: KeyedCollection.Settings
 ) extends MediaCollection:
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  override def perPlace: MediaCollection.PerPlace = MediaCollection.PerPlace(conf.perPlace.value)
+  override def perPlace: MediaCollection.PerPlace = conf.perPlace.asCollectionPerPlace
   override def requestIntervalMs: MediaCollection.RequestIntervalMs = conf.requestIntervalMs
   override def refusalBackoffMs: List[MediaCollection.RefusalBackoffMs] =
     conf.refusalBackoffMs.map(ms => ms)
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  override def latestYear: Option[Year] = conf.latestYear.map(y => Year(y.value))
+  override def latestYear: Option[Year] = conf.latestYear.map(y => y.asYear)
   val role = MediaCollection.Object
 
   /** What `histmersion media providers` says of it: its description, and that it is not asked without a key. */

@@ -9,7 +9,7 @@ import java.util.concurrent.{ConcurrentHashMap, ConcurrentLinkedQueue}
 import scala.jdk.CollectionConverters._
 
 object NamedBridges {
-  case class Bridge(from: String = "", to: String = "", name: String = "", method: String = "")
+  case class Bridge(from: String = "", to: String = "", name: String = "", method: String = "", side: String = "source")
   object Bridge {
     implicit val surface: generic.Surface[Bridge] = generic.deriveSurface[Bridge]
     implicit val decoder: ConfDecoder[Bridge] = generic.deriveDecoder(Bridge()).noTypos
@@ -145,6 +145,10 @@ class NamedBridges(config: NamedBridges.Config, index: ConcurrentHashMap[String,
         case o: Defn.Object => norm(o.symbol.value) == obj
         case _ => false
       }
+    def companionText(fun: Term): String = fun match {
+      case Term.Select(q, n) if constructions(n.value) => q.syntax
+      case other => other.syntax
+    }
     def receiver(q: Term): String = q match {
       case _: Term.Name | _: Term.Select | _: Term.Apply | _: Term.ApplyType | _: Term.Tuple | _: Lit => q.syntax
       case Term.Block(List(only: Term)) => receiver(only)
@@ -161,7 +165,7 @@ class NamedBridges(config: NamedBridges.Config, index: ConcurrentHashMap[String,
               case _ => None
             })
             rows.find(r => from.contains(r.from) && r.to == to && (r.method.isEmpty || r.method == how)) match {
-              case Some(r) if inCompanionOf(a, r.from) =>
+              case Some(r) if inCompanionOf(a, if (r.side == "target") r.to else r.from) =>
                 log.add(s"own-body\t${r.from}\t$to\t$path:${a.pos.startLine + 1}")
                 Patch.empty
               case Some(r) if Iterator.iterate(a.parent)(_.flatMap(_.parent)).takeWhile(_.nonEmpty).flatten.exists {
@@ -176,7 +180,8 @@ class NamedBridges(config: NamedBridges.Config, index: ConcurrentHashMap[String,
                 Patch.empty
               case Some(r) =>
                 log.add(s"named\t${r.from}\t$to\t${r.name}\t$how\t$path:${a.pos.startLine + 1}")
-                Patch.replaceTree(a, s"${receiver(q)}.${r.name}")
+                if (r.side == "target") Patch.replaceTree(a, s"${companionText(a.fun)}.${r.name}(${q.syntax})")
+                else Patch.replaceTree(a, s"${receiver(q)}.${r.name}")
               case None =>
                 if (from.isEmpty) log.add(s"unresolved\t?\t$to\t$path:${a.pos.startLine + 1}\t${a.syntax.take(80)}")
                 Patch.empty
