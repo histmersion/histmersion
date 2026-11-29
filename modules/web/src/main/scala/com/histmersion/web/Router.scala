@@ -9,20 +9,14 @@ import com.histmersion.api.Wording
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The page being shown, from the address bar: [[Route.parse]] of the path, kept in step with back/forward. Moving
-  * between the web UI's pages changes the address without reloading (the map, the filters and the open windows stay);
-  * the server's own pages (a source, an article) load.
-  */
 @atBoundary(BoundaryKind.Dom, "reads the address bar and history and keeps the page in step with them")
 object Router:
   export UiState.NavigatePush as Push
 
   private val current = Var[Route](Route.Explore)
 
-  /** Whether the address named no page the web UI knows (`/research/nope`). */
   private val missing = Var(false)
 
-  /** The address's query (`?item=…`): what a page shows within itself, such as Library's chosen item. */
   private val query = Var(Pages.UrlQuery(""))
 
   def route: StrictSignal[Route] = current.signal
@@ -30,9 +24,6 @@ object Router:
   def missingSignal: Signal[Boolean] = missing.signal
   def search: StrictSignal[Pages.UrlQuery] = query.signal
 
-  /** A click a link should handle itself: the primary button with no modifier. ⌘/Ctrl/Shift/Alt and the middle button
-    * are the browser's (a new tab or window), so the handler leaves them alone. Pure.
-    */
   @tolerated(LintRule.BooleanParam, "pending ADR 0027 (a state is an enum, not a Boolean)")
   def plainClick(button: Int, meta: Boolean, ctrl: Boolean, shift: Boolean, alt: Boolean): Boolean =
     button == 0 && !meta && !ctrl && !shift && !alt
@@ -40,9 +31,6 @@ object Router:
   @tolerated(LintRule.UnnamedBoolean, "pending ADR 0027 (a Boolean argument is passed by name)")
   def plain(ev: dom.MouseEvent): Boolean = plainClick(ev.button, ev.metaKey, ev.ctrlKey, ev.shiftKey, ev.altKey)
 
-  /** Once, after [[UiState.init]] read the hash: an old address goes to its new page, the address becomes the page's,
-    * and back/forward follow.
-    */
   def init(): Unit =
     settle()
     window.addEventListener("popstate", (_: dom.PopStateEvent) => settle())
@@ -74,7 +62,6 @@ object Router:
     if current.now() != r then current.set(r)
     dom.document.title = shown"${title(r)} · Histmersion"
 
-  /** Go to page `r`: a step in the history, unless `push` is false. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def go(r: Route, push: Push = Push.Push, search: Pages.UrlQuery = Pages.UrlQuery("")): Unit =
@@ -84,7 +71,6 @@ object Router:
       query.set(search)
       show(r)
 
-  /** Go to a page given as an address of its own (`/research/backlog?item=3`). */
   def goHref(href: String): Unit =
     val (path, search) = href.indexOf('?') match
       case -1 => (href, "")
@@ -95,16 +81,13 @@ object Router:
 
   private val titleBus = EventBus[(Route, UiLabels.Text)]()
 
-  /** An item's own title, once its page or window has read it: the page's heading follows it. */
   def titles: EventStream[(Route, UiLabels.Text)] = titleBus.events
 
-  /** The page's title in the browser's tab: the page's name; an item's own title once it is known. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def retitle(r: Route, t: UiLabels.Text): Unit =
     if current.now() == r then dom.document.title = shown"$t · Histmersion"
     titleBus.emit(r -> t)
 
-  /** A page's name, before its content has said a better one. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def title(r: Route): UiLabels.Text = r match

@@ -9,9 +9,7 @@ import scala.collection.mutable
 import scala.scalajs.js
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The page's one map: its surface, and the DOM panes over it ([[MapStack]]'s order). */
 object TheMap:
-  // `var`: the surface, made once by `install`
 
   private var s: MapSurface = null
 
@@ -34,7 +32,6 @@ object TheMap:
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def pane(p: MapStack.Pane): MarkerPane = panes(p.name)
 
-  /** Take `surface` as the page's map: its panes over it, every marker following each frame of a move. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def install(surface: MapSurface): Unit =
     s = surface
@@ -68,7 +65,6 @@ object TheMap:
   private val pointPane: MapStack.Pane => Boolean = _.point == MapStack.Pane.Point.Point
 
   def reposition(): Unit =
-    // the view read once for every marker: a layout read between two markers' writes forced a layout each
     val v = View.of(s)
     panes.values.foreach(_.reposition(v))
     canvas.foreach(_.paint(() => drawnPoints))
@@ -83,6 +79,5 @@ object TheMap:
   def drawnMarkerElAt(clientX: Double, clientY: Double): Option[dom.Element] =
     canvas.flatMap(_.hit(clientX, clientY)).map(_.el)
 
-  /** Every marker on the map now, by pane (for [[com.histmersion.web.Diagnostics]]). */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def markerCount: MarkerPane.MarkerCount = MarkerPane.MarkerCount(panes.values.map(_.size.value).sum)

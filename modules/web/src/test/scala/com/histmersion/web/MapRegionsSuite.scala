@@ -11,7 +11,6 @@ import com.histmersion.web.MapRegions.*
 import com.histmersion.api.basemap.Basemap
 import com.histmersion.api.catalogue.MapArea
 
-/** The About window's map regions, as data: what may be picked, the fetch a choice asks for, the sizes. */
 class MapRegionsSuite extends munit.FunSuite:
 
   private val status = Basemap.Status(

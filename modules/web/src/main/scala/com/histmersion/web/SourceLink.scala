@@ -11,12 +11,7 @@ import com.histmersion.api.library.Doi
 import com.histmersion.api.UiLabels
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The one source link: `<a class="src-ref" data-ck data-doi href="/source/ck">`, the shape the server renders too.
-  * Hovering previews it ([[Preview]]'s delegated handler); clicking opens the source in a window (plain navigation with
-  * a modifier key, as any link).
-  */
 object SourceLink:
-  /** The identifier label: the DOI when there is one, else our citekey (the owner's rule). */
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -45,7 +40,6 @@ object SourceLink:
       }
     )
 
-  /** The same anchor as an HTML string, for map popups (which take markup, not elements). */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G44PlainDef, "pending G1 (the parameter takes the newtype, not its raw value)")

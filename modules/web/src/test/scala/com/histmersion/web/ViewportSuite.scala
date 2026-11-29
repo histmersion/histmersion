@@ -5,9 +5,6 @@ import com.histmersion.testsupport.ComparedByValue.given
 import com.histmersion.api.instance.UiConfig
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The narrow (phone) layout's decisions, purely: which mode a width is, and how the bottom sheet steps and snaps. What
-  * the modes look like is the stylesheet's.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 @tolerated(LintRule.UnnamedBoolean, "pending ADR 0027 (a Boolean argument is passed by name)")
 class ViewportSuite extends munit.FunSuite:
@@ -78,7 +75,6 @@ class ViewportSuite extends munit.FunSuite:
     assertEquals(Sheet.next(Sheet.Full), Sheet.Peek)
 
   test("a drag lets go at the nearest of the three heights"):
-    // on an 844px phone: the strip is 58px (~7%), the full sheet leaves 52px (~94%)
     val (peek, full) = (Sheet.Fraction(58.0 / 844), Sheet.Fraction(1 - 52.0 / 844))
     assertEquals(Sheet.nearest(Sheet.Fraction(0.05), peek, full), Sheet.Peek)
     assertEquals(Sheet.nearest(Sheet.Fraction(0.25), peek, full), Sheet.Peek)
@@ -100,8 +96,6 @@ class ViewportSuite extends munit.FunSuite:
     UiState.restoreLocal()
     assertEquals(UiState.sheet.now(), Sheet.Peek, "garbage falls back to the strip")
     UiState.set(UiState.sheet := Sheet.Peek)()
-
-  // ── the drawers ───────────────────────────────────────────────────────────────────────────────
 
   import MobileChrome.{swipesIn, swipesOut, Edge}
 

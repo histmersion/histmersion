@@ -6,9 +6,6 @@ import com.raquo.laminar.api.L.*
 import org.scalajs.dom
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The person's notes on one item, where the item is read: each with when it was written, its text, and Change and
-  * Delete.
-  */
 object NoteList:
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")

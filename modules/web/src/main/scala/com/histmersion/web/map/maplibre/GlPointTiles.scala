@@ -12,11 +12,6 @@ import com.histmersion.api.basemap.BasemapApi
 import com.histmersion.api.catalogue.TileProps
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** One [[PointTiles]] layer as a vector source of the server's tiles. MapLibre fetches, caches and decodes the tiles
-  * (in its workers) only for a source a style layer reads: an invisible circle layer does. The features are read from
-  * the tiles of the view's zoom (`api.TileProps.Zoom`, which every feature carries — MapLibre keeps a coarser tile
-  * drawn while the finer ones come in), once each.
-  */
 final private[maplibre] class GlPointTiles(
     gl: GlMap,
     id: MapSurface.LayerId,
@@ -29,7 +24,6 @@ final private[maplibre] class GlPointTiles(
   private val tileLayer: String = layer.value
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private val zoomCap: Int = maxZoom.value
-  // `var`s: the template asked for, and the listeners
   private var template: Option[BasemapApi.TileTemplate] = None
   private val listeners = mutable.ListBuffer.empty[() => Unit]
   private var queued = false
@@ -48,7 +42,6 @@ final private[maplibre] class GlPointTiles(
   )
   gl.on("moveend", (_: GlEvent) => if loaded then notifyLater())
 
-  /** The source and its layer, when the style lacks them (made, or a new base map loaded). */
   def restore(): Unit =
     template.foreach { t =>
       if gl.isStyleLoaded() || gl.getStyle() != null then

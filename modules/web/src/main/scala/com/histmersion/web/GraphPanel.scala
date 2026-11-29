@@ -18,13 +18,6 @@ import com.histmersion.api.UiLabels
 import com.histmersion.api.catalogue.Year
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The citation graph of one source, in a window: a force layout on a canvas, a legend and the hovered node as a
-  * [[SourceLink]].
-  *
-  * A Laminar component with a real lifecycle: the canvas follows a SIZE SIGNAL fed by one ResizeObserver, created on
-  * mount and disconnected on unmount (closing the window), together with the animation frame — nothing outlives the
-  * window, and nothing is added again per render.
-  */
 object GraphPanel:
   @tolerated(LintRule.G46, "pending G46 (re-export, don't alias)")
   type Citekey = api.library.Citekey
@@ -36,26 +29,16 @@ object GraphPanel:
 
   private val Depth = 2
 
-  // ── pure parts ──────────────────────────────────────────────────────────────────────────────────
-
-  /** The legend: the statuses and edge kinds this graph actually uses, in their enums' order — typed, so a new kind is
-    * a compile-time decision, not a stray string.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def legend(g: Source.Graph): (List[Source.Status], List[Edge.Kind]) =
     val statuses = g.nodes.map(_.status.getOrElse(Source.Status.Unassessed)).toSet
     val kinds = g.links.map(l => l.kind).toSet
     (Source.Status.values.toList.filter(statuses), Edge.Kind.values.toList.filter(kinds))
 
-  /** Links as node-index pairs. Every link of a V026 graph joins two of its nodes, so none is lost; a link to a node
-    * the graph does not carry is dropped rather than drawn to nowhere.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def indexLinks(g: Source.Graph): List[(Int, Int, Edge.Kind)] =
     val idx = g.nodes.zipWithIndex.map((n, i) => n.id -> i).toMap
     g.links.flatMap(l => for s <- idx.get(l.source); t <- idx.get(l.target) yield (s, t, l.kind))
-
-  // ── the component ──────────────────────────────────────────────────────────────────────────────
 
   private enum Load:
     case Loading
@@ -145,10 +128,8 @@ object GraphPanel:
       var pinned: Boolean
   )
 
-  /** The canvas and its simulation. Everything mutable lives inside this one mount. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   private def stage(g: Source.Graph, hovered: Var[Option[GraphNode]]): HtmlElement =
-    // the drawing area in CSS pixels — THE size: every frame reads it, so a resize re-centres
     val size = Var((0.0, 0.0))
     div(
       cls := "graph-stage",
@@ -164,7 +145,6 @@ object GraphPanel:
           val obs = js.Dynamic.newInstance(js.Dynamic.global.ResizeObserver)(measure)
           obs.observe(host)
           size.signal.foreach(_ => sim.resized())(using ctx.owner)
-          // a canvas cannot read CSS: it draws again with the new theme's colours
           Theme.changes.foreach(_ => sim.resized())(using ctx.owner)
           measure(())
           sim.start()
@@ -178,9 +158,6 @@ object GraphPanel:
       )
     )
 
-  /** The force layout and its drawing — the size is read from the signal on every frame instead of captured once at
-    * start, and world (0,0) is kept at the canvas centre.
-    */
   final private class Simulation(
       g: Source.Graph,
       canvas: dom.html.Canvas,
@@ -211,7 +188,6 @@ object GraphPanel:
     }.toArray
     private val rootIdx = nodes.indexWhere(_.id == g.root)
 
-    // `var`s: the animation and the view are mutable by nature; they live and die with this mount
     private var frameId = 0
     private var ticks = 0
     private var running = false
@@ -306,7 +282,6 @@ object GraphPanel:
           val (sx, sy) = local(e)
           val factor = if e.deltaY > 0 then 0.9 else 1.1
           val newZoom = (zoom * factor).max(0.2).min(5.0)
-          // keep the point under the cursor fixed
           val (cx, cy) = (sx - w / 2, sy - h / 2)
           panX = cx - (cx - panX) * (newZoom / zoom)
           panY = cy - (cy - panY) * (newZoom / zoom)
@@ -338,7 +313,6 @@ object GraphPanel:
         val fx = dx / dist * force; val fy = dy / dist * force
         if !a.pinned then { a.vx += fx; a.vy += fy }
         if !b.pinned then { b.vx -= fx; b.vy -= fy }
-      // centring pulls towards the world origin, which the view keeps at the canvas centre
       val cx = nodes.map(_.x).sum / nodes.length
       val cy = nodes.map(_.y).sum / nodes.length
       var maxV = 0.0
@@ -375,7 +349,6 @@ object GraphPanel:
         ctx.globalAlpha = if lit then 1.0 else 0.55
         ctx.stroke()
         ctx.globalAlpha = 1.0
-        // the arrowhead, stopped short of the target's disc
         val dist = Math.hypot(b.x - a.x, b.y - a.y).max(1)
         val (ux, uy) = ((b.x - a.x) / dist, (b.y - a.y) / dist)
         val tip = radius(t) + 1

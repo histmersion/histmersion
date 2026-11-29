@@ -6,7 +6,6 @@ import com.histmersion.lint.{tolerated, LintRule}
 
 class ThrottleSuite extends munit.FunSuite:
 
-  /** A fake clock: `later` queues callbacks, `advance` runs the ones that are due. */
   final private class Clock:
     var t: Double = 0
     private val queue = mutable.ListBuffer.empty[(Double, Throttle.TimerId, () => Unit)]
@@ -52,7 +51,7 @@ class ThrottleSuite extends munit.FunSuite:
   test("a continuous drag keeps producing runs, one per interval") {
     val c = Clock(); val out = mutable.ListBuffer.empty[Int]
     val th = throttled(c, out)
-    for i <- 1 to 50 do { th(i); c.advance(10) } // 500 ms of moves every 10 ms
+    for i <- 1 to 50 do { th(i); c.advance(10) }
     c.advance(100)
     assert(out.length >= 5 && out.length <= 7, out.toList)
     assertEquals(out.last, 50)
@@ -80,7 +79,6 @@ class ThrottleSuite extends munit.FunSuite:
 
 class LatestOnlySuite extends munit.FunSuite:
 
-  /** Runs that complete only when the test says so. */
   final private class Runs:
     val started = mutable.ListBuffer.empty[Int]
     private val done = mutable.Queue.empty[() => Unit]

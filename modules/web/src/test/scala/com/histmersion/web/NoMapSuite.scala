@@ -10,9 +10,6 @@ import com.histmersion.web.map.maplibre.MapLibreEngine
 import com.histmersion.web.map.NoMapSurface
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The map without WebGL 2: why it cannot be drawn, and what its place says. Pure (the DOM half is the browser test "no
-  * WebGL 2").
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
 class NoMapSuite extends munit.FunSuite:

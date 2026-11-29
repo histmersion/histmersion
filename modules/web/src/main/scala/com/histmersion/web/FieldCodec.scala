@@ -16,17 +16,12 @@ import com.histmersion.api.automation.Run
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** How a field's value crosses a string boundary — the URL hash (repeated keys for a list) or the browser's storage.
-  * `decode` of nothing, or of garbage, is `None`: the field falls back to its default rather than to a half-parsed
-  * value.
-  */
 @tolerated(LintRule.G9PrefixRole, "pending G9 (namespaces, not prefixes)")
 @atBoundary(BoundaryKind.Dom, "encodes a UI field to and from the URL hash and browser storage strings")
 trait FieldCodec[A]:
   def encode(a: A): List[FieldCodec.Token]
   def decode(vs: List[FieldCodec.Token]): Option[A]
 
-  /** A list field MERGES an added hash value (`/#tag=x` adds a tag); a scalar one replaces. */
   def multi: Boolean = false
 
 object FieldCodec:

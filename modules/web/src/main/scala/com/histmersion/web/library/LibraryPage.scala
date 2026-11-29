@@ -12,17 +12,10 @@ import com.histmersion.api.RowCount
 import com.histmersion.web.{:=, given}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Library: reading first. The filter panel on the left is Explore's own ([[FilterBar]], one filter state), with "My
-  * library" above it; here the tabs (sources, articles, with their counts), the order, a page of the list as a table,
-  * and the reading pane with the chosen item. The choice is in the address ([[LibraryAddress]]), so it survives a
-  * reload and back/forward. In a narrow window the reading pane takes the whole width ("← Back to list"); in a phone's
-  * the table's rows stack.
-  */
 object LibraryPage:
 
   val chosen: Signal[Option[ItemKey]] = Router.search.map(LibraryAddress.item).distinct
 
-  /** Choose `key` in `section`'s list: a step in the history unless `push` is false. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def choose(section: LibrarySection)(key: ItemKey, push: Router.Push): Unit =
     Router.go(
@@ -165,7 +158,6 @@ object LibraryPage:
       if back then p.previousOffset(Layout.libraryPage.value) else p.nextOffset(Layout.libraryPage.value)
     )
 
-  /** In the narrow layouts the filter panel is a drawer: this opens it, counting the active filters. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def filtersButton(ui: UiConfig): HtmlElement =

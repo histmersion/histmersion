@@ -13,10 +13,6 @@ import com.histmersion.api.catalogue.Place
 import com.histmersion.api.UiLabels
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The events in playback (#1440): when an event shows and how strongly — 0 before its span, 1 inside it, a linear fade
-  * after it measured in seconds of PLAYBACK — and the label it is drawn with: the point-only region label of
-  * [[PlaceGlyph]], local (with a dot) or regional.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class EventPlaybackSuite extends munit.FunSuite:
 
@@ -74,7 +70,6 @@ class EventPlaybackSuite extends munit.FunSuite:
 
   test("the label: PlaceGlyph's name and note, a dot for a local event, none for a regional one"):
     val local = EventPlayback.html(kadesh, EventPlayback.Alpha(1.0)).value
-    // hidden until the map's collision pass places it
     assert(local.contains("class=\"hd-area-point is-culled\""), local)
     assert(local.contains("hd-area-point-name\">Battle &lt;of&gt; Kadesh<"), local)
     assert(local.contains("hd-event--local"), local)
@@ -104,12 +99,11 @@ class EventPlaybackSuite extends munit.FunSuite:
       EventPlayback.slots(order, _ => true).map((k, v) => k -> v.value),
       Map("first" -> 0, "second" -> 1, "third" -> 2)
     )
-    // the first gone, the others move up
     assertEquals(EventPlayback.slots(order, _ != "first").map((k, v) => k -> v.value), Map("second" -> 0, "third" -> 1))
     assertEquals(EventPlayback.slots(order, _ => false).map((k, v) => k -> v.value), Map.empty[String, Int])
 
   test("rank: every event name outranks every area and point name; local over regional; later first"):
-    val world = 256.0 * 256.0 // an area name's rank is its zoom-0 area: at most the whole world
+    val world = 256.0 * 256.0
     val battle = EventPlayback.rank(kadesh, Year(-1274)).value
     val era = EventPlayback.rank(migration, Year(-3300)).value
     assert(era > world && era > -1.0, s"$era")

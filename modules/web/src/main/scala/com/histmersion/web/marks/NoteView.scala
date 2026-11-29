@@ -6,8 +6,6 @@ import com.raquo.laminar.api.L.*
 import com.histmersion.web.{:=, given}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** A note's text as the page shows it ([[NoteMarkdown]], built as elements: nothing the person wrote is read as HTML).
-  */
 object NoteView:
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")

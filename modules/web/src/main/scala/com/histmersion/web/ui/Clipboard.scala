@@ -9,8 +9,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Copying text for a person: the browser's clipboard, else the older copy command; what happened is said ([[Flash]]).
-  */
 @atBoundary(BoundaryKind.Dom, "copies text through the browser clipboard")
 object Clipboard:
 

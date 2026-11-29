@@ -16,15 +16,8 @@ import com.histmersion.api.{Href, Html}
 import com.histmersion.api.Html.html as markup
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The media layer's popup (#1446): a source's figure names its source; a provider's picture shows its local thumbnail
-  * with the credit line and licence its licence requires — the licence's name, linked to its text. A click on the
-  * thumbnail opens the picture full size ([[Lightbox]]). Its title leads with the picture icon, as every card leads
-  * with its kind's ([[CardIcons]]). Pure.
-  */
 object MediaPopup:
   export Fmt.PeriodText
-
-  /** Pure: what the picture's full-size view shows. */
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -43,7 +36,6 @@ object MediaPopup:
       )
     )
 
-  /** `caption` is markup: the picture's caption line as [[PointKinds]] builds it. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G44PlainDef, "pending G1 (the parameter takes the newtype, not its raw value)")
@@ -55,12 +47,10 @@ object MediaPopup:
         )}$inner</div>"""
     h.citekey match
       case Some(ck) =>
-        // the source as the app's one source link: its card on hover, its window on a click
         title(markup"""${SourceLink.html(ck, None, UiLabels.Text(ck.value))} / ${h.assetName}""") ++
           markup"$kind · $period$caption"
       case None =>
         val zoom = full(h).fold(Html.empty)(i => markup""" title="open full size"${Lightbox.attrs(i)}""")
-        // the thumbnail only from an address of an allowed scheme
         val img = h.thumbUrl
           .flatMap(u => Href.image(u.value))
           .fold(Html.empty)(u =>

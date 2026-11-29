@@ -3,7 +3,6 @@ package web.ui
 
 import io.github.iltotore.iron.constraint.any.Pure
 
-/** The graph's force layout and label sizes (its colours are `--graph-*` tokens). */
 object GraphLayout:
   type Repulsion = Repulsion.T
   object Repulsion extends Newtype[Double, Pure]

@@ -16,14 +16,9 @@ import com.histmersion.api.library.Title
 import com.histmersion.web.{:=, given}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The person's own periods: years kept under a name (a bookmark of kind "period"), listed first in the timeline's
-  * "Zoom to period" menu, beside the authorities' presets; and the years the timeline opens on (`ui.time.default-from`
-  * and `-to` in the settings file).
-  */
 object PeriodMarks:
   val mine: Signal[List[Bookmark]] = MyItems.bookmarks.signal.map(_.filter(_.target.kind == ItemKind.Period))
 
-  /** A period's target. Pure. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def target(from: Year, to: Year): Target =
@@ -33,7 +28,6 @@ object PeriodMarks:
       to = Some(Year(math.max(from.value, to.value).toInt))
     )
 
-  /** The settings the timeline opens on, for these years. Pure. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def startChanges(from: Year, to: Year): List[(ConfigEdit.Change.Key, ConfigEdit.Change.Value)] =
@@ -71,9 +65,6 @@ object PeriodMarks:
         )
         .foreach(_ => Flash.say(Flash.Text(s"Kept “${name.value.trim}” in my periods.")))
 
-  /** "My periods" at the head of the presets menu: each a button that shows its years, × to remove it; and, while
-    * `naming` holds a name, the form that keeps the years shown under it.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def section(
       naming: Var[Option[Bookmark.Label]],

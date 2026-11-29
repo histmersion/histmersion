@@ -13,22 +13,15 @@ import com.histmersion.api.BBox
 import com.histmersion.api.catalogue.MapArea
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** What a person downloads of the base map from the About window, as data: the regions to pick from, the fetch a choice
-  * asks for, and the dry run's sizes zoom by zoom.
-  */
 object MapRegions:
   type SizesText = SizesText.T
   object SizesText extends Newtype[String, Pure]
   type ZoomText = ZoomText.T
   object ZoomText extends Newtype[String, Pure]
 
-  /** What a region's download holds. */
-
   enum Content(val label: Content.Label):
-    /** Every layer of the map for the box: it takes the place of the region downloaded now. */
     case Map extends Content(Content.Label("the map, every layer (in place of the region downloaded now)"))
 
-    /** The relief from the extract's depth to the on-demand depth, kept beside the map until removed. */
     case Relief extends Content(Content.Label("the detailed relief, kept beside the map"))
 
   object Content:
@@ -41,7 +34,6 @@ object MapRegions:
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def parse(s: Name): Content = values.find(_.toString == s.value).getOrElse(Map)
 
-  /** One entry of the region list: what it is called and its box (`None`: the box typed in). */
   final case class RegionChoice(id: RegionChoice.Id, label: RegionChoice.Label, bbox: Option[BBox.Text])
 
   object RegionChoice:
@@ -53,7 +45,6 @@ object MapRegions:
 
   val OwnBox = "own"
 
-  /** The configured region first — the whole world by default, then listed once, as itself. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def choices(s: Basemap.Status): List[RegionChoice] =
@@ -78,9 +69,6 @@ object MapRegions:
         RegionChoice(RegionChoice.Id(OwnBox), RegionChoice.Label("a box of my own"), None)
       )
 
-  /** The fetch for a box, what it holds, the named region it is (if it is one) and the depth typed (blank: the
-    * configured one). A relief download is a focus region: the named one, or one named after its box.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
@@ -117,7 +105,6 @@ object MapRegions:
           focus = Some(named.getOrElse(Basemap.focusNameOf(b)))
         )
 
-  /** One layer of a dry run's answer: its line, and what each zoom would download. */
   final case class LayerSizes(line: LayerSizes.Line, zooms: List[LayerSizes.Zooms])
 
   object LayerSizes:
@@ -128,9 +115,6 @@ object MapRegions:
     object Zooms extends Newtype[String, Pure]:
       given Display[T] = Display(_.value)
 
-  /** A fetch's answer, layer by layer (`; ` between them; a layer's sizes by zoom follow it as
-    * `by zoom — zoom 0: … · zoom 1: …`).
-    */
   @tolerated(LintRule.Copy, "pending G19 (lenses instead of .copy)")
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")

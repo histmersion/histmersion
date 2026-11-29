@@ -19,10 +19,6 @@ import com.histmersion.api.basemap.BaseMapSource
 import com.histmersion.api.BBox
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The library's styles for the app's base maps ([[BaseMapSpec]]): the two vector styles are MapLibre style documents
-  * in the web resources (`web/styles/<style>.json`, every value with the rule it follows, docs/research-map-styles.md),
-  * their sources pointed at the server's tiles here; the online maps are a raster source.
-  */
 @tolerated(LintRule.G9Prefix, "pending G9 (namespaces, not prefixes)")
 object MapLibreStyles:
   type Origin = Origin.T
@@ -30,7 +26,6 @@ object MapLibreStyles:
 
   private val docs = mutable.HashMap.empty[VectorStyle.Id, Future[js.Dynamic]]
 
-  /** The style document of `s`, fetched once. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def doc(s: VectorStyle): Future[js.Dynamic] =
@@ -42,19 +37,16 @@ object MapLibreStyles:
           .toFuture
           .flatMap(r => r.json().toFuture)
           .map(_.asInstanceOf[js.Dynamic])
-        // a failed fetch is not kept: the next ask fetches again
         f.failed.foreach(_ => docs.remove(s.id))
         f
       }
     )
 
-  /** A copy of a JSON value. */
   private def copy(v: js.Any): js.Dynamic = js.JSON.parse(js.JSON.stringify(v)).asInstanceOf[js.Dynamic]
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def background(): String = ThemeTokens(ThemeTokens.Name("--bg")).value
 
-  /** The page's own background and nothing else. */
   def blank(): js.Object =
     js.Dynamic
       .literal(
@@ -86,9 +78,6 @@ object MapLibreStyles:
         else { drop(s, MapSurface.LayerId("contours")); Future.successful(s) }
       }
 
-  /** The credits a style owes: each source's `attribution` that a layer drawn (not `visibility: none`) reads, once
-    * each, in the style's order. Pure over the JSON.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def credits(s: js.Dynamic): Seq[BaseMapSpec.Raster.Attribution] =
     if js.isUndefined(s) || s == null || js.isUndefined(s.sources) || js.isUndefined(s.layers) then Nil
@@ -130,7 +119,6 @@ object MapLibreStyles:
       out.layers = layers(next).concat(carried)
       out
 
-  /** `{s}` → the subdomains a, b, c ([[BaseMapSource.Subdomains]], which the server's policy lists too). Pure. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def expand(template: BasemapApi.TileTemplate): js.Array[String] =
@@ -143,7 +131,6 @@ object MapLibreStyles:
   def raster(r: BaseMapSpec.Raster): js.Object =
     val paint = js.Dynamic.literal(`raster-opacity` = r.opacity.value)
     if r.dark.dark then
-      // the light tiles drawn dark: inverted, the hues turned back, a little dimmed
       paint.`raster-brightness-min` = 0.9
       paint.`raster-brightness-max` = 0.06
       paint.`raster-hue-rotate` = 180
@@ -176,28 +163,16 @@ object MapLibreStyles:
   private def info(s: Basemap.Status, layer: String): Option[Basemap.LayerInfo] =
     s.layers.find(i => i.layer.value == layer && i.present.present && i.error.isEmpty)
 
-  /** The relief, when it reaches deeper than the extract — a focus region, or the on-demand relief: what the contours
-    * are traced from (the extract's relief alone is too coarse for them).
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   private def deeperRelief(s: Basemap.Status): Option[Basemap.LayerInfo] =
     info(s, "terrain").filter(i => i.focus.nonEmpty || i.onDemand.exists(_.enabled.enabled))
 
-  /** Take source `id` and every layer drawing it out of style `s`. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def drop(s: js.Dynamic, id: MapSurface.LayerId): Unit =
     js.special.delete(s.sources, id)
     s.layers =
       s.layers.asInstanceOf[js.Array[js.Dynamic]].filter(l => js.isUndefined(l.source) || l.source.toString != id.value)
 
-  /** A style document made drawable over this server's extracts. Pure over the JSON (`s` is changed and answered): each
-    * source pointed at the layer the server has (its version in the URL: a new fetch is never a stale cached tile, its
-    * credits, its depth — the relief to the deepest zoom any archive holds, the server cutting the rest from their
-    * ancestors), a source the server lacks taken out with every layer that draws it; the names in `lang` (`local`: each
-    * place's own), none without `names`; `reduced`: the relief left out (the cheapest drawing, for a browser without a
-    * GPU); without `seaDepth` the layers drawing the sea floor are hidden (`visibility: none`: their tiles are not
-    * asked for, and turning them on again is a diff of their layout).
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def resolve(
       s: js.Dynamic,
@@ -219,14 +194,11 @@ object MapLibreStyles:
             case Some(i) =>
               val v = i.version.map(_.value).getOrElse("0")
               src.tiles = src.tiles.asInstanceOf[js.Array[String]].map(t => origin.value + t.replace("{version}", v))
-              // the deepest the server serves: the extract, a focus region, the tiles read on demand (#3760)
               val depth = (id, layer) match
                 case ("lc", _) => Some(math.min(7, i.maxZoom.map(_.value).getOrElse(7)))
                 case _         => i.deepest.map(_.value)
               depth.foreach(z => src.maxzoom = z)
               if i.attribution.value.nonEmpty && id != "lc" then src.attribution = i.attribution.value
-              // where the server has tiles: the map asks for none outside — unless the server reads the layer on
-              // demand there (#3760), or (the relief) a focus region lies outside it
               i.bbox
                 .flatMap(BBox.parse)
                 .filter(_ => i.focus.isEmpty && !i.onDemand.exists(_.enabled.enabled))
@@ -249,7 +221,6 @@ object MapLibreStyles:
         if js.isUndefined(l.layout) then l.layout = js.Dynamic.literal()
         l.layout.visibility = if seaDepth.shown then "visible" else "none"
     }
-    // the names' language: `name:{lang}` in every text field
     val key = if lang.value == "local" then "name" else s"name:${lang.value}"
     s.layers.asInstanceOf[js.Array[js.Dynamic]].foreach { l =>
       if !js.isUndefined(l.layout) && !js.isUndefined(l.layout.`text-field`) then
@@ -274,8 +245,6 @@ object MapLibreStyles:
       v.asInstanceOf[js.Array[js.Dynamic]].map(x => replaceString(x, from, to)).asInstanceOf[js.Dynamic]
     else v
 
-  // ── contours: maplibre-contour (BSD-3, vendored), loaded on first use ─────────────────────────
-
   private lazy val contourLib: Future[js.Dynamic] =
     if js.typeOf(js.Dynamic.global.mlcontour) != "undefined" then Future.successful(js.Dynamic.global.mlcontour)
     else
@@ -290,7 +259,6 @@ object MapLibreStyles:
       dom.document.head.appendChild(sc)
       p.future
 
-  // one contour source per relief version and depth (the library registers a page protocol for it)
   private val demSources = mutable.HashMap.empty[String, js.Dynamic]
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")

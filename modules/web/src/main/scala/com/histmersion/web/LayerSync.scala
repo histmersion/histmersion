@@ -10,10 +10,6 @@ import scala.compiletime.uninitialized
 import scala.scalajs.js
 import scala.scalajs.js.JSConverters.*
 
-/** Keeps the overlays attached to a map equal to a WANTED set. Idempotent — applying the same set twice attaches
-  * nothing twice — which is what lets the map subscribe to `UiState.layers` and a restored state, a toggle and a replay
-  * all go through one path.
-  */
 final class LayerSync(attach: MapLayer => Unit, detach: MapLayer => Unit):
   private val on = scala.collection.mutable.Set.empty[MapLayer]
 

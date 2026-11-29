@@ -5,10 +5,6 @@ import com.raquo.laminar.api.L.*
 import org.scalajs.dom
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The tools of a source's or an article's own page: the width of its text and the theme, at the top of the page — also
-  * where the top bar has no room for its theme button. The width is kept in the browser's storage (and read back with
-  * care: a private window may have none).
-  */
 object PageTools:
   val StorageKey = "histmersion.pageWidth"
   val WideClass = "page-wide"
@@ -28,7 +24,6 @@ object PageTools:
     if w == PageWidth.Reading then Store.Browser.remove(StorageKey) else Store.Browser.put(StorageKey, w.wire.value)
     apply(w)
 
-  /** Read the stored width, apply it, and put the tools above the page's text. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def install(): Unit =
     apply(PageWidth.fromWire(PageWidth.Wire(Store.Browser.get(StorageKey).orNull)))

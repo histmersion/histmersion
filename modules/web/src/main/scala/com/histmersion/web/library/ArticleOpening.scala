@@ -5,9 +5,6 @@ import com.histmersion.api.research.Article
 import com.histmersion.web.ui.Layout
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The start of an article's body as plain reading text: its first paragraph of prose (no heading, list, table or
-  * quotation), its Markdown and links reduced to their words, cut at a word near `limit`. Pure.
-  */
 object ArticleOpening:
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -19,9 +16,6 @@ object ArticleOpening:
     !p.startsWith("#") && !p.startsWith("|") && !p.startsWith(">") && !p.startsWith("- ") && !p.startsWith("* ") &&
       !p.startsWith("```") && !p.startsWith("<") && !p.matches("""(?s)^\d+\.\s.*""") && !p.startsWith("_")
 
-  /** Links read as their words: `[[ck|words]]` → words, `[[ck]]` → nothing (a citation), `[words](url)` → words;
-    * emphasis and code marks dropped; lines joined.
-    */
   def plain(s: String): String =
     s.replaceAll("""\[\[[^\]|]+\|([^\]]+)\]\]""", "$1")
       .replaceAll("""\s*\[\[[^\]]+\]\]""", "")

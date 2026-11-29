@@ -20,10 +20,6 @@ import scala.scalajs.concurrent.JSExecutionContext.Implicits.queue
 import com.histmersion.api.library.Title
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The map's own actions, at a point (a right click there) or at its centre (its "⋯" button, or the menu key while the
-  * map has the focus): bookmark the place, leave a note there, lock the map, start the map here, bookmark this view of
-  * the map. A locked map takes no drag, wheel, key or pinch until it is unlocked, and says so over it.
-  */
 object MapMenu:
 
   val locked: Var[MapSurface.Locked] = Var(MapSurface.Locked.Free)
@@ -35,7 +31,6 @@ object MapMenu:
     Flash.say(if on.locked then Flash.Text("The map is locked: it does not move until you unlock it.")
     else Flash.Text("The map moves again."))
 
-  /** A point on the map, as a target. Pure. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def point(at: LatLon, zoom: MapSurface.Zoom, span: Option[(Year, Year)]): Target =
@@ -48,7 +43,6 @@ object MapMenu:
       to = span.map(_._2)
     )
 
-  /** A longitude on the world's first copy (the map draws copies side by side). Pure. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def wrap(lon: LatLon.Lon): LatLon.Lon = LatLon.Lon(((lon.value + 180) % 360 + 360) % 360 - 180)
@@ -97,7 +91,6 @@ object MapMenu:
       )
     )
 
-  /** `ui.map-start` in the settings file: always open at this point, at this zoom. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def startHere(surface: MapSurface, at: LatLon): Unit =
@@ -123,7 +116,6 @@ object MapMenu:
         )
       )
 
-  /** The right click, the menu key and the "⋯" button on `surface`; the lock's notice over it. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.UnnamedBoolean, "pending ADR 0027 (a Boolean argument is passed by name)")

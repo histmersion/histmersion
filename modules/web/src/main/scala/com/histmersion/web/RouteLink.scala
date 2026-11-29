@@ -6,9 +6,6 @@ import org.scalajs.dom
 import org.scalajs.dom.window
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** A link to a page of the web UI: a real `<a href>`, so ⌘/Ctrl/Shift/middle click opens it in a new tab; a plain click
-  * moves there without reloading.
-  */
 @tolerated(LintRule.G9Prefix, "pending G9 (namespaces, not prefixes)")
 object RouteLink:
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")

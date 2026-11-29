@@ -9,21 +9,12 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.api.Wcag
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The stylesheet's colour tokens, for the code that must COMPUTE with a colour rather than name it: the period ramp a
-  * marker's colour is interpolated on, and the graph's canvas, which cannot see CSS. Values are read from `:root`'s
-  * computed style once and cached; [[refresh]] drops the cache (a theme switch). Markup never comes here: it writes
-  * `var(--token)`.
-  */
 @tolerated(LintRule.G9Prefix, "pending G9 (namespaces, not prefixes)")
 object ThemeTokens:
   type CssText = CssText.T
   object CssText extends Newtype[String, Pure]
   type Name = Name.T
   object Name extends Newtype[String, Pure]
-
-  /** Where a token's value comes from: the page's `:root`. A `var` so the tests, which run in Node with no stylesheet,
-    * can supply the values instead.
-    */
 
   private[web] var lookup: Name => Option[CssText] = fromDocument
 
@@ -34,7 +25,6 @@ object ThemeTokens:
       .filter(_.nonEmpty)
       .map(CssText(_))
 
-  // `var`s: the caches, filled on first use and emptied by `refresh`
   private var cache = Map.empty[Name, CssText]
   private var rampCache = Option.empty[Vector[(Wcag.Channel, Wcag.Channel, Wcag.Channel)]]
 
@@ -42,7 +32,6 @@ object ThemeTokens:
     cache = Map.empty
     rampCache = None
 
-  /** A token's value, `""` when the stylesheet does not define it. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def apply(name: Name): CssText =
     cache.getOrElse(
@@ -53,7 +42,6 @@ object ThemeTokens:
       }
     )
 
-  /** `rgb(r,g,b)` / `#rrggbb` / `#rgb` → components; anything else is `None`. Pure. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def rgb(value: Wcag.Hex): Option[(Wcag.Channel, Wcag.Channel, Wcag.Channel)] =
@@ -76,7 +64,6 @@ object ThemeTokens:
           Some((Wcag.Channel(r), Wcag.Channel(g), Wcag.Channel(b)))
         case _ => None
 
-  /** The period ramp's stops, in order. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def ramp: Vector[(Wcag.Channel, Wcag.Channel, Wcag.Channel)] =
     rampCache.getOrElse {

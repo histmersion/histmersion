@@ -19,39 +19,30 @@ import com.histmersion.web.ErrorLine
 import com.histmersion.api.RowCount
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Library's two lists, a page at a time: the sources and the articles the filter panel selects (the map's view never
-  * narrows them: Library lists everywhere), the sources in [[LibrarySort]]'s order. Both are read whenever the filter
-  * changes, so both tabs show their counts; a page of one is read when it is turned to. A list read for the same
-  * filter, order and page is not read again.
-  */
 object LibraryLists:
   val sources: Var[ListPage[Hit]] = Var(ListPage())
   val articles: Var[ListPage[Article.Summary]] = Var(ListPage())
 
   private val latestSources = Latest()
   private val latestArticles = Latest()
-  // `var`s: what the lists were last read for (the filter and the order), the pending reread
   private var readFor: Option[String] = None
   private var timer: Int = 0
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def sort: LibrarySort = LibrarySort.of(UiState.librarySort.now().map(LibrarySort.Wire(_)))
 
-  /** The filter the lists follow: the panel's, everywhere. */
   def filter(): Filter = UiState.toFilter(except = Set(UiState.ToFilterExcept("bbox")))
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def key(f: Filter): String = s"$f|${sort.wire.value}"
 
-  /** The table's rows of `section`, as keys. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def keys(section: LibrarySection): List[TableRow.Key] =
     if section == LibrarySection.Articles then articles.now().rows.map(a => TableRow.Key(a.slug.value))
     else sources.now().rows.map(h => TableRow.Key(h.source.citekey.value))
 
-  /** Read both lists' first pages, unless they are already read for this filter and order. */
   def refresh(): Unit =
     val f = filter()
     if !readFor.contains(key(f)) then
@@ -59,7 +50,6 @@ object LibraryLists:
       readSources(f, Offset(0))
       readArticles(f, Offset(0))
 
-  /** [[refresh]] after the filter has stopped changing (typing in the words field), as Explore's lists do. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def refreshSoon(): Unit =
     dom.window.clearTimeout(timer)
@@ -68,7 +58,6 @@ object LibraryLists:
       UiState.reloadDelay(UiState.ReloadDelayNormalMs(Layout.tabReloadMs.value)).value
     )
 
-  /** Turn `section`'s list to the page starting at `offset`. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def turnTo(section: LibrarySection, offset: Offset): Unit =
     if section == LibrarySection.Articles then readArticles(filter(), offset) else readSources(filter(), offset)
@@ -109,7 +98,6 @@ object LibraryLists:
       m => articles.update(_.copy(loading = false, loaded = true, error = Some(Problem.Unclassified(Legacy.Text(m)))))
     )
 
-  /** How many sources and articles the collection holds, whatever the filter: "Everything"'s count. */
   @tolerated(LintRule.RawRequest, "pending G107 (requests through the one Request type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def everything(): Future[RowCount] =

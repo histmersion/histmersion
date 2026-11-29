@@ -5,31 +5,19 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.api.UiLabels
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Where the timeline overview's two years go — the selection's "from" and "to" under its handles — so they never
-  * overlap and never leave the bar. Pure, so the placement is a unit test and [[TimelineView]] only applies the answer.
-  *
-  *   - inside the selection (each next to its own handle, facing the other) while both fit there;
-  *   - outside it when the handles are too close — "from" left of the left handle, "to" right of the right one — pushed
-  *     back into the bar at its ends (the other year then moves on past it, so "from" stays left of "to");
-  *   - one label "from – to" centred on the selection (kept inside the bar) when even that does not fit.
-  */
 object RangeLabels:
   type ElementSize = ElementSize.T
   object ElementSize extends Newtype[Double, Pure]
   type ScreenPixels = ScreenPixels.T
   object ScreenPixels extends Newtype[Double, Pure]
 
-  /** The gap between a year and its handle, and the least gap between the two years. */
-
   val Pad = 3.0
   val Gap = 6.0
 
-  /** The width of `text` at the overview's 8 px label font (tabular digits; a rough upper bound). */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def width(text: UiLabels.Text): ElementSize = ElementSize(text.value.length * 5.0)
 
-  /** One label: its left edge `x` and width `w` (drawn with `text-anchor: start` at `x`). */
   final case class Label(text: UiLabels.Text, x: ScreenPixels, w: ElementSize):
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def end: ScreenPixels = ScreenPixels(x.value + w.value)
@@ -39,7 +27,6 @@ object RangeLabels:
     case Outside(from: Label, to: Label)
     case Joined(label: Label)
 
-  /** The placement for a selection from `x0` to `x1` (px, `x0 ≤ x1`) in a bar `barW` wide. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def place(
@@ -60,8 +47,6 @@ object RangeLabels:
         Label(toText, ScreenPixels(a1 - Pad - wt), ElementSize(wt))
       )
     else
-      // outside the handles, each pushed back into the bar at its end — and the other one pushed on
-      // past it (still on its own side) when that end pushed them together
       val fromX0 = math.max(0.0, a0 - Pad - wf)
       val toX0 = math.min(bw - wt, a1 + Pad)
       val (fromX, toX) =

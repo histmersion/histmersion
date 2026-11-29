@@ -7,10 +7,6 @@ import com.histmersion.api.Offset
 import com.histmersion.api.Paging
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** A small OFFSET pager: "Items 26–50 of 112" with previous / next — for a list ordered by something other than time
-  * (the manager window's items, most urgent first), where [[ListPaging]]'s newest-first keyset cursor does not apply.
-  * The manager's events use [[ListPaging]].
-  */
 object Pager:
   type Label = Label.T
   object Label extends Newtype[String, Pure]:
@@ -19,15 +15,12 @@ object Pager:
   object RangeText extends Newtype[String, Pure]:
     given Display[T] = Display(_.value)
 
-  /** The line a page shows: `a–b of n`, or `none` for an empty one. Pure. */
-
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def range(offset: Offset, shown: Paging.Shown, total: Paging.Page.Total): RangeText =
     if total.value <= 0 || shown.value <= 0 then RangeText("none")
     else RangeText(s"${offset.value + 1}–${offset.value + shown.value} of ${total.value}")
 
-  /** The offset of the previous page (never below 0), and of the next one (None past the end). Pure. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def previous(offset: Offset, limit: Paging.Limit): Offset = Offset(
@@ -38,7 +31,6 @@ object Pager:
   def next(offset: Offset, limit: Paging.Limit, total: Paging.Page.Total): Option[Offset] =
     Option(Offset(offset.value + math.max(1, limit.value))).filter(_.value < total.value)
 
-  /** The controls: `offset` moves; `limit` and `total` come from the last page read. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def apply(

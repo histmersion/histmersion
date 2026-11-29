@@ -5,7 +5,6 @@ import scala.scalajs.js
 import com.histmersion.api.UiLabels
 import io.github.iltotore.iron.constraint.any.Pure
 
-/** Settings' sections, in the order of its side navigation; `rare`: under "Rarely needed". */
 enum SettingsSection(
     val slug: SettingsSection.Slug,
     val label: SettingsSection.Label,

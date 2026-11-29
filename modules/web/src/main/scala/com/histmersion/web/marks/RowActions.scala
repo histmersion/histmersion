@@ -6,10 +6,6 @@ import com.histmersion.web.ui.ContextMenu
 import com.raquo.laminar.api.L.*
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** A list row's own actions — Bookmark and Open in a new tab — in a column of the row itself, at its right, as tall as
-  * the row, lit with the row's hover and focus (so it is plain which row they belong to); and the row's menu (right
-  * click, the menu key) with the same and the copies.
-  */
 object RowActions:
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")

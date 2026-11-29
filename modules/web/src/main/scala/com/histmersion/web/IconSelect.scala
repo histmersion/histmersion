@@ -9,23 +9,11 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.api.Html
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** THE menu with icons (a native `<select>` cannot show one): a button showing the current choice — its icon and label
-  * — that opens a listbox of the options, each with the icon the map draws for it (an event kind's square badge, a site
-  * type's circle, a tier's filled or dashed sample, a picture's print). The WAI-ARIA "select-only combobox" pattern:
-  * the button has `aria-haspopup="listbox"` and `aria-expanded`; the listbox takes the focus and names its active
-  * option with `aria-activedescendant`; ↑/↓, Home/End and typing a name move it, Enter or Space choose, Escape or Tab
-  * close and give the focus back, a click outside closes. The listbox is placed like the cards ([[Preview.underFit]]):
-  * under the button, above it when there is no room, capped and scrolling when long. The value is a [[UiState]] field,
-  * so the menu, the URL and the map cannot disagree.
-  */
 @tolerated(LintRule.G9Prefix, "pending G9 (namespaces, not prefixes)")
 object IconSelect:
   type Name = Name.T
   object Name extends Newtype[String, Pure]
 
-  /** One option: its value ("" = no filter), its label, its icon's markup, the group it is listed under, and what it
-    * means (its tooltip), when the label alone does not say.
-    */
   final case class Opt(
       value: Opt.Value,
       label: Opt.Label,
@@ -47,7 +35,6 @@ object IconSelect:
     object Hint extends Newtype[String, Pure]:
       given Display[T] = Display(_.value)
 
-  /** Pure: the option a typed prefix names — the first after `from` (wrapping) whose label starts with it. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def typeAhead(opts: List[Opt], from: Int, prefix: String): Option[Int] =
     val p = prefix.toLowerCase
@@ -59,8 +46,6 @@ object IconSelect:
         .find(i => opts(i).label.value.toLowerCase.startsWith(p))
         .orElse(Option.when(opts.lift(from).exists(_.label.value.toLowerCase.startsWith(p)))(from))
 
-  /** Pure: the active index after a key — ↑/↓ by one (clamped), Home/End to the ends; `None` for any other key.
-    */
   def step(key: String, at: Int, n: Int): Option[Int] =
     if n == 0 then None
     else
@@ -71,12 +56,8 @@ object IconSelect:
         case "End"       => Some(n - 1)
         case _           => None
 
-  // `var`: ids for the listbox and its options, unique on the page
   private var seq = 0
 
-  /** `disabled`: the menu stays where it is but cannot be opened (its layer is off), and its title says `why` — a
-    * control that comes and goes moves everything after it.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
@@ -92,8 +73,6 @@ object IconSelect:
     val isOpen = Var(false)
     val active = Var(0)
     val opts = Var[List[Opt]](Nil)
-    // `var`s: the type-ahead's letters and when the last came; the button and the listbox elements; the
-    // outside-click listener while open
     var typed = ""
     var typedAt = 0.0
     var buttonEl: dom.html.Element = null
@@ -119,7 +98,6 @@ object IconSelect:
             Preview.ViewportWidth(dom.window.innerWidth),
             Preview.ViewportHeight(dom.window.innerHeight)
           )
-        // the position is data for `.icon-select-list`, not a style of its own
         listEl.style.setProperty("--pop-x", s"${fit.x}px")
         listEl.style.setProperty("--pop-y", s"${fit.y}px")
         listEl.style.setProperty("--pop-maxh", s"${fit.maxH}px")

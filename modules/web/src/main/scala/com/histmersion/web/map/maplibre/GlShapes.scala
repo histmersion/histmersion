@@ -12,11 +12,7 @@ import com.histmersion.web.map.MapSurface
 import com.histmersion.web.map.ShapeFeature
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** One [[ShapeSet]] as a GeoJSON source and its layers. Its features carry numeric ids (feature state needs them) and
-  * their own id as `hid`; colour and visibility live in feature state, so a restyle never sends the geometry again.
-  */
 final private[maplibre] class GlShapes(gl: GlMap, val id: NoMap.Shapes.Id, val look: ShapeStyle) extends ShapeSet:
-  // `var`s: the next numeric id, and what is drawn: our id → (numeric id, geometry, colour, alpha, dashed)
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private val sourceId: String = id.value
   private var next = 1
@@ -31,8 +27,6 @@ final private[maplibre] class GlShapes(gl: GlMap, val id: NoMap.Shapes.Id, val l
 
   private val drawn = mutable.LinkedHashMap.empty[ShapeFeature.Id, Drawn]
   private val numeric = mutable.HashMap.empty[ShapeFeature.Id, Int]
-  // the shapes whose colour or visibility was set in place (feature state): only these need it again
-  // after the geometry is sent anew — the others carry theirs in their properties
   private val stated = mutable.HashSet.empty[ShapeFeature.Id]
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -123,7 +117,6 @@ final private[maplibre] class GlShapes(gl: GlMap, val id: NoMap.Shapes.Id, val l
       )
       .asInstanceOf[js.Object]
 
-  /** The source and layers, when the style lacks them (made, or a new base map loaded). */
   def restore(): Unit =
     if gl.isStyleLoaded() || gl.getStyle() != null then
       scala.util.Try {
@@ -148,19 +141,14 @@ final private[maplibre] class GlShapes(gl: GlMap, val id: NoMap.Shapes.Id, val l
 
   def ids: Seq[ShapeFeature.Id] = drawn.keys.toSeq
 
-  // `var`: how many times the outlines were sent (diagnostics)
   private var sent = 0
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   override def uploads: ShapeSet.UploadCount = ShapeSet.UploadCount(sent)
   override def styleOf(k: ShapeFeature.Id): Option[(ShapeStyle.Colour, ShapeFeature.Alpha)] =
     drawn.get(k).map(d => (d.colour, d.alpha))
 
-  /** The shapes under map point `at` (screen point `p`), topmost (last drawn) first: an area that holds it, a point
-    * within its circle.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def under(at: LatLon, p: ScreenPt, s: MapSurface): Seq[ShapeFeature.Id] =
-    // a shape faded out (playback's states before and after their years) answers nothing
     drawn.toSeq.reverseIterator
       .filter((_, d) => d.alpha.value > 0.05)
       .filter { (_, d) =>
@@ -170,7 +158,6 @@ final private[maplibre] class GlShapes(gl: GlMap, val id: NoMap.Shapes.Id, val l
             math.hypot(sp.x.value - p.x.value, sp.y.value - p.y.value) <= look.circleRadius.value + 3
           case None =>
             d.bounds.exists(b => at.lat.value >= b.south.value && at.lat.value <= b.north.value) && {
-              // the copy of the world the shape's bounds are in
               val lon = d.bounds.fold(at.lon.value)(b =>
                 if at.lon.value < b.west.value then at.lon.value + 360
                 else if at.lon.value > b.east.value then at.lon.value - 360
@@ -215,9 +202,6 @@ final private[maplibre] class GlShapes(gl: GlMap, val id: NoMap.Shapes.Id, val l
         state(d)
     }
 
-  /** The same outline: the same object, or (a new answer for the same shape) the same rings' lengths and first vertex —
-    * cheap, and two years of one state with the same outline share it.
-    */
   private def sameGeometry(a: js.Any, b: js.Any): Boolean =
     (a eq b) || {
       def sig(g: js.Any): String =

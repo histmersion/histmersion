@@ -6,9 +6,6 @@ import org.scalajs.dom
 import scala.collection.mutable
 import scala.scalajs.js
 
-/** A marker's answers to the pointer and the keyboard, dispatched by its pane: `over`/`out` once per entering and
-  * leaving the marker (not its children), `focus`/`blur` for anything in it.
-  */
 trait MarkerHandlers:
   def over(e: dom.MouseEvent): Unit = ()
   def out(e: dom.MouseEvent): Unit = ()

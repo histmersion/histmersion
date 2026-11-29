@@ -7,9 +7,6 @@ import org.scalajs.dom
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The actions on one item a row's and the reading pane's menu offer: copy it as text, as Markdown or as a link;
-  * bookmark it; open it in a new tab. Each is also a button where the item is shown.
-  */
 object ItemMenu:
   type Href = Href.T
   object Href extends Newtype[String, Pure]
@@ -20,18 +17,15 @@ object ItemMenu:
   type Text = Text.T
   object Text extends Newtype[String, Pure]
 
-  /** The item's link, whole (copied, it works elsewhere). Pure. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def link(origin: Origin, ref: ItemRef): Href = Href(origin.value.stripSuffix("/") + ItemRef.page(ref.target).value)
 
-  /** The item as a line of plain text: its title and what the page says under it (authors, year). Pure. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def text(ref: ItemRef, byline: String): Text =
     Text(List(ref.title.value, byline).map(_.trim).filter(_.nonEmpty).mkString(" — "))
 
-  /** The item as Markdown: a link with its title, and a source's `[[citekey]]` for the wiki. Pure. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def markdown(origin: Origin, ref: ItemRef, byline: String): Markdown =

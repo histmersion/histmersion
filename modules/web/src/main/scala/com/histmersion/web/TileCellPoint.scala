@@ -9,10 +9,6 @@ import scala.scalajs.js
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.api.Geo
 
-/** A CELL of a server tile: `n` items of one kind counted where there were more than a tile keeps alone
-  * (`ui.map-tiles`, docs/map-layers.md) — at the items' mean point, with the least and the greatest middle of their
-  * dates and their box.
-  */
 final case class TileCellPoint(
     key: TileCellPoint.Key,
     kind: DotKind,

@@ -7,12 +7,6 @@ import scala.scalajs.js
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Runs `f` at most once per `intervalMs`: the first call runs at once, calls inside the window collapse into one
-  * trailing run with the latest arguments. Unlike a debounce it keeps firing during a continuous drag, so live views
-  * update while the pointer moves.
-  *
-  * `now` and `later` are injectable so the timing can be tested without a browser clock.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 final class Throttle[A](
     intervalMs: Throttle.IntervalMs,
@@ -37,7 +31,6 @@ final class Throttle[A](
       pending = Some(a)
       if !scheduled then timer = later(Throttle.DelayMs(wait.max(0)), () => pending.foreach(p => run(p, now())))
 
-  /** Drop a scheduled trailing run. */
   def cancelPending(): Unit =
     if pending.isDefined then cancel(timer)
     pending = None

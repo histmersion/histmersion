@@ -7,7 +7,6 @@ import scala.scalajs.js
 import scala.scalajs.js.annotation.*
 import io.github.iltotore.iron.constraint.any.Pure
 
-/** A map event: the map, for a pointer event where it happened, and for an error of a tile that tile. */
 @js.native
 trait GlEvent extends js.Object:
   val `type`: GlEvent.Type = js.native

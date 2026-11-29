@@ -15,15 +15,11 @@ import com.histmersion.web.ErrorLine
 import com.histmersion.web.{:=, given}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** A group of settings with one Save: the changes are held until Save writes them into the settings file together (or
-  * Undo drops them), then the server applies them.
-  */
 object SettingsForm:
   type Intro = Intro.T
   object Intro extends Newtype[String, Pure]:
     given Display[T] = Display(_.value)
 
-  /** One setting of the form: its key, and the name and help shown instead of reference.conf's words. */
   type ApplyTitle = ApplyTitle.T
   object ApplyTitle extends Newtype[String, Pure]:
     given Display[T] = Display(_.value)
@@ -80,7 +76,6 @@ object SettingsForm:
       saveBar(draft)
     )
 
-  /** Save / Undo for a form's draft, and what the save did. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def saveBar(draft: Draft, consent: () => Boolean = () => false): HtmlElement =

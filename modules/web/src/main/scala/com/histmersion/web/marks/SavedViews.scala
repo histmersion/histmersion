@@ -15,14 +15,10 @@ import com.histmersion.web.ui.Flash
 import com.histmersion.web.{:=, given}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** "Save this view": Explore as it is now — the filters, the span, the layers and where the map is — kept as a bookmark
-  * to come back to, under a name. Listed here (Explore's filter panel) and in My library › Bookmarks.
-  */
 object SavedViews:
   type Name = Name.T
   object Name extends Newtype[String, Pure]
 
-  /** The view on screen, as a bookmark's target. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def current(): Target =
     val s = Option.when(TheMap.isUp)(TheMap.surface)
@@ -36,7 +32,6 @@ object SavedViews:
       view = Some(ViewState(UiState.hashString.value))
     )
 
-  /** A name to offer for the view: its span, and the words or the first filter. Pure. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def suggestedName(words: Option[String], from: Option[Year], to: Option[Year]): Name =
     val span = Fmt.periodStr(from, to)
@@ -49,7 +44,6 @@ object SavedViews:
 
   private val onExplore: Signal[Boolean] = Router.route.map(_ == Route.Explore)
 
-  /** Save the view on screen as `name`. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def save(name: Name): Unit =
@@ -63,7 +57,6 @@ object SavedViews:
         .foreach(_ => Flash.say(Flash.Text(s"Saved the view “${name.value.trim}”.")))
     else WindowManager.open(WindowKey.ApiKey)
 
-  /** The filter panel's "Saved views" part (Explore only). */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def panelSection: HtmlElement =
     val naming = Var(Option.empty[Name])

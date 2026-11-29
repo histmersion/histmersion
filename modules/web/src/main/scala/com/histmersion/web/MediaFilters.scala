@@ -11,9 +11,6 @@ import com.histmersion.api.media.MediaCount
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The media layer's two filter menus (#1446): provider and licence, each "all" or one value, their options the
-  * server's counts (`/api/media/facets`, fetched once when the layer is first shown).
-  */
 object MediaFilters:
   type ChoiceLabel = ChoiceLabel.T
   object ChoiceLabel extends Newtype[String, Pure]
@@ -23,7 +20,6 @@ object MediaFilters:
 
   val providers: Var[List[MediaCount]] = Var(Nil)
   val licences: Var[List[MediaCount]] = Var(Nil)
-  // `var`: the facets are fetched once per page
   private var asked = false
 
   @tolerated(LintRule.RawRequest, "pending G107 (requests through the one Request type)")
@@ -37,9 +33,6 @@ object MediaFilters:
           licences.set(f.licences)
         }(using scala.scalajs.concurrent.JSExecutionContext.Implicits.queue)
 
-  /** Pure: a menu's options — "all", then each value with its count, the one chosen kept even when the counts no longer
-    * list it.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def options(
       counts: List[MediaCount],

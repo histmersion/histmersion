@@ -28,9 +28,6 @@ import com.histmersion.api.Html.Atoms
 import com.histmersion.api.UiLabels
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Pictures on the cards and the media layer (#1446): the place and event cards carry their first picture with its
-  * credit and licence, an event element previews an event, the layer's filter menus and popup. Pure.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class MediaCardSuite extends munit.FunSuite:
 
@@ -219,7 +216,6 @@ class MediaCardSuite extends munit.FunSuite:
       None,
       MediaItem.Uid("u1")
     )
-    // the source is the app's source link (its card on hover), not a bare bold citekey
     val f = MediaPopup.html(fig, MediaPopup.PeriodText("1200 BCE"), Html.empty)
     assert(
       f.value.startsWith(
@@ -246,7 +242,6 @@ class MediaCardSuite extends munit.FunSuite:
     val h = MediaPopup.html(pic, MediaPopup.PeriodText(""), Html.empty)
     assert(h.value.contains(s"""src="${thumb.url}""""), h.value)
     assert(h.value.contains("A &lt;b&gt;&amp;&lt;/b&gt; B"), "the credit is escaped: " + h.value)
-    // the licence by its name, linked to its text — never the stored id as a code token
     assert(!h.value.contains("<code>"), h.value)
     assert(
       h.value.contains(
@@ -255,7 +250,6 @@ class MediaCardSuite extends munit.FunSuite:
         && h.value.contains("Wikimedia Commons"),
       h.value
     )
-    // no full-size URL known: the thumbnail opens nothing
     assert(!h.value.contains("data-full"), h.value)
     assert(
       h.value.startsWith(

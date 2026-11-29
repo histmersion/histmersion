@@ -9,17 +9,12 @@ import scala.collection.mutable
 import com.histmersion.api.Html
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** A [[MapSurface]] in memory: Web Mercator on the 256-pixel grid, a fixed size, its events fired by hand, its shapes
-  * kept as data, its base maps recorded. The test double of the map engine — the view-model's logic (clustering, what
-  * is drawn, base-map decisions) runs on it without a browser.
-  */
 final class FakeSurface(
     w: MapSurface.Dimension = MapSurface.Dimension(1000),
     h: MapSurface.Dimension = MapSurface.Dimension(600),
     caps: Capabilities =
       Capabilities(Capabilities.Webgl.Supported, Capabilities.Software.Hardware, Capabilities.Renderer("fake"))
 ) extends MapSurface:
-  // `var`s: the view, as a map holds it
   private var c = LatLon(LatLon.Lat(37), LatLon.Lon(30))
   private var z = MapSurface.Zoom(5.0)
   private var zmax = MapSurface.MaxZoom(18.0)
@@ -121,10 +116,8 @@ final class FakeSurface(
   def baseMapDrawn(id: MapSurface.LayerId): MapSurface.DrawnCount = MapSurface.DrawnCount(0)
   def destroy(): Unit = ()
 
-/** The shapes of a [[FakeSurface]]: what is drawn, and how often the geometry was sent again. */
 final class FakeShapes(val id: NoMap.Shapes.Id) extends ShapeSet:
   val drawn: mutable.LinkedHashMap[String, ShapeFeature] = mutable.LinkedHashMap.empty
-  // `var`: how many times the whole set was sent again (a membership change), not restyled in place
   var rebuilt = 0
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def set(shapes: Seq[ShapeFeature]): Unit =

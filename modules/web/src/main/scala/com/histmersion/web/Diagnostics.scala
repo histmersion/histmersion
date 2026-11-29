@@ -8,16 +8,9 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.web.map.TheMap
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** What the page holds, readable from outside (#1949): `window.histmersionDiagnostics()` answers every bounded cache's
-  * entries and weight against its ceilings, the names the map places, and the findings kept for time-only redraws. The
-  * browser regressions (`modules/web/test/perf.test.mjs`) and the baseline read it after a soak session to tell a cache
-  * that stays bounded from one that grows. Read-only and cheap: counts, no copies.
-  */
 object Diagnostics:
   type CacheName = CacheName.T
   object CacheName extends Newtype[String, Pure]
-
-  /** Every cache and its figures, by name. */
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def caches: List[(CacheName, BoundedCache.Stats)] =
@@ -37,7 +30,6 @@ object Diagnostics:
         )
       )
 
-  /** Pure: the figures as a plain object (one per cache: entries, maxEntries, weight, maxWeight). */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def toJs(cs: List[(CacheName, BoundedCache.Stats)]): js.Object =
     val o = js.Dictionary.empty[js.Any]
@@ -55,7 +47,6 @@ object Diagnostics:
   def install(): Unit =
     dom.window.asInstanceOf[js.Dynamic].histmersionDiagnostics = (() =>
       val o = toJs(caches).asInstanceOf[js.Dynamic]
-      // the map: the points its cluster layer holds, the DOM markers drawn, the shapes drawn
       if TheMap.isUp then
         o.map = js.Dynamic.literal(
           points = MapView.dots.size.value,

@@ -5,10 +5,6 @@ import com.histmersion.web.ui.Layout
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The width of Explore's results column: wide enough by default for its five tabs and their counts, dragged or moved
-  * with the arrow keys, kept by this browser, and never narrower than [[min]] nor wider than [[max]] of the window.
-  * Pure, but for [[stored]] and [[keep]].
-  */
 object ResultsWidth:
   type KeyName = KeyName.T
   object KeyName extends Newtype[String, Pure]
@@ -34,7 +30,6 @@ object ResultsWidth:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def min: Width = Width(Layout.sidebarMinWidth.value)
 
-  /** The widest: `sidebarMaxWidth`, and never more than 60 % of the window, so the map keeps the rest. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def max(viewport: ViewportWidth): Width = Width(
@@ -47,9 +42,6 @@ object ResultsWidth:
     math.max(min.value, math.min(max(viewport).value, w.value))
   )
 
-  /** What one key press does: ← widens (the column is on the right), → narrows, by 16 px (64 with Shift); Home the
-    * narrowest, End the widest. None for any other key.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def step(w: Width, key: KeyName, shift: ShiftHeld, viewport: StepViewport): Option[Width] =

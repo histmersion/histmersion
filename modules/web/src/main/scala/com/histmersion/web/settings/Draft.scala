@@ -6,9 +6,6 @@ import com.raquo.laminar.api.L.*
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The changes a Settings form holds before they are saved: each key's text to write, or `None` to take the setting out
-  * of the file (back to its default).
-  */
 final class Draft:
   private val held = Var(Map.empty[ConfigEdit.Field.Key, Option[Draft.Text]])
 
@@ -25,7 +22,6 @@ final class Draft:
     .sortBy(_._1.value)
     .map((k, v) => ConfigEdit.Change(k, v.map(t => ConfigEdit.Change.Value(t.value))))
 
-  /** What the form shows for `f`: the change held, else what the file says, else what applies. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def shown(f: ConfigEdit.Field): Signal[Draft.Text] =
     held.signal.map(_.get(f.key) match
@@ -46,8 +42,6 @@ object Draft:
   object Text extends Newtype[String, Pure]:
     given Display[T] = Display(_.value)
 
-  /** A value as HOCON writes it, as a person types it: a string without its quotes. Pure. */
-
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def plain(v: Option[Text]): Text =
     v.fold(Text("")) { s =>
@@ -59,6 +53,5 @@ object Draft:
       )
     }
 
-  /** Is a flag's value on? Pure. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def isOn(text: Text): Boolean = Set("true", "yes", "on")(text.value.trim.toLowerCase)

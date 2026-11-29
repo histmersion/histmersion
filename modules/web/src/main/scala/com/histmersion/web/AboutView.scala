@@ -13,16 +13,8 @@ import com.histmersion.api.maintenance.Storage
 import com.histmersion.api.plugins.{PluginsReport, PluginState}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The About window: `GET /api/about` — the server's build, its health, the job queue, the newest backup and how big
-  * the store is. Read once when the window opens, and again on "refresh".
-  */
 object AboutView:
 
-  // ── pure parts ──────────────────────────────────────────────────────────────────────────────────
-
-  /** One line of the panel. `state` marks a health check with its badge; `depth` > 0 is a location inside the one above
-    * it (the Storage section); `href` makes the value a link.
-    */
   final case class Row(
       label: String,
       value: String,
@@ -34,7 +26,6 @@ object AboutView:
 
   final case class Section(title: String, rows: List[Row])
 
-  /** A health text as a row: its state, and the text itself as the detail unless it only says "ok". */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private[web] def check(label: String, text: Option[String]): Row =
     val st = ServiceState.of(text.map(ServiceState.Wire(_)))
@@ -45,7 +36,6 @@ object AboutView:
       text.map(_.trim).filter(t => t.nonEmpty && !t.equalsIgnoreCase(st.label.value))
     )
 
-  /** The panel's content, as data — so what it says is a unit test. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def sections(a: About): List[Section] =
@@ -122,10 +112,6 @@ object AboutView:
     )
     List(build, health, jobs, backup) ++ store ++ storage(a.storage) ++ plugins(a.plugins).toList ++ problems.toList
 
-  /** Storage (where the data is on disk, how big each part is) and Disk space (the free space of each volume, and what
-    * to delete when it runs low). Nothing from an older server; "measuring…" while the first measurement runs (the
-    * window asks again).
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private[web] def storage(r: Storage.Report): List[Section] =
@@ -163,11 +149,6 @@ object AboutView:
       List(Section("Storage", total.toList ++ waiting.toList ++ rows)) ++
         Option.when(disks.nonEmpty || notes.nonEmpty)(Section("Disk space", disks ++ notes)).toList
 
-  /** The plugins in this binary (#2018): one row each — its id, what became of it (a badge: registered ok, disabled
-    * grey, failed or refused down), its version, what it registered and its settings. A secret is only ever its
-    * reference there (`env:NAME`, `vault:ref`, `value:***`): the server never puts a value into the report. None when
-    * the report lists no plugin (an older server).
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G44PlainDef, "pending G1 (the parameter takes the newtype, not its raw value)")
@@ -197,14 +178,9 @@ object AboutView:
       )
     )
 
-  // ── view ────────────────────────────────────────────────────────────────────────────────────────
-
   private val about = Var(Option.empty[About])
   private val failure = Var(Option.empty[String])
 
-  /** Asks again while the server is still measuring storage (a few times, never forever). Mutable: the window's one
-    * poll counter, reset by an explicit refresh.
-    */
   private var polls = 0
   private val MaxPolls = 20
   private val PollMs = 1500.0
@@ -229,7 +205,6 @@ object AboutView:
         )
       )
 
-  /** The window is open (no polling into a closed one). Mutable for the same reason. */
   private var mounted = false
 
   def pane: HtmlElement =

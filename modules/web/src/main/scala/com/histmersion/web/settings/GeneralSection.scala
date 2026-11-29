@@ -11,9 +11,6 @@ import com.raquo.laminar.api.L.*
 import scala.scalajs.concurrent.JSExecutionContext.Implicits.queue
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Settings › General: the theme and the map's motion (this browser's own), and where the map opens (the settings
-  * file's `ui.map-start`, for every browser).
-  */
 object GeneralSection:
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -83,13 +80,11 @@ object GeneralSection:
       )
     )
 
-  /** Where the map opens, saved into the settings file. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def startCard(ui: UiConfig): HtmlElement =
     val choice = Var(ui.mapStart)
     val saved = Var(ui.mapStart)
-    // the file's own values once read (another window may have changed them since this page loaded)
     def fromPage(p: ConfigEdit.Page): MapStartConfig =
       def text(k: String): Option[String] =
         p.field(ConfigEdit.Field.Key(s"ui.map-start.$k"))

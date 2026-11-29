@@ -15,7 +15,6 @@ import com.histmersion.web.HtmlSink
 import com.histmersion.api.Html
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** A [[MapSurface]] over one MapLibre map. */
 @tolerated(LintRule.G9Prefix, "pending G9 (namespaces, not prefixes)")
 final class MapLibreSurface(
     el: dom.HTMLElement,
@@ -44,29 +43,19 @@ final class MapLibreSurface(
       // the page follows the container's size itself ([[resize]], from MapView's observer): MapLibre's own
       // observer resized it a second time, 50 ms later, sending every move event again
       trackResize = false,
-      // tiles and styles from this server carry the key, which a server reached from an untrusted network needs
       transformRequest = ((url: String, _: String) => Auth.mapRequest(url)): js.Function2[String, String, js.Object]
     )
     pixelRatio.foreach(r => o.pixelRatio = r.value)
-    // MapLibre's own gestures (the zoom buttons, a double click, the keys, a drag's glide) ease unless it is told
-    // the reader wants reduced motion: its one switch for them is this option, read when the map is made — the
-    // reader's "Map motion" ([[MotionPref]]; under "follow the system" MapLibre reads the system itself, live)
     MapMotion.mapLibreReduce(MotionPref.choice).foreach(r => o.reduceMotion = r)
     GlMap(o.asInstanceOf[js.Object])
   gl.touchZoomRotate.disableRotation()
   gl.keyboard.disableRotation()
   gl.addControl(NavigationControl(js.Dynamic.literal(showCompass = false).asInstanceOf[js.Object]), "top-left")
-  // the credits are the app's to show (MapSurface.credits: BaseMaps writes them under the notice, #3759),
-  // not MapLibre's corner control and its ⓘ button; every corner stacks over the marker panes (#3844)
   List("top-left", "top-right", "bottom-left", "bottom-right").foreach(c =>
     Option(el.querySelector(s".maplibregl-ctrl-$c")).foreach(_.classList.add("hd-map-corner"))
   )
   gl.on("style.load", (_: GlEvent) => { shapeSets.values.foreach(_.restore()); pointSets.values.foreach(_.restore()) })
-  // a tile not read (offline, refused, outside the extract) is no page error, nor printed: the map is drawn without it
-  // in a frame asked for here (MapLibre asks none; one refused after the last frame left the map never idle)
   gl.on("error", (e: GlEvent) => if e.tile.isDefined then gl.triggerRepaint())
-
-  // ── the view ─────────────────────────────────────────────────────────────────────────────────
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def zoom: MapSurface.Zoom = MapSurface.Zoom(gl.getZoom() + ZoomShift)
@@ -86,14 +75,10 @@ final class MapLibreSurface(
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def sizeNow(): (MapSurface.Dimension, MapSurface.Dimension) =
     (MapSurface.Dimension(el.clientWidth.toDouble), MapSurface.Dimension(el.clientHeight.toDouble))
-  // the container's size, read when it changes (a layout read per marker per frame forced a layout each)
   private var sizeV: (MapSurface.Dimension, MapSurface.Dimension) = sizeNow()
   gl.on("resize", (_: GlEvent) => sizeV = sizeNow())
   def size: (MapSurface.Dimension, MapSurface.Dimension) = sizeV
 
-  // Every camera move the app asks for: animated only when the map animates now ([[MotionPref]]), and then
-  // `essential` — MapLibre otherwise drops the ease itself when the system asks for reduced motion, and "always
-  // animate" would not. A move that does not animate is a jump.
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.UnnamedBoolean, "pending ADR 0027 (a Boolean argument is passed by name)")
   def setView(at: LatLon, z: MapSurface.Zoom, animate: MapSurface.SetViewAnimate): Unit =
@@ -127,11 +112,6 @@ final class MapLibreSurface(
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def unproject(p: ScreenPt): LatLon = { val ll = gl.unproject(js.Array(p.x.value, p.y.value)); LatLon(ll.lat, ll.lng) }
 
-  /** The container's new size taken — only when it changed (a resize sends every move event: the markers, the names and
-    * the tiled layers follow those) — and the map drawn again AT ONCE, in the same frame: a resized canvas is blank
-    * until it is drawn, and drawn only on the next animation frame it was painted blank for one frame, a flash of the
-    * whole map on every step of a sidebar drag or a filter row folded.
-    */
   def resize(): Unit =
     val now = sizeNow()
     if now != sizeV then
@@ -139,7 +119,6 @@ final class MapLibreSurface(
       resizes += 1
       val _ = gl.resize()
       val _ = gl.redraw()
-  // `var`: how many times the container's size was taken (diagnostics: a chrome change resizes, nothing more)
   private var resizes = 0
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   override def resizeCount: MapSurface.ResizeCount = MapSurface.ResizeCount(resizes)
@@ -150,7 +129,6 @@ final class MapLibreSurface(
   def isDrawn: Boolean = idleSinceChange && !gl.isMoving() && gl.loaded() && gl.areTilesLoaded()
   def capabilities: Capabilities = caps
 
-  // the names' language of the base map drawn now
   private var lang = "en"
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -259,8 +237,6 @@ final class MapLibreSurface(
       )
   def destroy(): Unit = gl.remove()
 
-  // ── events ───────────────────────────────────────────────────────────────────────────────────
-
   private def name(k: MapEventKind): String = k match
     case MapEventKind.MoveStart    => "movestart"
     case MapEventKind.Move         => "move"
@@ -273,7 +249,6 @@ final class MapLibreSurface(
     case MapEventKind.PointerOut   => "mouseout"
     case MapEventKind.BaseMapReady => "hd-basemap"
 
-  // the base map's "drawn" listeners (our own event: the first `idle` after a new style)
   private val ready = mutable.ListBuffer.empty[MapEvent => Unit]
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -295,8 +270,6 @@ final class MapLibreSurface(
       gl.asInstanceOf[js.Dynamic].on(n, h)
       () => { val _ = gl.asInstanceOf[js.Dynamic].off(n, h) }
 
-  // ── the DOM ──────────────────────────────────────────────────────────────────────────────────
-
   def container: dom.HTMLElement = el
   def overlayRoot: dom.HTMLElement = gl.getCanvasContainer()
   def corner(c: Corner): dom.HTMLElement =
@@ -307,19 +280,13 @@ final class MapLibreSurface(
       case Corner.BottomRight => "bottom-right"
     el.querySelector(s".maplibregl-ctrl-$cls").asInstanceOf[dom.HTMLElement]
 
-  // ── the base map ─────────────────────────────────────────────────────────────────────────────
-
-  // `var`: the newest base map asked for (a slow style answer must not replace a newer one)
   private var generation = 0
 
-  // `var`: the base map last asked for (an option change of the same style is applied as a diff)
   private var lastSpec: Option[BaseMapSpec] = None
-  // `var`: the page is being left (its fetches are being cut off)
   private var leaving = false
   dom.window.addEventListener("pagehide", (_: dom.Event) => leaving = true)
   dom.window.addEventListener("pageshow", (_: dom.Event) => leaving = false)
 
-  // `var`: the credits of the style set last
   private var creditsV: Seq[BaseMapSpec.Raster.Attribution] = Nil
   override def credits: Seq[BaseMapSpec.Raster.Attribution] = creditsV
 
@@ -334,8 +301,6 @@ final class MapLibreSurface(
       case v: BaseMapSpec.Vector => lang = v.lang.value
       case _                     => ()
     val mine = generation
-    // the same style with other options (names, their language, contours): MapLibre's diff changes only the
-    // layers that differ, where a whole new style would load every tile again
     val sameStyle = (lastSpec, b) match
       case (Some(p: BaseMapSpec.Vector), v: BaseMapSpec.Vector) =>
         p.style == v.style && p.status == v.status && p.reduced == v.reduced
@@ -344,10 +309,7 @@ final class MapLibreSurface(
     def make(retry: Boolean): Unit =
       MapLibreStyles.style(b, MapLibreStyles.Origin(dom.window.location.origin)).onComplete {
         case scala.util.Success(style) =>
-          // applied after the next paint: the input that asked for it (a checkbox, a menu) shows first, and the
-          // style's work runs off that input
           if mine == generation then
-            // two frames: the second's callbacks run after the first was painted, in every engine
             val _ = dom.window.requestAnimationFrame(_ =>
               val _ = dom.window.requestAnimationFrame(_ =>
                 val _ = dom.window.setTimeout(
@@ -377,8 +339,6 @@ final class MapLibreSurface(
       }
     make(retry = true)
 
-  // ── shapes ───────────────────────────────────────────────────────────────────────────────────
-
   private val shapeSets = mutable.LinkedHashMap.empty[String, GlShapes]
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -395,15 +355,11 @@ final class MapLibreSurface(
       .filter(_.look.interactive.interactive)
       .flatMap(set => set.under(at, p, this).map(fid => ShapeHit(ShapeHit.Set(set.id.value), fid)))
 
-  // ── point layers from the server's tiles ─────────────────────────────────────────────────────
-
   private val pointSets = mutable.LinkedHashMap.empty[String, GlPointTiles]
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def pointTiles(id: MapSurface.LayerId, layer: MapSurface.LayerId, maxZoom: MapSurface.PointTilesMaxZoom): PointTiles =
     pointSets.getOrElseUpdate(id.value, GlPointTiles(gl, id, layer, maxZoom))
-
-  // ── popups ───────────────────────────────────────────────────────────────────────────────────
 
   private val popups = mutable.ListBuffer.empty[GlPopup]
 
@@ -452,11 +408,9 @@ final class MapLibreSurface(
   def closePopups(): Unit = popups.toList.foreach(_.remove())
 
 object MapLibreSurface:
-  /** Does a camera move the caller wants `animated` ease — only while the map animates ([[MotionPref]]). */
   @tolerated(LintRule.BooleanParam, "pending ADR 0027 (a state is an enum, not a Boolean)")
   private[web] def eases(animated: Boolean): Boolean = animated && MotionPref.animate()
 
-  /** `o` with the motion of a camera move: `animate`, and `essential` when it eases (see `setView`). */
   @tolerated(LintRule.BooleanParam, "pending ADR 0027 (a state is an enum, not a Boolean)")
   @tolerated(LintRule.UnnamedBoolean, "pending ADR 0027 (a Boolean argument is passed by name)")
   private[web] def motion(animated: Boolean, o: js.Dynamic): js.Object =

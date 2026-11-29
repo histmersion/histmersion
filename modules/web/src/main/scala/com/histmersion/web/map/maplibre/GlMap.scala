@@ -52,17 +52,14 @@ class GlMap(options: js.Object) extends js.Object:
       options: js.UndefOr[js.Object] = js.undefined
   ): js.Array[RenderedFeature] = js.native
 
-  /** The features of a source's tiles held for the view (a vector source: of one `sourceLayer`). */
   def querySourceFeatures(source: String, options: js.UndefOr[js.Object] = js.undefined): js.Array[js.Dynamic] =
     js.native
 
-  /** Every tile the source needs for the view is in. */
   def isSourceLoaded(id: String): Boolean = js.native
   def addControl(control: js.Any, position: js.UndefOr[String] = js.undefined): this.type = js.native
   def removeControl(control: js.Any): this.type = js.native
   def triggerRepaint(): Unit = js.native
 
-  /** The map's own handlers (drag, zoom), each with `enable()`/`disable()`. */
   val touchZoomRotate: js.Dynamic = js.native
   val dragRotate: js.Dynamic = js.native
   val keyboard: js.Dynamic = js.native

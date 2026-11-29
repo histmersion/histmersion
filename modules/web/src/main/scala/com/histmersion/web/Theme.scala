@@ -10,34 +10,22 @@ import scala.util.Try
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** THE theme (the stylesheet's two token sets). The choice is kept per browser in `localStorage` under [[StorageKey]]
-  * and written to `<html data-theme>`, which the stylesheet reads; "system" leaves the choice to its
-  * `prefers-color-scheme` rule. The pages' `<head>` applies a stored choice before the stylesheet paints (no flash of
-  * the other theme); this keeps it in step afterwards — a press of the button, another tab or window of the same server
-  * choosing (a `storage` event), the system switching (a `matchMedia` listener) — and tells [[changes]] so that what
-  * draws with a token's VALUE (the graph's canvas: [[ThemeTokens]]) draws again.
-  */
 @atBoundary(BoundaryKind.Dom, "keeps the theme choice in localStorage and on the html element")
 object Theme:
-  /** The `localStorage` key; the pages' inline `<head>` script reads the same one. */
   val StorageKey = "histmersion.theme"
   val Attribute = "data-theme"
   private val DarkQuery = "(prefers-color-scheme: dark)"
 
   private val chosen = Var(ThemeChoice.System)
 
-  /** The reader's choice, as it changes. */
   val choice: Signal[ThemeChoice] = chosen.signal
 
-  // `var`: each change of what the tokens resolve to bumps it, so subscribers redraw
   private val tick = Var(0)
 
-  /** Fires whenever the tokens' values may have changed: the choice, or the system's setting under "system". */
   val changes: EventStream[Unit] = tick.signal.changes.mapToUnit
 
   private var installed = false
 
-  /** Read the stored choice, apply it and follow later changes (once). */
   def install(): Unit =
     if !installed then
       installed = true
@@ -56,7 +44,6 @@ object Theme:
           else d.addListener(listener)
         }
 
-  /** Choose `c`: remembered, applied, announced. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def choose(c: ThemeChoice): Unit =
@@ -74,7 +61,6 @@ object Theme:
     ThemeTokens.refresh()
     tick.update(_ + 1)
 
-  /** The button: its icon says the current choice, a press moves to the next. */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def toggle: HtmlElement =
     button(

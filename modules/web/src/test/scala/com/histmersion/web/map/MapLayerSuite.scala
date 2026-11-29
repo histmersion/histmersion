@@ -4,9 +4,6 @@ package web.map
 import scala.scalajs.js
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The map layer's own logic on the fake engine ([[FakeSurface]]): clustering, what is drawn in view, the projection's
-  * round trip, geometry bounds, and the software-renderer test.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class MapLayerSuite extends munit.FunSuite:
 
@@ -17,7 +14,6 @@ class MapLayerSuite extends munit.FunSuite:
       Clustering.GroupRadius(20)
     )
     assertEquals(g.toList, List(0, 0, 1, 1, 2))
-    // measured from a group's FIRST point (markercluster's rule): a chain does not keep growing
     assertEquals(
       Clustering.group(Array(0.0, 15.0, 30.0), Array(0.0, 0.0, 0.0), Clustering.GroupRadius(20)).toList,
       List(0, 0, 1)
@@ -40,7 +36,6 @@ class MapLayerSuite extends munit.FunSuite:
       Vector(Vector(Clustering.GroupKey("a"), Clustering.GroupKey("b")), Vector(Clustering.GroupKey("c")))
     )
     assertEqualsDouble(gs.head._2.lat.value, 37.51, 1e-9)
-    // zoomed in far enough, the two stand apart
     assertEquals(
       Clustering.groups(pts, Clustering.ZoomLevel(14), Clustering.GroupRadius(50)).map(_._1.size),
       Vector(1, 1, 1)
@@ -126,7 +121,6 @@ class MapLayerSuite extends munit.FunSuite:
         "NVIDIA GeForce RTX 3060"
       )
     do assert(!Capabilities.isSoftware(Capabilities.Renderer(r)), r)
-    // Firefox names the GPU in RENDERER; Chromium and Safari answer a generic name there
     assert(!Capabilities.genericRenderer(Capabilities.Renderer("Apple M1, or similar")))
     for r <- List("WebKit WebGL", "", "Mozilla") do assert(Capabilities.genericRenderer(Capabilities.Renderer(r)), r)
 

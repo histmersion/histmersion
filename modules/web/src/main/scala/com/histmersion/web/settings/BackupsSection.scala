@@ -12,9 +12,6 @@ import com.histmersion.web.ErrorLine
 import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.web.{:=, given}
 
-/** Settings › Backups: how many backups are kept, a backup now, and the backups there are. Restoring one replaces
-  * everything in the database, so it is done from the command line (`histmersion restore`), never with a click.
-  */
 object BackupsSection:
   @tolerated(LintRule.RawRequest, "pending G107 (requests through the one Request type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")

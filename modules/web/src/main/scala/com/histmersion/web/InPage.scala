@@ -6,17 +6,11 @@ import org.scalajs.dom.document
 
 import scala.scalajs.js
 
-/** In-page navigation of a rendered source/article — in a window or on a standalone page: citation numbers (`#cite-n`)
-  * and search-match jumps (`#hl1`, the `n` shortcut) scroll INSIDE the content instead of writing the fragment into the
-  * URL, where the web UI keeps its filter state.
-  */
 object InPage:
 
-  /** The id a same-page link points at: `#cite-3` → `cite-3`; anything else → `None`. Pure. */
   def fragmentOf(href: String): Option[String] =
     Option(href).filter(h => h.startsWith("#") && h.length > 1).map(_.drop(1))
 
-  /** One delegated click handler per content root. */
   def wire(root: dom.Element): Unit =
     root.addEventListener(
       "click",
@@ -39,10 +33,8 @@ object InPage:
     Option(root.querySelector(s"[id=\"${id.replace("\"", "")}\"]"))
       .foreach(_.asInstanceOf[js.Dynamic].scrollIntoView(js.Dynamic.literal(behavior = "smooth", block = "center")))
 
-  /** The index of the match after `current` among `count`, wrapping — pure. */
   def nextIndex(current: Int, count: Int): Int = if count <= 0 then -1 else (current + 1) % count
 
-  /** Step to the next `<mark id="hl…">`, remembering the position on the root. */
   def nextMatch(root: dom.Element): Unit =
     val marks = root.querySelectorAll("mark[id^=\"hl\"]")
     val cur = Option(root.getAttribute("data-match")).flatMap(_.toIntOption).getOrElse(-1)
@@ -51,7 +43,6 @@ object InPage:
       root.setAttribute("data-match", next.toString)
       marks(next).asInstanceOf[js.Dynamic].scrollIntoView(js.Dynamic.literal(behavior = "smooth", block = "center"))
 
-  /** `n` steps through the matches — unless the reader is typing. */
   def wireShortcut(root: dom.Element): Unit =
     document.addEventListener(
       "keydown",

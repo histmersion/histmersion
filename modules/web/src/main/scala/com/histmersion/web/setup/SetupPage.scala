@@ -26,15 +26,7 @@ import com.histmersion.api.BBox
 import com.histmersion.web.{:=, given}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The first-run setup (`/setup`): seven steps with safe defaults — finding open papers, the maps, the background data,
-  * research agents and Calibre (both optional) — then Ready. Nothing is written or downloaded until it is finished;
-  * "Skip the rest" writes what was chosen so far and downloads nothing. It writes the settings file through Settings'
-  * own write, and is shown on a first run (no setup done, a settings file of nothing) or from Settings › Run the setup
-  * again.
-  */
 object SetupPage:
-
-  /** This tab left the setup without saving: it is not shown again until the tab is closed. */
 
   val LeftKey = "histmersion.setupLeft"
 
@@ -44,7 +36,6 @@ object SetupPage:
 
   private val currentAttr = htmlAttr("aria-current", StringAsIsCodec)
 
-  /** The choices the settings say now. Pure. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def choicesOf(p: ConfigEdit.Page, ui: UiConfig): SetupChoices =
@@ -66,7 +57,6 @@ object SetupPage:
       calibre = SetupChoices.Calibre(text("cli.calibre.library-dir").getOrElse(""))
     )
 
-  /** The areas offered (`basemap.setup-areas`). */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def areasOf(p: ConfigEdit.Page): List[MapArea] =
@@ -106,7 +96,6 @@ object SetupPage:
         .about()
         .foreach(a => free.set(a.storage.volumes.map(_.freeBytes.value.toLong).minOption.map(ByteCount(_))))
 
-    /** Write the choices (and the mark that the setup is done); then, unless skipping, start the downloads. */
     def finish(download: Boolean): Unit =
       val c = choices.now()
       SetupPlan.email(c.email) match

@@ -5,9 +5,6 @@ import com.histmersion.api.library.Sort
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** How Library's table of sources is ordered — its own choice, kept in the address (`lsort=`), apart from Explore's:
-  * the reader names an order of publication here, not a ranking of the map's results.
-  */
 enum LibrarySort(val wire: LibrarySort.Wire, val label: LibrarySort.Label, val sort: Sort):
   case Relevance extends LibrarySort(LibrarySort.Wire("relevance"), LibrarySort.Label("Relevance"), Sort.Relevance)
   case Newest extends LibrarySort(LibrarySort.Wire("newest"), LibrarySort.Label("Newest publication"), Sort.Year)
@@ -16,7 +13,6 @@ enum LibrarySort(val wire: LibrarySort.Wire, val label: LibrarySort.Label, val s
   case PeriodStart extends LibrarySort(LibrarySort.Wire("period"), LibrarySort.Label("Period start"), Sort.PeriodStart)
 
 object LibrarySort:
-  /** Pure: the order an address names; relevance for none, or for one it does not know. */
   type Wire = Wire.T
   object Wire extends Newtype[String, Pure]
   type Label = Label.T

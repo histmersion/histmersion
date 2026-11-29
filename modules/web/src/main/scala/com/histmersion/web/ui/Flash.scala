@@ -6,15 +6,11 @@ import org.scalajs.dom
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** A short line saying that something happened ("Copied the link"), read out by screen readers, gone after a few
-  * seconds. Mounted once by the page.
-  */
 object Flash:
   type Text = Text.T
   object Text extends Newtype[String, Pure]
 
   private val line = Var(Option.empty[String])
-  // `var`: the timer that clears the line
   private var timer = 0
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")

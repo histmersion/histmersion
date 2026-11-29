@@ -20,7 +20,6 @@ final case class Capabilities(
 )
 
 object Capabilities:
-  /** Pure: why an engine that needs WebGL 2 cannot draw in a browser with `c`, or None when it can. */
   enum Webgl derives CanEqual:
     case Supported, Unsupported
   object Webgl:
@@ -48,7 +47,6 @@ object Capabilities:
       Some(Problem.Unclassified(Legacy.Text("this browser draws WebGL 1 only, not WebGL 2")))
     else None
 
-  /** Pure: a WebGL renderer string that names a software rasteriser. */
   /** A renderer name that hides the GPU (Chromium's and Safari's answer to `RENDERER`): ask the debug extension
     * instead. Pure.
     */

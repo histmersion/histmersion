@@ -17,13 +17,7 @@ import com.histmersion.web.marks.ItemActions
 import com.histmersion.web.marks.NoteList
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** An item chosen in the results or on the map, shown in place of the results: "← Results" back to them, its card, "Pin
-  * as window" (it floats over whatever is shown next) and "Open in a new tab"; for a place, what its record holds
-  * beyond the card (where its dates come from, its heritage designations, the registers that list it).
-  */
 object ResultDetail:
-
-  /** Pure: an item's own page. */
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -33,7 +27,6 @@ object ResultDetail:
     case Preview.Target.Place(id, _)  => UiLabels.Text(Route.Place(id).path)
     case Preview.Target.Event(id)     => UiLabels.Text(Route.Event(id).path)
 
-  /** Pure: what the item is, for the actions' names. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def kindOf(t: Preview.Target): UiLabels.Text = t match
     case _: Preview.Target.Source  => UiLabels.Text("source")
@@ -98,7 +91,6 @@ object ResultDetail:
           )
         )
       ),
-      // the item's own marks once its card says what it is called
       child.maybe <-- card.signal.map(_.flatMap(_.toOption).map { c =>
         val ref = ItemRef.of(t, Title(c.title.value))
         MyItems.opened(ref)
@@ -120,7 +112,6 @@ object ResultDetail:
       child.maybe <-- record.signal.map(_.filterNot(_.isEmpty).map(recordView))
     )
 
-  /** What a place's record holds beyond its card. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def recordView(r: Place.Record): HtmlElement =

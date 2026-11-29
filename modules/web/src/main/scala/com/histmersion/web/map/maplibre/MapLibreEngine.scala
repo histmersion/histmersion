@@ -13,17 +13,11 @@ import com.histmersion.web.map.Capabilities
 import com.histmersion.web.map.MapEngine
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The map engine: MapLibre GL JS (docs/research-map-styles.md, option C). The ONLY code that knows the library; the
-  * app speaks [[MapSurface]].
-  */
 @tolerated(LintRule.G9Prefix, "pending G9 (namespaces, not prefixes)")
 object MapLibreEngine extends MapEngine:
 
-  /** MapLibre's zoom is the raster grid's minus one for the same scale (its tiles are 512 pixels). */
-
   val ZoomShift = 1.0
 
-  /** Read once per page: a probe makes a WebGL context of its own (the page's map makes another). */
   def probe(): Capabilities = probed
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -73,7 +67,6 @@ object MapLibreEngine extends MapEngine:
         )
       )
 
-  /** MapLibre GL JS 6 draws every map — vector and raster — with WebGL 2 only. */
   override def unsupported(c: Capabilities): Option[Problem] = Capabilities.withoutWebgl2(c)
 
   def create(el: dom.HTMLElement, maxZoom: MapEngine.MaxZoom, pixelRatio: Option[MapEngine.PixelRatio]): MapSurface =

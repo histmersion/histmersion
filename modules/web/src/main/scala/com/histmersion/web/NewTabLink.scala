@@ -7,7 +7,6 @@ import scala.scalajs.concurrent.JSExecutionContext.Implicits.queue
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The "open in a new tab" action of a list row or a detail. */
 object NewTabLink:
   type Href = Href.T
   object Href extends Newtype[String, Pure]:

@@ -1,11 +1,3 @@
-// Stress: two minutes of rapid zooming and dragging on the Histmersion map with every overlay a person
-// typically turns on (boundaries, events, sites, pictures; findings off, as reported 2026-10-23 when
-// Zen/Firefox hung on the old map). The page must stay responsive the whole time: a heartbeat timer may
-// never be held up beyond a budget, the page must answer an evaluate within a second at every check,
-// and nothing may throw. HISTMERSION_STRESS_SECONDS sets the length (120).
-//
-// Read-only like the other browser regressions (perf-lib.mjs refuses non-GET requests).
-
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { engineName, launch } from './engine.mjs';
@@ -17,9 +9,7 @@ assert.ok(baseURL, 'Set HISTMERSION_SERVER_URL to the test server');
 const origin = new URL(baseURL).origin;
 const seconds = Number(process.env.HISTMERSION_STRESS_SECONDS || 120);
 
-/** A heartbeat stall above this means the person would feel the page freeze. */
 const STALL_MAX_MS = 400;
-/** The share of heartbeats that may be late by more than 100 ms (frames during heavy redraws). */
 const LATE_SHARE_MAX = 0.05;
 
 let browser;
@@ -47,7 +37,6 @@ for (const style of ['readable', 'physical']) {
       await page.waitForFunction(() => !!window.__testMap && !window.__testMap.isMoving(), null, { timeout: 30000 });
       await page.evaluate(() => window.__testMap.setView([37.9, 25.4], 7));
 
-      // the heartbeat: a 20 ms timer records how late each tick arrives
       await page.evaluate(() => {
         const H = window.__heart = { late: [], max: 0 };
         let last = performance.now();
@@ -64,15 +53,14 @@ for (const style of ['readable', 'physical']) {
       while (Date.now() < end) {
         rounds++;
         await page.mouse.move(cx, cy);
-        for (let i = 0; i < 6; i++) { await page.mouse.wheel(0, -240); await page.waitForTimeout(60); }   // zoom in fast
+        for (let i = 0; i < 6; i++) { await page.mouse.wheel(0, -240); await page.waitForTimeout(60); }
         await page.mouse.down();
         for (let i = 1; i <= 12; i++) await page.mouse.move(cx + i * 25 * (rounds % 2 ? 1 : -1), cy + i * 12);
         await page.mouse.up();
-        for (let i = 0; i < 6; i++) { await page.mouse.wheel(0, 240); await page.waitForTimeout(60); }    // zoom out fast
+        for (let i = 0; i < 6; i++) { await page.mouse.wheel(0, 240); await page.waitForTimeout(60); }
         await page.mouse.down();
         for (let i = 1; i <= 12; i++) await page.mouse.move(cx - i * 20, cy - i * 10 * (rounds % 2 ? 1 : -1));
         await page.mouse.up();
-        // the page must answer promptly between bursts
         const t0 = Date.now();
         await Promise.race([
           page.evaluate(() => window.__testMap.isMoving()),

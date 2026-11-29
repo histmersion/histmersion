@@ -12,11 +12,6 @@ import scala.scalajs.js
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The base map (docs/user-guide/exploring/web-ui.md, "The base map"). `Readable` and `Physical` are the two vector
-  * styles drawn from the server's own extracts ([[BaseMaps]]); `Standard`, `Muted` and `Dark` the ONLINE raster maps —
-  * `Standard` the configured tile URL (`ui.tiles`), `Dark` the same tiles drawn dark (no other tile server is
-  * contacted) — offered only when `ui.base-map-source` is online.
-  */
 enum BaseMap(
     val wire: BaseMap.Wire,
     val label: BaseMap.Label,
@@ -39,7 +34,6 @@ enum BaseMap(
   def online: Boolean = vector.isEmpty
 
 object BaseMap:
-  /** A kept choice; `terrain` is what a browser kept for the local map before the two styles: Readable. */
   type Wire = Wire.T
   object Wire extends Newtype[String, Pure]
   type Label = Label.T
@@ -56,11 +50,9 @@ object BaseMap:
   val online: List[BaseMap] = values.toList.filter(_.online)
   val vectors: List[BaseMap] = values.toList.filterNot(_.online)
 
-  /** Pure: the tone of base map `b`, when the configured tiles (`ui.tiles`) are `configured`. */
   def tone(b: BaseMap, configured: MapTone): MapTone = b match
     case Standard => configured
     case Dark     => MapTone.Dark
     case _        => MapTone.Light
 
-  /** Pure: is base map `b` drawn by darkening light tiles? Not when the configured tiles already are dark. */
   def darkened(b: BaseMap, configured: MapTone): Boolean = b == Dark && configured == MapTone.Light

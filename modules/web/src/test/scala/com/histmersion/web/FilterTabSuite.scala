@@ -10,15 +10,10 @@ import com.histmersion.api.RowCount
 import com.histmersion.api.Plural
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** [[Latest]] and [[TabState]] (#1798 item 5): an older answer never overwrites a newer query's, a failed request ends
-  * "Loading…" with an error, and "show more" reaches the rows past the first page by asking the server for the next
-  * one. No browser, no server: promises complete by hand.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
 class FilterTabSuite extends munit.FunSuite:
 
-  // answers are applied the moment a promise completes
   private given ExecutionContext = ExecutionContext.parasitic
 
   test("Latest: only the newest request's answer is applied, whatever order they arrive in"):
@@ -28,7 +23,7 @@ class FilterTabSuite extends munit.FunSuite:
     latest(a.future)(n => got += s"ok $n", m => got += s"failed $m")
     latest(b.future)(n => got += s"ok $n", m => got += s"failed $m")
     b.success(2)
-    a.success(1) // the older answer arrives last: dropped
+    a.success(1)
     assertEquals(got.toList, List("ok 2"))
 
   test("Latest: a failure is answered with its message, never left hanging"):
@@ -52,11 +47,11 @@ class FilterTabSuite extends munit.FunSuite:
       got += r.fold(e => s"$tag failed ${e.getMessage}", n => s"$tag ok $n")
     latest.onCurrent(a.future)(note("a"))
     latest.onCurrent(b.future)(note("b"))
-    a.success(1) // superseded by b: dropped
+    a.success(1)
     b.failure(RuntimeException("HTTP 500"))
     assertEquals(got.toList, List("b failed HTTP 500"))
     latest.onCurrent(c.future)(note("c"))
-    latest.cancel() // the layer went off / the input unmounted
+    latest.cancel()
     c.success(3)
     assertEquals(got.size, 1, "an answer to a cancelled request is dropped")
 

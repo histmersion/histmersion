@@ -15,12 +15,6 @@ import com.histmersion.api.Api
 import com.histmersion.api.UiLabels
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Reusable autocomplete + chip component. Ported from chips.js (137 lines).
-  *
-  * Shows a text input with removable chips (tags displayed as pills) and a dropdown suggestion list that appears on
-  * typing. Keyboard: arrow-up/arrow-down to move, Enter to pick, Esc to close, Backspace on an empty input removes the
-  * last chip.
-  */
 @tolerated(LintRule.G9Prefix, "pending G9 (namespaces, not prefixes)")
 object ChipInput:
   type Entry = Entry.T
@@ -39,14 +33,11 @@ object ChipInput:
       debounceMs: Config.DebounceMs,
       getSuggestions: Api.Facets.Prefix => Future[List[Facet]],
       onChange: List[Chip.Choice] => Unit,
-      /** Transient preview of a hovered suggestion; `None` ends it. Never touches the chips. */
       onPreview: Option[Chip.Choice] => Unit = _ => (),
-      /** How a value reads on its chip and in the suggestions. */
       display: Chip.Choice => Config.Display = v =>
         Config.Display(
           com.histmersion.api.library.Label.display(com.histmersion.api.library.Label.Text(v.value)).value
         ),
-      /** The classes of a value's mark, if it has one (a source status's `st-<status>`: the status code). */
       mark: Chip.Choice => Option[Config.Mark] = _ => None
   )
 
@@ -66,14 +57,10 @@ object ChipInput:
     @tolerated(LintRule.G9Prefix, "pending G9 (namespaces, not prefixes)")
     object DebounceMs extends Newtype[Int, Pure]
 
-  /** A CONTROLLED chip input: it shows `values` (a UiState field's signal) and reports every change through
-    * `config.onChange` — it keeps no list of its own, so it cannot drift from the state.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def apply(config: Config, values: StrictSignal[List[Chip.Choice]]): HtmlElement =
     view(config, values, () => values.now())
 
-  /** [[apply]] over a UiState field's values, which are plain text. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def ofStrings(config: Config, values: StrictSignal[List[String]]): HtmlElement =
@@ -90,7 +77,6 @@ object ChipInput:
     val menuHidden = Var(true)
 
     var timer: Int = 0
-    // the suggestions request a late answer must belong to
     val latest = Latest()
     var inputEl: dom.HTMLInputElement = null
     var previewValue: Option[Chip.Choice] = None
@@ -152,7 +138,6 @@ object ChipInput:
         inputEl.setAttribute("aria-expanded", "false")
         inputEl.removeAttribute("aria-activedescendant")
       if v.nonEmpty && !now().contains(Chip.Choice(v)) then config.onChange(now() :+ Chip.Choice(v))
-      // commit first, then drop the preview: the filter stays identical, so nothing reloads twice
       endPreview()
 
     def removeAt(i: Int): Unit =
@@ -160,7 +145,6 @@ object ChipInput:
 
     div(
       cls := "field chips",
-      // chip list
       span(
         cls := "chips-list",
         children <-- values.map { vs =>
@@ -177,7 +161,6 @@ object ChipInput:
           }
         }
       ),
-      // input
       input(
         cls := "chip-input",
         typ := "text",
@@ -189,7 +172,6 @@ object ChipInput:
         htmlAttr("aria-controls", StringAsIsCodec) := s"$id-list",
         aria.label := config.label.value,
         placeholder := config.placeholder.value,
-        // unmounted: the pending debounce goes and an answer still on its way is dropped
         onMountUnmountCallback(
           mount = ctx => inputEl = ctx.thisNode.ref,
           unmount = _ => {
@@ -235,7 +217,6 @@ object ChipInput:
             removeAt(now().length - 1)
         }
       ),
-      // suggestion dropdown
       ul(
         cls := "chip-suggest",
         idAttr := s"$id-list",
@@ -262,7 +243,6 @@ object ChipInput:
           }
         }
       ),
-      // clicking the container focuses the input
       onMouseDown --> { e =>
         val target = e.target.asInstanceOf[dom.Element]
         val isChipList = target.classList.contains("chips") || target.classList.contains("chips-list")

@@ -22,14 +22,9 @@ import com.histmersion.web.ErrorLine
 import com.histmersion.web.{:=, given}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** "Where should the map open?" — where this browser last left it, or at a place: one found by its name in the
-  * gazetteer, or the map's view now. The choice is held in `choice` until the form saves it.
-  */
 object StartPlace:
   type Description = Description.T
   object Description extends Newtype[String, Pure]
-
-  /** The zoom that shows a box of this size whole: a continent ~3, a country ~6, a city ~10. Pure. */
 
   type ChooserName = ChooserName.T
   object ChooserName extends Newtype[String, Pure]:
@@ -42,7 +37,6 @@ object StartPlace:
     if span <= 0.01 then MapSurface.Zoom(9)
     else MapSurface.Zoom(math.max(2.0, math.min(10.0, math.floor(math.log(360.0 / span) / math.log(2)) + 1)))
 
-  /** The centre and zoom of a place's geometry (GeoJSON), when it has one. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def viewOf(geometry: Place.Geometry): Option[(LatLon, MapSurface.Zoom)] =
@@ -53,7 +47,6 @@ object StartPlace:
       )
     }
 
-  /** The changes the choice writes (`ui.map-start.*`). Pure. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def changes(c: MapStartConfig): List[(ConfigEdit.Change.Key, ConfigEdit.Change.Value)] =
@@ -174,7 +167,6 @@ object StartPlace:
       p(cls := "muted start-place-now", child.text <-- choice.signal.map(c => describe(c).value))
     )
 
-  /** What the choice means, in words. Pure. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def describe(c: MapStartConfig): Description =

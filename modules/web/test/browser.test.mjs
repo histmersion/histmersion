@@ -11,7 +11,6 @@ import { quiet, trackRequests } from './perf-lib.mjs';
 import { routeTiles } from './tile-fixtures.mjs';
 import { clickMarker, hoverMarker, marks, pixelDiff, waitBubble, waitCount, waitGone, waitMarker } from './markers.mjs';
 
-// Use a separately started test server; these tests only GET data and change browser-local state.
 const baseURL = process.env.HISTMERSION_SERVER_URL;
 assert.ok(baseURL, 'Set HISTMERSION_SERVER_URL to the test server');
 const origin = new URL(baseURL).origin;
@@ -29,11 +28,6 @@ function answeredWithin(what, t, max = 100) {
   assert.ok(t.ms < max, `${what} (${t.ms.toFixed(1)} ms)`);
 }
 
-/** `source`: the base-map family the page is told it has (`/api/config`'s resolved `ui.base-map-source`),
-  * `local` or `online`; by default what the server says. `outside`: every request to another host is
-  * recorded there (and refused, as always). `gpu`: a test of the GPU path (relief, contours, the sea's depth); in
-  * a browser without a GPU its pages are told a GPU renderer (engine.mjs `standInGpu`), so it takes that path. */
-
 async function withPage(viewport, run, { source, outside, setup, path, gpu } = {}) {
   // Firefox has no mobile emulation: a narrow viewport with touch is its phone (the layout follows the width)
   const context = await browser.newContext({ viewport, isMobile: isChromium && viewport.width < 760, hasTouch: true });
@@ -42,17 +36,15 @@ async function withPage(viewport, run, { source, outside, setup, path, gpu } = {
     const page = await context.newPage();
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
-    // HISTMERSION_TEST_CONSOLE_LOG: every warning and error the page prints, with the test, to that file
     if (consoleLog) page.on('console', m => { if (m.type() === 'warning' || m.type() === 'error')
       appendFileSync(consoleLog, `${engineName}\t${m.type()}\t${m.text().replace(/\s+/g, ' ').slice(0, 400)}\n`); });
-    // the map's own handle (web MapHandle): its view in the app's zooms, whatever library draws it
     await page.addInitScript(() => {
       Object.defineProperty(window, '__testMap', { configurable: true, get: () => window.histmersionMap });
     });
     await page.route('**/*', route => {
       if (new URL(route.request().url()).origin === origin) return route.continue();
       outside?.push(route.request().url());
-      return route.abort(); // No third-party tile servers are needed.
+      return route.abort();
     });
     await configOverride(page, { ...(source ? { baseMapSource: source } : {}), ...(setup ? { setupDue: true } : {}) });
     await page.goto(path ? new URL(path, baseURL).href : baseURL);
@@ -64,8 +56,6 @@ async function withPage(viewport, run, { source, outside, setup, path, gpu } = {
   }
 }
 
-// A point is in the map's one cluster group, which re-places its markers after a view change (and may
-// animate them there): wait until the marker `spec` picks stands at its own point.
 async function settledAt(page, spec, lat, lon) {
   await page.waitForFunction(([s, la, lo]) => {
     const m = window.__testMap.markers(s)[0];
@@ -96,8 +86,6 @@ async function idleMarker(page, spec, ms = 400) {
   }, [spec, ms], { polling: 50 });
 }
 
-// Hover the marker `spec` picks once it stands still, until `card` shows (a marker re-drawn after the hover
-// takes its pending card with it: the pointer is moved off and back, at most three times).
 async function hoverForCard(page, spec, card) {
   for (let attempt = 1; ; attempt++) {
     await idleMarker(page, spec);
@@ -112,7 +100,6 @@ async function hoverForCard(page, spec, card) {
   }
 }
 
-/** The layers panel open (a wide screen: on a phone its controls are the map & tools drawer's). */
 async function openLayers(page) {
   const btn = page.locator('#layers-btn');
   if (await btn.isVisible() && !(await page.locator('#layers-panel').isVisible())) await btn.click();
@@ -163,9 +150,6 @@ test('the map follows a desktop sidebar resize without a window resize', async (
 
 test('a year-slider drag changes the filter without dismissing the drawer', async () => {
   await withPage(phone, async page => {
-    // On a corpus with data the page is still filling in (lists, facets) after the map is up, and the
-    // layout under the handle moves between measuring it and touching it: the touch then lands on
-    // nothing. Settle first, and let the drawer's slide end, so the drag is aimed at where the handle really is.
     await page.waitForLoadState('networkidle');
     await page.locator('.mb-filters').click();
     await page.locator('.fbar').evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)));
@@ -176,7 +160,6 @@ test('a year-slider drag changes the filter without dismissing the drawer', asyn
     const before = await page.locator('.fbar .yr-label').last().textContent();
     const x = box.x + box.width / 2, y = box.y + box.height / 2;
     if (isChromium) {
-      // Touch events exercise pointer capture, touch-action and bubbling, not just synthetic swipes.
       const cdp = await page.context().newCDPSession(page);
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
       for (let step = 1; step <= 8; step++) {
@@ -235,7 +218,6 @@ test('#4037: About › Map regions — a named region checked zoom by zoom, down
   const status = await (await fetch(new URL('/api/basemap', baseURL))).json();
   if (!status.available) { t.skip('the test server has no extract (HISTMERSION_BASEMAP_DIR=modules/web/test/fixtures/basemap)'); return; }
   await withPage({ width: 1440, height: 900 }, async page => {
-    // the fetch, the job and the removal are answered here: the test server's extract is never changed
     const fetches = [], removals = [];
     const polls = {};
     const job = (id, st, progress, about) => ({ id, kind: 'basemap-fetch', status: st, citekey: null, progress, error: null, sha256: null,
@@ -265,7 +247,6 @@ test('#4037: About › Map regions — a named region checked zoom by zoom, down
       return route.fulfill({ json: { removed: ['/zz/terrain-focus/argolid.pmtiles'], bytes: 1 } });
     });
 
-    // the map regions are Settings › Data and downloads, folded under "Choose the area…" (Settings opens on General)
     await page.locator('.places a[data-nav="settings"]').click();
     assert.equal(new URL(page.url()).pathname, '/settings/general');
     await page.locator('.side-nav a[href="/settings/data"]').click();
@@ -273,30 +254,25 @@ test('#4037: About › Map regions — a named region checked zoom by zoom, down
     const panel = page.locator('.place-page .map-regions');
     await panel.waitFor();
     assert.ok((await panel.innerText()).includes('the map'), 'what is downloaded is listed');
-    // a named region fills in its box; the download waits for the size to be checked
     await page.locator('.map-region-pick').selectOption('argolid');
     assert.equal(await page.locator('.map-region-bbox').inputValue(), '22.5,37.4,23.2,37.9');
     await page.locator('.map-region-content').selectOption('Relief');
     assert.ok(await page.locator('.map-region-download').isDisabled(), 'not before its size was seen');
     await page.locator('.map-region-check').click();
-    // followed: running, then the sizes zoom by zoom
     await page.locator('.map-region-zooms li').first().waitFor({ timeout: 10000 });
     assert.deepEqual(await page.locator('.map-region-zooms li').allInnerTexts(),
       ['zoom 9: 4 tiles, 1.0 MB', 'zoom 10: 12 tiles, 2.0 MB', 'zoom 11: 30 tiles, 3.0 MB', 'zoom 12: 74 tiles, 4.0 MB']);
     assert.match(await page.locator('.map-region-job').innerText(), /size check: done/);
     assert.deepEqual(fetches[0], { layer: 'terrain', bbox: '22.5,37.4,23.2,37.9', dryRun: 'true', keepAll: 'false', focus: 'argolid' });
-    // the same fetch for real, followed to its end
     await page.locator('.map-region-download:not([disabled])').click();
     await page.waitForFunction(() => /download: done/.test(document.querySelector('.map-region-job')?.textContent ?? ''), null, { timeout: 10000 });
     assert.equal(fetches.length, 2);
     assert.equal(fetches[1].dryRun, 'false');
     assert.equal(fetches[1].focus, 'argolid');
     assert.ok(polls['zz-download'] >= 2, 'the download was followed while it ran');
-    // another box is checked again before it is downloaded
     await page.locator('.map-region-bbox').fill('22,37,23,38');
     assert.ok(await page.locator('.map-region-download').isDisabled());
     assert.equal(await page.locator('.map-region-pick').inputValue(), 'own');
-    // a detailed-relief region of the fixture is removed with its button
     const focus = status.layers.find(l => l.layer === 'terrain')?.focus ?? [];
     if (focus.length > 0) {
       await page.locator(`.map-region-remove[data-region="${focus[0].name}"]`).click();
@@ -317,10 +293,8 @@ test('#718: Settings › About shows the server report — build, health states,
       const text = await pane.innerText();
       for (const label of ['Server', 'Commit', 'Schema version', 'Health', 'Converter', 'Job queue', 'Queued',
         'Backups', 'Last backup', 'Store', 'Gazetteer places', 'Period presets',
-        // #2018: the plugins in the binary, the built-in media collections and event catalogues among them
         'Plugins', 'media-met', 'media-collection:met', 'events-gvp', 'event-catalogue:gvp'])
         assert.ok(text.includes(label), `About shows ${label}`);
-      // every health check carries a state the stylesheet knows, whatever text the server sent
       const states = await page.locator('.about-state').evaluateAll(els => els.map(e => e.className));
       assert.ok(states.length >= 3 && states.every(c => /state-(ok|busy|down|unknown)/.test(c)), String(states));
       assert.equal(new URL(page.url()).pathname, '/settings/about', 'the page is in the URL');
@@ -329,9 +303,6 @@ test('#718: Settings › About shows the server report — build, health states,
   }
 });
 
-// #1521, phase 2: the tools left the filter bar for the top bar's four places; the bar stays on one line
-// above everything, and the filters below it stay one block — the place, more/fewer, clear-all row and the
-// expanded filters under it — at the desktop layout's widths.
 test('#1521: the top bar stays on one line above the filters, which stay one block', async () => {
   for (const width of [1440, 1400]) {
     await withPage({ width, height: 900 }, async page => {
@@ -353,7 +324,6 @@ test('#1521: the top bar stays on one line above the filters, which stay one blo
       assert.ok(boxes.more.length >= 4, `expanded filters at ${width}`);
       const filters = [...boxes.panel, ...boxes.more];
       assert.ok(boxes.bar[0].bottom <= Math.min(...filters.map(b => b.top)) + 1, `the bar above the filters at ${width}`);
-      // one block: one column, each part under the one before
       assert.equal(new Set(boxes.panel.map(b => Math.round(b.left))).size, 1, `one column at ${width}`);
       boxes.panel.slice(1).forEach((b, i) => assert.ok(b.top >= boxes.panel[i].bottom - 1, `in order at ${width}`));
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
@@ -361,9 +331,6 @@ test('#1521: the top bar stays on one line above the filters, which stay one blo
   }
 });
 
-// #1440: the events layer in playback, from a fixed feed (the test database holds no events): a local
-// event is a dot and label that fades after its year, a regional one a label with its area's outline
-// for its span, and stopping clears them all.
 test('#1440: playback draws local and regional events, fades the local one, and clears on stop', async () => {
   const square = { type: 'Polygon', coordinates: [[[30, 36], [34, 36], [34, 39], [30, 39], [30, 36]]] };
   const feed = {
@@ -379,7 +346,6 @@ test('#1440: playback draws local and regional events, fades the local one, and 
   await withPage({ width: 1440, height: 900 }, async page => {
     let asked = 0;
     await page.route('**/api/events/geo**', route => { asked++; return route.fulfill({ json: feed }); });
-    // a century to play: the span comes from the hash the page is LOADED with
     await page.goto(new URL('/explore#from=-1300&to=-1200', baseURL).href);
     await page.reload();
     await page.waitForFunction(() => window.__testMap);
@@ -402,7 +368,6 @@ test('#1440: playback draws local and regional events, fades the local one, and 
     await page.waitForSelector('.hd-event--regional');
     await page.waitForFunction(() => window.__testMap.shapes('event-outlines').length === 1);
     assert.equal(asked, 1, 'the feed is fetched once per playback, not per frame');
-    // after its year the local event fades (its --a drops below 1) over its 2.5 s of playback, then goes
     await page.waitForFunction(() => window.__localEvent.goneAt !== null, null, { timeout: 15000 });
     const local = await page.evaluate(() => window.__localEvent);
     assert.ok(local.dot, 'the local event is drawn with its dot');
@@ -415,10 +380,6 @@ test('#1440: playback draws local and regional events, fades the local one, and 
   });
 });
 
-// #1447: area names, from a fixed boundaries feed — an archipelago of small islands is named (its size
-// is the hull around them), every shown name is whole on screen and clear of the others, a name whose
-// centre is panned off screen glides into the visible part instead of jumping, and the label frames
-// stay cheap.
 test('#1447: area names stay whole on screen and apart, an archipelago is named, a pan never makes one jump', async () => {
   const square = (lon, lat, d) => [[[lon, lat], [lon + d, lat], [lon + d, lat + d], [lon, lat + d], [lon, lat]]];
   const islands = [];
@@ -462,7 +423,6 @@ test('#1447: area names stay whole on screen and apart, an archipelago is named,
         assert.ok(!(a.l < b.r && b.l < a.r && a.top < b.b && b.top < a.b), `${a.t} and ${b.t} overlap`);
     };
     check(await shown());
-    // pan the realm's centre off the left edge: its name glides into what is left of it, frame by frame
     const map = await page.locator('#map').boundingBox();
     const track = () => page.evaluate(() => {
       window.__track = [];
@@ -481,7 +441,6 @@ test('#1447: area names stay whole on screen and apart, an archipelago is named,
     await page.mouse.up();
     await page.waitForTimeout(1500);
     const path = await page.evaluate(() => { window.__trackStop = true; return window.__track; });
-    // its own movement (less the map's) changes by at most a pan step from one frame to the next
     let worst = 0;
     for (let i = 2; i < path.length; i++) {
       const v1 = [path[i - 1][0] - path[i - 2][0], path[i - 1][1] - path[i - 2][1]];
@@ -499,10 +458,6 @@ test('#1447: area names stay whole on screen and apart, an archipelago is named,
   });
 });
 
-// A dot inside a region takes the click (the map's panes, core MapStack): a site dot and a finding
-// marker inside a polity answer as themselves, the polity answers everywhere else — also after the
-// polity was drawn LAST (its answer delayed past the sites') and after the boundaries layer was switched
-// off and on again, which re-adds every shape after the dots. Fixed feeds; nothing is written.
 test('a dot inside a region opens the dot, not the region, whatever was drawn last', async () => {
   const square = [[[30, 36], [34, 36], [34, 39], [30, 39], [30, 36]]];
   const props = (id, label, kind) => ({ id, label, kind, periodStart: -1400, periodEnd: -1100, dating: 'stated', basis: 'dated' });
@@ -534,7 +489,6 @@ test('a dot inside a region opens the dot, not the region, whatever was drawn la
       const p = await page.evaluate(([la, lo]) => window.__testMap.latLngToContainerPoint([la, lo]), [lat, lon]);
       return { x: map.x + p.x, y: map.y + p.y };
     };
-    // what the pointer meets there: a marker (its class), else the map's canvas and the shapes under it
     const hit = async (lat, lon) => {
       const { x, y } = await at(lat, lon);
       return page.evaluate(([x, y, la, lo, cx, cy]) => {
@@ -547,44 +501,35 @@ test('a dot inside a region opens the dot, not the region, whatever was drawn la
     };
     const placeInHash = () => new URLSearchParams(new URL(page.url()).hash.slice(1)).getAll('placeId');
     const check = async () => {
-      // the pointer's target at each spot: the site's dot, the finding's marker, the region elsewhere
       assert.match(await hit(37.5, 32), /hd-site-marker/, 'the site dot is on top');
       assert.equal(await hit(37, 31), 'finding', 'the finding marker is on top');
       assert.match(await hit(38.5, 33.5), /^canvas polities:zz_realm/, 'the region answers where no dot is');
     };
     await check();
-    // a click on the site chooses the SITE as the place filter, not the realm around it
     let p = await at(37.5, 32);
     await page.mouse.click(p.x, p.y);
     await page.waitForFunction(() => location.hash.includes('placeId=zz_site'));
     assert.deepEqual(placeInHash(), ['zz_site']);
-    await page.mouse.click(p.x, p.y);   // and a second click lets it go
+    await page.mouse.click(p.x, p.y);
     await page.waitForFunction(() => !location.hash.includes('placeId='));
-    // a click on the finding opens ITS popup
     p = await at(37, 31);
     await page.mouse.click(p.x, p.y);
     await page.waitForSelector('.hd-popup-content');
     assert.match(await page.locator('.hd-popup-content').innerText(), /a claim inside the realm/);
     assert.deepEqual(placeInHash(), [], 'the realm was not chosen');
     await page.evaluate(() => window.__testMap.closePopup());
-    await page.waitForFunction(() => !document.querySelector('.hd-popup'));   // it fades out first
-    // the boundaries switched off and on: every shape is added again, after the dots
+    await page.waitForFunction(() => !document.querySelector('.hd-popup'));
     await openLayers(page); await page.locator('.viewport-toggle button[title="Boundaries"]').click();
     await page.waitForFunction(() => window.__testMap.shapes('polities').length === 0);
     await openLayers(page); await page.locator('.viewport-toggle button[title="Boundaries"]').click();
     await page.waitForFunction(() => window.__testMap.shapes('polities').includes('zz_realm'));
     await check();
-    // the region is still a target of its own
     p = await at(38.5, 33.5);
     await page.mouse.click(p.x, p.y);
     await page.waitForFunction(() => location.hash.includes('placeId=zz_realm'));
   });
 });
 
-// The lists' notices: a list with something new since it was last shown is marked in Research's side
-// navigation, with the count of what waits; showing it clears the mark at once and for good (the mark is
-// the server's, so a reload agrees). It WRITES one backlog item to the test server (and removes it), so it
-// refuses the live port.
 test('a list is marked with news in Research until its page is shown, and stays read after a reload', async () => {
   assert.notEqual(new URL(baseURL).port, '8000', 'never against the live server: this test writes');
   const api = (path, init = {}) => fetch(new URL(path, baseURL), { ...init, headers: { 'content-type': 'application/json' } });
@@ -598,9 +543,7 @@ test('a list is marked with news in Research until its page is shown, and stays 
       const link = page.locator('.side-nav a[href="/research/backlog"]');
       await page.waitForFunction(() => document.querySelector('.side-nav a[href="/research/backlog"]')?.classList.contains('has-news'));
       assert.equal(await link.locator('.side-count').innerText(), count);
-      // the other lists are not marked for it
       assert.equal(await page.locator('.side-nav a[href="/research/goals"]').evaluate(el => el.classList.contains('has-news')), false);
-      // showing the list reads it: unmarked in the same frame its page is shown
       const mark = await link.evaluate(el => new Promise(resolve => {
         const t0 = performance.now();
         let syncMs = null;
@@ -621,7 +564,6 @@ test('a list is marked with news in Research until its page is shown, and stays 
       answeredWithin('the mark goes within 100 ms of the click', mark);
       await page.waitForSelector('.place-page .tasks-pane');
       assert.equal(await link.locator('.side-count').innerText(), count, 'the count stays');
-      // another page: still read; and after a reload, read too — the server holds the mark
       await page.locator('.side-nav a[href="/research/goals"]').click();
       await page.waitForFunction(() => !document.querySelector('.tasks-pane'));
       assert.equal(await link.evaluate(el => el.classList.contains('has-news')), false);
@@ -634,8 +576,6 @@ test('a list is marked with news in Research until its page is shown, and stays 
   }
 });
 
-// #1446: hovering a site on the map floats its card with its picture — the local thumbnail as an <img>
-// and, under it, the credit line and the licence — from fixed feeds (the test database holds no pictures).
 test('#1446: hovering a site with a picture shows the image and its credit', async () => {
   const id = 'zz_mycenae', uid = '0190a0b0-0000-7000-8000-0000000000aa';
   const site = { type: 'FeatureCollection', features: [{ type: 'Feature',
@@ -647,7 +587,6 @@ test('#1446: hovering a site with a picture shows the image and its credit', asy
     media: [{ uid, role: 'image', url: `/media/${uid}/thumb`, credit: 'Zz Photographer, CC BY-SA 2.5, via Wikimedia Commons',
       license: 'CC-BY-SA-2.5', licenseUrl: 'https://creativecommons.org/licenses/by-sa/2.5', width: 330, height: 220 }],
   };
-  // a 330×220 PNG, drawn by the browser itself
   await withPage({ width: 1440, height: 900 }, async page => {
     const png = Buffer.from(await page.evaluate(() => {
       const c = document.createElement('canvas'); c.width = 330; c.height = 220;
@@ -678,13 +617,10 @@ test('#1446: hovering a site with a picture shows the image and its credit', asy
     assert.ok(thumbs >= 1, 'the thumbnail was fetched from this server');
     const credit = await page.locator('.cite-tooltip .cite-tip-credit').innerText();
     assert.match(credit, /Zz Photographer, CC BY-SA 2\.5, via Wikimedia Commons/);
-    // the licence by its name (not the stored id), linked to its text
     assert.equal(await page.locator('.cite-tooltip .cite-tip-credit a').innerText(), 'CC BY-SA 2.5');
     assert.equal(await page.locator('.cite-tooltip .cite-tip-credit a').getAttribute('href'),
       'https://creativecommons.org/licenses/by-sa/2.5');
     if (process.env.HOVER_SHOT) await page.screenshot({ path: process.env.HOVER_SHOT });
-    // the card pinned (a click on its site; a hover card lets the pointer through), a click on its picture opens
-    // the stored picture full size, its credit and licence under it
     await page.route(`**/media/${uid}/file`, route => route.fulfill({ body: png, contentType: 'image/png' }));
     await page.mouse.click(siteMark.clientX, siteMark.clientY);
     const pinned = page.locator('.cite-tooltip.is-pinned img.cite-tip-thumb');
@@ -700,9 +636,6 @@ test('#1446: hovering a site with a picture shows the image and its credit', asy
   });
 });
 
-// #1449: the events layer draws each event as its kind's icon in its date colour — filled when a
-// source attests it, outlined when only a catalogue knows it; its card lists the attesting sources and
-// the leads; the kind menu narrows the feed. Fixed feeds; nothing is written.
 test('#1449: event markers show their kind icon, the tier, a card with sources and leads, and the kind filter', async () => {
   const feed = { unplaced: 0, events: [
     { id: 'zz_battle', label: 'Zz battle', kind: 'battle', scale: 'local', historicity: 'attested', tier: 'attested',
@@ -741,44 +674,34 @@ test('#1449: event markers show their kind icon, the tier, a card with sources a
     await page.waitForFunction(() => window.__testMap);
     await page.evaluate(() => window.__testMap.setView([37.3, 32.5], 7, { animate: false }));
     const battle = await waitMarker(page, { flag: 'hd-ev', id: 'zz_battle' });
-    // the kind's icon is drawn inside the marker, before any hover
     assert.equal(battle.glyphs, 1);
     assert.ok(battle.flags.includes('hd-ev--attested') && battle.flags.includes('hd-ev--human'));
     const erup = await waitMarker(page, { flag: 'hd-ev', id: 'zz_eruption' });
     assert.ok(erup.flags.includes('hd-ev--catalogue') && erup.flags.includes('hd-ev--natural'));
-    // the tiers look different: filled vs outlined (dashed)
     const styles = [battle, erup].map(m => ({ border: m.border, bg: m.fill }));
     assert.equal(styles[0].border, 'solid');
     assert.equal(styles[1].border, 'dashed');
     assert.notEqual(styles[0].bg, styles[1].bg);
     assert.ok(asked.some(u => u.pathname.startsWith('/api/tiles/events/') && u.searchParams.get('context') === 'true'),
       'the events are the tiles of the view');
-    // the attested event's card lists its source (a source link) and the article citing it
     await hoverForCard(page, { flag: 'hd-ev', id: 'zz_battle' }, '.cite-tooltip .section-sources a[data-ck="zz_src2020"]');
     assert.match(await page.locator('.cite-tooltip').innerText(), /Zz article/);
-    // the catalogue event's card names the catalogue and its lead, and is marked as such
     await page.mouse.move(5, 5);
     await hoverForCard(page, { flag: 'hd-ev', id: 'zz_eruption' }, '.cite-tooltip .section-leads');
     const card = await page.locator('.cite-tooltip').innerText();
     assert.match(card, /catalogue only/);
     assert.match(card, /No source in the corpus discusses this VEI 6 eruption/);
     assert.match(card, /Smithsonian Global Volcanism Program/);
-    // the kind menu narrows the feed to natural events
     await page.mouse.move(5, 5);
     const before = asked.length;
     await openLayers(page); await page.locator('.icon-select-button[aria-label="event kind"]').click();
     await page.locator('.icon-select-list[aria-label="event kind"] [role="option"][data-value="natural"]').click();
     await page.waitForTimeout(400);
     assert.ok(asked.slice(before).some(u => u.searchParams.get('kind') === 'natural'), 'kind=natural was asked for');
-    // the legend's key names the icons
     assert.ok(await page.locator('.hd-legend .hd-key').count() === 1);
   });
 });
 
-// P0 (event dating): an approximately dated event (± 50–500 years) is drawn faded with a dotted edge, an
-// imprecisely dated one (± > 500) is never drawn at a year, and its card says "250 CE ± 2500
-// (tephrochronology)". Fixed feeds (the imprecise one is put in the feed on purpose: the server leaves it
-// out, the page must too); nothing is written.
 test('P0: approximate events are faded, imprecise ones are not drawn, the card states the dating', async () => {
   const ev = (id, label, timeSpan, precision, extra = {}) => ({ id, label, kind: 'eruption', scale: 'local',
     historicity: 'attested', tier: 'catalogue', timeSpan, lat: 37.0, lon: 33 + Object.keys(extra).length * 1.0, anchor: 'event',
@@ -819,8 +742,6 @@ test('P0: approximate events are faded, imprecise ones are not drawn, the card s
   });
 });
 
-// #1449: a site is a circle badge filled with its period colour, its type's icon in white over a dark
-// halo; a site of no known type is the same circle with an exclamation mark — never a bare dot.
 test('#1449: a site is a period-coloured circle with its type icon (white on a halo); an untyped one shows "!"', async () => {
   const props = (id, label, extra) => ({ id, label, kind: 'site', periodStart: -1400, periodEnd: -1100, basis: 'dated', ...extra });
   const sites = { type: 'FeatureCollection', features: [
@@ -838,10 +759,9 @@ test('#1449: a site is a period-coloured circle with its type icon (white on a h
     const fortSpec = { flag: 'hd-site-icon', data: { siteType: 'fortification' } };
     await waitMarker(page, fortSpec);
     await settledAt(page, fortSpec, 37.5, 32);
-    await page.waitForTimeout(600);   // the fill's colour transition (a span change re-colours in place)
+    await page.waitForTimeout(600);
     const fort = (await marks(page, fortSpec))[0];
     assert.equal(fort.glyphs, 1);
-    // the badge is the period colour (--c), a circle with a thin dark edge; the icon white over a dark halo
     const look = { bg: fort.fill, radius: fort.radius, border: fort.edge, c: fort.colour,
       ink: fort.ink.colour, halo: fort.halo.colour, haloW: fort.halo.width, inkW: fort.ink.width };
     const probe = await page.evaluate(c => { const d = document.createElement('div'); d.style.color = c; document.body.append(d);
@@ -852,11 +772,9 @@ test('#1449: a site is a period-coloured circle with its type icon (white on a h
     assert.equal(look.ink, 'rgb(255, 255, 255)', 'white strokes');
     assert.match(look.halo, /rgba\(0, 0, 0, 0\.5/, 'over a dark halo');
     assert.ok(look.haloW > look.inkW, 'the halo is wider than the ink');
-    // the untyped site: the same circle, with the exclamation mark
     const plain = await waitMarker(page, { flag: 'hd-site-marker', data: { siteType: null } });
     assert.equal(plain.radius, '50%');
     assert.equal(plain.badges, 1);
-    // hovering the icon shows the place's card, as the dot does
     await page.route('**/api/places/zz_fort?**', route => route.fulfill({ json: {
       place: { id: 'zz_fort', label: 'Zz fort', kind: 'site', periodStart: -1400, periodEnd: -1100, source: null, names: 'Zz fort' },
       geometry: '{"type":"Point","coordinates":[32,37.5]}', parents: [], children: [], findings: 0, asOf: null, media: [] } }));
@@ -866,9 +784,6 @@ test('#1449: a site is a period-coloured circle with its type icon (white on a h
   });
 });
 
-// A finding's dot answers the hover with its SOURCE's card — title, byline, identifier — never the
-// browser's native tooltip with the internal citekey and period; a coincident dot keeps a readable
-// "N findings here"; a click still opens the finding's popup. Fixed feeds; nothing is written.
 test('hovering a finding dot shows its source card, not the citekey', async () => {
   const ck = 'zz_hover2026_genomic';
   const findings = [
@@ -892,7 +807,7 @@ test('hovering a finding dot shows its source card, not the citekey', async () =
     await page.waitForFunction(() => window.__testMap);
     await page.evaluate(() => window.__testMap.setView([37.5, 32], 7, { animate: false }));
     await page.waitForFunction(() => window.__testMap.markers({ flag: 'hd-point-wrap--diamond' }).length >= 2);
-    await page.waitForTimeout(800);   // the dots grow in (hd-entering) before they can be hit
+    await page.waitForTimeout(800);
     const markerAt = (lat, lon) => page.evaluate(([la, lo]) => {
       const p = window.__testMap.latLngToContainerPoint([la, lo]);
       const m = document.getElementById('map').getBoundingClientRect();
@@ -904,18 +819,15 @@ test('hovering a finding dot shows its source card, not the citekey', async () =
     assert.equal(single.title, null, 'no native tooltip on a single dot');
     assert.ok(!(single.aria || '').includes(ck), `its accessible name is not the citekey: ${single.aria}`);
     assert.match(single.aria || '', /Zz genomic history of the steppe/);
-    // the coincident dot: a readable native tooltip, no citekey
     const both = await markerAt(38, 33);
     assert.ok(both);
     assert.equal(both.title, '2 findings here');
-    // sweeping across the single dot fetches nothing…
     await page.mouse.move(single.x - 60, single.y - 60);
     await page.mouse.move(single.x, single.y, { steps: 3 });
     await page.mouse.move(single.x + 60, single.y + 60, { steps: 3 });
     await page.waitForTimeout(600);
     assert.equal(asked, 0, 'a sweep fetches nothing');
     assert.equal(await page.locator('.cite-tooltip').count(), 0);
-    // …resting on it shows the source's card: its title, byline, identifier — not the citekey
     await page.mouse.move(single.x, single.y, { steps: 3 });
     const tip = page.locator('.cite-tooltip .cite-tip-title');
     await tip.waitFor();
@@ -926,26 +838,21 @@ test('hovering a finding dot shows its source card, not the citekey', async () =
     assert.ok(!card.includes(ck), 'the card does not show the citekey');
     assert.equal(asked, 1, 'resting fetches once');
     if (process.env.HOVER_SHOT) await page.screenshot({ path: process.env.HOVER_SHOT });
-    // leaving hides it; coming back shows it again from the cache, at once
     await page.mouse.move(single.x + 120, single.y + 120, { steps: 3 });
     await page.waitForFunction(() => !document.querySelector('.cite-tooltip'));
     await page.mouse.move(single.x, single.y, { steps: 2 });
     await tip.waitFor();
     assert.equal(asked, 1, 'the card is cached');
-    // a click still opens the finding's popup, and the hover card makes way for it
     await page.mouse.click(single.x, single.y);
     await page.waitForSelector('.hd-popup-content');
     assert.match(await page.locator('.hd-popup-content').innerText(), /a claim at the dot/);
     assert.equal(await page.locator('.cite-tooltip:not(.is-pinned)').count(), 0, 'the hover card is gone');
-    // the coincident dot shows no source card on a rest
     await page.evaluate(() => window.__testMap.closePopup());
     await page.mouse.move(both.x, both.y, { steps: 3 });
     await page.waitForTimeout(800);
     assert.equal(await page.locator('.cite-tooltip').count(), 0, 'no single source card for several findings');
   });
 });
-
-// ── cards stay on screen; every card kind leads with its icon; the mixed clusters; the icon menus ────────
 
 const evDetail = (id, label, kind, n, extra = {}) => ({
   event: { id, label, kind, timeSpan: { notBefore: -1274, notAfter: -1274 }, historicity: 'attested', scale: 'local',
@@ -957,7 +864,6 @@ const evDetail = (id, label, kind, n, extra = {}) => ({
 const evGeo = (id, label, kind, lat, lon, extra = {}) => ({ id, label, kind, scale: 'local', historicity: 'attested', tier: 'attested',
   timeSpan: { notBefore: -1274, notAfter: -1274 }, lat, lon, anchor: 'event', ...extra });
 
-// Where a point is on the page, from its map coordinates.
 async function pagePoint(page, lat, lon) {
   return page.evaluate(([la, lo]) => {
     const p = window.__testMap.latLngToContainerPoint([la, lo]);
@@ -966,9 +872,6 @@ async function pagePoint(page, lat, lon) {
   }, [lat, lon]);
 }
 
-// The user's "hover tooltips should be smartly displayed" (cae44855): a tall card hovered by the top edge
-// never starts above the viewport; a pinned card taller than the viewport stays inside it and scrolls,
-// its ✕ in reach; a card whose picture arrives after it was placed is placed again, inside the viewport.
 test('cards stay inside the viewport: near an edge, taller than it when pinned, and when their content grows', async () => {
   const feed = { unplaced: 0, events: [evGeo('zz_top', 'Zz top', 'battle', 38.0, 32.0), evGeo('zz_low', 'Zz low', 'siege', 36.6, 33.4)] };
   await withPage({ width: 1440, height: 640 }, async page => {
@@ -980,10 +883,8 @@ test('cards stay inside the viewport: near an edge, taller than it when pinned, 
     await page.goto(new URL('/explore#from=-1300&to=-1200', baseURL).href);
     await page.reload();
     await page.waitForFunction(() => window.__testMap);
-    // the credits, shown at first, would lie over the low event: folded to their (i), as after a first pan
     await page.locator('.map-foot.is-open .map-foot-toggle').click();
     const mapTop = await page.evaluate(() => document.getElementById('map').getBoundingClientRect().top);
-    // put the first event 14 px under the map's top edge
     await page.evaluate(([top]) => { const m = window.__testMap; m.setView([38.0, 32.0], 7, { animate: false });
       m.panBy([0, m.getSize().y / 2 - 14], { animate: false }); }, [mapTop]);
     await waitMarker(page, { flag: 'hd-ev', id: 'zz_top' });
@@ -998,7 +899,6 @@ test('cards stay inside the viewport: near an edge, taller than it when pinned, 
     });
     let r = await inView();
     assert.ok(r.top >= 0 && r.bottom <= r.vh && r.left >= 0 && r.right <= r.vw, `hover card off screen: ${JSON.stringify(r)}`);
-    // pinned, and taller than the viewport: inside it, scrolling, its ✕ visible at either end
     await page.mouse.click(top.x, top.y);
     await page.waitForSelector('.cite-tooltip.is-pinned .section-sources');
     await page.waitForTimeout(150);
@@ -1020,8 +920,6 @@ test('cards stay inside the viewport: near an edge, taller than it when pinned, 
     }
     await page.keyboard.press('Escape');
     await page.waitForFunction(() => !document.querySelector('.cite-tooltip.is-pinned'));
-    // a card whose content grows after it was placed (a picture arriving, a late section), hovered near the
-    // bottom: re-placed inside the viewport
     await page.evaluate(() => { const m = window.__testMap; m.setView([36.6, 33.4], 7, { animate: false });
       m.panBy([0, -(m.getSize().y / 2 - 30)], { animate: false }); });
     await waitMarker(page, { flag: 'hd-ev', id: 'zz_low' });
@@ -1040,8 +938,6 @@ test('cards stay inside the viewport: near an edge, taller than it when pinned, 
   });
 });
 
-// Every card kind leads with ONE icon from the registry: a finding's source (its kind), a site (its type), a
-// region, an event (its kind), a picture's popup — the same element and size on every one.
 test('every card kind leads with its icon: source, site, region, event, picture', async () => {
   const square = [[[30, 36], [34, 36], [34, 39], [30, 39], [30, 36]]];
   const props = (id, label, kind, extra = {}) => ({ id, label, kind, periodStart: -1400, periodEnd: -1100, dating: 'stated', basis: 'dated', ...extra });
@@ -1096,7 +992,6 @@ test('every card kind leads with its icon: source, site, region, event, picture'
       site: await iconOf(37.5, 32, { flag: 'hd-site-marker' }),
       event: await iconOf(38.3, 33.2, { flag: 'hd-ev', id: 'zz_b' }),
     };
-    // the region: hovered where no point is
     await page.mouse.move(5, 5);
     await page.waitForFunction(() => !document.querySelector('.cite-tooltip'));
     const inside = await pagePoint(page, 36.4, 30.5);
@@ -1108,11 +1003,9 @@ test('every card kind leads with its icon: source, site, region, event, picture'
         stroke: getComputedStyle(i.querySelector('svg')).stroke, w: i.getBoundingClientRect().width };
     });
     for (const [k, v] of Object.entries(icons)) assert.equal(v.n, 1, `${k}: one icon`);
-    // each a different icon (book, castle, swords, map), drawn alike
     assert.equal(new Set(Object.values(icons).map(v => v.html)).size, 4, 'four kinds, four icons');
     assert.equal(new Set(Object.values(icons).map(v => v.stroke)).size, 1, 'one colour treatment');
     assert.equal(new Set(Object.values(icons).map(v => Math.round(v.w))).size, 1, 'one size');
-    // the picture's popup leads with the picture icon
     await page.mouse.move(5, 5);
     await settledAt(page, { flag: 'hd-media-dot' }, 36.5, 33.3);
     const pic = await pagePoint(page, 36.5, 33.3);
@@ -1121,20 +1014,11 @@ test('every card kind leads with its icon: source, site, region, event, picture'
   });
 });
 
-// #1647: a cluster of events keeps the event's square, apart from the findings' round bubbles; among
-// thousands of points (the events layer) a zoom redraws the bubbles at once instead of animating them —
-// markercluster's animation forced a layout and drew every icon twice (40–60 ms tasks) — and a few points
-// animate again.
-// #4291: whether a zoom animates is decided by the markers DRAWN (in view and its margin), not by the points
-// the layer holds — a wide window's view holds a couple of thousand events and draws a few hundred markers,
-// and it stopped animating while a phone's narrower view (fewer events fetched) still did.
 test('a cluster of events is a square; a zoom animates by the markers drawn, not the points held', async () => {
   const near = (i) => ({ lat: 37.5 + (i % 3) * 0.02, lon: 32 + Math.floor(i / 3) * 0.02 });
   const few = [0, 1, 2].map(i => evGeo(`zz_c${i}`, `Zz event ${i}`, 'battle', near(i).lat, near(i).lon));
-  // 1 200 points 0.5° apart: a few dozen bubbles at zoom 4–5
   const many = Array.from({ length: 1200 }, (_, i) =>
     evGeo(`zz_m${i}`, `Zz many ${i}`, 'earthquake', 20 + (i % 40) * 0.5, -10 + Math.floor(i / 40) * 0.5));
-  // 2 556 points 1° apart: each drawn alone at zoom 6 (1° is ~45 px there, a bubble's reach 36 px)
   const grid = Array.from({ length: 71 * 36 }, (_, i) =>
     evGeo(`zz_g${i}`, `Zz grid ${i}`, 'earthquake', 20 + Math.floor(i / 71), -10 + (i % 71)));
   let feed = { unplaced: 0, events: few };
@@ -1143,7 +1027,6 @@ test('a cluster of events is a square; a zoom animates by the markers drawn, not
     await page.route('**/api/findings**', route => route.fulfill({ json: [] }));
     await page.route('**/api/places/geo**', route => route.fulfill({ json: { type: 'FeatureCollection', features: [] } }));
     await page.route('**/api/events/geo**', route => route.fulfill({ json: feed }));
-    // the tiles of a view the map has not seen are cut from the feed of that moment
     await routeTiles(page, { events: () => feed.events });
     await page.evaluate(() => localStorage.setItem('histmersion.ui.layers', '["events"]'));
     await page.goto(new URL('/explore#from=-1350&to=-1200', baseURL).href);
@@ -1156,7 +1039,6 @@ test('a cluster of events is a square; a zoom animates by the markers drawn, not
       return { events: b.flags.includes('hd-cluster--events'), says: b.label, rects: b.rects, circles: b.circles };
     });
     assert.deepEqual(shape, { events: true, says: '3 events', rects: 4, circles: 0 });
-    // does the next zoom animate the bubbles? The cluster layer counts the zooms it animated
     const zoomAnimates = async (z) => {
       const before = await page.evaluate(() => window.__testMap.clusterAnimations());
       await page.evaluate((zoom) => new Promise(resolve => { window.__testMap.once('zoomend', resolve); window.__testMap.setZoom(zoom); }), z);
@@ -1164,7 +1046,6 @@ test('a cluster of events is a square; a zoom animates by the markers drawn, not
       await page.waitForFunction(() => window.__testMap.markersSettled(), null, { timeout: 15000 });
       return page.evaluate(b => window.__testMap.clusterAnimations() > b, before);
     };
-    // the markers drawn, once they stop changing (a large drawing is made a slice at a time)
     const drawn = () => page.evaluate(() => new Promise(resolve => {
       let last = -1, same = 0;
       const tick = () => {
@@ -1174,7 +1055,6 @@ test('a cluster of events is a square; a zoom animates by the markers drawn, not
       };
       tick();
     }));
-    // the points of the view's tiles held: at least `n` (a view holds what its tiles hold)
     const showing = async (events, n, at, zoom, { fresh = false } = {}) => {
       feed = { unplaced: 0, events };
       const before = await page.evaluate(() => window.__testMap.points());
@@ -1185,29 +1065,21 @@ test('a cluster of events is a square; a zoom animates by the markers drawn, not
       return drawn();
     };
     assert.equal(await zoomAnimates(8), true, 'three points: the zoom animates');
-    // 1 203 points held, a few dozen markers drawn: animated (it was not, counted by the points held)
     const fewDrawn = await showing(few.concat(many), 1200, [30, 5], 4);
     assert.ok(fewDrawn < 200, `a few dozen markers for 1 203 points: ${fewDrawn}`);
     assert.equal(await zoomAnimates(5), true, '1 203 points, a few dozen markers: the zoom animates');
-    // over a thousand markers drawn: drawn at once
     const manyDrawn = await showing(grid, 1000, [38, 25], 6, { fresh: true });
     assert.ok(manyDrawn > 1000, `over a thousand markers drawn: ${manyDrawn}`);
     assert.equal(await zoomAnimates(7), false, `${manyDrawn} markers: the zoom does not animate`);
-    // back to a few: animated again
     await showing(few, 3, [37.5, 32], 7);
     assert.equal(await zoomAnimates(8), true, 'a few points again: the zoom animates again');
   });
 });
 
-// #3764: a zoom that regroups a few points animates as markercluster did — a bubble that splits slides its
-// points out from where it stood, points that merge fly into the new bubble as it appears — over ~250 ms; the
-// reader's "reduce motion" draws the new groups at once.
 test('a zoom slides the points of a split bubble out and flies merging points in; reduced motion draws at once', async () => {
   const at = (i) => ({ lat: 37.5 + (i % 3) * 0.05, lon: 32 + i * 0.03 });
   const findings = [0, 1, 2].map(i => ({ citekey: `zz_m${i}`, title: `Zz m${i}`, claim: 'c', regionName: null, ...at(i),
     periodStart: -1300, periodEnd: -1250, confidence: 'high', sourceKind: 'paper' }));
-  // every frame from the zoom's end for 450 ms: each drawn point's or bubble's centre, and whether it is
-  // leaving (a ghost flying into a bubble)
   const trace = (page, z) => page.evaluate((zoom) => new Promise(resolve => {
     const map = window.__testMap, frames = [], animations = map.clusterAnimations();
     map.once('zoomend', () => {
@@ -1234,28 +1106,23 @@ test('a zoom slides the points of a split bubble out and flies merging points in
       await page.evaluate(() => window.__testMap.setView([37.55, 32.03], 7, { animate: false }));
       await page.waitForFunction(() => window.__testMap.markers({ flag: 'hd-cluster' })[0]?.count === 3, null, { timeout: 15000 });
       await idleMarker(page, { flag: 'hd-cluster' });
-      // the split: three points out of one bubble
       const split = await trace(page, 10);
       const ends = split.frames.at(-1).filter(m => !m.bubble).map(m => m.at);
       assert.equal(ends.length, 3, `three points stand alone after the split: ${JSON.stringify(split.frames.at(-1))}`);
       const firstOnes = split.frames[0].filter(m => !m.bubble).map(m => m.at);
-      // how many frames each point was drawn somewhere else than where it ends
       const moving = ends.map((e, i) => split.frames.filter(fr => { const p = fr.filter(m => !m.bubble)[i]; return p && dist(p.at, e) > 1; }).length);
       if (reduced) {
         assert.equal(split.animated, false, 'reduced motion: the zoom is not animated');
         assert.deepEqual(moving, [0, 0, 0], 'reduced motion: each point is drawn where it ends from the first frame');
       } else {
         assert.equal(split.animated, true);
-        // (the one nearest the bubble's middle may hardly move)
         assert.ok(moving.filter(n => n >= 3).length >= 2, `the points slide out over several frames: ${moving}`);
-        // they start together (where the bubble stood) and end apart
         const spread = pts => Math.max(...pts.flatMap(a => pts.map(b => dist(a, b))));
         assert.ok(spread(firstOnes) < spread(ends) / 2, `they start near one another: ${JSON.stringify(firstOnes)} → ${JSON.stringify(ends)}`);
         const firstAll = split.frames.map(fr => fr.filter(m => !m.bubble).map(m => m.at)).find(pts => pts.length === 3);
         assert.ok(firstAll && spread(firstAll) < spread(ends) / 2, `they are first drawn near one another: ${JSON.stringify(firstAll)} → ${JSON.stringify(ends)}`);
       }
       await idleMarker(page, { flag: 'hd-find' });
-      // the merge: three points into one bubble
       const merge = await trace(page, 7);
       const bubble = merge.frames.at(-1).find(m => m.bubble);
       assert.ok(bubble, `a bubble after the merge: ${JSON.stringify(merge.frames.at(-1))}`);
@@ -1273,13 +1140,7 @@ test('a zoom slides the points of a split bubble out and flies merging points in
   }
 });
 
-// #4718: the reader's "Map motion" (map options), per device — follow the system's reduced-motion setting (the
-// default), always animate, or never — at what the page really holds with every layer on over a period (the
-// full load: 500 findings, 200 sites, 200 pictures, up to 1 500 events in view, 140 polities). Each zoom is
-// traced frame by frame: the regroup's motion (markers moving while the camera stands) and the camera's ease
-// (asked by the app, and by MapLibre's own zoom button). Reported with HISTMERSION_TEST_MOTION_REPORT=1.
 const MOTION_MODES = [
-  // [the choice kept (null: never chosen), the system asks for reduced motion, the map animates]
   [null, true, false],
   ['always', true, true],
   ['never', false, false],
@@ -1296,10 +1157,8 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 390, height: 844
         const held = await fullLoadView(page, baseURL, { motion });
         assert.ok(held.held >= 300 && held.drawn > 0, `${what}: the full load is held: ${JSON.stringify(held)}`);
         assert.equal(await page.evaluate(() => document.documentElement.dataset.mapMotion), animates ? 'animate' : 'still', what);
-        // the app's zooms across whole levels: the regroup and the camera
         const zooms = [];
         for (const z of [6, 7, 6, 5]) zooms.push(await motionTrace(page, z));
-        // MapLibre's own zoom button: its camera alone
         const button = await motionTrace(page, null, { button: 'in' });
         if (process.env.HISTMERSION_TEST_MOTION_REPORT) console.log(`# motion ${engineName} ${viewport.width}x${viewport.height} ${what} ` +
           JSON.stringify({ held, zooms: zooms.map(({ animated, zoomMs, cameraFrames, motionFrames, maxMoved, ghosts, longestFrameMs }) =>
@@ -1310,7 +1169,6 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 390, height: 844
           assert.ok(zooms.some(z => z.animated), `${what}: a zoom regroups with motion: ${JSON.stringify(zooms)}`);
           assert.ok(motionFrames >= 3, `${what}: markers move across frames after the zoom: ${motionFrames}`);
           for (const z of zooms) assert.ok(z.zoomMs >= 150 && z.cameraFrames >= 5, `${what}: the camera eases: ${JSON.stringify(z)}`);
-          // (the button's time includes the click's own round trip: its frames say whether the camera eased)
           assert.ok(button.cameraFrames >= 5, `${what}: MapLibre's zoom button eases: ${JSON.stringify(button)}`);
         } else {
           assert.ok(zooms.every(z => !z.animated && z.ghosts === 0), `${what}: no regroup motion: ${JSON.stringify(zooms)}`);
@@ -1318,8 +1176,6 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 390, height: 844
           for (const z of zooms) assert.ok(z.jumped && z.cameraFrames <= 3, `${what}: the camera jumps: ${JSON.stringify(z)}`);
           assert.ok(button.cameraFrames <= 3, `${what}: MapLibre's zoom button jumps: ${JSON.stringify(button)}`);
         }
-        // the note: only while following the system and the system asks for reduced motion (on a phone the map's
-        // tools are in their drawer)
         if (viewport.width < 760) await page.locator('.mb-maptools').click();
         await openLayers(page); await page.locator('.map-options-btn').click();
         await page.locator('.map-motion-select').waitFor();
@@ -1327,7 +1183,6 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 390, height: 844
         const note = page.locator('.map-motion-note');
         if (motion === null && reduced) {
           assert.match(await note.innerText(), /Animations are off because your system asks for reduced motion/);
-          // inside the menu, never over the map when the menu is closed
           await page.keyboard.press('Escape');
           await page.locator('.map-options').waitFor({ state: 'hidden' });
           assert.equal(await note.isVisible(), false, 'the note goes with the menu');
@@ -1340,8 +1195,6 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 390, height: 844
   });
 }
 
-// #4718: the control itself — on every base map, reached by the keyboard, labelled; the choice applies at once
-// (the note follows the system's setting live) and is kept across a reload.
 test('map motion: the control is reached by the keyboard, applies at once, follows the system live, and is kept', async () => {
   await withPage({ width: 1440, height: 900 }, async page => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -1350,7 +1203,6 @@ test('map motion: the control is reached by the keyboard, applies at once, follo
     await page.waitForFunction(() => window.__testMap);
     const attr = () => page.evaluate(() => document.documentElement.dataset.mapMotion);
     assert.equal(await attr(), 'still', 'follows the system: still');
-    // the options button opens the menu from the keyboard on any base map; its first control takes the focus
     await openLayers(page); await page.locator('.map-options-btn').focus();
     await page.keyboard.press('Enter');
     await page.locator('.map-motion-select').waitFor();
@@ -1361,18 +1213,15 @@ test('map motion: the control is reached by the keyboard, applies at once, follo
     assert.deepEqual(await page.locator('.map-motion-select option').allInnerTexts(), ['Follow the system', 'Always animate', 'Never animate']);
     await page.locator('.map-motion-note').waitFor();
     assert.equal(await page.locator('.map-motion-select').getAttribute('aria-describedby'), 'map-motion-note');
-    // the system's setting changes: followed at once, the note goes
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.waitForFunction(() => document.documentElement.dataset.mapMotion === 'animate');
     await page.locator('.map-motion-note').waitFor({ state: 'detached' });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.locator('.map-motion-note').waitFor();
-    // always: applies at once, without a reload
     await page.locator('.map-motion-select').selectOption('always');
     await page.waitForFunction(() => document.documentElement.dataset.mapMotion === 'animate');
     await page.locator('.map-motion-note').waitFor({ state: 'detached' });
     assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('histmersion.ui.mapMotion'))), ['always']);
-    // kept across a reload, never in the link
     await page.reload();
     await page.waitForFunction(() => window.__testMap);
     assert.equal(await attr(), 'animate');
@@ -1387,9 +1236,6 @@ test('map motion: the control is reached by the keyboard, applies at once, follo
   });
 });
 
-// The user's "the circles that group sources should group every kind of dot": findings, sites, events and
-// pictures join ONE cluster group; a bubble counts only what is shown (a layer switched off, the year window
-// moved), says what it holds, splits on zoom-in, and its list shows every kind with its icon.
 test('a mixed cluster counts what is shown, splits on zoom-in, and lists every kind', async () => {
   const at = (i) => ({ lat: 37.5 + (i % 3) * 0.02, lon: 32 + Math.floor(i / 3) * 0.02 });
   const findings = [0, 1].map(i => ({ citekey: `zz_f${i}`, title: `Zz f${i}`, claim: 'c', regionName: null, ...{ lon: at(i).lon, lat: at(i).lat },
@@ -1401,7 +1247,6 @@ test('a mixed cluster counts what is shown, splits on zoom-in, and lists every k
   await withPage({ width: 1440, height: 900 }, async page => {
     await page.route('**/api/places/geo**', route => route.fulfill({ json:
       new URL(route.request().url()).searchParams.get('kind') === 'site' ? sites : { type: 'FeatureCollection', features: [] } }));
-    // the findings feed honours the year window, as the server does
     await page.route('**/api/findings**', route => {
       const u = new URL(route.request().url());
       const from = Number(u.searchParams.get('from') ?? -1e9), to = Number(u.searchParams.get('to') ?? 1e9);
@@ -1418,16 +1263,13 @@ test('a mixed cluster counts what is shown, splits on zoom-in, and lists every k
     await page.reload();
     await page.waitForFunction(() => window.__testMap);
     await page.evaluate(() => window.__testMap.setView([37.5, 32], 7, { animate: false }));
-    // the bubble as drawn: waited for, since a regroup replaces its element between two reads
     const bubble = () => page.waitForFunction(() => {
       const b = window.__testMap.markers({ flag: 'hd-cluster' })[0];
       return b ? { n: b.count, says: b.label, mixed: b.flags.includes('hd-cluster--mixed'),
-        // events among the others: the round bubble with the event's square tab (#1647)
         withEvents: b.flags.includes('hd-cluster--with-events') && b.flags.includes('hd-bubble-tab') } : null;
     }).then(h => h.jsonValue());
     await waitBubble(page, 5);
     assert.deepEqual(await bubble(), { n: 5, says: '2 findings · 2 sites · 1 event', mixed: true, withEvents: true });
-    // a layer switched off leaves the bubble at once; back on, it returns
     await openLayers(page); await page.locator('.viewport-toggle button[title="Sites"]').click();
     await waitBubble(page, 3);
     assert.equal((await bubble()).says, '2 findings · 1 event');
@@ -1438,13 +1280,11 @@ test('a mixed cluster counts what is shown, splits on zoom-in, and lists every k
     assert.equal((await bubble()).says, '2 sites · 1 event');
     await openLayers(page); await page.locator('.viewport-toggle button[title="Sources"]').click();
     await waitBubble(page, 5);
-    // the year window moves past the findings: they leave the bubble
     await page.goto(new URL('/explore#from=-1200&to=-1100', baseURL).href);
     await waitBubble(page, 3, { timeout: 10000 });
     assert.equal((await bubble()).says, '2 sites · 1 event');
     await page.goto(new URL('/explore#from=-1350&to=-1200', baseURL).href);
     await waitBubble(page, 5, { timeout: 10000 });
-    // a click lists every kind, each row with its icon; a site's row pins its card
     await waitCount(page, { flag: 'hd-cluster' }, 1);
     await clickMarker(page, { flag: 'hd-cluster' });
     await page.waitForSelector('.pick-title');
@@ -1457,7 +1297,6 @@ test('a mixed cluster counts what is shown, splits on zoom-in, and lists every k
     await page.waitForSelector('.cite-tooltip.is-pinned .cite-tip-title');
     assert.match(await page.locator('.cite-tooltip.is-pinned .cite-tip-title').innerText(), /Zz site 2/);
     await page.keyboard.press('Escape');
-    // zoomed in, the bubble splits into the points themselves
     await page.evaluate(() => window.__testMap.setView([37.52, 32.01], 12, { animate: false }));
     await page.waitForFunction(() => window.__testMap.markers({ flag: 'hd-cluster' }).length === 0 &&
       window.__testMap.markers({ flag: 'hd-point' }).length === 5, null, { timeout: 10000 });
@@ -1467,9 +1306,6 @@ test('a mixed cluster counts what is shown, splits on zoom-in, and lists every k
   });
 });
 
-// The layer filters are ONE icon menu (a native <select> cannot show icons): a button with the choice's
-// icon, a listbox with the map's own badge per option, the keyboard pattern of a listbox; the toolbar's
-// switches carry the shape each layer draws.
 test('the icon menus: icons per option, keyboard choice updates the filter; the toolbar shows each layer\'s shape', async () => {
   await withPage({ width: 1440, height: 900 }, async page => {
     let asked = [];
@@ -1478,7 +1314,6 @@ test('the icon menus: icons per option, keyboard choice updates the filter; the 
     await page.evaluate(() => localStorage.setItem('histmersion.ui.layers', '["events","sites"]'));
     await page.reload();
     await page.waitForFunction(() => window.__testMap);
-    // the toolbar: each layer switch's icon is its marker shape, named
     for (const name of ['Sources', 'Boundaries', 'Sites', 'Media', 'Events']) {
       await openLayers(page); const b = page.locator(`.viewport-toggle button[title="${name}"]`);
       assert.equal(await b.locator('svg.icon').count(), 1, name);
@@ -1496,7 +1331,6 @@ test('the icon menus: icons per option, keyboard choice updates the filter; the 
     const opts = await list.locator('[role="option"]').count();
     assert.equal(await list.locator('[role="option"] .icon-select-icon svg').count(), opts, 'an icon per option');
     assert.ok(await list.locator('[role="option"] .hd-badge--square').count() >= 20, 'the kinds as the map draws them');
-    // readable: the badge stands off the menu (≥ 3:1), the glyph's ink off the badge (≥ 3:1), at ≥ 18 px
     const contrast = await list.evaluate(el => {
       const rgb = c => c.match(/[\d.]+/g).slice(0, 3).map(Number);
       const lum = c => { const [r, g, b] = rgb(c).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
@@ -1508,14 +1342,11 @@ test('the icon menus: icons per option, keyboard choice updates the filter; the 
       return { badge: ratio(bg, getComputedStyle(el).backgroundColor), glyph: ratio(ink, bg), size: badge.getBoundingClientRect().width };
     });
     assert.ok(contrast.badge >= 3 && contrast.glyph >= 3 && contrast.size >= 18, JSON.stringify(contrast));
-    // the triggers say which menu they are: the events' square for the kind, a solid-and-dashed pair for the tier
     const triggerIcon = name => page.locator(`.icon-select-button[aria-label="${name}"] .icon-select-icon`).innerHTML();
     assert.notEqual(await triggerIcon('event kind'), await triggerIcon('tier'));
     assert.deepEqual(await list.locator('.icon-select-group').allTextContents(), ['natural events', 'human events'], 'grouped');
-    // inside the viewport, scrolling when long
     const box = await list.evaluate(el => { const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, vh: innerHeight }; });
     assert.ok(box.top >= 0 && box.bottom <= box.vh, JSON.stringify(box));
-    // type-ahead to "siege", Enter chooses it: the filter (and the feed) follow, the focus returns
     await page.keyboard.type('sie');
     const activeId = await list.getAttribute('aria-activedescendant');
     assert.match(await page.locator(`#${activeId}`).innerText(), /siege/);
@@ -1529,7 +1360,6 @@ test('the icon menus: icons per option, keyboard choice updates the filter; the 
     assert.ok(await kind.evaluate(el => el === document.activeElement), 'the focus is back on the button');
     await siegeAsked;
     assert.ok(asked.slice(before).some(siege), 'kind=siege was asked for');
-    // Escape closes without choosing; a click outside closes too
     await page.keyboard.press('ArrowDown');
     await list.waitFor();
     await page.keyboard.press('Home');
@@ -1549,9 +1379,6 @@ test('the icon menus: icons per option, keyboard choice updates the filter; the 
   });
 });
 
-// The jobs window pages its list from fixed feeds (nothing is written): the heading says what is
-// shown of how many, the filter buttons count the whole table from the server's headers, and "Show
-// older" asks for the next page by cursor, appends it, and goes once nothing older is left.
 test('the jobs window says latest N of M, counts every state, and loads an older page', async () => {
   const job = i => ({ id: `zz-job-${String(i).padStart(3, '0')}`, kind: 'ingest', status: i % 15 === 0 ? 'failed' : 'done',
     citekey: null, progress: null, error: null, sha256: null, createdAt: '2026-10-01T00:00:00Z', updatedAt: '2026-10-01T00:00:00Z' });
@@ -1578,7 +1405,6 @@ test('the jobs window says latest N of M, counts every state, and loads an older
     await heading.waitFor();
     assert.equal(await heading.innerText(), 'Latest 100 of 150 jobs');
     assert.equal(await pane.locator('.job-row').count(), 100);
-    // the buttons count the table, not the 100 rows loaded (6 of which failed)
     const button = label => pane.locator('.jobs-filter button', { hasText: new RegExp(`^${label}\\b`) });
     const label = async l => (await button(l).textContent()).replace(/\s+/g, ' ').trim();
     assert.equal(await label('All'), 'All 150');
@@ -1592,7 +1418,6 @@ test('the jobs window says latest N of M, counts every state, and loads an older
     assert.equal(await heading.innerText(), '150 jobs');
     assert.equal(await more.isVisible(), false, 'nothing older: the button is gone');
     assert.equal(await pane.locator('.job-row').last().locator('.job-meta').innerText().then(t => t.includes('zz-job-1')), true);
-    // a filter starts over from the newest page, asked for with the state
     await button('Failed').click();
     await page.waitForFunction(() => document.querySelector('.jobs-pane .list-heading')?.innerText === '10 jobs · Failed');
     assert.equal(await pane.locator('.job-row').count(), 10);
@@ -1603,15 +1428,10 @@ test('the jobs window says latest N of M, counts every state, and loads an older
   });
 });
 
-// The list windows filter on the server (core ListFilters): a facet chip sends its value, the chips
-// count what the server counted (over every other filter), the rows the chip leaves out go at once —
-// within 100 ms, before the server's page lands — and the filter is in the URL. Fixed answers; the
-// only "writes" (a bulk approval) are answered by the test, never sent to the server.
 const facetHeader = facets => Object.entries(facets)
   .flatMap(([f, vs]) => vs.map(([v, n]) => `${f}=${encodeURIComponent(v).replace(/[!'()*]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase())}=${n}`))
   .join(',');
 
-/** Click `selector` and report, one frame later, how long it took and how many `rows` are shown. */
 async function clickTimed(page, selector, rows) {
   return page.evaluate(([sel, rs]) => new Promise(resolve => {
     const t0 = performance.now();
@@ -1637,7 +1457,6 @@ test('the approvals window: kind chips with the server\'s counts, a picked kind 
       const q = new URL(route.request().url()).searchParams;
       asked.push({ kind: q.getAll('kind'), state: q.get('state'), subject: q.get('subject') });
       const picked = q.getAll('kind');
-      // answered a little late, so the window's own narrowing is what the person sees first
       await new Promise(r => setTimeout(r, 300));
       const rows = all.filter(a => picked.length === 0 || picked.includes(a.kind));
       const total = picked.length === 0 ? 97 : picked.reduce((n, k) => n + kinds.kind.find(([v]) => v === k)[1], 0);
@@ -1662,7 +1481,6 @@ test('the approvals window: kind chips with the server\'s counts, a picked kind 
     assert.equal(await chipText('edge'), 'Link two sources 3');
     assert.equal(await chip('edge').getAttribute('title'), 'A typed link between two sources (challenges, refutes, superseded by…). Approving adds it. (edge)');
     assert.equal(await pane.locator('.approvals-state button[data-state="open"]').innerText().then(t => t.replace(/\s+/g, ' ').trim()), 'Needs a decision 97');
-    // a kind: the rows of other kinds leave in the same frame; the request carries the kind
     const t = await clickTimed(page, '.approvals-pane .list-facet button[data-value="goal-plan"]', '.approvals-pane .approval-row');
     assert.equal(t.rows, 2, 'the other kinds are gone at once');
     answeredWithin('a chip answers within 100 ms', t);
@@ -1670,13 +1488,11 @@ test('the approvals window: kind chips with the server\'s counts, a picked kind 
     await page.waitForFunction(() => document.querySelector('.approvals-pane .list-heading')?.innerText === 'Latest 2 of 64 approvals · Needs a decision, Plan a goal');
     assert.deepEqual(asked.at(-1).kind, ['goal-plan']);
     assert.ok(page.url().includes('apprKind=goal-plan'), page.url());
-    // multi-select: a second kind widens to both
     await chip('edge').click();
     await page.waitForFunction(() => document.querySelector('.approvals-pane .list-heading')?.innerText === 'Latest 3 of 67 approvals · Needs a decision, Plan a goal, Link two sources');
     assert.deepEqual(asked.at(-1).kind, ['goal-plan', 'edge']);
     await chip('edge').click();
     await page.waitForFunction(() => document.querySelectorAll('.approvals-pane .approval-row').length === 2);
-    // the subject box asks once, after the typing pause — not once per key
     const before = asked.length;
     await pane.locator('.list-text').pressSequentially('zz-pw', { delay: 20 });
     await page.waitForTimeout(900);
@@ -1685,7 +1501,6 @@ test('the approvals window: kind chips with the server\'s counts, a picked kind 
     assert.equal(typed[0].subject, 'zz-pw');
     await pane.locator('.list-text').fill('');
     await pane.locator('.list-text').press('Enter');
-    // bulk: tick every row shown, approve them — after a confirmation that names what is approved
     await pane.locator('.approvals-bulk button', { hasText: 'select all 2 shown' }).click();
     const dialogs = [];
     page.on('dialog', d => { dialogs.push(d.message()); d.accept(); });
@@ -1695,7 +1510,6 @@ test('the approvals window: kind chips with the server\'s counts, a picked kind 
     assert.equal(dialogs.length, 1);
     assert.match(dialogs[0], /^Approve 2 approvals \(2 plan a goal\)\?/);
     assert.deepEqual(decided.sort(), [[7, 'approve'], [9, 'approve']]);
-    // "clear filters" empties every filter and the URL
     await pane.locator('.list-clear').click();
     await page.waitForFunction(() => document.querySelectorAll('.approvals-pane .approval-row').length === 4);
     assert.ok(!page.url().includes('apprKind'), page.url());
@@ -1738,7 +1552,6 @@ test('the agent runs window: pipeline chips and the manager picker filter on the
     await page.waitForFunction(() => document.querySelector('.runs-pane .list-heading')?.innerText === 'Latest 2 of 211 runs · Review an article');
     assert.deepEqual(asked.at(-1).pipeline, ['review-article']);
     assert.ok(page.url().includes('runPipeline=review-article'), page.url());
-    // the manager picker lists the counted managers, and picking one sends it
     const picker = pane.locator('select.list-select[data-facet="manager"]');
     assert.deepEqual(await picker.locator('option').allInnerTexts(), ['Any manager', 'Review manager (223)', 'Enrich manager (176)']);
     await picker.selectOption('review');
@@ -1746,7 +1559,6 @@ test('the agent runs window: pipeline chips and the manager picker filter on the
     await page.waitForFunction(() => location.hash.includes('runManager=review'));
     assert.deepEqual(asked.at(-1).manager, ['review']);
     assert.deepEqual(asked.at(-1).pipeline, ['review-article'], 'filters add up');
-    // a state button on top of the filters: the request carries all three
     await pane.locator('.jobs-filter button', { hasText: /^Failed/ }).click();
     await page.waitForFunction(() => document.querySelectorAll('.runs-pane .run-row').length === 1);
     assert.deepEqual(asked.at(-1).status, ['failed']);
@@ -1780,7 +1592,6 @@ test('the jobs window: kind chips with the server\'s counts filter the list, and
     answeredWithin('a chip answers within 100 ms', t);
     await page.waitForFunction(() => document.querySelector('.jobs-pane .list-heading')?.innerText === 'Latest 2 of 507 jobs · Bring in a source');
     assert.deepEqual(asked.at(-1), ['ingest']);
-    // the counts of the other kinds stay: they are counted over every other filter
     assert.equal((await chip('media-import').innerText()).replace(/\s+/g, ' ').trim(), 'Fetch pictures 18');
     await page.reload();
     await page.waitForFunction(() => document.querySelectorAll('.jobs-pane .job-row').length === 2);
@@ -1789,9 +1600,6 @@ test('the jobs window: kind chips with the server\'s counts filter the list, and
   });
 });
 
-// An article's review state: each Articles row carries the server's badge, its meaning on hover; in the
-// article window (the server's page, here a fixed fragment of the shape Pages renders) a research goal
-// that links the article opens the goal's window. Fixed answers; nothing is written.
 test('articles: the review badge on each row with its meaning, and a linked goal opens its window', async () => {
   const row = (slug, review) => ({ slug, title: `Zz ${slug}`, kind: 'concept', summary: null, tags: [], regions: [],
     periodStart: null, periodEnd: null, review });
@@ -1814,10 +1622,8 @@ test('articles: the review badge on each row with its meaning, and a linked goal
     assert.deepEqual(await badges.allInnerTexts(), ['In review · round 2', '3 majors open']);
     assert.equal(await badges.nth(1).getAttribute('title'), 'Reviewed: 3 MAJOR findings are still open.');
     assert.match(await badges.nth(1).getAttribute('class'), /\bstate-majors-open\b/);
-    // the colour comes from the stylesheet: a red badge, not the grey of an unstyled one
     const colours = await badges.evaluateAll(els => els.map(e => getComputedStyle(e).color));
     assert.notEqual(colours[0], colours[1], `each state its own colour (${colours})`);
-    // a plain click shows the article's detail in the results; "Pin as window" opens its window
     await page.locator('.articles-list .article-link').first().click();
     await page.locator('.result-detail .detail-pin').click();
     const goal = page.locator('.wm-content .article-review-line a.goal-ref');
@@ -1828,8 +1634,6 @@ test('articles: the review badge on each row with its meaning, and a linked goal
   });
 });
 
-// One pagination look for every sidebar tab: the same count line ("showing 1–N of T <things> · …") and
-// the same "show N more (M left)" button, which fetches the next page. Fixed answers; nothing is written.
 test('every sidebar tab: one count line and one "show N more (M left)" button', async () => {
   const article = i => ({ slug: `zz_pg_${String(i).padStart(3, '0')}`, title: `Zz pg ${i}`, kind: 'concept',
     summary: null, tags: [], regions: [], periodStart: null, periodEnd: null });
@@ -1862,7 +1666,6 @@ test('every sidebar tab: one count line and one "show N more (M left)" button', 
     const count = sel => page.locator(`${sel} .count`).innerText();
     const button = sel => page.locator(`${sel} .results-more button.more`);
 
-    // sources: the reference
     await page.goto(new URL('/explore#tab=sources', baseURL).href);
     await page.reload();
     await page.waitForFunction(() => /showing 1–20 of 47 sources/.test(document.querySelector('#count')?.innerText || ''));
@@ -1873,7 +1676,6 @@ test('every sidebar tab: one count line and one "show N more (M left)" button', 
     await page.waitForFunction(() => /showing 1–40 of 47 sources/.test(document.querySelector('#count')?.innerText || ''));
     assert.equal(await srcMore.innerText(), 'show 7 more (7 left)');
 
-    // articles: the same line with the kind counts, the same button
     await page.goto(new URL('/explore#tab=articles', baseURL).href);
     await page.reload();
     await page.waitForFunction(() => document.querySelectorAll('.articles-list li').length === 25);
@@ -1884,7 +1686,6 @@ test('every sidebar tab: one count line and one "show N more (M left)" button', 
     assert.match(await count('.articles-pane'), /^30 articles · /);
     assert.equal(await button('.articles-pane').count(), 0, 'no button once every row is shown');
 
-    // events: the same line and button; past the first fetch the next page comes from the server
     await page.goto(new URL('/explore#tab=events', baseURL).href);
     await page.reload();
     await page.waitForFunction(() => document.querySelectorAll('.events-list li').length === 25);
@@ -1895,14 +1696,10 @@ test('every sidebar tab: one count line and one "show N more (M left)" button', 
     assert.ok(asked.some(([k, o]) => k === 'events' && o === 25), `the next page was fetched (${JSON.stringify(asked)})`);
     assert.match(await count('.events-pane'), /^showing 1–50 of 60 events/);
 
-    // each tab says its count in its name
     assert.match(await page.locator('.tabs .tab[data-tab="events"]').innerText(), /Events\s*60/);
   });
 });
 
-// #1798 item 5: the Articles tab reaches the rows past its first fetch (the "show more" button used to
-// vanish at 200 although the total was known), and a failed Events load says why instead of staying on
-// "Loading…". Fixed answers; nothing is written.
 test('#1798: the Articles tab pages past its first fetch, and a failed Events load shows an error', async () => {
   const article = i => ({ slug: `zz_page_${String(i).padStart(3, '0')}`, title: `Zz paged ${i}`, kind: 'concept',
     summary: null, tags: [], regions: [], periodStart: null, periodEnd: null });
@@ -1928,7 +1725,6 @@ test('#1798: the Articles tab pages past its first fetch, and a failed Events lo
     }
     assert.equal(await pane.locator('.articles-list li').count(), 230, 'every row is reachable');
     assert.ok(offsets.includes(200), `the next page was fetched from the server (offsets ${offsets})`);
-    // the Events tab: a failed load ends with an announced error, not "Loading…" forever
     await page.goto(new URL('/explore#tab=events', baseURL).href);
     await page.reload();
     const err = page.locator('.events-pane .form-error[role="alert"]');
@@ -1938,10 +1734,6 @@ test('#1798: the Articles tab pages past its first fetch, and a failed Events lo
   });
 });
 
-// The markers read at a glance: four silhouettes that differ by OUTLINE (a near-sharp square, a true circle, a
-// turned square, a print with a white mat), each glyph ~60 % of its shape in a thick white stroke; the key's
-// badges ≥ 18 px; and a cluster bubble's disc and rings concentric at 1-, 2- and 3-digit counts (they were a
-// CSS background and box-shadows, rasterised apart: off-centre wherever a marker sat off the pixel grid).
 test('markers: four silhouettes by outline, legible glyphs, a readable key, concentric cluster rings', async () => {
   const f = (i, lat, lon, kind = 'book') => ({ citekey: `zz_f${i}`, title: `Zz ${i}`, claim: 'c', regionName: null, lat, lon,
     periodStart: -1300 + i, periodEnd: -1250 + i, confidence: 'high', sourceKind: kind });
@@ -1970,27 +1762,21 @@ test('markers: four silhouettes by outline, legible glyphs, a readable key, conc
     const shapes = await page.evaluate(ss => Object.fromEntries(Object.entries(ss).map(([k, s]) =>
       [k, window.__testMap.markers({ ...s, detail: true })[0].shape])), specs);
     const msg = JSON.stringify(shapes);
-    // sizes: ~24–26 px (the diamond's and the print's boxes larger, so they look as big)
     assert.ok(shapes.square.w >= 24 && shapes.circle.w >= 26 && shapes.diamond.w >= 32 && shapes.photo.w >= 30, msg);
-    // outlines: the square's corners barely rounded, the circle round, the diamond turned, the print matted in white
     assert.ok(shapes.square.radius <= 4, msg);
     assert.equal(shapes.circle.radiusRaw, '50%', msg);
     assert.match(shapes.diamond.turned, /^matrix\(0\.7071/, msg);
     assert.equal(shapes.photo.edge, 'rgb(255, 255, 255)', msg);
     assert.ok(shapes.photo.edgeW >= 2, msg);
-    // glyphs: ~60 % of the shape (the diamond's: of the turned square inside its box), thick strokes
     assert.ok(shapes.square.glyph / shapes.square.w >= 0.58 && shapes.circle.glyph / shapes.circle.w >= 0.58, msg);
     assert.ok(shapes.diamond.glyph / shapes.diamond.beforeW >= 0.58 && shapes.photo.glyph / shapes.photo.h >= 0.55, msg);
     for (const k of ['square', 'circle', 'diamond', 'photo']) assert.ok(shapes[k].ink >= 2.4, `${k}: ${msg}`);
-    // the key: every badge ≥ 18 px, on the neutral fill
     await page.locator('.hd-key summary').click();
     const key = await page.evaluate(() => [...document.querySelectorAll('.hd-key .hd-key-badge')].map(b => {
       const r = b.getBoundingClientRect(); return Math.min(r.width, r.height); }));
     assert.ok(key.length >= 6 && key.every(w => w >= 18), JSON.stringify(key));
-    // the bubbles: 1, 2 and 3 digits; every circle about the disc's own centre, the disc exactly the bubble's box
     const bubbles = await page.evaluate(() => window.__testMap.markers({ flag: 'hd-cluster', detail: true }).map(b =>
       ({ n: String(b.count), d: b.shape.w, cs: b.shape.rings, count: b.shape.countAt,
-        // the bubble's svg stays under its count
         onTop: b.shape.countOnTop })));
     assert.deepEqual(bubbles.map(b => b.n.length).sort(), [1, 2, 3], JSON.stringify(bubbles));
     for (const b of bubbles) {
@@ -2004,8 +1790,6 @@ test('markers: four silhouettes by outline, legible glyphs, a readable key, conc
   });
 });
 
-// #1946: a finding that states no confidence is drawn in its own neutral look (grey, a dashed edge),
-// never as high, and the legend keys it; its popup says so. Fixed feed; nothing is written.
 test('#1946: a finding with no confidence is drawn unstated, not high, and the legend keys it', async () => {
   const at = (citekey, lon, confidence) => ({ citekey, title: `Zz ${citekey}`, claim: `claim ${citekey}`, regionName: null,
     lon, lat: 37, periodStart: -1300, periodEnd: -1200, confidence, sourceKind: 'paper' });
@@ -2028,7 +1812,6 @@ test('#1946: a finding with no confidence is drawn unstated, not high, and the l
     const [r, g, b] = none.fill.match(/\d+/g).map(Number);
     assert.ok(r === g && g === b, `grey, not the high colour: ${none.fill} vs ${high.fill}`);
     assert.notEqual(none.fill, high.fill);
-    // the legend: a pip of its own, defined in the stylesheet
     const pip = await page.evaluate(() => {
       const el = document.querySelector('.hd-legend-confidence i.is-unstated');
       return el && { title: el.title, bg: getComputedStyle(el).backgroundColor, edge: getComputedStyle(el).borderTopStyle };
@@ -2037,7 +1820,6 @@ test('#1946: a finding with no confidence is drawn unstated, not high, and the l
     assert.equal(pip.title, 'not stated');
     assert.equal(pip.bg, 'rgb(111, 111, 111)');
     assert.equal(pip.edge, 'dashed');
-    // its popup says the confidence is not stated
     await page.evaluate(() => window.__testMap.setView([37, 25], 6, { animate: false }));
     await settledAt(page, { flag: ['hd-find', 'hd-unstated'] }, 37, 25);
     await idleMarker(page, { flag: ['hd-find', 'hd-unstated'] });
@@ -2073,11 +1855,6 @@ async function routeNoOtherAreaWrites(page, slugs, asked) {
   });
 }
 
-// Process managers, phase 2: the goals window's New research area form and the article window's
-// Review / Extend / Enrich buttons, against fixed answers (nothing is written): the form refuses an
-// existing slug, creates the goal at the slug made from the title, starts the planner and creates the
-// seeding manager (paused) when ticked (watching: the phase 3 test below). The buttons post the
-// kind to /api/agents/enqueue and say what was queued.
 test('managers phase 2: the New research area form and the Review / Extend / Enrich buttons', async () => {
   await withPage({ width: 1440, height: 900 }, async page => {
     await page.route('**/api/config', async route => {
@@ -2106,7 +1883,6 @@ test('managers phase 2: the New research area form and the Review / Extend / Enr
     const pane = page.locator('.goals-pane');
     await pane.locator('.goal-new > summary').click();
     const form = pane.locator('.goal-new-form');
-    // an existing slug is refused, never replaced
     await form.locator('input[aria-label="title"]').fill('Exists');
     await form.locator('input[aria-label="slug"]').fill('zz-pw-exists');
     await form.locator('button', { hasText: 'create' }).click();
@@ -2124,7 +1900,6 @@ test('managers phase 2: the New research area form and the Review / Extend / Enr
     assert.deepEqual([area.goal.title, area.goal.tags, area.plan, area.seed, area.watch ?? null],
       ['Zz PW tin trade', ['tin', 'trade'], true, true, null]);
 
-    // the article window's buttons
     const enq = [];
     await page.route('**/api/agents/enqueue', route => {
       const body = JSON.parse(route.request().postData());
@@ -2150,10 +1925,6 @@ test('managers phase 2: the New research area form and the Review / Extend / Enr
   });
 });
 
-// Process managers, phase 3, against fixed answers (nothing is written): the New research area form's
-// watch box creates a paused watcher whose auto-ingest of legal open-access finds is OFF unless ticked,
-// with its daily cap; the managers window shows each manager's spend today against its daily cap; a
-// watcher's window shows its cron and its sweeps (what each found and ingested).
 test('managers phase 3: the watch box, the daily spend, a watcher\'s sweeps', async () => {
   await withPage({ width: 1440, height: 900 }, async page => {
     await page.route('**/api/config', async route => {
@@ -2187,7 +1958,6 @@ test('managers phase 3: the watch box, the daily spend, a watcher\'s sweeps', as
     await pane.locator('.goal-new > summary').click();
     const form = pane.locator('.goal-new-form');
     await form.locator('input[aria-label="title"]').fill('Zz PW watch');
-    // plan and seed off: only the goal and the watcher
     for (const t of ['plan (sub-goals, queries, works)', 'seed (propose and compile its articles)'])
       await form.locator('label', { hasText: t }).locator('input').uncheck();
     await form.locator('label', { hasText: /^ ?watch$/ }).locator('input').check();
@@ -2202,7 +1972,6 @@ test('managers phase 3: the watch box, the daily spend, a watcher\'s sweeps', as
       ? [m[1].slug, m[1].plan ?? false, m[1].seed ?? false, m[1].watch?.autoIngest, m[1].watch?.autoIngestPerDay] : m),
     [['zz-pw-watch', false, false, true, 3]]);
 
-    // the managers window: the day's spend against the cap
     await page.route(/\/api\/agents\/managers\/watch(%3A|:)zz-pw-watch$/, route => route.fulfill({ json: {
       manager: watcher, current: [], hints: [],
       events: [
@@ -2228,8 +1997,6 @@ test('managers phase 3: the watch box, the daily spend, a watcher\'s sweeps', as
   });
 });
 
-// The autopilot, against fixed answers (nothing is written): the managers window shows the switch and every
-// goal's stage, counts and pace; turning it on shows the new state at once and then what the server did.
 test('autopilot: the switch and the goals\' stages in the managers window', async () => {
   await withPage({ width: 1440, height: 900 }, async page => {
     await page.route('**/api/config', async route => {
@@ -2263,7 +2030,6 @@ test('autopilot: the switch and the goals\' stages in the managers window', asyn
     const row = ap.locator('.autopilot-goals li').filter({ hasText: 'Zz PW autopilot' }).first();
     assert.match(await row.innerText(), /4 sources · 1 article · 1 open approval · 7 done in 7 days, 2 open \(~2 d\)/);
     await ap.locator('button', { hasText: 'Start working' }).click();
-    // the new state shows before the server answers (the answer takes 300 ms here)
     await page.waitForFunction(() => document.querySelector('.autopilot-state.is-on'), null, { timeout: 250 });
     await page.waitForFunction(() => /seed:zz-pw-ap2 created/.test(document.querySelector('.autopilot').innerText));
     assert.deepEqual(posted, [{ on: true, by: 'web', createdBy: null, via: 'web' }]);
@@ -2272,9 +2038,6 @@ test('autopilot: the switch and the goals\' stages in the managers window', asyn
   });
 });
 
-// The autopilot's focus, against fixed answers (nothing is written): the managers window shows the active
-// goals with why each was chosen, what it waits for and its pace, the queue in order, and why the others cannot
-// use a slot; pinning a queued goal posts the request and shows the server's answer.
 test('autopilot focus: the active goals, the queue and a pin in the managers window', async () => {
   await withPage({ width: 1440, height: 900 }, async page => {
     await page.route('**/api/config', async route => {
@@ -2321,7 +2084,6 @@ test('autopilot focus: the active goals, the queue and a pin in the managers win
   });
 });
 
-/** The base map now: its menu's value, the notice, the credits, how often a base map was drawn whole. */
 const baseMapState = () => ({
   value: document.querySelector('.map-base-select')?.value,
   options: [...document.querySelectorAll('.map-base-select option')].map(o => o.value),
@@ -2331,14 +2093,12 @@ const baseMapState = () => ({
   vector: document.getElementById('map').classList.contains('basemap-vector'),
 });
 
-/** Choose a base map in the menu and wait until it is drawn whole. */
 async function chooseBaseMap(page, value) {
   const before = await page.evaluate(() => window.__testMap.baseMapsDrawn());
   await openLayers(page); await page.locator('.map-base-select').selectOption(value);
   await page.waitForFunction(n => window.__testMap.baseMapsDrawn() > n, before, { timeout: 20000 });
 }
 
-/** How many distinct colours a screenshot of the map holds (a drawn map has many; an empty one one). */
 async function mapColours(page) {
   const png = await page.locator('#map').screenshot();
   return page.evaluate(async b64 => {
@@ -2356,7 +2116,6 @@ test('the base map: Readable and Physical drawn from the server\'s extract (the 
   if (!status.available) { t.skip('the test server has no extract (HISTMERSION_BASEMAP_DIR=modules/web/test/fixtures/basemap)'); return; }
   await withPage({ width: 1440, height: 900 }, async page => {
     assert.deepEqual((await page.evaluate(baseMapState)).options, ['readable', 'physical', 'standard', 'muted', 'dark']);
-    // an online map: the options hold the map's motion alone (#4718), the vector styles' own options hidden
     await openLayers(page); await page.locator('.map-options-btn').click();
     await page.locator('.map-motion-select').waitFor();
     assert.ok(!(await page.locator('.map-option-names').isVisible()), 'no vector options on an online map');
@@ -2369,7 +2128,6 @@ test('the base map: Readable and Physical drawn from the server\'s extract (the 
     assert.match(st.notice, /Coastlines, rivers, lakes and vegetation were different in the past/);
     assert.match(await page.locator('.terrain-notice a').getAttribute('href'), /exploring\/web-ui\.md#the-base-map$/);
     for (const c of [/OpenStreetMap/, /Natural Earth/, /Protomaps/, /Mapterhorn/]) assert.match(st.credits, c);
-    // #3759: the credits sit in the notice's box, bottom left — no ⓘ button, and the legend at the map's foot
     assert.equal(await page.locator('.maplibregl-ctrl-attrib').count(), 0, 'no corner credits control');
     assert.equal(await page.locator('.map-foot .terrain-notice + .map-credits').count(), 1, 'the credits under the notice');
     const foot = await page.evaluate(() => {
@@ -2384,12 +2142,10 @@ test('the base map: Readable and Physical drawn from the server\'s extract (the 
     st = await page.evaluate(baseMapState);
     assert.match(st.credits, /ETOPO1/, 'the sea floor is credited where it is drawn');
     assert.ok(await mapColours(page) > 20, 'Physical is drawn');
-    // kept like every choice
     await page.reload();
     await page.waitForFunction(() => window.__testMap);
     await page.locator('.terrain-notice').waitFor({ state: 'attached' });
     assert.equal(await page.locator('.map-base-select').inputValue(), 'physical');
-    // an online map: no notice, its own credit, no options
     await openLayers(page); await page.locator('.map-base-select').selectOption('dark');
     await page.waitForFunction(() => !document.querySelector('.terrain-notice') && !document.getElementById('map').classList.contains('basemap-vector'));
     assert.ok(await page.evaluate(() => document.getElementById('map').classList.contains('map-tone-dark')));
@@ -2397,14 +2153,11 @@ test('the base map: Readable and Physical drawn from the server\'s extract (the 
     assert.ok(!(await page.locator('.map-option-names').isVisible()) && await page.locator('.map-motion-select').isVisible());
     await page.keyboard.press('Escape');
     await openLayers(page); await page.locator('.map-base-select').selectOption('standard');
-    // an online map's credits: the box holds them alone
     await page.waitForFunction(() => /OpenStreetMap/.test(document.querySelector('.map-foot .map-credits')?.textContent ?? '') &&
       !document.querySelector('.terrain-notice'));
   }, { source: 'online', gpu: true });
 });
 
-/** A style's fill opacity for a feature of `kind` at MapLibre zoom `z`: the two forms the styles use — a number,
-  * or `interpolate linear zoom` over stops that are numbers or `match get kind`. */
 function fillOpacity(layer, kind, z) {
   const value = v => {
     if (typeof v === 'number') return v;
@@ -2426,7 +2179,6 @@ function fillOpacity(layer, kind, z) {
 test('land cover is drawn at every zoom, in both base maps: the satellite classes overzoomed under OSM\'s land use', async t => {
   const status = await (await fetch(new URL('/api/basemap', baseURL))).json();
   if (!status.available) { t.skip('the test server has no extract (HISTMERSION_BASEMAP_DIR=modules/web/test/fixtures/basemap)'); return; }
-  // the layers that draw land cover in each style, and the kinds that are vegetation, rock, sand, wetland or ice
   const cover = {
     readable: { layers: ['landcover', 'landuse'], kinds: new Set(['forest', 'wood', 'grassland', 'meadow', 'grass', 'scrub', 'heath', 'farmland',
       'orchard', 'vineyard', 'barren', 'bare_rock', 'scree', 'sand', 'beach', 'wetland', 'glacier']) },
@@ -2437,7 +2189,6 @@ test('land cover is drawn at every zoom, in both base maps: the satellite classe
       const doc = await (await fetch(new URL(`/web/styles/${style}.json`, baseURL))).json();
       const byId = Object.fromEntries(doc.layers.map(l => [l.id, l]));
       await chooseBaseMap(page, style);
-      // the Argolid around Mycenae: forest, scrub, farmland and bare rock, at zooms 7, 9, 11 and 13 (the app's)
       for (const zoom of [7, 9, 11, 13]) {
         await page.evaluate(z => window.__testMap.setView([37.73, 22.756], z), zoom);
         await page.waitForFunction(() => window.__testMap.isDrawn(), null, { timeout: 20000 });
@@ -2463,7 +2214,6 @@ test('land cover is drawn at every zoom, in both base maps: the satellite classe
   }, { source: 'local' });
 });
 
-/** WCAG contrast of two sRGB colours. */
 function contrast(a, b) {
   const lin = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
   const L = ([r, g, bl]) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(bl);
@@ -2487,7 +2237,6 @@ test('the base maps\' names read at 4.5:1 against what lies under them, through 
         await page.waitForFunction(() => window.__testMap.isDrawn(), null, { timeout: 20000 });
         const labels = await page.evaluate(() => window.__testMap.labels());
         assert.ok(labels.length >= 3, `${style} z${zoom}: names are placed (${labels.length})`);
-        // the background: the same view drawn without names
         let n = await page.evaluate(() => window.__testMap.baseMapsDrawn());
         await openLayers(page); await page.locator('.map-options-btn').click();
         await page.locator('.map-option-names').uncheck();
@@ -2512,7 +2261,6 @@ test('the base maps\' names read at 4.5:1 against what lies under them, through 
         for (const [i, l] of labels.entries()) {
           const p = paint[l.layer];
           if (!p || !under[i]) continue;
-          // each name's text against its halo laid over every pixel under it: the 10th percentile
           const [hr, hg, hb, ha] = p.halo;
           const ratios = under[i].map(([r, g, b]) => contrast(p.text, [hr * ha + r * (1 - ha), hg * ha + g * (1 - ha), hb * ha + b * (1 - ha)]))
             .sort((x, y) => x - y);
@@ -2542,13 +2290,10 @@ test('the page prints no warning of its own while the map is used (WebGL probing
       await page.evaluate(() => window.__testMap.panBy([200, 80]));
       await page.waitForFunction(() => window.__testMap.isDrawn(), null, { timeout: 20000 });
     }
-    // the side list scrolled, a card pinned while it scrolls
     await page.locator('#list').evaluate(el => { el.scrollTop = 400; });
     await page.waitForTimeout(300);
     await page.locator('#list').evaluate(el => { el.scrollTop = 0; });
     await page.waitForTimeout(300);
-    // what the page itself caused: its scripts, an empty-id lookup, a scroll-linked effect, a lost context;
-    // refused tiles of the online maps (the test refuses other hosts) are not the page's
     const ours = said.filter(x => /app\.bundle|getElementById|scroll-linked|WebGL|WEBGL|base map could not/i.test(x));
     assert.deepEqual(ours, []);
   }, { source: 'local' });
@@ -2595,20 +2340,16 @@ test('map options: names off and on, their language, contours only where Physica
     assert.ok(!(await page.evaluate(() => window.__testMap.names())).some(n => /[Ͱ-Ͽ]/.test(n)), 'English by default');
     await openLayers(page); await page.locator('.map-options-btn').click();
     await page.locator('.map-options').waitFor();
-    // the names in their own script: the Greek ones in Greek
     let before = await page.evaluate(() => window.__testMap.baseMapsDrawn());
     await page.locator('.map-language-select').selectOption('local');
     await page.waitForFunction(n => window.__testMap.baseMapsDrawn() > n && window.__testMap.names().some(x => /[Ͱ-Ͽ]/.test(x)), before, { timeout: 15000 });
-    // names off: none placed; the panel stays open while options change
     before = await page.evaluate(() => window.__testMap.baseMapsDrawn());
     await page.locator('.map-option-names').uncheck();
     await page.waitForFunction(n => window.__testMap.baseMapsDrawn() > n && window.__testMap.names().length === 0, before, { timeout: 15000 });
     assert.ok(await page.locator('.map-options').isVisible(), 'still open');
     assert.ok(await page.locator('.map-language-select').isDisabled());
-    // contours: Readable draws none
     assert.ok(await page.locator('.map-option-contours').isDisabled());
     assert.match(await page.locator('.map-option-contours-why').innerText(), /Physical draws contours/);
-    // kept: across a reload; reset brings the names back in English
     await page.reload();
     await page.waitForFunction(() => window.__testMap);
     await openLayers(page); await page.locator('.map-options-btn').click();
@@ -2619,7 +2360,6 @@ test('map options: names off and on, their language, contours only where Physica
     await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
     assert.ok(await page.evaluate(() => !!document.activeElement?.closest('.map-options')),
       `Reset, disabled once used, leaves the focus in the options: ${await page.evaluate(() => document.activeElement?.className)}`);
-    // Physical over the Argolid's focus region: contours on, and a choice of the viewer's
     await page.keyboard.press('Escape');
     await page.locator('.map-options').waitFor({ state: 'hidden' });
     assert.equal(await page.evaluate(() => document.activeElement?.id), 'map-options-button');
@@ -2629,7 +2369,6 @@ test('map options: names off and on, their language, contours only where Physica
     assert.ok(status.layers.find(l => l.layer === 'terrain')?.focus?.length > 0, 'the fixture has the Argolid focus region');
     assert.ok(await page.locator('.map-option-contours').isEnabled() && await page.locator('.map-option-contours').isChecked());
     assert.equal(await page.locator('.map-option-contours-why').count(), 0, 'drawn here: no line');
-    // drawn: the contour lines traced from the focus region's relief are on the map
     await page.waitForFunction(() => window.__testMap.layerDrawn('contours') > 0, null, { timeout: 20000 });
     before = await page.evaluate(() => window.__testMap.baseMapsDrawn());
     await page.locator('.map-option-contours').uncheck();
@@ -2643,23 +2382,19 @@ test('contours: a line saying why none are drawn here (zoomed out, outside the d
   if (!status.available) { t.skip('the test server has no extract (HISTMERSION_BASEMAP_DIR=modules/web/test/fixtures/basemap)'); return; }
   const why = page => page.locator('.map-option-contours-why');
   await withPage({ width: 1440, height: 900 }, async page => {
-    // inside the Argolid but zoomed out: enabled, none yet
     await page.evaluate(() => window.__testMap.setView([37.73, 22.756], 9));
     await chooseBaseMap(page, 'physical');
     await openLayers(page); await page.locator('.map-options-btn').click();
     assert.ok(await page.locator('.map-option-contours').isEnabled());
     assert.match(await why(page).innerText(), /zoom in to see contours \(from zoom 11\)/);
-    // closer in: drawn, and the line goes
     await page.evaluate(() => window.__testMap.setView([37.73, 22.756], 11.5));
     await page.waitForFunction(() => !document.querySelector('.map-option-contours-why'), null, { timeout: 10000 });
     await page.waitForFunction(() => window.__testMap.layerDrawn('contours') > 0, null, { timeout: 20000 });
-    // over Naxos, outside every focus region, the test server reading nothing on demand
     await page.evaluate(() => window.__testMap.setView([37.05, 25.45], 11.5));
     await page.waitForFunction(() => /outside the detailed relief \(argolid\) and on-demand relief is off/
       .test(document.querySelector('.map-option-contours-why')?.textContent ?? ''), null, { timeout: 10000 });
     assert.ok(await page.locator('.map-option-contours').isEnabled());
   }, { source: 'local', gpu: true });
-  // a server with no focus region: the on-demand relief alone enables the contours; without it they are disabled
   for (const onDemand of [true, false]) {
     await withPage({ width: 1440, height: 900 }, async page => {
       await page.route('**/api/basemap', async route => {
@@ -2700,7 +2435,6 @@ test('the sea\'s depth: an option of both styles, on in Physical and off in Read
   };
   await withPage({ width: 1440, height: 900 }, async page => {
     await page.evaluate(() => window.__testMap.setView([37.6, 25.0], 7));
-    // Physical: on by default, the depth layer drawn; off and on again
     await chooseBaseMap(page, 'physical');
     await openLayers(page); await page.locator('.map-options-btn').click();
     assert.ok(await depth(page).isEnabled() && await depth(page).isChecked());
@@ -2710,7 +2444,6 @@ test('the sea\'s depth: an option of both styles, on in Physical and off in Read
     assert.ok(await page.locator('.map-options').isVisible(), 'the panel stays open');
     await toggle(page, true);
     assert.equal(await seaDepth(page), 'visible');
-    // Readable: off by default (Carto's flat water), on when asked
     await page.keyboard.press('Escape');
     await chooseBaseMap(page, 'readable');
     await openLayers(page); await page.locator('.map-options-btn').click();
@@ -2720,7 +2453,6 @@ test('the sea\'s depth: an option of both styles, on in Physical and off in Read
     await toggle(page, true);
     assert.equal(await seaDepth(page), 'visible');
     assert.ok(await mapColours(page) > flat, 'the depth adds its shades of blue');
-    // kept per style across a reload: Readable's choice, Physical's default untouched
     await page.reload();
     await page.waitForFunction(() => window.__testMap);
     await page.locator('.terrain-notice').waitFor({ state: 'attached' });
@@ -2737,7 +2469,6 @@ test('map options: an option whose data is not downloaded is disabled, its line 
   const status = await (await fetch(new URL('/api/basemap', baseURL))).json();
   if (!status.available) { t.skip('the test server has no extract (HISTMERSION_BASEMAP_DIR=modules/web/test/fixtures/basemap)'); return; }
   await withPage({ width: 1440, height: 900 }, async page => {
-    // the server as if it had no relief and no sea floor
     await page.route('**/api/basemap', async route => {
       const res = await route.fetch();
       const s = await res.json();
@@ -2775,8 +2506,6 @@ test('the names are placed across the whole view: a wide window, after pans, sti
     await page.waitForTimeout(800);
     const names = await page.evaluate(() => window.__testMap.names());
     assert.ok(names.length > 5, names.join(', '));
-    // the regression of the canvas map (names cut at tile edges, "REECE") cannot happen: the map places
-    // each name once for the whole view; here: the names placed are the whole names of their features
     assert.ok(names.every(n => n.trim().length > 1), names.join(', '));
   }, { source: 'online' });
 });
@@ -2784,7 +2513,6 @@ test('the names are placed across the whole view: a wide window, after pans, sti
 test('offline: with the local maps only, the page asks no other host — the two styles from the server alone', async t => {
   const status = await (await fetch(new URL('/api/basemap', baseURL))).json();
   if (!status.available) { t.skip('the test server has no extract (HISTMERSION_BASEMAP_DIR=modules/web/test/fixtures/basemap)'); return; }
-  // the server's own answer: an extract that draws a vector style whole makes `auto` local
   const config = await (await fetch(new URL('/api/config', baseURL))).json();
   if (status.styles.some(s => s.missing.length === 0)) assert.equal(config.baseMapSource, 'local');
   const outside = [];
@@ -2798,7 +2526,6 @@ test('offline: with the local maps only, the page asks no other host — the two
     for (const id of ['physical', 'readable']) await chooseBaseMap(page, id);
     await page.evaluate(() => { window.__testMap.panBy([300, 120]); window.__testMap.setZoom(12, { animate: false }); });
     await page.waitForTimeout(1500);
-    // an online choice kept by this browser is drawn as a local style
     await page.evaluate(() => localStorage.setItem('histmersion.ui.baseMap', '["muted"]'));
     await page.reload();
     await page.waitForFunction(() => window.__testMap && window.__testMap.baseMapsDrawn() > 0, null, { timeout: 20000 });
@@ -2813,7 +2540,6 @@ test('base-map choices: a style the download cannot draw whole is marked and say
   const status = await (await fetch(new URL('/api/basemap', baseURL))).json();
   if (!status.available) { t.skip('the test server has no extract (HISTMERSION_BASEMAP_DIR=modules/web/test/fixtures/basemap)'); return; }
   await withPage({ width: 1440, height: 900 }, async page => {
-    // the status of a server whose download left out roads, places and borders
     await page.route('**/api/basemap', async route => {
       const res = await route.fetch();
       const s = await res.json();
@@ -2833,8 +2559,6 @@ test('base-map choices: a style the download cannot draw whole is marked and say
   }, { source: 'online' });
 });
 
-// #3844: the legend and the map's foot (the notice, the credits) draw over every marker and the base map's
-// names, and under a popup the map opens
 test('the legend and the notice box stay over the markers and under a popup', async () => {
   let feed = [];
   await withPage({ width: 1440, height: 900 }, async page => {
@@ -2842,7 +2566,6 @@ test('the legend and the notice box stay over the markers and under a popup', as
     await page.route('**/api/places/geo**', route => route.fulfill({ json: { type: 'FeatureCollection', features: [] } }));
     await page.goto(new URL('/explore#from=-1350&to=-1200', baseURL).href);
     await page.waitForFunction(() => window.__testMap && document.querySelector('.hd-legend') && document.querySelector('.map-foot'));
-    // a marker under the centre of each: the legend and the credits box
     const spots = await page.evaluate(() => ['.hd-legend', '.map-foot'].map(sel => {
       const m = document.getElementById('map').getBoundingClientRect(), r = document.querySelector(sel).getBoundingClientRect();
       const x = r.left + r.width / 2, y = r.top + r.height / 2;
@@ -2852,14 +2575,11 @@ test('the legend and the notice box stay over the markers and under a popup', as
       periodStart: -1300, periodEnd: -1250, confidence: 'high', sourceKind: 'paper' }));
     await page.goto(new URL('/explore#from=-1340&to=-1200', baseURL).href);
     for (const s of spots) {
-      // the marker is drawn right under the control's centre…
       await page.waitForFunction(([x, y]) => window.__testMap.markers().some(m =>
         Math.abs(x - m.clientX) <= m.w / 2 && Math.abs(y - m.clientY) <= m.h / 2), [s.x, s.y], { timeout: 15000 });
-      // …and the control is what the pointer finds there
       const top = await page.evaluate(([x, y, sel]) => !!document.elementFromPoint(x, y)?.closest(sel), [s.x, s.y, s.sel]);
       assert.ok(top, `${s.sel} is over the marker under it`);
     }
-    // a popup opened over the legend is over it
     const l = spots[0];
     await page.evaluate(([at]) => window.__testMap.openPopup([at.lat, at.lng], 'Zz popup '.repeat(40)), [l.at]);
     await page.locator('.zz-test-popup').waitFor();
@@ -2882,7 +2602,6 @@ test('the past-landscape notice never lies under the credits or the map key, wid
       await page.reload();
       await page.waitForFunction(() => window.__testMap);
       await page.locator('.terrain-notice').waitFor({ state: 'attached' });
-      // the credits at first; then folded to the (i) button (wide or narrow), then opened by it with the notice
       for (const state of ['first', 'folded', 'open']) {
         const open = state !== 'folded';
         if (state === 'folded') {
@@ -2929,11 +2648,6 @@ test('the notice rises again when its own box grows into the right-hand controls
   });
 });
 
-// #4292: on a phone the map's legend and its foot (the past-landscape notice with the credits) took a third of
-// the map, and the key, opened, was wider than the screen with its close control off it. In the narrow layout
-// each is folded to a button; opened, the legend fits the screen less its 16 px gutters and the map, scrolls
-// inside itself and its close stays where it can be tapped; nothing scrolls the page sideways. A tablet folds
-// them the same way (#4431).
 test('on a phone the legend and the notice fold to buttons; the opened key fits the screen and closes', async () => {
   const status = await (await fetch(new URL('/api/basemap', baseURL))).json();
   const G = 16;
@@ -2941,7 +2655,6 @@ test('on a phone the legend and the notice fold to buttons; the opened key fits 
     { width: 844, height: 390 }, { width: 768, height: 1024 }, { width: 1024, height: 768 }]) {
     const at = `${viewport.width}×${viewport.height}`;
     await withPage(viewport, async page => {
-      // the longest key (the events' kinds), over a vector style that shows the notice
       await page.evaluate(s => {
         localStorage.setItem('histmersion.ui.layers', '["events"]');
         if (s) localStorage.setItem('histmersion.ui.baseMap', '["physical"]');
@@ -2949,7 +2662,6 @@ test('on a phone the legend and the notice fold to buttons; the opened key fits 
       await page.reload();
       await page.waitForFunction(() => window.__testMap && document.querySelector('.hd-legend .hd-key'));
       if (status.available) await page.locator('.map-foot .terrain-notice').waitFor({ state: 'attached' });
-      // the foot is drawn again as the base map's status and style come in: let it settle before tapping it
       await page.waitForFunction(() => !document.querySelector('.map-foot.is-missing'), null, { timeout: 5000 }).catch(() => {});
       if (status.available) await page.locator('.map-foot .map-credits').waitFor({ state: 'attached' });
       await page.waitForTimeout(600);
@@ -2961,7 +2673,6 @@ test('on a phone the legend and the notice fold to buttons; the opened key fits 
           shown: r.width > 0 && r.height > 0 && st.display !== 'none' && st.visibility !== 'hidden' };
       }, sel);
       const sideways = () => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-      // the centre of `sel` is on screen and a tap there reaches it
       const tappable = sel => page.evaluate(s => {
         const r = document.querySelector(s).getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
         return x >= 0 && y >= 0 && x <= innerWidth && y <= innerHeight && !!document.elementFromPoint(x, y)?.closest(s);
@@ -2971,12 +2682,10 @@ test('on a phone the legend and the notice fold to buttons; the opened key fits 
       assert.equal(await sideways(), 0, `${at}: no sideways scroll`);
       const map = await box('#map');
       if (narrow) {
-        // folded: a button each, the overlays' content hidden
         const lg = await box('.hd-legend');
         assert.equal((await box('.hd-legend-body')).shown, false, `${at}: the legend starts folded`);
         assert.ok(lg.h <= 64 && lg.w <= viewport.width / 2 && lg.r <= viewport.width - G + 1, `${at}: a small button: ${JSON.stringify(lg)}`);
         if (status.available) {
-          // the credits start shown (they must be seen without any interaction); its button folds them
           assert.equal((await box('.map-foot-body')).shown, true, `${at}: the credits start shown`);
           await page.locator('.map-foot-toggle').click();
           await page.waitForFunction(() => !document.querySelector('.map-foot').classList.contains('is-open'));
@@ -2987,7 +2696,6 @@ test('on a phone the legend and the notice fold to buttons; the opened key fits 
         await page.locator('.hd-legend-toggle').click();
         assert.equal(await page.locator('.hd-legend-toggle').getAttribute('aria-expanded'), 'true');
       }
-      // the key opened: inside the screen less its gutters, and inside the map
       await page.locator('.hd-key summary').click();
       await page.waitForFunction(() => document.querySelector('.hd-key').open);
       const o = await box('.hd-legend');
@@ -2995,14 +2703,12 @@ test('on a phone the legend and the notice fold to buttons; the opened key fits 
         `${at}: the opened key within the map's width less its gutters: ${JSON.stringify(o)} in ${JSON.stringify(map)}`);
       assert.ok(o.t >= map.t && o.b <= Math.min(map.b, viewport.height), `${at}: and its height: ${JSON.stringify(o)}`);
       assert.equal(await sideways(), 0, `${at}: the opened key scrolls nothing sideways`);
-      // scrolled to its end inside itself: the key's own line, and the button that folds the legend, can be tapped
       await page.evaluate(() => { const b = document.querySelector('.hd-legend-body'); b.scrollTop = b.scrollHeight; });
       assert.ok(await page.evaluate(() => { const b = document.querySelector('.hd-legend-body'); return b.scrollHeight <= b.clientHeight || b.scrollTop > 0; }),
         `${at}: what does not fit scrolls inside the legend`);
       assert.ok(await tappable('.hd-key summary'), `${at}: the key's line stays on screen`);
       if (narrow) {
         assert.ok(await tappable('.hd-legend-toggle'), `${at}: the legend's button stays on screen`);
-        // over the markers and under a popup (#3844)
         const p = await page.evaluate(() => {
           const r = document.querySelector('.hd-legend').getBoundingClientRect(), m = document.getElementById('map').getBoundingClientRect();
           return window.__testMap.containerPointToLatLng([r.left + r.width / 2 - m.left, r.top + r.height / 2 - m.top]);
@@ -3014,7 +2720,6 @@ test('on a phone the legend and the notice fold to buttons; the opened key fits 
           return !!document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('.hd-popup');
         }), `${at}: a popup opens over the legend`);
         await page.evaluate(() => window.__testMap.closePopup());
-        // folded by its button, and by Escape
         await page.locator('.hd-legend-toggle').click();
         assert.equal((await box('.hd-legend-body')).shown, false, `${at}: the button folds the legend`);
         assert.equal(await page.locator('.hd-legend-toggle').getAttribute('aria-expanded'), 'false');
@@ -3022,7 +2727,6 @@ test('on a phone the legend and the notice fold to buttons; the opened key fits 
         await page.keyboard.press('Escape');
         assert.equal((await box('.hd-legend-body')).shown, false, `${at}: Escape folds the legend`);
         if (status.available) {
-          // the notice opened: all of it, inside the gutters, clear of the legend's button
           await page.locator('.map-foot-toggle').click();
           await page.locator('.map-foot .terrain-notice').waitFor({ state: 'attached' });
           await page.waitForTimeout(100);
@@ -3041,11 +2745,6 @@ test('on a phone the legend and the notice fold to buttons; the opened key fits 
   }
 });
 
-// #4431: at a tablet's width the side column and the bars above the map left it 9 % of a 768×1024 screen and
-// 23 % of a 1024×768 one. Between the phone and the desktop the page is now the map-first layout at tablet
-// size: the map keeps at least 60 % of the screen (less the list's sheet over it) and most of its height,
-// nothing scrolls sideways, and every panel — the timeline, both drawers, the list, a window, the legend —
-// is reached and closed, by pointer and by keyboard. The phone and the desktop keep their layouts.
 test('#4431: at tablet widths the map keeps most of the screen, and every panel opens and closes', async () => {
   for (const viewport of [{ width: 768, height: 1024 }, { width: 1024, height: 768 }]) {
     const at = `${viewport.width}×${viewport.height}`;
@@ -3055,7 +2754,6 @@ test('#4431: at tablet widths the map keeps most of the screen, and every panel 
         const e = document.querySelector(s), r = e.getBoundingClientRect();
         return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height };
       }, sel);
-      // on screen: inside the viewport, and what a tap at its centre reaches
       const reachable = sel => page.evaluate(s => {
         const e = document.querySelector(s), r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
         return r.width > 0 && r.left >= -1 && r.right <= innerWidth + 1 && x >= 0 && y >= 0 && x <= innerWidth && y <= innerHeight &&
@@ -3068,7 +2766,6 @@ test('#4431: at tablet widths the map keeps most of the screen, and every panel 
       assert.deepEqual(await page.evaluate(() => [document.documentElement.dataset.layout, document.documentElement.hasAttribute('data-tablet')]),
         ['narrow', true], `${at}: the tablet layout`);
       await synchronizedSize(page);
-      // the map's share: its area less the list's sheet lying over it, and its height
       const share = await page.evaluate(() => {
         const m = document.getElementById('map').getBoundingClientRect(), s = document.querySelector('.sidebar').getBoundingClientRect();
         const ix = Math.max(0, Math.min(m.right, s.right) - Math.max(m.left, s.left));
@@ -3078,7 +2775,6 @@ test('#4431: at tablet widths the map keeps most of the screen, and every panel 
       assert.ok(share.area >= 0.6, `${at}: the map's share of the screen ${share.area.toFixed(2)}`);
       assert.ok(share.height >= 0.6 && share.width >= 0.99, `${at}: the map's height and width ${JSON.stringify(share)}`);
       assert.equal(await sideways(), 0, `${at}: no sideways scroll`);
-      // the timeline is open, its controls on one line; ⏱ folds it (the map grows) and unfolds it
       assert.ok(await page.locator('.tl').isVisible(), `${at}: the timeline starts open`);
       assert.equal(await page.locator('.mb-timeline').getAttribute('aria-expanded'), 'true');
       const ctl = await page.evaluate(() => [...document.querySelectorAll('.tl-ctl > *')].filter(e => e.offsetParent)
@@ -3090,7 +2786,6 @@ test('#4431: at tablet widths the map keeps most of the screen, and every panel 
       assert.ok((await synchronizedSize(page)).height > before.height, `${at}: the map takes its room`);
       await page.locator('.mb-timeline').click();
       assert.deepEqual(await synchronizedSize(page), before, `${at}: and gives it back`);
-      // the filters drawer, by keyboard: Enter on ☰ opens it, Escape closes it
       assert.ok(await offScreen('.fbar'), `${at}: the filters start in their drawer`);
       await page.locator('.mb-filters').focus();
       await page.keyboard.press('Enter');
@@ -3100,15 +2795,12 @@ test('#4431: at tablet widths the map keeps most of the screen, and every panel 
       assert.equal(await sideways(), 0, `${at}: the open drawer scrolls nothing sideways`);
       await page.keyboard.press('Escape');
       await page.waitForFunction(() => document.querySelector('.fbar').getBoundingClientRect().right <= 1);
-      // the map & tools drawer, by pointer: its button, then its ✕
       await page.locator('.mb-maptools').click();
       await page.waitForFunction(() => document.querySelector('.viewport-toggle').getBoundingClientRect().right <= innerWidth + 1);
       await page.locator('.viewport-toggle').evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)));
-      // the drawer scrolls inside itself: its last controls are reached by scrolling it, not the page
       await page.locator('.viewport-toggle .map-base-select').scrollIntoViewIfNeeded();
       assert.ok(await reachable('.viewport-toggle .map-base-select'), `${at}: the base map's menu in the drawer`);
       assert.equal(await page.evaluate(() => scrollY), 0, `${at}: the page itself does not scroll`);
-      // the map options, with Map motion (#4718), by keyboard: inside the screen, whole enough to use, Escape closes
       await openLayers(page); await page.locator('.map-options-btn').focus();
       await page.keyboard.press('Enter');
       await page.locator('.map-motion-select').waitFor();
@@ -3119,7 +2811,6 @@ test('#4431: at tablet widths the map keeps most of the screen, and every panel 
       assert.ok(await reachable('.map-motion-select'), `${at}: Map motion`);
       await page.keyboard.press('Escape');
       await page.locator('.map-options').waitFor({ state: 'hidden' });
-      // a window (the key's prompt, which needs no data): floating, inside the screen, not full-screen
       await page.keyboard.press('Escape');
       await page.waitForFunction(() => document.querySelector('.viewport-toggle').getBoundingClientRect().left >= innerWidth - 1);
       await page.evaluate(() => { location.hash = 'open=key'; });
@@ -3130,9 +2821,7 @@ test('#4431: at tablet widths the map keeps most of the screen, and every panel 
       assert.ok(await reachable('.wm-window .wm-close'), `${at}: its close button`);
       await page.keyboard.press('Escape');
       await page.locator('.wm-window').waitFor({ state: 'detached' });
-      // the list: a sheet at the side, pulled up by its handle and back down
       const peek = await box('.sidebar');
-      // as wide as the results column (its five tabs and their counts fit), never two thirds of the screen
       assert.ok(peek.r >= viewport.width - 1 && peek.w <= Math.min(500, viewport.width * 0.65),
         `${at}: the list's sheet at the right: ${JSON.stringify(peek)}`);
       await page.locator('.sheet-handle').click();
@@ -3146,7 +2835,6 @@ test('#4431: at tablet widths the map keeps most of the screen, and every panel 
       await page.waitForFunction(() => !document.querySelector('.sidebar').classList.contains('sheet-half') &&
         !document.querySelector('.sidebar').classList.contains('sheet-full'));
       await page.locator('.sidebar').evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)));
-      // the legend: folded to its button, which opens and folds it (#4292)
       assert.ok(await reachable('.hd-legend-toggle'), `${at}: the legend's button`);
       await page.locator('.hd-legend-toggle').click();
       assert.equal(await page.locator('.hd-legend-toggle').getAttribute('aria-expanded'), 'true');
@@ -3155,7 +2843,6 @@ test('#4431: at tablet widths the map keeps most of the screen, and every panel 
       assert.equal(await sideways(), 0);
     });
   }
-  // the phone and the desktop are not tablets
   for (const [viewport, layout] of [[{ width: 390, height: 844 }, 'narrow'], [{ width: 1440, height: 900 }, 'wide']]) {
     await withPage(viewport, async page => {
       assert.deepEqual(await page.evaluate(() => [document.documentElement.dataset.layout, document.documentElement.hasAttribute('data-tablet')]),
@@ -3167,7 +2854,6 @@ test('#4431: at tablet widths the map keeps most of the screen, and every panel 
 test('without a GPU the map says so and draws its cheapest form; the app still works', async t => {
   const status = await (await fetch(new URL('/api/basemap', baseURL))).json();
   if (!status.available) { t.skip('the test server has no extract'); return; }
-  // a browser of its own, with Chromium's software rasteriser (no GPU flags): a Chromium condition
   if (!isChromium) { t.skip('Chromium\'s software rasteriser: run with HISTMERSION_TEST_BROWSER=chromium'); return; }
   const soft = await launchSoftwareChromium();
   try {
@@ -3190,8 +2876,6 @@ test('without a GPU the map says so and draws its cheapest form; the app still w
   } finally { await soft.close(); }
 });
 
-// Without WebGL 2 (or with WebGL off) MapLibre draws no map at all, online or local: the map's place says
-// why and what to do, nothing on the page fails, and the list still loads (#map-without-webgl2).
 test('no WebGL 2: the map says why and what to do, and the rest of the page works', async t => {
   if (!isChromium) { t.skip('the switches are Chromium\'s'); return; }
   for (const [flag, why] of [['--disable-webgl2', /WebGL 1 only/], ['--disable-webgl', /draws no WebGL/]]) {
@@ -3213,7 +2897,6 @@ test('no WebGL 2: the map says why and what to do, and the rest of the page work
       await page.waitForFunction(() => window.histmersionMap);
       const caps = await page.evaluate(() => window.histmersionMap.capabilities());
       assert.equal(caps.webgl2, false, JSON.stringify(caps));
-      // the rest of the page: the list loads, a layer can be switched on, the span dragged — nothing throws
       await page.locator('#list .hit, #list .empty').first().waitFor();
       await page.evaluate(() => { localStorage.setItem('histmersion.ui.layers', '["events","boundaries"]'); });
       await page.reload();
@@ -3227,10 +2910,6 @@ test('no WebGL 2: the map says why and what to do, and the rest of the page work
   }
 });
 
-// ── the web UI bugs of the 2026-10 audit (docs/research-assets/web-ui/audit.md §6) ─────────────────────
-
-// MapLibre's calls that rebuild what the map draws: a style, a source, a layer, a source's data or tiles. Wrapped
-// on the library's prototypes before the page makes its map, each counted in `window.__glCalls`.
 async function countGlCalls(page) {
   await page.addInitScript(() => {
     const calls = (window.__glCalls = {});
@@ -3252,7 +2931,6 @@ async function countGlCalls(page) {
   });
 }
 
-// the markers drawn inside the map's box now, each marked as seen; how many were not seen before
 async function markersInView(page) {
   return page.evaluate(() => {
     const m = document.getElementById('map').getBoundingClientRect();
@@ -3267,9 +2945,6 @@ async function markersInView(page) {
   });
 }
 
-// (f): the chrome around the map changing size — the filter row folded and unfolded, the sidebar dragged and back —
-// resizes the map and nothing more: no feed asked again, no tile asked twice, no style/source/layer made again, no
-// marker in view drawn anew, the centre where it was; each resize draws the map in the same frame (no blank frame).
 test('the map neither refetches nor rebuilds when the filters fold or the sidebar is dragged', async () => {
   await withPage({ width: 1440, height: 900 }, async page => {
     await countGlCalls(page);
@@ -3279,7 +2954,6 @@ test('the map neither refetches nor rebuilds when the filters fold or the sideba
     await routeTiles(page, { sites: fullLoad.sites.features, media: fullLoad.media, events: fullLoad.events, asked: tiles });
     const held = await fullLoadView(page, baseURL);
     assert.ok(held.held >= 300 && held.drawn > 50, `the full load is drawn: ${JSON.stringify(held)}`);
-    // "On the map": a moved view refetches the list, a resized one must not
     await page.locator('#results-on-map').click();
     await quiet(page, 800);
     await page.waitForFunction(() => !document.querySelector('#count.is-loading'));
@@ -3301,7 +2975,6 @@ test('the map neither refetches nor rebuilds when the filters fold or the sideba
       await page.waitForTimeout(400);
       changes.push({ what, from: size, to: await page.evaluate(() => window.__testMap.getSize()) });
     };
-    // the filter panel lies over the map: folding and opening it leave the map as it is, not even resized
     const still = async (what, act) => {
       const size = await page.evaluate(() => window.__testMap.getSize());
       await act();
@@ -3333,33 +3006,25 @@ test('the map neither refetches nor rebuilds when the filters fold or the sideba
     const report = JSON.stringify({ changes, before, after, first, back, last });
     for (const c of changes) assert.notDeepEqual(c.from, c.to, `${c.what} changes the map's size: ${report}`);
     assert.deepEqual(after.size, before.size, 'back to the size it had');
-    // the map followed every change, once each, and drew each in the same frame
-    // (a resize blanks the canvas until it is drawn: drawn on the next frame, the frame between showed no map)
     const resizeCalls = (after.calls.resize ?? 0) - (before.calls.resize ?? 0);
     assert.ok(resizeCalls >= changes.length, `the map took each new size: ${report}`);
     assert.equal((after.calls.redraw ?? 0) - (before.calls.redraw ?? 0), resizeCalls, `each resize drawn at once: ${report}`);
-    // the page's one observer resizes it: MapLibre's own did again, 50 ms later, with every move event again
     assert.equal(after.resizes - before.resizes, resizeCalls, `one resize per change, not two: ${report}`);
-    // nothing made again, the camera where it was
     for (const k of ['setStyle', 'addSource', 'removeSource', 'addLayer', 'removeLayer', 'jumpTo', 'easeTo', 'fitBounds',
       'GeoJSONSource.setData', 'VectorTileSource.setTiles', 'VectorTileSource.setUrl'])
       assert.equal((after.calls[k] ?? 0) - (before.calls[k] ?? 0), 0, `${k}: ${report}`);
     assert.deepEqual(after.centre, before.centre, 'the geographic centre stays put');
     assert.equal(after.zoom, before.zoom);
-    // no feed asked again (the base map's and the layers' tiles for a newly shown edge are MapLibre's own)
     const feeds = asked.filter(u => u.pathname.startsWith('/api/') && !u.pathname.startsWith('/api/tiles/') && !u.pathname.startsWith('/api/basemap/'));
     assert.deepEqual(feeds.map(u => u.pathname + u.search), [], 'no feed is asked for again');
     const again = tiles.slice(tileCount).filter(u => tilesBefore.has(u.href));
     assert.deepEqual(again.map(u => u.pathname + u.search), [], 'no tile is asked for twice');
-    // the markers in view are the same elements: none drawn anew
     assert.equal(back.fresh, 0, `filters folded and unfolded: no marker drawn anew in view: ${report}`);
     assert.equal(last.fresh, 0, `sidebar dragged and back: no marker drawn anew in view: ${report}`);
     assert.equal(last.seen, first.fresh, `every marker in view is still drawn: ${report}`);
   });
 });
 
-// (b): playback, stopped with ⏹ or run to its end, leaves the map as it was before it played: the findings, the
-// legend's years, the boundaries — not its last frame's window.
 test('playback stopped or run out restores the whole span on the map', async () => {
   await withPage({ width: 1440, height: 900 }, async page => {
     trackRequests(page);
@@ -3374,7 +3039,6 @@ test('playback stopped or run out restores the whole span on the map', async () 
     const before = await state();
     assert.ok(before.lo && before.hi && before.points > 300 && before.polities.length > 0, JSON.stringify(before));
     const year = page.locator('.tl-play-year');
-    // ⏹ part-way
     await page.locator('button[aria-label="play"]').click();
     await page.waitForFunction(() => document.querySelector('.tl-play-year')?.textContent);
     await page.waitForFunction(b => `${document.querySelector('.hd-legend .lo')?.textContent}–${document.querySelector('.hd-legend .hi')?.textContent}` !==
@@ -3388,13 +3052,11 @@ test('playback stopped or run out restores the whole span on the map', async () 
       return lo === b.lo && hi === b.hi && window.__testMap.points() === b.points &&
         JSON.stringify(window.__testMap.shapes('polities').slice().sort()) === JSON.stringify(b.polities);
     }, before, { timeout: 5000 }).catch(async () => assert.fail(`after ⏹: ${JSON.stringify(await state())} ≠ ${JSON.stringify(before)}`));
-    // the tiled layers are asked for the whole span again (playback asked for its window's buckets)
     const [from, to] = [-1600, -1100];
     await page.waitForFunction(() => true);
     await page.waitForTimeout(1200);
     assert.ok(tiles.slice(-6).some(u => Number(u.searchParams.get('from')) === from && Number(u.searchParams.get('to')) === to),
       `the tiles of the whole span: ${tiles.slice(-6).map(u => u.search).join(' ')}`);
-    // run to its end, at the fastest speed (30 s / 4)
     await page.locator('select.tl-play-speed').selectOption('4×');
     await page.locator('button[aria-label="play"]').click();
     await page.waitForFunction(() => document.querySelector('.tl-play-year')?.textContent);
@@ -3408,10 +3070,6 @@ test('playback stopped or run out restores the whole span on the map', async () 
   });
 });
 
-// (c) + (d) + (e): four pictures at one spot (as at a museum) are one bubble at every zoom. A click fans them out
-// around the spot on thin legs; each opens its popup, its long `_` name wrapped inside it; Escape folds them back. A
-// row of the bubble's list opens its picture's popup even where no zoom parts it. The popup's picture opens full size
-// with its title, credit, licence (its name, linked) and the provider's page.
 test('pictures at one spot: fanned out, each opens, the list opens them, a picture opens full size', async () => {
   const at = [36.52, 34.5576];
   const longName = 'Hattusa_museum_bronze_age_tablet_with_cuneiform_inscription_from_the_great_temple_archive_room_2.jpg';
@@ -3446,33 +3104,28 @@ test('pictures at one spot: fanned out, each opens, the list opens them, a pictu
       const spots = (await marks(page, { flag: 'hd-spider' })).map(m => [m.clientX, m.clientY]);
       for (let i = 0; i < spots.length; i++) for (let j = i + 1; j < spots.length; j++)
         assert.ok(Math.hypot(spots[i][0] - spots[j][0], spots[i][1] - spots[j][1]) >= 20, `zoom ${z}: apart: ${JSON.stringify(spots)}`);
-      // the third: its popup, its long name inside it
       const third = (await marks(page, { flag: 'hd-spider' }))[2];
       await page.mouse.click(third.clientX, third.clientY);
       const popup = page.locator('.hd-popup .maplibregl-popup-content');
       await popup.waitFor();
       const title = await page.locator('.hd-popup .media-popup-title').innerText();
       assert.ok(media.some(m => title.includes(m.assetName)), title);
-      // Escape (the popup closes on it first, or on the map's own key; then the fan) folds them back
       await page.keyboard.press('Escape');
       await waitGone(page, { flag: 'hd-spider' }, { timeout: 3000 }).catch(async () => {
         await page.keyboard.press('Escape');
         await waitGone(page, { flag: 'hd-spider' }, { timeout: 3000 });
       });
-      // the list of the bubble: a picture's row opens its popup where no zoom parts it (it silently did nothing)
       await page.evaluate(() => window.__testMap.closePopup());
       await clickMarker(page, bubble);
       await page.keyboard.press('Escape');
       const row = page.locator(`#list .hit-dot[data-dot-kind="media"]`).filter({ hasText: longName });
       await row.waitFor();
-      // the pick row's long name stays inside the list
       assert.ok(await row.locator('.title').evaluate(e => e.scrollWidth <= e.clientWidth + 1), 'the row title wraps');
       await row.click();
       await page.locator('.hd-popup .media-popup-title').filter({ hasText: longName.slice(0, 20) }).waitFor({ timeout: 5000 });
       assert.ok(await popup.evaluate(e => e.scrollWidth <= e.clientWidth + 1), 'the popup holds its long name');
       const pw = await popup.evaluate(e => e.getBoundingClientRect().width);
       assert.ok(pw <= 341, `the popup keeps its width: ${pw}`);
-      // its picture, full size
       const thumb = page.locator('.hd-popup img.media-popup-thumb');
       assert.equal(await thumb.getAttribute('data-full'), `/media/${media[2].uid}/file`);
       await thumb.click();
@@ -3493,11 +3146,8 @@ test('pictures at one spot: fanned out, each opens, the list opens them, a pictu
   });
 });
 
-// (a): the timeline's count curve is smooth — a bucket every ~5 px through a monotone curve, no mark per bucket,
-// drawn at the size it is shown (no stretch) — and one hover marker tells a bucket's exact count, at once.
 test('the timeline draws a smooth curve at its shown size; one hover marker says a bucket\'s count', async () => {
   await withPage({ width: 1440, height: 900 }, async page => {
-    // the counts the empty test database lacks: a wavy, deterministic strip (with gaps), on the real buckets
     await page.route(/\/api\/aggregate(\?|$)/, async route => {
       const res = await route.fetch();
       const h = await res.json();
@@ -3521,7 +3171,6 @@ test('the timeline draws a smooth curve at its shown size; one hover marker says
       assert.equal(s.dots, 0, `${strip}: no mark per bucket`);
       assert.ok(s.segments <= s.w / 4 && s.segments >= s.w / 8, `${strip}: a bucket every ~5 px: ${JSON.stringify(s)}`);
     }
-    // the hover: the bucket under the pointer, its count, drawn in the same event
     const hover = await page.evaluate(() => {
       const svg = document.querySelector('.tl-detail-svg'), r = svg.getBoundingClientRect();
       const t0 = performance.now();
@@ -3537,9 +3186,6 @@ test('the timeline draws a smooth curve at its shown size; one hover marker says
   });
 });
 
-// The theme (web Theme): one button cycles system → light → dark → system, as the documentation site's does.
-// "System" follows prefers-color-scheme; a chosen theme is kept per browser (localStorage) and applied by the
-// page's <head> before it paints, so a reload never flashes the other one. Pressing it answers within a frame.
 test('theme: the button cycles system → light → dark → system, persists, and system follows the colour scheme', async () => {
   await withPage({ width: 1440, height: 900 }, async page => {
     const button = page.locator('.top-bar .theme-btn:visible');
@@ -3559,7 +3205,6 @@ test('theme: the button cycles system → light → dark → system, persists, a
     s = await state();
     assert.equal(s.bg, DARK, 'system follows a dark scheme');
     assert.equal(s.panel, 'rgb(24, 32, 41)');
-    // a press: light, at once — the new colours within a frame of the click
     const press = await page.evaluate(() => new Promise(resolve => {
       const t0 = performance.now();
       [...document.querySelectorAll('.top-bar .theme-btn')].find(b => b.offsetParent !== null).click();
@@ -3576,27 +3221,21 @@ test('theme: the button cycles system → light → dark → system, persists, a
     await page.emulateMedia({ colorScheme: 'light' });
     assert.equal((await state()).bg, DARK, 'a chosen dark ignores the scheme');
     assert.match(await button.getAttribute('title'), /^Theme: dark\. Click for the system's setting\.$/);
-    // remembered: a reload comes back dark, applied before the app's bundle has run
     await page.reload();
     assert.equal(await page.evaluate(() => document.documentElement.getAttribute('data-theme')), 'dark', 'applied by the <head>');
     await page.waitForFunction(() => window.__testMap);
     await button.waitFor();
     s = await state();
     assert.deepEqual([s.attr, s.choice, s.bg], ['dark', 'dark', DARK], 'still dark after a reload');
-    // and back to the system's setting: nothing stored, the scheme decides again
     await button.click();
     s = await state();
     assert.deepEqual([s.attr, s.choice, s.stored, s.bg], ['system', 'system', null, LIGHT], 'system again');
-    // the interface face is the bundled one, loaded from this server
     await page.evaluate(() => document.fonts.ready);
     assert.ok(await page.evaluate(() => document.fonts.check('14px "Source Sans 3"')), 'Source Sans 3 is loaded');
     assert.match(await page.evaluate(() => getComputedStyle(document.body).fontFamily), /^"Source Sans 3"/);
   });
 });
 
-// ── Phase 2 of the redesign: the top bar, real routes and real links ─────────────────────────────────────
-
-/** The server's config with the agents on (the test server runs none): their sections and pages show. */
 async function agentsOn(page) {
   await page.route('**/api/config', async route => {
     const res = await route.fetch();
@@ -3604,7 +3243,6 @@ async function agentsOn(page) {
   });
 }
 
-/** Where the page is, what it shows, and which of the four places is marked. */
 const where = page => page.evaluate(() => ({
   path: location.pathname,
   place: document.querySelector('.top-bar .place-tab[aria-current="page"]')?.textContent,
@@ -3643,7 +3281,6 @@ test('every page renders under its place, with the top bar, from its own address
       assert.match(await page.title(), / · Histmersion$/, `${path}: a title`);
       assert.ok(!(await page.title()).includes('_'), `${path}: the title is words`);
     }
-    // an address the web UI does not know says so, with the way back
     await page.goto(new URL('/research/zz-nope', baseURL).href);
     await page.locator('.place-page h1', { hasText: 'No such page' }).waitFor();
   });
@@ -3656,12 +3293,10 @@ test('every window of the old toolbar is reachable from the new navigation, each
     await page.waitForFunction(() => window.__testMap);
     const via = async (place, side, tab, pane) => {
       await page.locator(`.places a[data-nav="${place}"]`).click();
-      // Library's ways to add sources are in its header's menu
       if (side && place === 'library') {
         await page.locator('#add-sources-btn').click();
         await page.locator('.add-sources-menu a', { hasText: side }).click();
       } else if (side) await page.locator('.side-nav a', { hasText: side }).first().click();
-      // Activity's detailed lists are linked under its one list; the managers sit in a disclosure of the overview
       if (tab && tab !== 'managers') await page.locator('.activity-details a', { hasText: tab }).click();
       await page.locator(`.place-page ${pane}`).waitFor();
       return new URL(page.url()).pathname;
@@ -3684,7 +3319,6 @@ test('every window of the old toolbar is reachable from the new navigation, each
       'Map regions': await via('settings', 'Data and downloads', null, '.data-section .data-more'),
     };
     assert.equal(new Set(Object.values(found)).size, Object.keys(found).length, JSON.stringify(found));
-    // and none of them is a floating window any more
     assert.equal(await page.locator('.wm-window').count(), 0);
   });
 });
@@ -3700,7 +3334,6 @@ test('moving between pages is history: back and forward walk it, and the map kee
     await page.locator('.side-nav a', { hasText: 'Goals' }).click();
     await page.locator('.goals-pane').waitFor();
     assert.equal((await where(page)).path, '/research/goals');
-    // the hash state rides along: the span is still there
     assert.match(new URL(page.url()).hash, /from=-2000/);
     await page.goBack();
     assert.equal((await where(page)).path, '/research');
@@ -3713,7 +3346,6 @@ test('moving between pages is history: back and forward walk it, and the map kee
     assert.match(new URL(page.url()).hash, /from=-2000&to=-1000/);
     await page.goForward();
     await page.locator('.library-sources-pane').waitFor();
-    // no page was loaded again: every step was the web UI's own (the map's handle is the first load's)
     assert.equal(await page.evaluate(() => window.__firstLoad), true);
   });
 });
@@ -3734,7 +3366,6 @@ test('old addresses land on their new pages: #open= toolbar windows, /acquire, /
       assert.equal(new URL(page.url()).pathname, to, from);
       assert.ok(!new URL(page.url()).hash.includes('open=goals') && !new URL(page.url()).hash.includes('open=jobs'), from);
     }
-    // a window of one item named with a toolbar window stays open, over the toolbar window's page
     await page.goto(new URL('/#open=key&open=jobs', baseURL).href);
     await page.locator('.place-page .jobs-pane').waitFor();
     await page.locator('.wm-window .key-pane').waitFor();
@@ -3744,8 +3375,6 @@ test('old addresses land on their new pages: #open= toolbar windows, /acquire, /
 
 test('links are real: a modifier click is the browser\'s (a new tab), a plain click stays in the page', async () => {
   await withPage({ width: 1440, height: 900 }, async page => {
-    // what the page did with each click: the handlers run before this window-level listener, which then stops
-    // the browser from following the link itself (no tab is opened by the test)
     await page.evaluate(() => {
       window.__clicks = [];
       window.addEventListener('click', e => {
@@ -3764,7 +3393,6 @@ test('links are real: a modifier click is the browser\'s (a new tab), a plain cl
     await click('.places a[data-nav="library"]', {});
     assert.deepEqual(await last(), { href: '/library', prevented: true });
     await page.locator('.library-sources-pane').waitFor();
-    // a job's link in the jobs list: its own page's address
     await page.locator('.places a[data-nav="research"]').click();
     await page.locator('.side-nav a', { hasText: 'Activity' }).click();
     const jobLink = page.locator('.jobs-pane .job-meta a').first();
@@ -3775,8 +3403,6 @@ test('links are real: a modifier click is the browser\'s (a new tab), a plain cl
       assert.deepEqual(await last(), { href, prevented: false });
     }
 
-    // inside a window's server-rendered page: a plain click opens the linked source in another window; with
-    // ⌘ the browser has it (the handler used to take every click)
     await page.route('**/source/zz_pw_a?*', route => route.fulfill({ contentType: 'text/html',
       body: '<h1>Zz A</h1><p><a class="src-ref" data-ck="zz_pw_b" href="/source/zz_pw_b">Zz B</a></p>' }));
     await page.route('**/source/zz_pw_b?*', route => route.fulfill({ contentType: 'text/html', body: '<h1>Zz B</h1>' }));
@@ -3790,7 +3416,6 @@ test('links are real: a modifier click is the browser\'s (a new tab), a plain cl
     await click(inWindow, {});
     assert.deepEqual(await last(), { href: '/source/zz_pw_b', prevented: true });
     await page.locator('.wm-window').nth(1).waitFor();
-    // a window of one item can be opened in a tab: its title bar's ↗ is its page's address
     assert.equal(await page.locator('.wm-window .wm-newtab').first().getAttribute('href'), '/source/zz_pw_a');
   });
 });
@@ -3905,9 +3530,6 @@ test('the search is in the top bar: it filters Library as it is typed, and Enter
   });
 });
 
-// The links the data had and the page lacked: a backlog item names the goals that link it, a goal's linked
-// item leads to it in its list (marked), and a job leads to its own page. WRITES a goal and a backlog item to
-// the test server (removed after), so it refuses the live port.
 test('a backlog item links its goals, and a goal\'s linked item leads to it in its list', async () => {
   assert.notEqual(new URL(baseURL).port, '8000', 'never against the live server: this test writes');
   const api = (path, init = {}) => fetch(new URL(path, baseURL), { ...init, headers: { 'content-type': 'application/json' } });
@@ -3922,7 +3544,6 @@ test('a backlog item links its goals, and a goal\'s linked item leads to it in i
       await row.waitFor();
       const goal = row.locator('.item-goals a', { hasText: 'Zz PW linked goal' });
       assert.equal(await goal.getAttribute('href'), '/research/goals/zz-pw-linked');
-      // the goal's page counts it among its open backlog items, and its editor lists it as a link into the backlog
       await page.goto(new URL('/research/goals/zz-pw-linked', baseURL).href);
       const count = page.locator('.goal-produced a', { hasText: '1 item' }).first();
       await count.waitFor();
@@ -3934,7 +3555,6 @@ test('a backlog item links its goals, and a goal\'s linked item leads to it in i
       await link.click();
       await page.locator(`#queue-item-${item.id}.is-target`).waitFor();
       assert.equal(new URL(page.url()).pathname + new URL(page.url()).search, `/research/backlog?item=${item.id}`);
-      // a plain click on a goal opens its window, over the list
       await page.locator(`#queue-item-${item.id} .item-goals a`).click();
       await page.locator('.wm-window .goal-pane').waitFor();
       assert.equal(new URL(page.url()).pathname, '/research/backlog');
@@ -3944,8 +3564,6 @@ test('a backlog item links its goals, and a goal\'s linked item leads to it in i
     await api(`/api/queue/items/${item.id}`, { method: 'DELETE' });
   }
 });
-
-// ── Explore, phase 3: the filter panel, the layers panel, the undated places, the credits, the results ─────
 
 test('the filter panel folds to a rail that counts the active filters, is remembered, and never resizes or rebuilds the map', async () => {
   await withPage({ width: 1440, height: 900 }, async page => {
@@ -3958,7 +3576,6 @@ test('the filter panel folds to a rail that counts the active filters, is rememb
     const asked = [];
     page.on('request', r => asked.push(new URL(r.url())));
     const before = await page.evaluate(() => ({ calls: { ...window.__glCalls }, size: window.__testMap.getSize() }));
-    // two active filters: the topic and the period (away from the default span)
     assert.match(await page.locator('.filter-active-title').innerText(), /Active filters · 2/);
     await page.locator('#f-fold').click();
     await page.locator('#f-unfold').waitFor();
@@ -3968,7 +3585,6 @@ test('the filter panel folds to a rail that counts the active filters, is rememb
     await page.waitForTimeout(400);
     const folded = await page.evaluate(() => window.__testMap.getSize());
     assert.deepEqual(folded, before.size, 'folding leaves the map its size');
-    // the map's left-hand controls move clear of the panel
     const zoomLeft = await page.locator('.maplibregl-ctrl-top-left').evaluate(e => e.getBoundingClientRect().left);
     assert.ok(zoomLeft >= 48, `the zoom buttons clear the rail: ${zoomLeft}`);
     await page.reload();
@@ -3988,7 +3604,6 @@ test('the filter panel folds to a rail that counts the active filters, is rememb
       assert.equal((after.calls[k] ?? 0) - (again.calls[k] ?? 0), 0, `${k} on opening the panel`);
     const feeds = asked.filter(u => u.pathname.startsWith('/api/') && !u.pathname.startsWith('/api/tiles/') && !u.pathname.startsWith('/api/basemap/'));
     assert.deepEqual(feeds.map(u => u.pathname), [], 'no feed is asked for again');
-    // a chip's remove button clears that filter; Clear all clears the rest
     await page.locator('.filter-chips .chip', { hasText: 'zz topic' }).locator('.chip-x').click();
     await page.waitForFunction(() => !location.hash.includes('topic='));
     await page.locator('#f-clear').click();
@@ -4014,7 +3629,6 @@ test('the layers panel: one button says how many are on; a layer\'s options show
     assert.equal(Number((await btn.innerText()).match(/(\d) of/)[1]), n0 + 1);
     await sites.locator('button[title="Sites"]').click();
     await page.waitForFunction(() => !document.querySelector('#layers-panel [data-layer="sites"] .layer-options'));
-    // the background map and the map's settings are in the panel
     await page.locator('#layers-panel .map-base-select').waitFor();
     assert.equal(await page.locator('#layers-panel a.layers-settings').getAttribute('href'), '/settings/data');
     await page.keyboard.press('Escape');
@@ -4070,7 +3684,6 @@ test('the map\'s credits: shown at first, folded to (i) after the first pan, ope
     assert.ok(await page.locator('.map-foot .map-credits-all').isVisible(), 'with a link to every data source');
     if (await page.locator('.map-foot .terrain-notice').count())
       assert.equal(await page.locator('.map-foot .terrain-notice').isVisible(), false, 'the terrain notice waits behind (i)');
-    // a pan by the reader
     const m = await page.locator('#map').boundingBox();
     await page.mouse.move(m.x + m.width / 2, m.y + m.height / 2);
     await page.mouse.down();
@@ -4123,11 +3736,9 @@ test('results: real links with a new-tab action; a row shows its detail in their
     await page.locator('#detail-back').click();
     await page.waitForFunction(() => !document.querySelector('.result-detail'));
     assert.ok(await page.locator('#list .hit').first().isVisible(), 'back to the results');
-    // "Pin as window" keeps a source open over the map
     await link.click();
     await page.locator('.result-detail .detail-pin').click();
     await page.locator('.wm-window').first().waitFor();
-    // the articles' rows are links with a new-tab action too
     await page.locator('#detail-back').click();
     await page.locator('.tabs .tab[data-tab="articles"]').click();
     const art = page.locator('.article-row').first();
@@ -4167,9 +3778,6 @@ test('the timeline: Play with its label, speeds in words, text buttons for the s
   });
 });
 
-// ── Library (phase 4): the shared filter panel, the table, the reading pane, adding sources ──────────────────
-
-/** Library's sources list on screen, its first page in. */
 async function libraryShown(page, path = '/library') {
   await page.goto(new URL(path, baseURL).href);
   await page.locator('.library-sources-pane .lib-row').first().waitFor();
@@ -4182,14 +3790,12 @@ test('Library and Explore share one filter state; "Show these on the map" takes 
     await page.waitForFunction(() => window.__testMap);
     await page.locator('.places a[data-nav="library"]').click();
     await page.locator('.library-sources-pane .lib-row').first().waitFor();
-    // the same panel, visible beside the list, its chip the topic Explore set; the list asked for it
     assert.ok(await page.locator('.fbar').isVisible());
     assert.ok(await page.locator('.my-library').isVisible(), 'My library tops the panel in Library');
     assert.deepEqual(await page.locator('.my-library a .side-label').allInnerTexts(),
       ['Everything', 'Bookmarks', 'My notes', 'Not read yet', 'Recently opened'], 'the five shelves of My library');
     await page.locator('.filter-chips .chip', { hasText: 'zz topic' }).waitFor();
     assert.equal(asked.sources.at(-1).getAll('topic').join(), 'zz_topic');
-    // a filter set in Library: the list reads again with it, and Explore has it too
     await page.locator('#f-words').fill('zz words');
     await page.waitForFunction(() => new URLSearchParams(location.hash.slice(1)).get('q') === 'zz words');
     await waitFor(async () => asked.sources.some(q => q.get('q') === 'zz words'));
@@ -4199,11 +3805,9 @@ test('Library and Explore share one filter state; "Show these on the map" takes 
     await page.waitForFunction(() => location.pathname === '/explore');
     assert.equal(await page.locator('#f-words').inputValue(), 'zz words');
     assert.ok(!(await page.locator('.my-library').isVisible()), 'My library is Library\'s alone');
-    // a page with no list: the panel is away
     await page.locator('.places a[data-nav="research"]').click();
     await page.locator('.place-page .side-nav').waitFor();
     assert.equal(await page.locator('.fbar').evaluate(e => getComputedStyle(e).visibility), 'hidden');
-    // folded in Library as on Explore: the rail, and the list takes the room
     await page.locator('.places a[data-nav="library"]').click();
     await page.locator('.library-sources-pane .lib-row').first().waitFor();
     const wide = await page.locator('.library-page').evaluate(e => e.getBoundingClientRect().left);
@@ -4213,7 +3817,6 @@ test('Library and Explore share one filter state; "Show these on the map" takes 
   });
 });
 
-/** Polls `f` (a promise of a boolean) until true, for at most `ms`. */
 async function waitFor(f, ms = 5000) {
   const end = Date.now() + ms;
   while (!(await f())) {
@@ -4232,13 +3835,11 @@ test('Library: a row chosen shows in the reading pane and the address; reload, b
     assert.match(await page.locator('.library-tab', { hasText: 'Articles' }).innerText(), /38/);
     const title = n => page.locator('.lib-row a.lib-title').nth(n);
     const pane = page.locator('.reading-pane .reading-title');
-    // the title is a real link to the source's page
     assert.equal(await title(0).getAttribute('href'), '/source/zz_lib_0');
     await title(0).click();
     await page.waitForFunction(() => location.search === '?item=zz_lib_0');
     assert.match(await pane.innerText(), /Zz library source 0/);
     assert.ok(await page.locator('.lib-row[data-key="zz_lib_0"]').evaluate(e => e.classList.contains('is-chosen')));
-    // the record fills in: type · venue · year, findings, the links with their counts
     await page.locator('.reading-what', { hasText: 'Zz Journal of the Past' }).waitFor();
     assert.match(await page.locator('.reading-findings h2').innerText(), /Findings · 5/);
     assert.equal(await page.locator('.reading-finding').count(), 3);
@@ -4247,11 +3848,9 @@ test('Library: a row chosen shows in the reading pane and the address; reload, b
     assert.match(links, /Read the full text/); assert.match(links, /What it cites \(2\)/);
     assert.match(links, /Who answers it \(1\)/); assert.match(links, /Cited in 1 article/);
     assert.equal(await page.locator('.reading-tab').getAttribute('href'), '/source/zz_lib_0');
-    // pinned: the source floats in a window over the page
     await page.locator('.reading-pin').click();
     await page.locator('.wm-window').waitFor();
     await page.locator('.wm-window .wm-close').click();
-    // a click anywhere on another row chooses it, as a step in the history
     await page.locator('.lib-row[data-key="zz_lib_1"] td.col-period').click();
     await page.waitForFunction(() => location.search === '?item=zz_lib_1');
     assert.match(await pane.innerText(), /Zz library source 1/);
@@ -4263,7 +3862,6 @@ test('Library: a row chosen shows in the reading pane and the address; reload, b
     await page.reload();
     await page.locator('.reading-title', { hasText: 'Zz library source 1' }).waitFor();
     await page.locator('.lib-row.is-chosen[data-key="zz_lib_1"]').waitFor();
-    // the articles: their own list and choice
     await page.locator('.library-tab', { hasText: 'Articles' }).click();
     await page.locator('.library-articles-pane .lib-row').first().waitFor();
     assert.equal(new URL(page.url()).pathname, '/library/articles');
@@ -4271,7 +3869,6 @@ test('Library: a row chosen shows in the reading pane and the address; reload, b
     await page.waitForFunction(() => location.search === '?item=zz_libart_0');
     await page.locator('.reading-opening', { hasText: 'the opening paragraph of library article 0' }).waitFor();
     assert.match(await page.locator('.reading-links').innerText(), /Sources cited \(1\)/);
-    // shown on the map: Explore, with the item's detail in the results' place
     await page.locator('.reading-map').click();
     await page.waitForFunction(() => location.pathname === '/explore');
     await page.locator('.result-detail[data-kind="article"]').waitFor();
@@ -4283,7 +3880,6 @@ test('Library: a row chosen shows in the reading pane and the address; reload, b
 test('Library: paging and the order ask the server for one page, not the whole list', async () => {
   await withPage({ width: 1440, height: 900 }, async page => {
     const asked = await routeLibrary(page);
-    // Library's pages (Explore's list, loading under it, asks for its own smaller page)
     const library = () => asked.sources.filter(q => q.get('limit') === '50');
     await libraryShown(page);
     assert.ok(library().length >= 1, 'a page of 50 asked for');
@@ -4296,7 +3892,6 @@ test('Library: paging and the order ask the server for one page, not the whole l
     assert.match(new URL(page.url()).hash, /lsort=oldest/);
     await page.waitForFunction(() => document.querySelector('.library-range').textContent === '1–50 of 1,026');
     assert.ok(await page.locator('.library-prev').isDisabled());
-    // the order is Library's: Explore's sort is untouched
     assert.ok(!new URLSearchParams(new URL(page.url()).hash.slice(1)).has('sort'));
   });
 });
@@ -4344,7 +3939,6 @@ test('Library: Add by DOI asks the legal open-access chain only; Calibre is name
   await withPage({ width: 1440, height: 900 }, async page => {
     await routeLibrary(page);
     const sent = [];
-    // never a real ingest: the request is answered here
     await page.route('**/api/acquire/ingest', r => {
       sent.push(JSON.parse(r.request().postData() ?? '{}'));
       return r.fulfill({ json: { citekey: 'zz_doi_1', doi: '10.9999/zz.doi', title: 'Zz added by its DOI', created: true,
@@ -4380,7 +3974,6 @@ test('Library in a narrow window: the reading pane alone with "← Back to list"
     await libraryShown(page);
     assert.ok(!(await page.locator('.reading-pane').isVisible()), 'no pane before a choice');
     assert.ok(await noSideways(page), 'no sideways scroll at 820 px');
-    // the filters are the drawer here, opened from the header
     await page.locator('#library-filters').click();
     await page.locator('.histmersion-app.drawer-filters').waitFor();
     assert.ok(await page.locator('.fbar #f-words').isVisible());
@@ -4409,8 +4002,6 @@ test('Library in a narrow window: the reading pane alone with "← Back to list"
     assert.ok(await noSideways(page));
   });
 });
-
-// ── Research, phase 5: the overview, one activity list, a goal's page, the lists' links, the stage colours ──────
 
 test('Research overview: ONE three-way control of the agents, what runs, the weekly allowance', async () => {
   await withPage({ width: 1440, height: 900 }, async page => {
@@ -4495,7 +4086,6 @@ test('Needs your decision: the oldest first, each with its reason and what to re
     await page.locator('.research-decisions .ch', { hasText: 'oldest waiting 5 hours' }).waitFor();
     for (const row of [rows.nth(0), rows.nth(1)]) {
       assert.match(await row.locator('.decision-reason').innerText(), /Reason given: Zz/);
-      // in reading order the evidence comes first, and it stands before the button
       const order = await row.evaluate(r => [...r.querySelectorAll('.decision-evidence, .decision-accept')].map(e => e.className.includes('accept') ? 'accept' : 'evidence'));
       assert.equal(order.at(-1), 'accept', `evidence before accept: ${order}`);
       const ev = await row.locator('.decision-evidence').first().boundingBox(), ok = await row.locator('.decision-accept').boundingBox();
@@ -4520,8 +4110,6 @@ test('a decision\'s evidence link is followed once: in the page for its own page
     await page.route(/\/api\/agents\/approvals(\?|$)/, r => r.fulfill({ json: [...approvals, plan], headers: { 'X-Total-Count': '3' } }));
     await page.goto(new URL('/research', baseURL).href);
     await page.locator('.research-decisions .decision-row[data-approval="903"]').waitFor();
-    // what the page did with each click: the handlers run before this window-level listener, which then stops the
-    // browser from following the link itself, so the page's own navigation is all that can move it
     await page.evaluate(() => {
       window.__clicks = [];
       window.addEventListener('click', e => {
@@ -4596,17 +4184,14 @@ test('Activity: one time-ordered list with chips, paging, each entry linked to w
     assert.equal(await list.locator('.activity-row[data-key="job:zz-job-010"] .activity-actions').count(), 0, 'an OCR has no controls');
     const decision = list.locator('.activity-row[data-key="decision:880"]');
     assert.match(await decision.locator('.activity-when').innerText(), /^You decided · /);
-    // Pause in place: the job's control, then the list again
     await media.locator('button', { hasText: 'Pause' }).click();
     await page.waitForFunction(() => true);
     await new Promise(r => setTimeout(r, 300));
     assert.deepEqual(writes.control, ['zz-job-media:pause']);
-    // the next page appends, asked for by the last entry's cursor
     await page.locator('.activity-older').click();
     await page.waitForFunction(() => document.querySelectorAll('.activity-pane .activity-row').length === 45);
     assert.ok(writes.activity.some(q => q.before?.endsWith('~job:zz-job-029')), JSON.stringify(writes.activity.at(-1)));
     assert.equal(await page.locator('.activity-older').count(), 0, 'no more pages');
-    // a chip is a page of its own; the goal rides along
     await page.goto(new URL('/research/activity/running?goal=zz-collapse', baseURL).href);
     await page.locator('.activity-goal', { hasText: 'Only what concerns the goal' }).waitFor();
     await page.locator('.activity-pane .activity-row').first().waitFor();
@@ -4644,7 +4229,6 @@ test('a goal\'s page: its question, state and schedule, its actions, the plan li
     await history.locator('.activity-row').first().waitFor();
     assert.ok((await history.locator('.activity-row').count()) >= 1);
     assert.equal(await history.locator('.ch-link').getAttribute('href'), '/research/activity?goal=zz-collapse');
-    // the sources brought in: Library filtered to the goal, as a chip
     await made.locator('a', { hasText: '61 sources' }).click();
     await page.waitForFunction(() => location.pathname === '/library' && location.hash.includes('goal=zz-collapse'));
   });
@@ -4666,7 +4250,6 @@ test('a list item names its goal and the run or job that wrote and closed it; To
     await page.locator('button.recheck-all').click();
     await page.locator('.recheck-note a', { hasText: 'job zz-reche' }).waitFor();
     assert.deepEqual(writes.recheck.map(r => r.all ? 'all' : r.id), [7101, 'all']);
-    // a goal's own slice of the list
     await page.goto(new URL('/research/backlog?goal=zz-collapse', baseURL).href);
     await page.locator('.queue-goal', { hasText: 'Only the items of the goal' }).waitFor();
     await page.locator('.queue-item').first().waitFor();
@@ -4690,7 +4273,6 @@ test('#7381: every goal stage has its own colour, shape and word in both themes,
       }));
       assert.equal(looks.length, 5, JSON.stringify(looks));
       for (const k of ['word', 'bg', 'fg', 'mark']) assert.equal(new Set(looks.map(l => l[k])).size, 5, `${scheme}: ${k} ${JSON.stringify(looks.map(l => l[k]))}`);
-      // a visited link takes the accent like any other: a page's plain link has the link colour of the theme
       const linkColours = await page.evaluate(() => {
         const a = document.createElement('a'); a.href = location.href; a.textContent = 'zz'; document.body.append(a);
         const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
@@ -4702,17 +4284,12 @@ test('#7381: every goal stage has its own colour, shape and word in both themes,
   }
 });
 
-// ── phase 6: Settings, the first-run setup, the settings file written through the UI, #7382 ──────────────────
-
 const desk = { width: 1440, height: 900 };
 
-/** The server's settings file, as /api/settings names it. */
 async function settingsFile(page) {
   return page.evaluate(async () => (await (await fetch('/api/settings?prefix=setup')).json()).file);
 }
 
-/** Tests that WRITE the server's settings file run only when HISTMERSION_TEST_CONFIG_FILE names that very file —
-  * a scratch file of the test server's, never a person's own. */
 async function writableSettings(page, t) {
   const want = process.env.HISTMERSION_TEST_CONFIG_FILE;
   const file = await settingsFile(page);
@@ -4733,7 +4310,6 @@ test('the first-run setup: shown when it is due, seven steps with safe defaults,
     assert.equal(await page.locator('.top-bar').isVisible(), false, 'the setup has the page to itself');
     assert.equal(await page.locator('.setup-step.on').innerText(), '1\nWelcome');
     await page.locator('.setup-continue').click();
-    // finding open papers: the contact e-mail, explained, and an address that is none is refused
     await page.locator('#setup-email').fill('not an address');
     await page.locator('.setup-continue').click();
     await page.locator('.setup-main .form-error').waitFor();
@@ -4741,7 +4317,6 @@ test('the first-run setup: shown when it is due, seven steps with safe defaults,
     assert.match(await page.locator('.setup-text').innerText(), /sends it to those three only/);
     await page.locator('#setup-email').fill('someone@example.org');
     await page.locator('.setup-continue').click();
-    // maps: the area with its size and the disk's free space; whole world chosen; where the map opens
     assert.equal(await page.locator('.setup-step.on .setup-n').innerText(), '3');
     assert.ok(await page.locator('.setup-area').count() >= 2);
     assert.equal(await page.locator('.setup-area.sel').count(), 1);
@@ -4763,7 +4338,6 @@ test('the setup, finished: its choices go into the settings file and the setup i
     await page.locator('.setup-continue').click();
     await page.locator('#setup-email').fill('someone@example.org');
     await page.locator('.setup-continue').click();
-    // no map download, no background data: finishing writes the settings and starts nothing
     await page.locator('.setup-area', { hasText: 'No map download' }).click();
     await page.locator('.setup-continue').click();
     for (const box of await page.locator('.setup-opt input[type=checkbox]').all()) if (await box.isChecked()) await box.click();
@@ -4773,10 +4347,8 @@ test('the setup, finished: its choices go into the settings file and the setup i
     assert.match(await page.locator('.setup-done').innerText(), /Nothing is downloading/);
     const after = await page.evaluate(async () => (await (await fetch('/api/settings?prefix=acquire.contact-email')).json()));
     assert.equal(after.fields?.[0]?.value ?? after.sections[0].fields[0].value, '"someone@example.org"');
-    // (/api/config is the test's own here; the settings say what the server says)
     const settings = await page.evaluate(async () => (await (await fetch('/api/settings?prefix=setup')).json()));
     assert.equal(settings.setupDue, false);
-    // put the file back as it was for the other tests
     await page.evaluate(async () => fetch('/api/settings', { method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ changes: [{ key: 'acquire.contact-email' }, { key: 'setup.completed' }] }) }));
   }, { setup: true });
@@ -4831,7 +4403,6 @@ test('a setting changed in Settings is written into the settings file, read back
     await page.locator('.settings-save-btn').first().click();
     await page.locator('.settings-saved-line').first().waitFor();
     assert.match(await page.locator('.settings-saved-line').first().innerText(), /Saved in the settings file/);
-    // read again from the server: the file says 7 now
     await page.reload();
     await row.waitFor();
     assert.equal(await row.locator('input.setting-input').inputValue(), '7');
@@ -4839,7 +4410,6 @@ test('a setting changed in Settings is written into the settings file, read back
       (await (await fetch('/api/settings?prefix=backups.keep')).json()).sections[0].fields[0]);
     assert.equal(keep.value, '7');
     assert.equal(keep.source, 'file');
-    // back to the default: the setting leaves the file
     await row.locator('.setting-reset').click();
     const reset = page.waitForResponse(r => new URL(r.url()).pathname === '/api/settings' && r.request().method() === 'POST');
     await page.locator('.settings-save-btn').first().click();
@@ -4900,7 +4470,6 @@ test('#7382: a source\'s or an article\'s own page has the theme and a width con
     await page.reload();
     await page.locator('.page-tools').waitFor();
     assert.ok(await page.evaluate(() => document.body.classList.contains('page-wide')), 'the width is remembered');
-    // the theme: system → light → dark, on the page itself
     const theme = page.locator('.page-tools .theme-btn');
     await theme.click();
     assert.equal(await page.evaluate(() => document.documentElement.getAttribute('data-theme')), 'light');

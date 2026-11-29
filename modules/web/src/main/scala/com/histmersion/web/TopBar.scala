@@ -11,15 +11,7 @@ import scala.scalajs.js
 import com.histmersion.api.Api
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The one bar at the top of every page: the logo's place, the four places (Explore · Library · Research · Settings) as
-  * labelled links, one search field, what the research agents are doing, how many of their proposals wait for a person
-  * (only when there are any), the theme, and the user guide. On a narrow screen the places keep their labels; the
-  * search and the pills shrink first.
-  */
 object TopBar:
-  /** Where the bar is: in the web UI (its links move between pages without a reload), or on one of the server's
-    * standalone pages (a source, an article), whose links load the web UI.
-    */
 
   enum Host derives CanEqual:
     case App
@@ -72,16 +64,10 @@ object TopBar:
       )
     )
 
-  /** A link to a page: in the app it moves without a reload on a plain click; on a standalone page it is an ordinary
-    * link (the web UI loads there).
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   private def link(r: Route, inApp: Boolean, mods: Modifier[HtmlElement]*): HtmlElement =
     if inApp then RouteLink(r, mods*) else a(href := r.path, mods)
 
-  /** The search field: the full-text filter every list and the map follow. Typing on Explore or in Library filters at
-    * once; Enter anywhere else shows the results in Library. `/` puts the cursor in it from anywhere on the page.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def search(inApp: Boolean): HtmlElement =
     div(
@@ -102,7 +88,6 @@ object TopBar:
           idAttr := "f-q",
           placeholder := "Search sources, articles, places, events…",
           autoFocus := true,
-          // controlled by UiState.q: "clear all", back/forward and a shared link all show up here
           controlled(
             value <-- UiState.q.signal.map(_.getOrElse("")),
             onInput.mapToValue --> (v => UiState.setSearch(Api.Search.Text(v)))
@@ -132,14 +117,12 @@ object TopBar:
       span(cls := "kbd", aria.hidden := true, "/")
     )
 
-  /** The pages whose results follow the search as it is typed (the map and its lists, Library's lists). */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def showsResults(r: Route): Option[Route] = r match
     case Route.Explore                                                   => Some(r)
     case Route.Library(LibrarySection.Sources | LibrarySection.Articles) => Some(r)
     case _                                                               => None
 
-  /** What the agents are doing, linked to their activity; nothing where the server runs no agents. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.UnnamedBoolean, "pending ADR 0027 (a Boolean argument is passed by name)")
   private def agentsPill(inApp: Boolean): Modifier[HtmlElement] =
@@ -156,7 +139,6 @@ object TopBar:
       )
     })
 
-  /** The only standing notice: the proposals that wait for a person, shown while there is one. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.UnnamedBoolean, "pending ADR 0027 (a Boolean argument is passed by name)")
   private def decisionsPill(inApp: Boolean): Modifier[HtmlElement] =
@@ -179,7 +161,6 @@ object TopBar:
         }
       }
 
-  /** `/` focuses the search from anywhere, unless the reader is typing somewhere already. Installed once. */
   def installShortcut(): Unit =
     dom.document.addEventListener(
       "keydown",
