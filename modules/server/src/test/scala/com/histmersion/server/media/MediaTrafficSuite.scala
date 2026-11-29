@@ -10,7 +10,7 @@ import com.histmersion.server.MediaWiring
 
 import com.histmersion.server.ServerPlugins
 
-import com.histmersion.config.{DbConfig, LoadedConfig}
+import com.histmersion.config.LoadedConfig
 import com.histmersion.db.TestDb
 import com.histmersion.util.jobs.{Job, JobRepo}
 import com.histmersion.server.Deps
@@ -44,8 +44,7 @@ class MediaTrafficSuite extends DbSuite:
   private def load(more: String): LoadedConfig =
     MediaWire.load(more).fold(e => fail(e.sentences.mkString("; ")), identity)
 
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  private lazy val scratch = ScratchDatabases("mediatraffic", load("").config.db.copy(url = DbConfig.Url(testDb.get)))
+  private lazy val scratch = ScratchDatabases("mediatraffic", load("").config.db.copy(url = TestDb.dbUrl.get))
   private lazy val ds = scratch("media")
 
   override def afterSuite(): Unit = if testDb.isDefined then scratch.dropAll()

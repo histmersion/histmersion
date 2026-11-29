@@ -14,7 +14,6 @@ import java.net.URI
 import java.net.http.{HttpClient, HttpRequest, HttpResponse}
 import java.nio.file.{Files, Path}
 import com.histmersion.db.TestDb
-import com.histmersion.config.DbConfig
 import com.histmersion.config.ConverterConfig
 import com.histmersion.config.ServerConfig
 import com.histmersion.util.storage.Blob
@@ -88,7 +87,7 @@ class ZeroLengthUploadSuite extends munit.FunSuite:
     val base = AppConfig.load()
     val cfg = base
       .modify(_.db)
-      .setTo(base.db.modify(_.url).setTo(DbConfig.Url(testDb.get)))
+      .setTo(base.db.modify(_.url).setTo(TestDb.dbUrl.get))
       .modify(_.converter)
       .setTo(
         base.converter

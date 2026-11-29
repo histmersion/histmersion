@@ -36,7 +36,6 @@ import com.histmersion.api.library.DeleteBlocker
 import com.histmersion.db.DbSuite
 import com.histmersion.db.TestDb
 import com.histmersion.domain.library.Citekey
-import com.histmersion.config.DbConfig
 import com.histmersion.config.ConverterConfig
 import com.histmersion.config.AcquireConfig
 import com.histmersion.util.storage.Blob
@@ -88,7 +87,7 @@ class SourceDeleteSuite extends DbSuite:
   private lazy val cfg =
     val b = AppConfig.load()
     b.modify(_.db)
-      .setTo(b.db.modify(_.url).setTo(DbConfig.Url(testDb.get)))
+      .setTo(b.db.modify(_.url).setTo(TestDb.dbUrl.get))
       .modify(_.converter)
       .setTo(b.converter.modify(_.spoolDir).setTo(ConverterConfig.SpoolDir(spool.toString)))
       .modify(_.acquire)

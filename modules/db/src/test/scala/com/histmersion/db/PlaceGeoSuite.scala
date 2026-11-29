@@ -261,9 +261,8 @@ class PlaceGeoSuite extends DbSuite:
   // ── against Postgres ──────────────────────────────────────────────────────────────────────────
 
   private val testDb = TestDb.url
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private lazy val ds =
-    val d = testPool(AppConfig.load().db.modify(_.url).setTo(DbConfig.Url(testDb.get)))
+    val d = testPool(AppConfig.load().db.modify(_.url).setTo(TestDb.dbUrl.get))
     Migrate.run(d); d
 
   private def box(a: Double, b: Double, c: Double, d: Double) =

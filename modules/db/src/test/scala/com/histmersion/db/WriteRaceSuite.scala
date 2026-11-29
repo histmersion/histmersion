@@ -19,7 +19,6 @@ import com.histmersion.util.database.Migrate
 import com.histmersion.api.library.Source
 import com.histmersion.api.research.Article
 import com.histmersion.util.database.given
-import com.histmersion.config.DbConfig
 import com.histmersion.domain.library.Citekey
 import com.histmersion.domain.research.Slug
 import com.histmersion.lint.{tolerated, LintRule}
@@ -36,9 +35,8 @@ class WriteRaceSuite extends DbSuite:
   override def munitIgnore: Boolean = testDb.isEmpty
 
   private lazy val cfg = AppConfig.load()
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private lazy val ds =
-    val d = testPool(cfg.db.modify(_.url).setTo(DbConfig.Url(testDb.get)))
+    val d = testPool(cfg.db.modify(_.url).setTo(TestDb.dbUrl.get))
     Migrate.run(d); d
 
   /** Run `a` and `b` at the same moment (a latch, not a hope) and collect both outcomes. */

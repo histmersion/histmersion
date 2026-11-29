@@ -18,7 +18,6 @@ import java.net.http.{HttpClient, HttpRequest, HttpResponse}
 import scala.jdk.CollectionConverters.*
 import com.histmersion.plugin.Plugin
 import com.histmersion.db.TestDb
-import com.histmersion.config.DbConfig
 import com.histmersion.config.ServerConfig
 import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
@@ -27,7 +26,6 @@ import com.histmersion.lint.{tolerated, LintRule}
 /** `/api/about` and `/api/config` report the plugins the server started with — their state and their settings, a secret
   * as its REFERENCE and never its value. Skipped without HISTMERSION_TEST_DB_URL.
   */
-@tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class PluginsHttpSuite extends munit.FunSuite:
   private val testDb = TestDb.url
   override def munitIgnore: Boolean = testDb.isEmpty
@@ -62,7 +60,7 @@ class PluginsHttpSuite extends munit.FunSuite:
 
   test("about and config list the plugins; a secret shows as its reference, never as its value"):
     val base = AppConfig.load()
-    val cfg = base.modify(_.db).setTo(base.db.modify(_.url).setTo(DbConfig.Url(testDb.get)))
+    val cfg = base.modify(_.db).setTo(base.db.modify(_.url).setTo(TestDb.dbUrl.get))
     supervised {
       val b = Composition
         .server(cfg, ServerConfig.Host("127.0.0.1"), ServerConfig.Port(0), OfflineConverter(), plugins = generation())

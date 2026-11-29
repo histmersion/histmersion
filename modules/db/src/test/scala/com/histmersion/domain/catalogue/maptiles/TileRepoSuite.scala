@@ -28,7 +28,6 @@ import com.histmersion.domain.DeepTime.SignedYear
 import com.histmersion.domain.catalogue.Place as DPlace
 import com.histmersion.domain.media.assets.MediaItemRow
 import com.histmersion.db.DbSuite
-import com.histmersion.config.DbConfig
 import com.histmersion.domain.catalogue.events.BEventRow
 import com.histmersion.lint.{tolerated, LintRule}
 
@@ -43,9 +42,8 @@ class TileRepoSuite extends DbSuite:
   override def munitIgnore: Boolean = testDb.isEmpty
 
   private lazy val cfg = AppConfig.load()
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private lazy val ds =
-    val d = testPool(cfg.db.modify(_.url).setTo(DbConfig.Url(testDb.get)))
+    val d = testPool(cfg.db.modify(_.url).setTo(TestDb.dbUrl.get))
     Migrate.run(d)
     d
 

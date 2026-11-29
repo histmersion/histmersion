@@ -4,7 +4,7 @@ package server
 import hearth.kindlings.optics.syntax.*
 
 import ox.supervised
-import com.histmersion.config.{AppConfig, AuthConfig, BackupsConfig, DbConfig, ServerConfig}
+import com.histmersion.config.{AppConfig, AuthConfig, BackupsConfig, ServerConfig}
 import java.io.{BufferedReader, InputStreamReader}
 import java.net.{Socket, URI}
 import java.net.http.{HttpClient, HttpRequest, HttpResponse}
@@ -82,7 +82,7 @@ class AuthHttpSuite extends munit.FunSuite:
     val base = AppConfig.load()
     val cfg = base
       .modify(_.db)
-      .setTo(base.db.modify(_.url).setTo(DbConfig.Url(testDb.get)))
+      .setTo(base.db.modify(_.url).setTo(TestDb.dbUrl.get))
       .modify(_.auth)
       .setTo(auth(base.auth))
       .modify(_.backups)
@@ -195,7 +195,7 @@ class AuthHttpSuite extends munit.FunSuite:
     val base = AppConfig.load()
     val cfg = base
       .modify(_.db)
-      .setTo(base.db.modify(_.url).setTo(DbConfig.Url(testDb.get)))
+      .setTo(base.db.modify(_.url).setTo(TestDb.dbUrl.get))
       .modify(_.auth)
       .setTo(auth(base.auth))
     supervised {

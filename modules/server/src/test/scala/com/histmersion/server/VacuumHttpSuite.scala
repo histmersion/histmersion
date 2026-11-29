@@ -14,7 +14,6 @@ import com.histmersion.api.jobs.JobInfo
 import com.histmersion.api.maintenance.{Vacuum, VacuumPlan}
 import com.histmersion.db.TestDb
 import com.histmersion.api.SpatialHierarchyResult
-import com.histmersion.config.DbConfig
 import com.histmersion.config.ServerConfig
 import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
@@ -63,7 +62,7 @@ class VacuumHttpSuite extends munit.FunSuite:
 
   test("a vacuum is a job: VACUUM (ANALYZE) outside a transaction, a line per table; bad tables are refused"):
     val base = AppConfig.load()
-    val cfg = base.modify(_.db).setTo(base.db.modify(_.url).setTo(DbConfig.Url(testDb.get)))
+    val cfg = base.modify(_.db).setTo(base.db.modify(_.url).setTo(TestDb.dbUrl.get))
     supervised {
       val b = Composition.server(cfg, ServerConfig.Host("127.0.0.1"), ServerConfig.Port(0)).start()
       val url = s"http://127.0.0.1:${b.port}"

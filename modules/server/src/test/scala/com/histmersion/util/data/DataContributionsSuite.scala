@@ -9,7 +9,6 @@ import com.histmersion.db.{DbSuite, TestDb}
 import com.histmersion.server.Deps
 import com.augustnagro.magnum.*
 import com.histmersion.util.data.diagnostics.DataFigures
-import com.histmersion.config.DbConfig
 import com.histmersion.util.database.Migrate
 import com.histmersion.util.data.exchange.CarriedKinds
 import com.histmersion.api.exchange.Bundle
@@ -57,7 +56,7 @@ class DataContributionsSuite extends DbSuite:
 
   test("every table of the migrated schema has exactly one owner"):
     assume(testDb.isDefined, "HISTMERSION_TEST_DB_URL is not set")
-    val ds = testPool(AppConfig.load().db.copy(url = DbConfig.Url(testDb.get)))
+    val ds = testPool(AppConfig.load().db.copy(url = TestDb.dbUrl.get))
     Migrate.run(ds)
     val schema = connect(ds)(
       sql"""SELECT table_name::text FROM information_schema.tables WHERE table_schema = 'public'

@@ -65,7 +65,7 @@ class BundleHttpSuite extends DbSuite with db.Bounded:
     val base = AppConfig.load()
     base
       .modify(_.db)
-      .setTo(base.db.modify(_.url).setTo(DbConfig.Url(testDb.get)))
+      .setTo(base.db.modify(_.url).setTo(TestDb.dbUrl.get))
       .modify(_.auth)
       .setTo(KeyedLoopback(base.auth, Key))
       .modify(_.bundles)

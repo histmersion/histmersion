@@ -8,13 +8,11 @@ import com.histmersion.config.AppConfig
 import java.net.URI
 import java.net.http.{HttpClient, HttpRequest, HttpResponse}
 import com.histmersion.db.TestDb
-import com.histmersion.config.DbConfig
 import com.histmersion.config.ServerConfig
 import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.json.RawJson
 import com.histmersion.util.json.RawJson.*
 import com.histmersion.util.database.TestCreators.given
-import com.histmersion.lint.{tolerated, LintRule}
 
 /** The write surface over real HTTP: status codes are part of the contract (412 on a failed `ifUpdatedAt` precondition,
   * 404 on an unknown citekey), so they are asserted through the wire and not just through the repo. Skipped without
@@ -25,10 +23,9 @@ class WriteHttpSuite extends munit.FunSuite:
   override def munitIgnore: Boolean = testDb.isEmpty
 
   /** The server's settings, on the test database. */
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def testConfig: AppConfig =
     val base = AppConfig.load()
-    base.modify(_.db).setTo(base.db.modify(_.url).setTo(DbConfig.Url(testDb.get)))
+    base.modify(_.db).setTo(base.db.modify(_.url).setTo(TestDb.dbUrl.get))
 
   private val http = HttpClient.newHttpClient()
   private def send(req: HttpRequest): (Int, String) =

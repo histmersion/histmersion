@@ -17,7 +17,6 @@ import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{Files, Path}
 import javax.sql.DataSource
 import com.histmersion.db.*
-import com.histmersion.config.DbConfig
 import com.histmersion.config.BackupsConfig
 import com.histmersion.config.BundlesConfig
 import com.histmersion.config.ConverterConfig
@@ -66,8 +65,7 @@ class ResearchOracleSuite extends DbSuite:
 
   private val tmp = Files.createTempDirectory("histmersion-research-oracle")
   private lazy val base = AppConfig.load()
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  private lazy val scratch = ScratchDatabases("histmersion_s11o", base.db.modify(_.url).setTo(DbConfig.Url(testDb.get)))
+  private lazy val scratch = ScratchDatabases("histmersion_s11o", base.db.modify(_.url).setTo(TestDb.dbUrl.get))
 
   override def afterSuite(): Unit =
     if testDb.isDefined then scratch.dropAll()

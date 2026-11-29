@@ -5,7 +5,7 @@ import com.histmersion.testsupport.ComparedByValue.given
 
 import com.histmersion.RowCount
 import com.histmersion.api.ListPatch
-import com.histmersion.config.{AppConfig, DbConfig}
+import com.histmersion.config.AppConfig
 import com.histmersion.domain.Caller
 import com.histmersion.domain.library.sources.{CitekeyMillis, SourceFixtures, SourceService, SourceSettings}
 import com.histmersion.domain.media.assets.AssetService
@@ -36,9 +36,8 @@ class SeedImportSuite extends DbSuite:
   private val testDb = TestDb.url
   override def munitIgnore: Boolean = testDb.isEmpty
 
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private lazy val ds =
-    val d = testPool(AppConfig.load().db.copy(url = DbConfig.Url(testDb.get)))
+    val d = testPool(AppConfig.load().db.copy(url = TestDb.dbUrl.get))
     Migrate.run(d); d
   private lazy val sources = SourceService(
     Transactor(ds),

@@ -23,7 +23,6 @@ import com.histmersion.api.ocr.ConvertedDoc
 import com.histmersion.db.DbSuite
 import com.histmersion.db.TestDb
 import com.histmersion.util.storage.Blob
-import com.histmersion.config.DbConfig
 import com.histmersion.config.ConverterConfig
 import com.histmersion.util.database.Migrate
 import com.histmersion.config.ServerConfig
@@ -84,7 +83,7 @@ class AcquireAutoMatchSuite extends DbSuite:
     val base = AppConfig.load()
     base
       .modify(_.db)
-      .setTo(base.db.modify(_.url).setTo(DbConfig.Url(testDb.get)))
+      .setTo(base.db.modify(_.url).setTo(TestDb.dbUrl.get))
       .modify(_.converter)
       .setTo(
         base.converter

@@ -24,7 +24,6 @@ import com.histmersion.api.exchange.InitPlan
 import com.histmersion.api.jobs.JobState
 import com.histmersion.db.DbSuite
 import com.histmersion.db.TestDb
-import com.histmersion.config.DbConfig
 import com.histmersion.config.InitConfig
 import com.histmersion.api.catalogue.Year
 import com.histmersion.util.jobs.Job
@@ -46,9 +45,8 @@ class BootstrapSuite extends DbSuite:
   override def munitIgnore: Boolean = testDb.isEmpty
 
   private lazy val base = AppConfig.load()
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private lazy val ds =
-    val d = testPool(base.db.modify(_.url).setTo(DbConfig.Url(testDb.get)))
+    val d = testPool(base.db.modify(_.url).setTo(TestDb.dbUrl.get))
     Migrate.run(d); d
 
   private val repoRoot = Path.of(sys.props.getOrElse("histmersion.repoRoot", "."))
@@ -71,7 +69,7 @@ class BootstrapSuite extends DbSuite:
   ) =
     val cfg = base
       .modify(_.db)
-      .setTo(base.db.modify(_.url).setTo(DbConfig.Url(testDb.get)))
+      .setTo(base.db.modify(_.url).setTo(TestDb.dbUrl.get))
       .modify(_.init)
       .setTo(base.init.modify(_.dataDir).setTo(InitConfig.DataDir(dir.toString)))
     Bootstrap(Deps(cfg, ds), net)

@@ -4,7 +4,7 @@ package domain.catalogue
 import com.histmersion.testsupport.ComparedByValue.given
 
 import com.histmersion.api.Dataset
-import com.histmersion.config.{AppConfig, DbConfig}
+import com.histmersion.config.AppConfig
 import com.histmersion.domain.catalogue.events.{CorrectionService, EventImportService, EventService}
 import com.histmersion.domain.catalogue.evidence.{AttestationService, EventLinkService, LeadService}
 import com.histmersion.domain.catalogue.periods.PeriodService
@@ -81,11 +81,10 @@ object CatalogueStoreSuite:
   trait OnDatabase extends CatalogueStoreSuite:
     private val testDb = TestDb.url
     override def munitIgnore: Boolean = testDb.isEmpty
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     private lazy val scratch =
       ScratchDatabases(
         s"histmersion_s8c_${getClass.getSimpleName.toLowerCase.take(24)}",
-        AppConfig.load().db.copy(url = DbConfig.Url(testDb.get))
+        AppConfig.load().db.copy(url = TestDb.dbUrl.get)
       )
     private val made = AtomicLong(0L)
     override def afterSuite(): Unit = if testDb.isDefined then scratch.dropAll()

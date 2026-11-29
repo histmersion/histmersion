@@ -21,7 +21,6 @@ import com.histmersion.domain.automation.agents.AgentRepo
 import com.histmersion.util.database.Migrate
 import com.histmersion.api.automation.Agents
 import com.histmersion.util.database.given
-import com.histmersion.config.DbConfig
 import com.histmersion.api.jobs.JobState
 import com.histmersion.api.automation.Run
 import com.histmersion.domain.automation.Goal
@@ -37,10 +36,9 @@ class PagingRepoSuite extends DbSuite:
   private val testDb = TestDb.url
   override def munitIgnore: Boolean = testDb.isEmpty
 
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private lazy val ds =
     val base = AppConfig.load().db
-    val d = testPool(base.modify(_.url).setTo(DbConfig.Url(testDb.get)))
+    val d = testPool(base.modify(_.url).setTo(TestDb.dbUrl.get))
     Migrate.run(d); d
 
   private val tag = s"zzpg${System.nanoTime().toHexString.takeRight(8)}"

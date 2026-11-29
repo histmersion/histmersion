@@ -25,7 +25,6 @@ import com.histmersion.api.basemap.Basemap
 import com.histmersion.api.instance.UiConfig
 import com.histmersion.db.DbSuite
 import com.histmersion.db.TestDb
-import com.histmersion.config.DbConfig
 import com.histmersion.server.KeyedLoopback
 import com.histmersion.config.ServerConfig
 import com.histmersion.util.database.TestPermits.given
@@ -59,7 +58,7 @@ class BasemapHttpSuite extends DbSuite:
     val base = AppConfig.load()
     val cfg = base
       .modify(_.db)
-      .setTo(base.db.modify(_.url).setTo(DbConfig.Url(testDb.get)))
+      .setTo(base.db.modify(_.url).setTo(TestDb.dbUrl.get))
       .modify(_.auth)
       .setTo(KeyedLoopback(base.auth, "k3y"))
       .modify(_.basemap)

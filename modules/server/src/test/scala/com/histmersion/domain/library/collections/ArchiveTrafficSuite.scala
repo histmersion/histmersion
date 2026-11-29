@@ -9,7 +9,7 @@ import hearth.kindlings.optics.syntax.*
 
 import com.histmersion.server.ServerPlugins
 
-import com.histmersion.config.{AcquireConfig, AppConfig, DbConfig, LoadedConfig}
+import com.histmersion.config.{AcquireConfig, AppConfig, LoadedConfig}
 import com.histmersion.domain.CoreQuota
 import com.histmersion.plugin.Plugin as SpiPlugin
 import com.histmersion.pluginhost.{FetchChain, Generation, HttpAnswer, HttpTransport, PolicyHttp}
@@ -53,10 +53,9 @@ class ArchiveTrafficSuite extends DbSuite:
 
   private val Transcript = Path.of("modules/server/src/test/resources/traffic/archive.txt")
 
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private lazy val scratch =
     val b = AppConfig.load()
-    ScratchDatabases("archive_traffic", b.db.modify(_.url).setTo(DbConfig.Url(testDb.get)))
+    ScratchDatabases("archive_traffic", b.db.modify(_.url).setTo(TestDb.dbUrl.get))
   override protected def afterSuite(): Unit = if testDb.isDefined then scratch.dropAll()
 
   private val ContentType = CoreQuota.HeaderName("content-type")

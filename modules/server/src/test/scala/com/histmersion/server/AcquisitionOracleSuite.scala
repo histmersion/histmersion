@@ -28,7 +28,6 @@ import com.histmersion.db.*
 import com.histmersion.api.media.DataCredits
 import com.histmersion.api.jobs.JobInfo
 import com.histmersion.api.ocr.{ConvertedDoc, ConvertedImage}
-import com.histmersion.config.DbConfig
 import com.histmersion.plugin.Plugin
 import com.histmersion.plugin.Spi
 import com.histmersion.plugin.Registry
@@ -96,8 +95,7 @@ class AcquisitionOracleSuite extends DbSuite:
 
   private val tmp = Files.createTempDirectory("histmersion-acquisition-oracle").toRealPath()
   private lazy val base = AppConfig.load()
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  private lazy val scratch = ScratchDatabases("histmersion_s10p", base.db.modify(_.url).setTo(DbConfig.Url(testDb.get)))
+  private lazy val scratch = ScratchDatabases("histmersion_s10p", base.db.modify(_.url).setTo(TestDb.dbUrl.get))
 
   override def afterSuite(): Unit =
     if testDb.isDefined then scratch.dropAll()

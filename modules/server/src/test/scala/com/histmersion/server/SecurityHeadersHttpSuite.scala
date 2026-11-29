@@ -8,21 +8,18 @@ import com.histmersion.config.AppConfig
 import java.net.URI
 import java.net.http.{HttpClient, HttpRequest, HttpResponse}
 import com.histmersion.db.TestDb
-import com.histmersion.config.DbConfig
 import com.histmersion.config.ServerConfig
 import com.histmersion.util.access.SecurityHeaders
 import com.histmersion.util.problem.Text.sentences
 import com.histmersion.util.settings.ConfigSource
 import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
-import com.histmersion.lint.{tolerated, LintRule}
 
 /** Every page this server serves, over real HTTP: the Content-Security-Policy (no script but the server's own files, no
   * framing, connections only to this server and the configured tile servers, rebuilt by a config reload), `nosniff` and
   * `X-Frame-Options` on each, the scripts the shells load served as JavaScript (nosniff refuses any other type), and a
   * stored text's hostile markup never reaching a page as markup. Skipped without HISTMERSION_TEST_DB_URL.
   */
-@tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class SecurityHeadersHttpSuite extends munit.FunSuite:
   private val testDb = TestDb.url
   override def munitIgnore: Boolean = testDb.isEmpty
@@ -131,7 +128,7 @@ class SecurityHeadersHttpSuite extends munit.FunSuite:
     }
 
   test("every HTML route, error and redirect carries the CSP, nosniff and the framing policy"):
-    val cfg = base.modify(_.db).setTo(base.db.modify(_.url).setTo(DbConfig.Url(testDb.get)))
+    val cfg = base.modify(_.db).setTo(base.db.modify(_.url).setTo(TestDb.dbUrl.get))
     supervised {
       val b = Composition.server(cfg, ServerConfig.Host("127.0.0.1"), ServerConfig.Port(0)).start()
       val url = s"http://127.0.0.1:${b.port}"

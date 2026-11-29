@@ -26,7 +26,6 @@ import com.histmersion.api.library.AcquisitionJobKinds
 import com.histmersion.api.Write
 import com.histmersion.api.automation.AgentJobKinds
 import com.histmersion.db.TestDb
-import com.histmersion.config.DbConfig
 import com.histmersion.api.jobs.JobState
 import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.data.maintenance.WriteGate
@@ -117,9 +116,8 @@ class JobControlServiceSuite extends DbSuite:
 
   // ── a real job on a test database ────────────────────────────────────────────────────────────
   private val testDb = TestDb.url
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private lazy val ds =
-    val d = testPool(AppConfig.load().db.copy(url = DbConfig.Url(testDb.get)))
+    val d = testPool(AppConfig.load().db.copy(url = TestDb.dbUrl.get))
     Migrate.run(d); d
 
   private def dbTest(name: String)(body: => Unit): Unit =

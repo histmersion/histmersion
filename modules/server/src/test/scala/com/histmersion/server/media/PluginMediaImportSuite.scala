@@ -158,11 +158,10 @@ class PluginMediaImportSuite extends DbSuite:
       ConfigFactory.parseString("histmersion.plugins.zq-plugin.enabled = true")
     )
 
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private lazy val base =
     val b = AppConfig.load()
     b.modify(_.db)
-      .setTo(b.db.modify(_.url).setTo(DbConfig.Url(testDb.get)))
+      .setTo(b.db.modify(_.url).setTo(TestDb.dbUrl.get))
       .modify(_.media)
       .setTo(b.media.modify(_.requestIntervalMs).setTo(MediaConfig.RequestIntervalMs(0)))
   private lazy val ds =

@@ -8,7 +8,6 @@ import ox.supervised
 import java.net.URI
 import java.net.http.{HttpClient, HttpRequest, HttpResponse}
 import com.histmersion.db.TestDb
-import com.histmersion.config.DbConfig
 import com.histmersion.config.ServerConfig
 import com.histmersion.config.UiSettings
 import com.histmersion.config.UiTimeSettings
@@ -56,10 +55,9 @@ class HardeningHttpSuite extends munit.FunSuite:
         .build()
     )
 
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def withServer(f: (String, AppConfig) => Unit): Unit =
     val base = AppConfig.load()
-    val cfg = base.modify(_.db).setTo(base.db.modify(_.url).setTo(DbConfig.Url(testDb.get)))
+    val cfg = base.modify(_.db).setTo(base.db.modify(_.url).setTo(TestDb.dbUrl.get))
     supervised {
       val b = Composition.server(cfg, ServerConfig.Host("127.0.0.1"), ServerConfig.Port(0)).start()
       try f(s"http://127.0.0.1:${b.port}", cfg)
@@ -162,7 +160,7 @@ class HardeningHttpSuite extends munit.FunSuite:
     val base = AppConfig.load()
     val cfg = base
       .modify(_.db)
-      .setTo(base.db.modify(_.url).setTo(DbConfig.Url(testDb.get)))
+      .setTo(base.db.modify(_.url).setTo(TestDb.dbUrl.get))
       .modify(_.ui)
       .setTo(
         base.ui
@@ -225,7 +223,7 @@ class HardeningHttpSuite extends munit.FunSuite:
   test("/api/health answers promptly even with a dead converter"):
     val base = AppConfig.load()
     val cfg = base.copy(
-      db = base.db.modify(_.url).setTo(DbConfig.Url(testDb.get)),
+      db = base.db.modify(_.url).setTo(TestDb.dbUrl.get),
       // a black-hole address: connecting to it hangs rather than being refused
       converter = base.converter.modify(_.url).setTo(ConverterConfig.Url("http://192.0.2.1:1"))
     )
@@ -258,7 +256,7 @@ class HardeningHttpSuite extends munit.FunSuite:
     val base = AppConfig.load()
     val cfg = base
       .modify(_.db)
-      .setTo(base.db.modify(_.url).setTo(DbConfig.Url(testDb.get)))
+      .setTo(base.db.modify(_.url).setTo(TestDb.dbUrl.get))
       .modify(_.corpus)
       .setTo(base.corpus.modify(_.dir).setTo(CorpusConfig.Dir(corpus.toString)))
     supervised {

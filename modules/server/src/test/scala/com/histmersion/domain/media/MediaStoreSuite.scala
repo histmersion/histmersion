@@ -3,7 +3,7 @@ package domain.media
 
 import com.histmersion.testsupport.ComparedByValue.given
 
-import com.histmersion.config.{AppConfig, DbConfig}
+import com.histmersion.config.AppConfig
 import com.histmersion.domain.media.assets.AssetService
 import com.histmersion.domain.media.covers.CoverService
 import com.histmersion.domain.media.figures.FigureService
@@ -17,7 +17,6 @@ import java.util.concurrent.atomic.{AtomicLong, AtomicReference}
 import com.histmersion.db.DbSuite
 import com.histmersion.db.TestDb
 import com.histmersion.util.database.TestCreators
-import com.histmersion.lint.{tolerated, LintRule}
 
 /** A contract of media's services, run once on the in-memory stores and once on the database (a scratch database per
   * test, gated on HISTMERSION_TEST_DB_URL): [[fresh]] gives each test empty stores, or none on a run with no such
@@ -55,11 +54,10 @@ object MediaStoreSuite:
   trait OnDatabase extends MediaStoreSuite:
     private val testDb = TestDb.url
     override def munitIgnore: Boolean = testDb.isEmpty
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     private lazy val scratch =
       ScratchDatabases(
         s"histmersion_s9c_${getClass.getSimpleName.toLowerCase.take(24)}",
-        AppConfig.load().db.copy(url = DbConfig.Url(testDb.get))
+        AppConfig.load().db.copy(url = TestDb.dbUrl.get)
       )
     private val made = AtomicLong(0L)
     override def afterSuite(): Unit = if testDb.isDefined then scratch.dropAll()

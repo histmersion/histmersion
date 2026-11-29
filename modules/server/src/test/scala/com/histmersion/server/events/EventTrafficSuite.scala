@@ -11,7 +11,7 @@ import com.histmersion.server.CatalogueWiring
 
 import com.histmersion.server.ServerPlugins
 
-import com.histmersion.config.{AppConfig, DbConfig, LoadedConfig}
+import com.histmersion.config.{AppConfig, LoadedConfig}
 import com.histmersion.db.TestDb
 import com.histmersion.util.database.Migrate
 import com.histmersion.pluginhost.HttpAnswer
@@ -29,7 +29,6 @@ import com.histmersion.domain.library.acquisition.CoreBudget
 import com.histmersion.domain.DeepTime
 import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
-import com.histmersion.lint.{tolerated, LintRule}
 
 /** The recorded traffic and the stored results of the event catalogues: imports of GVP, NOAA and Wikidata from the
   * fixtures (no socket) on the stock generation's catalogues — every request with its headers, in order — then the
@@ -86,9 +85,8 @@ class EventTrafficSuite extends DbSuite:
     AppConfig.loadWithUserText(ConfigFactory.empty, text).fold(e => fail(e.sentences.mkString("; ")), identity)
   private def cfg = loaded.config
 
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private lazy val ds =
-    val d = testPool(cfg.db.copy(url = DbConfig.Url(testDb.get)))
+    val d = testPool(cfg.db.copy(url = TestDb.dbUrl.get))
     Migrate.run(d)
     d
 

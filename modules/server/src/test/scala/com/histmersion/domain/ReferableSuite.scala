@@ -17,7 +17,6 @@ import java.time.Instant
 import java.util.UUID
 import com.histmersion.db.DbSuite
 import com.histmersion.db.TestDb
-import com.histmersion.config.DbConfig
 import com.histmersion.util.database.TestPermits.given
 import com.histmersion.lint.{tolerated, LintRule}
 
@@ -52,8 +51,7 @@ class ReferableSuite extends DbSuite:
     )
 
   private val testDb = TestDb.url
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  private lazy val scratch = ScratchDatabases("referable", AppConfig.load().db.copy(url = DbConfig.Url(testDb.get)))
+  private lazy val scratch = ScratchDatabases("referable", AppConfig.load().db.copy(url = TestDb.dbUrl.get))
   override def afterSuite(): Unit = if testDb.isDefined then scratch.dropAll()
 
   private def onDatabase(name: String): (World, Transactor) =
