@@ -638,6 +638,10 @@
         "state" : "open"
       }
     ],
+    "disagreements" : {
+      "markdown" : "### Disagreements checked\n\n2 pairs — 0 addressed, 0 reasoned, 2 open (a pair is addressed when both sources are cited in one paragraph).\n\nOpen (neither discussed in one paragraph nor given a reason):\n\n- zqbeta2001_cove>zqalpha1990_tell: [[zqbeta2001_cove]] (2001, \"The Harbour at Zqcove\", cited) refutes [[zqalpha1990_tell]] (1990, \"The Walls of Zqtell\", cited)\n- zqgamma1975_kings>zqalpha1990_tell: [[zqgamma1975_kings]] (1975, \"Kings of Zqland\", not cited) superseded_by [[zqalpha1990_tell]] (1990, \"The Walls of Zqtell\", cited)",
+      "method" : "disagreements checked: 2 pairs — 0 addressed, 0 reasoned, 2 open"
+    },
     "drift" : [
       {
         "citekeys" : [
