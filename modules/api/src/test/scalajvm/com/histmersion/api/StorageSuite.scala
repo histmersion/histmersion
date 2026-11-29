@@ -55,7 +55,7 @@ class StorageSuite extends munit.FunSuite:
           Storage.Entry.Label("db"),
           Storage.Entry.Group("database"),
           None,
-          (Some(5L)).map(ByteCount.apply),
+          Some(ByteCount(5L)),
           within = Some(Storage.Entry.Key("cluster"))
         )
       )
@@ -98,7 +98,7 @@ class StorageSuite extends munit.FunSuite:
           Storage.Entry.Label("db"),
           Storage.Entry.Group("database"),
           None,
-          (Some(5L)).map(ByteCount.apply),
+          Some(ByteCount(5L)),
           within = Some(Storage.Entry.Key("cluster"))
         ),
         e(Storage.Entry.Key("cluster"), Some(Storage.Entry.Path("/d/pg")), ByteCount(6)),
@@ -241,8 +241,8 @@ class StorageSuite extends munit.FunSuite:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private val report = Storage.Report(
     measuredAt = Some(Storage.Report.MeasuredAt("2026-10-19T10:00:00Z")),
-    tookMillis = (Some(420)).map(Storage.Report.DurationMillis.apply),
-    ageSeconds = (Some(12)).map(Storage.Report.AgeSeconds.apply),
+    tookMillis = Some(Storage.Report.DurationMillis(420)),
+    ageSeconds = Some(Storage.Report.AgeSeconds(12)),
     entries = Storage.nest(
       List(
         Storage.Entry(
@@ -260,7 +260,7 @@ class StorageSuite extends munit.FunSuite:
           Storage.Entry.Group("database"),
           Some(Storage.Entry.Path("/d/pg")),
           (Some(10 * GB)).map(ByteCount.apply),
-          (Some(3000L)).map(Storage.FileCount.apply),
+          Some(Storage.FileCount(3000L)),
           volume = Some(entryVolume)
         ),
         Storage.Entry(
@@ -269,7 +269,7 @@ class StorageSuite extends munit.FunSuite:
           Storage.Entry.Group("backups"),
           Some(Storage.Entry.Path("/d/backups")),
           (Some(28 * GB)).map(ByteCount.apply),
-          (Some(5L)).map(Storage.FileCount.apply),
+          Some(Storage.FileCount(5L)),
           volume = Some(entryVolume),
           shrink = shrinkOf(Storage.Entry.Key("backups"), Storage.Advice.Keep(5))
         ),
@@ -287,8 +287,8 @@ class StorageSuite extends munit.FunSuite:
           Storage.Entry.Label("terrain base map (cache)"),
           Storage.Entry.Group("caches"),
           Some(Storage.Entry.Path("/c/basemap")),
-          (Some(600_000_000L)).map(ByteCount.apply),
-          (Some(3L)).map(Storage.FileCount.apply),
+          Some(ByteCount(600000000L)),
+          Some(Storage.FileCount(3L)),
           partial = Storage.Entry.Partial.Partial,
           detail = Some(Storage.Entry.Detail("vector 410.0 MB · terrain 190.0 MB")),
           volume = Some(entryVolume)

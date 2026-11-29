@@ -103,9 +103,9 @@ class PlaceOverrideSuite extends DbSuite with Bounded:
       Source(
         citekey = Citekey("zzpo_src"),
         title = api.library.Title("Override fixture"),
-        authors = (List("T")).map(api.library.AuthorName.apply),
+        authors = List(api.library.AuthorName("T")),
         doi = None,
-        year = (Some(2026)).map(Year.apply),
+        year = Some(Year(2026)),
         venue = None,
         status = Source.Status.Current,
         topics = Nil,

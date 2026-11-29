@@ -105,9 +105,9 @@ class DomainSuite extends munit.FunSuite:
   test("SourceRef.idLabel prefers DOI"):
     val r = Source.Ref(
       Citekey("haak2015"),
-      (Some("10.1038/nature14317")).map(Doi.apply),
-      (Nil).map(AuthorName.apply),
-      (Some(2015)).map(Year.apply),
+      Some(Doi("10.1038/nature14317")),
+      Nil,
+      Some(Year(2015)),
       Title("Title"),
       Source.Status.Current
     )
@@ -117,8 +117,8 @@ class DomainSuite extends munit.FunSuite:
     val r = Source.Ref(
       Citekey("haak2015"),
       None,
-      (Nil).map(AuthorName.apply),
-      (Some(2015)).map(Year.apply),
+      Nil,
+      Some(Year(2015)),
       Title("Title"),
       Source.Status.Current
     )
@@ -156,8 +156,8 @@ class DomainSuite extends munit.FunSuite:
       Source.Ref(
         Citekey("haak2015"),
         None,
-        (List("Haak, Wolfgang", "Lazaridis, Iosif")).map(AuthorName.apply),
-        (Some(2015)).map(Year.apply),
+        List(AuthorName("Haak, Wolfgang"), AuthorName("Lazaridis, Iosif")),
+        Some(Year(2015)),
         Title("Title"),
         Source.Status.Current
       )

@@ -65,7 +65,7 @@ class AssetsJobsSuite extends DbSuite:
   private def source(body: Option[Source.OcrMarkdown] = None) = Source(
     citekey = api.library.Citekey(ck.value),
     title = api.library.Title("Assets"),
-    authors = (Nil).map(api.library.AuthorName.apply),
+    authors = Nil,
     doi = None,
     year = None,
     venue = None,

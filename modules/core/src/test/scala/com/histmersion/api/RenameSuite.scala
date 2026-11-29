@@ -143,8 +143,8 @@ class RenameSuite extends munit.FunSuite:
     val src = Source.Detail(
       library.Citekey("page1959_history"),
       Title("History"),
-      (List("Page")).map(AuthorName.apply),
-      (Some(1959)).map(Year.apply),
+      List(AuthorName("Page")),
+      Some(Year(1959)),
       None,
       Source.Status.Foundational,
       Nil,

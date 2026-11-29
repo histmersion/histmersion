@@ -37,9 +37,9 @@ class MarkdownSuite extends munit.FunSuite:
   private val detail = Source.Detail(
     citekey = Citekey("cline2014_collapse"),
     title = Title("1177 BC"),
-    authors = (List("Eric H. Cline")).map(AuthorName.apply),
-    year = (Some(2014)).map(Year.apply),
-    venue = (Some("PUP")).map(Source.Venue.apply),
+    authors = List(AuthorName("Eric H. Cline")),
+    year = Some(Year(2014)),
+    venue = Some(Source.Venue("PUP")),
     status = Source.Status.Current,
     topics = List(Source.Topics("collapse")),
     regions = List(Source.Regions("Levant")),
@@ -47,7 +47,7 @@ class MarkdownSuite extends munit.FunSuite:
     periodStart = Some(Year(-1300)),
     periodEnd = Some(Year(-1100)),
     summary = Some(Source.Summary("Systems collapse.")),
-    doi = (Some("10.1/x")).map(Doi.apply),
+    doi = Some(Doi("10.1/x")),
     ocrMarkdown = Some(Source.OcrMarkdown("BODY TEXT"))
   )
 
@@ -103,7 +103,7 @@ class MarkdownSuite extends munit.FunSuite:
     val hit = SearchHit(
       Citekey("k1_a"),
       Title("T"),
-      (Some(2020)).map(Year.apply),
+      Some(Year(2020)),
       Source.Status.Current,
       Nil,
       Nil,
@@ -139,7 +139,7 @@ class MarkdownSuite extends munit.FunSuite:
       val sh = SearchHit(
         Citekey(s"k$i"),
         Title(s"T$i"),
-        (Some(2020)).map(Year.apply),
+        Some(Year(2020)),
         Source.Status.Current,
         Nil,
         Nil,
@@ -159,7 +159,7 @@ class MarkdownSuite extends munit.FunSuite:
         SearchHit(
           Citekey(s"k$i"),
           Title(s"T$i"),
-          (Some(2020)).map(Year.apply),
+          Some(Year(2020)),
           Source.Status.Current,
           Nil,
           Nil,
@@ -185,7 +185,7 @@ class MarkdownSuite extends munit.FunSuite:
       val sh = SearchHit(
         Citekey(s"k$i"),
         Title(s"T$i"),
-        (Some(2020)).map(Year.apply),
+        Some(Year(2020)),
         Source.Status.Current,
         Nil,
         Nil,
@@ -237,8 +237,8 @@ class MarkdownHopsSuite extends munit.FunSuite:
   private val src = Source.Detail(
     citekey = Citekey("x2020_y"),
     title = Title("T"),
-    authors = (List("A")).map(AuthorName.apply),
-    year = (Some(2020)).map(Year.apply),
+    authors = List(AuthorName("A")),
+    year = Some(Year(2020)),
     venue = None,
     status = Source.Status.Current,
     topics = List(Source.Topics("steppe"), Source.Topics("migration")),

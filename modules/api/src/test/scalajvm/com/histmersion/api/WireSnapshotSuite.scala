@@ -91,7 +91,7 @@ class WireSnapshotSuite extends munit.FunSuite:
   private val hit = SearchHit(
     Citekey("zq_alpha_2001"),
     Title("Zq Alpha"),
-    (Some(2001)).map(Year.apply),
+    Some(Year(2001)),
     Source.Status.Contested,
     List(Source.Topics("zq-topic")),
     List(Source.Regions("zq-region")),
@@ -108,7 +108,7 @@ class WireSnapshotSuite extends munit.FunSuite:
       Hit(hit.modify(_.citekey).setTo(Citekey("zq_beta_1999")).modify(_.year).setTo(None), Nil, Nil)
     ),
     offset = Offset(0),
-    next = (Some(2)).map(Offset.apply)
+    next = Some(Offset(2))
   )
   private val finding = Finding.Row(
     Finding.Claim("Zq claim one."),
@@ -394,7 +394,7 @@ class WireSnapshotSuite extends munit.FunSuite:
         MediaList(
           RowCount(2),
           List(item, item.modify(_.license).setTo(None).modify(_.targets).setTo(Nil)),
-          next = (Some(2)).map(Offset.apply)
+          next = Some(Offset(2))
         )
       ),
       "mediaFacets" -> MediaMarkdown.mediaFacets(

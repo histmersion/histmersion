@@ -34,17 +34,17 @@ class PagesSuite extends munit.FunSuite:
 
   private val cline = Source.Ref(
     Citekey("cline2014_year"),
-    (Some("10.1515/9781400849987")).map(Doi.apply),
-    (List("Eric H. Cline")).map(api.library.AuthorName.apply),
-    (Some(2014)).map(Year.apply),
+    Some(Doi("10.1515/9781400849987")),
+    List(api.library.AuthorName("Eric H. Cline")),
+    Some(Year(2014)),
     api.library.Title("1177 BC: The Year Civilization Collapsed"),
     Source.Status.Current
   )
   private val drews = Source.Ref(
     Citekey("drews1993_end"),
     None,
-    (List("Robert Drews")).map(api.library.AuthorName.apply),
-    (Some(1993)).map(Year.apply),
+    List(api.library.AuthorName("Robert Drews")),
+    Some(Year(1993)),
     api.library.Title("The End of the Bronze Age"),
     Source.Status.Contested
   )
@@ -179,7 +179,7 @@ class PagesSuite extends munit.FunSuite:
             CitedSource(
               Citekey("cline2014_year"),
               Some(cline.title),
-              (Some(2014)).map(Year.apply),
+              Some(Year(2014)),
               Some(Source.Status.Current),
               cline.authors,
               cline.doi
@@ -187,7 +187,7 @@ class PagesSuite extends munit.FunSuite:
             CitedSource(
               Citekey("drews1993_end"),
               Some(drews.title),
-              (Some(1993)).map(Year.apply),
+              Some(Year(1993)),
               Some(Source.Status.Contested),
               drews.authors
             )
@@ -247,7 +247,7 @@ class PagesSuite extends munit.FunSuite:
             CitedSource(
               Citekey("drews1993_end"),
               Some(drews.title),
-              (Some(1993)).map(Year.apply),
+              Some(Year(1993)),
               Some(Source.Status.Contested),
               drews.authors
             )

@@ -83,38 +83,31 @@ object Candidates:
       .modify(_.openalexId)
       .setTo(a.openalexId.orElse(b.openalexId))
 
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
   def europepmcWorks(json: Json): List[WorkRef] =
     json.cursor.downField("resultList").downField("result").values.toList.flatten.map { r =>
       val c = r.cursor
       WorkRef(
-        doi = (c.downField("doi").filled).map((com).histmersion.api.library.Doi.apply),
-        title = (c.downField("title").filled.map((_).stripSuffix("."))).map(Title.apply),
-        year = (c.downField("pubYear").filled.flatMap((_).toIntOption)).map(api.catalogue.Year.apply),
+        doi = (c.downField("doi").filled).map((com).histmersion.api.library.Doi.fromIndex),
+        title = (c.downField("title").filled.map((_).stripSuffix("."))).map(Title.fromIndex),
+        year = (c.downField("pubYear").filled.flatMap((_).toIntOption)).map(api.catalogue.Year.fromIndex),
         authors = (c
           .downField("authorString")
           .filled
           .toList
           .flatMap((_).stripSuffix(".").split(",").map(_.trim).filter(_.nonEmpty)))
-          .map(AuthorName.apply),
+          .map(AuthorName.fromIndex),
         venue = (c
           .downField("journalTitle")
           .filled
           .orElse(c.downField("journalInfo").downField("journal").get[String]("title").toOption))
-          .map(Source.Venue.apply),
+          .map(Source.Venue.fromIndex),
         isOa = (if c.downField("isOpenAccess").filled.contains("Y") then Source.Candidate.IsOa.OpenAccess
                 else Source.Candidate.IsOa.Closed),
         abstractText = c
           .downField("abstractText")
           .filled
-          .map(
-            (
-                refactorCallback =>
-                  Source.Candidate
-                    .AbstractText((refactorCallback).replaceAll("<[^>]+>", ""))
-            )
-          )
+          .map(text => Source.Candidate.AbstractText.fromIndex(text.replaceAll("<[^>]+>", "")))
       )
     }
 
@@ -124,20 +117,20 @@ object Candidates:
     json.cursor.downField("results").values.toList.flatten.map { r =>
       val c = r.cursor
       WorkRef(
-        doi = (c.downField("doi").filled).map((com).histmersion.api.library.Doi.apply),
-        title = (c.downField("title").filled).map((com).histmersion.api.library.Title.apply),
-        year = (c.get[Int]("yearPublished").toOption).map(api.catalogue.Year.apply),
+        doi = (c.downField("doi").filled).map((com).histmersion.api.library.Doi.fromIndex),
+        title = (c.downField("title").filled).map((com).histmersion.api.library.Title.fromIndex),
+        year = (c.get[Int]("yearPublished").toOption).map(api.catalogue.Year.fromIndex),
         authors = (c
           .downField("authors")
           .values
           .toList
           .flatten
           .flatMap(a => a.cursor.downField("name").filled))
-          .map((com).histmersion.api.library.AuthorName.apply),
-        venue = (c.downField("publisher").filled).map((com).histmersion.api.library.Venue.apply),
+          .map((com).histmersion.api.library.AuthorName.fromIndex),
+        venue = (c.downField("publisher").filled).map((com).histmersion.api.library.Venue.fromIndex),
         isOa = (if c.downField("downloadUrl").filled.isDefined then WorkRef.IsOa.OpenAccess else WorkRef.IsOa.Closed),
-        abstractText = c.downField("abstract").filled.map(WorkRef.AbstractText.apply),
-        arxivId = c.downField("arxivId").filled.map(WorkRef.ArxivId.apply)
+        abstractText = c.downField("abstract").filled.map(WorkRef.AbstractText.fromIndex),
+        arxivId = c.downField("arxivId").filled.map(WorkRef.ArxivId.fromIndex)
       )
     }
 
@@ -154,18 +147,18 @@ object Candidates:
     "(?s)<entry>(.*?)</entry>".r.findAllMatchIn((atom)).map(_.group(1)).toList.map { e =>
       val id = tag((e), ("id")).map((_).replaceFirst("^https?://arxiv.org/abs/", "").replaceAll("v\\d+$", ""))
       WorkRef(
-        arxivId = (id).map(WorkRef.ArxivId.apply),
-        title = (tag((e), ("title")).map(unescape)).map(Title.apply),
-        year = (tag((e), ("published")).flatMap((_).take(4).toIntOption)).map(api.catalogue.Year.apply),
+        arxivId = (id).map(WorkRef.ArxivId.fromIndex),
+        title = (tag((e), ("title")).map(unescape)).map(Title.fromIndex),
+        year = (tag((e), ("published")).flatMap((_).take(4).toIntOption)).map(api.catalogue.Year.fromIndex),
         authors = ("(?s)<author>\\s*<name>(.*?)</name>".r
           .findAllMatchIn(e)
           .map(m => unescape((m.group(1).trim)))
           .toList)
-          .map(AuthorName.apply),
-        doi = (tag((e), ("arxiv:doi"))).map((com).histmersion.api.library.Doi.apply),
-        venue = (Some("arXiv")).map(Source.Venue.apply),
+          .map(AuthorName.fromIndex),
+        doi = (tag((e), ("arxiv:doi"))).map((com).histmersion.api.library.Doi.fromIndex),
+        venue = Some(Source.Venue("arXiv")),
         isOa = WorkRef.IsOa.OpenAccess,
-        abstractText = tag(e, "summary").map(unescape).map(WorkRef.AbstractText.apply)
+        abstractText = tag(e, "summary").map(unescape).map(WorkRef.AbstractText.fromIndex)
       )
     }
 

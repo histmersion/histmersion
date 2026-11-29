@@ -50,9 +50,9 @@ class FtsSuite extends DbSuite:
     Source(
       citekey = ck,
       title = title,
-      authors = (List("Tester")).map(api.library.AuthorName.apply),
+      authors = List(api.library.AuthorName("Tester")),
       doi = None,
-      year = (Some(1999)).map(Year.apply),
+      year = Some(Year(1999)),
       venue = None,
       status = Source.Status.Current,
       topics = Nil,

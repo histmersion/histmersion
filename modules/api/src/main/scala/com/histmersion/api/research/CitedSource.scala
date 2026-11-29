@@ -17,7 +17,7 @@ final case class CitedSource(
     title: Option[Title],
     year: Option[Year],
     status: Option[Source.Status],
-    authors: List[AuthorName] = (Nil).map(AuthorName.apply),
+    authors: List[AuthorName] = Nil,
     doi: Option[Doi] = None
 ) derives JsonCodec,
       KindlingsSchema,

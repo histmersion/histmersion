@@ -56,9 +56,9 @@ class ArticleRepoSuite extends DbSuite:
       Source(
         citekey = Citekey(ck),
         title = api.library.Title(s"Title of $ck"),
-        authors = (List("A")).map(api.library.AuthorName.apply),
+        authors = List(api.library.AuthorName("A")),
         doi = None,
-        year = (Some(2014)).map(Year.apply),
+        year = Some(Year(2014)),
         venue = None,
         status = Source.Status.Foundational,
         topics = Nil,

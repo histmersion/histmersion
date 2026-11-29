@@ -30,7 +30,7 @@ class EventPlaybackSuite extends munit.FunSuite:
     Latitude(34.55),
     Longitude(36.5),
     EventGeo.Anchor("place"),
-    (Some("p")).map(Place.Id.apply),
+    Some(Place.Id("p")),
     Some(EventGeo.PlaceLabel("Kadesh"))
   )
   private val migration = kadesh

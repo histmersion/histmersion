@@ -44,9 +44,9 @@ class VocabCodecSuite extends DbSuite:
       Source(
         citekey = api.library.Citekey(ck.value),
         title = api.library.Title("Vocab"),
-        authors = (Nil).map(api.library.AuthorName.apply),
+        authors = Nil,
         doi = None,
-        year = (Some(2020)).map(Year.apply),
+        year = Some(Year(2020)),
         venue = None,
         status = Source.Status.Current,
         topics = Nil,

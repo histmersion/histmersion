@@ -11,4 +11,6 @@ import com.histmersion.api.Years
 type Year = Year.T
 
 object Year extends Newtype[Long, Pure]:
+  def fromIndex(year: Int): Year = Year(year)
+
   extension (year: Year) def numberAsAstronomical: Years.Astronomical = Years.Astronomical(year.value)

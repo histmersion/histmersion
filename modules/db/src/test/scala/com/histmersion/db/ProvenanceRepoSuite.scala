@@ -38,9 +38,9 @@ class ProvenanceRepoSuite extends DbSuite:
   private def source(ck: Citekey, provenance: Option[Source.Provenance]) = Source(
     citekey = api.library.Citekey(ck.value),
     title = api.library.Title(s"Title $ck"),
-    authors = (List("A")).map(api.library.AuthorName.apply),
+    authors = List(api.library.AuthorName("A")),
     doi = None,
-    year = (Some(2020)).map(Year.apply),
+    year = Some(Year(2020)),
     venue = None,
     status = Source.Status.Current,
     topics = Nil,

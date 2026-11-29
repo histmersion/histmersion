@@ -93,8 +93,8 @@ class MediaCardSuite extends munit.FunSuite:
     val src = Source.Detail(
       Citekey("anthony2007"),
       Title("The Horse, the Wheel, and Language"),
-      (List("Anthony, David W.")).map(AuthorName.apply),
-      (Some(2007)).map(Year.apply),
+      List(AuthorName("Anthony, David W.")),
+      Some(Year(2007)),
       None,
       Source.Status.Current,
       Nil,

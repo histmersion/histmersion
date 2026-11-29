@@ -66,11 +66,11 @@ object CheckpointGolden:
 
   private val metadataPatches = List(
     MetadataPatch(
-      (Some("A title")).map(api.library.Title.apply),
-      (Some(List("Smith, J.", "Doe, A."))).map(_.map(api.library.AuthorName.apply)),
-      (Some(1987)).map(Year.apply),
-      (Some("Antiquity")).map(Source.Venue.apply),
-      (Some("10.1/x")).map(Doi.apply),
+      Some(api.library.Title("A title")),
+      Some(List(api.library.AuthorName("Smith, J."), api.library.AuthorName("Doe, A."))),
+      Some(Year(1987)),
+      Some(Source.Venue("Antiquity")),
+      Some(Doi("10.1/x")),
       Some(Source.Status.Contested),
       Some(Source.Provenance("oa")),
       Some(Source.CalibreId("42")),
@@ -347,13 +347,13 @@ object CheckpointGolden:
     "work-ref.ndjson",
     List(
       WorkRef(
-        (Some("10.1/x")).map(Doi.apply),
+        Some(Doi("10.1/x")),
         Some(WorkRef.OpenalexId("W123")),
         Some(Source.Candidate.ArxivId("2101.00001")),
-        (Some("Tin and trade")).map(api.library.Title.apply),
-        (Some(1987)).map(Year.apply),
-        (List("J. Smith")).map(api.library.AuthorName.apply),
-        (Some("Antiquity")).map(Source.Venue.apply),
+        Some(api.library.Title("Tin and trade")),
+        Some(Year(1987)),
+        List(api.library.AuthorName("J. Smith")),
+        Some(Source.Venue("Antiquity")),
         Some(Source.CitedByCount(12)),
         isOa = WorkRef.IsOa.OpenAccess,
         Some(WorkRef.OaStatus("gold")),
@@ -362,7 +362,7 @@ object CheckpointGolden:
         Some(WorkRef.WorkType("article")),
         Some(Source.Candidate.AbstractText("An abstract.")),
         List(WorkRef.ReferencedWorks("W1"), WorkRef.ReferencedWorks("W2")),
-        (Some("smith1987_tin")).map(Citekey.apply),
+        Some(Citekey("smith1987_tin")),
         inDb = WorkRef.InDb.InDb,
         List(WorkRef.OaLocations("https://example.org/x.pdf")),
         Some(WorkRef.OaLicence("cc-by"))

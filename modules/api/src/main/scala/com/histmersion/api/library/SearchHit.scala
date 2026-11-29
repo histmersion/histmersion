@@ -24,7 +24,7 @@ final case class SearchHit(
     snippet: Option[SearchHit.Snippet] = None,
     matchedHeading: Option[SearchHit.MatchedHeading] = None,
     doi: Option[Doi] = None,
-    authors: List[AuthorName] = (Nil).map(AuthorName.apply)
+    authors: List[AuthorName] = Nil
 ) derives JsonCodec,
       KindlingsSchema,
       api.json.Schema

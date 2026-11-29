@@ -154,7 +154,7 @@ class FilterSuite extends munit.FunSuite:
     SearchHit(
       Citekey("cline2014_collapse"),
       Title("1177 BC"),
-      (Some(2014)).map(Year.apply),
+      Some(Year(2014)),
       Source.Status.Current,
       List(Source.Topics("collapse")),
       List(Source.Regions("Levant")),

@@ -31,10 +31,10 @@ class SourceNoteSuite extends munit.FunSuite:
   private val source = Source(
     citekey = ck,
     title = Title("Massive migration from the steppe"),
-    authors = (List("Wolfgang Haak", "David Reich")).map(AuthorName.apply),
-    doi = (Some("10.1038/nature14317")).map(Doi.apply),
-    year = (Some(2015)).map(Year.apply),
-    venue = (Some("Nature")).map(Source.Venue.apply),
+    authors = List(AuthorName("Wolfgang Haak"), AuthorName("David Reich")),
+    doi = Some(Doi("10.1038/nature14317")),
+    year = Some(Year(2015)),
+    venue = Some(Source.Venue("Nature")),
     status = Source.Status.Foundational,
     topics = List(Source.Topics("ancient_dna"), Source.Topics("yamnaya_culture")),
     regions = List(Source.Regions("Eurasian Steppe"), Source.Regions("Central Europe")),
@@ -107,7 +107,7 @@ class SourceNoteSuite extends munit.FunSuite:
     val bare = Source(
       citekey = Citekey("bare_one"),
       title = Title("T"),
-      authors = (Nil).map(AuthorName.apply),
+      authors = Nil,
       doi = None,
       year = None,
       venue = None,

@@ -33,22 +33,18 @@ import com.histmersion.lint.{tolerated, LintRule}
 @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
 class CandidatesSuite extends munit.FunSuite:
 
-  private def w(doi: String, title: String = "T", by: List[String] = Nil) =
-    WorkRef(
-      doi = (Some(doi)).map(Doi.apply),
-      title = (Some(title)).map(Title.apply),
-      authors = (by).map(AuthorName.apply)
-    )
+  private def w(doi: Doi, title: Title = Title("T"), by: List[AuthorName] = Nil) =
+    WorkRef(doi = Some(doi), title = Some(title), authors = by)
 
   test(
     "a work's key is its DOI, lower case without a resolver; an arXiv preprint without one gets arXiv's DataCite DOI"
   ):
-    assertEquals(CandidateDedupe.keyOf(w("https://doi.org/10.1234/ABC")), Some("10.1234/abc"))
+    assertEquals(CandidateDedupe.keyOf(w(Doi("https://doi.org/10.1234/ABC"))), Some("10.1234/abc"))
     assertEquals(
       CandidateDedupe.keyOf(WorkRef(arxivId = Some(Source.Candidate.ArxivId("2401.01234v3")))),
       Some("10.48550/arxiv.2401.01234")
     )
-    assertEquals(CandidateDedupe.keyOf(WorkRef(title = (Some("no id")).map(Title.apply))), None)
+    assertEquals(CandidateDedupe.keyOf(WorkRef(title = Some(Title("no id")))), None)
 
   test("a watch reads from its watermark, or (never read) the look-back before today"):
     val today = LocalDate.of(2026, 10, 24)
@@ -64,16 +60,18 @@ class CandidatesSuite extends munit.FunSuite:
 
   test("one sweep's works: once each by key with every watch that found it; no id, retracted and known left out"):
     val found = List(
-      CandidateDedupe.FoundBy("openalex query \"x\"") -> w("10.1234/a", by = List("Ann")),
-      CandidateDedupe.FoundBy("crossref query \"x\"") -> w("10.1234/A", title = "Other title"),
-      CandidateDedupe.FoundBy("openalex citing 10.9999/z") -> w("10.1234/a"),
-      CandidateDedupe.FoundBy("openalex query \"x\"") -> WorkRef(title = (Some("no doi")).map(Title.apply)),
+      CandidateDedupe.FoundBy("openalex query \"x\"") -> w(Doi("10.1234/a"), by = List(AuthorName("Ann"))),
+      CandidateDedupe.FoundBy("crossref query \"x\"") -> w(Doi("10.1234/A"), title = Title("Other title")),
+      CandidateDedupe.FoundBy("openalex citing 10.9999/z") -> w(Doi("10.1234/a")),
+      CandidateDedupe.FoundBy("openalex query \"x\"") -> WorkRef(title = Some(Title("no doi"))),
       CandidateDedupe
-        .FoundBy("openalex query \"x\"") -> w("10.1234/r").modify(_.isRetracted).setTo(WorkRef.IsRetracted.Retracted),
-      CandidateDedupe.FoundBy("europepmc query \"x\"") -> w("10.1234/known"),
+        .FoundBy("openalex query \"x\"") -> w(Doi("10.1234/r"))
+        .modify(_.isRetracted)
+        .setTo(WorkRef.IsRetracted.Retracted),
+      CandidateDedupe.FoundBy("europepmc query \"x\"") -> w(Doi("10.1234/known")),
       CandidateDedupe.FoundBy("arxiv query \"x\"") -> WorkRef(
         arxivId = Some(Source.Candidate.ArxivId("2401.00001")),
-        title = (Some("P")).map(Title.apply)
+        title = Some(Title("P"))
       )
     )
     val (kept, skipped) = CandidateDedupe.dedupe(found, Set(domain.library.Doi("10.1234/known")))
@@ -102,11 +100,11 @@ class CandidatesSuite extends munit.FunSuite:
     assertEquals(
       ws.head,
       WorkRef(
-        doi = (Some("10.1234/e")).map(Doi.apply),
-        title = (Some("Bronze")).map(Title.apply),
-        year = (Some(2026)).map(Year.apply),
-        authors = (List("Doe J", "Roe K")).map(AuthorName.apply),
-        venue = (Some("J Arch")).map(Source.Venue.apply),
+        doi = Some(Doi("10.1234/e")),
+        title = Some(Title("Bronze")),
+        year = Some(Year(2026)),
+        authors = List(AuthorName("Doe J"), AuthorName("Roe K")),
+        venue = Some(Source.Venue("J Arch")),
         isOa = WorkRef.IsOa.OpenAccess,
         abstractText = Some(Source.Candidate.AbstractText("Text"))
       )
@@ -123,11 +121,11 @@ class CandidatesSuite extends munit.FunSuite:
       Candidates.coreWorks(j),
       List(
         WorkRef(
-          doi = (Some("10.1234/c")).map(Doi.apply),
-          title = (Some("T")).map(Title.apply),
-          year = (Some(2026)).map(Year.apply),
-          authors = (List("A B")).map(AuthorName.apply),
-          venue = (Some("P")).map(Source.Venue.apply),
+          doi = Some(Doi("10.1234/c")),
+          title = Some(Title("T")),
+          year = Some(Year(2026)),
+          authors = List(AuthorName("A B")),
+          venue = Some(Source.Venue("P")),
           isOa = WorkRef.IsOa.OpenAccess
         )
       )
@@ -144,12 +142,12 @@ class CandidatesSuite extends munit.FunSuite:
       Candidates.arxivWorks(atom),
       List(
         WorkRef(
-          doi = (Some("10.1234/ax")).map(Doi.apply),
+          doi = Some(Doi("10.1234/ax")),
           arxivId = Some(Source.Candidate.ArxivId("2410.01234")),
-          title = (Some("Late Bronze Age & climate")).map(Title.apply),
-          year = (Some(2026)).map(Year.apply),
-          authors = (List("Ann Lee", "Bo Ng")).map(AuthorName.apply),
-          venue = (Some("arXiv")).map(Source.Venue.apply),
+          title = Some(Title("Late Bronze Age & climate")),
+          year = Some(Year(2026)),
+          authors = List(AuthorName("Ann Lee"), AuthorName("Bo Ng")),
+          venue = Some(Source.Venue("arXiv")),
           isOa = WorkRef.IsOa.OpenAccess,
           abstractText = Some(Source.Candidate.AbstractText("About it."))
         )
@@ -171,9 +169,9 @@ class CandidatesSuite extends munit.FunSuite:
       Source.Candidate.Goal("g"),
       Doi("10.1234/a"),
       Title("A title"),
-      (Some(2026)).map(Year.apply),
-      (List("Ann", "Bo")).map(AuthorName.apply),
-      (Some("J")).map(Source.Venue.apply),
+      Some(Year(2026)),
+      List(AuthorName("Ann"), AuthorName("Bo")),
+      Some(Source.Venue("J")),
       Some(Source.Candidate.AbstractText("abs")),
       isOa = Source.Candidate.IsOa.OpenAccess,
       foundBy = List(Source.Candidate.FoundBy("openalex query \"x\"")),

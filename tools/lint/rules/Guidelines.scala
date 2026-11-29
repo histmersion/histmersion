@@ -374,8 +374,8 @@ final class Guidelines(project: Project.Semantic) {
             report("SilentPure", a, s"${obj.displayName}.${n.value}")
           case _ =>
         }
-      case s @ Term.Select(q, n) if Set("option", "either", "optionAll", "eitherAll", "applyUnsafe", "assume")(n.value) && n.symbol.value.startsWith(ironValue) &&
-          !s.parent.exists { case a: Term.Apply => a.fun eq s; case _ => false } && !inImport(s) =>
+      case s @ Term.Select(q, n) if constructNames(n.value) && n.symbol.value.startsWith(ironValue) &&
+          !s.parent.exists { case a: Term.Apply => a.fun eq s; case a: Term.ApplyType => a.fun eq s; case _ => false } && !inImport(s) =>
         val obj = (q match { case qn: Term.Name => newtypeBehind(qn.symbol); case qs: Term.Select => newtypeBehind(qs.name.symbol); case _ => None }).getOrElse(Symbol.None)
         if (isNewtypeObject(obj) && !allowedInCompanion(s, Some(obj))) {
           val detail = s"construct:${obj.displayName}.${n.value};function-reference"
