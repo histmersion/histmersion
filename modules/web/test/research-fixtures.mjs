@@ -1,7 +1,3 @@
-// Research at a glance, from synthetic rows: the autopilot's status, the managers, the plan's quota, open decisions,
-// one goal's view and items, its lists, and the activity list (paged). Nothing here is corpus data; every name
-// starts with "zz". `routeResearch` records the writes the page sent (the mode, the decisions, the job controls).
-
 const NOW = Date.now();
 const iso = minutesAgo => new Date(NOW - minutesAgo * 60000).toISOString();
 
@@ -37,7 +33,6 @@ const items = [
     hold: { reason: 'zz waiting for 2 papers you could get' }, createdAt: iso(100), updatedAt: iso(100) },
 ];
 
-/** The merged list: `n` entries, newest first, two of them running (a run and a long job), one a problem. */
 export const activityEntry = i => {
   const base = { key: `job:zz-job-${String(i).padStart(3, '0')}`, kind: 'job', at: iso(5 + i), state: 'done', what: 'ingest',
     text: '', job: `zz-job-${String(i).padStart(3, '0')}`, citekey: `zz_src_${i}` };
