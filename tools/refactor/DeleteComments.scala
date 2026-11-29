@@ -1,4 +1,6 @@
 //> using scala 3.10.1
+//> using file ../../modules/lint/src/main/scala/com/histmersion/lint/LintRule.scala
+//> using file ../../modules/lint/src/main/scala/com/histmersion/lint/tolerated.scala
 //> using file ../../modules/server/src/test/scala/com/histmersion/server/comments/SourceLanguage.scala
 //> using file ../../modules/server/src/test/scala/com/histmersion/server/comments/SourceComment.scala
 //> using file ../../modules/server/src/test/scala/com/histmersion/server/comments/CommentLexer.scala
