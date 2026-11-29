@@ -26,8 +26,7 @@ final class WikidataPictures(media: MediaSettings, licences: LicenceReader) exte
   override def roles = (media.wikidata.placeRoles ++ media.wikidata.eventRoles).map(_._2).toSet + role
   override def matchRule = MediaMatchRule.Own
   override def asks = Set(MediaTarget.Places, MediaTarget.Events)
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  override def requestIntervalMs = MediaCollection.RequestIntervalMs(media.requestIntervalMs.value)
+  override def requestIntervalMs = media.requestIntervalMs
 
   def search(place: MediaPlace, http: Plugin.Http) =
     Left(

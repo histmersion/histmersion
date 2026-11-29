@@ -26,6 +26,11 @@ class WrapLiteralArgs(config: WrapLiteralArgs.Config) extends SemanticRule("Wrap
   private val byMethod: Map[String, Map[Int, String]] =
     config.calls.map(c => c.method -> c.wrap.map { case (i, w) => i.toInt -> w }).toMap
 
+  private def wrappable(l: Lit): Boolean = l match {
+    case _: Lit.String | _: Lit.Int | _: Lit.Long => true
+    case _ => false
+  }
+
   override def fix(implicit doc: SemanticDocument): Patch = {
     def symbolOf(fun: Term): String = fun match {
       case n: Term.Name => n.symbol.value
@@ -37,8 +42,8 @@ class WrapLiteralArgs(config: WrapLiteralArgs.Config) extends SemanticRule("Wrap
       case a: Term.Apply if byMethod.contains(symbolOf(a.fun)) =>
         val wraps = byMethod(symbolOf(a.fun))
         a.argClause.values.zipWithIndex.collect {
-          case (l: Lit.String, i) if wraps.contains(i) => Patch.replaceTree(l, s"${wraps(i)}(${l.syntax})")
-          case (Term.Assign(_, l: Lit.String), i) if wraps.contains(i) => Patch.replaceTree(l, s"${wraps(i)}(${l.syntax})")
+          case (l: Lit, i) if wraps.contains(i) && wrappable(l) => Patch.replaceTree(l, s"${wraps(i)}(${l.syntax})")
+          case (Term.Assign(_, l: Lit), i) if wraps.contains(i) && wrappable(l) => Patch.replaceTree(l, s"${wraps(i)}(${l.syntax})")
         }.asPatch
     }.asPatch
   }

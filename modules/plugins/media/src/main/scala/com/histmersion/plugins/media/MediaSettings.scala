@@ -1,6 +1,7 @@
 package com.histmersion
 package plugins.media
 
+import com.histmersion.plugin.MediaCollection
 import com.histmersion.plugin.Plugin.Config.given
 import hearth.kindlings.sconfigderivation.ConfigReader
 import io.github.iltotore.iron.constraint.any.Pure
@@ -10,7 +11,7 @@ import io.github.iltotore.iron.constraint.any.Pure
   * each collection's block.
   */
 final case class MediaSettings(
-    requestIntervalMs: MediaSettings.RequestIntervalMs,
+    requestIntervalMs: MediaCollection.RequestIntervalMs,
     displayPx: MediaSettings.DisplayPx,
     thumbPx: MediaSettings.ThumbPx,
     perProperty: MediaSettings.PerProperty,
@@ -28,8 +29,6 @@ final case class MediaSettings(
 ) derives ConfigReader
 
 object MediaSettings:
-  type RequestIntervalMs = RequestIntervalMs.T
-  object RequestIntervalMs extends Newtype[Int, Pure]
   type DisplayPx = DisplayPx.T
   object DisplayPx extends Newtype[Int, Pure]
   type ThumbPx = ThumbPx.T

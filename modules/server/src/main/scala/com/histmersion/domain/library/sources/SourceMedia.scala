@@ -10,9 +10,8 @@ import com.histmersion.lint.{tolerated, LintRule}
   */
 final class SourceMedia(sources: SourceService) extends MediaSources:
 
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def current(citekey: Citekey): Option[MediaSources.Current] =
-    sources.current(citekey).map(c => MediaSources.Current(c.value))
+    sources.current(citekey).map(c => MediaSources.Current.of(c))
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G44PlainDef, "pending G1 (the parameter takes the newtype, not its raw value)")
@@ -22,7 +21,7 @@ final class SourceMedia(sources: SourceService) extends MediaSources:
       .left
       .map(p => MediaSources.Error.Invalid(p))
       .flatMap { _ =>
-        if sources.load(citekey).isDefined then Right(MediaSources.Key(citekey.value))
+        if sources.load(citekey).isDefined then Right(MediaSources.Key.of(citekey))
         else Left(MediaSources.Error.NotFound)
       }
 

@@ -175,8 +175,7 @@ object Commons:
     val role = MediaCollection.Depiction
     override def matchRule = MediaMatchRule.Own
     override def asks = Set(MediaTarget.Events)
-    @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
-    override def requestIntervalMs = MediaCollection.RequestIntervalMs(media.requestIntervalMs.value)
+    override def requestIntervalMs = media.requestIntervalMs
 
     @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
     private def entitiesUrl(ids: List[WikidataId], wikidata: WikidataSettings): Plugin.Http.Url =
