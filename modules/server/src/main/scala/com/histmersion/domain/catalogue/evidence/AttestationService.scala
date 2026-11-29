@@ -101,7 +101,7 @@ object AttestationService:
       )
       val from = offset.value.max(0)
       Attestation.List.of(
-        RowCount(all.size),
+        RowCount.of(all),
         all.sortBy(a => a.id.value: Long).slice(from, from + limit.value.max(1)).toList,
         UnreadPage.Offset(from)
       )

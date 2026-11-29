@@ -121,8 +121,7 @@ object PeriodService:
         q.from.forall(_.value <= p.period.end.value) && q.to.forall(_.value >= p.period.start.value)
       })
 
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def count(): RowCount = RowCount(all.size)
+    def count(): RowCount = RowCount.of(all)
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def presetCount(): RowCount = RowCount(all.count(_.preset.isDefined))
 
@@ -145,7 +144,7 @@ object PeriodService:
       if rows.isEmpty then RowCount(0)
       else
         val _ = state.updateAndGet(_.modify(_.periods).using(upsert(rows, _)))
-        RowCount(rows.size)
+        RowCount.of(rows)
 
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def retainPresets(ids: List[HistoricalPeriod.Id])(using WritePermit): RowCount =
@@ -169,7 +168,7 @@ object PeriodService:
             )
         )
       )
-      RowCount(gone.size)
+      RowCount.of(gone)
 
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def seedVersion(name: SeedName): Option[SeedVersion] =

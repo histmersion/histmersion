@@ -62,8 +62,7 @@ object AssetLink:
   ) derives JsonCodec,
         KindlingsSchema,
         api.json.Schema:
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def page: OffsetPage = OffsetPage(total, offset, RowCount(links.size))
+    def page: OffsetPage = OffsetPage(total, offset, RowCount.of(links))
 
   object List:
 
@@ -73,7 +72,7 @@ object AssetLink:
         total,
         rows,
         Offset((offset).value),
-        OffsetPage(total, Offset((offset).value), RowCount(rows.size)).next
+        OffsetPage(total, Offset((offset).value), RowCount.of(rows)).next
       )
 
   final case class Put(

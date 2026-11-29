@@ -23,8 +23,7 @@ final case class EventList(
 ) derives JsonCodec,
       KindlingsSchema,
       api.json.Schema:
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  def page: OffsetPage = OffsetPage(total, offset, RowCount(events.size))
+  def page: OffsetPage = OffsetPage(total, offset, RowCount.of(events))
 object EventList:
   type Limit = Limit.T
   object Limit extends Newtype[Int, Pure]
@@ -37,5 +36,5 @@ object EventList:
       RowCount((total).value),
       rows,
       Offset((offset).value),
-      OffsetPage(RowCount((total).value), Offset((offset).value), RowCount(rows.size)).next
+      OffsetPage(RowCount((total).value), Offset((offset).value), RowCount.of(rows)).next
     )

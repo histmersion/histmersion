@@ -19,7 +19,7 @@ object Spiderfy:
 
   /** A fanned-out point's marker; the bubble it came out of; the legs' element. */
   type Count = Count.T
-  object Count extends Newtype[Int, Pure]
+  object Count extends Newtype[Int, Pure], CountOf
   type Separation = Separation.T
   object Separation extends Newtype[Double, Pure]
   type Side = Side.T

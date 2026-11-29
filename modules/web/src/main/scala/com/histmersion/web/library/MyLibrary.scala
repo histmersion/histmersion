@@ -39,8 +39,8 @@ object MyLibrary:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def count(s: Shelf): Signal[Option[RowCount]] = s match
     case Shelf.Everything => everything.signal
-    case Shelf.Bookmarks  => MyItems.bookmarks.signal.map(bs => Some(RowCount(bs.size)))
-    case Shelf.Notes      => MyItems.notes.signal.map(ns => Some(RowCount(ns.size)))
+    case Shelf.Bookmarks  => MyItems.bookmarks.signal.map(bs => Some(RowCount.of(bs)))
+    case Shelf.Notes      => MyItems.notes.signal.map(ns => Some(RowCount.of(ns)))
     case Shelf.Unread     => unread.signal
     case Shelf.Recent     => MyItems.marks.signal.map(ms => Some(RowCount(ms.values.count(_.openedAt.isDefined))))
 

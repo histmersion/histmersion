@@ -126,7 +126,7 @@ private[sources] object SourceDeleteRepo:
               .map(kind => Edge(com.histmersion.api.library.Citekey(s), com.histmersion.api.library.Citekey(d), kind))
           )
         val report = referrers.report(
-          DeleteReport(counts = counts(ck, RowCount(aliases.size), RowCount(edgesIn.size))),
+          DeleteReport(counts = counts(ck, RowCount.of(aliases), RowCount.of(edgesIn))),
           keysOf(ck, keys)
         )
         val d = Source.Deletion(

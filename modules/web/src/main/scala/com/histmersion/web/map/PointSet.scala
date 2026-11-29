@@ -74,8 +74,7 @@ final class PointSet[D](
   var animations: PointSet.Animations = PointSet.Animations(0)
   def busy: Boolean = queued || slicing || awaitingMoves.isDefined
 
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  def size: PointSet.PointCount = PointSet.PointCount(items.size)
+  def size: PointSet.PointCount = PointSet.PointCount.of(items)
   def keys: Iterable[PointSet.Key] = items.keys
   def get(k: PointSet.Key): Option[D] = items.get(k)
 
@@ -176,7 +175,7 @@ final class PointSet[D](
     if ds.size >= 2 && surface() != null then
       val pts = ds.map(k => at(items(k)))
       val c = LatLon(LatLon.Lat(pts.map(_.lat.value).sum / pts.size), LatLon.Lon(pts.map(_.lon.value).sum / pts.size))
-      val offsets = Spiderfy.offsets(Spiderfy.Count(ds.size), separation)
+      val offsets = Spiderfy.offsets(Spiderfy.Count.of(ds), separation)
       val reach = offsets.map((x, y) => math.max(math.abs(x.value), math.abs(y.value))).maxOption.getOrElse(0.0)
       val side = (2 * math.ceil(reach) + 4).toInt
       val legsEl = DomMarker.element(Spiderfy.Legs, Spiderfy.legsSvg(offsets, Spiderfy.Side(side)))
@@ -478,7 +477,7 @@ final class PointSet[D](
 object PointSet:
   export Clustering.GroupKey as Key
   type PointCount = PointCount.T
-  object PointCount extends Newtype[Int, Pure]
+  object PointCount extends Newtype[Int, Pure], CountOf
   enum FadeIn derives CanEqual:
     case FadeIn, Instant
   object FadeIn:
