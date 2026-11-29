@@ -7,8 +7,7 @@ cd "$REPO_ROOT"
 
 SERVER_URL="${HISTMERSION_SERVER_URL:-http://localhost:8000}"
 
-# Forms the skills quote deliberately as WRONG ("`histmersion queue show` errors — use `histmersion queue tasks`").
-IGNORE_CMDS=( "queue show" )
+QUOTED_AS_WRONG_CMDS=( "queue show" )
 
 CLI="${HISTMERSION_CLI:-}"
 [[ -z "$CLI" ]] && CLI="$(find target/out/jvm -type f -name histmersion-cli -perm -u+x 2>/dev/null | head -1)"
@@ -24,10 +23,7 @@ echo "server : $SERVER_URL"
 echo
 
 fail=0
-ignored() { local c="$1" i; for i in "${IGNORE_CMDS[@]}"; do [[ "$c" == "$i" ]] && return 0; done; return 1; }
-# Match the Usage block in the OUTPUT, not the status.
-# (Capture first: with `pipefail` a pipeline would inherit the CLI's exit 1 even when grep matched.)
-# JDK 25 native binaries print an Unsafe WARNING on stderr before the Usage block — match anywhere.
+quoted_as_wrong() { local c="$1" i; for i in "${QUOTED_AS_WRONG_CMDS[@]}"; do [[ "$c" == "$i" ]] && return 0; done; return 1; }
 resolves() { local out; out="$($CLI $1 --help 2>&1)"; [[ "$out" == *Usage:* ]]; }
 
 CMDS=()
@@ -39,7 +35,7 @@ while IFS= read -r line; do CMDS+=("$line"); done < <(
 echo "── CLI commands named in skills/*/SKILL.md ──"
 for c in "${CMDS[@]}"; do
   head="${c%% *}"
-  if ignored "$c"; then
+  if quoted_as_wrong "$c"; then
     printf '  skip  histmersion %s   (documented as the wrong form)\n' "$c"
   elif resolves "$c"; then
     printf '  ok    histmersion %s\n' "$c"

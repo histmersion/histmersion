@@ -788,34 +788,35 @@ def date_source(used):
 PERIODO_SCHEMES = {
     "Q41": ("p0ds9qj", "p0gtzvd", "p0qp9rs", "p03wskd"),
 }
-PERIODO_ALIASES = {
-    "Q486761": "p0ds9qjpdcd",    # classical antiquity → BSA Antiquity (Archaic … Late Antique)
-    "Q11772": "p0ds9qjpdcd",     # Ancient Greece → BSA Antiquity
-    "Q217050": "p0ds9qjqppc",    # Late antiquity → BSA Late Antique
-    "Q12554": "p0ds9qj2b54",     # Middle Ages → BSA Medieval/Frankish
-    "Q36422": "p0ds9qj3x2t",     # Neolithic → BSA Neolithic
-    "Q428995": "p0ds9qjmv48",    # Hellenistic period → BSA Hellenistic
-    "Q51644": "p0ds9qj5k9r",     # Early Christianity → BSA Early Christian
-    "Q11761": "p0ds9qjq7b2",     # Bronze Age → BSA Bronze Age
-    "Q130253": "p0ds9qj3fwb",    # Chalcolithic → BSA Final Neolithic or Chalcolithic
-    "Q843745": "p0ds9qj2hxw",    # Classical Greece → BSA Classical
-    "Q271834": "p0ds9qjwzmx",    # Archaic Greece → BSA Archaic
-    "Q181264": "p0ds9qjn6xc",    # Mycenaean Greece → BSA Late Helladic
-    "Q134178": "p0ds9qj9kdj",    # Minoan civilization → BSA Bronze Age Minoan
-    "Q318144": "p0ds9qjhmqs",    # Cycladic civilization → BSA Bronze Age Cycladic
-    "Q871792": "p0ds9qj2nvc",    # Ottoman Greece → BSA Ottoman
-    "Q12544": "p0ds9qjcznw",     # Byzantine Empire → BSA Byzantine
-    "Q2905322": "p0ds9qjcznw",   # Byzantine Greece → BSA Byzantine
-    "Q2277": "p0ds9qjwwfx",      # Roman Empire → BSA Roman
-    "Q1747689": "p0ds9qjwwfx",   # Ancient Rome → BSA Roman
-    "Q40203": "p0ds9qjsdpq",     # Paleolithic → BSA Paleolithic
-    "Q1471923": "p0ds9qjkz7p",   # Early Bronze Age → BSA Early Bronze Age
-    "Q20529907": "p0ds9qjrvwn",  # Early Iron Age → BSA Early Iron Age
-    "Q57449747": "p0ds9qjbp46",  # Greek early classical period → BSA Early Classical
-    "Q57449805": "p0ds9qj9fg4",  # Greek late classical period → BSA Late Classical
-    "Q99299757": "p0ds9qjghsd",  # High Classical → BSA High Classical
-    "Q852337": "p0ds9qjkzn8",    # geometric art → BSA Geometric
-}
+PERIODO_ALIAS_TABLE = [
+    ("Q486761", "classical antiquity", "p0ds9qjpdcd", "BSA Antiquity (Archaic … Late Antique)"),
+    ("Q11772", "Ancient Greece", "p0ds9qjpdcd", "BSA Antiquity"),
+    ("Q217050", "Late antiquity", "p0ds9qjqppc", "BSA Late Antique"),
+    ("Q12554", "Middle Ages", "p0ds9qj2b54", "BSA Medieval/Frankish"),
+    ("Q36422", "Neolithic", "p0ds9qj3x2t", "BSA Neolithic"),
+    ("Q428995", "Hellenistic period", "p0ds9qjmv48", "BSA Hellenistic"),
+    ("Q51644", "Early Christianity", "p0ds9qj5k9r", "BSA Early Christian"),
+    ("Q11761", "Bronze Age", "p0ds9qjq7b2", "BSA Bronze Age"),
+    ("Q130253", "Chalcolithic", "p0ds9qj3fwb", "BSA Final Neolithic or Chalcolithic"),
+    ("Q843745", "Classical Greece", "p0ds9qj2hxw", "BSA Classical"),
+    ("Q271834", "Archaic Greece", "p0ds9qjwzmx", "BSA Archaic"),
+    ("Q181264", "Mycenaean Greece", "p0ds9qjn6xc", "BSA Late Helladic"),
+    ("Q134178", "Minoan civilization", "p0ds9qj9kdj", "BSA Bronze Age Minoan"),
+    ("Q318144", "Cycladic civilization", "p0ds9qjhmqs", "BSA Bronze Age Cycladic"),
+    ("Q871792", "Ottoman Greece", "p0ds9qj2nvc", "BSA Ottoman"),
+    ("Q12544", "Byzantine Empire", "p0ds9qjcznw", "BSA Byzantine"),
+    ("Q2905322", "Byzantine Greece", "p0ds9qjcznw", "BSA Byzantine"),
+    ("Q2277", "Roman Empire", "p0ds9qjwwfx", "BSA Roman"),
+    ("Q1747689", "Ancient Rome", "p0ds9qjwwfx", "BSA Roman"),
+    ("Q40203", "Paleolithic", "p0ds9qjsdpq", "BSA Paleolithic"),
+    ("Q1471923", "Early Bronze Age", "p0ds9qjkz7p", "BSA Early Bronze Age"),
+    ("Q20529907", "Early Iron Age", "p0ds9qjrvwn", "BSA Early Iron Age"),
+    ("Q57449747", "Greek early classical period", "p0ds9qjbp46", "BSA Early Classical"),
+    ("Q57449805", "Greek late classical period", "p0ds9qj9fg4", "BSA Late Classical"),
+    ("Q99299757", "High Classical", "p0ds9qjghsd", "BSA High Classical"),
+    ("Q852337", "geometric art", "p0ds9qjkzn8", "BSA Geometric"),
+]
+PERIODO_ALIASES = {qid: periodo_id for qid, _wikidata_label, periodo_id, _periodo_label in PERIODO_ALIAS_TABLE}
 
 
 def periodo_year(raw):

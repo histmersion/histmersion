@@ -162,8 +162,7 @@ object Cli:
         if removed.nonEmpty then
           out.println(s"removed ${removed.size} note(s) of renamed citekeys: ${removed.mkString(", ")}")
 
-  // Declared before `search`, which reads it during object initialisation.
-  private[cli] val GroupAxes = List("time", "region", "time,region", "region,time")
+  private[cli] def GroupAxes: List[String] = List("time", "region", "time,region", "region,time")
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
