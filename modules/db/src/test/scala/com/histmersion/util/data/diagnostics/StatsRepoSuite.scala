@@ -17,7 +17,6 @@ import com.histmersion.api.instance.CorpusCounts
 import com.histmersion.api.jobs.{JobCounts, JobState}
 import com.histmersion.db.DbSuite
 import com.histmersion.db.TestDb
-import com.histmersion.config.DbConfig
 import com.histmersion.util.data.TableName
 import com.histmersion.util.jobs.JobRepo
 import com.histmersion.api.ByteCount
@@ -32,10 +31,9 @@ class StatsRepoSuite extends DbSuite:
   private val testDb = TestDb.url
   override def munitIgnore: Boolean = testDb.isEmpty
 
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private lazy val ds =
     val base = AppConfig.load().db
-    val d = testPool(base.modify(_.url).setTo(DbConfig.Url(testDb.get)))
+    val d = testPool(base.modify(_.url).setTo(TestDb.dbUrl.get))
     Migrate.run(d); d
 
   @tolerated(LintRule.G58Raw, "pending G58 (SQL text only through the codecs)")

@@ -1,7 +1,7 @@
 package com.histmersion
 package domain.library
 
-import com.histmersion.config.{AppConfig, DbConfig}
+import com.histmersion.config.AppConfig
 import com.histmersion.domain.library.citations.CitationService
 import com.histmersion.domain.library.sources.{SourceService, SourceSettings}
 import com.histmersion.domain.library.sources.referrers.SourceReferrers
@@ -12,7 +12,6 @@ import java.util.concurrent.atomic.{AtomicLong, AtomicReference}
 import com.histmersion.db.DbSuite
 import com.histmersion.db.TestDb
 import com.histmersion.util.database.TestCreators
-import com.histmersion.lint.{tolerated, LintRule}
 
 /** A contract of the library's services, run once on the in-memory stores and once on the database (a scratch database
   * per test, gated on HISTMERSION_TEST_DB_URL), each holding the library's rows alone: no referrer is registered, as no
@@ -47,11 +46,10 @@ object LibraryStoreSuite:
   trait OnDatabase extends LibraryStoreSuite:
     private val testDb = TestDb.url
     override def munitIgnore: Boolean = testDb.isEmpty
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     private lazy val scratch =
       ScratchDatabases(
         s"histmersion_s10c_${getClass.getSimpleName.toLowerCase.take(24)}",
-        AppConfig.load().db.copy(url = DbConfig.Url(testDb.get))
+        AppConfig.load().db.copy(url = TestDb.dbUrl.get)
       )
     private val made = AtomicLong(0L)
     override def afterSuite(): Unit = if testDb.isDefined then scratch.dropAll()

@@ -19,7 +19,6 @@ import com.histmersion.util.database.Migrate
 import com.histmersion.api.catalogue.{EventPut, EventSummary, Period}
 import com.histmersion.api.library.Filter
 import com.histmersion.util.database.given
-import com.histmersion.config.DbConfig
 import com.histmersion.api.catalogue.Year
 import com.histmersion.domain.catalogue.events.EventSelection
 import com.histmersion.lint.{tolerated, LintRule}
@@ -34,9 +33,8 @@ class EventOuterSpanSuite extends DbSuite:
   override def munitIgnore: Boolean = testDb.isEmpty
 
   private lazy val cfg = AppConfig.load()
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private lazy val ds =
-    val d = testPool(cfg.db.modify(_.url).setTo(DbConfig.Url(testDb.get)))
+    val d = testPool(cfg.db.modify(_.url).setTo(TestDb.dbUrl.get))
     Migrate.run(d)
     d
 

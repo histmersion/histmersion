@@ -25,7 +25,6 @@ import com.histmersion.api.library.Source
 import com.histmersion.api.research.Article
 import com.histmersion.db.DbSuite
 import com.histmersion.db.TestDb
-import com.histmersion.config.DbConfig
 import com.histmersion.api.catalogue.Year
 import com.histmersion.api.automation.Activity
 import com.histmersion.api.research.Coverage
@@ -42,10 +41,9 @@ class CritiqueReasonsSuite extends DbSuite:
   private val testDb = TestDb.url
   override def munitIgnore: Boolean = testDb.isEmpty
 
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private lazy val cfg =
     val b = AppConfig.load()
-    b.modify(_.db).setTo(b.db.modify(_.url).setTo(DbConfig.Url(testDb.get)))
+    b.modify(_.db).setTo(b.db.modify(_.url).setTo(TestDb.dbUrl.get))
   private lazy val ds = testPool(cfg.db)
   private lazy val h = ServerWiring(Deps(cfg, ds))
 

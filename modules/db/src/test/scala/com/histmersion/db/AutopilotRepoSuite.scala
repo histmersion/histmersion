@@ -5,7 +5,7 @@ import hearth.kindlings.optics.syntax.*
 
 import com.augustnagro.magnum.*
 
-import com.histmersion.config.{AppConfig, DbConfig}
+import com.histmersion.config.AppConfig
 import com.histmersion.domain.automation.autopilot.AutopilotRepo
 
 import javax.sql.DataSource
@@ -21,9 +21,8 @@ class AutopilotRepoSuite extends DbSuite:
   private val testDb = TestDb.url
   override def munitIgnore: Boolean = testDb.isEmpty
   private lazy val cfg = AppConfig.load()
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private lazy val scratch =
-    ScratchDatabases("histmersion_autopilot", cfg.db.modify(_.url).setTo(DbConfig.Url(testDb.get)))
+    ScratchDatabases("histmersion_autopilot", cfg.db.modify(_.url).setTo(TestDb.dbUrl.get))
 
   override def afterSuite(): Unit =
     if testDb.isDefined then scratch.dropAll()

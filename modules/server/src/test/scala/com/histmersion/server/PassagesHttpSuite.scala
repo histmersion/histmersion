@@ -23,7 +23,6 @@ import com.histmersion.db.*
 import com.histmersion.db.DbSuite
 import com.histmersion.db.TestDb
 import com.histmersion.domain.library.Citekey
-import com.histmersion.config.DbConfig
 import com.histmersion.config.AuthConfig
 import com.histmersion.config.ServerConfig
 import com.histmersion.util.database.TestPermits.given
@@ -82,7 +81,7 @@ class PassagesHttpSuite extends DbSuite:
     val base = AppConfig.load()
     base
       .modify(_.db)
-      .setTo(base.db.modify(_.url).setTo(DbConfig.Url(testDb.get)))
+      .setTo(base.db.modify(_.url).setTo(TestDb.dbUrl.get))
       .modify(_.auth)
       .setTo(base.auth.modify(_.apiKey).setTo(AuthConfig.ApiKey(Key)))
 

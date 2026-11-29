@@ -13,7 +13,6 @@ import java.util.concurrent.atomic.{AtomicLong, AtomicReference}
 import com.histmersion.db.DbSuite
 import com.histmersion.domain.library.Citekey
 import com.histmersion.db.TestDb
-import com.histmersion.config.DbConfig
 import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
@@ -94,9 +93,8 @@ class JobRecordsInMemorySuite extends JobRecordsContract:
 class JobRecordsDbSuite extends JobRecordsContract:
   private val testDb = TestDb.url
   override def munitIgnore: Boolean = testDb.isEmpty
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private lazy val scratch =
-    ScratchDatabases("histmersion_s10j", AppConfig.load().db.copy(url = DbConfig.Url(testDb.get)))
+    ScratchDatabases("histmersion_s10j", AppConfig.load().db.copy(url = TestDb.dbUrl.get))
   private val made = AtomicLong(0L)
   override def afterSuite(): Unit = if testDb.isDefined then scratch.dropAll()
   protected def fresh(): Option[JobRecords] =

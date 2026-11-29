@@ -15,7 +15,6 @@ import java.net.http.{HttpClient, HttpRequest, HttpResponse}
 import com.histmersion.api.library.GeoHitPage
 import com.histmersion.api.automation.Goal
 import com.histmersion.db.TestDb
-import com.histmersion.config.DbConfig
 import com.histmersion.config.ServerConfig
 import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
@@ -48,10 +47,9 @@ class PagingHttpSuite extends munit.FunSuite with db.Bounded:
     )
   private def decode[A: JsonValueCodec](s: String): A = RawJson.decode[A](s).fold(e => fail(s"$e in $s"), identity)
 
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def withServer(body: String => Unit): Unit =
     val base = AppConfig.load()
-    val cfg = base.modify(_.db).setTo(base.db.modify(_.url).setTo(DbConfig.Url(testDb.get)))
+    val cfg = base.modify(_.db).setTo(base.db.modify(_.url).setTo(TestDb.dbUrl.get))
     supervised {
       val b = Composition.server(cfg, ServerConfig.Host("127.0.0.1"), ServerConfig.Port(0)).start()
       try body(s"http://127.0.0.1:${b.port}")

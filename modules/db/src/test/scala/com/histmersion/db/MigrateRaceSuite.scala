@@ -22,8 +22,7 @@ class MigrateRaceSuite extends DbSuite with Bounded:
   private val testDb = TestDb.url
   override def munitIgnore: Boolean = testDb.isEmpty
   private lazy val cfg = AppConfig.load()
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  private lazy val admin = testPool(cfg.db.modify(_.url).setTo(DbConfig.Url(testDb.get)))
+  private lazy val admin = testPool(cfg.db.modify(_.url).setTo(TestDb.dbUrl.get))
   private val created = scala.collection.mutable.ListBuffer.empty[String]
   private val role = Migrate.RoleName(s"histmersion_race_${java.lang.Long.toHexString(System.nanoTime)}")
 

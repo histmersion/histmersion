@@ -9,7 +9,7 @@ import hearth.kindlings.optics.syntax.*
 
 import com.histmersion.server.ServerPlugins
 
-import com.histmersion.config.{AppConfig, DbConfig}
+import com.histmersion.config.AppConfig
 import com.histmersion.domain.CoreQuota
 import com.histmersion.db.TestDb
 import com.histmersion.pluginhost.{HttpTransport, PluginGazetteers, Registries}
@@ -45,8 +45,7 @@ class GazetteerStoreSuite extends DbSuite:
 
   private val loop = GazetteerLoopback()
   private lazy val cfg = AppConfig.load()
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  private lazy val scratch = ScratchDatabases("gazetteers", cfg.db.modify(_.url).setTo(DbConfig.Url(testDb.get)))
+  private lazy val scratch = ScratchDatabases("gazetteers", cfg.db.modify(_.url).setTo(TestDb.dbUrl.get))
   private lazy val ds = scratch("store")
 
   override def afterSuite(): Unit =

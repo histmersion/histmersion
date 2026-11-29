@@ -33,10 +33,9 @@ import com.histmersion.lint.{tolerated, LintRule}
 class WriteRepoSuite extends DbSuite:
   private val testDb = TestDb.url
   override def munitIgnore: Boolean = testDb.isEmpty
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private lazy val ds =
     val base = AppConfig.load().db
-    val d = testPool(base.modify(_.url).setTo(DbConfig.Url(testDb.get)))
+    val d = testPool(base.modify(_.url).setTo(TestDb.dbUrl.get))
     Migrate.run(d); d
 
   private val ck = Citekey("zz_write_source")

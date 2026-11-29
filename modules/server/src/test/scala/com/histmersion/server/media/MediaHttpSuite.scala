@@ -59,12 +59,11 @@ class MediaHttpSuite extends DbSuite:
   private val testDb = TestDb.url
   override def munitIgnore: Boolean = testDb.isEmpty
 
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private lazy val cfg =
     val base = AppConfig.load()
     base
       .modify(_.db)
-      .setTo(base.db.modify(_.url).setTo(DbConfig.Url(testDb.get)))
+      .setTo(base.db.modify(_.url).setTo(TestDb.dbUrl.get))
       .modify(_.media)
       .setTo(base.media.modify(_.requestIntervalMs).setTo(MediaConfig.RequestIntervalMs(0)))
   private lazy val ds =

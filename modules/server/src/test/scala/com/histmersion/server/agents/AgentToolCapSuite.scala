@@ -32,7 +32,6 @@ import com.histmersion.api.library.Finding
 import com.histmersion.db.DbSuite
 import com.histmersion.db.TestDb
 import com.histmersion.config.AgentToolsConfig
-import com.histmersion.config.DbConfig
 import com.histmersion.util.storage.Blob
 import com.histmersion.api.catalogue.Year
 import com.histmersion.domain.library.Citekey
@@ -57,10 +56,9 @@ class AgentToolCapSuite extends DbSuite:
     queryMaxRows = AgentToolsConfig.QueryMaxRows(5)
   )
 
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private lazy val cfg =
     val b = AppConfig.load()
-    b.modify(_.db).setTo(b.db.modify(_.url).setTo(DbConfig.Url(testDb.get)))
+    b.modify(_.db).setTo(b.db.modify(_.url).setTo(TestDb.dbUrl.get))
   private lazy val deps =
     val ds = testPool(cfg.db)
     Migrate.run(ds)

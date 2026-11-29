@@ -14,7 +14,6 @@ import ox.supervised
 import java.net.URI
 import java.net.http.{HttpClient, HttpRequest, HttpResponse}
 import com.histmersion.db.TestDb
-import com.histmersion.config.DbConfig
 import com.histmersion.util.database.Db
 import com.histmersion.config.ServerConfig
 import com.histmersion.util.database.TestPermits.given
@@ -43,7 +42,7 @@ class TilesHttpSuite extends munit.FunSuite:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def withServer(f: (String, javax.sql.DataSource) => Unit): Unit =
     val base = AppConfig.load()
-    val cfg = base.modify(_.db).setTo(base.db.modify(_.url).setTo(DbConfig.Url(testDb.get)))
+    val cfg = base.modify(_.db).setTo(base.db.modify(_.url).setTo(TestDb.dbUrl.get))
     val ds = Db.pool(cfg.db)
     try
       Migrate.run(ds)

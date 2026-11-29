@@ -8,17 +8,14 @@ import com.histmersion.config.AppConfig
 import java.net.URI
 import java.net.http.{HttpClient, HttpRequest, HttpResponse}
 import com.histmersion.db.TestDb
-import com.histmersion.config.DbConfig
 import com.histmersion.config.ServerConfig
 import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
-import com.histmersion.lint.{tolerated, LintRule}
 
 /** Bookmarks, notes and read marks over REST, and the read-only MCP tools: a bookmark and a note made, listed, changed
   * and removed; a stale note edit answered 412; the tools read them and no tool writes them. Skipped without
   * HISTMERSION_TEST_DB_URL.
   */
-@tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class PersonalHttpSuite extends munit.FunSuite:
   private val testDb = TestDb.url
   override def munitIgnore: Boolean = testDb.isEmpty
@@ -48,7 +45,7 @@ class PersonalHttpSuite extends munit.FunSuite:
 
   test("bookmarks, notes and read marks over REST; the tools only read them"):
     val base = AppConfig.load()
-    val cfg = base.modify(_.db).setTo(base.db.modify(_.url).setTo(DbConfig.Url(testDb.get)))
+    val cfg = base.modify(_.db).setTo(base.db.modify(_.url).setTo(TestDb.dbUrl.get))
     supervised {
       val b = Composition.server(cfg, ServerConfig.Host("127.0.0.1"), ServerConfig.Port(0), OfflineConverter()).start()
       try

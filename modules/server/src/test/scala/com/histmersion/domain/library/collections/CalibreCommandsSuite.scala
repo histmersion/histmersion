@@ -47,10 +47,9 @@ class CalibreCommandsSuite extends DbSuite:
 
   private val Transcript = Path.of("modules/server/src/test/resources/calibre/commands.txt")
 
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private lazy val base =
     val b = AppConfig.load()
-    b.modify(_.db).setTo(b.db.modify(_.url).setTo(DbConfig.Url(testDb.get)))
+    b.modify(_.db).setTo(b.db.modify(_.url).setTo(TestDb.dbUrl.get))
   private lazy val scratch = ScratchDatabases("calibre_cmds", base.db)
 
   override protected def afterSuite(): Unit = if testDb.isDefined then scratch.dropAll()

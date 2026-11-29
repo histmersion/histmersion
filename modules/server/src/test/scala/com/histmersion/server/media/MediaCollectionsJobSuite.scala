@@ -102,12 +102,11 @@ class MediaCollectionsJobSuite extends DbSuite:
   private lazy val providerServer = provider()
   private lazy val providerUrl = s"http://127.0.0.1:${providerServer.getAddress.getPort}"
 
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private lazy val cfg =
     val base = AppConfig.load()
     base
       .modify(_.db)
-      .setTo(base.db.modify(_.url).setTo(DbConfig.Url(testDb.get)))
+      .setTo(base.db.modify(_.url).setTo(TestDb.dbUrl.get))
       .modify(_.media)
       .setTo(
         base.media

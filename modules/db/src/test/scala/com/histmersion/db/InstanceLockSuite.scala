@@ -15,10 +15,9 @@ class InstanceLockSuite extends DbSuite:
   private val testDb = TestDb.url
   override def munitIgnore: Boolean = testDb.isEmpty
 
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private lazy val db: DbConfig =
     val base = AppConfig.load().db
-    base.modify(_.url).setTo(DbConfig.Url(testDb.get))
+    base.modify(_.url).setTo(TestDb.dbUrl.get)
 
   private lazy val scratch = ScratchDatabases("histmersion_lock", db)
 

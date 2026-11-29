@@ -3,7 +3,7 @@ package domain.personal
 
 import com.histmersion.api.personal.MapZoom
 import com.histmersion.api.ItemKind as MarkKind
-import com.histmersion.config.{AppConfig, DbConfig}
+import com.histmersion.config.AppConfig
 import com.histmersion.domain.library.sources.{SourceReadable, SourceReferable}
 import com.histmersion.domain.personal.bookmarks.BookmarkService
 import com.histmersion.domain.personal.marks.{Readable, UnreadItem}
@@ -75,8 +75,7 @@ abstract class PersonalServiceContract(prefix: String) extends DbSuite:
     )
 
   private val testDb = TestDb.url
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  private lazy val scratch = ScratchDatabases(prefix, AppConfig.load().db.copy(url = DbConfig.Url(testDb.get)))
+  private lazy val scratch = ScratchDatabases(prefix, AppConfig.load().db.copy(url = TestDb.dbUrl.get))
   override def afterSuite(): Unit = if testDb.isDefined then scratch.dropAll()
 
   private def onDatabase(name: String): World =

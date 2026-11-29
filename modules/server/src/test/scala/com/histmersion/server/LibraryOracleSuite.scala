@@ -22,7 +22,6 @@ import javax.sql.DataSource
 import com.histmersion.db.*
 import com.histmersion.api.exchange.{MergePlan, MergeResolutions}
 import com.histmersion.api.jobs.JobInfo
-import com.histmersion.config.DbConfig
 import com.histmersion.config.BackupsConfig
 import com.histmersion.config.BundlesConfig
 import com.histmersion.config.ConverterConfig
@@ -78,8 +77,7 @@ class LibraryOracleSuite extends DbSuite:
 
   private val tmp = Files.createTempDirectory("histmersion-library-oracle")
   private lazy val base = AppConfig.load()
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  private lazy val scratch = ScratchDatabases("histmersion_s10o", base.db.modify(_.url).setTo(DbConfig.Url(testDb.get)))
+  private lazy val scratch = ScratchDatabases("histmersion_s10o", base.db.modify(_.url).setTo(TestDb.dbUrl.get))
 
   override def afterSuite(): Unit =
     if testDb.isDefined then scratch.dropAll()

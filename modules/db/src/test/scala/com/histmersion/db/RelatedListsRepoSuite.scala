@@ -23,7 +23,6 @@ import com.histmersion.api.catalogue.{EventPut, EventSummary, Period, Year}
 import com.histmersion.api.library.{Citekey, Filter, Source}
 import com.histmersion.api.research.Article
 import com.histmersion.util.database.given
-import com.histmersion.config.DbConfig
 import com.histmersion.config.Limits
 import com.histmersion.domain.research.Slug
 import com.histmersion.domain.library.search.Search
@@ -38,10 +37,9 @@ import com.histmersion.lint.{tolerated, LintRule}
 class RelatedListsRepoSuite extends DbSuite:
   private val testDb = TestDb.url
   override def munitIgnore: Boolean = testDb.isEmpty
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private lazy val ds =
     val base = AppConfig.load().db
-    val d = testPool(base.modify(_.url).setTo(DbConfig.Url(testDb.get)))
+    val d = testPool(base.modify(_.url).setTo(TestDb.dbUrl.get))
     Migrate.run(d); d
 
   private val Tag = "zz-rel-tag"

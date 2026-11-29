@@ -20,7 +20,6 @@ import com.histmersion.api.library.{Citekey, Source}
 import com.histmersion.api.research.Article
 import com.histmersion.db.DbSuite
 import com.histmersion.db.TestDb
-import com.histmersion.config.DbConfig
 import com.histmersion.config.ServerConfig
 import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
@@ -102,7 +101,7 @@ class ArticleCoverageHttpSuite extends DbSuite:
 
   test("coverage over REST, get_article, the page, the export, MCP; drift; no filter = 404"):
     val base = AppConfig.load()
-    val cfg = base.modify(_.db).setTo(base.db.modify(_.url).setTo(DbConfig.Url(testDb.get)))
+    val cfg = base.modify(_.db).setTo(base.db.modify(_.url).setTo(TestDb.dbUrl.get))
     supervised {
       val b = Composition.server(cfg, ServerConfig.Host("127.0.0.1"), ServerConfig.Port(0)).start()
       val url = s"http://127.0.0.1:${b.port}"

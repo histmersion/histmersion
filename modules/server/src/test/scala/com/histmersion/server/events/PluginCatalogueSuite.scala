@@ -143,9 +143,8 @@ class PluginCatalogueSuite extends DbSuite:
     )
 
   private lazy val base = AppConfig.load()
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private lazy val ds =
-    val d = testPool(base.db.modify(_.url).setTo(DbConfig.Url(testDb.get)))
+    val d = testPool(base.db.modify(_.url).setTo(TestDb.dbUrl.get))
     Migrate.run(d)
     d
   private lazy val cfg =

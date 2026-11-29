@@ -23,7 +23,6 @@ import com.histmersion.db.DbSuite
 import com.histmersion.domain.library.workflows.SourceApprovalService
 import com.histmersion.domain.automation.agents.AgentStateService
 import com.histmersion.db.TestDb
-import com.histmersion.config.DbConfig
 import com.histmersion.util.database.NewtypeColumns.given
 import com.histmersion.util.database.TestCreators
 import com.histmersion.lint.{tolerated, LintRule}
@@ -107,11 +106,10 @@ object EngineStoreSuite:
   trait OnDatabase extends EngineStoreSuite:
     private val testDb = TestDb.url
     override def munitIgnore: Boolean = testDb.isEmpty
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     private lazy val scratch =
       ScratchDatabases(
         s"histmersion_s7c_${getClass.getSimpleName.toLowerCase.take(24)}",
-        AppConfig.load().db.copy(url = DbConfig.Url(testDb.get))
+        AppConfig.load().db.copy(url = TestDb.dbUrl.get)
       )
     private val made = AtomicLong(0L)
     override def afterSuite(): Unit = if testDb.isDefined then scratch.dropAll()

@@ -142,7 +142,7 @@ class MediaPortalsJobSuite extends DbSuite:
     val m = base.media
     base
       .modify(_.db)
-      .setTo(base.db.modify(_.url).setTo(DbConfig.Url(testDb.get)))
+      .setTo(base.db.modify(_.url).setTo(TestDb.dbUrl.get))
       .modify(_.media)
       .setTo(
         m.modify(_.requestIntervalMs)
