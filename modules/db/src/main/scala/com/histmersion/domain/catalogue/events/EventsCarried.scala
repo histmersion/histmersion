@@ -23,14 +23,13 @@ object EventsCarried:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def rows(rank: Int)(write: BundleImport.Writer => Unit) = RowsIn(ImportStage.Rows, ImportRank(rank), write)
 
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   val events: CarriedKind = CarriedKind.records[Bundle.Event](
     Catalogue,
     Bundle.Kind.Event,
     TableName("events"),
     List(rows(41)(EventBundleRepo.eventRenames), rows(46)(EventBundleRepo.eventsIn))
   )(scope => EventBundleRepo.events(scope).toList)(
-    e => CarriedKind.RecordsClock(e.updatedAt.value),
+    e => CarriedKind.RecordsClock.of(e.updatedAt),
     (es, ls) => es.modify(_.events).setTo(ls)
   )
 
@@ -40,7 +39,7 @@ object EventsCarried:
     BundleEntry(Bundle.Files.EventAliases),
     List(rows(47)(EventBundleRepo.eventAliasesIn))
   )(scope => EventBundleRepo.eventAliases(scope).toList)(
-    a => Some(CarriedKind.OwnedClock(a.createdAt.value)),
+    a => Some(CarriedKind.OwnedClock.of(a.createdAt)),
     (es, ls) => es.modify(_.eventAliases).setTo(ls)
   )
 
@@ -50,7 +49,7 @@ object EventsCarried:
     BundleEntry(Bundle.Files.EventCatalogue),
     List(rows(60)(EventBundleRepo.eventCatalogueIn))
   )(scope => EventBundleRepo.eventCatalogue(scope).toList)(
-    c => Some(CarriedKind.OwnedClock(c.retrievedAt.value)),
+    c => Some(CarriedKind.OwnedClock.of(c.retrievedAt)),
     (es, ls) => es.modify(_.eventCatalogue).setTo(ls)
   )
 
@@ -60,7 +59,7 @@ object EventsCarried:
     BundleEntry(Bundle.Files.EventCorrections),
     List(rows(63)(EventBundleRepo.correctionsIn))
   )(scope => EventBundleRepo.corrections(scope).toList)(
-    c => Some(CarriedKind.OwnedClock(c.updatedAt.value)),
+    c => Some(CarriedKind.OwnedClock.of(c.updatedAt)),
     (es, ls) => es.modify(_.corrections).setTo(ls)
   )
 

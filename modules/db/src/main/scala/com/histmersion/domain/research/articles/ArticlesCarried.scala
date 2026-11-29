@@ -43,7 +43,6 @@ object ArticlesCarried:
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   private def rows(rank: ImportRank)(write: BundleImport.Writer => Unit) = RowsIn(ImportStage.Rows, rank, write)
 
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   val articles: CarriedKind = CarriedKind.records[Bundle.Article](
     Research,
     Bundle.Kind.Article,
@@ -54,7 +53,7 @@ object ArticlesCarried:
       RowsIn(ImportStage.Derived, ImportRank(201), ArticleBundleRepo.articleLinksIn)
     )
   )(scope => ArticleBundleRepo.articles(scope).toList)(
-    a => CarriedKind.RecordsClock(a.updatedAt.value),
+    a => CarriedKind.RecordsClock.of(a.updatedAt),
     (es, ls) => es.modify(_.articles).setTo(ls)
   )
 
@@ -96,14 +95,13 @@ object ArticlesCarried:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def set(stem: Stem): BundleEntry = BundleEntry(s"entities/$stem.ndjson")
 
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   val aliases: CarriedKind =
     CarriedKind.owned[Bundle.ArticleAlias](
       Research,
       set(Stem("article-aliases")),
       List(rows(ImportRank(44))(ArticleBundleRepo.articleAliasesIn))
     )(scope => ArticleBundleRepo.articleAliases(scope).toList)(
-      a => Some(CarriedKind.OwnedClock(a.createdAt.value)),
+      a => Some(CarriedKind.OwnedClock.of(a.createdAt)),
       (es, ls) => es.modify(_.articleAliases).setTo(ls)
     )
 
