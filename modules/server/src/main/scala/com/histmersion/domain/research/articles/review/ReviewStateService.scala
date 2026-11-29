@@ -2,11 +2,11 @@ package com.histmersion
 package domain.research.articles.review
 
 import com.histmersion.api.research.ReviewGoal
-import com.histmersion.domain.ArticleReviewStatus.Facts
+import com.histmersion.domain.ReviewStatus.Facts
 import com.histmersion.util.database.Transactor
 import com.histmersion.domain.research.Slug
 import com.histmersion.domain.automation.Run
-import com.histmersion.domain.ArticleReviewStatus
+import com.histmersion.domain.ReviewStatus
 import com.histmersion.api.research.ReviewRound
 import com.histmersion.lint.{tolerated, LintRule}
 
@@ -22,7 +22,7 @@ trait ReviewStateService:
   def facts(slugs: List[Slug]): Map[Slug, (Facts, Option[ArticleReviewRepo.FactsRow.UpdatedAt])]
 
   /** When each of `runs` started, for the runs still recorded. */
-  def runStarts(runs: List[Run.Id]): Map[Run.Id, ArticleReviewStatus.RunStart]
+  def runStarts(runs: List[Run.Id]): Map[Run.Id, ReviewStatus.RunStart]
 
   /** The research goals that link the article. */
   def goals(slug: Slug): List[ReviewGoal]
@@ -34,7 +34,7 @@ object ReviewStateService:
     def facts(slugs: List[Slug]): Map[Slug, (Facts, Option[ArticleReviewRepo.FactsRow.UpdatedAt])] =
       if slugs.isEmpty then Map.empty else db.read(ArticleReviewRepo.facts(slugs))
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def runStarts(runs: List[Run.Id]): Map[Run.Id, ArticleReviewStatus.RunStart] =
+    def runStarts(runs: List[Run.Id]): Map[Run.Id, ReviewStatus.RunStart] =
       if runs.isEmpty then Map.empty
       else db.read(ArticleReviewRepo.runStarts(runs)).map((id, at) => id -> ReviewRound.StartedAt(at))
     def goals(slug: Slug): List[ReviewGoal] = db.read(ArticleReviewRepo.goals(slug))

@@ -31,8 +31,8 @@ import com.histmersion.lint.{tolerated, LintRule}
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 @movesTo(FeaturePlace.UtilDataExchange)
 object MergeFold:
-  type ArticleBody = ArticleBody.T
-  object ArticleBody extends Newtype[String, Pure]
+  type Body = Body.T
+  object Body extends Newtype[String, Pure]
   type ConflictCount = ConflictCount.T
   object ConflictCount extends Newtype[Int, Pure]
   type QueueKey = QueueKey.T
@@ -223,7 +223,7 @@ object MergeFold:
   // ── articles (§5.4) ─────────────────────────────────────────────────────────────────────────
 
   /** What two versions of one article come to, given what each side's history holds. */
-  enum ArticleOutcome:
+  enum Outcome:
     /** The same text. */
     case Same
 
@@ -234,17 +234,17 @@ object MergeFold:
     case Theirs
 
     /** Both changed since a common base, and the three-way merge is clean. */
-    case Merged(body: ArticleOutcome.Merged.Body, baseSha: ArticleOutcome.Merged.BaseSha)
+    case Merged(body: Outcome.Merged.Body, baseSha: Outcome.Merged.BaseSha)
 
     /** Both changed since a common base, and `conflicts` regions changed differently on each side. */
-    case Conflict(conflicts: ArticleOutcome.Conflict.Conflicts, baseSha: ArticleOutcome.Conflict.BaseSha)
+    case Conflict(conflicts: Outcome.Conflict.Conflicts, baseSha: Outcome.Conflict.BaseSha)
 
     /** Nothing in the two histories is shared: no base to merge from. */
     case NoBase
 
-  object ArticleOutcome:
+  object Outcome:
     object Merged:
-      export MergeFold.ArticleBody as Body
+      export MergeFold.Body
       @tolerated(LintRule.G46, "pending G46 (re-export, don't alias)")
       type BaseSha = Sha256
       val BaseSha: Sha256.type = Sha256
@@ -260,30 +260,30 @@ object MergeFold:
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def articleOutcome(
-      localBody: ArticleBody,
-      localHistory: List[(Sha256, ArticleBody)],
-      foreignBody: ArticleBody,
+      localBody: Body,
+      localHistory: List[(Sha256, Body)],
+      foreignBody: Body,
       foreignHistory: Set[Sha256]
-  ): ArticleOutcome =
+  ): Outcome =
     val (ls, fs) = (shaOf(localBody), shaOf(foreignBody))
-    if ls == fs then ArticleOutcome.Same
-    else if localHistory.exists(_._1 == fs) then ArticleOutcome.Ours
-    else if foreignHistory(ls) then ArticleOutcome.Theirs
+    if ls == fs then Outcome.Same
+    else if localHistory.exists(_._1 == fs) then Outcome.Ours
+    else if foreignHistory(ls) then Outcome.Theirs
     else
       localHistory.find((sha, _) => foreignHistory(sha)) match
-        case None              => ArticleOutcome.NoBase
+        case None              => Outcome.NoBase
         case Some((sha, base)) =>
           val m = Diff3.merge(
             Diff3.Text(base.value),
             Diff3.Text(localBody.value),
             Diff3.Text(foreignBody.value)
           )
-          if m.clean then ArticleOutcome.Merged(ArticleBody(m.text.value), sha)
-          else ArticleOutcome.Conflict(ConflictCount(m.conflicts.value), sha)
+          if m.clean then Outcome.Merged(Body(m.text.value), sha)
+          else Outcome.Conflict(ConflictCount(m.conflicts.value), sha)
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  private def shaOf(body: ArticleBody): Sha256 =
+  private def shaOf(body: Body): Sha256 =
     Sha256.assume(BundleFormat.sha256Hex(body.value).value)
 
   /** The fields of an article folded around a chosen body: left's title and kind, the summary that is there, tags and
@@ -291,7 +291,7 @@ object MergeFold:
     */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  def foldArticle(l: Bundle.Article, r: Bundle.Article, body: ArticleBody): Bundle.Article =
+  def foldArticle(l: Bundle.Article, r: Bundle.Article, body: Body): Bundle.Article =
     l.modify(_.body)
       .setTo(Bundle.Article.Body(body.value))
       .modify(_.summary)

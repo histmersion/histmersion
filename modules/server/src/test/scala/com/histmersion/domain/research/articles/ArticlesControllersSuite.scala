@@ -32,7 +32,7 @@ import com.histmersion.api.research.ReviewGoal
 import com.histmersion.api.research.Article
 import com.histmersion.api.research.Coverage
 import com.histmersion.domain.library.Edge
-import com.histmersion.domain.ArticleReviewStatus
+import com.histmersion.domain.ReviewStatus
 import com.histmersion.domain.automation.Run
 import com.histmersion.domain.library.search.Search
 import com.histmersion.api.personal.UnreadPage
@@ -63,8 +63,8 @@ class ArticlesControllersSuite extends munit.FunSuite:
   /** The engine's records as a database with no manager item, ledger, run or goal answers them. */
   private val noReviews = new ReviewStateService:
     def facts(slugs: List[Slug]) =
-      slugs.map(_ -> (ArticleReviewStatus.Facts(), None)).toMap
-    def runStarts(runs: List[Run.Id]): Map[Run.Id, ArticleReviewStatus.RunStart] = Map.empty
+      slugs.map(_ -> (ReviewStatus.Facts(), None)).toMap
+    def runStarts(runs: List[Run.Id]): Map[Run.Id, ReviewStatus.RunStart] = Map.empty
     def goals(slug: Slug): List[ReviewGoal] = Nil
 
   /** Not reached by these tests: the list is a mechanism over the library's filter SQL. */

@@ -27,7 +27,7 @@ import com.histmersion.domain.automation.Goal
 import com.histmersion.domain.Plural
 import com.histmersion.domain.automation.Run
 
-final case class ArticlesAnswer(rationale: ArticlesAnswer.Rationale, articles: List[ArticlesAnswer.ArticleAnswer] = Nil)
+final case class ArticlesAnswer(rationale: ArticlesAnswer.Rationale, articles: List[ArticlesAnswer.Entry] = Nil)
     derives JsonCodec
 
 object ArticlesAnswer:
@@ -56,17 +56,17 @@ object ArticlesAnswer:
 
   object Outcome extends Newtype[String, Pure]
 
-  final case class ArticleAnswer(
-      slug: ArticleAnswer.Slug,
-      title: ArticleAnswer.Title,
-      kind: Option[ArticleAnswer.Kind] = None,
-      query: Option[ArticleAnswer.Query] = None,
-      topics: List[ArticleAnswer.Topics] = Nil,
-      tags: List[ArticleAnswer.Tags] = Nil,
+  final case class Entry(
+      slug: Entry.Slug,
+      title: Entry.Title,
+      kind: Option[Entry.Kind] = None,
+      query: Option[Entry.Query] = None,
+      topics: List[Entry.Topics] = Nil,
+      tags: List[Entry.Tags] = Nil,
       why: ArticlePlan.Rationale = ArticlePlan.Rationale("")
   ) derives JsonCodec
 
-  object ArticleAnswer:
+  object Entry:
     type Slug = Slug.T
     object Slug extends Newtype[String, Pure]
     type Title = Title.T
@@ -82,9 +82,10 @@ object ArticlesAnswer:
 
     @tolerated(LintRule.Derives, "pending G18 (derives instead of hand-written givens)")
     @tolerated(LintRule.G48, "pending G48 (schemas from Kindlings annotations)")
-    given Schema[ArticleAnswer] = KindlingsSchema
-      .derived[ArticleAnswer]
+    given Schema[Entry] = KindlingsSchema
+      .derived[Entry]
       .schema
+      .name(Schema.SName("ArticleAnswer"))
       .modify(_.slug)(
         _.description("A new lower-case slug for the article (letters, digits, '-', '_'), not one that exists")
       )
@@ -127,7 +128,9 @@ object ArticlesAnswer:
       val dropped = List.newBuilder[Problem]
       val kept = a.articles
         .foldLeft(Vector.empty[Candidate]) { (acc, x) =>
-          Article.slugOf(Article.Slug(Option(x.slug).fold("")(_.value))) match
+          domain.research.Article.Slug
+            .read(domain.research.Slug.assume(Option(x.slug).fold("")(_.value)))
+            .map(_.transformInto[Article.Slug]) match
             case Left(m) => problems += m.within(Field(s"article '${x.slug}'")); acc
             case Right(s) if Option(x.title).forall(_.value.trim.isEmpty) =>
               problems += Content.Proposal(Content.Requirement.ArticleTitle, Where(s"article '$s'")); acc

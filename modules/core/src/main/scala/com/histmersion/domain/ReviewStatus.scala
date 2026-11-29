@@ -18,7 +18,7 @@ import com.histmersion.lint.{tolerated, LintRule}
   */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 @movesTo(FeaturePlace.ResearchArticlesReview)
-object ArticleReviewStatus:
+object ReviewStatus:
   type OutcomeSuffix = OutcomeSuffix.T
   object OutcomeSuffix extends Newtype[String, Pure]
   type Progress = Progress.T

@@ -23,16 +23,16 @@ import com.histmersion.lint.{tolerated, LintRule}
 class PlanArticlesSuite extends munit.FunSuite:
 
   private def art(
-      slug: ArticlesAnswer.ArticleAnswer.Slug,
-      topics: List[ArticlesAnswer.ArticleAnswer.Topics],
-      title: ArticlesAnswer.ArticleAnswer.Title = ArticlesAnswer.ArticleAnswer.Title("T")
+      slug: ArticlesAnswer.Entry.Slug,
+      topics: List[ArticlesAnswer.Entry.Topics],
+      title: ArticlesAnswer.Entry.Title = ArticlesAnswer.Entry.Title("T")
   ) =
-    ArticlesAnswer.ArticleAnswer(slug, title, None, None, topics, Nil, Plans.ArticlePlan.Rationale("why"))
+    ArticlesAnswer.Entry(slug, title, None, None, topics, Nil, Plans.ArticlePlan.Rationale("why"))
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  private def slug(s: String) = ArticlesAnswer.ArticleAnswer.Slug(s)
+  private def slug(s: String) = ArticlesAnswer.Entry.Slug(s)
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  private def topics(ts: String*) = ts.toList.map(ArticlesAnswer.ArticleAnswer.Topics(_))
+  private def topics(ts: String*) = ts.toList.map(ArticlesAnswer.Entry.Topics(_))
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def citekeys(ks: String*) = ks.map(Citekey.assume(_)).toSet
 
@@ -46,7 +46,7 @@ class PlanArticlesSuite extends munit.FunSuite:
         art(slug("Bad Slug"), topics("x")),
         art(slug("good"), topics("tin")),
         art(slug("nofilter"), Nil),
-        art(slug("untitled"), topics("x"), title = ArticlesAnswer.ArticleAnswer.Title(" "))
+        art(slug("untitled"), topics("x"), title = ArticlesAnswer.Entry.Title(" "))
       )
     )
     val back = a.check(maxArticles = ArticlesAnswer.Limits.MaxArticles(6), last = ArticlesAnswer.LastRound(false))

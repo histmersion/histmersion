@@ -35,11 +35,15 @@ class ArticleSuite extends munit.FunSuite:
   private val plain = Article.Put(Title("T"), Article.Kind("concept"), Article.Body("b"))
 
   test("a slug that does not read is refused by the put as the wire's put refused it"):
-    assert(WireArticle.slugOf(WireArticle.Slug("Not A Slug")).isLeft)
     assertEquals(
       Article.applyPut(Slug.assume("Not A Slug"), plain).left.toOption.map(_.sentence),
-      WireArticle.slugOf(WireArticle.Slug("Not A Slug")).left.toOption.map(_.sentence)
+      Some("slug: 'Not A Slug' is not an article slug (e.g. sea_peoples)")
     )
+    assertEquals(
+      Article.Slug.read(Slug.assume("Not A Slug")).left.toOption.map(_.sentence),
+      Some("slug: 'Not A Slug' is not an article slug (e.g. sea_peoples)")
+    )
+    assertEquals(Article.Slug.read(Slug.assume(" Sea_Peoples ")).toOption, Some(Slug("sea_peoples")))
     assertEquals(Article.applyPut(Slug("sea_peoples"), plain).map(_.slug), Right(Slug("sea_peoples")))
 
   test("put trims, lower-cases the kind and derives the summary from the lede when none is given"):

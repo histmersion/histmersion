@@ -14,14 +14,14 @@ import com.histmersion.testsupport.ComparedByValue.given
 import hearth.kindlings.optics.syntax.*
 
 import com.histmersion.api.research.{ReviewApproval, ReviewState}
-import com.histmersion.domain.ArticleReviewStatus.*
+import com.histmersion.domain.ReviewStatus.*
 import com.histmersion.domain.automation.ItemStatus
 import com.histmersion.api.research.ReviewRound
 import com.histmersion.domain.automation.Run
 import com.histmersion.lint.{tolerated, LintRule}
 
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-class ArticleReviewStatusSuite extends munit.FunSuite:
+class ReviewStatusSuite extends munit.FunSuite:
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def finding(id: Finding.Id, r: Reviewer, s: Severity): Finding =
@@ -37,10 +37,10 @@ class ArticleReviewStatusSuite extends munit.FunSuite:
     )
 
   private val ledgerFacts = LedgerFacts(
-    openMajors = ArticleReviewStatus.LedgerFacts.OpenMajors(0),
-    openMinors = ArticleReviewStatus.LedgerFacts.OpenMinors(0),
-    findings = ArticleReviewStatus.LedgerFacts.Findings(0),
-    runs = ArticleReviewStatus.LedgerFacts.Runs(0)
+    openMajors = ReviewStatus.LedgerFacts.OpenMajors(0),
+    openMinors = ReviewStatus.LedgerFacts.OpenMinors(0),
+    findings = ReviewStatus.LedgerFacts.Findings(0),
+    runs = ReviewStatus.LedgerFacts.Runs(0)
   )
 
   test("no item and no ledger: not reviewed"):
@@ -55,11 +55,11 @@ class ArticleReviewStatusSuite extends munit.FunSuite:
     val reviewed = Some(
       ledgerFacts
         .modify(_.openMajors)
-        .setTo(ArticleReviewStatus.LedgerFacts.OpenMajors(2))
+        .setTo(ReviewStatus.LedgerFacts.OpenMajors(2))
         .modify(_.findings)
-        .setTo(ArticleReviewStatus.LedgerFacts.Findings(5))
+        .setTo(ReviewStatus.LedgerFacts.Findings(5))
         .modify(_.runs)
-        .setTo(ArticleReviewStatus.LedgerFacts.Runs(1))
+        .setTo(ReviewStatus.LedgerFacts.Runs(1))
     )
     assertEquals(badge(Facts(Some(ItemFacts(ItemStatus.Cancelled)), reviewed)).state, ReviewState.MajorsOpen)
 
@@ -75,16 +75,16 @@ class ArticleReviewStatusSuite extends munit.FunSuite:
         item = Some(
           ItemFacts(
             ItemStatus.Pending,
-            Some(ArticleReviewStatus.ItemFacts.Outcome("1 open MAJOR after run 1; again after a 30-minute cooldown")),
-            ArticleReviewStatus.ItemFacts.Attempts(1)
+            Some(ReviewStatus.ItemFacts.Outcome("1 open MAJOR after run 1; again after a 30-minute cooldown")),
+            ReviewStatus.ItemFacts.Attempts(1)
           )
         ),
         ledger = Some(
           LedgerFacts(
-            ArticleReviewStatus.LedgerFacts.OpenMajors(1),
-            ArticleReviewStatus.LedgerFacts.OpenMinors(4),
-            ArticleReviewStatus.LedgerFacts.Findings(20),
-            ArticleReviewStatus.LedgerFacts.Runs(1)
+            ReviewStatus.LedgerFacts.OpenMajors(1),
+            ReviewStatus.LedgerFacts.OpenMinors(4),
+            ReviewStatus.LedgerFacts.Findings(20),
+            ReviewStatus.LedgerFacts.Runs(1)
           )
         )
       )
@@ -100,13 +100,13 @@ class ArticleReviewStatusSuite extends munit.FunSuite:
   test("an active item is in review, with its run and the pass it is in"):
     val b = badge(
       Facts(
-        item = Some(ItemFacts(ItemStatus.Active, None, ArticleReviewStatus.ItemFacts.Attempts(2))),
+        item = Some(ItemFacts(ItemStatus.Active, None, ReviewStatus.ItemFacts.Attempts(2))),
         ledger = Some(
           LedgerFacts(
-            ArticleReviewStatus.LedgerFacts.OpenMajors(2),
-            ArticleReviewStatus.LedgerFacts.OpenMinors(1),
-            ArticleReviewStatus.LedgerFacts.Findings(9),
-            ArticleReviewStatus.LedgerFacts.Runs(2)
+            ReviewStatus.LedgerFacts.OpenMajors(2),
+            ReviewStatus.LedgerFacts.OpenMinors(1),
+            ReviewStatus.LedgerFacts.Findings(9),
+            ReviewStatus.LedgerFacts.Runs(2)
           )
         ),
         round = Some(ReviewRound.Round(3))
@@ -129,16 +129,16 @@ class ArticleReviewStatusSuite extends munit.FunSuite:
         item = Some(
           ItemFacts(
             ItemStatus.Done,
-            Some(ArticleReviewStatus.ItemFacts.Outcome("converged after 1 run")),
-            ArticleReviewStatus.ItemFacts.Attempts(1)
+            Some(ReviewStatus.ItemFacts.Outcome("converged after 1 run")),
+            ReviewStatus.ItemFacts.Attempts(1)
           )
         ),
         ledger = Some(
           LedgerFacts(
-            ArticleReviewStatus.LedgerFacts.OpenMajors(0),
-            ArticleReviewStatus.LedgerFacts.OpenMinors(0),
-            ArticleReviewStatus.LedgerFacts.Findings(3),
-            ArticleReviewStatus.LedgerFacts.Runs(1)
+            ReviewStatus.LedgerFacts.OpenMajors(0),
+            ReviewStatus.LedgerFacts.OpenMinors(0),
+            ReviewStatus.LedgerFacts.Findings(3),
+            ReviewStatus.LedgerFacts.Runs(1)
           )
         ),
         round = Some(ReviewRound.Round(2))
@@ -152,16 +152,16 @@ class ArticleReviewStatusSuite extends munit.FunSuite:
         item = Some(
           ItemFacts(
             ItemStatus.Done,
-            Some(ArticleReviewStatus.ItemFacts.Outcome("converged after 1 run")),
-            ArticleReviewStatus.ItemFacts.Attempts(1)
+            Some(ReviewStatus.ItemFacts.Outcome("converged after 1 run")),
+            ReviewStatus.ItemFacts.Attempts(1)
           )
         ),
         ledger = Some(
           LedgerFacts(
-            ArticleReviewStatus.LedgerFacts.OpenMajors(0),
-            ArticleReviewStatus.LedgerFacts.OpenMinors(2),
-            ArticleReviewStatus.LedgerFacts.Findings(7),
-            ArticleReviewStatus.LedgerFacts.Runs(1)
+            ReviewStatus.LedgerFacts.OpenMajors(0),
+            ReviewStatus.LedgerFacts.OpenMinors(2),
+            ReviewStatus.LedgerFacts.Findings(7),
+            ReviewStatus.LedgerFacts.Runs(1)
           )
         )
       )
@@ -179,10 +179,10 @@ class ArticleReviewStatusSuite extends munit.FunSuite:
       Facts(ledger =
         Some(
           LedgerFacts(
-            ArticleReviewStatus.LedgerFacts.OpenMajors(0),
-            ArticleReviewStatus.LedgerFacts.OpenMinors(0),
-            ArticleReviewStatus.LedgerFacts.Findings(4),
-            ArticleReviewStatus.LedgerFacts.Runs(2)
+            ReviewStatus.LedgerFacts.OpenMajors(0),
+            ReviewStatus.LedgerFacts.OpenMinors(0),
+            ReviewStatus.LedgerFacts.Findings(4),
+            ReviewStatus.LedgerFacts.Runs(2)
           )
         )
       )
@@ -193,13 +193,13 @@ class ArticleReviewStatusSuite extends munit.FunSuite:
   test("done but MAJOR findings open: majors open"):
     val b = badge(
       Facts(
-        item = Some(ItemFacts(ItemStatus.Done, None, ArticleReviewStatus.ItemFacts.Attempts(2))),
+        item = Some(ItemFacts(ItemStatus.Done, None, ReviewStatus.ItemFacts.Attempts(2))),
         ledger = Some(
           LedgerFacts(
-            ArticleReviewStatus.LedgerFacts.OpenMajors(3),
-            ArticleReviewStatus.LedgerFacts.OpenMinors(0),
-            ArticleReviewStatus.LedgerFacts.Findings(12),
-            ArticleReviewStatus.LedgerFacts.Runs(2)
+            ReviewStatus.LedgerFacts.OpenMajors(3),
+            ReviewStatus.LedgerFacts.OpenMinors(0),
+            ReviewStatus.LedgerFacts.Findings(12),
+            ReviewStatus.LedgerFacts.Runs(2)
           )
         )
       )
@@ -216,19 +216,19 @@ class ArticleReviewStatusSuite extends munit.FunSuite:
           ItemFacts(
             ItemStatus.Stopped,
             Some(
-              ArticleReviewStatus.ItemFacts.Outcome(
+              ReviewStatus.ItemFacts.Outcome(
                 "stopped: the open MAJORs did not go down over 2 runs (now 1) (task #12)"
               )
             ),
-            ArticleReviewStatus.ItemFacts.Attempts(2)
+            ReviewStatus.ItemFacts.Attempts(2)
           )
         ),
         ledger = Some(
           LedgerFacts(
-            ArticleReviewStatus.LedgerFacts.OpenMajors(1),
-            ArticleReviewStatus.LedgerFacts.OpenMinors(0),
-            ArticleReviewStatus.LedgerFacts.Findings(30),
-            ArticleReviewStatus.LedgerFacts.Runs(1)
+            ReviewStatus.LedgerFacts.OpenMajors(1),
+            ReviewStatus.LedgerFacts.OpenMinors(0),
+            ReviewStatus.LedgerFacts.Findings(30),
+            ReviewStatus.LedgerFacts.Runs(1)
           )
         )
       )
@@ -245,8 +245,8 @@ class ArticleReviewStatusSuite extends munit.FunSuite:
         Some(
           ItemFacts(
             ItemStatus.Failed,
-            Some(ArticleReviewStatus.ItemFacts.Outcome("failed: no model")),
-            ArticleReviewStatus.ItemFacts.Attempts(1)
+            Some(ReviewStatus.ItemFacts.Outcome("failed: no model")),
+            ReviewStatus.ItemFacts.Attempts(1)
           )
         )
       )
@@ -256,13 +256,13 @@ class ArticleReviewStatusSuite extends munit.FunSuite:
     val older =
       badge(
         Facts(
-          item = Some(ItemFacts(ItemStatus.Stopped, None, ArticleReviewStatus.ItemFacts.Attempts(1))),
+          item = Some(ItemFacts(ItemStatus.Stopped, None, ReviewStatus.ItemFacts.Attempts(1))),
           ledger = Some(
             LedgerFacts(
-              ArticleReviewStatus.LedgerFacts.OpenMajors(2),
-              ArticleReviewStatus.LedgerFacts.OpenMinors(0),
-              ArticleReviewStatus.LedgerFacts.Findings(9),
-              ArticleReviewStatus.LedgerFacts.Runs(3)
+              ReviewStatus.LedgerFacts.OpenMajors(2),
+              ReviewStatus.LedgerFacts.OpenMinors(0),
+              ReviewStatus.LedgerFacts.Findings(9),
+              ReviewStatus.LedgerFacts.Runs(3)
             )
           )
         )
@@ -325,10 +325,10 @@ class ArticleReviewStatusSuite extends munit.FunSuite:
     assertEquals(
       LedgerFacts.of(ledger),
       LedgerFacts(
-        openMajors = ArticleReviewStatus.LedgerFacts.OpenMajors(1),
-        openMinors = ArticleReviewStatus.LedgerFacts.OpenMinors(1),
-        findings = ArticleReviewStatus.LedgerFacts.Findings(4),
-        runs = ArticleReviewStatus.LedgerFacts.Runs(2)
+        openMajors = ReviewStatus.LedgerFacts.OpenMajors(1),
+        openMinors = ReviewStatus.LedgerFacts.OpenMinors(1),
+        findings = ReviewStatus.LedgerFacts.Findings(4),
+        runs = ReviewStatus.LedgerFacts.Runs(2)
       )
     )
 

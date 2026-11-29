@@ -13,7 +13,7 @@ import com.histmersion.api.given
 import com.histmersion.config.given
 
 import MergeFixture.{home, src, uid, work}
-import MergeFold.ArticleOutcome
+import MergeFold.Outcome
 import com.histmersion.domain.library.Confidence
 import com.histmersion.util.data.exchange.DecisionKind
 import com.histmersion.util.data.exchange.BundleFormat
@@ -91,30 +91,30 @@ class MergeFoldSuite extends munit.FunSuite:
     assertEquals(e.datings.map(_.citekey), List("a2000_x"))
 
   test("articles: the same, ours ahead, theirs ahead, a clean three-way merge, a conflict, no base"):
-    val base = MergeFold.ArticleBody("Intro.\n\nMiddle.\n\nEnd.")
-    def sha(s: MergeFold.ArticleBody) = Sha256.assume(BundleFormat.sha256Hex(s.value).value)
-    val ours = MergeFold.ArticleBody("Intro (home).\n\nMiddle.\n\nEnd.")
-    val theirs = MergeFold.ArticleBody("Intro.\n\nMiddle.\n\nEnd (work).")
-    assertEquals(MergeFold.articleOutcome(ours, Nil, ours, Set.empty), ArticleOutcome.Same)
-    assertEquals(MergeFold.articleOutcome(ours, List(sha(base) -> base), base, Set.empty), ArticleOutcome.Ours)
-    assertEquals(MergeFold.articleOutcome(base, Nil, theirs, Set(sha(base))), ArticleOutcome.Theirs)
+    val base = MergeFold.Body("Intro.\n\nMiddle.\n\nEnd.")
+    def sha(s: MergeFold.Body) = Sha256.assume(BundleFormat.sha256Hex(s.value).value)
+    val ours = MergeFold.Body("Intro (home).\n\nMiddle.\n\nEnd.")
+    val theirs = MergeFold.Body("Intro.\n\nMiddle.\n\nEnd (work).")
+    assertEquals(MergeFold.articleOutcome(ours, Nil, ours, Set.empty), Outcome.Same)
+    assertEquals(MergeFold.articleOutcome(ours, List(sha(base) -> base), base, Set.empty), Outcome.Ours)
+    assertEquals(MergeFold.articleOutcome(base, Nil, theirs, Set(sha(base))), Outcome.Theirs)
     assertEquals(
       MergeFold.articleOutcome(ours, List(sha(base) -> base), theirs, Set(sha(base))),
-      ArticleOutcome.Merged(ArticleOutcome.Merged.Body("Intro (home).\n\nMiddle.\n\nEnd (work)."), sha(base))
+      Outcome.Merged(Outcome.Merged.Body("Intro (home).\n\nMiddle.\n\nEnd (work)."), sha(base))
     )
     assertEquals(
       MergeFold.articleOutcome(
         ours,
         List(sha(base) -> base),
-        MergeFold.ArticleBody("Intro (work).\n\nMiddle.\n\nEnd."),
+        MergeFold.Body("Intro (work).\n\nMiddle.\n\nEnd."),
         Set(sha(base))
       ),
-      ArticleOutcome.Conflict(ArticleOutcome.Conflict.Conflicts(1), sha(base))
+      Outcome.Conflict(Outcome.Conflict.Conflicts(1), sha(base))
     )
-    assertEquals(MergeFold.articleOutcome(ours, List(sha(base) -> base), theirs, Set.empty), ArticleOutcome.NoBase)
+    assertEquals(MergeFold.articleOutcome(ours, List(sha(base) -> base), theirs, Set.empty), Outcome.NoBase)
     // the newest common version is the base
-    val older = MergeFold.ArticleBody("Intro.\n\nEnd.")
+    val older = MergeFold.Body("Intro.\n\nEnd.")
     assertEquals(
       MergeFold.articleOutcome(ours, List(sha(base) -> base, sha(older) -> older), theirs, Set(sha(older), sha(base))),
-      ArticleOutcome.Merged(ArticleOutcome.Merged.Body("Intro (home).\n\nMiddle.\n\nEnd (work)."), sha(base))
+      Outcome.Merged(Outcome.Merged.Body("Intro (home).\n\nMiddle.\n\nEnd (work)."), sha(base))
     )

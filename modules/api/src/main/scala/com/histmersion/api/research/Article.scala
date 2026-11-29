@@ -1199,19 +1199,3 @@ object Article:
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def dirOfKind(kind: Kind.Wire): String = ((kind).value.trim.toLowerCase)
-
-  private val SlugPattern = """^[a-z0-9][a-z0-9_.-]{0,120}$""".r
-
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  def slugOf(raw: Slug): Either[Problem, Slug] =
-    val s = (raw).value.trim.toLowerCase
-    if SlugPattern.matches(s) then Right(Slug(s))
-    else
-      Left(
-        Problem.Invalid.Unreadable(
-          Problem.TypeName.of(Slug),
-          Problem.Raw(s"$raw"),
-          Vector(Problem.Raw("sea_peoples")),
-          Vector(Problem.Field("slug"))
-        )
-      )

@@ -40,7 +40,7 @@ import com.histmersion.api.research.BacklinksMarkdown
 
 import com.histmersion.api.{Api, Write}
 import com.histmersion.config.AppConfig
-import com.histmersion.domain.{ArticleReviewStatus, Caller, ReviewArticle, ReviewLedger}
+import com.histmersion.domain.{Caller, ReviewArticle, ReviewLedger, ReviewStatus}
 import com.histmersion.domain.catalogue.places.PlaceScope
 import com.histmersion.domain.library.ingest.SeedImport
 import com.histmersion.domain.library.search.SearchFilters
@@ -336,7 +336,7 @@ final class ArticlesControllers(
           a.modify(_.review)
             .setTo(
               Some(
-                ArticleReviewStatus.badge(facts.get(Slug.assume(a.slug.value)).fold(ArticleReviewStatus.Facts())(_._1))
+                ReviewStatus.badge(facts.get(Slug.assume(a.slug.value)).fold(ReviewStatus.Facts())(_._1))
               )
             )
         )
@@ -360,17 +360,17 @@ final class ArticlesControllers(
   def reviewOf(slug: Slug): Either[Problems, Article.ReviewView] =
     ledgers(slug).map { ledger =>
       val (facts, updatedAt) =
-        reviewState.facts(List(slug)).getOrElse(slug, (ArticleReviewStatus.Facts(), None))
+        reviewState.facts(List(slug)).getOrElse(slug, (ReviewStatus.Facts(), None))
       val starts =
-        ledger.fold(Map.empty[Run.Id, ArticleReviewStatus.RunStart])(l =>
-          reviewState.runStarts(ArticleReviewStatus.runOrder(l, Map.empty))
+        ledger.fold(Map.empty[Run.Id, ReviewStatus.RunStart])(l =>
+          reviewState.runStarts(ReviewStatus.runOrder(l, Map.empty))
         )
       Article.ReviewView(
         Article.Slug(slug.value),
-        ArticleReviewStatus.badge(facts),
+        ReviewStatus.badge(facts),
         facts.item.flatMap(_.outcome).map(o => Article.ReviewView.Outcome(o.value)),
         updatedAt.map(u => Article.ReviewView.UpdatedAt(u.value)),
-        ledger.fold(Nil)(ArticleReviewStatus.history(_, starts)),
+        ledger.fold(Nil)(ReviewStatus.history(_, starts)),
         reviewState.goals(slug),
         facts.waiting
       )

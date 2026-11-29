@@ -44,7 +44,7 @@ import com.histmersion.Sha256
 import com.histmersion.api.given
 
 import BundlePlan.{Decision, Ledger, Local}
-import MergeFold.ArticleOutcome
+import MergeFold.Outcome
 import com.histmersion.util.ocr.Chunk
 import com.histmersion.util.text.Anchor
 import com.histmersion.util.text.MinHash
@@ -731,13 +731,13 @@ object MergePlanner:
     val rawArticle = fes.articles.map(a => a.uid -> a).toMap
     def foreignHistory(f: UUID): Set[Sha256] =
       fes.versions.filter(_.articleUid == f).map(v => Sha256.assume(v.bodySha256.value)).toSet
-    def outcome(local: Bundle.Article, foreignUid: UUID): ArticleOutcome =
+    def outcome(local: Bundle.Article, foreignUid: UUID): Outcome =
       MergeFold.articleOutcome(
-        MergeFold.ArticleBody(local.body.value),
+        MergeFold.Body(local.body.value),
         in.articleHistory
           .getOrElse(local.uid, Nil)
-          .map((sha, body) => (sha, MergeFold.ArticleBody(body.value))),
-        MergeFold.ArticleBody(rawArticle(foreignUid).body.value),
+          .map((sha, body) => (sha, MergeFold.Body(body.value))),
+        MergeFold.Body(rawArticle(foreignUid).body.value),
         foreignHistory(foreignUid)
       )
     def baseOf(local: UUID, sha: Sha256): Option[Bundle.Article.Body] =
@@ -747,10 +747,10 @@ object MergePlanner:
     def rowDetail(kind: Bundle.Kind, u: UUID): Option[IssueDetail] = run.rowDetail(kind, u, localized)
     // a bundle uid → (the uid here, what M4 does)
     val merges = scala.collection.mutable.LinkedHashMap.empty[UUID, (UUID, Merges)]
-    def articleMerge(f: UUID, o: UUID, oc: ArticleOutcome): Boolean = oc match
-      case ArticleOutcome.Same | ArticleOutcome.Ours => merges(f) = o -> Merges.ArticleKeep; true
-      case ArticleOutcome.Theirs                     => merges(f) = o -> Merges.ArticleTheirs; true
-      case ArticleOutcome.Merged(b, _) => merges(f) = o -> Merges.ArticleMerged(Bundle.Article.Body(b.value)); true
+    def articleMerge(f: UUID, o: UUID, oc: Outcome): Boolean = oc match
+      case Outcome.Same | Outcome.Ours => merges(f) = o -> Merges.ArticleKeep; true
+      case Outcome.Theirs              => merges(f) = o -> Merges.ArticleTheirs; true
+      case Outcome.Merged(b, _)        => merges(f) = o -> Merges.ArticleMerged(Bundle.Article.Body(b.value)); true
       case _                           => false
 
     // changed on both sides; deleted there and changed here — unless M4 merges it
@@ -798,7 +798,7 @@ object MergePlanner:
             val oc = outcome(localArticle(r.uid), r.foreignUid)
             if !articleMerge(r.foreignUid, r.uid, oc) then
               oc match
-                case ArticleOutcome.Conflict(n, sha) =>
+                case Outcome.Conflict(n, sha) =>
                   conflictIssue(
                     MergeIssue.Title(
                       s"changed on both sides since a common version: ${Plural.Noun("conflicting region").counted(n.value.toLong)}"
@@ -1054,10 +1054,10 @@ object MergePlanner:
             )
           )
         else
-          val oc = mine.map(outcome(_, f)).getOrElse(ArticleOutcome.NoBase)
+          val oc = mine.map(outcome(_, f)).getOrElse(Outcome.NoBase)
           if !articleMerge(f, o, oc) then
             oc match
-              case ArticleOutcome.Conflict(n, sha) =>
+              case Outcome.Conflict(n, sha) =>
                 add(
                   Draft(
                     blocking(
@@ -1416,7 +1416,7 @@ object MergePlanner:
             .setTo(b)
             .modify(_.rev)
             .setTo(Bundle.Article.Rev(""))
-        else MergeFold.foldArticle(loc, theirs, MergeFold.ArticleBody(b.value))
+        else MergeFold.foldArticle(loc, theirs, MergeFold.Body(b.value))
       snapshots += o
       versions += ExtraVersion(o, raw.body, raw.summary, raw.updatedAt)
       if review then reviews += loc.slug

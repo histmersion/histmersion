@@ -25,8 +25,9 @@ class ArticleTextSuite extends munit.FunSuite:
       Body("# T\n\nText.\n\n## After\n\nMore.")
     )
     assertEquals(
-      Body("# T\n\nText.\n\n<!-- generated from the article's filter: edits here are not kept -->\n## Not used\n")
-        .withoutGenerated,
+      Body(
+        "# T\n\nText.\n\n<!-- generated from the article's filter: edits here are not kept -->\n## Not used\n"
+      ).withoutGenerated,
       Body("# T\n\nText.")
     )
 
