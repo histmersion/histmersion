@@ -32,7 +32,7 @@ import com.histmersion.domain.research.workflows.ColdReaderAnswer
 import com.histmersion.domain.Proposal
 import com.histmersion.domain.research.workflows.OpenStyle
 import com.histmersion.domain.ReviewLedger.ClosedLimit
-import com.histmersion.api.research.CritiqueRef
+import com.histmersion.domain.research.CritiqueRef
 import com.histmersion.domain.library.Citekey
 import com.histmersion.domain.research.workflows.Regression.Rationale
 import com.histmersion.domain.AgentVerify

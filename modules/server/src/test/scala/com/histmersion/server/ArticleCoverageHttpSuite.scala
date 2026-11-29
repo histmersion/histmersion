@@ -221,7 +221,7 @@ class ArticleCoverageHttpSuite extends DbSuite:
 
         // ── §6.8: the critique checklist — in the coverage, the Method note and over PATCH ─────
         assertEquals(
-          c.critiques.map(p => (p.ref.wire, p.state, p.src.cited, p.dst.cited)),
+          c.critiques.map(p => (s"${p.src.citekey}>${p.dst.citekey}", p.state, p.src.cited, p.dst.cited)),
           List((s"$Critic>$Cited2", CritiqueState.Open, false, true))
         )
         assert(md.contains("disagreements checked: 1 pair — 0 addressed, 0 reasoned, 1 open"), md)
@@ -244,7 +244,7 @@ class ArticleCoverageHttpSuite extends DbSuite:
         assertEquals(
           reasoned.coverage.toList
             .flatMap(_.critiques)
-            .map(p => (p.ref.wire, p.state, p.reason, p.reasonBy)),
+            .map(p => (s"${p.src.citekey}>${p.dst.citekey}", p.state, p.reason, p.reasonBy)),
           List(
             (
               s"$Critic>$Cited2",

@@ -4,9 +4,9 @@ package domain.research.articles
 import com.histmersion.api.checks.lint.Rule
 import com.histmersion.api.checks.lint.LintRuleReport
 import com.histmersion.api.checks.lint.LintItem
-import com.histmersion.api.research.critiquepairing.Mention
-import com.histmersion.api.research.critiquepairing.Work
-import com.histmersion.api.research.critiquepairing.MissedPair
+import com.histmersion.domain.research.critiquepairing.Mention
+import com.histmersion.domain.research.critiquepairing.Partner
+import com.histmersion.domain.research.critiquepairing.MissedPair
 
 import com.histmersion.api.checks.Lint.*
 
@@ -16,14 +16,13 @@ import com.histmersion.util.database.given
 import com.histmersion.util.database.NewtypeColumns.given
 import com.augustnagro.magnum.*
 import com.histmersion.api.checks.{FormatField, Lint}
-import com.histmersion.api.research.CritiquePairing
+import com.histmersion.domain.research.CritiquePairing
 import com.histmersion.api.research.Article
-import com.histmersion.api.research.Coverage
+import com.histmersion.domain.research.Coverage
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.domain.library.Citekey
-import com.histmersion.api.library.AuthorName
-import com.histmersion.api.catalogue.Year
-import com.histmersion.api.library.Edge
+import com.histmersion.domain.AuthorName
+import com.histmersion.domain.library.Edge
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
@@ -109,7 +108,14 @@ private[articles] object ArticleCheckRepo:
       case ArticleUncitedParagraph => Article.Lint.articleUncitedParagraphs(run(ArticleRows))
       case ArticleCritiquePairing  =>
         val p = pairingCorpusIn()
-        Article.Lint.articleCritiquePairing(run(ArticleRows), p.resolve, p.edges, p.work)
+        Article.Lint.articleCritiquePairing(run(ArticleRows).map { (slug, body) =>
+          (
+            slug,
+            CritiquePairing
+              .hits(domain.research.Article.Body(body.value), p.resolve, p.edges, p.work)
+              .map(h => LintItem.Detail(h.line))
+          )
+        })
       case ArticleThinSummary =>
         Article.Lint.articleThinSummary(
           pairs(articleSummariesSql).map((slug, summary) => (Article.Slug(slug), Article.SummaryText(summary)))
@@ -137,36 +143,24 @@ private[articles] object ArticleCheckRepo:
   /** What the pairing rule reads from the corpus: how a `[[target]]` resolves, the disagreement edges, and each
     * source's names and year.
     */
-  @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
   final case class PairingCorpus(
-      resolve: Mention.Key => Option[com.histmersion.api.library.Citekey],
+      resolve: Mention.Key => Option[Citekey],
       edges: List[Coverage.Edge],
-      work: com.histmersion.api.library.Citekey => Option[Work]
+      work: Citekey => Option[Partner]
   )
 
-  @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
   private def pairingCorpusIn()(using DbCon): PairingCorpus =
     val names = sourceNamesSql
-      .query[(String, List[String], Option[Int])]
+      .query[(String, List[AuthorName], Option[Year])]
       .run()
       .map { (ck, authors, year) =>
-        val key = com.histmersion.api.library.Citekey(ck)
-        key -> Work(
-          key,
-          CritiquePairing.names(key, Option(authors).getOrElse(Nil).map(AuthorName(_))),
-          year.map(y => Year(y.toLong))
-        )
+        val key = Citekey.assume(ck)
+        key -> Partner(key, CritiquePairing.names(key, Option(authors).getOrElse(Nil)), year)
       }
       .toMap
-    val aliases = pairs(sourceAliasesSql)
-      .map((alias, ck) => com.histmersion.api.library.Citekey(alias) -> com.histmersion.api.library.Citekey(ck))
-      .toMap
+    val aliases = pairs(sourceAliasesSql).map((alias, ck) => Citekey.assume(alias) -> Citekey.assume(ck)).toMap
     val edges = triples(disagreementEdgesSql).map((src, kind, dst) =>
-      Coverage.Edge(
-        com.histmersion.api.library.Citekey(src),
-        Edge.Kind.Wire(kind),
-        com.histmersion.api.library.Citekey(dst)
-      )
+      Coverage.Edge(Citekey.assume(src), Edge.Kind.Wire(kind), Citekey.assume(dst))
     )
     PairingCorpus(CritiquePairing.resolver(names.keySet, aliases), edges, names.get)
 
@@ -174,7 +168,7 @@ private[articles] object ArticleCheckRepo:
   final case class PairingRepair(
       slug: PairingRepair.Slug,
       updatedAt: Option[PairingRepair.UpdatedAt],
-      body: Article.Body,
+      body: domain.research.Article.Body,
       applied: List[MissedPair]
   )
 
@@ -192,11 +186,10 @@ private[articles] object ArticleCheckRepo:
   def pairingRepairs(using DbCon): List[PairingRepair] =
     val c = pairingCorpusIn()
     sql"""SELECT slug, body, to_char(updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') FROM articles ORDER BY slug"""
-      .query[(PairingRepair.Slug, String, Option[String])]
+      .query[(PairingRepair.Slug, domain.research.Article.Body, Option[String])]
       .run()
       .toList
-      .flatMap { (slug, text, at) =>
-        val body = Article.Body(text)
+      .flatMap { (slug, body, at) =>
         val (fixed, done) = CritiquePairing.repair(body, CritiquePairing.hits(body, c.resolve, c.edges, c.work))
         Option.when(done.nonEmpty)(PairingRepair(slug, at.map(PairingRepair.UpdatedAt(_)), fixed, done))
       }

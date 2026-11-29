@@ -29,7 +29,7 @@ import com.histmersion.util.problem.{Legacy, Problem}
 import hearth.kindlings.optics.syntax.*
 
 import com.histmersion.api.ListPatch
-import com.histmersion.api.research.{CritiqueReason, CritiqueRef}
+import com.histmersion.domain.research.{CritiqueReason, CritiqueRef}
 import com.histmersion.api.library.{EdgesPatch, FindingsPatch, MetadataField, MetadataPatch, WorkRef}
 import com.histmersion.api.catalogue.{Geocode, Period}
 import com.histmersion.domain.KernelTransformers.patch
@@ -44,8 +44,6 @@ import com.histmersion.api.library.Doi
 import com.histmersion.api.Write
 import com.histmersion.api.library.Citekey
 import com.histmersion.domain.catalogue.Place
-import com.histmersion.api.automation.Activity
-import com.histmersion.api.research.Coverage
 import com.histmersion.lint.{tolerated, LintRule}
 
 /** Representative values of every record an agent step stores as JSON (the run's checkpoints and the patches it
@@ -476,7 +474,7 @@ object CheckpointGolden:
       domain.research.workflows.Finding.Fix("Cite it."),
       evidence,
       escalated = domain.research.workflows.Finding.Escalated(true),
-      pair = Some(CritiqueRef(Citekey("doe2001_tin"), Citekey("smith1987_tin")))
+      pair = Some(CritiqueRef(library.Citekey("doe2001_tin"), library.Citekey("smith1987_tin")))
     ) ::
       (for r <- Reviewer.values.toList; s <- Severity.values.toList
       yield domain.research.workflows.Finding(
@@ -513,15 +511,15 @@ object CheckpointGolden:
       ),
       List(
         CritiqueReason(
-          Citekey("doe2001_tin"),
-          Citekey("smith1987_tin"),
-          Coverage.Rationale("Not about the route."),
-          Some(Activity.Actor("skeptic (agent run 1234abcd)"))
+          library.Citekey("doe2001_tin"),
+          library.Citekey("smith1987_tin"),
+          CritiqueReason.Rationale("Not about the route."),
+          Some(CritiqueReason.By("skeptic (agent run 1234abcd)"))
         ),
         CritiqueReason(
-          Citekey("roe1990_tin"),
-          Citekey("smith1987_tin"),
-          Coverage.Rationale("Not material.")
+          library.Citekey("roe1990_tin"),
+          library.Citekey("smith1987_tin"),
+          CritiqueReason.Rationale("Not material.")
         )
       )
     ) ::

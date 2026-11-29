@@ -5,15 +5,8 @@ import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{Files, Paths}
 import com.histmersion.api.automation.Goal.Plans.ArticleDraft
 import com.histmersion.api.library.{Confidence, Source}
-import com.histmersion.api.research.{
-  Article,
-  CitedSource,
-  CritiquePair,
-  CritiqueReason,
-  CritiqueRef,
-  CritiqueSide,
-  CritiqueState
-}
+import com.histmersion.api.research.{Article, CitedSource}
+import com.histmersion.domain.research.{CritiquePair, CritiqueReason, CritiqueRef, CritiqueSide, CritiqueState}
 import com.histmersion.api.research.Coverage
 import com.histmersion.domain.{AgentVerify, CheckpointGolden, Proposal, ReviewArticle, Title}
 import com.histmersion.domain.CheckpointGolden.Golden
@@ -28,6 +21,7 @@ class ResearchStepGoldenSuite extends munit.FunSuite:
   private val ck = Citekey("smith1987_tin")
   private val apiCk = api.library.Citekey("smith1987_tin")
   private val critic = api.library.Citekey("doe2001_tin")
+  private val criticKey = Citekey("doe2001_tin")
 
   private val claim = Claim(
     ck,
@@ -70,9 +64,9 @@ class ResearchStepGoldenSuite extends munit.FunSuite:
           ),
           List(
             CritiquePair(
-              CritiqueSide(critic),
+              CritiqueSide(criticKey),
               List(CritiquePair.Kinds("challenges")),
-              CritiqueSide(apiCk),
+              CritiqueSide(ck),
               CritiqueState.Open
             )
           )
@@ -129,11 +123,11 @@ class ResearchStepGoldenSuite extends munit.FunSuite:
           Fix.WordsAfter(124),
           List(Coverage.Reason(critic, Coverage.Rationale("Not about the route."))),
           List(WontFix(WontFix.Id("C2"), ReviewArticle.Rationale("A style preference."))),
-          List(SetAside(SetAside.Id("S3"), CritiqueRef(critic, apiCk), Coverage.Rationale("Not material."))),
+          List(SetAside(SetAside.Id("S3"), CritiqueRef(criticKey, ck), CritiqueReason.Rationale("Not material."))),
           List(Fix.Repaired("M1")),
           List(Fix.Repairs("closed a heading")),
           List(WontFix(WontFix.Id("S4"), ReviewArticle.Rationale("Out of scope."))),
-          List(CritiqueReason(critic, apiCk, Coverage.Rationale("Not material.")))
+          List(CritiqueReason(criticKey, ck, CritiqueReason.Rationale("Not material.")))
         ),
         Fix(Fix.Body(""), Nil, Nil, Nil, Nil, Nil, Fix.Notes(""), Fix.WordsBefore(0), Fix.WordsAfter(0))
       )

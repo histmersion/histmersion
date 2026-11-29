@@ -76,8 +76,8 @@ import com.histmersion.domain.ReviewArticle
 import com.histmersion.config.AgentReviewConfig
 import com.histmersion.api.automation.Queue
 import com.histmersion.config.AgentStepConfig
-import com.histmersion.api.research.CritiqueRef
-import com.histmersion.api.research.CritiqueState
+import com.histmersion.domain.research.CritiqueRef
+import com.histmersion.domain.research.CritiqueState
 import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}

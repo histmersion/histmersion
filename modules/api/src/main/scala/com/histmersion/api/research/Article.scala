@@ -2,8 +2,6 @@ package com.histmersion
 package api.research
 
 import com.histmersion.api.checks.lint.LintItem
-import com.histmersion.api.research.critiquepairing.Mention
-import com.histmersion.api.research.critiquepairing.Work
 import com.histmersion.api.Write
 import com.histmersion.api.Api
 import com.histmersion.api.catalogue.Year
@@ -297,7 +295,7 @@ object Article:
           s"disagreement edges touching the cited sources: ${c.edges.map(e => s"[[${e.from}]] ${e.kind} [[${e.to}]]").mkString("; ")}"
       val parts =
         s"${escape(c.filterLine.value)} → ${c.total}" :: statuses ++ searches ++ outside ++ scala.List(edges) ++
-          CritiquePair.methodPart(c.critiques).toList
+          c.disagreements.method.toList
       Method(s"_Method: ${parts.mkString("; ")}._")
 
     private def orList(xs: scala.List[String]): String = xs match
@@ -353,7 +351,7 @@ object Article:
               s"- ${Plural.count(Plural.Count((d.citekeys.size).toLong), Plural.Noun.Singular("source"))} $what: ${d.citekeys.map(ck => s"[[$ck]]").mkString(", ")}"
             }
             .mkString("\n")
-      val critiques = CritiquePair.markdown(c.critiques)
+      val critiques = c.disagreements.markdown
       Markdown(
         s"## Coverage of [[${c.slug}]]\n\n`${c.filterLine}` → ${c.total} (${c.cited.size} cited, ${c.notUsed.size} not used" +
           s"${
@@ -1059,22 +1057,15 @@ object Article:
         .sortBy(_.citekey.value)
 
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def articleCritiquePairing(
-        articles: scala.List[(Slug, Body)],
-        resolve: Mention.Key => Option[Citekey],
-        edges: scala.List[api.research.Coverage.Edge],
-        work: Citekey => Option[Work]
-    ): scala.List[LintItem] =
+    def articleCritiquePairing(articles: scala.List[(Slug, scala.List[LintItem.Detail])]): scala.List[LintItem] =
       articles
-        .flatMap((slug, body) =>
-          CritiquePairing
-            .hits(body, resolve, edges, work)
-            .map(h =>
-              LintItem(
-                Citekey((slug).value),
-                LintItem.Detail(h.line)
-              )
+        .flatMap((slug, lines) =>
+          lines.map(line =>
+            LintItem(
+              Citekey((slug).value),
+              line
             )
+          )
         )
         .sortBy(_.citekey.value)
 

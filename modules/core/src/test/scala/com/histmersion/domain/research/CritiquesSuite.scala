@@ -1,5 +1,5 @@
 package com.histmersion
-package api
+package domain.research
 
 import com.histmersion.util.problem.Text.sentence
 import com.histmersion.util.problem.Problem
@@ -12,28 +12,25 @@ import com.histmersion.testsupport.ComparedByValue.given
 
 import hearth.kindlings.optics.syntax.*
 
-import com.histmersion.api.library.{Citekey, Title}
-import com.histmersion.api.catalogue.Year
-import com.histmersion.api.research.{Coverage, CritiquePair, CritiqueReason, CritiqueRef, CritiqueSide, CritiqueState}
-import com.histmersion.api.research.Article
-import com.histmersion.api.automation.Activity
-import com.histmersion.api.library.Filter
+import com.histmersion.domain.library.Citekey
+import com.histmersion.domain.Title
+import com.histmersion.util.text.LinkSyntax
 import com.histmersion.lint.{tolerated, LintRule}
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class CritiquesSuite extends munit.FunSuite:
 
   /** `[[x]]` → its canonical citekey: two aliases, one article slug, the rest themselves. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  private val resolve: Article.Link.Target => Option[Citekey] = t =>
+  private val resolve: LinkSyntax.Target => Option[Citekey] = t =>
     t.value match
       case "frazer"           => Some(Citekey("frazer1922_golden")) // a short form
       case "frazer1890_bough" => Some(Citekey("frazer1922_golden")) // an old citekey (renamed)
       case "dying_gods"       => None // an article
-      case x                  => Some(Citekey(x))
+      case x                  => Some(Citekey.assume(x))
 
   /** Every link target is itself a citekey. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  private val selfResolve: Article.Link.Target => Option[Citekey] = t => Some(Citekey(t.value))
+  private val selfResolve: LinkSyntax.Target => Option[Citekey] = t => Some(Citekey.assume(t.value))
 
   private def edge(a: Citekey, k: Coverage.Edge.Kind, b: Citekey) = Coverage.Edge(a, k, b)
   private val refs: Citekey => Option[(Title, Option[Year])] = Map(
@@ -112,7 +109,7 @@ class CritiquesSuite extends munit.FunSuite:
         Citekey("frazer1922_golden"),
         Citekey("brown1999_rites"),
         Coverage.Rationale("The article cites it for the calendar only."),
-        Some(Activity.Actor("person"))
+        Some(CritiqueReason.By("person"))
       )
     )
     val pairs = CritiquePair.build(body, resolve, edges, reasons, refs)
@@ -261,9 +258,9 @@ class CritiquesSuite extends munit.FunSuite:
   ):
     val open = (1 to 5).toList.map(i =>
       pair(
-        Citekey(s"c$i"),
+        Citekey.assume(s"c$i"),
         CritiquePair.Kinds("challenges"),
-        Citekey("d"),
+        Citekey.assume("d"),
         CritiqueSide.Cited.Uncited,
         CritiqueSide.Cited.Cited
       )
@@ -271,7 +268,7 @@ class CritiquesSuite extends munit.FunSuite:
     val why = pair(
       Citekey("r1"),
       CritiquePair.Kinds("refutes"),
-      Citekey("d"),
+      Citekey.assume("d"),
       CritiqueSide.Cited.Uncited,
       CritiqueSide.Cited.Cited,
       state = CritiqueState.Reasoned,
@@ -293,9 +290,9 @@ class CritiquesSuite extends munit.FunSuite:
       CritiquePair.promptText(
         List(
           pair(
-            Citekey("a"),
+            Citekey.assume("a"),
             CritiquePair.Kinds("refutes"),
-            Citekey("b"),
+            Citekey.assume("b"),
             CritiqueSide.Cited.Cited,
             CritiqueSide.Cited.Cited,
             state = CritiqueState.Addressed
@@ -317,55 +314,34 @@ class CritiquesSuite extends munit.FunSuite:
   test("the Method note gains the counts only when there is a pair; coverage shows the open and the reasoned ones"):
     val ps = List(
       pair(
-        Citekey("a"),
+        Citekey.assume("a"),
         CritiquePair.Kinds("refutes"),
-        Citekey("b"),
+        Citekey.assume("b"),
         CritiqueSide.Cited.Cited,
         CritiqueSide.Cited.Cited,
         state = CritiqueState.Addressed
       ),
       pair(
-        Citekey("c"),
+        Citekey.assume("c"),
         CritiquePair.Kinds("challenges"),
-        Citekey("b"),
+        Citekey.assume("b"),
         CritiqueSide.Cited.Uncited,
         CritiqueSide.Cited.Cited,
         state = CritiqueState.Reasoned,
         reason = Some(Coverage.Rationale("not the point"))
       ),
       pair(
-        Citekey("d"),
+        Citekey.assume("d"),
         CritiquePair.Kinds("updates"),
-        Citekey("b"),
+        Citekey.assume("b"),
         CritiqueSide.Cited.Uncited,
         CritiqueSide.Cited.Cited
       )
     )
     assertEquals(CritiquePair.methodPart(ps), Some("disagreements checked: 3 pairs — 1 addressed, 1 reasoned, 1 open"))
-    assertEquals(CritiquePair.methodPart(Nil), None)
-    val c = Coverage(
-      Article.Slug("s"),
-      Article.Filter(topics = List(Filter.Topics("t"))),
-      Coverage.FilterLine("search {topics: [\"t\"]}"),
-      Coverage.Total(1),
-      Coverage.Checked(1),
-      Nil,
-      Nil,
-      Nil,
-      Nil,
-      Nil,
-      Nil,
-      Nil,
-      Nil,
-      critiques = ps
-    )
-    assert(
-      Article.Coverage.method(c).value.endsWith("; disagreements checked: 3 pairs — 1 addressed, 1 reasoned, 1 open._"),
-      Article.Coverage.method(c)
-    )
-    assert(!Article.Coverage.method(c.modify(_.critiques).setTo(Nil)).value.contains("disagreements checked"))
-    val md = Article.Coverage.markdown(c)
-    assert(md.value.contains("### Disagreements checked\n\n3 pairs — 1 addressed, 1 reasoned, 1 open"), md)
+    assertEquals(CritiquePair.markdown(Nil), "")
+    val md = CritiquePair.markdown(ps)
+    assert(md.value.startsWith("### Disagreements checked\n\n3 pairs — 1 addressed, 1 reasoned, 1 open"), md)
     assert(
       md.value.contains("- d>b: [[d]] (not cited) updates [[b]] (cited)") && md.value.contains(
         "- [[c]] challenges [[b]] — not the point"
@@ -385,43 +361,17 @@ class CritiquesSuite extends munit.FunSuite:
         .parse(CritiqueRef.Wire("a>a"))
         .isLeft && CritiqueRef.parse(CritiqueRef.Wire(">b")).isLeft
     )
-    assertEquals(
-      CritiqueReason.parse(CritiqueReason.Spec("a2000_x>b2001_y=Not the point.  ")),
-      Right(CritiqueReason(Citekey("a2000_x"), Citekey("b2001_y"), Coverage.Rationale("Not the point.")))
-    )
-    assertEquals(
-      CritiqueReason.parse(CritiqueReason.Spec("a2000_x>b2001_y=")).map(_.reason),
-      Right(Coverage.Rationale(""))
-    )
-    assert(CritiqueReason.parse(CritiqueReason.Spec("a2000_x>b2001_y")).isLeft)
     assert(
       CritiqueReason
-        .tidy(CritiqueReason(Citekey("a"), Citekey("b"), Coverage.Rationale("x" * 501)))
+        .tidy(CritiqueReason(Citekey.assume("a"), Citekey.assume("b"), Coverage.Rationale("x" * 501)))
         .isLeft
     )
     assertEquals(
       CritiqueReason
-        .tidy(CritiqueReason(Citekey(" A "), Citekey("b"), Coverage.Rationale(" one\n line ")))
+        .tidy(CritiqueReason(Citekey.assume(" A "), Citekey.assume("b"), Coverage.Rationale(" one\n line ")))
         .map(r => (r.src, r.reason)),
-      Right((Citekey("a"), Coverage.Rationale("one line")))
+      Right((Citekey.assume("a"), Coverage.Rationale("one line")))
     )
-    assert(
-      Article
-        .Patch(
-          critiqueReasons = List(CritiqueReason(Citekey("a"), Citekey("b"), Coverage.Rationale("x"))),
-          ifUpdatedAt = Some(Article.UpdatedAt("t"))
-        )
-        .onlyCritiques
-    )
-    assert(
-      !Article
-        .Patch(
-          body = Some(Article.Body("b")),
-          critiqueReasons = List(CritiqueReason(Citekey("a"), Citekey("b"), Coverage.Rationale("x")))
-        )
-        .onlyCritiques
-    )
-    assert(!Article.Patch().onlyCritiques)
 
   // ── §6.9: blocks with their lines, the criticised side, bearing pairs ─────────────────────────
 
@@ -438,8 +388,8 @@ class CritiquesSuite extends munit.FunSuite:
         (15, 15, "Last [[b]].")
       )
     )
-    assert(CritiquePair.together(body, CritiqueRef(Citekey("a"), Citekey("b")), selfResolve))
-    assert(!CritiquePair.together(body, CritiqueRef(Citekey("b"), Citekey("c")), selfResolve))
+    assert(CritiquePair.together(body, CritiqueRef(Citekey.assume("a"), Citekey.assume("b")), selfResolve))
+    assert(!CritiquePair.together(body, CritiqueRef(Citekey.assume("b"), Citekey.assume("c")), selfResolve))
 
   test(
     "criticised: the target of challenges/refutes/updates, the source of superseded_by; bearing = open on a cited work"

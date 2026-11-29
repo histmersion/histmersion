@@ -2,8 +2,7 @@ package com.histmersion
 package api.research
 
 import com.histmersion.util.problem.Problem
-
-import hearth.kindlings.optics.syntax.*
+import com.histmersion.util.text.LinkSyntax
 
 import com.histmersion.util.json.JsonCodec
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema
@@ -19,8 +18,7 @@ final case class CritiqueReason(
     dst: Citekey,
     reason: Coverage.Rationale,
     by: Option[CritiqueReason.By] = None
-) derives JsonCodec:
-  def ref: CritiqueRef = CritiqueRef(src, dst)
+) derives JsonCodec
 
 object CritiqueReason:
 
@@ -64,28 +62,13 @@ object CritiqueReason:
         )
       )
     else
-      CritiqueRef
-        .parse(CritiqueRef.Wire(text.take(i)))
-        .map(r => CritiqueReason(r.src, r.dst, Coverage.Rationale(text.drop(i + 1).trim)))
-
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  def tidy(r: CritiqueReason): Either[Problem, CritiqueReason] =
-    val text = Option(r.reason).map(w => s"$w".trim.replaceAll("\\s+", " ")).getOrElse("")
-    if text.length > MaxChars then
-      Left(
-        Problem.Invalid.OutOfRange(
-          Problem.TypeName.of(Coverage.Rationale),
-          Problem.Raw.of(text.length.toLong),
-          Problem.Invalid.Bounds(None, Some(Problem.Raw.of(MaxChars.toLong))),
-          Vector(Problem.Field("reason"), Problem.Field(s"${r.ref.wire}"))
-        )
-      )
-    else
-      Right(
-        r.modify(_.src)
-          .setTo(Citekey(r.src.value.trim.toLowerCase(java.util.Locale.ROOT)))
-          .modify(_.dst)
-          .setTo(Citekey(r.dst.value.trim.toLowerCase(java.util.Locale.ROOT)))
-          .modify(_.reason)
-          .setTo(Coverage.Rationale(s"$text"))
-      )
+      LinkSyntax.pairKeys(text.take(i)) match
+        case Some((a, b)) => Right(CritiqueReason(Citekey(a), Citekey(b), Coverage.Rationale(text.drop(i + 1).trim)))
+        case None         =>
+          Left(
+            Problem.Invalid.Unreadable.here(
+              Problem.TypeName.of(CritiqueRef.Wire),
+              Problem.Raw(text.take(i)),
+              Vector(Problem.Raw("smith1987_dying>frazer1922_golden"))
+            )
+          )

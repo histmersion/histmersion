@@ -328,10 +328,11 @@ lazy val json = projectMatrix
 
 lazy val text = projectMatrix
   .in(file("modules/text"))
-  .dependsOn(lint)
+  .dependsOn(newtype, lint)
   .settings(
     name := "histmersion-text",
-    description := "Latin diacritic folding and the gazetteer's name key, shared by the wire contract and the server"
+    description :=
+      "Text the wire contract and the server read alike: Latin diacritic folding, the gazetteer's name key, wiki links"
   )
   .settings(commonDeps)
   .jvmPlatform(scalaVersions = Seq(scala3))

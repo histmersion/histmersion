@@ -1,7 +1,7 @@
 package com.histmersion
 package domain.research.articles
 
-import com.histmersion.api.research.CritiquePair
+import com.histmersion.domain.research.CritiquePair
 import com.histmersion.util.problem.{Legacy, Problem}
 import com.histmersion.util.problem.Text.sentence
 
@@ -12,12 +12,11 @@ import com.histmersion.util.database.given
 
 import com.augustnagro.magnum.*
 import com.histmersion.util.database.NewtypeColumns.given
-import com.histmersion.api.research.CritiqueReason
+import com.histmersion.domain.research.CritiqueReason
 import com.histmersion.api.Api
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.domain.research.Slug
-import com.histmersion.api.library.Citekey
-import com.histmersion.api.research.Coverage
+import com.histmersion.domain.library.Citekey
 import com.histmersion.util.database.Unused
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
@@ -42,9 +41,9 @@ private[articles] object CritiqueRepo:
       .toList
       .map((s, d, r, b) =>
         CritiqueReason(
-          Citekey(s),
-          Citekey(d),
-          Coverage.Rationale(r),
+          Citekey.assume(s),
+          Citekey.assume(d),
+          CritiqueReason.Rationale(r),
           Some(CritiqueReason.By(b))
         )
       )
@@ -52,12 +51,12 @@ private[articles] object CritiqueRepo:
   /** One checked change: set `reason` on the edge's direction, or remove the pair's reason. */
   private enum Change:
     case Set(
-        src: domain.library.Citekey,
-        dst: domain.library.Citekey,
-        reason: Coverage.Rationale,
+        src: Citekey,
+        dst: Citekey,
+        reason: CritiqueReason.Rationale,
         by: By
     )
-    case Remove(a: domain.library.Citekey, b: domain.library.Citekey)
+    case Remove(a: Citekey, b: Citekey)
 
   /** Check the reasons of a patch, inside the caller's transaction, writing nothing. Each pair's citekeys resolve as
     * links do (an old citekey names its source); a reason is kept under the direction of the disagreement edge between
@@ -73,8 +72,7 @@ private[articles] object CritiqueRepo:
       case Some(m) => Left(Api.Error(m, Some(Api.Error.Code(Write.CodeInvalid))))
       case None    =>
         val rs = tidy.collect { case Right(r) => r }
-        def stored(c: Citekey): Option[domain.library.Citekey] =
-          domain.library.Citekey.option(c.value)
+        def stored(c: Citekey): Option[Citekey] = Citekey.option(c.value)
         val known = CitekeyResolver.stored.canonical(rs.flatMap(r => List(r.src, r.dst)).flatMap(stored).distinct)
         val kinds = CritiquePair.DisagreementKinds
         rs.foldLeft[Either[Api.Error, Vector[Change]]](Right(Vector.empty)) { (acc, r) =>

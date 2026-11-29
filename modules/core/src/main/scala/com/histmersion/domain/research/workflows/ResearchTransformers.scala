@@ -7,6 +7,12 @@ import com.histmersion.domain.automation.agents.Checkpointed
 import com.histmersion.domain.{KernelTransformers, Proposal}
 import com.histmersion.domain.library.workflows.TwinTransformers
 import com.histmersion.api.research.workflows as wire
+import com.histmersion.api.research.{Coverage as WireCoverage, CritiquePair as WirePair, CritiqueReason as WireReason}
+import com.histmersion.api.library.Citekey as WireCitekey
+import com.histmersion.api.catalogue.Year as WireYear
+import com.histmersion.domain.library.Citekey
+import com.histmersion.domain.research.{Coverage, CritiquePair, CritiqueReason}
+import io.scalaland.chimney.Transformer
 
 object ResearchTransformers extends ResearchRecords, TwinTransformers:
   override given ledger: Checkpointed[Ledger] = stored[Ledger, wire.ReviewLedger]
@@ -29,3 +35,11 @@ object ResearchTransformers extends ResearchRecords, TwinTransformers:
   val skepticAnswer: JsonCodec[SkepticAnswer] = answer[SkepticAnswer, wire.SkepticAnswer]
   val recheckAnswer: JsonCodec[RecheckAnswer] = answer[RecheckAnswer, wire.RecheckAnswer]
   val fixerAnswer: JsonCodec[FixerAnswer] = answer[FixerAnswer, wire.FixerAnswer]
+
+  given citekeyIn: Transformer[WireCitekey, Citekey] = storedCitekey
+  given yearIn: Transformer[WireYear, Year] = storedYear
+  given yearOut: Transformer[Year, WireYear] = wireYear
+  given critiqueReasonIn: Transformer[WireReason, CritiqueReason] = Transformer.derive
+  given critiqueReasonOut: Transformer[CritiqueReason, WireReason] = Transformer.derive
+  given critiquePairOut: Transformer[CritiquePair, WirePair] = Transformer.derive
+  given coverageEdgeIn: Transformer[WireCoverage.Edge, Coverage.Edge] = Transformer.derive

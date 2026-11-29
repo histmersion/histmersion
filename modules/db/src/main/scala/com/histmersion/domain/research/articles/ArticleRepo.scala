@@ -34,6 +34,9 @@ import com.histmersion.api.text.WikiLinks
 import com.histmersion.api.catalogue.Year
 import com.histmersion.api.personal.UnreadPage
 import com.histmersion.domain.library.sources.CitekeyMillis
+import com.histmersion.domain.research.CritiqueReason
+import com.histmersion.domain.research.workflows.ResearchTransformers.critiqueReasonIn
+import io.scalaland.chimney.dsl.*
 import com.histmersion.domain.automation.Goal
 import com.histmersion.util.database.Unused
 import com.histmersion.domain.{CreatedAt, Creator}
@@ -157,7 +160,9 @@ private[articles] object ArticleRepo:
               // token as they are (`by`: who set them, when a reason does not say)
               case Right(updated) =>
                 CritiqueRepo
-                  .applyIn(slug, p.critiqueReasons, by)(if !p.onlyCritiques then write(updated))
+                  .applyIn(slug, p.critiqueReasons.transformInto[List[CritiqueReason]], by)(
+                    if !p.onlyCritiques then write(updated)
+                  )
                   .map(_ => Article.UpdatedAt(token(slug.value).getOrElse("")))
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")

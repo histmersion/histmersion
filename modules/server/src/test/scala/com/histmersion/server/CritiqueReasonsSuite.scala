@@ -19,6 +19,8 @@ import com.histmersion.api.library.EdgesPatch
 import com.histmersion.api.library.Citekey as ApiCitekey
 import com.histmersion.domain.library.Citekey
 import com.histmersion.api.research.CritiqueReason
+import com.histmersion.domain.research.workflows.ResearchTransformers.critiqueReasonOut
+import io.scalaland.chimney.dsl.*
 import com.histmersion.api.library.Edge
 import com.histmersion.api.library.Rename
 import com.histmersion.api.library.Source
@@ -118,7 +120,8 @@ class CritiqueReasonsSuite extends DbSuite:
     )
 
   private def patch(rs: CritiqueReason*) = h.research.articles.patch(Slug, Article.Patch(critiqueReasons = rs.toList))
-  private def stored = ArticleFixtures.critiques(ds, Slug).map(r => (r.src, r.dst, r.reason, r.by))
+  private def stored =
+    ArticleFixtures.critiques(ds, Slug).transformInto[List[CritiqueReason]].map(r => (r.src, r.dst, r.reason, r.by))
 
   test("set, read, refuse, normalise the direction, remove; the article's row is not touched"):
     seed()
@@ -254,6 +257,8 @@ class CritiqueReasonsSuite extends DbSuite:
     // the body still says [[zzcrit1987_dying]] (an alias now) and the short form [[zzcrit1922]]
     val body = Article.Body(s"The type [[zzcrit1922]] and its critic [[$Smith]].\n\nRites [[$Brown]].")
     assertEquals(
-      h.research.articles.critiques(Slug, body).map(p => (p.ref.wire, p.state.wire, p.src.cited, p.dst.cited)),
+      h.research.articles
+        .critiques(Slug, body)
+        .map(p => (p.ref.wire, p.state.wire, p.src.cited.cited, p.dst.cited.cited)),
       List((s"zzcrit1987_dyingb>$Frazer", "addressed", true, true), (s"$Brown>$Frazer", "open", true, true))
     )

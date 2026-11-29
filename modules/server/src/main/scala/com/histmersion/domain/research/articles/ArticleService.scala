@@ -18,7 +18,10 @@ import java.util.UUID
 import java.util.concurrent.atomic.AtomicReference
 import scala.annotation.tailrec
 import com.histmersion.api.catalogue.EventArticleRef
-import com.histmersion.api.research.{Article, Backlink, CitedSource, CritiqueReason}
+import com.histmersion.api.research.{Article, Backlink, CitedSource}
+import com.histmersion.domain.research.CritiqueReason
+import com.histmersion.domain.research.workflows.ResearchTransformers.critiqueReasonIn
+import io.scalaland.chimney.dsl.*
 import com.histmersion.api.Api
 import com.histmersion.domain.library.Citekey
 import com.histmersion.domain.automation.Goal
@@ -312,7 +315,7 @@ object ArticleService:
                 existing.applyPatch(patch) match
                   case Left(msg)      => Left(refused(msg, Write.CodeInvalid))
                   case Right(updated) =>
-                    critiqueRefusal(patch.critiqueReasons) match
+                    critiqueRefusal(patch.critiqueReasons.transformInto[List[CritiqueReason]]) match
                       case Some(refusal) => Left(refusal)
                       case None          =>
                         val next = if patch.onlyCritiques then st else written(st, updated, now)

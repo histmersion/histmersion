@@ -15,7 +15,7 @@ import com.histmersion.util.json.StoredIdCodecs.given
 import scala.annotation.tailrec
 import hearth.kindlings.optics.syntax.*
 import com.histmersion.api.WireEnum
-import com.histmersion.api.research.CritiqueRef
+import com.histmersion.domain.research.CritiqueRef
 import com.histmersion.api.given
 
 import com.histmersion.util.json.JsonCodec

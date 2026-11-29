@@ -59,7 +59,9 @@ import com.histmersion.domain.*
 import com.histmersion.api.automation.Agents.{Pipeline, Role}
 import com.histmersion.domain.ReviewArticle.*
 import com.histmersion.api.automation.Queue
-import com.histmersion.api.research.{CritiquePair, CritiquePairing, CritiqueReason, CritiqueRef, CritiqueState}
+import com.histmersion.domain.research.{CritiquePair, CritiquePairing, CritiqueReason, CritiqueRef, CritiqueState}
+import com.histmersion.domain.research.workflows.ResearchTransformers.critiqueReasonOut
+import io.scalaland.chimney.dsl.*
 import com.histmersion.api.research.Article
 import com.histmersion.domain.research.Slug
 import com.histmersion.domain.library.Citekey
@@ -458,7 +460,7 @@ final class ReviewArticlePipeline(
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def storeReasons(ctx: RunCtx, slug: Slug, rs: List[CritiqueReason])(using WritePermit, Creator.New): Unit =
     if rs.nonEmpty then
-      val p = Article.Patch(critiqueReasons = rs)
+      val p = Article.Patch(critiqueReasons = rs.transformInto[List[api.research.CritiqueReason]])
       ctx.write(s"critique reasons of [[$slug]]: ${rs.map(_.ref.wire).mkString(", ")}", p.asJson)(
         site.articles.patch(slug, p).left.map(_.problems).map(_ => ())
       )(Right(())) match
@@ -944,7 +946,7 @@ final class ReviewArticlePipeline(
   private def critiqueWork(s: Snapshot, m: Merged, l: Ledger): String =
     val (hits, resolved) = site.articles.pairing(apiBody(s.body))
     val resolve = resolved
-    val units = CritiquePair.units(s.body)
+    val units = CritiquePair.units(domainBody(s.body))
     def near(f: Finding) =
       Option(
         units.indexWhere(u =>
@@ -968,7 +970,7 @@ final class ReviewArticlePipeline(
           .flatMap(CritiquePair.find(s.critiques, _))
           .filter(_.open)
           .flatMap(p =>
-            CritiquePairing.instruction(s.body, p, resolve, near(f)).map { line =>
+            CritiquePairing.instruction(domainBody(s.body), p, resolve, near(f)).map { line =>
               val flag = l
                 .entry(f.id)
                 .filter(e => stubborn(e.id))
@@ -1003,7 +1005,7 @@ final class ReviewArticlePipeline(
         body = Option.when(bodyChanged)(f.body),
         reasons = f.reasons,
         ifUpdatedAt = s.updatedAt.map(u => Article.Row.UpdatedAt(u.value)),
-        critiqueReasons = setAsideReasons(ctx, f)
+        critiqueReasons = setAsideReasons(ctx, f).transformInto[List[api.research.CritiqueReason]]
       )
       // a dry run: not written — the next round reviews the revision in memory
       ctx.write(

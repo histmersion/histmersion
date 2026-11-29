@@ -3,7 +3,7 @@ package domain.research.workflows
 
 import hearth.kindlings.optics.syntax.*
 import com.histmersion.domain.ReviewArticle.Rationale
-import com.histmersion.api.research.CritiqueRef
+import com.histmersion.domain.research.CritiqueRef
 import com.histmersion.lint.tolerated
 import com.histmersion.lint.LintRule
 

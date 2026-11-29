@@ -5,7 +5,7 @@ import hearth.kindlings.optics.syntax.*
 import com.histmersion.lint.tolerated
 import com.histmersion.lint.LintRule
 import com.histmersion.domain.research.workflows.EvidenceAnswer
-import com.histmersion.api.research.CritiqueRef
+import com.histmersion.domain.research.CritiqueRef
 import com.histmersion.domain.ReviewArticle.MaxEvidence
 import com.histmersion.domain.research.workflows.Finding
 import com.histmersion.domain.research.workflows.Quotation

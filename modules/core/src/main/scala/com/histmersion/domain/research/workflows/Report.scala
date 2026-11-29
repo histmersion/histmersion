@@ -2,7 +2,7 @@ package com.histmersion
 package domain.research.workflows
 
 import hearth.kindlings.optics.syntax.*
-import com.histmersion.api.research.CritiqueReason
+import com.histmersion.domain.research.CritiqueReason
 import com.histmersion.domain.Proposal
 import com.histmersion.domain.research.workflows.Verdict
 import com.histmersion.domain.research.workflows.Reviewer

@@ -12,7 +12,7 @@ import com.histmersion.domain.research.workflows.Verdict
 import com.histmersion.domain.research.workflows.Reviewer
 import com.histmersion.domain.research.workflows.Check
 import com.histmersion.domain.research.workflows.BodyCorpus
-import com.histmersion.api.research.critiquepairing.Work
+import com.histmersion.domain.research.critiquepairing.Partner
 import com.histmersion.domain.research.workflows.FixGuards
 import com.histmersion.domain.research.workflows.Merged
 import com.histmersion.domain.research.workflows.FixerAnswer
@@ -37,15 +37,15 @@ import com.histmersion.domain.given
 
 import com.histmersion.domain.ReviewArticle.*
 import com.histmersion.domain.ReviewLedger.*
-import com.histmersion.api.research.{CritiquePair, CritiquePairing, CritiqueRef, CritiqueSide, CritiqueState}
+import com.histmersion.domain.research.{CritiquePair, CritiquePairing, CritiqueRef, CritiqueSide, CritiqueState}
 import com.histmersion.api.research.Article
-import com.histmersion.api.research.Coverage
+import com.histmersion.domain.research.Coverage
 import com.histmersion.domain.ReviewArticle
 import com.histmersion.domain.automation.Run
 import com.histmersion.domain.ReviewLedger
-import com.histmersion.api.library.Citekey
+import com.histmersion.domain.library.Citekey
 import com.histmersion.domain.research.Slug
-import com.histmersion.api.catalogue.Year
+import io.scalaland.chimney.dsl.*
 import com.histmersion.lint.{tolerated, LintRule}
 
 /** Convergence of the review (docs/research-review-convergence.md §6.9), pure: the final pass that defers what it finds
@@ -333,7 +333,7 @@ class ReviewConvergenceSuite extends munit.FunSuite:
   )
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def together(b: domain.research.workflows.Fix.Body, r: CritiqueRef) =
-    CritiquePair.together(b, r, t => Some(Citekey(t.value)))
+    CritiquePair.together(b.transformInto[domain.research.Article.Body], r, t => Some(Citekey.assume(t.value)))
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def cites(b: domain.research.workflows.Fix.Body, ck: domain.library.Citekey) =
     AgentVerify.wikilinks(AgentVerify.Text(b.value)).exists(_.value == ck.value)
@@ -400,25 +400,29 @@ class ReviewConvergenceSuite extends munit.FunSuite:
     Coverage.Edge(Citekey("zz2015_kull"), Coverage.Edge.Kind("challenges"), Citekey("zz2011_west")),
     Coverage.Edge(Citekey("zz2021_crit"), Coverage.Edge.Kind("challenges"), Citekey("zz2020_new"))
   )
-  private val works: Citekey => Option[Work] = Map(
-    Citekey("zz2011_west") -> Work(
+  private val works: Citekey => Option[Partner] = Map(
+    Citekey("zz2011_west") -> Partner(
       Citekey("zz2011_west"),
-      List(Work.Names("West")),
+      List(Partner.Names("West")),
       Some(Year(2011))
     ),
-    Citekey("zz2015_kull") -> Work(
+    Citekey("zz2015_kull") -> Partner(
       Citekey("zz2015_kull"),
-      List(Work.Names("Kullmann")),
+      List(Partner.Names("Kullmann")),
       Some(Year(2015))
     )
   ).get
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  private val resolve = (t: Article.Link.Target) => Some(t.value).filter(keys).map(Citekey(_))
-  private def pairsOf(b: domain.research.workflows.Fix.Body) = CritiquePair.build(b, resolve, edges, Nil)
+  private val resolve = (t: Article.Link.Target) => Some(t.value).filter(keys).map(Citekey.assume(_))
+  private def pairsOf(b: domain.research.workflows.Fix.Body) =
+    CritiquePair.build(b.transformInto[domain.research.Article.Body], resolve, edges, Nil)
   private def guards(l: Ledger) = FixGuards(
     pairsOf,
     (b0, b1) => l.guard(b0, b1, (b, r) => CritiquePair.find(pairsOf(b), r).exists(!_.open), cites, minRatio),
-    b => CritiquePairing.repair(b, CritiquePairing.hits(b, resolve, edges, works))
+    b =>
+      val draft = b.transformInto[domain.research.Article.Body]
+      val (fixed, hits) = CritiquePairing.repair(draft, CritiquePairing.hits(draft, resolve, edges, works))
+      (fixed.transformInto[domain.research.workflows.Fix.Body], hits)
   )
 
   private def mcFinding(

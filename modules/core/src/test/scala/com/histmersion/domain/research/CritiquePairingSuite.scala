@@ -1,18 +1,14 @@
 package com.histmersion
-package api
+package domain.research
 
-import com.histmersion.api.research.critiquepairing.Work
-import com.histmersion.api.checks.lint.Rule
+import com.histmersion.domain.research.critiquepairing.Partner
 
 import com.histmersion.testsupport.ComparedByValue.given
 
-import com.histmersion.api.research.CritiquePairing.*
-import com.histmersion.api.checks.Lint
-import com.histmersion.api.research.{CritiquePair, CritiqueSide, CritiqueState}
-import com.histmersion.api.research.Article
-import com.histmersion.api.research.Coverage
-import com.histmersion.api.library.{AuthorName, Citekey}
-import com.histmersion.api.catalogue.Year
+import com.histmersion.domain.research.CritiquePairing.*
+import com.histmersion.domain.AuthorName
+import com.histmersion.domain.library.Citekey
+import com.histmersion.util.text.LinkSyntax
 import com.histmersion.lint.{tolerated, LintRule}
 
 /** The pairing rule (docs/research-review-convergence.md §6.9), pure: the names a source is called by, the paragraphs
@@ -59,9 +55,11 @@ class CritiquePairingSuite extends munit.FunSuite:
     Citekey("page1959_history") -> (List(AuthorName("Denys Page")), Year(1959)),
     Citekey("pache2020_homerguide") -> (List(AuthorName("Corinne Pache")), Year(2020))
   )
-  private val work: Citekey => Option[Work] = ck => authors.get(ck).map((as, y) => Work(ck, names(ck, as), Some(y)))
+  private val work: Citekey => Option[Partner] = ck =>
+    authors.get(ck).map((as, y) => Partner(ck, names(ck, as), Some(y)))
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  private val resolve: Article.Link.Target => Option[Citekey] = t => Some(Citekey(t.value)).filter(authors.contains)
+  private val resolve: LinkSyntax.Target => Option[Citekey] = t =>
+    Some(Citekey.assume(t.value)).filter(authors.contains)
 
   test("names: the authors' word that is the citekey's leading name, else the first author's last word"):
     assertEquals(names(Citekey("latacz2004_troy"), List(AuthorName("Joachim Latacz"))), List("Latacz"))
@@ -118,12 +116,16 @@ class CritiquePairingSuite extends munit.FunSuite:
       Coverage.Edge(Citekey("a2000_x"), Coverage.Edge.Kind("challenges"), Citekey("west1997_helicon")),
       Coverage.Edge(Citekey("a2000_x"), Coverage.Edge.Kind("challenges"), Citekey("west2011_making"))
     )
-    val w: Citekey => Option[Work] = Map(
-      Citekey("a2000_x") -> Work(Citekey("a2000_x"), List(Work.Names("Alpha")), Some(Year(2000))),
-      Citekey("west1997_helicon") -> Work(Citekey("west1997_helicon"), List(Work.Names("West")), Some(Year(1997))),
-      Citekey("west2011_making") -> Work(Citekey("west2011_making"), List(Work.Names("West")), Some(Year(2011)))
+    val w: Citekey => Option[Partner] = Map(
+      Citekey("a2000_x") -> Partner(Citekey("a2000_x"), List(Partner.Names("Alpha")), Some(Year(2000))),
+      Citekey("west1997_helicon") -> Partner(
+        Citekey("west1997_helicon"),
+        List(Partner.Names("West")),
+        Some(Year(1997))
+      ),
+      Citekey("west2011_making") -> Partner(Citekey("west2011_making"), List(Partner.Names("West")), Some(Year(2011)))
     ).get
-    val r: Article.Link.Target => Option[Citekey] = t => Some(Citekey(t.value))
+    val r: LinkSyntax.Target => Option[Citekey] = t => Some(Citekey.assume(t.value))
     val cited = "\n\nWest wrote twice [[west1997_helicon]] [[west2011_making]]."
     // both Wests are partners: without a year the name means neither for sure
     val shared = hits(Article.Body("Alpha answers West's reading [[a2000_x]]." + cited), r, es, w)
@@ -188,7 +190,7 @@ class CritiquePairingSuite extends munit.FunSuite:
     )
     assertEquals(
       List("west2011_making", "latacz2023_troy", "knapp2016", "knapp", "nothing", "WEST2011_MAKING").map(s =>
-        r(Article.Link.Target(s))
+        r(LinkSyntax.Target(s))
       ),
       List(
         Some("west2011_making"),
@@ -200,17 +202,9 @@ class CritiquePairingSuite extends munit.FunSuite:
       )
     )
 
-  test("the lint rule: one item per hit, per article"):
-    val items = Article.Lint.articleCritiquePairing(
-      List(
-        Article.Slug("achilles_origins") -> excerpt,
-        Article.Slug("clean") -> Article.Body("Nothing here [[lord1960_singer]].")
-      ),
-      resolve,
-      edges,
-      work
+  test("the lint rule's lines: one per hit, per article"):
+    val lines = List(excerpt, Article.Body("Nothing here [[lord1960_singer]].")).map(b =>
+      hits(b, resolve, edges, work).map(_.line)
     )
-    assertEquals(items.map(_.citekey).distinct, List("achilles_origins"))
-    assertEquals(items.size, 3)
-    assert(items.forall(_.detail.value.contains("(fixable)")), items)
-    assert(Rule.rule(Rule.Name(Lint.ArticleCritiquePairing)).isDefined)
+    assertEquals(lines.map(_.size), List(3, 0))
+    assert(lines.flatten.forall(_.contains("(fixable)")), lines)

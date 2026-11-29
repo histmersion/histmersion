@@ -3,7 +3,7 @@ package domain.research.workflows
 
 import hearth.kindlings.optics.syntax.*
 import com.histmersion.api.research.Coverage
-import com.histmersion.api.research.CritiqueReason
+import com.histmersion.domain.research.CritiqueReason
 import com.histmersion.api.research.Article
 import com.histmersion.domain.research.workflows.Rejection
 import com.histmersion.domain.research.workflows.SetAside
@@ -17,7 +17,8 @@ import com.histmersion.domain.ReviewArticle.Sentence
 import com.histmersion.domain.research.workflows.Quotation
 import com.histmersion.domain.research.workflows.CritiqueRule
 import com.histmersion.domain.ReviewArticle.findQuote
-import com.histmersion.api.research.CritiquePair
+import com.histmersion.domain.research.CritiquePair
+import com.histmersion.domain.research
 
 final case class Fix(
     body: Fix.Body,
@@ -116,7 +117,7 @@ object Fix:
     def has(t: String) = findQuote(q, t, minRatio).accepted
     if q.isEmpty then None
     else
-      CritiquePair.paragraphs(body).map(_.value).find(has).map { p =>
+      CritiquePair.paragraphs(research.Article.Body(body.value)).map(_.value).find(has).map { p =>
         val ss = sentences(Body(p)).map(_.value)
         Sentence(
           (1 to math.min(4, ss.size)).iterator.flatMap(n => ss.sliding(n).map(_.mkString(" "))).find(has).getOrElse(p)

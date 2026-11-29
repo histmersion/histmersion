@@ -38,14 +38,14 @@ import com.histmersion.domain.given
 import com.histmersion.domain.automation.Approval
 import com.histmersion.domain.ReviewArticle.*
 import com.histmersion.domain.ReviewLedger.*
-import com.histmersion.api.research.{CritiquePair, CritiqueReason, CritiqueRef, CritiqueSide, CritiqueState}
-import com.histmersion.api.library.Citekey
+import com.histmersion.domain.research.{CritiquePair, CritiqueReason, CritiqueRef, CritiqueSide, CritiqueState}
+import com.histmersion.domain.library.Citekey
 import com.histmersion.domain.library.Edge
 import com.histmersion.domain.ReviewArticle
 import com.histmersion.domain.research.Slug
 import com.histmersion.domain.ReviewLedger
 import com.histmersion.domain.automation.Run
-import com.histmersion.api.research.Coverage
+import com.histmersion.domain.research.Coverage
 import com.histmersion.lint.{tolerated, LintRule}
 
 /** The critique checklist in the review (docs/research-review-convergence.md §6.8), pure: what a missing-critique MAJOR

@@ -3,7 +3,7 @@ package domain.research
 
 import com.histmersion.domain.research.workflows.Ledger
 
-import com.histmersion.api.research.{Article, CritiqueReason}
+import com.histmersion.api.research.Article
 
 import java.time.Instant
 import java.util.UUID

@@ -4,6 +4,7 @@ package api.text
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.api.json.TwoStates
+import com.histmersion.util.text.LinkSyntax
 @tolerated(LintRule.Direction, "pending G12 (a domain names only lower places)")
 object WikiLinks:
   type Alias = Alias.T
@@ -19,9 +20,7 @@ object WikiLinks:
   private val Citekey =
     """^(?=.*(?:_|\d{4}))[a-z][a-z0-9_]*$""".r
 
-  private val SlugShape = """^[a-z0-9][a-z0-9_.-]*$""".r
-
-  private val Link = """(!?)\\?\[\\?\[([^\[\]\n]+?)\\?\]\\?\]""".r
+  private val Link = LinkSyntax.Link
 
   /** Whether a target reads as a citekey (a four-digit year or an underscore in it) rather than an article's slug. */
   def isCitekeyShaped(s: String): Boolean = (Citekey.matches((s)))
@@ -51,8 +50,7 @@ object WikiLinks:
       case Escaped, Live
     object Escaped extends TwoStates[Escaped]:
       extension (escaped: Escaped) def escaped: Boolean = escaped == Escaped
-    type Target = Target.T
-    object Target extends Newtype[String, Pure]
+    export LinkSyntax.Target
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -74,24 +72,11 @@ object WikiLinks:
 
   /** A link's target as it is stored: no label, no anchor, lower case; none for an in-page anchor or a file name. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  def normalize(raw: NormalizeRaw): Option[Occurrence.Target] =
-    val noLabel = (raw).value.takeWhile(_ != '|')
-    val noAnchor = noLabel.takeWhile(_ != '#')
-    val t = noAnchor.trim.toLowerCase
-    if t.isEmpty || !SlugShape.matches(t) then None else Some(Occurrence.Target(t))
+  def normalize(raw: NormalizeRaw): Option[Occurrence.Target] = LinkSyntax.Text.stored(raw).target
 
   /** The distinct targets a text links, in order; embeds are not links. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  def targets(body: Body): List[Occurrence.Target] =
-    (Link
-      .findAllMatchIn((body).value)
-      .filter(_.group(1).isEmpty)
-      .flatMap(m => normalize(NormalizeRaw(m.group(2))))
-      .toList
-      .distinct)
-      .map(refactorValue7 => refactorValue7)
+  def targets(body: Body): List[Occurrence.Target] = LinkSyntax.Text.stored(body).targets
 
   /** Every link replaced by what `render` makes of its target, explicit label and written target; embeds and links to
     * no target are kept as written.

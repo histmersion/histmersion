@@ -4,7 +4,7 @@ package domain.research.workflows
 import hearth.kindlings.optics.syntax.*
 import com.histmersion.api.research.CitedSource
 import com.histmersion.api.research.Coverage
-import com.histmersion.api.research.CritiquePair
+import com.histmersion.domain.research.CritiquePair
 import com.histmersion.api.research.Article
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.tolerated

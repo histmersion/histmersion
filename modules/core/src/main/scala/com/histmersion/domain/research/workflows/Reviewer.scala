@@ -18,21 +18,21 @@ import com.histmersion.util.problem.Problem.Content
 import com.histmersion.util.problem.Problem.Raw
 import com.histmersion.util.problem.Problem.Content.PanelRule
 import com.histmersion.util.problem.Text.sentence
-import com.histmersion.api.research.CritiqueRef
+import com.histmersion.domain.research.CritiqueRef
 import com.histmersion.domain.ReviewArticle.MaxEvidence
 import com.histmersion.domain.research.workflows.Severity
 import com.histmersion.domain.research.workflows.Finding
 import com.histmersion.domain.research.workflows.FindingAnswer
 import com.histmersion.domain.ReviewArticle.EvidenceCheck
 import com.histmersion.domain.ReviewArticle.NoEvidence
-import com.histmersion.api.research.CritiqueState
+import com.histmersion.domain.research.CritiqueState
 import com.histmersion.domain.automation.Approval
 import com.histmersion.domain.Proposal
 import com.histmersion.domain.research.workflows.CritiqueRule
 import com.histmersion.domain.research.workflows.Fix
 import com.histmersion.domain.ReviewArticle.qualifiedClaim
 import com.histmersion.domain.ReviewArticle.CheckCritiquesLast
-import com.histmersion.api.research.CritiquePair
+import com.histmersion.domain.research.CritiquePair
 import com.histmersion.domain.research.workflows.CheckAnswer
 import com.histmersion.domain.research.workflows.Check
 import com.histmersion.domain.research.workflows.Prior
@@ -112,7 +112,6 @@ object Reviewer:
 
   extension (r: Reviewer)
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
     def checkCritiques(
         fs: List[Finding],
         rule: CritiqueRule,
@@ -153,12 +152,7 @@ object Reviewer:
             case None =>
               val proposed = f.pair.exists(ref =>
                 proposals.exists(pp =>
-                  pp.kind == Approval.Kind.Edge && pp.target.exists(t =>
-                    CritiqueRef(
-                      com.histmersion.api.library.Citekey(pp.citekey.value),
-                      com.histmersion.api.library.Citekey(t.value)
-                    ).same(ref)
-                  )
+                  pp.kind == Approval.Kind.Edge && pp.target.exists(t => CritiqueRef(pp.citekey, t).same(ref))
                 )
               )
               val why = f.pair.fold("it names no checklist pair")(ref =>

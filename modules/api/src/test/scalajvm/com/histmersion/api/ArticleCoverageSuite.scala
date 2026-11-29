@@ -9,7 +9,9 @@ import com.histmersion.testsupport.ComparedByValue.given
 
 import com.histmersion.api.catalogue.Period
 import com.histmersion.api.checks.Lint
-import com.histmersion.api.research.{CoverageSearch, DriftKind}
+import com.histmersion.api.research.{CoverageSearch, CritiqueReason, DriftKind}
+import com.histmersion.api.checks.lint.{LintItem, Rule}
+import hearth.kindlings.optics.syntax.*
 import com.histmersion.api.library.{Citekey, Source}
 import com.histmersion.api.research.Article
 import com.histmersion.api.research.Coverage
@@ -475,3 +477,90 @@ class ArticleCoverageSuite extends munit.FunSuite:
         .decode[Article.Patch]("""{"filter":{"query":"tin"},"reasons":[{"citekey":"a2019_tin","reason":"x"}]}""")
         .isRight
     )
+
+  private val disagreements = Coverage.Disagreements(
+    Coverage.Disagreements.Markdown(
+      "### Disagreements checked\n\n3 pairs — 1 addressed, 1 reasoned, 1 open (a pair is addressed when both sources are cited in one paragraph)." +
+        "\n\nOpen (neither discussed in one paragraph nor given a reason):\n\n- d>b: [[d]] (not cited) updates [[b]] (cited)" +
+        "\n\nSet aside with a reason:\n\n- [[c]] challenges [[b]] — not the point"
+    ),
+    Some(Coverage.Disagreements.Method("disagreements checked: 3 pairs — 1 addressed, 1 reasoned, 1 open"))
+  )
+
+  test("the Method note carries the checked disagreements only when there are some; coverage shows their Markdown"):
+    val c = Coverage(
+      Article.Slug("s"),
+      Article.Filter(topics = List(Filter.Topics("t"))),
+      Coverage.FilterLine("search {topics: [\"t\"]}"),
+      Coverage.Total(1),
+      Coverage.Checked(1),
+      Nil,
+      Nil,
+      Nil,
+      Nil,
+      Nil,
+      Nil,
+      Nil,
+      Nil,
+      disagreements = disagreements
+    )
+    assert(
+      Article.Coverage.method(c).value.endsWith("; disagreements checked: 3 pairs — 1 addressed, 1 reasoned, 1 open._"),
+      Article.Coverage.method(c)
+    )
+    assert(
+      !Article.Coverage
+        .method(c.modify(_.disagreements).setTo(Coverage.Disagreements.Unchecked))
+        .value
+        .contains("disagreements checked")
+    )
+    val md = Article.Coverage.markdown(c)
+    assert(md.value.contains("### Disagreements checked\n\n3 pairs — 1 addressed, 1 reasoned, 1 open"), md)
+    assert(
+      md.value.contains("- d>b: [[d]] (not cited) updates [[b]] (cited)") && md.value.contains(
+        "- [[c]] challenges [[b]] — not the point"
+      ),
+      md
+    )
+
+  test("a critique reason as the CLI writes it; a patch of critique reasons alone"):
+    assertEquals(
+      CritiqueReason.parse(CritiqueReason.Spec("a2000_x>b2001_y=Not the point.  ")),
+      Right(CritiqueReason(Citekey("a2000_x"), Citekey("b2001_y"), Coverage.Rationale("Not the point.")))
+    )
+    assertEquals(
+      CritiqueReason.parse(CritiqueReason.Spec("a2000_x>b2001_y=")).map(_.reason),
+      Right(Coverage.Rationale(""))
+    )
+    assert(CritiqueReason.parse(CritiqueReason.Spec("a2000_x>b2001_y")).isLeft)
+    assert(
+      Article
+        .Patch(
+          critiqueReasons = List(CritiqueReason(Citekey("a"), Citekey("b"), Coverage.Rationale("x"))),
+          ifUpdatedAt = Some(Article.UpdatedAt("t"))
+        )
+        .onlyCritiques
+    )
+    assert(
+      !Article
+        .Patch(
+          body = Some(Article.Body("b")),
+          critiqueReasons = List(CritiqueReason(Citekey("a"), Citekey("b"), Coverage.Rationale("x")))
+        )
+        .onlyCritiques
+    )
+    assert(!Article.Patch().onlyCritiques)
+
+  test("the critique pairing lint rule: one item per line, per article, by slug"):
+    val items = Article.Lint.articleCritiquePairing(
+      List(
+        Article.Slug("clean") -> Nil,
+        Article.Slug("achilles_origins") -> List("one (fixable)", "two (fixable)", "three (fixable)").map(
+          LintItem.Detail(_)
+        )
+      )
+    )
+    assertEquals(items.map(_.citekey).distinct, List("achilles_origins"))
+    assertEquals(items.size, 3)
+    assert(items.forall(_.detail.value.contains("(fixable)")), items)
+    assert(Rule.rule(Rule.Name(Lint.ArticleCritiquePairing)).isDefined)

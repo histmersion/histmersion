@@ -1,21 +1,15 @@
 package com.histmersion
-package api.research
+package domain.research
 
-import com.histmersion.api.research.critiquepairing.Work
-import com.histmersion.api.research.critiquepairing.Mention
-import com.histmersion.api.research.critiquepairing.MissedPair
+import com.histmersion.domain.research.critiquepairing.Partner
+import com.histmersion.domain.research.critiquepairing.Mention
+import com.histmersion.domain.research.critiquepairing.MissedPair
 import scala.annotation.tailrec
-import com.histmersion.util.json.JsonCodec
-import com.histmersion.util.text.LatinFold
-import com.histmersion.api.given
-import com.histmersion.api.json.NewtypeCodecs.given
+import com.histmersion.util.text.{LatinFold, LinkSyntax}
 import io.github.iltotore.iron.constraint.any.Pure
-import com.histmersion.api.library.Citekey
-import com.histmersion.api.catalogue.Year
-import com.histmersion.api.library.AuthorName
-import com.histmersion.api.text.WikiLinks
+import com.histmersion.domain.library.Citekey
+import com.histmersion.domain.AuthorName
 import com.histmersion.lint.{tolerated, LintRule}
-import com.histmersion.api.json.TwoStates
 
 object CritiquePairing:
   object Instruction:
@@ -30,7 +24,7 @@ object CritiquePairing:
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  def names(citekey: Citekey, authors: List[AuthorName]): List[Work.Names] =
+  def names(citekey: Citekey, authors: List[AuthorName]): List[Partner.Names] =
     val lead = (citekey).value.takeWhile(_.isLetter).toLowerCase(java.util.Locale.ROOT)
     val words = authors
       .flatMap((_).value.split("[\\s,]+").toList)
@@ -44,7 +38,7 @@ object CritiquePairing:
     ((if byKey.nonEmpty then byKey else first.toList)
       .filter(n => n.length >= 3 && n.head.isUpper)
       .distinct)
-      .map(Work.Names(_))
+      .map(Partner.Names(_))
 
   private val LinkRe = """!?\\?\[\\?\[[^\[\]\n]+?\\?\]\\?\]""".r
   private val YearRe = """(?<!\d)(1[0-9]\d\d|20\d\d)(?!\d)""".r
@@ -54,7 +48,7 @@ object CritiquePairing:
   private def prose(text: String): String = (LinkRe.replaceAllIn((text), " "))
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  private def mention(text: String, name: Work.Names, year: Option[Year]): Option[Mention] =
+  private def mention(text: String, name: Partner.Names, year: Option[Year]): Option[Mention] =
     val re = ("(?<!\\p{L})" + java.util.regex.Pattern.quote((name).value) + "(?!\\p{L})").r
     val ms = re.findAllMatchIn((text)).toList
     if ms.isEmpty then None
@@ -67,8 +61,7 @@ object CritiquePairing:
       else Some(Mention.Weak)
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
-  private def targetsOf(u: CritiquePair.Block): List[WikiLinks.Occurrence.Target] =
-    Article.Links.targets(u.text)
+  private def targetsOf(u: CritiquePair.Block): List[LinkSyntax.Target] = u.text.targets
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -80,7 +73,7 @@ object CritiquePairing:
       body: Article.Body,
       resolve: Mention.Key => Option[Citekey],
       edges: List[Coverage.Edge],
-      work: Citekey => Option[Work]
+      work: Citekey => Option[Partner]
   ): List[MissedPair] =
     val es = edges.filter(e => CritiquePair.DisagreementKinds.contains(e.kind) && e.from != e.to)
     val blocks = CritiquePair.units(body)
@@ -184,9 +177,9 @@ object CritiquePairing:
     val sorted = citekeys.toVector.sorted
     t =>
       val k = (t).value.trim.toLowerCase(java.util.Locale.ROOT)
-      if citekeys(Citekey(k)) then Some(Citekey(k))
+      if citekeys(Citekey.assume(k)) then Some(Citekey.assume(k))
       else
-        aliases.get(Citekey(k)).filter(citekeys).orElse {
+        aliases.get(Citekey.assume(k)).filter(citekeys).orElse {
           val pre = sorted.filter(_.value.startsWith(k + "_"))
           Option.when(pre.size == 1)(pre.head)
         }

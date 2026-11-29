@@ -6,6 +6,7 @@ import io.scalaland.chimney.dsl.*
 import io.scalaland.chimney.Transformer
 import com.histmersion.api.automation.agents.RunInfo
 import com.histmersion.api.catalogue.Place as WirePlace
+import com.histmersion.api.catalogue.Year as WireYear
 import com.histmersion.api.library.{Citekey as WireCitekey, Doi as WireDoi}
 import com.histmersion.domain.automation.Run
 import com.histmersion.domain.catalogue.Place
@@ -19,6 +20,8 @@ trait TwinTransformers:
   protected given storedDoi: Transformer[WireDoi, Doi] = Doi.stored(_)
   protected given storedPlaceId: Transformer[WirePlace.Id, Place.Id] = Place.Id.stored(_)
   protected given storedRunId: Transformer[RunInfo.Id, Run.Id] = Run.Id.stored(_)
+  protected given storedYear: Transformer[WireYear, Year] = Year.stored(_)
+  protected given wireYear: Transformer[Year, WireYear] = WireYear.stored(_)
 
   protected inline def stored[D, W](using codec: JsonValueCodec[W]): Checkpointed[D] =
     new Checkpointed[D]:

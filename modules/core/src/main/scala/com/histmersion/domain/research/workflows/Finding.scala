@@ -2,7 +2,7 @@ package com.histmersion
 package domain.research.workflows
 
 import hearth.kindlings.optics.syntax.*
-import com.histmersion.api.research.CritiqueRef
+import com.histmersion.domain.research.CritiqueRef
 import com.histmersion.lint.tolerated
 import com.histmersion.lint.LintRule
 import com.histmersion.domain.research.workflows.Severity
@@ -17,7 +17,7 @@ import com.histmersion.api.library.Citekey
 import com.histmersion.util
 import com.histmersion.Newtype
 import com.histmersion.domain.ReviewArticle.MissingCritique
-import com.histmersion.api.research.CritiquePair
+import com.histmersion.domain.research.CritiquePair
 import com.histmersion.domain.ReviewArticle.FactualKinds
 import com.histmersion.domain.research.workflows.CritiqueRule
 import com.histmersion.domain.research.workflows.Fix

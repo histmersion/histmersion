@@ -1205,7 +1205,6 @@ object MarkdownLint:
 
     // ── line checks: chatter, placeholders, math, entities, bare URLs and citekeys ──────────────
 
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     private def lineChecks(): Unit =
       var dollars = List.empty[Int]
       (0 until nLines).foreach { l =>
@@ -1318,7 +1317,6 @@ object MarkdownLint:
 
     // ── wikilinks ──────────────────────────────────────────────────────────────────────────────
 
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     private def wikilinks(): Unit =
       val unresolved = mutable.Set.empty[String]
       links.filterNot(o => code.get(o.start)).foreach { o =>

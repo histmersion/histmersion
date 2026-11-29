@@ -32,7 +32,8 @@ final case class Coverage(
     reasons: List[Coverage.Reason],
     drift: List[Coverage.Drift],
     eventLeads: List[ArticleEventLead] = Nil,
-    critiques: List[CritiquePair] = Nil
+    critiques: List[CritiquePair] = Nil,
+    disagreements: Coverage.Disagreements = Coverage.Disagreements.Unchecked
 ) derives JsonCodec,
       KindlingsSchema,
       api.json.Schema:
@@ -50,6 +51,18 @@ object Coverage:
   object Checked extends Newtype[Int, Pure]
 
   final case class Drift(kind: DriftKind, citekeys: List[Citekey]) derives JsonCodec, KindlingsSchema, api.json.Schema
+
+  final case class Disagreements(markdown: Disagreements.Markdown, method: Option[Disagreements.Method])
+      derives JsonCodec,
+        KindlingsSchema,
+        api.json.Schema
+
+  object Disagreements:
+    type Markdown = Markdown.T
+    object Markdown extends Newtype[String, Pure]
+    type Method = Method.T
+    object Method extends Newtype[String, Pure]
+    val Unchecked: Disagreements = Disagreements(Markdown(""), None)
 
   final case class Edge(from: Citekey, kind: Edge.Kind, to: Citekey) derives JsonCodec, KindlingsSchema, api.json.Schema
 

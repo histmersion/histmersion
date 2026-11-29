@@ -6,9 +6,16 @@ import com.histmersion.server.MarkdownLint.Context
 import com.histmersion.domain.research.workflows.BodyCorpus
 import com.histmersion.domain.research.workflows.Fix
 import com.histmersion.domain.research.workflows.Snapshot
-import com.histmersion.api.research.critiquepairing.MissedPair
-import com.histmersion.api.research.critiquepairing.Mention
-import com.histmersion.api.research.critiquepairing.Work
+import com.histmersion.domain.research.critiquepairing.MissedPair
+import com.histmersion.domain.research.critiquepairing.Mention
+import com.histmersion.domain.research.critiquepairing.Partner
+import com.histmersion.domain.research.{CritiquePair, CritiquePairing, CritiqueReason}
+import com.histmersion.domain.research.workflows.ResearchTransformers.{
+  citekeyIn,
+  coverageEdgeIn,
+  critiquePairOut,
+  yearIn
+}
 
 import com.histmersion.util.problem.{Legacy, Problem}
 import io.scalaland.chimney.dsl.*
@@ -39,16 +46,7 @@ import com.histmersion.api.aliases.{LabelRename, LabelRenamed}
 import com.histmersion.api.catalogue.{ArticleEventLead, Period}
 import com.histmersion.api.checks.{FormatField, FormatIssue, FormatReport, FormatSeverity}
 import com.histmersion.api.library.{Filter, SeedResult}
-import com.histmersion.api.research.{
-  Article,
-  Backlink,
-  Coverage,
-  CoverageSearch,
-  CritiquePair,
-  CritiquePairing,
-  CritiqueReason,
-  ResolvedArticle
-}
+import com.histmersion.api.research.{Article, Backlink, Coverage, CoverageSearch, ResolvedArticle}
 import com.histmersion.api.library.Source
 import com.histmersion.domain.library.Edge
 import com.histmersion.domain.library.search.Search
@@ -59,6 +57,7 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.util.problem.Problems
 import com.histmersion.util.database.WritePermit
 import com.histmersion.domain.Creator
+import com.histmersion.domain.Title
 import com.histmersion.lint.{tolerated, LintRule}
 
 /** The articles' operations, each the one implementation REST, MCP and the agents' tools call: the list and one article
@@ -244,8 +243,8 @@ final class ArticlesControllers(
         .map(t => t)
     )
     BodyCorpus(
-      t => links(WikiLinks.Occurrence.Target(t.value)).exists(_.isInstanceOf[Source.Ref]),
-      t => links(WikiLinks.Occurrence.Target(t.value)).isDefined,
+      t => links(WikiLinks.Occurrence.Target.stored(t)).exists(_.isInstanceOf[Source.Ref]),
+      t => links(WikiLinks.Occurrence.Target.stored(t)).isDefined,
       text =>
         MarkdownLint
           .ofArticle(MarkdownLint.Scan.Text(text.value), None, ck => links(ck))
@@ -430,6 +429,7 @@ final class ArticlesControllers(
         val (n, in) = coverageReads.members(Filter(q = Some(Filter.Q(q.value))), PlaceScope.empty, cited)
         CoverageSearch(CoverageSearch.Query(q.value), CoverageSearch.Total(n.value), cited.filter(in).map(apiCitekey))
       }
+      val pairs = critiquesOf(a.body, links, edges, store.critiqueReasons(slugOf(a)))
       Article.Coverage
         .compute(
           Article.Coverage.ComputeSlug(a.slug.value),
@@ -448,7 +448,11 @@ final class ArticlesControllers(
             (cited ++ hits.map(h => Citekey.assume(h.citekey.value))).distinct,
             f.period
           ),
-          critiques = critiquesOf(a.body, links, edges, store.critiqueReasons(slugOf(a)))
+          critiques = pairs.transformInto[List[api.research.CritiquePair]],
+          disagreements = Coverage.Disagreements(
+            CritiquePair.markdown(pairs).transformInto[Coverage.Disagreements.Markdown],
+            CritiquePair.methodPart(pairs).transformInto[Option[Coverage.Disagreements.Method]]
+          )
         )
     }
 
@@ -494,24 +498,37 @@ final class ArticlesControllers(
     LintRule.G44Conversion,
     "pending G44 (a controller hands the wire value to the domain's parse, not .value)"
   )
-  @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
-  def pairing(
-      body: Article.Body
-  ): (List[MissedPair], Mention.Key => Option[com.histmersion.api.library.Citekey]) =
+  def pairing(body: Article.Body): (List[MissedPair], Mention.Key => Option[Citekey]) =
     val links = bodyLinks(body)
     val cited = citedOf(body, links)
     val edges = coverageReads.edgesTouching(cited, disagreementKinds)
     val works = sourceStore
       .refs(edges.flatMap(e => List(e.from, e.to)).distinct.map(ck => Citekey.assume(ck.value)))
-      .map(r => r.citekey -> Work(r.citekey, CritiquePairing.names(r.citekey, r.authors), r.year))
+      .map { r =>
+        val ck = r.citekey.transformInto[Citekey]
+        ck -> Partner(
+          ck,
+          CritiquePairing.names(ck, r.authors.transformInto[List[domain.AuthorName]]),
+          r.year.transformInto[Option[Year]]
+        )
+      }
       .toMap
-    val resolve: Mention.Key => Option[com.histmersion.api.library.Citekey] =
-      t => links(t).collect { case r: Source.Ref => r.citekey }
-    (CritiquePairing.hits(body, resolve, edges, works.get), resolve)
+    val resolve: Mention.Key => Option[Citekey] =
+      t => links(t).collect { case r: Source.Ref => r.citekey.transformInto[Citekey] }
+    (
+      CritiquePairing.hits(
+        body.transformInto[domain.research.Article.Body],
+        resolve,
+        edges.transformInto[List[domain.research.Coverage.Edge]],
+        works.get
+      ),
+      resolve
+    )
 
   /** [[pairing]]'s mechanical repair: the body with each named partner's citekey appended, and the hits applied. */
   def repairPairing(body: Article.Body): (Article.Body, List[MissedPair]) =
-    CritiquePairing.repair(body, pairing(body)._1)
+    val (fixed, applied) = CritiquePairing.repair(body.transformInto[domain.research.Article.Body], pairing(body)._1)
+    (fixed.transformInto[Article.Body], applied)
 
   /** What filter `af` returns from the live corpus: its source count, which of `citekeys` it returns, and up to `cap`
     * of its sources (by citekey) — what the managers' code checks measure (infer-filter, propose-articles).
@@ -597,12 +614,14 @@ final class ArticlesControllers(
     else
       val refs = sourceStore
         .refs(edges.flatMap(e => List(e.from, e.to)).distinct.map(ck => Citekey.assume(ck.value)))
-        .map(r => r.citekey -> (r.title, r.year))
+        .map(r =>
+          r.citekey.transformInto[Citekey] -> (r.title.transformInto[Title], r.year.transformInto[Option[Year]])
+        )
         .toMap
       CritiquePair.build(
-        body,
-        t => links(t).collect { case r: Source.Ref => r.citekey },
-        edges,
+        body.transformInto[domain.research.Article.Body],
+        t => links(t).collect { case r: Source.Ref => r.citekey.transformInto[Citekey] },
+        edges.transformInto[List[domain.research.Coverage.Edge]],
         reasons,
         refs.get
       )

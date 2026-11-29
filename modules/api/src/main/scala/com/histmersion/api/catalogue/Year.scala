@@ -14,6 +14,8 @@ import hearth.kindlings.jsoniterjson.Json
 type Year = Year.T
 
 object Year extends Newtype[Long, Pure]:
+  def stored[W](wire: W)(using RefinedType.Mirror[W]): Year = Year(s"$wire".toLong)
+
   object Iso:
     type Wire = Wire.T
     object Wire extends Newtype[String, Pure]

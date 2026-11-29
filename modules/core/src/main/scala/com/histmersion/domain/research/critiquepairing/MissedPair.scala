@@ -1,16 +1,10 @@
 package com.histmersion
-package api.research.critiquepairing
+package domain.research.critiquepairing
 
-import com.histmersion.util.json.JsonCodec
-import com.histmersion.api.given
-import com.histmersion.api.json.NewtypeCodecs.given
-import com.histmersion.api.library.Citekey
-import com.histmersion.lint.tolerated
-import com.histmersion.lint.LintRule
-import com.histmersion.api.research.CritiqueRef
+import com.histmersion.domain.library.Citekey
+import com.histmersion.domain.research.{CritiquePair, CritiqueRef}
 import io.github.iltotore.iron.constraint.any.Pure
-import com.histmersion.api.json.TwoStates
-import com.histmersion.api.research.CritiquePair
+import com.histmersion.lint.{tolerated, LintRule}
 
 final case class MissedPair(
     unit: MissedPair.Unit,
@@ -22,7 +16,7 @@ final case class MissedPair(
     edges: List[MissedPair.Edges],
     named: MissedPair.Named,
     mechanical: MissedPair.Mechanical
-) derives JsonCodec:
+):
   def ref: CritiqueRef = CritiqueRef(cited, missing)
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -41,8 +35,8 @@ object MissedPair:
   object Where extends Newtype[String, Pure]
   type Edges = Edges.T
   object Edges extends Newtype[String, Pure]
-  export Work.Names as Named
+  export Partner.Names as Named
   enum Mechanical derives CanEqual:
     case Mechanical, Judged
-  object Mechanical extends TwoStates[Mechanical]:
+  object Mechanical:
     extension (mechanical: Mechanical) def mechanical: Boolean = mechanical == Mechanical

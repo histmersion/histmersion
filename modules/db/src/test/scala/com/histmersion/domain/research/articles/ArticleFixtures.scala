@@ -7,7 +7,8 @@ import com.histmersion.domain.research.Slug
 import com.augustnagro.magnum.*
 import javax.sql.DataSource
 import com.histmersion.api.library.Filter
-import com.histmersion.api.research.{Article, Backlink, CitedSource, CritiqueReason}
+import com.histmersion.api.research.{Article, Backlink, CitedSource}
+import com.histmersion.domain.research.CritiqueReason
 import com.histmersion.api.Api
 import com.histmersion.domain.library.Citekey
 import com.histmersion.domain.library.search.Search

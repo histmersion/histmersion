@@ -31,16 +31,8 @@ import com.histmersion.util.json.StoredIdCodecs.given
 import hearth.kindlings.optics.syntax.*
 
 import com.histmersion.api.WireEnum
-import com.histmersion.api.research.{
-  CitedSource,
-  Coverage,
-  CritiquePair,
-  CritiquePairing,
-  CritiqueReason,
-  CritiqueRef,
-  CritiqueState,
-  DriftKind
-}
+import com.histmersion.api.research.{CitedSource, Coverage, DriftKind}
+import com.histmersion.domain.research.{CritiquePair, CritiqueReason, CritiqueRef}
 import com.histmersion.api.checks.Lint
 import com.histmersion.api.given
 
@@ -77,10 +69,8 @@ object ReviewArticle:
   type CitedInCorpusCount = CitedInCorpusCount.T
   object CitedInCorpusCount extends Newtype[Int, Pure]
   @tolerated(LintRule.G46, "pending G46 (re-export, don't alias)")
-  @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
-  type Criticised = com.histmersion.api.library.Citekey
-  @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
-  val Criticised: com.histmersion.api.library.Citekey.type = com.histmersion.api.library.Citekey
+  type Criticised = library.Citekey
+  val Criticised: library.Citekey.type = library.Citekey
   type DefaultRounds = DefaultRounds.T
   object DefaultRounds extends Newtype[Int, Pure]
   type FindingCount = FindingCount.T
@@ -770,7 +760,7 @@ object ReviewArticle:
               p.ref,
               PanelRule.ReasonWithin(Problem.Count(reason.length.toLong), Problem.Count(CritiqueReason.MaxChars.toLong))
             )
-          case Some(p) => Right(CritiqueReason(p.ref.src, p.ref.dst, Coverage.Rationale(reason)))
+          case Some(p) => Right(CritiqueReason(p.ref.src, p.ref.dst, CritiqueReason.Rationale(reason)))
       }
     }
     val ok = results.collect { case Right(c) => c }.distinctBy(c => (c.src, c.dst))
@@ -1028,7 +1018,7 @@ object ReviewArticle:
           case Some(Left(e))  => Left(e.inside(Problem.Where("set aside")))
           case Some(Right(r)) =>
             held(Problem.Where(s"set aside ${r.wire}"), r, reason, Content.Remedy.Unstated).map(p =>
-              Right(CritiqueReason(p.ref.src, p.ref.dst, Coverage.Rationale(reason)))
+              Right(CritiqueReason(p.ref.src, p.ref.dst, CritiqueReason.Rationale(reason)))
             )
       else
         def refused(at: Problem.Where, rule: PanelRule) = Left(Content.Proposal(Content.Requirement.Panel(rule), at))
@@ -1045,7 +1035,7 @@ object ReviewArticle:
                 )
             ref
               .flatMap(r => held(Problem.Where(s"set aside $id"), r, reason, Content.Remedy.ApplyOrReject))
-              .map(p => Left(SetAside(id, p.ref, Coverage.Rationale(reason))))
+              .map(p => Left(SetAside(id, p.ref, CritiqueReason.Rationale(reason))))
     }
     val ok = results.collect { case Right(v) => v }
     (
