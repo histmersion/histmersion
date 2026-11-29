@@ -5,12 +5,10 @@ import com.histmersion.plugin.Plugin
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Where host code writes a log line: scribe on the server, a buffer in a test. */
 trait HostLog:
   def info(line: HostLog.Line): Unit
   def warn(line: HostLog.Line): Unit
 
-  /** The same log as the plugin SPI's, for code the host shares with the plugins (the upstreams' clients). */
   def plugin: Plugin.Log =
     val self = this
     new Plugin.Log:

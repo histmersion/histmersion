@@ -1,9 +1,6 @@
 package com.histmersion
 package plugins.media
 
-/** `media-smithsonian`: `histmersion media import smithsonian` — Smithsonian Open Access objects, with an api.data.gov
-  * key.
-  */
 import com.histmersion.plugin.Plugin
 import com.histmersion.lint.{tolerated, LintRule}
 @tolerated(LintRule.G9Prefix, "pending G9 (namespaces, not prefixes)")

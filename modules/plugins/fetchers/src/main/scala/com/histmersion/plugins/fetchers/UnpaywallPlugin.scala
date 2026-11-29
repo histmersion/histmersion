@@ -2,8 +2,6 @@ package com.histmersion
 package plugins.fetchers
 import com.histmersion.util.problem.{Problem, Problems}
 
-/** `oa-unpaywall`: Unpaywall's best open-access location, by DOI, asked with the plugin's contact (else Histmersion's).
-  */
 import com.histmersion.plugin.Plugin
 import com.histmersion.plugin.Registry
 final class UnpaywallPlugin extends FetcherPlugin("oa-unpaywall"):

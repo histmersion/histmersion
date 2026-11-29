@@ -5,10 +5,6 @@ import com.histmersion.util.problem.Problem
 import com.histmersion.plugin.*
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** `opencontext`: Open Context's excavation media. One search by the place's name answers the records with their
-  * licences, creators, subjects and spatial coverage; a record to store is completed from its media item
-  * ([[OpenContext]]). A record is tied by a shared gazetteer id first, else by its context path's names.
-  */
 @tolerated(LintRule.G9Prefix, "pending G9 (namespaces, not prefixes)")
 final class OpenContextCollection(conf: CollectionSettings, licences: LicenceReader)
     extends MuseumCollection(

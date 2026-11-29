@@ -4,7 +4,6 @@ package plugins.media
 import com.histmersion.plugin.{Licence, MediaRights}
 
 extension (r: MediaRights.type)
-  /** A record its provider releases under CC0, as the provider's terms state it. */
   def cc0(author: Option[MediaRights.Author], credit: MediaRights.Credit): MediaRights =
     MediaRights(
       Licence("CC0-1.0"),
@@ -13,7 +12,6 @@ extension (r: MediaRights.type)
       credit
     )
 
-  /** A record its provider states is in the public domain; `url` names the statement. */
   def publicDomain(
       author: Option[MediaRights.Author],
       credit: MediaRights.Credit,

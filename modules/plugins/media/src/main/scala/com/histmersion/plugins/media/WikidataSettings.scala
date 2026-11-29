@@ -7,9 +7,6 @@ import hearth.kindlings.sconfigderivation.ConfigReader
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** `histmersion.media.wikidata`: the API, ids per call, `maxlag`, and the picture properties of a place and an event
-  * with the role each plays (`P18:image,P242:locator-map`).
-  */
 final case class WikidataSettings(
     apiUrl: WikidataSettings.ApiUrl,
     batch: WikidataSettings.Batch,
@@ -26,7 +23,6 @@ object WikidataSettings:
   type Spec = Spec.T
   object Spec extends Newtype[String, Pure]
 
-  /** A Wikidata property id (`P18`). */
   export upstreams.wikidata.WikidataStatement.Property
 
   type ApiUrl = ApiUrl.T
@@ -42,7 +38,6 @@ object WikidataSettings:
   object EventProperties extends Newtype[String, Pure]:
     extension (properties: EventProperties) def spec: Spec = Spec(properties.value)
 
-  /** The roles a picture of a place or an event may play. */
   val PictureRoles: List[MediaItem.Role] = List(
     MediaCollection.Image,
     MediaCollection.AerialView,
@@ -51,9 +46,6 @@ object WikidataSettings:
     MediaCollection.RouteMap
   )
 
-  /** Pure: `P18:image,P242:locator-map` as (property, role), in order, one per property; an entry that is not a
-    * property and a picture role is dropped.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def roles(spec: Spec): List[(Property, MediaItem.Role)] =
     spec.value

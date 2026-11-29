@@ -2,7 +2,6 @@ package com.histmersion
 package plugins.fetchers
 import com.histmersion.util.problem.{Problem, Problems}
 
-/** `oa-core`: CORE's download URLs for a DOI, with an API key, through the server's CORE budget. */
 import com.histmersion.plugin.Plugin
 import com.histmersion.plugin.Registry
 import com.histmersion.lint.{tolerated, LintRule}

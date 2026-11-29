@@ -20,7 +20,6 @@ final case class FetchReport(
     log: List[LogLine],
     requests: List[PluginHarness.Request]
 ):
-  /** The file found, if any. */
   def file: Option[FetchedFile] = outcome match
     case FetchOutcome.Found(_, f, _) => Some(f)
     case _                           => None

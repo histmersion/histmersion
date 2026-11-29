@@ -6,10 +6,6 @@ import com.histmersion.util.problem.Text.sentence
 import com.histmersion.util.problem.{External, Problem}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The SPI members added within SPI 2 for the first-party plugins — an answer's status and headers, an upstream's
-  * budget, the peers of a fetch, a catalogue's re-reading and its changing parts, an AI provider's request options —
-  * and their defaults, which keep a plugin or a host written before them compiling and linking.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class SpiAdditionsSuite extends munit.FunSuite:
 
@@ -86,7 +82,6 @@ class SpiAdditionsSuite extends munit.FunSuite:
     assertEquals(q.take(UpstreamQuota.TakePurpose("search")), Right(()))
     assertEquals(q.waitingUntil, None)
 
-  /** A context as a plugin of SPI 2's first release wrote it: no quota of its own. */
   private object EarlyContext extends Plugin.Context:
     def http = Bodies
     def log = new Plugin.Log {
@@ -116,7 +111,6 @@ class SpiAdditionsSuite extends munit.FunSuite:
       }
     assert(!ctx.registered(Fetch.Context.RegisteredPluginId("oa-unpaywall")))
 
-  /** A catalogue as one written before re-reading existed: it re-reads nothing, and its parts stay read. */
   private object Floods extends EventCatalogue:
     def title: EventCatalogue.Title = EventCatalogue.Title("Floods")
     def licence = Licence("CC0-1.0")
@@ -142,8 +136,6 @@ class SpiAdditionsSuite extends munit.FunSuite:
     )
     assertEquals(Floods.reread(stored), None)
     assert(!(Floods.everyPartEachImport).value)
-
-  // ── the AI provider's request options (the HTTP built-ins') ──────────────────────────────────
 
   test("a provider asks for no request option by default: no iteration notes, its failures prefixed as before"):
     val caps = AiCapabilities()
@@ -224,9 +216,6 @@ class SpiAdditionsSuite extends munit.FunSuite:
     assert(classOf[AiTurn.Request].getConstructor(request*) != null)
     assert(AiTurn.Request.getClass.getMethod("apply", request*) != null)
 
-  // ── media: the members added for the first-party collections ─────────────────────────────────
-
-  /** A collection as a plugin of SPI 2's first release wrote it: a title, a role and a search. */
   private object Portal extends MediaCollection:
     val title = MediaCollection.Title("Portal objects")
     val role = MediaCollection.Object

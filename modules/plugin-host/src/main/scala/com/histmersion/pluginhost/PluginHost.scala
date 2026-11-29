@@ -35,11 +35,6 @@ import com.histmersion.config.edit.SettingKind.valueTypeEquality
 import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.plugin.Secret
 
-/** The host side of the SPI (docs/research-plugins.md §2–§3.7): ServiceLoader discovery, the config contract (each
-  * plugin's block layered over its own defaults resource, type-checked by key, decoded with the plugin's own reader),
-  * secret resolution, and registration into STAGED registries that are committed per plugin only when its `register`
-  * succeeded.
-  */
 object PluginHost:
   type ClassName = ClassName.T
   object ClassName extends Newtype[String, Pure]
@@ -53,26 +48,17 @@ object PluginHost:
 
   val Root = "histmersion.plugins"
 
-  /** The SPI generation this host speaks: what a plugin the host supplies itself is built against. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   val SpiGeneration: Plugin.Info.SpiVersion = Plugin.Info.SpiVersion(Spi.Version)
 
-  /** Keys of `histmersion.plugins` that are the host's, not a plugin's block. */
   val OrderKey = "order"
   private val Reserved = Set(OrderKey)
 
-  /** What a plugin's id is, as a problem names it. */
   private val PluginIdType: Problem.TypeName = Problem.TypeName.of(Plugin.Info.Id)
 
-  /** Why `raw` is no [[RegistryName]], found in `field`; `None` when it is one. */
   private def named(raw: String, field: Problem.Field): Option[Problem] =
     RegistryName.checked(raw).left.toOption.map(r => Problem.Invalid.malformed(r).within(field))
 
-  // ── discovery ───────────────────────────────────────────────────────────────────────────────
-
-  /** Every `Plugin` provider on the class path. A provider that cannot be instantiated is reported, not fatal (the
-    * others still load).
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def discover(loader: ClassLoader): (List[Plugin], List[Problem]) =
     val it = ServiceLoader.load(classOf[Plugin], loader).iterator
@@ -101,19 +87,14 @@ object PluginHost:
 
   private val ProviderClass = "Provider ([\\w.$]+)".r.unanchored
 
-  /** How a provider ServiceLoader named no class of is named in the problem. */
   private val UnnamedProvider = "(a provider ServiceLoader did not name)"
 
-  /** The provider class ServiceLoader names in the error it threw for one it could not instantiate. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def providerOf(e: Throwable): Option[Provider] = e match
     case e: java.util.ServiceConfigurationError =>
       Option(e.getMessage).collect { case ProviderClass(c) => Provider(c) }
     case _ => None
 
-  /** The plugin, once its [[Plugin.info]] could be read: a plugin built against an older SPI fails on it (SPI 1's
-    * `Spi.Version` was read at run time, and SPI 2 has no such member).
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def described(p: Plugin): Either[Throwable, Plugin] =
     try
@@ -123,11 +104,6 @@ object PluginHost:
       case e: LinkageError => Left(e)
       case NonFatal(e)     => Left(e)
 
-  /** The plugin SPI generation a plugin that failed to link was built against, when that is why `e` was thrown: a
-    * member of `com.histmersion.plugin` it calls is missing, or has another shape. SPI 1 is recognised by name (it read
-    * `Spi.Version`, which SPI 2 compiles into the plugin); `None` for another SPI type when the generation cannot be
-    * told.
-    */
   @tolerated(
     LintRule.G5TextBranch,
     "a plugin that fails to link throws a NoSuchMethodError whose only description of the missing SPI member is the JVM's message"
@@ -140,7 +116,6 @@ object PluginHost:
       else None
     case e => Option(e.getCause).filter(_ ne e).flatMap(foreignSpi)
 
-  /** Why a plugin built against another SPI generation did not load. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def rebuild(built: Option[Plugin.Info.SpiVersion]): Problem.Plugin.Fault =
     val speaks = Problem.Raw(s"${Spi.Version}")
@@ -148,16 +123,12 @@ object PluginHost:
       Problem.Plugin.Fault.SpiMismatch(Problem.Raw(s"$v"), speaks)
     )
 
-  /** The class a plugin needs that no jar on the class path has, when that is why `e` was thrown: the library it
-    * belongs to was neither shipped with Histmersion nor installed with the plugin.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def missingClass(e: Throwable): Option[ClassName] = e match
     case e: NoClassDefFoundError   => Some(ClassName(Option(e.getMessage).getOrElse("?").replace('/', '.')))
     case e: ClassNotFoundException => Some(ClassName(Option(e.getMessage).getOrElse("?")))
     case e                         => Option(e.getCause).filter(_ ne e).flatMap(missingClass)
 
-  /** Why plugin code threw: a foreign SPI and a missing class are told apart, anything else is what it threw. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def failure(e: Throwable): Problem.Plugin.Fault =
     foreignSpi(e)
@@ -168,7 +139,6 @@ object PluginHost:
         )
       )
 
-  /** The kind of value a setting holds, in the problem's words. */
   private def kindOf(t: ConfigValueType): Problem.Config.ValueKind = t match
     case ConfigValueType.OBJECT  => Problem.Config.ValueKind.Block
     case ConfigValueType.LIST    => Problem.Config.ValueKind.List
@@ -177,12 +147,6 @@ object PluginHost:
     case ConfigValueType.NULL    => Problem.Config.ValueKind.Null
     case ConfigValueType.STRING  => Problem.Config.ValueKind.Text
 
-  // ── pure parts of the config contract ───────────────────────────────────────────────────────
-
-  /** Pure: why each refused descriptor is refused — a foreign SPI version, an id used twice (every plugin claiming it
-    * is refused: which one the user meant cannot be known), an id that is no config key, or a key the host keeps for
-    * itself.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def check(infos: List[Plugin.Info], spi: Plugin.Info.SpiVersion): Map[Plugin.Info.Id, Problem] =
     val dup = infos.groupBy(_.id).collect {
@@ -207,9 +171,6 @@ object PluginHost:
     }.toMap
     bad ++ dup
 
-  /** Pure: registration order — the ids named in `histmersion.plugins.order` first, as listed, then the rest by id;
-    * with a warning per listed id that is no plugin here.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def order(ids: List[Plugin.Info.Id], configured: List[Plugin.Info.Id]): (List[Plugin.Info.Id], List[Problem]) =
     val listed = configured.distinct
@@ -222,13 +183,8 @@ object PluginHost:
         )
     (listed.filter(ids.contains) ++ ids.filterNot(listed.contains).sorted, unknown)
 
-  /** Pure: one digest of a plugin set — `(jar file name, its SHA-256)` pairs, order-independent. What a relink records
-    * in the image and `histmersion plugin status` recomputes over the plugins directory (docs/research-plugins.md §7.3;
-    * the one implementation is files' `PluginKit.digest`).
-    */
   def digest(entries: List[(PluginJar.File, Sha256)]): PluginSet.Digest = PluginKit.digest(entries)
 
-  /** Pure: `histmersion.plugins.order` of the user's file, or why it cannot be read. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def configuredOrder(user: Config, env: Config): Either[Problem, List[Plugin.Info.Id]] =
     val path = s"$Root.$OrderKey"
@@ -248,9 +204,6 @@ object PluginHost:
             )
       }
 
-  /** Pure: blocks under `histmersion.plugins` no plugin here claims — a typo, or a plugin left out of this binary. A
-    * warning, never an error: removing a plugin must not break startup.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def unknownBlocks(user: Config, ids: Set[Plugin.Info.Id]): List[Plugin.Info.Id] =
     if !Try(user.hasPath(Root)).getOrElse(false) then Nil
@@ -260,12 +213,6 @@ object PluginHost:
         .filterNot(k => ids(Plugin.Info.Id(k)) || Reserved(k))
         .map(Plugin.Info.Id(_))
 
-  /** Pure: the plugin's effective block — env overrides its defaults declare (`${?VAR}`) > the user's
-    * `histmersion.plugins.<id>` > `host`, the settings the host supplies a first-party plugin from its own keys (keys
-    * relative to the block; empty for any other plugin) > the plugin's defaults; substitutions resolved against `env`
-    * only (never system properties: AGENTS.md). The environment's own keys are not part of the result. The report shows
-    * the block without `host`: a plugin's settings are its own block's.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def block(
       user: Config,
@@ -292,7 +239,6 @@ object PluginHost:
       case e: ConfigException =>
         Left(Problem.Config.Setting(Problem.SettingKey(path), Problem.Config.Fault.Unreadable(External.Reported.of(e))))
 
-  /** Pure: `enabled` of an effective block — a boolean or a boolean string (env); absent = disabled. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def enabled(block: Config, id: Plugin.Info.Id): Either[Problem, Boolean] =
     if !block.hasPath("enabled") then Right(false)
@@ -309,12 +255,6 @@ object PluginHost:
             )
         )
 
-  /** Pure: each key the USER's block sets against the kind of value the plugin's defaults have there — the derived
-    * readers report a wrong type without its key ("Expected NUMBER but got STRING"), so the key is found here first, as
-    * `ConfigLayers.typeCheck` does for Histmersion's own settings. A numeric or boolean string passes (env overrides
-    * arrive as strings); a key whose default is `null` (an optional value) takes any value and is left to the reader.
-    * Keys the defaults do not have are reported as unknown.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def typeCheck(id: Plugin.Info.Id, user: Config, defaults: Config): List[Problem] =
@@ -353,7 +293,6 @@ object PluginHost:
           Option.unless(ok)(wrong(want))
       }
 
-  /** Every leaf of a HOCON object (lists and nulls are leaves), with its path. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def leaves(obj: ConfigObject, prefix: List[ConfigPath]): List[(List[ConfigPath], ConfigValue)] =
     obj.keySet.asScala.toList.sorted.flatMap { k =>
@@ -362,15 +301,12 @@ object PluginHost:
         case v                             => List((prefix :+ ConfigPath(k)) -> v)
     }
 
-  /** Pure: each decoding error as the setting it is at (`histmersion.plugins.<id>[.<key>]`) and what the reader said.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def describe(id: Plugin.Info.Id, err: ConfigDecodingError): Problems = err match
     case ConfigDecodingError.Multiple(errs) =>
       errs.toList.map(describe(id, _)).reduce(_ ++ _)
     case e =>
-      // a derived reader reports a missing key as KeyNotFound, at the object that lacks it; a hand-written one as Missing
       val (at, fault) = e match
         case ConfigDecodingError.KeyNotFound(path, key, _) => (path :+ key, Problem.Config.Fault.Empty)
         case ConfigDecodingError.Missing(path, key)        =>
@@ -378,9 +314,6 @@ object PluginHost:
         case other => (other.path, Problem.Config.Fault.Unreadable(External.Reported.of(other.message)))
       Problems.of(Problem.Config.Setting(Problem.SettingKey((s"$Root.$id" :: at).mkString(".")), fault))
 
-  /** Decode a plugin's block with the plugin's own reader — the path-dependent type keeps the decoded value tied to the
-    * plugin that will receive it, with no cast.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def decode(p: Plugin, conf: Config): Either[Problems, p.Config] =
@@ -389,9 +322,6 @@ object PluginHost:
       case e: LinkageError => Left(Problem.Plugin.Load(Problem.Plugin.Id(s"${p.info.id}"), failure(e)))
       case NonFatal(e)     => Left(Problem.Plugin.Load(Problem.Plugin.Id(s"${p.info.id}"), failure(e)))
 
-  /** Pure: every [[Secret]] inside a decoded config — case classes, options, collections and maps are walked through
-    * `productIterator` (generated code, no reflection), in order, without repeats.
-    */
   def secretsIn(value: Any): List[Secret] =
     def walk(v: Any): List[Secret] =
       if v.isInstanceOf[Secret] then List(v.asInstanceOf[Secret])
@@ -402,10 +332,6 @@ object PluginHost:
       else Nil
     walk(value).distinct
 
-  /** Pure: the effective block as reported (`/api/config`, `/api/about`, `--self-check`): every setting but `enabled`,
-    * strings unquoted, a literal `value:` secret masked. A secret is held in the config only as its reference, so
-    * nothing else needs masking.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def settings(block: Config): List[PluginSetting] =
     leaves(block.root.withoutKey("enabled"), Nil).map { (keys, v) =>
@@ -419,14 +345,12 @@ object PluginHost:
   private def mask(s: String): String =
     if s.trim.startsWith(s"${Secret.Ref.ValueScheme}:") then s"${Secret.Ref.ValueScheme}:${Secret.Ref.Mask}" else s
 
-  /** The value with every literal `value:` string inside it (a list of secrets, an object) masked. */
   private def masked(v: ConfigValue): ConfigValue = v match
     case l: ConfigList   => ConfigValueFactory.fromIterable(l.asScala.map(masked).asJava)
     case o: ConfigObject => ConfigValueFactory.fromMap(o.asScala.view.mapValues(masked).toMap.asJava)
     case s if s.valueType == ConfigValueType.STRING => ConfigValueFactory.fromAnyRef(mask(s.unwrapped.toString))
     case other                                      => other
 
-  /** The plugin's defaults resource, read through ITS class loader; absent = no defaults. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def defaults(p: Plugin): Either[Problem, Config] =
@@ -448,12 +372,6 @@ object PluginHost:
           )
         )
 
-  // ── secrets ─────────────────────────────────────────────────────────────────────────────────
-
-  /** Resolve one reference held by the settings at `key`: `value:` is the literal, `env:` the variable of `env`,
-    * `<vault>:` asks the vault registered under that name. The problems name the setting, the variable or the vault and
-    * the reference, never a value.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def resolve(
@@ -476,15 +394,9 @@ object PluginHost:
             try v.resolve(Secret.Vault.ResolveRef(r.value)).map(x => x)
             catch case NonFatal(e) => Left(vaultThrew(e, s"$name"))
 
-  /** The vault of this name threw instead of answering: logged under its problem's id. */
   private def vaultThrew(e: Throwable, vault: String): Problem =
     Problem.from(e, Problem.Where(s"secret vault $vault"), Problem.Internal.Id.mint())
 
-  /** Resolve several references of ONE vault in one call ([[Secret.Vault.resolveAll]]): each answer as [[resolve]]
-    * words it; a reference the vault did not answer is an error, an answer to one not asked is dropped. A `resolveAll`
-    * that throws (the SPI's default throws whatever one `resolve` throws) is answered one reference at a time instead,
-    * so a throw fails only its own reference.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def resolveAll(
@@ -511,24 +423,15 @@ object PluginHost:
       }.toMap
     catch case NonFatal(_) => asked.map(r => r -> one(r)).toMap
 
-  /** The vaults of a generation's registries, by the name a reference gives them. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def vaultsOf(regs: Registries): Map[Secret.Ref.Vault.Value, Secret.Vault] =
     regs.secretVaults.iterator.map((k, v) => Secret.Ref.Vault.Value(k.value) -> v).toMap
 
-  /** The secrets of one generation: each vault is asked ONCE for all its references that `wanted` lists — on the first
-    * reference of it any plugin needs, so a vault registered earlier in the same build is asked then too — and every
-    * answer, value or error, is kept for this generation only (a reload resolves again; nothing outlives the build's
-    * registrations).
-    */
   @tolerated(LintRule.G9Prefix, "pending G9 (namespaces, not prefixes)")
   final private class GenerationSecrets(env: Config, wanted: Map[Secret.Ref.Vault.Value, List[Secret.Ref.Vault.Ref]]):
     private val known = scala.collection.concurrent.TrieMap.empty[Secret.Ref, Either[Problems, SecretValue]]
 
-    /** The reference's value, or why there is none, held by the settings at `key`. A vault's answers are kept; a
-      * literal and a variable are read again, each for the settings that hold it.
-      */
     def apply(
         ref: Secret.Ref,
         vaults: Map[Secret.Ref.Vault.Value, Secret.Vault],
@@ -546,11 +449,6 @@ object PluginHost:
           )
         case _ => resolve(ref, env, vaults, key)
 
-  // ── a generation ────────────────────────────────────────────────────────────────────────────
-
-  /** One enabled plugin after its config was decoded, waiting to register: `call` is `p.register` applied to the value
-    * `p.configReader` decoded — built where that value still has type `p.Config`, so no cast is ever needed.
-    */
   final private case class Prepared(
       p: Plugin,
       block: Config,
@@ -559,16 +457,12 @@ object PluginHost:
       carried: Option[(PluginStatus, Registries)] = None
   )
 
-  /** A registry whose additions are kept apart until the plugin's `register` returned. Mutable, but owned by ONE
-    * register call: `close` ends it, after which any add (a plugin that kept the context) is refused.
-    */
   final private class Staged[A](
       plugin: Plugin.Info.Id,
       kind: Problem.TypeName,
       committed: Map[Registry.AddId, A],
       valid: (Registry.AddId, A) => Option[Problem]
   ) extends Registry[A]:
-    // the plugin's additions, in order; a var because the plugin calls `add` from inside `register`
     private var added: ListMap[Registry.AddId, A] = ListMap.empty
     private var open = true
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -586,9 +480,6 @@ object PluginHost:
       open = false
       added
 
-  /** The context one plugin's `register` is called with: the host's services, its secrets, and the staged registries.
-    * The HTTP client is built on the first request.
-    */
   final private class RegistrationContext(
       id: Plugin.Info.Id,
       services: HostServices,
@@ -635,10 +526,6 @@ object PluginHost:
   private def validFetcher(id: Registry.AddId, f: SourceFetcher): Option[Problem] =
     named(s"$id", Problem.Field(Registries.SourceFetcher))
 
-  /** A media collection: a kebab-case id; a plugin's may not take a name of the host's own providers (an import's name
-    * or an alias of one, or a provider pictures are stored under — its pictures would be mistaken for theirs); its role
-    * is one a collection's pictures may play. A first-party plugin's is the one the name is reserved for.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def validCollection(firstParty: Boolean)(id: Registry.AddId, c: MediaCollection): Option[Problem] =
     named(s"$id", Problem.Field(Registries.MediaCollection)).orElse {
@@ -656,9 +543,6 @@ object PluginHost:
         }
     }
 
-  /** An event catalogue: a kebab-case id; a plugin's may not take a name of the host's own catalogues, unless it is the
-    * first-party plugin the name is reserved for.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def validCatalogue(firstParty: Boolean)(id: Registry.AddId, c: EventCatalogue): Option[Problem] =
     named(s"$id", Problem.Field(Registries.EventCatalogue)).orElse(
@@ -667,9 +551,6 @@ object PluginHost:
       )(Problem.Conflict.AlreadyExists(Problem.TypeName.named[EventCatalogue], Problem.Raw(s"$id")))
     )
 
-  /** An AI provider: its name is the provider half of `provider:model`, so kebab-case; a plugin's may not take the name
-    * of one of the host's own providers (its models would be mistaken for theirs).
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def validAiProvider(firstParty: Boolean)(id: Registry.AddId, a: AiProvider): Option[Problem] =
     named(s"$id", Problem.Field(Registries.AiProvider)).orElse(
@@ -678,10 +559,6 @@ object PluginHost:
       )
     )
 
-  /** A gazetteer source: a kebab-case id; a plugin's may not take the name of one of the host's own sources (the
-    * datasets `places fetch` and `init.fetch-sources` name), unless it is the first-party plugin the name is reserved
-    * for.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def validGazetteer(firstParty: Boolean)(id: Registry.AddId, g: GazetteerSource): Option[Problem] =
     named(s"$id", Problem.Field(Registries.GazetteerSource)).orElse(
@@ -690,9 +567,6 @@ object PluginHost:
       )
     )
 
-  /** A source collection: a kebab-case id; a plugin's may not take the name of one of Histmersion's own collections
-    * (its items would be taken for theirs), unless it is the first-party plugin the name is reserved for.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def validSourceCollection(firstParty: Boolean)(id: Registry.AddId, c: SourceCollection): Option[Problem] =
     named(s"$id", Problem.Field(Registries.SourceCollection)).orElse(
@@ -701,7 +575,6 @@ object PluginHost:
       )
     )
 
-  /** A vault: a kebab-case name that is no scheme of a reference (`value`, `env`), registered under its own name. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def validVault(id: Registry.AddId, v: Secret.Vault): Option[Problem] =
@@ -718,7 +591,6 @@ object PluginHost:
         )
       )
 
-  /** A plugin's status in the report. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def status(
@@ -745,12 +617,6 @@ object PluginHost:
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   private def hasState(st: PluginStatus, state: PluginState): Boolean = st.state == state.wire
 
-  /** Build one generation: check, order, layer, type-check, decode, resolve secrets, register.
-    *
-    * A plugin whose secrets name a vault no plugin has registered YET is set aside and retried after the others (a
-    * vault plugin may sort after the plugins that use it); one still waiting when no pass registers anything more
-    * fails, naming the vault. Every failure is that plugin's alone.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.UnnamedBoolean, "pending ADR 0027 (a Boolean argument is passed by name)")
   def build(
@@ -759,18 +625,8 @@ object PluginHost:
       env: Config,
       services: HostServices,
       discoveryErrors: List[Problem] = Nil,
-      /** Plugins whose block did not change since the previous generation (a config reload): their status and
-        * contributions are taken over as they are — not decoded, resolved or registered again. A registered one goes
-        * into the registries in its place in the order.
-        */
       carried: Map[Plugin.Info.Id, (PluginStatus, Registries)] = Map.empty,
-      /** The settings the host supplies a first-party plugin, by id: its fallback block from the host's own keys (keys
-        * relative to the plugin's block), between the user's block and the plugin's defaults ([[block]]).
-        */
       fallback: Plugin.Info.Id => Config = _ => ConfigFactory.empty,
-      /** The first-party plugins: the ones a reserved name of the host's (a catalogue's, a media provider's, an AI
-        * provider's) is kept for.
-        */
       firstParty: Plugin.Info.Id => Boolean = _ => false
   ): Generation =
     val infos = plugins.map(_.info)
@@ -787,7 +643,6 @@ object PluginHost:
 
     val byId = accepted.map(p => p.info.id -> p).toMap
 
-    // the config of every accepted plugin, in order
     val prepared: List[(Plugin.Info.Id, Either[PluginStatus, Prepared])] = ordered.map { id =>
       val p = byId(id)
       val r = carried.get(id) match
@@ -796,7 +651,6 @@ object PluginHost:
         case None    =>
           for
             defs <- defaults(p).left.map(e => status(p, false, PluginState.Failed, error = Some(e)))
-            // the defaults resolved on their own: `${?ENV}` lines leave the default standing
             known = Try(defs.resolve(ConfigResolveOptions.noSystem)).getOrElse(defs)
             _ <- Problems.from(typeCheck(id, user, known).toVector).toLeft(()).left.map { errs =>
               status(
@@ -821,8 +675,6 @@ object PluginHost:
       id -> r
     }
 
-    // registration passes; the secrets are this generation's own (re-resolved on every build), each
-    // vault asked once for every reference the plugins about to register hold
     val ready = prepared.collect { case (_, Right(pr)) => pr }
     val wanted = ready
       .flatMap(_.secrets.map(_.ref))
@@ -918,7 +770,6 @@ object PluginHost:
         .toMap
     )
 
-  /** Resolve one prepared plugin's secrets and call its `register` with a staged context. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.UnnamedBoolean, "pending ADR 0027 (a Boolean argument is passed by name)")

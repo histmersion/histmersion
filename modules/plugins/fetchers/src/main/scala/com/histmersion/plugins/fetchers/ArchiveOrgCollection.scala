@@ -9,9 +9,6 @@ import com.histmersion.upstreams.PageSize
 import com.histmersion.upstreams.ArchiveId
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** archive.org's texts as a read-only source collection: its search, an item's metadata and files, and a public item's
-  * file. A lending-only item is described (`restricted`), never downloaded: it is borrowed on archive.org.
-  */
 final class ArchiveOrgCollection(client: () => ArchiveOrg) extends SourceCollection:
   val title: SourceCollection.Title = SourceCollection.Title("archive.org")
   override val description: SourceCollection.Description =
@@ -58,7 +55,6 @@ final class ArchiveOrgCollection(client: () => ArchiveOrg) extends SourceCollect
         .download(ArchiveId(item.id.value), ArchiveOrg.DownloadFile(file.name.value))
 
 object ArchiveOrgCollection:
-  /** The hits a search answers when the host does not say. */
   val Rows: CollectionQuery.Limit = CollectionQuery.Limit(8)
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")

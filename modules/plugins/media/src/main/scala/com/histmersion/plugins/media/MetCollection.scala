@@ -49,19 +49,16 @@ final class MetCollection(conf: CollectionSettings)
 
 object MetCollection:
 
-  /** The plugin's id: what its problems name. */
   val Name = "media-met"
   type ObjectId = ObjectId.T
   object ObjectId extends Newtype[Long, Pure]
   type Year = Year.T
   object Year extends Newtype[Long, Pure]
 
-  /** What every museum's description adds: what it takes and how a dry run shows it. */
   val Museum = " — Open Access objects only (as the record itself says), tied to a place on the map " +
     "when the object's most specific place field names it (and no other) and its dates overlap the place's; " +
     "--dry-run lists the matches with their reasons"
 
-  /** Pure: the search for objects with images from a place: `q` and `geoLocation` both the name. */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def searchUrl(
       api: CollectionSettings.ApiUrl,
@@ -76,7 +73,6 @@ object MetCollection:
   def objectUrl(api: CollectionSettings.ApiUrl, id: ObjectId): Plugin.Http.Url =
     Plugin.Http.Url(s"${api.value.stripSuffix("/")}/v1/objects/$id")
 
-  /** Pure: the object ids of a search answer (`objectIDs` may be `null` when nothing matched). */
   def ids(json: Json): Either[Problem, List[ObjectId]] =
     val c = json.cursor
     c.str("message")
@@ -94,17 +90,14 @@ object MetCollection:
         )
       )
 
-  /** Pure: astronomical year → the corpus' signed year (0 → 1 BCE = -1, -1399 → -1400). */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def year(astronomical: Year): Year = if astronomical.value <= 0 then Year(astronomical.value - 1) else astronomical
 
-  /** The geography fields, most specific first. */
   val GeographyFields: List[MediaItem.Geography.Field] =
     List("excavation", "locus", "locale", "city", "county", "state", "subregion", "region", "river", "country").map(
       MediaItem.Geography.Field(_)
     )
 
-  /** Pure: one object. Not public domain → its rights are a `Left`. */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def record(json: Json): Either[Problem, MediaItem] =
     val c = json.cursor

@@ -6,7 +6,6 @@ import com.histmersion.util.problem.Text.sentence
 import com.histmersion.util.problem.{External, Problem}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The source-fetching part of the SPI (docs/research-plugins.md §5.1). */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class SourceFetcherSuite extends munit.FunSuite:
 

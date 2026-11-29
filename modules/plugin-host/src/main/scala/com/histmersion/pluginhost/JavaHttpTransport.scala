@@ -13,15 +13,11 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The real client: `java.net.http`, following redirects, the URL used exactly as built (the provider URLs are already
-  * percent-encoded). `timeoutSeconds` bounds the wait for an answer, `connectSeconds` (when given; else the same) the
-  * connection.
-  */
 @atBoundary(BoundaryKind.Http, "sends HTTP requests with java.net.http")
 final class JavaHttpTransport(
     timeoutSeconds: => HttpTransport.TimeoutSeconds,
     connectSeconds: Option[JavaHttpTransport.ConnectSeconds] = None
-) extends HttpTransport: // by name: read per request
+) extends HttpTransport:
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   private val client = HttpClient
     .newBuilder()

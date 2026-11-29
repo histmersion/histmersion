@@ -12,9 +12,6 @@ import com.histmersion.plugin.Processes
 import com.histmersion.pluginhost.SystemProcesses
 import com.histmersion.plugin.Plugin
 
-/** How the plugin finds `calibredb`: a LaunchAgent's `PATH` holds only the system directories, so a bare name is also
-  * looked up where Calibre installs it.
-  */
 class CalibreSettingsSuite extends munit.FunSuite:
 
   private given LocalFiles = new DiskLocalFiles

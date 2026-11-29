@@ -1,9 +1,6 @@
 package com.histmersion
 package plugins.media
 
-/** `media-europeana`: `histmersion media import europeana` — Europeana's openly licensed images, with a personal API
-  * key.
-  */
 import com.histmersion.plugin.Plugin
 import com.histmersion.lint.{tolerated, LintRule}
 @tolerated(LintRule.G9Prefix, "pending G9 (namespaces, not prefixes)")

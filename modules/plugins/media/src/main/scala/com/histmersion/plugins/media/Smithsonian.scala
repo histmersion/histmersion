@@ -27,7 +27,6 @@ import com.histmersion.lint.{tolerated, LintRule}
 @atBoundary(BoundaryKind.Json, "reads the smithsonian collection's JSON answers into media records")
 object Smithsonian:
 
-  /** The plugin's id: what its problems name. */
   val Name = "media-smithsonian"
   type Label = Label.T
   object Label extends Newtype[String, Pure]
@@ -35,12 +34,8 @@ object Smithsonian:
   object Unit extends Newtype[String, Pure]:
     def ofExcludedProvider(item: CollectionSettings.Item): Unit = Unit(s"$item")
 
-  /** The header the key travels in (api.data.gov's documented alternative to the `api_key` parameter). */
   val KeyHeader = "X-Api-Key"
 
-  /** Pure: the query — the place's name as a phrase, objects with images only, none of the excluded units (`unit_code`,
-    * a fielded term the API's `terms` endpoint lists).
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def query(name: MediaPlace.Label, excludedUnits: List[Unit] = Nil): CollectionQuery.Text =
@@ -63,7 +58,6 @@ object Smithsonian:
         "&type=edanmdm&row_group=objects"
     )
 
-  /** Pure: the unit a row comes from — `descriptiveNonRepeating.unit_code`, else the row's `unitCode`. */
   def unitOf(json: Json): Option[Unit] =
     val c = json.cursor
     c.downField("content")
@@ -72,11 +66,9 @@ object Smithsonian:
       .orElse(c.str("unitCode"))
       .map(u => Unit(u))
 
-  /** The labels of `freetext.date` that name when the object was made. */
   val DateLabels: Set[Label] =
     Set("date", "date made", "date created", "creation date", "production date", "object date").map(l => Label(l))
 
-  /** The labels of `freetext.name` that name who made it. */
   val MakerLabels: Set[Label] = Set(
     "artist",
     "maker",
@@ -91,9 +83,6 @@ object Smithsonian:
     "engraver"
   ).map(l => Label(l))
 
-  /** Pure: the rows of a search answer; an error answer (api.data.gov's `{error: {code, message}}`, or EDAN's
-    * `{response: {error}}`) is a `Left`.
-    */
   def records(json: Json, excludedUnits: List[Unit] = Nil): Either[Problem, List[Either[Problem, MediaItem]]] =
     val c = json.cursor
     val resp = c.downField("response")
@@ -116,9 +105,6 @@ object Smithsonian:
         h.str("content").map(v => Label(h.str("label").getOrElse("").toLowerCase(Locale.ROOT)) -> v)
       }
 
-  /** Pure: one row of a search answer; a row of an excluded unit (a natural-history department's specimen) is withheld
-    * with that reason, whatever its licence.
-    */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def record(json: Json, excludedUnits: List[Unit] = Nil): Either[Problem, MediaItem] =
     val c = json.cursor
@@ -178,8 +164,6 @@ object Smithsonian:
         val image = cc0.flatMap(m => resource(m, "Screen Image").orElse(m.str("content")))
         val thumb = cc0.flatMap(m => resource(m, "Thumbnail Image").orElse(m.str("thumbnail")))
         val original = cc0.flatMap(m => resource(m, "High-resolution JPEG").orElse(m.str("content")))
-        // the free-text places first (each value's comma parts, most specific first), then the
-        // structured location from its finest level down
         val places = free
           .labelled("place")
           .flatMap((l, v) =>

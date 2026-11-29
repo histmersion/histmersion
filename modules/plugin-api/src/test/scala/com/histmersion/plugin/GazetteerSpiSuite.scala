@@ -6,13 +6,9 @@ import com.histmersion.util.problem.Text.sentence
 import com.histmersion.util.problem.{External, Problem}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The gazetteer extension point added within SPI 2: a context written before it refuses a source (so a plugin built
-  * against it still compiles and links), and a place's defaults are the plain ones.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class GazetteerSpiSuite extends munit.FunSuite:
 
-  /** A context as a plugin written before gazetteer sources existed has it. */
   private object EarlyContext extends Plugin.Context:
     def http = new Plugin.Http {
       def get(

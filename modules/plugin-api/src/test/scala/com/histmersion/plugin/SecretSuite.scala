@@ -38,7 +38,6 @@ class SecretSuite extends munit.FunSuite:
       Secret.Ref.parse(Secret.Ref.ParseText("1password:op://Private/Portal/password")),
       Right(Secret.Ref.Vault(Secret.Ref.Vault.Value("1password"), Secret.Ref.Vault.Ref("op://Private/Portal/password")))
     )
-    // a literal keeps its colons and its spaces inside
     assertEquals(
       Secret.Ref.parse(Secret.Ref.ParseText("value:a:b c")),
       Right(Secret.Ref.Value(Secret.Ref.Value.Literal("a:b c")))

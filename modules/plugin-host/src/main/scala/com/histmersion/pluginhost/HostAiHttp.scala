@@ -13,14 +13,8 @@ import scala.concurrent.duration.DurationInt
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The host's [[AiHttp]]: java.net.http over HTTP/1.1 (as every client of the server), the host's User-Agent (no e-mail
-  * can reach it, [[HttpPolicy.userAgent]]), a timeout per call, and nothing sent or received logged.
-  */
 @atBoundary(BoundaryKind.Http, "sends plugin AI providers' HTTP requests through java.net.http")
 final class HostAiHttp extends AiHttp:
-  /** Built on the first call (an `HttpClient` starts a selector thread): a server that never calls a plugin provider
-    * starts none.
-    */
   private val built = java.util.concurrent.atomic.AtomicReference[java.net.http.HttpClient]()
 
   private def client: java.net.http.HttpClient =
@@ -86,10 +80,6 @@ final class HostAiHttp extends AiHttp:
       // the message only: never the request, which may carry a key in a header
       case NonFatal(e) => Left(failureOf(e, url, timeoutSeconds))
 
-  /** What a failed send to `url` was, from the type of the exception: no answer within `timeoutSeconds`, or none at all
-    * (refused, unknown host, a URL the client refuses, a broken read) with the exception's own words — never the
-    * request, which may carry a key in a header.
-    */
   def failureOf(e: Throwable, url: String, timeoutSeconds: Int): Problem =
     val asked = HttpTransport.Url(url)
     e match

@@ -96,9 +96,6 @@ object Awmc extends DownloadedGazetteer:
           )
       }
 
-  /** The map's kind of an AWMC type: a mountain, plain, island or labelled feature is a `feature`, anything else a
-    * `region`.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def kindOf(pType: GazetteerPlace.Kind): GazetteerPlace.Kind = pType.value.toLowerCase match

@@ -6,16 +6,9 @@ import com.histmersion.util.json.JsonCodec.given
 import hearth.kindlings.jsoniterjson.{Json, JsonObject}
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 
-/** A JSON Schema as a provider must be sent it: a tool's input or the step's answer, with the repairs each API needs —
-  * an object type and properties for Anthropic's tools, `additionalProperties: false` on Anthropic's answer, and
-  * OpenAI's strict form (every property required, the optional ones nullable, no extra properties).
-  */
 @atBoundary(BoundaryKind.Json, "repairs a JSON Schema into the form each AI provider accepts")
 final case class SchemaJson(json: Json):
 
-  /** A tool's input as the Anthropic API takes it: an object (`true`/`false` become one), with `properties` when it is
-    * a plain object without them.
-    */
   def objectTyped: SchemaJson =
     if json.isBoolean then SchemaJson(Json.obj("type" -> Json.fromString("object"))).objectTyped
     else
@@ -30,25 +23,16 @@ final case class SchemaJson(json: Json):
           SchemaJson(Json.fromJsonObject(repaired))
         case None => this
 
-  /** The answer's schema as the Anthropic API takes it: `additionalProperties: false` on every object with properties
-    * that does not say otherwise.
-    */
   def closed: SchemaJson = SchemaJson(SchemaJson.close(json))
 
-  /** OpenAI's strict form: `additionalProperties: false` on every object, every property `required`, the ones that were
-    * optional made nullable (`null` added to an `enum` too), `properties` on every plain object.
-    */
   def strict: SchemaJson =
     if json.isBoolean then SchemaJson(Json.obj("type" -> Json.fromString("object"))).strict
     else SchemaJson(SchemaJson.strictRoot(SchemaJson.strictNode(json)))
 
 object SchemaJson:
 
-  /** The keywords that give an object's shape without `properties`. */
-
   private val ShapeKeywords = List("$ref", "oneOf", "anyOf", "allOf", "discriminator")
 
-  /** Keywords whose value maps names (not keywords) to schemas. */
   private val NameToSchema = Set("$defs", "definitions", "patternProperties", "dependentSchemas", "dependencies")
 
   private def shapedElsewhere(obj: JsonObject): Boolean =
@@ -76,7 +60,6 @@ object SchemaJson:
   private def strictObject(value: JsonObject): Json =
     val originalRequired =
       value("required").flatMap(_.asArray).map(_.flatMap(_.asString).toSet).getOrElse(Set.empty[String])
-    // fold from the right, as the fields are prepended: they come out in their order
     val (fields, addAdditional, requiredProperties) =
       value.toList.foldRight((List.empty[(String, Json)], false, List.empty[String])) {
         case ((k, v), (acc, add, req)) =>

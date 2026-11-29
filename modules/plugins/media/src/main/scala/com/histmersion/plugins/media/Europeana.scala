@@ -15,21 +15,9 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The Europeana APIs (Search, Record and Thumbnail), with a user's personal key sent as the `X-Api-Key` header
-  * (Europeana's preferred form; the `wskey` parameter is deprecated). Search:
-  * `/record/v2/search.json?query=where:("<name>")&reusability=open&media=true&thumbnail=true&qf=TYPE:IMAGE&profile=rich`
-  * — `reusability=open` is Europeana's own filter for PDM, CC0, CC BY and CC BY-SA. Each item's licence is still read
-  * from its own `rights` (the edm:rights URL) and judged by the host's allowlist; a rightsstatements.org statement or
-  * any other non-CC URL is unreadable as a licence and refused. A record to store is read again through the Record API
-  * (`/record/v2/{id}.json`): the licence of the web resource that is stored (its `webResourceEdmRights`, else the
-  * aggregation's `edmRights`) must be the search's. The pictures are Europeana's own cached renditions through the
-  * keyless Thumbnail API v3 (400 px stored, 200 px the thumbnail; the media file's URL hashed with MD5, as the API
-  * documents); the provider's file (`edmIsShownBy`) is recorded as the original. Pure.
-  */
 @atBoundary(BoundaryKind.Json, "reads the europeana collection's JSON answers into media records")
 object Europeana:
 
-  /** The plugin's id: what its problems name. */
   val Name = "media-europeana"
   type Clause = Clause.T
   object Clause extends Newtype[String, Pure]
@@ -44,11 +32,6 @@ object Europeana:
   val Spatial = "dcterms:spatial"
   val Place = "edm:Place"
 
-  /** The records an import refuses whatever place they name: those of an aggregator (`PROVIDER`, its name exactly, any
-    * case), of an institution whose name contains one of `dataProviders` (any case), or whose `dc:type` is one of
-    * `types` (letters compared, any case: `Preserved Specimen` = `PreservedSpecimen`). The aggregators and types are
-    * excluded in the search as well; a type is read again from the Record API, since a search item does not carry it.
-    */
   final case class Exclusions(
       providers: List[Exclusions.Providers],
       dataProviders: List[Exclusions.DataProviders],
@@ -69,9 +52,6 @@ object Europeana:
     val ps = vs.map(_.trim).filter(_.nonEmpty)
     if ps.isEmpty then "" else ps.map(phrase).mkString(s" NOT $field:(", " OR ", ")")
 
-  /** Pure: the query — the place as Europeana's aggregated `where` field, without the excluded aggregators (`PROVIDER`)
-    * and types (`proxy_dc_type`).
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def query(name: MediaPlace.Label, ex: Exclusions = Exclusions.none): CollectionQuery.Text =
@@ -97,7 +77,6 @@ object Europeana:
 
   private def letters(s: String) = s.toLowerCase(Locale.ROOT).filter(_.isLetterOrDigit)
 
-  /** Pure: why a record's aggregator or institution excludes it, or `None`. */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def excludedBy(
       providers: List[Exclusions.Providers],
@@ -116,20 +95,17 @@ object Europeana:
           .map(d => Clause(s"an excluded data provider (${d.value})"))
       )
 
-  /** Pure: the first of a record's `dc:type` values that is excluded, or `None`. */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def excludedType(types: List[Exclusions.Types], ex: Exclusions): Option[Exclusions.Types] =
     val banned = ex.types.map(t => letters(t.value)).filter(_.nonEmpty).toSet
     types.find(t => banned(letters(t.value)))
 
-  /** Pure: the Record API URL of a Europeana id (`/2058611/_kimbl_3_1`), each segment encoded. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def recordUrl(api: CollectionSettings.ApiUrl, id: MediaItem.Key): Plugin.Http.Url =
     val path = id.value.split("/").toList.filter(_.nonEmpty).map(s => s.enc.replace("+", "%20")).mkString("/")
     Plugin.Http.Url(s"${api.value.stripSuffix("/")}/record/v2/$path.json")
 
-  /** Pure: the Thumbnail API v3 URL of a media file at `width` (200 or 400). */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def thumbnailUrl(api: CollectionSettings.ApiUrl, media: Source, width: MediaRendition.Width): Plugin.Http.Url =
@@ -141,9 +117,6 @@ object Europeana:
         .mkString
     Plugin.Http.Url(s"${api.value.stripSuffix("/")}/thumbnail/v3/${width.value}/$md5.jpg")
 
-  /** Pure: the media URL a search's `edmPreview` (a Thumbnail API v2 URL) was made from — its `uri` parameter — or
-    * `None` when it is not one.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def previewSource(preview: Preview): Option[Source] =
@@ -160,7 +133,6 @@ object Europeana:
       .filter(_.nonEmpty)
       .map(Source(_))
 
-  /** Pure: a licence's short name for the credit line (`CC-BY-SA-4.0` → `CC BY-SA 4.0`). */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def shortName(l: Licence.Read): Licence = l.family.value match
@@ -174,11 +146,7 @@ object Europeana:
         case other         => other ++ rest
       ).mkString(" "))
 
-  /** Pure: the values of a field that may be a string, an array of strings, a LangMap (`{"en": [..]}`) or an array of
-    * LangMaps (`[{"def": "Athens"}]`) — English and language-less values first.
-    */
   extension (c: Cursor)
-    /** Europeana's own words when it answers `success: false`. */
     private def errorOf: Option[String] =
       Option(List(c.str("error"), c.str("message")).flatten.distinct.mkString(": ")).filter(_.nonEmpty)
 
@@ -193,7 +161,6 @@ object Europeana:
 
   private def isUri(s: String) = s.startsWith("http://") || s.startsWith("https://")
 
-  /** Pure: the items of a search answer; `success: false` is a `Left` with Europeana's message. */
   def records(
       json: Json,
       api: CollectionSettings.ApiUrl,
@@ -209,8 +176,6 @@ object Europeana:
         case None if c.long("totalResults").isDefined => Right(Nil)
         case None                                     => Left(MediaPlugin.missing("items"))
 
-  /** Pure: one search item; one of an excluded aggregator or institution ([[Exclusions]]) is withheld with that reason.
-    */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def record(
       json: Json,
@@ -280,10 +245,6 @@ object Europeana:
       )
     }
 
-  /** Pure: a record completed from the Record API — the licence read AGAIN, from the web resource that is shown
-    * (`webResourceEdmRights`), else from the provider's aggregation (`edmRights`): a missing or different licence
-    * refuses it, and so does an excluded `dc:type` of any of its proxies.
-    */
   @tolerated(LintRule.Copy, "pending G19 (lenses instead of .copy)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def item(

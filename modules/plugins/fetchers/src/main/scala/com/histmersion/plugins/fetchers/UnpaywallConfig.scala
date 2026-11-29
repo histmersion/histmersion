@@ -7,18 +7,12 @@ import hearth.kindlings.sconfigderivation.ConfigReader
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** `oa-unpaywall`'s settings. `contact-email`: the e-mail Unpaywall requires with every request (its `email` parameter,
-  * nothing else); `null` = Histmersion's own `acquire.contact-email`, and with neither Unpaywall is not asked (it
-  * answers 422). Per install, never in the repository.
-  */
 final case class UnpaywallConfig(contactEmail: Option[UnpaywallConfig.ContactEmail], acquire: UpstreamSettings)
     derives ConfigReader:
-  /** The contact Unpaywall is asked with: the plugin's own, else Histmersion's. */
   def email: Option[UnpaywallConfig.ContactEmail] =
     UnpaywallConfig.own(contactEmail).orElse(acquire.contact.map(c => UnpaywallConfig.ContactEmail.ofUpstream(c)))
 
 object UnpaywallConfig:
-  /** A contact as a block states it: trimmed, a blank one none. */
 
   type ContactEmail = ContactEmail.T
   object ContactEmail extends Newtype[String, Pure]:

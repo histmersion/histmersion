@@ -5,12 +5,6 @@ import com.histmersion.util.problem.Problem
 import com.histmersion.plugin.*
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** `europeana`: Europeana's Search API (a user's personal key, sent as a header): one search by the place's name,
-  * openly reusable images only; a record to store is read again through the Record API, whose licence must be the
-  * search's ([[Europeana.item]]). Tied by the provider's own `dcterms:spatial` values first, then by a gazetteer id
-  * they carry, else by the museum rule's names. The aggregators, institutions and `dc:type`s the collection excludes
-  * (natural-history specimens) are refused, and so is an object made after `max-year`.
-  */
 @tolerated(LintRule.G9Prefix, "pending G9 (namespaces, not prefixes)")
 final class EuropeanaCollection(conf: CollectionSettings, key: Option[KeyedCollection.Key], licences: LicenceReader)
     extends KeyedCollection(

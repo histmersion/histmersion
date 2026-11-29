@@ -5,12 +5,6 @@ import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{Files, FileSystems, Path}
 import scala.jdk.CollectionConverters.*
 
-/** The testkit's public API is part of the plugin compatibility contract, as plugin-api is: plugins' tests compile and
-  * link against it. modules/plugin-testkit/plugin-testkit-api.txt lists every public class, constructor and method of
-  * `com.histmersion.plugin.testkit` (not `internal`); this suite fails when the compiled testkit differs, so a change
-  * to that surface is seen and acknowledged by updating the file (`HISTMERSION_UPDATE_TESTKIT_API=1` rewrites it) and
-  * named in the release notes.
-  */
 class TestkitApiSuite extends munit.FunSuite:
 
   private val contract = Path.of("modules/plugin-testkit/plugin-testkit-api.txt")

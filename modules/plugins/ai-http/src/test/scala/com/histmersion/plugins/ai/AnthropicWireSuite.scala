@@ -6,7 +6,6 @@ import com.histmersion.plugin.*
 import com.histmersion.testsupport.ComparedByValue.given
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The Anthropic Messages API's request and answer, as pure functions: what is sent for a turn, what an answer says. */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class AnthropicWireSuite extends munit.FunSuite:
 
@@ -129,7 +128,6 @@ class AnthropicWireSuite extends munit.FunSuite:
     body
   )
 
-  /** What the answer said: an error and its words, or why a success answer cannot be read. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def said(p: Problem): String = p match
     case Problem.Upstream.Http(_, _, status, body, _)    => s"$status $body"
@@ -157,7 +155,6 @@ class AnthropicWireSuite extends munit.FunSuite:
       anthropic(AnthropicAnswer.Status(200), AnthropicAnswer.Body("""{"id":"m"}""")).turn.left.map(said),
       Left("error: missing required field")
     )
-    // a content block of an unknown type is not a message
     assertEquals(
       anthropic(
         AnthropicAnswer.Status(200),

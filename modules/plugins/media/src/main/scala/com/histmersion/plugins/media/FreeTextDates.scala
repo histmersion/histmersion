@@ -5,11 +5,6 @@ import java.util.Locale
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Free-text object dates as museums write them (`1550-1196 BCE`, `100 BCE-100 CE`, `ca. 3300-ca. 2250 BCE`,
-  * `12th-13th century`, `5th century BCE`, `2nd millennium BCE`, `1883 or 1884`) read as a signed span, BCE negative.
-  * Conservative: an uncertain date (`?`), a range whose ends run backwards, or anything else it does not read is `None`
-  * — and a record without dates is never matched. Pure.
-  */
 object FreeTextDates:
   type Text = Text.T
   object Text extends Newtype[String, Pure]
@@ -34,7 +29,6 @@ object FreeTextDates:
         Some(Bound(n.toLong, u, raw.trim.matches("""^.*?[0-9]+(st|nd|rd|th).*$"""), e))
       case _ => None
 
-  /** Pure: the signed span of one bound, given the unit and era it carries or inherits. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   private def span(b: Bound): Option[(Long, Long)] =
     val bce = b.bce.contains(true)
@@ -46,7 +40,6 @@ object FreeTextDates:
       case Unit.Millennium =>
         Option.when(b.n > 0)(if bce then (-b.n * 1000, -((b.n - 1) * 1000 + 1)) else ((b.n - 1) * 1000 + 1, b.n * 1000))
 
-  /** Pure: the span a date text states, or `None`. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def parse(text: Text): Option[(Year, Year)] =
@@ -57,7 +50,6 @@ object FreeTextDates:
     val s0 = text.toLowerCase(Locale.ROOT).trim
     if s0.isEmpty || s0.contains("?") then None
     else
-      // eras first (so `b.c.` is not taken for `c.` = circa), then the hedges, then the separators
       val s = s0
         .replace("b.c.e.", "bce")
         .replace("b.c.", "bc")
@@ -75,7 +67,6 @@ object FreeTextDates:
       parts.map(bound) match
         case List(Some(a))           => span(a)
         case List(Some(a0), Some(b)) =>
-          // the first bound inherits the unit and era it does not state (`12th-13th century`, `305-30 BCE`)
           val a = a0.copy(unit = a0.unit.orElse(Option.when(a0.ordinal)(b.unit).flatten), bce = a0.bce.orElse(b.bce))
           for
             (s1, _) <- span(a)

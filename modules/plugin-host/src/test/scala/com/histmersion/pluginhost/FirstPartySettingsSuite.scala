@@ -7,9 +7,6 @@ import org.ekrich.config.ConfigFactory
 import com.histmersion.config.ConfigReload
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The one table of host settings the first-party plugins read: what each is supplied, and which changed keys rebuild
-  * it.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 @tolerated(LintRule.SilentCompare, "pending G53 (no comparison of unrelated types)")
 class FirstPartySettingsSuite extends munit.FunSuite:
@@ -111,7 +108,6 @@ class FirstPartySettingsSuite extends munit.FunSuite:
 
   final private case class Contact(contactEmail: Option[String] = None) derives ConfigReader
 
-  /** A first-party plugin whose defaults declare an environment override, as `oa-unpaywall`'s do. */
   final private class Unpaywall extends Plugin:
     type Config = Contact
     val info =

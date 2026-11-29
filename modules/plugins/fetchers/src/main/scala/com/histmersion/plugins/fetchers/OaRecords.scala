@@ -13,9 +13,6 @@ import com.histmersion.upstreams.http.Url
 import com.histmersion.plugin.Plugin
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The open-access indexes' records of one DOI, asked lazily and at most once per fetch, shared through the fetch's
-  * memo by the index steps and the landing step of every open-access index plugin.
-  */
 final class OaRecords(
     val doi: OaRecords.Doi,
     cfg: UpstreamSettings,
@@ -25,12 +22,8 @@ final class OaRecords(
 ):
   lazy val openalex: Option[Json] = openalexClient.raw(doi).toOption
 
-  /** Where DataCite says the DOI resolves — `None` for a DOI it does not register (a Crossref one). */
   lazy val datacite: Option[Plugin.Http.Url] = OaRecords.dataciteUrl(cfg, http, log, doi)
 
-  /** Where the DOI handle API says it resolves (any registration agency) — asked only for an open location on an OA
-    * publisher.
-    */
   lazy val handle: Option[Plugin.Http.Url] = OaRecords.handleUrl(cfg, http, log, doi)
 
 object OaRecords:

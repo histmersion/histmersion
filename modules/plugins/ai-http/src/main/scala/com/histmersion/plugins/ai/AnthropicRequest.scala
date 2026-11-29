@@ -15,11 +15,6 @@ import com.histmersion.plugin.AiTool
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** One call to the Anthropic Messages API (`POST v1/messages`), its body as the API takes it: the model, the
-  * conversation as user and assistant messages of content blocks (tool calls as `tool_use`, their results as
-  * `tool_result`), the system prompt, the output cap, the tools offered (each input an object schema) and the answer's
-  * schema as `output_config`. Unset fields are left out; the tools' schemas are sent exactly as given.
-  */
 @atBoundary(BoundaryKind.Json, "builds the Anthropic API's request JSON")
 final case class AnthropicRequest(json: Json):
   def body: AiHttp.PostBody = AiHttp.PostBody(json.noSpaces)
@@ -28,13 +23,8 @@ object AnthropicRequest:
   type Role = Role.T
   object Role extends Newtype[String, Pure]
 
-  /** The output cap when the step names none. */
-
   val DefaultMaxTokens = 4096
 
-  /** The request for `r`, or why it cannot be built (a tool call whose input is not a JSON object), described as the
-    * exception that says so.
-    */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def of(r: AiTurn.Request): Either[Problem, AnthropicRequest] =
     messages(r.messages).map { msgs =>
@@ -119,7 +109,4 @@ object AnthropicRequest:
             )
             toolUses(tail, use :: acc)
 
-  /** The conversation without null values (an unset field and a null in a tool call's input alike, as the API has
-    * always been sent them).
-    */
   private def dropNulls(ms: List[Json]): List[Json] = ms.map(_.withoutNulls)

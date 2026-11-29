@@ -19,13 +19,9 @@ import com.histmersion.domain.CoreQuota
 import com.histmersion.domain.HttpPolicy
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** A plugin's settings, read by a derived reader. */
 final case class HelloSettings(greeting: String, contactEmail: String)
     derives hearth.kindlings.sconfigderivation.ConfigReader
 
-/** The parts of the host the server and the plugin testkit share: the media judgement, the catalogue paging, the AI
-  * guards and the acquisition client's policy.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 @tolerated(LintRule.UnnamedBoolean, "pending ADR 0027 (a Boolean argument is passed by name)")
 class PluginHostPartsSuite extends munit.FunSuite:
@@ -142,7 +138,6 @@ class PluginHostPartsSuite extends munit.FunSuite:
     assert(threw(PluginAi.turn(throwing, request, AiHttp.Offline)))
     assertEquals(PluginAi.turn(nulls, request, AiHttp.Offline), Left(PluginMedia.answeredNothing))
 
-  /** Answers in turn, recording each request's headers. */
   final private class Scripted(answers: Either[Problem, HttpAnswer]*) extends HttpTransport:
     private val left = scala.collection.mutable.Queue(answers*)
     val sent = List.newBuilder[Map[String, String]]
@@ -221,9 +216,6 @@ class PluginHostPartsSuite extends munit.FunSuite:
       )
     )
 
-  // ── a plugin built against another SPI generation ─────────────────────────────────────────────
-
-  /** What linking an SPI-1 plugin against SPI 2 throws: its Plugin.Info read `Spi.Version` at run time. */
   private val spi1 = NoSuchMethodError("'int com.histmersion.plugin.Spi$.Version()'")
 
   test("a plugin built against SPI 1 is recognised by the member it reads, and told to rebuild"):

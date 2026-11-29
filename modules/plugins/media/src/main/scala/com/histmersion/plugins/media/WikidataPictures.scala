@@ -6,14 +6,6 @@ import com.histmersion.plugin.*
 import com.histmersion.upstreams.wikidata.{WikidataEntities, WikidataItem, WikidataStatement}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** `wikidata`: the pictures of places and events from their Wikidata items, licensed on Wikimedia Commons.
-  *
-  * For each place or event: its item's picture statements (a place: image P18, locator map P242, plan P3311, aerial
-  * view P8592, route map P15; an event: P18 — `media.wikidata.*-properties`), the best-ranked `per-property` of each,
-  * and a place's Commons category (P373). For each file named: its licence, author and credit from Commons' `imageinfo`
-  * + `extmetadata`, read and never assumed ([[CommonsFiles]]). The host judges the licence against
-  * `media.commons.licences`, stores Commons' own renditions and links each picture to its target in its role.
-  */
 final class WikidataPictures(media: MediaSettings, licences: LicenceReader) extends MediaCollection:
   val title = MediaCollection.Title("Wikidata pictures")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -37,7 +29,6 @@ final class WikidataPictures(media: MediaSettings, licences: LicenceReader) exte
       )
     )
 
-  /** One target as the import asks it: what it is, its id and its Wikidata item. */
   final private case class Asked(
       target: MediaTarget.Id,
       qid: WikidataId,
@@ -47,7 +38,6 @@ final class WikidataPictures(media: MediaSettings, licences: LicenceReader) exte
   @tolerated(LintRule.Copy, "pending G19 (lenses instead of .copy)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   override def searchTargets(places: List[MediaPlace], events: List[MediaEvent], http: Plugin.Http): MediaFound =
-    // the events first, then the places: the order the host lists them in
     val targets =
       events.flatMap(e =>
         e.wikidata.map(q =>
@@ -60,7 +50,6 @@ final class WikidataPictures(media: MediaSettings, licences: LicenceReader) exte
       )
     val props =
       (media.wikidata.placeRoles ++ media.wikidata.eventRoles).map(r => WikidataStatement.Property(r._1.value)).toSet
-    // the items whose batch Wikidata did not answer: their targets are NOT recorded as asked
     val answers = targets.map(_.qid).distinct.grouped(media.wikidata.batch.value.max(1)).toList.map { ids =>
       val asked = WikidataEntities.url(
         WikidataEntities.Api(media.wikidata.apiUrl.value),

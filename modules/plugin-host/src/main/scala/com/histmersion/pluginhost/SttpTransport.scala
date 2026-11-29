@@ -16,9 +16,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The acquisition transport: java.net.http through sttp, which follows redirects. `tls` is the trust `acquire.tls`
-  * configured ([[OutboundTls.configure]]); `None` keeps the client's default, the JDK's roots.
-  */
 @atBoundary(BoundaryKind.Http, "sends HTTP requests with sttp")
 final class SttpTransport(timeoutSeconds: SttpTransport.TimeoutSeconds, tls: Option[javax.net.ssl.SSLContext] = None)
     extends HttpTransport:
@@ -26,8 +23,6 @@ final class SttpTransport(timeoutSeconds: SttpTransport.TimeoutSeconds, tls: Opt
   // then drop the stream — Europe PMC's www.ebi.ac.uk answered every h2 request with "EOF reached while
   // reading" while HTTP/1.1 got a 200. One download per request gains nothing from h2's multiplexing.
   private val backend = tls.fold(HttpClientSyncBackend(customizeRequest = SttpTransport.http11)) { ctx =>
-    // the client sttp would build (no redirects of its own — sttp follows them — and its connect
-    // timeout), with the configured trust
     HttpClientSyncBackend.usingClient(
       java.net.http.HttpClient
         .newBuilder()
@@ -72,7 +67,6 @@ final class SttpTransport(timeoutSeconds: SttpTransport.TimeoutSeconds, tls: Opt
       )
 
 object SttpTransport:
-  /** The same request, pinned to HTTP/1.1 (see the backend above). */
   type TimeoutSeconds = TimeoutSeconds.T
   object TimeoutSeconds extends Newtype[Int, Pure]
 

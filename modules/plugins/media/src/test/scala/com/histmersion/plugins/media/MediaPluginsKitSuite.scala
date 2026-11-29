@@ -16,11 +16,6 @@ import com.histmersion.domain.CoreQuota
 import com.histmersion.pluginhost.HttpTransport
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Histmersion's own media collections run as any plugin author runs theirs: through the plugin testkit, which loads a
-  * plugin from the class path as the server does (the host's own `histmersion.media` settings supplied to a first-party
-  * plugin), judges each record as the server's import does, and answers its requests from canned answers — never the
-  * network. The two key-gated ones are off by default and are loaded with a fixture key.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class MediaPluginsKitSuite extends munit.FunSuite:
 
@@ -43,7 +38,6 @@ class MediaPluginsKitSuite extends munit.FunSuite:
       .load(id, config, http = HttpMode.Stub(stubs), env = env)
       .fold(e => fail(e.sentences.mkString("; ")), identity)
 
-  /** Histmersion's own `media.*` defaults, as the host supplies them to a media plugin. */
   private lazy val media: MediaSettings =
     val loaded =
       AppConfig.loadWithUserText(ConfigFactory.empty, "").fold(e => fail(e.sentences.mkString("; ")), identity)

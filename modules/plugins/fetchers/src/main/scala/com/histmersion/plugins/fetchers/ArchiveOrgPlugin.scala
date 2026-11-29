@@ -6,9 +6,6 @@ import com.histmersion.upstreams.archiveorg.ArchiveOrg
 import com.histmersion.plugin.Plugin
 import com.histmersion.plugin.Registry
 
-/** `archive-org`: a public archive.org item's file, by its identifier (lending-only items are refused), and
-  * archive.org's texts as a read-only source collection (`histmersion archive search|info|import`).
-  */
 final class ArchiveOrgPlugin extends FetcherPlugin("archive-org"):
   type Config = HostAcquire
   def register(c: HostAcquire, ctx: Plugin.Context): Either[Problems, Unit] =

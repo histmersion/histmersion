@@ -9,12 +9,6 @@ import hearth.kindlings.sconfigderivation.ConfigReader
 import scala.concurrent.duration.*
 import io.github.iltotore.iron.constraint.any.Pure
 
-// ── Bitwarden ───────────────────────────────────────────────────────────────────────────────────
-
-/** `bitwarden:<item id or search>[#<field>]` (`field` defaults to `password`). `bw` reads an unlocked vault through
-  * `BW_SESSION`: `session` (a Secret, e.g. `env:BW_SESSION`) is passed to the `bw` process only; without it the vault
-  * reports locked.
-  */
 final case class BitwardenConfig(
     cli: BitwardenConfig.Cli,
     session: Option[Secret],

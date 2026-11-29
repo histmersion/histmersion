@@ -8,9 +8,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Running an external program. Behind a trait so the parsers and the guards can be tested without a Calibre
-  * installation.
-  */
 @atBoundary(BoundaryKind.Process, "runs a shell command and returns its output")
 trait Shell:
   def run(cmd: List[Processes.RunArgv]): Either[Problem, Processes.Result.Out]
@@ -19,8 +16,6 @@ trait Shell:
 object Shell:
   type ProcessMatch = ProcessMatch.T
   object ProcessMatch extends Newtype[String, Pure]
-
-  /** The real one: `java.lang.ProcessBuilder`, stdout captured, stderr folded into the error. */
 
   def system(using processes: Processes): Shell = new Shell:
     @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")

@@ -14,10 +14,6 @@ import com.histmersion.domain.CoreQuota
 import com.histmersion.domain.HttpPolicy
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** How the host backs the SPI members added within SPI 2: an answer with its status and headers sent once, the budget
-  * of a metered upstream, the plugins a fetch is told of, the settings it supplies a first-party plugin from its own
-  * keys (never in the report), first-party status for a reserved name, and a plugin's resolved secret by its setting.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class SpiBackingSuite extends munit.FunSuite:
 
@@ -57,8 +53,6 @@ class SpiBackingSuite extends munit.FunSuite:
       firstParty = firstParty
     )
 
-  // ── SPI-1: Plugin.Http.fetch ─────────────────────────────────────────────────────────────────
-
   test("the acquisition client's fetch is sent once, with the policy's User-Agent, and answers as it came"):
     val sent = scala.collection.mutable.ListBuffer.empty[(String, Map[String, String])]
     val wire = new HttpTransport:
@@ -88,23 +82,18 @@ class SpiBackingSuite extends munit.FunSuite:
       sent.toList,
       List("https://core.example/v3/search" -> Map("Authorization" -> "Bearer k", "User-Agent" -> "histmersion/0.1"))
     )
-    // `get` keeps asking a slow-down again, as before
     sent.clear()
     val retried =
       PolicyHttp(HttpPolicy.UserAgent("histmersion/0.1"), wire, tries = PolicyHttp.Tries(2), sleep = _ => ()).plugin
         .get(Plugin.Http.Url("https://core.example/x"))
     assert(retried.isLeft && sent.size == 2, sent.toString)
 
-  // ── SPI-2: Plugin.Context.quota ──────────────────────────────────────────────────────────────
-
   final private case class NoSettings() derives ConfigReader
 
-  /** A plugin that keeps the context's quota for `upstream`, as a fetcher does at registration. */
   final private class Metered(upstream: Plugin.Context.QuotaUpstream) extends Plugin:
     type Config = NoSettings
     val info =
       Plugin.Info(Plugin.Info.Id("zq-metered"), Plugin.Info.Version("1.0.0"), Plugin.Info.SpiVersion(Spi.Version))
-    // the registration's quota, kept for the plugin's fetches
     var quota: Option[UpstreamQuota] = None
     def register(c: NoSettings, ctx: Plugin.Context) =
       quota = Some(ctx.quota(upstream))
@@ -144,8 +133,6 @@ class SpiBackingSuite extends munit.FunSuite:
     )
     assertEquals(other.quota, Some(UpstreamQuota.Unlimited))
 
-  // ── SPI-3: Fetch.Context.registered ──────────────────────────────────────────────────────────
-
   test("a fetch is told which plugins its generation registered"):
     val asked = scala.collection.mutable.ListBuffer.empty[(String, Boolean)]
     val peerAware = new SourceFetcher:
@@ -184,18 +171,14 @@ class SpiBackingSuite extends munit.FunSuite:
       Set.empty
     )
 
-  // ── host-supplied settings ──────────────────────────────────────────────────────────────────
-
   final private case class Endpoint(url: String) derives ConfigReader
   final private case class Host(endpoint: Endpoint) derives ConfigReader
   final private case class Supplied(contactEmail: Option[String], acquire: Host) derives ConfigReader
 
-  /** A first-party plugin that reads a host key (`acquire.endpoint.url`) and has a setting of its own. */
   final private class FirstParty extends Plugin:
     type Config = Supplied
     val info =
       Plugin.Info(Plugin.Info.Id("zq-first"), Plugin.Info.Version("1.0.0"), Plugin.Info.SpiVersion(Spi.Version))
-    // what the plugin was given at registration
     var received: Option[Supplied] = None
     override def defaultsResource = Plugin.DefaultsResource("zq-first-defaults.conf")
     def register(c: Supplied, ctx: Plugin.Context) = { received = Some(c); Right(()) }
@@ -211,9 +194,7 @@ class SpiBackingSuite extends munit.FunSuite:
     val g = build(List(p), "histmersion.plugins.zq-first.enabled = true", fallback = supplied)
     assert(g.report.ok, g.report.toString)
     assertEquals(p.received, Some(Supplied(Some("host@example.org"), Host(Endpoint("https://host.example")))))
-    // the report lists the plugin's own block alone: its defaults, not the host's keys
     assertEquals(g.report.plugins.head.settings.map(s => s.key -> s.value), List("contact-email" -> "null"))
-    // the user's own block wins over the host's keys
     val mine = FirstParty()
     build(
       List(mine),
@@ -221,7 +202,6 @@ class SpiBackingSuite extends munit.FunSuite:
       fallback = supplied
     )
     assertEquals(mine.received.flatMap(_.contactEmail), Some("mine@example.org"))
-    // … and so does the environment override its defaults declare
     val env = FirstParty()
     build(
       List(env),
@@ -245,8 +225,6 @@ class SpiBackingSuite extends munit.FunSuite:
       },
       g.report.toString
     )
-
-  // ── first-party status ──────────────────────────────────────────────────────────────────────
 
   final private class Volcanoes(id: Plugin.Info.Id) extends Plugin:
     type Config = NoSettings
@@ -279,8 +257,6 @@ class SpiBackingSuite extends munit.FunSuite:
     )
     assert(first.report.ok, first.report.toString)
     assertEquals(first.registries.eventCatalogues.keySet, Set("gvp"))
-
-  // ── a plugin's resolved secret ──────────────────────────────────────────────────────────────
 
   final private case class Keyed(apiKey: Option[Secret]) derives ConfigReader
 

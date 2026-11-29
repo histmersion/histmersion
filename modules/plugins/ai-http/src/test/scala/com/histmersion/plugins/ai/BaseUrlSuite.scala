@@ -4,7 +4,6 @@ import com.histmersion.util.problem.Text.sentence
 
 import com.histmersion.testsupport.ComparedByValue.given
 
-/** A provider's base URL and its endpoints. */
 class BaseUrlSuite extends munit.FunSuite:
 
   private def endpoint(base: ProviderSettings.BaseUrl, segments: String*) =

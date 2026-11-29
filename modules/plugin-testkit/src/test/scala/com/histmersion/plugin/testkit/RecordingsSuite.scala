@@ -9,7 +9,6 @@ import com.histmersion.testsupport.ComparedByValue.given
 
 import java.nio.file.{Files, Path}
 
-/** The recording format and how a test's mode is chosen. Pure but for a temporary directory. */
 class RecordingsSuite extends munit.FunSuite:
 
   test("an exchange renders as readable lines and parses back; notes and blank lines are skipped"):

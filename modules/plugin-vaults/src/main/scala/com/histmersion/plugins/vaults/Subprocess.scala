@@ -20,10 +20,6 @@ import com.histmersion.plugin.LocalFiles
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Running a vault's command-line tool: an argument vector, NEVER a shell (a reference cannot inject anything), a time
-  * limit after which the process is killed, and the output kept in memory only. Error texts come from the tool's
-  * stderr; its stdout — the secret — is never put into one.
-  */
 @atBoundary(BoundaryKind.Process, "runs a vault's command-line tool with a time limit and captures its output")
 object Subprocess:
   type Plain = Plain.T
@@ -39,9 +35,6 @@ object Subprocess:
   type Result = Processes.Result
   val Result = Processes.Result
 
-  /** Pure: the executable for `tool` — a path as given (`/opt/kp/keepassxc-cli`), or a bare name looked up in `path`
-    * (the PATH the server started with).
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def locate(tool: Tool, path: Option[EnvVar.Value])(using
@@ -64,10 +57,6 @@ object Subprocess:
         .map(p => Vaults.Path(p.toString))
         .toRight(Problem.Io.Wrong(Problem.Io.Path(s"$t"), Problem.Io.Kind.OnPath))
 
-  /** Run `argv` with `env` added to the server's environment, `stdin` written and closed (no stdin: closed at once, so
-    * a tool that would prompt sees end-of-file instead of waiting), within `timeout`. `Left` = it could not start or
-    * did not finish in time.
-    */
   def run(
       argv: List[Processes.RunArgv],
       env: Map[EnvVar.Name, EnvVar.Value],
@@ -76,42 +65,27 @@ object Subprocess:
   )(using processes: Processes): Either[Problem, Result] =
     processes.run(argv, env, stdin, timeout)
 
-  /** A tool kept running to answer several requests (`keepassxc-cli open`'s interactive mode): lines written to its
-    * stdin one at a time, its output read as it comes, in memory only. Owned by the one call that starts it, which
-    * [[close]]s it.
-    */
   type Session = Processes.Session
 
   object Session:
-    /** Start `argv` (no shell) with `env` added to the server's environment. */
     def start(argv: List[Processes.StartArgv], env: Map[EnvVar.Name, EnvVar.Value])(using
         processes: Processes
     ): Either[Problem, Session] =
       processes.start(argv, env)
 
-  /** Read a stream to its end on a thread of its own (a full pipe would block the tool), and hand the text over when
-    * asked.
-    */
-
   extension (exit: Result.Exit)
-    /** The tool's exit status, as a problem names it. */
     @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
     def code: Problem.Io.ExitCode = Problem.Io.ExitCode(exit.value)
 
   extension (err: Result.Err)
-    /** Pure: the tool's own message — the first non-blank line it wrote to its standard error, bounded. */
     @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
     def firstLine: External.Stderr =
       External.Stderr.tail(s"$err".linesIterator.map(_.trim).find(_.nonEmpty).map(_.take(200)).getOrElse("no message"))
 
-  /** Pure: what a tool printed, without the one line break it ends with (`op read`, `bw get` and `keepassxc-cli show`
-    * all end their value with one). Nothing else is trimmed: a value may begin or end with a space.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def value(out: Result.Out): Value = Value(out.value.stripSuffix("\n").stripSuffix("\r"))
 
-  /** Pure: an argument that would read as an option of the tool is refused rather than passed on. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def plain(what: Vaults.Operation, s: Text): Either[Problem, Plain] =
@@ -121,6 +95,5 @@ object Subprocess:
       .left
       .map(refused => Problem.Invalid.malformed(refused).within(Problem.Field(s"$what")))
 
-  /** An argument handed to a vault's tool: something, and nothing the tool would read as an option. */
   type Argument = Argument.T
   object Argument extends Newtype[String, MinLength[1] & Not[StartWith["-"]]]

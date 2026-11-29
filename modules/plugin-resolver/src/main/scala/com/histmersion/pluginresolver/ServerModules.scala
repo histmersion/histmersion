@@ -7,14 +7,10 @@ import io.github.iltotore.iron.*
 import io.github.iltotore.iron.constraint.all.*
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** What the server's class path holds (the relink kit's `modules`), and the modules the build keeps off every class
-  * path (`excludes`): a plugin gets neither from its own dependencies.
-  */
 final case class ServerModules(shipped: Map[ModuleKey, ModuleVersion], excluded: Set[ModuleKey]):
   def provides(key: ModuleKey): Boolean = (shipped.contains(key) || excluded.contains(key))
 
 object ServerModules:
-  /** The kit's two files, one entry per line; blank lines and `#` comments ignored. */
   export Resolver.{ManifestLine as ParseEntriesLines, ManifestLine as ParseExcludes, ManifestLine as ParseModules}
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")

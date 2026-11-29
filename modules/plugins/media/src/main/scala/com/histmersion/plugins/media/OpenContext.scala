@@ -25,7 +25,6 @@ import com.histmersion.lint.{tolerated, LintRule}
 @atBoundary(BoundaryKind.Json, "reads the open context collection's JSON answers into media records")
 object OpenContext:
 
-  /** The plugin's id: what its problems name. */
   val Name = "media-opencontext"
   type Cite = Cite.T
   object Cite extends Newtype[String, Pure]
@@ -47,7 +46,6 @@ object OpenContext:
   val Attributes: Attributes =
     AttributesValue(List("dc-terms-license", "dc-terms-spatial", "dc-terms-creator", "dc-terms-subject").mkString(","))
 
-  /** The record fields finer than a country: the context path below its first two levels. */
   val Context: MediaItem.Geography.Field = MediaItem.Geography.Field("context")
   val Region: MediaItem.Geography.Field = MediaItem.Geography.Field("region")
   val Spatial: MediaItem.Geography.Field = MediaItem.Geography.Field("dc-terms:spatial")
@@ -71,7 +69,6 @@ object OpenContext:
 
   private val UuidPattern = """.*/media/([0-9a-fA-F-]{36})/?$""".r
 
-  /** Pure: the uuid of a media URI (`http://opencontext.org/media/084e8977-…`). */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def uuidOf(uri: Plugin.Http.Url): Option[Uuid] = uri.value.trim match
@@ -81,7 +78,6 @@ object OpenContext:
   private val HumanRemains = "human remains"
   private val Withheld = "human remains (Open Context flags them; not shown)"
 
-  /** Pure: the short name of a licence label (`Attribution 4.0 International (CC BY 4.0)` → `CC BY 4.0`). */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def shortLicence(label: Licence, id: Licence.Read.Id): Licence =
@@ -90,12 +86,10 @@ object OpenContext:
       .map(m => Licence(m.group(1).trim))
       .getOrElse(if label.value.trim.nonEmpty then Licence(label.value.trim) else Licence(id.value))
 
-  /** Pure: the records of a search answer, in its order. */
   def records(json: Json, licences: LicenceReader): Either[Problem, List[Either[Problem, MediaItem]]] =
     val c = json.cursor
     c.downField("oc-api:has-results").focus.flatMap(_.asArray) match
-      case Some(rows) => Right(rows.toList.map(record(_, licences)))
-      // no results: Open Context leaves the list out
+      case Some(rows)                               => Right(rows.toList.map(record(_, licences)))
       case None if c.long("totalResults").isDefined => Right(Nil)
       case None                                     =>
         Left(
@@ -104,7 +98,6 @@ object OpenContext:
             .fold(MediaPlugin.missing("results"))(MediaPlugin.said(Name, Problem.Plugin.Claim.Failed, _))
         )
 
-  /** Pure: one search record. Its rights are its own licence (or why it has none). */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def record(json: Json, licences: LicenceReader): Either[Problem, MediaItem] =
     val c = json.cursor
@@ -154,7 +147,6 @@ object OpenContext:
               )
         val segs = context.split("/").toList.map(_.trim).filter(_.nonEmpty)
         val (regions, deeper) = segs.splitAt(2)
-        // the site and its named parts; excavation units (`I`, `Lot 2631`, `Trench 94`, `2631.1`) name no place
         val geo =
           deeper.filterNot(d => unitSegment(Segment(d))).reverse.map(d => Context -> MediaItem.Geography.Value(d)) ++
             regions.reverse.map(d => Region -> MediaItem.Geography.Value(d)) ++
@@ -167,7 +159,6 @@ object OpenContext:
         )(MediaItem.Withheld(Withheld))
         val period = Period.range(c.num("early bce/ce"), c.num("late bce/ce"))
         val thumb = c.str("thumbnail").filter(_ => image)
-        // the search names only the thumbnail; the stored rendition is the item's preview ([[item]])
         MediaItem(
           MediaItem.Key(uuid.value),
           MediaItem.Title(title),
@@ -223,10 +214,6 @@ object OpenContext:
   )
   private val Roman = "^[IVXLCDM]+$".r
 
-  /** Pure (#2571): is a context-path segment an excavation unit or an item, not a place — a numbered or coded one
-    * (`2631.1`, `Trench 42`, `A`, `I`: the live map has a place called "I"), or one named by a unit word (`Locus none
-    * provided`, `Area`, `Survey`, `Stray Finds`)?
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def unitSegment(seg: Segment): Boolean =
@@ -236,9 +223,6 @@ object OpenContext:
 
   extension (c: Cursor) private def num(k: String): Option[Long] = c.downField(k).double.map(math.round)
 
-  /** Pure: Open Context's own citation form — creators (year) "label from context". In project. Open Context. ARK. —
-    * and the licence's short name.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def credit(
@@ -259,9 +243,6 @@ object OpenContext:
         .mkString(" ")
     )
 
-  /** Pure: a record completed from its media item — the preview to store, the thumbnail, the original — with the
-    * licence read AGAIN from the item: a missing or different licence refuses it.
-    */
   @tolerated(LintRule.Copy, "pending G19 (lenses instead of .copy)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def item(json: Json, rec: MediaItem, licences: LicenceReader): Either[Problem, MediaItem] =

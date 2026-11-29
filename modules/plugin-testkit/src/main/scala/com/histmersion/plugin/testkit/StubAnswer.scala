@@ -13,14 +13,12 @@ final case class StubAnswer(
 )
 
 object StubAnswer:
-  /** A 200 with this body. */
   def ok(
       body: HttpAnswer.Body,
       contentType: CoreQuota.HeaderValue = CoreQuota.HeaderValue("application/octet-stream")
   ): StubAnswer =
     StubAnswer(HttpAnswer.Code(200), body, Map(CoreQuota.HeaderName("content-type") -> contentType))
 
-  /** A 200 with this text, UTF-8. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def text(
       body: HttpAnswer.Text,

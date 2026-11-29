@@ -17,12 +17,6 @@ import com.histmersion.domain.catalogue.places.ExternalIds
 import com.histmersion.domain.media.imports.MediaRecord
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The keyless portals' parsers (#1446): gazetteer ids in their URI forms, Open Context's search records and media
-  * items (the licence stated as the record's own Creative Commons URL, read by the host), and the picture links of a
-  * Pleiades place record. Fixtures are trimmed real answers: Open Context's search and a media item (2026-10-17), real
-  * Domuztepe records (2026-10-23), and a Pleiades place record from the 2026-10-17 dump with three real references of
-  * other records appended.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class PortalParsersSuite extends munit.FunSuite:
 
@@ -32,8 +26,6 @@ class PortalParsersSuite extends munit.FunSuite:
       .fold(e => fail(e.toString), identity)
 
   private val licences = HostLicences
-
-  // ── ids ──────────────────────────────────────────────────────────────────────────────────────
 
   test("gazetteer ids in their URI forms"):
     assertEquals(
@@ -52,8 +44,6 @@ class PortalParsersSuite extends munit.FunSuite:
     )
     assertEquals(GazetteerUri.of(GazetteerPlace.Id("https://opencontext.org/subjects/x")), None)
     assertEquals(GazetteerUri.of(GazetteerPlace.Id(null)), None)
-
-  // ── Open Context ─────────────────────────────────────────────────────────────────────────────
 
   test("Open Context: the search URL asks for images with each record's licence, creators, subjects and places"):
     assertEquals(
@@ -87,7 +77,6 @@ class PortalParsersSuite extends munit.FunSuite:
     assertEquals(bowls.key, "f589a368-62ed-43df-5738-4c84d2f5f765")
     assertEquals(bowls.period, Period.span(-200L, 360L))
     assertEquals(bowls.ids, List("pleiades" -> "697725"))
-    // the excavation units (Pottery 248, Locus none provided, Trench 94) name no place (#2571)
     assertEquals(bowls.geography.take(2), List("context" -> "Upper Temenos", "context" -> "Petra Great Temple"))
     assertEquals(
       bowls.geography.filter(_._1.value != "context"),
@@ -177,8 +166,6 @@ class PortalParsersSuite extends munit.FunSuite:
     )
     assertEquals(OpenContext.shortLicence(Licence(""), Licence.Read.Id("CC-BY-4.0")), "CC-BY-4.0")
 
-  // ── #2571: real Domuztepe records (Open Context, 2026-10-23) ─────────────────────────────────
-
   test("Open Context: excavation units and items are not places; a site's named parts are"):
     for u <- List(
         "I",
@@ -211,7 +198,6 @@ class PortalParsersSuite extends munit.FunSuite:
     assertEquals(recs.map(_.withheld.isDefined), List(false, false, false, true), "the crania are withheld")
     assertEquals(recs.flatMap(_.period).distinct, Period.span(-6500L, -5500L).toList)
 
-  // the host's rule over the plugin's records, read as the host reads them
   private def domuztepeRecords =
     OpenContext
       .records(fixture("oc-search-domuztepe.json"), licences)
@@ -226,7 +212,6 @@ class PortalParsersSuite extends munit.FunSuite:
       Set(MediaMatch.PlaceInfo.Keys("domuztepe")),
       DeepTime.span(DeepTime.SignedYear(-6500L), DeepTime.SignedYear(-5400L))
     )
-  // the live map (2026-10-23) has a place called "I" and Kahramanmaraş; the record's ids name the province
   private val domNames: MediaMatch.Resolve = Map(
     MediaMatch.PlaceInfo.Keys("domuztepe") -> Set(MediaMatch.PlaceInfo.Id("wikidata_q4165990")),
     MediaMatch.PlaceInfo.Keys("i") -> Set(MediaMatch.PlaceInfo.Id("wikidata_q103776406")),
@@ -249,7 +234,6 @@ class PortalParsersSuite extends munit.FunSuite:
       recs.map(MediaMatch.withIds(_, domuztepe, domIds, domNames, deeper)).distinct,
       List(Right("context = Domuztepe; 6500–5500 BCE within 6500–5400 BCE"))
     )
-    // the province's own place is not given the site's finds: the finer context names another place
     val kahramanmaras =
       MediaMatch.PlaceInfo(
         MediaMatch.PlaceInfo.Id("ne_city_1159127453"),
@@ -261,7 +245,6 @@ class PortalParsersSuite extends munit.FunSuite:
       MediaMatch.withIds(recs.head, kahramanmaras, domIds, domNames, deeper).left.map(w => s"$w"),
       Left("its context names another place on the map")
     )
-    // the unit "I" kept as a context field (as before #2571) refused it: the map's "I" is another place
     val before = recs.head.copy(geography =
       (MediaRecord.Geography.Field("context") -> MediaRecord.Geography.Value("I")) :: recs.head.geography
     )
@@ -269,8 +252,6 @@ class PortalParsersSuite extends munit.FunSuite:
       MediaMatch.withIds(before, domuztepe, domIds, domNames, deeper).left.map(w => s"$w"),
       Left("its context names another place on the map")
     )
-
-  // ── Pleiades ─────────────────────────────────────────────────────────────────────────────────
 
   test("Pleiades: the place record URL"):
     assertEquals(

@@ -19,9 +19,6 @@ import com.histmersion.domain.Attribution
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** A plugin's gazetteer source as the host reads it: the client its download goes through, its answer guarded, and each
-  * of its places checked and turned into the host's [[PlaceInput]]. Pure but for [[http]].
-  */
 @atBoundary(BoundaryKind.Spi, "turns a plugin's gazetteer places into the host's place inputs")
 object PluginGazetteers:
   type FieldName = FieldName.T
@@ -29,13 +26,8 @@ object PluginGazetteers:
   type Warning = Warning.T
   object Warning extends Newtype[String, Pure]
 
-  /** The User-Agent of a gazetteer download (the outbound policy makes sure it names no person). */
   val UserAgent: HttpPolicy.UserAgent = HttpPolicy.UserAgent(s"Histmersion/${Version.version} (gazetteer import)")
 
-  /** The wire of a gazetteer download: `java.net.http` over HTTP/1.1, redirects followed within a scheme, the answer
-    * waited for `places.fetch-timeout-seconds` and the connection `places.fetch-connect-timeout-seconds`; the body read
-    * whole (a dataset is one file).
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def transport(places: PlacesConfig): HttpTransport =
@@ -44,21 +36,13 @@ object PluginGazetteers:
       Some(JavaHttpTransport.ConnectSeconds(places.fetchConnectTimeoutSeconds.value))
     )
 
-  /** The client the host lends a source's [[GazetteerSource.fetch]]: the one outbound policy with the gazetteer
-    * import's User-Agent over `transport`. Its `fetch` asks once and answers as it came; its `get` asks again after a
-    * slow-down, as every plugin's.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def http(transport: HttpTransport, log: HostLog = HostLog.scribe): Plugin.Http =
     PolicyHttp(UserAgent, transport, log = log).plugin
 
-  /** A plugin's answer, or what it threw as a failure of that call. */
   def guard[A](a: => Either[Problem, A]): Either[Problem, A] =
     PluginMedia.guard(a)
 
-  /** Every place `source` answers, each checked and converted, in its order, and the ones refused with the reason.
-    * `Left` when the source answered no dataset at all (its download failed, its body was not one).
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def places(source: GazetteerSource, http: Plugin.Http): Either[Problem, (List[Place.Input], List[Warning])] =
@@ -68,9 +52,6 @@ object PluginGazetteers:
       (read.collect { case Right(in) => in }, read.collect { case Left(why) => Warning(why.sentence) })
     }
 
-  /** Pure: the host's place of a plugin's, or why it is refused — no id or kind, a shape or properties that are not
-    * JSON, a period the host cannot read. Its source is its own, else the dataset's credit; nothing else is changed.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def input(p: GazetteerPlace, credit: Attribution.Credit): Either[Problem, Place.Input] =
@@ -148,9 +129,6 @@ object PluginGazetteers:
         )
       )
 
-  /** A plugin's period and open side as the host's: the period's ends checked again ([[SpiValues.periodOf]]); an open
-    * side without a period is refused (it would say nothing).
-    */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
   private def span(
@@ -177,7 +155,6 @@ object PluginGazetteers:
     case GazetteerOpenSide.Start => OpenSide.Start
     case GazetteerOpenSide.End   => OpenSide.End
 
-  /** A JSON text the store keeps as JSON (a shape, the properties): it must be a JSON object. */
   private def json(text: Option[String], what: FieldName): Either[Problem, Option[String]] =
     text match
       case None    => Right(None)
@@ -187,7 +164,6 @@ object PluginGazetteers:
           case _                      =>
             Left(Problem.Io.Corrupt(Problem.Io.Format.Json, Problem.Where(s"$what"), Problem.Io.Damage.Undecodable))
 
-  /** Every element converted, or the first refusal. */
   private def all[A, B](as: List[A])(f: A => Either[Problem, B]): Either[Problem, List[B]] =
     @annotation.tailrec
     def loop(rest: List[A], acc: List[B]): Either[Problem, List[B]] = rest match

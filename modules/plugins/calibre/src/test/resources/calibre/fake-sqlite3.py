@@ -1,6 +1,4 @@
 #!/usr/bin/env python3
-# A logging wrapper of the system's sqlite3, for the test suites only: it records its arguments in the
-# fixture library's sqlite3.log, refuses any database outside a fixture library, then runs sqlite3 with them.
 import json, os, sys
 
 args = sys.argv[1:]

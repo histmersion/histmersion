@@ -62,9 +62,6 @@ final class KeePassXcPlugin extends Plugin:
         )
     yield ()
 
-  /** `ykman`, when it can be found: a bare name missing from the PATH only means the keys are tried in order; a path
-    * that was given and is wrong is an error.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def detector(
       ykman: KeePassXcConfig.Ykman,

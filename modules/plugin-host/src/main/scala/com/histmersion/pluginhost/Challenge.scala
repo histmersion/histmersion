@@ -9,9 +9,6 @@ import com.histmersion.domain.HttpPolicy
 import com.histmersion.domain.CoreQuota
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** A bot-protection CHALLENGE (Cloudflare's "Just a moment…" interstitial and its kin) rather than an answer. Such a
-  * host is treated as having no copy: it is neither retried nor worked around.
-  */
 object Challenge:
   type Body = Body.T
   object Body extends Newtype[Array[Byte], Pure]:

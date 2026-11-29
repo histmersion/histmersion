@@ -6,11 +6,7 @@ import sttp.model.Uri
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** A provider's base URL (`agents.providers.<name>.base-url`), parsed as the provider APIs have always been addressed:
-  * an endpoint's path segments are appended to it, any query it has kept after them.
-  */
 final case class BaseUrl(uri: Uri):
-  /** The endpoint under this URL: `v1/messages`, `chat/completions`. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def endpoint(segments: String*): BaseUrl.Endpoint = BaseUrl.Endpoint(uri.addPath(segments.toList).toString)
 
@@ -19,8 +15,6 @@ object BaseUrl:
   object Endpoint extends Newtype[String, Pure]
   type Setting = Setting.T
   object Setting extends Newtype[String, Pure]
-
-  /** `text` as a base URL, or why not, naming the `setting` it came from. */
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def parse(text: ProviderSettings.BaseUrl, setting: Setting): Either[Problem, BaseUrl] =

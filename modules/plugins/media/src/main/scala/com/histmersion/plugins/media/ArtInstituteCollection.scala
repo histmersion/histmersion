@@ -45,7 +45,6 @@ final class ArtInstituteCollection(conf: CollectionSettings, thumbPx: ArtInstitu
 
 object ArtInstituteCollection:
 
-  /** The plugin's id: what its problems name. */
   val Name = "media-aic"
   type ImageId = ImageId.T
   object ImageId extends Newtype[String, Pure]

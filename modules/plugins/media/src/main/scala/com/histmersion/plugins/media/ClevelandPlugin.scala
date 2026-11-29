@@ -2,7 +2,6 @@ package com.histmersion
 package plugins.media
 import com.histmersion.util.problem.{Problem, Problems}
 
-/** `media-cleveland`: `histmersion media import cleveland` — The Cleveland Museum of Art's Open Access objects. */
 import com.histmersion.plugin.Plugin
 import com.histmersion.plugin.Registry
 final class ClevelandPlugin extends MediaPlugin("media-cleveland"):

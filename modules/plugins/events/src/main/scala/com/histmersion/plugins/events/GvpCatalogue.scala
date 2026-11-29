@@ -16,11 +16,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The Smithsonian Global Volcanism Program's Holocene eruptions: its WFS
-  * (`GVP-VOTW:Smithsonian_VOTW_Holocene_Eruptions`), CQL-filtered, one request per window of start years — the
-  * service's paging took 45 s and more a page on 2026-10-14, a window of a thousand years a few seconds. A part is a
-  * window, `years:<from>..<to>`.
-  */
 @atBoundary(BoundaryKind.Json, "reads the Global Volcanism Program answer into event records")
 final class GvpCatalogue(cfg: GvpEvents) extends EventCatalogue:
   // volcano.si.edu (its terms page) did not answer on 2026-10-14; the Smithsonian's general Terms of
@@ -81,9 +76,6 @@ final class GvpCatalogue(cfg: GvpEvents) extends EventCatalogue:
           )
         )
 
-  /** The feature read again from its `raw`; a record stored before the central year and the ± were kept (V088, no
-    * `raw`), read back from its span and the "dated by …" of its description.
-    */
   @tolerated(LintRule.Copy, "pending G19 (lenses instead of .copy)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   override def reread(stored: CatalogueEvent): Option[CatalogueEvent] =
@@ -105,7 +97,6 @@ object GvpCatalogue:
 
   private def enc(s: String): String = URLEncoder.encode(s, UTF_8)
 
-  /** Pure: the eruptions that started in `from`…`to` (signed years, both inclusive), unpaged. */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def url(base: GvpSettings.Url, from: Year, to: Year, max: GvpSettings.PageSize): Plugin.Http.Url =
     val cql = s"StartDateYear>=${from.value} AND StartDateYear<=${to.value}"
@@ -114,7 +105,6 @@ object GvpCatalogue:
         s"&outputFormat=${enc("application/json")}&count=${max.value}&CQL_FILTER=${enc(cql)}"
     )
 
-  /** Pure: `from`…`to` cut into windows of `years` (the last one shorter). */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def windows(from: Year, to: Year, years: GvpSettings.WindowYears): List[(Year, Year)] =
     if from > to || years.value <= 0 then Nil
@@ -125,9 +115,6 @@ object GvpCatalogue:
         .map(a => (Year(a), Year((a + years.value - 1).min(to.value))))
         .toList
 
-  /** Pure: the records of one page and how many match in all. "Discredited" eruptions are dropped; "Uncertain" ones are
-    * `contested`. Years are GVP's signed years (BCE negative), ± its stated uncertainty.
-    */
   def parse(json: Json): Either[Problem, (List[CatalogueEvent], Option[Count])] =
     val c = json.cursor
     c.downField("features").focus.flatMap(_.asArray) match
@@ -144,10 +131,6 @@ object GvpCatalogue:
         val total = c.get[Int]("numberMatched").toOption.orElse(c.get[Int]("totalFeatures").toOption)
         Right((fs.toList.flatMap(record), total.map(Count(_))))
 
-  /** Pure: one feature of the WFS's answer as an event (`None`: a discredited eruption, or no eruption number or year).
-    * The stated year and ± are kept (`central`, `plusMinus`), as is the dating method (`StartEvidenceMethod`) and the
-    * feature itself (`raw`).
-    */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def record(f: Json): Option[CatalogueEvent] =
     import JsonFields.*
@@ -215,9 +198,6 @@ object GvpCatalogue:
 
   private val Dated088 = "(?:^|;\\s*)dated by ([^;]+)".r
 
-  /** Pure: a record stored before V088, its central year and ± read back from its span ([[CatalogDating.centralOf]])
-    * and its dating method from the "dated by …" of its description.
-    */
   @tolerated(LintRule.Copy, "pending G19 (lenses instead of .copy)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def fromBefore088(r: CatalogueEvent): CatalogueEvent =

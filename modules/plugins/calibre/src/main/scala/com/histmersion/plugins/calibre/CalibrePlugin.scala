@@ -10,10 +10,6 @@ import com.histmersion.plugin.Processes
 import com.histmersion.plugin.Registry
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** `calibre`: the local Calibre library as a source collection — searched and imported from, its gaps pushed, its
-  * records audited and rewritten from the library's. On by default (its defaults resource); writing to the library is
-  * `write-back`, on by default, and the library's location and tools are the block's own settings.
-  */
 @tolerated(LintRule.G9Prefix, "pending G9 (namespaces, not prefixes)")
 final class CalibrePlugin extends Plugin:
   type Config = Calibre.Settings

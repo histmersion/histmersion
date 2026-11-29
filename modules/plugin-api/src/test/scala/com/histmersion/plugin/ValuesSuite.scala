@@ -4,9 +4,6 @@ package plugin
 import com.histmersion.util.problem.Text.sentence
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The SPI's own newtypes: what each accepts, at compile time for a literal and at run time for a value read from a
-  * provider; and the SPI generation compiled into the plugin.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 @tolerated(LintRule.SilentPure, "pending G44 (a Pure newtype's option/either never fails)")
 class ValuesSuite extends munit.FunSuite:
@@ -33,8 +30,6 @@ class ValuesSuite extends munit.FunSuite:
       Left("the period would start (1600 BCE) after it ends (1700 BCE)")
     )
 
-  // The SPI's values are unconstrained: the host validates them where they enter (SpiValuesSuite in plugin-host,
-  // and the domain types' own suites), so a rule change on the host needs no plugin release.
   test("coordinates, DOIs and Wikidata ids are carried unchanged: the host judges them"):
     assertEquals((Latitude(36.4).value, Longitude(-25.4).value), (36.4, -25.4))
     assertEquals(List(90.5, -91.0).map(Latitude(_).value), List(90.5, -91.0))

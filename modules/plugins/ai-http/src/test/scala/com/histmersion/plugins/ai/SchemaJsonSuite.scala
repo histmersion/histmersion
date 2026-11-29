@@ -4,7 +4,6 @@ import com.histmersion.util.json.RawJson
 import com.histmersion.util.json.RawJson.*
 import com.histmersion.util.json.JsonCodec.given
 
-/** The schema repairs each API needs, as pure functions over JSON. */
 class SchemaJsonSuite extends munit.FunSuite:
 
   private def schema(s: String) = SchemaJson(RawJson.parse(s).fold(e => fail(e), identity))
@@ -13,7 +12,6 @@ class SchemaJsonSuite extends munit.FunSuite:
   test("a tool's input for Anthropic: an object type and empty properties where none are given"):
     assertEquals(text(schema("""{"title":"X"}""").objectTyped), """{"title":"X","type":"object","properties":{}}""")
     assertEquals(text(schema("true").objectTyped), """{"type":"object","properties":{}}""")
-    // a shape given elsewhere is left alone
     assertEquals(
       text(schema("""{"anyOf":[{"type":"string"}]}""").objectTyped),
       """{"anyOf":[{"type":"string"}],"type":"object"}"""

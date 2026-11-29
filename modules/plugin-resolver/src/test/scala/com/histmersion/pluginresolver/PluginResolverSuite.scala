@@ -9,10 +9,6 @@ import java.nio.file.{Files, Path}
 import scala.jdk.CollectionConverters.*
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** `resolve` end to end, offline: the test plugin `hello-deps` (its POM lists `hello-lib`) from the fixture repository
-  * the build writes, a kit whose module list is the test's, a coursier cache of its own. The Scala library is in the
-  * kit's excludes, so nothing is looked up beyond the fixture repository.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class PluginResolverSuite extends munit.FunSuite:
 
@@ -42,7 +38,6 @@ class PluginResolverSuite extends munit.FunSuite:
     def args(extra: String*): List[String] =
       List("resolve", "--kit", kit.toString, "--lib", lib.toString, "--repo", fixtures.toString) ++ extra
 
-  /** A kit shipping `shipped` (and nothing of the Scala library), a plugins directory with the plugin. */
   private def setup(shipped: List[String], withPom: Boolean = true): Setup =
     val root = Files.createTempDirectory("plugin-resolver-suite")
     val kit = Files.createDirectories(root.resolve("kit"))
@@ -167,7 +162,6 @@ class PluginResolverSuite extends munit.FunSuite:
   test("a SNAPSHOT plugin version resolves as well"):
     val s = setup(Nil)
     val pom = s.plugins.resolve("hello-deps-0.1.0.pom")
-    // the project's own version: the <version> right after its <artifactId> (a dependency's version stays as it is)
     Files.writeString(
       pom,
       Files

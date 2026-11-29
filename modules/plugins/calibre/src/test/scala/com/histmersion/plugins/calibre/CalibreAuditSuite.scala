@@ -7,9 +7,6 @@ import com.histmersion.pluginhost.DiskLocalFiles
 import com.histmersion.plugin.Processes
 import com.histmersion.pluginhost.SystemProcesses
 
-/** The audit compares loosely where Calibre legitimately differs (subtitles, accents, "Last, First") and strictly where
-  * it matters (no author in common, scraped junk, a missing entry).
-  */
 class CalibreAuditSuite extends munit.FunSuite:
 
   private given LocalFiles = new DiskLocalFiles
