@@ -14,6 +14,8 @@ object Noun:
 object Uses:
   def rows(rank: Noun.Rank | Int, label: String): String = label
   val ranked = rows(Noun.Rank(42), "goals")
+  val below = rows(Noun.Rank(-7), "goals")
+  val negated = rows(-ranked.length, "goals")
   def counted(n: Int, singular: Noun.Singular | String, plural: Noun.Plural | String = ""): String = s"$n"
   def other(n: Int, word: String): String = s"$n $word"
   val word = "item"

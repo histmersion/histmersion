@@ -18,9 +18,6 @@ class AwmcSuite extends munit.FunSuite:
       scala.io.Source.fromResource("gazetteers/awmc.geojson")(using scala.io.Codec.UTF8).mkString
     )
 
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  private def period(a: Int, b: Int): Option[Period] = Period.from(Year(a), Year(b)).toOption
-
   test("transform parses the fixture successfully"):
     val result = Awmc.read(fixture)
     assert(result.isRight, result.left.getOrElse(""))

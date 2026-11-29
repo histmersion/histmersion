@@ -18,8 +18,7 @@ class ChronOntologySuite extends munit.FunSuite:
       scala.io.Source.fromResource("gazetteers/chronontology.json")(using scala.io.Codec.UTF8).mkString
     )
 
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  private def period(a: Int, b: Int): Option[Period] = Period.from(Year(a), Year(b)).toOption
+  private def period(a: Year, b: Year): Option[Period] = Period.from(a, b).toOption
 
   test("transform parses valid fixture"):
     val result = ChronOntology.read(fixture)
@@ -42,17 +41,17 @@ class ChronOntologySuite extends munit.FunSuite:
   test("period extracted from begin/end"):
     val items = ChronOntology.read(fixture).toOption.get
     val ptolemaic = items.find(_.id.value == "chrono_abc123def").get
-    assertEquals(ptolemaic.period, period(-305, -30))
+    assertEquals(ptolemaic.period, period(Year(-305), Year(-30)))
 
   test("period with notBefore/notAfter uses outer bounds"):
     val items = ChronOntology.read(fixture).toOption.get
     val mh = items.head
-    assertEquals(mh.period, period(-2100, -1700))
+    assertEquals(mh.period, period(Year(-2100), Year(-1700)))
 
   test("period with 'not specified' end uses start as point"):
     val items = ChronOntology.read(fixture).toOption.get
     val geo = items.find(_.id.value == "chrono_xyz789").get
-    assertEquals(geo.period, period(-2588000, -2588000))
+    assertEquals(geo.period, period(Year(-2588000), Year(-2588000)))
 
   test("political type maps to polity kind"):
     val items = ChronOntology.read(fixture).toOption.get

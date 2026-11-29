@@ -21,8 +21,7 @@ class CliopatriaSuite extends munit.FunSuite:
     scala.io.Source.fromResource("gazetteers/cliopatria.geojson")(using scala.io.Codec.UTF8).mkString
   )
 
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  private def period(a: Int, b: Int): Option[Period] = Period.from(Year(a), Year(b)).toOption
+  private def period(a: Year, b: Year): Option[Period] = Period.from(a, b).toOption
 
   test("transform produces one PlaceInput per feature"):
     val result = Cliopatria.read(fixture)
@@ -40,7 +39,7 @@ class CliopatriaSuite extends munit.FunSuite:
   test("period is set from FromYear/ToYear"):
     val places = Cliopatria.read(fixture).toOption.get
     val hittite1 = places.find(_.id.value.contains("-1650_-1401")).get
-    assertEquals(hittite1.period, period(-1650, -1401))
+    assertEquals(hittite1.period, period(Year(-1650), Year(-1401)))
 
   test("geometry is preserved as GeoJSON text"):
     val places = Cliopatria.read(fixture).toOption.get
@@ -98,9 +97,9 @@ class CliopatriaSuite extends munit.FunSuite:
   test("parentConcepts span their slices: earliest start to latest end, also for a MemberOf concept"):
     val places = Cliopatria.read(fixture).toOption.get
     val parents = Cliopatria.parentConcepts(places).map(p => p.id -> p.period).toMap
-    assertEquals(parents(GazetteerPlace.Id("cliopatria_hittite_empire")), period(-1650, -1201))
-    assertEquals(parents(GazetteerPlace.Id("cliopatria_kingdom_of_elam")), period(-3200, -2701))
-    assertEquals(parents(GazetteerPlace.Id("cliopatria_sumerian_city_states")), period(-3200, -2701))
+    assertEquals(parents(GazetteerPlace.Id("cliopatria_hittite_empire")), period(Year(-1650), Year(-1201)))
+    assertEquals(parents(GazetteerPlace.Id("cliopatria_kingdom_of_elam")), period(Year(-3200), Year(-2701)))
+    assertEquals(parents(GazetteerPlace.Id("cliopatria_sumerian_city_states")), period(Year(-3200), Year(-2701)))
 
   test("a concept whose slices carry no years stays undated"):
     val undated = Cliopatria
@@ -207,7 +206,10 @@ class CliopatriaSuite extends munit.FunSuite:
   test("years in either order make one span; a year beyond what a Year holds leaves the slice undated"):
     val swapped =
       RawJson.parse("""{"properties":{"Name":"Late","FromYear":-100,"ToYear":-200},"geometry":null}""").toOption.get
-    assertEquals(Cliopatria.readFeature(swapped, Cliopatria.Ordinal(0)).toOption.get.period, period(-200, -100))
+    assertEquals(
+      Cliopatria.readFeature(swapped, Cliopatria.Ordinal(0)).toOption.get.period,
+      period(Year(-200), Year(-100))
+    )
     val huge =
       RawJson.parse("""{"properties":{"Name":"Deep","FromYear":-3000000000,"ToYear":0},"geometry":null}""").toOption.get
     val deep = Cliopatria.readFeature(huge, Cliopatria.Ordinal(0)).toOption.get
