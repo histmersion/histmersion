@@ -10,13 +10,13 @@ enum DraftMode(val wire: DraftMode.Wire):
 
 object DraftMode:
   type Wire = Wire.T
-  object Wire extends Newtype[String, Pure]
+  object Wire extends Newtype[String, Pure]:
+    extension (wire: Wire) def normalised: Wire = Wire(wire.value.trim.toLowerCase)
+    extension (wire: Wire) def enumWire: WireEnumValues.Wire = WireEnumValues.Wire(wire.value)
 
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  def parse(s: Wire): Option[DraftMode] = values.find(_.wire == Wire((s).value.trim.toLowerCase))
+  def parse(s: Wire): Option[DraftMode] = values.find(_.wire == s.normalised)
   given WireEnumValues[DraftMode]:
     def all: Array[DraftMode] = values
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def wire(e: DraftMode): WireEnumValues.Wire = WireEnumValues.Wire((e.wire).value)
+    def wire(e: DraftMode): WireEnumValues.Wire = e.wire.enumWire
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def fromWire(s: WireEnumValues.Wire): Option[DraftMode] = parse(Wire((s).value))

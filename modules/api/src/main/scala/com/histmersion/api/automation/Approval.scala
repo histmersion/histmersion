@@ -62,19 +62,19 @@ object Approval:
 
   object Kind:
     type Wire = Wire.T
-    object Wire extends Newtype[String, Pure]
+    object Wire extends Newtype[String, Pure]:
+      extension (wire: Wire) def normalised: Wire = Wire(wire.value.trim.toLowerCase)
+      extension (wire: Wire) def enumWire: WireEnumValues.Wire = WireEnumValues.Wire(wire.value)
     enum Blocking derives CanEqual:
       case Blocking, Advisory
     object Blocking extends TwoStates[Blocking]:
       extension (blocking: Blocking) def blocking: Boolean = blocking == Blocking
 
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def parse(s: Wire): Option[Kind] = values.find(_.wire == Wire((s).value.trim.toLowerCase))
+    def parse(s: Wire): Option[Kind] = values.find(_.wire == s.normalised)
 
     given WireEnumValues[Kind]:
       def all: Array[Kind] = values
-      @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-      def wire(e: Kind): WireEnumValues.Wire = WireEnumValues.Wire((e.wire).value)
+      def wire(e: Kind): WireEnumValues.Wire = e.wire.enumWire
       @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
       def fromWire(s: WireEnumValues.Wire): Option[Kind] = parse(Wire((s).value))
 
@@ -87,10 +87,10 @@ object Approval:
 
   object Mode:
     type Wire = Wire.T
-    object Wire extends Newtype[String, Pure]
+    object Wire extends Newtype[String, Pure]:
+      extension (wire: Wire) def normalised: Wire = Wire(wire.value.trim.toLowerCase)
 
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def parse(s: Wire): Option[Mode] = values.find(_.wire == Wire((s).value.trim.toLowerCase))
+    def parse(s: Wire): Option[Mode] = values.find(_.wire == s.normalised)
 
   /** `Failed` = a person approved it but applying it failed (the source changed or went away); the reason is kept in
     * `result`.
@@ -124,7 +124,8 @@ object Approval:
   object DecidedBy:
     /** The note every autopilot decision starts with (`AutopilotPolicy.note`). */
     type Wire = Wire.T
-    object Wire extends Newtype[String, Pure]
+    object Wire extends Newtype[String, Pure]:
+      extension (wire: Wire) def normalised: Wire = Wire(wire.value.trim.toLowerCase)
     type Describe = Describe.T
     object Describe extends Newtype[String, Pure]
 
@@ -133,8 +134,7 @@ object Approval:
     /** The result of a proposal applied at once (`Approvals.propose`, an `auto` mode). */
     val AutoResult = "applied automatically"
 
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def parse(s: Wire): Option[DecidedBy] = values.find(_.wire == Wire((s).value.trim.toLowerCase))
+    def parse(s: Wire): Option[DecidedBy] = values.find(_.wire == s.normalised)
 
     /** Who decided an approval in `state` with this `note` and `result`; `None` while it is open. The SQL that filters
       * and counts by it says the same (`AgentRepo`).

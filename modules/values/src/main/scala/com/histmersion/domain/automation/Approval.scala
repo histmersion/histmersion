@@ -42,17 +42,17 @@ object Approval:
 
   object Kind:
     type Wire = Wire.T
-    object Wire extends Newtype[String, Pure]
+    object Wire extends Newtype[String, Pure]:
+      extension (wire: Wire) def normalised: Wire = Wire(wire.value.trim.toLowerCase)
+      extension (wire: Wire) def enumWire: WireEnumValues.Wire = WireEnumValues.Wire(wire.value)
     type Blocking = Blocking.T
     object Blocking extends Newtype[Boolean, Pure]
 
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def parse(s: Wire): Option[Kind] = values.find(_.wire == Wire((s).value.trim.toLowerCase))
+    def parse(s: Wire): Option[Kind] = values.find(_.wire == s.normalised)
 
     given WireEnumValues[Kind]:
       def all: Array[Kind] = values
-      @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-      def wire(e: Kind): WireEnumValues.Wire = WireEnumValues.Wire((e.wire).value)
+      def wire(e: Kind): WireEnumValues.Wire = e.wire.enumWire
       @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
       def fromWire(s: WireEnumValues.Wire): Option[Kind] = parse(Wire((s).value))
 
@@ -62,10 +62,10 @@ object Approval:
 
   object Mode:
     type Wire = Wire.T
-    object Wire extends Newtype[String, Pure]
+    object Wire extends Newtype[String, Pure]:
+      extension (wire: Wire) def normalised: Wire = Wire(wire.value.trim.toLowerCase)
 
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def parse(s: Wire): Option[Mode] = values.find(_.wire == Wire((s).value.trim.toLowerCase))
+    def parse(s: Wire): Option[Mode] = values.find(_.wire == s.normalised)
 
   enum State(val wire: State.Wire) derives CanEqual:
     case Open extends State(State.Wire("open"))
@@ -75,10 +75,10 @@ object Approval:
 
   object State:
     type Wire = Wire.T
-    object Wire extends Newtype[String, Pure]
+    object Wire extends Newtype[String, Pure]:
+      extension (wire: Wire) def normalised: Wire = Wire(wire.value.trim.toLowerCase)
 
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def parse(s: Wire): Option[State] = values.find(_.wire == Wire((s).value.trim.toLowerCase))
+    def parse(s: Wire): Option[State] = values.find(_.wire == s.normalised)
 
   enum DecidedBy(val wire: DecidedBy.Wire, val describe: DecidedBy.Describe):
     case Person extends DecidedBy(DecidedBy.Wire("person"), DecidedBy.Describe("decided by a person"))
@@ -89,7 +89,8 @@ object Approval:
 
   object DecidedBy:
     type Wire = Wire.T
-    object Wire extends Newtype[String, Pure]
+    object Wire extends Newtype[String, Pure]:
+      extension (wire: Wire) def normalised: Wire = Wire(wire.value.trim.toLowerCase)
     type Describe = Describe.T
     object Describe extends Newtype[String, Pure]
 
@@ -97,8 +98,7 @@ object Approval:
 
     val AutoResult = "applied automatically"
 
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def parse(s: Wire): Option[DecidedBy] = values.find(_.wire == Wire((s).value.trim.toLowerCase))
+    def parse(s: Wire): Option[DecidedBy] = values.find(_.wire == s.normalised)
 
     def of(state: State.Wire, note: Option[Note], result: Option[Outcome]): Option[DecidedBy] =
       if state == State.Open.wire then None

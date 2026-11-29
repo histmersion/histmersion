@@ -38,14 +38,14 @@ object DeleteBlocker:
   @tolerated(LintRule.Derives, "pending G18 (derives instead of hand-written givens)")
   object Kind:
     type Wire = Wire.T
-    object Wire extends Newtype[String, Pure]
+    object Wire extends Newtype[String, Pure]:
+      extension (wire: Wire) def enumWire: WireEnumValues.Wire = WireEnumValues.Wire(wire.value)
     type Label = Label.T
     object Label extends Newtype[String, Pure]
 
     given WireEnumValues[Kind]:
       def all: Array[Kind] = values
-      @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-      def wire(e: Kind): WireEnumValues.Wire = WireEnumValues.Wire((e.wire).value)
+      def wire(e: Kind): WireEnumValues.Wire = e.wire.enumWire
       @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
       def fromWire(s: WireEnumValues.Wire): Option[Kind] = values.find(_.wire == Wire((s).value.trim.toLowerCase))
     given JsonValueCodec[Kind] = WireEnum.codec

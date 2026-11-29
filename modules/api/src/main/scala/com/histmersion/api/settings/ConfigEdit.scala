@@ -21,12 +21,12 @@ object ConfigEdit:
 
   object Source:
     type Wire = Wire.T
-    object Wire extends Newtype[String, Pure]
+    object Wire extends Newtype[String, Pure]:
+      extension (wire: Wire) def normalised: Wire = Wire(wire.value.trim.toLowerCase)
     type Label = Label.T
     object Label extends Newtype[String, Pure]
 
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def parse(s: Wire): Option[Source] = values.find(_.wire == Wire((s).value.trim.toLowerCase))
+    def parse(s: Wire): Option[Source] = values.find(_.wire == s.normalised)
 
   final case class Credential(rule: Credential.Rule, form: Credential.Form, shown: Option[Credential.Shown] = None)
       derives JsonCodec,

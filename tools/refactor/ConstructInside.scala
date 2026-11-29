@@ -1,11 +1,6 @@
 import scalafix.v1._
 import scala.meta._
 
-/** Issue #154: `(Some(2014)).map(Year.apply)` hides a literal construction behind a constructor passed as a function.
-  * When the mapped collection is written out (`Some`, `List`, `Set`, `Vector`, `Seq` of literals, or `Nil`/`None`),
-  * the construction moves inside it: `Some(Year(2014))`, `List(AuthorName("A"), AuthorName("B"))`, `Nil`. Any other
-  * receiver (a parsed field, a decoder) is left for a named factory written by hand.
-  */
 class ConstructInside extends SemanticRule("ConstructInside") {
 
   val ironValue = "io/github/iltotore/iron/"

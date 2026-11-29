@@ -13,15 +13,15 @@ enum JobState derives CanEqual:
 
 object JobState:
   type Wire = Wire.T
-  object Wire extends Newtype[String, Pure]
+  object Wire extends Newtype[String, Pure]:
+    extension (wire: Wire) def normalised: Wire = Wire(wire.value.trim.toLowerCase)
 
   val Interrupted = "interrupted"
 
   /** The sentence a restart leaves in a job it cut short. */
 
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def parse(s: Wire): Option[JobState] =
-    values.find(_.wire == Wire((s).value.trim.toLowerCase))
+    values.find(_.wire == s.normalised)
 
   def next(from: JobState, to: JobState): Option[JobState] = (from, to) match
     case (Queued, Running)    => Some(Running)
