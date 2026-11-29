@@ -1,7 +1,3 @@
-// The two prototype styles of the map-style study (docs/research-map-styles.md), as MapLibre style documents
-// over the server's own tiles. Every value here is a rule from the study; the comment beside it says which.
-// Pure: (the server's /api/basemap answer, options) → a style object. Not shipped.
-
 // ── fonts ────────────────────────────────────────────────────────────────────────────────────────────
 // Noto Sans: one design across Latin, Greek and Cyrillic (and Noto companions for Hebrew, Arabic, Armenian,
 // Georgian, Syriac, Coptic…), the face OSM Carto, Protomaps and OpenFreeMap label with, sans because at
@@ -15,7 +11,6 @@ const SUBSETS = [
   ['cyrillic', 'U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116'],
   ['cyrillic-ext', 'U+0460-052F,U+1C80-1C8A,U+20B4,U+2DE0-2DFF,U+A640-A69F,U+FE2E-FE2F'],
 ];
-// the companions the server already serves (Noto Serif ones today; Noto Sans Hebrew/Arabic/… in production)
 const COMPANIONS = [
   ['/web/vendor/noto-fonts/noto-serif-hebrew-hebrew-400-normal.woff2', 'U+0590-05FF,U+FB1D-FB4F'],
   ['/web/vendor/noto-fonts/noto-naskh-arabic-arabic-400-normal.woff2', 'U+0600-06FF,U+0750-077F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF'],
@@ -39,7 +34,6 @@ const shiftExpr = e => {
   if (!Array.isArray(e)) return e;
   const isStep = e[0] === 'step', input = isStep ? e[1] : e[2];
   if ((isStep || e[0] === 'interpolate') && Array.isArray(input) && input[0] === 'zoom') {
-    // ['step', input, base, z, v, …] · ['interpolate', how, input, z, v, …]
     const out = isStep ? ['step', input, shiftExpr(e[2])] : ['interpolate', e[1], input];
     for (let i = 3; i < e.length; i += 2) out.push(e[i] - 1, shiftExpr(e[i + 1]));
     return out;
@@ -56,13 +50,11 @@ export function toGlZooms(style) {
   return style;
 }
 
-// ── helpers ──────────────────────────────────────────────────────────────────────────────────────────
 const z = (...stops) => ['interpolate', ['linear'], ['zoom'], ...stops];
 const zexp = (base, ...stops) => ['interpolate', ['exponential', base], ['zoom'], ...stops];
 const kinds = (...ks) => ['in', ['get', 'kind'], ['literal', ks]];
 const name = lang => lang === 'local' ? ['get', 'name'] : ['coalesce', ['get', `name:${lang}`], ['get', 'name:en'], ['get', 'name']];
 
-/** The sources: the extract and its focus regions, served by the Histmersion server (same origin). */
 export function sources(status, { origin = '' } = {}) {
   const layer = id => status.layers.find(l => l.layer === id && l.present);
   const url = (id, v) => `${origin}/api/basemap/${id}/{z}/{x}/{y}?v=${v}`;
@@ -90,7 +82,6 @@ export function sources(status, { origin = '' } = {}) {
   return out;
 }
 
-/** The relief layers: one per elevation source (there is one). */
 function demLayers(srcs, id, make) {
   return srcs.dem ? [make(id, 'dem', 0)] : [];
 }
@@ -124,7 +115,6 @@ export const READABLE = {
   halo: 'rgba(242, 239, 233, 0.85)',
 };
 
-// the trunk network: motorways, trunk and primary roads (and their links)
 const TRUNK = ['any', ['==', ['get', 'kind'], 'highway'], ['all', ['==', ['get', 'kind'], 'major_road'],
   ['in', ['get', 'kind_detail'], ['literal', ['trunk', 'primary', 'trunk_link', 'primary_link']]]]];
 
@@ -310,7 +300,6 @@ export function physical(status, { lang = 'en', origin = '', places = true, cont
       'hillshade-illumination-direction': ['literal', [315, 270, 0, 225]],
       'hillshade-illumination-altitude': ['literal', [40, 35, 35, 30]],
       'hillshade-exaggeration': z(0, 0.5, 6, 0.5, 10, 0.45, 13, 0.4) } })),
-    // lakes (the sea is the depth layer under the land)
     has('osm') && { id: 'water', type: 'fill', source: 'osm', 'source-layer': 'water',
       filter: ['all', ['==', ['geometry-type'], 'Polygon'], ['!', kinds('ocean', 'swimming_pool', 'fountain')]],
       paint: { 'fill-color': c.water } },
@@ -328,7 +317,6 @@ export function physical(status, { lang = 'en', origin = '', places = true, cont
     has('osm') && { id: 'streams', type: 'line', source: 'osm', 'source-layer': 'water', minzoom: 11,
       filter: ['all', ['==', ['geometry-type'], 'LineString'], kinds('stream')],
       paint: { 'line-color': c.river, 'line-opacity': 0.7, 'line-width': z(11, 0.4, 14, 1.2) } },
-    // ── names: the physical ones first ──
     has('osm') && { id: 'sea-names', type: 'symbol', source: 'osm', 'source-layer': 'water',
       filter: ['all', ['==', ['geometry-type'], 'Point'], kinds('ocean', 'sea')],
       layout: { 'text-field': N, 'text-font': [FONT.italic], 'text-size': z(3, 11, 6, 13.5, 9, 16),

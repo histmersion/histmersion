@@ -2,12 +2,6 @@ package com.histmersion.plugin
 
 import hearth.kindlings.sconfigderivation.{ConfigDecodingError, ConfigReader}
 
-/** The readers a plugin's config derivation must see: an `${?ENV}` override always arrives as a HOCON
-  * STRING, so a number or boolean setting has to accept a numeric/boolean string too — exactly the
-  * givens `core/Config.scala` declares for Histmersion's own settings. A plugin imports them where it
-  * derives (`import com.histmersion.plugin.PluginConfig.given`); lexical-scope givens win over the
-  * companion defaults. Without them an env override of `max-items` fails with "Expected NUMBER but
-  * got STRING" (spike A, before this file existed). */
 object PluginConfig:
   private def lenient[A](name: String, strict: ConfigReader[A], parse: String => Option[A]): ConfigReader[A] =
     new ConfigReader[A]:

@@ -1,10 +1,3 @@
-// The map-style study's prototype server (docs/research-map-styles.md). Not shipped.
-//
-// Serves this directory (the page, the styles), the pinned npm packages (MapLibre, the fonts) and passes
-// /api/* and /web/* through to a Histmersion server — the base-map tiles come from there, same origin, so
-// the page needs no CORS and makes no request to any other host.
-//
-//   HISTMERSION_SERVER_URL=http://127.0.0.1:18080 node serve.mjs [port]
 import { createServer, request } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
@@ -17,7 +10,6 @@ const port = Number(process.argv[2] || process.env.PORT || 18500);
 const types = { '.html': 'text/html; charset=utf-8', '.mjs': 'text/javascript', '.js': 'text/javascript',
   '.json': 'application/json', '.css': 'text/css', '.woff2': 'font/woff2', '.png': 'image/png', '.map': 'application/json' };
 
-// what may be read from disk: this directory's own files and the packages' dist folders
 const allowed = p => !p.includes('..') && (p.startsWith('node_modules/') ? /^node_modules\/(maplibre-gl\/dist|@maplibre\/maplibre-gl-leaflet|maplibre-contour\/dist|leaflet\/dist|@fontsource\/noto-sans\/files)\//.test(p) : !p.startsWith('.'));
 
 createServer(async (req, res) => {

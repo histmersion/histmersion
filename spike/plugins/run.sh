@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# Spike A (docs/research-plugins.md §9): the hello plugin loaded through ServiceLoader on the JVM and
-# in a native image, with and without the plugin jar. Needs the pinned GraalVM (GRAALVM_HOME).
-#   spike/plugins/run.sh            JVM runs + two native images (with / without hello)
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 : "${GRAALVM_HOME:?set GRAALVM_HOME to the pinned GraalVM (.sdkmanrc)}"
@@ -18,8 +15,6 @@ echo "== JVM, host only";  java -cp "$cp_host" com.histmersion.spike.host.Main "
 echo "== JVM, host + hello"; java -cp "$cp_host:$hello" com.histmersion.spike.host.Main "$conf"
 echo "== JVM, host + hello, env override"; HISTMERSION_PLUGIN_HELLO_MAX_ITEMS=9 java -cp "$cp_host:$hello" com.histmersion.spike.host.Main "$here/spike-defaults.conf"
 
-# the same plugin jar with its reflection entries removed from its metadata (resources kept): the
-# reflective greeter lookup must then fail in the image — the plugin's own metadata is what made it work
 bare="$out/plugin-hello-no-reflection.jar"; rm -rf "$out/bare" && mkdir -p "$out/bare"
 (cd "$out/bare" && jar xf "$here/$hello" \
   && printf '{ "resources": [ { "glob": "META-INF/histmersion/plugins/hello.conf" }, { "glob": "reference.conf" } ] }\n' \

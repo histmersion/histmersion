@@ -22,8 +22,6 @@
   <select id="lang"><option value="en">English</option><option value="local">Local</option><option value="de">Deutsch</option><option value="el">Ελληνικά</option></select>
 </div>
 <script type="module">
-// The map-style study's prototype page (docs/research-map-styles.md). Not shipped.
-//   ?style=readable|physical &lat= &lon= &z= (Leaflet's zoom) &lang= &mode=native|leaflet &shot=1 &markers=N &contours=0
 import * as maplibregl from '/node_modules/maplibre-gl/dist/maplibre-gl.mjs';
 import { readable, physical } from '/styles.mjs';
 
@@ -55,7 +53,6 @@ maplibregl.addProtocol('hmdem', async (params, abort) => {
   }
   if (own) { const c = new OffscreenCanvas(own.width, own.height); c.getContext('2d').drawImage(own, 0, 0);
     return { data: await (await c.convertToBlob({ type: 'image/png' })).arrayBuffer() }; }
-  // the nearest ancestor that exists (a focus region's coarser zoom, else the extract)
   let az = zz - 1, img = null;
   for (; az >= 0; az--) {
     const s = 2 ** (zz - az);
@@ -100,7 +97,7 @@ if (wantContours && status.layers.find(l => l.layer === 'terrain')?.focus?.lengt
   dem.setupMaplibre(maplibregl);
   style.sources.contours = { type: 'vector', tiles: [dem.contourProtocolUrl({ multiplier: 1,
     thresholds: { 10: [100, 500], 11: [50, 250], 12: [20, 100], 13: [10, 50] }, elevationKey: 'ele', levelKey: 'level', contourLayer: 'contours' })],
-    minzoom: 10, maxzoom: 14 };   // MapLibre zooms (the raster grid's 11–15)
+    minzoom: 10, maxzoom: 14 };
   const before = style.layers.findIndex(l => l.id === 'water');
   style.layers.splice(before, 0,
     { id: 'contours', type: 'line', source: 'contours', 'source-layer': 'contours', minzoom: 10,
@@ -116,7 +113,6 @@ window.__style = style;
 let map;
 window.__t0 = performance.now();
 if (opt.mode === 'leaflet') {
-  // the same style as a base layer of a Leaflet map (maplibre-gl-leaflet), the app's overlays on top
   const script = src => new Promise((ok, ko) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = ko; document.head.append(s); });
   window.maplibregl = maplibregl;
   await script('/node_modules/leaflet/dist/leaflet-src.js');
@@ -127,17 +123,13 @@ if (opt.mode === 'leaflet') {
   window.__testMap = lm;
   map = gl.getMaplibreMap();
 } else {
-  // `z` is a zoom of the 256-pixel raster grid (Leaflet's, OSM Carto's): MapLibre's zoom is one less for the same scale
   map = new maplibregl.Map({ container: 'map', style, center: [opt.lon, opt.lat], zoom: opt.z - 1, hash: false,
     attributionControl: { compact: true }, fadeDuration: 150, maxPitch: 0, dragRotate: false,
-    // &strictgpu=1: refuse a software WebGL context (the app would then fall back to the raster map)
     ...(q.get('strictgpu') ? { canvasContextAttributes: { failIfMajorPerformanceCaveat: true } } : {}) });
   map.touchZoomRotate.disableRotation();
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-left');
 }
 window.__map = map;
-// overlays like the app's: N points around the view — Leaflet DOM markers over the GL base map, or (native)
-// a GeoJSON circle layer drawn by MapLibre itself
 if (opt.markers > 0) {
   let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const pts = Array.from({ length: opt.markers }, () => [opt.lon + (rnd() - 0.5) * 8, opt.lat + (rnd() - 0.5) * 5]);
