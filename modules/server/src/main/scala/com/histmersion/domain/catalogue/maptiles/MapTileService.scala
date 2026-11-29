@@ -14,6 +14,7 @@ import com.histmersion.config.UiMapTilesSettings
 import com.histmersion.domain.catalogue.places.PlaceScope
 import com.histmersion.domain.catalogue.events.{EventSelection, EventService, EventSourceFilter, EventSql}
 import layers.MapLayer
+import TileFeatures.{event, features, site}
 import com.histmersion.util.database.Transactor
 
 import sttp.model.StatusCode
@@ -148,7 +149,7 @@ final class MapTileService(
           else db.readToCompletion(TileRepo.siteCells(c, grid, w, siteType, modernFrom()))
         val records =
           db.readToCompletion(TileRepo.sitesOf(cells.filter(_.isItem).map(cell => TileRepo.SiteId(cell.key.value))))
-        TileCell.of(c.z, cells, key => records.get(TileRepo.SiteId(key.value)), _.site(_))
+        cells.features(c.z, key => records.get(TileRepo.SiteId(key.value)), _.site(_))
       case TileLayer.Events =>
         val f = q.filter
         // an id that is no place id names a place no event is at: the tile is empty
@@ -176,7 +177,7 @@ final class MapTileService(
           else db.readToCompletion(TileRepo.eventCells(c, grid, where(f, p)))
         }
         val records = events.geoOf(cells.filter(_.isItem).map(cell => Event.Id.assume(cell.key.value)))
-        TileCell.of(c.z, cells, key => records.get(Event.Id.assume(key.value)), _.event(_))
+        cells.features(c.z, key => records.get(Event.Id.assume(key.value)), _.event(_))
       case TileLayer.Media =>
         val cells = db.readToCompletion(
           TileRepo.cells(
@@ -190,5 +191,5 @@ final class MapTileService(
           )
         )
         val drawn = media.features(cells.filter(_.isItem).map(cell => TileKey(cell.key.value)))
-        TileCell.of(c.z, cells, key => drawn.get(TileKey(key.value)), (cell, feature) => feature(cell))
+        cells.features(c.z, key => drawn.get(TileKey(key.value)), (cell, feature) => feature(cell))
     VectorTileWriter.tile(Seq(VectorTileWriter.LayerName(layer.wire.value) -> points))
