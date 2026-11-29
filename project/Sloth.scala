@@ -4,14 +4,6 @@ import sbt.Keys.*
 import sbt.librarymanagement.LibraryManagementCodec.given
 import sbt.util.CacheImplicits.given
 
-/** VirtusLab Sloth (https://github.com/VirtusLab/sloth) rewrites the lazy-val bytecode of jars that were compiled by
-  * Scala < 3.8 (circe, cats, tapir, sttp, sconfig, magnolia…) from the `sun.misc.Unsafe` scheme to the `VarHandle`
-  * scheme Scala 3.8 emits. Without it every native binary prints JDK 25's "terminally deprecated method in
-  * sun.misc.Unsafe" warning on first lazy val, and JDK 26 removes the method. The Sloth CLI jar is not published; build
-  * it with `sbt cli/assembly` in a Sloth checkout and point `SLOTH_JAR` at it (default: a checkout next to this repo,
-  * as CI makes one, or next to the main worktree when building from a `git worktree`). Absent → the native image is
-  * built from the unpatched jars and a log line says so; `scripts/bundle/smoke.sh` then fails on the warning.
-  */
 object Sloth extends AutoPlugin {
   override def trigger = allRequirements
 
@@ -22,8 +14,6 @@ object Sloth extends AutoPlugin {
 
   override def buildSettings: Seq[Setting[?]] = Seq(
     slothJar := {
-      // SLOTH_JAR first; then a checkout next to this one, then one next to the MAIN worktree when this
-      // is a linked `git worktree` (#874) — see project/SlothLookup.scala
       val repo = (ThisBuild / baseDirectory).value
       val checkouts = SlothLookup.checkouts(repo, SlothLookup.gitCommonDir(repo))
       val candidates = sys.env.get("SLOTH_JAR").map(file) ++
@@ -91,9 +81,6 @@ object Sloth extends AutoPlugin {
           fs.map(_.get())
         } finally pool.shutdown()
         runs.collectFirst { case (dst, rc) if rc != 0 => sys.error(s"sloth failed on ${dst.getName} (exit $rc)") }
-        // Sloth has emitted classes the JVM rejects (sttp's SafeGZIPInputStream: every gzip-encoded
-        // upstream response failed). The JVM's verifier checks every class it changed; a rejected one
-        // gets its original bytes back. See scripts/bundle/SlothVerify.java.
         if toPatch.nonEmpty then {
           val verifier = (file("scripts") / "bundle" / "SlothVerify.java").getAbsolutePath
           val pairs = toPatch.flatMap { case (src, dst) => Seq(src.getAbsolutePath, dst.getAbsolutePath) }
@@ -104,7 +91,6 @@ object Sloth extends AutoPlugin {
           out.toString.linesIterator.filter(_.nonEmpty).foreach(l => log.warn(s"sloth verify: $l"))
           if rc != 0 then sys.error("sloth verify: a class stays unverifiable after restoring its original bytes")
         }
-        // only a copy that was patched AND verified is marked current — and kept for the next module
         toPatch.foreach { case (src, dst) =>
           val keep = stored(src)
           val tmp = new File(keep.getPath + s".tmp-${java.util.UUID.randomUUID()}")

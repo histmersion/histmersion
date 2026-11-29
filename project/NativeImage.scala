@@ -4,14 +4,6 @@ import sbt.Keys.*
 import sbt.librarymanagement.LibraryManagementCodec.given
 import sbt.util.CacheImplicits.given
 
-/** A GraalVM native image of a module (no sbt-2.0 native-image plugin exists): `nativeImage` shells out to the pinned
-  * GraalVM's `native-image` over the module's Sloth-patched class path, with the module's `nativeImageOptions`, into
-  * `target/<nativeImageName>`. Reachability metadata, captured by the tracing agent, lives in the module's
-  * src/main/resources/META-INF/native-image/.
-  *
-  * Enabled per module (`enablePlugins(NativeImage)`), which also forks `run`/`runMain` under the tracing agent and adds
-  * `writeClasspath`. The module sets `Compile / mainClass` and `nativeImageName` inline.
-  */
 object NativeImage extends AutoPlugin {
   override def requires = plugins.JvmPlugin
 
@@ -44,7 +36,6 @@ object NativeImage extends AutoPlugin {
         .mkString(java.io.File.pathSeparator)
       val mainCls = (Compile / mainClass).value.getOrElse(sys.error("nativeImage: no Compile / mainClass"))
       val out = target.value / nativeImageName.value
-      // a killed agent run leaves agent-pid*/ scratch dirs in the merge dir; never let them in
       IO.delete(((Compile / resourceDirectory).value / "META-INF" / "native-image" * "agent-pid*").get())
       checkNoLegacyConfigs((Compile / resourceDirectory).value / "META-INF" / "native-image")
       val ni = (pinnedGraalVmHome() / "bin" / "native-image").getAbsolutePath
@@ -52,7 +43,6 @@ object NativeImage extends AutoPlugin {
       // HISTMERSION_NATIVE_XMX: a cap on the builder's heap (a JVM size, e.g. 12g; default none — the server
       // image needs more than 9 GB of heap, and a smaller cap only fails with OutOfMemoryError)
       val xmx = sys.env.get("HISTMERSION_NATIVE_XMX").map(_.trim).filter(_.nonEmpty).map(x => s"-J-Xmx$x")
-      // HISTMERSION_NATIVE_PARALLELISM: the builder's threads (default: every core); fewer threads hold less at once
       val par =
         sys.env.get("HISTMERSION_NATIVE_PARALLELISM").map(_.trim).filter(_.nonEmpty).map(p => s"--parallelism=$p")
       val cmd = Seq(ni) ++ xmx ++ par ++ nativeImageOptions.value ++ Seq("-cp", cp, mainCls, out.getAbsolutePath)
@@ -72,11 +62,6 @@ object NativeImage extends AutoPlugin {
       IO.write(f, cp)
       streams.value.log.info(s"classpath → $f")
     },
-    // `run`/`runMain` fork under the tracing agent, MERGING what it captures into the module's
-    // META-INF/native-image: exercising the app keeps the metadata current. Only the pinned JDK's agent
-    // writes the one reachability-metadata.json; others write other formats, and the JDK-25 agent EMPTIES a
-    // legacy resource-config.json it finds there. Resources are recorded as they are requested, so exercise
-    // every web asset and boot once against an empty database.
     Compile / run / fork := true,
     Compile / runMain / fork := true,
     Compile / run / javaOptions += agentOption((Compile / resourceDirectory).value),
@@ -89,7 +74,6 @@ object NativeImage extends AutoPlugin {
     IO.createDirectory(dir)
     s"-agentlib:native-image-agent=config-merge-dir=${dir.getAbsolutePath}"
 
-  /** The GraalVM CE version scripts/bundle/graalvm-pins.txt pins: the JAVA_VERSION its `release` file declares. */
   lazy val pinnedGraalVm: String =
     IO.readLines(file("scripts") / "bundle" / "graalvm-pins.txt")
       .map(_.trim)
@@ -97,7 +81,6 @@ object NativeImage extends AutoPlugin {
       .map(_.split("\\s+").head)
       .getOrElse(sys.error("scripts/bundle/graalvm-pins.txt pins no GraalVM version"))
 
-  /** The JDK sbt runs on, which must be the pinned GraalVM CE with native-image — the one .sdkmanrc activates. */
   def pinnedGraalVmHome(): File = {
     val home = file(sys.props("java.home"))
     val release = home / "release"
@@ -113,11 +96,6 @@ object NativeImage extends AutoPlugin {
     home
   }
 
-  /** The pre-JDK-25 split metadata files. The pinned agent never writes them; one beside reachability-metadata.json
-    * means the app was run under an older JDK's agent, and with both formats present the JDK-25 agent empties
-    * resource-config.json, silently dropping every resource. The build refuses rather than ship a mixed image (a
-    * .gitignore would only hide them; native-image still reads them).
-    */
   val legacyConfigs = Seq(
     "jni-config.json",
     "predefined-classes-config.json",
