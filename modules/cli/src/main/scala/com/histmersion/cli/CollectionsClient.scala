@@ -25,7 +25,6 @@ import com.histmersion.api.Api
 import com.histmersion.api.Paging
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The typed client for the library's source collections (`CollectionsApi`), over [[Client]]'s transport. */
 final class CollectionsClient(c: Client, name: Collection.Name):
   def info: Either[Cli.Error, CollectionInfo] = c.call(CollectionsApi.collection)(name)
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -62,10 +61,6 @@ final class CollectionsClient(c: Client, name: Collection.Name):
     c.call(CollectionsApi.gaps)((name, limit.map(l => l)))
   def sync(req: CollectionSync.Request): Either[Cli.Error, CollectionSync] = c.call(CollectionsApi.sync)((name, req))
 
-  /** Whether the server runs this collection: it has the collection and reaches it now. Anything else — an older server
-    * without collections, the plugin off, a library the server cannot read, no server at all — leaves the command to
-    * this machine's own Calibre code.
-    */
   def onServer: Boolean = info.exists(_.reachable.reachable)
 
 object CollectionsClient:

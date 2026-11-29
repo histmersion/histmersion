@@ -15,10 +15,8 @@ import com.histmersion.lint.{tolerated, LintRule}
 
 object JobFollow:
 
-  /** How often a job is asked for. This process's own cadence, not a server tunable. */
   val Poll: FiniteDuration = 1.second
 
-  /** How often a backup is asked for: a dump runs for minutes, and each answer prints a line. */
   val BackupPoll: FiniteDuration = 5.seconds
 
   val MaxBackoff: FiniteDuration = 30.seconds
@@ -50,7 +48,6 @@ object JobFollow:
   def backoff(interval: FiniteDuration, failures: Int): FiniteDuration =
     (1 until failures).foldLeft(interval)((w, _) => (w * 2).min(MaxBackoff)).min(MaxBackoff)
 
-  /** One rewritten progress line on stderr, always the same width. */
   object Progress:
 
     val Width = 72

@@ -3,7 +3,6 @@ package cli
 
 import com.histmersion.util.problem.Problem
 
-/** `histmersion ingest <doi>`: legal-only unless the person asks for more (`--allow-unauthorised`). */
 class LegalOnlyByDefaultSuite extends munit.FunSuite:
 
   private def legalOnly(args: String*): Either[CommandLine.Outcome, Boolean] =

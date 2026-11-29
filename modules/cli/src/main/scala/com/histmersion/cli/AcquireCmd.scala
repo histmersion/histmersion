@@ -26,20 +26,9 @@ import com.histmersion.api.library.Doi
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** `histmersion discover|refs|assess|followups|ingest|archive` — the acquisition & assessment commands (plan §5.2
-  * stream 2.6), each a thin wrapper over one endpoint that prints the SHARED Markdown rendering, or the raw JSON with
-  * `--json`.
-  */
 @atBoundary(BoundaryKind.CliArgs, "parses `histmersion acquire` arguments")
 object AcquireCmd:
 
-  // ── discover ────────────────────────────────────────────────────────────────────────────────
-
-  // ── refs / assess / followups ───────────────────────────────────────────────────────────────
-
-  /** The server downloads and rewrites the mirror in the background — one HTTP request cannot hold a 30 MB download
-    * plus 60 000 inserts — so the CLI drives the wait, exactly as `reindex` does.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
   @annotation.tailrec
@@ -60,23 +49,6 @@ object AcquireCmd:
         Cli.err.print(".")
         pollRetractions(c, waited + 2)
 
-  // ── ingest ──────────────────────────────────────────────────────────────────────────────────
-
-  /** ONE `ingest`, two ways in — because from the user's side it is one intention.
-    *
-    * A **file** is uploaded and converted here (stream 2.4, §1.8); a **DOI or arxiv:id** is fetched upstream by the
-    * server, which then hands the PDF to the very same OCR job. The argument decides: anything that is a readable file
-    * on this machine takes the upload path. The flags of both halves are accepted, and the ones that do not apply to
-    * the branch taken are simply unused.
-    */
-
-  // ── archive.org ─────────────────────────────────────────────────────────────────────────────
-
-  /** Everything this stream adds to `histmersion`, in one value so `Cli` gains a single line. */
-
-  /** Whether an identifier's ingest asks the legal chain alone: yes, unless the person says `--allow-unauthorised`;
-    * `--legal-only` says the default aloud, and the two together are refused. Pure.
-    */
   @tolerated(LintRule.BooleanParam, "pending ADR 0027 (a state is an enum, not a Boolean)")
   def legalOnly(legalOnly: Boolean, allowUnauthorised: Boolean): Either[Problem, Boolean] =
     if legalOnly && allowUnauthorised then
@@ -88,17 +60,14 @@ object AcquireCmd:
       )
     else Right(!allowUnauthorised)
 
-  /** What `ingest` brings in: a file on this machine (uploaded) or an identifier the server fetches. */
   enum IngestTarget:
     case File(path: Path)
     case Identifier(id: String)
 
   object IngestTarget:
-    /** A readable file here is a file; anything else is an identifier (a DOI, `arxiv:…`). */
     def of(raw: String): IngestTarget =
       scala.util.Try(Path.of(raw)).toOption.filter(Files.isRegularFile(_)).fold(Identifier(raw))(File(_))
 
-  /** What `histmersion …` of this group was asked to do, every argument parsed. */
   enum Command extends Cli.Command:
     @tolerated(LintRule.BooleanParam, "pending ADR 0027 (a state is an enum, not a Boolean)")
     case DiscoverSearch(
@@ -140,7 +109,6 @@ object AcquireCmd:
 
     def run(c: Client)(using Console): Either[Cli.Error, Unit] = Perform(c)(this)
 
-  /** Carries out Command commands against one server. */
   final private[cli] class Perform(c: Client)(using console: Console):
     @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
     @tolerated(LintRule.UnnamedBoolean, "pending ADR 0027 (a Boolean argument is passed by name)")

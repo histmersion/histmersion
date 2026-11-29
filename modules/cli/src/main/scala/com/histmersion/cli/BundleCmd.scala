@@ -14,10 +14,6 @@ import com.histmersion.util.problem.Problems
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** `histmersion bundle export|verify|import|instance` — the portable bundle (docs/research-merge-import.md, milestones
-  * M0–M2). The server builds and reads bundles; the CLI moves the file: an export is streamed to disk, a verify/import
-  * uploads it as the request body.
-  */
 @atBoundary(BoundaryKind.CliArgs, "parses `histmersion bundle` arguments")
 object BundleCmd:
 
@@ -27,7 +23,6 @@ object BundleCmd:
     if Files.isRegularFile(p) then Right(p.toFile)
     else Left(Problem.Unclassified(Legacy.Text(s"no such file: $file")))
 
-  /** The manifest of a bundle on disk — its first entry. */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
   private[cli] def manifestOf(p: Path): Either[Problem, Bundle.Manifest] =
@@ -40,7 +35,6 @@ object BundleCmd:
       }
     finally in.close()
 
-  /** What `histmersion …` of this group was asked to do, every argument parsed. */
   enum Command extends Cli.Command:
     case Export(file: String, since: Option[String])
     case Verify(file: String, json: Cli.JsonOutput)
@@ -49,7 +43,6 @@ object BundleCmd:
 
     def run(c: Client)(using Console): Either[Cli.Error, Unit] = Perform(c)(this)
 
-  /** Carries out Command commands against one server. */
   final private[cli] class Perform(c: Client)(using console: Console):
     @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
     @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")

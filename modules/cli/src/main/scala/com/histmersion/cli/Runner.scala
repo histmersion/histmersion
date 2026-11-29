@@ -11,13 +11,11 @@ import com.histmersion.lint.{tolerated, LintRule}
 
 @atBoundary(BoundaryKind.Process, "runs the install's scripts and curl as child processes and captures their output")
 trait Runner:
-  /** stdout on success; on failure the exit code and stderr. */
   def capture(
       cmd: List[String],
       env: Map[LocalInstall.EnvVariable, LocalInstall.EnvSetting] = Map.empty
   ): Either[(Io.ExitCode, String), String]
 
-  /** The process's output goes to this terminal; its exit code. */
   def interactive(
       cmd: List[String],
       env: Map[LocalInstall.EnvVariable, LocalInstall.EnvSetting] = Map.empty

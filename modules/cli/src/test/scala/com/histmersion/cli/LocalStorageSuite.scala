@@ -13,7 +13,6 @@ import com.histmersion.api.ByteCount
 import com.histmersion.config.UserPaths
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** `histmersion about`'s own locations: added only when the server is on this machine, never twice. */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class LocalStorageSuite extends munit.FunSuite:
 
@@ -95,7 +94,6 @@ class LocalStorageSuite extends munit.FunSuite:
     assert(a.storage.volumes.nonEmpty)
     val md = AboutMarkdown.render(a)
     assert(md.contains("- originals folder (cli.calibre.originals-dir) [on this machine]: 1.2 kB · 1 file"), md)
-    // the server reports the install already: not listed twice
     val known = about
       .modify(_.storage)
       .setTo(

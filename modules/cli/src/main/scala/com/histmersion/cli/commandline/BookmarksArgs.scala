@@ -13,7 +13,6 @@ import org.rogach.scallop.*
 import scala.util.chaining.*
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 
-/** The command line of [[BookmarksCmd]]. */
 @atBoundary(
   BoundaryKind.CliArgs,
   "the scallop adapter of `histmersion bookmarks`: declares its options, parses them into typed commands"

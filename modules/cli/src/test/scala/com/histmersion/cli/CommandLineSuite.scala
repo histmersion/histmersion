@@ -16,9 +16,6 @@ import org.rogach.scallop.*
 
 import java.nio.file.Path
 
-/** `histmersion article …` through scallop ([[CommandLine]]): the typed command for each argv, and the failures as
-  * typed problems.
-  */
 class CommandLineSuite extends munit.FunSuite:
 
   private def scallop(args: String*): CommandLine.Outcome = CommandLine.parse("article" +: args)
@@ -34,7 +31,6 @@ class CommandLineSuite extends munit.FunSuite:
   private val json = Cli.JsonOutput.Text
   private val slug = ReviewGoal.Slug("sea_peoples")
 
-  /** Every subcommand, with its optional, repeated and flag arguments, in the shapes people write them. */
   private val argvs: List[List[String]] = List(
     List("list"),
     List("list", "bronze age", "--kind", "myth", "--json"),

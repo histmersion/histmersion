@@ -31,9 +31,6 @@ import com.histmersion.api.library.Citekey
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The typed client for the acquisition endpoints — the same `AcquireApi` values the server interprets, so the CLI
-  * cannot drift from the REST/MCP surface. It reuses [[Client]]'s transport rather than opening a second one.
-  */
 @atBoundary(BoundaryKind.Http, "calls the server's acquisition endpoints (discover, refs, assess, wikirefs) over HTTP")
 final class AcquireClient(c: Client):
   @tolerated(LintRule.BooleanParam, "pending ADR 0027 (a state is an enum, not a Boolean)")

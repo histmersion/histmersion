@@ -13,7 +13,6 @@ class ClientSuite extends munit.FunSuite:
 
   override val munitTimeout = scala.concurrent.duration.Duration(60, "s")
 
-  // a refused write used to read "cannot reach … Mismatch(404,401) — is the server running?"
   test("a 401 names the missing API key and where the CLI reads it, never 'cannot reach' nor a command-line flag"):
     val m =
       Client
@@ -50,7 +49,6 @@ class ClientSuite extends munit.FunSuite:
       Problem.Unclassified(Legacy.Text("unexpected answer from http://h:8000: HTTP 502"))
     )
 
-  // #819: a refused GET (a backup or original download) said "refused this write"
   test("a refused read says 'this request', a refused write says 'this write'"):
     assert(
       Client

@@ -5,9 +5,6 @@ import com.histmersion.api.library.Source
 import com.histmersion.api.library.Citekey
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** `histmersion rename <old> <new> [--json]`: the arguments parse, and a new citekey the server would refuse is a usage
-  * error here, before any request.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class RenameCmdSuite extends munit.FunSuite:
 
@@ -57,10 +54,10 @@ class RenameCmdSuite extends munit.FunSuite:
         dir,
         List(
           Source.Alias(Source.Alias.Value("old2020_a"), Citekey("new1999_a")),
-          Source.Alias(Source.Alias.Value("gone2020_c"), Citekey("new1999_c")), // no file: nothing to report
+          Source.Alias(Source.Alias.Value("gone2020_c"), Citekey("new1999_c")),
           Source.Alias(Source.Alias.Value("../keep2020_b"), Citekey("x2020_y"))
         )
-      ) // not a citekey: never a path outside `dir`
+      )
       assertEquals(out, List(Right("old2020_a → new1999_a")))
       assert(!Files.exists(dir.resolve("old2020_a.md")))
       assert(Files.exists(dir.resolve("new1999_a.md")))

@@ -7,7 +7,6 @@ import hearth.kindlings.optics.syntax.*
 
 import com.histmersion.api.Paging
 
-/** The "next page" command a paged listing prints: the same options, plus `--before`. */
 class PageCmdSuite extends munit.FunSuite:
 
   test("the next page repeats the options given, in order, and adds the cursor"):

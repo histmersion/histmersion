@@ -7,7 +7,6 @@ import com.histmersion.util.problem.Problem
 import org.rogach.scallop.*
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 
-/** `histmersion delete <citekey> [--apply]`, parsed into [[DeleteCmd.Args]]. */
 @atBoundary(
   BoundaryKind.CliArgs,
   "the scallop adapter of `histmersion delete`: declares its options, parses them into typed commands"

@@ -33,23 +33,10 @@ import com.histmersion.api.library.CollectionFieldChange
 import com.histmersion.api.library.CollectionUpdatedOne
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Host-side Calibre integration — the ONE local integration the CLI is allowed, because the Calibre library lives on
-  * the user's machine and the server (possibly a container) cannot see it.
-  *
-  * Reading happens two ways, in this order:
-  *   1. `calibredb list --for-machine`, which is Calibre's own supported interface;
-  *   2. `sqlite3 -readonly -json` straight against `metadata.db`, for when the Calibre GUI holds the database and
-  *      `calibredb` refuses.
-  *
-  * Both are READ-ONLY. `metadata.db` is opened with `-readonly` precisely so a bug here can never damage the user's
-  * library; the only writes this file performs are the explicit `calibredb add` / `set_metadata` of a `push`, which
-  * additionally refuse to run while the GUI is open.
-  */
 final class Calibre(cfg: CalibreCliConfig, shell: Shell = Shell.System):
 
   private def libArgs = Shell.command("--with-library", cfg.library)
 
-  /** The Calibre GUI holds an exclusive lock on the library for writes. */
   def guiRunning: Boolean = shell.isRunning(Shell.ProcessMatch("/Applications/calibre.app/Contents/MacOS/calibre"))
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -57,15 +44,12 @@ final class Calibre(cfg: CalibreCliConfig, shell: Shell = Shell.System):
 
   def libraryExists: Boolean = Files.isRegularFile(metadataDb)
 
-  // ── reading ─────────────────────────────────────────────────────────────────────────────────
-
   def search(
       query: Api.Search.Text,
       limit: Paging.Limit = Paging.Limit(20)
   ): Either[Problem, List[Calibre.Book]] =
     viaCalibredb(Some(query), limit).orElse(viaSqlite(Some(query), None, limit))
 
-  /** The whole library (read-only), for the audit: one listing instead of a call per entry. */
   def all(limit: Paging.Limit = Paging.Limit(1000000)): Either[Problem, List[Calibre.Book]] =
     viaCalibredb(None, limit).orElse(viaSqlite(None, None, limit))
 
@@ -105,14 +89,6 @@ final class Calibre(cfg: CalibreCliConfig, shell: Shell = Shell.System):
       .run(Shell.command(cfg.sqlite, "-readonly", "-json", metadataDb, sql))
       .flatMap(Calibre.parseSqliteJson(_, cfg.library))
 
-  // ── writing (push) ──────────────────────────────────────────────────────────────────────────
-
-  /** `calibredb add` + `set_metadata` — the port of `to_calibre.py`. Returns the NEW Calibre id.
-    *
-    * The metadata guard is the point: Calibre entries with an empty or "Unknown" title/author are unfindable junk, and
-    * the whole reason this pipeline pushes metadata at all is that Calibre's own metadata sources key on ISBN and
-    * cannot identify a journal article.
-    */
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
   def add(file: Path, meta: Calibre.Push): Either[Problem, Calibre.Book.Id] =
     for
@@ -132,11 +108,6 @@ final class Calibre(cfg: CalibreCliConfig, shell: Shell = Shell.System):
       _ <- setMetadata(id, meta)
     yield id
 
-  /** Bring an EXISTING entry in line with the corpus record (#831) — for when a record's title or authors change after
-    * the push (a chapter split out of a volume left the volume's entry titled as the chapter), and to leave the entry
-    * complete: identifiers merged, tags = the record's topics, the record's year. What is written is
-    * [[Calibre.updatePlan]]; nothing is run when the entry already agrees. Returns what changed.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
   def update(
@@ -151,10 +122,6 @@ final class Calibre(cfg: CalibreCliConfig, shell: Shell = Shell.System):
       _ <- write(id, changes)
     yield changes
 
-  /** `calibre update --all` (#831): plan the update of every linked entry against ONE listing of the library; with
-    * `apply`, write the entries that would change. An entry linked from more than one record (a chapter and its volume)
-    * is left alone — which record it should show is a decision for a person, `calibre update <citekey>`.
-    */
   def updateAll(
       linked: List[LinkedRecord],
       apply: CollectionSync.Request.Apply
@@ -176,7 +143,6 @@ final class Calibre(cfg: CalibreCliConfig, shell: Shell = Shell.System):
         case _ => e
     }
 
-  /** One `set_metadata` with the planned fields; nothing at all when there are none. */
   private def write(id: Calibre.Book.Id, changes: List[Calibre.Change]): Either[Problem, Unit] =
     if changes.isEmpty then Right(())
     else shell.run(Calibre.setMetadataCmd(cfg.calibredb, libArgs, id, changes)).map(_ => ())
@@ -187,9 +153,6 @@ final class Calibre(cfg: CalibreCliConfig, shell: Shell = Shell.System):
       Legacy.Text("the Calibre GUI is running — quit it first (calibredb needs exclusive access to the library)")
     )
 
-  /** Set named fields on an existing entry — the explicit, reviewed counterpart of [[update]] (`enrich-calibre` applies
-    * approved fixes with it). Same guards as every other write.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
   def set(id: Calibre.Book.Id, fields: List[CollectionFieldValue]): Either[Problem, Unit] =
@@ -204,9 +167,6 @@ final class Calibre(cfg: CalibreCliConfig, shell: Shell = Shell.System):
       _ <- shell.run(cmd)
     yield ()
 
-  /** Replace the file of an EXISTING entry (#652): `calibredb add_format`, which replaces the entry's format of the
-    * same type. Unlike [[add]] it never creates an entry, so the link stays valid.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
   def replaceFormat(id: Calibre.Book.Id, file: Path): Either[Problem, Calibre.Book.Format] =
@@ -229,7 +189,6 @@ final class Calibre(cfg: CalibreCliConfig, shell: Shell = Shell.System):
       meta.isbn.toList.flatMap(i => Shell.command("--isbn", i)) ++
       (if meta.tags.isEmpty then Nil else List("--tags", meta.tags.mkString(",")))
 
-  /** The fields `calibredb add` cannot set. Best-effort: a failure here leaves a usable entry. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
   private def setMetadata(id: Calibre.Book.Id, meta: Calibre.Push): Either[Problem, Unit] =
@@ -248,21 +207,15 @@ final class Calibre(cfg: CalibreCliConfig, shell: Shell = Shell.System):
         .left
         .map(e => Problem.Unclassified(Legacy.Text(s"added as $id but metadata was not set: ${e.sentence}")))
 
-/** The PURE half: parsing what the two readers print, the metadata guard, and SQL assembly. */
 object Calibre:
   type VolumeNumber = VolumeNumber.T
   object VolumeNumber extends Newtype[Int, Pure]:
     given Display[T] = Display(number => s"${number.value}")
 
-  /** Values that mean "nobody filled this in". Pushing one of these into Calibre creates an entry nobody will ever find
-    * again, so both `import` and `push` refuse.
-    */
-
   private val Blank = Set("", "unknown", "unknown author", "untitled", "n/a", "?", "none")
 
   def isBlank(s: String): Boolean = Blank.contains(Option(s).getOrElse("").trim.toLowerCase)
 
-  /** The metadata guard, shared by `import` (Calibre → corpus) and `push` (corpus → Calibre). */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G44PlainDef, "pending G1 (the parameter takes the newtype, not its raw value)")
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
@@ -282,12 +235,8 @@ object Calibre:
       )
     )
 
-  // ── import: citekeys and where they land ─────────────────────────────────────────────────────
-
   private val Volume = """(?i)\b(?:volume\s*|vol\.\s*|vol\s+)([0-9]+|[ivxlc]+)\b""".r
 
-  /** The volume a title names — `Volume I`, `Vol. 2`, `volume 3` — so two volumes of one work get two citekeys.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def volumeOf(title: api.library.Title): Option[VolumeNumber] =
     Volume
@@ -301,25 +250,13 @@ object Calibre:
     val ds = s.toLowerCase.toList.map(v)
     Option.when(ds.nonEmpty)(ds.zipAll(ds.drop(1), 0, 0).map((a, b) => if a < b then -a else a).sum)
 
-  /** The citekey `calibre import` generates: the corpus convention ([[Acquire.citekey]]) plus `_v<n>` for a numbered
-    * volume.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def citekeyFor(b: Book): api.library.Citekey =
-    // `López-Ruiz` gives `lopezruiz`, not `lpezruiz` (#830): Acquire.citekey folds accents itself (#878)
     api.library.Citekey(
       Acquire.citekey(b.authors, b.year, Some(b.title)).value +
         volumeOf(b.title).fold("")(n => shown"_v$n")
     )
 
-  /** Whether importing Calibre entry `id` under `ck` may go ahead (#714: two volumes once generated the same citekey
-    * and were silently merged into one record).
-    *
-    * @param explicit
-    *   the user passed `--citekey`, so landing on an existing record is deliberate
-    * @param existing
-    *   `None` when no record has `ck`; otherwise that record's Calibre id
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
   def importTarget(
@@ -345,15 +282,10 @@ object Calibre:
           )
         )
 
-  /** The summary an import writes (#896): Calibre's description only fills an empty one — a re-import into an existing
-    * record never replaces a summary an agent compiled with the (often truncated) Calibre comments. `None` leaves the
-    * record's summary alone.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def importSummary(fromCalibre: Option[Source.Summary], current: Option[Source.Summary]): Option[Source.Summary] =
     if current.exists(_.value.trim.nonEmpty) then None else fromCalibre
 
-  /** The formats `calibre push --replace` puts into an entry: the two the corpus imports. */
   val ReplaceableFormats: List[Book.Format] = List(Book.Format("pdf"), Book.Format("epub"))
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -366,9 +298,6 @@ object Calibre:
       Problem.Unclassified(Legacy.Text(s"'${file.getFileName}' is not a ${ReplaceableFormats.mkString(" or ")} file"))
     )
 
-  /** `calibredb add_format` replaces the entry's existing format of the same type (that is its default;
-    * `--dont-replace` would be the opposite).
-    */
   def replaceFormatCmd(
       calibredb: CalibreCliConfig.Calibredb,
       libArgs: List[String],
@@ -377,21 +306,8 @@ object Calibre:
   ): List[String] =
     Shell.command(calibredb, "add_format") ++ libArgs ++ Shell.command(id, file)
 
-  /** `calibredb add` prints `Added book ids: 1693`. */
   private val AddedIds = """Added book ids?:\s*([0-9,]+)""".r
 
-  /** What [[Calibre.update]] writes into `current` from the record, field by field, and only where it differs (#831):
-    *   - title, and the authors as "First Last" with no role or life dates ([[normaliseAuthor]]);
-    *   - the record's YEAR, always (the user's decision of 2026-10-03: Calibre shows the year the corpus cites, not the
-    *     printing on the shelf);
-    *   - identifiers MERGED: the record's DOI is set, its ISBN added only when Calibre has none (an ISBN names the
-    *     edition on the shelf), and every other scheme (google, asin, …) is kept;
-    *   - tags = the record's topics, when it has any;
-    *   - publisher and description only where Calibre has NONE: Calibre's describe the edition on the shelf, and a
-    *     store's description is the user's data, not ours to replace.
-    * Languages are not written: the corpus records no language for a source. `Left` when the record would put a blank
-    * or Unknown title/author into Calibre.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def updatePlan(
       meta: Push,
@@ -404,7 +320,6 @@ object Calibre:
         Option.when(from != to)(Change(f, Change.From(from), Change.To(to)))
       val ids = mergeIdentifiers(current.identifiers, meta.doi, meta.isbn)
       List(
-        // compared and written trimmed (#883): a stray space is not a different title
         Option.when(current.title.trim != meta.title.trim)(
           Change(
             Field.Title,
@@ -461,7 +376,6 @@ object Calibre:
       ).flatten
     }
 
-  /** `calibredb set_metadata` writing `changes` into entry `id`. */
   def setMetadataCmd(
       calibredb: CalibreCliConfig.Calibredb,
       libArgs: List[String],
@@ -471,11 +385,6 @@ object Calibre:
     Shell.command(calibredb, "set_metadata") ++ libArgs ++ Shell.command(id) ++
       changes.flatMap(c => List("--field", shown"${c.field.name}:${c.to}"))
 
-  /** Calibre's identifiers with the record's merged in: the DOI is the record's (it names the work the corpus cites),
-    * an ISBN only fills a gap, and nothing Calibre has is ever dropped. A DOI is case-insensitive, so one differing
-    * only in case is left as Calibre has it (#883). A value with a comma cannot cross `--field identifiers:` (the comma
-    * separates the pairs), so it is left out.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def mergeIdentifiers(
       current: Map[Book.IdentifiersKey, Book.IdentifiersValue],
@@ -495,25 +404,16 @@ object Calibre:
         .filterNot(_ => current.get(Book.IdentifiersKey("isbn")).exists(_.trim.nonEmpty))
         .map(i => Book.IdentifiersKey("isbn") -> Book.IdentifiersValue(i))
 
-  /** `type:value,type:value`, as `--field identifiers:` takes it, in a stable order. */
   def identifiersValue(ids: Map[Book.IdentifiersKey, Book.IdentifiersValue]): String =
     ids.toList.sortBy(_._1).map((k, v) => shown"$k:$v").mkString(",")
 
-  /** Role words a library or a publisher appends to a name: `eds.`, `trans.`, `Hrsg.`. The short ones need their dot —
-    * `Smith, Ed` is a man called Ed.
-    */
   private val Role =
     """(?i)[,;]?\s*\b(?:ed\.|eds\.?|editors?|edited\s+by|trans\.|transl\.|translators?|translated\s+by|tr\.|comp\.|compilers?|hrsg\.?|hg\.|red\.)\s*$""".r
 
-  /** A life span or a library's date qualifier at the end of a name: `, 1921-1994`, `, b. 1950`. */
   private val LifeDates =
     """(?i)[,\s]+(?:(?:b|d|fl|ca|c)\.\s*)?\d{3,4}\??(?:\s*[-–]\s*(?:\d{3,4}\??)?)?\.?\s*$""".r
   private val Suffix = Set("jr", "jr.", "sr", "sr.", "ii", "iii", "iv")
 
-  /** One author as Calibre should show it (#831): "First Last", without a bracketed role or life span, a trailing role
-    * word or library-style dates. `Clunies Ross, Margaret (ed.)` → `Margaret Clunies Ross`; `King, Martin Luther, Jr.`
-    * → `Martin Luther King Jr.`. A name with more commas than that is not one "Last, First" and is left in its order.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def normaliseAuthor(raw: AuthorName): AuthorName =
     val unbracketed = raw.value.replaceAll("\\([^)]*\\)|\\[[^\\]]*\\]", " ")
@@ -531,12 +431,10 @@ object Calibre:
       case _                                                 => bare
     AuthorName(ordered.replaceAll("\\s+", " ").trim)
 
-  /** [[normaliseAuthor]] over a list, dropping names that end up empty and repeats. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def normaliseAuthors(authors: List[AuthorName]): List[AuthorName] =
     authors.map(normaliseAuthor).filter(_.value.nonEmpty).distinct
 
-  /** Plan `update --all`: one [[UpdateEntry]] per linked Calibre id, in id order. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def planAll(linked: List[LinkedRecord], books: Map[Book.Id, Book]): List[UpdateEntry] =
     linked.groupBy(_.calibreId.value).toList.sortBy(kv => kv._1: Int).map { (idValue, rs) =>
@@ -555,7 +453,6 @@ object Calibre:
       UpdateEntry(id, keys.map(UpdateEntry.Citekeys(_)), outcome)
     }
 
-  /** `update --all` as Markdown: what changes (or changed), then what was left alone and why. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def markdownUpdateAll(entries: List[UpdateEntry], applied: CollectionUpdateAll.Applied): String =
     def cell[A](value: A)(using display: Display[A]) =
@@ -595,15 +492,11 @@ object Calibre:
       if !applied.applied && changing.nonEmpty then "\n\n_Dry run. Re-run with `--apply` (Calibre GUI closed)._" else ""
     head + tail + hint
 
-  /** The fields `calibre set` may write. Formats, covers and the file itself are Calibre's business. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   val SettableFields: List[CollectionFieldValue.Name] =
     List("title", "authors", "publisher", "pubdate", "languages", "identifiers", "tags", "comments", "series")
       .map(CollectionFieldValue.Name(_))
 
-  /** `calibredb set_metadata` for [[Calibre.set]], or why it is refused: an unknown field, nothing to set, or a
-    * blank/"Unknown" title or author (the metadata guard).
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
   def setCmd(
@@ -650,12 +543,9 @@ object Calibre:
       .flatMap(_.trim.toIntOption)
       .map(Book.Id(_))
 
-  /** `calibredb list --for-machine`: authors as `A & B`, tags/formats as arrays, identifiers as an object, formats as
-    * ABSOLUTE paths.
-    */
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
   def parseMachineJson(out: String): Either[Problem, List[Book]] =
-    if out.trim.isEmpty then Right(Nil) // no match: nothing is printed at all (#967)
+    if out.trim.isEmpty then Right(Nil)
     else
       RawJson
         .parse(out)
@@ -682,9 +572,6 @@ object Calibre:
           }
         })
 
-  /** `sqlite3 -json`: every column is a scalar, the multi-valued ones joined by [[sqliteQuery]], and `formats` relative
-    * to the library root.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
   def parseSqliteJson(out: String, libraryDir: CalibreCliConfig.LibraryDir): Either[Problem, List[Book]] =
@@ -730,14 +617,8 @@ object Calibre:
   private def splitAuthors(s: String): List[AuthorName] =
     s.split(" & ").map(_.trim).filter(_.nonEmpty).toList.map(AuthorName(_))
 
-  /** Single-quote a SQL literal for the `sqlite3` command line. The only user value that reaches SQL is a search term,
-    * and it goes through here.
-    */
   def sqlLiteral(s: String): String = "'" + s.replace("'", "''") + "'"
 
-  /** The read-only projection that mirrors `calibredb --for-machine` (Calibre's schema: `books` plus link tables for
-    * authors/tags/publishers/identifiers, and `data` for the files).
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def sqliteQuery(where: String, limit: Paging.Limit): String =
     s"""SELECT b.id AS id, b.title AS title,
@@ -756,10 +637,6 @@ object Calibre:
        |FROM books b WHERE $where ORDER BY b.id DESC LIMIT ${limit.value.max(1)}""".stripMargin
       .replace("\n", " ")
 
-  /** The host-side original of a source, when a directory of fetched files is configured:
-    * `<originals>/<citekey>/paper.*` — an optional override of the original the server stored, which
-    * `calibre push`/`sync` download otherwise ([[pushFile]]).
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def originalFor(
       originalsDir: Option[CalibreCliConfig.OriginalsDir],
@@ -778,9 +655,6 @@ object Calibre:
       finally s.close()
     }
 
-  /** Where a push takes its file from: `--file`, else the host-side original under `cli.calibre.originals-dir`, else
-    * the original the server stored (downloaded for the push).
-    */
   @tolerated(LintRule.G9Prefix, "pending G9 (namespaces, not prefixes)")
   enum PushFile:
     case Given(path: Path)
@@ -790,20 +664,13 @@ object Calibre:
   def pushFile(explicit: Option[Path], local: => Option[Path]): PushFile =
     explicit.map(PushFile.Given(_)).orElse(local.map(PushFile.Local(_))).getOrElse(PushFile.Server)
 
-  /** Where the file a push would add comes from, as `calibre gaps`/`sync` report it (`original`). */
   enum GapOriginal(val label: GapOriginal.Label) derives CanEqual:
-    /** `<cli.calibre.originals-dir>/<citekey>/paper.*` on this host. */
     case Local extends GapOriginal(GapOriginal.Label("local"))
 
-    /** The original the server stores (`GET /api/sources/{ck}/original`). */
     case Stored extends GapOriginal(GapOriginal.Label("stored"))
 
-    /** The server did not say (an older server): counted, and the push tries. */
     case Unknown extends GapOriginal(GapOriginal.Label("unknown"))
 
-    /** No file anywhere — a metadata-only record (a citation-graph stub, a record with an abstract and no fetched
-      * file). Nothing to push, so not a Calibre gap: it belongs on the acquire list.
-      */
     case Missing extends GapOriginal(GapOriginal.Label("none"))
 
   object GapOriginal:
@@ -811,9 +678,6 @@ object Calibre:
     object Label extends Newtype[String, Pure]:
       given Display[T] = Display(_.value)
 
-  /** One source the server lists as not in Calibre, with where its original is and whether it COUNTS as a gap — the
-    * `calibre gaps --quiet` reminder and `calibre sync` count only these.
-    */
   final case class GapEntry(gap: CalibreGap, original: GapOriginal, counted: GapEntry.Counted)
 
   object GapEntry:
@@ -822,10 +686,6 @@ object Calibre:
     object Counted:
       extension (counted: Counted) def counts: Boolean = counted == Counted
 
-  /** Pure: a gap counts when there is an original to push (on this host, or stored on the server) and the source is not
-    * already canonical in Calibre (provenance `calibre`, or a Calibre id — the server leaves both out; an older or
-    * differently-cased row is caught here too). A record with no original anywhere is listed, never counted.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def classify(gaps: List[CalibreGap], local: api.library.Citekey => Option[Path]): List[GapEntry] =
     gaps.map { g =>
@@ -846,15 +706,11 @@ object Calibre:
       )
     }
 
-  /** The informational line for the records with no fetched file — never a gap. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def uncountedLine(n: Int): String =
     shown"$n ${Plural.noun(Plural.Count(n.toLong), Plural.Noun.Singular("record"))} without a fetched file — not counted; see the acquire list " +
       "(`histmersion queue acquire`); `--json` lists them."
 
-  /** `calibre gaps` as Markdown: the counted gaps as a table, then one line for the records with no fetched file (never
-    * rows of the table: they are not gaps).
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def markdownGaps(entries: List[GapEntry]): String =
     def esc(s: String) = s.replace("|", "\\|").replace("\n", " ").trim
@@ -882,9 +738,6 @@ object Calibre:
           )).mkString("\n")
     if missing == 0 then head else s"$head\n\n${uncountedLine(missing)}"
 
-  /** `calibre search --unlinked` (#967): the entries no source links (`sources.calibre_id`), newest first — Calibre ids
-    * grow as books are added, so the highest id is the latest addition.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def unlinked(
       books: List[Book],
@@ -893,9 +746,6 @@ object Calibre:
   ): List[Book] =
     books.filterNot(b => linked.contains(b.id)).sortBy(b => -b.id.value).take(limit.value.max(1))
 
-  /** The unlinked listing as Markdown: one line per entry with its file path(s), the way a person finds the books they
-    * added that are not in the corpus yet.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def markdownUnlinked(books: List[Book], total: Paging.Page.Total): String =
     if books.isEmpty then "_Every Calibre entry is linked to a source._"
@@ -917,14 +767,12 @@ object Calibre:
             "`histmersion calibre link <citekey> <id>`._"
         )).mkString("\n")
 
-  /** Render a Calibre search result as Markdown (the CLI's own output — the server never sees these). */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def markdownSearch(books: List[Book]): String =
     if books.isEmpty then "_No matching books in the Calibre library._"
     else
       val rows = books.map { b =>
         val fmts = b.formats.flatMap(_.value.split("\\.").lastOption).map(_.toUpperCase).distinct.mkString(", ")
-        // a multi-author paper in Calibre can carry 200 names; a table cell shows the first few
         val who = b.authors.take(3).mkString(", ") + (if b.authors.sizeIs > 3 then " et al." else "")
         shown"| ${b.id} | ${b.title.value.replace("|", "\\|")} | ${who.replace("|", "\\|")} " +
           s"| ${b.year.map(_.toString).getOrElse("—")} | $fmts |"
@@ -932,10 +780,7 @@ object Calibre:
       (List(s"### ${books.size} book(s)", "", "| id | title | authors | year | formats |", "|---|---|---|---:|---|")
         ++ rows ++ List("", "_Import one with `histmersion calibre import <id> --citekey <k>`._")).mkString("\n")
 
-  /** The PURE half of `histmersion calibre audit`: compare every linked entry with its record. */
   object Audit:
-
-    /** Lower-case ASCII words: accents, punctuation and spacing are not disagreements. */
 
     def norm(s: String): String =
       Normalizer
@@ -945,7 +790,6 @@ object Calibre:
         .replaceAll("[^a-z0-9]+", " ")
         .trim
 
-    /** Equal after [[norm]], or one extends the other: Calibre often keeps or drops a subtitle. */
     @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     @tolerated(LintRule.G44PlainDef, "pending G1 (the parameter takes the newtype, not its raw value)")
@@ -953,9 +797,6 @@ object Calibre:
       val (x, y) = (norm(a.value), norm(b.value))
       x.nonEmpty && y.nonEmpty && (x.startsWith(y) || y.startsWith(x))
 
-    /** "Güterbock, Hans G." and "Hans G. Güterbock" are the same surname; a bracketed role or life span ("Ken Dowden
-      * (ed.)", "Gimbutienė, Marija (1921-1994)") is not part of the name.
-      */
     @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def surname(author: AuthorName): Source.AuthorSurname =
@@ -968,13 +809,11 @@ object Calibre:
     def authorsMatch(a: List[AuthorName], b: List[AuthorName]): Boolean =
       (a.map(surname).toSet & b.map(surname).toSet).exists(_.value.nonEmpty)
 
-    /** Calibre's placeholder year for "unknown" is 101; anything before 1000 is not a real pubdate. */
     @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def year(b: Book): Option[Book.Year] =
       b.pubdate.flatMap(_.value.take(4).toIntOption).filter(_ >= 1000).map(n => Book.Year(n.toLong))
 
-    /** The metadata a scrape or a bad import leaves: blank/Unknown, or a title that is a web page. */
     @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     @tolerated(LintRule.G44PlainDef, "pending G1 (the parameter takes the newtype, not its raw value)")
@@ -1032,9 +871,6 @@ object Calibre:
         s"### ${findings.size} of $checked linked Calibre entries disagree with the corpus\n\n$table\n\n" +
           "_`histmersion calibre update --all` lists every change it would make; `--apply` writes them._"
 
-  /** One book as Calibre holds it — the shape both readers below produce (`calibredb list --for-machine` and the
-    * `sqlite3 -readonly` fallback normalise to this same record).
-    */
   final case class Book(
       id: Book.Id,
       title: Book.Title,
@@ -1045,14 +881,8 @@ object Calibre:
       comments: Option[Book.Comments],
       identifiers: Map[Book.IdentifiersKey, Book.IdentifiersValue],
       formats: List[Book.Formats],
-      /** The cover Calibre keeps beside the book (`<book dir>/cover.jpg`), absolute — `None` when the entry has none.
-        * Read-only: `media covers` uploads a copy, the file stays as it is.
-        */
       cover: Option[Book.Cover] = None
   ):
-    /** Calibre writes `0101-01-01` for "no date"; a year below [[Acquire.MinCitekeyYear]] is that placeholder, not a
-      * publication year (#714).
-      */
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def year: Option[Book.Year] = pubdate
       .map(_.value.take(4))
@@ -1066,7 +896,6 @@ object Calibre:
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def isbn: Option[CalibreGap.Isbn] = identifiers.get(Book.IdentifiersKey("isbn")).map(v => CalibreGap.Isbn(v.value))
 
-    /** The file to import: the requested format, else PDF, else EPUB (both carry a text layer). */
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def pick(format: Option[Book.Format]): Option[Book.Formats] =
       val wanted = format.map(_.value.toLowerCase).toList ++ List("pdf", "epub")
@@ -1114,13 +943,11 @@ object Calibre:
         def trim: Cover = Cover(cover.value.trim)
         def nonEmpty: Boolean = cover.value.nonEmpty
 
-  /** One field `calibre update` changes: what Calibre has now and what it writes. */
   final case class Change(field: Field, from: Change.From, to: Change.To)
 
   object Change:
     export CollectionFieldChange.{From, To}
 
-  /** A field `calibre update` writes, by its `calibredb set_metadata --field` name. */
   enum Field(val name: Field.Name):
     case Title extends Field(Field.Name("title"))
     case Authors extends Field(Field.Name("authors"))
@@ -1133,13 +960,8 @@ object Calibre:
   object Field:
     export CollectionFieldValue.Name
 
-  /** What the `calibre … --json` commands print: case classes with derived codecs, printed through [[Output.emit]] like
-    * every other `--json`, never `Json.obj` assembled by hand. The field names are the ones those commands always
-    * printed, whether the server's collection answered (`of` a wire record) or this machine's library did.
-    */
   object Json:
 
-    /** `calibre search --json`: one entry. */
     final case class Book(
         id: Book.Id,
         title: Book.Title,
@@ -1183,13 +1005,11 @@ object Calibre:
           e.formats
         )
 
-    /** `calibre link --json`, `calibre push --json`. */
     final case class Linked(citekey: api.library.Citekey, calibreId: Linked.CalibreId) derives JsonCodec
 
     object Linked:
       export Calibre.Book.Id as CalibreId
 
-    /** `calibre push --replace --json`: `replaced` is the format swapped in. */
     final case class Replaced(
         citekey: api.library.Citekey,
         calibreId: Replaced.CalibreId,
@@ -1201,7 +1021,6 @@ object Calibre:
       type Value = Value.T
       object Value extends Newtype[String, Pure]
 
-    /** `calibre update <citekey> --json`: the fields written. */
     final case class Updated(
         citekey: api.library.Citekey,
         calibreId: Updated.CalibreId,
@@ -1217,7 +1036,6 @@ object Calibre:
     object Change:
       export CollectionFieldChange.{Field, From, To}
 
-    /** `calibre update --all --json`: one entry's outcome. */
     final case class UpdateRow(
         calibreId: UpdateRow.CalibreId,
         citekeys: List[UpdateRow.Citekeys],
@@ -1260,9 +1078,6 @@ object Calibre:
           r.reasons
         )
 
-    /** `calibre audit --json`: one entry that disagrees with its record; `fix` = the citekey whose record
-      * `calibre update` would write over it, absent when the entry is missing.
-      */
     final case class AuditRow(
         calibreId: AuditRow.CalibreId,
         citekeys: List[AuditRow.Citekeys],
@@ -1285,11 +1100,6 @@ object Calibre:
       def of(r: CollectionAudit.Row): AuditRow =
         AuditRow(CalibreId(r.id.value.toIntOption.getOrElse(0)), r.citekeys, r.codes, r.fix)
 
-    /** `calibre gaps --json` / `calibre sync --json`: EVERY source the server lists, each with where its original is
-      * (`local` | `stored` | `none` | `unknown`) and whether it `counted` as a gap. `count` is the counted ones (what
-      * `--quiet` reminds about), `uncounted` the rest, `total` both. The server's own fields keep their names, so a
-      * script reading `gaps[].citekey` is unchanged.
-      */
     final case class GapRow(
         citekey: GapRow.Citekey,
         title: GapRow.Title,
@@ -1380,7 +1190,6 @@ object Calibre:
         )
       def of(g: CollectionGaps): Gaps = Gaps(g.count, g.uncounted, g.total, g.gaps.map(GapRow.of))
 
-  /** What `calibre push` sends into Calibre for one source. */
   final case class Push(
       title: Push.Title,
       authors: List[Push.Authors],

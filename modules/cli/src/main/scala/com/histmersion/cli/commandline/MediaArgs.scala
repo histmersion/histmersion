@@ -27,7 +27,6 @@ import scala.util.chaining.*
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The command line of [[MediaCmd]]. */
 @atBoundary(
   BoundaryKind.CliArgs,
   "the scallop adapter of `histmersion media`: declares its options, parses them into typed commands"

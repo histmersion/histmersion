@@ -8,7 +8,6 @@ import com.histmersion.util.problem.Problem
 import org.rogach.scallop.*
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 
-/** `histmersion rename <old> <new>`: a source's new citekey, parsed into [[RenameCmd.Args]]. */
 @atBoundary(
   BoundaryKind.CliArgs,
   "the scallop adapter of `histmersion rename`: declares its options, parses them into typed commands"

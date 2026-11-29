@@ -11,22 +11,15 @@ import com.histmersion.util.console.Console
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** `histmersion config …` — the user config file. */
 @atBoundary(BoundaryKind.CliArgs, "parses `histmersion config` arguments")
 object ConfigCmd:
 
-  /** `histmersion config reload` — the SERVER reads its config file again and applies it in place
-    * (docs/research-plugins.md §3.5); exit 2 when an error left its config unchanged.
-    */
-
-  /** What `histmersion …` of this group was asked to do, every argument parsed. */
   enum Command extends Cli.Command:
     case Path()
     case Reload(json: Cli.JsonOutput)
 
     def run(c: Client)(using Console): Either[Cli.Error, Unit] = Perform(c)(this)
 
-  /** Carries out Command commands against one server. */
   final private[cli] class Perform(c: Client)(using console: Console):
     @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
     def apply(cmd: Command): Either[Cli.Error, Unit] =

@@ -20,7 +20,6 @@ import org.rogach.scallop.*
 import scala.util.chaining.*
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 
-/** The command line of [[IngestCmd]]. */
 @atBoundary(
   BoundaryKind.CliArgs,
   "the scallop adapter of `histmersion ingest`: declares its options, parses them into typed commands"
@@ -64,7 +63,6 @@ object IngestArgs:
 
     def command: Either[Problem, Cli.Command] = Right(IngestCmd.Command.Assets(ck_()))
 
-  /** `jobs [<id>] [filters]` lists (or shows one); `jobs pause|resume|cancel <id>` control one. */
   final private class GroupJobs() extends Leaf("histmersion", "jobs", JobsEntry.help) with SharedFlags:
     private val id_ = arg[String]("id", required = false)
     private val filter_ = jobFilter()

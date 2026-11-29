@@ -10,9 +10,6 @@ import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 import java.nio.file.Path
 
-/** Running an external program. Behind a trait so the parsers and the guards can be tested without a Calibre
-  * installation.
-  */
 @atBoundary(BoundaryKind.Process, "runs a shell command and returns its output")
 trait Shell:
   def run(cmd: List[String]): Either[Problem, String]
@@ -33,8 +30,6 @@ object Shell:
       newtype => base(newtype.asInstanceOf[m.BaseType])
 
   def command(parts: into[Arg]*): List[String] = parts.map(_.text).toList
-
-  /** The real one: `java.lang.ProcessBuilder`, stdout captured, stderr folded into the error. */
 
   object System extends Shell:
 

@@ -19,10 +19,6 @@ import com.histmersion.api.jobs.JobKinds
 import com.histmersion.api.media.ImportJobKinds
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** #1491: `histmersion media import wikidata` starts the server's import JOB — the request answers at once — and
-  * follows it with the `n/total` progress line the job reports, to its summary; `--no-wait` prints the id and returns;
-  * a job that fails exits 2. A stand-in server, no database.
-  */
 @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
 class MediaCmdSuite extends munit.FunSuite:
 
@@ -45,12 +41,10 @@ class MediaCmdSuite extends munit.FunSuite:
       .modify(_.progress)
       .setTo(Some(JobInfo.Progress("300 place(s)/event(s) asked in 6 batch(es) · 284 stored")))
 
-  /** Answers the job start with `queued`, then each poll of the job with the next of `polls`. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def withServer[A](polls: List[JobInfo])(body: (Client.ServerUrl, ConcurrentLinkedQueue[String]) => A): A =
     val seen = ConcurrentLinkedQueue[String]()
     val next = polls.iterator
-    // `var`: the answer repeated once the list runs out
     var last = polls.head
     val srv = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
     srv.createContext(
@@ -79,7 +73,6 @@ class MediaCmdSuite extends munit.FunSuite:
     try body(Loopback.url(srv.getAddress.getPort), seen)
     finally srv.stop(0)
 
-  /** Run the command line against `url`; its result, stdout and stderr. */
   private def run(url: Client.ServerUrl, args: String*): (Either[Cli.Error, Unit], String, String) =
     val f = Parsing.parse(args*).fold(h => fail(h.toString), identity)
     val (out, err) = (ByteArrayOutputStream(), ByteArrayOutputStream())

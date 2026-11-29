@@ -81,13 +81,11 @@ class DirSizeSuite extends munit.FunSuite:
     assert(r.partial.partial, r)
     assert(r.bytes.value < 500L && r.files.value < 50L, r)
     assert(b.exhausted)
-    // the budget is shared: the next walk of the same measurement stops at once
     val next = DirSize.measure(d, b)
     assert(next.partial.partial && next.bytes.value == 0L, next)
 
   tmp.test("the time cap stops the walk too"): d =>
     (1 to 20).foreach(i => file(d.resolve(s"f$i.bin"), 10))
-    // a clock that passes the deadline after five reads
     var t = 0L
     val b = new DirSize.Budget(
       DirSize.Budget.MaxEntries(Long.MaxValue),

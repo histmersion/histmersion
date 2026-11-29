@@ -13,10 +13,6 @@ import com.histmersion.api.catalogue.Longitude
 import com.histmersion.api.catalogue.Latitude
 import com.histmersion.api.library.Sort
 
-/** The CLI's requests are DERIVED from the same `Api` endpoints the server interprets, so this pins the wire spelling
-  * of the `Filter` query parameters without needing a server: other streams (web UI, chips, timeline) build the very
-  * same URLs by hand.
-  */
 class ClientUriSuite extends munit.FunSuite:
   private val base = Uri.unsafeParse("http://example.invalid")
   private val interp = SttpClientInterpreter()

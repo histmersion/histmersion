@@ -7,7 +7,6 @@ import java.nio.file.{Files, Path}
 import com.histmersion.config.PlacesConfig
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** `histmersion places seed`'s file walk is a pure function of a directory, so it is tested as one. */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class PlacesCmdSuite extends munit.FunSuite:
 
@@ -20,7 +19,7 @@ class PlacesCmdSuite extends munit.FunSuite:
     val pol = Files.createDirectories(root.resolve("polities"))
     List("eba.geojson", "lba.geojson", "macro_regions.geojson", "README.md")
       .foreach(n => Files.writeString(pol.resolve(n), "{}"))
-    val _ = Files.createDirectories(pol.resolve("linked-places")) // nested: not walked
+    val _ = Files.createDirectories(pol.resolve("linked-places"))
     root
 
   test("top-level files first, then subdirectories; only *.json / *.geojson"):
@@ -64,8 +63,6 @@ class PlacesCmdSuite extends munit.FunSuite:
     val files = PlacesCmd.seedFiles(root).map((f, _) => root.relativize(f).toString)
     assert(files.contains("05-curated.json"), files)
     assert(!files.exists(_.startsWith("supplement")), files)
-
-  // ── #987: names and places added by hand ─────────────────────────────────────────────────────
 
   private def parses(args: String*) = Parsing.parses(args*)
 

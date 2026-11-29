@@ -11,13 +11,7 @@ import com.histmersion.api.instance.About
 import com.histmersion.api.maintenance.Storage
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The Storage part of `histmersion about` that only the CLI can see: the locations on the machine the CLI runs on that
-  * the server knows nothing of — the host directory of Calibre originals (`cli.calibre.originals-dir`) and the install
-  * the plugin commands manage (`cli.plugins.install-dir`). Added only when the server is on this same machine (a
-  * loopback URL): otherwise "free space" and "the install" would describe two different computers in one list.
-  */
 object LocalStorage:
-  /** The locations, from the CLI's config. Pure but for finding the install (it must hold a kit). */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def locations(
@@ -43,7 +37,6 @@ object LocalStorage:
         )
         .toList
 
-  /** Measure them within the `storage.*` caps and add them to `about`'s report. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G44PlainDef, "pending G1 (the parameter takes the newtype, not its raw value)")

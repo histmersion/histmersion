@@ -15,7 +15,6 @@ import org.rogach.scallop.*
 import scala.util.chaining.*
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 
-/** The command line of [[NotesCmd]]. */
 @atBoundary(
   BoundaryKind.CliArgs,
   "the scallop adapter of `histmersion notes`: declares its options, parses them into typed commands"

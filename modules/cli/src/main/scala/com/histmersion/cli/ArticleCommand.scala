@@ -15,9 +15,6 @@ import java.nio.file.Path
 import ArticleCommand.{Draft, Edit, Fix}
 import com.histmersion.api.research.CritiqueReason
 
-/** What `histmersion article …` was asked to do, every argument already a typed value: the command line's parser
-  * ([[commandline.ArticleArgs]]) builds one, and [[ArticleCli.Perform]] carries it out against a server.
-  */
 enum ArticleCommand extends Cli.Command:
   case Listing(
       text: Option[Api.ArticleQuery.Text],
@@ -54,7 +51,6 @@ object ArticleCommand:
   object Fix:
     extension (fix: Fix) def fixes: Boolean = fix == Fix
 
-  /** The parts of the article `patch` changes, as given (absent = unchanged). */
   final case class Edit(
       json: Option[ArticlePatches.PatchJson],
       title: Option[Article.Title],
@@ -70,12 +66,10 @@ object ArticleCommand:
       ifUpdatedAt: Option[Article.UpdatedAt]
   )
 
-  /** What `check` dry-runs: a list of edits, or a whole draft body. */
   enum Draft:
     case Edits(file: Path)
     case Body(file: Path)
 
-  /** `--edits-file` and `--body-file` as given: exactly one of them names the draft. */
   def draft(edits: Option[Path], body: Option[Path]): Either[Problem, Draft] =
     (edits, body) match
       case (Some(e), None) => Right(Draft.Edits(e))

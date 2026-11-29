@@ -8,11 +8,6 @@ import Problem.*
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The English sentence of every problem: what the HTTP body's `text`, the CLI's `error:` line, the MCP tool's error
-  * and the web's error line show. It may change wording freely; what a column stores is [[Stored]]'s, frozen.
-  *
-  * Outside text ([[External]]) follows the case's own words after an em dash.
-  */
 @atBoundary(
   BoundaryKind.Render,
   "writes the English sentence of every problem, the one the HTTP body, the CLI, MCP, the web, the logs and the plugin resolver show"
@@ -20,7 +15,6 @@ import com.histmersion.lint.{tolerated, LintRule}
 object Text:
 
   extension (problem: Problem)
-    /** The sentence that says what failed. */
     @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
     def sentence: String = problem match
       case Invalid.Malformed(t, c, raw, at)    => s"${path(at)}'$raw' is not ${t.aNoun}: ${c.description}"
@@ -44,11 +38,10 @@ object Text:
           "signed YEARS, BCE negative"
       case Invalid.Unparsable(format, where, damage, at) =>
         s"${path(at)}the ${format.named} data at $where ${damage.said(format)}"
-      case Invalid.Inconsistent(fs, rule, at)              => s"${path(at)}${rule.of(fs)}"
-      case Invalid.Reference(form, at)                     => s"${path(at)}${form.said}"
-      case Invalid.Broken(rule, at)                        => s"${path(at)}${rule.said}"
-      case NotFound.Entity(t, key) if t.short == "Citekey" => s"No source '$key'"
-      // by its noun: the name the newtype module captured may end in a form segment (`ProviderKind.Wire.T`)
+      case Invalid.Inconsistent(fs, rule, at)                   => s"${path(at)}${rule.of(fs)}"
+      case Invalid.Reference(form, at)                          => s"${path(at)}${form.said}"
+      case Invalid.Broken(rule, at)                             => s"${path(at)}${rule.said}"
+      case NotFound.Entity(t, key) if t.short == "Citekey"      => s"No source '$key'"
       case NotFound.Entity(t, key) if t.noun == "provider kind" =>
         s"no AI provider '$key' is registered (its plugin is switched off or was removed)"
       case NotFound.Entity(t, key)                 => s"no ${t.noun} '$key'"
@@ -284,10 +277,6 @@ object Text:
       case Stored.Unrecognised(text)            => s"$text"
       case Relayed(sentence)                    => s"$sentence"
 
-    /** The sentence without the one item or input path it names: what a report counts problems of a kind by (every
-      * record a collection refused as restricted is one reason, not one sentence per record; the report is about one
-      * collection, so a refusal's reason does not name it again).
-      */
     def reason: String = problem match
       case Plugin.Rejected(_, _, why)            => why.said
       case NotFound.Entity(t, _)                 => s"no such ${t.noun}"
@@ -308,12 +297,9 @@ object Text:
       case Invalid.Broken(rule, _)               => rule.said
       case other                                 => other.sentence
 
-  extension (problems: Problems)
-    /** One sentence per problem, in order. */
-    def sentences: Vector[String] = problems.toVector.map(_.sentence)
+  extension (problems: Problems) def sentences: Vector[String] = problems.toVector.map(_.sentence)
 
   extension (cause: Problem.Run.PauseCause)
-    /** The word a stopped run's sentence starts with: the agents' pause reason as the wire spells it (`plan-quota`). */
     def word: String = cause match
       case Problem.Run.PauseCause.Budget      => "budget"
       case Problem.Run.PauseCause.Interrupted => "interrupted"
@@ -343,24 +329,12 @@ object Text:
         if problems.isEmpty then "the answer was rejected" else problems.map(_.sentence).mkString("; ")
 
   extension (typeName: TypeName)
-    /** A type's name without its package: `Citekey`, `Source.Status`. A `Wire` newtype is the wire spelling of the type
-      * it is nested in, and is named by that type: `ProviderKind.Wire` is `ProviderKind`.
-      */
     @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
     def short: String =
       val named = s"$typeName".split('.').toVector.dropWhile(_.headOption.forall(_.isLower))
       (if named.size > 1 && named.lastOption.contains("Wire") then named.dropRight(1) else named).mkString(".")
 
   extension (typeName: TypeName)
-    /** The type as a reader names it, in English, derived from its name: the words of its own name, read in the
-      * singular, qualified by the type it is nested in when its own name is one word (`Source.Status` is `source
-      * status`, `Queue.QueueItem.Id` is `queue item id`, `Article.Edits.Anchor` is `edit anchor`, `Agents.ModelRef` is
-      * `model reference`, `MergeResolutions` is `merge resolution`). A `Wire` or `Spec` type is the written form of the
-      * type it is nested in and is named by it (`ProviderKind.Wire` is `provider kind`, `LimitSpec.Window` is `limit
-      * window`); a case of a `Kind` enum is named by itself (`DeleteBlocker.Kind.Job` is `job`); a request record does
-      * not qualify (`Place.Add.Kind` is `place kind`); an abbreviation is spelled out ([[Spelled]]). It may read
-      * loosely; it never shows a package, a dot or a code name.
-      */
     @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
     def noun: String =
       val named = s"$typeName".split('.').toVector.filter(_.nonEmpty).dropWhile(_.headOption.forall(_.isLower))
@@ -381,22 +355,15 @@ object Text:
         read.flatMap(w => Spelled.getOrElse(w, w).split(' ')).mkString(" ")
       }
 
-    /** The noun after `a` or `an`. */
     def aNoun: String = a(typeName.noun)
 
-    /** The noun counted: `1 article`, `3 findings`. */
     @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
     def counted(n: Count): String = if s"$n" == "1" then s"$n ${typeName.noun}" else s"$n ${plural(typeName.noun)}"
 
-  /** The segments that name the written form of the type they are nested in, not a type of their own. */
   private val FormSegments = Set("Wire", "Spec", "Written", "T")
 
-  /** The records a request or a view is nested in, named for what is done (`Place.Add.Kind` is a place's kind): they do
-    * not qualify a noun, the type they are nested in does.
-    */
   private val Transparent = Set("Add", "Put", "Set", "Patch", "Edit", "Info", "Input", "Request")
 
-  /** Abbreviations and code words in a type's name, spelled as a reader writes them. */
   private val Spelled: Map[String, String] = Map(
     "ref" -> "reference",
     "pct" -> "percentage",
@@ -423,7 +390,6 @@ object Text:
     "pleiades" -> "Pleiades"
   )
 
-  /** What happened, in a time's name (`CreatedAt` is a `creation time`, qualified by what was created). */
   private val Happened: Map[String, String] = Map(
     "created" -> "creation",
     "updated" -> "update",
@@ -436,9 +402,6 @@ object Text:
     "closed" -> "closing"
   )
 
-  /** A unit a type's name ends in: the value is a quantity in it (`RefreshIntervalMinutes` is `refresh interval in
-    * minutes`).
-    */
   private val Units: Map[String, String] = Map(
     "minutes" -> "minutes",
     "seconds" -> "seconds",
@@ -450,9 +413,6 @@ object Text:
     "pixels" -> "pixels"
   )
 
-  /** A type name's words, lowercase, with a trailing `Spec` dropped (`LimitSpec` is `limit`): `ModelRef` is `model
-    * ref`, `BBox` is `bbox`, `HTTPMode` is `http mode`.
-    */
   private def nounWords(segment: String): Vector[String] =
     val split = segment
       .replaceAll("([A-Z]+)([A-Z][a-z])", "$1 $2")
@@ -465,17 +425,14 @@ object Text:
     val bboxed = joined.mkString(" ").replace("b box", "bbox").replace("yubi key", "yubikey").split(' ').toVector
     if bboxed.size > 1 && bboxed.last == "spec" then bboxed.dropRight(1) else bboxed
 
-  /** One of a plural word: `resolutions` is `resolution`, `entries` is `entry`; `status`, `class`, `basis` stay. */
   private def singular(word: String): String =
     if word.endsWith("ies") && word.length > 4 then s"${word.dropRight(3)}y"
     else if word == "aliases" || Vector("sses", "xes", "ches", "shes").exists(word.endsWith) then word.dropRight(2)
     else if Vector("ss", "us", "is").exists(word.endsWith) || !word.endsWith("s") || Uncounted(word) then word
     else word.dropRight(1)
 
-  /** Words that end in s in the singular too. */
   private val Uncounted = Set("commons", "news", "series", "species", "alias", "canvas")
 
-  /** Many of a noun phrase: its last word in the plural (`finding` is `findings`, `entry` is `entries`). */
   def plural(noun: String): String =
     val (init, last) = noun.splitAt(noun.lastIndexOf(' ') + 1)
     val many =
@@ -484,7 +441,6 @@ object Text:
       else s"${last}s"
     s"$init$many"
 
-  /** A noun phrase after `a` or `an`, by its first sound: `an article`, `a queue item id`, `a user`, `an HTTP mode`. */
   def a(noun: String): String =
     val first = noun.takeWhile(_ != ' ')
     val vowelSound =
@@ -494,7 +450,6 @@ object Text:
         !Vector("uni", "use", "usu", "uti", "eu", "one").exists(first.toLowerCase.startsWith)
     s"${if vowelSound then "an" else "a"} $noun"
 
-  /** A code name in words: `MergeApply` is `merge apply`. */
   def words(name: String): String = name.flatMap(c => if c.isUpper then s" ${c.toLower}" else s"$c").trim
 
   private def path(at: Vector[Field]): String = if at.isEmpty then "" else s"${at.mkString(".")}: "
@@ -508,12 +463,10 @@ object Text:
   private def forExample(examples: Vector[Raw]): String =
     if examples.isEmpty then "" else s" (e.g. ${examples.mkString(", ")})"
 
-  /** A share to two decimals: `0.42`. */
   extension (share: Share)
     @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
     private def twoDecimals: String = s"${BigDecimal(s"$share".toDouble).setScale(2, BigDecimal.RoundingMode.HALF_UP)}"
 
-  /** `1st`, `2nd`, `11th`, `23rd`. */
   private def ordinal(n: Long): String =
     val suffix =
       if n % 100 >= 11 && n % 100 <= 13 then "th"
@@ -525,7 +478,6 @@ object Text:
           case _ => "th"
     s"$n$suffix"
 
-  /** `1 source`, `3 sources`. */
   extension (n: Count)
     @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
     private def sources: String = if s"$n" == "1" then s"$n source" else s"$n sources"
@@ -669,21 +621,16 @@ object Text:
           "removing it would last only until the next import"
 
   extension (year: Invalid.Year)
-    /** The year as a reader writes it: `900 BCE`, `530 CE`; there is no year 0, which is read as 1 BCE. */
     @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
     def era: String =
       val signed = s"$year".toLong
       if signed < 0 then s"${-signed} BCE" else if signed == 0 then "1 BCE" else s"$signed CE"
 
   extension (listing: NotFound.Listing)
-    /** The command, as a reader types it. */
     private def command: String = listing match
       case NotFound.Listing.Merges => "`histmersion merge list`"
 
   extension (clash: Conflict.Clash)
-    /** Why a key chosen for a new value is not free, naming the key by its own word and the value by its type's (a
-      * `Place.Id` is the `id` of a `place`), and that another must be chosen.
-      */
     @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
     private def said(typeName: TypeName, key: Raw): String =
       val (own, owner) = typeName.parts
@@ -694,9 +641,6 @@ object Text:
           s"'$key' is an old $own of '$of' and still resolves to it — choose another $own"
 
   extension (typeName: TypeName)
-    /** A key type's own word and the word of the type it is the key of: `Place.Id` is (`id`, `place`); a type nested in
-      * nothing is the key of a `record`.
-      */
     @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
     private def parts: (String, String) =
       val named = s"$typeName".split('.').toVector.filter(_.nonEmpty).dropWhile(_.headOption.forall(_.isLower))
@@ -725,7 +669,6 @@ object Text:
         case Invalid.Exclusion.Same       => s"$named must be the same"
         case Invalid.Exclusion.Distinct   => s"$named must differ"
 
-  /** The forms a secret's reference takes. */
   private val ReferenceForms = "value:<literal>, env:<NAME> or <vault>:<ref>"
 
   extension (form: Invalid.Form)
@@ -747,7 +690,6 @@ object Text:
       case other                          => s"a ${words(other.productPrefix)} is still running"
 
   extension (activity: Conflict.Activity)
-    /** The command that lists what the activity did, when it has one. */
     private def listing: Option[String] = activity match
       case Conflict.Activity.MergeApply => Some("`histmersion merge list`")
       case _                            => None
@@ -814,7 +756,6 @@ object Text:
           "restart it"
 
   extension (shape: Upstream.Shape)
-    /** What the answer should have been, as a noun phrase: `a byte range`, `JSON`. */
     private def noun: String = shape match
       case Upstream.Shape.Json     => "JSON"
       case Upstream.Shape.Document => "a document"
@@ -850,7 +791,6 @@ object Text:
       case Io.Damage.Unsupported(variant)   => variant.said
 
   extension (format: Io.Format)
-    /** The format's name as a reader knows it: `PNG`, `GeoJSON`; the others in plain words (`json`, `bundle`). */
     private def named: String = format match
       case Io.Format.Png     => "PNG"
       case Io.Format.PmTiles => "PMTiles"
@@ -861,7 +801,6 @@ object Text:
       case Io.Format.GeoTiff => "GeoTIFF"
       case other             => words(other.productPrefix)
 
-    /** One document of the format, with its article: `a PNG`, `a PMTiles archive`. */
     private def article: String = format match
       case Io.Format.Png     => "a PNG"
       case Io.Format.WebP    => "a WebP file"
@@ -956,7 +895,6 @@ object Text:
           "load again."
 
   extension (bytes: Count)
-    /** A size in bytes as people read it: `812 B`, `1.4 MB` (powers of 1000, one decimal). */
     @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
     private def human: String =
       val n = s"$bytes".toLong
@@ -991,9 +929,6 @@ object Text:
       case Conflict.Referrer.ManualNames  => s"${reference.count} name(s) added by hand"
       case Conflict.Referrer.OnlyPlaceOf  => s"${reference.count} finding(s) it is the only place of"
 
-  /** The languages a place has a name in by hand, after a name it lacks in the one asked: ` (it has it with en, no
-    * language — pass that language)`.
-    */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   private def hasIn(has: Vector[Raw]): String =
     if has.isEmpty then ""
@@ -1024,12 +959,10 @@ object Text:
       case Io.Measure.Lines   => s"holds $found lines"
       case Io.Measure.Entries => s"holds $found entries"
 
-  /** The chain's answers after a missing copy: ` — unpaywall: no copy — none; landing: refused — …`. */
   private def answered(answers: Vector[NotFound.Answer]): String =
     if answers.isEmpty then "" else answers.map(_.line).mkString(" — ", "; ", "")
 
   extension (answer: NotFound.Answer)
-    /** One fetcher's answer as the ingest report and the acquisition list show it: `oapen: no copy — no record`. */
     @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
     def line: String = s"${answer.fetcher}: ${answer.said.label} — ${answer.why.sentence}"
 
@@ -1218,7 +1151,6 @@ object Text:
       case Problem.Run.Frees.Released(held) => s"no window frees by itself: ${held.toVector.map(_.said).mkString("; ")}"
       case Problem.Run.Frees.Never          => "no window frees by itself — raise or reset the allowance"
 
-  /** What is wrong with a definition, after its file: most after a colon, what it names that is missing without. */
   extension (flaw: Config.Flaw)
     @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
     private def said: String = flaw match

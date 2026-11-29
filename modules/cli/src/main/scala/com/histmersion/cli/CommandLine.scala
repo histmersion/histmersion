@@ -50,12 +50,6 @@ import com.histmersion.cli.commandline.PluginArgs
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The command line as scallop parses it. Scallop's configuration is mutable — options are declared on an object and
-  * read back after `verify()` — so it stays in this file, the core every command group shares, and in the groups'
-  * adapters (package `commandline`, one per group): only they declare `opt`, `trailArg` and subcommands, and they hand
-  * the rest of the CLI a typed [[Cli.Command]] (or the help, or a [[Problem]]). Every argument is parsed once, there,
-  * into its newtype; scallop's exit and output go through its per-instance hooks, so the parser never ends the process.
-  */
 @atBoundary(
   BoundaryKind.CliArgs,
   "the scallop adapter: the one file that declares scallop options and parses a command line into a typed command"
@@ -66,30 +60,22 @@ object CommandLine:
     given Display[T] = Display(_.value)
 
     extension (help: HelpText)
-      /** Whether the help says `words` anywhere. */
       def mentions(words: String): Boolean = help.value.contains(words)
 
-      /** The help as it is printed. */
       def printed: String = help.value
 
-  /** What the command line asks for. */
   enum Outcome:
     case Run(server: Option[Client.ServerUrl], caller: AgentIdentity, command: Cli.Command, json: Cli.JsonOutput)
     case Help(text: HelpText)
     case Failed(problems: Problems, help: HelpText, json: Cli.JsonOutput)
 
-  /** A top-level word of the command line: a command group, or a command of its own. */
   private[cli] trait Entry:
-    /** The word. */
     def name: String
 
-    /** What it is for: the line the root's help lists it with. */
     def help: String
 
-    /** Its configuration, fresh for one parse. */
     def conf(): Subcommand
 
-  /** The top-level words this parser owns, in the order the root's help lists them. */
   private[cli] def entries: List[Entry] = List(
     TopArgs.VersionEntry,
     TopArgs.HealthEntry,
@@ -152,25 +138,19 @@ object CommandLine:
     PluginArgs.PluginEntry
   )
 
-  /** Parse `args`: the typed command, the help asked for, or what is wrong with them. */
   def parse(args: Seq[String]): Outcome =
     val root = Root(args)
     root.verify()
     root.outcome
 
-  // ── converters: every newtype parses as its base type, once ──────────────────────────────────────
-
-  /** A newtype's converter: its base type's, the constraint checked. */
   given newtype: [T] => (m: RefinedType.Mirror[T]) => (base: ValueConverter[m.BaseType]) => ValueConverter[T] =
     base.flatMap(v => m.ops.either(v).map(t => Some(t.asInstanceOf[T])))
 
   private def jsonOutput(asked: Boolean): Cli.JsonOutput = (if asked then Cli.JsonOutput.Json else Cli.JsonOutput.Text)
 
-  /** A value read by `read`, refused with its message: a choice among words, an alternative of a sealed type. */
   private[cli] def reading[T](read: String => Either[String, T]): ValueConverter[T] =
     stringConverter.flatMap(raw => read(raw).map(Some(_)))
 
-  /** An option given any number of times, one value each time (decline's `options`), not scallop's greedy list. */
   private def repeated[T](one: ValueConverter[T]): ValueConverter[List[T]] = Repeated(one)
 
   final private class Repeated[T](one: ValueConverter[T]) extends ValueConverter[List[T]]:
@@ -180,7 +160,6 @@ object CommandLine:
       ).map(vs => Option.when(vs.nonEmpty)(vs))
     val argType: ArgType.V = ArgType.SINGLE
 
-  /** Trailing arguments, any number: each one through `one`. */
   final private class Operands[T](one: ValueConverter[T]) extends ValueConverter[List[T]]:
     def parse(s: List[(String, List[String])]): Either[String, Option[List[T]]] =
       s.flatMap(_._2)
@@ -190,7 +169,6 @@ object CommandLine:
         .map(vs => Option.when(vs.nonEmpty)(vs))
     val argType: ArgType.V = ArgType.LIST
 
-  /** What help calls a value of `T` (decline's metavars, so the help reads as it did). */
   trait Metavar[T]:
     def name: String
 
@@ -204,9 +182,6 @@ object CommandLine:
     given Metavar[Path] = of("path")
     given newtype: [T] => (m: RefinedType.Mirror[T]) => (base: Metavar[m.BaseType]) => Metavar[T] = of(base.name)
 
-  /** Help in decline's layout — usage, description, options and flags, subcommands — so the help text, its snapshot and
-    * the generated CLI reference read as they did.
-    */
   final private class Layout(val path: String, root: Option[String] = None) extends ScallopHelpFormatter:
     override def formatHelp(s: Scallop, subcommandPrefix: String): String =
       def isFlag(o: SimpleOption) = o.converter.asInstanceOf[AnyRef] eq flagConverter
@@ -248,7 +223,6 @@ object CommandLine:
           )
       (usages :: root.getOrElse(s.descr) :: flags :: subcommands).filter(_.nonEmpty).mkString("\n\n")
 
-  /** A path the command reads later, refused here when the platform cannot name it. */
   private[cli] def pathOf(field: String, raw: Option[String]): Either[Problem, Option[Path]] =
     raw match
       case None    => Right(None)
@@ -267,11 +241,6 @@ object CommandLine:
             )
           )
 
-  // ── problems ──────────────────────────────────────────────────────────────────────────────────
-
-  /** The newtype each option and argument of one subcommand parses into, by name, so a value scallop refuses becomes a
-    * typed [[Problem.Invalid.Malformed]].
-    */
   final private[cli] class Types:
     private var byName = Map.empty[String, Problem.TypeName]
     private var optionNames = Vector.empty[String]
@@ -284,10 +253,8 @@ object CommandLine:
 
     def of(name: String): Option[Problem.TypeName] = byName.get(name)
 
-    /** The options declared here, as the command line spells them. */
     def options: Vector[String] = optionNames
 
-  /** What scallop names that is no value of ours: an option or an argument nobody declared. */
   type OptionName = OptionName.T
   object OptionName extends Newtype[String, Pure]
   type Operand = Operand.T
@@ -295,7 +262,6 @@ object CommandLine:
 
   private[cli] def typeName[T](using n: Named[T]): Problem.TypeName = Problem.TypeName.of(Newtype.TypeName.of(n))
 
-  /** Scallop's error, typed; `types` are those of the subcommand the command line names, innermost first. */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
   private def problem(e: ScallopException, types: List[Types]): Problem = e match
@@ -318,13 +284,9 @@ object CommandLine:
       Problem.Invalid.Unknown.here(typeName[Operand], Problem.Raw(extra.mkString(" ")), Vector.empty)
     case other => Problem.Unclassified(Legacy.Text(other.getMessage))
 
-  // ── the configuration tree ────────────────────────────────────────────────────────────────────
-
-  /** What every level declares options with: no guessed names (that reads the class by reflection), no short names. */
   private[cli] trait Declares extends ScallopConf:
     val types: Types = Types()
 
-    /** An option with a value, given at most once. */
     @tolerated(LintRule.BooleanParam, "pending ADR 0027 (a state is an enum, not a Boolean)")
     def value[T](name: String, descr: String, required: Boolean = false)(using
         c: ValueConverter[T],
@@ -334,7 +296,6 @@ object CommandLine:
       types.option(name, typeName[T])
       opt[T](name = name, descr = descr, argName = m.name, required = required)(using c)
 
-    /** An option given any number of times. */
     @tolerated(LintRule.BooleanParam, "pending ADR 0027 (a state is an enum, not a Boolean)")
     def values[T](name: String, descr: String, required: Boolean = false)(using
         c: ValueConverter[T],
@@ -344,12 +305,8 @@ object CommandLine:
       types.option(name, typeName[T])
       opt[List[T]](name = name, descr = descr, argName = m.name, required = required)(using repeated(c))
 
-    /** The subcommands declared on this one. */
     def children: Seq[ScallopConfBase] = subconfigs
 
-    /** Declare subcommands, in the order the help lists them. A [[Leaf]] that holds some runs alone too: its own
-      * options are the command when none of them is named (`candidates [--goal g]` beside `candidates sweep`).
-      */
     def holds(confs: Subcommand*): Unit = confs.foreach(adopt)
 
     protected def adopt(conf: Subcommand): Unit =
@@ -358,13 +315,11 @@ object CommandLine:
         case _          => ()
       addSubcommand(conf)
 
-    /** A flag: present or not; `short`, a one-letter spelling (`-y`). */
     def flag(name: String, descr: String, short: Char = '\u0000'): ScallopOption[Boolean] =
       types.option(name, typeName[Boolean])
       if short == '\u0000' then opt[Boolean](name = name, descr = descr)(using flagConverter)
       else opt[Boolean](name = name, descr = descr, short = short, noshort = false)(using flagConverter)
 
-    /** `--json`, as every command that offers it spells it. */
     @tolerated(LintRule.UnnamedBoolean, "pending ADR 0027 (a Boolean argument is passed by name)")
     def json(): () => Cli.JsonOutput =
       val f = flag("json", Output.JsonHelp)
@@ -382,7 +337,6 @@ object CommandLine:
       val f = flag("apply", descr)
       () => if f.getOrElse(false) then Cli.Writes.Apply else Cli.Writes.DryRun
 
-    /** A positional argument. */
     @tolerated(LintRule.BooleanParam, "pending ADR 0027 (a state is an enum, not a Boolean)")
     def arg[T](name: String, required: Boolean = true)(using
         c: ValueConverter[T],
@@ -391,7 +345,6 @@ object CommandLine:
       types.argument(name, typeName[T])
       trailArg[T](name = name, required = required)(using c)
 
-    /** Positional arguments, any number (at least one when `required`). */
     @tolerated(LintRule.BooleanParam, "pending ADR 0027 (a state is an enum, not a Boolean)")
     def args[T](name: String, required: Boolean = false)(using
         c: ValueConverter[T],
@@ -400,9 +353,6 @@ object CommandLine:
       types.argument(name, typeName[T])
       trailArg[List[T]](name = name, required = required)(using Operands(c))
 
-    /** The shared [[Filter]] flags (`search`, `facets`, `histogram`, `geo-when`, `article list`, `events search`), in
-      * their one order; the filter is read after the command line is verified.
-      */
     @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
     def filterFlags(): () => Filter =
       def many(p: Filter.Docs.Param) = values[String](p.rest.value, s"${p.doc} (repeatable)")
@@ -446,9 +396,6 @@ object CommandLine:
           goal.toOption
         )
 
-  /** One subcommand that is a whole command: it turns its verified options into the command. `parent` is the command
-    * line before it (`histmersion article`).
-    */
   abstract private[cli] class Leaf(parent: String, name: String, help: String) extends Subcommand(name) with Declares:
     guessOptionName = false
     noshort = true
@@ -471,7 +418,6 @@ object CommandLine:
     @tolerated(LintRule.UnnamedBoolean, "pending ADR 0027 (a Boolean argument is passed by name)")
     def jsonRequested: Cli.JsonOutput = jsonOutput(output.exists(_.getOrElse(false)))
 
-  /** A subcommand that only holds others: `histmersion article`. */
   abstract private[cli] class Group(parent: String, name: String, help: String) extends Subcommand(name) with Declares:
     guessOptionName = false
     noshort = true
@@ -521,7 +467,6 @@ object CommandLine:
     @tolerated(LintRule.UnnamedBoolean, "pending ADR 0027 (a Boolean argument is passed by name)")
     private val askedJson = jsonOutput(args.contains("--json"))
 
-    /** Scallop's own errors, typed. Help and version still go through the output and exit hooks. */
     override protected def onError(e: Throwable): Unit = e match
       case e: ScallopException => failure = Some(problem(e, confsOf(args).reverse.map(_.types) :+ types))
       case other               => super.onError(other)
@@ -540,7 +485,6 @@ object CommandLine:
             case _ =>
               Outcome.Failed(Problem.Invalid.Missing.here(Problem.Field("command")), HelpText(helpOf(args)), askedJson)
 
-    /** The subcommands `args` name, outermost first. */
     private def confsOf(args: Seq[String]): List[Declares] =
       args
         .foldLeft((List.empty[Declares], subconfigs)) { case ((path, here), word) =>
@@ -550,7 +494,6 @@ object CommandLine:
         }
         ._1
 
-    /** The help of the deepest subcommand `args` name. */
     private def helpOf(args: Seq[String]): String =
       val path = confsOf(args).map(_.commandNameAndAliases.head)
       builder.findSubbuilder(path.mkString("\u0000")).fold(builder.getFullHelpString())(_.getFullHelpString())

@@ -20,10 +20,6 @@ import com.histmersion.api.library.Doi
 import com.histmersion.api.catalogue.Year
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** `calibre push`/`sync` take the original the SERVER stored when no file is given and no host-side `originals-dir`
-  * holds one: it is downloaded over HTTP into a temporary directory, handed to `calibredb add`, and removed. A stand-in
-  * server and a recording shell — no Calibre, no database.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class CalibrePushSuite extends munit.FunSuite:
 
@@ -52,9 +48,6 @@ class CalibrePushSuite extends munit.FunSuite:
       storedOriginal = stored
     )
 
-  /** The server: the push metadata of any citekey, the stored original of `zz_ck` only (404 with the server's own
-    * message for any other), and the push receipt — every request recorded.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   final private class Stub(listed: List[CalibreGap] = Nil):
     val requests = java.util.concurrent.ConcurrentLinkedQueue[String]()
@@ -109,9 +102,8 @@ class CalibrePushSuite extends munit.FunSuite:
     val url = Loopback.url(srv.getAddress.getPort)
     def stop(): Unit = srv.stop(0)
 
-  /** `calibredb`: records each command; `add` reads the file it was given (it must exist THEN). */
   final private class Recording extends Shell:
-    @volatile var commands: List[List[String]] = Nil // a test double: the simplest thing
+    @volatile var commands: List[List[String]] = Nil
     @volatile var added: List[(Path, String)] = Nil
     def run(cmd: List[String]): Either[Problem, String] =
       commands = commands :+ cmd

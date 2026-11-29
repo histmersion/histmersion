@@ -17,9 +17,6 @@ import com.histmersion.api.catalogue.Year
 import com.histmersion.api.library.Citekey
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** `histmersion patch` flags must produce a patch whose ABSENT parts stay absent — a flag nobody passed must not turn
-  * into an empty list that wipes the stored value.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class PatchesSuite extends munit.FunSuite:
 
@@ -113,7 +110,6 @@ class PatchesSuite extends munit.FunSuite:
     )
     assertEquals(p.tags, None)
 
-  // #603: typed edges could only be added through --json
   test("--add-edge / --remove-edge take <kind>:<citekey>, repeatable, and join --json edges"):
     val p = build(
       json = Some("""{"edges":{"add":[{"dst":"a","kind":"refutes"}]}}"""),
@@ -166,7 +162,6 @@ class PatchesSuite extends munit.FunSuite:
       )
     )
 
-  // a book's OCR (> 1 MB) could not be moved between records: --json on the command line was the only way
   test("--body-file replaces the body with the file's text; a missing file is an error"):
     val f = java.nio.file.Files.createTempFile("body", ".md")
     try

@@ -17,7 +17,6 @@ import com.histmersion.lint.{tolerated, LintRule}
 @atBoundary(BoundaryKind.CliArgs, "parses `histmersion agent-state` arguments")
 object AgentStateCmd:
 
-  /** What `histmersion …` of this group was asked to do, every argument parsed. */
   enum Command extends Cli.Command:
     case ListCmd()
     case Get(key: String)
@@ -25,7 +24,6 @@ object AgentStateCmd:
 
     def run(c: Client)(using Console): Either[Cli.Error, Unit] = Perform(c)(this)
 
-  /** Carries out Command commands against one server. */
   final private[cli] class Perform(c: Client)(using console: Console):
     @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
     def apply(cmd: Command): Either[Cli.Error, Unit] =

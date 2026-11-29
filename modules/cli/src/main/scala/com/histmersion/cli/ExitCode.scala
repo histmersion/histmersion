@@ -45,7 +45,6 @@ object ExitCode extends Newtype[Int, Pure]:
   extension (code: ExitCode) def exit(): Nothing = sys.exit(code.value)
 
   enum Origin derives CanEqual:
-    /** The CLI found it itself: a bad flag, an unreadable local file, the server out of reach. */
     case Local
 
     case Server

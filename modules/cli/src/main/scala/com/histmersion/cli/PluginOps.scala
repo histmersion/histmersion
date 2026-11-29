@@ -19,10 +19,6 @@ import com.histmersion.api.plugins.{PluginDescription, PluginFile, PluginJar, Pl
 import com.histmersion.util.console.Console
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** `histmersion plugin …` — the plugins of the LOCAL install (docs/research-plugins.md §7). These commands manage files
-  * in the data directory and run the bundle's `histmersion-relink`; they never touch the database, and they refuse when
-  * the CLI is pointed at a server on another machine.
-  */
 final class PluginOps(using console: Console)(
     install: LocalInstall,
     cfg: CliPluginsConfig,
@@ -33,8 +29,6 @@ final class PluginOps(using console: Console)(
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
   private def err(msg: String) = Cli.Error(Problem.Unclassified(Legacy.Text(msg)))
-
-  // ── the directory ─────────────────────────────────────────────────────────────────────────────
 
   def jars: List[Path] =
     if !Files.isDirectory(install.plugins) then Nil
@@ -75,9 +69,6 @@ final class PluginOps(using console: Console)(
   def dirEntries: List[(PluginJar.File, Sha256)] =
     jars.map(j => PluginJar.File.atTop(j.getFileName.toString) -> sha256(j))
 
-  /** The POMs beside the jars and the dependency jars `lib/classpath` lists (as `lib/<name>`), with their SHA-256: what
-    * a relink links besides the jars.
-    */
   def dependencyEntries: List[(PluginFile.File, Sha256)] =
     val poms =
       jars
@@ -100,9 +91,6 @@ final class PluginOps(using console: Console)(
     if !Files.isRegularFile(install.kitJson) then Left(err(s"no kit manifest at ${install.kitJson}"))
     else PluginKit.parseKit(Files.readString(install.kitJson)).map(_.spiVersion).left.map(Cli.Error(_))
 
-  // ── describe (the kit's pluginTool on a JVM, through histmersion-relink) ───────────────────────
-
-  /** What `jar` provides, loaded with the dependency jars of `lib` (`lib/classpath`). */
   def describe(jar: Path, lib: Option[Path] = None): Either[Cli.Error, PluginJar] =
     val withLib = lib.toList.flatMap(l => List("--lib", l.toString))
     run.capture(install.relink.toString :: "--describe" :: withLib ::: List(jar.toString), install.env) match
@@ -114,8 +102,6 @@ final class PluginOps(using console: Console)(
           .map(Cli.Error(_))
           .flatMap(_.headOption.toRight(err(s"${jar.getFileName}: nothing described")))
 
-  // ── fetching ──────────────────────────────────────────────────────────────────────────────────
-
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def curl(url: String, to: Path): Either[String, Unit] =
     run.capture(List(cfg.curl.value, "-fsSL", "--retry", "2", "-o", to.toString, url)) match
@@ -123,12 +109,8 @@ final class PluginOps(using console: Console)(
       case Left((rc, _)) if rc.value == 22 => Left(s"$url: not found (HTTP error)")
       case Left((rc, e)) => Left(s"$url: curl exited $rc ${e.linesIterator.toList.lastOption.getOrElse("")}".trim)
 
-  /** The POM beside a jar, as the plugin keeps it: `x-1.0.jar` → `x-1.0.pom`. */
   private def pomOf(jar: Path): Path = jar.resolveSibling(jar.getFileName.toString.stripSuffix(".jar") + ".pom")
 
-  /** The jar at `to`, its signature beside it when there is one (`<to>.asc`), and the POM published with it (`<to minus
-    * .jar>.pom`, which lists the plugin's dependencies) when there is one.
-    */
   @tolerated(LintRule.Copy, "pending G19 (lenses instead of .copy)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.UnnamedBoolean, "pending ADR 0027 (a Boolean argument is passed by name)")
@@ -153,10 +135,6 @@ final class PluginOps(using console: Console)(
         }
       case Origin.Maven(c) => maven(c, to, wantAsc, repos)
 
-  /** A plugin from a Maven repository: its jar and its POM, each in turn from the repositories, each checked against
-    * the checksum the repository publishes beside it (SHA-256 when there is one, else SHA-1, which Maven Central always
-    * has). The dependencies the POM lists are the resolver's (`histmersion-relink --resolve`).
-    */
   private def maven(c: Coordinates, to: Path, wantAsc: Boolean, repos: List[String]): Either[Cli.Error, String] =
     def one(repo: String): Either[String, String] =
       val url = c.jarUrl(repo)
@@ -191,18 +169,11 @@ final class PluginOps(using console: Console)(
         }
     finally { val _ = Files.deleteIfExists(sum) }
 
-  // ── commands ──────────────────────────────────────────────────────────────────────────────────
-
-  /** The repositories an `add` looks in: the ones named for it first, then the configured ones. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def repositories(o: AddOptions): List[String] = (o.repos.map(_.value) ++ cfg.repos.map(_.value)).distinct
 
   private def repoArgs(repos: List[String]): List[String] = repos.flatMap(r => List("--repo", r))
 
-  /** The dependencies `jar`'s POM lists, resolved against what the server ships into `lib`: the lines the resolver
-    * reports, or why the plugin is refused (a library the server ships at an older version than the plugin needs) or
-    * could not be resolved.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def dependencies(jar: Path, lib: Path, repos: List[String]): Either[Cli.Error, List[String]] =
     run.capture(
@@ -217,9 +188,6 @@ final class PluginOps(using console: Console)(
         Left(err(s"refused:\n${shown.map("  - " + _).mkString("\n")}"))
       case Left((_, e)) => Left(err(s"the plugin's dependencies could not be resolved: $e"))
 
-  /** Resolve the dependencies of every installed plugin into `lib/` again, after the set changed. The relink does it
-    * too, so a failure here (no network) only warns.
-    */
   private def resolveInstalled(repos: List[String]): Unit =
     run.capture(install.relink.toString :: "--resolve" :: repoArgs(repos), install.env) match
       case Right(_)     => ()
@@ -228,10 +196,6 @@ final class PluginOps(using console: Console)(
           s"warning: the plugins' dependencies were not resolved now ($e) — `histmersion plugin rebuild` resolves them"
         )
 
-  /** `plugin add`: fetch into a staging file (with its POM), verify, resolve its dependencies, describe it with them,
-    * refuse what cannot be linked, show what it is and needs, install it under `<id>-<version>.jar` (replacing an older
-    * version of the same plugin), its POM beside it and its dependencies in `lib/`.
-    */
   def add(arg: String, o: AddOptions): Either[Cli.Error, PluginJar] =
     PluginKit
       .origin(arg, a => Files.isRegularFile(Path.of(a)))
@@ -239,8 +203,6 @@ final class PluginOps(using console: Console)(
       .map(Cli.Error(_))
       .flatMap(addFrom(_, o))
 
-  /** The name the plugin is staged under: the one it is published with, which the resolver's report and refusals name.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def stagedName(origin: Origin): String =
     val raw = origin match
@@ -277,7 +239,6 @@ final class PluginOps(using console: Console)(
         idx = index
         name = PluginKit.jarName(jar.plugins, Path.of(source).getFileName.toString)
         ids = jar.plugins.map(_.id).toSet
-        // another version of the same plugin is REPLACED; any other jar's ids are taken
         replaced = jars
           .map(j => PluginJar.File(j.getFileName.toString))
           .filter(f => PluginKit.idsOf(f, idx).exists(ids))
@@ -337,7 +298,6 @@ final class PluginOps(using console: Console)(
       try s.iterator().asScala.toList.reverse.foreach(Files.deleteIfExists)
       finally s.close()
 
-  /** The signer's fingerprint when the jar was verified; refused when verification is required and fails. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def signature(
       jar: Path,
@@ -398,14 +358,12 @@ final class PluginOps(using console: Console)(
     Cli.out.println(signer.fold("signature: not checked")(f => s"signature: good, key $f"))
     replaced.filterNot(_ == jar.file).foreach(f => Cli.out.println(shown"replaces $f"))
 
-  /** Re-sign the directory's manifest when GPG provenance is set up. */
   private def resign(): Unit =
     if install.signingOn then
       run.capture(List(install.signing.toString, "sign-plugins"), install.env) match
         case Right(m)     => Cli.out.println(m.trim)
         case Left((_, e)) => Cli.out.println(s"warning: the plugins manifest was not re-signed: $e")
 
-  /** `plugin rm`: by plugin id or file name. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def rm(what: String): Either[Cli.Error, List[PluginJar.File]] =
     val idx = index
@@ -424,7 +382,6 @@ final class PluginOps(using console: Console)(
       hits.foreach(f => Cli.out.println(s"removed $f"))
       Right(hits)
 
-  /** `plugin list`: every jar of the directory, what it holds, whether the installed binary has it. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def list(running: Option[PluginsReport]): List[String] =
     val idx = index
@@ -464,7 +421,6 @@ final class PluginOps(using console: Console)(
     header :: "" :: (if rows.isEmpty && gone.isEmpty then List("- no user plugins installed") else rows ++ gone) ++
       (if firstParty.isEmpty then Nil else "" :: "## Built into every binary" :: "" :: firstParty)
 
-  /** `plugin status`: the directory, the installed binary and the running server compared. */
   @tolerated(LintRule.BooleanParam, "pending ADR 0027 (a state is an enum, not a Boolean)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.UnnamedBoolean, "pending ADR 0027 (a Boolean argument is passed by name)")
@@ -502,7 +458,6 @@ final class PluginOps(using console: Console)(
         )
 
 object PluginOps:
-  /** Ask on the terminal; no terminal = no. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def ask(question: Cli.Question)(using console: Console): Boolean =
     console

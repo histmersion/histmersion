@@ -7,10 +7,6 @@ import java.nio.file.Path
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** What `histmersion plugin new` writes: a scala-cli project whose build is `project.scala`, whose two Scala files are
-  * the plugin and its tests, and the resources a plugin jar carries beside its classes. Pure: the caller writes the
-  * files.
-  */
 object PluginTemplate:
   type ClassName = ClassName.T
   object ClassName extends Newtype[String, Pure]:
@@ -30,21 +26,14 @@ object PluginTemplate:
     object AgentNotes:
       extension (agentNotes: AgentNotes) def withNotes: Boolean = agentNotes == WithNotes
 
-  /** The version a new plugin is published under, as its `Plugin.Info` states it too. */
   val FirstVersion = "0.1.0"
 
-  /** The repository `scala-cli publish` writes the plugin to, relative to the project. */
   val PublishDir = "repo"
 
-  /** The build: every `//> using` directive of the project, main and test. */
   val ProjectFile = "project.scala"
 
-  /** Files only the tests read (fixtures): on the test class path, never in the jar. */
   val TestResourceDir = "test-resources"
 
-  /** The system property the tests get the project's directory in: the testkit resolves a relative recordings directory
-    * against it, wherever `scala-cli test` was started.
-    */
   val ProjectProperty = "histmersion.plugin.project"
 
   val ServicesPath = "resources/META-INF/services/com.histmersion.plugin.Plugin"
@@ -54,9 +43,6 @@ object PluginTemplate:
   def defaultsPath(id: PluginId): TemplateFile.Path =
     TemplateFile.Path(shown"resources/META-INF/histmersion/plugins/$id.conf")
 
-  /** GraalVM's convention, `META-INF/native-image/<group>/<artifact>/`: the published organization and name, so no two
-    * jars' metadata files share a path.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def nativeMetadataPath(id: PluginId, pkg: ScalaPackage): TemplateFile.Path =
@@ -103,13 +89,6 @@ object PluginTemplate:
       )
     else core
 
-  /** The build, in one file for every source: the server's Scala; the plugin API and the platform from the repository,
-    * compile-only (the server provides them, so the plugin's POM does not list them and its jar holds none of them);
-    * the resources; what `scala-cli publish` names the plugin. Then the tests: they run the plugin, so they need at run
-    * time what the server provides it with (a compile-only dependency is not on the test class path); the testkit loads
-    * and runs it as the server does, and brings the plugin API with it. A library of the plugin's own is a plain
-    * `//> using dep`: its POM lists it, and `histmersion plugin add` installs it beside the plugin.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def directives(r: Request): String =
@@ -148,7 +127,6 @@ object PluginTemplate:
     case TemplateRepository.Remote(_) =>
       "The plugin API, the platform and the testkit come from the Maven repository named below."
 
-  /** The GraalVM CE release of sdkman's name for a build: `25.5` for `25.5.5.0+3-graalce`. Pure. */
   private[cli] def graalvmRelease(sdkman: String): String = sdkman.split('.').take(2).mkString(".")
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
@@ -246,7 +224,6 @@ object PluginTemplate:
       |      .map(_.getName).filter(_.matches(".*\\$lzy\\d+")).map(f => s"$n#$f")).toSet
       |""".stripMargin
 
-  /** How to build and test the plugin: unit tests, the live check, recording and replaying. */
   private val readme: String =
     """# @Name@
       |

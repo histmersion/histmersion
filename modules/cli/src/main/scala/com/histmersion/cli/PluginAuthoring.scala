@@ -10,14 +10,7 @@ import scala.jdk.CollectionConverters.*
 import com.histmersion.util.problem.Problems
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** `plugin repo`, `plugin api-jar` and `plugin new`: what a plugin author needs from the install on this machine. They
-  * read files only, and need no server.
-  */
 object PluginAuthoring:
-
-  /** The install's Maven repository, when it has one (an install older than plugin dependencies has `plugin-api/`
-    * instead).
-    */
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
@@ -37,9 +30,6 @@ object PluginAuthoring:
       )
     }
 
-  /** The local Maven repository, `$HOME/.m2/repository`: where Maven, Gradle, sbt (`Resolver.mavenLocal`) and scala-cli
-    * (`m2Local`) look for artifacts installed on this machine.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
   def mavenLocal(env: LocalInstall.EnvVariable => Option[LocalInstall.EnvSetting]): Either[Problems, Path] =
@@ -51,10 +41,6 @@ object PluginAuthoring:
         Problem.Unclassified(Legacy.Text("HOME is unset: there is no local Maven repository (~/.m2/repository)"))
       )
 
-  /** Copy the install's Maven repository into the local one, so that a build naming `m2Local` finds the plugin API, the
-    * platform and the testkit: every file that is missing there or differs (a SNAPSHOT rebuilt by a newer install),
-    * nothing else. The files copied, relative to the repository.
-    */
   @tolerated(LintRule.Copy, "pending G19 (lenses instead of .copy)")
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
   def publishToMavenLocal(install: Either[Cli.Error, LocalInstall], m2: Path): Either[Cli.Error, List[Path]] =
@@ -81,10 +67,6 @@ object PluginAuthoring:
         )
     }
 
-  /** The repository a new project resolves the plugin API, platform and testkit from: the one named with `--repo` (a
-    * directory or a URL), else the local Maven repository, into which the install's are copied first (the files
-    * copied).
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
   def repository(
@@ -102,11 +84,9 @@ object PluginAuthoring:
       case None =>
         m2.flatMap(dir => publishToMavenLocal(install, dir)).map(copied => (TemplateRepository.MavenLocal, copied))
 
-  /** The plugin API jar in the install's repository, and its sources jar beside it. */
   def apiJars(install: Either[Cli.Error, LocalInstall]): Either[Cli.Error, (Path, Path)] =
     localRepository(install).map(i => (i.apiJar, i.apiSources))
 
-  /** Write a new project into `dir`, which must not exist or be empty; the paths written. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
   def write(dir: Path, files: List[TemplateFile]): Either[Problems, List[Path]] =
@@ -126,7 +106,6 @@ object PluginAuthoring:
         Files.writeString(target, f.content.value, UTF_8)
       })
 
-  /** What to do next, for the person who ran `plugin new`. */
   def nextSteps(dir: Path, id: PluginId, pkg: ScalaPackage, written: List[Path]): List[String] =
     val publishDir = PluginTemplate.PublishDir
     (s"wrote a scala-cli project in $dir:" :: written.map(p => s"  ${dir.relativize(p)}")) ++ List(

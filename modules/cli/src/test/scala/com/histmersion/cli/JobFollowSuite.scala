@@ -30,10 +30,8 @@ class JobFollowSuite extends munit.FunSuite:
       problems = error.map(NonEmptyVector.of(_))
     )
 
-  /** A fake server answering `answers` in order (the last one repeats). */
   private def server[A](answers: A*): () => A =
     val it = answers.iterator
-    // `var`: the answer repeated once the list runs out
     var last = answers.head
     () => { if it.hasNext then last = it.next(); last }
 
@@ -59,7 +57,7 @@ class JobFollowSuite extends munit.FunSuite:
 
   test("a job followed to done is Right; queued and running are polled through"):
     val next = server(job(JobInfo.Status("queued")), job(JobInfo.Status("running")), job(JobInfo.Status("done")))
-    var slept = 0 // `var`: how often the fake clock was asked to wait
+    var slept = 0
     val r = follow(_ => Right(next()), sleep = _ => slept += 1)
     assertEquals(r.map(_.status), Right(JobInfo.Status("done")))
     assertEquals(slept, 2)
