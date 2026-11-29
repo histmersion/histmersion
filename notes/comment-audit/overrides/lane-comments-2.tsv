@@ -2,3 +2,180 @@ path	lines	language	category	reason
 .claude/hooks/deny-script-edits.sh	2-11	shell	keep	info-carrying: agent guardrail policy (what the hook denies and why; owner decision 2026-11-17 that rules live in config): pending ADR on the repository's agent hooks
 .claude/hooks/deny-script-edits.sh	42	shell	keep	info-carrying: why `tee` is matched only as a command word (a false positive on BuiltinGazetteers.scala): pending ADR on the repository's agent hooks
 .claude/skills/scalafix/scripts/lib.sh	4	shell	keep	info-carrying: external fact (scalafix-cli is published per full Scala version; any target version works with this one): move into the skill's references/applying.md
+project/CiShard.scala	8-21	scala	keep	info-carrying: the sbt side of CI's shard contract (ciSuites files, HISTMERSION_CI_SHARD_FILE, HISTMERSION_CI_REPORT_DIR row format): extend ADR-0012 (Suites and shards)
+project/CiShard.scala	109-111	scala	keep	info-carrying: external quirk (munit names an event `<suite>.<test>`): extend ADR-0012
+project/CiShard.scala	119	scala	keep	info-carrying: external quirk (sbt's test interface reports duration -1 when unmeasured): extend ADR-0012
+project/Dependencies.scala	16	scala	keep	info-carrying: version constraint (tapir 1.14.1 is built with Scala 3.9 and needs the 3.10 compiler): pending ADR on dependency versions and alignment
+project/Dependencies.scala	17-19	scala	keep	info-carrying: version alignment (sttp is the one tapir 1.14.1 is built with), and a security override of netty (4.2.20 out-of-bounds reads) and an excuse (drop when tapir brings it): pending ADR on dependency versions, and an issue to drop the override
+project/Dependencies.scala	23	scala	keep	info-carrying: version alignment (Kindlings 0.4.0 is built on jsoniter-scala 2.42.3): pending ADR on dependency versions and alignment
+project/Dependencies.scala	27	scala	keep	info-carrying: version alignment (hearth is the one Kindlings 0.4.0 is built on; hearth-cross-quotes follows it): pending ADR on dependency versions and alignment
+project/Dependencies.scala	32	scala	keep	info-carrying: Magnum 2.0 behaviour the code relies on (nested interpolated Frag, a DbCodec for every value): pending persistence ADR
+project/Dependencies.scala	34	scala	keep	info-carrying: selection reason (HikariCP is native-image-safe, no reflection): pending ADR on dependency versions and native image
+project/Dependencies.scala	35	scala	keep	info-carrying: version floor (Flyway 11.20+ knows PostgreSQL 18): pending ADR on dependency versions and alignment
+project/Dependencies.scala	37	scala	keep	info-carrying: selection reason (sconfig, the native-friendly Typesafe Config port): pending ADR on dependency versions and native image
+project/Dependencies.scala	39	scala	keep	info-carrying: selection reason (scribe, native-image-first logging, scribe-slf4j bridge): pending ADR on dependency versions and native image
+project/Dependencies.scala	41-42	scala	keep	info-carrying: version alignment (sttp-ai uses the same tapir/sttp): pending ADR on dependency versions and alignment
+project/Dependencies.scala	46	scala	keep	info-carrying: version alignment (apispec is what tapir 1.14 and sttp-ai 0.12 bring): pending ADR on dependency versions and alignment
+project/Dependencies.scala	47	scala	keep	info-carrying: selection reason (coursier's Java API is one shaded jar, for the plugin resolver): pending ADR on dependency versions and alignment
+project/Dependencies.scala	64	scala	keep	info-carrying: invariant (written only when changed because several sbt processes may load one checkout): extend ADR-0012
+project/NativeImage.scala	28-29	scala	keep	info-carrying: why nativeImage is uncached (a restored CI cache reported it done and no binary existed, bundle.yml 2026-09-25): pending ADR on the native-image build
+project/NativeImage.scala	32-34	scala	keep	info-carrying: class path choice (Runtime: first-party plugins are runtime dependencies; Provided jars such as chimney-iron stay off): pending ADR on the native-image build
+project/NativeImage.scala	52-53	scala	keep	info-carrying: HISTMERSION_NATIVE_XMX semantics (the server image needs more than 9 GB of heap; a smaller cap only fails): pending ADR on the native-image build, and the contributing docs
+project/NativeImage.scala	63-65	scala	keep	info-carrying: why writeClasspath exists and is uncached (tracing-agent runs without sbt classes; the file is not the task result): pending ADR on the native-image build
+project/Sloth.scala	35-46	scala	keep	info-carrying: Sloth patch cache design (content SHA-256 not timestamps after stale binaries shipped; parallel runs read the originals; shared store): extend ADR-0004
+project/plugins.sbt	1-3	scala	keep	info-carrying: why native images use a custom task (no native-image plugin is published for sbt 2): pending ADR on the native-image build
+spike/map-styles/index.html	38	html	keep	info-carrying: map-style rationale (elevation tiles resampled in metres, not terrarium bytes): move into docs/research-map-styles.md or a map-style ADR
+spike/map-styles/index.html	39	html	keep	info-carrying: map-style rationale (continued): move into docs/research-map-styles.md or a map-style ADR
+spike/map-styles/index.html	40	html	keep	info-carrying: map-style rationale (continued): move into docs/research-map-styles.md or a map-style ADR
+spike/map-styles/index.html	92	html	keep	info-carrying: map-style rationale (contours only inside focus regions; the extract's coarse relief draws blobs): move into docs/research-map-styles.md or a map-style ADR
+spike/map-styles/index.html	93	html	keep	info-carrying: map-style rationale (continued): move into docs/research-map-styles.md or a map-style ADR
+spike/map-styles/styles.mjs	5-9	javascript	keep	info-carrying: map-style rationale (Noto Sans, why sans at 10-13 px, font-faces with no glyph server): move into docs/research-map-styles.md or a map-style ADR
+spike/map-styles/styles.mjs	35-37	javascript	keep	info-carrying: map-style rationale (zooms written on the 256-px grid, shifted once to MapLibre's 512-px grid): move into docs/research-map-styles.md or a map-style ADR
+spike/map-styles/styles.mjs	73-74	javascript	keep	info-carrying: map-style rationale (land cover exists only to zoom 7; own source, overzoomed): move into docs/research-map-styles.md or a map-style ADR
+spike/map-styles/styles.mjs	80-82	javascript	keep	info-carrying: map-style rationale (one elevation source to the deepest zoom; relief drawn once): move into docs/research-map-styles.md or a map-style ADR
+spike/map-styles/styles.mjs	98-103	javascript	keep	info-carrying: map-style rationale (the Readable style's principles): move into docs/research-map-styles.md or a map-style ADR
+spike/map-styles/styles.mjs	105	javascript	keep	info-carrying: map-style rationale (value provenance, OSM Carto): move into docs/research-map-styles.md or a map-style ADR
+spike/map-styles/styles.mjs	106	javascript	keep	info-carrying: map-style rationale (value provenance, OSM Carto): move into docs/research-map-styles.md or a map-style ADR
+spike/map-styles/styles.mjs	107	javascript	keep	info-carrying: map-style rationale (contrast 4.7:1 vs Carto's 2.6:1): move into docs/research-map-styles.md or a map-style ADR
+spike/map-styles/styles.mjs	108	javascript	keep	info-carrying: map-style rationale (value provenance, OSM Carto): move into docs/research-map-styles.md or a map-style ADR
+spike/map-styles/styles.mjs	109	javascript	keep	info-carrying: map-style rationale (one pale land tone at small scales): move into docs/research-map-styles.md or a map-style ADR
+spike/map-styles/styles.mjs	110	javascript	keep	info-carrying: map-style rationale (value provenance, OSM Carto): move into docs/research-map-styles.md or a map-style ADR
+spike/map-styles/styles.mjs	111	javascript	keep	info-carrying: map-style rationale (value provenance, OSM Carto): move into docs/research-map-styles.md or a map-style ADR
+spike/map-styles/styles.mjs	112	javascript	keep	info-carrying: map-style rationale (value provenance, OSM Carto): move into docs/research-map-styles.md or a map-style ADR
+spike/map-styles/styles.mjs	113	javascript	keep	info-carrying: map-style rationale (deserts a shade deeper than Carto's sand): move into docs/research-map-styles.md or a map-style ADR
+spike/map-styles/styles.mjs	114	javascript	keep	info-carrying: map-style rationale (farmland a shade deeper than Carto's): move into docs/research-map-styles.md or a map-style ADR
+spike/map-styles/styles.mjs	115	javascript	keep	info-carrying: map-style rationale (value provenance, OSM Carto): move into docs/research-map-styles.md or a map-style ADR
+spike/map-styles/styles.mjs	116	javascript	keep	info-carrying: map-style rationale (value provenance, OSM Carto): move into docs/research-map-styles.md or a map-style ADR
+spike/map-styles/styles.mjs	117	javascript	keep	info-carrying: map-style rationale (value provenance, OSM Carto): move into docs/research-map-styles.md or a map-style ADR
+spike/map-styles/styles.mjs	119	javascript	keep	info-carrying: map-style rationale (value provenance, OSM Carto): move into docs/research-map-styles.md or a map-style ADR
+spike/map-styles/styles.mjs	120	javascript	keep	info-carrying: map-style rationale (contrast 7.2:1): move into docs/research-map-styles.md or a map-style ADR
+spike/map-styles/styles.mjs	121	javascript	keep	info-carrying: map-style rationale (contrast 13.9:1): move into docs/research-map-styles.md or a map-style ADR
+spike/map-styles/styles.mjs	122	javascript	keep	info-carrying: map-style rationale (contrast 6.5:1): move into docs/research-map-styles.md or a map-style ADR
+spike/map-styles/styles.mjs	123	javascript	keep	info-carrying: map-style rationale (contrast 6.2:1): move into docs/research-map-styles.md or a map-style ADR
+spike/map-styles/styles.mjs	138-139	javascript	keep	info-carrying: map-style rationale (land cover strength and classes): move into docs/research-map-styles.md or a map-style ADR
+spike/map-styles/styles.mjs	151	javascript	keep	info-carrying: map-style rationale (relief: shadows only, Patterson): move into docs/research-map-styles.md or a map-style ADR
+spike/map-styles/styles.mjs	161-162	javascript	keep	info-carrying: map-style rationale (river widths by zoom): move into docs/research-map-styles.md or a map-style ADR
+spike/map-styles/styles.mjs	173	javascript	keep	info-carrying: map-style rationale (trunk roads faint from zoom 8): move into docs/research-map-styles.md or a map-style ADR
+spike/map-styles/styles.mjs	184	javascript	keep	info-carrying: map-style rationale (modern borders quiet): move into docs/research-map-styles.md or a map-style ADR
+spike/map-styles/styles.mjs	190	javascript	keep	info-carrying: map-style rationale (names in priority order; MapLibre places them across the view): move into docs/research-map-styles.md or a map-style ADR
+spike/map-styles/styles.mjs	241-247	javascript	keep	info-carrying: map-style rationale (the Physical style's principles): move into docs/research-map-styles.md or a map-style ADR
+spike/map-styles/styles.mjs	249-252	javascript	keep	info-carrying: map-style rationale (elevation tint ramp): move into docs/research-map-styles.md or a map-style ADR
+spike/map-styles/styles.mjs	255-258	javascript	keep	info-carrying: map-style rationale (depth ramp; the owner found the rejected Natural ramp right): move into docs/research-map-styles.md or a map-style ADR
+spike/map-styles/styles.mjs	261	javascript	keep	info-carrying: map-style rationale (water colour use): move into docs/research-map-styles.md or a map-style ADR
+spike/map-styles/styles.mjs	265	javascript	keep	info-carrying: map-style rationale (contrast by depth): move into docs/research-map-styles.md or a map-style ADR
+spike/map-styles/styles.mjs	266	javascript	keep	info-carrying: map-style rationale (halo contrast): move into docs/research-map-styles.md or a map-style ADR
+spike/map-styles/styles.mjs	267	javascript	keep	info-carrying: map-style rationale (contrast 8.5:1): move into docs/research-map-styles.md or a map-style ADR
+spike/map-styles/styles.mjs	268	javascript	keep	info-carrying: map-style rationale (contrast 6.9:1): move into docs/research-map-styles.md or a map-style ADR
+spike/map-styles/styles.mjs	278-280	javascript	keep	info-carrying: map-style rationale (sea by depth under the vector coast): move into docs/research-map-styles.md or a map-style ADR
+spike/map-styles/styles.mjs	287	javascript	keep	info-carrying: map-style rationale (land mask then tint): move into docs/research-map-styles.md or a map-style ADR
+spike/map-styles/styles.mjs	292	javascript	keep	info-carrying: map-style rationale (forest veil, opacity at most 0.22): move into docs/research-map-styles.md or a map-style ADR
+spike/map-styles/styles.mjs	297-298	javascript	keep	info-carrying: map-style rationale (deserts against cultivation, Natural Earth II): move into docs/research-map-styles.md or a map-style ADR
+spike/map-styles/styles.mjs	305	javascript	keep	info-carrying: map-style rationale (multidirectional relief, Jenny/Imhof): move into docs/research-map-styles.md or a map-style ADR
+spike/map-styles/styles.mjs	320	javascript	keep	info-carrying: map-style rationale (rivers darker than the sea): move into docs/research-map-styles.md or a map-style ADR
+db/gazetteer/build.py	963	python	keep	info-carrying: labels of an opaque Wikidata id and PeriodO id (PERIODO_ALIASES): restructure (carry both labels in the table)
+db/gazetteer/build.py	964	python	keep	info-carrying: PERIODO_ALIASES labels: restructure (carry both labels in the table)
+db/gazetteer/build.py	965	python	keep	info-carrying: PERIODO_ALIASES labels: restructure (carry both labels in the table)
+db/gazetteer/build.py	966	python	keep	info-carrying: PERIODO_ALIASES labels: restructure (carry both labels in the table)
+db/gazetteer/build.py	967	python	keep	info-carrying: PERIODO_ALIASES labels: restructure (carry both labels in the table)
+db/gazetteer/build.py	968	python	keep	info-carrying: PERIODO_ALIASES labels: restructure (carry both labels in the table)
+db/gazetteer/build.py	969	python	keep	info-carrying: PERIODO_ALIASES labels: restructure (carry both labels in the table)
+db/gazetteer/build.py	970	python	keep	info-carrying: PERIODO_ALIASES labels: restructure (carry both labels in the table)
+db/gazetteer/build.py	971	python	keep	info-carrying: PERIODO_ALIASES labels: restructure (carry both labels in the table)
+db/gazetteer/build.py	972	python	keep	info-carrying: PERIODO_ALIASES labels: restructure (carry both labels in the table)
+db/gazetteer/build.py	973	python	keep	info-carrying: PERIODO_ALIASES labels: restructure (carry both labels in the table)
+db/gazetteer/build.py	974	python	keep	info-carrying: PERIODO_ALIASES labels: restructure (carry both labels in the table)
+db/gazetteer/build.py	975	python	keep	info-carrying: PERIODO_ALIASES labels: restructure (carry both labels in the table)
+db/gazetteer/build.py	976	python	keep	info-carrying: PERIODO_ALIASES labels: restructure (carry both labels in the table)
+db/gazetteer/build.py	977	python	keep	info-carrying: PERIODO_ALIASES labels: restructure (carry both labels in the table)
+db/gazetteer/build.py	978	python	keep	info-carrying: PERIODO_ALIASES labels: restructure (carry both labels in the table)
+db/gazetteer/build.py	979	python	keep	info-carrying: PERIODO_ALIASES labels: restructure (carry both labels in the table)
+db/gazetteer/build.py	980	python	keep	info-carrying: PERIODO_ALIASES labels: restructure (carry both labels in the table)
+db/gazetteer/build.py	981	python	keep	info-carrying: PERIODO_ALIASES labels: restructure (carry both labels in the table)
+db/gazetteer/build.py	982	python	keep	info-carrying: PERIODO_ALIASES labels: restructure (carry both labels in the table)
+db/gazetteer/build.py	983	python	keep	info-carrying: PERIODO_ALIASES labels: restructure (carry both labels in the table)
+db/gazetteer/build.py	984	python	keep	info-carrying: PERIODO_ALIASES labels: restructure (carry both labels in the table)
+db/gazetteer/build.py	985	python	keep	info-carrying: PERIODO_ALIASES labels: restructure (carry both labels in the table)
+db/gazetteer/build.py	986	python	keep	info-carrying: PERIODO_ALIASES labels: restructure (carry both labels in the table)
+db/gazetteer/build.py	987	python	keep	info-carrying: PERIODO_ALIASES labels: restructure (carry both labels in the table)
+db/gazetteer/build.py	988	python	keep	info-carrying: PERIODO_ALIASES labels: restructure (carry both labels in the table)
+db/periods/build.py	36	python	keep	info-carrying: the label of an opaque PeriodO id (SELECTION): restructure (carry the label in the table)
+db/periods/build.py	37	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	38	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	39	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	40	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	41	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	42	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	43	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	44	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	45	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	46	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	47	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	48	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	49	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	50	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	51	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	53	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	56	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	57	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	58-59	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	60	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	61	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	63	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	65	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	66-67	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	68	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	69	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	72	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	74	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	75	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	76	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	77	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	78-79	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	80-81	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	82	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	84	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	89	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	91	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	97	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	98	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	101	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	105	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	108	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	109	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	110	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	111	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	112	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	113	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	114-115	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	116	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	117	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	118	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	119	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	120	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	122	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	123-124	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	125	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	126	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	127-128	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	134	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	135	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	137	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	140	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	141	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	142	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	143	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	144	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	145	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	146	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	147-148	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	149	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	150-151	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	152	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	155	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	157	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	158-159	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	160	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	161	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	162	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	163	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)
+db/periods/build.py	165	python	keep	info-carrying: SELECTION label: restructure (carry the label in the table)

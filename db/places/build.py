@@ -17,10 +17,6 @@ import csv, json, math, os, re, sys
 
 csv.field_size_limit(10 ** 7)
 
-# Where the seed keeps places: the whole world (minLon, minLat, maxLon, maxLat). Until 2026-10-27
-# Pleiades was cut to the Aegean → Iranian plateau, Egypt → Caucasus window (-11, 15, 75, 60), which
-# left out Aksum, Adulis, Muziris and the Arabian incense ports; Natural Earth to -25, -5, 150, 78,
-# which left out the Americas, southern Africa and Oceania.
 BBOX = (-180.0, -90.0, 180.0, 90.0)
 
 def slug(s):
@@ -59,7 +55,6 @@ def collection(features):
             "features": features}
 
 def round_coords(g, nd=5):
-    """1e-5° ≈ 1 m — far finer than a 1:110m boundary, and it halves the committed size."""
     if isinstance(g, list):
         return [round_coords(x, nd) for x in g]
     if isinstance(g, float):
@@ -68,9 +63,6 @@ def round_coords(g, nd=5):
         return {k: round_coords(v, nd) for k, v in g.items()}
     return g
 
-# ── Natural Earth: continents → subregions → countries ──────────────────────────────────────────
-# Public domain (naturalearthdata.com/about/terms-of-use). `kind` is `region` at all three levels:
-# these are the stable MODERN skeleton, not ancient polities (those are traced separately).
 NE_SOURCE = "Natural Earth 1:110m Admin 0 – Countries (public domain)"
 NE_LANGS = ["AR", "DE", "EL", "ES", "FA", "FR", "HE", "IT", "RU", "TR"]
 
@@ -81,9 +73,6 @@ def natural_earth(src, out):
         p = ft["properties"]
         cont, sub = (p.get("CONTINENT") or "").strip(), (p.get("SUBREGION") or "").strip()
         if cont and cont not in continents:
-            # `continent_<slug>` — NOT `ne_…`: the hand-traced macro-regions (db/places/polities)
-            # declare `part_of: continent_asia|continent_europe|continent_africa`, so these ids are a
-            # contract between the two seed sets and must not be renamed.
             continents[cont] = "continent_" + slug(cont)
         if sub and sub not in subregions:
             subregions[sub] = ("ne_subregion_" + slug(sub), continents.get(cont))
@@ -110,9 +99,6 @@ def natural_earth(src, out):
             props={"iso_a3": iso, "continent": p.get("CONTINENT"), "subregion": sub}))
     write(out, feats)
 
-# ── Pleiades: ancient places as points, with their own period bounds ─────────────────────────────
-# CC-BY (Pleiades Community). `minDate`/`maxDate` in the dump are ALREADY signed years, which is
-# exactly the model here — no PeriodO lookup needed.
 PL_SOURCE = "Pleiades (pleiades.stoa.org), CC-BY"
 PL_KIND = {"settlement": "site", "settlement-modern": "site", "archaeological-site": "site",
            "fort": "site", "fort-2": "site", "temple": "site", "temple-2": "site",
@@ -120,13 +106,8 @@ PL_KIND = {"settlement": "site", "settlement-modern": "site", "archaeological-si
            "station": "site", "region": "region", "province": "region", "people": "region",
            "river": "feature", "mountain": "feature", "island": "feature", "lake": "feature",
            "cape": "feature", "pass": "feature", "bay": "feature", "spring": "feature"}
-# nothing to draw or to search for
 PL_DROP = {"label", "unlocated", "numbered feature", "undefined"}
 
-# What a point-only "region" really is (2026-10-09) — the twin of `core.PlaceReview` (rules 3–5), which
-# `lint --rule place-kind` applies to a running store and `PlaceSeedKindsSuite` holds to this file's
-# output. Pleiades files a people, a civic tribe, a province and a deme alike as a region (or, for
-# `province-2`, as nothing the map above knows, hence a site); one representative point each.
 PL_POLITY = {"province", "province-2", "satrapy", "regio-augusti", "state", "diocese"}
 PL_PEOPLE = {"people"}
 PL_SETTLED = {"settlement", "settlement-modern", "deme-attic"}
@@ -134,10 +115,6 @@ WITHDRAWN_DUPLICATE = re.compile(r"^withdrawn\s*\(?duplicate\)?\s*:", re.I)
 REGION_ASIDE = re.compile(r".*\([^)]*\bregion\b[^)]*\)", re.I)
 
 def pleiades_kind(types, title=""):
-    """`featureTypes` → kind. A feature stays a feature; a settlement that is also a site stays a site
-    (a provincial capital); else an administrative type makes a polity, a people type a people, and a
-    settlement type a site (Peiraieus: region, settlement, deme-attic) — unless the title itself says
-    region ("Salmydessos (coastal region)")."""
     kind = next((PL_KIND[t] for t in types if t in PL_KIND), "site")
     if kind == "feature":
         return kind
@@ -153,18 +130,9 @@ def pleiades_kind(types, title=""):
     return kind
 
 def withdrawn_duplicate(title):
-    """Pleiades keeps a record it withdrew as a duplicate ("Withdrawn (duplicate): Creta et Cyrene");
-    the replacement is its own record, so the duplicate is left out."""
     return bool(WITHDRAWN_DUPLICATE.match((title or "").strip()))
 
 def pleiades_names(src):
-    """`pid` → [(name, lang)] from the Pleiades NAMES dump — every attested and romanised name with
-    its language ("Dead Sea"/en, "ἀσφαλτῖτις λίμνη"/grc, "Asphaltitis L."/la). The places dump only
-    has the title, which is why "Dead Sea" or "Sea of Galilee" were missing until #987.
-
-    Names are imported WITHOUT their Pleiades date range on purpose: the corpus writes about a place
-    in modern English whatever the date of the finding, and a name valid only 1700–2100 would never
-    match a Bronze-Age finding's region (`place_names.period` gates the name match)."""
     out = {}
     for r in csv.DictReader(open(src, newline="")):
         pid = (r.get("pid") or "").strip().rsplit("/", 1)[-1]
@@ -202,8 +170,6 @@ def pleiades(src, names_src, out):
             when = (int(lo), int(hi))
         except (TypeError, ValueError, KeyError):
             pass
-        # Pleiades titles carry alternates as "Dianium/Hemeroskopeion" — but a slash inside a
-        # parenthesised aside is not one ("Iberia (modern region/peninsula)")
         names = [(title, "")] + [(part.strip(), "") for part in re.split(r"/(?![^(]*\))", title) if part.strip()]
         names += extra.get(r["id"], [])
         feats.append(feature(
@@ -215,27 +181,17 @@ def pleiades(src, names_src, out):
                    "time_periods": r.get("timePeriodsKeys") or ""}))
     write(out, feats)
 
-# ── Natural Earth physical + populated places: the modern English names (#987) ──────────────────
-# The places a person names in plain English — seas, lakes, rivers, mountain ranges, peninsulas,
-# deserts, islands, peaks and present-day cities — which neither the countries file nor Pleiades
-# (ancient names, Roman-world window) has: "Balkans", "Black Sea", "Dnieper", "Kraków".
-# Public domain, like the countries. 1:10m, the whole world (`BBOX`, tested on a feature's bbox centre),
-# shapes simplified to ~1 km: they are for finding a name and drawing an outline.
 NE_PHYS_SOURCE = "Natural Earth 1:10m physical/cultural vectors (public domain)"
-# every language Natural Earth translates names into (`name_<code>`); `zht` is Traditional Chinese
 NE_NAME_LANGS = ["ar", "bn", "de", "el", "en", "es", "fa", "fr", "he", "hi", "hu", "id", "it", "ja", "ko", "nl",
                  "pl", "pt", "ru", "sv", "tr", "uk", "ur", "vi", "zh", "zht"]
 NE_LANG_TAG = {"zht": "zh-Hant"}
-NE_SIMPLIFY = 0.01  # degrees, ≈ 1 km
+NE_SIMPLIFY = 0.01
 
-# Natural Earth's abbreviations, spelled out as an alternative name ("Balkan Pen." → "Balkan Peninsula")
 NE_ABBREV = [(r"\bMts\.", "Mountains"), (r"\bMt\.", "Mount"), (r"\bPen\.", "Peninsula"),
              (r"\bIs\.", "Islands"), (r"\bI\.", "Island"), (r"\bL\.", "Lake"), (r"\bG\.", "Gulf"),
              (r"\bStr\.", "Strait"), (r"\bPla\.", "Plateau"), (r"\bDes\.", "Desert"),
              (r"\bRa\.", "Range"), (r"\bC\.", "Cape"), (r"\bMtn\.", "Mountain"), (r"\bPt\.", "Point")]
 
-# featurecla → kind: water and mountains are FEATURES (what a `water` hint asks for); large named
-# land areas are REGIONS (a `region`/`peninsula`/`plain` hint), the same split Pleiades makes.
 NE_KIND = {"range/mtn": "feature", "island": "feature", "island group": "feature", "gorge": "feature",
            "isthmus": "feature", "mountain": "feature", "volcano": "feature", "pass": "feature",
            "depression": "region", "desert": "region", "plateau": "region", "plain": "region",
@@ -244,7 +200,6 @@ NE_KIND = {"range/mtn": "feature", "island": "feature", "island group": "feature
            "wetlands": "region", "tundra": "region", "foothills": "region"}
 
 def title_case(s):
-    """NE writes its biggest labels in capitals ("BALKAN PEN.", "KJØLEN MOUNTAINS")."""
     s = (s or "").strip()
     if s and s == s.upper() and any(c.isalpha() for c in s):
         return " ".join(w[:1].upper() + w[1:].lower() for w in s.split(" "))
@@ -268,7 +223,6 @@ def coords_of(g):
     return out
 
 def in_window(g, window=BBOX):
-    """Has the geometry coordinates, and is the centre of its bbox inside `window`?"""
     cs = coords_of(g)
     if not cs:
         return False
@@ -277,7 +231,6 @@ def in_window(g, window=BBOX):
     return window[0] <= cx <= window[2] and window[1] <= cy <= window[3]
 
 def _dp(pts, tol):
-    """Douglas–Peucker over one line (iterative, so a long coastline cannot overflow the stack)."""
     if len(pts) < 3:
         return pts
     keep = [False] * len(pts)
@@ -301,7 +254,6 @@ def _dp(pts, tol):
     return [p for p, k in zip(pts, keep) if k]
 
 def simplify(g, tol=NE_SIMPLIFY):
-    """Simplify a GeoJSON geometry; a ring that collapses below 4 points keeps its original shape."""
     t = g["type"]
     def ring(r):
         s2 = _dp(r, tol)
@@ -325,8 +277,6 @@ def ne_props(ft):
     return {k.lower(): v for k, v in (ft.get("properties") or {}).items()}
 
 def ne_names(p, label):
-    """The label, NE's own name (title-cased, abbreviations spelled out), its alternates and its
-    translated names, each with its language."""
     raw = title_case(p.get("name") or "")
     names = [(label, ""), (raw, ""), (expand(raw), "")]
     for alt in re.split(r"[|;/]", (p.get("namealt") or "") + "|" + (p.get("name_alt") or "")):
@@ -342,14 +292,9 @@ def ne_names(p, label):
     return names
 
 def ne_label(p):
-    """NE's own `name` ("Balkan Pen.", "Levant Coast", "Lake Ladoga"), title-cased and spelled out —
-    its `name_en` is sometimes a looser English gloss ("Balkans", "Levant" for the coastal strip,
-    "Ladoga"), which stays a further name: the geocoder ranks a LABEL above a name, and "Levant" must
-    mean the region, not NE's coastal strip."""
     return expand(title_case(p.get("name") or "")) or expand(title_case(p.get("name_en") or ""))
 
 def ne_river_label(p):
-    """A river's `name` is the local one ("Dnipro", "Donau"); the corpus writes the English one."""
     return expand(title_case(p.get("name_en") or "")) or expand(title_case(p.get("name") or ""))
 
 def natural_earth_physical(src_dir, out):
@@ -368,7 +313,7 @@ def natural_earth_physical(src_dir, out):
         p = ne_props(ft)
         cla = (p.get("featurecla") or "").strip()
         if cla.lower() == "continent":
-            continue  # the continents are the countries file's hierarchy nodes
+            continue
         add("ne_physical_" + str(p["ne_id"]), ne_label(p), NE_KIND.get(cla.lower(), "region"),
             ft.get("geometry"), p, cla)
     for ft in load("ne_10m_geography_marine_polys"):
@@ -379,9 +324,8 @@ def natural_earth_physical(src_dir, out):
         p = ne_props(ft)
         cla = (p.get("featurecla") or "").strip()
         if cla.lower() == "reservoir":
-            continue  # a modern dam's lake is no place the corpus writes about
+            continue
         add("ne_lake_" + str(p["ne_id"]), ne_label(p), "feature", ft.get("geometry"), p, cla)
-    # rivers come in many segments (and "Lake Centerline" pieces through lakes): one place per river
     rivers = {}
     for ft in load("ne_10m_rivers_lake_centerlines"):
         p = ne_props(ft)
@@ -403,7 +347,6 @@ def natural_earth_physical(src_dir, out):
             cla = (p.get("featurecla") or "").strip()
             add("ne_point_" + str(p["ne_id"]), ne_label(p), NE_KIND.get(cla.lower(), "feature"),
                 ft.get("geometry"), p, cla)
-    # one id once (a river crossing the window edge, a duplicate NE row)
     seen, uniq = set(), []
     for f in feats:
         if f["@id"] not in seen:
@@ -414,9 +357,6 @@ def natural_earth_physical(src_dir, out):
 NE_PLACES_SOURCE = "Natural Earth 1:10m Populated Places (public domain)"
 
 def natural_earth_places(src, out):
-    """Present-day cities and towns as points (`kind = site`, `modern: true`): the ones a finding
-    names in plain English ("Kraków", "Sergiev Posad"). Undated — and therefore not drawn by the
-    time-sliced map (`PlaceRepo.geoJson` skips `modern` places), only found and matched."""
     feats = []
     for ft in json.load(open(src))["features"]:
         p = ne_props(ft)
@@ -440,10 +380,6 @@ def natural_earth_places(src, out):
                              props={k: v for k, v in props.items() if v}))
     write(out, feats)
 
-# ── the curated supplement (#987) ────────────────────────────────────────────────────────────────
-# `supplement/names.csv`  place_id,name,lang,why     — a further name for a place ANY seed file has
-# `supplement/places.csv` id,label,kind,lon,lat,names,source  — a place no seed file has; `names` is
-#                         `|`-separated, `source` says where the point comes from (never invented)
 CURATED_FILE = "05-curated.json"
 
 def supplement(places_dir):
@@ -497,8 +433,6 @@ def supplement(places_dir):
           file=sys.stderr)
 
 def reclassify(path):
-    """Apply `pleiades_kind` and drop the withdrawn duplicates in an already built `03-pleiades.json`,
-    in place, from the `feature_types` each feature keeps — no download. Idempotent."""
     feats = json.load(open(path))["features"]
     out, changed = [], 0
     for f in feats:

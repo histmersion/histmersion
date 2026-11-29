@@ -1,8 +1,4 @@
 #!/usr/bin/env python3
-"""Tests of build.py's pure transformations (#987). Stdlib only:
-
-    python3 -m unittest db/places/test_build.py
-"""
 import csv, json, os, sys, tempfile, unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -22,7 +18,6 @@ NAMES_HEADER = ["pid", "title", "nameTransliterated", "nameAttested", "nameLangu
 
 
 class PleiadesNames(unittest.TestCase):
-    """The places dump has only titles: "Dead Sea" lives in the NAMES dump, which was never read."""
 
     def build(self, places, names):
         with tempfile.TemporaryDirectory() as d:
@@ -148,17 +143,15 @@ class Supplement(unittest.TestCase):
 
 
 class PleiadesKinds(unittest.TestCase):
-    """What a point-only Pleiades "region" really is (2026-10-09): peoples and civic tribes, provinces,
-    demes — the twin of core.PlaceReview's type rules."""
 
     def test_peoples_provinces_and_settlements(self):
-        self.assertEqual(build.pleiades_kind(["people"]), "people")                    # Aiantis, Ubii
-        self.assertEqual(build.pleiades_kind(["label", "people"]), "people")           # Dobunni
-        self.assertEqual(build.pleiades_kind(["province"]), "polity")                  # Viennensis
-        self.assertEqual(build.pleiades_kind(["province-2"]), "polity")                # was a site
-        self.assertEqual(build.pleiades_kind(["region", "province-2"]), "polity")      # Hither Province (Pylos)
+        self.assertEqual(build.pleiades_kind(["people"]), "people")
+        self.assertEqual(build.pleiades_kind(["label", "people"]), "people")
+        self.assertEqual(build.pleiades_kind(["province"]), "polity")
+        self.assertEqual(build.pleiades_kind(["province-2"]), "polity")
+        self.assertEqual(build.pleiades_kind(["region", "province-2"]), "polity")
         self.assertEqual(build.pleiades_kind(["region", "label", "state", "people"]), "polity")
-        self.assertEqual(build.pleiades_kind(["region", "settlement", "deme-attic"]), "site")  # Peiraieus
+        self.assertEqual(build.pleiades_kind(["region", "settlement", "deme-attic"]), "site")
         self.assertEqual(build.pleiades_kind(["region"]), "region")
         self.assertEqual(build.pleiades_kind(["region", "label", "settlement-modern", "coast"],
                                              "Salmydessos (coastal region)"), "region", "the title says region")
@@ -188,7 +181,6 @@ class PleiadesKinds(unittest.TestCase):
             self.assertEqual(fs["pleiades_330976685"]["properties"]["kind"], "people")
             self.assertEqual(fs["pleiades_330976685"]["types"], [{"label": "people"}])
             self.assertEqual(fs["pleiades_580062"]["properties"]["kind"], "site")
-            # an OLD build (kinds as before, the duplicate in) is brought up to date in place
             old = json.load(open(out))
             old["features"][0]["properties"]["kind"] = "region"
             old["features"].append(dict(old["features"][1], **{"@id": "pleiades_981515",
@@ -204,7 +196,6 @@ class PleiadesKinds(unittest.TestCase):
 
 
 class CommittedSupplement(unittest.TestCase):
-    """The committed CSVs: every curated point cites a source, and no id is curated twice."""
 
     def test_the_committed_supplement_is_well_formed(self):
         here = os.path.dirname(os.path.abspath(__file__))
