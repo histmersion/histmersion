@@ -1,11 +1,3 @@
-"""Macros for the Histmersion documentation (read by Zensical's built-in macros support, and by
-mkdocs-macros-plugin when the site is built with MkDocs instead).
-
-  {{ histmersion_version() }}           the version the build declares (build.sbt), else `git describe`
-  {{ repo_file("docs/plan.md") }}       a link to a file in the repository (outside the docs site)
-  {{ repo_file("docs/plan.md", "the plan") }}   …with its own link text
-"""
-
 import os
 import re
 import subprocess
@@ -42,6 +34,5 @@ def define_env(env):
 
     @env.macro
     def repo_file(path: str, text: str = "") -> str:
-        """A Markdown link to a repository file that is not part of the site (design notes, scripts)."""
         label = text or f"`{path}`"
         return f"[{label}]({blob}{path.lstrip('/')})"

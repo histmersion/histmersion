@@ -5,14 +5,6 @@ import java.util.concurrent.ConcurrentLinkedQueue
 import scala.jdk.CollectionConverters._
 import scala.util.matching.Regex
 
-/** A read-only rule that reports how real occurrences of a name look as trees. Run it with explore.sh.
-  *
-  * Configured with environment variables:
-  *   EXPLORE_NAME     regex for the name to look for, e.g. `mapValues|filterKeys` (required)
-  *   EXPLORE_SYMBOL   regex the SemanticDB symbol must contain, e.g. `^scala/collection/MapOps#` (optional)
-  *   EXPLORE_UP       how many enclosing call/select/for nodes to include as context (default 4)
-  *   EXPLORE_EXAMPLES how many full examples to print per shape (default 1)
-  */
 class TreeExplorer extends SemanticRule("TreeExplorer") {
   private val namePattern: Regex = sys.env.getOrElse("EXPLORE_NAME", "").r
   private val symbolPattern: Option[Regex] = sys.env.get("EXPLORE_SYMBOL").filter(_.nonEmpty).map(_.r)
@@ -95,12 +87,10 @@ class TreeExplorer extends SemanticRule("TreeExplorer") {
     loop(name, maxUp)
   }
 
-  /** Unrelated subtrees are abstracted away, so occurrences group by the parts that decide the rewrite. */
   private def shape(t: Tree, path: Set[Tree], name: Name): String = t match {
     case n: Name if n eq name => s"""${n.productPrefix}("${n.value}")"""
     case n: Name if isMemberName(n) => s"""${n.productPrefix}("${n.value}")"""
     case a: Term.ArgClause if !path.contains(t) =>
-      // the kind of each argument matters: a lambda, a partial function and a value need different rewrites
       s"Term.ArgClause(${a.values.map(v => s"<${v.productPrefix}>").mkString(", ")})"
     case _ if !path.contains(t) => s"<${t.productPrefix}>"
     case _ => s"${t.productPrefix}(${t.children.map(shape(_, path, name)).mkString(", ")})"
@@ -119,7 +109,6 @@ class TreeExplorer extends SemanticRule("TreeExplorer") {
   }
 
   private def pretty(t: Tree, depth: Int = 0): String = {
-    // Recent Scalameta versions print `structure` over many lines; join it and break it only where it's too long.
     val flat = t.structure.replaceAll("\\(\\s*\n\\s*", "(").replaceAll(",\\s*\n\\s*", ", ").replaceAll("\\s*\n\\s*\\)", ")")
     if (flat.length + depth * 2 <= 100 || t.children.isEmpty) flat
     else {

@@ -1,18 +1,8 @@
--- The parts of the demo collection no endpoint writes, applied by scripts/docs/screenshots.sh with psql
--- to the THROWAWAY database after load.mjs (never to a real collection):
---   1. each source's licence (set by acquisition, which the demo does not run);
---   2. one museum picture with its credit line, as the Cleveland Museum of Art collection plugin stores
---      it (MediaRepo.save + link) — a provider picture cannot be uploaded, only imported online;
---   3. two approvals, one decided and one open, as an agent run records them (AgentRepo.propose);
---   4. fixed timestamps, so the screenshots do not change from one run to the next.
--- psql variables: :picture and :thumb, the paths of the picture and of its thumbnail.
 \set ON_ERROR_STOP on
 BEGIN;
 
--- 1. licences (Crossref `license` of each version of record, checked 2026-10-19)
 UPDATE sources SET license = 'CC-BY-4.0';
 
--- 2. Miniature stirrup jar, Cyprus, c. 1350–1300 BCE — The Cleveland Museum of Art 1916.2002, CC0
 \set picture_b64 `base64 < :'picture' | tr -d '\n'`
 \set thumb_b64 `base64 < :'thumb' | tr -d '\n'`
 INSERT INTO assets (citekey, name, mime, bytes, sha256, width, height, kind, license, provider, provider_key,
@@ -32,7 +22,6 @@ INSERT INTO media_links (asset_uid, target_type, target_id, role, rank, basis)
 SELECT uid, 'place', 'pleiades_707498', 'object', 0, 'culture = Cyprus, late Helladic III A2; 1350–1300 BCE'
 FROM assets WHERE provider = 'cleveland-museum' AND provider_key = '96291';
 
--- 3. approvals: the disagreement edge the demo carries, approved; and one more, still open
 INSERT INTO approvals (kind, citekey, edge_kind, target, proposal, state, note, result, created_at, decided_at)
 VALUES ('edge', 'manning2020_beyond', 'challenges', 'kaniewski2013_environmental',
         jsonb_build_object('kind', 'edge', 'citekey', 'manning2020_beyond', 'edgeKind', 'challenges',
@@ -47,8 +36,6 @@ VALUES ('edge', 'manning2020_beyond', 'challenges', 'kaniewski2013_environmental
           'quote', 'The paper explicitly rejects both climate determinism and the dismissal of climate as irrelevant'),
         'open', NULL, NULL, '2026-10-12T09:45:00Z', NULL);
 
--- 4. fixed timestamps (the screenshot script fixes the browser's clock at 2026-10-19 12:00 UTC); rows
---    written at the same moment keep their order, a minute apart
 UPDATE sources SET added_date = '2026-10-12T08:30:00Z', updated_at = '2026-10-12T09:00:00Z';
 UPDATE articles SET updated_at = '2026-10-12T10:00:00Z';
 UPDATE article_versions SET created_at = '2026-10-12T10:00:00Z', updated_at = '2026-10-12T10:00:00Z';

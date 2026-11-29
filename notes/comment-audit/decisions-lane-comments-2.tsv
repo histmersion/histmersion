@@ -1,0 +1,36 @@
+path	lines	language	category	reason
+.claude/hooks/deny-script-edits.sh	17	shell	tautology	restates what the names, types and code beside it already say
+.claude/hooks/deny-script-edits.sh	2-11	shell	keep	info-carrying: agent guardrail policy (what the hook denies and why; owner decision 2026-11-17 that rules live in config): pending ADR on the repository's agent hooks
+.claude/hooks/deny-script-edits.sh	42	shell	keep	info-carrying: why `tee` is matched only as a command word (a false positive on BuiltinGazetteers.scala): pending ADR on the repository's agent hooks
+.claude/skills/scalafix/scripts/TreeExplorer.scala	103	scala	tautology	restates what the names, types and code beside it already say
+.claude/skills/scalafix/scripts/TreeExplorer.scala	122	scala	tautology	restates what the names, types and code beside it already say
+.claude/skills/scalafix/scripts/TreeExplorer.scala	8-15	scala	tautology	restates what the names, types and code beside it already say
+.claude/skills/scalafix/scripts/TreeExplorer.scala	98	scala	tautology	restates what the names, types and code beside it already say
+.claude/skills/scalafix/scripts/TreeOf.scala	14	scala	tautology	restates what the names, types and code beside it already say
+.claude/skills/scalafix/scripts/TreeOf.scala	36	scala	tautology	restates what the names, types and code beside it already say
+.claude/skills/scalafix/scripts/TreeOf.scala	6	scala	tautology	restates what the names, types and code beside it already say
+.claude/skills/scalafix/scripts/lib.sh	1	shell	tautology	restates what the names, types and code beside it already say
+.claude/skills/scalafix/scripts/lib.sh	17	shell	tautology	restates what the names, types and code beside it already say
+.claude/skills/scalafix/scripts/lib.sh	20	shell	tautology	restates what the names, types and code beside it already say
+.claude/skills/scalafix/scripts/lib.sh	4	shell	keep	info-carrying: external fact (scalafix-cli is published per full Scala version; any target version works with this one): move into the skill's references/applying.md
+.claude/skills/scalafix/scripts/lib.sh	41-42	shell	tautology	restates what the names, types and code beside it already say
+.claude/skills/scalafix/scripts/lib.sh	64-67	shell	tautology	restates what the names, types and code beside it already say
+.claude/skills/scalafix/scripts/run-rule.sh	2-18	shell	tautology	restates what the names, types and code beside it already say
+.claude/skills/scalafix/scripts/tree-of.sh	18	shell	tautology	restates what the names, types and code beside it already say
+docs/demo/converter-stub.mjs	1-6	javascript	tautology	restates what the names, types and code beside it already say
+docs/demo/extras.sql	1-8	sql	tautology	restates what the names, types and code beside it already say
+docs/demo/extras.sql	12	sql	tautology	restates what the names, types and code beside it already say
+docs/demo/extras.sql	15	sql	tautology	restates what the names, types and code beside it already say
+docs/demo/extras.sql	35	sql	tautology	restates what the names, types and code beside it already say
+docs/demo/extras.sql	50-51	sql	tautology	restates what the names, types and code beside it already say
+docs/demo/load.mjs	1-10	javascript	tautology	restates what the names, types and code beside it already say
+docs/demo/load.mjs	29	javascript	tautology	restates what the names, types and code beside it already say
+docs/demo/load.mjs	34	javascript	tautology	restates what the names, types and code beside it already say
+docs/demo/load.mjs	42	javascript	tautology	restates what the names, types and code beside it already say
+docs/demo/load.mjs	50	javascript	tautology	restates what the names, types and code beside it already say
+docs/demo/load.mjs	62	javascript	tautology	restates what the names, types and code beside it already say
+docs/demo/load.mjs	69	javascript	tautology	restates what the names, types and code beside it already say
+docs/demo/load.mjs	75	javascript	tautology	restates what the names, types and code beside it already say
+docs/demo/load.mjs	83	javascript	tautology	restates what the names, types and code beside it already say
+docs/main.py	1-7	python	tautology	restates what the names, types and code beside it already say
+docs/main.py	45	python	tautology	restates what the names, types and code beside it already say

@@ -1,0 +1,4 @@
+path	lines	language	category	reason
+.claude/hooks/deny-script-edits.sh	2-11	shell	keep	info-carrying: agent guardrail policy (what the hook denies and why; owner decision 2026-11-17 that rules live in config): pending ADR on the repository's agent hooks
+.claude/hooks/deny-script-edits.sh	42	shell	keep	info-carrying: why `tee` is matched only as a command word (a false positive on BuiltinGazetteers.scala): pending ADR on the repository's agent hooks
+.claude/skills/scalafix/scripts/lib.sh	4	shell	keep	info-carrying: external fact (scalafix-cli is published per full Scala version; any target version works with this one): move into the skill's references/applying.md
