@@ -11,12 +11,16 @@ import com.histmersion.domain.research.critiquepairing.Mention
 import com.histmersion.domain.research.critiquepairing.Partner
 import com.histmersion.domain.research.{CritiquePair, CritiquePairing, CritiqueReason}
 import com.histmersion.domain.research.workflows.ResearchTransformers.{
+  articleIn,
+  articleOut,
   citekeyIn,
   coverageEdgeIn,
   coverageSourceIn,
   coverageView,
   critiquePairOut,
   eventLeadIn,
+  patchIn,
+  putIn,
   yearIn,
   yearOut
 }
@@ -109,6 +113,8 @@ final class ArticlesControllers(
   )
   private def slugOf(a: Article): Slug = Slug.assume(a.slug.value)
 
+  private def loaded(slug: Slug): Option[Article] = store.load(slug).map(_.transformInto[Article])
+
   /** The slug an old slug was renamed to, as the alias tables hold it. */
   @tolerated(
     LintRule.G44Conversion,
@@ -183,7 +189,7 @@ final class ArticlesControllers(
   )
   def fix(slug: Slug)(using Creator.New): Either[Api.Error, FormatReport] =
     maintenance.guard(WriteGate.OperationName("fix_article_format")):
-      store.load(store.canonical(slug)).toRight(notFound(slug)).flatMap { a =>
+      loaded(store.canonical(slug)).toRight(notFound(slug)).flatMap { a =>
         val (body, fb) = MarkdownLint.fix(
           MarkdownLint.Scan.Text(a.body.value),
           FormatField.Body,
@@ -200,11 +206,13 @@ final class ArticlesControllers(
             store
               .patch(
                 slugOf(a),
-                Article.Patch(
-                  body = Some(Article.Body(body.value)).filter(_ => fb.nonEmpty),
-                  summary = summary.map(s => Article.SummaryText(s.value)).filter(_ => fs.nonEmpty),
-                  ifUpdatedAt = a.updatedAt.map(u => Article.Patch.IfUpdatedAt(u.value))
-                ),
+                Article
+                  .Patch(
+                    body = Some(Article.Body(body.value)).filter(_ => fb.nonEmpty),
+                    summary = summary.map(s => Article.SummaryText(s.value)).filter(_ => fs.nonEmpty),
+                    ifUpdatedAt = a.updatedAt.map(u => Article.Patch.IfUpdatedAt(u.value))
+                  )
+                  .transformInto[domain.research.Article.Patch],
                 Caller.Local
               )
               .map(_ => ())
@@ -221,7 +229,9 @@ final class ArticlesControllers(
     store
       .patch(
         slug,
-        Article.Patch(body = Some(body), ifUpdatedAt = token.map(t => Article.Patch.IfUpdatedAt(t.value))),
+        Article
+          .Patch(body = Some(body), ifUpdatedAt = token.map(t => Article.Patch.IfUpdatedAt(t.value)))
+          .transformInto[domain.research.Article.Patch],
         Caller.Local
       )
       .isRight
@@ -274,7 +284,7 @@ final class ArticlesControllers(
   )
   def check(slug: Slug, in: Article.Edits.ArticleCheckRequest): Either[Api.Error, Article.Edits.ArticleCheck] =
     in.draft.left.map(m => error(m, Write.CodeInvalid)).flatMap { draft =>
-      val stored = store.load(store.canonical(slug))
+      val stored = loaded(store.canonical(slug))
       (draft, stored) match
         case (Article.Edits.Draft.Edits(_), None) => Left(notFound(slug))
         case _                                    =>
@@ -337,7 +347,7 @@ final class ArticlesControllers(
     */
   def review(slug: Slug): Either[Api.Error, Article.ReviewView] =
     val canon = store.canonical(slug)
-    store.load(canon).toRight(notFound(slug)).flatMap(_ => reviewOf(canon).left.map(Api.Error(_)))
+    loaded(canon).toRight(notFound(slug)).flatMap(_ => reviewOf(canon).left.map(Api.Error(_)))
 
   /** The review view of an article known to exist (its canonical slug); a ledger that no longer decodes is an error
     * rather than an empty history.
@@ -387,7 +397,7 @@ final class ArticlesControllers(
         v.modify(_.formatting)
           .setTo(formatting(v.article.body, v.article.summary))
           .modify(_.coverage)
-          .setTo(store.load(Slug.assume(v.article.slug.value)).flatMap(coverageOf).map(coverageView.transform))
+          .setTo(loaded(Slug.assume(v.article.slug.value)).flatMap(coverageOf).map(coverageView.transform))
       )
 
   // ── coverage: the article's filter against the live corpus ───────────────────────────────────
@@ -400,7 +410,7 @@ final class ArticlesControllers(
     "pending G44 (a controller hands the wire value to the domain's parse, not .value)"
   )
   def coverage(slug: Slug): Either[Api.Error, Coverage] =
-    store.load(store.canonical(slug)).toRight(notFound(slug)).flatMap { a =>
+    loaded(store.canonical(slug)).toRight(notFound(slug)).flatMap { a =>
       coverageOf(a)
         .map(coverageView.transform)
         .toRight(
@@ -563,12 +573,11 @@ final class ArticlesControllers(
     (ReviewManagerPolicy.FilterHits(total.value), in, rows.map(r => Citekey.assume(r.citekey.value)))
 
   /** The coverage filter an article records, as stored (no alias followed) — the review manager kind's. */
-  def recordedFilter(slug: Slug): Option[Article.Filter] = store.load(slug).flatMap(_.filter)
+  def recordedFilter(slug: Slug): Option[Article.Filter] = loaded(slug).flatMap(_.filter)
 
   /** How many sources the filter of the article `slug` names returns now (none: no article, or no filter). */
   def filterTotal(slug: Slug): Option[ReviewManagerPolicy.FilterHits] =
-    store
-      .load(store.canonical(slug))
+    loaded(store.canonical(slug))
       .flatMap(_.filter)
       .map(af => filterReach(af, Nil, ArticlesControllers.FilterReachCap(0))._1)
 
@@ -582,8 +591,7 @@ final class ArticlesControllers(
     "pending G44 (a controller hands the wire value to the domain's parse, not .value)"
   )
   def newFilterSources(slug: Slug): Option[ArticlesControllers.NewSourceCount] =
-    store
-      .load(store.canonical(slug))
+    loaded(store.canonical(slug))
       .flatMap(a =>
         a.filter.map { af =>
           val f = af.toFilter
@@ -605,8 +613,7 @@ final class ArticlesControllers(
     "pending G44 (a controller hands the wire value to the domain's parse, not .value)"
   )
   def openCritiques(slug: Slug): Option[ReviewManagerPolicy.OpenPairs] =
-    store
-      .load(store.canonical(slug))
+    loaded(store.canonical(slug))
       .map(a =>
         ReviewManagerPolicy.OpenPairs(
           CritiquePair.toRule(critiques(slugOf(a), a.body)).size
@@ -705,10 +712,6 @@ final class ArticlesControllers(
   /** Create or REPLACE one article. The response carries its formatting problems; `strict` refuses the write when one
     * of them is an error.
     */
-  @tolerated(
-    LintRule.G44Conversion,
-    "pending G44 (a controller hands the wire value to the domain's parse, not .value)"
-  )
   def put(
       slug: Slug,
       in: Article.Put,
@@ -716,16 +719,19 @@ final class ArticlesControllers(
   )(using Creator.New): Either[Api.Error, Article.View] =
     maintenance.guard(WriteGate.OperationName("put_article")):
       // an OLD slug follows the alias: the put replaces the renamed article
-      Article
+      domain.research.Article
         .applyPut(
-          Article.Slug(currentSlug(slug).value),
-          in.modify(_.reasons).setTo(canonicalReasons(in.reasons))
+          currentSlug(slug),
+          in.modify(_.reasons).setTo(canonicalReasons(in.reasons)).transformInto[domain.research.Article.Put]
         )
         .left
         .map(m => error(m, Write.CodeInvalid))
-        .flatMap(a => strictGate(strict, formatting(a.body, a.summary)).map(_ => a))
         .flatMap { a =>
-          val _ = store.put(a, Caller.Local); get(slugOf(a))
+          val shown = a.transformInto[Article]
+          strictGate(strict, formatting(shown.body, shown.summary)).map(_ => a)
+        }
+        .flatMap { a =>
+          val _ = store.put(a, Caller.Local); get(a.slug)
         }
 
   /** Merge only the parts present in the patch (read + merge + write in one transaction). With `strict`, the merged
@@ -738,6 +744,7 @@ final class ArticlesControllers(
       strict: domain.research.Article.StrictMode = domain.research.Article.StrictMode(false)
   )(using Creator.New): Either[Api.Error, Article.View] =
     maintenance.guard(WriteGate.OperationName("patch_article")):
+      val dp = p.modify(_.reasons).setTo(canonicalReasons(p.reasons)).transformInto[domain.research.Article.Patch]
       Right(currentSlug(slug))
         .flatMap { s =>
           val gate =
@@ -747,7 +754,8 @@ final class ArticlesControllers(
                 .load(s)
                 .fold(Right(()))(cur =>
                   cur
-                    .applyPatch(p)
+                    .applyPatch(dp)
+                    .map(_.transformInto[Article])
                     .fold(
                       _ => Right(()),
                       next =>
@@ -757,7 +765,7 @@ final class ArticlesControllers(
                         )
                     )
                 )
-          gate.flatMap(_ => store.patch(s, p.modify(_.reasons).setTo(canonicalReasons(p.reasons)), Caller.Local))
+          gate.flatMap(_ => store.patch(s, dp, Caller.Local))
         }
         .flatMap(_ => get(slug))
 
@@ -813,8 +821,7 @@ final class ArticlesControllers(
     "pending G44 (a controller hands the wire value to the domain's parse, not .value)"
   )
   def articleNote(slug: Slug): Either[Api.Error, domain.research.Article.Note] =
-    store
-      .load(currentSlug(slug))
+    loaded(currentSlug(slug))
       .map(a =>
         domain.research.Article
           .Note(
@@ -897,8 +904,8 @@ final class ArticlesControllers(
                 SeedResult(SeedResult.Imported(0), Nil, SeedResult.EdgesResolved(0), List(SeedResult.Skipped(s.value)))
               )
             else
-              Article
-                .kindOf(parsed.kind)
+              domain.research.Article.Kind
+                .read(domain.research.Article.Kind.stored(parsed.kind))
                 .left
                 .map(m => error(m, Write.CodeInvalid))
                 .flatMap(k =>
@@ -908,8 +915,22 @@ final class ArticlesControllers(
                   ).map(_ => k)
                 )
                 .map { k =>
-                  val _ =
-                    store.put(parsed.modify(_.slug).setTo(Article.Slug(s.value)).modify(_.kind).setTo(k), Caller.Local)
+                  val written = parsed
+                    .transformInto[domain.research.Article]
+                    .modify(_.slug)
+                    .setTo(s)
+                    .modify(_.kind)
+                    .setTo(k)
+                    .modify(_.filter)
+                    .using(
+                      _.flatMap(f =>
+                        domain.research.Coverage.Filter
+                          .normalise(f, domain.library.Source.Status.values.toList)
+                          .toOption
+                          .flatten
+                      )
+                    )
+                  val _ = store.put(written, Caller.Local)
                   SeedResult(SeedResult.Imported(1), Nil, SeedResult.EdgesResolved(0), Nil)
                 }
           }

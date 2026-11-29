@@ -39,6 +39,7 @@ import com.histmersion.util.json.JsonCodec
 import com.histmersion.api.automation.{AgentsMarkdown, Managers}
 import com.histmersion.api.library.Filter
 import com.histmersion.api.research.Article
+import com.histmersion.domain.research.workflows.ResearchTransformers.filterOut
 import com.histmersion.domain.Title
 import com.histmersion.domain.library.Citekey
 import com.histmersion.util.jobs.Job
@@ -146,7 +147,7 @@ final class ProposeArticlesPipeline(
       val articles = area.flatMap(a => goals.refs(a, Goal.LinkKind.Article)).distinct.flatMap { ref =>
         Slug.parse(ref.value).toOption.flatMap(site.articles.get(_).toOption).map { v =>
           val articleSlug = Slug.assume(v.article.slug.value)
-          val f = site.articleStore.load(articleSlug).flatMap(_.filter)
+          val f = site.articleStore.load(articleSlug).flatMap(_.filter).map(_.transformInto[Article.Filter])
           Existing(articleSlug, Title(v.article.title.value), f, site.articles.citedSources(v.article.body))
         }
       }

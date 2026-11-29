@@ -262,25 +262,19 @@ class CoverageSuite extends munit.FunSuite:
     val exported =
       "# T\n\nBody [[a2019_tin]].\n\n" + WireArticle.Coverage.exported(coverageView.transform(cov()))
     assertEquals(
-      WireArticle
-        .applyPut(
-          WireArticle.Slug("t"),
-          WireArticle.Put(WireArticle.Title("T"), WireArticle.Kind.Wire("concept"), WireArticle.Body(exported))
-        )
+      Article
+        .applyPut(Slug("t"), Article.Put(Title("T"), Article.Kind("concept"), Article.Body(exported)))
         .toOption
         .get
         .body,
       "# T\n\nBody [[a2019_tin]]."
     )
-    val a = WireArticle
-      .applyPut(
-        WireArticle.Slug("t"),
-        WireArticle.Put(WireArticle.Title("T"), WireArticle.Kind.Wire("concept"), WireArticle.Body("# T"))
-      )
+    val a = Article
+      .applyPut(Slug("t"), Article.Put(Title("T"), Article.Kind("concept"), Article.Body("# T")))
       .toOption
       .get
     assertEquals(
-      a.applyPatch(WireArticle.Patch(body = Some(WireArticle.Body(exported)))).toOption.get.body,
+      a.applyPatch(Article.Patch(body = Some(Article.Body(exported)))).toOption.get.body,
       "# T\n\nBody [[a2019_tin]]."
     )
 

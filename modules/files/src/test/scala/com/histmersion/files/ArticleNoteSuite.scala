@@ -93,6 +93,35 @@ class ArticleNoteSuite extends munit.FunSuite:
     assert(once.startsWith("---\ntype: concept\n"), once.take(60))
     assert(once.contains("period_start: -1220"), once)
 
+  test("the filter is read as written: the import's writer tidies it, or records none (WriteHttpSuite)"):
+    val note =
+      """---
+        |slug: walls
+        |filter:
+        |  query: '  walls  '
+        |  topics: ['Bronze age, Tin', ' Tin ']
+        |  status: ['famous']
+        |  from: -1000
+        |  to: -2000
+        |  extra_queries: ['', 'sea peoples']
+        |---
+        |
+        |# Walls
+        |""".stripMargin
+    assertEquals(
+      ArticleNote.parse(note, Article.Slug("x"), Article.KindValue("concept")).get.filter,
+      Some(
+        Article.Filter(
+          Some(Article.Filter.Query("walls")),
+          List(Article.Filter.Topics("Bronze age, Tin"), Article.Filter.Topics(" Tin ")),
+          status = List(Article.Filter.Status("famous")),
+          from = Some(Article.Filter.From(-1000L)),
+          to = Some(Article.Filter.To(-2000L)),
+          extraQueries = List(Article.Filter.ExtraQueries(""), Article.Filter.ExtraQueries("sea peoples"))
+        )
+      )
+    )
+
   test("render carries no timestamp, so an unchanged article exports identically every time"):
     val a = Article(
       Article.Slug("x_y"),

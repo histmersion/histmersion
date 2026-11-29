@@ -14,6 +14,8 @@ import com.histmersion.api.catalogue.Year
 import com.histmersion.api.library.Filter
 import com.histmersion.api.library.Citekey
 import com.histmersion.api.research.Coverage
+import com.histmersion.domain.research.workflows.ResearchTransformers.{articleIn, articleOut, patchIn}
+import io.scalaland.chimney.dsl.*
 import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
@@ -30,7 +32,7 @@ abstract class ArticleServiceContract extends ResearchStoreSuite:
   private val TokenRe = "\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z".r
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  private def article(slug: Slug, title: Article.Title, body: Article.Body): Article =
+  private def article(slug: Slug, title: Article.Title, body: Article.Body): domain.research.Article =
     Article(
       Article.Slug(slug.value),
       title,
@@ -43,7 +45,11 @@ abstract class ArticleServiceContract extends ResearchStoreSuite:
       None,
       Some(Article.Filter(tags = List(Filter.Tags("zr-oracle")))),
       Map(Citekey("zrdelta2010_survey") -> Coverage.Rationale("Region-wide."))
-    )
+    ).transformInto[domain.research.Article]
+
+  private def patched(p: Article.Patch): domain.research.Article.Patch = p.transformInto[domain.research.Article.Patch]
+  private def wireOf(s: ResearchStores, slug: Slug): Option[Article] =
+    s.articles.load(slug).map(_.transformInto[Article])
 
   private val Walls = Slug("zr_walls")
   private val Harbour = Slug("zr_harbour")
@@ -59,7 +65,7 @@ abstract class ArticleServiceContract extends ResearchStoreSuite:
       article(Index, Article.Title("Index"), Article.Body(s"- [[$Walls]]\n- [[$Harbour]]\n- [[$Index]]\n")),
       Me
     )
-    val loaded = s.articles.load(Walls).get
+    val loaded = wireOf(s, Walls).get
     assertEquals(loaded.updatedAt, Some(token))
     assertEquals(loaded.filter, Some(Article.Filter(tags = List(Filter.Tags("zr-oracle")))))
     assertEquals(loaded.reasons.view.mapValues(w => s"$w").toMap, Map("zrdelta2010_survey" -> "Region-wide."))
@@ -85,7 +91,7 @@ abstract class ArticleServiceContract extends ResearchStoreSuite:
     assertEquals(s.articles.citing(List(domain.library.Citekey("zralpha1990_walls")), PageSize(5)), Nil)
     assertEquals(s.articles.articlesByGoal, Map.empty)
     assertEquals(s.articles.canonical(Walls), Walls)
-    assertEquals(s.articles.load(Slug("zr_nothing")), None)
+    assertEquals(wireOf(s, Slug("zr_nothing")), None)
     assertEquals(s.articles.view(Slug("zr_nothing")), None)
   }
 
@@ -95,33 +101,41 @@ abstract class ArticleServiceContract extends ResearchStoreSuite:
         s.articles.put(article(Walls, Article.Title("Walls"), Article.Body("## Overview\n\nThe walls.\n")), Me)
       val second = s.articles.patch(
         Walls,
-        Article
-          .Patch(append = Some(Article.Patch.Append("A gate.")), section = Some(Article.Patch.Section("Overview"))),
+        patched(
+          Article
+            .Patch(append = Some(Article.Patch.Append("A gate.")), section = Some(Article.Patch.Section("Overview")))
+        ),
         Me
       )
       assert(second.isRight, second)
       assertNotEquals(second.toOption, Some(first))
-      assertEquals(s.articles.load(Walls).map(_.body), Some("## Overview\n\nThe walls.\n\nA gate."))
+      assertEquals(wireOf(s, Walls).map(_.body), Some("## Overview\n\nThe walls.\n\nA gate."))
       val third = s.articles.patch(
         Walls,
-        Article.Patch(title = Some(Article.Title("City walls")), ifUpdatedAt = second.toOption),
+        patched(Article.Patch(title = Some(Article.Title("City walls")), ifUpdatedAt = second.toOption)),
         Me
       )
       assert(third.isRight, third)
-      assertEquals(s.articles.load(Walls).map(_.title), Some("City walls"))
+      assertEquals(wireOf(s, Walls).map(_.title), Some("City walls"))
       assertEquals(
         s.articles
-          .patch(Walls, Article.Patch(title = Some(Article.Title("x")), ifUpdatedAt = Some(first)), Me)
+          .patch(Walls, patched(Article.Patch(title = Some(Article.Title("x")), ifUpdatedAt = Some(first))), Me)
           .left
           .map(_.code),
         Left(Some(Write.CodePrecondition))
       )
       assertEquals(
-        s.articles.patch(Walls, Article.Patch(kind = Some(Article.Kind.Wire("Not A Kind!"))), Me).left.map(_.code),
+        s.articles
+          .patch(Walls, patched(Article.Patch(kind = Some(Article.Kind.Wire("Not A Kind!")))), Me)
+          .left
+          .map(_.code),
         Left(Some(Write.CodeInvalid))
       )
       assertEquals(
-        s.articles.patch(Slug("zr_nothing"), Article.Patch(title = Some(Article.Title("x"))), Me).left.map(_.code),
+        s.articles
+          .patch(Slug("zr_nothing"), patched(Article.Patch(title = Some(Article.Title("x")))), Me)
+          .left
+          .map(_.code),
         Left(Some(Write.CodeNotFound))
       )
       val versions = s.articles.versions(Walls)
@@ -140,10 +154,12 @@ abstract class ArticleServiceContract extends ResearchStoreSuite:
     val token = s.articles.put(article(Walls, Article.Title("Walls"), Article.Body("## Overview\n\nThe walls.\n")), Me)
     val refused = s.articles.patch(
       Walls,
-      Article.Patch(
-        title = Some(Article.Title("x")),
-        critiqueReasons = List(
-          CritiqueReason(Citekey("zra"), Citekey("zrb"), Coverage.Rationale("Not about the walls."))
+      patched(
+        Article.Patch(
+          title = Some(Article.Title("x")),
+          critiqueReasons = List(
+            CritiqueReason(Citekey("zra"), Citekey("zrb"), Coverage.Rationale("Not about the walls."))
+          )
         )
       ),
       Me
@@ -154,21 +170,23 @@ abstract class ArticleServiceContract extends ResearchStoreSuite:
     )
     val long = s.articles.patch(
       Walls,
-      Article.Patch(critiqueReasons =
-        List(CritiqueReason(Citekey("zra"), Citekey("zrb"), Coverage.Rationale("w" * 501)))
+      patched(
+        Article.Patch(critiqueReasons =
+          List(CritiqueReason(Citekey("zra"), Citekey("zrb"), Coverage.Rationale("w" * 501)))
+        )
       ),
       Me
     )
     assertEquals(long.left.map(_.code), Left(Some(Write.CodeInvalid)))
-    assertEquals(s.articles.load(Walls).flatMap(_.updatedAt), Some(token))
-    assertEquals(s.articles.load(Walls).map(_.title), Some("Walls"))
+    assertEquals(wireOf(s, Walls).flatMap(_.updatedAt), Some(token))
+    assertEquals(wireOf(s, Walls).map(_.title), Some("Walls"))
     assertEquals(s.articles.critiqueReasons(Walls), Nil)
     assertEquals(s.articles.versions(Walls), Nil)
   }
 
   stest("a rename keeps the old slug, moves the versions and rewrites the links of the others") { s =>
     val _ = s.articles.put(article(Walls, Article.Title("Walls"), Article.Body("## Overview\n\nThe walls.\n")), Me)
-    val _ = s.articles.patch(Walls, Article.Patch(append = Some(Article.Patch.Append("A gate."))), Me)
+    val _ = s.articles.patch(Walls, patched(Article.Patch(append = Some(Article.Patch.Append("A gate.")))), Me)
     val _ = s.articles.put(
       article(
         Harbour,
@@ -181,10 +199,10 @@ abstract class ArticleServiceContract extends ResearchStoreSuite:
     assertEquals(s.articles.rename(Walls, Slug("zr_city_walls"), Me), Right(List(Harbour)))
     assertEquals(s.articles.canonical(Walls), "zr_city_walls")
     assertEquals(s.articles.view(Walls).map(_.article.slug), Some("zr_city_walls"))
-    assertEquals(s.articles.load(Walls), None)
+    assertEquals(wireOf(s, Walls), None)
     assertEquals(s.articles.versions(Slug("zr_city_walls")).size, 1)
     assertEquals(
-      s.articles.load(Harbour).map(_.body),
+      wireOf(s, Harbour).map(_.body),
       Some("## Story\n\nSee [[zr_city_walls]] and [[zr_city_walls|the walls]].\n")
     )
     assertEquals(s.articles.versions(Harbour).size, 1)
@@ -201,7 +219,7 @@ abstract class ArticleServiceContract extends ResearchStoreSuite:
 
   stest("a delete takes the article's versions and old slugs with it") { s =>
     val _ = s.articles.put(article(Walls, Article.Title("Walls"), Article.Body("## Overview\n\nThe walls.\n")), Me)
-    val _ = s.articles.patch(Walls, Article.Patch(title = Some(Article.Title("City walls"))), Me)
+    val _ = s.articles.patch(Walls, patched(Article.Patch(title = Some(Article.Title("City walls")))), Me)
     val _ = s.articles.rename(Walls, Slug("zr_city_walls"), Me)
     assert(s.articles.delete(Slug("zr_city_walls"), Me))
     assert(!s.articles.delete(Slug("zr_city_walls"), Me))

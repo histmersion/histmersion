@@ -35,7 +35,10 @@ import com.histmersion.api.catalogue.Year
 import com.histmersion.api.personal.UnreadPage
 import com.histmersion.domain.library.sources.CitekeyMillis
 import com.histmersion.domain.research.CritiqueReason
-import com.histmersion.domain.research.workflows.ResearchTransformers.critiqueReasonIn
+import com.histmersion.domain.research.workflows.ResearchTransformers.{filterIn, filterOut}
+import com.histmersion.domain.research.{Article as DomainArticle, Coverage as DomainCoverage}
+import com.histmersion.domain.library.Citekey as DomainCitekey
+import com.histmersion.Period as DomainPeriod
 import io.scalaland.chimney.dsl.*
 import com.histmersion.domain.automation.Goal
 import com.histmersion.util.database.Unused
@@ -109,29 +112,31 @@ private[articles] object ArticleRepo:
 
   /** The filter and the reasons as the jsonb columns store them. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
-  private def filterJson(a: Article): Option[String] =
-    a.filter.map(_.asJson.withoutNulls.noSpaces)
+  private def filterJson(a: DomainArticle): Option[String] =
+    a.filter.map(_.transformInto[Article.Filter].asJson.withoutNulls.noSpaces)
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
-  private def reasonsJson(a: Article): String =
+  private def reasonsJson(a: DomainArticle): String =
     Json
       .obj(a.reasons.toList.sortBy(_._1.value).map((k, v) => k.value -> Json.fromString(s"$v"))*)
       .noSpaces
 
-  /** The stored JSON back; a value that no longer decodes (an older shape) reads as none, never fails the read. */
-  private[articles] def filterOf(json: Option[String]): Option[Article.Filter] =
-    json.flatMap(j => Jsonb.read[Article.Filter](Jsonb.JsonText(j)))
-  private[articles] def reasonsOf(json: String): Map[Citekey, Coverage.Rationale] =
+  /** The stored JSON back (the column keeps the wire filter's shape); a value that no longer decodes (an older shape)
+    * reads as none, never fails the read.
+    */
+  private[articles] def filterOf(json: Option[String]): Option[DomainCoverage.Filter] =
+    json.flatMap(j => Jsonb.read[Article.Filter](Jsonb.JsonText(j))).map(_.transformInto[DomainCoverage.Filter])
+  private[articles] def reasonsOf(json: String): Map[DomainCitekey, DomainCoverage.Rationale] =
     Jsonb
       .read[Map[String, String]](Jsonb.JsonText(json))
       .getOrElse(Map.empty)
-      .map((ck, reason) => Citekey(ck) -> Coverage.Rationale(s"$reason"))
+      .map((ck, reason) => DomainCitekey.assume(ck) -> DomainCoverage.Rationale(reason))
 
   // ── writes ─────────────────────────────────────────────────────────────────────────────────
   /** Full replace (`put_article`). Returns the fresh `updatedAt` concurrency token. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
-  def put(a: Article)(using DbCon)(using Creator.New, CreatedAt): Article.UpdatedAt =
+  def put(a: DomainArticle)(using DbCon)(using Creator.New, CreatedAt): Article.UpdatedAt =
     write(a)
     Article.UpdatedAt(token(a.slug.value).getOrElse(""))
 
@@ -140,7 +145,7 @@ private[articles] object ArticleRepo:
     */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
-  def patch(slug: Slug, p: Article.Patch, by: CritiqueRepo.By = CritiqueRepo.By("person"))(using
+  def patch(slug: Slug, p: DomainArticle.Patch, by: CritiqueRepo.By = CritiqueRepo.By("person"))(using
       DbCon
   )(using Creator.New, CreatedAt): Either[Api.Error, Article.UpdatedAt] =
     // FOR UPDATE before the read: `ifUpdatedAt` is a compare-and-swap, and without the row lock
@@ -160,7 +165,7 @@ private[articles] object ArticleRepo:
               // token as they are (`by`: who set them, when a reason does not say)
               case Right(updated) =>
                 CritiqueRepo
-                  .applyIn(slug, p.critiqueReasons.transformInto[List[CritiqueReason]], by)(
+                  .applyIn(slug, p.critiqueReasons, by)(
                     if !p.onlyCritiques then write(updated)
                   )
                   .map(_ => Article.UpdatedAt(token(slug.value).getOrElse("")))
@@ -174,7 +179,7 @@ private[articles] object ArticleRepo:
     */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
-  private def write(a: Article)(using DbCon)(using creator: Creator.New, at: CreatedAt): Unit =
+  private def write(a: DomainArticle)(using DbCon)(using creator: Creator.New, at: CreatedAt): Unit =
     // Snapshot the PREVIOUS version before the update overwrites it.
     Unused(
       sql"""INSERT INTO article_versions (slug, body, summary, updated_at, creator, created_at)
@@ -183,7 +188,7 @@ private[articles] object ArticleRepo:
         )}::jsonb, $at::timestamptz FROM articles WHERE slug = ${a.slug}""".update.run(),
       Unused.Why.Idempotent
     )
-    val periodLit = RangeSql.literal(a.period)
+    val periodLit = RangeSql.literalOf(a.period)
     val filter = filterJson(a)
     val reasons = reasonsJson(a)
     sql"""INSERT INTO articles (slug, title, kind, body, summary, tags, period, regions, coverage_filter, coverage_reasons, creator,
@@ -248,15 +253,16 @@ private[articles] object ArticleRepo:
       load(slug).flatMap { a =>
         val (body, nb) = Article.Links.retarget(WikiLinks.Body(a.body.value), to)
         val summary = a.summary.map(s => Article.Links.retarget(WikiLinks.Body(s.value), to))
-        val reasons = a.reasons.map((ck, r) => to(Article.Link.Target(ck.value)).fold(ck)(t => Citekey(t.value)) -> r)
+        val reasons =
+          a.reasons.map((ck, r) => to(Article.Link.Target(ck.value)).fold(ck)(t => DomainCitekey.assume(t.value)) -> r)
         val nr = a.reasons.keys.count(ck => to(Article.Link.Target(ck.value)).isDefined)
         val moved = nb.value + summary.fold(0)(_._2.value) + nr
         Option.when(moved > 0) {
           write(
             a.modify(_.body)
-              .setTo(Article.Body(body.value))
+              .setTo(DomainArticle.Body(body.value))
               .modify(_.summary)
-              .setTo(summary.map(s => Article.SummaryText(s._1.value)))
+              .setTo(summary.map(s => DomainArticle.SummaryText(s._1.value)))
               .modify(_.reasons)
               .setTo(reasons)
           )
@@ -352,25 +358,22 @@ private[articles] object ArticleRepo:
   /** The whole article as the DOMAIN model — the input side of a patch, and what `export` renders. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
-  def load(slug: Slug)(using DbCon): Option[Article] =
+  def load(slug: Slug)(using DbCon): Option[DomainArticle] =
     sql"SELECT $LoadCols FROM articles a WHERE a.slug = $slug"
       .query[FullArticleRow]
       .run()
       .headOption
       .map { r =>
-        Article(
-          slug = Article.Slug(r.slug.value),
-          title = Article.Title(r.title.value),
-          kind = Article.KindValue(r.kind.value),
-          body = Article.Body(r.body.value),
-          summary = r.summary.map(v => Article.SummaryText(v.value)),
-          tags = r.tags.map(v => Article.Tags(v.value)),
-          regions = r.regions.map(v => Article.Regions(v.value)),
-          period = (r.periodStart, r.periodEnd) match
-            case (Some(a), Some(b)) =>
-              Some(Period(Year(a.value.toLong), Year(b.value.toLong)))
-            case _ => None,
-          updatedAt = Some(Article.UpdatedAt(r.updatedAt.value)),
+        DomainArticle(
+          slug = r.slug,
+          title = r.title,
+          kind = r.kind,
+          body = DomainArticle.Body(r.body.value),
+          summary = r.summary.map(v => DomainArticle.SummaryText(v.value)),
+          tags = r.tags.map(v => DomainArticle.Tags(v.value)),
+          regions = r.regions.map(v => DomainArticle.Regions(v.value)),
+          period = r.periodStart.zip(r.periodEnd).flatMap((a, b) => DomainPeriod.from(a, b).toOption),
+          updatedAt = Some(DomainArticle.UpdatedAt(r.updatedAt.value)),
           filter = filterOf(r.filter.map(_.value)),
           reasons = reasonsOf(r.reasons.value)
         )

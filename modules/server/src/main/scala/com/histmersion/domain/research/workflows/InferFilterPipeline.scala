@@ -26,6 +26,8 @@ import com.histmersion.util.json.JsonCodec
 import com.histmersion.api.automation.AgentsMarkdown
 import com.histmersion.api.library.Filter
 import com.histmersion.api.research.Article
+import com.histmersion.domain.research.workflows.ResearchTransformers.filterOut
+import io.scalaland.chimney.dsl.*
 import com.histmersion.domain.Title
 import com.histmersion.util.jobs.Job
 import com.histmersion.domain.automation.Approval
@@ -322,7 +324,7 @@ object InferFilterPipeline:
     Slug.parse(p.slug.value).left.map(_.sentence).flatMap { slug =>
       articles.get(slug).left.map(_.problems.sentences.mkString("; ")).flatMap { v =>
         val canonical = Slug.assume(v.article.slug.value)
-        val has = store.load(canonical).flatMap(_.filter)
+        val has = store.load(canonical).flatMap(_.filter).map(_.transformInto[Article.Filter])
         if has.isDefined then
           Left(s"[[${v.article.slug}]] records a filter already (${has.get.line}); the proposal was not applied")
         else

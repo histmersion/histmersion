@@ -11,6 +11,8 @@ import com.histmersion.lint.tolerated
 import com.histmersion.lint.LintRule
 import com.histmersion.api.research.Article.Plans.ArticlePlan
 import com.histmersion.api.research.Article
+import com.histmersion.domain.research.workflows.ResearchTransformers.filterOut
+import io.scalaland.chimney.dsl.*
 import com.histmersion.domain.library.Citekey
 import com.histmersion.api.research.Article.Plans.ProposedArticle
 import com.histmersion.util.problem.Problem
@@ -133,16 +135,21 @@ object ArticlesAnswer:
               dropped += Content.Answer(Content.Requirement.ProposedOnce(Raw.of(s))); acc
             case Right(s) =>
               val kind = x.kind.map(_.value.trim).filter(_.nonEmpty).getOrElse("concept")
-              Article.kindOf(Article.Kind.Wire(kind)) match
+              domain.research.Article.Kind
+                .read(domain.research.Article.Kind(kind))
+                .map(Article.Kind.Wire.stored(_)) match
                 case Left(m)  => problems += m.within(Field(s"article '$s'")); acc
                 case Right(k) =>
-                  Article.Filter.normalise(
-                    Article.Filter(
-                      query = x.query.map(q => Article.Filter.Query(q.value)),
-                      topics = x.topics.map(t => Article.Filter.Topics(t.value)),
-                      tags = x.tags.map(t => Article.Filter.Tags(t.value))
+                  domain.research.Coverage.Filter
+                    .normalise(
+                      domain.research.Coverage.Filter(
+                        query = x.query.map(q => domain.research.Coverage.Filter.Q(q.value)),
+                        topics = x.topics.map(t => domain.research.Coverage.Filter.Topics(t.value)),
+                        tags = x.tags.map(t => domain.research.Coverage.Filter.Tags(t.value))
+                      ),
+                      domain.library.Source.Status.values.toList
                     )
-                  ) match
+                    .map(_.map(_.transformInto[Article.Filter])) match
                     case Left(m)     => problems += m.within(Field(s"article '$s'")); acc
                     case Right(None) =>
                       problems += Content.Proposal(Content.Requirement.ArticleFilter, Where(s"article '$s'")); acc

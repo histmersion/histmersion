@@ -39,6 +39,7 @@ import com.histmersion.api.library.NeighborTarget
 import com.histmersion.api.Api
 import com.histmersion.api.research.Article
 import com.histmersion.api.research.Coverage
+import com.histmersion.domain.research.workflows.ResearchTransformers.filterOut
 import com.histmersion.api.json.NewtypeCodecs.given
 import com.histmersion.api.text.WikiLinks
 import com.histmersion.domain.automation.agents.AgentRepo.StepRecord
@@ -169,7 +170,7 @@ final class CompileArticlePipeline(
             p.query.map(q => Article.Filter.Query(q.value)),
             p.topics.getOrElse(Nil).map(t => Article.Filter.Topics(t.value)),
             p.tags.getOrElse(Nil).map(t => Article.Filter.Tags(t.value)),
-            stored.flatMap(_.filter),
+            stored.flatMap(_.filter).map(_.transformInto[Article.Filter]),
             Some(Title(a.title.value))
           )
           Right(
@@ -184,7 +185,8 @@ final class CompileArticlePipeline(
               f.fold(Nil)(_.topics),
               f.fold(Nil)(_.tags),
               f,
-              stored.fold(Nil)(x => Coverage.Reason.list(x.reasons))
+              stored
+                .fold(Nil)(x => domain.research.Coverage.Reason.list(x.reasons).transformInto[List[Coverage.Reason]])
             )
           )
         case Left(e) if e.code.exists(_.value == Write.CodeNotFound) =>

@@ -820,7 +820,8 @@ object Problem:
 
     /** A version of a value as the store writes it: a time or a revision, in its wire spelling. */
     type Stamp = Stamp.T
-    object Stamp extends Newtype[String, Pure]
+    object Stamp extends Newtype[String, Pure]:
+      def of[T](value: T)(using RefinedType.Mirror[T]): Stamp = Stamp(s"$value")
 
     /** A state in its wire spelling (`running`, `settled`). */
     type State = State.T

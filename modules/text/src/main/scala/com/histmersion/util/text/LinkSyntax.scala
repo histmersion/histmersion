@@ -32,6 +32,10 @@ object LinkSyntax:
 
   private val SlugShape = """^[a-z0-9][a-z0-9_.-]*$""".r
 
+  private val CitekeyShape = """^(?=.*(?:_|\d{4}))[a-z][a-z0-9_]*$""".r
+
+  def isCitekeyShaped(s: String): Boolean = CitekeyShape.matches(s)
+
   def pairKeys(text: String): Option[(String, String)] =
     def key(s: String) = s.trim.stripPrefix("[[").stripSuffix("]]").trim.map(_.toLower)
     text.replace("->", ">").replace("→", ">").split(">", -1).toList match

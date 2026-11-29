@@ -5,6 +5,8 @@ import com.histmersion.api.json.NewtypeCodecs.given
 import com.histmersion.api.given
 import com.histmersion.util.json.JsonCodec
 import com.histmersion.api.research.Article
+import com.histmersion.domain.research.workflows.ResearchTransformers.{filterIn, filterOut}
+import io.scalaland.chimney.dsl.*
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema
 import sttp.tapir.Schema
 import io.github.iltotore.iron.constraint.any.Pure
@@ -74,7 +76,9 @@ object FilterAnswer:
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def filterOf: Either[List[Problem], Article.Filter] =
       val raw = Article.Filter(query = a.query, topics = a.topics, tags = a.tags, extraQueries = a.extraQueries)
-      Article.Filter.normalise(raw) match
+      domain.research.Coverage.Filter
+        .normalise(raw.transformInto[domain.research.Coverage.Filter], domain.library.Source.Status.values.toList)
+        .map(_.map(_.transformInto[Article.Filter])) match
         case Left(m)     => Left(List(m))
         case Right(None) =>
           Left(List(Content.Answer(Content.Requirement.FilterSelects)))

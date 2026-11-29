@@ -17,13 +17,9 @@ object WikiLinks:
   type NormalizeRaw = NormalizeRaw.T
   object NormalizeRaw extends Newtype[String, Pure]
 
-  private val Citekey =
-    """^(?=.*(?:_|\d{4}))[a-z][a-z0-9_]*$""".r
-
   private val Link = LinkSyntax.Link
 
-  /** Whether a target reads as a citekey (a four-digit year or an underscore in it) rather than an article's slug. */
-  def isCitekeyShaped(s: String): Boolean = (Citekey.matches((s)))
+  export LinkSyntax.isCitekeyShaped
 
   /** One link in a text: where it is, what was written, whether it is an embed or escaped, and its target. */
   final case class Occurrence(

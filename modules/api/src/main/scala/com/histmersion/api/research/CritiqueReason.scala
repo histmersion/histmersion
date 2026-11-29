@@ -43,8 +43,6 @@ object CritiqueReason:
     )
     .modify(_.by)(_.description("Who set it (filled by the server when left out)"))
 
-  val MaxChars: Int = Coverage.Reason.MaxChars
-
   /** A reason as the command line writes it: `<src>><dst>=<why>`. */
   type Spec = Spec.T
   object Spec extends Newtype[String, Pure]

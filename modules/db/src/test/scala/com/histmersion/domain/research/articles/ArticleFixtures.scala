@@ -9,6 +9,8 @@ import javax.sql.DataSource
 import com.histmersion.api.library.Filter
 import com.histmersion.api.research.{Article, Backlink, CitedSource}
 import com.histmersion.domain.research.CritiqueReason
+import com.histmersion.domain.research.workflows.ResearchTransformers.{articleIn, articleOut, patchIn}
+import io.scalaland.chimney.dsl.*
 import com.histmersion.api.Api
 import com.histmersion.domain.library.Citekey
 import com.histmersion.domain.library.search.Search
@@ -23,19 +25,21 @@ object ArticleFixtures:
   export ArticleRepo.{listWhere, renameIn, Limit, VersionId}
   export CritiqueRepo.By
 
-  def put(ds: DataSource, a: Article): Article.UpdatedAt = transact(ds)(ArticleRepo.put(a))
+  def put(ds: DataSource, a: Article): Article.UpdatedAt =
+    transact(ds)(ArticleRepo.put(a.transformInto[domain.research.Article]))
   def patch(
       ds: DataSource,
       slug: Slug,
       p: Article.Patch,
       by: CritiqueRepo.By = CritiqueRepo.By("person")
   ): Either[Api.Error, Article.UpdatedAt] =
-    transact(ds)(ArticleRepo.patch(slug, p, by))
+    transact(ds)(ArticleRepo.patch(slug, p.transformInto[domain.research.Article.Patch], by))
   def delete(ds: DataSource, slug: Slug): Boolean = transact(ds)(ArticleRepo.delete(slug))
   def rename(ds: DataSource, oldSlug: Slug, newSlug: Slug): Either[Api.Error, List[Slug]] =
     transact(ds)(ArticleRepo.rename(oldSlug, newSlug))
   def canonical(ds: DataSource, slug: Slug): Slug = connect(ds)(ArticleRepo.canonical(slug))
-  def load(ds: DataSource, slug: Slug): Option[Article] = connect(ds)(ArticleRepo.load(slug))
+  def load(ds: DataSource, slug: Slug): Option[Article] =
+    connect(ds)(ArticleRepo.load(slug)).map(_.transformInto[Article])
   def get(ds: DataSource, slug: Slug): Option[Article.Row] = connect(ds)(ArticleRepo.get(slug))
   def view(ds: DataSource, requested: Slug): Option[Article.View] = connect(ds)(ArticleRepo.view(requested))
   def backlinks(ds: DataSource, slug: Slug): List[Backlink] = connect(ds)(ArticleRepo.backlinks(slug))

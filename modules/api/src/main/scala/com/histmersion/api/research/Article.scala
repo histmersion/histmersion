@@ -36,8 +36,9 @@ import sttp.tapir.Schema
 import com.histmersion.api.json.NewtypeCodecs.given
 import com.histmersion.api.library.Citekey
 import io.github.iltotore.iron.constraint.any.Pure
+import io.github.iltotore.iron.RefinedType
 import com.histmersion.api.text.WikiLinks
-import com.histmersion.util.text.SearchSyntax
+import com.histmersion.util.text.{ArticleText, SearchSyntax}
 import com.histmersion.api.RowCount
 import com.histmersion.api.personal.UnreadPage
 import com.histmersion.api.automation.Creation
@@ -119,9 +120,7 @@ object Article:
       DisagreementKind("superseded_by")
     )
 
-    /** HTML comments, so Obsidian and the page do not show them. */
-    val GeneratedStart = "<!-- generated from the article's filter: edits here are not kept -->"
-    val GeneratedEnd = "<!-- end of generated sections -->"
+    export ArticleText.{GeneratedEnd, GeneratedStart}
 
     @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -130,14 +129,7 @@ object Article:
 
     @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def stripGenerated(body: Body): Body =
-      val s = (body).value.indexOf(GeneratedStart)
-      if s < 0 then Body((body).value)
-      else
-        val e = (body).value.indexOf(GeneratedEnd, s)
-        val tail = if e < 0 then "" else (body).value.substring(e + GeneratedEnd.length)
-        Body(((body).value.substring(0, s).stripTrailing + (if tail.trim.isEmpty then ""
-                                                            else "\n\n" + tail.dropWhile(_.isWhitespace))).trim)
+    def stripGenerated(body: Body): Body = Body(ArticleText.Body.stored(body).withoutGenerated.value)
 
     @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -578,53 +570,6 @@ object Article:
         )
       )
 
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def normalise(f: Filter): Either[Problem, Option[Filter]] =
-      def clean(xs: scala.List[String]) = xs.flatMap((_).split(",")).map(_.trim).filter(_.nonEmpty).distinct
-      val status = clean(f.status.map(_.value)).map(_.toLowerCase(java.util.Locale.ROOT))
-      val unknown = status.filterNot(s => Source.Status.values.exists(_.wire.value == s))
-      val tidy = Filter(
-        f.query.map(q => Query(q.value.trim)).filter(q => q.value.nonEmpty),
-        clean(f.topics.map(_.value)).map(Topics(_)),
-        clean(f.tags.map(_.value)).map(Tags(_)),
-        status.map(Status(_)),
-        clean(f.places.map(_.value)).map(Places(_)),
-        clean(f.authors.map(_.value)).map(Authors(_)),
-        f.from,
-        f.to,
-        (f.extraQueries
-          .map((_).value.trim)
-          .filter(_.nonEmpty)
-          .distinct)
-          .map(refactorValue19 => ExtraQueries(refactorValue19))
-      )
-      if unknown.nonEmpty then
-        Left(
-          Problem.Invalid.Unknown(
-            Problem.TypeName.named[Source.Status],
-            Problem.Raw(s"${unknown.mkString(", ")}"),
-            Source.Status.values.toVector.map(v => Problem.Raw(s"${v.wire}")),
-            Vector(Problem.Field("filter"), Problem.Field("status"))
-          )
-        )
-      else if tidy.from.zip(tidy.to).exists((a, b) => a > b) then
-        Left(
-          Problem.Invalid.Inconsistent(
-            NonEmptyVector.of(Problem.Field("from"), Problem.Field("to")),
-            Problem.Invalid.Exclusion.Ordered,
-            Vector(Problem.Field("filter"))
-          )
-        )
-      else if tidy.isEmpty && tidy.extraQueries.nonEmpty then
-        Left(
-          Problem.Invalid.Inconsistent(
-            NonEmptyVector.of(Problem.Field("query"), Problem.Field("topics"), Problem.Field("tags")),
-            Problem.Invalid.Exclusion.AtLeastOne,
-            Vector(Problem.Field("filter"))
-          )
-        )
-      else Right(Option.when(!tidy.isEmpty)(tidy))
-
   final case class Import(
       text: Import.Text,
       slug: Option[Slug] = None,
@@ -655,7 +600,8 @@ object Article:
   @tolerated(LintRule.Derives, "pending G18 (derives instead of hand-written givens)")
   object Kind:
     type Wire = Wire.T
-    object Wire extends Newtype[String, Pure]
+    object Wire extends Newtype[String, Pure]:
+      def stored[W](wire: W)(using RefinedType.Mirror[W]): Wire = Wire(s"$wire")
     @tolerated(LintRule.G46, "pending G46 (re-export, don't alias)")
     type FromStringS = Wire
     val FromStringS: Wire.type = Wire
@@ -808,8 +754,8 @@ object Article:
           val why =
             if s.isEmpty then Some("no summary")
             else
-              summaryOf(Some(SummaryText(s))).left.toOption
-                .map(_ => s"stand-in summary: \"$s\"")
+              Option
+                .when(ArticleText.Line.stored(summary).isStandIn)(s"stand-in summary: \"$s\"")
                 .orElse(Option.when(s.length < MinSummaryChars)(s"only ${s.length} chars: \"$s\""))
           why.map(w =>
             LintItem(
@@ -924,13 +870,7 @@ object Article:
       critiqueReasons: scala.List[CritiqueReason] = Nil,
       createdBy: Option[Creation.By] = None,
       via: Option[Creation.Via] = None
-  ) extends Creation.Requested derives StrictJson, KindlingsSchema, api.json.Schema, CanEqual:
-    def onlyCritiques: Boolean =
-      (critiqueReasons.nonEmpty && this
-        .modify(_.critiqueReasons)
-        .setTo(Nil)
-        .modify(_.ifUpdatedAt)
-        .setTo(None) == Patch())
+  ) extends Creation.Requested derives StrictJson, KindlingsSchema, api.json.Schema, CanEqual
   object Patch:
 
     type Append = Append.T
@@ -1064,19 +1004,6 @@ object Article:
 
     export Article.{Regions, Tags}
     export com.histmersion.api.catalogue.{Year as PeriodEnd, Year as PeriodStart}
-
-    def of(a: Article): Put = Put(
-      a.title,
-      a.kind,
-      a.body,
-      a.summary,
-      a.tags,
-      a.regions,
-      a.period.map(_.start),
-      a.period.map(_.end),
-      a.filter,
-      api.research.Coverage.Reason.list(a.reasons)
-    )
 
   final case class Ref(slug: Slug, title: Title, summary: Option[SummaryText] = None)
 
@@ -1250,54 +1177,12 @@ object Article:
         api.json.Schema
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  def heading(body: Body): Option[Heading] =
-    ((body).value.linesIterator
-      .map(_.trim)
-      .find(_.nonEmpty)
-      .filter(_.startsWith("# "))
-      .map(_.drop(2).trim)
-      .filter(_.nonEmpty))
-      .map(refactorValue3 => Heading(refactorValue3))
+  def heading(body: Body): Option[Heading] = ArticleText.Body.stored(body).heading.map(h => Heading(h.value))
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  def lede(body: Body): Option[SummaryText] =
-    val lines = (body).value.linesIterator.toList.dropWhile(_.trim.isEmpty)
-    val rest0 = lines.headOption.filter(_.trim.startsWith("# ")).fold(lines)(_ => lines.tail)
-    val rest = rest0.dropWhile(_.trim.isEmpty) match
-      case h :: tail if LedeHeadings.contains(h.trim.toLowerCase) => tail
-      case other                                                  => other
-    val para = rest.dropWhile(_.trim.isEmpty).takeWhile(_.trim.nonEmpty)
-    val text = para.map(_.trim).mkString(" ").trim
-    val plain = scala
-      .List("**", "__", "*", "_")
-      .foldLeft(text) { (s, mark) =>
-        if s.length > 2 * mark.length && s.startsWith(mark) && s.endsWith(mark) then
-          s.drop(mark.length).dropRight(mark.length)
-        else s
-      }
-      .trim
-    (Option(plain)
-      .filter(s => s.nonEmpty && !s.startsWith("#") && !s.startsWith("!")))
-      .map(refactorValue4 => SummaryText(refactorValue4))
+  def lede(body: Body): Option[SummaryText] = ArticleText.Body.stored(body).lede.map(l => SummaryText(l.value))
 
-  private val LedeHeadings = Set("## summary", "## lede", "## abstract")
-
-  private val StandIns =
-    Set("placeholder", "todo", "tbd", "tba", "fixme", "xxx", "summary", "tk", "na", "n a", "none", "wip")
-
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  def summaryOf(raw: Option[SummaryText]): Either[Problem, Option[SummaryText]] =
-    raw.map((_).value.trim).filter(_.nonEmpty) match
-      case None    => Right(None)
-      case Some(s) =>
-        val norm = s.toLowerCase.replaceAll("[^a-z]+", " ").trim
-        if StandIns.contains(norm) || norm.startsWith("lorem ipsum") then
-          Left(Problem.Content.Proposal(Problem.Content.Requirement.StandIn, Problem.Where("summary")))
-        else Right(Some(SummaryText(s)))
-
-  val Kinds = scala.List("concept", "myth", "culture", "region", "timeline", "report", "index")
-
-  private val KindPattern = """^[a-z][a-z0-9_-]*$""".r
+  export ArticleText.Kinds
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def notFound(slug: Slug): Api.Error =
@@ -1305,20 +1190,6 @@ object Article:
       Problem.NotFound.Entity(Problem.TypeName.of(Slug), Problem.Raw(s"$slug")),
       Some(Api.Error.Code(Write.CodeNotFound))
     )
-
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  def kindOf(raw: Kind.Wire): Either[Problem, Kind.Wire] =
-    val k = (raw).value.trim.toLowerCase
-    if KindPattern.matches(k) then Right(Kind.Wire(k))
-    else
-      Left(
-        Problem.Invalid.Unreadable(
-          Problem.TypeName.of(Kind.Wire),
-          Problem.Raw(s"$raw"),
-          Kinds.toVector.map(k => Problem.Raw(s"$k")),
-          Vector(Problem.Field("kind"))
-        )
-      )
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def kindOfDir(dirName: String): Kind.Wire =
@@ -1344,146 +1215,3 @@ object Article:
           Vector(Problem.Field("slug"))
         )
       )
-
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  def applyPut(slug: Slug, p: Put): Either[Problem, Article] =
-    for
-      s <- slugOf(slug)
-      k <- kindOf(p.kind)
-      _ <-
-        if p.title.value.trim.nonEmpty then Right(())
-        else Left(Problem.Invalid.Missing.here(Problem.Field("title")))
-      period <- periodOf(p.periodStart, p.periodEnd)
-      summary <- summaryOf(p.summary)
-      filter <- p.filter.fold[Either[Problem, Option[Filter]]](Right(None))(f => Filter.normalise(f))
-      reasons <- api.research.Coverage.Reason.merge(Map.empty, p.reasons)
-    yield Article(
-      slug = s,
-      title = Title(p.title.value.trim),
-      kind = k,
-      body = Coverage.stripGenerated(p.body),
-      summary = summary.orElse(lede(p.body)),
-      tags = p.tags.map(t => Tags(t.value.trim)).filter(_.value.nonEmpty).distinct,
-      regions = p.regions.map(r => Regions(r.value.trim)).filter(_.value.nonEmpty).distinct,
-      period = period,
-      filter = filter,
-      reasons = reasons
-    )
-
-  extension (existing: Article)
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def precondition(patch: Patch): Either[Problem, Unit] =
-      patch.ifUpdatedAt match
-        case None       => Right(())
-        case Some(want) =>
-          val actual = existing.updatedAt.getOrElse(UpdatedAt(""))
-          if want == actual then Right(())
-          else
-            Left(
-              Problem.Conflict.Stale(
-                Problem.TypeName.of(Slug),
-                Problem.Raw(s"${existing.slug}"),
-                Problem.Conflict.Stamp(s"$want"),
-                Problem.Conflict.Stamp(s"$actual")
-              )
-            )
-
-  extension (existing: Article)
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def applyPatch(patch: Patch): Either[Problem, Article] =
-      for
-        _ <- existing.precondition(patch)
-        kind <- patch.kind.fold[Either[Problem, KindValue]](Right(existing.kind))(kindOf)
-        period <- patch.period.fold[Either[Problem, Option[api.catalogue.Period]]](Right(existing.period))(p =>
-          periodOf(Some(p.start), Some(p.end))
-        )
-        body <- bodyOf(existing.body, patch)
-        summary <- summaryOf(patch.summary)
-        filter <- patch.filter.fold[Either[Problem, Option[Filter]]](Right(existing.filter))(f => Filter.normalise(f))
-        reasons <- api.research.Coverage.Reason
-          .merge(existing.reasons, patch.reasons)
-      yield existing
-        .modify(_.title)
-        .setTo(patch.title.map(t => Title(t.value.trim)).filter(_.value.nonEmpty).getOrElse(existing.title))
-        .modify(_.kind)
-        .setTo(kind)
-        .modify(_.body)
-        .setTo(body)
-        .modify(_.summary)
-        .setTo(summary.orElse(existing.summary))
-        .modify(_.tags)
-        .setTo(
-          patch.tags.fold(existing.tags)(lp =>
-            Write.applyList(existing.tags.map(t => Write.ListItem(t.value)), lp).map(i => Tags(i.value))
-          )
-        )
-        .modify(_.regions)
-        .setTo(
-          patch.regions
-            .getOrElse(existing.regions)
-            .map(r => Regions(r.value.trim))
-            .filter(_.value.nonEmpty)
-            .distinct
-        )
-        .modify(_.period)
-        .setTo(period)
-        .modify(_.filter)
-        .setTo(filter)
-        .modify(_.reasons)
-        .setTo(reasons)
-
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  private def bodyOf(current: Body, patch: Patch): Either[Problem, Body] =
-    val base = patch.body.map(Coverage.stripGenerated).getOrElse(current)
-    patch.append.map(a => Coverage.stripGenerated(Body(a.value)).value.trim).filter(_.nonEmpty) match
-      case None    => Right(base)
-      case Some(a) =>
-        patch.section.map(_.value.trim).filter(_.nonEmpty) match
-          case None    => Right(Body(if base.value.trim.isEmpty then a else s"${base.value.stripTrailing}\n\n$a"))
-          case Some(s) => appendUnderSection(base, Section(s), Prose(a))
-
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  def appendUnderSection(
-      body: Body,
-      section: Section,
-      text: Prose
-  ): Either[Problem, Body] =
-    val sNorm = (section).value.replaceAll("^#+\\s*", "").trim.toLowerCase
-    val lines = (body).value.split("\n", -1).toList
-    val idx = lines.indexWhere { line =>
-      val t = line.trim
-      t.startsWith("#") && t.replaceAll("^#+\\s*", "").trim.toLowerCase == sNorm
-    }
-    if idx < 0 then Left(Problem.NotFound.Entity(Problem.TypeName.of(Section), Problem.Raw(s"$section")))
-    else
-      val level = lines(idx).trim.takeWhile(_ == '#').length
-      val rest = lines.drop(idx + 1)
-      val nextIdx = rest.indexWhere { line =>
-        val t = line.trim
-        t.startsWith("#") && t.takeWhile(_ == '#').length <= level
-      }
-      val insertAt = if nextIdx < 0 then lines.length else idx + 1 + nextIdx
-      val before = lines.take(insertAt)
-      val after = lines.drop(insertAt)
-      val result = (before.mkString("\n").stripTrailing + "\n\n" + (text).value.trim +
-        (if after.isEmpty then "" else "\n\n" + after.mkString("\n")))
-      Right(Body(result))
-
-  private def periodOf(start: Option[Year], end: Option[Year]): Either[Problem, Option[api.catalogue.Period]] =
-    (start, end) match
-      case (Some(a), Some(b)) if a <= b => Right(Some(api.catalogue.Period(a, b)))
-      case (Some(a), Some(b))           =>
-        Left(
-          Problem.Invalid.Inconsistent.here(
-            NonEmptyVector.of(Problem.Field("periodStart"), Problem.Field("periodEnd")),
-            Problem.Invalid.Exclusion.Ordered
-          )
-        )
-      case (None, None) => Right(None)
-      case _            =>
-        Left(
-          Problem.Invalid.Inconsistent.here(
-            NonEmptyVector.of(Problem.Field("periodStart"), Problem.Field("periodEnd")),
-            Problem.Invalid.Exclusion.Together
-          )
-        )

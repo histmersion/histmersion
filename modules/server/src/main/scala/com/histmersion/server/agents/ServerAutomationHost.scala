@@ -126,7 +126,7 @@ final class ServerAutomationHost(h: ServerWiring, upstream: () => AgentUpstream)
             req.tags.exists(_.value.trim.nonEmpty)
         for
           _ <- req.kind.fold[Either[Api.Error, Unit]](Right(()))(k =>
-            Article.kindOf(Article.Kind.Wire(k.value)).left.map(Api.Error(_)).map(_ => ())
+            domain.research.Article.Kind.read(domain.research.Article.Kind(k.value)).left.map(Api.Error(_)).map(_ => ())
           )
           _ <- Either.cond(
             exists || filter,

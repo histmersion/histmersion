@@ -98,42 +98,6 @@ object Coverage:
         )
       )
 
-    val MaxChars = 500
-
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def merge(current: Map[Citekey, Rationale], stated: List[Reason]): Either[Problem, Map[Citekey, Rationale]] =
-      stated.foldLeft[Either[Problem, Map[Citekey, Rationale]]](Right(current)) { (acc, r) =>
-        acc.flatMap { m =>
-          val ck =
-            Option(r.citekey).map(_.value.trim.stripPrefix("[[").stripSuffix("]]").trim.toLowerCase).getOrElse("")
-          val text = Option(r.reason).map(w => s"$w".trim.replaceAll("\\s+", " ")).getOrElse("")
-          val at = Vector(Problem.Field("reasons"))
-          if !((Article.Links.isCitekeyShaped((ck))) == (true)) then
-            Left(
-              Problem.Invalid.Unreadable(
-                Problem.TypeName.of(Citekey),
-                Problem.Raw(s"${r.citekey}"),
-                Vector(Problem.Raw("anthony2007")),
-                at
-              )
-            )
-          else if text.length > MaxChars then
-            Left(
-              Problem.Invalid.OutOfRange(
-                Problem.TypeName.of(Rationale),
-                Problem.Raw.of(text.length.toLong),
-                Problem.Invalid.Bounds(None, Some(Problem.Raw.of(MaxChars.toLong))),
-                at :+ Problem.Field(s"$ck")
-              )
-            )
-          else if text.isEmpty then Right(m - Citekey(ck))
-          else Right(m.updated(Citekey(ck), Rationale(s"$text")))
-        }
-      }
-
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def list(m: Map[Citekey, Rationale]): List[Reason] = m.toList.sortBy[String](_._1.value).map(Reason(_, _))
-
   final case class Source(
       citekey: Citekey,
       title: Title,

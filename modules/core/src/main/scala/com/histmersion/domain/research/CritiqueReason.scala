@@ -19,7 +19,7 @@ object CritiqueReason:
   export CritiquePair.Actor as By
   export Coverage.Rationale
 
-  val MaxChars: Int = 500
+  export Coverage.Reason.MaxChars
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def tidy(r: CritiqueReason): Either[Problem, CritiqueReason] =

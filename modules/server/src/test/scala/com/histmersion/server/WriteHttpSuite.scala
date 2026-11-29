@@ -15,6 +15,12 @@ import com.histmersion.util.json.RawJson
 import com.histmersion.util.json.RawJson.*
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
+import com.histmersion.api.{Api, Write}
+import com.histmersion.api.research.{Article, Coverage}
+import com.histmersion.domain.research.Slug
+import com.histmersion.testsupport.ComparedByValue.given
+import com.histmersion.util.nonempty.NonEmptyVector
+import com.histmersion.util.problem.Text.sentence
 
 /** The write surface over real HTTP: status codes are part of the contract (412 on a failed `ifUpdatedAt` precondition,
   * 404 on an unknown citekey), so they are asserted through the wire and not just through the repo. Skipped without
@@ -324,4 +330,98 @@ class WriteHttpSuite extends munit.FunSuite:
         val (_, ok) = mcp(url, "ping", "{}")
         assert(!toolResult(ok)._1, ok)
       finally b.stop()
+    }
+
+  private def sentences(error: String): Vector[String] =
+    RawJson
+      .decode[Api.Error](error)
+      .fold(e => fail(s"$e: $error"), e => NonEmptyVector.toVector(e.problems).map(_.sentence))
+
+  private def refusalCode(error: String): Option[Api.Error.Code] =
+    RawJson.decode[Api.Error](error).toOption.flatMap(_.code)
+
+  private def note(frontmatter: String): String =
+    s"---\ntitle: Walls\ntype: concept\n$frontmatter\n---\n\n# Walls\n\nThe walls.\n"
+
+  private def imported(url: String, text: String): (Int, String) =
+    post(s"$url/api/articles/import", s"""{"text":${quote(text)},"force":true}""")
+
+  test("a slug that does not read is refused by every entry that reaches the article put, with the route's problem"):
+    val cfg = testConfig
+    supervised {
+      val b = Composition.server(cfg, ServerConfig.Host("127.0.0.1"), ServerConfig.Port(0)).start()
+      val url = s"http://127.0.0.1:${b.port}"
+      try
+        val article = """{"title":"x","kind":"concept","body":"x"}"""
+        val parsed = Slug.parse("Bad Slug").left.map(_.sentence)
+        assert(parsed.isLeft, parsed)
+        val (rs, rb) = put(s"$url/api/articles/Bad%20Slug", article)
+        assertEquals(rs, 400, rb)
+        assertEquals(refusalCode(rb), Some(Write.CodeInvalid), rb)
+        assertEquals(sentences(rb), parsed.left.toSeq.toVector)
+        val (ms, mb) = mcp(url, "put_article", s"""{"slug":"Bad Slug","article":$article}""")
+        assertEquals(ms, 200, mb)
+        val (isError, structured) = toolResult(mb)
+        assert(isError, mb)
+        assertEquals(structured.map(s => sentences(s.noSpaces)), Some(parsed.left.toSeq.toVector), mb)
+        val (is, ib) = imported(url, note("slug: Bad Slug"))
+        assertEquals(is, 400, ib)
+        assertEquals(refusalCode(ib), Some(Write.CodeInvalid), ib)
+        assertEquals(sentences(ib), Slug.parse("bad slug").left.map(_.sentence).left.toSeq.toVector)
+      finally b.stop()
+    }
+
+  test("an imported note's filter is recorded tidied, and one that selects nothing or does not read as none"):
+    val cfg = testConfig
+    val slugs = List("zz_http_filter", "zz_http_filter_status", "zz_http_filter_window", "zz_http_filter_extra")
+    supervised {
+      val b = Composition.server(cfg, ServerConfig.Host("127.0.0.1"), ServerConfig.Port(0)).start()
+      val url = s"http://127.0.0.1:${b.port}"
+      def filterOf(slug: String): Option[Article.Filter] =
+        assertEquals(get(s"$url/api/articles/$slug")._1, 200, slug)
+        val (s, body) = get(s"$url/api/articles/$slug/coverage")
+        Option.when(s != 404)(RawJson.decode[Coverage](body).fold(e => fail(s"$e: $body"), _.filter))
+      try
+        val tidy =
+          """slug: zz_http_filter
+            |filter:
+            |  query: '  walls  '
+            |  topics: ['Bronze age, Tin', ' Tin ', '']
+            |  tags: ['zr-art', 'zr-art']
+            |  status: ['Current', 'contested, current']
+            |  places: ['Troy ,Troy']
+            |  authors: [' Cline ']
+            |  from: -1600
+            |  to: -1200
+            |  extra_queries: [' sea peoples ', '', 'sea peoples', 'a, b']""".stripMargin
+        assertEquals(imported(url, note(tidy))._1, 200)
+        assertEquals(
+          filterOf("zz_http_filter"),
+          Some(
+            Article.Filter(
+              Some(Article.Filter.Query("walls")),
+              List(Article.Filter.Topics("Bronze age"), Article.Filter.Topics("Tin")),
+              List(Article.Filter.Tags("zr-art")),
+              List(
+                Article.Filter.Status("current"),
+                Article.Filter.Status("contested"),
+                Article.Filter.Status("current")
+              ),
+              List(Article.Filter.Places("Troy")),
+              List(Article.Filter.Authors("Cline")),
+              Some(Article.Filter.From(-1600L)),
+              Some(Article.Filter.To(-1200L)),
+              List(Article.Filter.ExtraQueries("sea peoples"), Article.Filter.ExtraQueries("a, b"))
+            )
+          )
+        )
+        List(
+          "slug: zz_http_filter_status\nfilter:\n  status: ['famous']",
+          "slug: zz_http_filter_window\nfilter:\n  topics: ['x']\n  from: -1000\n  to: -2000",
+          "slug: zz_http_filter_extra\nfilter:\n  extra_queries: ['sea peoples']"
+        ).foreach(f => assertEquals(imported(url, note(f))._1, 200, f))
+        assertEquals(slugs.drop(1).map(filterOf), List(None, None, None))
+      finally
+        slugs.foreach(s => send(HttpRequest.newBuilder(URI.create(s"$url/api/articles/$s")).DELETE().build()))
+        b.stop()
     }

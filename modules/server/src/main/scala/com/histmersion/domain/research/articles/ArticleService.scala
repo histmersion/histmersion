@@ -20,7 +20,8 @@ import scala.annotation.tailrec
 import com.histmersion.api.catalogue.EventArticleRef
 import com.histmersion.api.research.{Article, Backlink, CitedSource}
 import com.histmersion.domain.research.CritiqueReason
-import com.histmersion.domain.research.workflows.ResearchTransformers.critiqueReasonIn
+import com.histmersion.domain.research.workflows.ResearchTransformers.{articleIn, articleOut}
+import com.histmersion.domain.research.Article as DomainArticle
 import io.scalaland.chimney.dsl.*
 import com.histmersion.api.Api
 import com.histmersion.domain.library.Citekey
@@ -40,7 +41,7 @@ trait ArticleService:
   def canonical(slug: Slug): Slug
 
   /** The whole article as written, under its own slug (no old slug followed). */
-  def load(slug: Slug): Option[Article]
+  def load(slug: Slug): Option[DomainArticle]
 
   /** The article an old slug or its own names, with both directions of its link graph. */
   def view(requested: Slug): Option[Article.View]
@@ -81,10 +82,10 @@ trait ArticleService:
   def articlesByGoal: Map[Goal.Slug, List[Slug]]
 
   /** Replace everything under `article.slug`; the new last-write token. */
-  def put(article: Article, caller: Caller)(using WritePermit)(using Creator.New): Article.UpdatedAt
+  def put(article: DomainArticle, caller: Caller)(using WritePermit)(using Creator.New): Article.UpdatedAt
 
   /** Merge `patch` into the article `slug`, its critique reasons beside it; the new last-write token. */
-  def patch(slug: Slug, patch: Article.Patch, caller: Caller)(using
+  def patch(slug: Slug, patch: DomainArticle.Patch, caller: Caller)(using
       WritePermit
   )(using Creator.New): Either[Api.Error, Article.UpdatedAt]
 
@@ -98,7 +99,7 @@ object ArticleService:
 
   final private class Implementation(db: Transactor, clock: Clock) extends ArticleService:
     def canonical(slug: Slug): Slug = db.read(ArticleRepo.canonical(slug))
-    def load(slug: Slug): Option[Article] = db.read(ArticleRepo.load(slug))
+    def load(slug: Slug): Option[DomainArticle] = db.read(ArticleRepo.load(slug))
     def view(requested: Slug): Option[Article.View] = db.read(ArticleRepo.view(requested))
     def exists(slug: Slug): Boolean = db.read(ArticleRepo.slugExists(slug))
     def slugs: List[Slug] = db.read(ArticleRepo.slugs).toList
@@ -114,11 +115,11 @@ object ArticleService:
     def latestVersion(slug: Slug): Option[ArticleRepo.VersionId] = db.read(ArticleRepo.latestVersion(slug))
     def critiqueReasons(slug: Slug): List[CritiqueReason] = db.read(CritiqueRepo.list(slug))
     def articlesByGoal: Map[Goal.Slug, List[Slug]] = db.read(ArticleRepo.articlesByGoal)
-    def put(article: Article, caller: Caller)(using WritePermit)(using Creator.New): Article.UpdatedAt =
+    def put(article: DomainArticle, caller: Caller)(using WritePermit)(using Creator.New): Article.UpdatedAt =
       db.write:
         given CreatedAt = CreatedAt.now(clock)
         ArticleRepo.put(article)
-    def patch(slug: Slug, patch: Article.Patch, caller: Caller)(using
+    def patch(slug: Slug, patch: DomainArticle.Patch, caller: Caller)(using
         WritePermit
     )(using Creator.New): Either[Api.Error, Article.UpdatedAt] =
       db.write:
@@ -159,11 +160,11 @@ object ArticleService:
       if st.articles.contains(articleKey(slug)) then slug
       else st.aliases.get(aliasKey(slug)).fold(slug)(a => Slug.assume(a.value))
 
-    private def loaded(stored: ResearchState.Stored): Article =
-      stored.article.modify(_.updatedAt).setTo(Some(token(stored.updatedAt)))
+    private def loaded(stored: ResearchState.Stored): DomainArticle =
+      stored.article.modify(_.updatedAt).setTo(Some(token(stored.updatedAt))).transformInto[DomainArticle]
 
     def canonical(slug: Slug): Slug = canonicalIn(state.get, slug)
-    def load(slug: Slug): Option[Article] = state.get.articles.get(articleKey(slug)).map(loaded)
+    def load(slug: Slug): Option[DomainArticle] = state.get.articles.get(articleKey(slug)).map(loaded)
 
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def view(requested: Slug): Option[Article.View] =
@@ -263,7 +264,7 @@ object ArticleService:
 
     /** The write path: the previous body and summary kept as a version, the row replaced, its links recomputed. */
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    private def written(st: ResearchState, a: Article, now: Instant): ResearchState =
+    private def written(st: ResearchState, a: DomainArticle, now: Instant): ResearchState =
       val key = ResearchState.ArticlesKey(a.slug.value)
       val before = st.articles.get(key)
       val versioned = before.fold(st)(b =>
@@ -287,20 +288,20 @@ object ArticleService:
         .distinct
         .map(t => ResearchState.Stored.Links(t.value))
       val stored = ResearchState.Stored(
-        a.modify(_.updatedAt).setTo(None),
+        a.modify(_.updatedAt).setTo(None).transformInto[Article],
         before.fold(UUID.randomUUID())(_.uid),
         now,
         links
       )
       versioned.modify(_.articles).using(_.updated(key, stored))
 
-    def put(article: Article, caller: Caller)(using WritePermit)(using Creator.New): Article.UpdatedAt =
+    def put(article: DomainArticle, caller: Caller)(using WritePermit)(using Creator.New): Article.UpdatedAt =
       val now = Instant.now(clock)
       state.updateAndGet(written(_, article, now))
       token(now)
 
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def patch(slug: Slug, patch: Article.Patch, caller: Caller)(using
+    def patch(slug: Slug, patch: DomainArticle.Patch, caller: Caller)(using
         WritePermit
     )(using Creator.New): Either[Api.Error, Article.UpdatedAt] =
       val now = Instant.now(clock)
@@ -315,7 +316,7 @@ object ArticleService:
                 existing.applyPatch(patch) match
                   case Left(msg)      => Left(refused(msg, Write.CodeInvalid))
                   case Right(updated) =>
-                    critiqueRefusal(patch.critiqueReasons.transformInto[List[CritiqueReason]]) match
+                    critiqueRefusal(patch.critiqueReasons) match
                       case Some(refusal) => Left(refusal)
                       case None          =>
                         val next = if patch.onlyCritiques then st else written(st, updated, now)
@@ -406,7 +407,6 @@ object ArticleService:
       * mentions it rewritten through the write path, the old slug kept as an alias.
       */
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
     private def renamed(
         st: ResearchState,
         oldSlug: Slug,
@@ -464,7 +464,7 @@ object ArticleService:
             val (body, nb) = Article.Links.retarget(WikiLinks.Body(a.body.value), to)
             val summary = a.summary.map(sm => Article.Links.retarget(WikiLinks.Body(sm.value), to))
             val reasons = a.reasons.map((ck, r) =>
-              to(WikiLinks.Occurrence.Target(ck.value)).fold(ck)(t => com.histmersion.api.library.Citekey(t.value)) -> r
+              to(WikiLinks.Occurrence.Target(ck.value)).fold(ck)(t => Citekey.assume(t.value)) -> r
             )
             val count = nb.value + summary.fold(0)(_._2.value) +
               a.reasons.keys.count(ck => to(WikiLinks.Occurrence.Target(ck.value)).isDefined)
@@ -472,9 +472,9 @@ object ArticleService:
             else
               val edited =
                 a.modify(_.body)
-                  .setTo(Article.Body(body.value))
+                  .setTo(DomainArticle.Body(body.value))
                   .modify(_.summary)
-                  .setTo(summary.map(sm => Article.SummaryText(sm._1.value)))
+                  .setTo(summary.map(sm => DomainArticle.SummaryText(sm._1.value)))
                   .modify(_.reasons)
                   .setTo(reasons)
               val next = written(acc, edited, now)

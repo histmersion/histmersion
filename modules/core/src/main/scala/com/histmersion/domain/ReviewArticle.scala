@@ -19,6 +19,8 @@ import com.histmersion.domain.research.workflows.Prior
 import com.histmersion.domain.research.workflows.CheckAnswer
 import com.histmersion.domain.research.workflows.Check
 import com.histmersion.domain.research.workflows.SetAsideAnswer
+import com.histmersion.domain.research.workflows.ResearchTransformers.reasonIn
+import io.scalaland.chimney.dsl.*
 import com.histmersion.domain.research.workflows.SetAside
 import com.github.plokhotnyuk.jsoniter_scala.core.JsonValueCodec
 
@@ -1090,12 +1092,12 @@ object ReviewArticle:
           else if !inFilter(ck) then refused(PanelRule.FilterReturns)
           else if citedAfter(ck) then refused(PanelRule.LeftOut)
           else
-            WireCoverage.Reason
-              .merge(Map.empty, List(r.modify(_.citekey).setTo(ck)))
+            Coverage.Reason
+              .merge(Map.empty, List(r.modify(_.citekey).setTo(ck).transformInto[Coverage.Reason]))
               .map(_ => r.modify(_.citekey).setTo(ck))
         }
         val ok = checked.collect { case Right(r) => r }
-        val merged = WireCoverage.Reason.merge(stored, ok).getOrElse(stored)
+        val merged = Coverage.Reason.merge(c.reasons, ok.transformInto[List[Coverage.Reason]]).getOrElse(c.reasons)
         val unplacedIds = m.findings
           .filter(f =>
             f.reviewer == Reviewer.Mechanical && f.kind == CoverageKind &&
@@ -1105,7 +1107,7 @@ object ReviewArticle:
         val left = c
           .unplacedAfter(
             citedAfter.map(ck => library.Citekey.assume(ck.value)),
-            merged.map((ck, r) => library.Citekey.assume(ck.value) -> Coverage.Rationale(r.value))
+            merged
           )
           .map(ck => ApiCitekey(ck.value))
         val still = Option.when(unplacedIds.exists(applied) && left.nonEmpty)(

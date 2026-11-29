@@ -105,23 +105,18 @@ object ArticleNote:
           case _                            => None,
         filter = raw(m, "filter")
           .collect { case f: java.util.Map[?, ?] => f.asScala.toMap.map((k, v) => k.toString -> v) }
-          .flatMap(f =>
-            Article.Filter
-              .normalise(
-                Article.Filter(
-                  str(f, "query").map(Article.Filter.Query(_)),
-                  list(f, "topics").map(Article.Filter.Topics(_)),
-                  list(f, "tags").map(Article.Filter.Tags(_)),
-                  list(f, "status").map(Article.Filter.Status(_)),
-                  list(f, "places").map(Article.Filter.Places(_)),
-                  list(f, "authors").map(Article.Filter.Authors(_)),
-                  long(f, "from").map(Article.Filter.From(_)),
-                  long(f, "to").map(Article.Filter.To(_)),
-                  list(f, "extra_queries").map(Article.Filter.ExtraQueries(_))
-                )
-              )
-              .toOption
-              .flatten
+          .map(f =>
+            Article.Filter(
+              str(f, "query").map(Article.Filter.Query(_)),
+              list(f, "topics").map(Article.Filter.Topics(_)),
+              list(f, "tags").map(Article.Filter.Tags(_)),
+              list(f, "status").map(Article.Filter.Status(_)),
+              list(f, "places").map(Article.Filter.Places(_)),
+              list(f, "authors").map(Article.Filter.Authors(_)),
+              long(f, "from").map(Article.Filter.From(_)),
+              long(f, "to").map(Article.Filter.To(_)),
+              list(f, "extra_queries").map(Article.Filter.ExtraQueries(_))
+            )
           ),
         reasons = raw(m, "reasons")
           .collect { case r: java.util.Map[?, ?] =>

@@ -15,6 +15,8 @@ import hearth.kindlings.optics.syntax.*
 import com.histmersion.domain.Caller
 import com.histmersion.domain.research.{ResearchStores, ResearchStoreSuite, Slug}
 import com.histmersion.api.research.Article
+import com.histmersion.domain.research.workflows.ResearchTransformers.articleIn
+import io.scalaland.chimney.dsl.*
 import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
@@ -29,7 +31,7 @@ abstract class ReviewLedgerServiceContract extends ResearchStoreSuite:
   private val Me = Caller.Local
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  private def article(slug: Slug): Article =
+  private def article(slug: Slug): domain.research.Article =
     Article(
       Article.Slug(slug.value),
       Article.Title("Walls"),
@@ -42,7 +44,7 @@ abstract class ReviewLedgerServiceContract extends ResearchStoreSuite:
       None,
       None,
       Map.empty
-    )
+    ).transformInto[domain.research.Article]
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def finding(id: Finding.Id, severity: Severity) =

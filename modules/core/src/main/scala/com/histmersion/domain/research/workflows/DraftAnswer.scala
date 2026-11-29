@@ -24,6 +24,8 @@ import com.histmersion.domain.CompileArticle.cited
 import com.histmersion.domain.CompileArticle.Last
 import com.histmersion.domain.ReviewArticle
 import com.histmersion.domain.research.workflows.Fix
+import com.histmersion.domain.research.workflows.ResearchTransformers.{citekeyIn, reasonIn}
+import io.scalaland.chimney.dsl.*
 
 final case class DraftAnswer(
     title: Title,
@@ -108,12 +110,18 @@ object DraftAnswer:
         else if citesAllKeys(r.citekey.value) then
           Some(Content.Answer(Content.Requirement.ReasonForUncited(Raw.of(r.citekey))))
         else if s"${r.reason}".isEmpty then Some(Content.Answer(Content.Requirement.ReasonText(Raw.of(r.citekey))))
-        else Coverage.Reason.merge(Map.empty, List(r)).left.toOption
+        else
+          domain.research.Coverage.Reason
+            .merge(Map.empty, List(r.transformInto[domain.research.Coverage.Reason]))
+            .left
+            .toOption
       }
       val writerReasons = stated
         .filter(r => inFilterKeys(r.citekey.value) && !citesAllKeys(r.citekey.value) && s"${r.reason}".nonEmpty)
         .map(r =>
-          r.citekey -> Coverage.Rationale(s"${s"${r.reason}".replaceAll("\\s+", " ").take(Coverage.Reason.MaxChars)}")
+          r.citekey -> Coverage.Rationale(
+            s"${s"${r.reason}".replaceAll("\\s+", " ").take(domain.research.Coverage.Reason.MaxChars)}"
+          )
         )
         .toMap
       val reasons =
@@ -165,7 +173,9 @@ object DraftAnswer:
               notUsed.map(com.histmersion.api.library.Citekey(_)),
               soft.map(p => ArticleDraft.Problems(p.sentence)),
               filter,
-              Coverage.Reason.list(reasons.map((k, v) => k -> v))
+              domain.research.Coverage.Reason
+                .list(reasons.transformInto[Map[domain.library.Citekey, domain.research.Coverage.Rationale]])
+                .transformInto[List[Coverage.Reason]]
             ),
             soft.map(_.inside(Where("self-check")))
           )

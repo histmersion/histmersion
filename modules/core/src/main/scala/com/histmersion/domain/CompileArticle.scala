@@ -6,6 +6,8 @@ import com.histmersion.domain.research.workflows.Extracted
 import com.histmersion.domain.research.workflows.EdgeFact
 import com.histmersion.domain.research.workflows.Support
 import com.histmersion.domain.research.workflows.NotUsed
+import com.histmersion.domain.research.workflows.ResearchTransformers.{filterIn, filterOut}
+import io.scalaland.chimney.dsl.*
 import com.histmersion.util.problem.Problem
 import com.histmersion.util.problem.Problem.{Content, Count, Raw, Where}
 import com.histmersion.util.problem.Text.sentence
@@ -153,7 +155,13 @@ object CompileArticle:
       case DraftMode.Extend =>
         section.map(s => Article.Section(s.value.trim)).filter(_.value.nonEmpty) match
           case Some(s) =>
-            Article.appendUnderSection(current, s, Article.Prose(text.value.trim))
+            domain.research.Article.Body
+              .under(
+                domain.research.Article.Body(current.value),
+                domain.research.Article.Section(s.value),
+                domain.research.Article.Body(text.value)
+              )
+              .map(b => Article.Body(s"$b"))
           case None =>
             Right(Article.Body(if current.value.trim.isEmpty then text.value.trim
             else s"${current.value.stripTrailing}\n\n${text.value.trim}"))
@@ -170,17 +178,15 @@ object CompileArticle:
       stored: Option[Article.Filter],
       existingTitle: Option[Title]
   ): Option[Article.Filter] =
-    val stated = Article.Filter(query = query, topics = topics, tags = tags)
-    Article.Filter
-      .normalise(stated)
-      .toOption
-      .flatten
+    def normalised(f: Article.Filter): Option[Article.Filter] =
+      Coverage.Filter
+        .normalise(f.transformInto[Coverage.Filter], library.Source.Status.values.toList)
+        .toOption
+        .flatten
+        .map(_.transformInto[Article.Filter])
+    normalised(Article.Filter(query = query, topics = topics, tags = tags))
       .orElse(stored)
-      .orElse(
-        existingTitle.flatMap(t =>
-          Article.Filter.normalise(Article.Filter(query = Some(Article.Filter.Query(t.value)))).toOption.flatten
-        )
-      )
+      .orElse(existingTitle.flatMap(t => normalised(Article.Filter(query = Some(Article.Filter.Query(t.value))))))
 
   /** The log line of a compile run. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")

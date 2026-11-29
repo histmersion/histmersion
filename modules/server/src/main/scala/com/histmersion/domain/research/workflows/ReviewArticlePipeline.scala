@@ -60,7 +60,7 @@ import com.histmersion.api.automation.Agents.{Pipeline, Role}
 import com.histmersion.domain.ReviewArticle.*
 import com.histmersion.api.automation.Queue
 import com.histmersion.domain.research.{CritiquePair, CritiquePairing, CritiqueReason, CritiqueRef, CritiqueState}
-import com.histmersion.domain.research.workflows.ResearchTransformers.critiqueReasonOut
+import com.histmersion.domain.research.workflows.ResearchTransformers.{articleOut, critiqueReasonOut}
 import io.scalaland.chimney.dsl.*
 import com.histmersion.api.research.Article
 import com.histmersion.domain.research.Slug
@@ -538,7 +538,7 @@ final class ReviewArticlePipeline(
             text,
             a.updatedAt.map(u => Snapshot.UpdatedAt(u.value)),
             Snapshot.Truncated(cut),
-            site.articleStore.load(canonical).flatMap(site.articles.coverageOf),
+            site.articleStore.load(canonical).map(_.transformInto[Article]).flatMap(site.articles.coverageOf),
             cited,
             critiques
           )

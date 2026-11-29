@@ -5,6 +5,8 @@ import com.histmersion.domain.{AuthorName, Plural, Title}
 import com.histmersion.domain.catalogue.Event
 import com.histmersion.domain.library
 import com.histmersion.domain.library.Citekey
+import com.histmersion.util.nonempty.NonEmptyVector
+import com.histmersion.util.problem.Problem
 import com.histmersion.util.text.SearchSyntax
 import io.github.iltotore.iron.constraint.any.Pure
 import io.github.iltotore.iron.RefinedType
@@ -119,7 +121,47 @@ object Coverage:
   object Method extends Newtype[String, Pure]
 
   type Rationale = Rationale.T
-  object Rationale extends Newtype[String, Pure]
+  object Rationale extends Newtype[String, Pure]:
+    def tidy(r: Rationale): Rationale = Rationale(r.value.trim.replaceAll("\\s+", " "))
+
+    extension (r: Rationale)
+      def chars: Int = r.value.length
+      def isBlank: Boolean = r.value.isEmpty
+
+  final case class Reason(citekey: Citekey, reason: Rationale)
+
+  object Reason:
+    val MaxChars = 500
+
+    def merge(current: Map[Citekey, Rationale], stated: List[Reason]): Either[Problem, Map[Citekey, Rationale]] =
+      stated.foldLeft[Either[Problem, Map[Citekey, Rationale]]](Right(current)) { (acc, r) =>
+        acc.flatMap { m =>
+          val text = Rationale.tidy(r.reason)
+          val at = Vector(Problem.Field("reasons"))
+          Citekey.written(r.citekey) match
+            case None =>
+              Left(
+                Problem.Invalid.Unreadable(
+                  Problem.TypeName.of(Citekey),
+                  Problem.Raw.of(r.citekey),
+                  Vector(Problem.Raw("anthony2007")),
+                  at
+                )
+              )
+            case Some(ck) if text.chars > MaxChars =>
+              Left(
+                Problem.Invalid.OutOfRange(
+                  Problem.TypeName.of(Rationale),
+                  Problem.Raw.of(text.chars.toLong),
+                  Problem.Invalid.Bounds(None, Some(Problem.Raw.of(MaxChars.toLong))),
+                  at :+ Problem.Field.of(ck)
+                )
+              )
+            case Some(ck) => Right(if text.isBlank then m - ck else m.updated(ck, text))
+        }
+      }
+
+    def list(m: Map[Citekey, Rationale]): List[Reason] = m.toList.sortBy(_._1).map(Reason(_, _))
 
   final case class Edge(from: Citekey, kind: Edge.Kind, to: Citekey)
 
@@ -204,19 +246,78 @@ object Coverage:
 
   object Filter:
     type Q = Q.T
-    object Q extends Newtype[String, Pure]
+    object Q extends Newtype[String, Pure]:
+      def tidy(q: Option[Q]): Option[Q] = q.map(x => Q(x.value.trim)).filter(_.value.nonEmpty)
     type Topics = Topics.T
-    object Topics extends Newtype[String, Pure]
+    object Topics extends Newtype[String, Pure]:
+      def tidy(xs: List[Topics]): List[Topics] = words(xs.map(_.value)).map(Topics(_))
     type Tags = Tags.T
-    object Tags extends Newtype[String, Pure]
+    object Tags extends Newtype[String, Pure]:
+      def tidy(xs: List[Tags]): List[Tags] = words(xs.map(_.value)).map(Tags(_))
     type Status = Status.T
-    object Status extends Newtype[String, Pure]
+    object Status extends Newtype[String, Pure]:
+      def stored[W](wire: W)(using RefinedType.Mirror[W]): Status = Status(s"$wire")
+
+      def tidy(xs: List[Status]): List[Status] =
+        words(xs.map(_.value)).map(s => Status(s.toLowerCase(java.util.Locale.ROOT)))
+
+      def joined(xs: List[Status]): Status = Status(xs.map(_.value).mkString(", "))
     type Places = Places.T
-    object Places extends Newtype[String, Pure]
+    object Places extends Newtype[String, Pure]:
+      def tidy(xs: List[Places]): List[Places] = words(xs.map(_.value)).map(Places(_))
     type Authors = Authors.T
-    object Authors extends Newtype[String, Pure]
+    object Authors extends Newtype[String, Pure]:
+      def tidy(xs: List[Authors]): List[Authors] = words(xs.map(_.value)).map(Authors(_))
     type ExtraQueries = ExtraQueries.T
-    object ExtraQueries extends Newtype[String, Pure]
+    object ExtraQueries extends Newtype[String, Pure]:
+      def tidy(xs: List[ExtraQueries]): List[ExtraQueries] =
+        xs.map(_.value.trim).filter(_.nonEmpty).distinct.map(ExtraQueries(_))
+
+    private def words(xs: List[String]): List[String] =
+      xs.flatMap(_.split(",")).map(_.trim).filter(_.nonEmpty).distinct
+
+    def normalise(f: Filter, statuses: List[library.Source.Status]): Either[Problem, Option[Filter]] =
+      val tidy = Filter(
+        Q.tidy(f.query),
+        Topics.tidy(f.topics),
+        Tags.tidy(f.tags),
+        Status.tidy(f.status),
+        Places.tidy(f.places),
+        Authors.tidy(f.authors),
+        f.from,
+        f.to,
+        ExtraQueries.tidy(f.extraQueries)
+      )
+      val known = statuses.map(s => Status.stored(s.wire))
+      val unknown = tidy.status.filterNot(known.contains)
+      val selectsNothing = tidy.query.isEmpty && tidy.topics.isEmpty && tidy.tags.isEmpty && tidy.status.isEmpty &&
+        tidy.places.isEmpty && tidy.authors.isEmpty && tidy.from.isEmpty && tidy.to.isEmpty
+      if unknown.nonEmpty then
+        Left(
+          Problem.Invalid.Unknown(
+            Problem.TypeName.named[library.Source.Status],
+            Problem.Raw.of(Status.joined(unknown)),
+            statuses.toVector.map(s => Problem.Raw.of(s.wire)),
+            Vector(Problem.Field("filter"), Problem.Field("status"))
+          )
+        )
+      else if tidy.from.zip(tidy.to).exists((a, b) => a > b) then
+        Left(
+          Problem.Invalid.Inconsistent(
+            NonEmptyVector.of(Problem.Field("from"), Problem.Field("to")),
+            Problem.Invalid.Exclusion.Ordered,
+            Vector(Problem.Field("filter"))
+          )
+        )
+      else if selectsNothing && tidy.extraQueries.nonEmpty then
+        Left(
+          Problem.Invalid.Inconsistent(
+            NonEmptyVector.of(Problem.Field("query"), Problem.Field("topics"), Problem.Field("tags")),
+            Problem.Invalid.Exclusion.AtLeastOne,
+            Vector(Problem.Field("filter"))
+          )
+        )
+      else Right(Option.when(!selectsNothing)(tidy))
 
   val NotUsedHeading = "Not used"
 

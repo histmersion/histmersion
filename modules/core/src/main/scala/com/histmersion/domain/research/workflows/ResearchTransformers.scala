@@ -9,13 +9,15 @@ import com.histmersion.domain.library.workflows.TwinTransformers
 import com.histmersion.api.research.workflows as wire
 import com.histmersion.api.research.{Coverage as WireCoverage, CritiquePair as WirePair, CritiqueReason as WireReason}
 import com.histmersion.api.research.Article.Slug as WireSlug
+import com.histmersion.api.research.Article as WireArticle
+import com.histmersion.api.catalogue.Period as WirePeriod
 import com.histmersion.api.library.Citekey as WireCitekey
 import com.histmersion.api.catalogue.Year as WireYear
 import com.histmersion.api.catalogue.Event as WireEvent
 import com.histmersion.api.catalogue.ArticleEventLead
 import com.histmersion.domain.catalogue.Event
 import com.histmersion.domain.library.Citekey
-import com.histmersion.domain.research.{Coverage, CritiquePair, CritiqueReason, Slug}
+import com.histmersion.domain.research.{Article, Coverage, CritiquePair, CritiqueReason, Slug}
 import hearth.kindlings.optics.syntax.*
 import io.scalaland.chimney.dsl.*
 import io.scalaland.chimney.Transformer
@@ -52,6 +54,45 @@ object ResearchTransformers extends ResearchRecords, TwinTransformers:
   given critiquePairOut: Transformer[CritiquePair, WirePair] = Transformer.derive
   given coverageEdgeIn: Transformer[WireCoverage.Edge, Coverage.Edge] = Transformer.derive
   given coverageSourceIn: Transformer[WireCoverage.Source, Coverage.Source] = Transformer.derive
+  given reasonIn: Transformer[WireCoverage.Reason, Coverage.Reason] = Transformer.derive
+  given filterIn: Transformer[WireArticle.Filter, Coverage.Filter] = Transformer.derive
+  given filterOut: Transformer[Coverage.Filter, WireArticle.Filter] = Transformer.derive
+  given periodIn: Transformer[WirePeriod, Option[Period]] =
+    p => Period.from(p.start.transformInto[Year], p.end.transformInto[Year]).toOption
+  given periodOut: Transformer[Period, WirePeriod] =
+    p => WirePeriod(p.start.transformInto[WireYear], p.end.transformInto[WireYear])
+  given articleIn: Transformer[WireArticle, Article] =
+    Transformer
+      .define[WireArticle, Article]
+      .withFieldComputed(_.kind, a => Article.Kind.stored(a.kind))
+      .withFieldComputed(_.period, a => a.period.flatMap(_.transformInto[Option[Period]]))
+      .buildTransformer
+  given articleOut: Transformer[Article, WireArticle] =
+    Transformer
+      .define[Article, WireArticle]
+      .withFieldComputed(_.kind, a => WireArticle.Kind.Wire.stored(a.kind))
+      .buildTransformer
+  given putIn: Transformer[WireArticle.Put, Article.Put] =
+    Transformer
+      .define[WireArticle.Put, Article.Put]
+      .withFieldComputed(_.kind, p => Article.Kind.stored(p.kind))
+      .buildTransformer
+  given patchIn: Transformer[WireArticle.Patch, Article.Patch] =
+    Transformer
+      .define[WireArticle.Patch, Article.Patch]
+      .withFieldComputed(_.kind, p => p.kind.map(Article.Kind.stored(_)))
+      .withFieldComputed(
+        _.tags,
+        p =>
+          p.tags.map(lp =>
+            Article.Patch.TagEdit(
+              lp.add.map(Article.Tags.stored(_)),
+              lp.remove.map(Article.Tags.stored(_)),
+              lp.replace.map(_.map(Article.Tags.stored(_)))
+            )
+          )
+      )
+      .buildTransformer
   given eventLeadIn: Transformer[ArticleEventLead, Coverage.EventLead] =
     Transformer
       .define[ArticleEventLead, Coverage.EventLead]
@@ -83,7 +124,7 @@ object ResearchTransformers extends ResearchRecords, TwinTransformers:
       .withFieldComputed(_.checked, c => WireCoverage.Checked.stored(c.checked))
       .withFieldComputed(
         _.reasons,
-        c => WireCoverage.Reason.list(c.reasons.transformInto[Map[WireCitekey, WireCoverage.Rationale]])
+        c => Coverage.Reason.list(c.reasons).transformInto[List[WireCoverage.Reason]]
       )
       .withFieldConst(_.sections, WireCoverage.Sections(""))
       .buildTransformer
