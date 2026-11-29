@@ -18,7 +18,6 @@ object PageCmd:
 
   /** The line under a listing, when an older page exists. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def older(page: Paging.Page, command: String, opts: List[(String, Option[String])]): Option[Paging.OlderLine.Text] =
     Paging.olderLine(page, c => Paging.OlderLine.Text(s"`${next(command, opts, c)}`"))
 

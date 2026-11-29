@@ -40,7 +40,6 @@ object PluginArtifacts:
     * `com/histmersion/histmersion-plugin-api_3/<v>/…<suffix>`.
     */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def path(name: PathName, suffix: String): Path =
     val artifact = shown"${name}_3"
     val version = PluginBuildVersions.histmersion

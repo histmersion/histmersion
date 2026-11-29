@@ -20,7 +20,6 @@ object DoiForm:
     case Added(report: Ingest.Report)
 
   @tolerated(LintRule.RawRequest, "pending G107 (requests through the one Request type)")
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
   def pane: HtmlElement =
     val typed = Var("")

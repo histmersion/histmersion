@@ -328,7 +328,6 @@ object CalibreCollection:
       )(p => f(p))
 
   /** Whether the server can read the library at `dir`, and when it cannot, what it needs. */
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def reach(dir: Path)(using files: LocalFiles): Either[Problems, Unit] =
     val db = dir.resolve("metadata.db")
     if !files.isDirectory(dir) && !files.exists(db) then

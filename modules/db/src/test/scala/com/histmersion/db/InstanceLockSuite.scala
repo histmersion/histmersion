@@ -24,7 +24,6 @@ class InstanceLockSuite extends DbSuite:
 
   override protected def afterSuite(): Unit = if testDb.nonEmpty then scratch.dropAll()
 
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def holds(name: String) = InstanceLock.Holds(InstanceLock.Holder(s"histmersion-server $name"))
 
   /** The session of `holder` on `db`'s database, as the database lists it. */

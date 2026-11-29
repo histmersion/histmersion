@@ -25,7 +25,6 @@ object HttpTransport:
   object Url extends Newtype[String, Pure]:
     extension (url: Url)
       /** The upstream a failed request names: the URL's host (the URL itself when it has none). */
-      @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
       def upstream: Problem.Upstream.Name =
         Problem.Upstream.Name(
           s"${scala.util.Try(java.net.URI.create(s"$url").getHost).toOption.flatMap(Option(_)).getOrElse(s"$url")}"

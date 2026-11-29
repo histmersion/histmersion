@@ -103,7 +103,6 @@ object DependencyResolver:
     }
 
   /** The options `resolve` takes, as an unknown one names them. */
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private val Options = Vector("--kit", "--lib", "--histmersion-repo", "--repo", "--check").map(o => Problem.Raw(s"$o"))
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")

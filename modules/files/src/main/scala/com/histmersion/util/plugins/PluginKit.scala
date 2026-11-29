@@ -89,7 +89,6 @@ object PluginKit:
       .left
       .map(e => unreadable("the plugin description", s"$e"))
 
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def unreadable(where: String, reported: String): Problem =
     Problem.Io.Corrupt(
       Problem.Io.Format.Json,

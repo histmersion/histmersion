@@ -254,7 +254,6 @@ object Calibre:
   private val Blank = Set("", "unknown", "unknown author", "untitled", "n/a", "?", "none")
 
   /** `tool`'s answer is not JSON: what the reader said. */
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def unreadable(tool: String, e: Any): Problem =
     Problem.Io.Corrupt(
       Problem.Io.Format.Json,

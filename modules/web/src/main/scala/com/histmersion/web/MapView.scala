@@ -766,7 +766,6 @@ object MapView:
   /** Pure: the native tooltip of a dot holding `items` — "N findings here" where several coincide, none for a single
     * finding (its source's card answers the hover, [[hoverSource]]): never a citekey.
     */
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private[web] def markerTitle(items: List[GeoHit]): Option[Title] =
     Option.when(items.size > 1)(Title(s"${items.size} findings here"))
 

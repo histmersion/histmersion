@@ -61,7 +61,6 @@ object Problem:
     object Description extends Newtype[String, Pure]
 
     /** The constraint the newtype module captured. */
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def of(constraint: Newtype.Constraint): Constraint =
       Constraint(Name(s"${constraint.name}"), Description(s"${constraint.description}"))
 
@@ -589,7 +588,6 @@ object Problem:
       case VaultName(name: Raw)
 
     /** The input a newtype refused: its type, its constraint and the input, as the newtype module recorded them. */
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def malformed(refusal: Newtype.Refusal): Invalid =
       Malformed.here(TypeName.of(refusal.typeName), Constraint.of(refusal.constraint), Raw(s"${refusal.raw}"))
 

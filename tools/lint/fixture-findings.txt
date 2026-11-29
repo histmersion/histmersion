@@ -25,6 +25,14 @@ modules/core/src/main/scala/com/histmersion/domain/FunctionRefs.scala:6 G44
 modules/core/src/main/scala/com/histmersion/domain/FunctionRefs.scala:7 G44
 modules/core/src/main/scala/com/histmersion/domain/FunctionRefs.scala:8 G44
 modules/core/src/main/scala/com/histmersion/domain/FunctionRefs.scala:9 G44
+modules/core/src/main/scala/com/histmersion/domain/Interpolations.scala:10 G3Misplaced
+modules/core/src/main/scala/com/histmersion/domain/Interpolations.scala:10 G44
+modules/core/src/main/scala/com/histmersion/domain/Interpolations.scala:11 G44
+modules/core/src/main/scala/com/histmersion/domain/Interpolations.scala:12 G44
+modules/core/src/main/scala/com/histmersion/domain/Interpolations.scala:8 G3Misplaced
+modules/core/src/main/scala/com/histmersion/domain/Interpolations.scala:8 G44
+modules/core/src/main/scala/com/histmersion/domain/Interpolations.scala:9 G3Misplaced
+modules/core/src/main/scala/com/histmersion/domain/Interpolations.scala:9 G44
 modules/core/src/main/scala/com/histmersion/domain/Literals.scala:13 G44
 modules/core/src/main/scala/com/histmersion/domain/Literals.scala:14 G44
 modules/core/src/main/scala/com/histmersion/domain/Policy.scala:12 SilentPure
@@ -32,11 +40,8 @@ modules/core/src/main/scala/com/histmersion/domain/Policy.scala:26 G44
 modules/core/src/main/scala/com/histmersion/domain/Policy.scala:26 G47Self
 modules/core/src/main/scala/com/histmersion/domain/Problem.scala:8 G5Problem
 modules/core/src/main/scala/com/histmersion/domain/Problems.scala:17 G60FromString
-modules/core/src/main/scala/com/histmersion/domain/Problems.scala:18 G44
 modules/core/src/main/scala/com/histmersion/domain/Problems.scala:18 G60FromString
-modules/core/src/main/scala/com/histmersion/domain/Problems.scala:19 G44
 modules/core/src/main/scala/com/histmersion/domain/Problems.scala:19 G60FromString
-modules/core/src/main/scala/com/histmersion/domain/Problems.scala:20 G44
 modules/core/src/main/scala/com/histmersion/domain/Problems.scala:21 G44
 modules/core/src/main/scala/com/histmersion/domain/Problems.scala:25 G3Misplaced
 modules/core/src/main/scala/com/histmersion/domain/Problems.scala:25 G44

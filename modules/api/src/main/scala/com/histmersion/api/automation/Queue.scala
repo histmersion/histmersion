@@ -385,7 +385,6 @@ object Queue:
 
   private def isBold(s: String): Boolean = ((s).startsWith("**") && (s).endsWith("**"))
 
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def entryDate(stack: Vector[String]): Option[QueueItem.CreatedAt] =
     stack.headOption.flatMap {
       case DateRe(d) => Some(QueueItem.CreatedAt(s"${d}T00:00:00Z"))

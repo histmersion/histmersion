@@ -378,7 +378,6 @@ final class HttpApi(
     * real route and before [[index]], which would otherwise answer it: a client parsing JSON must not be handed
     * `<!doctype html>` with a 200.
     */
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private val apiNotFound: ServerEndpoint[Any, Identity] =
     endpoint
       .in("api" / paths)

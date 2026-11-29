@@ -27,10 +27,8 @@ abstract class PlaceServiceContract extends CatalogueStoreSuite:
   private val RegionKind = Place.KindValue("region")
   private val SiteKind = Place.KindValue("site")
 
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def square(x0: Double, y0: Double, x1: Double, y1: Double): Option[Place.Geometry] =
     Some(Place.Geometry(s"""{"type":"Polygon","coordinates":[[[$x0,$y0],[$x1,$y0],[$x1,$y1],[$x0,$y1],[$x0,$y0]]]}"""))
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def point(x: Double, y: Double): Option[Place.Geometry] = Some(
     Place.Geometry(s"""{"type":"Point","coordinates":[$x,$y]}""")
   )

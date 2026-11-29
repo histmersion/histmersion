@@ -459,7 +459,6 @@ object StoredShapesSuite:
     private val hex64: Gen[String] = Gen.listOfN(64, Gen.hexChar).map(_.mkString.toLowerCase)
     given Arbitrary[String] =
       Arbitrary(Gen.oneOf(identifier, Gen.listOf(chars).map(_.mkString), Gen.uuid.map(_.toString), hex64))
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     given Arbitrary[MergeDecision] = Arbitrary(
       Gen
         .oneOf(MergeDecision.Kind.values.toList)

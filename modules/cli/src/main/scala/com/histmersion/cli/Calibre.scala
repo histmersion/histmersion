@@ -113,7 +113,6 @@ final class Calibre(cfg: CalibreCliConfig, shell: Shell = Shell.System):
     * the whole reason this pipeline pushes metadata at all is that Calibre's own metadata sources key on ISBN and
     * cannot identify a journal article.
     */
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
   def add(file: Path, meta: Calibre.Push): Either[Problem, Calibre.Book.Id] =
     for
@@ -654,7 +653,6 @@ object Calibre:
   /** `calibredb list --for-machine`: authors as `A & B`, tags/formats as arrays, identifiers as an object, formats as
     * ABSOLUTE paths.
     */
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
   def parseMachineJson(out: String): Either[Problem, List[Book]] =
     if out.trim.isEmpty then Right(Nil) // no match: nothing is printed at all (#967)

@@ -194,7 +194,6 @@ object Filter:
         Param.Doc("ALL required — every topic must be present on the source"),
         Param.Brief("Every one required")
       )
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     val status = Param(
       Param.Rest("status"),
       Param.Mcp("status"),

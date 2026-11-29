@@ -192,7 +192,6 @@ class MediaImportJobSuite extends DbSuite:
     val _ = sql"DELETE FROM media_checks WHERE target_id LIKE '0zqmj%'".update.run()
     val _ = sql"DELETE FROM events WHERE id LIKE '0zqmj%'".update.run()
 
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   override def beforeAll(): Unit =
     if testDb.isDefined then
       clean()

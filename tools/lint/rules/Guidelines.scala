@@ -356,13 +356,15 @@ final class Guidelines(project: Project.Semantic) {
         val args = a.argClause.values
         val bridged = args.exists(isBridge)
         val unconstrained = newtypeParents(obj).exists(_._3.value == pure)
-        val literal = how == "apply" && args.nonEmpty && args.forall(arg => isLiteral(arg) || (unconstrained && isLiteralInterpolation(arg)))
+        val spliced: List[Term] = args.toList.flatMap { case i: Term.Interpolate => i.args.map(unblock); case _ => Nil }
+        val splicesNewtype = spliced.exists(t => termType(t).flatMap(newtypeOf).nonEmpty)
+        val literal = how == "apply" && args.nonEmpty &&
+          args.forall(arg => isLiteral(arg) || (unconstrained && (isLiteralInterpolation(arg) || (isInterpolatedString(arg) && !splicesNewtype))))
         val testConstant = scope == "test" && args.nonEmpty && args.forall(ironConstant)
         if (!bridged && !literal && !testConstant && !allowedInCompanion(a, Some(obj))) {
-          val spliced: List[Term] = args.toList.flatMap { case i: Term.Interpolate => i.args.map(unblock); case _ => Nil }
           val shape =
             if (how == "apply" && unconstrained && args.exists(isInterpolatedString))
-              "interpolation" + (if (spliced.exists(t => termType(t).flatMap(newtypeOf).nonEmpty)) ":newtype" else "")
+              "interpolation" + (if (splicesNewtype) ":newtype" else "")
             else "expr"
           val detail = s"construct:${obj.displayName}.$how;$shape"
           if (boundary) ()

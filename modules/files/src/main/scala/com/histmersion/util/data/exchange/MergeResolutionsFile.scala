@@ -126,11 +126,9 @@ object MergeResolutionsFile:
         case Some(_) => Left(List(notYaml("the top", Problem.Io.Damage.Undecodable)))
       }
 
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def notYaml(at: String, damage: Problem.Io.Damage): Problem =
     Problem.Io.Corrupt(Problem.Io.Format.Yaml, Problem.Where(s"$at"), damage)
 
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def unknown[A](key: String, known: Vector[String], at: String*)(using
       hearth.typename.TypeName[A]
   ): Problem =

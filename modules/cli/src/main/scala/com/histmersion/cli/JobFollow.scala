@@ -59,7 +59,6 @@ object JobFollow:
 
   private def pause(d: FiniteDuration): Unit = Thread.sleep(d.toMillis)
 
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
   private def failed(what: String, why: Option[String]): Cli.Error =
     Cli.Error.answered(

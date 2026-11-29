@@ -56,7 +56,6 @@ object PluginAuthoring:
     * nothing else. The files copied, relative to the repository.
     */
   @tolerated(LintRule.Copy, "pending G19 (lenses instead of .copy)")
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
   def publishToMavenLocal(install: Either[Cli.Error, LocalInstall], m2: Path): Either[Cli.Error, List[Path]] =
     localRepository(install).flatMap { i =>

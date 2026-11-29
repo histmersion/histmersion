@@ -152,7 +152,6 @@ object Patches:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def csvItems(s: String): List[Write.ListItem] = csv(s).map(Write.ListItem(_))
 
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
   private def parse[A: JsonValueCodec](flag: String, s: String): Either[Problems, A] =
     RawJson
@@ -194,7 +193,6 @@ object Patches:
         )
 
   /** A file a flag names, read whole — a large body (a book's OCR) cannot travel through `--json`. */
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
   private def readFile(flag: String, file: String): Either[Problems, String] =
     val p = Path.of(file)

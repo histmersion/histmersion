@@ -24,7 +24,6 @@ import com.histmersion.lint.{tolerated, LintRule}
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class VocabularySuite extends munit.FunSuite:
 
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def roundTrips[E](using w: WireEnumValues[E]): Unit =
     val wires = w.all.toList.map(w.wire)
     assertEquals(wires.distinct, wires, "two values share a wire spelling")

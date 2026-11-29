@@ -148,7 +148,6 @@ trait RegionCleanupFixtures extends DbSuite with Bounded:
     )
   )
 
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   protected def f(n: Int, region: Option[Finding.Region], at: Option[GeoPoint]) =
     Finding(
       Finding.Id(s"zzrc_src#$n"),

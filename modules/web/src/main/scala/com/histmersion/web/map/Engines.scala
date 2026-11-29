@@ -14,7 +14,6 @@ object Engines:
   /** The page's map in `el` — or, when the browser cannot run the engine or the engine fails to start, a
     * [[NoMapSurface]] that says so in the map's place and draws nothing. `pixelRatio` from what the browser can draw.
     */
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
   def surface(
       el: org.scalajs.dom.HTMLElement,

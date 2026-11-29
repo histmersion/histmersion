@@ -48,7 +48,6 @@ object FirstPartySettings:
     List(ConfigReload.Key("histmersion.acquire"), ConfigReload.Key("histmersion.media.max-retry-after-seconds"))
 
   private val fetcher = ClientKeys
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private val unpaywallContact = ConfigReload.Key(s"${PluginHost.Root}.oa-unpaywall.contact-email")
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -64,7 +63,6 @@ object FirstPartySettings:
     * settings at each use, from the host (until they move into plugins of their own): no path, and a host key never
     * rebuilds them.
     */
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   val all: List[FirstPartySettings] =
     List("archive-org", "oa-unpaywall", "oa-core", "oa-openalex", "pmc", "arxiv").map(entry(_, fetcher)) ++
       List(

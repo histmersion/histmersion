@@ -846,7 +846,6 @@ final class ReviewArticlePipeline(
       o.line
     }
 
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def fixerStep(r: Int): AgentRepo.StepRecord.Name = AgentRepo.StepRecord.Name(s"fixer-$r")
 
   /** The fixer: every open finding to answer, with the ledger's history, and the critique work code worked out (§6.9) —

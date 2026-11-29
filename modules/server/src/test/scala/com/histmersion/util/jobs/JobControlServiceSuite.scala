@@ -140,7 +140,6 @@ class JobControlServiceSuite extends DbSuite:
     val ran = AtomicReference(Vector.empty[Int])
     val holding = CountDownLatch(1)
     val release = CountDownLatch(1)
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def body(progress: JobInfo.Progress => Unit): BackgroundJob.Outcome =
       (1 to 6).foreach { n =>
         if !done.get.contains(n) then
