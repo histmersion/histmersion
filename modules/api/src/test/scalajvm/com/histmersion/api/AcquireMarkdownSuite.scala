@@ -1,10 +1,6 @@
 package com.histmersion
 package api
 
-/** The Markdown renderings of the acquisition results — what MCP returns and the CLI prints. Pure, so every branch is
-  * cheap to pin: empty results, the `--apply` hints, and the safety notices that must never silently disappear.
-  */
-
 import com.histmersion.util.problem.Problem
 import hearth.kindlings.optics.syntax.*
 
@@ -142,7 +138,6 @@ class AcquireMarkdownSuite extends munit.FunSuite:
       work.modify(_.isOa).setTo(WorkRef.IsOa.Closed).modify(_.oaStatus).setTo(Some(WorkRef.OaStatus("closed")))
     )
     assert(closed.contains("**Access:** no OA copy known"), closed)
-    // a Crossref-only record carries no access information at all
     val unknown = AcquireMarkdown.work(work.modify(_.isOa).setTo(WorkRef.IsOa.Closed).modify(_.oaStatus).setTo(None))
     assert(unknown.contains("OA status unknown"), unknown)
     assert(!unknown.contains("no OA copy known"), unknown)

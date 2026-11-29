@@ -21,10 +21,6 @@ import com.histmersion.api.library.Acquire
 import com.histmersion.lint.{movesTo, FeaturePlace}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Every kind of background job the server runs, each registered by its owner, in the order the jobs window has always
-  * listed them (as `Api.all` lists the features' endpoints): what the server, the web page and the CLI name a job by;
-  * and the fields of a job's detail, each declared by its owner, in the order the detail has always shown them.
-  */
 @movesTo(FeaturePlace.Api)
 object RegisteredJobKinds:
   val all: JobKinds = JobKinds(

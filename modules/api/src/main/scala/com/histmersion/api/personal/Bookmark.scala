@@ -57,7 +57,6 @@ object Bookmark:
 
     val MaxChars = 200
 
-    /** A name as given, tidied (spaces collapsed): none when empty, refused when too long. */
     def tidy(raw: Option[Label]): Either[Problem, Option[Label]] =
       raw.map(_.value.trim.replaceAll("\\s+", " ")).filter(_.nonEmpty) match
         case Some(l) if l.length > MaxChars =>

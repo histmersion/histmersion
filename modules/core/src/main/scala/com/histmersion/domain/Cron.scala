@@ -10,12 +10,6 @@ import com.histmersion.lint.{movesTo, FeaturePlace}
 import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.TwoCases
 
-/** A five-field cron expression, in UTC — the schedule of a goal's currency check or acquisition sweep
-  * (docs/research-embedded-agents.md §14). `minute hour day-of-month month day-of-week`, each `*`, a number, a range
-  * `a-b`, a list `a,b`, or a step (a star, a range or a start, then a slash and the step: every 15 minutes is a
-  * star-slash-15); day of week 0–7 (0 and 7 are Sunday). When both day fields are restricted, a day matching EITHER
-  * runs (the classic cron rule). Shortcuts: `@hourly`, `@daily`, `@weekly`, `@monthly`. Pure.
-  */
 @movesTo(FeaturePlace.AutomationScheduler)
 final case class Cron(
     text: Cron.Text,
@@ -31,7 +25,7 @@ final case class Cron(
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def dayMatches(d: LocalDate): Boolean =
     val dom = days.contains(Cron.Days(d.getDayOfMonth))
-    val dow = weekdays.contains(Cron.Weekdays(d.getDayOfWeek.getValue % 7)) // java: Monday = 1 … Sunday = 7 → 0
+    val dow = weekdays.contains(Cron.Weekdays(d.getDayOfWeek.getValue % 7))
     months.contains(Cron.Months(d.getMonthValue)) && {
       if anyDay.anyDay && anyWeekday.anyWeekday then true
       else if anyDay.anyDay then dow
@@ -39,9 +33,6 @@ final case class Cron(
       else dom || dow
     }
 
-  /** The first minute strictly AFTER `after` that matches, looking at most [[Cron.HorizonDays]] ahead (`None` for an
-    * expression that never fires, e.g. 30 February).
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def next(after: Instant): Option[Instant] =
     import com.histmersion.util.time.TimeEquality.dayEquality
@@ -62,9 +53,6 @@ final case class Cron(
       }
       .nextOption()
 
-  /** The shortest gap between the next `n` firings after `from`, in minutes (`None` if it fires less than twice) — how
-    * a schedule that would run too often is refused.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def shortestGapMinutes(from: Instant, n: Cron.SampleCount = Cron.SampleCount(48)): Option[Cron.GapMinutes] =
     val times = Iterator.iterate(next(from))(_.flatMap(next)).takeWhile(_.isDefined).map(_.get).take(n.value).toList
@@ -96,7 +84,6 @@ object Cron:
   object AnyWeekday extends TwoCases[AnyWeekday]:
     extension (anyWeekday: AnyWeekday) def anyWeekday: Boolean = anyWeekday == AnyWeekday
 
-  /** How far ahead [[Cron.next]] looks: four years and a day covers every leap-day expression. */
   val HorizonDays = 4 * 366 + 1
 
   private val Shortcuts = Map(
@@ -116,7 +103,6 @@ object Cron:
     Field(Invalid.CronPart.DayOfWeek, 0, 7)
   )
 
-  /** One field → its values, or why not. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def field(raw: String, f: Field): Either[Invalid.CronFlaw, Set[Int]] =
     def num(s: String): Either[Invalid.CronFlaw, Int] =
@@ -139,7 +125,6 @@ object Cron:
                 for x <- num(a); y <- num(b); _ <- Either.cond(x <= y, (), Invalid.CronFlaw.Backwards(Raw(r)))
                 yield (x, y)
               case _ => Left(Invalid.CronFlaw.NotRange(Raw(r)))
-          // `a/n` means from a to the end, every n
           case r => num(r).map(x => (x, if part.contains("/") then f.max else x))
       yield (bounds._1 to bounds._2 by st).toSet
     }
@@ -147,7 +132,6 @@ object Cron:
       case Some(m) => Left(m)
       case None    => Right(each.collect { case Right(v) => v }.flatten.toSet)
 
-  /** Parse an expression (or a shortcut). */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def parse(raw: Text): Either[Problem, Cron] =
     val t = Option(raw).map(_.value.trim).getOrElse("")

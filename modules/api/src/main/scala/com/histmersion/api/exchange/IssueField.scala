@@ -17,6 +17,5 @@ object IssueField:
   object Field extends Newtype[String, Pure]:
     given Display[T] = Display(_.value)
 
-  /** One field's value on one side of a merge issue. */
   type Value = Value.T
   object Value extends Newtype[String, Pure]

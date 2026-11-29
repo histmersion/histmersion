@@ -17,7 +17,6 @@ import com.histmersion.api.catalogue.Year
 import com.histmersion.api.library.Citekey
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Pure tests for the gazetteer's Linked-Places / GeoJSON reader-writer (plan §1.6a). No database. */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 @tolerated(LintRule.UnnamedBoolean, "pending ADR 0027 (a Boolean argument is passed by name)")
 class PlacesSuite extends munit.FunSuite:
@@ -28,9 +27,6 @@ class PlacesSuite extends munit.FunSuite:
       case Right(x :: Nil) => x
       case other           => fail(s"expected exactly one place, got $other")
 
-  // parseYear and parseWhen: api LpfTimeSuite (run on the JVM and under Scala.js, #1403)
-
-  // ── features ────────────────────────────────────────────────────────────────────────────────
   private val hattusa =
     """{"type":"FeatureCollection","features":[
       | {"@id":"pleiades_550595","type":"Feature",
@@ -118,7 +114,6 @@ class PlacesSuite extends munit.FunSuite:
     assert(Lpf.parse("""{"type":"FeatureCollection","features":[1]}""").isLeft)
     assertEquals(Lpf.parse("""{"type":"FeatureCollection","features":[]}"""), Right(Nil))
 
-  // ── round trip ──────────────────────────────────────────────────────────────────────────────
   test("render → parse is the identity (the plan's LPF round-trip)"):
     val all = List(
       hattusa,
@@ -131,14 +126,12 @@ class PlacesSuite extends munit.FunSuite:
     all.foreach { doc =>
       val parsed = Lpf.parse(doc).fold(e => fail(e.sentence), identity)
       assertEquals(Lpf.parse(Lpf.render(parsed).value), Right(parsed))
-      // and idempotent: rendering the reparse gives byte-identical text
       assertEquals(
         Lpf.render(Lpf.parse(Lpf.render(parsed).value).fold(e => fail(e.sentence), identity)),
         Lpf.render(parsed)
       )
     }
 
-  // ── the dialect the hand-traced polygons under db/places/polities use ───────────────────────
   private val tracedPolity =
     """{"type":"FeatureCollection","features":[
       | {"type":"Feature","properties":{
@@ -206,7 +199,6 @@ class PlacesSuite extends munit.FunSuite:
     assertEquals(Place.Kind.parse(Place.Kind.ParseS("zzz")), None)
     assertEquals(Place.Kind.parse(Place.Kind.ParseS("")), None)
 
-  // ── rendering ───────────────────────────────────────────────────────────────────────────────
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private val turkey =
     Place.Summary(

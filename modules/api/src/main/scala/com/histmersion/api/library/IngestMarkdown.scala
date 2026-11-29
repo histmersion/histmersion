@@ -22,7 +22,6 @@ object IngestMarkdown:
       Some(s"- **status:** ${j.status}"),
       j.citekey.map(_.value.toString).map(c => s"- **citekey:** $c"),
       j.progress.filter(_.value.nonEmpty).map(p => s"- **progress:** $p"),
-      // every problem the job keeps: one on its `error` line, several each on a line of its own under `errors`
       j.problems.map(_.sentences.filter(_.nonEmpty)).filter(_.nonEmpty).map {
         case Vector(one) => s"- **error:** $one"
         case several     => s"- **errors:**\n${several.map(s => s"  - $s").mkString("\n")}"

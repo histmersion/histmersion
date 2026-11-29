@@ -32,10 +32,6 @@ import com.histmersion.api.research.Article
 import com.histmersion.api.exchange.Bundle.uidEquality
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** What the merge carries and decides beyond M4–M5 (docs/research-merge-import.md §7.8): places and named periods of a
-  * collection's own, events matched across two ids, a goal's plan, links and schedules (#881), old article slugs, and
-  * the detail the review screen shows beside an issue.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class MergeExtrasSuite extends munit.FunSuite with Bounded:
   private val At = "2026-10-01T09:00:00.000000Z"
@@ -50,7 +46,6 @@ class MergeExtrasSuite extends munit.FunSuite with Bounded:
   private def resolve(pairs: (Issue.Id, MergeResolution.Decision)*): MergeResolutions =
     MergeResolutions(pairs.toList.map((i, d) => MergeResolution(i, d)))
 
-  // hex EWKB of POINT(32.5 40) and POINT(33 41), SRID 4326
   private val PointA = Bundle.Place.Geom("0101000020e610000000000000004040400000000000004440")
   private val PointB = Bundle.Place.Geom("0101000020e610000000000000008040400000000000804440")
 
@@ -100,8 +95,6 @@ class MergeExtrasSuite extends munit.FunSuite with Bounded:
       Bundle.Period.UpdatedAt(At)
     )
 
-  // ── places ────────────────────────────────────────────────────────────────────────────────────
-
   test("places: a new one is inserted; the same id with the same geometry here is one place, ours kept"):
     val fresh = place("w-p1", Bundle.Place.Id("zz_hattusa"), Bundle.Place.Label("Hattusa"))
     val same = place("w-p2", Bundle.Place.Id("zz_kanesh"), Bundle.Place.Label("Kanesh"))
@@ -118,7 +111,6 @@ class MergeExtrasSuite extends munit.FunSuite with Bounded:
     )
     assertEquals(r.rows.find(_.foreignUid == fresh.uid).map(_.decision), Some(Decision.Insert))
     assert(r.apply.folds.contains(MergePlanner.Fold(Bundle.Kind.Place, same.uid, ours.uid)), r.apply.folds.toString)
-    // the fold carries the bundle's name ours lacked: written as ours, both names
     assertEquals(
       r.localized.places.find(_.uid == ours.uid).map(_.names.map(_.name).toSet),
       Some(Set("Kanesh", "Kültepe"))
@@ -176,8 +168,6 @@ class MergeExtrasSuite extends munit.FunSuite with Bounded:
       List("event zz_ev_no")
     )
 
-  // #888: a place renamed over there (a new id under the same uid) used to keep our id, and the
-  // bundle's events naming the new id pointed at nothing
   test("renamedPlaces: one of ours under a new id; whether that id is another place's here; a redirected one is not"):
     val ours = place("h-p6", Bundle.Place.Id("zz_old_site"), Bundle.Place.Label("Site"), origin = home)
     val theirs = ours.modify(_.id).setTo(Bundle.Place.Id("zz_new_site"))
@@ -219,7 +209,6 @@ class MergeExtrasSuite extends munit.FunSuite with Bounded:
     )
     assertEquals(r.localized.places.find(_.uid == ours.uid).map(_.id), Some("zz_old_site"))
     assertEquals(r.localized.events.find(_.uid == ev.uid).flatMap(_.placeId), Some("zz_old_site"))
-    // not a place "added on both sides": no question about the other place
     assert(!r.plan.issues.exists(_.kind == Issue.Kind.PlaceDiffers), r.plan.issues.mkString("\n"))
     assert(
       r.plan.info.exists(_.value.contains("here zz_new_site is another place — it keeps its id")),
@@ -258,8 +247,6 @@ class MergeExtrasSuite extends munit.FunSuite with Bounded:
     assert(q.id.value.startsWith("N-") && q.title.value.contains("-1200..-550"), q.title)
     assertEquals(r.apply.tally.periodsMerged, 2)
 
-  // ── events across ids ─────────────────────────────────────────────────────────────────────────
-
   test("events: the same label, overlapping dates and the same place under two ids are one event"):
     val theirs =
       event("w-ev-k", "work_kadesh", "Battle of Kadesh", from = -1274, to = -1274)
@@ -284,7 +271,6 @@ class MergeExtrasSuite extends munit.FunSuite with Bounded:
     assert(r.apply.folds.contains(MergePlanner.Fold(Bundle.Kind.Event, theirs.uid, ours.uid)), r.apply.folds.toString)
     assertEquals(r.localized.events.find(_.uid == ours.uid).map(_.id), Some("kadesh_1274"))
     assert(r.plan.info.exists(_.value.contains("same label, dates and place")), r.plan.info.mkString("\n"))
-    // another place: two events
     val r2 = run(foreign.modify(_.events).setTo(List(elsewhere)), in)
     assertEquals(r2.rows.find(_.foreignUid == elsewhere.uid).map(_.decision), Some(Decision.Insert))
 
@@ -319,8 +305,6 @@ class MergeExtrasSuite extends munit.FunSuite with Bounded:
         a.modify(_.id).setTo(Bundle.Event.Id("b")).modify(_.label).setTo(Bundle.Event.Label("Sack of Hattusa"))
       )
     )
-
-  // ── goals (#881) ──────────────────────────────────────────────────────────────────────────────
 
   private val planA = Json.obj("goal" -> Json.fromString("g"), "rationale" -> Json.fromString("A"))
   private val planB = Json.obj("goal" -> Json.fromString("g"), "rationale" -> Json.fromString("B"))
@@ -499,7 +483,6 @@ class MergeExtrasSuite extends munit.FunSuite with Bounded:
     assertEquals(folded.plan, Some(planB))
     assertEquals(folded.schedules.map(_.map(_.cron)), Some(List("@weekly")))
     assertEquals(folded.links.map(_.map(_.ref)), Some(List("ahhiyawa")))
-    // the later approval decides by itself
     val newer = es
       .modify(_.goals)
       .setTo(List(theirs.modify(_.planApprovedAt).setTo(Some(Bundle.Goal.PlanApprovedAt("2026-05-01")))))
@@ -537,8 +520,6 @@ class MergeExtrasSuite extends munit.FunSuite with Bounded:
       Some(List(("guterbock1997_hittite", Some(uid("h-guterbock")))))
     )
 
-  // ── old article slugs ─────────────────────────────────────────────────────────────────────────
-
   test("old article slugs travel; one that names another article here is left out and said"):
     val ok = Bundle.ArticleAlias(
       Bundle.ArticleAlias.Alias("bronze_collapse_old"),
@@ -550,8 +531,6 @@ class MergeExtrasSuite extends munit.FunSuite with Bounded:
     val r = run(foreign.modify(_.articleAliases).setTo(List(ok, taken)))
     assertEquals(r.localized.articleAliases.map(_.alias), List("bronze_collapse_old"))
     assert(r.notes.exists(_.value.contains("old slug zz_same_text")), r.notes.mkString("\n"))
-
-  // ── old event ids, goal slugs and place ids (#890) ──────────────────────────────────────────
 
   test("old event ids, goal slugs and place ids travel; one that names another record here is left out and said"):
     val ev = event("w-ev-al", "zz_ev_now", "Renamed event")
@@ -575,7 +554,6 @@ class MergeExtrasSuite extends munit.FunSuite with Bounded:
         Bundle.PlaceAlias(Bundle.PlaceAlias.Alias("zz_place_old_here"), pl.uid, Bundle.PlaceAlias.CreatedAt(At))
       )
     )
-    // here: a record of each kind already answers to the `…_taken` label, and an old id of another place
     val other = uid("h-other")
     val r = run(
       es,
@@ -602,7 +580,6 @@ class MergeExtrasSuite extends munit.FunSuite with Bounded:
       "old place id zz_place_taken",
       "old place id zz_place_old_here"
     ).foreach(n => assert(r.notes.exists(_.value.contains(n)), s"$n: ${r.notes.mkString("\n")}"))
-    // an old label that already names THIS record here is kept (a re-import of the same rename)
     val again = run(
       es.modify(_.eventAliases)
         .setTo(List(Bundle.EventAlias(Bundle.EventAlias.Alias("zz_ev_mine"), ev.uid, Bundle.EventAlias.CreatedAt(At)))),
@@ -656,11 +633,8 @@ class MergeExtrasSuite extends munit.FunSuite with Bounded:
         )
       )
     )
-    // they are optional references: a dangling one is a note, not a failure
     assert(es.references.filter(_.from.startsWith("old")).forall(!_.required))
     assertEquals(es.asOf, Some(At))
-
-  // ── what the review screen shows ──────────────────────────────────────────────────────────────
 
   test("detail: a source question carries both records field by field; an article its diff; an event both places"):
     val p = run(foreign).plan
@@ -676,7 +650,6 @@ class MergeExtrasSuite extends munit.FunSuite with Bounded:
     assert(text.hunks.exists(_.conflict.conflict), text.hunks.toString)
     val ev = p.issues.find(i => i.kind == Issue.Kind.LabelTaken && i.entity == Bundle.Kind.Event).get
     assertEquals(ev.detail.flatMap(_.place).flatMap(_.rightSpan), Some(IssueSpan(Some(Year(-1200)), Some(Year(-1190)))))
-    // the detail is not part of the plan hash: dropping it changes nothing the apply checks
     assert(p.issues.forall(i => i.id.value.matches("[A-Z]-[0-9a-f]{8}")))
 
   test("articleText: the regions of a three-way merge, agreed and conflicting"):
@@ -731,7 +704,6 @@ class MergeExtrasSuite extends munit.FunSuite with Bounded:
           yaml
         )
       }
-    // a text with no decision is an error, not a silent drop
     val orphan = "resolve:\n  S-1234abcd: keep-left\ntexts:\n  A-1234abcd: |-\n    x\n"
     assert(
       MergeResolutionsFile

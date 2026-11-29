@@ -18,9 +18,6 @@ import com.histmersion.api.library.AuthorName
 import com.histmersion.api.catalogue.Year
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The pure half of a citekey rename: which new keys are acceptable, which short forms pointed at the old key, how
-  * finding ids and composite ids move, and the link rewrite that must change the link target and nothing else.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class RenameSuite extends munit.FunSuite:
 
@@ -49,7 +46,7 @@ class RenameSuite extends munit.FunSuite:
     refused(
       Citekeys.RenameToNewRaw("page-1959"),
       "LINK-shaped"
-    ) // a valid citekey, but [[page-1959]] is an article link
+    )
     refused(Citekeys.RenameToNewRaw("page1959.v2"), "LINK-shaped")
     refused(Citekeys.RenameToNewRaw("nodigits"), "LINK-shaped")
 
@@ -110,7 +107,6 @@ class RenameSuite extends munit.FunSuite:
       ),
       "zold2020_a|old2020_ab|old2020_a.x"
     )
-    // a `.` in the key is literal, not a regex wildcard
     assertEquals(
       Rename.replaceToken(
         "x2020_v1x2",

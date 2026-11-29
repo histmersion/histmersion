@@ -13,15 +13,9 @@ import util.problem.Text.{label, sentence, sentences}
 import json.NewtypeCodecs.{list, problemCodec}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Every case of [[Problem]], through every renderer the api owns: its HTTP status, its English sentence and its JSON
-  * entry (which decodes back to the case; a stored column keeps the same entry). The renderers' matches name every
-  * case, so a new case does not compile until each renderer has an answer for it; this table then fails until the case
-  * has a row.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class RenderSuite extends munit.FunSuite:
 
-  /** Each case's status. */
   private val Statuses: Map[String, Int] = Map(
     "Malformed" -> 400,
     "Unknown" -> 400,
@@ -302,8 +296,6 @@ class RenderSuite extends munit.FunSuite:
     )
 
   test("what switching a feature on does is in its refusal, word for word as before the case was typed"):
-    // pre-G60 FetchChain: "acquire: u obtains copies without the rights holder's authorisation and stays off
-    // (acquire.allow-unauthorised = false)"
     val unauthorised = Refused.Disabled(
       Refused.Feature("u"),
       SettingKey("histmersion.acquire.allow-unauthorised"),
@@ -315,8 +307,6 @@ class RenderSuite extends munit.FunSuite:
       "u obtains copies without the rights holder's authorisation and stays off " +
         "(histmersion.acquire.allow-unauthorised = false)"
     )
-    // pre-G60 CalibreCollection: "write-back is off — set histmersion.plugins.calibre.write-back = true
-    // (HISTMERSION_PLUGIN_CALIBRE_WRITE_BACK=true) to let the server write to the library"
     val writeBack = Refused.Disabled(
       Refused.Feature("write-back"),
       SettingKey("histmersion.plugins.calibre.write-back"),
@@ -331,8 +321,6 @@ class RenderSuite extends munit.FunSuite:
     assertEquals(writeBack.status.code, 403)
 
   test("a listed plugin id that names nothing says why, as before the case was typed"):
-    // pre-G60: "acquire.chain names 'gone', which no enabled plugin registered — skipped" and
-    // "histmersion.plugins.order names 'x', which is no plugin in this binary"
     assertEquals(
       Config.Setting(SettingKey("histmersion.acquire.chain"), Config.Fault.Unregistered(Raw("gone"))).sentence,
       "histmersion.acquire.chain names 'gone', which no enabled plugin registered — skipped"
@@ -400,7 +388,6 @@ class RenderSuite extends munit.FunSuite:
       Io.Oversize(Io.Path("whg.json"), Count(612L), SettingKey("places.sources.max-lpf-mb")) ->
         "whg.json is 612 MB, over places.sources.max-lpf-mb — convert it to one feature per line (.ndjson)"
     ).foreach((p, s) => assertEquals(p.sentence, s))
-    // a damaged seed file is named, as "<file>: <why>" named it
     assertEquals(
       Io.Corrupt(Io.Format.Json, Where("LPF"), Io.Damage.Unreadable(External.Reported("expected '}'")))
         .inside(Where("regions/aegean.json"))
@@ -836,7 +823,6 @@ class RenderSuite extends munit.FunSuite:
       503,
       "an address listed twice stops the start, as every start-up problem does"
     )
-    // stored and answered as its derived entry, no reader of its own: both spellings kept as written
     val repeated = Config.BindRepeated(Raw("::1"), Raw("[::1]"))
     val written = repeated.entry.asJson.noSpaces
     assertEquals(

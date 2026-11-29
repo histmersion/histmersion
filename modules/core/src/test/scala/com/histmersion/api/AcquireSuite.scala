@@ -19,14 +19,10 @@ import com.histmersion.domain.library.ArxivId
 import com.histmersion.api.library.Citekey
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The pure rules of stream 2.6: citekeys, identifier parsing, verdicts, follow-up classification and the Retraction
-  * Watch CSV. No network, no database.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 @tolerated(LintRule.UnnamedBoolean, "pending ADR 0027 (a Boolean argument is passed by name)")
 class AcquireSuite extends munit.FunSuite:
 
-  // ── citekeys ────────────────────────────────────────────────────────────────────────────────
   test("citekey follows the corpus convention: surname + year + first significant title word"):
     assertEquals(
       Acquire.citekey(
@@ -39,7 +35,7 @@ class AcquireSuite extends munit.FunSuite:
     assertEquals(
       Acquire.citekey(List(AuthorName("Robert Drews")), Some(Year(1993)), Some(Title("The End of the Bronze Age"))),
       "drews1993_bronze"
-    ) // "The" and "of" are stop words, "End" and "Age" are too short
+    )
 
   test("citekey handles 'Surname, Given', non-ASCII and missing pieces"):
     assertEquals(
@@ -54,7 +50,6 @@ class AcquireSuite extends munit.FunSuite:
       Acquire.citekey(List(AuthorName("Émilie Renard")), Some(Year(2001)), Some(Title("Étude des tombes"))),
       "renard2001_etude"
     )
-    // the pre-#878 generator dropped the accented letter; records created then keep that key
     assertEquals(
       Acquire.legacyCitekey(List(AuthorName("Émilie Renard")), Some(Year(2001)), Some(Title("Étude des tombes"))),
       "renard2001_tude"
@@ -65,7 +60,6 @@ class AcquireSuite extends munit.FunSuite:
       "anon2015"
     )
 
-  // #714: "Clunies Ross, Margaret" became `clunies…`, and Calibre's placeholder year 101 a key year
   test("citekey keeps a multi-word surname given as 'Surname, Given', and drops placeholder years"):
     assertEquals(
       Acquire.citekey(
@@ -84,7 +78,6 @@ class AcquireSuite extends munit.FunSuite:
       "young1000_twilight"
     )
 
-  // #699
   test("assess --apply: only unassessed is overwritten, unless forced; a retraction always is"):
     import com.histmersion.api.library.Source.Status.*
     assertEquals(Acquire.statusDecision(Verdicts.Current, Unassessed, force = false), Some(Right(Current)))
@@ -109,9 +102,8 @@ class AcquireSuite extends munit.FunSuite:
         Some(Title("1177 B.C.: The Year Civilization Collapsed"))
       )
     )
-    assertEquals(a, "cline2014_year") // digits are not letters, so "1177" is skipped
+    assertEquals(a, "cline2014_year")
 
-  // ── identifiers ─────────────────────────────────────────────────────────────────────────────
   test("DOIs are normalised: resolver prefix, doi: scheme, case and trailing punctuation"):
     assertEquals(Doi.normalize("https://doi.org/10.1038/Nature14317"), Some("10.1038/nature14317"))
     assertEquals(Doi.normalize("doi:10.1038/nature14317"), Some("10.1038/nature14317"))
@@ -135,7 +127,6 @@ class AcquireSuite extends munit.FunSuite:
     assert(Ident.parse(Ident.Written("")).isLeft)
     assert(Ident.parse(Ident.Written("Some Paper Title")).isLeft)
 
-  // ── verdicts ────────────────────────────────────────────────────────────────────────────────
   @tolerated(LintRule.UnnamedBoolean, "pending ADR 0027 (a Boolean argument is passed by name)")
   private def v(
       retr: List[RetractionNotice] = Nil,
@@ -189,7 +180,7 @@ class AcquireSuite extends munit.FunSuite:
     assertEquals(
       v(cited = Some(Acquire.CitedByCount(1)), year = Some(Year(2024))),
       Verdicts.Current
-    ) // too new to judge by citations
+    )
     assertEquals(v(cited = None), Verdicts.Unassessed)
 
   test("verdict → flagged, status and recommendation"):
@@ -198,13 +189,11 @@ class AcquireSuite extends munit.FunSuite:
     assertEquals(Acquire.statusFor(Verdicts.Retracted), Some(Source.Status.Retracted))
     assertEquals(Acquire.statusFor(Verdicts.Corrected), Some(Source.Status.Contested))
     assertEquals(Acquire.statusFor(Verdicts.Current), Some(Source.Status.Current))
-    // low-impact is about reach, not correctness: it must never overwrite a curated status
     assertEquals(Acquire.statusFor(Verdicts.LowImpact), None)
     assertEquals(Acquire.statusFor(Verdicts.Unassessed), None)
     assert(Acquire.recommendation(Verdicts.Retracted, Some(Acquire.CitedByCount(3))).value.startsWith("EXCLUDE"))
     assert(Acquire.recommendation(Verdicts.Current, Some(Acquire.CitedByCount(90))).value.contains("90 citation(s)"))
 
-  // ── follow-up classification ────────────────────────────────────────────────────────────────
   @tolerated(LintRule.UnnamedBoolean, "pending ADR 0027 (a Boolean argument is passed by name)")
   private def c(
       ctx: Acquire.CitationContext,
@@ -237,7 +226,6 @@ class AcquireSuite extends munit.FunSuite:
       ),
       EdgeKinds.Supersedes
     )
-    // not influential → merely cites (the same words, none of the metadata)
     assertEquals(
       c(
         Acquire.CitationContext("we reanalyse the same samples with a larger dataset"),
@@ -248,7 +236,6 @@ class AcquireSuite extends munit.FunSuite:
       ),
       EdgeKinds.Cites
     )
-    // influential but published immediately after → not a superseding paper
     assertEquals(
       c(
         Acquire.CitationContext("we reanalyse the samples"),
@@ -283,7 +270,6 @@ class AcquireSuite extends munit.FunSuite:
       List("influential", "method", "recent plain", "old plain")
     )
 
-  // ── Retraction Watch CSV ────────────────────────────────────────────────────────────────────
   private def csv = scala.io.Source.fromResource("acquire/retraction_watch.csv").mkString
 
   test("Retraction Watch CSV parses by header name, through quoted commas and newlines"):
@@ -295,9 +281,8 @@ class AcquireSuite extends munit.FunSuite:
       rows.head.reason,
       Some(RetractionNotice.Account("+Concerns/Issues About Data;+Duplication of Image"))
     )
-    // the second row's Notes column contains a comma AND a newline inside quotes
-    assertEquals(rows(1).doi, "10.1038/nature00000") // lower-cased by normalizeDoi
-    assertEquals(rows(2).doi, "10.1126/science.yyy") // resolver prefix stripped
+    assertEquals(rows(1).doi, "10.1038/nature00000")
+    assertEquals(rows(2).doi, "10.1126/science.yyy")
     assertEquals(rows(2).nature, Some("Reinstatement"))
 
   test("Retraction Watch dates become ISO, and junk becomes None"):
@@ -310,7 +295,7 @@ class AcquireSuite extends munit.FunSuite:
   test("the CSV reader handles quotes, doubled quotes, empty fields and CRLF"):
     assertEquals(Csv.parse("""a,b,c""" + "\r\n" + """1,"x,y",""").head, List("a", "b", "c"))
     assertEquals(Csv.parse("a,b\n1,\"he said \"\"hi\"\"\"")(1), List("1", """he said "hi""""))
-    assertEquals(Csv.parse("a\n\n\nb"), List(List("a"), List("b"))) // blank lines dropped
+    assertEquals(Csv.parse("a\n\n\nb"), List(List("a"), List("b")))
     assertEquals(Csv.parse(""), Nil)
 
   test("browserDownloadText: an open-access work no script may fetch, as a download in the browser (#1581)"):
@@ -334,7 +319,6 @@ class AcquireSuite extends munit.FunSuite:
           "browser, then histmersion ingest <file> --citekey greener2019_archaeology"
       )
     )
-    // the DOI link is not repeated as the location; no status says just "open access"; a closed work gets none
     val doiOnly = w
       .modify(_.oaStatus)
       .setTo(None)

@@ -5,14 +5,12 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.api.json.TwoStates
 
-/** A place as the hierarchy shows it: its id, label, kind, period, and whether it is contested or withdrawn. */
 final case class RegionNode(
     id: RegionNode.Id,
     label: RegionNode.Label,
     kind: RegionNode.Kind,
     period: Option[Period] = None,
     contested: RegionNode.Contested = RegionNode.Contested.Settled,
-    /** Pleiades marks superseded records `withdrawn`; they must never head a level. */
     withdrawn: RegionNode.Withdrawn = RegionNode.Withdrawn.Current
 )
 
@@ -46,9 +44,6 @@ object RegionNode:
     RootKindsText("continent")
   )
 
-  /** Pleiades writes an uncertain identification into the label: a trailing `?` on the name or a part of it ("Theren?
-    * (river)", "Kisamon? Pr."), and a leading `*` for a reconstructed name ("*Granouas (river)").
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def uncertainLabel(label: Label): Boolean =
     val l = (label).value.trim

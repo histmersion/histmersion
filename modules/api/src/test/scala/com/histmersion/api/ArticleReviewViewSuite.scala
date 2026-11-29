@@ -13,9 +13,6 @@ import com.histmersion.api.research.Article
 import com.histmersion.api.automation.Activity
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The review view's words: reviewer names, a finding's fate, the Markdown every surface returns, and the wire shape of
-  * the state.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class ArticleReviewViewSuite extends munit.FunSuite:
 

@@ -17,13 +17,8 @@ import java.util.Locale
 import com.histmersion.api.backup.{Backup, RestoreResult}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Pure half of backup/restore (plan §1.10): the file naming, the path-traversal gate and the JDBC-URL → `pg_dump`
-  * argument translation. No database, no `pg_dump`, runs in CI in milliseconds.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class BackupSuite extends munit.FunSuite:
-
-  // ── the timestamp format ─────────────────────────────────────────────────────────────────────
 
   test("file name is histmersion-<UTC compact timestamp>.dump"):
     val at = Instant.parse("2026-08-25T14:51:12Z")
@@ -31,7 +26,6 @@ class BackupSuite extends munit.FunSuite:
     assertEquals(Backup.fileName(at), "histmersion-20260825T145112Z.dump")
 
   test("the timestamp is UTC and second-resolution, whatever the instant carries"):
-    // a non-UTC-looking instant with sub-second precision still renders as whole UTC seconds
     assertEquals(Backup.fileName(Instant.parse("2026-01-02T03:04:05.987654Z")), "histmersion-20260102T030405Z.dump")
 
   test("names sort chronologically as plain text (that is why the listing can sort by name)"):
@@ -40,12 +34,11 @@ class BackupSuite extends munit.FunSuite:
     val c = Backup.fileName(Instant.parse("2026-09-01T00:00:00Z"))
     assertEquals(List(c, a, b).sorted, List(a, b, c))
 
-  // #772: the listing sorted by NAME, so `keep-before-…` was "the newest backup" for ever
   test("backups list newest first by when they were taken, not by name"):
     val mtime = Instant.parse("2026-10-02T12:00:00Z")
     val keep = Backup.Result.File("keep-before-schema-024-20260925T085045Z.dump")
     assertEquals(Backup.takenAt(keep, mtime), Instant.parse("2026-09-25T08:50:45Z"))
-    assertEquals(Backup.takenAt(Backup.Result.File("my-own.dump"), mtime), mtime) // no stamp in the name: its mtime
+    assertEquals(Backup.takenAt(Backup.Result.File("my-own.dump"), mtime), mtime)
     def info(n: Backup.Result.File, at: Backup.Info.CreatedAt) = Backup.Info(n, ByteCount(1), at)
     val rows = List(
       info(keep, Backup.Info.CreatedAt("2026-09-25T08:50:45Z")),
@@ -80,8 +73,6 @@ class BackupSuite extends munit.FunSuite:
     )
     assert(Backup.safeName(Backup.uniqueName(asName, Set(name)).asName).isRight)
 
-  // ── the path-traversal gate ──────────────────────────────────────────────────────────────────
-
   test("safeName accepts a plain dump file name"):
     assertEquals(
       Backup.safeName(Backup.Name("histmersion-20260825T145112Z.dump")),
@@ -95,17 +86,17 @@ class BackupSuite extends munit.FunSuite:
 
   test("safeName rejects every path component"):
     val bad = List(
-      "../../etc/passwd.dump", // traversal
-      "..", // traversal, no extension
+      "../../etc/passwd.dump",
+      "..",
       "../histmersion.dump",
-      "sub/histmersion.dump", // separator
-      "sub\\histmersion.dump", // windows separator
+      "sub/histmersion.dump",
+      "sub\\histmersion.dump",
       "/absolute/histmersion.dump",
       "/etc/passwd",
-      ".hidden.dump", // must start alphanumeric, so no dotfiles
-      "histmersion .dump", // space
-      "histmersion\u0000.dump", // NUL byte
-      "histmersion-$(whoami).dump", // shell metacharacters (it reaches a command line)
+      ".hidden.dump",
+      "histmersion .dump",
+      "histmersion\u0000.dump",
+      "histmersion-$(whoami).dump",
       "histmersion-`id`.dump",
       "histmersion;rm -rf.dump"
     )
@@ -115,7 +106,7 @@ class BackupSuite extends munit.FunSuite:
     assert(Backup.safeName(Backup.Name("")).isLeft)
     assert(Backup.safeName(Backup.Name("   ")).isLeft)
     assert(Backup.safeName(Backup.Name("histmersion.sql")).isLeft)
-    assert(Backup.safeName(Backup.Name(".dump")).isLeft) // extension only
+    assert(Backup.safeName(Backup.Name(".dump")).isLeft)
     assert(Backup.safeName(Backup.Name("a" * 200 + ".dump")).isLeft)
 
   test("safeName's message says what is wrong"):
@@ -125,8 +116,6 @@ class BackupSuite extends munit.FunSuite:
     }
     assert(unreadable(Backup.Name("../x.dump"), Problem.Raw("../x.dump")))
     assert(unreadable(Backup.Name("x.sql"), Problem.Raw("x.sql")))
-
-  // ── JDBC URL → pg_dump arguments ─────────────────────────────────────────────────────────────
 
   test("parseJdbc: host, port and database"):
     val t = Backup.parseJdbc(Backup.JdbcUrl("jdbc:postgresql://db.internal:6000/histmersion")).toOption.get
@@ -167,8 +156,6 @@ class BackupSuite extends munit.FunSuite:
   test("the configured default URL parses (reference.conf and the parser agree)"):
     assert(Backup.parseJdbc(Backup.JdbcUrl(AppConfig.load().db.url.value)).isRight)
 
-  // ── how pg_restore's exit code is read ───────────────────────────────────────────────────────
-
   private val skew = List(
     Backup.ToolOutput(
       """pg_restore: error: could not execute query: ERROR:  unrecognized configuration parameter "transaction_timeout""""
@@ -181,10 +168,9 @@ class BackupSuite extends munit.FunSuite:
     assertEquals(Backup.restoreOutcome(Problem.Io.ExitCode(0), Nil), Right(Nil))
 
   test("restoreOutcome: exit 1 WITH the 'errors ignored' summary is success with warnings"):
-    // this is the pg_dump-18-into-Postgres-16 case: the data restores, one SET is skipped
     val out = Backup.restoreOutcome(Problem.Io.ExitCode(1), skew)
     assert(out.isRight, out.toString)
-    assertEquals(out.toOption.get.size, 2) // the error line and the summary; not the bare "Command was:"
+    assertEquals(out.toOption.get.size, 2)
     assert(out.toOption.get.exists(_.value.contains("transaction_timeout")), out.toString)
 
   test("restoreOutcome: exit 1 WITHOUT that summary is a failure, quoting the output"):
@@ -215,8 +201,6 @@ class BackupSuite extends munit.FunSuite:
       List(Backup.ToolOutput(""), Backup.ToolOutput("  pg_restore: warning: x  "), Backup.ToolOutput("chatter"))
     )
     assertEquals(out, Right(List("pg_restore: warning: x")))
-
-  // ── rendering ────────────────────────────────────────────────────────────────────────────────
 
   test("humanBytes uses decimal units"):
     assertEquals(Backup.humanBytes(ByteCount(0)), "0 B")
@@ -295,7 +279,6 @@ class BackupSuite extends munit.FunSuite:
       Backup.toPrune(names, Backup.Retention(2)),
       List("histmersion-20260101T000000Z.dump", "histmersion-20260102T000000Z.dump")
     )
-    // the -2 file is the NEWER of the same-second pair, although it sorts first as text
     assertEquals(
       Backup.toPrune(names, Backup.Retention(1)),
       List(

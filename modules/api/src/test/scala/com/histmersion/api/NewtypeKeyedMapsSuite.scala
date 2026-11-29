@@ -6,9 +6,6 @@ import com.histmersion.util.json.RawJson
 import com.histmersion.util.json.RawJson.*
 import com.histmersion.api.library.{AuthorName, CandidateSweep, CollectionEntry, Title}
 
-/** A map keyed by a newtype, with no codec or schema of its own: derived, written and read as an object keyed by the
-  * base strings.
-  */
 class NewtypeKeyedMapsSuite extends munit.FunSuite:
 
   test("a collection entry's identifiers are an object keyed by scheme, and read back"):

@@ -34,7 +34,6 @@ object ImageSize:
   private def png(b: Bytes): Boolean =
     (b).value.length >= 24 && u8(b, (0)) == 0x89 && b.value(1) == 'P' && b.value(2) == 'N' && b.value(3) == 'G'
 
-  /** IHDR is always the first chunk: 8-byte signature, 4-byte length, "IHDR", width, height. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def pngSize(b: Bytes): Option[(Width, Height)] = Some((Width(be32(b, 16)), Height(be32(b, 20))))
@@ -53,9 +52,6 @@ object ImageSize:
   private def jpeg(b: Bytes): Boolean =
     (b).value.length >= 4 && u8(b, (0)) == 0xff && u8(b, (1)) == 0xd8
 
-  /** Walk the segment chain to the first SOFn frame header (height then width, 16-bit big-endian). SOF4/SOF8/SOF12 are
-    * not frame headers (DHT / JPG / DAC) and must be skipped.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def jpegSize(b: Bytes): Option[(Width, Height)] =

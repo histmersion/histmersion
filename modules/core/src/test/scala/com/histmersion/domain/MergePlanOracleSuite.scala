@@ -32,17 +32,6 @@ import com.histmersion.util.text.MinHash
 import com.histmersion.api.library.Citekey
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The merge plan's source and finding stages, recorded (`oracle/merge/plans.txt`, written on the code before the
-  * library's rules of the plan left the planner): the crafted fixture under no resolutions, under a set that answers
-  * every question, under a gate answered `both`, under refused resolutions (an invalid citekey, a taken one, a bad map,
-  * a stale id) and under both editions policies; findings of merged pairs matched, nearly matched and added on both
-  * sides (a confidence note, a near-duplicate kept and merged, ids renumbered and relabelled, a collided source's
-  * findings renamed, a gated pair's held); and the score's edge cases (similar and overlapping titles, first and
-  * overlapping and disjoint authors, one year apart, a reprint, venues, OCR bodies alike, partly alike and different,
-  * an old citekey, two DOIs, an ISBN, an ambiguous match). Each result is written whole: the plan, the rows, what an
-  * import cannot do, the old citekeys left out, the notes, what `merge apply` does, and every final line; with the
-  * bodies the plan asks for. `HISTMERSION_UPDATE_ORACLE=1` rewrites the file.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class MergePlanOracleSuite extends munit.FunSuite with Bounded:
 
@@ -160,11 +149,7 @@ class MergePlanOracleSuite extends munit.FunSuite with Bounded:
     )
     out.result()
 
-  // ── the fixture's findings ───────────────────────────────────────────────────────────────────
-
-  /** Findings on the bundle's merged and new sources and on the ones here they meet. */
   private val foreignFindings: List[Bundle.Finding] = List(
-    // guterbock (merged by score): the same claim at another confidence, a near duplicate, one of its own
     finding(
       "wf-g1",
       "w-guterbock",
@@ -192,7 +177,6 @@ class MergePlanOracleSuite extends munit.FunSuite with Bounded:
       Some((Longitude(34.61), Latitude(40.01))),
       Some((Year(-1500L), Year(-1200L)))
     ),
-    // kuhrt (one by its original file): the same claim, no place on one side
     finding(
       "wf-k1",
       "w-kuhrt",
@@ -202,7 +186,6 @@ class MergePlanOracleSuite extends munit.FunSuite with Bounded:
       Some((Year(-1100L), Year(-900L))),
       None
     ),
-    // page (a question): held until it is decided
     finding(
       "wf-p1",
       "w-page",
@@ -211,7 +194,6 @@ class MergePlanOracleSuite extends munit.FunSuite with Bounded:
       None,
       Some((Year(-1300L), Year(-1200L)))
     ),
-    // smith (its citekey taken here): renamed with its source
     finding(
       "wf-s1",
       "w-smith",
@@ -224,7 +206,6 @@ class MergePlanOracleSuite extends munit.FunSuite with Bounded:
       Bundle.Finding.Id("smith2019_ritual#2"),
       Bundle.Finding.Claim("Temples redistributed grain")
     ),
-    // new: its id is another finding's here
     finding("wf-n1", "w-new", Bundle.Finding.Id("zznew2020_only#1"), Bundle.Finding.Claim("Only work has this claim")),
     finding("wf-n2", "w-new", Bundle.Finding.Id("zznew2020_only#2"), Bundle.Finding.Claim("And this one"))
   )
@@ -291,13 +272,10 @@ class MergePlanOracleSuite extends munit.FunSuite with Bounded:
       .modify(_.labels)
       .setTo(in.labels.modify(_.findings).setTo(localFindings.map(f => f.id -> f.uid).toMap))
 
-  // ── the score's edge cases ───────────────────────────────────────────────────────────────────
-
   private def body(seed: Int, words: Int = 2000): String =
     val rnd = scala.util.Random(seed)
     (1 to words).map(_ => rnd.alphanumeric.take(3 + rnd.nextInt(7)).mkString).mkString(" ")
 
-  /** The same text with every `every`-th word replaced. */
   private def edited(text: String, every: Int): String =
     text.split(" ").zipWithIndex.map((w, i) => if i % every == 0 then s"x$i" else w).mkString(" ")
 
@@ -491,8 +469,6 @@ class MergePlanOracleSuite extends munit.FunSuite with Bounded:
       )
       .toMap
 
-  // ── the record ───────────────────────────────────────────────────────────────────────────────
-
   test("the merge plan's source and finding stages, as recorded"):
     val out = StringBuilder()
     def scenario(name: String, in: MergePlanner.Input, sk: Map[Bundle.Source.BodySha256, MinHash])(
@@ -502,7 +478,6 @@ class MergePlanOracleSuite extends munit.FunSuite with Bounded:
       out ++= s"=== $name\n${wanted(in, sk, res)}${render(r)}\n"
       r
 
-    // the fixture
     val fixture = input()
     val first = scenario("the fixture, nothing decided", fixture, sketches)(MergeResolutions()).plan
     val answered = resolve(
@@ -568,7 +543,6 @@ class MergePlanOracleSuite extends munit.FunSuite with Bounded:
       MergeResolutions(policy = MergePolicy(Some(EditionsPolicy.Separate)))
     )
 
-    // findings
     val fs = withFindings
     val f0 = scenario("findings, nothing decided", fs, sketches)(MergeResolutions()).plan
     val near = f0.issues.filter(_.kind == Issue.Kind.FindingNearDuplicate).map(_.id)
@@ -612,7 +586,6 @@ class MergePlanOracleSuite extends munit.FunSuite with Bounded:
       )
     )
 
-    // the score's edge cases
     val e = edgeInput
     val e0 = scenario("the score's edge cases, nothing decided", e, edgeSketches)(MergeResolutions()).plan
     scenario("the score's edge cases, every gate mapped to ours", e, edgeSketches)(

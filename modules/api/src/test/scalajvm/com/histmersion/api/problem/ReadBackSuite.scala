@@ -16,11 +16,6 @@ import Answer.{current, entry, problem}
 import json.NewtypeCodecs.{problemCodec, vector}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** What the store holds, read back on the JVM. A column keeps every problem as its derived entry, in an array: every
-  * case's entry, generated from the cases' examples, reads back as the case. A text a master version stored (a bare
-  * string, in a column the migration converted or inside a record) reads through [[StoredShapes]]: the shapes a master
-  * writer wrote as their case, any other text kept whole.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class ReadBackSuite extends munit.FunSuite:
 
@@ -43,10 +38,6 @@ class ReadBackSuite extends munit.FunSuite:
       assertEquals(RawJson.decode[Problem](p.entry.asJson.noSpaces), Right(p))
   }
 
-  /** The text the master writers wrote for a problem of a shape [[StoredShapes]] reads (master `Stopped.of`, lines
-    * 77–82: `<reason>: <detail>`, `interrupted`, the drain's sentence; `CandidateSearch` line 125: `not asked this
-    * sweep — <why>`), each detail as its writer wrote it: a literal of [[StoredShapes.Details]], or the text as it was.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def masterText(p: Problem): Option[String] =
     def detail(why: Problem): Option[String] =
@@ -63,24 +54,15 @@ class ReadBackSuite extends munit.FunSuite:
       case Stored.Unrecognised(t) => Some(s"$t")
       case _                      => None
 
-  /** The shapes a master version wrote, each with the master writer (file:line on `master`) and the case it reads as.
-    */
   private val MasterShapes: Vector[(String, Problem)] = Vector(
-    // JobRepo.scala:238 (failInterrupted, JobState.InterruptedSentence); Engine.scala:232 (reconcile, Stopped.of)
     "interrupted" -> Run.Interrupted,
-    // AcquireRecheckService.scala:413 (Stopped.DrainingText)
     "stopped while the autopilot drains: it resumes once the drain is lifted" -> Run.Draining(None),
-    // Engine.scala:431 then :452 (a restart's pause: `interrupted: interrupted`)
     "interrupted: interrupted" -> Run.Halted(Run.PauseCause.Interrupted, Run.Interrupted),
-    // Engine.scala:514 then :452 (a running run paused on request)
     "requested: paused on request" ->
       Run.Halted(Run.PauseCause.Requested, Run.Paused(Run.PauseReason.Requested, None)),
-    // Engine.scala:591 (a queued run paused)
     "requested: paused before it started" -> Run.Halted(Run.PauseCause.Requested, Run.Unstarted),
-    // IngestQueue.scala:167-168 (an upload a restart lost)
     "interrupted: the upload is no longer held by this process" ->
       Run.Halted(Run.PauseCause.Interrupted, Run.UploadUnheld),
-    // RunCtx.scala:392 then Engine.scala:452, the sentence of ModelPicker.scala:353 (a chain out of headroom)
     "plan-quota: enrich: all models for role enricher are below their plan floor or allowance; frees at 10:00 (x)" ->
       Run.Halted(
         Run.PauseCause.PlanQuota,
@@ -95,19 +77,15 @@ class ReadBackSuite extends munit.FunSuite:
         Run.PauseCause.Allowance,
         Stored.Unrecognised(Stored.Text("write: all models for role writer are below their allowance; never (y)"))
       ),
-    // RunCtx.scala:518 then Engine.scala:452
     "budget: enrich: the run's budget is exhausted" ->
       Run.Halted(Run.PauseCause.Budget, Stored.Unrecognised(Stored.Text("enrich: the run's budget is exhausted"))),
-    // RunCtx.scala:560 then Engine.scala:452
     "provider: anthropic answered 529" ->
       Run.Halted(Run.PauseCause.Provider, Stored.Unrecognised(Stored.Text("anthropic answered 529"))),
-    // Engine.scala:180 then :452 (the watchdog)
     "stalled: no sign of life for 31 min at step 4 (stall 1 of 3)" ->
       Run.Halted(
         Run.PauseCause.Stalled,
         Stored.Unrecognised(Stored.Text("no sign of life for 31 min at step 4 (stall 1 of 3)"))
       ),
-    // CandidateSearch.scala:125 (a watch's last_error: an index left out of the sweep)
     "not asked this sweep — CORE asked to wait until 2025-11-10T00:00:00Z" ->
       Upstream.Unasked(Stored.Unrecognised(Stored.Text("CORE asked to wait until 2025-11-10T00:00:00Z")))
   )
@@ -189,7 +167,6 @@ class ReadBackSuite extends munit.FunSuite:
       plan.map(p => s"${Plans.planBlock(p)}"),
       Right("r\n\n" + texts.map(t => s"- dropped: $t").mkString("\n"))
     )
-    // a plan written now keeps each dropped proposal's case, and reads back as it
     val typed = Plans.ArticlePlan(
       Plans.ArticlePlan.Goal("g"),
       Plans.ArticlePlan.Rationale("r"),

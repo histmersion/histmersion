@@ -31,10 +31,8 @@ object Basemap:
 
   val FetchCommand = "histmersion basemap fetch"
 
-  /** Deeper extracts run to tens of gigabytes. */
   val MaxZoomCap = 14
 
-  /** Web Mercator's latitude limit. */
   val MaxLat = 85.0511287798066
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
@@ -93,7 +91,6 @@ object Basemap:
       ((x1).value - (x0).value + 1) * ((y1).value - (y0).value + 1)
     }.sum)
 
-  /** Web Mercator's ±85.05°: as far as web maps go. */
   val World: BBox = BBox(Longitude(-180.0), Latitude(-85.05), Longitude(180.0), Latitude(85.05))
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
@@ -374,7 +371,6 @@ object Basemap:
 
     case Labels extends Layer(Layer.Wire("labels"), Layer.Title("physical names"))
 
-    /** The relief's own tiles have the sea flat at 0; these carry its depth (ETOPO1 from NOAA, or the GEBCO grid). */
     case Bathymetry extends Layer(Layer.Wire("bathymetry"), Layer.Title("sea floor"))
 
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -420,7 +416,6 @@ object Basemap:
       tileType: Option[LayerInfo.TileType] = None,
       source: Option[LayerInfo.Source] = None,
       fetchedAt: Option[LayerInfo.FetchedAt] = None,
-      /** Changes with every fetch: the tile URLs carry it, so a browser never shows a stale cached tile. */
       version: Option[LayerInfo.Version] = None,
       attribution: LayerInfo.Attribution = LayerInfo.Attribution(""),
       kept: Option[LayerInfo.Kept] = None,

@@ -5,9 +5,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.api.media.DataCredit
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Whom and how a reuse must credit: the licence, its URL, the author to name and the credit line in the provider's own
-  * form. A picture carries one, and so does a dataset (its licence and credit).
-  */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 final case class Attribution(
     licence: Licence,
@@ -50,10 +47,6 @@ object Attribution:
   ): Attribution =
     Attribution(Licence(Licence.Id("public-domain"), Licence.Family.PublicDomain), url, author, credit)
 
-  /** A dataset's credit as the reuse it allows (Q26): its stated licence classified as it is read — a Creative Commons
-    * URL read as one, else its licence URL when the statement names no known licence — and the credit line it asks for.
-    * What the credits show (`DataCredit`) stays as stated.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def ofDataset(credit: DataCredit): Attribution =
     val stated = Licence.ofStatement(Licence.Statement(credit.licence.value))

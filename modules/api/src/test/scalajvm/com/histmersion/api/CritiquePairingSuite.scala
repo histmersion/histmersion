@@ -12,22 +12,12 @@ import com.histmersion.api.library.{AuthorName, Citekey}
 import com.histmersion.api.catalogue.Year
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The pairing rule (docs/research-review-convergence.md §6.9), pure: the names a source is called by, the paragraphs
-  * that name a disagreement partner they do not cite, which of them code may repair, the repair itself, the instruction
-  * a writer gets for the rest, and the lint rule over articles.
-  *
-  * The text is an excerpt of the live `achilles_origins` article (2026-10-19), whose ledger held three missing-critique
-  * MAJORs noted "the paragraph still cites only [[kelly2021_gods]]" (S6), "…only [[fantuzzi2015_greek]]" (S5) and
-  * "Neither this paragraph nor Disagreement 4 cites [[latacz2004_troy]]" (S4) across runs, and a fourth (S3) whose
-  * critic the article never names.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class CritiquePairingSuite extends munit.FunSuite:
 
   private val excerpt =
     Article.Body(scala.io.Source.fromResource("review/achilles-excerpt.md")(using scala.io.Codec.UTF8).mkString)
 
-  /** The live edges around those sources. */
   private val edges = List(
     Coverage
       .Edge(Citekey("bachvarova2016_hittite"), Coverage.Edge.Kind("challenges"), Citekey("burkert1992_orientalizing")),
@@ -39,9 +29,8 @@ class CritiquePairingSuite extends munit.FunSuite:
     Coverage.Edge(Citekey("latacz2004_troy"), Coverage.Edge.Kind("challenges"), Citekey("kullmann1999_memory")),
     Coverage.Edge(Citekey("latacz2004_troy"), Coverage.Edge.Kind("challenges"), Citekey("page1959_history")),
     Coverage.Edge(Citekey("kelly2021_gods"), Coverage.Edge.Kind("references"), Citekey("lord1960_singer"))
-  ) // not a disagreement kind
+  )
 
-  /** The live authors (as stored) and years. */
   private val authors = Map(
     Citekey("bachvarova2016_hittite") -> (List(AuthorName("Mary R. Bachvarova")), Year(2016)),
     Citekey("latacz2004_troy") -> (List(AuthorName("Joachim Latacz")), Year(2004)),
@@ -88,7 +77,6 @@ class CritiquePairingSuite extends munit.FunSuite:
     assertEquals(hs.head.edges, List("[[bachvarova2016_hittite]] challenges [[latacz2004_troy]]"))
     assert(hs.head.where.value.startsWith("Bachvarova (2016) directly challenges"), hs.head.where)
     assert(hs.head.line.contains("cite [[latacz2004_troy]] there (fixable)"), hs.head.line)
-    // the paragraph on Lord never names Ballesteros: no hit (that pair is the writer's, see `instruction`)
     assert(!hs.exists(_.missing.value == "ballesteros2024_naming"))
 
   test("repair: the missing citekey appended after the paragraph's last link; the rest of the body untouched"):
@@ -98,7 +86,6 @@ class CritiquePairingSuite extends munit.FunSuite:
     assert(fixed.value.contains("[[kelly2021_gods]] [[bachvarova2016_hittite]]"), fixed)
     assert(fixed.value.contains("[[fantuzzi2015_greek]] [[west2011_making]]"), fixed)
     assertEquals(fixed.value.linesIterator.size, excerpt.value.linesIterator.size)
-    // nothing left to repair, and the three pairs are now addressed
     assertEquals(hits(fixed, resolve, edges, work), Nil)
     val pairs = Critiques.build(fixed, resolve, edges, Nil)
     List(
@@ -121,23 +108,18 @@ class CritiquePairingSuite extends munit.FunSuite:
     ).get
     val r: Article.Link.Target => Option[Citekey] = t => Some(t.asCitekey)
     val cited = "\n\nWest wrote twice [[west1997_helicon]] [[west2011_making]]."
-    // both Wests are partners: without a year the name means neither for sure
     val shared = hits(Article.Body("Alpha answers West's reading [[a2000_x]]." + cited), r, es, w)
     assertEquals(
       shared.map(h => (h.missing, h.mechanical.mechanical)),
       List(("west1997_helicon", false), ("west2011_making", false))
     )
     assertEquals(repair(Article.Body("Alpha answers West's reading [[a2000_x]]." + cited), shared)._2, Nil)
-    // with the year beside the name it means that one
     val dated = hits(Article.Body("Alpha answers West (2011) on the date [[a2000_x]]." + cited), r, es, w)
     assertEquals(dated.filter(_.mechanical.mechanical).map(_.missing), List("west2011_making"))
-    // …but code never brings in a source the article cites nowhere: that is a writer's call
     val fresh = hits(Article.Body("Alpha answers West (2011) on the date [[a2000_x]]."), r, es, w)
     assertEquals(fresh.map(h => (h.missing, h.mechanical.mechanical)), List(("west2011_making", false)))
     assert(fresh.head.line.contains("the article cites it nowhere else"), fresh.head.line)
-    // only another year beside every mention: another work of the author — no hit at all
     assertEquals(hits(Article.Body("Alpha answers West's 1988 article [[a2000_x]]."), r, es.take(1), w), Nil)
-    // the critic named by its own name is no mention of the partner
     val self =
       List(Coverage.Edge(Citekey("west1997_helicon"), Coverage.Edge.Kind("updates"), Citekey("west2011_making")))
     assertEquals(
@@ -163,7 +145,6 @@ class CritiquePairingSuite extends munit.FunSuite:
       ),
       text
     )
-    // a pair whose criticised work no paragraph cites: nothing to point at
     val loose = CritiquePair(
       CritiqueSide(Citekey("a2000_x")),
       List(CritiquePair.Kinds("refutes")),

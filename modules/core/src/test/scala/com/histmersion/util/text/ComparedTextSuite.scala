@@ -3,7 +3,6 @@ package util.text
 
 import com.histmersion.testsupport.ComparedByValue.given
 
-/** The form two texts are compared in. */
 class ComparedTextSuite extends munit.FunSuite:
 
   test("ligatures, quotes, dashes, soft hyphens, line-break hyphenation, Markdown marks and spaces"):

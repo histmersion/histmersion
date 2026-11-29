@@ -54,8 +54,6 @@ object Filter:
   @tolerated(LintRule.G9Prefix, "pending G9 (namespaces, not prefixes)")
   object YearTo extends Newtype[Long, Pure]
 
-  /** Open-ended bounds, far enough inside bigint that `int8range(..,'[]')` cannot overflow. */
-
   type Q = Q.T
   object Q extends Newtype[String, Pure]
   type Tags = Tags.T
@@ -147,7 +145,6 @@ object Filter:
       goal = goal.map(v => Goal(v.value.trim)).filter(_.value.nonEmpty)
     )
 
-  /** [[Param.brief]] is the agents' wording, a few words: every turn of an agent step re-sends a tool's schema. */
   object Docs:
     final case class Param(rest: Param.Rest, mcp: Param.Mcp, doc: Param.Doc, brief: Param.Brief)
 
@@ -317,9 +314,6 @@ object Filter:
     private def describeWith[T](schema: Schema[T])(text: Param => String): Schema[T] =
       all.foldLeft(schema)((s, p) => s.modifyUnsafe[Any](p.mcp.value)(_.description(text(p))))
 
-  /** One case class so Tapir can `mapInTo` it. The parameter names are fixed: callers send them as REST query
-    * parameters.
-    */
   final case class Query(
       q: Option[Q],
       tag: List[Tags],

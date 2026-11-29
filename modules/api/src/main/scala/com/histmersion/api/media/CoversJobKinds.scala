@@ -5,7 +5,6 @@ import com.histmersion.api.jobs.JobKindEntry
 import com.histmersion.api.jobs.JobKinds
 import com.histmersion.api.jobs.JobKindMeaning
 
-/** The sources' pictures, as the media registers them: their covers and illustrations. */
 object CoversJobKinds:
   val MediaCovers: JobKindEntry = JobKindEntry.of(
     JobInfo.Kind("media-covers"),

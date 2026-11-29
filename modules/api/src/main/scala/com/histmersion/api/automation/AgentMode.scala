@@ -15,13 +15,11 @@ enum AgentMode(val wire: AgentMode.Wire) derives CanEqual:
   case Finishing extends AgentMode(AgentMode.Wire("finish"))
   case Paused extends AgentMode(AgentMode.Wire("pause"))
 
-  /** The mode as the agents' switch offers it. */
   def wording: String = this match
     case Working   => ("Working")
     case Finishing => ("Finish current work, then pause")
     case Paused    => ("Pause now")
 
-  /** The heading of the research overview in this mode. */
   def heading: String = this match
     case Working   => ("Research agents are working")
     case Finishing => ("Research agents are finishing current work, then pausing")

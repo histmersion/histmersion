@@ -1,8 +1,6 @@
 package com.histmersion
 package api
 
-/** CORE's budget as `histmersion about`, the autopilot status and a candidate sweep show it. */
-
 import hearth.kindlings.optics.syntax.*
 
 import com.histmersion.api.instance.{About, AboutMarkdown, BuildStamp, Health}

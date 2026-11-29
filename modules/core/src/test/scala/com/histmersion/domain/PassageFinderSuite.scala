@@ -26,7 +26,6 @@ class PassageFinderSuite extends munit.FunSuite:
 
   private val Ck = Citekey("zz2020_body")
 
-  // three sections as the Chunker stores them: heading lines removed, breadcrumbs kept
   private val Segs = List(
     Chunk(Chunk.Ord(0), None, Chunk.Body("Preamble line about nothing.")),
     Chunk(
@@ -66,7 +65,6 @@ class PassageFinderSuite extends munit.FunSuite:
       )
       .fold(_.sentence, r => fail(s"expected an error, got $r"))
 
-  /** The body slice `get_source {offset, chars}` would return. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def slice(segs: List[Chunk], offset: PassageHit.Offset, chars: Int): String =
     val b = PassageFinder.body(segs).value
@@ -88,8 +86,8 @@ class PassageFinderSuite extends munit.FunSuite:
 
   test("a literal query is not a regex and not stemmed"):
     assertEquals(find(PassageFinder.Query("Skyr.s")).matches, 0)
-    assertEquals(find(PassageFinder.Query("bone")).matches, 1) // substring of "bones": literal, not word-stemmed
-    assertEquals(find(PassageFinder.Query("(nothing")).matches, 0) // regex metacharacters are plain text
+    assertEquals(find(PassageFinder.Query("bone")).matches, 1)
+    assertEquals(find(PassageFinder.Query("(nothing")).matches, 0)
     assertEquals(find(PassageFinder.Query("nothing.")).matches, 1)
 
   test("a phrase matches across a line break and any run of whitespace"):
@@ -127,7 +125,7 @@ class PassageFinderSuite extends munit.FunSuite:
     assertEquals(
       find(PassageFinder.Query("^the"), regex = PassageFinder.Regex.Regex).matches,
       2
-    ) // "Theseus …" and "The Theseia" start lines; "the bones" does not
+    )
     assertEquals(find(PassageFinder.Query("these(us|ia)|cimon"), regex = PassageFinder.Regex.Regex).matches, 3)
     assertEquals(find(PassageFinder.Query("x*"), regex = PassageFinder.Regex.Regex).matches, 0)
 
@@ -155,7 +153,6 @@ class PassageFinderSuite extends munit.FunSuite:
     assert(err(PassageFinder.Query("   "), regex = PassageFinder.Regex.Literal).contains("empty"))
 
   test("a pathological regex is refused when it runs past the timeout"):
-    // Java memoises the textbook (a+)+b; nested greedy .* still backtracks for seconds on 28 chars
     val segs = List(Chunk(Chunk.Ord(0), None, Chunk.Body("a" * 28 + "!")))
     val r = PassageFinder.find(
       Ck,
@@ -177,17 +174,15 @@ class PassageFinderSuite extends munit.FunSuite:
     assert(r.left.exists(_.sentence.contains("ran longer than 50 ms")), r)
 
   test("context bounds: whole lines when a line break is in reach, else whole words, never past the budget"):
-    val long = (1 to 400).map(i => s"w$i").mkString(" ") // one long line, no breaks
+    val long = (1 to 400).map(i => s"w$i").mkString(" ")
     val segs = List(Chunk(Chunk.Ord(0), None, Chunk.Body(long)))
     val p = find(PassageFinder.Query("w200"), segs = segs, context = PassageFinder.ContextChars(100)).passages.head
     assert(p.text.value.length <= 100 + 4, p.text.value.length)
-    assert(p.text.value.split(' ').forall(_.matches("""w\d+""")), p.text) // cut at word boundaries
+    assert(p.text.value.split(' ').forall(_.matches("""w\d+""")), p.text)
     assert(p.text.value.contains("w200"))
-    // with a line break inside the budget the passage starts at the line
     val q = find(PassageFinder.Query("bones"), context = PassageFinder.ContextChars(60)).passages.head
     assertEquals(q.text, "Cimon brought the bones back to Athens.")
     assertEquals(slice(Segs, q.offset, q.text.value.length), q.text)
-    // context 0: just the match
     val z = find(PassageFinder.Query("Skyros"), context = PassageFinder.ContextChars(0)).passages.head
     assertEquals(z.text, "Skyros")
 

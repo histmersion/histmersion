@@ -24,12 +24,6 @@ import com.histmersion.lint.{movesTo, FeaturePlace}
 import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.TwoCases
 
-/** The `propose-articles` pipeline's typed answer and its pure checks (docs/research-process-managers.md §4 (b), phase
-  * 2): a planner proposes the articles a research area (a goal) should have — each a new slug, a title, a kind and the
-  * filter it is compiled from. CODE keeps only the ones that can be compiled and are new: the slug is valid and free,
-  * the filter returns at least `minSources` sources, and it shares less than `maxOverlap` of them with every article of
-  * the area (and with every proposal kept before it). A person ALWAYS approves the plan before anything is compiled.
-  */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 @movesTo(FeaturePlace.ResearchWorkflows)
 object PlanArticles:
@@ -96,7 +90,6 @@ object PlanArticles:
       )
       .modify(_.articles)(_.description("The new articles, the most needed first"))
 
-  /** The checks (config `agents.seed.*`, a seeding manager's `minSources`/`maxArticles` over them). */
   final case class Limits(minSources: Limits.MinSources, maxOverlap: Limits.MaxOverlap, maxArticles: Limits.MaxArticles)
 
   object Limits:
@@ -107,7 +100,6 @@ object PlanArticles:
     type MaxArticles = MaxArticles.T
     object MaxArticles extends Newtype[Int, Pure]
 
-  /** One proposal whose shape passed: what [[verify]] measures. */
   final case class Candidate(
       slug: Article.Slug,
       title: Article.Title,
@@ -116,15 +108,10 @@ object PlanArticles:
       why: ArticlePlan.Rationale
   )
 
-  /** The share of `mine` that `theirs` holds already (0 when `mine` is empty). */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def overlap(mine: Set[Citekey], theirs: Set[Citekey]): ProposedArticle.Overlap =
     ProposedArticle.Overlap(if mine.isEmpty then 0.0 else mine.count(theirs).toDouble / mine.size)
 
-  /** The shape of each proposed article: a valid slug (not the goal's, not twice), a title, a kind, a filter that
-    * selects something. Left = the problems a retry should fix (nothing usable, an empty rationale); the ones it cannot
-    * fix are dropped with why.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def check(
@@ -183,10 +170,6 @@ object PlanArticles:
         )
       )
 
-  /** Verify the candidates against the corpus: `slugFree` (no article and no old slug of one), `hits` (a filter's
-    * source count and its sources), `existing` (each article of the area with its sources). Every candidate that passes
-    * is kept, and the next ones are measured against it too.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def verify(
@@ -257,7 +240,6 @@ object PlanArticles:
                   )
     loop(cs, Vector.empty, Vector.empty)
 
-  /** The worklog line of a run. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def logLine(goal: Goal.Slug, plan: ArticlePlan, outcome: Outcome, runId: Run.Id): LogLine =

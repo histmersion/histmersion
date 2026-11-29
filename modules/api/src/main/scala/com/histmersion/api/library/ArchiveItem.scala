@@ -9,9 +9,6 @@ import com.histmersion.api.catalogue.Year
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.api.json.TwoStates
 
-/** @param lendingOnly
-  *   the item must be borrowed on archive.org; it is never downloaded (no DRM circumvention)
-  */
 final case class ArchiveItem(
     identifier: ArchiveItem.Identifier,
     title: Option[ArchiveItem.Title] = None,

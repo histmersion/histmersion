@@ -10,11 +10,6 @@ import com.histmersion.api.automation.{Goal, GoalsExport, ItemStatus}
 import com.histmersion.api.catalogue.Year
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** `meta/GOALS.md` (task #906): the pure renderer. The fixture mirrors the live goals' shape — a few top-level goals
-  * with nested sub-goals, article and queue-item links (done and open), one goal with a period — plus the parts the
-  * live data does not have yet (a source, a search, a schedule, an approved plan, a dangling link). No database, no
-  * server.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class GoalsExportSuite extends munit.FunSuite:
 
@@ -167,7 +162,6 @@ class GoalsExportSuite extends munit.FunSuite:
     GoalLink.QueueNumber(601) -> ItemStatus.Wire("done")
   )
 
-  /** The sample in the task report: the whole file for the fixture above. */
   private val expected =
     """# 🎯 GOALS — research goals
       |
@@ -245,7 +239,7 @@ class GoalsExportSuite extends munit.FunSuite:
       |## Historiography of the field
       |
       |`historiography` · seeding
-      |""".stripMargin.replace("<BR>", "  ") // a Markdown hard line break: two trailing spaces
+      |""".stripMargin.replace("<BR>", "  ")
 
   private def diff(a: String, b: String): String =
     val (as, bs) = (a.linesIterator.toVector, b.linesIterator.toVector)

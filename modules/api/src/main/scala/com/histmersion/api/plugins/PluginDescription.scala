@@ -11,10 +11,6 @@ import com.histmersion.api.given
 import com.histmersion.api.json.NewtypeCodecs.given
 import io.github.iltotore.iron.constraint.any.Pure
 
-/** A plugin a jar holds, as the relink kit's tool described it: `error` is every problem it met registering with its
-  * defaults alone, written as a list (a file an earlier version wrote holds one sentence there, bare: the server
-  * rewrites such a file once, at its start, into the list form).
-  */
 final case class PluginDescription(
     id: PluginDescription.Id,
     version: PluginDescription.Version,

@@ -31,7 +31,6 @@ object EventRederiveReport:
   type Report = Report.T
   object Report extends Newtype[String, Pure]
 
-  /** An events re-dating job's report, in its detail. */
   enum DryRun derives CanEqual:
     case DryRun, Apply
   object DryRun extends TwoStates[DryRun]:

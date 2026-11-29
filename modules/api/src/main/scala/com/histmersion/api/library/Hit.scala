@@ -15,9 +15,6 @@ final case class Hit(source: SearchHit, matched: List[Finding.Match], why: List[
       api.json.Schema
 
 object Hit:
-  /** Why a source or one of its findings is in a search's result (`title matches 'collapse'`, `tag: sea-peoples`,
-    * `period`): the account of the match, not a failure.
-    */
   type Rationale = Rationale.T
   object Rationale extends Newtype[String, Pure]:
     given Display[T] = Display(_.value)

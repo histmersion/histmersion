@@ -58,9 +58,6 @@ object ConfigEdit:
       restart: Option[Field.Restart] = None,
       credential: Option[Credential] = None,
       locked: Option[Field.Locked] = None,
-      /** What the value in effect comes to where it says how to compute one: a bundled-Postgres size set to `auto`, as
-        * sized from the server machine's memory (`2GB`). None for every other setting.
-        */
       resolved: Option[Field.Resolved] = None
   ) derives JsonCodec,
         KindlingsSchema:
@@ -75,7 +72,6 @@ object ConfigEdit:
     type Key = Key.T
     object Key extends Newtype[String, Pure]:
       extension (key: Key)
-        /** The key with the `histmersion.` prefix every full key has. */
         def qualified: Key = if key.value.startsWith("histmersion.") then key else Key(s"histmersion.${key.value}")
     export ConfigEdit.Section.Id as Section
     type Kind = Kind.T
@@ -180,9 +176,6 @@ object ConfigEdit:
     object Reload extends TwoStates[Reload]:
       extension (reload: Reload) def reload: Boolean = reload == Reload
 
-  /** A changed setting a running server takes on only after a restart, and why (the part of the server it sizes or
-    * binds is built once): an explanation, not a failure.
-    */
   @tolerated(LintRule.G9Prefix, "pending G9 (namespaces, not prefixes)")
   final case class RestartNote(key: RestartNote.Key, why: RestartNote.Why) derives JsonCodec, KindlingsSchema
 
@@ -229,7 +222,6 @@ object ConfigEdit:
     object Restartable extends TwoStates[Restartable]:
       extension (restartable: Restartable) def restartable: Boolean = restartable == Restartable
 
-  /** What the server says once a restart is under way. */
   type Notice = Notice.T
   object Notice extends Newtype[String, Pure]
 

@@ -21,7 +21,6 @@ final case class CalibreGap(
     provenance: Option[CalibreGap.Provenance],
     calibreId: Option[Source.CalibreId] = None,
     isbn: Option[CalibreGap.Isbn] = None,
-    /** None where the server does not say (an older server, the push metadata): the push then tries. */
     storedOriginal: Option[CalibreGap.StoredOriginal] = None
 ) derives JsonCodec,
       KindlingsSchema,

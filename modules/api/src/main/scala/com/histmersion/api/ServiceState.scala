@@ -6,9 +6,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{movesTo, FeaturePlace}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The converter reports free text (`ok`, `busy: 2 jobs`, `degraded: …`), so a wording never seen before reads as
-  * [[ServiceState.Unknown]] at worst.
-  */
 @movesTo(FeaturePlace.Kernel)
 enum ServiceState:
   case Ok, Busy, Down, Unknown

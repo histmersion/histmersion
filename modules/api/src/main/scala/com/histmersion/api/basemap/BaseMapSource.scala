@@ -22,7 +22,6 @@ object BaseMapSource:
   val MutedTiles: BasemapApi.TileTemplate =
     BasemapApi.TileTemplate("https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png")
 
-  /** The subdomains a tile template's `{s}` stands for: the page asks each, so the policy lists each. */
   val Subdomains: List[String] = List("a", "b", "c")
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")

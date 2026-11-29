@@ -7,9 +7,6 @@ import com.histmersion.api.given
 import com.histmersion.api.json.NewtypeCodecs.given
 import io.github.iltotore.iron.constraint.any.Pure
 
-/** Follows the PeriodO model. `region` is PeriodO's own statement of where the period applies; `preset` only names the
-  * heading the timeline lists it under.
-  */
 final case class HistoricalPeriod(
     id: HistoricalPeriod.Id,
     label: HistoricalPeriod.Label,

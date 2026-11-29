@@ -6,7 +6,6 @@ import com.histmersion.testsupport.ComparedByValue.given
 import java.nio.file.{Files, Path}
 import scala.jdk.CollectionConverters.*
 
-/** [[Plural]] (#1946): one rule for a noun that agrees with its count, and no count spelling it by hand. */
 class PluralSuite extends munit.FunSuite:
 
   test("the noun agrees with its count; an irregular plural is given"):
@@ -28,7 +27,6 @@ class PluralSuite extends munit.FunSuite:
       .walk(root)
       .iterator
       .asScala
-      // the web module's three are the web stream's to move (#1946 left them to it)
       .filter(p =>
         p.toString.endsWith(".scala") && p.toString.contains("/src/main/") && !p.toString.contains("/modules/web/")
       )

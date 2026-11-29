@@ -39,7 +39,6 @@ object Chunker:
     else
       val out = List.newBuilder[Chunk]
       var ord = 0
-      // stack of (level, title) — the enclosing headings, so an h3 inherits its h1/h2
       var stack = List.empty[(Int, String)]
       val buf = new StringBuilder
 
@@ -57,7 +56,7 @@ object Chunker:
 
       text.linesIterator.foreach {
         case Heading(hashes, title) =>
-          emit(breadcrumb) // close the section that ends at this heading, under the OLD breadcrumb
+          emit(breadcrumb)
           val level = hashes.length
           stack = (level, title) :: stack.dropWhile(_._1 >= level)
         case line =>
@@ -66,7 +65,6 @@ object Chunker:
       emit(breadcrumb)
       out.result()
 
-  /** Section text → bodies of at most `max` chars, cut on blank lines, then on whitespace. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def split(section: String, max: Int): List[Chunk.Body] =
     val paragraphs = section.split("\n[ \t]*\n").toList.map(_.trim).filter(_.nonEmpty)
@@ -90,9 +88,6 @@ object Chunker:
     flush()
     out.result().map(Chunk.Body(_))
 
-  /** One over-long paragraph → pieces of at most `max` chars, cut at the last whitespace that fits. Index-based (no
-    * repeated `substring` of the tail): a 5 MB body must not be quadratic.
-    */
   private def hardSplit(p: String, max: Int): List[String] =
     val out = List.newBuilder[String]
     var start = 0
@@ -103,7 +98,7 @@ object Chunker:
         if end < p.length then
           var back = end
           while back > start && !p.charAt(back).isWhitespace do back -= 1
-          if back > start then end = back // else: a single token longer than max → hard cut
+          if back > start then end = back
         val piece = p.substring(start, end).trim
         if piece.nonEmpty then out += piece
         start = end

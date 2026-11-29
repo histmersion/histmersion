@@ -12,14 +12,9 @@ import com.histmersion.api.instance.UiApi
 import com.histmersion.api.library.AcquireApi
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The REST surface written down once (#1946): every endpoint the core API objects define is in [[Api.all]] (the list
-  * the review found unused and incomplete), and every one of them appears in the documentation's REST index — so
-  * neither the list nor the index can fall behind the definitions.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class ApiSurfaceSuite extends munit.FunSuite:
 
-  /** The endpoint values an API object defines, by reflection over its accessors (test-only). */
   private def defined(module: AnyRef): List[(String, AnyEndpoint)] =
     module.getClass.getMethods.toList
       .filter(m =>
@@ -39,7 +34,6 @@ class ApiSurfaceSuite extends munit.FunSuite:
       "BasemapApi" -> BasemapApi
     )
 
-  /** `GET /api/sources/{citekey}` — how an endpoint is named here and in the docs. */
   private def key(e: AnyEndpoint): String =
     s"${e.method.map(_.method).getOrElse("GET")} ${e.showPathTemplate(showQueryParam = None)}"
 

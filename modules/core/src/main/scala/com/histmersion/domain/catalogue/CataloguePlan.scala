@@ -9,7 +9,6 @@ import com.histmersion.domain.catalogue.places.PlacePlan
 import com.histmersion.util.data.exchange.{PlanRules, PlanRun, PlanRuns}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The catalogue's rules of a merge plan: its events, places, named periods and attestations, in that order. */
 object CataloguePlan extends PlanRules:
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def start(in: MergePlanner.Input): PlanRun =

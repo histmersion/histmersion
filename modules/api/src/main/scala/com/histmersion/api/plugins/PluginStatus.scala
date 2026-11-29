@@ -30,7 +30,6 @@ final case class PluginStatus(
 
 object PluginStatus:
   extension (status: PluginStatus)
-    /** Every reason the plugin failed or was refused for, in order, as one line. */
     def reasons: String =
       if status.errors.isEmpty then "no reason given" else status.errors.map(_.sentence).mkString("; ")
 

@@ -37,11 +37,6 @@ import com.histmersion.api.library.AuthorName
 import com.histmersion.api.exchange.Bundle.uidEquality
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** How a merge plan treats the sources themselves (docs/research-merge-import.md §5.2–§5.3): the bundle's sources
-  * matched with the ones here ([[SourceMatcher]]), the question whether a pair is one work, the fields of a pair that
-  * is (or may be) one — conditional under an open question —, a citekey taken here, the arguments that name a citekey,
-  * a pair folded field by field, a source renamed, how each was matched, and the final lines.
-  */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 final class SourcePlan(in: MergePlanner.Input) extends PlanRun:
   import SourcePlan.*
@@ -51,8 +46,8 @@ final class SourcePlan(in: MergePlanner.Input) extends PlanRun:
   private val fes = in.foreign
   private val sourcesByUid = in.sources.map(s => s.uid -> s).toMap
   private val (rights, lefts) = matchSides(in)
-  private val pairOf = mutable.LinkedHashMap.empty[UUID, Pair] // the bundle's source → its pair
-  private val pairFieldIds = mutable.Map.empty[UUID, Map[MergeIssue.Kind, MergeIssue.Id]] // the fields' issues, by pair
+  private val pairOf = mutable.LinkedHashMap.empty[UUID, Pair]
+  private val pairFieldIds = mutable.Map.empty[UUID, Map[MergeIssue.Kind, MergeIssue.Id]]
   private val fatesSeen = mutable.Map.empty[UUID, SourceFate]
   private val sourceLine = mutable.Map.empty[UUID, BundleEntities => Bundle.Source]
 
@@ -119,7 +114,6 @@ final class SourcePlan(in: MergePlanner.Input) extends PlanRun:
       questions: PairQuestions
   ): Unit =
     fatesSeen ++= fates
-    // the gates
     pairOf.values.filter(_.outcome == Outcome.NeedsDecision).foreach { p =>
       val ev = p.evidence
       val title = MergeIssue.Title(
@@ -147,7 +141,6 @@ final class SourcePlan(in: MergePlanner.Input) extends PlanRun:
         Set(km.Both)
       )
     }
-    // the fields of a pair that is (or may be) merged; a source that would be new under a citekey taken here
     fes.sources.foreach { s =>
       fates(s.uid) match
         case SourceFate.Auto(p) => fieldIssues(pairOf(p.right.uid), None, sketches).foreach(questions.ask(_, Set.empty))
@@ -160,7 +153,6 @@ final class SourcePlan(in: MergePlanner.Input) extends PlanRun:
         case _              => ()
     }
 
-  /** The questions about the fields of a pair; their ids are kept by pair, for the fold. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def fieldIssues(
       p: Pair,
@@ -290,7 +282,6 @@ final class SourcePlan(in: MergePlanner.Input) extends PlanRun:
     pairFieldIds(r.uid) = ds.map(d => d.kind -> d.id).toMap
     ds
 
-  /** A bundle source that would be new: is its citekey taken here? */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def collision(
       s: Bundle.Source,
@@ -440,7 +431,6 @@ final class SourcePlan(in: MergePlanner.Input) extends PlanRun:
   override def planned(plan: MergePlan): MergePlan =
     plan.modify(_.sources).setTo(Source.Match.Matches.matches(matches))
 
-  /** How each of the bundle's sources was matched, by citekey; one known by its uid or the ledger is not listed. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def matches: List[Source.Match] = fes.sources.sortBy(_.citekey.value).flatMap { s =>
     fatesSeen.get(s.uid).flatMap {
@@ -505,9 +495,6 @@ object SourcePlan:
     MergeIssue.Kind.SameWork
   )
 
-  /** The bundle's sources that need matching (no identity here), and the sources here they may match (not already some
-    * bundle source's own, not deleted).
-    */
   private def matchSides(in: MergePlanner.Input): (List[Side], List[Side]) =
     val idOf = MergePlanner.mapUid(in.uidAliases, in.ledger)
     val localUids = in.local.sources.map(_.uid).toSet ++ in.sources.map(_.uid)
@@ -535,14 +522,9 @@ object SourcePlan:
 
   private def trimmed[A](o: Option[A])(text: A => String): Option[String] = o.map(a => text(a).trim).filter(_.nonEmpty)
 
-  /** Both texts present and different (after trimming). */
   private def differs[A](a: Option[A], b: Option[A])(text: A => String): Option[Unit] =
     trimmed(a)(text).zip(trimmed(b)(text)).filter((x, y) => x != y).map(_ => ())
 
-  /** A new citekey for a bundle source whose own is taken: its key plus the next significant title word
-    * (`smith2019_ritual` → `smith2019_ritualkingship`), else a letter (`smith2019_ritualb`). Never one in use here or
-    * in the bundle. Pure.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
   def renameSuggestion(
@@ -560,7 +542,6 @@ object SourcePlan:
     val byWord = words.headOption.map(w => wire(s.citekey.value + w)).filterNot(usedHere)
     byWord.getOrElse(Iterator.from(0).map(i => wire(s.citekey.value + ('b' + i).toChar)).find(c => !usedHere(c)).get)
 
-  /** The richer author list: as many names, then the longer written-out names (`Hans G.` over `H. G.`). */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def richerAuthors(l: List[AuthorName], r: List[AuthorName]): List[AuthorName] =
     def score(as: List[AuthorName]) =
@@ -573,10 +554,6 @@ object SourcePlan:
       )
     if summon[Ordering[(Int, Int, Int)]].gt(score(r), score(l)) then r else l
 
-  /** One source out of a pair, field by field (§5.3). `decided` holds the decision of each field issue of the pair
-    * (doi, year, status, title, authors, summary, notes, period, body); a field with no issue follows §5.3's automatic
-    * rule. `citekey` is the label the survivor keeps (`map:<citekey>`). The survivor is this collection's (left).
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
   def fold(

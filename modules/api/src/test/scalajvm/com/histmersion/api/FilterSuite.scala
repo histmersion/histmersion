@@ -20,9 +20,6 @@ import com.histmersion.api.library.Title
 import com.histmersion.api.catalogue.Place
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The `Filter` contract (plan §1.0): the flat wire shape, its interpretation, and the Markdown that shows a human/LLM
-  * *why* each source matched. All pure.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class FilterSuite extends munit.FunSuite:
 
@@ -149,7 +146,6 @@ class FilterSuite extends munit.FunSuite:
       Filter(status = List(Filter.Status("current")))
     )
 
-  // ── Markdown: every hit must show the evidence ─────────────────────────────────────────────
   private val hit = Hit(
     SearchHit(
       Citekey("cline2014_collapse"),
@@ -214,8 +210,6 @@ class FilterSuite extends munit.FunSuite:
     assertEquals(Markdown.periodLabel(Some(Year(-1300)), Some(Year(-1300))), "1300 BCE")
     assertEquals(Markdown.periodLabel(None, Some(Year(-1100))), "")
 
-  // ── /api/findings + /api/aggregate inputs (they carry the SAME filter) ───────────────────────
-
   test("FindingsQuery folds the legacy `region` parameter in as one more place"):
     val f = Filter(places = List(Filter.Places("Levant")), tags = List(Filter.Tags("sea-peoples")))
     assertEquals(
@@ -225,7 +219,6 @@ class FilterSuite extends munit.FunSuite:
     assertEquals(Api.FindingsQuery(f, None).toFilter, f)
     assertEquals(Api.FindingsQuery(f, Some(Api.FindingsQuery.Region("  "))).toFilter, f)
     assertEquals(Api.FindingsQuery.of(f).toFilter, f)
-    // a bare `?region=…` is exactly the old behaviour: one place name
     assertEquals(
       Api.FindingsQuery(Filter(), Some(Api.FindingsQuery.Region("Anatolia"))).toFilter.places,
       List("Anatolia")
@@ -238,9 +231,7 @@ class FilterSuite extends munit.FunSuite:
 
   test("AggregateQuery.time asks for the FLAT strip; .tree asks for the nested answer"):
     val f = Filter(period = Some(Period(Year(-1600), Year(-1200))))
-    // no depth at all = the §1.7 strip: `by=time` must not build a tree the timeline ignores
     assertEquals(Api.AggregateQuery.time(f).depth, None)
-    // `.tree` always asks for one; depth 0 means "the server's configured ui.tree-depth"
     assertEquals(Api.AggregateQuery.tree(Api.AggregateQuery.By("time"), f).depth, Some(0))
     assertEquals(
       Api.AggregateQuery.tree(Api.AggregateQuery.By("time,region"), f, depth = Some(Api.AggregateQuery.Depth(3))).depth,
@@ -251,12 +242,7 @@ class FilterSuite extends munit.FunSuite:
       Some(-1400L)
     )
 
-  // ── half-open ranges must never build an INVERTED period ─────────────────────────────────────
-
   test("a `from` past the open-ended upper sentinel does not invert the range"):
-    // `?from=2000000000` used to become Period(2000000000, Latest) with start > end, which Postgres
-    // refuses outright (`range lower bound must be less than or equal to range upper bound`) — a 500
-    // on a perfectly ordinary query string.
     val p = Filter.periodOf(Some(Year(2000000000L)), None).get
     assert(p.start <= p.end, p.toString)
     assertEquals(p, Period(Filter.Latest, Filter.Latest))

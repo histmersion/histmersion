@@ -71,11 +71,9 @@ object EventGeo:
     type Description = Description.T
     object Description extends Newtype[String, Pure]
 
-  /** An end of a time span. */
   enum Side:
     case Start, End
 
-  /** The end of `ts` no date records, when the other end is recorded: a fact about the event, not a failure. */
   def missingEnd(ts: TimeSpan): Option[Side] =
     val hasStart = ts.notBefore.isDefined || ts.beginBy.isDefined
     val hasEnd = ts.endFrom.isDefined || ts.notAfter.isDefined

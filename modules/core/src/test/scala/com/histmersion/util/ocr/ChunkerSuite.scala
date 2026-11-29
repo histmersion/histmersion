@@ -71,7 +71,7 @@ class ChunkerSuite extends munit.FunSuite:
     val cs = Chunker.chunk(Chunker.ChunkMarkdown(md), Chunker.ChunkMaxChars(200))
     assert(cs.forall(_.body.value.length <= 200), cs.map(_.body.value.length))
     assert(cs.forall(_.heading.map(_.value).contains("H")))
-    assertEquals(cs.flatMap(_.body.value.split("\n\n").toList).size, 6) // no paragraph lost
+    assertEquals(cs.flatMap(_.body.value.split("\n\n").toList).size, 6)
 
   test("a single huge paragraph is split at whitespace — never mid-word"):
     val words = (1 to 500).map(i => s"word$i").mkString(" ")
@@ -79,7 +79,6 @@ class ChunkerSuite extends munit.FunSuite:
     assert(cs.size > 1)
     assert(cs.forall(_.body.value.length <= 200), cs.map(_.body.value.length))
     cs.foreach(c => assert(c.body.value.split(" ").forall(_.matches("""word\d+""")), c.body))
-    // every word survives, in order
     assertEquals(cs.flatMap(_.body.value.split(" ").toList), words.split(" ").toList)
 
   test("a single token longer than maxChars is hard-split so chunks stay bounded"):
@@ -97,7 +96,7 @@ class ChunkerSuite extends munit.FunSuite:
     assertEquals(a, b)
 
   test("a 5 MB body chunks into bounded pieces (the tsvector 1 MB limit is per row)"):
-    val body = ("lorem ipsum dolor sit amet " * 200_000).trim // ~5.4 MB
+    val body = ("lorem ipsum dolor sit amet " * 200_000).trim
     val cs = Chunker.chunk(Chunker.ChunkMarkdown(body), Chunker.ChunkMaxChars(4000))
     assert(cs.size > 1000, cs.size)
     assert(cs.forall(_.body.value.length <= 4000))

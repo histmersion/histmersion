@@ -10,10 +10,6 @@ import com.histmersion.api.automation.Creation
 import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.api.json.TwoStates
 
-/** Import item `id` of a collection into the library: under `citekey` (else the generated one), its `format` (else the
-  * collection's preference), converted unless `convert` is false, with its cover when `cover`, ticking off acquisition
-  * item `acquireItem` when the conversion succeeds.
-  */
 @tolerated(LintRule.Prefix, "pending G9 (namespaces, not prefixes)")
 @tolerated(LintRule.G9Prefix, "pending G9 (namespaces, not prefixes)")
 final case class CollectionImportRequest(

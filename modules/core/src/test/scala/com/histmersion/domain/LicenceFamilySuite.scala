@@ -3,7 +3,6 @@ package domain
 
 import com.histmersion.testsupport.ComparedByValue.given
 
-/** The shared licence families: their wire spellings, which an allowlist may name, which need the author named. */
 class LicenceFamilySuite extends munit.FunSuite:
 
   test("every family is spelled as the allowlists and the stored counts spell it"):

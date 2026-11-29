@@ -23,7 +23,6 @@ final case class MediaThumb(
       KindlingsSchema,
       api.json.Schema:
 
-  /** The picture's line on an event's or a place's page: its role, credit, licence, source and address. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def markdownLine: MediaThumb.MarkdownLine =
     val lic = license.fold("no licence")(l => licenseUrl.fold(s"`$l`")(u => s"[`$l`]($u)"))

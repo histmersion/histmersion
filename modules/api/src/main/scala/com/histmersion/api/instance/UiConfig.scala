@@ -78,7 +78,6 @@ object UiConfig:
   type JobPollMs = JobPollMs.T
   object JobPollMs extends Newtype[Int, Pure]
 
-  /** Whether the page must send the API key: it was let in with the key, not as a trusted network's. */
   enum KeyRequired derives CanEqual:
     case KeyRequired, Open
   object KeyRequired extends TwoStates[KeyRequired]:

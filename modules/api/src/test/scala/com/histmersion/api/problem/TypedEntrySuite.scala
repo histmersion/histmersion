@@ -10,11 +10,6 @@ import util.problem.Problem.*
 import Answer.entry
 import json.NewtypeCodecs.{list, problemCodec}
 
-/** A problem in a wire record keeps its case both ways, on the JVM (the server, the CLI, the MCP tools) and in the
-  * browser alike: one codec writes the typed entry and reads it back to the case it was written from, a problem nested
-  * in another's fields too. Only a bare string reads differently by platform (BareProblemSuite on Scala.js,
-  * ReadBackSuite on the JVM).
-  */
 class TypedEntrySuite extends munit.FunSuite:
 
   examples.foreach { p =>
@@ -39,11 +34,7 @@ class TypedEntrySuite extends munit.FunSuite:
     assert(written.contains("\"why\":{\"group\":\"Run\",\"case\":\"Interrupted\""), written)
     assertEquals(RawJson.decode[Problem](written), Right(copy))
 
-  // an entry of a case this side does not know: a failure on the JVM (ReadBackSuite), its sentence in the browser
-  // (BareProblemSuite, owner decision E19)
-
   test("the typed entry is written the same on every platform, and read back as its case"):
-    // `Invalid.Missing` of `rationale` as the server writes it, and the browser too
     val missing =
       """{"group":"Invalid","case":"Missing","data":{"field":"rationale","at":[]},"text":"rationale is required"}"""
     assertEquals((Invalid.Missing.here(Field("rationale")): Problem).asJson.noSpaces, missing)

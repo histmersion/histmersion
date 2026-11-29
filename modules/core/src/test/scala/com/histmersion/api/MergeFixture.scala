@@ -27,10 +27,6 @@ import com.histmersion.api.exchange.IssueSide
 import com.histmersion.api.exchange.Bundle.uidEquality
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** A crafted pair of collections, in memory (docs/research-merge-import.md §8): "work" exported a bundle, "home" plans
-  * it. One case per row of the scenario catalogue the pure planner can see. The database twin of this fixture is
-  * `db.MergeSuite`.
-  */
 object MergeFixture:
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -212,12 +208,10 @@ object MergeFixture:
     val rnd = scala.util.Random(2015)
     (1 to 3000).map(_ => rnd.alphanumeric.take(3 + rnd.nextInt(7)).mkString).mkString(" ")
 
-  /** The same text after another OCR run: one word in fifty misread. */
   val bodyOlsenAgain: String =
     bodyOlsen.split(" ").zipWithIndex.map((w, i) => if i % 50 == 0 then w.toUpperCase.reverse else w).mkString(" ")
   val kuhrtSha = "9f2e" + "0" * 60
 
-  // ── the shared history: a source and a goal both sides got from an earlier import ──
   val sharedOriginal: Bundle.Source =
     src("shared", "zzshared2001_alpha", "Alpha", List("Doe, John"), Some(2001), summary = Some("as imported"))
   val sharedThere: Bundle.Source = sharedOriginal.modify(_.summary).setTo(Some(Bundle.Source.Summary("edited at work")))
@@ -225,12 +219,9 @@ object MergeFixture:
   val goalOriginal: Bundle.Goal = goal("goal-shared", "zz_shared_goal", "Shared goal")
   val goalHere: Bundle.Goal = goalOriginal.modify(_.notes).setTo(Some(Bundle.Goal.Notes("edited at home")))
 
-  /** The bundle from work. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   val foreign: BundleEntities = BundleEntities(
     sources = List(
-      // same work, other citekey: author order and name forms, title case vs sentence case, a subtitle,
-      // a DOI on one side only — and notes that differ
       src(
         "w-guterbock",
         "guterbock1997_perspectives",
@@ -241,7 +232,6 @@ object MergeFixture:
         venue = Some("Oriental Institute"),
         notes = Some("work's notes")
       ),
-      // the same original file, two different DOIs, two OCR runs
       src(
         "w-kuhrt",
         "kuhrt1995_near",
@@ -252,7 +242,6 @@ object MergeFixture:
         sha = Some(kuhrtSha),
         body = Some("Kuhrt body, work's OCR")
       ),
-      // the same DOI, online-first year, a different status
       src(
         "w-bryce",
         "bryce2005_kingdom",
@@ -262,7 +251,6 @@ object MergeFixture:
         doi = Some("10.1093/acprof:oso/9780199279081.001.0001"),
         status = Source.Status.Contested
       ),
-      // a reprint, 65 years later
       src(
         "w-page",
         "page2024_history",
@@ -271,9 +259,7 @@ object MergeFixture:
         Some(2024),
         venue = Some("Sather Classical Lectures")
       ),
-      // one citekey, two different works
       src("w-smith", "smith2019_ritual", "Ritual and Kingship in Early Mesopotamia", List("M. Smith"), Some(2019)),
-      // its citekey is home's OLD citekey of the same work (a rename there)
       src(
         "w-latacz",
         "latacz2023_troy",
@@ -281,7 +267,6 @@ object MergeFixture:
         List("Latacz, Joachim"),
         Some(2004)
       ),
-      // an old citekey of it names a different source at home
       src(
         "w-harrison",
         "harrison1903_prolegomena",
@@ -289,7 +274,6 @@ object MergeFixture:
         List("Harrison, Jane Ellen, 1850-1928"),
         Some(1903)
       ),
-      // the same text OCR'd twice, no DOI: MinHash decides
       src(
         "w-olsen",
         "olsen2015_penelope",
@@ -298,9 +282,7 @@ object MergeFixture:
         Some(2015),
         body = Some(bodyOlsen)
       ),
-      // shared, changed on both sides since the last import
       sharedThere,
-      // nothing like it at home
       src("w-new", "zznew2020_only", "A Book Only Work Has", List("Roe, Richard"), Some(2020))
     ),
     aliases = List(Bundle.Alias(Bundle.Alias.Value("harrison1903_old"), uid("w-harrison"), Bundle.Alias.CreatedAt(At))),
@@ -313,7 +295,6 @@ object MergeFixture:
     tombstones = List(Bundle.Tombstone(uid("goal-shared"), Bundle.Kind.Goal, work, Bundle.Tombstone.DeletedAt(At)))
   )
 
-  /** Home's sources. */
   val here: List[Bundle.Source] = List(
     src(
       "h-guterbock",
@@ -406,13 +387,10 @@ object MergeFixture:
       Some(sha -> MinHash.of(MinHash.Text(text), MinHash.Size(cfg.minhashSize.value)))
     }
 
-  /** Home's event under work's event id, dated differently: not the same event without asking. */
   val localEvent: Bundle.Event = event("h-siege", "zz_siege", "Siege of Troy (home)", home, -1210, -1180)
 
-  /** Home's goal under work's goal slug: one goal, folded. */
   val localGoal: Bundle.Goal = goal("h-goal", "zz_goal_both", "Goal created at home", home)
 
-  /** Home as the database gathers it: every row (`MergeState` reads them all). */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def input(es: BundleEntities = foreign, local: List[Bundle.Source] = here): Input =
     val localLines = BundleEntities(
@@ -461,7 +439,6 @@ object MergeFixture:
       )
     )
 
-  /** An issue as the expected list names it: kind, letter, the two labels, severity, conditional on. */
   final case class Expect(
       kind: Issue.Kind,
       letter: String,

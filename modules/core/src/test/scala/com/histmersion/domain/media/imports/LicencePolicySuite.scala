@@ -3,7 +3,6 @@ package domain.media.imports
 
 import com.histmersion.domain.Licence
 
-/** A collection's allowlist as a policy: the families it names, never the two that are never stored. */
 class LicencePolicySuite extends munit.FunSuite:
 
   test("a settings value is the policy it names; all rights reserved and unknown never pass"):

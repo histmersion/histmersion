@@ -35,9 +35,6 @@ import com.histmersion.api.catalogue.Year
 import com.histmersion.api.catalogue.Event
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** An event's scale (#1440): parsing, the defaults from the kind, the sub-event rule, the place's kind and the
-  * geometry; the point an event can be given; the years it covers on the map; the Markdown.
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 @tolerated(LintRule.UnnamedBoolean, "pending ADR 0027 (a Boolean argument is passed by name)")
 class EventScaleSuite extends munit.FunSuite:
@@ -208,12 +205,10 @@ class EventScaleSuite extends munit.FunSuite:
     assertEquals((TimeSpan()).outer, None)
 
   test("EventGeo.outer: an open-ended event stands at the end it states, not forever after (#1768)"):
-    // a start alone: that year; a start window alone: the window; an end alone: that year
     assertEquals((TimeSpan(beginBy = Some(Year(-1200)))).outer, Some((-1200L, -1200L)))
     assertEquals((TimeSpan(notBefore = Some(Year(-1200)), beginBy = Some(Year(-1195)))).outer, Some((-1200L, -1195L)))
     assertEquals((TimeSpan(notAfter = Some(Year(-1100)))).outer, Some((-1100L, -1100L)))
     assertEquals((TimeSpan(endFrom = Some(Year(-1110)), notAfter = Some(Year(-1100)))).outer, Some((-1110L, -1100L)))
-    // points recorded out of order are ordered, not inverted
     assertEquals((TimeSpan(notBefore = Some(Year(-1000)), notAfter = Some(Year(-1100)))).outer, Some((-1100L, -1000L)))
     assertEquals(
       EventGeo.missingEnd(TimeSpan(notBefore = Some(Year(-1200)))),
@@ -242,7 +237,6 @@ class EventScaleSuite extends munit.FunSuite:
       scaleStated = EventSummary.Basis.Stated
     )
     assertEquals(RawJson.decode[EventSummary](s.asJson.noSpaces), Right(s))
-    // an older client's summary without the fields still reads
     assertEquals(
       RawJson
         .decode[EventSummary]("""{"id":"e","label":"E","kind":"battle","timeSpan":{},"historicity":"attested"}""")

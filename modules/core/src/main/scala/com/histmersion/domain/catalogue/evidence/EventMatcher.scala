@@ -13,14 +13,9 @@ import com.histmersion.api.library.Title
 import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.domain.catalogue.events.CatalogMerge
 
-/** The matcher. Pure: the database gives it the findings near an event and the passages naming it. */
 @tolerated(LintRule.Direction, "pending G12 (a domain names only lower places)")
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 object EventMatcher:
-
-  /** How far a finding may be from the event (`km`) and how many years apart (`years`; 0 = their spans overlap), what a
-    * name match and a finding weigh, the least score kept, and the least length of a name worth searching for.
-    */
 
   final case class Weights(
       km: Weights.Km,
@@ -46,9 +41,6 @@ object EventMatcher:
     type MaxCandidates = MaxCandidates.T
     object MaxCandidates extends Newtype[Int, Pure]
 
-  /** One finding near the event: its id, source, distance and the years between its period and the event's span (0 when
-    * they overlap).
-    */
   final case class NearFinding(id: NearFinding.Id, citekey: Citekey, km: NearFinding.Km, yearGap: NearFinding.YearGap)
 
   object NearFinding:
@@ -59,9 +51,6 @@ object EventMatcher:
     type YearGap = YearGap.T
     object YearGap extends Newtype[Long, Pure]
 
-  /** Pure: the names worth searching a body for — distinct ignoring case, at least `minChars` long and more than a bare
-    * kind word ("Battle", "Siege"), longest first (a longer name is the stronger match).
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def searchNames(names: List[String], minChars: Weights.MinNameChars): List[String] =
     val generic =
@@ -75,9 +64,6 @@ object EventMatcher:
   type FindingWeight = FindingWeight.T
   object FindingWeight extends Newtype[Double, Pure]
 
-  /** Pure: how much one finding says — 1 at the event's place and time, falling linearly to 0 at `km` away and at
-    * `years` apart.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def findingWeight(f: NearFinding, w: Weights): FindingWeight =
@@ -87,11 +73,6 @@ object EventMatcher:
       else (1.0 - f.yearGap.value.toDouble / w.years.value).max(0.0)
     FindingWeight(space * time)
 
-  /** Pure: the candidates for one event — every source with a finding near it or a passage naming it, scored: `name`
-    * for a source whose text names the event (a little more for each further passage, up to five), plus `finding` × the
-    * summed finding weights (at most `finding`). Sources below `minScore` are dropped; the best `maxCandidates` kept,
-    * best first.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
@@ -142,16 +123,10 @@ object EventMatcher:
       .sortBy(c => (-c.score.value, c.citekey.value))
       .take(w.maxCandidates.value.max(1))
 
-  /** Pure: the passage an attestation is written from — the longest name matched, the first place it occurs. `None`
-    * when no passage names the event: then no attestation may be written.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def attestationPassage(ps: List[EventPassage]): Option[EventPassage] =
     ps.sortBy(p => (-p.name.value.length, p.start.value: Int)).headOption
 
-  /** Pure: the attestation a confirmed passage becomes — the quote and its offsets (W3C TextQuoteSelector +
-    * TextPositionSelector), and a note saying how it was found.
-    */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")

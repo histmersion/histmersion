@@ -3,8 +3,6 @@ package util.text
 
 import com.histmersion.testsupport.ComparedByValue.given
 
-/** The `[[target]]` links of wiki text, whatever record holds it. */
-
 import com.histmersion.api.text.WikiLinks
 import com.histmersion.api.library.Citekey
 import com.histmersion.lint.{tolerated, LintRule}

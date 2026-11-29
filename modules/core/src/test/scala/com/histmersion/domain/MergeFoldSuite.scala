@@ -25,9 +25,6 @@ import com.histmersion.api.exchange.Bundle
 import com.histmersion.api.library.Citekey
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** Folding two records that are one into one (docs/research-merge-import.md §5.4): goals, queue items, events and
-  * articles (a source's and a finding's folds are the library's: `SourcePlanSuite`, `FindingPlanSuite`).
-  */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class MergeFoldSuite extends munit.FunSuite:
 
@@ -112,7 +109,6 @@ class MergeFoldSuite extends munit.FunSuite:
       ArticleOutcome.Conflict(ArticleOutcome.Conflict.Conflicts(1), sha(base))
     )
     assertEquals(MergeFold.articleOutcome(ours, List(sha(base) -> base), theirs, Set.empty), ArticleOutcome.NoBase)
-    // the newest common version is the base
     val older = MergeFold.ArticleBody("Intro.\n\nEnd.")
     assertEquals(
       MergeFold.articleOutcome(ours, List(sha(base) -> base, sha(older) -> older), theirs, Set(sha(older), sha(base))),

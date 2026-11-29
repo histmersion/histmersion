@@ -5,7 +5,6 @@ import com.histmersion.api.jobs.JobKindEntry
 import com.histmersion.api.jobs.JobKinds
 import com.histmersion.api.jobs.JobKindMeaning
 
-/** The engine's jobs, as it registers them: an agent run, which its own runner pauses, resumes and cancels. */
 object AgentJobKinds:
   val Agent: JobKindEntry =
     JobKindEntry.of(

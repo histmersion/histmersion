@@ -35,7 +35,6 @@ import com.histmersion.lint.{tolerated, LintRule}
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class NewtypeCodecsSuite extends munit.FunSuite:
 
-  /** The newtype's JSON is its base value's, it decodes back to itself, and its schema is the base type's. */
   private def roundTrip[T: {JsonValueCodec, Schema}, B: {JsonValueCodec, Schema}](value: T, base: B)(using
       munit.Location
   ): Unit =

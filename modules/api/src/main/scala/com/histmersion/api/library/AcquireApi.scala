@@ -11,7 +11,6 @@ import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.api.Paging
 
-/** A DOI contains a `/`, so identifiers travel as `id=` query parameters rather than in the path. */
 @tolerated(LintRule.G9PrefixRole, "pending G9 (namespaces, not prefixes)")
 @atBoundary(
   BoundaryKind.Http,
@@ -130,9 +129,6 @@ object AcquireApi:
   lazy val archiveImport: PublicEndpoint[ArchiveImportRequest, Api.Error, Ingest.Report, Any] =
     base.post.in("archive" / "import").in(jsonBody[ArchiveImportRequest]).out(jsonBody[Ingest.Report])
 
-  /** The library's Calibre gaps and push metadata, kept for a CLI that runs the push on its own machine; the server's
-    * own push is the collections' (`CollectionsApi`).
-    */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   lazy val calibreGaps: PublicEndpoint[Option[Limit], Api.Error, CalibreGaps, Any] =
     (base.get

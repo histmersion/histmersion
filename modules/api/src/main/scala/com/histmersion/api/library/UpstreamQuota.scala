@@ -47,7 +47,6 @@ object UpstreamQuota:
   type BlockedUntil = BlockedUntil.T
   object BlockedUntil extends Newtype[String, Pure]
 
-  /** What the upstream answered that blocks it (`HTTP 429`). */
   type BlockedBy = BlockedBy.T
   object BlockedBy extends Newtype[String, Pure]
   type RateLimit = RateLimit.T

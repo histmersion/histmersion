@@ -15,15 +15,11 @@ import util.json.{JsonCodec, RawJson}
 import com.histmersion.lint.{atBoundary, movesTo, BoundaryKind, FeaturePlace}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** A write input's JSON codec (`derives StrictJson`): a derived decoder ignores keys it does not know, so a misplaced
-  * or misspelt key decodes to "change nothing"; a write input refuses unknown keys instead, naming the keys it takes.
-  */
 @atBoundary(BoundaryKind.Json, "decodes write inputs and refuses unknown JSON keys")
 @movesTo(FeaturePlace.UtilJson)
 trait StrictJson[A] extends JsonCodec[A]
 
 object StrictJson:
-  /** The record's own derived codec, refusing unknown keys; its schema names the keys it takes. */
   @tolerated(LintRule.Derives, "pending G18 (derives instead of hand-written givens)")
   inline def derived[A](using Schema[A]): StrictJson[A] = codec(JsonCodec.derived[A])
 
@@ -47,7 +43,6 @@ object StrictJson:
               case Some(refused) => in.decodeError(refused.sentences.mkString("; "))
               case None          => json.as[A](using derived).fold(in.decodeError, identity)
 
-  /** The keys `s` does not take, each with the keys it takes, and where a key belongs that the record holds deeper. */
   def problems(keys: List[FieldName], s: Schema[?]): Option[Problems] =
     val known = fieldNames(s)
     val unknown = keys.filterNot(known.contains).distinct

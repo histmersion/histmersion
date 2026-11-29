@@ -5,7 +5,6 @@ import com.histmersion.api.jobs.JobKindEntry
 import com.histmersion.api.jobs.JobKinds
 import com.histmersion.api.jobs.JobKindMeaning
 
-/** The evidence's jobs, as the catalogue registers them: the search for the sources that may attest each event. */
 object EvidenceJobKinds:
   val EventsCandidates: JobKindEntry = JobKindEntry.of(
     JobInfo.Kind("events-candidates"),

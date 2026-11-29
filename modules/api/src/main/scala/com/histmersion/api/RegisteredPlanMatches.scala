@@ -6,9 +6,6 @@ import com.histmersion.api.library.Source
 import com.histmersion.lint.{movesTo, FeaturePlace}
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** The kind whose records a merge plan matches across collections, registered by its owner (as `Api.all` lists the
-  * features' endpoints): the library's sources.
-  */
 @movesTo(FeaturePlace.Api)
 object RegisteredPlanMatches:
   val kind: PlanMatchKind[Source.Match] = Source.Match.Matches

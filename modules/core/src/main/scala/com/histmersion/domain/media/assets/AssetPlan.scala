@@ -14,11 +14,6 @@ import java.util.UUID
 import com.histmersion.api.exchange.Bundle.uidEquality
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** How a merge plan treats the figures of the sources and their links: a figure belongs to its source, a link to its
-  * figure's; in a pair of sources that fold, the same bytes are one figure, a name the survivor has gets the other
-  * collection's label (and a body taken from the bundle follows the new name), a link the survivor's figure already has
-  * is one; a figure added under a name another figure of its source has here arrives renamed.
-  */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 final class AssetPlan(in: MergePlanner.Input) extends PlanRun:
   private val assetSource = in.foreign.assets.map(a => a.uid -> a.sourceUid).toMap
@@ -44,7 +39,6 @@ final class AssetPlan(in: MergePlanner.Input) extends PlanRun:
       keepsBundleBody: Boolean,
       folds: PlanFolds
   ): Unit =
-    // the same bytes are one figure; a name taken here gets the other collection's label
     val localAssets = in.local.assets.filter(_.sourceUid == left.uid)
     val names = scala.collection.mutable.Set.from(localAssets.map(_.name))
     val usedLocal = scala.collection.mutable.Set.empty[UUID]
@@ -65,7 +59,6 @@ final class AssetPlan(in: MergePlanner.Input) extends PlanRun:
             if keepsBundleBody then renamed(left.uid, a.name, n)
           case None => names += a.name
       }
-    // the links of a folded figure that this collection's figure already has are one
     in.foreign.assetLinks.foreach { k =>
       folds.foldedTo(k.assetUid).foreach { here =>
         val target =
@@ -121,9 +114,6 @@ object AssetPlan extends PlanRules:
 
   def start(in: MergePlanner.Input): PlanRun = AssetPlan(in)
 
-  /** An asset name not taken in the survivor: `<stem>-<label>.<ext>` (then `-2`, `-3`…). `~` of the design is not
-    * link-safe in Markdown, so a hyphen.
-    */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G44PlainDef, "pending G1 (the parameter takes the newtype, not its raw value)")
   def freeName(

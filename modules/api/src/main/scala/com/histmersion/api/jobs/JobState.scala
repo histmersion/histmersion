@@ -18,8 +18,6 @@ object JobState:
 
   val Interrupted = "interrupted"
 
-  /** The sentence a restart leaves in a job it cut short. */
-
   def parse(s: Wire): Option[JobState] =
     values.find(_.wire == s.normalised)
 

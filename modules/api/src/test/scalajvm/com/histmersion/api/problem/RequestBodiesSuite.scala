@@ -6,13 +6,8 @@ import sttp.tapir.{Schema, SchemaType}
 import sttp.tapir.EndpointIO.Body
 import sttp.tapir.internal.*
 
-/** No request body holds a problem: a problem is what the server answers, never what a caller sends. Were one sent, the
-  * browser writes it as the server does (the typed entry, TypedEntrySuite on both platforms), and a bare string in it
-  * would read on the server as a master text ([[StoredShapes]]), not as the outside text the page meant.
-  */
 class RequestBodiesSuite extends munit.FunSuite:
 
-  /** Does the schema reach the problem's (named `Problem`)? A named schema is followed once. */
   private def holdsProblem(schema: Schema[?], seen: Set[Schema.SName]): Boolean =
     schema.name match
       case Some(name) if name.fullName == "Problem" => true

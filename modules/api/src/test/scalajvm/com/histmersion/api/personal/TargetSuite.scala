@@ -84,7 +84,7 @@ class TargetSuite extends munit.FunSuite:
     assert(point.asJson.noSpaces.contains("\"kind\":\"point\""))
     assert(
       RawJson.decode[Target]("""{"kind":"point","lat":91,"lon":0}""").isRight
-    ) // the API layer accepts it; the server refuses it
+    )
     assert(RawJson.decode[Target]("""{"kind":"nonsense"}""").isLeft)
     assertEquals(
       RawJson.decode[Target]("""{"kind":"source","id":" zz "}""").map(_.id.map(v => v.value: String)),

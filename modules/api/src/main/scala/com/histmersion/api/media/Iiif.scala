@@ -14,14 +14,6 @@ import com.histmersion.api.library.ArchiveFile
 import com.histmersion.api.Api
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** IIIF Image API Level 1, served at `/iiif/{identifier}/{region}/{size}/{rotation}/{quality}.{format}`. Level 1
-  * requires:
-  *   - region: `full` or pixel `x,y,w,h`
-  *   - size: `max`, `^max`, `w,`, `,h`, `w,h`, `!w,h`
-  *   - rotation: `0` only
-  *   - quality: `default` only
-  *   - format: `jpg`, `png`
-  */
 @tolerated(LintRule.Direction, "pending G12 (a domain names only lower places)")
 object Iiif:
   type Format = Format.T
@@ -80,11 +72,11 @@ object Iiif:
 
   enum Size:
     case Max
-    case ScaleUp // ^max
-    case Width(w: Width.W) // w,
-    case Height(h: Height.H) // ,h
-    case Exact(w: Exact.W, h: Exact.H) // w,h
-    case BestFit(w: BestFit.W, h: BestFit.H) // !w,h
+    case ScaleUp
+    case Width(w: Width.W)
+    case Height(h: Height.H)
+    case Exact(w: Exact.W, h: Exact.H)
+    case BestFit(w: BestFit.W, h: BestFit.H)
 
   object Size:
     type Wire = Wire.T
@@ -194,7 +186,6 @@ object Iiif:
     case "png" => Api.ContentType("image/png")
     case _     => Api.ContentType("image/jpeg")
 
-  /** Built as `Json` by hand: the IIIF document's `@`-prefixed keys are beyond derivation. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def infoJson(id: ImageId, width: ImageSize.Width, height: ImageSize.Height): Json =

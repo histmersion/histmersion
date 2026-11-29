@@ -13,7 +13,6 @@ import com.histmersion.api.library.{CalibreEntryCheck, Citekey, DeleteBlocker, D
 import com.histmersion.api.library.Source
 import com.histmersion.lint.{tolerated, LintRule}
 
-/** #969: the pure half of deleting a source — the refusal message, the log line, the rendering and the wire shape. */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class SourceDeleteSuite extends munit.FunSuite:
 

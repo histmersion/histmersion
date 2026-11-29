@@ -15,7 +15,6 @@ final case class VacuumPlan(analyze: VacuumPlan.Analyze, tables: List[VacuumPlan
       api.json.Schema
 object VacuumPlan:
 
-  /** A vacuum job's plan, in its detail. */
   export Vacuum.Request.{Analyze, Tables}
 
   @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")

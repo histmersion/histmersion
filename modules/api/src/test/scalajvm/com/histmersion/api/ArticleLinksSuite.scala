@@ -3,10 +3,6 @@ package api
 
 import com.histmersion.testsupport.ComparedByValue.given
 
-/** The wikilink graph (plan §5.2 stream 2.7). Pure: this is the function that decides what ends up in `article_links`,
-  * so every shape the existing wiki actually contains is pinned here.
-  */
-
 import com.histmersion.api.research.Article
 import com.histmersion.api.text.WikiLinks
 import com.histmersion.api.library.Citekey
@@ -46,7 +42,6 @@ class ArticleLinksSuite extends munit.FunSuite:
       List(
         Article.Link(Article.Link.TargetKind(Article.Links.TargetSource), Article.Link.Target("cline2014_year")),
         Article.Link(Article.Link.TargetKind(Article.Links.TargetArticle), Article.Link.Target("sea_peoples")),
-        // citekey-shaped but not in the corpus: an article slug, i.e. a forward link, not a citation
         Article.Link(Article.Link.TargetKind(Article.Links.TargetArticle), Article.Link.Target("nobody2019_ghost"))
       )
     )
@@ -56,8 +51,6 @@ class ArticleLinksSuite extends munit.FunSuite:
     assert(Article.Links.isCitekeyShaped("cline2014_year"))
     assert(Article.Links.isCitekeyShaped("knapp2016"))
     assert(Article.Links.isCitekeyShaped("revisiting1177"))
-    // an article slug can have the citekey shape too — which is precisely why EXISTENCE in `sources`,
-    // not the shape alone, decides whether a link is a citation
     assert(Article.Links.isCitekeyShaped("sea_peoples"))
     assert(!Article.Links.isCitekeyShaped("nodigits"))
     assert(!Article.Links.isCitekeyShaped("Upper_Case"))
@@ -86,7 +79,6 @@ class ArticleLinksSuite extends munit.FunSuite:
     val md = "![[map.png]] and [[Not A Key]] and $5 [[#anchor|x]]"
     assertEquals(Article.Links.resolveMarkdown(Article.Links.ResolveMarkdownMd(md), isSource), md)
 
-/** Wikilink RESOLUTION (UX item 5): a citekey alias, an article slug, or nothing at all. Pure. */
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class ArticleLinkResolutionSuite extends munit.FunSuite:
 

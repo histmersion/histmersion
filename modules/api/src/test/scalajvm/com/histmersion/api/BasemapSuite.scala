@@ -3,8 +3,6 @@ package api
 
 import com.histmersion.testsupport.ComparedByValue.given
 
-/** The terrain base map's shared pure parts: layer names, the status as Markdown. */
-
 import hearth.kindlings.optics.syntax.*
 
 import com.histmersion.api.basemap.{Basemap, BasemapApi, BasemapMarkdown, BaseMapSource, BaseStyles}
@@ -275,7 +273,6 @@ class BasemapSuite extends munit.FunSuite:
       Basemap.missingFor(List(Basemap.LayerInfo.Dropped("earth")), List(Basemap.LayerInfo.Dropped("roads"))),
       Nil
     )
-    // the vector styles: what each needs of the extract
     assertEquals(
       BaseStyles
         .states(

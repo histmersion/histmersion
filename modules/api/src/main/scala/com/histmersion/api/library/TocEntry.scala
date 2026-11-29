@@ -16,8 +16,6 @@ object TocEntry:
   type Markdown = Markdown.T
   object Markdown extends Newtype[String, Pure]
 
-  /** A source's table of contents as `get_source` shows it. */
-
   type Heading = Heading.T
   object Heading extends Newtype[String, Pure]
   type Ord = Ord.T
