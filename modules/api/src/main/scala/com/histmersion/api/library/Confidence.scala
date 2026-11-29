@@ -24,6 +24,5 @@ object Confidence:
     def all: Array[Confidence] = values
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def wire(e: Confidence): WireEnumValues.Wire = WireEnumValues.Wire((Wire(e.toString.toLowerCase)).value)
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def fromWire(s: WireEnumValues.Wire): Option[Confidence] =
-      values.find(_.toString.equalsIgnoreCase((s).value))
+      values.find(s.spells(_))

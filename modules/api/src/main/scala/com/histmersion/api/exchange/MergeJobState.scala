@@ -19,11 +19,9 @@ object MergeJobState:
 
   given WireEnumValues[MergeJobState]:
     def all: Array[MergeJobState] = values
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def wire(e: MergeJobState): WireEnumValues.Wire =
-      WireEnumValues.Wire((Wire(e.toString.toLowerCase(java.util.Locale.ROOT))).value)
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
+      WireEnumValues.Wire.ofName(e)
     def fromWire(s: WireEnumValues.Wire): Option[MergeJobState] =
-      values.find(_.toString.equalsIgnoreCase((s).value.trim))
+      values.find(s.trimmed.spells(_))
   given JsonValueCodec[MergeJobState] = WireEnum.codec
   given Schema[MergeJobState] = WireEnum.schema
