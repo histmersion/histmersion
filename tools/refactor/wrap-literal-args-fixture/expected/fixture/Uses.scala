@@ -8,8 +8,12 @@ object Noun:
   object Singular extends Newtype[String, Pure]
   type Plural = Plural.T
   object Plural extends Newtype[String, Pure]
+  type Rank = Rank.T
+  object Rank extends Newtype[Int, Pure]
 
 object Uses:
+  def rows(rank: Noun.Rank | Int, label: String): String = label
+  val ranked = rows(Noun.Rank(42), "goals")
   def counted(n: Int, singular: Noun.Singular | String, plural: Noun.Plural | String = ""): String = s"$n"
   def other(n: Int, word: String): String = s"$n $word"
   val word = "item"

@@ -22,8 +22,6 @@ object EvidenceCarried:
   private val Catalogue = DataOwner("catalogue")
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  private def rows(rank: Int)(write: BundleImport.Writer => Unit) = RowsIn(ImportStage.Rows, ImportRank(rank), write)
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def afterBlobs(rank: Int)(write: BundleImport.Writer => Unit) =
     RowsIn(ImportStage.AfterBlobs, ImportRank(rank), write)
 
@@ -41,7 +39,7 @@ object EvidenceCarried:
   val eventCandidates: CarriedKind = CarriedKind.owned[Bundle.EventCandidate](
     Catalogue,
     BundleEntry(Bundle.Files.EventCandidates),
-    List(rows(61)(EvidenceBundleRepo.candidatesIn))
+    List(ImportRank(61).rows(EvidenceBundleRepo.candidatesIn))
   )(scope => EvidenceBundleRepo.eventCandidates(scope).toList)(
     c => Some(CarriedKind.OwnedClock.of(c.computedAt)),
     (es, ls) => es.modify(_.eventCandidates).setTo(ls)
@@ -51,7 +49,7 @@ object EvidenceCarried:
   val eventChecks: CarriedKind = CarriedKind.owned[Bundle.EventCheck](
     Catalogue,
     BundleEntry(Bundle.Files.EventChecks),
-    List(rows(62)(EvidenceBundleRepo.checksIn))
+    List(ImportRank(62).rows(EvidenceBundleRepo.checksIn))
   )(scope => EvidenceBundleRepo.eventChecks(scope).toList)(
     c => Some(CarriedKind.OwnedClock.of(c.checkedAt)),
     (es, ls) => es.modify(_.eventChecks).setTo(ls)

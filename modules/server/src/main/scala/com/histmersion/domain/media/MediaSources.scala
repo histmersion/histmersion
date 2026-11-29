@@ -3,6 +3,7 @@ package domain.media
 import com.histmersion.util.problem.Problem
 
 import com.histmersion.domain.library.Citekey
+import io.github.iltotore.iron.RefinedType
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
@@ -20,11 +21,13 @@ object MediaSources:
   type Current = Current.T
   object Current extends Newtype[String, Pure]:
     extension (current: Current) def citekey: Citekey = Citekey.assume(current.value)
+    def of[T](value: T)(using RefinedType.Mirror[T]): Current = Current(s"$value")
   type Markdown = Markdown.T
   object Markdown extends Newtype[String, Pure]
 
   type Key = Key.T
-  object Key extends Newtype[String, io.github.iltotore.iron.Pure]
+  object Key extends Newtype[String, io.github.iltotore.iron.Pure]:
+    def of[T](value: T)(using RefinedType.Mirror[T]): Key = Key(s"$value")
 
   enum Error:
     case Invalid(message: Problem)

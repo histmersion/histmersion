@@ -84,12 +84,10 @@ class SourcesControllersSuite extends munit.FunSuite:
     val state = AtomicReference(LibraryState.empty)
     val sources = SourceService.InMemory(state, LibraryStoreSuite.Ticking(), () => LibraryStoreSuite.Settings)
     val media = new MediaSources:
-      @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
       def current(citekey: Citekey): Option[MediaSources.Current] =
-        sources.current(citekey).map(c => MediaSources.Current(c.value))
-      @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
+        sources.current(citekey).map(c => MediaSources.Current.of(c))
       def lookup(citekey: Citekey): Either[MediaSources.Error, MediaSources.Key] =
-        if sources.load(citekey).isDefined then Right(MediaSources.Key(citekey.value))
+        if sources.load(citekey).isDefined then Right(MediaSources.Key.of(citekey))
         else Left(MediaSources.Error.NotFound)
       @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
       def markdown(citekey: Citekey): MediaSources.Markdown = MediaSources.Markdown(sources.markdown(citekey).value)

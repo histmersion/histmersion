@@ -19,7 +19,7 @@ final case class CollectionSettings(
     imageUrl: CollectionSettings.ImageUrl,
     candidates: CollectionSettings.Candidates,
     perPlace: CollectionSettings.PerPlace,
-    requestIntervalMs: CollectionSettings.RequestIntervalMs,
+    requestIntervalMs: MediaCollection.RequestIntervalMs,
     displayPx: CollectionSettings.DisplayPx,
     maxYear: CollectionSettings.MaxYear,
     refusalBackoffSeconds: CollectionSettings.RefusalBackoffSeconds = CollectionSettings.RefusalBackoffSeconds(""),
@@ -55,8 +55,6 @@ object CollectionSettings:
   object Candidates extends Newtype[Int, Pure]
   type PerPlace = PerPlace.T
   object PerPlace extends Newtype[Int, Pure]
-  type RequestIntervalMs = RequestIntervalMs.T
-  object RequestIntervalMs extends Newtype[Int, Pure]
   type DisplayPx = DisplayPx.T
   object DisplayPx extends Newtype[Int, Pure]
   type MaxYear = MaxYear.T

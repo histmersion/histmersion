@@ -30,13 +30,11 @@ import com.histmersion.lint.{tolerated, LintRule}
 class AssetsControllersSuite extends munit.FunSuite:
 
   private val sources = new MediaSources:
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def current(citekey: Citekey): Option[MediaSources.Current] = if citekey == Citekey("zqold") then
       Some(MediaSources.Current("zqnew2001_x"))
-    else Some(MediaSources.Current(citekey.value))
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
+    else Some(MediaSources.Current.of(citekey))
     def lookup(citekey: Citekey): Either[MediaSources.Error, MediaSources.Key] =
-      if citekey == Citekey("zqnew2001_x") then Right(MediaSources.Key(citekey.value))
+      if citekey == Citekey("zqnew2001_x") then Right(MediaSources.Key.of(citekey))
       else Left(MediaSources.Error.NotFound)
     def markdown(citekey: Citekey): MediaSources.Markdown = MediaSources.Markdown("")
 
