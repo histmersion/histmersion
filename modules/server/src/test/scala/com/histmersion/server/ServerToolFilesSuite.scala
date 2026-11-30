@@ -29,20 +29,20 @@ class ServerToolFilesSuite extends munit.FunSuite:
   corpus.test("without corpus.dir a path is refused, naming the setting, and nothing is read"): dir =>
     val outside = dir.resolve("paper.pdf").toString
     List("", "   ").foreach { unset =>
-      val refused = files(unset).file(ToolFiles.Path(outside))
+      val refused = files(unset).file(ToolFiles.Path(s"$outside"))
       assertEquals(refused.left.map(_.sentence), Left("histmersion.corpus.dir is empty"), s"corpus.dir '$unset'")
     }
 
   corpus.test("with corpus.dir a file inside it is read, by an absolute or a relative path"): dir =>
     val tool = files(dir.toString)
     List(dir.resolve("paper.pdf").toString, "paper.pdf").foreach { path =>
-      assertEquals(tool.file(ToolFiles.Path(path)).map(_.map(_.name)), Right(Some(Upload.Name("paper.pdf"))), path)
+      assertEquals(tool.file(ToolFiles.Path(s"$path")).map(_.map(_.name)), Right(Some(Upload.Name("paper.pdf"))), path)
     }
     assertEquals(tool.file(ToolFiles.Path("missing.pdf")).map(_.isDefined), Right(false))
 
   corpus.test("with corpus.dir a path escaping it is refused, naming the directory"): dir =>
     val tool = files(dir.toString)
     List("/etc/passwd", "../paper.pdf", s"$dir/../../etc/passwd").foreach { path =>
-      val refused = tool.file(ToolFiles.Path(path))
+      val refused = tool.file(ToolFiles.Path(s"$path"))
       assert(refused.left.exists(_.sentence.contains("the directory it is confined to")), s"'$path': $refused")
     }
