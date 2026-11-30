@@ -8,6 +8,8 @@ import com.histmersion.domain.PlanAnswer.{PlannedGoal, PlannedWork, Proposed, Pr
 import com.histmersion.domain.automation.Goal
 import com.histmersion.domain.library.Doi
 import com.histmersion.util.json.RawJson.*
+import com.histmersion.domain.KernelTransformers.given
+import com.histmersion.testsupport.CheckpointCodecs.given
 
 class PlanGoalGoldenSuite extends munit.FunSuite:
 

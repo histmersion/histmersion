@@ -1,10 +1,6 @@
 package com.histmersion
 package domain
 
-import com.histmersion.api.json.NewtypeCodecs.given
-import com.histmersion.util.json.StoredIdCodecs.given
-import com.histmersion.api.given
-import com.histmersion.util.json.JsonCodec
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.tolerated
 import com.histmersion.lint.LintRule
@@ -93,7 +89,7 @@ object PlanAnswer:
     object Doi extends Newtype[String, Pure]
 
   @tolerated(LintRule.G9Prefix, "pending G9 (namespaces, not prefixes)")
-  final case class ProposedWork(doi: Doi, why: PlannedWork.Rationale) derives JsonCodec
+  final case class ProposedWork(doi: Doi, why: PlannedWork.Rationale)
 
   final case class Plan(
       goal: Goal.Slug,
@@ -155,7 +151,7 @@ object PlanAnswer:
       queries: List[Proposed.Queries],
       works: List[ProposedWork],
       dropped: List[Proposed.Dropped]
-  ) derives JsonCodec
+  )
 
   object Proposed:
     type Rationale = Rationale.T

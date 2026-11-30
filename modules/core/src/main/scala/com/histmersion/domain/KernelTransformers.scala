@@ -19,6 +19,9 @@ object KernelTransformers extends TwinTransformers:
   given planIn: Transformer[WireGoal.Plans.Plan, PlanAnswer.Plan] = Transformer.derive
   given planOut: Transformer[PlanAnswer.Plan, WireGoal.Plans.Plan] = Transformer.derive
   given plan: Checkpointed[PlanAnswer.Plan] = stored[PlanAnswer.Plan, WireGoal.Plans.Plan]
+  given proposedIn: Transformer[WireGoal.Plans.Proposed, PlanAnswer.Proposed] = Transformer.derive
+  given proposedOut: Transformer[PlanAnswer.Proposed, WireGoal.Plans.Proposed] = Transformer.derive
+  given proposed: Checkpointed[PlanAnswer.Proposed] = stored[PlanAnswer.Proposed, WireGoal.Plans.Proposed]
 
   val planAnswer: JsonCodec[PlanAnswer] = answer[PlanAnswer, WireGoal.Plans.Answer]
 

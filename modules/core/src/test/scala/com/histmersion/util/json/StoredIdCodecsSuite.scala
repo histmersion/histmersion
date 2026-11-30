@@ -6,6 +6,7 @@ import com.histmersion.domain.PlanAnswer
 import com.histmersion.util.json.RawJson
 import com.histmersion.domain.research.workflows.ResearchTransformers.given
 import com.histmersion.testsupport.CheckpointCodecs.given
+import com.histmersion.domain.KernelTransformers.given
 
 import com.histmersion.testsupport.ComparedByValue.given
 
@@ -23,8 +24,7 @@ class StoredIdCodecsSuite extends munit.FunSuite:
     assertEquals(p.target.map(_.value), Some("b"))
 
   test("a stored proposed work with a DOI written as a link decodes"):
-    val w =
-      RawJson
-        .decode[PlanAnswer.ProposedWork]("""{"doi":"https://doi.org/10.1/x","why":"w"}""")
-        .fold(e => fail(e), identity)
-    assertEquals(w.doi.value, "https://doi.org/10.1/x")
+    val row =
+      """{"rationale":"r","subGoals":[],"queries":[],"works":[{"doi":"https://doi.org/10.1/x","why":"w"}],"dropped":[]}"""
+    val p = RawJson.decode[PlanAnswer.Proposed](row).fold(e => fail(e), identity)
+    assertEquals(p.works.map(_.doi.value), List("https://doi.org/10.1/x"))

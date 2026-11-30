@@ -332,6 +332,26 @@ object Goal:
         type Rationale = Rationale.T
         object Rationale extends Newtype[String, Pure]
 
+    final case class Proposed(
+        rationale: Proposed.Rationale,
+        subGoals: scala.List[PlannedGoal],
+        queries: scala.List[Proposed.Queries],
+        works: scala.List[Proposed.Work],
+        dropped: scala.List[Proposed.Dropped]
+    ) derives JsonCodec,
+          KindlingsSchema,
+          api.json.Schema
+
+    object Proposed:
+      type Rationale = Rationale.T
+      object Rationale extends Newtype[String, Pure]
+      type Queries = Queries.T
+      object Queries extends Newtype[String, Pure]
+      type Dropped = Dropped.T
+      object Dropped extends Newtype[String, Pure]
+
+      final case class Work(doi: Doi, why: Rationale) derives JsonCodec, KindlingsSchema, api.json.Schema
+
     export Goal.LinkKind as LinkKind
     export com.histmersion.api.research.DraftMode
     export com.histmersion.api.automation.ScheduleKind
