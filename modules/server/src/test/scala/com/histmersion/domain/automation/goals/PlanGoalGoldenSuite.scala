@@ -9,9 +9,6 @@ import com.histmersion.domain.automation.Goal
 import com.histmersion.domain.library.Doi
 import com.histmersion.util.json.RawJson.*
 
-/** The plan-goal run's stored `propose` step: the checked plan a replay reads back, every field and optional value
-  * among them.
-  */
 class PlanGoalGoldenSuite extends munit.FunSuite:
 
   private val all: List[Golden[?]] = List(

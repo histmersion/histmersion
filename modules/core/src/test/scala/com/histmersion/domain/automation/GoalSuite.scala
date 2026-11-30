@@ -4,7 +4,6 @@ package domain.automation
 import com.histmersion.WireEnumValues
 import com.histmersion.testsupport.ComparedByValue.given
 
-/** The goal's vocabularies: the link kinds read back what they write, the stages are listed once each. */
 class GoalSuite extends munit.FunSuite:
 
   test("the goal link kinds read back what they write, and no two share a spelling"):
