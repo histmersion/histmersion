@@ -54,6 +54,10 @@ object Facet:
 
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def parse(s: Wire): Option[Field] =
-      values.find(f => label(f) == Wire((s).value.trim.toLowerCase) || f.toString.equalsIgnoreCase((s).value.trim))
+      values.find(f =>
+        label(f) == Wire((s).value.trim.toLowerCase(java.util.Locale.ROOT)) || f.toString.equalsIgnoreCase(
+          (s).value.trim
+        )
+      )
 
     val all: List[Wire] = values.toList.map(label)

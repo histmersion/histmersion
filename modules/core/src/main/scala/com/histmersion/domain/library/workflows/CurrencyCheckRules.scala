@@ -34,7 +34,7 @@ object CurrencyCheckRules:
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def currencyAction(target: Citekey, row: FollowupRow): CurrencyAction =
-    val kind = row.proposedKind.value.trim.toLowerCase
+    val kind = row.proposedKind.value.trim.toLowerCase(java.util.Locale.ROOT)
     val disagreement = kind == Acquire.EdgeKinds.Refutes || kind == Acquire.EdgeKinds.Challenges ||
       kind == Acquire.EdgeKinds.Supersedes
     if !disagreement || row.citekey.exists(_.value == target.value) then CurrencyAction.Ignore

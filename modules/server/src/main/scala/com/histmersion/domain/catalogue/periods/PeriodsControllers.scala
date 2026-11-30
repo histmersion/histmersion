@@ -75,7 +75,7 @@ final class PeriodsControllers(periods: PeriodService, imports: PeriodImports, m
       collections: List[PeriodSources.Collections]
   )(using Creator.New): Either[Api.Error, Period.ImportResult] =
     maintenance.guard(WriteGate.OperationName("periods/fetch")):
-      if source.value.trim.toLowerCase != PeriodImports.PeriodOSource then
+      if source.value.trim.toLowerCase(java.util.Locale.ROOT) != PeriodImports.PeriodOSource then
         Left(
           Api.Error(
             Problem.Unclassified(

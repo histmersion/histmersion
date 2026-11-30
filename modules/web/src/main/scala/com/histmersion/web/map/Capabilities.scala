@@ -45,12 +45,12 @@ object Capabilities:
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def genericRenderer(renderer: Renderer): Boolean =
-    val r = renderer.value.trim.toLowerCase
+    val r = renderer.value.trim.toLowerCase(java.util.Locale.ROOT)
     r.isEmpty || r == "webkit webgl" || r == "webgl" || r.startsWith("mozilla")
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def isSoftware(renderer: Renderer): Boolean =
-    val r = renderer.value.toLowerCase
+    val r = renderer.value.toLowerCase(java.util.Locale.ROOT)
     List("swiftshader", "llvmpipe", "softpipe", "software", "basic render", "mesa offscreen", "lavapipe").exists(
       r.contains
     )

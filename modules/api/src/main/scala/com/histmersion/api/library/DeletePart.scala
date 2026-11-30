@@ -60,6 +60,7 @@ object DeletePart:
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def wire(e: DeletePart): WireEnumValues.Wire = WireEnumValues.Wire((e.wire).value)
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def fromWire(s: WireEnumValues.Wire): Option[DeletePart] = values.find(_.wire == Wire((s).value.trim.toLowerCase))
+    def fromWire(s: WireEnumValues.Wire): Option[DeletePart] =
+      values.find(_.wire == Wire((s).value.trim.toLowerCase(java.util.Locale.ROOT)))
   given JsonValueCodec[DeletePart] = WireEnum.codec
   given Schema[DeletePart] = WireEnum.schema

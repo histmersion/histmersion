@@ -183,7 +183,7 @@ object Queue:
 
     val all: List[All] = values.toList.map(_.label)
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def parse(s: Label): Option[Kind] = values.find(_.label == Label((s).value.trim.toLowerCase))
+    def parse(s: Label): Option[Kind] = values.find(_.label == Label((s).value.trim.toLowerCase(java.util.Locale.ROOT)))
 
   val Open = "open"
   val Done = "done"
@@ -194,7 +194,7 @@ object Queue:
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def statusOf(raw: Option[QueueItem.Status]): Either[Problem, Option[QueueItem.Status]] =
-    raw.map((_).value.trim.toLowerCase).filter(_.nonEmpty).map(x => QueueItem.Status(x)) match
+    raw.map((_).value.trim.toLowerCase(java.util.Locale.ROOT)).filter(_.nonEmpty).map(x => QueueItem.Status(x)) match
       case None                            => Right(None)
       case Some(s) if Statuses.contains(s) => Right(Some(s))
       case Some(s)                         =>
@@ -257,7 +257,11 @@ object Queue:
     def clearable[A](v: Option[A], old: Option[A])(text: A => String, make: String => A): Option[A] =
       v.fold(old)(x => Some(text(x).trim).filter(_.nonEmpty).map(make))
     val status =
-      p.status.map(_.value.trim.toLowerCase).filter(_.nonEmpty).map(x => QueueItem.Status(x)).getOrElse(cur.status)
+      p.status
+        .map(_.value.trim.toLowerCase(java.util.Locale.ROOT))
+        .filter(_.nonEmpty)
+        .map(x => QueueItem.Status(x))
+        .getOrElse(cur.status)
     val closedBy =
       if status != QueueItem.Status(Done) then None
       else

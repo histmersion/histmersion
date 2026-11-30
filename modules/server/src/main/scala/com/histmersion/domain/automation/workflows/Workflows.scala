@@ -17,7 +17,8 @@ final class Workflows private (
   private val byId: Map[WorkflowId, WorkflowDefinition] = definitions.map(d => d.id -> d).toMap
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  def parse(raw: String): Option[WorkflowDefinition] = WorkflowId.option(raw.trim.toLowerCase).flatMap(byId.get)
+  def parse(raw: String): Option[WorkflowDefinition] =
+    WorkflowId.option(raw.trim.toLowerCase(java.util.Locale.ROOT)).flatMap(byId.get)
 
   def definition(id: WorkflowId): Option[WorkflowDefinition] = byId.get(id)
 

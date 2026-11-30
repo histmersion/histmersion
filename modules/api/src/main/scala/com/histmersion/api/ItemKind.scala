@@ -27,7 +27,7 @@ object ItemKind:
   type Wire = Wire.T
   object Wire extends Newtype[String, Pure], EnumWire[ItemKind]:
     extension (wire: Wire) def enumWire: WireEnumValues.Wire = WireEnumValues.Wire(wire.value)
-    extension (wire: Wire) def normalised: Wire = Wire(wire.value.trim.toLowerCase)
+    extension (wire: Wire) def normalised: Wire = Wire(wire.value.trim.toLowerCase(java.util.Locale.ROOT))
   type Label = Label.T
   object Label extends Newtype[String, Pure]:
     type Pattern = Pattern.T
@@ -43,7 +43,7 @@ object ItemKind:
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def parse(s: Wire): Option[ItemKind] =
-    val t = Option(s).fold("")((_).value.trim.toLowerCase)
+    val t = Option(s).fold("")((_).value.trim.toLowerCase(java.util.Locale.ROOT))
     values.find(k => k.wire == Wire(t) || (t.endsWith("s") && k.wire == Wire(t.dropRight(1))))
 
   given WireEnumValues[ItemKind]:

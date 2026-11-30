@@ -151,7 +151,7 @@ private[sources] object SourceRepo:
     aliasTarget(ck).foreach { now =>
       throw IllegalStateException(s"'${s.citekey}' was renamed to '${now.value}' — write to '${now.value}' instead")
     }
-    val status = s.status.toString.toLowerCase
+    val status = s.status.toString.toLowerCase(java.util.Locale.ROOT)
     val periodLit = RangeSql.literal(s.period)
     sql"""INSERT INTO sources
             (citekey, title, authors, year, venue, status, topics, regions, tags,
@@ -353,7 +353,7 @@ private[sources] object SourceRepo:
     val moves =
       parked.flatMap(e =>
         aliases
-          .get(WikiLinks.Occurrence.Target(e.dst.value.trim.toLowerCase))
+          .get(WikiLinks.Occurrence.Target(e.dst.value.trim.toLowerCase(java.util.Locale.ROOT)))
           .filter(_.value != e.src.value)
           .map(e -> _)
       )
@@ -376,7 +376,7 @@ private[sources] object SourceRepo:
   def resolveAliases(targets: List[WikiLinks.Occurrence.Target])(using
       DbCon
   ): Map[WikiLinks.Occurrence.Target, Citekey] =
-    val wanted = targets.map(_.value.trim.toLowerCase).filter(_.nonEmpty).distinct
+    val wanted = targets.map(_.value.trim.toLowerCase(java.util.Locale.ROOT)).filter(_.nonEmpty).distinct
     if wanted.isEmpty then Map.empty
     else
       val rows =
@@ -668,7 +668,7 @@ private[sources] object SourceRepo:
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def citekeyOfDoi(doi: domain.library.Doi)(using DbCon): Option[Citekey] =
-    val d = doi.value.trim.toLowerCase
+    val d = doi.value.trim.toLowerCase(java.util.Locale.ROOT)
     sql"SELECT citekey FROM sources WHERE lower(doi) = $d ORDER BY citekey LIMIT 1".query[Citekey].run().headOption
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
@@ -796,7 +796,7 @@ private[sources] object SourceRepo:
   def bodyUnderHeading(citekey: Citekey, heading: FilterSql.SnippetRow.Heading)(using
       DbCon
   ): FullSourceRow.OcrMarkdown =
-    val lower = heading.value.trim.toLowerCase
+    val lower = heading.value.trim.toLowerCase(java.util.Locale.ROOT)
     sql"""SELECT body FROM source_chunks
             WHERE citekey = $citekey AND lower(heading) LIKE ${lower + "%"}
             ORDER BY ord""".query[String].run().mkString("\n\n").pipe(FullSourceRow.OcrMarkdown(_))

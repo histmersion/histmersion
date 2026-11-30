@@ -190,7 +190,7 @@ object ApprovalsView:
       .groupMapReduce(_.kind)(_ => 1)(_ + _)
       .toList
       .sortBy(-_._2)
-      .map((k, n) => s"$n ${kindLabel(k).toLowerCase}")
+      .map((k, n) => s"$n ${kindLabel(k).toLowerCase(java.util.Locale.ROOT)}")
       .mkString(", ")
     shown"${if d == Decision.Approve then "Approve" else "Reject"} ${Plural.count(Plural.Count.of(as), Plural.CountSingular("approval"))} ($kinds)? " +
       "Each is decided as if its own button were pressed, one after another, with the same checks."

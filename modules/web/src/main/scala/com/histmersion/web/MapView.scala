@@ -685,7 +685,7 @@ object MapView:
       Html.concat((0 until 10).map(i => markup"""<i style="--c:${Fmt.color(Fmt.ColorT(i.toDouble / 9))}"></i>"""))
     val confPips = Html.concat(
       Confidence.values.toList.map(c =>
-        val wire = c.toString.toLowerCase
+        val wire = c.toString.toLowerCase(java.util.Locale.ROOT)
         markup"""<i style="--c:var(${Palette.confidence(Confidence.Wire(wire))})" title="$wire"></i>"""
       )
     )

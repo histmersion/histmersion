@@ -10,7 +10,7 @@ enum ScheduleKind(val wire: ScheduleKind.Wire, val pipeline: Pipeline) derives C
 object ScheduleKind:
   type Wire = Wire.T
   object Wire extends Newtype[String, Pure], EnumWire[ScheduleKind]:
-    extension (wire: Wire) def normalised: Wire = Wire(wire.value.trim.toLowerCase)
+    extension (wire: Wire) def normalised: Wire = Wire(wire.value.trim.toLowerCase(java.util.Locale.ROOT))
     extension (wire: Wire) def enumWire: WireEnumValues.Wire = WireEnumValues.Wire(wire.value)
 
   def parse(s: Wire): Option[ScheduleKind] = values.find(_.wire == s.normalised)

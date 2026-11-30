@@ -454,7 +454,8 @@ object GazetteerLoad:
     dir
       .list()
       .filter(f =>
-        f.isFile && LpfFile.matches(f.key.name.value) && !f.key.name.value.toLowerCase.endsWith(".meta.json")
+        f.isFile && LpfFile
+          .matches(f.key.name.value) && !f.key.name.value.toLowerCase(java.util.Locale.ROOT).endsWith(".meta.json")
       )
       .sortBy(_.key.name.value)
       .flatMap(f => dir.get(f.key))
@@ -499,7 +500,7 @@ object GazetteerLoad:
     val sha = f.sha256()
     val version = sha.value.take(12)
     val side = sidecar(s.stores.lpf, f)
-    val lower = name.toLowerCase
+    val lower = name.toLowerCase(java.util.Locale.ROOT)
     val isTsv = lower.endsWith(".tsv") || lower.endsWith(".tsv.gz")
     val isLines = lower.matches(".*\\.(ndjson|jsonl)(\\.gz)?$")
     val parsed: Either[Problem, (LpfDataset, Batcher => Unit)] =

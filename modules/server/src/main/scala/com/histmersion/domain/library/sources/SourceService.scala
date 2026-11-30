@@ -361,7 +361,7 @@ object SourceService:
         targets: List[WikiLinks.Occurrence.Target]
     ): Map[WikiLinks.Occurrence.Target, Citekey] =
       targets
-        .map(_.value.trim.toLowerCase)
+        .map(_.value.trim.toLowerCase(java.util.Locale.ROOT))
         .filter(_.nonEmpty)
         .distinct
         .flatMap { t =>
@@ -406,11 +406,11 @@ object SourceService:
 
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def bodyUnderHeading(citekey: Citekey, heading: Heading): FullSourceRow.OcrMarkdown =
-      val lower = heading.value.trim.toLowerCase
+      val lower = heading.value.trim.toLowerCase(java.util.Locale.ROOT)
       FullSourceRow.OcrMarkdown(
         chunksOf(citekey)
           .sortBy[Int](_.ord.value)
-          .filter(_.heading.exists(_.value.toLowerCase.startsWith(lower)))
+          .filter(_.heading.exists(_.value.toLowerCase(java.util.Locale.ROOT).startsWith(lower)))
           .map(_.body.value)
           .mkString("\n\n")
       )
@@ -632,7 +632,8 @@ object SourceService:
         t => Option.when(t.value == from.value || shorts(t))(WikiLinks.Occurrence.Target(to.value))
       val needle = from.value.takeWhile(_ != '_')
       val retargeted = linked.sources.toList.sortBy[String](_._1.value).flatMap { (ck, x) =>
-        val text = (x.source.notes.fold("")(_.value) + " " + x.source.summary.fold("")(_.value)).toLowerCase
+        val text = (x.source.notes.fold("")(_.value) + " " + x.source.summary.fold("")(_.value))
+          .toLowerCase(java.util.Locale.ROOT)
         if !text.contains(needle) then None
         else
           val n = x.source.notes.map(note => WikiLinks.retarget(WikiLinks.Body(note.value), target))
@@ -670,7 +671,11 @@ object SourceService:
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
     private def doiKey(doi: Option[com.histmersion.api.library.Doi]): Option[String] =
-      doi.map(_.value.trim.toLowerCase.replaceFirst("^(https?://(dx\\.)?doi\\.org/|doi:\\s*)", "")).filter(_.nonEmpty)
+      doi
+        .map(
+          _.value.trim.toLowerCase(java.util.Locale.ROOT).replaceFirst("^(https?://(dx\\.)?doi\\.org/|doi:\\s*)", "")
+        )
+        .filter(_.nonEmpty)
 
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     private def planIn(st: LibraryState, requested: Citekey): Either[Api.Error, SourceDeletePlan] =
@@ -765,7 +770,7 @@ object SourceService:
         val targets = resolveIn(st, st.parked.toList.map(e => e.dst.asLinkTarget))
         val moves = st.parked.toList.flatMap(e =>
           targets
-            .get(WikiLinks.Occurrence.Target(e.dst.value.trim.toLowerCase))
+            .get(WikiLinks.Occurrence.Target(e.dst.value.trim.toLowerCase(java.util.Locale.ROOT)))
             .filter(_.value != e.src.value)
             .map(e -> _)
         )
@@ -781,9 +786,9 @@ object SourceService:
 
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def citekeyOfDoi(doi: Doi): Option[Citekey] =
-      val d = doi.value.trim.toLowerCase
+      val d = doi.value.trim.toLowerCase(java.util.Locale.ROOT)
       state.get.sources.toList.sortBy[String](_._1.value).collectFirst {
-        case (ck, x) if x.source.doi.exists(_.value.toLowerCase == d) => heldKey(ck.value)
+        case (ck, x) if x.source.doi.exists(_.value.toLowerCase(java.util.Locale.ROOT) == d) => heldKey(ck.value)
       }
 
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -793,7 +798,7 @@ object SourceService:
         .flatMap((ck, x) =>
           x.source.doi
             .filter(_.value.nonEmpty)
-            .flatMap(d => Doi.option(d.value.toLowerCase))
+            .flatMap(d => Doi.option(d.value.toLowerCase(java.util.Locale.ROOT)))
             .map(_ -> heldKey(ck.value))
         )
         .toMap

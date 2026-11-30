@@ -64,7 +64,8 @@ object Managers:
     object Wire extends Newtype[String, Pure]
 
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def parse(s: Wire): Option[ItemOrigin] = values.find(_.wire == Wire((s).value.trim.toLowerCase))
+    def parse(s: Wire): Option[ItemOrigin] =
+      values.find(_.wire == Wire((s).value.trim.toLowerCase(java.util.Locale.ROOT)))
 
   object Feed:
     val Started = "started"
@@ -117,7 +118,7 @@ object Managers:
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def itemKindOf(k: Kind, word: ItemKind.Word): Option[ManagerItem.Kind] =
-    val w = (word).value.trim.toLowerCase
+    val w = (word).value.trim.toLowerCase(java.util.Locale.ROOT)
     val kinds = itemKinds(k)
     if w.isEmpty then (kinds.headOption).map(refactorValue => refactorValue)
     else
@@ -158,7 +159,9 @@ object Managers:
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def parse(s: Wire): Option[Sweep] =
       values.find(x =>
-        x.wire == Wire((s).value.trim.toLowerCase) || x.itemKind == ManagerItem.Kind((s).value.trim.toLowerCase)
+        x.wire == Wire((s).value.trim.toLowerCase(java.util.Locale.ROOT)) || x.itemKind == ManagerItem.Kind(
+          (s).value.trim.toLowerCase(java.util.Locale.ROOT)
+        )
       )
     def ofItem(kind: ManagerItem.Kind): Option[Sweep] = values.find(_.itemKind == kind)
 
@@ -176,7 +179,7 @@ object Managers:
     object Wire extends Newtype[String, Pure]
 
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def parse(s: Wire): Option[EnqueueKind] = (s).value.trim.toLowerCase match
+    def parse(s: Wire): Option[EnqueueKind] = (s).value.trim.toLowerCase(java.util.Locale.ROOT) match
       case "" | "article" | ArticleReview       => Some(Review)
       case ArticleExtend                        => Some(Extend)
       case SourceEnrich | "source"              => Some(Enrich)
@@ -450,7 +453,7 @@ object Managers:
         }
       }
 
-    private def bool(k: String, v: String): Either[Problem, Boolean] = (v).toLowerCase match
+    private def bool(k: String, v: String): Either[Problem, Boolean] = (v).toLowerCase(java.util.Locale.ROOT) match
       case "true" | "on" | "yes"  => Right((true))
       case "false" | "off" | "no" => Right((false))
       case _                      =>
@@ -781,12 +784,12 @@ object Managers:
         * like `Problem.Raw.of`. None = not an action word.
         */
       def verb[T](word: T)(using RefinedType.Mirror[T]): Option[Verb] =
-        val written = Action(s"$word".trim.toLowerCase)
+        val written = Action(s"$word".trim.toLowerCase(java.util.Locale.ROOT))
         Verb.values.find(_.word == written)
 
       /** Whether a word of any newtype asks for no action: blank, or [[Verb.NoAction]]. */
       def none[T](word: T)(using RefinedType.Mirror[T]): Boolean =
-        val written = Action(Option(word).fold("")(w => s"$w").trim.toLowerCase)
+        val written = Action(Option(word).fold("")(w => s"$w").trim.toLowerCase(java.util.Locale.ROOT))
         written == Verb.NoAction || written == Action("")
 
     /** What a hint asks a manager to do, by its wire word. */

@@ -18,4 +18,4 @@ object MapStartMode:
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def parse(s: Wire): MapStartMode =
-    values.find(_.wire == Wire(Option(s).fold("")((_).value.trim.toLowerCase))).getOrElse(Last)
+    values.find(_.wire == Wire(Option(s).fold("")((_).value.trim.toLowerCase(java.util.Locale.ROOT)))).getOrElse(Last)

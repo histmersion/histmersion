@@ -45,7 +45,7 @@ object ImportTarget:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def roman(s: RomanNumeral): Option[Volume] =
     val v = Map('i' -> 1, 'v' -> 5, 'x' -> 10, 'l' -> 50, 'c' -> 100)
-    val ds = s.value.toLowerCase.toList.map(v)
+    val ds = s.value.toLowerCase(java.util.Locale.ROOT).toList.map(v)
     Option.when(ds.nonEmpty)(Volume(ds.zipAll(ds.drop(1), 0, 0).map((a, b) => if a < b then -a else a).sum))
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")

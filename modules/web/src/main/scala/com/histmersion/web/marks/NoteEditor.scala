@@ -87,7 +87,7 @@ object NoteEditor:
         ),
         p(
           cls := "note-editor-on muted",
-          s"On ${s.target.kind.label.value.toLowerCase}: ",
+          s"On ${s.target.kind.label.value.toLowerCase(java.util.Locale.ROOT)}: ",
           strong(s.title),
           Option.when(Target.where(s.target).value.nonEmpty)(
             span(shown" · ${Target.where(s.target)}")

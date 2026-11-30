@@ -441,11 +441,12 @@ object ArticleService:
         .using(ls => ls.get(ledgerKey(oldSlug)).fold(ls)(l => (ls - ledgerKey(oldSlug)).updated(ledgerKey(newSlug), l)))
       val to: WikiLinks.Occurrence.Target => Option[WikiLinks.Occurrence.Target] =
         t => Option.when(t.value == oldSlug.value)(WikiLinks.Occurrence.Target(newSlug.value))
-      val needle = oldSlug.value.toLowerCase
+      val needle = oldSlug.value.toLowerCase(java.util.Locale.ROOT)
       val rewritten = moved.articles.keys.toList.sorted.filter { s =>
         val a = moved.articles(s).article
         (a.body.value + " " + a.summary
-          .fold("")(_.value) + " " + a.reasons.map((k, v) => s"$k $v").mkString(" ")).toLowerCase
+          .fold("")(_.value) + " " + a.reasons.map((k, v) => s"$k $v").mkString(" "))
+          .toLowerCase(java.util.Locale.ROOT)
           .contains(needle)
       }
       @tailrec def loop(

@@ -8,13 +8,13 @@ enum JobState derives CanEqual:
   case Queued, Running, Done, Failed, Paused, Cancelled
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  def wire: JobState.Wire = JobState.Wire(toString.toLowerCase)
+  def wire: JobState.Wire = JobState.Wire(toString.toLowerCase(java.util.Locale.ROOT))
   def isTerminal: Boolean = (this == Done || this == Failed || this == Cancelled)
 
 object JobState:
   type Wire = Wire.T
   object Wire extends Newtype[String, Pure]:
-    extension (wire: Wire) def normalised: Wire = Wire(wire.value.trim.toLowerCase)
+    extension (wire: Wire) def normalised: Wire = Wire(wire.value.trim.toLowerCase(java.util.Locale.ROOT))
 
   val Interrupted = "interrupted"
 

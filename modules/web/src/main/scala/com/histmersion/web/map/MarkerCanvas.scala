@@ -349,8 +349,9 @@ final class MarkerCanvas(root: dom.HTMLElement, before: dom.Node, frame: dom.HTM
     else next.flatMap(m => Option(m.handlers)).foreach(_.move(e))
 
   private def onMap(e: dom.Event): Boolean = e.target match
-    case t: dom.Element => (t eq root) || ((t.parentNode eq root) && t.tagName.toLowerCase == "canvas")
-    case _              => false
+    case t: dom.Element =>
+      (t eq root) || ((t.parentNode eq root) && t.tagName.toLowerCase(java.util.Locale.ROOT) == "canvas")
+    case _ => false
 
   frame.addEventListener(
     "mousemove",

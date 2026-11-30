@@ -21,7 +21,7 @@ object TimeBound extends Newtype[String, Pure]:
         Raw.of(s),
         Vector(Raw("2026-10-01"), Raw("2026-10-01T12:00:00Z"), Raw("7d"), Raw("12h"), Raw("30m"))
       )
-      s.value.trim.toLowerCase match
+      s.value.trim.toLowerCase(java.util.Locale.ROOT) match
         case Relative(n, unit) =>
           val secs = n.toLong * (unit match { case "d" => 86400L; case "h" => 3600L; case _ => 60L })
           Right(now.minusSeconds(secs))

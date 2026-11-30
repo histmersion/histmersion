@@ -238,7 +238,7 @@ object PluginKit:
       .Try(Option(URI(url.trim).getHost))
       .toOption
       .flatten
-      .map(_.toLowerCase.stripPrefix("[").stripSuffix("]"))
+      .map(_.toLowerCase(java.util.Locale.ROOT).stripPrefix("[").stripSuffix("]"))
       .exists(h => h == "localhost" || h == "::1" || h == "0:0:0:0:0:0:0:1" || h.startsWith("127."))
 
   final case class Installed(

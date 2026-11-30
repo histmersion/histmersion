@@ -65,7 +65,7 @@ object GoalFocus:
     object Wire extends Newtype[String, Pure]
 
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def parse(s: Wire): Option[Stage] = values.find(_.wire == Wire(s.value.trim.toLowerCase))
+    def parse(s: Wire): Option[Stage] = values.find(_.wire == Wire(s.value.trim.toLowerCase(java.util.Locale.ROOT)))
 
   /** Whether an item kind's pipeline calls a model (the currency check and the ingest backlog do not: they run for
     * every goal whatever the focus).

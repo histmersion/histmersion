@@ -352,7 +352,7 @@ object CalibreCmd:
     if replace then
       replaceOne(c, ck, file.map(f => Path.of(f))).map { case (id, fmt) =>
         Output.emit(json, Calibre.Json.Replaced(ck, id, Calibre.Json.Replaced.Value(fmt.value)))(_ =>
-          shown"replaced the ${fmt.value.toUpperCase} of Calibre id $id with `$ck`'s original"
+          shown"replaced the ${fmt.value.toUpperCase(java.util.Locale.ROOT)} of Calibre id $id with `$ck`'s original"
         )
       }
     else
@@ -801,7 +801,9 @@ object CalibreCmd:
                         Calibre.Book.Id(p.id.value.toIntOption.getOrElse(0)),
                         Calibre.Json.Replaced.Value(fmt.value)
                       )
-                    )(_ => shown"replaced the ${fmt.value.toUpperCase} of Calibre id ${p.id} with `$ck`'s original")
+                    )(_ =>
+                      shown"replaced the ${fmt.value.toUpperCase(java.util.Locale.ROOT)} of Calibre id ${p.id} with `$ck`'s original"
+                    )
                   case None =>
                     Output.emit(json, Calibre.Json.Linked(ck, Calibre.Book.Id(p.id.value.toIntOption.getOrElse(0))))(
                       _ => shown"added `$ck` to Calibre as id ${p.id} — ${p.title}"

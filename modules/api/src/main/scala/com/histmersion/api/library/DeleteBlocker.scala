@@ -40,7 +40,7 @@ object DeleteBlocker:
     type Wire = Wire.T
     object Wire extends Newtype[String, Pure], EnumWire[Kind]:
       extension (wire: Wire) def enumWire: WireEnumValues.Wire = WireEnumValues.Wire(wire.value)
-      extension (wire: Wire) def normalised: Wire = Wire(wire.value.trim.toLowerCase)
+      extension (wire: Wire) def normalised: Wire = Wire(wire.value.trim.toLowerCase(java.util.Locale.ROOT))
     type Label = Label.T
     object Label extends Newtype[String, Pure]
 

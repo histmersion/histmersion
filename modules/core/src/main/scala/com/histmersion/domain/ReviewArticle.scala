@@ -162,7 +162,7 @@ object ReviewArticle:
     object Prefix extends Newtype[String, Pure]
 
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def parse(s: Wire): Option[Reviewer] = values.find(_.wire.value == s.value.trim.toLowerCase)
+    def parse(s: Wire): Option[Reviewer] = values.find(_.wire.value == s.value.trim.toLowerCase(java.util.Locale.ROOT))
     given WireEnumValues[Reviewer]:
       def all: Array[Reviewer] = values
       @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -182,7 +182,7 @@ object ReviewArticle:
     object Wire extends Newtype[String, Pure]
 
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def parse(s: Wire): Option[Severity] = values.find(_.wire.value == s.value.trim.toLowerCase)
+    def parse(s: Wire): Option[Severity] = values.find(_.wire.value == s.value.trim.toLowerCase(java.util.Locale.ROOT))
     given WireEnumValues[Severity]:
       def all: Array[Severity] = values
       @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -206,7 +206,7 @@ object ReviewArticle:
     object Rank extends Newtype[Int, Pure]
 
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def parse(s: Wire): Option[Verdict] = values.find(_.wire.value == s.value.trim.toUpperCase)
+    def parse(s: Wire): Option[Verdict] = values.find(_.wire.value == s.value.trim.toUpperCase(java.util.Locale.ROOT))
     def worst(vs: Iterable[Verdict]): Verdict = vs.foldLeft(Pass)((a, b) => if b.rank > a.rank then b else a)
 
     /** What a list of findings amounts to on its own. */
@@ -2836,7 +2836,9 @@ object ReviewArticle:
         val stored = c.reasons.map(r => r.citekey -> r.reason).toMap
         val checked: List[Either[Problem, Coverage.Reason]] = stated.map { r =>
           val ck = com.histmersion.api.library.Citekey(
-            Option(r.citekey).map(_.value.trim.stripPrefix("[[").stripSuffix("]]").trim.toLowerCase).getOrElse("")
+            Option(r.citekey)
+              .map(_.value.trim.stripPrefix("[[").stripSuffix("]]").trim.toLowerCase(java.util.Locale.ROOT))
+              .getOrElse("")
           )
           def refused(rule: PanelRule) =
             Left(Content.Proposal(Content.Requirement.Panel(rule), Problem.Where(s"reason for [[$ck]]")))

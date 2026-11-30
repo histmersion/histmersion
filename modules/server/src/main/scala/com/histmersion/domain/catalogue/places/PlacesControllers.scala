@@ -178,7 +178,7 @@ final class PlacesControllers(
       body: PlacesControllers.DatasetBody
   )(using Creator.New): Either[Api.Error, com.histmersion.api.catalogue.Place.ImportResult] =
     maintenance.guard(WriteGate.OperationName("places/import")):
-      val k = kind.map(_.value.trim.toLowerCase).filter(_.nonEmpty).getOrElse(Place.Kind.Region)
+      val k = kind.map(_.value.trim.toLowerCase(java.util.Locale.ROOT)).filter(_.nonEmpty).getOrElse(Place.Kind.Region)
       if !Place.Kind.all.contains(Place.Kind.Wire(k)) then
         Left(
           Api.Error(

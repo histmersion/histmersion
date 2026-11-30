@@ -9,4 +9,4 @@ type Slug = Slug.T
 object Slug extends Newtype[String, Match["[a-z0-9][a-z0-9_.-]{0,120}"]]:
 
   def parse(raw: String): Either[Problem, Slug] =
-    either((raw).trim.toLowerCase).left.map(_ => Problem.Invalid.malformed(refused(raw)))
+    either((raw).trim.toLowerCase(java.util.Locale.ROOT)).left.map(_ => Problem.Invalid.malformed(refused(raw)))

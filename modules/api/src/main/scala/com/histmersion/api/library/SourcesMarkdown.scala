@@ -24,7 +24,7 @@ object SourcesMarkdown:
         val tail = List(
           if loc.nonEmpty then s"@ $loc" else "",
           p,
-          f.confidence.map(c => s"(${c.toString.toLowerCase})").getOrElse(""),
+          f.confidence.map(c => s"(${c.toString.toLowerCase(java.util.Locale.ROOT)})").getOrElse(""),
           sig
         )
           .filter(_.nonEmpty)
@@ -65,7 +65,7 @@ object SourcesMarkdown:
           val tail = List(
             if loc.nonEmpty then s"@ $loc" else "",
             p,
-            f.confidence.map(c => s"(${c.toString.toLowerCase})").getOrElse(""),
+            f.confidence.map(c => s"(${c.toString.toLowerCase(java.util.Locale.ROOT)})").getOrElse(""),
             sig,
             Creation.line(f.creator, f.createdAt).getOrElse("")
           )

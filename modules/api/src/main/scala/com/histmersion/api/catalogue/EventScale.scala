@@ -59,7 +59,7 @@ object EventScale:
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def parse(s: EventSummary.Scale): Option[Option[EventSummary.Scale]] =
-    (s).value.trim.toLowerCase match
+    (s).value.trim.toLowerCase(java.util.Locale.ROOT) match
       case Local    => Some(Some(EventSummary.Scale(Local)))
       case Regional => Some(Some(EventSummary.Scale(Regional)))
       case Auto     => Some(None)
@@ -68,7 +68,7 @@ object EventScale:
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def normKind(kind: EventSummary.Kind): EventSummary.Kind =
-    EventSummary.Kind((kind).value.trim.toLowerCase.replaceAll("[\\s-]+", "_"))
+    EventSummary.Kind((kind).value.trim.toLowerCase(java.util.Locale.ROOT).replaceAll("[\\s-]+", "_"))
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -83,7 +83,7 @@ object EventScale:
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def ofPlaceKind(placeKind: Place.Kind.Wire): Option[EventSummary.Scale] =
-    (placeKind).value.trim.toLowerCase match
+    (placeKind).value.trim.toLowerCase(java.util.Locale.ROOT) match
       case Place.Kind.Site | Place.Kind.Feature =>
         Some(EventSummary.Scale(Local))
       case Place.Kind.Region | Place.Kind.Polity | Place.Kind.People =>
@@ -93,7 +93,7 @@ object EventScale:
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def ofGeometry(geometryType: GeometryType): Option[EventSummary.Scale] =
-    (geometryType).value.trim.toLowerCase.replace("st_", "") match
+    (geometryType).value.trim.toLowerCase(java.util.Locale.ROOT).replace("st_", "") match
       case "point"                    => Some(EventSummary.Scale(Local))
       case "polygon" | "multipolygon" => Some(EventSummary.Scale(Regional))
       case _                          => None

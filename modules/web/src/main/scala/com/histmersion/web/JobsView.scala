@@ -253,7 +253,9 @@ object JobsView:
             p(
               cls := "muted",
               if ListFilterBar.anySet(filterFields.drop(1)) then "No jobs match the filter."
-              else filter.fold("No background jobs yet.")(s => s"No ${stateLabel(s).toLowerCase} jobs.")
+              else
+                filter
+                  .fold("No background jobs yet.")(s => s"No ${stateLabel(s).toLowerCase(java.util.Locale.ROOT)} jobs.")
             )
           )
       },

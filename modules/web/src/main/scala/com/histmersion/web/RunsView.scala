@@ -452,7 +452,10 @@ object RunsView:
             p(
               cls := "muted",
               if ListFilterBar.anySet(filterFields.drop(1)) then "No runs match the filter."
-              else filter.fold("No agent runs yet.")(s => s"No runs ${stateLabel(s).value.toLowerCase}.")
+              else
+                filter.fold("No agent runs yet.")(s =>
+                  s"No runs ${stateLabel(s).value.toLowerCase(java.util.Locale.ROOT)}."
+                )
             )
           )
       },

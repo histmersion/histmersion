@@ -331,7 +331,8 @@ object Lint:
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  def rule(name: Rule.Name): Option[Rule] = all.find(_.name == Rule.Name((name).value.trim.toLowerCase))
+  def rule(name: Rule.Name): Option[Rule] =
+    all.find(_.name == Rule.Name((name).value.trim.toLowerCase(java.util.Locale.ROOT)))
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def select(requested: List[Rule.Name]): Either[Problem, List[Rule]] =
@@ -357,7 +358,7 @@ object Lint:
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def suggest(target: Citekey, citekeys: Iterable[Citekey], max: ItemLimit): List[Suggestion] =
-    val t = (target).value.trim.toLowerCase
+    val t = (target).value.trim.toLowerCase(java.util.Locale.ROOT)
     if t.isEmpty || (max).value <= 0 then Nil
     else
       def commonPrefix(a: String, b: String): Int =
@@ -368,7 +369,7 @@ object Lint:
       val scored = citekeys.iterator
         .filter(ck => (ck) != (target))
         .flatMap { ck =>
-          val c = (ck).value.toLowerCase
+          val c = (ck).value.toLowerCase(java.util.Locale.ROOT)
           val p = commonPrefix(c, t)
           if c.startsWith(t + "_") then Some((0, c.length, ck))
           else if c.startsWith(t) || t.startsWith(c) then Some((1, -(p), ck))
@@ -390,7 +391,7 @@ object Lint:
   def duplicates(rows: List[(Citekey, DuplicateKey)], label: String): List[LintItem] =
     rows
       .filter((_, key) => (key).value.trim.nonEmpty)
-      .groupBy((_, key) => (key).value.trim.toLowerCase)
+      .groupBy((_, key) => (key).value.trim.toLowerCase(java.util.Locale.ROOT))
       .toList
       .filter((_, group) => group.map(_._1).distinct.sizeIs > 1)
       .sortBy((key, _) => key)
@@ -409,7 +410,12 @@ object Lint:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def normaliseTag(tag: Tag): Tag =
     Tag(
-      (tag).value.trim.toLowerCase.replaceAll("""[\s-]+""", "_").replaceAll("_+", "_").stripPrefix("_").stripSuffix("_")
+      (tag).value.trim
+        .toLowerCase(java.util.Locale.ROOT)
+        .replaceAll("""[\s-]+""", "_")
+        .replaceAll("_+", "_")
+        .stripPrefix("_")
+        .stripSuffix("_")
     )
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -479,7 +485,7 @@ object Lint:
       // No `\p{Lu}` in the pattern: this code is also compiled to Scala.js, so the next char is tested instead.
       val ends = SentenceEnd.findAllMatchIn(t).count { m =>
         val next = m.group(2).head
-        val word = m.group(1).replaceAll("^[(\"“]+", "").toLowerCase
+        val word = m.group(1).replaceAll("^[(\"“]+", "").toLowerCase(java.util.Locale.ROOT)
         (next.isUpper || "[“\"(".contains(next)) && !(Abbreviations(
           AbbreviationsText(word)
         ) || (word.length == 1 && word.head.isLetter))

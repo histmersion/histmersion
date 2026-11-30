@@ -36,7 +36,7 @@ private[citations] object CitationRepo:
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   private given DbCodec[NeighborTarget] = Vocab.codec(
     s => NeighborTarget.values.find(_.toString.equalsIgnoreCase(s.value)),
-    e => WireEnumValues.Wire(e.toString.toLowerCase),
+    e => WireEnumValues.Wire(e.toString.toLowerCase(java.util.Locale.ROOT)),
     NeighborTarget.Unresolved
   )
   private given DbCodec[Creation] = Jsonb.codec(Creation(Creation.Unreadable))

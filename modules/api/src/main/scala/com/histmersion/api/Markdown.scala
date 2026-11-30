@@ -101,7 +101,9 @@ object Markdown:
 
   @tolerated(LintRule.BooleanParam, "pending ADR 0027 (a state is an enum, not a Boolean)")
   def contestedMark(contested: Boolean, label: String = ("")): String =
-    if ((contested) == (true)) && !(label).toLowerCase.contains("contested") then (" (contested)") else ("")
+    if ((contested) == (true)) && !(label).toLowerCase(java.util.Locale.ROOT).contains("contested") then
+      (" (contested)")
+    else ("")
 
   private[api] def asOfNote(asOf: Option[Year]): String =
     asOf.map(y => s" · as of ${fmtYear(y)}").getOrElse("")

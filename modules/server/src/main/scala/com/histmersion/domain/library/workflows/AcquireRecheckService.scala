@@ -160,7 +160,7 @@ final class AcquireRecheckService(
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G44PlainDef, "pending G1 (the parameter takes the newtype, not its raw value)")
   private def orderedDois(text: Queue.QueueItem.Text): List[Doi] =
-    val lower = text.value.toLowerCase
+    val lower = text.value.toLowerCase(java.util.Locale.ROOT)
     Scheduling
       .dois(text.value)
       .toList

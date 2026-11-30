@@ -94,7 +94,7 @@ object MergeResolutions:
             "policy:",
             current.policy.editions.fold(
               "  # editions: merge        # every year-gap question at once: merge | separate"
-            )(e => s"  editions: ${e.toString.toLowerCase}"),
+            )(e => s"  editions: ${e.toString.toLowerCase(java.util.Locale.ROOT)}"),
             if issues.isEmpty then "resolve: {}" else "resolve:"
           ),
           issues.map(line),

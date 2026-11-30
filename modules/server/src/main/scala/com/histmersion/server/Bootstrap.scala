@@ -275,7 +275,7 @@ final class Bootstrap(
   private def fetchNetwork(name: String, periods: Period.ImportResult => Period.ImportResult)(using
       WritePermit
   )(using Creator.New): Either[String, String] =
-    name.trim.toLowerCase match
+    name.trim.toLowerCase(java.util.Locale.ROOT) match
       case PeriodOFetch.name =>
         periodImports
           .fetch(Nil)

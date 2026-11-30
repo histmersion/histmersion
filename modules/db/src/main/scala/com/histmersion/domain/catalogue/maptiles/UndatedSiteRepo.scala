@@ -39,7 +39,7 @@ private[maptiles] object UndatedSiteRepo:
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   private def typed(siteType: Option[TileRepo.SiteType]): Frag =
     siteType
-      .map(_.value.trim.toLowerCase)
+      .map(_.value.trim.toLowerCase(java.util.Locale.ROOT))
       .filter(_.nonEmpty)
       .fold(sql"")(t => sql" AND ${SiteTypesSql.expr(sql"p")} = $t")
 
@@ -82,7 +82,7 @@ private[maptiles] object UndatedSiteRepo:
     val e = TileCoord.Extent
     val (gx0, gy0) = (c.x.value * perSide.value, c.y.value * perSide.value)
     sql"SELECT gx, gy, sum(n)::int, 0, (sum(sx) * ${side.literal} - sum(n) * ${c.x.literal}) * ${e.literal}, (sum(sy) * ${side.literal} - sum(n) * ${c.y.literal}) * ${e.literal}, 0::float8, 0::float8, NULL::float8, NULL::float8, min(w), min(s), max(e), max(nn), min(one) FROM site_undated_cells WHERE z = ${c.z.literal} AND gx >= ${gx0.literal} AND gx < ${(gx0 + perSide.value).literal} AND gy >= ${gy0.literal} AND gy < ${(gy0 + perSide.value).literal}${siteType
-        .map(_.value.trim.toLowerCase)
+        .map(_.value.trim.toLowerCase(java.util.Locale.ROOT))
         .filter(_.nonEmpty)
         .fold(sql"")(t => sql" AND site_type = $t")} GROUP BY gx, gy"
 

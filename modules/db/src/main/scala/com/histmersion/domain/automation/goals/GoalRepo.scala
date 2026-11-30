@@ -35,7 +35,7 @@ object GoalRepo:
 
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def listIn(status: Option[GoalRow.Status], limit: PageSize, offset: Offset)(using DbCon): Goal.List =
-    val st = status.map(_.value.trim.toLowerCase).filter(_.nonEmpty)
+    val st = status.map(_.value.trim.toLowerCase(java.util.Locale.ROOT)).filter(_.nonEmpty)
     locally:
       val total = sql"""SELECT count(*)::int FROM goals g
             WHERE ($st::text IS NULL OR g.status = $st)""".query[Int].run().head

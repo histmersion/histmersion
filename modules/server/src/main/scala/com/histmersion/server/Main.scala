@@ -66,7 +66,9 @@ import com.histmersion.lint.{tolerated, LintRule}
     sys.exit(3)
   }
   val reread = () => AppConfig.loadWithUserFile(loadedConfig.env, loadedConfig.file.path)
-  val explicit = environment.nonBlank(Environment.VariablesKey("HISTMERSION_RUNTIME")).map(_.value.toLowerCase)
+  val explicit = environment
+    .nonBlank(Environment.VariablesKey("HISTMERSION_RUNTIME"))
+    .map(_.value.toLowerCase(java.util.Locale.ROOT))
   val bundled = loaded.runtime.enabled.value || (explicit.isEmpty && Supervisor.bundled(Supervisor.currentExecutable))
   val holds = InstanceLock.Holds(InstanceLock.Holder.thisProcess())
   val (cfg, source) =

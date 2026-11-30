@@ -22,4 +22,4 @@ object AgentRole:
     given Display[T] = Display(role => Wording.humanize(Wording.Id(role.value)))
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  def parse(s: Wire): Option[AgentRole] = values.find(_.wire == Wire((s).value.trim.toLowerCase))
+  def parse(s: Wire): Option[AgentRole] = values.find(_.wire == Wire((s).value.trim.toLowerCase(java.util.Locale.ROOT)))

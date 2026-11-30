@@ -54,4 +54,4 @@ object Draft:
     }
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  def isOn(text: Text): Boolean = Set("true", "yes", "on")(text.value.trim.toLowerCase)
+  def isOn(text: Text): Boolean = Set("true", "yes", "on")(text.value.trim.toLowerCase(java.util.Locale.ROOT))

@@ -872,7 +872,7 @@ object ManagerRepo:
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def sourceExists(ref: Citekey)(using DbCon): Boolean =
     val r = ref.value.trim
-    val doi = r.toLowerCase.stripPrefix("https://doi.org/").stripPrefix("doi:")
+    val doi = r.toLowerCase(java.util.Locale.ROOT).stripPrefix("https://doi.org/").stripPrefix("doi:")
     (
       sql"""SELECT 1 FROM sources WHERE citekey = $r OR lower(doi) = $doi LIMIT 1""".query[Int].run().nonEmpty
     )
@@ -942,7 +942,7 @@ object ManagerRepo:
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def citekeyOfDoi(doi: Doi)(using DbCon): Option[Citekey] =
-    val d = doi.value.trim.toLowerCase
+    val d = doi.value.trim.toLowerCase(java.util.Locale.ROOT)
     (
       sql"SELECT citekey FROM sources WHERE lower(doi) = $d ORDER BY citekey LIMIT 1".query[Citekey].run().headOption
     )

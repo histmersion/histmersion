@@ -47,7 +47,7 @@ object Bookmark:
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def idOf(raw: WireBookmark.Id): Either[Problem, WireBookmark.Id] =
-    val id = Option(raw).fold("")(_.value.trim.toLowerCase)
+    val id = Option(raw).fold("")(_.value.trim.toLowerCase(java.util.Locale.ROOT))
     Either.cond(
       PersonalUuid.matches(PersonalUuid.Text(id)),
       WireBookmark.Id(id),

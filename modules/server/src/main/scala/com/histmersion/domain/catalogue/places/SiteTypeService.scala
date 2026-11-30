@@ -97,7 +97,7 @@ object SiteTypeService:
             .map(id =>
               (
                 id,
-                WikidataItem.Id(s.id.value.drop(9).toUpperCase),
+                WikidataItem.Id(s.id.value.drop(9).toUpperCase(java.util.Locale.ROOT)),
                 s.importClass.map(c => CatalogRecord.Wikidata.ImportClass(c.value))
               )
             )

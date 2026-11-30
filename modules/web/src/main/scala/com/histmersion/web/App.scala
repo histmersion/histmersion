@@ -82,7 +82,7 @@ object App:
         cls("is-setup") <-- Router.route.map(_ == Route.Setup),
         MobileChrome.rootClasses,
         // which of the four places is showing: the narrow layout moves the search for Explore's own
-        dataAttr("showing") <-- Router.route.map(_.place.toString.toLowerCase),
+        dataAttr("showing") <-- Router.route.map(_.place.toString.toLowerCase(java.util.Locale.ROOT)),
         // the dragged width is data; the grid that uses it is the stylesheet's
         styleAttr <-- ResultsPanel.width.signal.map(w => s"--sidebar-w:${w}px"),
         // the filter panel lies over the map: folded or open, the map keeps its size; its corners' controls

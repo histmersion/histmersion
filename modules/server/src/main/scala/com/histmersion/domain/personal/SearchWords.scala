@@ -9,7 +9,7 @@ final case class SearchWords(words: List[SearchWords.Words]):
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def matches(texts: String*): Boolean =
-    val all = texts.mkString(" ").toLowerCase
+    val all = texts.mkString(" ").toLowerCase(java.util.Locale.ROOT)
     words.forall(w => all.contains(w.value))
 
 object SearchWords:
@@ -23,4 +23,10 @@ object SearchWords:
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def of(q: Option[Query]): SearchWords =
-    SearchWords(q.toList.flatMap(_.value.toLowerCase.split("\\s+").toList).map(_.trim).filter(_.nonEmpty).map(Words(_)))
+    SearchWords(
+      q.toList
+        .flatMap(_.value.toLowerCase(java.util.Locale.ROOT).split("\\s+").toList)
+        .map(_.trim)
+        .filter(_.nonEmpty)
+        .map(Words(_))
+    )

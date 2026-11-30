@@ -68,7 +68,8 @@ final class SearchControllers(
   )
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
   def aggregate(q: Api.AggregateQuery): Either[Api.Error, TimeHistogram] =
-    def norm(o: Option[String], dflt: String) = o.map(_.trim.toLowerCase).filter(_.nonEmpty).getOrElse(dflt)
+    def norm(o: Option[String], dflt: String) =
+      o.map(_.trim.toLowerCase(java.util.Locale.ROOT)).filter(_.nonEmpty).getOrElse(dflt)
     val unit = norm(q.unit.map(_.value), "sources")
     val by = norm(q.by.map(_.value), Tree.KindTime)
     Tree

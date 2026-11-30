@@ -725,7 +725,7 @@ object AutopilotPolicy:
   def stagger(base: Cron, key: ManagerRow.Id): Cron =
     val h = spread(key)
     val (min, hour, day) = (h % 60, (h / 60) % 24, h / 1440)
-    Cron(base.value.trim.toLowerCase match
+    Cron(base.value.trim.toLowerCase(java.util.Locale.ROOT) match
       case "@daily"   => s"$min $hour * * *"
       case "@weekly"  => s"$min $hour * * ${day % 7}"
       case "@monthly" => s"$min $hour ${1 + day % 28} * *"

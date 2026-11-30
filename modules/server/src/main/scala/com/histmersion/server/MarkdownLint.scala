@@ -487,7 +487,7 @@ object MarkdownLint:
         val l0 = lineText(f)
         // ```markdown … ``` around everything
         FenceLine.findFirstMatchIn(l0).foreach { m =>
-          val info = m.group(2).toLowerCase
+          val info = m.group(2).toLowerCase(java.util.Locale.ROOT)
           val last = (nLines - 1 to f + 1 by -1).find(l => lineText(l).trim.nonEmpty)
           val closes = last.exists(l =>
             lineText(l).trim.startsWith(m.group(1).take(1) * 3) &&
@@ -517,7 +517,9 @@ object MarkdownLint:
           close.foreach { c =>
             val inner = (f + 1 until c).map(lineText).filter(_.trim.nonEmpty)
             val keys =
-              inner.flatMap(l => """^([A-Za-z_][\w-]*)\s*:""".r.findFirstMatchIn(l).map(_.group(1).toLowerCase))
+              inner.flatMap(l =>
+                """^([A-Za-z_][\w-]*)\s*:""".r.findFirstMatchIn(l).map(_.group(1).toLowerCase(java.util.Locale.ROOT))
+              )
             if inner.nonEmpty && keys.size * 2 >= inner.count(l =>
                 !l.startsWith(" ") && !l.trim.startsWith("- ")
               ) && keys.nonEmpty
@@ -543,7 +545,7 @@ object MarkdownLint:
           val run = (f until nLines).takeWhile { l =>
             """^([A-Za-z_][\w-]*)\s*:\s""".r
               .findFirstMatchIn(lineText(l) + " ")
-              .map(_.group(1).toLowerCase)
+              .map(_.group(1).toLowerCase(java.util.Locale.ROOT))
               .exists(MetaKeys.contains)
           }
           if run.size >= 2 then
@@ -945,12 +947,13 @@ object MarkdownLint:
           )
         else
           WikiPathUrl.findFirstMatchIn(url).foreach { m =>
-            val target = Option(m.group(1)).orElse(Option(m.group(2))).map(_.toLowerCase).getOrElse("")
+            val target =
+              Option(m.group(1)).orElse(Option(m.group(2))).map(_.toLowerCase(java.util.Locale.ROOT)).getOrElse("")
             val label = lk.getText.toString.trim
             val wiki =
-              if label.isEmpty || label.toLowerCase == target || Label
+              if label.isEmpty || label.toLowerCase(java.util.Locale.ROOT) == target || Label
                   .display(Label.Text(target))
-                  .value == label.toLowerCase
+                  .value == label.toLowerCase(java.util.Locale.ROOT)
               then s"[[$target]]"
               else s"[[$target|${label.replace("|", "-").replace("]", ")").replace("[", "(")}]]"
             val ok = Article.Links.normalize(WikiLinks.NormalizeRaw(target)).nonEmpty
@@ -992,7 +995,7 @@ object MarkdownLint:
       nodes.foreach {
         case h @ (_: HtmlInline | _: HtmlBlock) => // comments are their own node classes
           Tag.findAllMatchIn(h.getChars.toString).foreach { m =>
-            val name = m.group(2).toLowerCase
+            val name = m.group(2).toLowerCase(java.util.Locale.ROOT)
             val off = h.getStartOffset + m.start
             if name == "insert" then () // a placeholder, reported as one
             else if !KnownTags.contains(name) then
@@ -1128,7 +1131,7 @@ object MarkdownLint:
       }
       val seen = mutable.Map.empty[(Int, String), Heading]
       top.foreach { h =>
-        val key = (h.getLevel, h.getText.toString.trim.toLowerCase.replaceAll("""\s+""", " "))
+        val key = (h.getLevel, h.getText.toString.trim.toLowerCase(java.util.Locale.ROOT).replaceAll("""\s+""", " "))
         if key._2.nonEmpty then
           seen.get(key) match
             case Some(first) =>

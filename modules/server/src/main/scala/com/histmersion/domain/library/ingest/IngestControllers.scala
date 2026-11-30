@@ -274,7 +274,7 @@ final class IngestControllers(
   )
   private def store(upload: Upload, sha: Sha256, filename: String): Either[Api.Error, Store.Key] =
     val ext = AssetLinks.safeName(filename).value.reverse.takeWhile(_ != '.').reverse match
-      case e if e.nonEmpty && e.length <= 8 && e.forall(_.isLetterOrDigit) => e.toLowerCase
+      case e if e.nonEmpty && e.length <= 8 && e.forall(_.isLetterOrDigit) => e.toLowerCase(java.util.Locale.ROOT)
       case _                                                               => "bin"
     val key = Store.Key.applyUnsafe(s"${sha.value}.$ext")
     val store = originals()

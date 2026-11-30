@@ -278,7 +278,7 @@ object CompileArticle:
       val claims = bySource.get(s.citekey).toList.flatMap(_.claims).map { c =>
         val when = c.date.fold("")(d => s" · date: $d")
         val where = c.place.fold("")(p => s" · place: $p")
-        s"  - ${c.claim} (confidence ${c.confidence.toString.toLowerCase}$when$where)\n    quote: \"${c.quote}\""
+        s"  - ${c.claim} (confidence ${c.confidence.toString.toLowerCase(java.util.Locale.ROOT)}$when$where)\n    quote: \"${c.quote}\""
       }
       s"- [[${s.citekey}]] — ${s.title} (${s.year.fold("n.d.")(_.toString)}), status **${s.status.wire}**\n" +
         claims.mkString("\n")
@@ -351,7 +351,7 @@ object CompileArticle:
     AgentVerify.wikilinks(AgentVerify.Text(body.value)).flatMap { ck =>
       Citekey.option(ck.value).flatMap(statusOf).filter(StatedStatuses.contains).flatMap { st =>
         bs.find(_.contains(s"[[$ck]]"))
-          .filterNot(_.toLowerCase.contains(st.wire.value))
+          .filterNot(_.toLowerCase(java.util.Locale.ROOT).contains(st.wire.value))
           .map(_ => Content.Answer(Content.Requirement.StatusUnstated(Raw.of(ck), Raw.of(st.wire))))
       }
     }
@@ -472,7 +472,9 @@ object CompileArticle:
         r.modify(_.citekey)
           .setTo(
             com.histmersion.api.library.Citekey(
-              Option(r.citekey).map(_.value.trim.stripPrefix("[[").stripSuffix("]]").trim.toLowerCase).getOrElse("")
+              Option(r.citekey)
+                .map(_.value.trim.stripPrefix("[[").stripSuffix("]]").trim.toLowerCase(java.util.Locale.ROOT))
+                .getOrElse("")
             )
           )
           .modify(_.reason)
@@ -501,7 +503,7 @@ object CompileArticle:
     val unexplained =
       evidence.used.filterNot(ck => citesAll(ck) || reasons.contains(com.histmersion.api.library.Citekey(ck.value)))
     val handWritten = Option
-      .when(ReviewArticle.headings(text).exists(_.trim.toLowerCase.startsWith("not used")))(
+      .when(ReviewArticle.headings(text).exists(_.trim.toLowerCase(java.util.Locale.ROOT).startsWith("not used")))(
         Content.Answer(Content.Requirement.NotUsedGenerated)
       )
       .toList ++

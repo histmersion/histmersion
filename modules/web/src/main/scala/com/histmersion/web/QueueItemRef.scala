@@ -166,7 +166,8 @@ object QueueItemRef:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def citekey(r: Ref): Option[Preview.Target.Source.Citekey] =
     val surname = r.authors.headOption.flatMap(_.value.split("""\s+""").lastOption).map(_.replace(".", ""))
-    val word = r.title.flatMap(t => words(t.value).find(w => w.length > 2 && !Stop(w.toLowerCase)))
+    val word =
+      r.title.flatMap(t => words(t.value).find(w => w.length > 2 && !Stop(w.toLowerCase(java.util.Locale.ROOT))))
     val raw = List(surname.map(_ + r.year.fold("")(_.toString)), word).flatten.mkString(" ")
     Option
       .when(raw.nonEmpty)(raw)

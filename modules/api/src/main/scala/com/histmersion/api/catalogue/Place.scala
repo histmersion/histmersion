@@ -99,7 +99,7 @@ object Place:
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     @tolerated(LintRule.SilentCompare, "pending G53 (no comparison of unrelated types)")
     def parse(s: ParseS): Option[Parsed] =
-      val t = (s).value.trim.toLowerCase
+      val t = (s).value.trim.toLowerCase(java.util.Locale.ROOT)
       if t.isEmpty then None
       else if all.contains(t) then Some(Parsed(t))
       else if t.contains("people") || t.contains("tribe") then Some(Parsed(People))
@@ -454,7 +454,9 @@ object Place:
           )
           .noSpaces
         val names =
-          (Name(Name.Value(label)) :: extra.map(Name(_, l))).distinctBy(n => (n.name.value.toLowerCase, n.lang))
+          (Name(Name.Value(label)) :: extra.map(Name(_, l))).distinctBy(n =>
+            (n.name.value.toLowerCase(java.util.Locale.ROOT), n.lang)
+          )
         Input(
           Place(
             Id(id),
@@ -1104,7 +1106,7 @@ object Place:
     object Periods extends Newtype[String, Pure]
 
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def dateSourceText(s: DateSource): DateSourceText = (s).value.trim.toLowerCase match
+    def dateSourceText(s: DateSource): DateSourceText = (s).value.trim.toLowerCase(java.util.Locale.ROOT) match
       case "wikidata-p580"                    => DateSourceText("Wikidata: its start and end time")
       case "wikidata-p571"                    => DateSourceText("Wikidata: its inception")
       case "wikidata-p576"                    => DateSourceText("Wikidata: when it was dissolved or destroyed")

@@ -78,7 +78,8 @@ object ReviewLedger:
   @tolerated(LintRule.Derives, "pending G18 (derives instead of hand-written givens)")
   object Status:
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def parse(s: WireEnumValues.Wire): Option[Status] = values.find(_.wire.value == s.value.trim.toLowerCase)
+    def parse(s: WireEnumValues.Wire): Option[Status] =
+      values.find(_.wire.value == s.value.trim.toLowerCase(java.util.Locale.ROOT))
     given WireEnumValues[Status]:
       def all: Array[Status] = values
       def wire(e: Status): WireEnumValues.Wire = e.wire
@@ -94,7 +95,8 @@ object ReviewLedger:
   @tolerated(LintRule.Derives, "pending G18 (derives instead of hand-written givens)")
   object LessonSource:
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def parse(s: WireEnumValues.Wire): Option[LessonSource] = values.find(_.wire.value == s.value.trim.toLowerCase)
+    def parse(s: WireEnumValues.Wire): Option[LessonSource] =
+      values.find(_.wire.value == s.value.trim.toLowerCase(java.util.Locale.ROOT))
     given WireEnumValues[LessonSource]:
       def all: Array[LessonSource] = values
       def wire(e: LessonSource): WireEnumValues.Wire = e.wire

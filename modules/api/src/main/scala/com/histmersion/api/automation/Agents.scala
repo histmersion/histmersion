@@ -296,7 +296,7 @@ object Agents:
     object Wire extends Newtype[String, Pure]
 
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def parse(s: Wire): Option[Origin] = values.find(_.wire == Wire((s).value.trim.toLowerCase))
+    def parse(s: Wire): Option[Origin] = values.find(_.wire == Wire((s).value.trim.toLowerCase(java.util.Locale.ROOT)))
 
   final case class ProbeRequest(citekey: Citekey, model: Option[ProbeRequest.Model] = None)
       derives JsonCodec,
@@ -868,7 +868,8 @@ object Agents:
     object Wire extends Newtype[String, Pure]
 
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def parse(s: Wire): Option[Decision] = values.find(_.wire == Wire((s).value.trim.toLowerCase))
+    def parse(s: Wire): Option[Decision] =
+      values.find(_.wire == Wire((s).value.trim.toLowerCase(java.util.Locale.ROOT)))
 
   @tolerated(LintRule.G9Prefix, "pending G9 (namespaces, not prefixes)")
   final case class ApprovalInfo(

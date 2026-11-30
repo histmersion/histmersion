@@ -160,7 +160,7 @@ object ActivityView:
       val outcome = Agents.ApprovalState
         .parse(Approval.State.Wire(e.state.value))
         .fold[String](e.state.value)(Wording.approvalState)
-        .toLowerCase
+        .toLowerCase(java.util.Locale.ROOT)
       List[Modifier[HtmlElement]](
         span(s"$what — $outcome"),
         e.citekey.map(ck => span(" · ", SourceLink(ck))),

@@ -31,8 +31,8 @@ object AgentMode:
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def parse(s: Wire): Option[AgentMode] =
-    val t = (s).value.trim.toLowerCase
-    values.find(m => m.wire == Wire(t) || m.toString.toLowerCase == t)
+    val t = (s).value.trim.toLowerCase(java.util.Locale.ROOT)
+    values.find(m => m.wire == Wire(t) || m.toString.toLowerCase(java.util.Locale.ROOT) == t)
 
   def of(autopilotOn: Step.Autopilot.On, draining: Step.Drain.On): AgentMode =
     if !(autopilotOn).on then Paused else if (draining).on then Finishing else Working

@@ -149,7 +149,7 @@ object DotCluster:
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def ordered(others: List[(DotEntry, dom.Element => Unit)]): List[(DotEntry, dom.Element => Unit)] =
-    others.sortBy((e, _) => (e.kind.ordinal, e.label.value.toLowerCase, e.id.value))
+    others.sortBy((e, _) => (e.kind.ordinal, e.label.value.toLowerCase(java.util.Locale.ROOT), e.id.value))
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def pinUnder(

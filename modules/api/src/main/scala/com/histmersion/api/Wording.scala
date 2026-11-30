@@ -47,7 +47,7 @@ object Wording:
     ((capitalize((words))))
 
   def capitalize(s: String): String =
-    if (s).isEmpty then ((s)) else ((s).substring(0, 1).toUpperCase + (s).substring(1))
+    if (s).isEmpty then ((s)) else ((s).substring(0, 1).toUpperCase(java.util.Locale.ROOT) + (s).substring(1))
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def value(s: String): String = Label.display(Label.Text(s)).value
@@ -72,7 +72,7 @@ object Wording:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def statusOf(wire: Api.GoalQuery.Status): String =
     Source.Status.values
-      .find(_.wire == Source.Status.Wire((wire).value.trim.toLowerCase))
+      .find(_.wire == Source.Status.Wire((wire).value.trim.toLowerCase(java.util.Locale.ROOT)))
       .fold(humanize(Id((wire).value)))(status)
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
@@ -167,7 +167,7 @@ object Wording:
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  def pool(id: AgentScheduler.PoolUse.Pool): String = (id).value.trim.toLowerCase match
+  def pool(id: AgentScheduler.PoolUse.Pool): String = (id).value.trim.toLowerCase(java.util.Locale.ROOT) match
     case "claude-plan"  => ("Claude plan")
     case "chatgpt-plan" => ("ChatGPT plan")
     case other => ((humanize(Id(other.stripSuffix("-plan")))) + (if other.endsWith("-plan") then " plan" else ""))
@@ -175,7 +175,7 @@ object Wording:
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def allowanceWindow(kind: PlanQuota.WindowStatus.Kind): String =
-    val k = (kind).value.trim.toLowerCase.split('/').last
+    val k = (kind).value.trim.toLowerCase(java.util.Locale.ROOT).split('/').last
     def span(minutes: AllowanceWindow.Minutes): String = (minutes.value: Long) match
       case 10080              => ("This week's limit")
       case 1440               => ("Today's limit")

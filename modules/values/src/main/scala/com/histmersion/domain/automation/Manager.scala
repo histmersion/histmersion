@@ -14,7 +14,7 @@ object Manager:
   object Kind:
     type Wire = Wire.T
     object Wire extends Newtype[String, Pure]:
-      extension (wire: Wire) def normalised: Wire = Wire(wire.value.trim.toLowerCase)
+      extension (wire: Wire) def normalised: Wire = Wire(wire.value.trim.toLowerCase(java.util.Locale.ROOT))
 
     def parse(s: Wire): Option[Kind] = values.find(_.wire == s.normalised)
 
@@ -26,6 +26,6 @@ object Manager:
   object State:
     type Wire = Wire.T
     object Wire extends Newtype[String, Pure]:
-      extension (wire: Wire) def normalised: Wire = Wire(wire.value.trim.toLowerCase)
+      extension (wire: Wire) def normalised: Wire = Wire(wire.value.trim.toLowerCase(java.util.Locale.ROOT))
 
     def parse(s: Wire): Option[State] = values.find(_.wire == s.normalised)

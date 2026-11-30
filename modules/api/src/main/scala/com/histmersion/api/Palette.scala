@@ -67,7 +67,9 @@ object Palette:
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  def goalStage(stage: Goal.Status.All): CssVar = CssVar(s"--stage-${stage.value.trim.toLowerCase}")
+  def goalStage(stage: Goal.Status.All): CssVar = CssVar(
+    s"--stage-${stage.value.trim.toLowerCase(java.util.Locale.ROOT)}"
+  )
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def goalStageSoft(stage: Goal.Status.All): CssVar = CssVar(s"${goalStage(stage).value}-soft")

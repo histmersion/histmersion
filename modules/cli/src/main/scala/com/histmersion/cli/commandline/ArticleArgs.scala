@@ -28,7 +28,7 @@ object ArticleArgs extends CommandLine.Entry:
 
   /** `--parts body,summary`: the parts asked for, none = all. */
   private def partsOf(csv: Option[String]): Vector[Article.Part] =
-    csv.toVector.flatMap(_.split(',').map(_.trim.toLowerCase)).map(Article.Part(_))
+    csv.toVector.flatMap(_.split(',').map(_.trim.toLowerCase(java.util.Locale.ROOT))).map(Article.Part(_))
 
   def conf(): Subcommand = new Group("histmersion", name, help):
     holds(

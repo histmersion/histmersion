@@ -121,7 +121,7 @@ object AcquireMarkdown:
       case Acquire.Verdicts.LowImpact => "·"
       case _                          => "✓"
     val head = List(
-      s"### $icon ${a.verdict.value.toUpperCase} — ${esc(a.target.value)}",
+      s"### $icon ${a.verdict.value.toUpperCase(java.util.Locale.ROOT)} — ${esc(a.target.value)}",
       "",
       s"**DOI:** ${doiLink(a.doi)}  ",
       a.citekey.map(k => s"**Citekey:** `$k`  ").getOrElse(""),

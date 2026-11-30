@@ -32,7 +32,7 @@ object Place:
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     @tolerated(LintRule.SilentCompare, "pending G53 (no comparison of unrelated types)")
     def parse(s: Wire): Option[Wire] =
-      val t = (s).value.trim.toLowerCase
+      val t = (s).value.trim.toLowerCase(java.util.Locale.ROOT)
       if t.isEmpty then None
       else if all.contains(t) then Some(Wire(t))
       else if t.contains("people") || t.contains("tribe") then Some(Wire(People))

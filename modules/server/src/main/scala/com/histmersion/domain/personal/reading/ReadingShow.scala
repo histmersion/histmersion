@@ -16,7 +16,7 @@ object ReadingShow:
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def parse(s: Option[Wire]): Either[Problem, ReadingShow] =
-    s.map(_.value.trim.toLowerCase)
+    s.map(_.value.trim.toLowerCase(java.util.Locale.ROOT))
       .filter(_.nonEmpty)
       .fold[Either[Problem, ReadingShow]](Right(Read))(t =>
         values

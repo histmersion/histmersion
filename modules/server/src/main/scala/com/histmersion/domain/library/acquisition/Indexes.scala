@@ -39,7 +39,7 @@ object Indexes:
     // CORE only with its key (its search refuses anonymous use): without one it is not asked at all
     (
       cfg.candidates.indexes
-        .map(_.value.trim.toLowerCase)
+        .map(_.value.trim.toLowerCase(java.util.Locale.ROOT))
         .distinct
         .filter(n => n != "core" || key.isDefined)
         .flatMap(n => all.get(ScholarlyIndex.Name(n))),

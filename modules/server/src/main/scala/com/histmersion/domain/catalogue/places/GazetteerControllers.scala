@@ -64,7 +64,7 @@ final class GazetteerControllers(
       apply: Api.Apply
   )(using Creator.New): Either[Api.Error, Place.ImportResult] =
     maintenance.guard(WriteGate.OperationName("places/fetch")):
-      val name = source.value.trim.toLowerCase
+      val name = source.value.trim.toLowerCase(java.util.Locale.ROOT)
       if name == NaturalEarthLand.name then
         land((if !apply.applies then GazetteerControllers.DryRun.DryRun else GazetteerControllers.DryRun.Applied))
       else

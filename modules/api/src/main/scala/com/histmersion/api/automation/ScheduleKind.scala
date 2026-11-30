@@ -13,7 +13,7 @@ object ScheduleKind:
   type Wire = Wire.T
   object Wire extends Newtype[String, Pure], EnumWire[ScheduleKind]:
     given Display[T] = Display(wire => Wording.humanize(Wording.Id(wire.value)))
-    extension (wire: Wire) def normalised: Wire = Wire(wire.value.trim.toLowerCase)
+    extension (wire: Wire) def normalised: Wire = Wire(wire.value.trim.toLowerCase(java.util.Locale.ROOT))
 
   def parse(s: Wire): Option[ScheduleKind] = values.find(_.wire == s.normalised)
   given WireEnumValues[ScheduleKind]:

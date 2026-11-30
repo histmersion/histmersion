@@ -69,7 +69,7 @@ object AssessmentService:
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def retractionsFor(doi: Doi): List[RetractionNotice] =
       state.get.retractions
-        .get(AcquisitionState.RetractionsKey(doi.value.toLowerCase))
+        .get(AcquisitionState.RetractionsKey(doi.value.toLowerCase(java.util.Locale.ROOT)))
         .toList
         .map(r => RetractionNotice(r.nature, r.reason, Acquire.rwDate(r.date)))
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")

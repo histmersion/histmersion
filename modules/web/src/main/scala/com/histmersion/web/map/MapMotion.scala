@@ -21,7 +21,8 @@ object MapMotion:
     given Display[T] = Display(_.value)
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  def fromWire(s: Wire): Option[MapMotion] = values.find(_.wire.value == s.value.trim.toLowerCase)
+  def fromWire(s: Wire): Option[MapMotion] =
+    values.find(_.wire.value == s.value.trim.toLowerCase(java.util.Locale.ROOT))
 
   def animates(m: MapMotion, systemReduced: MotionPref.SystemReduced): Boolean = m match
     case System => !systemReduced.reduced

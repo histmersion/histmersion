@@ -336,7 +336,7 @@ object GoalService:
         limit: PageSize,
         offset: Offset
     ): Goal.List =
-      val st = status.map(_.value.trim.toLowerCase).filter(_.nonEmpty)
+      val st = status.map(_.value.trim.toLowerCase(java.util.Locale.ROOT)).filter(_.nonEmpty)
       val listed = all().filter(g => st.forall(_ == g.status.value))
       val from = offset.value.max(0)
       Goal.List.of(

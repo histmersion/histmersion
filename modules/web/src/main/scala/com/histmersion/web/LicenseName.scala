@@ -14,7 +14,12 @@ object LicenseName:
   def label(id: String): String = id.trim match
     case Cc0()               => "CC0 1.0"
     case Cc(kind, ver, port) =>
-      List(Some("CC"), Some(kind.toUpperCase), Option(ver), Option(port).map(_.toUpperCase)).flatten.mkString(" ")
+      List(
+        Some("CC"),
+        Some(kind.toUpperCase(java.util.Locale.ROOT)),
+        Option(ver),
+        Option(port).map(_.toUpperCase(java.util.Locale.ROOT))
+      ).flatten.mkString(" ")
     case Pdm() => "Public Domain Mark 1.0"
     case Pd()  => "Public domain"
     case other => other
@@ -23,9 +28,9 @@ object LicenseName:
     case Cc0()                              => Some("https://creativecommons.org/publicdomain/zero/1.0/")
     case Cc(kind, ver, port) if ver != null =>
       Some(
-        s"https://creativecommons.org/licenses/${kind.toLowerCase}/$ver/" + Option(port).fold("")(p =>
-          s"${p.toLowerCase}/"
-        )
+        s"https://creativecommons.org/licenses/${kind.toLowerCase(java.util.Locale.ROOT)}/$ver/" + Option(port).fold(
+          ""
+        )(p => s"${p.toLowerCase(java.util.Locale.ROOT)}/")
       )
     case Pdm() => Some("https://creativecommons.org/publicdomain/mark/1.0/")
     case _     => None

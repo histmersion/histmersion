@@ -115,7 +115,7 @@ object ChronOntology extends DownloadedGazetteer:
       .flatMap(_.asArray)
       .getOrElse(Vector.empty)
       .flatMap(_.asString)
-      .map(_.toLowerCase)
+      .map(_.toLowerCase(java.util.Locale.ROOT))
     if types.contains("political") then GazetteerPlace.Kind("polity")
     else if types.contains("geological") || types.contains("climatological") then GazetteerPlace.Kind("feature")
     else GazetteerPlace.Kind("region")

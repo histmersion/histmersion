@@ -298,7 +298,7 @@ object RunService:
     def get(id: Run.Id): Option[RunInfo] = jobs.get(id).filter(_.row.kind.value == JobKind).map(info)
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def list(status: Option[RunQuery.Status], limit: RunQuery.Limit, goal: Option[Goal.Slug]): Vector[RunInfo] =
-      val st = status.map(_.value.trim.toLowerCase).filter(_.nonEmpty)
+      val st = status.map(_.value.trim.toLowerCase(java.util.Locale.ROOT)).filter(_.nonEmpty)
       val g = goal.map(_.value.trim).filter(_.nonEmpty)
       newest(runs.filter(r => st.forall(_ == r.row.status.value) && g.forall(x => r.row.goal.exists(_.value == x))))
         .take(math.max(1, limit.value))
@@ -314,7 +314,11 @@ object RunService:
     ): Either[Problem, (Vector[RunInfo], Boolean)] =
       page(
         RunQuery(
-          status = status.map(_.value.trim.toLowerCase).filter(_.nonEmpty).map(s => RunQuery.Status(s)).toList,
+          status = status
+            .map(_.value.trim.toLowerCase(java.util.Locale.ROOT))
+            .filter(_.nonEmpty)
+            .map(s => RunQuery.Status(s))
+            .toList,
           goal = goal.map(_.value.trim).filter(_.nonEmpty).map(g => RunQuery.Goal(g))
         ),
         limit,
@@ -345,7 +349,9 @@ object RunService:
       (except == "time" || q.since.forall(s => !r.createdAt.isBefore(s)) && q.until.forall(u =>
         r.createdAt.isBefore(u)
       )) &&
-      (except == "q" || q.q.forall(t => r.row.target.value.toLowerCase.contains(t.value.toLowerCase)))
+      (except == "q" || q.q.forall(t =>
+        r.row.target.value.toLowerCase(java.util.Locale.ROOT).contains(t.value.toLowerCase(java.util.Locale.ROOT))
+      ))
 
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def page(

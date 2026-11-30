@@ -598,7 +598,7 @@ final class ArticlesControllers(
   @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
   private def canonicalReasons(rs: List[Coverage.Reason]): List[Coverage.Reason] =
     rs.map { r =>
-      val cleaned = r.citekey.value.trim.stripPrefix("[[").stripSuffix("]]").trim.toLowerCase
+      val cleaned = r.citekey.value.trim.stripPrefix("[[").stripSuffix("]]").trim.toLowerCase(java.util.Locale.ROOT)
       r.modify(_.citekey)
         .setTo(
           com.histmersion.api.library.Citekey(

@@ -214,7 +214,7 @@ object Calibre:
 
   private val Blank = Set("", "unknown", "unknown author", "untitled", "n/a", "?", "none")
 
-  def isBlank(s: String): Boolean = Blank.contains(Option(s).getOrElse("").trim.toLowerCase)
+  def isBlank(s: String): Boolean = Blank.contains(Option(s).getOrElse("").trim.toLowerCase(java.util.Locale.ROOT))
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G44PlainDef, "pending G1 (the parameter takes the newtype, not its raw value)")
@@ -247,7 +247,7 @@ object Calibre:
 
   private def roman(s: String): Option[Int] =
     val v = Map('i' -> 1, 'v' -> 5, 'x' -> 10, 'l' -> 50, 'c' -> 100)
-    val ds = s.toLowerCase.toList.map(v)
+    val ds = s.toLowerCase(java.util.Locale.ROOT).toList.map(v)
     Option.when(ds.nonEmpty)(ds.zipAll(ds.drop(1), 0, 0).map((a, b) => if a < b then -a else a).sum)
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -291,7 +291,7 @@ object Calibre:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
   def formatOf(file: Path): Either[Problem, Book.Format] =
-    val ext = file.getFileName.toString.reverse.takeWhile(_ != '.').reverse.toLowerCase
+    val ext = file.getFileName.toString.reverse.takeWhile(_ != '.').reverse.toLowerCase(java.util.Locale.ROOT)
     Either.cond(
       ReplaceableFormats.contains(Book.Format(ext)),
       Book.Format(ext),
@@ -426,9 +426,9 @@ object Calibre:
       .getOrElse(unbracketed.trim)
     val parts = bare.split(",").map(_.trim).filter(_.nonEmpty).toList
     val ordered = parts match
-      case List(last, first)                                 => s"$first $last"
-      case List(last, first, sfx) if Suffix(sfx.toLowerCase) => s"$first $last $sfx"
-      case _                                                 => bare
+      case List(last, first)                                                        => s"$first $last"
+      case List(last, first, sfx) if Suffix(sfx.toLowerCase(java.util.Locale.ROOT)) => s"$first $last $sfx"
+      case _                                                                        => bare
     AuthorName(ordered.replaceAll("\\s+", " ").trim)
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -646,7 +646,8 @@ object Calibre:
       try
         s.iterator.asScala
           .filter(p =>
-            Set("pdf", "epub").contains(p.getFileName.toString.toLowerCase.split("\\.").lastOption.getOrElse(""))
+            Set("pdf", "epub")
+              .contains(p.getFileName.toString.toLowerCase(java.util.Locale.ROOT).split("\\.").lastOption.getOrElse(""))
           )
           .toList
           .sortBy(_.toString)
@@ -771,7 +772,11 @@ object Calibre:
     if books.isEmpty then "_No matching books in the Calibre library._"
     else
       val rows = books.map { b =>
-        val fmts = b.formats.flatMap(_.value.split("\\.").lastOption).map(_.toUpperCase).distinct.mkString(", ")
+        val fmts = b.formats
+          .flatMap(_.value.split("\\.").lastOption)
+          .map(_.toUpperCase(java.util.Locale.ROOT))
+          .distinct
+          .mkString(", ")
         val who = b.authors.take(3).mkString(", ") + (if b.authors.sizeIs > 3 then " et al." else "")
         shown"| ${b.id} | ${b.title.value.replace("|", "\\|")} | ${who.replace("|", "\\|")} " +
           s"| ${b.year.map(_.toString).getOrElse("—")} | $fmts |"
@@ -897,10 +902,12 @@ object Calibre:
 
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def pick(format: Option[Book.Format]): Option[Book.Formats] =
-      val wanted = format.map(_.value.toLowerCase).toList ++ List("pdf", "epub")
-      wanted.iterator.map(ext => formats.find(_.value.toLowerCase.endsWith("." + ext))).collectFirst { case Some(f) =>
-        f
-      }
+      val wanted = format.map(_.value.toLowerCase(java.util.Locale.ROOT)).toList ++ List("pdf", "epub")
+      wanted.iterator
+        .map(ext => formats.find(_.value.toLowerCase(java.util.Locale.ROOT).endsWith("." + ext)))
+        .collectFirst { case Some(f) =>
+          f
+        }
 
   object Book:
     type Format = Format.T

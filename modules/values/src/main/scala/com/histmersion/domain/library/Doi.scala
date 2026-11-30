@@ -25,6 +25,6 @@ object Doi extends Newtype[String, Match["10\\.[0-9]+/\\S+"]]:
             .stripSuffix(")")
             .stripSuffix("}")
             .stripSuffix("|")
-            .toLowerCase
+            .toLowerCase(java.util.Locale.ROOT)
         )
       )

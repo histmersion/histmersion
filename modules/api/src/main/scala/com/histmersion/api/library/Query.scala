@@ -188,7 +188,7 @@ object Query:
       if s.startsWith("--") then s = s.dropWhile(_ != '\n').trim
       else if s.startsWith("/*") then s = (afterBlockComment((s)))
       else go = false
-    (s.takeWhile(c => c.isLetter).toUpperCase)
+    (s.takeWhile(c => c.isLetter).toUpperCase(java.util.Locale.ROOT))
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")

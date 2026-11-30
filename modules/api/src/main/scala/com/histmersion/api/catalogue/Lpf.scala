@@ -74,7 +74,7 @@ object Lpf:
     * 8601 dates with month and day (`"-0500-01-01"`) are astronomical and converted via [[fromIso]].
     */
   def parseYear(raw: String): Option[Year] =
-    val t = Circa.replaceFirstIn((raw).trim.toLowerCase, "")
+    val t = Circa.replaceFirstIn((raw).trim.toLowerCase(java.util.Locale.ROOT), "")
     if t.isEmpty then None
     else
       val isIso = IsoDate.findFirstIn(t).isDefined
@@ -157,7 +157,7 @@ object Lpf:
       .map(refactorValue25 => (refactorValue25))
 
   private def slug(s: String): String =
-    s.trim.toLowerCase.replaceAll("[^a-z0-9]+", "_").replaceAll("^_+|_+$", "").take(64)
+    s.trim.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9]+", "_").replaceAll("^_+|_+$", "").take(64)
 
   private def propertyPeriod(o: JsonObject): Option[Span] =
     def fromPair(a: Option[Year], b: Option[Year]): Option[Span] = (a, b) match
@@ -211,11 +211,13 @@ object Lpf:
       .map(a => Place.Name(Place.Name.Value(a)))
     val given_ = (declared ++ alts)
       .filter(_.name.value.nonEmpty)
-      .distinctBy(n => (n.name.value.toLowerCase, n.lang.value.toLowerCase))
-    val spelled = given_.map(_.name.value.toLowerCase).toSet
+      .distinctBy(n =>
+        (n.name.value.toLowerCase(java.util.Locale.ROOT), n.lang.value.toLowerCase(java.util.Locale.ROOT))
+      )
+    val spelled = given_.map(_.name.value.toLowerCase(java.util.Locale.ROOT)).toSet
     val all = given_ ++ Option(Place.Name(Place.Name.Value(label)))
-      .filter(n => n.name.value.nonEmpty && !spelled.contains(n.name.value.toLowerCase))
-    all.sortBy(n => (n.name.value.toLowerCase, n.lang.value.toLowerCase))
+      .filter(n => n.name.value.nonEmpty && !spelled.contains(n.name.value.toLowerCase(java.util.Locale.ROOT)))
+    all.sortBy(n => (n.name.value.toLowerCase(java.util.Locale.ROOT), n.lang.value.toLowerCase(java.util.Locale.ROOT)))
 
   /** Relation arrays come in two dialects: LPF's `relations: [{relationType, relationTo, when}]` and the plain
     * `part_of: [{parent_id, period_start, period_end}]` of hand-traced polygons.
@@ -237,7 +239,8 @@ object Lpf:
         )
         .orElse(j.asObject.flatMap { o =>
           val pred = str(o, "relationType", "relation_type", "kind", "type").getOrElse("gvp:broaderPartitive")
-          val kind = if PartOfPredicates.contains(pred.toLowerCase) then Place.Relation.PartOf else pred
+          val kind =
+            if PartOfPredicates.contains(pred.toLowerCase(java.util.Locale.ROOT)) then Place.Relation.PartOf else pred
           str(o, "relationTo", "relation_to", "parent", "parentId", "parent_id", "target")
             .map { p =>
               val (period, open) =

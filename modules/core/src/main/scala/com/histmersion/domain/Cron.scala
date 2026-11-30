@@ -136,7 +136,7 @@ object Cron:
   def parse(raw: Text): Either[Problem, Cron] =
     val t = Option(raw).map(_.value.trim).getOrElse("")
     val text = Text(t)
-    val expr = Shortcuts.getOrElse(t.toLowerCase, t)
+    val expr = Shortcuts.getOrElse(t.toLowerCase(java.util.Locale.ROOT), t)
     val parts = expr.split("\\s+").toList.filter(_.nonEmpty)
     if parts.size != 5 then
       Left(Invalid.Broken.here(Invalid.Rule.CronFields(Raw.of(text), Shortcuts.keys.toVector.sorted.map(Raw(_)))))

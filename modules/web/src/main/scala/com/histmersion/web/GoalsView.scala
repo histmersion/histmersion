@@ -107,7 +107,11 @@ object GoalsView:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def slugify(title: Goal.Title): Goal.Slug =
     Goal.Slug(
-      title.value.trim.toLowerCase.replaceAll("[^a-z0-9]+", "-").stripPrefix("-").stripSuffix("-")
+      title.value.trim
+        .toLowerCase(java.util.Locale.ROOT)
+        .replaceAll("[^a-z0-9]+", "-")
+        .stripPrefix("-")
+        .stripSuffix("-")
     )
 
   /** What the New research area form creates: the goal (at `slug`), and whether to plan it (a plan-goal run), seed it

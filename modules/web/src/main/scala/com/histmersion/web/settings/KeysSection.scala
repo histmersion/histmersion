@@ -86,7 +86,7 @@ object KeysSection:
     relative.value.split('.').toList match
       case "plugins" :: id :: rest if rest.nonEmpty =>
         Name(
-          s"${Wording.plugin(Wording.PluginId(id))}: ${Wording.humanize(Wording.Id(rest.mkString(" "))).toLowerCase.replace("api key", "API key")}"
+          s"${Wording.plugin(Wording.PluginId(id))}: ${Wording.humanize(Wording.Id(rest.mkString(" "))).toLowerCase(java.util.Locale.ROOT).replace("api key", "API key")}"
         )
       case _ => Name(Named.getOrElse(relative.value, Wording.humanize(Wording.Id(relative.value.replace('.', ' ')))))
 

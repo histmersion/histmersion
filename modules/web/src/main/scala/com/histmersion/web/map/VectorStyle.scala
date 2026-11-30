@@ -18,4 +18,4 @@ object VectorStyle:
   object Label extends Newtype[String, Pure]
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  def parse(s: Id): Option[VectorStyle] = values.find(_.id.value == s.value.trim.toLowerCase)
+  def parse(s: Id): Option[VectorStyle] = values.find(_.id.value == s.value.trim.toLowerCase(java.util.Locale.ROOT))

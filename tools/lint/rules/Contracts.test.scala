@@ -458,6 +458,19 @@ class ContractsSuite extends munit.FunSuite:
     assertEquals(Rules.propertyOf("PeriodODataset", entities), Some("PeriodO"))
     assertEquals(Rules.propertyOf("Sources", entities), None)
 
+  test("a case conversion that reads the default locale is a global; one given its locale, a comment or a string is not"):
+    def hits(text: String): List[String] =
+      Rules.all(List(file("core:x/Y.scala", text))).filter(_.rule == "global").map(v => s"${v.detail} ${v.count}")
+    val defaulted =
+      "object Y:\n  def a(s: String) = s.toLowerCase\n  def b(s: String) = s.toUpperCase()\n" +
+        "  def c(s: String) = List(s).map(_.toLowerCase)\n  def d(s: String) = s\"${s.toUpperCase}!\"\n"
+    assertEquals(hits(defaulted), List("default locale 4"))
+    val explicit =
+      "object Y:\n  def a(s: String) = s.toLowerCase(java.util.Locale.ROOT)\n" +
+        "  def b(s: String) = s.toUpperCase( Locale.ROOT )\n  def c(c: Char) = Character.toLowerCase(c)\n" +
+        "  // s.toLowerCase\n  val d = \"s.toUpperCase()\"\n  def e(s: String) = s.equalsIgnoreCase(\"x\")\n"
+    assertEquals(hits(explicit), Nil)
+
   test("every rule of the scanner has a name of the LintRule enum"):
     val enumText = Files.readString(java.nio.file.Path.of("modules/lint/src/main/scala/com/histmersion/lint/LintRule.scala"))
     Contracts.Owned.foreach(r => assert(s"\\b$r\\b".r.findFirstIn(enumText).isDefined, r))

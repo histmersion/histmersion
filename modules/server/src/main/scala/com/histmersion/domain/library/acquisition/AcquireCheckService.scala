@@ -69,12 +69,12 @@ object AcquireCheckService:
         .toMap
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def heldByDoi(dois: List[Doi]): Map[Doi, AcquireRecheck.Held] =
-      val wanted = dois.map(_.value.trim.toLowerCase).filter(_.nonEmpty).toSet
+      val wanted = dois.map(_.value.trim.toLowerCase(java.util.Locale.ROOT)).filter(_.nonEmpty).toSet
       sources.doiIndex
         .filter((d, _) => wanted(d.value))
         .map { (d, _) =>
           val ck = sources.citekeys
-            .filter(c => sources.load(c).exists(_.doi.exists(_.value.toLowerCase == d.value)))
+            .filter(c => sources.load(c).exists(_.doi.exists(_.value.toLowerCase(java.util.Locale.ROOT) == d.value)))
             .minBy[String](_.value)
           val has = sources.load(ck).exists(_.ocrMarkdown.exists(_.value.nonEmpty)) || sources.original(ck).isDefined
           d -> AcquireRecheck.Held(

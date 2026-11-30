@@ -87,7 +87,7 @@ final class LibraryAgentTools(site: => LibrarySite, upstream: () => AgentUpstrea
           .fold(
             e => s"No source '${in.citekey}': ${e.problems.sentences.mkString("; ")}",
             md =>
-              section.map(_.value.toLowerCase) match
+              section.map(_.value.toLowerCase(java.util.Locale.ROOT)) match
                 case None | Some("all") =>
                   ToolResultCap
                     .source(ToolResultCap.Markdown(ToolResultCap.compactSource(md)), max)

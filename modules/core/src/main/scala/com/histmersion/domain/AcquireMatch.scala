@@ -93,7 +93,12 @@ object AcquireMatch:
       .trim
       .replaceFirst("(?i)^https?://(dx\\.)?doi\\.org/", "")
       .replaceFirst("(?i)^doi:\\s*", "")
-    DoiIn.findFirstIn(s).map(trim).map(_.toLowerCase).filter(_.contains('/')).flatMap(Doi.option(_))
+    DoiIn
+      .findFirstIn(s)
+      .map(trim)
+      .map(_.toLowerCase(java.util.Locale.ROOT))
+      .filter(_.contains('/'))
+      .flatMap(Doi.option(_))
 
   @annotation.tailrec
   private def trim(d: String): String =
@@ -164,7 +169,7 @@ object AcquireMatch:
   private def tokensOf(text: String): Set[String] =
     LatinFold
       .fold(Option(text).getOrElse(""))
-      .toLowerCase
+      .toLowerCase(java.util.Locale.ROOT)
       .split("[^a-z0-9]+")
       .iterator
       .filter(w => (w.length >= 3 || w.forall(_.isDigit) && w.nonEmpty) && !Stop.contains(w))
@@ -178,7 +183,7 @@ object AcquireMatch:
       .find(_.nonEmpty)
       .map { a =>
         val last = if a.contains(",") then a.takeWhile(_ != ',') else a.split("\\s+").lastOption.getOrElse(a)
-        LatinFold.fold(last).toLowerCase.replaceAll("[^a-z]", "")
+        LatinFold.fold(last).toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z]", "")
       }
       .filter(_.length >= 2)
       .map(Surname(_))

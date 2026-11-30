@@ -108,7 +108,10 @@ object ArticleTools:
           readSlug(in.slug).flatMap(articles.get(_)) match
             case Right(v) =>
               val parts =
-                in.parts.map(_.value.split(',').map(_.trim.toLowerCase).toList).getOrElse(Nil).map(Article.Part(_))
+                in.parts
+                  .map(_.value.split(',').map(_.trim.toLowerCase(java.util.Locale.ROOT)).toList)
+                  .getOrElse(Nil)
+                  .map(Article.Part(_))
               ToolResult.text(ArticleMarkdown.article(v, parts))
             case Left(e) => McpOut.error(e, "Find a slug with list_articles.")
         }
@@ -133,7 +136,7 @@ object ArticleTools:
                   Aliases
                     .note(
                       AliasKinds.ArticleRecords,
-                      Aliases.Id(in.slug.value.toLowerCase),
+                      Aliases.Id(in.slug.value.toLowerCase(java.util.Locale.ROOT)),
                       Aliases.Id(v.article.slug.value)
                     )(Aliases.Note(ArticleMarkdown.article(v)))
                     .value
@@ -168,7 +171,7 @@ object ArticleTools:
                   Aliases
                     .note(
                       AliasKinds.ArticleRecords,
-                      Aliases.Id(in.slug.value.toLowerCase),
+                      Aliases.Id(in.slug.value.toLowerCase(java.util.Locale.ROOT)),
                       Aliases.Id(v.article.slug.value)
                     )(Aliases.Note(ArticleMarkdown.article(v)))
                     .value

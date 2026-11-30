@@ -124,7 +124,7 @@ final class EventImportsControllers(
       limit: Option[PageSize],
       offset: Option[Offset]
   ): Either[Api.Error, Correction.List] =
-    status.map(_.value.trim.toLowerCase).filter(_.nonEmpty) match
+    status.map(_.value.trim.toLowerCase(java.util.Locale.ROOT)).filter(_.nonEmpty) match
       case Some(s) if !Correction.Status.all.exists(_.value == s) =>
         Left(
           invalid(

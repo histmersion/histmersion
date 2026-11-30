@@ -515,10 +515,11 @@ transaction, so several repository calls are atomic together, through `util.data
 
 ### 12. No globals
 
-_Check: `ContractLint` rule `Global` (`System.getenv`, `sys.env`, `sys.props`, `System.getProperty`, `"user.home"`/`"user.dir"`, `System.currentTimeMillis`, `….now()`, `Clock.system…` outside a `@main def` file and `SystemContext`)._
+_Check: `ContractLint` rule `Global` (`System.getenv`, `sys.env`, `sys.props`, `System.getProperty`, `"user.home"`/`"user.dir"`, `System.currentTimeMillis`, `….now()`, `Clock.system…`, a `toLowerCase`/`toUpperCase` given no locale, outside a `@main def` file and `SystemContext`)._
 
-Nothing reads the environment, system properties, the clock or the working directory directly
-(`System.getenv`, `sys.props`, `Instant.now()` …). Values come from configuration, or are passed in. The
+Nothing reads the environment, system properties, the clock, the default locale or the working directory directly
+(`System.getenv`, `sys.props`, `Instant.now()`, `name.toLowerCase` …); a case conversion names its locale
+(`toLowerCase(java.util.Locale.ROOT)`), so a Turkish default never turns `I` into `ı`. Values come from configuration, or are passed in. The
 entry point reads them once: the server's builds a `SystemContext` (a `java.time.Clock`, the `Environment`
 the settings were loaded with, the `UserPaths` that follow from it) and the composition hands it on
 (`Deps.clock`, `Deps.environment`, `Deps.userPaths`); a test passes `Clock.fixed` or `SystemContext.isolated`.

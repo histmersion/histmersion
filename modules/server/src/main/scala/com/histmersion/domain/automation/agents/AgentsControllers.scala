@@ -937,7 +937,7 @@ final class AgentsControllers(
         fix = req.fix.filter(_.fix),
         rounds = req.rounds,
         title = req.title.map(_.value.trim).filter(_.nonEmpty).map(RunRequest.Title(_)),
-        kind = req.kind.map(_.value.trim.toLowerCase).filter(_.nonEmpty).map(RunRequest.Kind(_)),
+        kind = req.kind.map(_.value.trim.toLowerCase(java.util.Locale.ROOT)).filter(_.nonEmpty).map(RunRequest.Kind(_)),
         query = req.query.map(_.value.trim).filter(_.nonEmpty).map(RunRequest.Query(_)),
         topics = clean(req.topics.map(_.value)).map(_.map(RunRequest.Topics(_))),
         tags = clean(req.tags.map(_.value)).map(_.map(RunRequest.Tags(_))),
@@ -1275,7 +1275,7 @@ final class AgentsControllers(
       budgetUsd: Option[BudgetUsd],
       budgetTokens: Option[BudgetTokens]
   )(using WritePermit)(using Creator.New): Either[Api.Error, RunInfo] =
-    action.value.trim.toLowerCase match
+    action.value.trim.toLowerCase(java.util.Locale.ROOT) match
       case "pause"  => engine.pause(id)
       case "resume" => enabled.left.map(Api.Error(_)).flatMap(_ => engine.resume(id, budgetUsd, budgetTokens))
       case "cancel" => engine.cancel(id)

@@ -86,7 +86,9 @@ object Coverage:
       stated.foldLeft[Either[Problem, Map[Citekey, Rationale]]](Right(current)) { (acc, r) =>
         acc.flatMap { m =>
           val ck =
-            Option(r.citekey).map(_.value.trim.stripPrefix("[[").stripSuffix("]]").trim.toLowerCase).getOrElse("")
+            Option(r.citekey)
+              .map(_.value.trim.stripPrefix("[[").stripSuffix("]]").trim.toLowerCase(java.util.Locale.ROOT))
+              .getOrElse("")
           val text = Option(r.reason).map(w => s"$w".trim.replaceAll("\\s+", " ")).getOrElse("")
           val at = Vector(Problem.Field("reasons"))
           if !((Article.Links.isCitekeyShaped((ck))) == (true)) then

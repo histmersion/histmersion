@@ -113,12 +113,13 @@ object MergeView:
   /** The issues a filter text keeps: it matches the id, the kind, the title or either side's label. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def filtered(issues: List[MergeIssue], text: String): List[MergeIssue] =
-    val t = text.trim.toLowerCase
+    val t = text.trim.toLowerCase(java.util.Locale.ROOT)
     if t.isEmpty then issues
     else
       issues.filter(i =>
         (List(i.id.value, MergeIssue.Kind.wireOf(i.kind).value, i.title.value, i.entity.wire.value) ++
-          i.left.map(_.label.value).toList ++ i.right.map(_.label.value).toList).exists(_.toLowerCase.contains(t))
+          i.left.map(_.label.value).toList ++ i.right.map(_.label.value).toList)
+          .exists(_.toLowerCase(java.util.Locale.ROOT).contains(t))
       )
 
   /** The resolutions with `issue` decided `decision` (and its merged text, for `file:`), replacing an earlier decision
@@ -614,7 +615,7 @@ object MergeView:
                 li(
                   cls := "merge-issue",
                   cls <-- selected.signal.map(s => if s.contains(i.id) then "selected" else ""),
-                  cls := s"group-${g.toString.toLowerCase}",
+                  cls := s"group-${g.toString.toLowerCase(java.util.Locale.ROOT)}",
                   button(
                     typ := "button",
                     cls := "link-btn",
@@ -627,7 +628,9 @@ object MergeView:
                     i.decision.map(d =>
                       div(
                         cls := "merge-decided",
-                        s"→ ${d.wire.value}" + i.decidedBy.fold("")(b => s" (${b.toString.toLowerCase})")
+                        s"→ ${d.wire.value}" + i.decidedBy.fold("")(b =>
+                          s" (${b.toString.toLowerCase(java.util.Locale.ROOT)})"
+                        )
                       )
                     ),
                     onClick --> { _ =>
@@ -687,7 +690,7 @@ object MergeView:
         code(i.id),
         " ",
         kindText(i.kind),
-        span(cls := "muted", s" · ${i.entity.wire} · ${i.severity.toString.toLowerCase}")
+        span(cls := "muted", s" · ${i.entity.wire} · ${i.severity.toString.toLowerCase(java.util.Locale.ROOT)}")
       ),
       p_(i.title.value),
       i.condition.map(c =>

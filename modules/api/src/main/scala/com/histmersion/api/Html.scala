@@ -110,7 +110,7 @@ object Html:
 
     @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
     def confidenceBadge(c: library.Confidence): T =
-      val wire = c.toString.toLowerCase
+      val wire = c.toString.toLowerCase(java.util.Locale.ROOT)
       s"""<span class="conf-badge conf-$wire" title="${esc(ConfidenceStyle.label(c))}">""" +
         s"""${ConfidenceStyle.icon(c).markup}<span class="conf-text">$wire</span></span>"""
 
@@ -169,7 +169,7 @@ object Html:
       else None
     close match
       case Some(tag) =>
-        html.toLowerCase.indexOf(tag, at) match
+        html.toLowerCase(java.util.Locale.ROOT).indexOf(tag, at) match
           case -1 => html.length
           case k  => k + tag.length
       case None =>

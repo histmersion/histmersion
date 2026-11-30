@@ -21,4 +21,4 @@ object LibrarySort:
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def of(wire: Option[Wire]): LibrarySort =
-    wire.flatMap(w => values.find(_.wire.value == w.value.trim.toLowerCase)).getOrElse(Relevance)
+    wire.flatMap(w => values.find(_.wire.value == w.value.trim.toLowerCase(java.util.Locale.ROOT))).getOrElse(Relevance)

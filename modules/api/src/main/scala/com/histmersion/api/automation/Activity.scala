@@ -44,7 +44,8 @@ object Activity:
     object Wire extends Newtype[String, Pure]
 
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def parse(s: Wire): Option[EntryKind] = values.find(_.wire == Wire((s).value.trim.toLowerCase))
+    def parse(s: Wire): Option[EntryKind] =
+      values.find(_.wire == Wire((s).value.trim.toLowerCase(java.util.Locale.ROOT)))
 
   enum Writer(val wire: Writer.Wire):
     case Agent extends Writer(Writer.Wire("agent"))
@@ -70,8 +71,8 @@ object Activity:
 
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def parse(s: Wire): Option[Show] =
-      val t = (s).value.trim.toLowerCase
-      values.find(v => v.wire == Wire(t) || v.toString.toLowerCase == t)
+      val t = (s).value.trim.toLowerCase(java.util.Locale.ROOT)
+      values.find(v => v.wire == Wire(t) || v.toString.toLowerCase(java.util.Locale.ROOT) == t)
 
   final case class Entry(
       key: Entry.Key,

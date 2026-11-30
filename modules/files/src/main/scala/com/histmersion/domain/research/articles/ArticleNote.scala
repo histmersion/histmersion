@@ -81,12 +81,12 @@ object ArticleNote:
     split(text).map { (yaml, rawBody) =>
       val m = parseYaml(yaml)
       val body = Article.Body(Article.Coverage.stripGenerated(Article.Body(rawBody)).value.trim)
-      val slug = str(m, "slug").getOrElse(fallbackSlug.value).trim.toLowerCase
+      val slug = str(m, "slug").getOrElse(fallbackSlug.value).trim.toLowerCase(java.util.Locale.ROOT)
       Article(
         slug = Article.Slug(slug),
         title = Article.Title(str(m, "title").orElse(Articles.heading(body).map(_.value)).getOrElse(slug)),
         kind = Article.KindValue(
-          str(m, "type").orElse(str(m, "kind")).getOrElse(fallbackKind.value).trim.toLowerCase
+          str(m, "type").orElse(str(m, "kind")).getOrElse(fallbackKind.value).trim.toLowerCase(java.util.Locale.ROOT)
         ),
         body = body,
         summary = str(m, "summary")
@@ -126,7 +126,9 @@ object ArticleNote:
         reasons = raw(m, "reasons")
           .collect { case r: java.util.Map[?, ?] =>
             r.asScala.toList
-              .flatMap((k, v) => Option(v).map(x => k.toString.trim.toLowerCase -> x.toString.trim))
+              .flatMap((k, v) =>
+                Option(v).map(x => k.toString.trim.toLowerCase(java.util.Locale.ROOT) -> x.toString.trim)
+              )
               .filter((k, v) => k.nonEmpty && v.nonEmpty)
               .map((k, v) => Citekey(k) -> Coverage.Rationale(s"$v"))
               .toMap

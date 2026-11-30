@@ -44,7 +44,7 @@ object Approval:
   object Kind:
     type Wire = Wire.T
     object Wire extends Newtype[String, Pure], EnumWire[Kind]:
-      extension (wire: Wire) def normalised: Wire = Wire(wire.value.trim.toLowerCase)
+      extension (wire: Wire) def normalised: Wire = Wire(wire.value.trim.toLowerCase(java.util.Locale.ROOT))
       extension (wire: Wire) def enumWire: WireEnumValues.Wire = WireEnumValues.Wire(wire.value)
     enum Blocking derives CanEqual:
       case Blocking, Advisory
@@ -65,7 +65,7 @@ object Approval:
   object Mode:
     type Wire = Wire.T
     object Wire extends Newtype[String, Pure]:
-      extension (wire: Wire) def normalised: Wire = Wire(wire.value.trim.toLowerCase)
+      extension (wire: Wire) def normalised: Wire = Wire(wire.value.trim.toLowerCase(java.util.Locale.ROOT))
 
     def parse(s: Wire): Option[Mode] = values.find(_.wire == s.normalised)
 
@@ -82,7 +82,7 @@ object Approval:
         Display(wire => parse(wire).fold(Wording.humanize(Wording.Id(wire.value)))(Wording.approvalState))
 
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def parse(s: Wire): Option[State] = values.find(_.wire == Wire((s).value.trim.toLowerCase))
+    def parse(s: Wire): Option[State] = values.find(_.wire == Wire((s).value.trim.toLowerCase(java.util.Locale.ROOT)))
 
   enum DecidedBy(val wire: DecidedBy.Wire, val describe: DecidedBy.Describe):
     case Person extends DecidedBy(DecidedBy.Wire("person"), DecidedBy.Describe("decided by a person"))
@@ -94,7 +94,7 @@ object Approval:
   object DecidedBy:
     type Wire = Wire.T
     object Wire extends Newtype[String, Pure]:
-      extension (wire: Wire) def normalised: Wire = Wire(wire.value.trim.toLowerCase)
+      extension (wire: Wire) def normalised: Wire = Wire(wire.value.trim.toLowerCase(java.util.Locale.ROOT))
     type Describe = Describe.T
     object Describe extends Newtype[String, Pure]
 

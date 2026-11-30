@@ -15,7 +15,7 @@ object ConfidenceBadge:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def apply(c: Confidence): HtmlElement =
     span(
-      cls := s"conf-badge conf-${c.toString.toLowerCase}",
+      cls := s"conf-badge conf-${c.toString.toLowerCase(java.util.Locale.ROOT)}",
       title := ConfidenceStyle.label(c),
       svg.svg(
         svg.cls := "conf-icon",
@@ -30,7 +30,7 @@ object ConfidenceBadge:
             else svg.path(svg.d := p.d.value, svg.fill := "none", svg.stroke := "currentColor")
           )
       ),
-      span(cls := "conf-text", c.toString.toLowerCase)
+      span(cls := "conf-text", c.toString.toLowerCase(java.util.Locale.ROOT))
     )
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")

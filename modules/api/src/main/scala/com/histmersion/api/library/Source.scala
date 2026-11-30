@@ -119,7 +119,7 @@ object Source:
       def all: Array[Status] = values
       @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
       def wire(e: Status): WireEnumValues.Wire =
-        WireEnumValues.Wire((Wire(e.toString.toLowerCase)).value)
+        WireEnumValues.Wire((Wire(e.toString.toLowerCase(java.util.Locale.ROOT))).value)
       @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
       def fromWire(s: WireEnumValues.Wire): Option[Status] =
         values.find(_.toString.equalsIgnoreCase((s).value))
@@ -724,7 +724,7 @@ object Source:
     @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def parse(s: Wire): Option[Wire] =
-      val lower = (s).value.trim.toLowerCase
+      val lower = (s).value.trim.toLowerCase(java.util.Locale.ROOT)
       all.find(_ == Wire(lower))
 
   final case class WithFindings(

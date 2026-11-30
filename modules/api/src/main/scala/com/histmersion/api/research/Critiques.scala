@@ -83,7 +83,9 @@ object Critiques:
   private def notUsedLines(lines: Vector[String]): Set[Int] =
     def heading(l: String) = (l).trim.startsWith("#")
     def level(l: String) = (l).trim.takeWhile(_ == '#').length
-    lines.indexWhere(l => heading(l) && l.trim.replaceAll("^#+\\s*", "").trim.toLowerCase.startsWith("not used")) match
+    lines.indexWhere(l =>
+      heading(l) && l.trim.replaceAll("^#+\\s*", "").trim.toLowerCase(java.util.Locale.ROOT).startsWith("not used")
+    ) match
       case -1 => Set.empty
       case i  =>
         val lv = level(lines(i))

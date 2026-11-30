@@ -485,7 +485,7 @@ object AgentsTools:
               .map(_.trim)
               .filter(_.nonEmpty)
               .toRight(Api.Error(Problem.Invalid.Missing(Problem.Field("target"), Vector(Problem.Field(in.action)))))
-            val out: Either[Api.Error, String] = in.action.trim.toLowerCase match
+            val out: Either[Api.Error, String] = in.action.trim.toLowerCase(java.util.Locale.ROOT) match
               case "list"  => Right(ManagersMarkdown.list(m.list))
               case "show"  => m.get(id).map(ManagersMarkdown.detail)
               case "pause" =>
@@ -604,7 +604,7 @@ object AgentsTools:
                   )
                   .map(autopilotPage)
               case "focus" =>
-                in.focus.map(_.trim.toLowerCase).filter(v => v.nonEmpty && v != "list") match
+                in.focus.map(_.trim.toLowerCase(java.util.Locale.ROOT)).filter(v => v.nonEmpty && v != "list") match
                   case None    => Right(AutopilotMarkdown.focus(m.focus))
                   case Some(v) =>
                     m.setFocus(
@@ -662,7 +662,7 @@ object AgentsTools:
         .input[SchedulerInput]
         .handle { in =>
           val m = a.managing
-          val out: Either[Api.Error, String] = in.action.trim.toLowerCase match
+          val out: Either[Api.Error, String] = in.action.trim.toLowerCase(java.util.Locale.ROOT) match
             case "status" | "" =>
               Right(AgentSchedulerMarkdown.status(m.scheduler(in.limit.flatMap(PageSize.option(_)))))
             case "queue" =>

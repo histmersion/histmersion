@@ -20,8 +20,8 @@ object Highlight:
     val words = bare.filterNot(_.startsWith("-")).map(_.replaceAll("""^\W+|\W+$""", ""))
     (phrases ++ words)
       .map(_.trim)
-      .filter(t => t.nonEmpty && !Operators(t.toLowerCase))
-      .distinctBy(_.toLowerCase)
+      .filter(t => t.nonEmpty && !Operators(t.toLowerCase(java.util.Locale.ROOT)))
+      .distinctBy(_.toLowerCase(java.util.Locale.ROOT))
       .sortBy(-_.length)
       .map(Term(_))
 
