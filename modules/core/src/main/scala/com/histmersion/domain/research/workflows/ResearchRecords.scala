@@ -4,6 +4,7 @@ package domain.research.workflows
 import scala.compiletime.deferred
 import com.histmersion.domain.automation.agents.Checkpointed
 import com.histmersion.domain.Proposal
+import com.histmersion.domain.research.Article
 
 trait ResearchRecords:
   given ledger: Checkpointed[Ledger] = deferred
@@ -18,3 +19,4 @@ trait ResearchRecords:
   given extracted: Checkpointed[Extracted] = deferred
   given support: Checkpointed[Support] = deferred
   given proposal: Checkpointed[Proposal] = deferred
+  given draft: Checkpointed[Article.Draft] = deferred

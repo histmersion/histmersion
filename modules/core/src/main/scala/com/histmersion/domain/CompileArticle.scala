@@ -22,9 +22,8 @@ import com.github.plokhotnyuk.jsoniter_scala.core.JsonKeyCodec
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema
 import sttp.tapir.Schema
 
-import com.histmersion.api.automation.Goal.Plans.ArticleDraft
 import com.histmersion.api.library.Confidence
-import com.histmersion.api.research.DraftMode
+import com.histmersion.domain.research.DraftMode
 import com.histmersion.api.library.Source
 import com.histmersion.api.research.Article
 import com.histmersion.domain.research.Coverage
@@ -82,7 +81,7 @@ object CompileArticle:
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def evidence(
-      filter: ArticleDraft.Filter,
+      filter: research.Article.Draft.Filter,
       total: RowCount,
       facts: List[SourceFact],
       extracted: List[Extracted],
@@ -108,7 +107,7 @@ object CompileArticle:
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  private def blocks(body: Article.Body): List[String] =
+  private def blocks(body: research.Article.Body): List[String] =
     body.value.split("\\n\\s*\\n").toList.map(_.trim).filter(_.nonEmpty)
 
   /** Writing guide rule 2: the FIRST block citing a source whose status is not current or foundational must state that
@@ -116,7 +115,7 @@ object CompileArticle:
     */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  def statusesSilent(body: Article.Body, statusOf: Citekey => Option[Source.Status]): List[Problem] =
+  def statusesSilent(body: research.Article.Body, statusOf: Citekey => Option[Source.Status]): List[Problem] =
     val bs = blocks(body)
     AgentVerify.wikilinks(AgentVerify.Text(body.value)).flatMap { ck =>
       Citekey.option(ck.value).flatMap(statusOf).filter(StatedStatuses.contains).flatMap { st =>
@@ -131,11 +130,9 @@ object CompileArticle:
     */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  def cited(text: Article.Body, isCitekey: Citekey => Boolean): List[Citekey] =
+  def cited(text: research.Article.Body, isCitekey: Citekey => Boolean): List[Citekey] =
     AgentVerify
-      .wikilinks(
-        AgentVerify.Text(domain.research.Coverage.withoutNotUsed(domain.research.Article.Body(text.value)).value)
-      )
+      .wikilinks(AgentVerify.Text(research.Coverage.withoutNotUsed(text).value))
       .flatMap(w => Citekey.option(w.value))
       .filter(isCitekey)
 
@@ -146,24 +143,17 @@ object CompileArticle:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def combined(
       mode: DraftMode,
-      current: Article.Body,
-      text: Article.Body,
-      section: Option[Article.Section]
-  ): Either[Problem, Article.Body] =
+      current: research.Article.Body,
+      text: research.Article.Body,
+      section: Option[research.Article.Section]
+  ): Either[Problem, research.Article.Body] =
     mode match
       case DraftMode.Create => Right(text)
       case DraftMode.Extend =>
-        section.map(s => Article.Section(s.value.trim)).filter(_.value.nonEmpty) match
-          case Some(s) =>
-            domain.research.Article.Body
-              .under(
-                domain.research.Article.Body(current.value),
-                domain.research.Article.Section(s.value),
-                domain.research.Article.Body(text.value)
-              )
-              .map(b => Article.Body(s"$b"))
-          case None =>
-            Right(Article.Body(if current.value.trim.isEmpty then text.value.trim
+        research.Article.Section.tidy(section) match
+          case Some(s) => research.Article.Body.under(current, s, text)
+          case None    =>
+            Right(research.Article.Body(if current.value.trim.isEmpty then text.value.trim
             else s"${current.value.stripTrailing}\n\n${text.value.trim}"))
 
   /** The filter a compile run reads: the run's own (query, topics, tags) when it gives one; else the one the article
@@ -191,7 +181,13 @@ object CompileArticle:
   /** The log line of a compile run. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  def logLine(d: ArticleDraft, written: Written, why: Rationale, review: Option[Run.Id], runId: Run.Id): LogLine =
+  def logLine(
+      d: research.Article.Draft,
+      written: Written,
+      why: Rationale,
+      review: Option[Run.Id],
+      runId: Run.Id
+  ): LogLine =
     val what = d.mode match
       case DraftMode.Create => s"compiled a new article from ${d.cited.size} source(s)"
       case DraftMode.Extend =>

@@ -18,10 +18,9 @@ import com.histmersion.api.given
 import com.histmersion.config.given
 
 import com.histmersion.domain.CompileArticle.*
-import com.histmersion.api.automation.Goal.Plans.DraftMode
+import com.histmersion.domain.research.DraftMode
 import com.histmersion.api.library.Confidence
 import com.histmersion.api.library.Source
-import com.histmersion.api.automation.Goal
 import com.histmersion.api.research.Article
 import com.histmersion.api.research.Coverage
 import com.histmersion.domain.library.Citekey
@@ -120,7 +119,7 @@ class CompileArticleSuite extends munit.FunSuite:
     Extracted(Citekey("c2001_old"), Nil, Some(research.Coverage.Rationale("about Egypt")))
   )
   private val ev = evidence(
-    Goal.Plans.ArticleDraft.Filter("search {topics:[tin]}"),
+    research.Article.Draft.Filter("search {topics:[tin]}"),
     RowCount(3),
     facts,
     extracted,
@@ -162,19 +161,23 @@ class CompileArticleSuite extends munit.FunSuite:
       |
       |Where the tin was mined is open [[a2019_tin]].""".stripMargin
 
-  private def draft(body: Article.Body, section: Option[Article.Section] = None, reasons: List[Coverage.Reason] = Nil) =
-    DraftAnswer(Title("Tin"), Article.SummaryText("Where Aegean tin came from."), body, section, reasons)
+  private def draft(
+      body: research.Article.Body,
+      section: Option[research.Article.Section] = None,
+      reasons: List[research.Coverage.Reason] = Nil
+  ) =
+    DraftAnswer(Title("Tin"), research.Article.SummaryText("Where Aegean tin came from."), body, section, reasons)
 
   test("self-check: a clean new article passes, with no Not used section or Method note (code generates both)"):
     val checked =
-      draft(Article.Body(goodBody)).checkDraft(
+      draft(research.Article.Body(goodBody)).checkDraft(
         Slug("tin"),
         DraftMode.Create,
-        Article.Kind.Wire("concept"),
+        research.Article.Kind("concept"),
         None,
-        Article.Body(""),
+        research.Article.Body(""),
         ev,
-        Goal.Plans.ArticleDraft.Filter("f"),
+        research.Article.Draft.Filter("f"),
         corpus,
         last = Last(false)
       )
@@ -187,24 +190,24 @@ class CompileArticleSuite extends munit.FunSuite:
     assertEquals(
       d.reasons,
       List(
-        Coverage.Reason(
-          api.library.Citekey("c2001_old"),
-          Coverage.Rationale("about Egypt")
+        research.Coverage.Reason(
+          Citekey("c2001_old"),
+          research.Coverage.Rationale("about Egypt")
         )
       )
     )
 
   test("self-check (#958): a hand-written Not used section or Method note is sent back"):
     val old = goodBody + "\n\n## Not used\n\n- [[c2001_old]]: about Egypt\n\n_Method: search {topics:[tin]} → 3._"
-    val ps = draft(Article.Body(old))
+    val ps = draft(research.Article.Body(old))
       .checkDraft(
         Slug("tin"),
         DraftMode.Create,
-        Article.Kind.Wire("concept"),
+        research.Article.Kind("concept"),
         None,
-        Article.Body(""),
+        research.Article.Body(""),
         ev,
-        Goal.Plans.ArticleDraft.Filter("f"),
+        research.Article.Draft.Filter("f"),
         corpus,
         last = Last(false)
       )
@@ -215,15 +218,15 @@ class CompileArticleSuite extends munit.FunSuite:
     assert(ps.exists(_.sentence.startsWith("a _Method_ note: code generates it")), ps)
     // a source listed there is not cited
     val (d, _) =
-      draft(Article.Body(old))
+      draft(research.Article.Body(old))
         .checkDraft(
           Slug("tin"),
           DraftMode.Create,
-          Article.Kind.Wire("concept"),
+          research.Article.Kind("concept"),
           None,
-          Article.Body(""),
+          research.Article.Body(""),
           ev,
-          Goal.Plans.ArticleDraft.Filter("f"),
+          research.Article.Draft.Filter("f"),
           corpus,
           last = Last(true)
         )
@@ -236,15 +239,15 @@ class CompileArticleSuite extends munit.FunSuite:
       "[[b2024_iso]] (contested) places it in Central Asia, against [[a2019_tin]]",
       "the tin's origin is argued [[a2019_tin]]"
     )
-    val ps = draft(Article.Body(noIso))
+    val ps = draft(research.Article.Body(noIso))
       .checkDraft(
         Slug("tin"),
         DraftMode.Create,
-        Article.Kind.Wire("concept"),
+        research.Article.Kind("concept"),
         None,
-        Article.Body(""),
+        research.Article.Body(""),
         ev,
-        Goal.Plans.ArticleDraft.Filter("f"),
+        research.Article.Draft.Filter("f"),
         corpus,
         last = Last(false)
       )
@@ -255,19 +258,19 @@ class CompileArticleSuite extends munit.FunSuite:
       ps.map(_.sentence),
       List("[[b2024_iso]] has claims in the table but is neither cited nor given a reason")
     )
-    val why = Coverage.Reason(
-      api.library.Citekey("b2024_iso"),
-      Coverage.Rationale("Its isotopes speak to a later period.")
+    val why = research.Coverage.Reason(
+      Citekey("b2024_iso"),
+      research.Coverage.Rationale("Its isotopes speak to a later period.")
     )
-    val (d, _) = draft(Article.Body(noIso), reasons = List(why))
+    val (d, _) = draft(research.Article.Body(noIso), reasons = List(why))
       .checkDraft(
         Slug("tin"),
         DraftMode.Create,
-        Article.Kind.Wire("concept"),
+        research.Article.Kind("concept"),
         None,
-        Article.Body(""),
+        research.Article.Body(""),
         ev,
-        Goal.Plans.ArticleDraft.Filter("f"),
+        research.Article.Draft.Filter("f"),
         corpus,
         last = Last(false)
       )
@@ -275,36 +278,36 @@ class CompileArticleSuite extends munit.FunSuite:
     assertEquals(
       d.reasons,
       List(
-        Coverage.Reason(
-          api.library.Citekey("b2024_iso"),
-          Coverage.Rationale("Its isotopes speak to a later period.")
+        research.Coverage.Reason(
+          Citekey("b2024_iso"),
+          research.Coverage.Rationale("Its isotopes speak to a later period.")
         ),
-        Coverage.Reason(
-          api.library.Citekey("c2001_old"),
-          Coverage.Rationale("about Egypt")
+        research.Coverage.Reason(
+          Citekey("c2001_old"),
+          research.Coverage.Rationale("about Egypt")
         )
       ).sortBy(_.citekey.value)
     )
     // the writer's reason wins over the extraction's; a reason for a cited source or one outside the table is a problem
     val bad = List(
-      Coverage
-        .Reason(api.library.Citekey("[[a2019_tin]]"), Coverage.Rationale("not needed")),
-      Coverage
-        .Reason(api.library.Citekey("zz1999_nope"), Coverage.Rationale("never read")),
-      Coverage.Reason(
-        api.library.Citekey("c2001_old"),
-        Coverage.Rationale("covers Egypt only")
+      research.Coverage
+        .Reason(Citekey.assume("[[a2019_tin]]"), research.Coverage.Rationale("not needed")),
+      research.Coverage
+        .Reason(Citekey("zz1999_nope"), research.Coverage.Rationale("never read")),
+      research.Coverage.Reason(
+        Citekey("c2001_old"),
+        research.Coverage.Rationale("covers Egypt only")
       )
     )
-    val ps2 = draft(Article.Body(goodBody), reasons = bad)
+    val ps2 = draft(research.Article.Body(goodBody), reasons = bad)
       .checkDraft(
         Slug("tin"),
         DraftMode.Create,
-        Article.Kind.Wire("concept"),
+        research.Article.Kind("concept"),
         None,
-        Article.Body(""),
+        research.Article.Body(""),
         ev,
-        Goal.Plans.ArticleDraft.Filter("f"),
+        research.Article.Draft.Filter("f"),
         corpus,
         last = Last(false)
       )
@@ -318,15 +321,15 @@ class CompileArticleSuite extends munit.FunSuite:
         "a reason for [[zz1999_nope]], which is not a source of the claim table"
       )
     )
-    val (d2, _) = draft(Article.Body(goodBody), reasons = bad)
+    val (d2, _) = draft(research.Article.Body(goodBody), reasons = bad)
       .checkDraft(
         Slug("tin"),
         DraftMode.Create,
-        Article.Kind.Wire("concept"),
+        research.Article.Kind("concept"),
         None,
-        Article.Body(""),
+        research.Article.Body(""),
         ev,
-        Goal.Plans.ArticleDraft.Filter("f"),
+        research.Article.Draft.Filter("f"),
         corpus,
         last = Last(true)
       )
@@ -335,9 +338,9 @@ class CompileArticleSuite extends munit.FunSuite:
     assertEquals(
       d2.reasons,
       List(
-        Coverage.Reason(
-          api.library.Citekey("c2001_old"),
-          Coverage.Rationale("covers Egypt only")
+        research.Coverage.Reason(
+          Citekey("c2001_old"),
+          research.Coverage.Rationale("covers Egypt only")
         )
       )
     )
@@ -345,15 +348,15 @@ class CompileArticleSuite extends munit.FunSuite:
   test("self-check: fatal problems are always sent back, even on the last attempt"):
     val dangling = goodBody.replace("[[a2019_tin]].\n", "[[nowhere_2020]].\n")
     assert(
-      draft(Article.Body(dangling))
+      draft(research.Article.Body(dangling))
         .checkDraft(
           Slug("tin"),
           DraftMode.Create,
-          Article.Kind.Wire("concept"),
+          research.Article.Kind("concept"),
           None,
-          Article.Body(""),
+          research.Article.Body(""),
           ev,
-          Goal.Plans.ArticleDraft.Filter("f"),
+          research.Article.Draft.Filter("f"),
           corpus,
           last = Last(true)
         )
@@ -361,15 +364,15 @@ class CompileArticleSuite extends munit.FunSuite:
     )
     val sourcesCited = goodBody + "\n\n## Sources cited\n\n- [[a2019_tin]]"
     assert(
-      draft(Article.Body(sourcesCited))
+      draft(research.Article.Body(sourcesCited))
         .checkDraft(
           Slug("tin"),
           DraftMode.Create,
-          Article.Kind.Wire("concept"),
+          research.Article.Kind("concept"),
           None,
-          Article.Body(""),
+          research.Article.Body(""),
           ev,
-          Goal.Plans.ArticleDraft.Filter("f"),
+          research.Article.Draft.Filter("f"),
           corpus,
           last = Last(true)
         )
@@ -377,15 +380,15 @@ class CompileArticleSuite extends munit.FunSuite:
         .exists(_.exists(_.sentence.contains("Sources cited")))
     )
     assert(
-      draft(Article.Body("  "))
+      draft(research.Article.Body("  "))
         .checkDraft(
           Slug("tin"),
           DraftMode.Create,
-          Article.Kind.Wire("concept"),
+          research.Article.Kind("concept"),
           None,
-          Article.Body(""),
+          research.Article.Body(""),
           ev,
-          Goal.Plans.ArticleDraft.Filter("f"),
+          research.Article.Draft.Filter("f"),
           corpus,
           last = Last(true)
         )
@@ -397,15 +400,15 @@ class CompileArticleSuite extends munit.FunSuite:
       .replace("[[b2024_iso]] (contested) places", "[[b2024_iso]] places")
       .replace("## Open questions", "## Notes")
       .replace("Where the tin was mined is open [[a2019_tin]].", "Nobody knows.")
-    val ps = draft(Article.Body(silent))
+    val ps = draft(research.Article.Body(silent))
       .checkDraft(
         Slug("tin"),
         DraftMode.Create,
-        Article.Kind.Wire("concept"),
+        research.Article.Kind("concept"),
         None,
-        Article.Body(""),
+        research.Article.Body(""),
         ev,
-        Goal.Plans.ArticleDraft.Filter("f"),
+        research.Article.Draft.Filter("f"),
         corpus,
         last = Last(false)
       )
@@ -416,15 +419,15 @@ class CompileArticleSuite extends munit.FunSuite:
     assert(ps.exists(_.sentence.contains("no [[citekey]]")), ps)
     assert(ps.exists(_.sentence.contains("'unresolved' or 'open questions'")), ps)
     val (d, warns) =
-      draft(Article.Body(silent))
+      draft(research.Article.Body(silent))
         .checkDraft(
           Slug("tin"),
           DraftMode.Create,
-          Article.Kind.Wire("concept"),
+          research.Article.Kind("concept"),
           None,
-          Article.Body(""),
+          research.Article.Body(""),
           ev,
-          Goal.Plans.ArticleDraft.Filter("f"),
+          research.Article.Draft.Filter("f"),
           corpus,
           last = Last(true)
         )
@@ -438,15 +441,15 @@ class CompileArticleSuite extends munit.FunSuite:
       "Tin reached the Aegean by sea [[a2019_tin]].",
       "Tin reached the Aegean [[a2019_tin]] [[c2001_old]]."
     )
-    val ps = draft(Article.Body(outside))
+    val ps = draft(research.Article.Body(outside))
       .checkDraft(
         Slug("tin"),
         DraftMode.Create,
-        Article.Kind.Wire("concept"),
+        research.Article.Kind("concept"),
         None,
-        Article.Body(""),
+        research.Article.Body(""),
         ev,
-        Goal.Plans.ArticleDraft.Filter("f"),
+        research.Article.Draft.Filter("f"),
         corpus,
         last = Last(false)
       )
@@ -456,38 +459,39 @@ class CompileArticleSuite extends munit.FunSuite:
     assert(ps.exists(_.sentence.contains("[[c2001_old]] is cited but no claim")), ps)
 
   test("extending: the text goes under an existing heading (or at the end); statuses are checked on the result"):
-    val current = Article.Body(
+    val current = research.Article.Body(
       "Intro [[a2019_tin]].\n\n## Disagreements\n\nOld text [[a2019_tin]].\n\n## Open questions\n\nOpen [[a2019_tin]]."
     )
-    val add = Article.Body("A newer study disputes the origin [[b2024_iso]] (contested).")
-    val (d, _) = draft(add, Some(Article.Section("## Disagreements")))
+    val add = research.Article.Body("A newer study disputes the origin [[b2024_iso]] (contested).")
+    val (d, _) = draft(add, Some(research.Article.Section("## Disagreements")))
       .checkDraft(
         Slug("tin"),
         DraftMode.Extend,
-        Article.Kind.Wire("concept"),
+        research.Article.Kind("concept"),
         Some(Title("Tin")),
         current,
         ev,
-        Goal.Plans.ArticleDraft.Filter("f"),
+        research.Article.Draft.Filter("f"),
         corpus,
         last = Last(false)
       )
       .toOption
       .get
     assertEquals((d.mode, d.section, d.title), (DraftMode.Extend, Some("## Disagreements"), "Tin"))
-    val whole = combined(DraftMode.Extend, current, add, Some(Article.Section("## Disagreements"))).toOption.get
+    val whole =
+      combined(DraftMode.Extend, current, add, Some(research.Article.Section("## Disagreements"))).toOption.get
     assert(whole.value.indexOf(add.value) < whole.value.indexOf("## Open questions"), whole)
     // a heading the article does not have is fatal: the append would fail
     assert(
-      draft(add, Some(Article.Section("## Nope")))
+      draft(add, Some(research.Article.Section("## Nope")))
         .checkDraft(
           Slug("tin"),
           DraftMode.Extend,
-          Article.Kind.Wire("concept"),
+          research.Article.Kind("concept"),
           Some(Title("Tin")),
           current,
           ev,
-          Goal.Plans.ArticleDraft.Filter("f"),
+          research.Article.Draft.Filter("f"),
           corpus,
           last = Last(true)
         )
@@ -500,11 +504,11 @@ class CompileArticleSuite extends munit.FunSuite:
         .checkDraft(
           Slug("tin"),
           DraftMode.Extend,
-          Article.Kind.Wire("concept"),
+          research.Article.Kind("concept"),
           Some(Title("Tin")),
-          Article.Body("Intro [[a2019_tin]]."),
+          research.Article.Body("Intro [[a2019_tin]]."),
           ev,
-          Goal.Plans.ArticleDraft.Filter("f"),
+          research.Article.Draft.Filter("f"),
           corpus,
           last = Last(false)
         )
@@ -514,11 +518,12 @@ class CompileArticleSuite extends munit.FunSuite:
   test("the first citation of a non-current source must state its status"):
     val st = (ck: Citekey) => statuses.get(ck)
     assertEquals(
-      statusesSilent(Article.Body("[[b2024_iso]] says X.\n\n[[b2024_iso]] (contested) again."), st).map(_.sentence),
+      statusesSilent(research.Article.Body("[[b2024_iso]] says X.\n\n[[b2024_iso]] (contested) again."), st)
+        .map(_.sentence),
       List("the first citation of [[b2024_iso]] does not say it is contested")
     )
-    assertEquals(statusesSilent(Article.Body("[[b2024_iso]], contested by others, says X."), st), Nil)
-    assertEquals(statusesSilent(Article.Body("[[a2019_tin]] says X."), st), Nil)
+    assertEquals(statusesSilent(research.Article.Body("[[b2024_iso]], contested by others, says X."), st), Nil)
+    assertEquals(statusesSilent(research.Article.Body("[[a2019_tin]] says X."), st), Nil)
 
   test("the run's filter: its own, else the article's recorded one, else the title; and the log line"):
     val stored = Article.Filter(topics = List(Filter.Topics("tin")), status = List(Filter.Status("current")))
@@ -536,13 +541,19 @@ class CompileArticleSuite extends munit.FunSuite:
       Article.Filter(query = Some(Filter.Q("tin")), topics = List(Filter.Topics("trade"))).line,
       "search {query: \"tin\", topics: [\"trade\"]}"
     )
-    val d = Goal.Plans.ArticleDraft(
-      Article.Slug("tin"),
+    val d = research.Article.Draft(
+      Slug("tin"),
       DraftMode.Create,
-      Article.Title("Tin"),
-      Article.Kind.Wire("concept"),
-      Goal.Plans.ArticleDraft.Text("x"),
-      cited = List(api.library.Citekey("a"), api.library.Citekey("b"))
+      Title("Tin"),
+      research.Article.Kind("concept"),
+      research.Article.Draft.Text("x"),
+      summary = None,
+      section = None,
+      cited = List(Citekey("aa"), Citekey("bb")),
+      notUsed = Nil,
+      problems = Nil,
+      filter = research.Article.Draft.Filter(""),
+      reasons = Nil
     )
     assert(
       logLine(

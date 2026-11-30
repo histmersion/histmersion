@@ -10,6 +10,7 @@ import com.histmersion.api.research.workflows as wire
 import com.histmersion.api.research.{Coverage as WireCoverage, CritiquePair as WirePair, CritiqueReason as WireReason}
 import com.histmersion.api.research.Article.Slug as WireSlug
 import com.histmersion.api.research.Article as WireArticle
+import com.histmersion.api.automation.Goal.Plans.ArticleDraft as WireDraft
 import com.histmersion.api.catalogue.Period as WirePeriod
 import com.histmersion.api.library.Citekey as WireCitekey
 import com.histmersion.api.catalogue.Year as WireYear
@@ -35,6 +36,7 @@ object ResearchTransformers extends ResearchRecords, TwinTransformers:
   override given extracted: Checkpointed[Extracted] = stored[Extracted, wire.Extracted]
   override given support: Checkpointed[Support] = stored[Support, wire.Support]
   override given proposal: Checkpointed[Proposal] = KernelTransformers.proposal
+  override given draft: Checkpointed[Article.Draft] = stored[Article.Draft, WireDraft]
 
   val extractAnswer: JsonCodec[ExtractAnswer] = answer[ExtractAnswer, wire.ExtractionAnswer]
   val draftAnswer: JsonCodec[DraftAnswer] = answer[DraftAnswer, wire.WrittenDraft]
@@ -93,6 +95,12 @@ object ResearchTransformers extends ResearchRecords, TwinTransformers:
           )
       )
       .buildTransformer
+  given kindIn: Transformer[WireArticle.Kind.Wire, Article.Kind] = Article.Kind.stored(_)
+  given kindOut: Transformer[Article.Kind, WireArticle.Kind.Wire] = WireArticle.Kind.Wire.stored(_)
+  given notUsedIn: Transformer[WireCitekey, Article.Draft.NotUsed] = Article.Draft.NotUsed.stored(_)
+  given notUsedOut: Transformer[Article.Draft.NotUsed, WireCitekey] = WireCitekey.stored(_)
+  given draftIn: Transformer[WireDraft, Article.Draft] = Transformer.derive
+  given draftOut: Transformer[Article.Draft, WireDraft] = Transformer.derive
   given eventLeadIn: Transformer[ArticleEventLead, Coverage.EventLead] =
     Transformer
       .define[ArticleEventLead, Coverage.EventLead]

@@ -36,7 +36,6 @@ import com.histmersion.util.json.RawJson
 import com.histmersion.util.problem.Problem
 import com.histmersion.util.problem.Text.sentence
 import com.histmersion.domain.research.Coverage
-import com.histmersion.api.automation.Goal.Rationale as WorkRationale
 import com.histmersion.domain.library.workflows.AcquisitionSweepRules.Rationale as PickRationale
 
 import com.histmersion.testsupport.ComparedByValue.given
@@ -48,7 +47,8 @@ import com.histmersion.domain.*
 import com.histmersion.config.given
 import com.histmersion.domain.given
 
-import com.histmersion.api.automation.Goal.Plans.DraftMode
+import com.histmersion.domain.research.DraftMode
+import com.histmersion.domain.research.Article as Drafted
 import com.histmersion.api.library.Confidence
 import com.histmersion.api.library.Source
 import com.histmersion.api.research.Article
@@ -56,7 +56,6 @@ import com.histmersion.api.library.Citekey
 import com.histmersion.api.catalogue.Year
 import com.histmersion.domain.CompileArticle
 import com.histmersion.domain.Title
-import com.histmersion.api.automation.Goal
 import com.histmersion.domain.research.Slug
 import com.histmersion.domain.library.Doi
 import com.histmersion.api.library.WorkRef
@@ -240,7 +239,7 @@ class EmptyAnswerFieldsSuite extends munit.FunSuite:
   )
   @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
   private val ev = evidence(
-    Goal.Plans.ArticleDraft.Filter("f"),
+    Drafted.Draft.Filter("f"),
     com.histmersion.RowCount(1),
     facts,
     List(
@@ -268,7 +267,7 @@ class EmptyAnswerFieldsSuite extends munit.FunSuite:
     _.value == "a2019_tin",
     _ => Some(Source.Status.Current)
   )
-  private val body = Article.Body("""Tin reached the Aegean by sea [[a2019_tin]].
+  private val body = Drafted.Body("""Tin reached the Aegean by sea [[a2019_tin]].
       |
       |## Disagreements
       |
@@ -288,30 +287,30 @@ class EmptyAnswerFieldsSuite extends munit.FunSuite:
       a.checkDraft(
         Slug("tin"),
         mode,
-        Article.Kind.Wire("concept"),
+        Drafted.Kind("concept"),
         current,
-        if current.isDefined then body else Article.Body(""),
+        if current.isDefined then body else Drafted.Body(""),
         ev,
-        Goal.Plans.ArticleDraft.Filter("f"),
+        Drafted.Draft.Filter("f"),
         corpus,
         last
       )
     assert(
-      check(DraftAnswer(Title("Tin"), Article.SummaryText("Where tin came from."), body)).isRight,
-      check(DraftAnswer(Title("Tin"), Article.SummaryText("Where tin came from."), body))
+      check(DraftAnswer(Title("Tin"), Drafted.SummaryText("Where tin came from."), body)).isRight,
+      check(DraftAnswer(Title("Tin"), Drafted.SummaryText("Where tin came from."), body))
     )
-    val ps = check(DraftAnswer(Title(""), Article.SummaryText(""), body)).left.toOption.get.map(_.sentence)
+    val ps = check(DraftAnswer(Title(""), Drafted.SummaryText(""), body)).left.toOption.get.map(_.sentence)
     assert(ps.contains("the title is empty — give the new article's title"), ps)
     assert(ps.contains("the summary is empty — say in one or two sentences what the article answers"), ps)
     assertEquals(
-      check(DraftAnswer(Title("Tin"), Article.SummaryText("x"), Article.Body(""))).left.toOption
+      check(DraftAnswer(Title("Tin"), Drafted.SummaryText("x"), Drafted.Body(""))).left.toOption
         .map(_.head)
         .map(_.sentence),
       Some("the text is empty")
     )
     // extending: the title and summary are the article's own
-    val more = Article.Body("More on tin [[a2019_tin]].")
-    assert(check(DraftAnswer(Title(""), Article.SummaryText(""), more), DraftMode.Extend, Some(Title("Tin"))).isRight)
+    val more = Drafted.Body("More on tin [[a2019_tin]].")
+    assert(check(DraftAnswer(Title(""), Drafted.SummaryText(""), more), DraftMode.Extend, Some(Title("Tin"))).isRight)
 
   // ── review-article ────────────────────────────────────────────────────────────────────────────
 
@@ -732,7 +731,7 @@ class EmptyAnswerFieldsSuite extends munit.FunSuite:
           PlanAnswer.Rationale("why"),
           Nil,
           Nil,
-          List(PlanAnswer.WorkAnswer(noWorkDoi, WorkRationale("x")))
+          List(PlanAnswer.WorkAnswer(noWorkDoi, PlanAnswer.PlannedWork.Rationale("x")))
         )
       )
         .exists(_.sentence.contains("is not a DOI"))

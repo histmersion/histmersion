@@ -4,6 +4,7 @@ import com.histmersion.util.problem.Problem
 import com.histmersion.util.text.LinkSyntax
 import io.github.iltotore.iron.*
 import io.github.iltotore.iron.constraint.string.Match
+import java.util.Locale
 
 type CitekeyRule = Match["(?!.*\\.\\.)[a-z][a-z0-9_.-]{1,120}"]
 
@@ -23,5 +24,10 @@ object Citekey extends Newtype[String, CitekeyRule]:
   def stored[W](wire: W)(using RefinedType.Mirror[W]): Citekey = assume(s"$wire")
 
   def written(ck: Citekey): Option[Citekey] =
-    val s = ck.value.trim.stripPrefix("[[").stripSuffix("]]").trim.toLowerCase
+    val s = unwrappedText(ck)
     Option.when(LinkSyntax.isCitekeyShaped(s))(assume(s))
+
+  def unwrapped(ck: Citekey): Citekey = assume(unwrappedText(ck))
+
+  private def unwrappedText(ck: Citekey): String =
+    ck.value.trim.stripPrefix("[[").stripSuffix("]]").trim.toLowerCase(Locale.ROOT)

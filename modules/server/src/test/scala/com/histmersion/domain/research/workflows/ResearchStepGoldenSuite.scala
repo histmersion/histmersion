@@ -3,7 +3,7 @@ package domain.research.workflows
 
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{Files, Paths}
-import com.histmersion.api.automation.Goal.Plans.ArticleDraft
+import com.histmersion.domain.research.Article.Draft
 import com.histmersion.api.library.{Confidence, Source}
 import com.histmersion.api.research.{Article, CitedSource}
 import com.histmersion.domain.research.{CritiquePair, CritiqueReason, CritiqueRef, CritiqueSide, CritiqueState}
@@ -143,7 +143,7 @@ class ResearchStepGoldenSuite extends munit.FunSuite:
       "compile-support.ndjson",
       List(
         Support(
-          ArticleDraft.Filter("tin AND trade"),
+          Draft.Filter("tin AND trade"),
           RowCount(2),
           List(sourceFact, SourceFact(Citekey("doe2001_tin"), Title("Against"), None, Source.Status.Contested)),
           Map(ck -> Support.ClaimCount(2), Citekey("doe2001_tin") -> Support.ClaimCount(0)),
@@ -151,14 +151,14 @@ class ResearchStepGoldenSuite extends munit.FunSuite:
           List(Citekey("doe2001_tin")),
           List(NotUsed(Citekey("roe1990_tin"), domain.research.Coverage.Rationale("Wrong region.")))
         ),
-        Support(ArticleDraft.Filter(""), RowCount(0), Nil, Map.empty, Nil, Nil, Nil)
+        Support(Draft.Filter(""), RowCount(0), Nil, Map.empty, Nil, Nil, Nil)
       )
     ),
     Golden(
       "compile-found.ndjson",
       List(
-        CompileArticlePipeline.Found(ArticleDraft.Filter("tin AND trade"), RowCount(1), List(sourceFact), List(ck)),
-        CompileArticlePipeline.Found(ArticleDraft.Filter(""), RowCount(0), Nil, Nil)
+        CompileArticlePipeline.Found(Draft.Filter("tin AND trade"), RowCount(1), List(sourceFact), List(ck)),
+        CompileArticlePipeline.Found(Draft.Filter(""), RowCount(0), Nil, Nil)
       )
     )
   )

@@ -2,8 +2,9 @@ package com.histmersion
 package domain.research.workflows
 
 import hearth.kindlings.optics.syntax.*
-import com.histmersion.api.research.Article
-import com.histmersion.api.research.Coverage
+import com.histmersion.domain.research.Article
+import com.histmersion.domain.research.Coverage
+import com.histmersion.domain.library.Citekey
 import com.histmersion.domain.Title
 import com.histmersion.lint.tolerated
 import com.histmersion.lint.LintRule
@@ -12,8 +13,7 @@ import com.histmersion.util.problem.Problem.Content
 import com.histmersion.util.problem.Problem.Raw
 import com.histmersion.util.problem.Problem.Where
 import com.histmersion.util.problem.Text.sentence
-import com.histmersion.api.automation.Goal.Plans.ArticleDraft
-import com.histmersion.api.research.DraftMode
+import com.histmersion.domain.research.DraftMode
 import com.histmersion.domain.research.Slug
 import com.histmersion.domain.CompileArticle.combined
 import com.histmersion.domain.AgentVerify
@@ -24,8 +24,6 @@ import com.histmersion.domain.CompileArticle.cited
 import com.histmersion.domain.CompileArticle.Last
 import com.histmersion.domain.ReviewArticle
 import com.histmersion.domain.research.workflows.Fix
-import com.histmersion.domain.research.workflows.ResearchTransformers.{citekeyIn, reasonIn}
-import io.scalaland.chimney.dsl.*
 
 final case class DraftAnswer(
     title: Title,
@@ -40,18 +38,17 @@ object DraftAnswer:
   extension (a: DraftAnswer)
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     @tolerated(LintRule.G44PlainDef, "pending G1 (the parameter takes the newtype, not its raw value)")
-    @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
     def checkDraft(
         slug: Slug,
         mode: DraftMode,
-        kind: Article.Kind.Wire,
+        kind: Article.Kind,
         currentTitle: Option[Title],
         current: Article.Body,
         evidence: Support,
-        filter: ArticleDraft.Filter,
+        filter: Article.Draft.Filter,
         corpus: Corpus,
         last: Last
-    ): Either[List[Problem], (ArticleDraft, List[Problem])] =
+    ): Either[List[Problem], (Article.Draft, List[Problem])] =
       val text = Article.Body(Option(a.body).map(_.value.trim).getOrElse(""))
       val section =
         a.section.map(s => Article.Section(s.value.trim)).filter(_.value.nonEmpty).filter(_ => mode == DraftMode.Extend)
@@ -67,6 +64,7 @@ object DraftAnswer:
           )
         ).flatten
       val whole = combined(mode, current, text, section)
+      val headings = Fix.headings(Fix.Body(text.value))
       val fatal: List[Problem] = List(
         Option.when(text.value.isEmpty)(Content.Answer(Content.Requirement.TextGiven)),
         whole.left.toOption
@@ -75,69 +73,52 @@ object DraftAnswer:
       ).flatten ++ AgentVerify
         .linkProblems(AgentVerify.Text(text.value), Problem.Where("text"), corpus.isCitekey, corpus.isTarget) ++
         Option
-          .when(Fix.headings(text).exists(h => h.trim.equalsIgnoreCase("sources cited")))(
+          .when(headings.exists(h => h.trim.equalsIgnoreCase("sources cited")))(
             Content.Answer(Content.Requirement.NoSourcesCited)
           )
           .toList
       val body = whole.getOrElse(text)
       val mech = ReviewArticle.mechanical(
         slug,
-        if mode == DraftMode.Create then kind else Article.Kind.Wire("index"),
-        body,
+        Snapshot.Kind((if mode == DraftMode.Create then kind else Article.Kind("index")).value),
+        ReviewArticle.MechanicalBody(body.value),
         t => Slug.option(t.value).exists(corpus.isTarget),
         generated = ReviewArticle.MechanicalGenerated(true)
       )
       val citesHere = cited(text, corpus.isCitekey)
       val citesAll = cited(body, corpus.isCitekey).toSet
       val allowed = evidence.used.toSet ++ cited(current, corpus.isCitekey)
-      val inFilterKeys: Set[String] = evidence.sources.map(_.citekey.value).toSet
-      val citesAllKeys: Set[String] = citesAll.map(_.value)
+      val inFilter: Set[Citekey] = evidence.sources.map(_.citekey).toSet
       val stated = Option(a.reasons)
         .getOrElse(Nil)
         .map(r =>
           r.modify(_.citekey)
-            .setTo(
-              com.histmersion.api.library.Citekey(
-                Option(r.citekey).map(_.value.trim.stripPrefix("[[").stripSuffix("]]").trim.toLowerCase).getOrElse("")
-              )
-            )
+            .using(Citekey.unwrapped)
             .modify(_.reason)
-            .setTo(Coverage.Rationale(s"${Option(r.reason).map(w => s"$w".trim).getOrElse("")}"))
+            .using(w => Coverage.Rationale(Option(w).map(_.value.trim).getOrElse("")))
         )
       val reasonProblems = stated.flatMap { r =>
-        if !inFilterKeys(r.citekey.value) then
-          Some(Content.Answer(Content.Requirement.ReasonForTabled(Raw.of(r.citekey))))
-        else if citesAllKeys(r.citekey.value) then
-          Some(Content.Answer(Content.Requirement.ReasonForUncited(Raw.of(r.citekey))))
-        else if s"${r.reason}".isEmpty then Some(Content.Answer(Content.Requirement.ReasonText(Raw.of(r.citekey))))
-        else
-          domain.research.Coverage.Reason
-            .merge(Map.empty, List(r.transformInto[domain.research.Coverage.Reason]))
-            .left
-            .toOption
+        if !inFilter(r.citekey) then Some(Content.Answer(Content.Requirement.ReasonForTabled(Raw.of(r.citekey))))
+        else if citesAll(r.citekey) then Some(Content.Answer(Content.Requirement.ReasonForUncited(Raw.of(r.citekey))))
+        else if r.reason.value.isEmpty then Some(Content.Answer(Content.Requirement.ReasonText(Raw.of(r.citekey))))
+        else Coverage.Reason.merge(Map.empty, List(r)).left.toOption
       }
       val writerReasons = stated
-        .filter(r => inFilterKeys(r.citekey.value) && !citesAllKeys(r.citekey.value) && s"${r.reason}".nonEmpty)
+        .filter(r => inFilter(r.citekey) && !citesAll(r.citekey) && r.reason.value.nonEmpty)
         .map(r =>
-          r.citekey -> Coverage.Rationale(
-            s"${s"${r.reason}".replaceAll("\\s+", " ").take(domain.research.Coverage.Reason.MaxChars)}"
-          )
+          r.citekey -> Coverage.Rationale(r.reason.value.replaceAll("\\s+", " ").take(Coverage.Reason.MaxChars))
         )
         .toMap
-      val reasons =
-        (evidence.notUsed
-          .filterNot(n => citesAll(n.citekey))
-          .map(n => com.histmersion.api.library.Citekey(n.citekey.value) -> Coverage.Rationale(n.reason.value))
-          .toMap ++ writerReasons)
-      val unexplained =
-        evidence.used.filterNot(ck => citesAll(ck) || reasons.contains(com.histmersion.api.library.Citekey(ck.value)))
+      val reasons = evidence.notUsed.filterNot(n => citesAll(n.citekey)).map(n => n.citekey -> n.reason).toMap ++
+        writerReasons
+      val unexplained = evidence.used.filterNot(ck => citesAll(ck) || reasons.contains(ck))
       val handWritten = Option
-        .when(Fix.headings(text).exists(_.trim.toLowerCase.startsWith("not used")))(
+        .when(headings.exists(_.trim.toLowerCase.startsWith("not used")))(
           Content.Answer(Content.Requirement.NotUsedGenerated)
         )
         .toList ++
         Option
-          .when(domain.research.Coverage.hasMethodLine(text.value))(Content.Answer(Content.Requirement.MethodGenerated))
+          .when(Coverage.hasMethodLine(text.value))(Content.Answer(Content.Requirement.MethodGenerated))
           .toList
       val soft: List[Problem] =
         mech
@@ -161,21 +142,19 @@ object DraftAnswer:
           unexplained.map(ck => s"$ck: claims extracted but neither cited nor given a reason")
         Right(
           (
-            ArticleDraft(
-              Article.Slug(slug.value),
+            Article.Draft(
+              slug,
               mode,
-              Article.Title(title.value),
+              title,
               kind,
-              ArticleDraft.Text(text.value),
+              Article.Draft.Text(text.value),
               summary,
-              section.map(s => ArticleDraft.Section(s.value)),
-              citesHere.map(ck => com.histmersion.api.library.Citekey(ck.value)),
-              notUsed.map(com.histmersion.api.library.Citekey(_)),
-              soft.map(p => ArticleDraft.Problems(p.sentence)),
+              section,
+              citesHere,
+              notUsed.map(Article.Draft.NotUsed(_)),
+              soft.map(p => Article.Draft.Problems(p.sentence)),
               filter,
-              domain.research.Coverage.Reason
-                .list(reasons.transformInto[Map[domain.library.Citekey, domain.research.Coverage.Rationale]])
-                .transformInto[List[Coverage.Reason]]
+              Coverage.Reason.list(reasons)
             ),
             soft.map(_.inside(Where("self-check")))
           )

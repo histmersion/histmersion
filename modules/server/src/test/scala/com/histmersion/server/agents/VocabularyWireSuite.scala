@@ -26,7 +26,7 @@ class VocabularyWireSuite extends munit.FunSuite:
 
   test("a checkpointed record spells a vocabulary as the wire does"):
     val found = CompileArticlePipeline.Found(
-      Goal.Plans.ArticleDraft.Filter("f"),
+      domain.research.Article.Draft.Filter("f"),
       RowCount(1),
       List(SourceFact(Citekey("ck"), Title("T"), None, Source.Status.Superseded)),
       Nil

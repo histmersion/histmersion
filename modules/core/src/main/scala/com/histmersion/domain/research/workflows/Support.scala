@@ -3,7 +3,7 @@ package domain.research.workflows
 
 import hearth.kindlings.optics.syntax.*
 import com.histmersion.domain.library.Citekey
-import com.histmersion.api.automation.Goal.Plans.ArticleDraft
+import com.histmersion.domain.research.Article
 import com.histmersion.domain.research.workflows.NotUsed
 import com.histmersion.RowCount
 import com.histmersion.domain.research.workflows.SourceFact
@@ -16,7 +16,7 @@ import com.histmersion.domain.research.workflows.Extracted
 import com.histmersion.domain.CompileArticle.Description
 
 final case class Support(
-    filter: ArticleDraft.Filter,
+    filter: Article.Draft.Filter,
     total: RowCount,
     sources: List[SourceFact],
     claims: Map[Citekey, Support.ClaimCount],

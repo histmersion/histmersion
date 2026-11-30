@@ -12,6 +12,8 @@ object Goal:
   type Slug = Slug.T
 
   object Slug extends Newtype[String, Match["[a-z0-9][a-z0-9_.-]{0,120}"]]:
+    def stored[W](wire: W)(using RefinedType.Mirror[W]): Slug = assume(s"$wire")
+
     extension (s: Slug) def trimmed: Slug = assume(s.value.trim)
 
   type Uid = Uid.T

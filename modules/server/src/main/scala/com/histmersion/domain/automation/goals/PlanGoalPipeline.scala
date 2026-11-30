@@ -18,7 +18,9 @@ import com.histmersion.domain.automation.workflows.PipelineDef
 import com.histmersion.config.*
 import com.histmersion.domain.*
 import com.histmersion.api.automation.Agents.{ApprovalKind, ApprovalMode, Pipeline, Role}
-import com.histmersion.api.automation.Goal.Plans.{LinkKind, Plan}
+import com.histmersion.api.automation.Goal.Plans.LinkKind
+import com.histmersion.domain.PlanAnswer.Plan
+import com.histmersion.domain.KernelTransformers.given
 import com.histmersion.domain.automation.workflows.AutomationHost
 import com.histmersion.domain.automation.worklists.QueueScope
 import com.histmersion.domain.automation.worklists.QueueService
@@ -111,7 +113,7 @@ final class PlanGoalPipeline(
                 ApprovalQuery.Subject(slug.value),
                 ApprovalMode.Manual
               )(
-                Right(plan.asJson.noSpaces)
+                Right(plan.transformInto[Goal.Plans.Plan].asJson.noSpaces)
               )
             )
             applied <- ctx.code[Applied](AgentRepo.StepRecord.Name("apply"))(
@@ -218,7 +220,7 @@ final class PlanGoalPipeline(
       ctx.write(
         s"apply the plan of goal ${slug.value}: ${plan.subGoals.size} sub-goal(s), ${plan.queries.size} query(ies), " +
           s"${plan.works.size} work(s)",
-        plan.asJson
+        plan.transformInto[Goal.Plans.Plan].asJson
       )(applyApproved(ctx, slug, plan))(
         Right(
           Applied(
@@ -249,10 +251,10 @@ final class PlanGoalPipeline(
             host.putGoal(
               sub,
               Goal.Put(
-                g.title,
+                g.title.transformInto[Goal.Title],
                 Goal.StatusValue(Goal.Status.Planned),
-                g.notes,
-                g.tags,
+                g.notes.map(_.transformInto[Goal.Notes]),
+                g.tags.map(_.transformInto[Goal.Tags]),
                 parent.toList.flatMap(_.regions),
                 parent.flatMap(_.periodStart),
                 parent.flatMap(_.periodEnd),
@@ -282,7 +284,8 @@ final class PlanGoalPipeline(
       .flatMap(queues.list(_, QueueScope.All))
       .flatMap(i => Scheduling.dois(i.text.value).map(d => (d.value: String) -> i.id))
       .toMap
-    val (inCorpus, outside) = plan.works.partition(w => w.inCorpus.inCorpus && w.citekey.isDefined)
+    val (inCorpus, outside) =
+      plan.works.partition(w => w.inCorpus == PlanAnswer.PlannedWork.InCorpus.InCorpus && w.citekey.isDefined)
     inCorpus.foreach(w =>
       Unused(
         goals.link(
@@ -322,7 +325,7 @@ final class PlanGoalPipeline(
           Some(id)
         case Left(e) => ctx.warn(s"apply: ${w.doi.value} not queued — ${e.problems.sentences.mkString("; ")}"); None
     }
-    goals.setPlan(slug, BGoalRow.Plan(plan.asJson.noSpaces))
+    goals.setPlan(slug, BGoalRow.Plan(plan.transformInto[Goal.Plans.Plan].asJson.noSpaces))
     log(
       ctx,
       PlanAnswer

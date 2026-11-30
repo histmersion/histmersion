@@ -30,6 +30,8 @@ import com.histmersion.domain.*
 import com.histmersion.api.automation.Agents.{ApprovalKind, Pipeline, Role}
 import com.histmersion.domain.CompileArticle.*
 import com.histmersion.api.automation.Goal.Plans.{ArticleDraft, DraftMode, LinkKind}
+import com.histmersion.domain.research.Article.Draft
+import com.histmersion.domain.research.workflows.ResearchTransformers.{draftOut, kindIn}
 import com.histmersion.api.automation.Queue
 import com.histmersion.domain.automation.goals.GoalService
 import com.histmersion.api.VocabularyCodecs.given
@@ -145,7 +147,7 @@ final class CompileArticlePipeline(
                 .derive[Approval.Mode, com.histmersion.api.automation.Approval.Mode]
                 .transform(cfg.approvals.publishMode)
             )(
-              Right(draft.asJson.noSpaces)
+              Right(draft.transformInto[ArticleDraft].asJson.noSpaces)
             )
             written <- ctx.code[Written](StepRecord.Name("write"))(
               ctx.byAnswer(StepRecord.Name("draft"))(write(ctx, snap, draft, decided))
@@ -240,7 +242,7 @@ final class CompileArticlePipeline(
       )
     Right(
       Found(
-        ArticleDraft.Filter(line),
+        Draft.Filter(line),
         RowCount(res.total.value),
         facts,
         facts.map(_.citekey).filterNot(ck => already(ck.value))
@@ -320,7 +322,7 @@ final class CompileArticlePipeline(
       found: Found,
       ev: Support,
       extracted: List[Extracted]
-  )(using WritePermit): Either[Halt, ArticleDraft] =
+  )(using WritePermit): Either[Halt, Draft] =
     locally {
       val task = s.mode match
         case DraftMode.Create =>
@@ -333,7 +335,7 @@ final class CompileArticlePipeline(
         s"The article is compiled from ${found.filter} → ${found.total}. Code records this filter with the article and " +
         "generates its Not used list and Method note from it; give a reason for each source of the claim table you do " +
         "not cite in `reasons`." + ctx.notes
-      ctx.llm[DraftAnswer, ArticleDraft](
+      ctx.llm[DraftAnswer, Draft](
         StepRecord.Name("draft"),
         StepAgent.CompileWriter,
         Prompt.UserText(user),
@@ -358,8 +360,17 @@ final class CompileArticlePipeline(
         )
         val title =
           Option.when(s.mode == DraftMode.Extend)(s.title).orElse(ctx.run.params.title.map(t => Title(t.value)))
-        a.checkDraft(s.slug, s.mode, s.kind, title, s.body, ev, found.filter, corpus, CompileArticle.Last(last.value))
-          .map((v, ws) => Checked(v, ws.map(w => Checked.Warnings(w.sentence))))
+        a.checkDraft(
+          s.slug,
+          s.mode.transformInto[domain.research.DraftMode],
+          s.kind.transformInto[domain.research.Article.Kind],
+          title,
+          s.body.transformInto[domain.research.Article.Body],
+          ev,
+          found.filter,
+          corpus,
+          CompileArticle.Last(last.value)
+        ).map((v, ws) => Checked(v, ws.map(w => Checked.Warnings(w.sentence))))
       }
     }
 
@@ -367,7 +378,7 @@ final class CompileArticlePipeline(
     * extension appended with the snapshot's token (a 412 drops it, never overwrites).
     */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  private def write(ctx: RunCtx, s: Snap, d: ArticleDraft, decided: Decided)(using
+  private def write(ctx: RunCtx, s: Snap, drafted: Draft, decided: Decided)(using
       WritePermit,
       Creator.New
   ): Either[Problems, Written] =
@@ -381,6 +392,7 @@ final class CompileArticlePipeline(
       val _ = ctx.write("tasks item", item.asJson)(
         site.workLists.record(WorkListControllers.ListName("tasks"), item, ctx.creator).map(_ => ())
       )(Right(()))
+    val d = drafted.transformInto[ArticleDraft]
     if !decided.approved.value then
       Right(Written(written = Written.Value(false), Rationale("the draft was rejected"), None))
     else
@@ -493,7 +505,7 @@ final class CompileArticlePipeline(
           None
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  private def close(ctx: RunCtx, d: ArticleDraft, w: Written, review: Option[String])(using
+  private def close(ctx: RunCtx, d: Draft, w: Written, review: Option[String])(using
       WritePermit
   )(using Creator.New): Either[Problems, String] =
     if w.written.value then
@@ -557,7 +569,7 @@ object CompileArticlePipeline:
 
   /** The filter's sources, and the ones to extract (when extending: not cited yet). */
   final case class Found(
-      filter: ArticleDraft.Filter,
+      filter: Draft.Filter,
       total: RowCount,
       sources: List[SourceFact],
       toExtract: List[Citekey]

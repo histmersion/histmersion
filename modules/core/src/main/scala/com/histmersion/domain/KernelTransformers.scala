@@ -7,10 +7,17 @@ import com.histmersion.domain.automation.agents.Checkpointed
 import com.histmersion.domain.library.workflows.TwinTransformers
 import com.histmersion.api.library.{Citekey, Edge, EdgesPatch, MetadataPatch, Source}
 import com.histmersion.api.research.workflows as wire
+import com.histmersion.api.automation.Goal as WireGoal
 import io.scalaland.chimney.dsl.*
+import io.scalaland.chimney.Transformer
 
 object KernelTransformers extends TwinTransformers:
   given proposal: Checkpointed[Proposal] = stored[Proposal, wire.Proposal]
+
+  given goalSlugIn: Transformer[WireGoal.Slug, automation.Goal.Slug] = automation.Goal.Slug.stored(_)
+  given planIn: Transformer[WireGoal.Plans.Plan, PlanAnswer.Plan] = Transformer.derive
+  given planOut: Transformer[PlanAnswer.Plan, WireGoal.Plans.Plan] = Transformer.derive
+  given plan: Checkpointed[PlanAnswer.Plan] = stored[PlanAnswer.Plan, WireGoal.Plans.Plan]
 
   extension (p: Proposal)
     def patch: Source.Patch = p.kind match

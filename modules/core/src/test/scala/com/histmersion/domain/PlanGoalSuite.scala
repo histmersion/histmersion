@@ -9,11 +9,11 @@ import com.histmersion.config.*
 import com.histmersion.api.given
 import com.histmersion.config.given
 
-import com.histmersion.api.automation.Goal.Plans.{PlannedGoal, PlannedWork}
+import com.histmersion.domain.PlanAnswer.{PlannedGoal, PlannedWork}
 import com.histmersion.domain.automation.Goal
 import com.histmersion.domain.library.Doi
 import com.histmersion.domain.library.Citekey
-import com.histmersion.api.automation.Goal.Rationale
+import com.histmersion.domain.PlanAnswer.PlannedWork.Rationale
 import com.histmersion.lint.{tolerated, LintRule}
 
 /** plan-goal's pure checks: what a retry can fix is sent back, what it cannot is dropped with a note, DOIs are looked
@@ -61,10 +61,10 @@ class PlanGoalSuite extends munit.FunSuite:
       p.subGoals,
       List(
         PlannedGoal(
-          api.automation.Goal.Slug("tin-trade"),
-          api.automation.Goal.Title("Tin trade"),
-          Some(api.automation.Goal.Notes("where tin came from")),
-          List(api.automation.Goal.Tags("tin"))
+          Goal.Slug("tin-trade"),
+          PlannedGoal.Title("Tin trade"),
+          Some(PlannedGoal.Notes("where tin came from")),
+          List(PlannedGoal.Tags("tin"))
         )
       )
     )
@@ -186,12 +186,13 @@ class PlanGoalSuite extends munit.FunSuite:
       plan.works,
       List(
         PlannedWork(
-          api.library.Doi("10.1000/a"),
-          Some(api.library.Title("A")),
-          Some(api.catalogue.Year(2020)),
+          Doi("10.1000/a"),
+          Some(Title("A")),
+          Some(Year(2020)),
           Nil,
-          Some(api.library.Citekey("a2020_x")),
+          Some(Citekey("a2020_x")),
           inCorpus = PlannedWork.InCorpus.InCorpus,
+          isOa = PlannedWork.IsOa.Closed,
           why = Rationale("a")
         )
       )
@@ -202,10 +203,13 @@ class PlanGoalSuite extends munit.FunSuite:
   test("the acquisition item carries the DOI as a resolver URL (so the queue can be deduplicated)"):
     val w =
       PlannedWork(
-        api.library.Doi("10.1000/xyz"),
-        Some(api.library.Title("Tin isotopes")),
-        Some(api.catalogue.Year(2024)),
-        List(api.library.AuthorName("Berger"), api.library.AuthorName("Lockhoff")),
+        Doi("10.1000/xyz"),
+        Some(Title("Tin isotopes")),
+        Some(Year(2024)),
+        List(AuthorName("Berger"), AuthorName("Lockhoff")),
+        citekey = None,
+        inCorpus = PlannedWork.InCorpus.Missing,
+        isOa = PlannedWork.IsOa.Closed,
         why = Rationale("dates the tin")
       )
     val t = PlanAnswer.acquireText(w, Goal.Slug("bronze-age"))

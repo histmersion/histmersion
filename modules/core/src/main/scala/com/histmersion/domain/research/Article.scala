@@ -200,6 +200,32 @@ object Article:
 
   final case class Span(start: Year, end: Year)
 
+  final case class Draft(
+      slug: domain.research.Slug,
+      mode: DraftMode,
+      title: Title,
+      kind: Kind,
+      text: Draft.Text,
+      summary: Option[SummaryText],
+      section: Option[Section],
+      cited: List[Citekey],
+      notUsed: List[Draft.NotUsed],
+      problems: List[Draft.Problems],
+      filter: Draft.Filter,
+      reasons: List[Coverage.Reason]
+  )
+
+  object Draft:
+    type Text = Text.T
+    object Text extends Newtype[String, Pure]
+    type NotUsed = NotUsed.T
+    object NotUsed extends Newtype[String, Pure]:
+      def stored[W](wire: W)(using RefinedType.Mirror[W]): NotUsed = NotUsed(s"$wire")
+    type Problems = Problems.T
+    object Problems extends Newtype[String, Pure]
+    type Filter = Filter.T
+    object Filter extends Newtype[String, Pure]
+
   final case class Put(
       title: Title,
       kind: Kind,

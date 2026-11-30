@@ -10,9 +10,7 @@ import sttp.tapir.Schema
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.tolerated
 import com.histmersion.lint.LintRule
-import com.histmersion.api.automation.Goal.Rationale
 import com.histmersion.domain.library.Doi
-import com.histmersion.api.automation.Goal.Plans.PlannedGoal
 import com.histmersion.util.problem.Problem
 import com.histmersion.util.problem.Problem.Content
 import com.histmersion.util.problem.Problem.Count
@@ -25,8 +23,6 @@ import com.histmersion.domain.automation.Goal
 import com.histmersion.domain.library.Citekey
 import com.histmersion.util.problem.Problems
 import com.histmersion.util.problem.Text.sentences
-import com.histmersion.api.automation.Goal.Plans.Plan
-import com.histmersion.api.automation.Goal.Plans.PlannedWork
 import com.histmersion.domain.automation.Run
 
 final case class PlanAnswer(
@@ -112,7 +108,7 @@ object PlanAnswer:
       .modify(_.tags)(_.description("Tags from the corpus vocabulary (facets), not new ones"))
 
   @tolerated(LintRule.G9Prefix, "pending G9 (namespaces, not prefixes)")
-  final case class WorkAnswer(doi: WorkAnswer.Doi, why: api.automation.Goal.Rationale) derives JsonCodec
+  final case class WorkAnswer(doi: WorkAnswer.Doi, why: PlannedWork.Rationale) derives JsonCodec
 
   object WorkAnswer:
     type Doi = Doi.T
@@ -127,7 +123,61 @@ object PlanAnswer:
       .modify(_.why)(_.description("Why this work matters for the goal, in one sentence"))
 
   @tolerated(LintRule.G9Prefix, "pending G9 (namespaces, not prefixes)")
-  final case class ProposedWork(doi: Doi, why: api.automation.Goal.Rationale) derives JsonCodec
+  final case class ProposedWork(doi: Doi, why: PlannedWork.Rationale) derives JsonCodec
+
+  final case class Plan(
+      goal: Goal.Slug,
+      rationale: Plan.Rationale,
+      subGoals: List[PlannedGoal],
+      queries: List[Plan.Queries],
+      works: List[PlannedWork],
+      dropped: List[Plan.Dropped]
+  ):
+    def isEmpty: Boolean = subGoals.isEmpty && queries.isEmpty && works.isEmpty
+
+  object Plan:
+    type Rationale = Rationale.T
+    object Rationale extends Newtype[String, Pure]
+    type Queries = Queries.T
+    object Queries extends Newtype[String, Pure]
+    type Dropped = Dropped.T
+    object Dropped extends Newtype[String, Pure]
+
+  final case class PlannedGoal(
+      slug: Goal.Slug,
+      title: PlannedGoal.Title,
+      notes: Option[PlannedGoal.Notes],
+      tags: List[PlannedGoal.Tags]
+  )
+
+  object PlannedGoal:
+    type Title = Title.T
+    object Title extends Newtype[String, Pure]
+    type Notes = Notes.T
+    object Notes extends Newtype[String, Pure]
+    type Tags = Tags.T
+    object Tags extends Newtype[String, Pure]
+
+  final case class PlannedWork(
+      doi: Doi,
+      title: Option[Title],
+      year: Option[Year],
+      authors: List[AuthorName],
+      citekey: Option[Citekey],
+      inCorpus: PlannedWork.InCorpus,
+      isOa: PlannedWork.IsOa,
+      why: PlannedWork.Rationale
+  )
+
+  object PlannedWork:
+    type Rationale = Rationale.T
+    object Rationale extends Newtype[String, Pure]
+
+    enum InCorpus derives CanEqual:
+      case InCorpus, Missing
+
+    enum IsOa derives CanEqual:
+      case OpenAccess, Closed
 
   final case class Proposed(
       rationale: Proposed.Rationale,
@@ -159,7 +209,6 @@ object PlanAnswer:
 
   extension (a: PlanAnswer)
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
     def check(
         goal: Goal.Slug,
         goalExists: Goal.Slug => Boolean,
@@ -183,10 +232,10 @@ object PlanAnswer:
             case Right(s) if goalExists(s)                       => dropped += s"sub-goal '$s' is already a goal"; acc
             case Right(s)                                        =>
               acc :+ PlannedGoal(
-                com.histmersion.api.automation.Goal.Slug(s.value),
-                com.histmersion.api.automation.Goal.Title(g.title.value.trim),
-                g.notes.map(_.value.trim).filter(_.nonEmpty).map(com.histmersion.api.automation.Goal.Notes(_)),
-                g.tags.map(_.value.trim).filter(_.nonEmpty).distinct.map(com.histmersion.api.automation.Goal.Tags(_))
+                s,
+                PlannedGoal.Title(g.title.value.trim),
+                g.notes.map(_.value.trim).filter(_.nonEmpty).map(PlannedGoal.Notes(_)),
+                g.tags.map(_.value.trim).filter(_.nonEmpty).distinct.map(PlannedGoal.Tags(_))
               )
         }
         .toList
@@ -210,7 +259,7 @@ object PlanAnswer:
             case None => problems += Content.Answer(Content.Requirement.DoiGiven(Raw.of(w.doi))); acc
             case Some(d) if acc.exists(_.doi == d) => acc
             case Some(d)                           =>
-              acc :+ ProposedWork(d, api.automation.Goal.Rationale(Option(w.why).fold("")(r => s"$r".trim)))
+              acc :+ ProposedWork(d, PlannedWork.Rationale(Option(w.why).fold("")(r => s"$r".trim)))
         }
         .toList
 
@@ -267,17 +316,16 @@ object PlanAnswer:
   type Lookup = Doi => Either[Problems, Work]
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
   def verify(p: Proposed, goal: Goal.Slug, lookup: Lookup): Plan =
     val looked = p.works.map(w => (w, lookup(w.doi)))
     val works = looked.collect {
       case (w, Right(r)) if !r.isRetracted.value =>
         PlannedWork(
-          com.histmersion.api.library.Doi(w.doi.value),
-          r.title.map(t => com.histmersion.api.library.Title(t.value)),
-          r.year.map(y => com.histmersion.api.catalogue.Year(y.value.toLong)),
-          r.authors.take(6).map(a => com.histmersion.api.library.AuthorName(a.value)),
-          r.citekey.map(c => com.histmersion.api.library.Citekey(c.value)),
+          w.doi,
+          r.title.map(t => Title(t.value)),
+          r.year,
+          r.authors.take(6).map(a => AuthorName(a.value)),
+          r.citekey,
           (if r.inDb.value then PlannedWork.InCorpus.InCorpus else PlannedWork.InCorpus.Missing),
           (if r.isOa.value then PlannedWork.IsOa.OpenAccess else PlannedWork.IsOa.Closed),
           w.why
@@ -288,7 +336,7 @@ object PlanAnswer:
       case (w, Right(r)) if r.isRetracted.value => Plan.Dropped(s"${w.doi}: retracted upstream")
     }
     Plan(
-      com.histmersion.api.automation.Goal.Slug(goal.value),
+      goal,
       Plan.Rationale(p.rationale.value),
       p.subGoals,
       p.queries.map(q => Plan.Queries(q.value)),
