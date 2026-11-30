@@ -47,7 +47,7 @@ import com.histmersion.api.exchange.{MergePlan, MergeResolutions}
 import com.histmersion.api.library.{Citekey, Edge, Finding, Source, Title}
 import com.histmersion.api.catalogue.{Latitude, Longitude, Year}
 import com.histmersion.api.research.Article
-import com.histmersion.api.automation.Goal
+import com.histmersion.domain.automation.Goal
 import com.histmersion.api.catalogue.Attestation
 import com.histmersion.config.DbConfig
 import com.histmersion.config.BackupsConfig

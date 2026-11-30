@@ -35,7 +35,6 @@ import com.histmersion.domain.Plural
 import com.histmersion.config.*
 import com.histmersion.domain.*
 import com.histmersion.api.automation.Autopilot.*
-import com.histmersion.api.automation.Goal.Plans.LinkKind
 import com.histmersion.api.automation.Managers.*
 import com.histmersion.domain.automation.{
   Approval as DomainApproval,
@@ -230,13 +229,13 @@ final class AutopilotService(
     val planned = agents.goals.planned()
     val links = agents.goals.linkCounts()
     val gs = goals.map(g =>
-      val slug = slugOf(g)
+      val slug = g.slug
       ManagedGoal(
         slug,
-        DomainGoal.Status.Wire(g.status.value),
+        g.status,
         needsPlan = ManagedGoal.NeedsPlan(
           !planned(slug) && links
-            .getOrElse((slug, DomainGoal.LinkKind.Wire(LinkKind.SearchQuery.wire.value)), RowCount(0))
+            .getOrElse((slug, DomainGoal.LinkKind.Query.wire), RowCount(0))
             .value == 0
         )
       )
@@ -255,10 +254,6 @@ final class AutopilotService(
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def next(cron: AutopilotPolicy.Cron, now: Instant): Option[Instant] =
     Cron.parse(Cron.Text(cron.value)).toOption.flatMap(_.next(now))
-
-  /** The slug of a goal read from the database, as the domain types it. */
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  private def slugOf(g: Goal): DomainGoal.Slug = DomainGoal.Slug.assume(g.slug.value)
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def event(id: ManagerInfo.Id, text: String)(using WritePermit): Unit =
@@ -475,13 +470,13 @@ final class AutopilotService(
         kids
       )
       facts.advance.flatMap { (to, why) =>
-        agents.host.patchGoal(slugOf(g), Goal.Patch(status = Some(Goal.StatusValue(to.value)))) match
+        agents.host.patchGoal(g.slug, Goal.Patch(status = Some(Goal.StatusValue(to.value)))) match
           case Left(e) =>
             scribe.warn(s"autopilot: goal $slug not moved to $to: ${e.problems.sentences.mkString("; ")}")
             None
           case Right(_) =>
             val from = status(slug)
-            status(slug) = Goal.StatusValue(to.value)
+            status(slug) = DomainGoal.Status.Wire(to.value)
             val line = s"goal $slug: $from → $to ($why)"
             mine
               .find(_.kind.value == Kind.Seed.wire.value)
@@ -631,8 +626,8 @@ final class AutopilotService(
     val links = agents.goals.linkCounts()
     val arts = agents.workflows.linked().map((k, v) => (k.value: String) -> v.map(a => a.value: String))
     val open = agents.approvalStore.openBySubject().map((k, v) => (k.value: String) -> v.value)
-    def linkCount(g: Goal, kind: DomainGoal.LinkKind): Int =
-      links.getOrElse((slugOf(g), kind.wire), RowCount(0)).value
+    def linkCount(g: DomainGoal, kind: DomainGoal.LinkKind): Int =
+      links.getOrElse((g.slug, kind.wire), RowCount(0)).value
     def brief(m: ManagerLight) =
       ManagerBrief(
         ManagerBrief.Id(m.id.value),

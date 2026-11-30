@@ -1,7 +1,5 @@
 package com.histmersion
 package domain.automation.goals
-import com.histmersion.domain.DeepTime.SignedYear
-import io.github.iltotore.iron.RefinedType
 import com.histmersion.util.problem.Problem
 
 import io.scalaland.chimney.dsl.*
@@ -21,7 +19,6 @@ import java.time.{Clock, Instant, ZoneOffset}
 import java.time.format.DateTimeFormatter
 import java.util.concurrent.atomic.AtomicReference
 import com.histmersion.api.Api
-import com.histmersion.api.personal.UnreadPage
 import com.histmersion.util.database.WritePermit
 import com.histmersion.domain.{CreatedAt, Creator}
 import com.histmersion.lint.{tolerated, LintRule}
@@ -29,19 +26,18 @@ import com.histmersion.lint.{tolerated, LintRule}
 /** The goals as the engine's other features reach them: a goal and its sub-goals, what hangs off it (its links, its
   * approved plan and run cap) and the schedules not moved into a watcher yet.
   */
-@tolerated(LintRule.Direction, "pending G12 (a domain names only lower places)")
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 trait GoalService:
-  def get(slug: domain.automation.Goal.Slug): Option[Goal]
+  def get(slug: domain.automation.Goal.Slug): Option[DomainGoal]
 
   /** Every goal, by slug. */
-  def all(): List[Goal]
+  def all(): List[DomainGoal]
 
   /** A goal's direct sub-goals, by slug. */
-  def children(slug: domain.automation.Goal.Slug): List[Goal]
+  def children(slug: domain.automation.Goal.Slug): List[DomainGoal]
 
   /** Create or replace a goal; a period that starts after it ends is refused. */
-  def put(slug: domain.automation.Goal.Slug, in: Goal.Put)(using
+  def put(slug: domain.automation.Goal.Slug, in: DomainGoal.Put)(using
       WritePermit
   )(using Creator.New): Either[Api.Error, Unit]
 
@@ -50,12 +46,12 @@ trait GoalService:
       status: Option[domain.automation.Goal.Status.Wire],
       limit: PageSize,
       offset: Offset
-  ): Goal.List
+  ): DomainGoal.Listed
 
   /** A goal's fields changed as given (a cap of 0 or less clears it; a bound given alone replaces that bound); no such
     * goal is a not-found error.
     */
-  def patch(slug: domain.automation.Goal.Slug, p: Goal.Patch)(using WritePermit): Either[Api.Error, Unit]
+  def patch(slug: domain.automation.Goal.Slug, p: DomainGoal.Patch)(using WritePermit): Either[Api.Error, Unit]
 
   /** A goal removed; false when there was none. */
   def delete(slug: domain.automation.Goal.Slug)(using WritePermit): Boolean
@@ -74,7 +70,7 @@ trait GoalService:
   ): List[(GoalLinkRepo.ItemId, domain.automation.Goal.Slug, BGoalRow.Title)]
 
   /** A goal's links with the title of what each points at: sources, articles, queries, queue items; oldest first. */
-  def links(goal: domain.automation.Goal.Slug): List[GoalLink]
+  def links(goal: domain.automation.Goal.Slug): List[DomainGoal.Linked]
 
   /** Link (an existing link keeps its note unless a new one is given); false = no such goal. */
   def link(
@@ -132,7 +128,7 @@ trait GoalService:
   /** A goal created, never replaced, in the caller's transaction (a new research area): a slug in use, or an old slug
     * of another goal, is a conflict and nothing is written.
     */
-  def createIn(slug: domain.automation.Goal.Slug, in: Goal.Put)(using
+  def createIn(slug: domain.automation.Goal.Slug, in: DomainGoal.Put)(using
       DbCon,
       WritePermit
   )(using Creator.New): Either[Api.Error, Unit]
@@ -155,10 +151,10 @@ object GoalService:
       if !goals.link(goal, kind, ref, note) then scribe.warn(s"goal $goal is gone: a link to it was not written")
 
   final private class Implementation(db: Transactor, clock: Clock) extends GoalService:
-    def get(slug: domain.automation.Goal.Slug): Option[Goal] = db.read(GoalRepo.get(slug))
-    def all(): List[Goal] = db.read(GoalRepo.all())
-    def children(slug: domain.automation.Goal.Slug): List[Goal] = db.read(GoalRepo.children(slug))
-    def put(slug: domain.automation.Goal.Slug, in: Goal.Put)(using
+    def get(slug: domain.automation.Goal.Slug): Option[DomainGoal] = db.read(GoalRepo.get(slug))
+    def all(): List[DomainGoal] = db.read(GoalRepo.all())
+    def children(slug: domain.automation.Goal.Slug): List[DomainGoal] = db.read(GoalRepo.children(slug))
+    def put(slug: domain.automation.Goal.Slug, in: DomainGoal.Put)(using
         WritePermit
     )(using Creator.New): Either[Api.Error, Unit] =
       db.write:
@@ -169,9 +165,9 @@ object GoalService:
         status: Option[domain.automation.Goal.Status.Wire],
         limit: PageSize,
         offset: Offset
-    ): Goal.List =
+    ): DomainGoal.Listed =
       db.read(GoalRepo.listIn(status.map(s => GoalRow.Status(s.value)), limit, offset))
-    def patch(slug: domain.automation.Goal.Slug, p: Goal.Patch)(using WritePermit): Either[Api.Error, Unit] =
+    def patch(slug: domain.automation.Goal.Slug, p: DomainGoal.Patch)(using WritePermit): Either[Api.Error, Unit] =
       db.write(GoalRepo.patchIn(slug, p))
     def delete(slug: domain.automation.Goal.Slug)(using WritePermit): Boolean = db.write(GoalRepo.deleteIn(slug))
     def rename(
@@ -182,29 +178,25 @@ object GoalService:
         items: List[GoalLinkRepo.ItemId]
     ): List[(GoalLinkRepo.ItemId, domain.automation.Goal.Slug, BGoalRow.Title)] =
       db.read(GoalLinkRepo.goalsOfItemsIn(items))
-    def links(goal: domain.automation.Goal.Slug): List[GoalLink] = db.read(GoalLinkRepo.links(goal))
+    def links(goal: domain.automation.Goal.Slug): List[DomainGoal.Linked] = db.read(GoalLinkRepo.links(goal))
     def link(
         goal: domain.automation.Goal.Slug,
         kind: domain.automation.Goal.LinkKind,
         ref: GoalLink.Ref,
         note: Option[GoalLink.Note]
     )(using WritePermit)(using Creator.New): Boolean =
-      db.write(
-        GoalLinkRepo.link(goal, kind.transformInto[Goal.Plans.LinkKind], ref, note)
-      )
+      db.write(GoalLinkRepo.link(goal, kind, ref, note))
     def unlink(
         goal: domain.automation.Goal.Slug,
         kind: domain.automation.Goal.LinkKind,
         ref: GoalLink.Ref
     )(using WritePermit): Boolean =
-      db.write(
-        GoalLinkRepo.unlink(goal, kind.transformInto[Goal.Plans.LinkKind], ref)
-      )
+      db.write(GoalLinkRepo.unlink(goal, kind, ref))
     def refs(
         goal: domain.automation.Goal.Slug,
         kind: domain.automation.Goal.LinkKind
     ): List[GoalLink.Ref] =
-      db.read(GoalLinkRepo.refsIn(goal, kind.transformInto[Goal.Plans.LinkKind]))
+      db.read(GoalLinkRepo.refsIn(goal, kind))
     def linkCounts(): Map[
       (domain.automation.Goal.Slug, domain.automation.Goal.LinkKind.Wire),
       RowCount
@@ -244,7 +236,7 @@ object GoalService:
     def scheduleGoals(): List[domain.automation.Goal.Slug] = db.read(GoalLinkRepo.scheduleGoals())
     def takeSchedulesIn(goal: domain.automation.Goal.Slug)(using DbCon): List[GoalSchedule] =
       GoalLinkRepo.takeSchedulesIn(goal)
-    def createIn(slug: domain.automation.Goal.Slug, in: Goal.Put)(using
+    def createIn(slug: domain.automation.Goal.Slug, in: DomainGoal.Put)(using
         DbCon,
         WritePermit
     )(using Creator.New): Either[Api.Error, Unit] =
@@ -264,11 +256,11 @@ object GoalService:
 
     /** `updated_at::text` in a UTC session: seconds, the fraction without its trailing zeros, the offset. */
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    private def updatedText(at: Instant): Goal.UpdatedAt =
+    private def updatedText(at: Instant): DomainGoal.UpdatedAt =
       val micros = at.getNano / 1000
       val fraction = if micros == 0 then "" else "." + f"$micros%06d".reverse.dropWhile(_ == '0').reverse
-      Goal.UpdatedAt(s"${Updated.format(at)}$fraction+00")
-    private def shown(r: GoalRecord): Goal = r.goal.modify(_.updatedAt).setTo(Some(updatedText(r.updatedAt)))
+      DomainGoal.UpdatedAt(s"${Updated.format(at)}$fraction+00")
+    private def shown(r: GoalRecord): DomainGoal = r.goal.modify(_.updatedAt).setTo(Some(updatedText(r.updatedAt)))
     private def kindOrder(k: domain.automation.Goal.LinkKind): Int = k match
       case domain.automation.Goal.LinkKind.Source  => 0
       case domain.automation.Goal.LinkKind.Article => 1
@@ -277,117 +269,89 @@ object GoalService:
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     private def refused(problem: Problem, code: String): Api.Error = Api.Error(problem, Some(Api.Error.Code(code)))
 
-    /** As [[RangeSql.merge]] refuses it: the start, above the end. */
+    def get(slug: domain.automation.Goal.Slug): Option[DomainGoal] = goals.get(key(slug)).map(shown)
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    private def inverted[Y](slug: DomainGoal.Slug, a: Y, b: Y)(using
-        RefinedType.Mirror[Y] { type BaseType <: Long | Int }
-    ): Problem =
-      Problem.Invalid.Inverted(
-        Problem.Invalid.Year.of(a),
-        Problem.Invalid.Year.of(b),
-        Vector(Problem.Field(s"goal '${slug.value}'"))
-      )
-
-    def get(slug: domain.automation.Goal.Slug): Option[Goal] = goals.get(key(slug)).map(shown)
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def all(): List[Goal] = goals.values.toList.sortBy(_.goal.slug.value).map(shown)
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def children(slug: domain.automation.Goal.Slug): List[Goal] =
-      all().filter(_.parentSlug.exists(_.value == slug.value))
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def put(slug: domain.automation.Goal.Slug, in: Goal.Put)(using
+    def all(): List[DomainGoal] = goals.values.toList.sortBy(_.goal.slug.value).map(shown)
+    def children(slug: domain.automation.Goal.Slug): List[DomainGoal] =
+      all().filter(_.parentSlug.contains(slug))
+    def put(slug: domain.automation.Goal.Slug, in: DomainGoal.Put)(using
         WritePermit
     )(using Creator.New): Either[Api.Error, Unit] =
-      (in.periodStart, in.periodEnd) match
-        case (Some(a), Some(b)) if a > b =>
-          Left(
-            refused(inverted(slug, a, b), Write.CodeInvalid)
+      in.period(slug).left.map(refused(_, Write.CodeInvalid)).map { (start, end) =>
+        val at = now
+        val goal =
+          DomainGoal(
+            slug,
+            in.title,
+            in.status,
+            in.notes,
+            in.tags,
+            in.regions,
+            start,
+            end,
+            in.parentSlug,
+            None,
+            None,
+            None
           )
-        case (start, end) =>
-          val at = now
-          val goal =
-            Goal(
-              Goal.Slug(slug.value),
-              in.title,
-              in.status,
-              in.notes,
-              in.tags,
-              in.regions,
-              start,
-              end,
-              in.parentSlug,
-              None
-            )
-          val _ = state.updateAndGet(
-            _.modify(_.goals).using(gs =>
-              gs.updated(
-                key(slug),
-                gs.get(key(slug))
-                  .fold(GoalRecord(goal, None, None, None, at, at))(
-                    _.modify(_.goal).setTo(goal).modify(_.updatedAt).setTo(at)
-                  )
-              )
+        val _ = state.updateAndGet(
+          _.modify(_.goals).using(gs =>
+            gs.updated(
+              key(slug),
+              gs.get(key(slug))
+                .fold(GoalRecord(goal, None, None, None, at, at))(
+                  _.modify(_.goal).setTo(goal).modify(_.updatedAt).setTo(at)
+                )
             )
           )
-          Right(())
+        )
+      }
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
     def page(
         status: Option[domain.automation.Goal.Status.Wire],
         limit: PageSize,
         offset: Offset
-    ): Goal.List =
+    ): DomainGoal.Listed =
       val st = status.map(_.value.trim.toLowerCase).filter(_.nonEmpty)
       val listed = all().filter(g => st.forall(_ == g.status.value))
       val from = offset.value.max(0)
-      Goal.List.of(
-        com.histmersion.api.RowCount(listed.size),
-        listed.slice(from, from + limit.value.max(1)),
-        UnreadPage.Offset(from)
-      )
+      DomainGoal.Listed(RowCount(listed.size), listed.slice(from, from + limit.value.max(1)), offset)
 
     private def notFound(slug: domain.automation.Goal.Slug) =
       refused(Problem.NotFound.Entity(Problem.TypeName.of(Goal.Slug), Problem.Raw.of(slug)), Write.CodeNotFound)
 
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def patch(slug: domain.automation.Goal.Slug, p: Goal.Patch)(using WritePermit): Either[Api.Error, Unit] =
+    def patch(slug: domain.automation.Goal.Slug, p: DomainGoal.Patch)(using WritePermit): Either[Api.Error, Unit] =
       goals.get(key(slug)).toRight(notFound(slug)).flatMap { r =>
         val g = r.goal
-        val start = p.periodStart.orElse(g.periodStart)
-        val end = p.periodEnd.orElse(g.periodEnd)
-        (start, end) match
-          case (Some(a), Some(b)) if a > b =>
-            Left(
-              refused(inverted(slug, a, b), Write.CodeInvalid)
-            )
-          case _ =>
-            val changed = g
-              .modify(_.title)
-              .using(p.title.getOrElse(_))
-              .modify(_.status)
-              .using(p.status.getOrElse(_))
-              .modify(_.notes)
-              .using(p.notes.map(Some(_)).getOrElse(_))
-              .modify(_.tags)
-              .using(p.tags.getOrElse(_))
-              .modify(_.regions)
-              .using(p.regions.getOrElse(_))
-              .modify(_.parentSlug)
-              .using(p.parentSlug.map(Some(_)).getOrElse(_))
-              .modify(_.periodStart)
-              .setTo(start)
-              .modify(_.periodEnd)
-              .setTo(end)
-            val budget = p.budgetUsd.fold(r.budgetUsd)(v => Option.when(v.value > 0)(BigDecimal(v.value)))
-            val touched = List(p.title, p.status, p.notes, p.tags, p.regions, p.parentSlug, p.budgetUsd).exists(
-              _.isDefined
-            ) || (start, end) != (g.periodStart, g.periodEnd)
-            val at = now
-            changeGoal(slug)(x =>
-              val y = x.modify(_.goal).setTo(changed).modify(_.budgetUsd).setTo(budget)
-              if touched then y.modify(_.updatedAt).setTo(at) else y
-            )
-            Right(())
+        p.period(slug, (g.periodStart, g.periodEnd)).left.map(refused(_, Write.CodeInvalid)).map { (start, end) =>
+          val changed = g
+            .modify(_.title)
+            .using(p.title.getOrElse(_))
+            .modify(_.status)
+            .using(p.status.getOrElse(_))
+            .modify(_.notes)
+            .using(p.notes.map(Some(_)).getOrElse(_))
+            .modify(_.tags)
+            .using(p.tags.getOrElse(_))
+            .modify(_.regions)
+            .using(p.regions.getOrElse(_))
+            .modify(_.parentSlug)
+            .using(p.parentSlug.map(Some(_)).getOrElse(_))
+            .modify(_.periodStart)
+            .setTo(start)
+            .modify(_.periodEnd)
+            .setTo(end)
+          val budget = p.budgetUsd.fold(r.budgetUsd)(v => Option.when(v.value > 0)(BigDecimal(v.value)))
+          val touched = List(p.title, p.status, p.notes, p.tags, p.regions, p.parentSlug, p.budgetUsd).exists(
+            _.isDefined
+          ) || (start, end) != (g.periodStart, g.periodEnd)
+          val at = now
+          changeGoal(slug)(x =>
+            val y = x.modify(_.goal).setTo(changed).modify(_.budgetUsd).setTo(budget)
+            if touched then y.modify(_.updatedAt).setTo(at) else y
+          )
+        }
       }
 
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -433,9 +397,9 @@ object GoalService:
           st.modify(_.goals)
             .using(gs =>
               (gs - AutomationState.GoalsKey(old))
-                .updated(AutomationState.GoalsKey(now), r.modify(_.goal.slug).setTo(Goal.Slug(now)))
+                .updated(AutomationState.GoalsKey(now), r.modify(_.goal.slug).setTo(newSlug))
                 .view
-                .mapValues(_.modify(_.goal.parentSlug).using(_.map(p => Goal.Slug(moved(p.value)))))
+                .mapValues(_.modify(_.goal.parentSlug).using(_.map(p => DomainGoal.Slug.assume(moved(p.value)))))
                 .toMap
             )
             .modify(_.links)
@@ -463,33 +427,32 @@ object GoalService:
           goals
             .get(AutomationState.GoalsKey(l.goal.value))
             .flatMap(g =>
-              l.ref.value.toIntOption.map(n =>
-                (GoalLinkRepo.ItemId(n), DomainGoal.Slug.assume(g.goal.slug.value), BGoalRow.Title(g.goal.title.value))
-              )
+              l.ref.value.toIntOption
+                .map(n => (GoalLinkRepo.ItemId(n), g.goal.slug, BGoalRow.Title(g.goal.title.value)))
             )
         )
         .toList
         .sortBy(t => (t._3.value, t._2.value))
 
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def links(goal: domain.automation.Goal.Slug): List[GoalLink] =
+    def links(goal: domain.automation.Goal.Slug): List[DomainGoal.Linked] =
       state.get.links
         .filter(_.goal.value == goal.value)
         .sortBy(l => (kindOrder(l.kind), l.createdAt, l.ref.value, l.kind.wire))
         .toList
         .map(l =>
-          GoalLink(
-            l.kind.transformInto[Goal.Plans.LinkKind],
-            GoalLink.Ref(l.ref.value),
-            l.note.map(n => GoalLink.Note(n.value)),
-            targets.title(l.kind, BGoalLinkRow.Ref(l.ref.value)).map(t => GoalLink.Title(t.value)),
-            GoalLink.CreatedAt(AutomationState.text(l.createdAt).value),
+          DomainGoal.Linked(
+            l.kind,
+            DomainGoal.Linked.Ref(l.ref.value),
+            l.note.map(n => DomainGoal.Linked.Note(n.value)),
+            targets.title(l.kind, BGoalLinkRow.Ref(l.ref.value)).map(t => DomainGoal.Linked.Title(t.value)),
+            DomainGoal.Linked.CreatedAt(AutomationState.text(l.createdAt).value),
             Option
               .when(l.kind == domain.automation.Goal.LinkKind.QueueItem)(
                 targets.queueList(BGoalLinkRow.Ref(l.ref.value))
               )
               .flatten
-              .map(q => GoalLink.Queue(q.value))
+              .map(q => DomainGoal.Linked.Queue(q.value))
           )
         )
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -550,9 +513,8 @@ object GoalService:
         .view
         .map((k, ls) => (DomainGoal.Slug.assume(k._1), k._2) -> RowCount(ls.size))
         .toMap
-    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def planned(): Set[domain.automation.Goal.Slug] =
-      goals.values.filter(_.plan.isDefined).map(r => DomainGoal.Slug.assume(r.goal.slug.value)).toSet
+      goals.values.filter(_.plan.isDefined).map(_.goal.slug).toSet
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def planAndBudget(
         goal: domain.automation.Goal.Slug
@@ -635,7 +597,7 @@ object GoalService:
         .toList
         .map(view)
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def createIn(slug: domain.automation.Goal.Slug, in: Goal.Put)(using
+    def createIn(slug: domain.automation.Goal.Slug, in: DomainGoal.Put)(using
         DbCon,
         WritePermit
     )(using Creator.New): Either[Api.Error, Unit] =

@@ -44,7 +44,7 @@ abstract class ManagerServiceContract extends EngineStoreSuite:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def goal(s: EngineStores, slug: Goal.Slug) = assert(
     s.goals
-      .put(slug, api.automation.Goal.Put(api.automation.Goal.Title(slug.value)))
+      .put(slug, Goal.Put(Goal.Title(slug.value)))
       .isRight
   )
 

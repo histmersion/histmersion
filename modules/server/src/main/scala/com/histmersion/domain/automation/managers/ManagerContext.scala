@@ -18,7 +18,7 @@ import com.histmersion.domain.automation.managers.Assignable
 import com.histmersion.util.problem.Problem
 
 import com.histmersion.api.automation.Agents.{Pipeline, RunState}
-import com.histmersion.api.automation.Goal.Plans.LinkKind
+import com.histmersion.domain.automation.Goal.LinkKind
 import com.histmersion.api.automation.Managers.*
 import com.histmersion.config.AgentsConfig
 

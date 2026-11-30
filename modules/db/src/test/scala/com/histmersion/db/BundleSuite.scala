@@ -56,7 +56,8 @@ import com.histmersion.api.library.{Edge, Finding, Source}
 import com.histmersion.api.media.AssetPatch
 import com.histmersion.api.research.Article
 import com.histmersion.api.exchange.MergeIssue as Issue
-import com.histmersion.api.automation.Goal
+import com.histmersion.domain.automation.Goal
+import com.histmersion.Year as ModelYear
 import com.histmersion.api.catalogue.Attestation
 import com.histmersion.api.media.AssetLink
 import com.histmersion.util.database.given
@@ -445,12 +446,12 @@ class BundleSuite extends DbSuite with Bounded:
         domain.automation.Goal.Slug("zzb_goal"),
         Goal.Put(
           Goal.Title("Hittites"),
-          Goal.StatusValue("seeding"),
+          Goal.Status.Wire("seeding"),
           Some(Goal.Notes("notes")),
           List(Goal.Tags("t")),
           Nil,
-          Some(Year(-1650)),
-          Some(Year(-1180))
+          Some(ModelYear(-1650)),
+          Some(ModelYear(-1180))
         )
       )
     )

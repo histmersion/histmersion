@@ -35,6 +35,7 @@ import com.histmersion.config.*
 import com.histmersion.domain.*
 import com.histmersion.api.automation.Agents.*
 import com.histmersion.api.automation.Goal.Plans.*
+import com.histmersion.domain.automation.Goal.{Linked, LinkKind}
 import com.histmersion.api.automation.Managers.*
 import com.histmersion.domain.automation.agents.AgentRepo
 import com.histmersion.domain.automation.goals.GoalLinkRepo
@@ -195,7 +196,7 @@ class IngestBacklogDbSuite extends DbSuite with RunTranscripts:
         )
         .isRight
     )
-    assert(a.addGoalLink(goal, LinkAdd(LinkKind.Query, query)).isRight)
+    assert(a.addGoalLink(goal, LinkAdd(api.automation.Goal.Plans.LinkKind.Query, query)).isRight)
 
   private def doi(n: String) = s"10.5555/zzagent.$n"
   private def work(n: String, oa: WorkRef.IsOa = WorkRef.IsOa.OpenAccess) =
@@ -394,7 +395,7 @@ class IngestBacklogDbSuite extends DbSuite with RunTranscripts:
     assertEquals(ingestCalls(upb).last, s"ingest ${doi("x1")}", "the later find last")
     assert(
       connect(ds)(GoalLinkRepo.links(Goal)).exists(l =>
-        l.kind == LinkKind.Source && l.ref == GoalLink.Ref(ck0(doi("w30")).value)
+        l.kind == LinkKind.Source && l.ref == Linked.Ref(ck0(doi("w30")).value)
       )
     )
     assertEquals(
@@ -471,7 +472,7 @@ class IngestBacklogDbSuite extends DbSuite with RunTranscripts:
     assert(
       List(Goal, Goal2).forall(g =>
         connect(ds)(GoalLinkRepo.links(g)).exists(l =>
-          l.kind == LinkKind.Source && l.ref == GoalLink.Ref(ck0(doi("x")).value)
+          l.kind == LinkKind.Source && l.ref == Linked.Ref(ck0(doi("x")).value)
         )
       )
     )
@@ -483,7 +484,7 @@ class IngestBacklogDbSuite extends DbSuite with RunTranscripts:
     assert(ys.head.text.value.contains("(open access)") && ys.head.text.value.contains(s"for goal $Goal"), ys.head.text)
     assert(
       connect(ds)(GoalLinkRepo.links(Goal)).exists(l =>
-        l.kind == LinkKind.QueueItem && l.ref == GoalLink.Ref(ys.head.id.toString)
+        l.kind == LinkKind.QueueItem && l.ref == Linked.Ref(ys.head.id.toString)
       )
     )
     assertEquals(acquire(h).size, 2, "no duplicate acquisition item")
@@ -615,13 +616,13 @@ class IngestBacklogDbSuite extends DbSuite with RunTranscripts:
     assertEquals(done.rows.find(_.doi.value == doi("a")).flatMap(_.backlogItem).map(_.value), Some(entry.head.id.value))
     assert(
       !connect(ds)(GoalLinkRepo.links(Goal)).exists(l =>
-        l.kind == LinkKind.QueueItem && !left.exists(i => GoalLink.Ref(i.id.toString) == l.ref)
+        l.kind == LinkKind.QueueItem && !left.exists(i => Linked.Ref(i.id.toString) == l.ref)
       ),
       "no goal link to a removed item"
     )
     assert(
       connect(ds)(GoalLinkRepo.links(Goal)).exists(l =>
-        l.kind == LinkKind.Source && l.ref == GoalLink.Ref("zzagent2023_c")
+        l.kind == LinkKind.Source && l.ref == Linked.Ref("zzagent2023_c")
       )
     )
     assert(

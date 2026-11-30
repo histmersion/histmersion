@@ -37,6 +37,7 @@ import com.histmersion.domain.*
 import com.histmersion.api.automation.Agents.*
 import com.histmersion.api.automation.Autopilot
 import com.histmersion.api.automation.Goal.Plans.*
+import com.histmersion.domain.automation.Goal.LinkKind
 import com.histmersion.api.automation.Managers.*
 import com.histmersion.domain.automation.agents.AgentRepo
 import com.histmersion.domain.automation.goals.{FocusRepo, GoalLinkRepo}
@@ -239,7 +240,9 @@ class SchedulerDbSuite extends DbSuite with RunTranscripts:
   private def seed(a: AgentsControllers, h: ServerWiring, up: StubUpstream): Unit =
     goals.foreach { s =>
       assert(h.goals.put(s, Goal.Put(Goal.Title(s"Zz $s"))).isRight)
-      assert(a.addGoalLink(s, LinkAdd(LinkKind.Query, LinkAdd.Ref(s"zzfocus query $s"))).isRight)
+      assert(
+        a.addGoalLink(s, LinkAdd(api.automation.Goal.Plans.LinkKind.Query, LinkAdd.Ref(s"zzfocus query $s"))).isRight
+      )
     }
     List("zzfocus_s1", "zzfocus_s2").map(Citekey.applyUnsafe(_)).foreach { c =>
       assert(

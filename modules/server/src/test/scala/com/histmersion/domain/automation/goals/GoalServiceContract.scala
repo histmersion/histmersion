@@ -12,12 +12,15 @@ import com.histmersion.domain.automation.{EngineStores, EngineStoreSuite}
 import com.histmersion.api.automation.ScheduleKind
 
 import java.time.Instant
-import com.histmersion.api.automation.Goal
+import com.histmersion.api.automation.Goal as ApiGoal
+import com.histmersion.domain.automation.Goal
 import com.histmersion.domain.automation.Goal as DomainGoal
+import com.histmersion.domain.KernelTransformers.given
+import io.scalaland.chimney.dsl.*
 import com.histmersion.domain.library.Citekey
 import com.histmersion.domain.research.Slug
 import com.histmersion.domain.Title
-import com.histmersion.api.catalogue.Year
+import com.histmersion.Year as ModelYear
 import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
@@ -37,7 +40,7 @@ abstract class GoalServiceContract extends EngineStoreSuite:
         g(s)
           .put(
             domain.automation.Goal.Slug("zz-b"),
-            Goal.Put(Goal.Title("B"), periodStart = Some(Year(-1200)))
+            Goal.Put(Goal.Title("B"), periodStart = Some(ModelYear(-1200)))
           )
           .isRight
       )
@@ -48,12 +51,12 @@ abstract class GoalServiceContract extends EngineStoreSuite:
             Goal
               .Put(
                 Goal.Title("A"),
-                Goal.StatusValue("active"),
+                Goal.Status.Wire("active"),
                 Some(Goal.Notes("n")),
                 List(Goal.Tags("t")),
                 List(Goal.Regions("r")),
-                Some(Year(-3000)),
-                Some(Year(-2000))
+                Some(ModelYear(-3000)),
+                Some(ModelYear(-2000))
               )
           )
           .isRight
@@ -78,11 +81,11 @@ abstract class GoalServiceContract extends EngineStoreSuite:
         bare(s, DomainGoal.Slug("zz-a")).map(x =>
           (x.title, x.status, x.notes, x.tags, x.regions, x.periodStart, x.periodEnd)
         ),
-        Some(("A", "active", Some("n"), List("t"), List("r"), Some(-3000L), Some(-2000L)))
+        Some(("A", "active", Some("n"), List("t"), List("r"), Some(-3000), Some(-2000)))
       )
       assertEquals(
         bare(s, DomainGoal.Slug("zz-b")).map(x => (x.status, x.periodStart, x.periodEnd)),
-        Some(("planned", Some(-1200L), None))
+        Some(("planned", Some(-1200), None))
       )
       assert(g(s).get(domain.automation.Goal.Slug("zz-a")).flatMap(_.updatedAt).isDefined)
       assertEquals(g(s).all().map(_.slug), List("zz-a", "zz-a1", "zz-a2", "zz-b"))
@@ -95,7 +98,7 @@ abstract class GoalServiceContract extends EngineStoreSuite:
       val bad =
         g(s).put(
           domain.automation.Goal.Slug("zz-c"),
-          Goal.Put(Goal.Title("C"), periodStart = Some(Year(100)), periodEnd = Some(Year(-100)))
+          Goal.Put(Goal.Title("C"), periodStart = Some(ModelYear(100)), periodEnd = Some(ModelYear(-100)))
         )
       assert(bad.left.exists(_.problems.sentences.mkString("; ").contains("goal 'zz-c'")), bad)
       assertEquals(g(s).get(domain.automation.Goal.Slug("zz-c")), None)
@@ -110,7 +113,7 @@ abstract class GoalServiceContract extends EngineStoreSuite:
       !g(s).link(
         domain.automation.Goal.Slug("zz-none"),
         domain.automation.Goal.LinkKind.Source,
-        Goal.Plans.GoalLink.Ref("zz2020_src"),
+        ApiGoal.Plans.GoalLink.Ref("zz2020_src"),
         None
       ),
       "no such goal"
@@ -119,7 +122,7 @@ abstract class GoalServiceContract extends EngineStoreSuite:
       g(s).link(
         domain.automation.Goal.Slug("zz-g"),
         domain.automation.Goal.LinkKind.Query,
-        Goal.Plans.GoalLink.Ref("tin trade"),
+        ApiGoal.Plans.GoalLink.Ref("tin trade"),
         None
       )
     )
@@ -127,23 +130,23 @@ abstract class GoalServiceContract extends EngineStoreSuite:
       g(s).link(
         domain.automation.Goal.Slug("zz-g"),
         domain.automation.Goal.LinkKind.Article,
-        Goal.Plans.GoalLink.Ref("zz-art"),
-        Some(Goal.Plans.GoalLink.Note("why"))
+        ApiGoal.Plans.GoalLink.Ref("zz-art"),
+        Some(ApiGoal.Plans.GoalLink.Note("why"))
       )
     )
     assert(
       g(s).link(
         domain.automation.Goal.Slug("zz-g"),
         domain.automation.Goal.LinkKind.Source,
-        Goal.Plans.GoalLink.Ref("zz2020_src"),
-        Some(Goal.Plans.GoalLink.Note("first"))
+        ApiGoal.Plans.GoalLink.Ref("zz2020_src"),
+        Some(ApiGoal.Plans.GoalLink.Note("first"))
       )
     )
     assert(
       g(s).link(
         domain.automation.Goal.Slug("zz-g"),
         domain.automation.Goal.LinkKind.Source,
-        Goal.Plans.GoalLink.Ref("zz2020_src"),
+        ApiGoal.Plans.GoalLink.Ref("zz2020_src"),
         None
       )
     )
@@ -161,8 +164,8 @@ abstract class GoalServiceContract extends EngineStoreSuite:
       g(s).link(
         domain.automation.Goal.Slug("zz-g"),
         domain.automation.Goal.LinkKind.Source,
-        Goal.Plans.GoalLink.Ref("zz2020_src"),
-        Some(Goal.Plans.GoalLink.Note("second"))
+        ApiGoal.Plans.GoalLink.Ref("zz2020_src"),
+        Some(ApiGoal.Plans.GoalLink.Note("second"))
       )
     )
     assertEquals(g(s).links(domain.automation.Goal.Slug("zz-g")).head.note, Some("second"))
@@ -184,14 +187,14 @@ abstract class GoalServiceContract extends EngineStoreSuite:
       g(s).unlink(
         domain.automation.Goal.Slug("zz-g"),
         domain.automation.Goal.LinkKind.Query,
-        Goal.Plans.GoalLink.Ref("tin trade")
+        ApiGoal.Plans.GoalLink.Ref("tin trade")
       )
     )
     assert(
       !g(s).unlink(
         domain.automation.Goal.Slug("zz-g"),
         domain.automation.Goal.LinkKind.Query,
-        Goal.Plans.GoalLink.Ref("tin trade")
+        ApiGoal.Plans.GoalLink.Ref("tin trade")
       )
     )
     assertEquals(
@@ -207,7 +210,7 @@ abstract class GoalServiceContract extends EngineStoreSuite:
       s.goals.link(
         domain.automation.Goal.Slug("zz-g"),
         domain.automation.Goal.LinkKind.Query,
-        Goal.Plans.GoalLink.Ref("storm gods"),
+        ApiGoal.Plans.GoalLink.Ref("storm gods"),
         None
       )
     )
@@ -215,7 +218,7 @@ abstract class GoalServiceContract extends EngineStoreSuite:
       s.goals.link(
         domain.automation.Goal.Slug("zz-g"),
         domain.automation.Goal.LinkKind.Query,
-        Goal.Plans.GoalLink.Ref("anatolia"),
+        ApiGoal.Plans.GoalLink.Ref("anatolia"),
         None
       )
     )
@@ -223,15 +226,15 @@ abstract class GoalServiceContract extends EngineStoreSuite:
       s.goals.link(
         domain.automation.Goal.Slug("zz-g"),
         domain.automation.Goal.LinkKind.QueueItem,
-        Goal.Plans.GoalLink.Ref("7"),
-        Some(Goal.Plans.GoalLink.Note("10.5555/zz"))
+        ApiGoal.Plans.GoalLink.Ref("7"),
+        Some(ApiGoal.Plans.GoalLink.Note("10.5555/zz"))
       )
     )
     assert(
       s.goals.link(
         domain.automation.Goal.Slug("zz-h"),
         domain.automation.Goal.LinkKind.Query,
-        Goal.Plans.GoalLink.Ref("elsewhere"),
+        ApiGoal.Plans.GoalLink.Ref("elsewhere"),
         None
       )
     )
@@ -284,32 +287,32 @@ abstract class GoalServiceContract extends EngineStoreSuite:
     g(s).setSchedule(
       domain.automation.Goal.Slug("zz-s2"),
       domain.automation.ScheduleKind.Currency,
-      Goal.Plans.GoalSchedule.Cron("@weekly"),
-      enabled = Goal.Plans.GoalSchedule.Enabled.Enabled,
+      ApiGoal.Plans.GoalSchedule.Cron("@weekly"),
+      enabled = ApiGoal.Plans.GoalSchedule.Enabled.Enabled,
       None,
       None
     )
     g(s).setSchedule(
       domain.automation.Goal.Slug("zz-s1"),
       domain.automation.ScheduleKind.Currency,
-      Goal.Plans.GoalSchedule.Cron("@daily"),
-      enabled = Goal.Plans.GoalSchedule.Enabled.Enabled,
+      ApiGoal.Plans.GoalSchedule.Cron("@daily"),
+      enabled = ApiGoal.Plans.GoalSchedule.Enabled.Enabled,
       Some(BigDecimal(1)),
       Some(t)
     )
     g(s).setSchedule(
       domain.automation.Goal.Slug("zz-s1"),
       domain.automation.ScheduleKind.Acquisition,
-      Goal.Plans.GoalSchedule.Cron("@daily"),
-      enabled = Goal.Plans.GoalSchedule.Enabled.Disabled,
+      ApiGoal.Plans.GoalSchedule.Cron("@daily"),
+      enabled = ApiGoal.Plans.GoalSchedule.Enabled.Disabled,
       None,
       Some(t)
     )
     g(s).setSchedule(
       domain.automation.Goal.Slug("zz-s1"),
       domain.automation.ScheduleKind.Currency,
-      Goal.Plans.GoalSchedule.Cron("@monthly"),
-      enabled = Goal.Plans.GoalSchedule.Enabled.Enabled,
+      ApiGoal.Plans.GoalSchedule.Cron("@monthly"),
+      enabled = ApiGoal.Plans.GoalSchedule.Enabled.Enabled,
       Some(BigDecimal(1)),
       Some(t)
     )
@@ -353,11 +356,11 @@ abstract class GoalServiceContract extends EngineStoreSuite:
 
   stest("a page of goals by slug, of one status, with the total and the next offset") { s =>
     List(
-      DomainGoal.Slug("zz-c") -> Goal.StatusValue("active"),
-      DomainGoal.Slug("zz-a") -> Goal.StatusValue("planned"),
-      DomainGoal.Slug("zz-b") -> Goal.StatusValue("active")
+      DomainGoal.Slug("zz-c") -> Goal.Status.Wire("active"),
+      DomainGoal.Slug("zz-a") -> Goal.Status.Wire("planned"),
+      DomainGoal.Slug("zz-b") -> Goal.Status.Wire("active")
     ).foreach((slug, st) => assert(g(s).put(slug, Goal.Put(Goal.Title(slug.value.toUpperCase), st)).isRight))
-    val first = g(s).page(None, PageSize(2), Offset(0))
+    val first = g(s).page(None, PageSize(2), Offset(0)).transformInto[ApiGoal.List]
     assertEquals(
       (
         (first.total.value: Int),
@@ -382,7 +385,7 @@ abstract class GoalServiceContract extends EngineStoreSuite:
       g(s)
         .put(
           domain.automation.Goal.Slug("zz-p"),
-          Goal.Put(Goal.Title("P"), periodStart = Some(Year(-2000)), periodEnd = Some(Year(-1000)))
+          Goal.Put(Goal.Title("P"), periodStart = Some(ModelYear(-2000)), periodEnd = Some(ModelYear(-1000)))
         )
         .isRight
     )
@@ -390,13 +393,17 @@ abstract class GoalServiceContract extends EngineStoreSuite:
       g(s)
         .patch(
           domain.automation.Goal.Slug("zz-p"),
-          Goal.Patch(title = Some(Goal.Title("P2")), tags = Some(List(Goal.Tags("t"))), periodEnd = Some(Year(-1500)))
+          Goal.Patch(
+            title = Some(Goal.Title("P2")),
+            tags = Some(List(Goal.Tags("t"))),
+            periodEnd = Some(ModelYear(-1500))
+          )
         )
         .isRight
     )
     assertEquals(
       bare(s, DomainGoal.Slug("zz-p")).map(x => (x.title, x.tags, x.periodStart, x.periodEnd)),
-      Some(("P2", List("t"), Some(-2000L), Some(-1500L)))
+      Some(("P2", List("t"), Some(-2000), Some(-1500)))
     )
     assert(
       g(s)
@@ -442,7 +449,7 @@ abstract class GoalServiceContract extends EngineStoreSuite:
       g(s).link(
         domain.automation.Goal.Slug("zz-old"),
         domain.automation.Goal.LinkKind.Query,
-        Goal.Plans.GoalLink.Ref("tin"),
+        ApiGoal.Plans.GoalLink.Ref("tin"),
         None
       )
     )
@@ -500,7 +507,7 @@ abstract class GoalServiceContract extends EngineStoreSuite:
       g(s).link(
         domain.automation.Goal.Slug("zz-g1"),
         domain.automation.Goal.LinkKind.QueueItem,
-        Goal.Plans.GoalLink.Ref("7"),
+        ApiGoal.Plans.GoalLink.Ref("7"),
         None
       )
     )
@@ -508,7 +515,7 @@ abstract class GoalServiceContract extends EngineStoreSuite:
       g(s).link(
         domain.automation.Goal.Slug("zz-g2"),
         domain.automation.Goal.LinkKind.QueueItem,
-        Goal.Plans.GoalLink.Ref("7"),
+        ApiGoal.Plans.GoalLink.Ref("7"),
         None
       )
     )
@@ -516,7 +523,7 @@ abstract class GoalServiceContract extends EngineStoreSuite:
       g(s).link(
         domain.automation.Goal.Slug("zz-g2"),
         domain.automation.Goal.LinkKind.QueueItem,
-        Goal.Plans.GoalLink.Ref("8"),
+        ApiGoal.Plans.GoalLink.Ref("8"),
         None
       )
     )

@@ -37,9 +37,9 @@ abstract class FocusServiceContract extends EngineStoreSuite:
         s.goals
           .put(
             g,
-            api.automation.Goal.Put(
-              api.automation.Goal.Title(g.value),
-              parentSlug = Option.when(g == Goal.Slug("zz-b"))(api.automation.Goal.Slug("zz-a"))
+            Goal.Put(
+              Goal.Title(g.value),
+              parentSlug = Option.when(g == Goal.Slug("zz-b"))(Goal.Slug("zz-a"))
             )
           )
           .isRight
@@ -73,7 +73,7 @@ abstract class FocusServiceContract extends EngineStoreSuite:
     List(Goal.Slug("zz-a"), Goal.Slug("zz-b")).foreach(g =>
       assert(
         s.goals
-          .put(g, api.automation.Goal.Put(api.automation.Goal.Title(g.value)))
+          .put(g, Goal.Put(Goal.Title(g.value)))
           .isRight
       )
     )

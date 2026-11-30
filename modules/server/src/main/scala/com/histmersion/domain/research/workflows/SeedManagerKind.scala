@@ -153,7 +153,7 @@ final class SeedManagerKind(site: ResearchSite, lib: => LibraryAgentsConfig, com
         m.goal.foreach(g =>
           c.linkGoal(
             domain.automation.Goal.Slug.assume(g.value),
-            Goal.Plans.LinkKind.Article,
+            domain.automation.Goal.LinkKind.Article,
             BGoalLinkRow.Ref(item.target.value),
             Some(BGoalLinkRow.Note(s"compiled by ${m.id}"))
           )

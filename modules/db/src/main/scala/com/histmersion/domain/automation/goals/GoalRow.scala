@@ -8,9 +8,11 @@ import com.histmersion.domain.*
 import com.augustnagro.magnum.*
 import com.histmersion.util.database.given
 import com.histmersion.util.database.NewtypeColumns.given
-import com.histmersion.api.automation.{Creation, Goal}
+import com.histmersion.api.automation.Creation
+import com.histmersion.domain.automation.Goal
+import com.histmersion.domain.KernelTransformers.given
 import com.histmersion.util.database.Jsonb
-import com.histmersion.api.catalogue.Year
+import io.scalaland.chimney.dsl.*
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
@@ -33,20 +35,20 @@ final private[histmersion] case class GoalRow(
     createdAt: Option[Creation.At] = None
 ) derives DbCodec:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  def toDto: Goal =
+  def toDomain: Goal =
     Goal(
-      Goal.Slug(slug.value),
+      Goal.Slug.stored(slug),
       Goal.Title(title.value),
-      Goal.StatusValue(status.value),
+      Goal.Status.Wire(status.value),
       notes.map(n => Goal.Notes(n.value)),
       tags.map(t => Goal.Tags(t.value)),
       regions.map(r => Goal.Regions(r.value)),
-      periodStart.map(y => y),
-      periodEnd.map(y => y),
-      parentSlug.map(p => Goal.Slug(p.value)),
+      periodStart.map(Year.stored(_)),
+      periodEnd.map(Year.stored(_)),
+      parentSlug.map(Goal.Slug.stored(_)),
       updatedAt.map(u => Goal.UpdatedAt(u.value)),
-      creator,
-      createdAt
+      creator.map(_.transformInto[Creator.Recorded]),
+      createdAt.map(a => Creator.Recorded.At(a.value))
     )
 
 object GoalRow:

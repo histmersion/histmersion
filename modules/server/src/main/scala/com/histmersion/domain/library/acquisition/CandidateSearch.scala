@@ -12,7 +12,7 @@ import com.histmersion.domain.library.sources.SourceService
 import com.histmersion.api.Write
 import com.histmersion.config.*
 import com.histmersion.domain.*
-import com.histmersion.api.automation.Goal.Plans.LinkKind
+import com.histmersion.domain.automation.Goal.LinkKind
 
 import hearth.kindlings.optics.syntax.*
 
@@ -54,9 +54,9 @@ final class CandidateSearch(
 
   /** The goal's watches as of now: what is read, from where (the watermark is the stored one). */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  private def plan(goal: Goal): List[CandidateWatch] =
+  private def plan(goal: domain.automation.Goal): List[CandidateWatch] =
     val c = cfg
-    val links = goals.links(domain.automation.Goal.Slug.assume(goal.slug.value))
+    val links = goals.links(goal.slug)
     def refs(kind: LinkKind) = links.filter(_.kind == kind).map(_.ref.value)
     val watchGoal = CandidateWatch.Goal(goal.slug.value)
     val queries = Some(refs(LinkKind.Query)).filter(_.nonEmpty).getOrElse(List(goal.title.value))

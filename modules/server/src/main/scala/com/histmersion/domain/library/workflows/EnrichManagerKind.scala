@@ -121,7 +121,7 @@ final class EnrichManagerKind(site: LibrarySite, a: AgentsControllers) extends M
                   .map(g =>
                     c.goalLinks(
                       domain.automation.Goal.Slug.assume(g.slug.value),
-                      Goal.Plans.LinkKind.Source
+                      domain.automation.Goal.LinkKind.Source
                     ).map(x => Citekey.assume(x.value))
                   )
               )

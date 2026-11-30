@@ -31,7 +31,7 @@ import com.histmersion.domain.research.Slug
 import com.histmersion.domain.research.articles.ArticlesControllers
 import com.histmersion.api.library.Facet
 import com.histmersion.api.research.Article.Plans.ArticlePlan
-import com.histmersion.api.automation.Goal.Plans.LinkKind
+import com.histmersion.domain.automation.Goal.LinkKind
 import com.histmersion.domain.automation.goals.GoalService
 import com.histmersion.domain.automation.managers.ManagerService
 import com.histmersion.api.VocabularyCodecs.given

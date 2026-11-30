@@ -72,6 +72,6 @@ object AcquisitionStoreSuite:
             val _ = GoalService(db, TestCreators.clock)
               .put(
                 Goal.Slug.applyUnsafe(slug),
-                api.automation.Goal.Put(api.automation.Goal.Title(s"Goal $slug"))
+                Goal.Put(Goal.Title(s"Goal $slug"))
               )
       }

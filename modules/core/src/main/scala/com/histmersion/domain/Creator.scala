@@ -88,3 +88,43 @@ object Creator:
     New.Automated(plugin, workflow, Agent.Code, Surface.Internal)
 
   val unrecorded: Creator = Unknown(Facts.Unrecorded(None))
+
+  final case class Recorded(
+      kind: Recorded.Kind,
+      surface: Option[Recorded.Surface],
+      plugin: Option[Recorded.Plugin],
+      workflow: Option[Recorded.Workflow],
+      agent: Option[Recorded.Agent],
+      job: Option[Recorded.Job]
+  )
+
+  object Recorded:
+    final case class Agent(
+        kind: Agent.Runner,
+        definition: Option[Agent.Definition],
+        provider: Option[Agent.Provider],
+        model: Option[Agent.Model]
+    )
+
+    object Agent:
+      type Runner = Runner.T
+      object Runner extends Newtype[String, Pure]
+      type Definition = Definition.T
+      object Definition extends Newtype[String, Pure]
+      type Provider = Provider.T
+      object Provider extends Newtype[String, Pure]
+      type Model = Model.T
+      object Model extends Newtype[String, Pure]
+
+    type Kind = Kind.T
+    object Kind extends Newtype[String, Pure]
+    type Surface = Surface.T
+    object Surface extends Newtype[String, Pure]
+    type Plugin = Plugin.T
+    object Plugin extends Newtype[String, Pure]
+    type Workflow = Workflow.T
+    object Workflow extends Newtype[String, Pure]
+    type Job = Job.T
+    object Job extends Newtype[String, Pure]
+    type At = At.T
+    object At extends Newtype[String, Pure]

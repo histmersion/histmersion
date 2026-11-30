@@ -18,7 +18,8 @@ import com.augustnagro.magnum.*
 import com.histmersion.domain.automation.goals.GoalRepo
 import com.histmersion.util.database.Migrate
 import com.histmersion.api.catalogue.Period
-import com.histmersion.api.automation.Goal
+import com.histmersion.domain.automation.Goal
+import com.histmersion.Year as ModelYear
 import com.histmersion.util.database.given
 import com.histmersion.domain.DeepTime
 import com.histmersion.api.catalogue.Year
@@ -127,7 +128,7 @@ class RangeSqlSuite extends DbSuite:
       transact(ds)(
         GoalRepo.put(
           domain.automation.Goal.Slug("zz_period_goal"),
-          Goal.Put(Goal.Title("Period goal"), periodStart = Some(Year(-1200)), periodEnd = Some(Year(-1000)))
+          Goal.Put(Goal.Title("Period goal"), periodStart = Some(ModelYear(-1200)), periodEnd = Some(ModelYear(-1000)))
         )
       ),
       Right(())
@@ -136,38 +137,42 @@ class RangeSqlSuite extends DbSuite:
       Transactor(ds).write(
         GoalRepo.patchIn(
           domain.automation.Goal.Slug("zz_period_goal"),
-          Goal.Patch(periodStart = Some(Year(-1300)))
+          Goal.Patch(periodStart = Some(ModelYear(-1300)))
         )
       ),
       Right(())
     )
     val g = connect(ds)(GoalRepo.get(domain.automation.Goal.Slug("zz_period_goal"))).get
-    assertEquals((g.periodStart, g.periodEnd), (Some(-1300L), Some(-1000L)))
+    assertEquals((g.periodStart, g.periodEnd), (Some(-1300), Some(-1000)))
     assertEquals(
       Transactor(ds).write(
         GoalRepo.patchIn(
           domain.automation.Goal.Slug("zz_period_goal"),
-          Goal.Patch(periodEnd = Some(Year(-1100)))
+          Goal.Patch(periodEnd = Some(ModelYear(-1100)))
         )
       ),
       Right(())
     )
     val g2 = connect(ds)(GoalRepo.get(domain.automation.Goal.Slug("zz_period_goal"))).get
-    assertEquals((g2.periodStart, g2.periodEnd), (Some(-1300L), Some(-1100L)))
+    assertEquals((g2.periodStart, g2.periodEnd), (Some(-1300), Some(-1100)))
     // inverted: refused, stored period unchanged
+    val refused = Transactor(ds).write(
+      GoalRepo.patchIn(
+        domain.automation.Goal.Slug("zz_period_goal"),
+        Goal.Patch(periodStart = Some(ModelYear(-1000)))
+      )
+    )
     assert(
-      Transactor(ds)
-        .write(
-          GoalRepo.patchIn(
-            domain.automation.Goal.Slug("zz_period_goal"),
-            Goal.Patch(periodStart = Some(Year(-1000)))
-          )
-        )
-        .isLeft
+      refused.left.exists(e =>
+        e.problems.sentences.mkString("; ") ==
+          "goal 'zz_period_goal': the period would start (1000 BCE) after it ends (1100 BCE)" &&
+          e.code.contains(Write.CodeInvalid)
+      ),
+      refused
     )
     assertEquals(
       connect(ds)(GoalRepo.get(domain.automation.Goal.Slug("zz_period_goal"))).map(x => (x.periodStart, x.periodEnd)),
-      Some((Some(-1300L), Some(-1100L)))
+      Some((Some(-1300), Some(-1100)))
     )
     connect(ds)(sql"DELETE FROM goals WHERE slug = 'zz_period_goal'".update.run())
 
@@ -177,20 +182,20 @@ class RangeSqlSuite extends DbSuite:
       transact(ds)(
         GoalRepo.put(
           domain.automation.Goal.Slug("zz_period_open"),
-          Goal.Put(Goal.Title("Open"), periodStart = Some(Year(-3300)))
+          Goal.Put(Goal.Title("Open"), periodStart = Some(ModelYear(-3300)))
         )
       ),
       Right(())
     )
     assertEquals(
       connect(ds)(GoalRepo.get(domain.automation.Goal.Slug("zz_period_open"))).map(x => (x.periodStart, x.periodEnd)),
-      Some((Some(-3300L), None))
+      Some((Some(-3300), None))
     )
     assert(
       transact(ds)(
         GoalRepo.put(
           domain.automation.Goal.Slug("zz_period_open"),
-          Goal.Put(Goal.Title("Open"), periodStart = Some(Year(5)), periodEnd = Some(Year(-5)))
+          Goal.Put(Goal.Title("Open"), periodStart = Some(ModelYear(5)), periodEnd = Some(ModelYear(-5)))
         )
       ).isLeft
     )

@@ -28,6 +28,7 @@ import com.histmersion.config.*
 import com.histmersion.domain.*
 import com.histmersion.api.automation.Agents.*
 import com.histmersion.api.automation.Goal.Plans.*
+import com.histmersion.domain.automation.Goal.{Linked, LinkKind}
 import com.histmersion.domain.automation.agents.AgentRepo
 import com.histmersion.util.database.{Db, Migrate}
 import com.histmersion.domain.automation.goals.GoalLinkRepo
@@ -219,7 +220,7 @@ class SchedulerRunSuite extends DbSuite with db.Bounded with RunTranscripts:
     assertEquals(queued.size, 1)
     assert(
       connect(ds)(GoalLinkRepo.links(Goal)).exists(l =>
-        l.kind == LinkKind.QueueItem && l.ref == GoalLink.Ref(queued.head.id.toString)
+        l.kind == LinkKind.QueueItem && l.ref == Linked.Ref(queued.head.id.toString)
       )
     )
     assert(run.progress.exists(_.value.contains("1 edge(s) proposed, 1 paper(s) queued")), run.progress)
@@ -275,7 +276,7 @@ class SchedulerRunSuite extends DbSuite with db.Bounded with RunTranscripts:
     assert(
       a.addGoalLink(
         Goal,
-        LinkAdd(LinkKind.Query, api.automation.Goal.Plans.LinkAdd.Ref("zzagent tin trade"))
+        LinkAdd(api.automation.Goal.Plans.LinkKind.Query, api.automation.Goal.Plans.LinkAdd.Ref("zzagent tin trade"))
       ).isRight
     )
     assert(
@@ -631,7 +632,10 @@ class SchedulerRunSuite extends DbSuite with db.Bounded with RunTranscripts:
     val c = ScriptedClient(Model); c.fail = true
     val (a, h, up) = handlers(c); seed(h)
     assert(
-      a.addGoalLink(Goal, LinkAdd(LinkKind.Query, api.automation.Goal.Plans.LinkAdd.Ref("zzagent q"))).isRight
+      a.addGoalLink(
+        Goal,
+        LinkAdd(api.automation.Goal.Plans.LinkKind.Query, api.automation.Goal.Plans.LinkAdd.Ref("zzagent q"))
+      ).isRight
     )
     up.found = Map("zzagent q" -> List(work(ApiDoi("10.5555/zzagent.z"), ApiTitle("Z"))))
     val id =
@@ -682,7 +686,7 @@ class SchedulerRunSuite extends DbSuite with db.Bounded with RunTranscripts:
     assert(
       a.addGoalLink(
         Goal,
-        LinkAdd(LinkKind.Query, api.automation.Goal.Plans.LinkAdd.Ref("zzagent tin trade"))
+        LinkAdd(api.automation.Goal.Plans.LinkKind.Query, api.automation.Goal.Plans.LinkAdd.Ref("zzagent tin trade"))
       ).isRight
     )
     up.found = Map(

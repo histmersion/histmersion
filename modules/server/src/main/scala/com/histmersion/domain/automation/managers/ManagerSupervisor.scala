@@ -1245,22 +1245,20 @@ final class ManagerSupervisor(
   def runsFor(p: Pipeline, target: ManagerContext.ItemTarget): Seq[RunInfo] =
     agents.runs.forTarget(p, target.transformInto[AgentsControllers.Target])
   def slugExists(slug: Slug): Boolean = agents.host.articleExists(slug)
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  def parentOf(slug: DomainGoal.Slug): Option[DomainGoal.Slug] =
-    agents.goals.get(slug).flatMap(_.parentSlug.map(g => DomainGoal.Slug.assume(g.value)))
+  def parentOf(slug: DomainGoal.Slug): Option[DomainGoal.Slug] = agents.goals.get(slug).flatMap(_.parentSlug)
   def linkGoal(
       goal: DomainGoal.Slug,
-      kind: Goal.Plans.LinkKind,
+      kind: DomainGoal.LinkKind,
       ref: BGoalLinkRow.Ref,
       note: Option[BGoalLinkRow.Note]
   )(using WritePermit)(using Creator.New): Unit =
     agents.goals.linkIfThere(
       goal,
-      kind.transformInto[domain.automation.Goal.LinkKind],
+      kind,
       ref.transformInto[Goal.Plans.GoalLink.Ref],
       note.map(_.transformInto[Goal.Plans.GoalLink.Note])
     )
-  def goalLinks(goal: DomainGoal.Slug, kind: Goal.Plans.LinkKind): List[BGoalLinkRow.Ref] =
+  def goalLinks(goal: DomainGoal.Slug, kind: DomainGoal.LinkKind): List[BGoalLinkRow.Ref] =
     agents.goals.links(goal).filter(_.kind == kind).map(_.ref.transformInto[BGoalLinkRow.Ref])
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def sharedIngestLeft(now: Instant): Option[RowCount] =

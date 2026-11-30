@@ -35,7 +35,7 @@ import com.augustnagro.magnum.*
 import com.histmersion.config.*
 import com.histmersion.domain.*
 import com.histmersion.api.automation.Agents.*
-import com.histmersion.api.automation.Goal.Plans.LinkKind
+import com.histmersion.domain.automation.Goal.LinkKind
 import com.histmersion.api.automation.Managers.*
 import com.histmersion.domain.automation.worklists.QueueRows
 import com.histmersion.domain.automation.agents.AgentRepo
@@ -363,7 +363,7 @@ class ManagerAutopilotSuite extends DbSuite with RunTranscripts:
       .filter(_.managerId.exists(_.value.startsWith("watch:")))
       .foreach(r => a.engine.execute(ApiIds.run(r.id)))
 
-  private def status(g: DomainGoal.Slug): api.automation.Goal.StatusValue =
+  private def status(g: DomainGoal.Slug): DomainGoal.Status.Wire =
     connect(ds)(GoalRepo.get(g)).get.status
 
   /** A clock from the wall clock (the switch records real times) that moves six minutes a tick — past the autopilot's

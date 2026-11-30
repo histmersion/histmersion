@@ -57,7 +57,7 @@ import com.histmersion.api.library.{Edge, Finding, Source}
 import com.histmersion.api.research.Article
 import com.histmersion.api.exchange.Bundle
 import com.histmersion.api.exchange.MergeIssue as Issue
-import com.histmersion.api.automation.Goal
+import com.histmersion.domain.automation.Goal
 import com.histmersion.api.catalogue.Attestation
 import com.histmersion.util.database.given
 import com.histmersion.config.DbConfig
@@ -501,7 +501,7 @@ class MergeSuite extends DbSuite with Bounded:
     transact(work)(
       GoalRepo.put(
         domain.automation.Goal.Slug("zz_goal_both"),
-        Goal.Put(Goal.Title("Goal created at work"), status = Goal.StatusValue("seeding"))
+        Goal.Put(Goal.Title("Goal created at work"), status = Goal.Status.Wire("seeding"))
       )
     )
     val _ = QueueRows.add(work, api.automation.queue.Docket.Tasks, QueueAdd(QueueItem.Text("Find the  Kuhrt reprint")))

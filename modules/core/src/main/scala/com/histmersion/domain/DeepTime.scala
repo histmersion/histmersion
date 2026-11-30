@@ -1,7 +1,7 @@
 package com.histmersion
 package domain
 
-import com.histmersion.{Period, Year}
+import com.histmersion.{Period, Year as ModelYear}
 import com.histmersion.lint.{tolerated, LintRule}
 
 /** Years as the corpus stores them (signed `Long`s, BCE negative) made into the model's `Year` and `Period`.
@@ -9,11 +9,13 @@ import com.histmersion.lint.{tolerated, LintRule}
 object DeepTime:
   export api.catalogue.Year as SignedYear
 
+  type Year = ModelYear
+
   /** `None` for a year beyond what a `Year` holds — no source dates anything to it. */
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  def year(y: SignedYear): Option[Year] = Option.when(y.value.isValidInt)(Year(y.value.toInt))
+  def year(y: SignedYear): Option[Year] = Option.when(y.value.isValidInt)(ModelYear(y.value.toInt))
 
   /** The period between two years given in either order; `None` when either lies beyond a `Year`. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")

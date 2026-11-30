@@ -39,6 +39,7 @@ import com.histmersion.config.*
 import com.histmersion.domain.*
 import com.histmersion.api.automation.Agents.*
 import com.histmersion.api.automation.Goal.Plans.*
+import com.histmersion.domain.automation.Goal.{Linked, LinkKind}
 import com.histmersion.api.automation.Managers.*
 import com.histmersion.domain.automation.agents.AgentRepo
 import com.histmersion.util.database.{Db, Migrate}
@@ -193,7 +194,7 @@ class ManagerPhase3Suite extends DbSuite with RunTranscripts:
         )
         .isRight
     )
-    assert(a.addGoalLink(Goal, LinkAdd(LinkKind.Query, QueryRef)).isRight)
+    assert(a.addGoalLink(Goal, LinkAdd(api.automation.Goal.Plans.LinkKind.Query, QueryRef)).isRight)
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def ref(g: DomainGoal.Slug) = api.automation.Goal.Ref(g.value)
@@ -367,7 +368,7 @@ class ManagerPhase3Suite extends DbSuite with RunTranscripts:
     )
     assert(
       connect(ds)(GoalLinkRepo.links(Goal)).exists(l =>
-        l.kind == LinkKind.Source && l.ref == GoalLink.Ref("zzagent105555zzagentd")
+        l.kind == LinkKind.Source && l.ref == Linked.Ref("zzagent105555zzagentd")
       )
     )
     val queued = acquire(h).map(_.text)

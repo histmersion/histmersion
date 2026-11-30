@@ -28,7 +28,8 @@ import com.histmersion.util.jobs.JobRepo
 import com.histmersion.api.{Dataset, TimeSpan}
 import com.histmersion.config.*
 import com.histmersion.domain.*
-import com.histmersion.api.automation.Goal.Plans.{LinkKind, ScheduleKind}
+import com.histmersion.api.automation.Goal.Plans.ScheduleKind
+import com.histmersion.domain.automation.Goal.LinkKind
 
 import com.augustnagro.magnum.*
 import com.histmersion.util.data.exchange.TestExchange
@@ -47,6 +48,7 @@ import com.histmersion.api.library.{Ingest, Source}
 import com.histmersion.api.research.Article
 import com.histmersion.api.exchange.MergeIssue as Issue
 import com.histmersion.api.automation.Goal
+import com.histmersion.domain.automation.Goal as DomainGoal
 import com.histmersion.api.exchange.Bundle
 import com.histmersion.util.database.given
 import com.histmersion.config.DbConfig
@@ -328,7 +330,7 @@ class MergeExtrasDbSuite extends DbSuite with Bounded:
       ),
       cfg.limits.chunkChars
     )
-    transact(work)(GoalRepo.put(domain.automation.Goal.Slug("zz_goal"), Goal.Put(Goal.Title("A goal"))))
+    transact(work)(GoalRepo.put(domain.automation.Goal.Slug("zz_goal"), DomainGoal.Put(DomainGoal.Title("A goal"))))
     transact(work)(
       GoalLinkRepo.setPlan(
         domain.automation.Goal.Slug("zz_goal"),
@@ -448,7 +450,7 @@ class MergeExtrasDbSuite extends DbSuite with Bounded:
   test("goals (phase 3): a watcher's sweeps travel as the goal's schedules (cron, budget); its state stays home"):
     val (work, sw) = (fresh("ww"), spool("ww"))
     transact(work)(
-      GoalRepo.put(domain.automation.Goal.Slug("zz_goal"), Goal.Put(Goal.Title("A watched goal")))
+      GoalRepo.put(domain.automation.Goal.Slug("zz_goal"), DomainGoal.Put(DomainGoal.Title("A watched goal")))
     )
     assert(
       transact(work)(
@@ -546,7 +548,7 @@ class MergeExtrasDbSuite extends DbSuite with Bounded:
       BEventRow.Id("zz_ev_other"),
       EventPut(EventSummary.Label("Other"), EventSummary.Kind("battle"))
     )
-    transact(ds)(GoalRepo.put(domain.automation.Goal.Slug("zz_goal_a"), Goal.Put(Goal.Title("G"))))
+    transact(ds)(GoalRepo.put(domain.automation.Goal.Slug("zz_goal_a"), DomainGoal.Put(DomainGoal.Title("G"))))
     assert(EventFixtures.rename(ds, BEventRow.Id("zz_ev_a"), BEventRow.Id("zz_ev_b")).isRight)
     assertEquals(EventFixtures.renamedTo(ds, BEventRow.Id("zz_ev_a")), Some("zz_ev_b"))
     // an old id of one event is not free for another
@@ -677,7 +679,7 @@ class MergeExtrasDbSuite extends DbSuite with Bounded:
       EventPut(EventSummary.Label("E"), EventSummary.Kind("battle"))
     )
     transact(work)(
-      GoalRepo.put(domain.automation.Goal.Slug("zz_goal_before"), Goal.Put(Goal.Title("G")))
+      GoalRepo.put(domain.automation.Goal.Slug("zz_goal_before"), DomainGoal.Put(DomainGoal.Title("G")))
     )
     assert(
       PlaceFixtures

@@ -51,6 +51,7 @@ import com.histmersion.util.problem.{Problem, Problems}
 import com.histmersion.util.problem.Text.{sentence, sentences}
 
 import io.scalaland.chimney.dsl.*
+import com.histmersion.domain.KernelTransformers.given
 
 import com.histmersion.PageSize
 import com.histmersion.domain.automation.agents.AgentsControllers.{BudgetTokens, BudgetUsd, ModelName, PositiveAmount}
@@ -1435,8 +1436,8 @@ final class AgentsControllers(
       val (plan, budget) = goals.planAndBudget(slug).getOrElse((None, None))
       GoalView(
         g,
-        goals.children(slug),
-        goals.links(slug),
+        goals.children(slug).map(_.transformInto[Goal]),
+        goals.links(slug).map(_.transformInto[GoalLink]),
         managing.goalSchedules(Some(slug)),
         plan.flatMap(j => RawJson.decode[Plan](j.value).toOption),
         budget.map(b => GoalView.BudgetUsd(b.toDouble))
@@ -1488,6 +1489,7 @@ final class AgentsControllers(
       )
       l <- goals
         .links(slug)
+        .map(_.transformInto[GoalLink])
         .find(l => l.kind == in.kind && l.ref == r)
         .toRight(Api.Error(Problem.NotFound.Entity(Problem.TypeName.of(GoalLink.Ref), Problem.Raw.of(r))))
     yield l

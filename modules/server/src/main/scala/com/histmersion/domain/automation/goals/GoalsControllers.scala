@@ -15,6 +15,9 @@ import com.histmersion.domain.automation.worklists.{QueueItemId, QueueService}
 import com.histmersion.util.data.maintenance.WriteGate
 import com.histmersion.api.aliases.LabelRenamed
 import com.histmersion.domain.Creator
+import com.histmersion.domain.KernelTransformers.given
+import com.histmersion.domain.automation.Goal as DomainGoal
+import io.scalaland.chimney.dsl.*
 import com.histmersion.lint.{tolerated, LintRule}
 
 /** The goals' operations as REST, MCP and the CLI reach them: list, read, put, patch, delete and rename a goal, and the
@@ -43,25 +46,27 @@ final class GoalsControllers(
     LintRule.G44Conversion,
     "pending G44 (a controller hands the wire value to the domain's parse, not .value)"
   )
-  def list(q: Api.GoalQuery): Goal.List = goals.page(
-    q.status.map(s => domain.automation.Goal.Status.Wire(s.value)),
-    pageSize(q.limit.flatMap(l => PageSize.option(l.value))),
-    q.offset.flatMap(o => Offset.option(o.value)).getOrElse(Offset(0))
-  )
+  def list(q: Api.GoalQuery): Goal.List = goals
+    .page(
+      q.status.map(s => domain.automation.Goal.Status.Wire(s.value)),
+      pageSize(q.limit.flatMap(l => PageSize.option(l.value))),
+      q.offset.flatMap(o => Offset.option(o.value)).getOrElse(Offset(0))
+    )
+    .transformInto[Goal.List]
 
   def get(slug: domain.automation.Goal.Slug): Either[Api.Error, Goal] =
-    goals.get(current(slug)).toRight(notFound(slug))
+    goals.get(current(slug)).map(_.transformInto[Goal]).toRight(notFound(slug))
 
   /** A put replaces the goal. */
   def put(slug: domain.automation.Goal.Slug, in: Goal.Put)(using Creator.New): Either[Api.Error, Goal] =
     maintenance.guard(WriteGate.OperationName("put_goal")):
       val now = current(slug)
-      goals.put(now, in).flatMap(_ => get(now))
+      goals.put(now, in.transformInto[DomainGoal.Put]).flatMap(_ => get(now))
 
   def patch(slug: domain.automation.Goal.Slug, p: Goal.Patch): Either[Api.Error, Goal] =
     maintenance.guard(WriteGate.OperationName("patch_goal")):
       val now = current(slug)
-      goals.patch(now, p).flatMap(_ => get(now))
+      goals.patch(now, p.transformInto[DomainGoal.Patch]).flatMap(_ => get(now))
 
   @tolerated(
     LintRule.G44Conversion,
@@ -117,13 +122,13 @@ final class GoalsControllers(
   def exportText(): String =
     val schedules = goals.schedules(None).groupBy(_.goal)
     val views = goals.all().map { g =>
-      val slug = domain.automation.Goal.Slug.assume(g.slug.value)
-      val (plan, budget) = goals.planAndBudget(slug).getOrElse((None, None))
+      val wire = g.transformInto[Goal]
+      val (plan, budget) = goals.planAndBudget(g.slug).getOrElse((None, None))
       GoalView(
-        g,
+        wire,
         Nil,
-        goals.links(slug),
-        schedules.getOrElse(g.slug, Nil),
+        goals.links(g.slug).map(_.transformInto[GoalLink]),
+        schedules.getOrElse(wire.slug, Nil),
         plan.flatMap(j => RawJson.decode[Plan](j.value).toOption),
         budget.map(b => GoalView.BudgetUsd(b.toDouble))
       )

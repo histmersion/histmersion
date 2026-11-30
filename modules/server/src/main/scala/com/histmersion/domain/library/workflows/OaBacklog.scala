@@ -27,7 +27,6 @@ import com.histmersion.domain.automation.managers.SweepAcquireItem
 
 import com.histmersion.config.*
 import com.histmersion.domain.*
-import com.histmersion.api.automation.Goal.Plans.LinkKind
 import com.histmersion.domain.IngestBacklog.Entry
 import com.histmersion.domain.IngestBacklog.Failure
 import com.histmersion.domain.IngestBacklog.Lane
@@ -120,9 +119,7 @@ final class OaBacklog(
       case p @ Placement.InCorpus(ck) =>
         agents.goals.linkIfThere(
           goal,
-          io.scalaland.chimney.Transformer
-            .derive[com.histmersion.api.automation.Goal.LinkKind, Goal.LinkKind]
-            .transform(LinkKind.Source),
+          Goal.LinkKind.Source,
           GoalLink.Ref(ck.value),
           Some(GoalLink.Note(s"found again by a watcher sweep: ${w.why}".take(500)))
         )
@@ -131,9 +128,7 @@ final class OaBacklog(
       case p @ Placement.JoinAcquire(id) =>
         agents.goals.linkIfThere(
           goal,
-          io.scalaland.chimney.Transformer
-            .derive[com.histmersion.api.automation.Goal.LinkKind, Goal.LinkKind]
-            .transform(LinkKind.QueueItem),
+          Goal.LinkKind.QueueItem,
           GoalLink.Ref(id.value.toString),
           Some(GoalLink.Note(doi.value))
         )
@@ -359,9 +354,7 @@ final class OaBacklog(
           Unused(
             agents.goals.link(
               g,
-              io.scalaland.chimney.Transformer
-                .derive[com.histmersion.api.automation.Goal.LinkKind, Goal.LinkKind]
-                .transform(LinkKind.Source),
+              Goal.LinkKind.Source,
               GoalLink.Ref(ck.value),
               Some(GoalLink.Note(s"found by a watcher sweep: ${w.why}".take(500)))
             ),
@@ -382,9 +375,7 @@ final class OaBacklog(
               Unused(
                 agents.goals.link(
                   g,
-                  io.scalaland.chimney.Transformer
-                    .derive[com.histmersion.api.automation.Goal.LinkKind, Goal.LinkKind]
-                    .transform(LinkKind.Source),
+                  Goal.LinkKind.Source,
                   GoalLink.Ref(r.citekey.value),
                   Some(GoalLink.Note(s"ingested from a watcher's backlog: ${w.why}".take(500)))
                 ),
@@ -514,9 +505,7 @@ final class OaBacklog(
         Unused(
           agents.goals.link(
             g,
-            io.scalaland.chimney.Transformer
-              .derive[com.histmersion.api.automation.Goal.LinkKind, Goal.LinkKind]
-              .transform(LinkKind.QueueItem),
+            Goal.LinkKind.QueueItem,
             GoalLink.Ref(i.value.toString),
             Some(GoalLink.Note(doi.value))
           ),
@@ -580,9 +569,7 @@ final class OaBacklog(
               Unused(
                 agents.goals.link(
                   g,
-                  io.scalaland.chimney.Transformer
-                    .derive[com.histmersion.api.automation.Goal.LinkKind, Goal.LinkKind]
-                    .transform(LinkKind.Source),
+                  Goal.LinkKind.Source,
                   GoalLink.Ref(ck.value),
                   Some(GoalLink.Note("found by a watcher sweep"))
                 ),

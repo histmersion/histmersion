@@ -17,6 +17,7 @@ import com.histmersion.api.research.Coverage
 import com.histmersion.api.json.NewtypeCodecs.given
 import com.histmersion.api.catalogue.Year
 import io.github.iltotore.iron.constraint.any.Pure
+import io.github.iltotore.iron.RefinedType
 import com.histmersion.api.RowCount
 import com.histmersion.api.Offset
 import com.histmersion.api.personal.UnreadPage
@@ -81,7 +82,8 @@ object Goal:
     given Display[T] = Display(_.value)
   type StatusValue = StatusValue.T
   @tolerated(LintRule.G9Prefix, "pending G9 (namespaces, not prefixes)")
-  object StatusValue extends Newtype[String, Pure]
+  object StatusValue extends Newtype[String, Pure]:
+    def stored[W](wire: W)(using RefinedType.Mirror[W]): StatusValue = StatusValue(s"$wire")
   type Notes = Notes.T
   object Notes extends Newtype[String, Pure]:
     given Display[T] = Display(_.value)

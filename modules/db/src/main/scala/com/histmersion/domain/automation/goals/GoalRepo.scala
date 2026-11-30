@@ -13,9 +13,8 @@ import com.augustnagro.magnum.*
 import com.histmersion.util.database.given
 import com.histmersion.util.database.NewtypeColumns.given
 import com.histmersion.api.automation.Goal
+import com.histmersion.domain.automation.Goal as DomainGoal
 import com.histmersion.api.Api
-import com.histmersion.api.RowCount
-import com.histmersion.api.personal.UnreadPage
 import com.histmersion.domain.DeepTime
 import com.histmersion.util.identity.AliasTable
 import com.histmersion.util.database.Unused
@@ -35,7 +34,7 @@ object GoalRepo:
 
   /** One page of the goals (of one status), by slug, on the caller's connection. */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
-  def listIn(status: Option[GoalRow.Status], limit: PageSize, offset: Offset)(using DbCon): Goal.List =
+  def listIn(status: Option[GoalRow.Status], limit: PageSize, offset: Offset)(using DbCon): DomainGoal.Listed =
     val st = status.map(_.value.trim.toLowerCase).filter(_.nonEmpty)
     locally:
       val total = sql"""SELECT count(*)::int FROM goals g
@@ -44,33 +43,29 @@ object GoalRepo:
             WHERE ($st::text IS NULL OR g.status = $st)
             ORDER BY g.slug
             LIMIT ${limit.value.max(1)} OFFSET ${offset.value.max(0)}
-            """.query[GoalRow].run().toList.map(_.toDto)
-      Goal.List.of(
-        RowCount(total),
-        rows,
-        UnreadPage.Offset(offset.value.max(0))
-      )
+            """.query[GoalRow].run().toList.map(_.toDomain)
+      DomainGoal.Listed(RowCount(total), rows, offset)
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
-  def get(slug: domain.automation.Goal.Slug)(using DbCon): Option[Goal] =
+  def get(slug: domain.automation.Goal.Slug)(using DbCon): Option[DomainGoal] =
     sql"""SELECT $cols FROM goals g WHERE g.slug = $slug"""
       .query[GoalRow]
       .run()
       .headOption
-      .map(_.toDto)
+      .map(_.toDomain)
 
   /** Every goal, by slug — unpaged, for the `meta/GOALS.md` export. */
-  def all()(using DbCon): List[Goal] =
-    sql"""SELECT $cols FROM goals g ORDER BY g.slug""".query[GoalRow].run().toList.map(_.toDto)
+  def all()(using DbCon): List[DomainGoal] =
+    sql"""SELECT $cols FROM goals g ORDER BY g.slug""".query[GoalRow].run().toList.map(_.toDomain)
 
   /** A goal's direct sub-goals, by slug. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
-  def children(slug: domain.automation.Goal.Slug)(using DbCon): List[Goal] =
+  def children(slug: domain.automation.Goal.Slug)(using DbCon): List[DomainGoal] =
     sql"""SELECT $cols FROM goals g WHERE g.parent_slug = $slug ORDER BY g.slug"""
       .query[GoalRow]
       .run()
       .toList
-      .map(_.toDto)
+      .map(_.toDomain)
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def exists(slug: domain.automation.Goal.Slug)(using DbCon): Boolean =
@@ -80,7 +75,7 @@ object GoalRepo:
     * ends is refused.
     */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
-  def put(slug: domain.automation.Goal.Slug, in: Goal.Put)(using
+  def put(slug: domain.automation.Goal.Slug, in: DomainGoal.Put)(using
       DbCon
   )(using
       Creator.New,
@@ -92,7 +87,7 @@ object GoalRepo:
     * (V053), is a conflict, and so is a period that starts after it ends refused. Nothing is written then.
     */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
-  def createIn(slug: domain.automation.Goal.Slug, in: Goal.Put)(using
+  def createIn(slug: domain.automation.Goal.Slug, in: DomainGoal.Put)(using
       DbCon
   )(using creator: Creator.New, at: CreatedAt): Either[Api.Error, Unit] =
     periodOf(slug, in).flatMap { period =>
@@ -120,20 +115,14 @@ object GoalRepo:
     * ends is refused.
     */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
-  @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
-  private def periodOf(slug: domain.automation.Goal.Slug, in: Goal.Put): Either[Api.Error, Option[String]] =
-    RangeSql
-      .merge(
-        (None, None),
-        in.periodStart.map(y => DeepTime.SignedYear(y.value)),
-        in.periodEnd.map(y => DeepTime.SignedYear(y.value)),
-        s"goal '${slug.value}'"
-      )
-      .getOrElse(Right((None, None)))
-      .map((s, e) => RangeSql.literal(s, e))
+  private def periodOf(slug: domain.automation.Goal.Slug, in: DomainGoal.Put): Either[Api.Error, Option[String]] =
+    in.period(slug)
+      .left
+      .map(Api.Error(_, Some(Api.Error.Code(Write.CodeInvalid))))
+      .map((s, e) => RangeSql.literal(s.map(RangeSql.LiteralStart.stored(_)), e.map(RangeSql.LiteralEnd.stored(_))))
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
-  private def putIn(slug: domain.automation.Goal.Slug, in: Goal.Put, period: Option[String])(using
+  private def putIn(slug: domain.automation.Goal.Slug, in: DomainGoal.Put, period: Option[String])(using
       DbCon
   )(using creator: Creator.New, at: CreatedAt): Unit =
     sql"""INSERT INTO goals (slug, title, status, notes, tags, regions, period, parent_slug, updated_at, creator,
@@ -150,7 +139,7 @@ object GoalRepo:
   /** A goal's fields changed as given, in the caller's transaction. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
-  def patchIn(slug: domain.automation.Goal.Slug, p: Goal.Patch)(using DbCon): Either[Api.Error, Unit] =
+  def patchIn(slug: domain.automation.Goal.Slug, p: DomainGoal.Patch)(using DbCon): Either[Api.Error, Unit] =
     locally:
       val exists = sql"SELECT 1 FROM goals WHERE slug = $slug".query[Int].run().nonEmpty
       if !exists then
@@ -198,23 +187,18 @@ object GoalRepo:
             Unused.Why.Held
           )
         }
-        // a bound given alone replaces that bound; the other stays as stored ([[RangeSql.merge]])
+        // a bound given alone replaces that bound; the other stays as stored
         val storedRaw = sql"SELECT ${RangeSql.cols(sql"period")} FROM goals WHERE slug = $slug"
-          .query[(Option[Long], Option[Long])]
+          .query[(Option[DeepTime.SignedYear], Option[DeepTime.SignedYear])]
           .run()
           .head
-        val stored = (storedRaw._1.map(DeepTime.SignedYear(_)), storedRaw._2.map(DeepTime.SignedYear(_)))
-        RangeSql
-          .merge(
-            stored,
-            p.periodStart.map(y => DeepTime.SignedYear(y.value)),
-            p.periodEnd.map(y => DeepTime.SignedYear(y.value)),
-            s"goal '${slug.value}'"
-          )
-          .getOrElse(Right(stored))
+        val stored = (storedRaw._1.map(Year.stored(_)), storedRaw._2.map(Year.stored(_)))
+        p.period(slug, stored)
+          .left
+          .map(Api.Error(_, Some(Api.Error.Code(Write.CodeInvalid))))
           .map { (s, e) =>
             if (s, e) != stored then
-              val range = RangeSql.literal(s, e)
+              val range = RangeSql.literal(s.map(RangeSql.LiteralStart.stored(_)), e.map(RangeSql.LiteralEnd.stored(_)))
               sql"UPDATE goals SET period = $range::int8range, updated_at = now() WHERE slug = $slug".update.run()
           }
 

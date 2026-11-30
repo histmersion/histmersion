@@ -12,7 +12,6 @@ import com.histmersion.domain.AcquireRecheck
 
 import com.histmersion.api.automation.Queue
 import com.histmersion.api.views.QueueListing
-import com.histmersion.api.automation.Goal.Plans.LinkKind
 import com.histmersion.domain.automation.goals.GoalService
 import com.histmersion.domain.automation.worklists.QueueScope
 import com.histmersion.domain.automation.worklists.QueueService
@@ -91,7 +90,7 @@ final class WorkListView(
       val titles = items
         .flatMap(_.goal)
         .distinct
-        .flatMap(s => Goal.Slug.option(s.value).flatMap(goals.get).map(g => s -> g.title))
+        .flatMap(s => Goal.Slug.option(s.value).flatMap(goals.get).map(g => s -> g.title.transformInto[ApiGoal.Title]))
         .toMap
       val own = items.flatMap(i => i.goal.map(s => (i.id, GoalRef(s, titles.getOrElse(s, ApiGoal.Title(s.value))))))
       QueueListing(k.label, items, checks, Queue.itemGoals(own, linked))

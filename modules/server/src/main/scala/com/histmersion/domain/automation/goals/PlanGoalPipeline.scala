@@ -18,7 +18,6 @@ import com.histmersion.domain.automation.workflows.PipelineDef
 import com.histmersion.config.*
 import com.histmersion.domain.*
 import com.histmersion.api.automation.Agents.{ApprovalKind, ApprovalMode, Pipeline, Role}
-import com.histmersion.api.automation.Goal.Plans.LinkKind
 import com.histmersion.domain.PlanAnswer.Plan
 import com.histmersion.domain.KernelTransformers.given
 import com.histmersion.domain.automation.workflows.AutomationHost
@@ -147,9 +146,9 @@ final class PlanGoalPipeline(
         g.periodStart,
         g.periodEnd,
         goals.children(slug).map(c => Loaded.Children(s"${c.slug.value} — ${c.title.value}")),
-        links.filter(_.kind == LinkKind.SearchQuery).map(l => PlanAnswer.Query(l.ref.value)),
+        links.filter(_.kind == DomainGoal.LinkKind.Query).map(l => PlanAnswer.Query(l.ref.value)),
         links
-          .filter(l => l.kind == LinkKind.Source || l.kind == LinkKind.Article)
+          .filter(l => l.kind == DomainGoal.LinkKind.Source || l.kind == DomainGoal.LinkKind.Article)
           .map(l =>
             Loaded.Linked(s"${l.kind.wire.value} [[${l.ref.value}]]${l.title.fold("")(t => s" — ${t.value}")}")
           ),

@@ -19,7 +19,7 @@ import com.augustnagro.magnum.transact
 
 import com.histmersion.config.*
 import com.histmersion.domain.*
-import com.histmersion.api.automation.Goal.Plans.LinkKind
+import com.histmersion.domain.automation.Goal.LinkKind
 import com.histmersion.domain.automation.worklists.QueueRows
 import com.histmersion.domain.automation.goals.{GoalLinkRepo, GoalRepo}
 import com.histmersion.util.database.Migrate
@@ -99,9 +99,9 @@ class CandidateSearchSuite extends DbSuite:
       transact(ds)(
         GoalRepo.put(
           Goal,
-          api.automation.Goal.Put(
-            api.automation.Goal.Title("Bronze Age collapse"),
-            status = api.automation.Goal.StatusValue("seeding")
+          domain.automation.Goal.Put(
+            domain.automation.Goal.Title("Bronze Age collapse"),
+            status = domain.automation.Goal.Status.Wire("seeding")
           )
         )
       ).isRight

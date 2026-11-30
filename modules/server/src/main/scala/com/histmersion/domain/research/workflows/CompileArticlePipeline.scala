@@ -29,7 +29,7 @@ import com.histmersion.config.*
 import com.histmersion.domain.*
 import com.histmersion.api.automation.Agents.{ApprovalKind, Pipeline, Role}
 import com.histmersion.domain.CompileArticle.*
-import com.histmersion.api.automation.Goal.Plans.{ArticleDraft, DraftMode, LinkKind}
+import com.histmersion.api.automation.Goal.Plans.{ArticleDraft, DraftMode}
 import com.histmersion.domain.research.Article.Draft
 import com.histmersion.domain.research.workflows.ResearchTransformers.{draftOut, kindIn}
 import com.histmersion.api.automation.Queue
@@ -515,9 +515,7 @@ final class CompileArticlePipeline(
           Unused(
             goals.link(
               g,
-              io.scalaland.chimney.Transformer
-                .derive[Goal.LinkKind, domain.automation.Goal.LinkKind]
-                .transform(LinkKind.Article),
+              domain.automation.Goal.LinkKind.Article,
               Goal.Plans.GoalLink.Ref(d.slug.value),
               Some(Goal.Plans.GoalLink.Note("compiled by an agent run"))
             ),

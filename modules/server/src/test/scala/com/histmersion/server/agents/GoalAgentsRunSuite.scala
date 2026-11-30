@@ -33,6 +33,7 @@ import com.histmersion.config.*
 import com.histmersion.domain.*
 import com.histmersion.api.automation.Agents.*
 import com.histmersion.api.automation.Goal.Plans.*
+import com.histmersion.domain.automation.Goal.{Linked, LinkKind}
 import com.histmersion.domain.automation.agents.AgentRepo
 import com.histmersion.util.database.{Db, Migrate}
 import com.histmersion.domain.automation.goals.{GoalLinkRepo, GoalRepo}
@@ -222,7 +223,7 @@ class GoalAgentsRunSuite extends DbSuite with db.Bounded with RunTranscripts:
   private val Slug = domain.research.Slug("zzagent_tin")
   private val SlugTarget = RunRequest.Target("zzagent_tin")
   private val SlugSubject = ApprovalInfo.Subject("zzagent_tin")
-  private val SlugRef = GoalLink.Ref("zzagent_tin")
+  private val SlugRef = Linked.Ref("zzagent_tin")
   private val PlanGoal = RunRequest.Pipeline("plan-goal")
   private val CompileArticle = RunRequest.Pipeline("compile-article")
   private val EnrichSource = RunRequest.Pipeline("enrich-source")
@@ -456,7 +457,7 @@ class GoalAgentsRunSuite extends DbSuite with db.Bounded with RunTranscripts:
       items.head.text.value.contains("https://doi.org/10.5555/zzagent.out — for goal zzagent-goal"),
       items.head.text
     )
-    assert(links.exists(l => l.kind == LinkKind.QueueItem && l.ref == GoalLink.Ref(items.head.id.toString)))
+    assert(links.exists(l => l.kind == LinkKind.QueueItem && l.ref == Linked.Ref(items.head.id.toString)))
     assert(
       a.goalView(Goal).toOption.get.plan.exists(_.queries == List(Plan.Queries("Bronze Age tin isotopes"))),
       "the approved plan is kept"

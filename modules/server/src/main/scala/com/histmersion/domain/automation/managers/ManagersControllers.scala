@@ -45,6 +45,7 @@ import com.histmersion.util.problem.Text.{sentence, sentences}
 import hearth.kindlings.optics.syntax.*
 
 import io.scalaland.chimney.dsl.*
+import com.histmersion.domain.KernelTransformers.given
 
 import com.histmersion.util.database.{Transactor, WritePermit}
 import com.histmersion.util.data.maintenance.WriteGate
@@ -59,7 +60,7 @@ import com.histmersion.config.*
 import com.histmersion.domain.*
 import com.histmersion.api.automation.Agents.*
 import com.histmersion.domain.automation.agents.Halt.Stopped
-import com.histmersion.api.automation.Goal.Plans.{LinkKind, Removed}
+import com.histmersion.api.automation.Goal.Plans.Removed
 import com.histmersion.api.automation.Managers.*
 import com.histmersion.domain.automation.managers.ManagerRepo
 
@@ -396,7 +397,10 @@ final class ManagersControllers(
       written <-
         try
           Right(Transactor(ds).write {
-            agents.goals.createIn(slug, in.goal).left.foreach(e => throw Refused(e))
+            agents.goals
+              .createIn(slug, in.goal.transformInto[domain.automation.Goal.Put])
+              .left
+              .foreach(e => throw Refused(e))
             val run = plan.map(pr =>
               agents.jobRuns.createIn(
                 RunService.row(

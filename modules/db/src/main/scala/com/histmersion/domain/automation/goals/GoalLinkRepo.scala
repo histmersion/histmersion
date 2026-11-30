@@ -27,19 +27,19 @@ object GoalLinkRepo:
   private val ts = sql"""'YYYY-MM-DD"T"HH24:MI:SS"Z"'"""
 
   final private case class LinkRow(
-      kind: Goal.LinkKind.Wire,
-      ref: GoalLink.Ref,
-      note: Option[GoalLink.Note],
-      title: Option[GoalLink.Title],
-      createdAt: GoalLink.CreatedAt,
-      queue: Option[GoalLink.Queue]
+      kind: domain.automation.Goal.LinkKind.Wire,
+      ref: domain.automation.Goal.Linked.Ref,
+      note: Option[domain.automation.Goal.Linked.Note],
+      title: Option[domain.automation.Goal.Linked.Title],
+      createdAt: domain.automation.Goal.Linked.CreatedAt,
+      queue: Option[domain.automation.Goal.Linked.Queue]
   ) derives DbCodec
 
   /** A goal's links, each with the title of what it points at (`None` = it no longer exists; a query has no title).
     * Sources, then articles, queries, queue items; oldest first within a kind.
     */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
-  def links(goal: domain.automation.Goal.Slug)(using DbCon): List[GoalLink] =
+  def links(goal: domain.automation.Goal.Slug)(using DbCon): List[domain.automation.Goal.Linked] =
     sql"""SELECT l.kind, l.ref, l.note,
                  CASE l.kind WHEN 'source'  THEN (SELECT s.title FROM sources s WHERE s.citekey = l.ref)
                              WHEN 'article' THEN (SELECT a.title FROM articles a WHERE a.slug = l.ref)
@@ -50,7 +50,9 @@ object GoalLinkRepo:
           FROM goal_links l WHERE l.goal_slug = $goal
           ORDER BY CASE l.kind WHEN 'source' THEN 0 WHEN 'article' THEN 1 WHEN 'query' THEN 2 ELSE 3 END,
                    l.created_at, l.ref, l.kind""".query[LinkRow].run().toList.flatMap { r =>
-      LinkKind.parse(r.kind).map(k => GoalLink(k, r.ref, r.note, r.title, r.createdAt, r.queue))
+      domain.automation.Goal.LinkKind
+        .parse(r.kind)
+        .map(k => domain.automation.Goal.Linked(k, r.ref, r.note, r.title, r.createdAt, r.queue))
     }
 
   /** [[goalsOfItems]] on the caller's connection. */
@@ -63,7 +65,7 @@ object GoalLinkRepo:
       locally:
         val refs = items.map(_.value.toString)
         sql"""SELECT l.ref, g.slug, g.title FROM goal_links l JOIN goals g ON g.slug = l.goal_slug
-            WHERE l.kind = ${LinkKind.QueueItem.wire} AND l.ref = ANY($refs::text[])
+            WHERE l.kind = ${domain.automation.Goal.LinkKind.QueueItem.wire} AND l.ref = ANY($refs::text[])
             ORDER BY g.title, g.slug"""
           .query[(String, domain.automation.Goal.Slug, BGoalRow.Title)]
           .run()
@@ -72,7 +74,9 @@ object GoalLinkRepo:
 
   /** [[refs]] on the caller's connection. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
-  def refsIn(goal: domain.automation.Goal.Slug, kind: LinkKind)(using DbCon): List[GoalLink.Ref] =
+  def refsIn(goal: domain.automation.Goal.Slug, kind: domain.automation.Goal.LinkKind)(using
+      DbCon
+  ): List[GoalLink.Ref] =
     sql"SELECT ref FROM goal_links WHERE goal_slug = $goal AND kind = ${kind.wire} ORDER BY created_at, ref"
       .query[GoalLink.Ref]
       .run()
@@ -83,7 +87,7 @@ object GoalLinkRepo:
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def link(
       goal: domain.automation.Goal.Slug,
-      kind: LinkKind,
+      kind: domain.automation.Goal.LinkKind,
       ref: GoalLink.Ref,
       note: Option[GoalLink.Note]
   )(using DbCon)(using creator: Creator.New): Boolean =
@@ -96,7 +100,7 @@ object GoalLinkRepo:
     exists
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
-  def unlink(goal: domain.automation.Goal.Slug, kind: LinkKind, ref: GoalLink.Ref)(using
+  def unlink(goal: domain.automation.Goal.Slug, kind: domain.automation.Goal.LinkKind, ref: GoalLink.Ref)(using
       DbCon
   ): Boolean =
 

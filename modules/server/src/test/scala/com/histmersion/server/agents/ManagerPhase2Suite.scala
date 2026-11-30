@@ -34,7 +34,7 @@ import com.histmersion.config.*
 import com.histmersion.domain.*
 import com.histmersion.domain.research.workflows.ReviewManagerPolicy
 import com.histmersion.api.automation.Agents.*
-import com.histmersion.api.automation.Goal.Plans.LinkKind
+import com.histmersion.domain.automation.Goal.{Linked, LinkKind}
 import com.histmersion.api.automation.Managers.*
 import com.histmersion.domain.automation.agents.AgentRepo
 import com.histmersion.util.database.{Db, Migrate}
@@ -501,7 +501,7 @@ class ManagerPhase2Suite extends DbSuite with RunTranscripts:
     assertEquals(connect(ds)(ManagerRepo.get(Review)).map(_.state), Some("paused"))
     assert(
       connect(ds)(GoalLinkRepo.links(Goal)).exists(l =>
-        l.kind == LinkKind.Article && l.ref == api.automation.Goal.Plans.GoalLink.Ref("zzagent_new")
+        l.kind == LinkKind.Article && l.ref == Linked.Ref("zzagent_new")
       )
     )
 
