@@ -1100,7 +1100,7 @@ job: 200 {"id":"UUID","kind":"ingest","status":"done","citekey":"zqa_mcp","progr
 == mcp ingest (neither)
 _give either `path` (a file the SERVER can see) or `base64` (the document itself)_
 == mcp ingest path outside
-_'/no/such/zq.pdf': the server cannot see a file there (paths are resolved INSIDE the server, not on your machine) — use `base64`, or `histmersion ingest <file>` from the host_
+_histmersion.corpus.dir is empty_
 == mcp ingest_doi
 ### Ingested `zqlater2024_later`
 
