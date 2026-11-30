@@ -71,6 +71,18 @@ class ConfigSuite extends munit.FunSuite:
     val f = confFile("histmersion.corpus.dir = ${?MY_CORPUS}")
     assertEquals(loaded(env("MY_CORPUS" -> "/srv/c"), f).config.corpus.dir, "/srv/c")
 
+  test("corpus.dir is configured only when it names a directory; empty, it is the problem naming the setting"):
+    assertEquals(
+      AppConfig.load(env("HISTMERSION_CORPUS_DIR" -> " /srv/c ")).corpus.dir.configured.map(d => d.value: String),
+      Right("/srv/c")
+    )
+    List(env(), env("HISTMERSION_CORPUS_DIR" -> "  ")).foreach { e =>
+      assertEquals(
+        AppConfig.load(e).corpus.dir.configured.left.map(_.sentence),
+        Left("histmersion.corpus.dir is empty")
+      )
+    }
+
   test("user file: a missing file means the defaults, and says so"):
     val missing = Files.createTempDirectory("histmersion-conf").resolve("histmersion.conf")
     val l = loaded(env(), missing)

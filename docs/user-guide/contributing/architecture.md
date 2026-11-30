@@ -20,7 +20,7 @@
 │ browser → web UI │───── HTTP ──────────────►│ GiST · Flyway      │   │ pymupdf4llm  (OCR) │
 └──────────────────┘                          └────────────────────┘   └────────────────────┘
 
-corpus dir (HISTMERSION_CORPUS_DIR) ──read by──► server   (`seed` with no argument)
+corpus dir (HISTMERSION_CORPUS_DIR) ──read by──► server   (`seed`, the MCP `ingest` tool's `path`; nothing outside it)
 ```
 
 The **server** is the only program that touches the database. It supervises the bundled PostgreSQL

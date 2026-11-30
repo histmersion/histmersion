@@ -116,8 +116,9 @@ final class McpTools(
   private val ingest =
     tool("ingest")
       .description(
-        "OCR a PDF/EPUB into a source and keep its figures. Give EITHER `path` (a path the SERVER " +
-          "can see) OR `base64` (the document itself, for smaller files) plus a `citekey`. This " +
+        "OCR a PDF/EPUB into a source and keep its figures. Give EITHER `path` (a file inside the " +
+          "server's corpus.dir; refused when that setting is empty) OR `base64` (the document itself, " +
+          "for smaller files) plus a `citekey`. This " +
           "returns immediately with a job id, because converting a long scan takes minutes: poll " +
           "`job_status` until it is done|failed. `quality` runs the slow, accurate OCR path (use it " +
           "for image-only scans); `force` accepts a file already stored under another citekey. When " +

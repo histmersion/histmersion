@@ -248,7 +248,8 @@ so the file is the body and everything else is a query parameter. The CLI derive
 that same endpoint definition.
 
 `from`/`to` are signed years. `POST /api/seed` resolves `dir` **on the server**; an empty `dir` means
-`corpus.dir`, which `just install` sets from `HISTMERSION_CORPUS_DIR`.
+`corpus.dir`, which `just install` sets from `HISTMERSION_CORPUS_DIR`. A `dir` must lie inside `corpus.dir`, and
+while `corpus.dir` is empty every seed is refused (503, "histmersion.corpus.dir is empty").
 
 ## List filters
 
