@@ -446,7 +446,7 @@ final class GoalFocusService(
         Some(Api.Error.Code(Write.CodeNotFound))
       )
     def known(g: String): Either[Api.Error, Goal.Slug] = Goal.Slug.either(g).left.map(_ => missing(g))
-    val done: Either[Api.Error, String] = in.action.value.trim.toLowerCase match
+    val done: Either[Api.Error, String] = in.action.value.trim.toLowerCase(java.util.Locale.ROOT) match
       case "pin" | "unpin" =>
         val on = in.action.value.trim.equalsIgnoreCase("pin")
         goal

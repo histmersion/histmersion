@@ -66,14 +66,14 @@ object Acquire:
         if a.contains(",") then a.takeWhile(_ != ',')
         else a.split("\\s+").filter(_.nonEmpty).lastOption.getOrElse(a)
       }
-      .map(_.toLowerCase.replaceAll("[^a-z]", ""))
+      .map(_.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z]", ""))
       .filter(_.nonEmpty)
       .getOrElse("anon")
     // Calibre's "no date" is 0101-01-01: a year below 1000 is a placeholder, not a publication year
     val yr = year.filter(y => (y).value >= MinCitekeyYear).map(y => (y).value.toString).getOrElse("nd")
     val word = """[A-Za-z]+""".r
       .findAllIn(title.fold("")(t => (t).value))
-      .map(_.toLowerCase)
+      .map(_.toLowerCase(java.util.Locale.ROOT))
       .find(w => w.length > 3 && !Stop.contains(w))
     Citekey(s"$surname$yr" + word.fold("")("_" + _))
 
@@ -106,7 +106,7 @@ object Acquire:
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def isRetractingNature(n: RetractionNotice.Nature): Boolean =
-    val s = (n).value.toLowerCase
+    val s = (n).value.toLowerCase(java.util.Locale.ROOT)
     (s.contains("retraction") && !s.contains("reinstatement") || s.contains("withdrawal"))
 
   @tolerated(LintRule.BooleanParam, "pending ADR 0027 (a state is an enum, not a Boolean)")
@@ -121,7 +121,7 @@ object Acquire:
       lowCitedAt: CitationThreshold,
       staleBefore: Year
   ): Verdicts.Wire =
-    val kinds = updates.flatMap(_.kind).map(_.value.trim.toLowerCase)
+    val kinds = updates.flatMap(_.kind).map(_.value.trim.toLowerCase(java.util.Locale.ROOT))
     if openalexRetracted || retractions.exists(r => r.nature.exists(isRetractingNature)) ||
       kinds.exists(RetractingUpdate.contains)
     then Verdicts.Retracted
@@ -152,10 +152,15 @@ object Acquire:
       val head = List(who, work.year.map(_.value.toInt).map(y => s"($y)")).flatten.mkString(" ")
       val title = work.title.map(_.value).map(_.trim).filter(_.nonEmpty).getOrElse((doi).value)
       val oa =
-        work.oaStatus.map(_.value.trim.toLowerCase).filter(_.nonEmpty).fold("open access")(s => s"$s open access")
+        work.oaStatus
+          .map(_.value.trim.toLowerCase(java.util.Locale.ROOT))
+          .filter(_.nonEmpty)
+          .fold("open access")(s => s"$s open access")
       val at = work.oaUrl
         .map(_.value.trim)
-        .filter(u => u.nonEmpty && !u.toLowerCase.contains((doi).value.toLowerCase))
+        .filter(u =>
+          u.nonEmpty && !u.toLowerCase(java.util.Locale.ROOT).contains((doi).value.toLowerCase(java.util.Locale.ROOT))
+        )
         .fold("")(u => s" at $u")
       val said = refusals
         .map(r => (r.fetcher, r.why.sentence.trim))
@@ -278,8 +283,9 @@ object Acquire:
       targetYear: Option[Year],
       gapYears: YearGap = YearGap(5)
   ): EdgeKinds.Wire =
-    val text = contexts.mkString(" ").toLowerCase
-    val strong = intents.map((_).value.toLowerCase).exists(i => i == "result" || i == "methodology")
+    val text = contexts.mkString(" ").toLowerCase(java.util.Locale.ROOT)
+    val strong =
+      intents.map((_).value.toLowerCase(java.util.Locale.ROOT)).exists(i => i == "result" || i == "methodology")
     val newer = (citingYear, targetYear) match
       case (Some(c), Some(t)) => (c).value - (t).value >= (gapYears).value
       case _                  => false
@@ -296,7 +302,8 @@ object Acquire:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def rankFollowups(rows: List[FollowupRow]): List[FollowupRow] =
     rows.sortBy { r =>
-      val strong = r.intents.map(_.value.toLowerCase).exists(i => i == "result" || i == "methodology")
+      val strong =
+        r.intents.map(_.value.toLowerCase(java.util.Locale.ROOT)).exists(i => i == "result" || i == "methodology")
       (if (r.isInfluential).isInfluential then 0 else 1, if strong then 0 else 1, -r.year.fold(0L)(y => (y).value))
     }
 
@@ -331,7 +338,7 @@ object Acquire:
           .stripSuffix(")")
           .stripSuffix("}")
           .stripSuffix("|")
-          .toLowerCase
+          .toLowerCase(java.util.Locale.ROOT)
       )
 
   /** The export's `Reason` column is full of quoted commas and embedded newlines, so it needs a real CSV reader.

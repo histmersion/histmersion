@@ -66,7 +66,7 @@ object UndatedSites:
   final class InMemory(sites: AtomicReference[List[UndatedSite]]) extends UndatedSites:
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     private def inTile(c: TileCoord, siteType: Option[TileRepo.SiteType]): List[(UndatedSite, Double, Double)] =
-      val wanted = siteType.map(_.value.trim.toLowerCase).filter(_.nonEmpty)
+      val wanted = siteType.map(_.value.trim.toLowerCase(java.util.Locale.ROOT)).filter(_.nonEmpty)
       sites.get.flatMap { s =>
         val (px, py) = c.unitsOf(s.lat, s.lon)
         Option.when(

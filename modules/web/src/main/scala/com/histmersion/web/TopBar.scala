@@ -45,7 +45,7 @@ object TopBar:
             Route.front(p),
             inApp,
             cls := "place-tab",
-            dataAttr("nav") := p.toString.toLowerCase,
+            dataAttr("nav") := p.toString.toLowerCase(java.util.Locale.ROOT),
             cls("on") <-- here.map(_ == p),
             currentAttr <-- here.map(h => if h == p then "page" else "false"),
             p.label.value

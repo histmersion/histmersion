@@ -33,7 +33,7 @@ object Ident:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def arxiv(raw: Written): Option[ArxivId] =
     Option(raw.value).map(_.trim).filter(_.nonEmpty).flatMap { s =>
-      s.toLowerCase match
+      s.toLowerCase(java.util.Locale.ROOT) match
         case ArxivNew(id) => Some(ArxivId(id))
         case _            =>
           s match

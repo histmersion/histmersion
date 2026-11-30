@@ -193,7 +193,7 @@ object AgentProposals:
         .filter(isCitekey)
         .toRight(broken(Content.Requirement.KnownCitekey(Raw.of(a.citekey))))
       _ <- Either.cond(a.evidence.value.trim.nonEmpty, (), broken(Content.Requirement.EvidenceGiven))
-      p <- a.kind.value.trim.toLowerCase match
+      p <- a.kind.value.trim.toLowerCase(java.util.Locale.ROOT) match
         case "status" =>
           for
             st <- a.status

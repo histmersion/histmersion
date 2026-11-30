@@ -195,7 +195,7 @@ object PeriodO:
   ): Either[SkippedPeriod, Definition] =
     // FASTI labels its Ukrainian periods in Ukrainian, with the English label as an alternative
     val own = c.downField("label").text.map((_).trim).filter(_.nonEmpty)
-    val english = c.downField("languageTag").text.exists((_).toLowerCase.startsWith("en"))
+    val english = c.downField("languageTag").text.exists((_).toLowerCase(java.util.Locale.ROOT).startsWith("en"))
     val label = (if english then own else None)
       .orElse(
         c.downField("localizedLabels")

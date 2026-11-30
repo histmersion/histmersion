@@ -56,4 +56,4 @@ object LandingSettings:
   object OaPublisherHosts extends Newtype[String, Pure]
 
   private def entries(list: String): List[String] =
-    Option(list).getOrElse("").split(",").toList.map(_.trim.toLowerCase).filter(_.nonEmpty)
+    Option(list).getOrElse("").split(",").toList.map(_.trim.toLowerCase(java.util.Locale.ROOT)).filter(_.nonEmpty)

@@ -146,7 +146,7 @@ object MobileChrome:
   private def edgeStrip(edge: Edge, d: Drawer): HtmlElement =
     var gesture = Option.empty[(Double, Double, Double)]
     div(
-      cls := s"edge-grab edge-${edge.toString.toLowerCase}",
+      cls := s"edge-grab edge-${edge.toString.toLowerCase(java.util.Locale.ROOT)}",
       aria.hidden := true,
       onPointerDown --> { e =>
         if e.isPrimary && e.button == 0 then

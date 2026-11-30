@@ -54,11 +54,13 @@ object EventMatcher:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def searchNames(names: List[String], minChars: Weights.MinNameChars): List[String] =
     val generic =
-      (EventTaxonomy.kinds.map(_.label.value) ++ EventTaxonomy.kinds.map(_.kind.value)).map(_.toLowerCase).toSet
+      (EventTaxonomy.kinds.map(_.label.value) ++ EventTaxonomy.kinds.map(_.kind.value))
+        .map(_.toLowerCase(java.util.Locale.ROOT))
+        .toSet
     names
       .map(_.trim.replaceAll("\\s+", " "))
-      .filter(n => n.length >= minChars.value && !generic(n.toLowerCase))
-      .distinctBy(_.toLowerCase)
+      .filter(n => n.length >= minChars.value && !generic(n.toLowerCase(java.util.Locale.ROOT)))
+      .distinctBy(_.toLowerCase(java.util.Locale.ROOT))
       .sortBy(n => (-n.length, n))
 
   type FindingWeight = FindingWeight.T

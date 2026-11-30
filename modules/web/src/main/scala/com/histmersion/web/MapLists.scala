@@ -154,7 +154,7 @@ object MapLists:
     if onMap then
       askedEverywhere = None
       val (ss, sCounted) = MapView.sitesLayer.inViewNow()
-      val sRows = ss.toList.flatMap(siteRow).sortBy(_.label.value.toLowerCase)
+      val sRows = ss.toList.flatMap(siteRow).sortBy(_.label.value.toLowerCase(java.util.Locale.ROOT))
       places.set(
         MapListState(
           sRows,
@@ -173,7 +173,7 @@ object MapLists:
         )
       )
       val (ms, mCounted) = MapView.mediaLayer.inViewNow()
-      val mRows = ms.toList.map(pictureRow).distinctBy(_.key).sortBy(_.label.value.toLowerCase)
+      val mRows = ms.toList.map(pictureRow).distinctBy(_.key).sortBy(_.label.value.toLowerCase(java.util.Locale.ROOT))
       pictures.set(
         MapListState(
           mRows,

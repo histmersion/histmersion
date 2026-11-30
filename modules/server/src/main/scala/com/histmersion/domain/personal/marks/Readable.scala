@@ -36,5 +36,5 @@ object Readable:
       val left = items.get
         .filterNot((uid, item) => keys(item.key) || uid.exists(uids))
         .map(_._2)
-        .sortBy(i => (i.title.value.toLowerCase, i.key.value: String))
+        .sortBy(i => (i.title.value.toLowerCase(java.util.Locale.ROOT), i.key.value: String))
       UnreadItems(left.slice(from.value, from.value + size.value), UnreadItems.Total(left.size))

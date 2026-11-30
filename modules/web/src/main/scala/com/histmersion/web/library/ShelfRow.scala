@@ -56,7 +56,7 @@ object ShelfRow:
       shown"note:${n.id}",
       n.target,
       n.title.value,
-      s"Note on a ${n.target.kind.label.value.toLowerCase}",
+      s"Note on a ${n.target.kind.label.value.toLowerCase(java.util.Locale.ROOT)}",
       List(PersonalMarkdown.excerpt(n.text), where.value).filter(_.nonEmpty).mkString(" · "),
       ago(n.updatedAt.value),
       readable(n.target, isRead),

@@ -358,7 +358,9 @@ object Preview:
   def card(d: PlaceDetail): Card =
     val p = d.place
     val contested =
-      Option.when(d.contested.contested && !p.label.value.toLowerCase.contains("contested"))("contested extent")
+      Option.when(d.contested.contested && !p.label.value.toLowerCase(java.util.Locale.ROOT).contains("contested"))(
+        "contested extent"
+      )
     val description = d.descriptions match
       case Nil           => None
       case first :: rest =>

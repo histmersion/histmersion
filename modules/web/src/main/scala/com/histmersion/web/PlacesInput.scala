@@ -143,7 +143,7 @@ object PlacesInput:
       case (Some(a), Some(b)) => Some(Years.Astronomical(Math.round((a.toDouble + b.toDouble) / 2)))
 
   private def flag(contested: Boolean, label: String): Boolean =
-    contested && !Option(label).getOrElse("").toLowerCase.contains("contested")
+    contested && !Option(label).getOrElse("").toLowerCase(java.util.Locale.ROOT).contains("contested")
 
   // ── chips ──────────────────────────────────────────────────────────────────
 

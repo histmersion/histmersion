@@ -35,7 +35,7 @@ object Identifiers:
             .stripSuffix(")")
             .stripSuffix("}")
             .stripSuffix("|")
-            .toLowerCase
+            .toLowerCase(java.util.Locale.ROOT)
         )
       )
 
@@ -43,7 +43,7 @@ object Identifiers:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def arxiv(raw: ArxivText): Option[ArxivId] =
     Option(raw).map((_).value.trim).filter(_.nonEmpty).flatMap { s =>
-      s.toLowerCase match
+      s.toLowerCase(java.util.Locale.ROOT) match
         case ArxivNew(id) => Some(ArxivId(id))
         case _            =>
           s match

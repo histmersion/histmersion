@@ -17,7 +17,7 @@ final class JatsConverter(sidecar: ConverterClient) extends ConverterClient:
       quality: ConverterClient.HighQuality
   ): Either[Problem, ConvertedDoc] =
     val jats =
-      if !filename.value.toLowerCase.endsWith(".xml") then None
+      if !filename.value.toLowerCase(java.util.Locale.ROOT).endsWith(".xml") then None
       else scala.util.Try(Jats.Xml(file.text().value)).toOption.filter(Jats.isJats)
     jats match
       case Some(xml) =>

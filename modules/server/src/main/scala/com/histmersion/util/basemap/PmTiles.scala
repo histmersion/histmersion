@@ -482,7 +482,7 @@ object PmTiles:
     case other                                  =>
       Left(
         Problem.Io.Variant
-          .Compression(Problem.Raw(other.productPrefix.toLowerCase), Problem.Raw("gzip"))
+          .Compression(Problem.Raw(other.productPrefix.toLowerCase(java.util.Locale.ROOT)), Problem.Raw("gzip"))
           .in(Problem.Io.Format.PmTiles, AtHeader)
       )
 

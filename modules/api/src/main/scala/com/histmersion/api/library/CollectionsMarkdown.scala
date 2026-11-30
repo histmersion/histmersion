@@ -32,7 +32,11 @@ object CollectionsMarkdown:
     if entries.isEmpty then ("_No matching books in the Calibre library._")
     else
       val rows = entries.map { b =>
-        val fmts = b.formats.flatMap(_.value.split("\\.").lastOption).map(_.toUpperCase).distinct.mkString(", ")
+        val fmts = b.formats
+          .flatMap(_.value.split("\\.").lastOption)
+          .map(_.toUpperCase(java.util.Locale.ROOT))
+          .distinct
+          .mkString(", ")
         s"| ${b.id} | ${b.title.value.replace("|", "\\|")} | ${who(b.authors).replace("|", "\\|")} " +
           s"| ${b.year.map(_.toString).getOrElse("—")} | $fmts |"
       }
@@ -191,7 +195,7 @@ object CollectionsMarkdown:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def pushed(p: CollectionPushed): String =
     p.replaced.fold(s"added `${p.citekey}` to Calibre as id ${p.id} — ${p.title}")(fmt =>
-      s"replaced the ${fmt.value.toUpperCase} of Calibre id ${p.id} with `${p.citekey}`'s original"
+      s"replaced the ${fmt.value.toUpperCase(java.util.Locale.ROOT)} of Calibre id ${p.id} with `${p.citekey}`'s original"
     )
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")

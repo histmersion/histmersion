@@ -19,7 +19,8 @@ final class CheckRunner(registered: List[CheckRule], order: CheckOrder, transact
   def names: List[CheckRule.Name] = rules.map(r => CheckRule.Name(r.rule.name.value))
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  private def named(name: String): Option[CheckRule] = rules.find(_.rule.name.value == name.trim.toLowerCase)
+  private def named(name: String): Option[CheckRule] =
+    rules.find(_.rule.name.value == name.trim.toLowerCase(java.util.Locale.ROOT))
 
   /** The rules a request names, in the order it names them — all of them when it names none. An unknown name is
     * refused, so a typo never reads as a clean corpus.

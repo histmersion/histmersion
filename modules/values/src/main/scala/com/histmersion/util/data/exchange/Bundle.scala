@@ -32,7 +32,7 @@ object Bundle:
     object IssueLetter extends Newtype[String, Pure]
     type Wire = Wire.T
     object Wire extends Newtype[String, Pure], EnumWire[Kind]:
-      extension (wire: Wire) def normalised: Wire = Wire(wire.value.trim.toLowerCase)
+      extension (wire: Wire) def normalised: Wire = Wire(wire.value.trim.toLowerCase(java.util.Locale.ROOT))
 
     def wireOf(k: Kind): Wire = k match
       case Source         => Wire("source")

@@ -69,7 +69,7 @@ final class ArticleSourceReferrer extends SourceReferrer:
       .query[(Slug, String)]
       .run()
       .toList
-    val needles = source.keys.map(_.value.toLowerCase.takeWhile(_ != '_')).distinct
+    val needles = source.keys.map(_.value.toLowerCase(java.util.Locale.ROOT).takeWhile(_ != '_')).distinct
     val scanned = sql"""SELECT slug, title, body, summary FROM articles
                         WHERE EXISTS (SELECT 1 FROM unnest($needles::text[]) AS n(needle)
                                       WHERE strpos(lower(body || ' ' || coalesce(summary, '')), n.needle) > 0)"""

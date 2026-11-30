@@ -127,7 +127,7 @@ private[worklists] object QueueRepo:
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def naming(kind: Kind, doi: Doi)(using DbCon): Vector[QueueItem] =
-    val d = doi.value.trim.toLowerCase
+    val d = doi.value.trim.toLowerCase(java.util.Locale.ROOT)
     if d.isEmpty then Vector.empty
     else
       items(sql"""SELECT $Cols FROM queue_items WHERE list = ${kind.label} AND strpos(lower(text), $d) > 0
@@ -140,7 +140,7 @@ private[worklists] object QueueRepo:
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def insert(kind: Kind, in: QueueAdd, creator: Creator.New, at: CreatedAt)(using DbCon): QueueItem =
-    val status = in.status.map(_.value.trim.toLowerCase).filter(_.nonEmpty).getOrElse(Open)
+    val status = in.status.map(_.value.trim.toLowerCase(java.util.Locale.ROOT)).filter(_.nonEmpty).getOrElse(Open)
     val goal = in.goal.map(_.value.trim).filter(_.nonEmpty)
     val job = in.job.map(_.value.trim).filter(_.nonEmpty)
     val stored = StoredCreator.write(creator.stored)

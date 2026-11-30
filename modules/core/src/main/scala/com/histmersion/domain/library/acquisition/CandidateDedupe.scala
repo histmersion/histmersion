@@ -27,7 +27,9 @@ object CandidateDedupe:
     w.doi
       .flatMap(d => Ident.doi(Ident.Written(d.value)))
       .orElse(
-        w.arxivId.flatMap(a => Doi.option(s"10.48550/arxiv.${a.value.trim.toLowerCase.replaceAll("v\\d+$", "")}"))
+        w.arxivId.flatMap(a =>
+          Doi.option(s"10.48550/arxiv.${a.value.trim.toLowerCase(java.util.Locale.ROOT).replaceAll("v\\d+$", "")}")
+        )
       )
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")

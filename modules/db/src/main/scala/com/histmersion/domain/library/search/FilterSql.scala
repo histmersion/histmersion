@@ -98,7 +98,7 @@ object FilterSql:
     }
 
     if f.status.nonEmpty then
-      ps += sql"lower(s.status) IN (${f.status.map(x => sql"${x.value.trim.toLowerCase}").joined(sql", ")})"
+      ps += sql"lower(s.status) IN (${f.status.map(x => sql"${x.value.trim.toLowerCase(java.util.Locale.ROOT)}").joined(sql", ")})"
 
     f.years.foreach(y => ps += sql"(s.year IS NOT NULL AND s.year BETWEEN ${y.start} AND ${y.end})")
 
@@ -350,7 +350,8 @@ object FilterSql:
 
   private def ci(a: String, b: String) = a.equalsIgnoreCase(b)
   private def has(values: List[String], v: String) = values.exists(ci(_, v))
-  private def like(values: List[String], v: String) = values.find(_.toLowerCase.contains(v.toLowerCase))
+  private def like(values: List[String], v: String) =
+    values.find(_.toLowerCase(java.util.Locale.ROOT).contains(v.toLowerCase(java.util.Locale.ROOT)))
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
@@ -358,7 +359,7 @@ object FilterSql:
     q.value
       .split("\\s+")
       .toList
-      .map(_.replace("\"", "").trim.toLowerCase)
+      .map(_.replace("\"", "").trim.toLowerCase(java.util.Locale.ROOT))
       .filterNot(t => t.isEmpty || t.startsWith("-") || t == "or" || t == "and")
       .map(Highlight.Term(_))
 
@@ -373,7 +374,7 @@ object FilterSql:
     val b = List.newBuilder[String]
     text(f).foreach { q =>
       val terms = queryTerms(q)
-      def hits(s: String) = terms.nonEmpty && terms.forall(t => s.toLowerCase.contains(t.value))
+      def hits(s: String) = terms.nonEmpty && terms.forall(t => s.toLowerCase(java.util.Locale.ROOT).contains(t.value))
       if hits(r.title.value) then b += s"title matches '${q.value}'"
       if r.summary.exists(x => hits(x.value)) then b += s"summary matches '${q.value}'"
       if r.bodyHit then b += s"full text matches '${q.value}'"
@@ -407,8 +408,10 @@ object FilterSql:
     )
     f.places.foreach { p =>
       val byGazetteer = scope.idsFor(PlaceScope.IdsForValue(p.value)).exists(ids => placeIds.exists(ids.contains))
-      if byGazetteer || m.regionName.exists(_.value.toLowerCase.contains(p.value.toLowerCase)) then
-        b += s"place: ${scope.labelFor(PlaceScope.LabelForValue(p.value))}"
+      if byGazetteer || m.regionName.exists(
+          _.value.toLowerCase(java.util.Locale.ROOT).contains(p.value.toLowerCase(java.util.Locale.ROOT))
+        )
+      then b += s"place: ${scope.labelFor(PlaceScope.LabelForValue(p.value))}"
     }
     f.tags.foreach(t => if m.tags.exists(x => ci(x.value, t.value)) then b += s"tag: ${t.value}")
     b.result().map((text => Hit.Rationale(text)))

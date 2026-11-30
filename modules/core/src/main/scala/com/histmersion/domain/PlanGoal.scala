@@ -192,7 +192,7 @@ object PlanGoal:
       }
       .toList
 
-    val known = knownQueries.map(_.value.trim.toLowerCase)
+    val known = knownQueries.map(_.value.trim.toLowerCase(java.util.Locale.ROOT))
     val queries = a.queries
       .map(q => Option(q).fold("")(_.value.trim.replaceAll("\\s+", " ")))
       .foldLeft(Vector.empty[String]) { (acc, q) =>
@@ -200,8 +200,9 @@ object PlanGoal:
         else if q.length > caps.queryChars.value then {
           problems += Content.Answer(Content.Requirement.QueryWithin(Raw(q), Count.of(caps.queryChars))); acc
         } else if acc.exists(_.equalsIgnoreCase(q)) then acc
-        else if known.contains(q.toLowerCase) then { dropped += s"query '$q' is already linked to the goal"; acc }
-        else acc :+ q
+        else if known.contains(q.toLowerCase(java.util.Locale.ROOT)) then {
+          dropped += s"query '$q' is already linked to the goal"; acc
+        } else acc :+ q
       }
       .toList
 

@@ -36,7 +36,7 @@ object ServiceState:
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def of(text: Option[Wire]): ServiceState =
-    text.map((_).value.trim.toLowerCase).filter(_.nonEmpty) match
+    text.map((_).value.trim.toLowerCase(java.util.Locale.ROOT)).filter(_.nonEmpty) match
       case None                                                               => Unknown
       case Some(t) if t == "ok" || t.startsWith("ok ") || t.startsWith("ok:") => Ok
       case Some(t) if t.startsWith("busy") || t.contains(" busy")             => Busy

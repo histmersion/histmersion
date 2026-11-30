@@ -62,10 +62,12 @@ object ListFilters:
       .map(_.trim)
       .filter(_.nonEmpty)
       .distinct
-      .map(s => make(if lower then s.toLowerCase else s))
+      .map(s => make(if lower then s.toLowerCase(java.util.Locale.ROOT) else s))
 
   private def single[A](v: Option[A], lower: Boolean = false)(text: A => String, make: String => A): Option[A] =
-    v.map(a => text(a).trim).filter(_.nonEmpty).map(s => make(if lower then s.toLowerCase else s))
+    v.map(a => text(a).trim)
+      .filter(_.nonEmpty)
+      .map(s => make(if lower then s.toLowerCase(java.util.Locale.ROOT) else s))
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def entry(key: String, v: Option[String]): (Term, Option[OptionLabel]) =

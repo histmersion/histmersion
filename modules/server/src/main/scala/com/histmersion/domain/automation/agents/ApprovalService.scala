@@ -331,7 +331,8 @@ object ApprovalService:
       else if r.note.exists(_.byAutopilot) then Some(ListFilters.DecidedBy.Autopilot.wire.value)
       else if r.note.isEmpty && r.result.exists(_.appliedAutomatically) then Some(ListFilters.DecidedBy.Auto.wire.value)
       else Some(ListFilters.DecidedBy.Person.wire.value)
-    private def contains(v: Option[String], t: String): Boolean = v.exists(_.toLowerCase.contains(t.toLowerCase))
+    private def contains(v: Option[String], t: String): Boolean =
+      v.exists(_.toLowerCase(java.util.Locale.ROOT).contains(t.toLowerCase(java.util.Locale.ROOT)))
 
     /** Whether `r` passes every filter of `q` but `except`'s. */
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")

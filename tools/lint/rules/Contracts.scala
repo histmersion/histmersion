@@ -478,7 +478,8 @@ object Contracts:
     private val Globals: List[(String, scala.util.matching.Regex)] = List(
       "environment" -> "\\bSystem\\.getenv\\b|\\bsys\\.env\\b".r,
       "system property" -> "\\bSystem\\.getProperty\\b|\\bsys\\.props\\b|\\bSystem\\.getProperties\\b".r,
-      "wall clock" -> "\\bSystem\\.currentTimeMillis\\b|\\b(?:Instant|LocalDate|LocalDateTime|OffsetDateTime|ZonedDateTime)\\.now\\(\\s*\\)|\\bClock\\.system\\w*".r
+      "wall clock" -> "\\bSystem\\.currentTimeMillis\\b|\\b(?:Instant|LocalDate|LocalDateTime|OffsetDateTime|ZonedDateTime)\\.now\\(\\s*\\)|\\bClock\\.system\\w*".r,
+      "default locale" -> "\\.(?:toLowerCase|toUpperCase)\\b(?!\\s*\\(\\s*[^)\\s])".r
     )
     private val RawGlobals = "\"user\\.(?:home|dir)\"".r
 

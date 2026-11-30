@@ -22,8 +22,10 @@ object Challenge:
       body: Body
   ): Boolean =
     val mitigated =
-      headers.exists((k, v) => k.value.equalsIgnoreCase("cf-mitigated") && v.value.toLowerCase.contains("challenge"))
-    val page = new String(body.value.take(4096), "ISO-8859-1").toLowerCase
+      headers.exists((k, v) =>
+        k.value.equalsIgnoreCase("cf-mitigated") && v.value.toLowerCase(java.util.Locale.ROOT).contains("challenge")
+      )
+    val page = new String(body.value.take(4096), "ISO-8859-1").toLowerCase(java.util.Locale.ROOT)
     mitigated || isAnubis(body) || ((code.value == 403 || code.value == 429 || code.value == 503) &&
       (page.contains("<title>just a moment") || page.contains("challenge-platform") ||
         page.contains("<title>attention required")))
@@ -31,6 +33,6 @@ object Challenge:
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def isAnubis(body: Body): Boolean =
-    val head = new String(body.value.take(32768), "ISO-8859-1").toLowerCase
+    val head = new String(body.value.take(32768), "ISO-8859-1").toLowerCase(java.util.Locale.ROOT)
     !head.startsWith("%pdf") &&
     (head.contains("id=\"anubis_challenge\"") || (head.contains("/.within.website/x/") && head.contains("anubis")))

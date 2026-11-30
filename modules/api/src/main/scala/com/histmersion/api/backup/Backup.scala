@@ -182,7 +182,11 @@ object Backup:
     val notable = output
       .map((_).value.trim)
       .filter(_.nonEmpty)
-      .filter(l => l.toLowerCase.contains("error") || l.toLowerCase.contains("warning"))
+      .filter(l =>
+        l.toLowerCase(java.util.Locale.ROOT).contains("error") || l
+          .toLowerCase(java.util.Locale.ROOT)
+          .contains("warning")
+      )
     val completed = output.exists(l => IgnoredErrors.findFirstMatchIn((l).value).isDefined)
     if exit == Problem.Io.ExitCode(0) || completed then Right((notable).map(refactorValue9 => Outcome(refactorValue9)))
     else

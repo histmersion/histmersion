@@ -164,14 +164,16 @@ object RepositoryLanding:
     /** A platform `generator` tag that names a repository (`DSpace 6.3`) — and not a journal's. */
     @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
     def repositoryGenerator(gs: List[Rules.Generators]): Boolean =
-      val low = gs.map((_).value.toLowerCase)
+      val low = gs.map((_).value.toLowerCase(java.util.Locale.ROOT))
       !low.exists(g => denyGenerators.exists(d => (d).value.nonEmpty && g.contains(d.value))) &&
       low.exists(g => generators.exists(p => (p).value.nonEmpty && g.contains(p.value)))
 
     /** A journal platform's page (`Open Journal Systems`): a publisher's, whatever its host. */
     @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
     def journalGenerator(gs: List[Rules.Generators]): Boolean =
-      (gs.map((_).value.toLowerCase).exists(g => denyGenerators.exists(d => (d).value.nonEmpty && g.contains(d.value))))
+      (gs
+        .map((_).value.toLowerCase(java.util.Locale.ROOT))
+        .exists(g => denyGenerators.exists(d => (d).value.nonEmpty && g.contains(d.value))))
 
   object Rules:
 
@@ -195,7 +197,7 @@ object RepositoryLanding:
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def matchesHost(host: Host, entry: HostPattern): Boolean =
-    val e = (entry).value.trim.toLowerCase.stripPrefix(".")
+    val e = (entry).value.trim.toLowerCase(java.util.Locale.ROOT).stripPrefix(".")
     (e.nonEmpty && (host == Host(e) || (host).value.endsWith("." + e)))
 
   /** Pure: the lower-case host of an absolute http(s) URL. */
@@ -209,7 +211,7 @@ object RepositoryLanding:
   def host(url: HostUrl): Option[Host] =
     "(?i)^https?://([^/?#:]+)".r
       .findFirstMatchIn((url).value.trim)
-      .map(m => Host(m.group(1).toLowerCase.stripPrefix("www.")))
+      .map(m => Host(m.group(1).toLowerCase(java.util.Locale.ROOT).stripPrefix("www.")))
 
   // ── which pages ────────────────────────────────────────────────────────────────────────────
 
@@ -217,7 +219,7 @@ object RepositoryLanding:
     private def str(keys: String*): Option[String] = c.down(keys*).filled
     private def arr(keys: String*): List[Json] = c.down(keys*).elements
 
-  private def notPdfPath(u: String) = !(u).toLowerCase.split("[?#]").head.endsWith(".pdf")
+  private def notPdfPath(u: String) = !(u).toLowerCase(java.util.Locale.ROOT).split("[?#]").head.endsWith(".pdf")
 
   /** Pure: the landing pages an OpenAlex work names — each location's landing page, and a `pdf_url` that is a record
     * page (no `.pdf`: the direct step already tried it as a file) — best location first, repositories marked.
@@ -227,7 +229,7 @@ object RepositoryLanding:
     val locs = c.downField("best_oa_location").focus.filterNot(_.isNull).toList ++ c.arr("locations")
     distinct(locs.flatMap { l =>
       val h = l.cursor
-      val kind = h.str("source", "type").map((_).toLowerCase)
+      val kind = h.str("source", "type").map((_).toLowerCase(java.util.Locale.ROOT))
       val repo = kind.contains("repository")
       val pub = kind.exists(k => PublisherSourceTypes.contains(PublisherSourceType(k)))
       val open = h.downField("is_oa").as[Boolean].contains(true)
@@ -318,8 +320,8 @@ object RepositoryLanding:
     */
   def zenodoFiles(json: Json): List[ZenodoFile] =
     val c = json.cursor
-    val right = c.str("metadata", "access_right").map((_).toLowerCase)
-    val files = c.str("access", "files").map((_).toLowerCase)
+    val right = c.str("metadata", "access_right").map((_).toLowerCase(java.util.Locale.ROOT))
+    val files = c.str("access", "files").map((_).toLowerCase(java.util.Locale.ROOT))
     val open = right.forall(_ == "open") && files.forall(_ == "public") && (right.isDefined || files.isDefined)
     if !open then Nil
     else
@@ -328,9 +330,14 @@ object RepositoryLanding:
         val name = h.str("key").orElse(h.str("filename")).getOrElse("")
         val mime = h.str("mimetype").getOrElse("")
         val url = h.str("links", "self").orElse(h.str("links", "content")).orElse(h.str("links", "download"))
-        val md5 = h.str("checksum").filter((_).toLowerCase.startsWith("md5:")).map((_).drop(4).toLowerCase)
+        val md5 = h
+          .str("checksum")
+          .filter((_).toLowerCase(java.util.Locale.ROOT).startsWith("md5:"))
+          .map((_).drop(4).toLowerCase(java.util.Locale.ROOT))
         url
-          .filter(_ => name.toLowerCase.endsWith(".pdf") || mime.equalsIgnoreCase("application/pdf"))
+          .filter(_ =>
+            name.toLowerCase(java.util.Locale.ROOT).endsWith(".pdf") || mime.equalsIgnoreCase("application/pdf")
+          )
           .map(u => ZenodoFile(ZenodoFile.Url(u), (md5).map(refactorValue4 => ZenodoFile.Md5(refactorValue4))))
       }
 
@@ -350,11 +357,18 @@ object RepositoryLanding:
         .findAllMatchIn(m.group(1))
         .map { a =>
           a.group(1)
-            .toLowerCase -> Option(a.group(2)).orElse(Option(a.group(3))).orElse(Option(a.group(4))).getOrElse("")
+            .toLowerCase(java.util.Locale.ROOT) -> Option(a.group(2))
+            .orElse(Option(a.group(3)))
+            .orElse(Option(a.group(4)))
+            .getOrElse("")
         }
         .toMap
       for
-        key <- attrs.get("name").orElse(attrs.get("property")).map(_.trim.toLowerCase).filter(_.nonEmpty)
+        key <- attrs
+          .get("name")
+          .orElse(attrs.get("property"))
+          .map(_.trim.toLowerCase(java.util.Locale.ROOT))
+          .filter(_.nonEmpty)
         content <- attrs
           .get("content")
           .map { val refactorFunction = decode; (refactorValue5) => refactorFunction((refactorValue5)) }
@@ -478,10 +492,13 @@ object RepositoryLanding:
           .findAllMatchIn(m.group(1))
           .map { a =>
             a.group(1)
-              .toLowerCase -> Option(a.group(2)).orElse(Option(a.group(3))).orElse(Option(a.group(4))).getOrElse("")
+              .toLowerCase(java.util.Locale.ROOT) -> Option(a.group(2))
+              .orElse(Option(a.group(3)))
+              .orElse(Option(a.group(4)))
+              .getOrElse("")
           }
           .toMap
-        val cls = attrs.getOrElse("class", "").toLowerCase.split("\\s+").toSet
+        val cls = attrs.getOrElse("class", "").toLowerCase(java.util.Locale.ROOT).split("\\s+").toSet
         attrs.get("href").filter(_ => cls("obj_galley_link") && cls("pdf")).map {
           val refactorFunction3 = decode; (refactorValue7) => refactorFunction3((refactorValue7))
         }
@@ -506,5 +523,5 @@ object RepositoryLanding:
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def looksLikeHtml(b: PageBytes): Boolean =
-    val head = new String(b.value.take(2048), "ISO-8859-1").toLowerCase
+    val head = new String(b.value.take(2048), "ISO-8859-1").toLowerCase(java.util.Locale.ROOT)
     head.contains("<html") || head.contains("<!doctype html") || head.contains("<head") || head.contains("<meta")

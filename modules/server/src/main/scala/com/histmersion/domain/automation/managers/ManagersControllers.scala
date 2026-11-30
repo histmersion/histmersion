@@ -581,7 +581,7 @@ final class ManagersControllers(
   )(using WritePermit)(using Creator.New): Either[Api.Error, ManagerInfo] =
     manager(id).flatMap { m =>
       val withRuns = runs.exists(_.pauseRuns)
-      action.value.trim.toLowerCase match
+      action.value.trim.toLowerCase(java.util.Locale.ROOT) match
         case "pause" =>
           Unused(
             agents.managerStore.setState(
@@ -866,7 +866,7 @@ final class ManagersControllers(
     for
       m <- manager(id)
       i <- itemOf(m, ref)
-      _ <- in.action.value.trim.toLowerCase match
+      _ <- in.action.value.trim.toLowerCase(java.util.Locale.ROOT) match
         case "hold" =>
           val h = Hold(
             in.until.map(_.value.trim).filter(_.nonEmpty).map(Hold.Until(_)),

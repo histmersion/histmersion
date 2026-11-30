@@ -123,7 +123,7 @@ object AcquireParse:
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   private def arxivIdFromUrl(url: RepositoryLanding.Candidate.Url): Option[ArxivId] =
-    if !(url).value.toLowerCase.contains("arxiv.org") then None
+    if !(url).value.toLowerCase(java.util.Locale.ROOT).contains("arxiv.org") then None
     else Identifiers.arxiv(Identifiers.ArxivText((url).value.split("/").lastOption.getOrElse("").stripSuffix(".pdf")))
 
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
@@ -248,14 +248,16 @@ object AcquireParse:
           .flatMap { u =>
             val h = u.cursor
             val isPdf = h.str("documentStyle").exists((_).equalsIgnoreCase("pdf"))
-            val free = h.str("availabilityCode").exists(a => EuropePmcFree(AvailabilityCode((a).toUpperCase)))
+            val free = h
+              .str("availabilityCode")
+              .exists(a => EuropePmcFree(AvailabilityCode((a).toUpperCase(java.util.Locale.ROOT))))
             if isPdf && free then h.str("url").filter((_).startsWith("http")) else None
           }
           .distinct
           .map(EuropePmcHit.PdfUrls(_))
         EuropePmcHit(
           (c.str("pmcid")
-            .map((_).toUpperCase)
+            .map((_).toUpperCase(java.util.Locale.ROOT))
             .filter(PmcId.matches))
             .map(refactorValue31 => EuropePmcHit.Pmcid(refactorValue31)),
           EuropePmcHit.IsOpenAccess(c.str("isOpenAccess").contains("Y")),
@@ -299,7 +301,12 @@ object AcquireParse:
   def pmcObject(s3: PmcObject.Key): Option[PmcObject] =
     S3Url
       .findFirstMatchIn((s3).value.trim)
-      .map(m => PmcObject(PmcObject.Key(m.group(1)), Option(m.group(2)).map(md5 => PmcObject.Md5(md5.toLowerCase))))
+      .map(m =>
+        PmcObject(
+          PmcObject.Key(m.group(1)),
+          Option(m.group(2)).map(md5 => PmcObject.Md5(md5.toLowerCase(java.util.Locale.ROOT)))
+        )
+      )
 
   private val S3Url = """^s3://[a-z0-9.-]+/(PMC\d+\.\d+/[A-Za-z0-9_-][A-Za-z0-9._-]*)(?:\?md5=([0-9a-fA-F]{32}))?$""".r
 
@@ -338,7 +345,7 @@ object AcquireParse:
     val files = c.arr("files").flatMap { f =>
       val h = f.cursor
       val name = h.str("name").getOrElse("")
-      val ext = name.toLowerCase.split("\\.").lastOption.getOrElse("")
+      val ext = name.toLowerCase(java.util.Locale.ROOT).split("\\.").lastOption.getOrElse("")
       Option.when(ext == "pdf" || ext == "epub") {
         val size = h.str("size").flatMap((_).toLongOption).getOrElse(0L)
         ArchiveFile(
@@ -379,11 +386,11 @@ object AcquireParse:
 
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def pickArchiveFile(files: List[ArchiveFile], want: Option[WantedFileKind]): Option[ArchiveFile] =
-    def ext(f: ArchiveFile) = f.name.value.toLowerCase.split("\\.").lastOption.getOrElse("")
+    def ext(f: ArchiveFile) = f.name.value.toLowerCase(java.util.Locale.ROOT).split("\\.").lastOption.getOrElse("")
     val epubs = files.filter(ext(_) == "epub")
-    val textPdfs = files.filter(_.name.value.toLowerCase.endsWith("_text.pdf"))
+    val textPdfs = files.filter(_.name.value.toLowerCase(java.util.Locale.ROOT).endsWith("_text.pdf"))
     val pdfs = files.filter(f => ext(f) == "pdf" && !textPdfs.contains(f))
-    val order = want.map((_).value.toLowerCase) match
+    val order = want.map((_).value.toLowerCase(java.util.Locale.ROOT)) match
       case Some("pdf")  => textPdfs ++ pdfs ++ epubs
       case Some("epub") => epubs ++ textPdfs ++ pdfs
       case _            => epubs ++ textPdfs ++ pdfs

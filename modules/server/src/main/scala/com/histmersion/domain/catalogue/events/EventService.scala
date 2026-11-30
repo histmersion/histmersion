@@ -192,7 +192,7 @@ object EventService:
           sel.filter.title.map(_.value.trim).filter(_.nonEmpty).forall(t => containsText(Some(e.label.value), t)))
       }
       bySources &&
-      clean(sel.narrow.tier.map(_.value)).map(_.toLowerCase).forall(_ == tier) &&
+      clean(sel.narrow.tier.map(_.value)).map(_.toLowerCase(java.util.Locale.ROOT)).forall(_ == tier) &&
       sel.narrow.area.forall(b =>
         e.geometry
           .flatMap(HeldEvent.pointOf)
@@ -204,7 +204,7 @@ object EventService:
       EventTaxonomy
         .condition(clean(sel.kind.map(_.value)).map(EventTaxonomy.KindCondition.Filter(_)))
         .forall(c => c.kinds.contains(EventSummary.Kind(e.kind.value)) != c.negate.negate) &&
-      clean(sel.historicity.map(_.value)).map(_.toLowerCase).forall(_ == e.historicity.value) &&
+      clean(sel.historicity.map(_.value)).map(_.toLowerCase(java.util.Locale.ROOT)).forall(_ == e.historicity.value) &&
       sel.placeId.forall(p => e.placeId.contains(p))
 
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")

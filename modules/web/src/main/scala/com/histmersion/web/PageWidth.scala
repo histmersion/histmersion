@@ -19,4 +19,4 @@ object PageWidth:
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def fromWire(s: Wire): PageWidth =
-    values.find(_.wire.value == Option(s).fold("")(_.value.trim.toLowerCase)).getOrElse(Reading)
+    values.find(_.wire.value == Option(s).fold("")(_.value.trim.toLowerCase(java.util.Locale.ROOT))).getOrElse(Reading)

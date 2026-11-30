@@ -42,7 +42,7 @@ object Approval:
   object Kind:
     type Wire = Wire.T
     object Wire extends Newtype[String, Pure], EnumWire[Kind]:
-      extension (wire: Wire) def normalised: Wire = Wire(wire.value.trim.toLowerCase)
+      extension (wire: Wire) def normalised: Wire = Wire(wire.value.trim.toLowerCase(java.util.Locale.ROOT))
       extension (wire: Wire) def enumWire: WireEnumValues.Wire = WireEnumValues.Wire(wire.value)
     type Blocking = Blocking.T
     object Blocking extends Newtype[Boolean, Pure]
@@ -61,7 +61,7 @@ object Approval:
   object Mode:
     type Wire = Wire.T
     object Wire extends Newtype[String, Pure]:
-      extension (wire: Wire) def normalised: Wire = Wire(wire.value.trim.toLowerCase)
+      extension (wire: Wire) def normalised: Wire = Wire(wire.value.trim.toLowerCase(java.util.Locale.ROOT))
 
     def parse(s: Wire): Option[Mode] = values.find(_.wire == s.normalised)
 
@@ -74,7 +74,7 @@ object Approval:
   object State:
     type Wire = Wire.T
     object Wire extends Newtype[String, Pure]:
-      extension (wire: Wire) def normalised: Wire = Wire(wire.value.trim.toLowerCase)
+      extension (wire: Wire) def normalised: Wire = Wire(wire.value.trim.toLowerCase(java.util.Locale.ROOT))
 
     def parse(s: Wire): Option[State] = values.find(_.wire == s.normalised)
 
@@ -88,7 +88,7 @@ object Approval:
   object DecidedBy:
     type Wire = Wire.T
     object Wire extends Newtype[String, Pure]:
-      extension (wire: Wire) def normalised: Wire = Wire(wire.value.trim.toLowerCase)
+      extension (wire: Wire) def normalised: Wire = Wire(wire.value.trim.toLowerCase(java.util.Locale.ROOT))
     type Describe = Describe.T
     object Describe extends Newtype[String, Pure]
 

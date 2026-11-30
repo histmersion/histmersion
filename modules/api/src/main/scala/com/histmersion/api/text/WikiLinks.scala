@@ -79,7 +79,7 @@ object WikiLinks:
   def normalize(raw: NormalizeRaw): Option[Occurrence.Target] =
     val noLabel = (raw).value.takeWhile(_ != '|')
     val noAnchor = noLabel.takeWhile(_ != '#')
-    val t = noAnchor.trim.toLowerCase
+    val t = noAnchor.trim.toLowerCase(java.util.Locale.ROOT)
     if t.isEmpty || !SlugShape.matches(t) then None else Some(Occurrence.Target(t))
 
   /** The distinct targets a text links, in order; embeds are not links. */

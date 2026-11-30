@@ -25,7 +25,7 @@ object DoiIngest:
     else if t.matches(Arxiv) then
       Right(
         Ingest.Request(
-          id = Ingest.Request.Id(if t.toLowerCase.startsWith("arxiv:") then t else s"arxiv:$t"),
+          id = Ingest.Request.Id(if t.toLowerCase(java.util.Locale.ROOT).startsWith("arxiv:") then t else s"arxiv:$t"),
           legalOnly = Ingest.Request.LegalOnly.LegalOnly
         )
       )

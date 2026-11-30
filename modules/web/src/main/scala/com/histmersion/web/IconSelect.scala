@@ -37,14 +37,16 @@ object IconSelect:
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def typeAhead(opts: List[Opt], from: Int, prefix: String): Option[Int] =
-    val p = prefix.toLowerCase
+    val p = prefix.toLowerCase(java.util.Locale.ROOT)
     if p.isEmpty || opts.isEmpty then None
     else
       val n = opts.size
       (1 to n)
         .map(i => (from + i) % n)
-        .find(i => opts(i).label.value.toLowerCase.startsWith(p))
-        .orElse(Option.when(opts.lift(from).exists(_.label.value.toLowerCase.startsWith(p)))(from))
+        .find(i => opts(i).label.value.toLowerCase(java.util.Locale.ROOT).startsWith(p))
+        .orElse(
+          Option.when(opts.lift(from).exists(_.label.value.toLowerCase(java.util.Locale.ROOT).startsWith(p)))(from)
+        )
 
   def step(key: String, at: Int, n: Int): Option[Int] =
     if n == 0 then None

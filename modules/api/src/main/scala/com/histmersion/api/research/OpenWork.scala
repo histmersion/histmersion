@@ -271,8 +271,8 @@ object OpenWork:
           r.resumes.fold("")(t => s"; resumes ${t.shown}")
 
     def mentions(words: String): Boolean =
-      val wanted = words.trim.toLowerCase
-      wanted.isEmpty || line.toLowerCase.contains(wanted)
+      val wanted = words.trim.toLowerCase(java.util.Locale.ROOT)
+      wanted.isEmpty || line.toLowerCase(java.util.Locale.ROOT).contains(wanted)
 
     private def notRecorded: String = if creatorNotRecorded then " · creator not recorded" else ""
 

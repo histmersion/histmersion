@@ -66,7 +66,7 @@ object ArticleMarkdown:
   def stripSourcesSection(body: Article.Body): Article.Body =
     val heading = """^#{1,6}\s*(sources\b.*|references|bibliography|works cited)\s*$""".r
     val lines = (body).value.linesIterator.toList
-    lines.lastIndexWhere(l => heading.matches(l.trim.toLowerCase)) match
+    lines.lastIndexWhere(l => heading.matches(l.trim.toLowerCase(java.util.Locale.ROOT))) match
       case -1 => body
       case i  =>
         val rest = lines.drop(i + 1).map(_.trim).filter(_.nonEmpty)

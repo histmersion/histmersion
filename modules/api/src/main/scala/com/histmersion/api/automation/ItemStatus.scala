@@ -21,4 +21,5 @@ object ItemStatus:
     given Display[T] = Display(wire => Wording.humanize(Wording.Id(wire.value)))
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  def parse(s: Wire): Option[ItemStatus] = values.find(_.wire == Wire((s).value.trim.toLowerCase))
+  def parse(s: Wire): Option[ItemStatus] =
+    values.find(_.wire == Wire((s).value.trim.toLowerCase(java.util.Locale.ROOT)))

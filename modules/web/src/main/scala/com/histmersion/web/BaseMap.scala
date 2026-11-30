@@ -44,7 +44,7 @@ object BaseMap:
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def fromWire(s: Wire): Option[BaseMap] =
-    val w = s.value.trim.toLowerCase
+    val w = s.value.trim.toLowerCase(java.util.Locale.ROOT)
     if w == "terrain" then Some(Readable) else values.find(_.wire.value == w)
 
   val online: List[BaseMap] = values.toList.filter(_.online)

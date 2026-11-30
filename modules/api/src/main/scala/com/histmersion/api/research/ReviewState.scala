@@ -34,7 +34,7 @@ enum ReviewState(val wire: ReviewState.Wire, val meaning: ReviewState.Meaning) d
 object ReviewState:
   type Wire = Wire.T
   object Wire extends Newtype[String, Pure], EnumWire[ReviewState]:
-    extension (wire: Wire) def normalised: Wire = Wire(wire.value.trim.toLowerCase)
+    extension (wire: Wire) def normalised: Wire = Wire(wire.value.trim.toLowerCase(java.util.Locale.ROOT))
     extension (wire: Wire) def enumWire: WireEnumValues.Wire = WireEnumValues.Wire(wire.value)
   type Meaning = Meaning.T
   object Meaning extends Newtype[String, Pure]

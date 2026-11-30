@@ -757,12 +757,12 @@ object AssetService:
     @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
     def list(q: Api.MediaQuery, limit: Limit): MediaList =
       val (provider, license) = (clean(q.provider.map(_.value)), clean(q.license.map(_.value)))
-      val text = clean(q.q.map(_.value)).map(_.toLowerCase)
+      val text = clean(q.q.map(_.value)).map(_.toLowerCase(java.util.Locale.ROOT))
       val offset = q.offset.map(_.value).getOrElse(0).max(0)
       def matches(a: HeldAsset) =
         text.forall(t =>
           List(Some(a.name.value), a.credit.map(_.value), a.providerKey.map(_.value)).flatten
-            .exists(_.toLowerCase.contains(t))
+            .exists(_.toLowerCase(java.util.Locale.ROOT).contains(t))
         )
       val all = held
         .filter(a =>
@@ -837,7 +837,7 @@ object AssetService:
 
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def geo(q: Api.MediaGeoQuery, limit: Limit): List[MediaGeoHit] =
-      val k = q.kind.map(_.value.trim.toLowerCase).filter(_.nonEmpty)
+      val k = q.kind.map(_.value.trim.toLowerCase(java.util.Locale.ROOT)).filter(_.nonEmpty)
       val (provider, license) = (clean(q.provider.map(_.value)), clean(q.license.map(_.value)))
       def inSpan(a: HeldAsset) = q.from.forall { from =>
         a.period.exists((s, e) => s.forall(x => q.to.forall(x.value < _.value)) && e.forall(from.value <= _.value))

@@ -45,4 +45,4 @@ object SettingKind:
     case _                       => Any
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  def parse(s: Wire): Option[SettingKind] = values.find(_.wire.value == s.value.trim.toLowerCase)
+  def parse(s: Wire): Option[SettingKind] = values.find(_.wire.value == s.value.trim.toLowerCase(java.util.Locale.ROOT))

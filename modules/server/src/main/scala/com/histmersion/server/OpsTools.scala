@@ -159,7 +159,7 @@ object OpsTools:
           l.markdown.map(_.value).fold(McpOut.unknown(Problem.TypeName("Queue.Kind"), s"${l.list}"))(McpOut.text)
         case Left(e) => McpOut.error(e)
 
-    in.action.trim.toLowerCase match
+    in.action.trim.toLowerCase(java.util.Locale.ROOT) match
       case "list" =>
         in.list
           .map(render)

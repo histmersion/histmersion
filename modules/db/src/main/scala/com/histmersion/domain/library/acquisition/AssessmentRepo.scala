@@ -75,7 +75,7 @@ private[acquisition] object AssessmentRepo:
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def retractionsFor(doi: Doi)(using DbCon): List[RetractionNotice] =
     sql"""SELECT nature, reason, to_char(date, 'YYYY-MM-DD')
-          FROM retraction_watch WHERE doi = ${doi.value.toLowerCase}"""
+          FROM retraction_watch WHERE doi = ${doi.value.toLowerCase(java.util.Locale.ROOT)}"""
       .query[RwRow]
       .run()
       .map(r => RetractionNotice(r.nature, r.reason, r.date))

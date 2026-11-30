@@ -381,7 +381,7 @@ object TopArgs:
     private val regs_ = value[String]("regions", "Comma-separated regions replacing the current list")
     private val summary_ = value[String]("summary", "New summary")
     private given ValueConverter[Source.Status] = reading(v =>
-      val wanted = Source.Status.Wire(v.trim.toLowerCase)
+      val wanted = Source.Status.Wire(v.trim.toLowerCase(java.util.Locale.ROOT))
       Source.Status.values
         .find(_.wire == wanted)
         .toRight(s"unknown status '$v' (one of: ${Source.Status.values.map(_.wire).mkString(", ")})")

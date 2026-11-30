@@ -13,6 +13,6 @@ enum TargetKind(val wire: TargetKind.Wire) derives CanEqual:
 object TargetKind:
   type Wire = Wire.T
   object Wire extends Newtype[String, Pure]:
-    extension (wire: Wire) def normalised: Wire = Wire(wire.value.trim.toLowerCase)
+    extension (wire: Wire) def normalised: Wire = Wire(wire.value.trim.toLowerCase(java.util.Locale.ROOT))
 
   def parse(s: Wire): Option[TargetKind] = values.find(_.wire == s.normalised)

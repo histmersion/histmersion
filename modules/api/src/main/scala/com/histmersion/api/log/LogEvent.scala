@@ -72,7 +72,8 @@ object LogEvent:
     def fromHeader(header: String): Option[Trace] = Trace(header).present
 
     extension (t: Trace)
-      def present: Option[Trace] = Option(t.value.trim.toLowerCase).filter(_.nonEmpty).map(Trace(_))
+      def present: Option[Trace] =
+        Option(t.value.trim.toLowerCase(java.util.Locale.ROOT)).filter(_.nonEmpty).map(Trace(_))
 
       def request: Subject = Subject.Request(t)
 
@@ -207,7 +208,7 @@ object LogEvent:
   enum Change derives CanEqual:
     case Insert, Update, Delete, Truncate
 
-    def word: String = toString.toLowerCase
+    def word: String = toString.toLowerCase(java.util.Locale.ROOT)
 
   enum Loss derives CanEqual:
     case QueueFull

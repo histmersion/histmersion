@@ -36,7 +36,7 @@ object ActivityMarkdown:
       val outcome = Agents.ApprovalState
         .parse(Approval.State.Wire(e.state.value))
         .fold(e.state.value)(Wording.approvalState)
-        .toLowerCase
+        .toLowerCase(java.util.Locale.ROOT)
       s"${Agents.ApprovalKind.parse(Approval.Kind.Wire(e.what.value)).fold(Wording.humanize(Wording.Id(e.what.value)))(Wording.approvalKind)} ($outcome)" +
         Option(e.text.value).filter(_.nonEmpty).fold("")(t => s" — $t")
     case Some(EntryKind.Log) | None => e.text.value

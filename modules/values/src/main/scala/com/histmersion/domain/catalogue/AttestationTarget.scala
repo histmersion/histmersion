@@ -20,7 +20,7 @@ object AttestationTarget:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.SilentCompare, "pending G53 (no comparison of unrelated types)")
   def check(t: Wire): Either[Problem, Wire] =
-    val n = Option((t).value).getOrElse("").trim.toLowerCase
+    val n = Option((t).value).getOrElse("").trim.toLowerCase(java.util.Locale.ROOT)
     Either.cond(
       all.contains(n),
       Wire(n),

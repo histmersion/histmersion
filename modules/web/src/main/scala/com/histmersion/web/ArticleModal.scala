@@ -16,7 +16,8 @@ object ArticleModal:
       WindowManager.element,
       documentEvents(_.onKeyDown) --> { (ev: dom.KeyboardEvent) =>
         if !ev.metaKey && !ev.ctrlKey && !ev.altKey then
-          val tag = Option(ev.target).map(_.asInstanceOf[dom.Element].tagName.toLowerCase).getOrElse("")
+          val tag =
+            Option(ev.target).map(_.asInstanceOf[dom.Element].tagName.toLowerCase(java.util.Locale.ROOT)).getOrElse("")
           val editable = tag == "input" || tag == "textarea" || (ev.target match
             case el: dom.HTMLElement => el.isContentEditable
             case _                   => false)

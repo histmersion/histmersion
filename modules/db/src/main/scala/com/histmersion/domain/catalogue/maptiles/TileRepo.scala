@@ -125,7 +125,7 @@ private[maptiles] object TileRepo:
     val tw = Some(window)
     val ub = if markUndated then sql"(lower_inf(p.period) AND upper_inf(p.period))" else sql"false"
     sql"SELECT p.id AS key, ST_X(q.pt) AS lon, ST_Y(q.pt) AS lat, ${RangeSql.start(sql"p.period")} AS ps, ${RangeSql.end(sql"p.period")} AS pe, $ub AS ub FROM places p CROSS JOIN LATERAL (SELECT CASE WHEN GeometryType(p.geom) = 'POINT' THEN p.geom ELSE ST_PointOnSurface(p.geom) END AS pt) q WHERE p.kind = 'site' AND p.geom IS NOT NULL AND NOT (coalesce(p.import_source, '') IN ${PlaceSql.ImportedList} AND lower_inf(p.period) AND upper_inf(p.period)) AND p.geom && $envelope AND p.label !~* ${PlaceSql.UninformativeLabel} AND ${PlaceSql.inWindowSql(sql"p", tw, Some(Place.Kind.Wire(Place.Kind.Site)), Some(modernFrom))}${siteType
-        .map(_.value.trim.toLowerCase)
+        .map(_.value.trim.toLowerCase(java.util.Locale.ROOT))
         .filter(_.nonEmpty)
         .fold(sql"")(t => sql" AND ${SiteTypesSql.expr(sql"p")} = $t")}"
 

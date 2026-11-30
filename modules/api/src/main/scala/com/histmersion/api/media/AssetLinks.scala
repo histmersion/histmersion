@@ -118,7 +118,7 @@ object AssetLinks:
     """(?i)^(original\s+|research\s+|review\s+|short\s+)?(article|paper|research|communication|report)$""".r
 
   private def flatten(s: String): String =
-    ((s).toLowerCase.filter(c => c.isLetterOrDigit || c == ' ').replaceAll("\\s+", " ").trim)
+    ((s).toLowerCase(java.util.Locale.ROOT).filter(c => c.isLetterOrDigit || c == ' ').replaceAll("\\s+", " ").trim)
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -168,7 +168,7 @@ object AssetLinks:
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def mimeOf(name: Bundle.Asset.Extension): Bundle.Asset.MimeText =
-    (name).value.toLowerCase.reverse.takeWhile(_ != '.').reverse match
+    (name).value.toLowerCase(java.util.Locale.ROOT).reverse.takeWhile(_ != '.').reverse match
       case "png"          => Bundle.Asset.MimeText("image/png")
       case "jpg" | "jpeg" => Bundle.Asset.MimeText("image/jpeg")
       case "gif"          => Bundle.Asset.MimeText("image/gif")

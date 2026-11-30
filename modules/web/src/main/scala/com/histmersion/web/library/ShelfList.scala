@@ -97,7 +97,8 @@ object ShelfList:
                     s"${p.offset.value + 1}–${p.offset.value + p.rows.size} of ${ListPage.grouped(p.total.value)} not read yet"
                 )
               )
-            case _ => rows.map(rs => s"${ListPage.grouped(rs.size)} ${shelf.label.value.toLowerCase}"))
+            case _ =>
+              rows.map(rs => s"${ListPage.grouped(rs.size)} ${shelf.label.value.toLowerCase(java.util.Locale.ROOT)}"))
         ),
         Option.when(shelf == Shelf.Unread)(
           div(

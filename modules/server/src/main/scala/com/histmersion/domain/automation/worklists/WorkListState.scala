@@ -51,11 +51,12 @@ final case class WorkListState(items: Vector[QueueItem], lastId: QueueItemId):
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G44PlainDef, "pending G1 (the parameter takes the newtype, not its raw value)")
   def naming(kind: Kind, doi: Doi): Vector[QueueItem] =
-    val d = doi.value.trim.toLowerCase
+    val d = doi.value.trim.toLowerCase(java.util.Locale.ROOT)
     if d.isEmpty then Vector.empty
     else
       items.filter(i =>
-        i.list == kind.label && i.text.value.toLowerCase
+        i.list == kind.label && i.text.value
+          .toLowerCase(java.util.Locale.ROOT)
           .contains(d) && Scheduling.dois(i.text.value).exists(_.value == d)
       )
 
@@ -103,7 +104,7 @@ object WorkListState:
   /** Item `id` of `kind` made from `in` at `now`: open unless it says otherwise, done at once when it is done. */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def item(kind: Kind, in: QueueAdd, creator: Creator.New, id: QueueItemId, now: Instant): QueueItem =
-    val status = in.status.map(_.value.trim.toLowerCase).filter(_.nonEmpty).getOrElse(Queue.Open)
+    val status = in.status.map(_.value.trim.toLowerCase(java.util.Locale.ROOT)).filter(_.nonEmpty).getOrElse(Queue.Open)
     QueueItem(
       QueueItem.Id(id.value),
       kind.label,

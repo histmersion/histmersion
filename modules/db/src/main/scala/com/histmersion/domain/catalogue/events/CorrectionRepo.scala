@@ -102,7 +102,7 @@ private[events] object CorrectionRepo:
   )(using
       DbCon
   ): Correction.List =
-    val st = status.map(_.value.trim.toLowerCase).filter(_.nonEmpty)
+    val st = status.map(_.value.trim.toLowerCase(java.util.Locale.ROOT)).filter(_.nonEmpty)
     val where = sql"c.target_kind = $kind${id
         .map(_.value.trim)
         .filter(_.nonEmpty)

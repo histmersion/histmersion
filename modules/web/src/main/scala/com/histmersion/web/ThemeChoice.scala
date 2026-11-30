@@ -23,7 +23,7 @@ object ThemeChoice:
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def fromWire(s: String): ThemeChoice =
-    values.find(_.wire == Wire(Option(s).fold("")(_.trim.toLowerCase))).getOrElse(System)
+    values.find(_.wire == Wire(Option(s).fold("")(_.trim.toLowerCase(java.util.Locale.ROOT)))).getOrElse(System)
 
   def next(c: ThemeChoice): ThemeChoice = c match
     case System => Light

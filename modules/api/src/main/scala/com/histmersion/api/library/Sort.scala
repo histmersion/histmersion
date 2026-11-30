@@ -24,7 +24,7 @@ object Sort:
     case Title       => Wire("title")
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  def parse(s: Wire): Option[Sort] = (s).value.trim.toLowerCase.replace("_", "") match
+  def parse(s: Wire): Option[Sort] = (s).value.trim.toLowerCase(java.util.Locale.ROOT).replace("_", "") match
     case "relevance" | "rank"              => Some(Relevance)
     case "cited" | "citations"             => Some(Cited)
     case "period" | "periodstart" | "time" => Some(PeriodStart)

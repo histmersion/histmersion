@@ -73,7 +73,8 @@ final class ArchiveOrg(archive: Endpoint, http: Plugin.Http):
             FetchedFile.Source("archive_org"),
             Some(FetchedFile.Url(url.value)),
             FetchedFile.Bytes(b.value),
-            FetchedFile.Extension((file).value.toLowerCase.split("\\.").lastOption.getOrElse("pdf"))
+            FetchedFile
+              .Extension((file).value.toLowerCase(java.util.Locale.ROOT).split("\\.").lastOption.getOrElse("pdf"))
           )
         )
     }

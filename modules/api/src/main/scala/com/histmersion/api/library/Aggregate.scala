@@ -67,7 +67,7 @@ object Aggregate:
     object Wire extends Newtype[String, Pure]
 
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def parse(s: Wire): Option[Counting] = (s).value.trim.toLowerCase match
+    def parse(s: Wire): Option[Counting] = (s).value.trim.toLowerCase(java.util.Locale.ROOT) match
       case "starts"       => Some(Starts)
       case "overlap" | "" => Some(Overlap)
       case _              => None

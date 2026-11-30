@@ -29,7 +29,8 @@ object Source:
     given WireEnumValues[Status]:
       def all: Array[Status] = values
       @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-      def wire(e: Status): WireEnumValues.Wire = WireEnumValues.Wire((Wire(e.toString.toLowerCase)).value)
+      def wire(e: Status): WireEnumValues.Wire =
+        WireEnumValues.Wire((Wire(e.toString.toLowerCase(java.util.Locale.ROOT))).value)
       @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
       def fromWire(s: WireEnumValues.Wire): Option[Status] =
         values.find(_.toString.equalsIgnoreCase((s).value))

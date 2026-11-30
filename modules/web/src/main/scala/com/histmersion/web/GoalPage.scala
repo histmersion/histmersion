@@ -373,10 +373,10 @@ object GoalPage:
     val mark = markOf(i)
     val busy = Var(false)
     li(
-      cls := s"step step-${mark.toString.toLowerCase}",
+      cls := s"step step-${mark.toString.toLowerCase(java.util.Locale.ROOT)}",
       dataAttr("item") := i.id.toString,
       span(
-        cls := s"step-mark step-mark-${mark.toString.toLowerCase}",
+        cls := s"step-mark step-mark-${mark.toString.toLowerCase(java.util.Locale.ROOT)}",
         aria.hidden := true,
         mark match
           case Mark.Done    => "✓"

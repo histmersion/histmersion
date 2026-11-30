@@ -11,8 +11,8 @@ object PersonalMarkdown:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def targetLine(t: Target): String =
     val where = Target.where(t)
-    (t.itemKey.map(k => s"${t.kind.label.value.toLowerCase} `$k`").toList ++
-      Option.when(!((t.kind.isItem) == (true)))(t.kind.label.value.toLowerCase).toList ++
+    (t.itemKey.map(k => s"${t.kind.label.value.toLowerCase(java.util.Locale.ROOT)} `$k`").toList ++
+      Option.when(!((t.kind.isItem) == (true)))(t.kind.label.value.toLowerCase(java.util.Locale.ROOT)).toList ++
       Option.when(where.value.nonEmpty)(where.value).toList).mkString(" · ")
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
@@ -65,9 +65,8 @@ object PersonalMarkdown:
   def readLine(m: ReadMark): String =
     val state =
       if (m.read) == ReadMark.Read.Read then s"read ${m.readAt.fold("")(a => minute(a.value))}" else "not read yet"
-    s"- **${m.title}** — ${m.kind.label.value.toLowerCase} `${m.id.value}` · $state" + m.openedAt.fold("")(o =>
-      s" · opened ${minute(o.value)}"
-    )
+    s"- **${m.title}** — ${m.kind.label.value.toLowerCase(java.util.Locale.ROOT)} `${m.id.value}` · $state" + m.openedAt
+      .fold("")(o => s" · opened ${minute(o.value)}")
 
   def reading(ms: List[ReadMark]): String =
     if ms.isEmpty then ("_Nothing marked._") else (ms.map(readLine).mkString("\n"))

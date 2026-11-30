@@ -48,7 +48,8 @@ object InPage:
       "keydown",
       (ev: dom.KeyboardEvent) =>
         val typing = ev.target match
-          case el: dom.HTMLElement => el.isContentEditable || Set("input", "textarea", "select")(el.tagName.toLowerCase)
-          case _                   => false
+          case el: dom.HTMLElement =>
+            el.isContentEditable || Set("input", "textarea", "select")(el.tagName.toLowerCase(java.util.Locale.ROOT))
+          case _ => false
         if !typing && !ev.metaKey && !ev.ctrlKey && !ev.altKey && ev.key == "n" then nextMatch(root)
     )

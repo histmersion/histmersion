@@ -38,7 +38,7 @@ object UserPaths:
   val ConfigFileName = "histmersion.conf"
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  def isMac(osName: OsName): Boolean = osName.value.toLowerCase.contains("mac")
+  def isMac(osName: OsName): Boolean = osName.value.toLowerCase(java.util.Locale.ROOT).contains("mac")
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def home(env: Lookup): Option[HomeDir] =

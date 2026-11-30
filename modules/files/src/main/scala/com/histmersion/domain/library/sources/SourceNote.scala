@@ -53,7 +53,7 @@ object SourceNote:
         field("venue", s.venue.map(_.value).orNull),
         field("source", s.provenance.orNull),
         field("calibre_id", s.calibreId.orNull),
-        field("status", s.status.toString.toLowerCase),
+        field("status", s.status.toString.toLowerCase(java.util.Locale.ROOT)),
         field("superseded_by", s.edges.find(_.kind == Edge.Kind.SupersededBy).map(_.dst.value).orNull),
         field("topics", s.topics.asJava),
         field("regions", s.regions.asJava),
@@ -82,7 +82,7 @@ object SourceNote:
     m.put("period_end", f.period.map(p => Long.box(p.end.value)).orNull)
     m.put("period_name", f.periodName.orNull)
     m.put("tags", f.tags.asJava)
-    m.put("confidence", f.confidence.map(_.toString.toLowerCase).orNull)
+    m.put("confidence", f.confidence.map(_.toString.toLowerCase(java.util.Locale.ROOT)).orNull)
     m.put("significance", f.significance.orNull)
     m
 
@@ -139,8 +139,8 @@ object SourceNote:
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def withLinkedTopics(topics: List[Source.Topics], citekey: Citekey, noteText: Text): List[Source.Topics] =
-    val have = topics.map(_.value.toLowerCase).toSet
-    topics ++ linkTargets(citekey, noteText)._2.filterNot(t => have(t.value.toLowerCase))
+    val have = topics.map(_.value.toLowerCase(java.util.Locale.ROOT)).toSet
+    topics ++ linkTargets(citekey, noteText)._2.filterNot(t => have(t.value.toLowerCase(java.util.Locale.ROOT)))
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def fullText(notePath: Path, m: Map[String, Any], confineTo: Option[SafePath.Base])(using

@@ -122,8 +122,8 @@ final class FindingPlan(in: MergePlanner.Input) extends PlanRun:
                   ),
                   IssueField(
                     IssueField.Field("confidence"),
-                    lf.confidence.map(c => IssueField.Value(c.toString.toLowerCase)),
-                    rf.confidence.map(c => IssueField.Value(c.toString.toLowerCase))
+                    lf.confidence.map(c => IssueField.Value(c.toString.toLowerCase(java.util.Locale.ROOT))),
+                    rf.confidence.map(c => IssueField.Value(c.toString.toLowerCase(java.util.Locale.ROOT)))
                   )
                 )
               )

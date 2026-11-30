@@ -43,7 +43,7 @@ object StoredCreator:
         model: Option[String]
     ): Agent = Agent("model", definition.map(d => s"$d"), provider, model)
 
-  private def surfaceText(surface: Creator.Surface): String = surface.toString.toLowerCase
+  private def surfaceText(surface: Creator.Surface): String = surface.toString.toLowerCase(java.util.Locale.ROOT)
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def of(creator: Creator): StoredCreator = creator match

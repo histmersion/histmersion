@@ -314,7 +314,11 @@ object Article:
     def withoutNotUsed(text: Body): Body =
       val lines = (text).value.split("\n", -1).toList
       lines.indexWhere(l =>
-        isHeading((l)) && l.trim.replaceAll("^#+\\s*", "").trim.toLowerCase.startsWith("not used")
+        isHeading((l)) && l.trim
+          .replaceAll("^#+\\s*", "")
+          .trim
+          .toLowerCase(java.util.Locale.ROOT)
+          .startsWith("not used")
       ) match
         case -1 => text
         case i  =>
@@ -868,7 +872,8 @@ object Article:
     given WireEnumValues[Kind]:
       def all: Array[Kind] = values
       @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-      def wire(e: Kind): WireEnumValues.Wire = WireEnumValues.Wire((Wire(e.toString.toLowerCase)).value)
+      def wire(e: Kind): WireEnumValues.Wire =
+        WireEnumValues.Wire((Wire(e.toString.toLowerCase(java.util.Locale.ROOT))).value)
       @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
       def fromWire(s: WireEnumValues.Wire): Option[Kind] =
         values.find(_.toString.equalsIgnoreCase((s).value))
@@ -1029,7 +1034,8 @@ object Article:
     def articleFiller(articles: scala.List[(Slug, Body)]): scala.List[LintItem] =
       articles
         .flatMap { (slug, body) =>
-          val matches = FillerPattern.findAllMatchIn((body).value).map(_.matched.toLowerCase).toList.distinct
+          val matches =
+            FillerPattern.findAllMatchIn((body).value).map(_.matched.toLowerCase(java.util.Locale.ROOT)).toList.distinct
           if matches.isEmpty then None
           else
             Some(
@@ -1361,7 +1367,7 @@ object Article:
               s"#### Run ${rd.runNumber}, round ${rd.round}${rd.startedAt.fold("")(t => s" ($t)")}\n\n" +
                 rd.findings
                   .map(f =>
-                    s"- **${f.id}** ${f.severity.value.toUpperCase} · ${reviewerName(f.reviewer)}" +
+                    s"- **${f.id}** ${f.severity.value.toUpperCase(java.util.Locale.ROOT)} · ${reviewerName(f.reviewer)}" +
                       (if f.kind.value.nonEmpty then s" · ${f.kind}" else "") + (if f.where.value.nonEmpty then
                                                                                    s" · ${f.where}"
                                                                                  else "") +

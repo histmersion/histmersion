@@ -25,7 +25,7 @@ object ProviderKind:
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def parse(s: Wire, known: Set[Wire] = Set.empty): Option[ProviderKind] =
-    val t = (s).value.trim.toLowerCase
+    val t = (s).value.trim.toLowerCase(java.util.Locale.ROOT)
     values.find(_.wire == Wire(t)).orElse(Option.when(known(Wire(t)))(Plugin(Wire(t))))
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")

@@ -53,7 +53,7 @@ object Iiif:
       object H extends Newtype[Int, Pure]
 
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def parse(s: Wire): Either[Problem, Region] = (s).value.trim.toLowerCase match
+    def parse(s: Wire): Either[Problem, Region] = (s).value.trim.toLowerCase(java.util.Locale.ROOT) match
       case "full" | "square" => Right(Full)
       case other             =>
         other.split(",").toList match
@@ -175,7 +175,7 @@ object Iiif:
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def parseFormat(s: ArchiveFile.Format.Wire): Either[Problem, Format] =
-    (s).value.trim.toLowerCase match
+    (s).value.trim.toLowerCase(java.util.Locale.ROOT) match
       case "jpg" | "jpeg" => Right(Format("jpg"))
       case "png"          => Right(Format("png"))
       case other => Left(Invalid.Unreadable.here(TypeName.of(Format), Raw(s"$other"), Vector(Raw("jpg"), Raw("png"))))

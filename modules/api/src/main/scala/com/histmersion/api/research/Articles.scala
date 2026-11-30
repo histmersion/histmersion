@@ -32,8 +32,8 @@ object Articles:
     val lines = (body).value.linesIterator.toList.dropWhile(_.trim.isEmpty)
     val rest0 = lines.headOption.filter(_.trim.startsWith("# ")).fold(lines)(_ => lines.tail)
     val rest = rest0.dropWhile(_.trim.isEmpty) match
-      case h :: tail if LedeHeadings.contains(h.trim.toLowerCase) => tail
-      case other                                                  => other
+      case h :: tail if LedeHeadings.contains(h.trim.toLowerCase(java.util.Locale.ROOT)) => tail
+      case other                                                                         => other
     val para = rest.dropWhile(_.trim.isEmpty).takeWhile(_.trim.nonEmpty)
     val text = para.map(_.trim).mkString(" ").trim
     val plain = List("**", "__", "*", "_")
@@ -57,7 +57,7 @@ object Articles:
     raw.map((_).value.trim).filter(_.nonEmpty) match
       case None    => Right(None)
       case Some(s) =>
-        val norm = s.toLowerCase.replaceAll("[^a-z]+", " ").trim
+        val norm = s.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z]+", " ").trim
         if StandIns.contains(norm) || norm.startsWith("lorem ipsum") then
           Left(Problem.Content.Proposal(Problem.Content.Requirement.StandIn, Problem.Where("summary")))
         else Right(Some(Article.SummaryText(s)))
@@ -77,7 +77,7 @@ object Articles:
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def kindOf(raw: Article.Kind.Wire): Either[Problem, Article.Kind.Wire] =
-    val k = (raw).value.trim.toLowerCase
+    val k = (raw).value.trim.toLowerCase(java.util.Locale.ROOT)
     if Kind.matches(k) then Right(Article.Kind.Wire(k))
     else
       Left(
@@ -91,20 +91,20 @@ object Articles:
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def kindOfDir(dirName: String): Article.Kind.Wire =
-    val d = (dirName).trim.toLowerCase
+    val d = (dirName).trim.toLowerCase(java.util.Locale.ROOT)
     if d.length > 1 && d.endsWith("s") && !Kinds.contains(d) then Article.Kind.Wire(d.dropRight(1))
     else Article.Kind.Wire(d)
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  def dirOfKind(kind: Article.Kind.Wire): String = ((kind).value.trim.toLowerCase)
+  def dirOfKind(kind: Article.Kind.Wire): String = ((kind).value.trim.toLowerCase(java.util.Locale.ROOT))
 
   private val SlugPattern = """^[a-z0-9][a-z0-9_.-]{0,120}$""".r
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def slugOf(raw: Article.Slug): Either[Problem, Article.Slug] =
-    val s = (raw).value.trim.toLowerCase
+    val s = (raw).value.trim.toLowerCase(java.util.Locale.ROOT)
     if SlugPattern.matches(s) then Right(Article.Slug(s))
     else
       Left(
@@ -225,11 +225,11 @@ object Articles:
       section: Article.Section,
       text: Article.Prose
   ): Either[Problem, Article.Body] =
-    val sNorm = (section).value.replaceAll("^#+\\s*", "").trim.toLowerCase
+    val sNorm = (section).value.replaceAll("^#+\\s*", "").trim.toLowerCase(java.util.Locale.ROOT)
     val lines = (body).value.split("\n", -1).toList
     val idx = lines.indexWhere { line =>
       val t = line.trim
-      t.startsWith("#") && t.replaceAll("^#+\\s*", "").trim.toLowerCase == sNorm
+      t.startsWith("#") && t.replaceAll("^#+\\s*", "").trim.toLowerCase(java.util.Locale.ROOT) == sNorm
     }
     if idx < 0 then Left(Problem.NotFound.Entity(Problem.TypeName.of(Article.Section), Problem.Raw(s"$section")))
     else

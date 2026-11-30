@@ -339,7 +339,7 @@ object Text:
     def noun: String =
       val named = s"$typeName".split('.').toVector.filter(_.nonEmpty).dropWhile(_.headOption.forall(_.isLower))
       val segments = named.reverse.dropWhile(s => named.size > 1 && FormSegments(s)).reverse
-      segments.lastOption.fold(s"$typeName".toLowerCase) { own =>
+      segments.lastOption.fold(s"$typeName".toLowerCase(java.util.Locale.ROOT)) { own =>
         val named = nounWords(own)
         val timed = named.size > 1 && named.last == "at"
         val ownWords = if timed then named.dropRight(1).map(w => Happened.getOrElse(w, w)) :+ "time" else named
@@ -420,7 +420,7 @@ object Text:
       .split(' ')
       .toVector
       .filter(_.nonEmpty)
-      .map(_.toLowerCase)
+      .map(_.toLowerCase(java.util.Locale.ROOT))
     val joined = if split.forall(_.length == 1) then Vector(split.mkString) else split
     val bboxed = joined.mkString(" ").replace("b box", "bbox").replace("yubi key", "yubikey").split(' ').toVector
     if bboxed.size > 1 && bboxed.last == "spec" then bboxed.dropRight(1) else bboxed
@@ -447,7 +447,7 @@ object Text:
       if first.nonEmpty && first.forall(c => c.isUpper || c.isDigit) then "AEFHILMNORSX".contains(first.head)
       else
         "aeiou".contains(first.headOption.getOrElse(' ').toLower) &&
-        !Vector("uni", "use", "usu", "uti", "eu", "one").exists(first.toLowerCase.startsWith)
+        !Vector("uni", "use", "usu", "uti", "eu", "one").exists(first.toLowerCase(java.util.Locale.ROOT).startsWith)
     s"${if vowelSound then "an" else "a"} $noun"
 
   def words(name: String): String = name.flatMap(c => if c.isUpper then s" ${c.toLower}" else s"$c").trim
@@ -644,7 +644,7 @@ object Text:
     @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
     private def parts: (String, String) =
       val named = s"$typeName".split('.').toVector.filter(_.nonEmpty).dropWhile(_.headOption.forall(_.isLower))
-      val own = named.lastOption.fold(s"$typeName".toLowerCase)(o => nounWords(o).mkString(" "))
+      val own = named.lastOption.fold(s"$typeName".toLowerCase(java.util.Locale.ROOT))(o => nounWords(o).mkString(" "))
       val owner = named.dropRight(1).lastOption.fold("record")(o => nounWords(o).map(singular).mkString(" "))
       (own, owner)
 

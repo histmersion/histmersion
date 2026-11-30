@@ -238,7 +238,8 @@ private[articles] object ArticleRepo:
       DbCon
   )(using Creator.New, CreatedAt): List[(Slug, RowCount)] =
     sql"""SELECT slug FROM articles
-          WHERE strpos(lower(body || ' ' || coalesce(summary, '') || ' ' || coverage_reasons::text), ${needle.value.toLowerCase}) > 0
+          WHERE strpos(lower(body || ' ' || coalesce(summary, '') || ' ' || coverage_reasons::text), ${needle.value
+        .toLowerCase(java.util.Locale.ROOT)}) > 0
           ORDER BY slug""".query[Slug].run().toList.flatMap { slug =>
       load(slug).flatMap { a =>
         val (body, nb) = Article.Links.retarget(WikiLinks.Body(a.body.value), to)
@@ -440,7 +441,7 @@ private[articles] object ArticleRepo:
     */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def existingSlugs(slugs: List[Slug])(using DbCon): Set[Slug] =
-    val wanted = slugs.map(_.value.trim.toLowerCase).filter(_.nonEmpty).distinct
+    val wanted = slugs.map(_.value.trim.toLowerCase(java.util.Locale.ROOT)).filter(_.nonEmpty).distinct
     if wanted.isEmpty then Set.empty
     else
       sql"SELECT slug FROM articles WHERE slug = ANY($wanted::text[])"
@@ -451,7 +452,7 @@ private[articles] object ArticleRepo:
   /** The link view (slug, title, summary) of the given articles; unknown slugs are absent. */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def refs(slugs: List[Slug])(using DbCon): List[Article.Ref] =
-    val wanted = slugs.map(_.value.trim.toLowerCase).filter(_.nonEmpty).distinct
+    val wanted = slugs.map(_.value.trim.toLowerCase(java.util.Locale.ROOT)).filter(_.nonEmpty).distinct
     if wanted.isEmpty then Nil
     else
       sql"SELECT slug, title, summary FROM articles WHERE slug = ANY($wanted::text[]) ORDER BY slug"
@@ -520,7 +521,7 @@ private[articles] object ArticleRepo:
     val related = FilterSql.articleWhere(filter, scope)
     if related.sqlString != "TRUE" then ps += related
     kind
-      .map(_.value.trim.toLowerCase)
+      .map(_.value.trim.toLowerCase(java.util.Locale.ROOT))
       .filter(_.nonEmpty)
       .foreach(k => ps += sql"lower(a.kind) = $k")
     text.map(_.value.trim).filter(_.nonEmpty).foreach { t =>

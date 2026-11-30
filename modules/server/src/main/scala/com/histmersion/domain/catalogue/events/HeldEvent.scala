@@ -103,7 +103,7 @@ object HeldEvent:
       .parse(geojson.value)
       .toOption
       .flatMap(_.cursor.get[String]("type").toOption)
-      .map(t => EventRow.GeometryType(t.toUpperCase))
+      .map(t => EventRow.GeometryType(t.toUpperCase(java.util.Locale.ROOT)))
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def pointOf(geojson: EventDetailRow.Geometry): Option[(Latitude, Longitude)] =

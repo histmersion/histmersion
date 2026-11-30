@@ -77,7 +77,9 @@ object ArticleCli:
   ): List[(Path, Article.Kind.Wire)] =
     val top = markdown(root).map(_ -> kindOf(root))
     val sub = dirs(root)
-      .filterNot(d => skip.contains(MirrorPlacement.Directory(d.getFileName.toString.toLowerCase)))
+      .filterNot(d =>
+        skip.contains(MirrorPlacement.Directory(d.getFileName.toString.toLowerCase(java.util.Locale.ROOT)))
+      )
       .flatMap(d => markdown(d).map(_ -> kindOf(d)))
     (top ++ sub).sortBy((p, _) => p.toString)
 

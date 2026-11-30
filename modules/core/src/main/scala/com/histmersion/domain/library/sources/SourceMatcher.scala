@@ -231,7 +231,7 @@ object SourceMatcher:
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def sha(s: Bundle.Source): Option[Sha256] =
-    s.originalSha256.flatMap(h => Sha256.option(h.value.trim.toLowerCase))
+    s.originalSha256.flatMap(h => Sha256.option(h.value.trim.toLowerCase(java.util.Locale.ROOT)))
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def isbns(s: Bundle.Source): Set[Isbn] =

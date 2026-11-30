@@ -160,7 +160,9 @@ object MergeMarkdown:
     val res = d.resolutions
       .filter(r => r.resolve.nonEmpty || r.policy.editions.isDefined)
       .map(r =>
-        "**Resolutions**\n" + (r.policy.editions.map(e => s"- editions: ${e.toString.toLowerCase}").toList ++
+        "**Resolutions**\n" + (r.policy.editions
+          .map(e => s"- editions: ${e.toString.toLowerCase(java.util.Locale.ROOT)}")
+          .toList ++
           r.resolve.map(x =>
             s"- `${x.issue}` = `${x.decision}`" + x.text
               .fold("")(t => s" (${t.value.length} characters of merged text)")

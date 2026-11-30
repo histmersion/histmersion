@@ -201,7 +201,7 @@ object ManagersView:
       "extendMinNew"
     )
       .filter(k => g(k).nonEmpty && whole(g(k)).isEmpty)
-    def onOff(k: String, what: String): Either[String, Option[Boolean]] = g(k).toLowerCase match
+    def onOff(k: String, what: String): Either[String, Option[Boolean]] = g(k).toLowerCase(java.util.Locale.ROOT) match
       case ""                     => Right(None)
       case "true" | "on" | "yes"  => Right(Some(true))
       case "false" | "off" | "no" => Right(Some(false))
@@ -808,7 +808,7 @@ object ManagersView:
           div(
             cls := "muted",
             "Approvals: " + s.approvals
-              .map(r => s"${ApprovalsView.kindLabel(r.kind).toLowerCase}: ${r.mode}")
+              .map(r => s"${ApprovalsView.kindLabel(r.kind).toLowerCase(java.util.Locale.ROOT)}: ${r.mode}")
               .mkString(" · ")
           ),
           Option.when(!s.cronsEnabled.cronsEnabled)(
@@ -864,8 +864,9 @@ object ManagersView:
     ws.filter(w =>
       (types.isEmpty || types.contains(w.jobType)) && (codes.isEmpty || codes.contains(w.code)) &&
         subject.forall(t =>
-          (w.target.value + " " + w.goal.fold("")(_.value) + " " + w.manager.value).toLowerCase
-            .contains(t.value.trim.toLowerCase)
+          (w.target.value + " " + w.goal.fold("")(_.value) + " " + w.manager.value)
+            .toLowerCase(java.util.Locale.ROOT)
+            .contains(t.value.trim.toLowerCase(java.util.Locale.ROOT))
         )
     )
 

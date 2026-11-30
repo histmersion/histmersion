@@ -282,7 +282,11 @@ object Tree:
         .map(id => (id, at(id)))
         .filter((_, mine) => mine.nonEmpty)
         .sortBy((id, mine) =>
-          (-(distinct(mine).value), byId.get(id).fold("")(_.label.value.toLowerCase), id.value: String)
+          (
+            -(distinct(mine).value),
+            byId.get(id).fold("")(_.label.value.toLowerCase(java.util.Locale.ROOT)),
+            id.value: String
+          )
         )
         .flatMap { (id, mine) =>
           if drawnAt.contains(id) then None
@@ -386,7 +390,7 @@ object Tree:
   private def order(a: Year, b: Year): (Year, Year) = if a <= b then (a, b) else (b, a)
 
   def parseBy(s: String): Option[List[String]] =
-    val parts = (s).split(",").map(_.trim.toLowerCase).filter(_.nonEmpty).toList
+    val parts = (s).split(",").map(_.trim.toLowerCase(java.util.Locale.ROOT)).filter(_.nonEmpty).toList
     if parts.nonEmpty && parts.forall(p => p == KindTime || p == KindRegion) && parts == parts.distinct
     then Some((parts).map(refactorValue11 => (refactorValue11)))
     else None

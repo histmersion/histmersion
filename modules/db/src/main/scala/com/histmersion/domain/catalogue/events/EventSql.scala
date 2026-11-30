@@ -90,7 +90,7 @@ object EventSql:
         ps += (sql"($selected OR ($CatalogueOnly AND $inPeriod))")
       else ps += selected
     clean(more.tier.map(_.value))
-      .map(_.toLowerCase)
+      .map(_.toLowerCase(java.util.Locale.ROOT))
       .foreach(t => ps += sql"($TierSql) = $t")
     more.area.foreach(b => ps += EnvelopeSql.envelopes(sql"coalesce(e.geom, ep.geom)", b))
     clean(text.map(_.value)).foreach { t =>
@@ -102,7 +102,7 @@ object EventSql:
              else sql"e.kind = ANY(${c.kinds}::text[])")
     }
     clean(historicity.map(_.value))
-      .map(_.toLowerCase)
+      .map(_.toLowerCase(java.util.Locale.ROOT))
       .foreach(h => ps += sql"e.historicity = $h")
     clean(placeId.map(_.value)).foreach(p => ps += sql"e.place_id = $p")
     val parts = ps.result()

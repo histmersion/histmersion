@@ -18,7 +18,7 @@ final class WorkListSourceReferrer extends SourceReferrer:
 
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   override def report(source: SourceKeys)(using DbCon): DeleteReport =
-    val needles = source.keys.map(_.value.toLowerCase)
+    val needles = source.keys.map(_.value.toLowerCase(java.util.Locale.ROOT))
     DeleteReport(mentions =
       sql"""SELECT id, text, coalesce(reason, '') FROM queue_items
             WHERE status <> 'note'

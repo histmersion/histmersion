@@ -190,7 +190,7 @@ object Cli:
   private[cli] def confirm(question: Question)(using console: Console): Boolean =
     err.print(shown"$question [y/N] ")
     err.flush()
-    Option(console.readLine()).map(_.value.trim.toLowerCase).exists(a => a == "y" || a == "yes")
+    Option(console.readLine()).map(_.value.trim.toLowerCase(java.util.Locale.ROOT)).exists(a => a == "y" || a == "yes")
 
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
   def run(args: Array[String])(using console: Console): Unit =

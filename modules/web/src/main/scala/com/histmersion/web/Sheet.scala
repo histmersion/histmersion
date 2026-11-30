@@ -22,7 +22,7 @@ object Sheet:
   object Wire extends Newtype[String, Pure]
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  def fromWire(s: String): Option[Sheet] = values.find(_.wire == Wire(s.trim.toLowerCase))
+  def fromWire(s: String): Option[Sheet] = values.find(_.wire == Wire(s.trim.toLowerCase(java.util.Locale.ROOT)))
 
   def next(s: Sheet): Sheet = s match
     case Peek => Half

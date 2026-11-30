@@ -129,7 +129,7 @@ object JobRepo:
   /** Newest first; `status` (when given) narrows to one state. */
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def list(status: Option[JobState.Wire], limit: PageSize)(using DbCon): Vector[JobInfo] =
-    val where = status.map(_.value.trim.toLowerCase).filter(_.nonEmpty) match
+    val where = status.map(_.value.trim.toLowerCase(java.util.Locale.ROOT)).filter(_.nonEmpty) match
       case Some(s) => sql" WHERE status = $s"
       case None    => sql""
     val q = sql"$select$where${Keyset.orderBy(sql"")} LIMIT ${math.max(1, limit.value)}"
@@ -147,7 +147,12 @@ object JobRepo:
       upTo: Option[PageCursor] = None
   )(using DbCon): Either[Problem, (Vector[JobInfo], Boolean)] =
     page(
-      JobQuery(status = status.map(st => JobQuery.Status(st.value.trim.toLowerCase)).filter(_.value.nonEmpty).toList),
+      JobQuery(status =
+        status
+          .map(st => JobQuery.Status(st.value.trim.toLowerCase(java.util.Locale.ROOT)))
+          .filter(_.value.nonEmpty)
+          .toList
+      ),
       limit,
       before,
       upTo

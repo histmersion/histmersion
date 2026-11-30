@@ -227,7 +227,7 @@ object ResultsList:
       cls := s"hit hit-dot hit-${entry.kind.one}",
       role := "button",
       tabIndex := 0,
-      dataAttr("dot-kind") := entry.kind.toString.toLowerCase,
+      dataAttr("dot-kind") := entry.kind.toString.toLowerCase(java.util.Locale.ROOT),
       div(cls := "title", pickIcon(Glyphs.Name(entry.icon.value), entry.kind.one.value), entry.label),
       Option.when(entry.note.value.nonEmpty)(div(cls := "meta", entry.note)),
       onClick --> { ev => open(ev.currentTarget.asInstanceOf[dom.Element]) },

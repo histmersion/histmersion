@@ -337,7 +337,7 @@ object QueueView:
       typed: Api.Search.Text,
       limit: Paging.Limit = Paging.Limit(12)
   ): List[Queue.QueueItem.Topic] =
-    def norm(s: String) = Label.display(Label.Text(s)).value.toLowerCase.trim
+    def norm(s: String) = Label.display(Label.Text(s)).value.toLowerCase(java.util.Locale.ROOT).trim
     val q = norm(typed.value)
     items
       .sortBy(_.id)

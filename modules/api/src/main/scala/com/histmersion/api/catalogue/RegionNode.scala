@@ -47,7 +47,7 @@ object RegionNode:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def uncertainLabel(label: Label): Boolean =
     val l = (label).value.trim
-    (l.startsWith("*") || l.contains("?") || l.toLowerCase.startsWith("withdrawn"))
+    (l.startsWith("*") || l.contains("?") || l.toLowerCase(java.util.Locale.ROOT).startsWith("withdrawn"))
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def rootEligible(n: RegionNode): Boolean =

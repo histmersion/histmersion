@@ -57,7 +57,9 @@ final class ResearchAgentTools(articles: => ArticlesControllers, caps: => AgentT
               cap(
                 ArticleMarkdown.article(
                   v,
-                  in.parts.map(_.value.split(',').map(p => Article.Part(p.trim.toLowerCase)).toList).getOrElse(Nil)
+                  in.parts
+                    .map(_.value.split(',').map(p => Article.Part(p.trim.toLowerCase(java.util.Locale.ROOT))).toList)
+                    .getOrElse(Nil)
                 ),
                 max,
                 "ask for fewer `parts`"

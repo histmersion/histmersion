@@ -28,7 +28,7 @@ object UiNotices:
 
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def parse(s: Wire): Option[Board] =
-      values.find(_.wire == Wire(Option(s).map((_).value.trim.toLowerCase).getOrElse("")))
+      values.find(_.wire == Wire(Option(s).map((_).value.trim.toLowerCase(java.util.Locale.ROOT)).getOrElse("")))
     def wires: List[Wire] = values.toList.map(_.wire)
 
   final case class Counter(

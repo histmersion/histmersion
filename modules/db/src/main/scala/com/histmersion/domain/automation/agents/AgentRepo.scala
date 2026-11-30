@@ -201,7 +201,8 @@ object AgentRepo:
   )(using DbCon): Either[Problem, (Vector[RunInfo], Boolean)] =
     page(
       RunQuery(
-        status = status.map(_.value.trim.toLowerCase).filter(_.nonEmpty).map(RunQuery.Status(_)).toList,
+        status =
+          status.map(_.value.trim.toLowerCase(java.util.Locale.ROOT)).filter(_.nonEmpty).map(RunQuery.Status(_)).toList,
         goal = goal.map(_.value.trim).filter(_.nonEmpty).map(RunQuery.Goal(_))
       ),
       limit,
@@ -296,7 +297,10 @@ object AgentRepo:
 
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   private def runStatus(status: Option[Run.State.Wire]): Frag =
-    status.map(_.value.trim.toLowerCase).filter(_.nonEmpty).fold(sql"")(s => sql" AND j.status = $s")
+    status
+      .map(_.value.trim.toLowerCase(java.util.Locale.ROOT))
+      .filter(_.nonEmpty)
+      .fold(sql"")(s => sql" AND j.status = $s")
 
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   private def runGoal(goal: Option[domain.automation.Goal.Slug]): Frag =

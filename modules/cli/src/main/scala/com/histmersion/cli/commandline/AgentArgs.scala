@@ -148,7 +148,7 @@ object AgentArgs:
         "Whether a role's chain may fall from a plan below its floor to a PAID key (off: the run pauses until the reset)"
       ):
     private given ValueConverter[Boolean] = reading(v =>
-      v.trim.toLowerCase match
+      v.trim.toLowerCase(java.util.Locale.ROOT) match
         case "on"  => Right(true)
         case "off" => Right(false)
         case other => Left(s"'$other' is neither on nor off")

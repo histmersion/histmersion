@@ -214,7 +214,8 @@ object Calibre:
       Problem.Io.Damage.Unreadable(External.Reported.of(s"$e"))
     )
 
-  private[calibre] def isBlank(s: String): Boolean = Blank.contains(Option(s).getOrElse("").trim.toLowerCase)
+  private[calibre] def isBlank(s: String): Boolean =
+    Blank.contains(Option(s).getOrElse("").trim.toLowerCase(java.util.Locale.ROOT))
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def guard(title: Push.Title, authors: List[Author]): Either[Problems, Unit] =
@@ -232,7 +233,9 @@ object Calibre:
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def formatOf(file: Path): Either[Problems, CollectionFile.Format] =
-    val ext = CollectionFile.Format(file.getFileName.toString.reverse.takeWhile(_ != '.').reverse.toLowerCase)
+    val ext = CollectionFile.Format(
+      file.getFileName.toString.reverse.takeWhile(_ != '.').reverse.toLowerCase(java.util.Locale.ROOT)
+    )
     Either.cond(
       ReplaceableFormats.contains(ext),
       ext,
@@ -361,9 +364,9 @@ object Calibre:
       .getOrElse(unbracketed.trim)
     val parts = bare.split(",").map(_.trim).filter(_.nonEmpty).toList
     val ordered = parts match
-      case List(last, first)                                 => s"$first $last"
-      case List(last, first, sfx) if Suffix(sfx.toLowerCase) => s"$first $last $sfx"
-      case _                                                 => bare
+      case List(last, first)                                                        => s"$first $last"
+      case List(last, first, sfx) if Suffix(sfx.toLowerCase(java.util.Locale.ROOT)) => s"$first $last $sfx"
+      case _                                                                        => bare
     Author(ordered.replaceAll("\\s+", " ").trim)
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -672,10 +675,12 @@ object Calibre:
 
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def pick(format: Option[CollectionFile.Format]): Option[Book.Formats] =
-      val wanted = format.map(_.value.toLowerCase).toList ++ List("pdf", "epub")
-      wanted.iterator.map(ext => formats.find((_).value.toLowerCase.endsWith("." + ext))).collectFirst { case Some(f) =>
-        f
-      }
+      val wanted = format.map(_.value.toLowerCase(java.util.Locale.ROOT)).toList ++ List("pdf", "epub")
+      wanted.iterator
+        .map(ext => formats.find((_).value.toLowerCase(java.util.Locale.ROOT).endsWith("." + ext)))
+        .collectFirst { case Some(f) =>
+          f
+        }
 
   object Book:
     type Year = Year.T

@@ -287,7 +287,7 @@ object MarkerLook:
   private def attr(e: dom.Element, n: String): Double =
     Option(e.getAttribute(n)).flatMap(_.trim.toDoubleOption).getOrElse(0.0)
 
-  def pathOf(e: dom.Element): Option[String] = e.tagName.toLowerCase match
+  def pathOf(e: dom.Element): Option[String] = e.tagName.toLowerCase(java.util.Locale.ROOT) match
     case "path"     => Option(e.getAttribute("d"))
     case "circle"   => Some(circlePath(attr(e, "cx"), attr(e, "cy"), attr(e, "r")))
     case "ellipse"  => Some(ellipsePath(attr(e, "cx"), attr(e, "cy"), attr(e, "rx"), attr(e, "ry")))
@@ -494,7 +494,7 @@ object MarkerLook:
         if cs.getPropertyValue("display").trim == "none" || cs.getPropertyValue("visibility").trim == "hidden" then Nil
         else
           val o = opacity * cs.getPropertyValue("opacity").trim.toDoubleOption.getOrElse(1.0)
-          if e.tagName.toLowerCase == "svg" then
+          if e.tagName.toLowerCase(java.util.Locale.ROOT) == "svg" then
             val r = e.getBoundingClientRect()
             svgOps(e, r.left - cx, r.top - cy, o)
           else

@@ -21,7 +21,7 @@ object Edge:
   object Kind:
     type Wire = Wire.T
     object Wire extends Newtype[String, Pure], EnumWire[Kind]:
-      extension (wire: Wire) def lowered: Wire = Wire(wire.value.toLowerCase)
+      extension (wire: Wire) def lowered: Wire = Wire(wire.value.toLowerCase(java.util.Locale.ROOT))
 
     private val wireMap: Map[Wire, Kind] = values.map(e => wireOf(e) -> e).toMap
 

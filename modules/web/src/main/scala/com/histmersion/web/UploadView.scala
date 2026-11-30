@@ -78,7 +78,8 @@ object UploadView:
     val stem = name.reverse.dropWhile(_ != '.').drop(1).reverse match
       case "" => name
       case s  => s
-    val slug = stem.toLowerCase
+    val slug = stem
+      .toLowerCase(java.util.Locale.ROOT)
       .map(c => if c.isLetterOrDigit && c < 128 then c else '_')
       .replaceAll("_+", "_")
       .stripPrefix("_")

@@ -31,7 +31,7 @@ object Candidates:
   object WatchKind:
     type Wire = Wire.T
     object Wire extends Newtype[String, Pure]:
-      extension (wire: Wire) def normalised: Wire = Wire(wire.value.trim.toLowerCase)
+      extension (wire: Wire) def normalised: Wire = Wire(wire.value.trim.toLowerCase(java.util.Locale.ROOT))
 
     def parse(s: Wire): Option[WatchKind] = values.find(_.wire == s.normalised)
 
@@ -43,7 +43,7 @@ object Candidates:
   object State:
     type Wire = Wire.T
     object Wire extends Newtype[String, Pure]:
-      extension (wire: Wire) def normalised: Wire = Wire(wire.value.trim.toLowerCase)
+      extension (wire: Wire) def normalised: Wire = Wire(wire.value.trim.toLowerCase(java.util.Locale.ROOT))
 
     def parse(s: Wire): Option[State] = values.find(_.wire == s.normalised)
 

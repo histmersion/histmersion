@@ -44,7 +44,7 @@ object CorrectionService:
         offset: Offset
     ): Correction.List =
       val s = state.get
-      val st = status.map(_.value.trim.toLowerCase).filter(_.nonEmpty)
+      val st = status.map(_.value.trim.toLowerCase(java.util.Locale.ROOT)).filter(_.nonEmpty)
       val one = id.map(_.value.trim).filter(_.nonEmpty)
       val all = s.corrections
         .filter(c =>

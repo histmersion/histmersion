@@ -116,7 +116,8 @@ object Pages:
       val level = if errs > 0 then "has-errors" else "has-warnings"
       val items = issues.map { i =>
         val sev = if i.severity == FormatSeverity.Error then "error" else "warning"
-        val field = if i.field == FormatField.Body then Html.empty else html"${i.field.toString.toLowerCase}, "
+        val field = if i.field == FormatField.Body then Html.empty
+        else html"${i.field.toString.toLowerCase(java.util.Locale.ROOT)}, "
         val ex =
           if i.excerpt.value.isEmpty then Html.empty
           else html""" <code class="fi-excerpt">${i.excerpt.value}</code>"""

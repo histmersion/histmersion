@@ -437,7 +437,7 @@ private[assets] object MediaRepo:
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def geo(q: Api.MediaGeoQuery, limit: Limit)(using DbCon): List[MediaGeoHit] =
-    val k = q.kind.map(_.value.trim.toLowerCase).filter(_.nonEmpty)
+    val k = q.kind.map(_.value.trim.toLowerCase(java.util.Locale.ROOT)).filter(_.nonEmpty)
     val (provider, license) = (clean(q.provider.map(_.value)), clean(q.license.map(_.value)))
     sql"""SELECT $geoCols
           FROM assets a
@@ -476,7 +476,7 @@ private[assets] object MediaRepo:
       window: Option[(DeepTime.SignedYear, DeepTime.SignedYear)],
       envelope: Frag
   ): Frag =
-    val k = kind.map(_.value.trim.toLowerCase).filter(_.nonEmpty)
+    val k = kind.map(_.value.trim.toLowerCase(java.util.Locale.ROOT)).filter(_.nonEmpty)
     val ps = List.newBuilder[Frag]
     k.foreach(v => ps += sql"a.kind = $v")
     clean(provider.map(_.value)).foreach(p =>

@@ -42,7 +42,8 @@ final class OpenAlexCrossref(cfg: UpstreamSettings, http: Plugin.Http, log: Plug
   ): Either[Problems, List[WorkRef]] =
     // relevance keeps results ON TOPIC; sorting purely by citations surfaces mega-cited but tangential
     // work. `cited_by_count` comes back either way, so a caller can re-rank the relevant set.
-    val order = if sort.map((_).value.trim.toLowerCase).contains("cited") then "cited_by_count:desc"
+    val order = if sort.map((_).value.trim.toLowerCase(java.util.Locale.ROOT)).contains("cited") then
+      "cited_by_count:desc"
     else "relevance_score:desc"
     val from = since.getOrElse(Year(cfg.defaults.minYear.value))
     getJson(
@@ -75,7 +76,7 @@ final class OpenAlexCrossref(cfg: UpstreamSettings, http: Plugin.Http, log: Plug
       sort: Option[OpenAlexCrossref.SearchSort],
       limit: PageSize
   ): Either[Problem, List[WorkRef]] =
-    val bySort = if sort.map((_).value.trim.toLowerCase).contains("cited") then
+    val bySort = if sort.map((_).value.trim.toLowerCase(java.util.Locale.ROOT)).contains("cited") then
       List("sort" -> "is-referenced-by-count", "order" -> "desc")
     else Nil
     getJson(

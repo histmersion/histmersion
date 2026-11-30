@@ -185,7 +185,7 @@ object ModelsView:
       .map { f =>
         f.split("=", 2) match
           case Array(k, v) =>
-            s"${Wording.allowanceWindow(PlanQuota.WindowStatus.Kind(k.trim)).toLowerCase} ${v.trim.stripSuffix("%")} %"
+            s"${Wording.allowanceWindow(PlanQuota.WindowStatus.Kind(k.trim)).toLowerCase(java.util.Locale.ROOT)} ${v.trim.stripSuffix("%")} %"
           case _ => f
       }
       .mkString(", ")
@@ -287,7 +287,7 @@ object ModelsView:
                     title := s"${w.limit} ${w.kind}",
                     if w.limit.value == "claude" || w.limit.value == "codex" then Wording.allowanceWindow(w.kind)
                     else
-                      s"${Wording.humanize(Wording.Id(w.limit.value))}: ${Wording.allowanceWindow(w.kind).toLowerCase}"
+                      s"${Wording.humanize(Wording.Id(w.limit.value))}: ${Wording.allowanceWindow(w.kind).toLowerCase(java.util.Locale.ROOT)}"
                   ),
                   div(
                     cls := s"allowance-bar plan-bar ${if w.usable.usable then "" else "is-over"}",

@@ -18,4 +18,4 @@ object CommaList extends Newtype[String, Pure]:
   extension (list: CommaList)
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def entries: List[Entry] =
-      list.value.split(",").toList.map(_.trim.toLowerCase).filter(_.nonEmpty).map(Entry(_))
+      list.value.split(",").toList.map(_.trim.toLowerCase(java.util.Locale.ROOT)).filter(_.nonEmpty).map(Entry(_))

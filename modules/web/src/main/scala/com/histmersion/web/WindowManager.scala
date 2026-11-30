@@ -294,7 +294,8 @@ object WindowManager:
   )
 
   private[web] def typingIn(target: dom.EventTarget): Boolean = target match
-    case i: dom.HTMLInputElement => TextInputs(Option(i.getAttribute("type")).getOrElse("").toLowerCase)
+    case i: dom.HTMLInputElement =>
+      TextInputs(Option(i.getAttribute("type")).getOrElse("").toLowerCase(java.util.Locale.ROOT))
     case _: dom.HTMLTextAreaElement | _: dom.HTMLSelectElement => true
     case el: dom.HTMLElement                                   => el.isContentEditable
     case _                                                     => false

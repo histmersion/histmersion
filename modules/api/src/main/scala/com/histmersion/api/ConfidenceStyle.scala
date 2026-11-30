@@ -76,4 +76,4 @@ object ConfidenceStyle:
     html"""<svg class="conf-icon" width="10" height="10" viewBox="$IconViewBox" aria-hidden="true">$parts</svg>"""
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
-  def label(c: Confidence): String = (s"${c.toString.toLowerCase} confidence")
+  def label(c: Confidence): String = (s"${c.toString.toLowerCase(java.util.Locale.ROOT)} confidence")

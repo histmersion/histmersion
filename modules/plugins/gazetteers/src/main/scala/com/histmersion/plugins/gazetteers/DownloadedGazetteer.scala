@@ -50,7 +50,9 @@ trait DownloadedGazetteer extends GazetteerSource:
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   protected def slugify(name: GazetteerName.Name): DownloadedGazetteer.Slug =
-    DownloadedGazetteer.Slug(name.value.toLowerCase.replaceAll("[^a-z0-9]+", "_").replaceAll("^_|_$", ""))
+    DownloadedGazetteer.Slug(
+      name.value.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9]+", "_").replaceAll("^_|_$", "")
+    )
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   protected def span(a: DownloadedGazetteer.Year, b: DownloadedGazetteer.Year): Option[Period] =

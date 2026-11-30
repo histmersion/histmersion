@@ -13,7 +13,8 @@ final class JobKinds(val entries: List[JobKindEntry], val details: List[JobDetai
   def get(kind: JobInfo.Kind): Option[JobKindEntry] = byWire.get(kind)
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  def parse(wire: JobKinds.Wire): Option[JobKindEntry] = byWire.get(JobKinds.Wire((wire).value.trim.toLowerCase))
+  def parse(wire: JobKinds.Wire): Option[JobKindEntry] =
+    byWire.get(JobKinds.Wire((wire).value.trim.toLowerCase(java.util.Locale.ROOT)))
 
   def stoppable(wire: JobKinds.Wire): Boolean = (byWire
     .get(wire)

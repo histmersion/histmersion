@@ -649,7 +649,7 @@ private[places] object PlaceRepo:
       modernFrom: DeepTime.SignedYear = DefaultModernFrom,
       pairsByIndex: PairsByIndex = PairsByIndex.ByIndex
   ): Frag =
-    val k = kind.map(_.value.trim.toLowerCase).filter(_.nonEmpty)
+    val k = kind.map(_.value.trim.toLowerCase(java.util.Locale.ROOT)).filter(_.nonEmpty)
     val window = time.window.map((a, b) => (signed(a), signed(b)))
     val within = time match
       case w: GeoTime.Within => Some(w)

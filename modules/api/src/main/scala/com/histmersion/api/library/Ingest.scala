@@ -52,7 +52,7 @@ object Ingest:
     ("""filename="?([^";]+)"?""".r
       .findFirstMatchIn((disposition).value)
       .map(_.group(1).trim)
-      .map(_.reverse.takeWhile(_ != '.').reverse.toLowerCase)
+      .map(_.reverse.takeWhile(_ != '.').reverse.toLowerCase(java.util.Locale.ROOT))
       .filter(e => e.nonEmpty && e.length <= 8 && e.forall(_.isLetterOrDigit)))
       .map(refactorValue => Extension(refactorValue))
 

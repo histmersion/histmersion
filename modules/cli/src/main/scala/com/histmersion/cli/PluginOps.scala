@@ -163,7 +163,7 @@ final class PluginOps(using console: Console)(
         .left
         .map(_ => s"$url: the repository publishes no .sha256 or .sha1 beside it")
         .flatMap { algorithm =>
-          val published = Files.readString(sum).trim.split("\\s+").head.toLowerCase
+          val published = Files.readString(sum).trim.split("\\s+").head.toLowerCase(java.util.Locale.ROOT)
           val actual = digestOf(jar, algorithm)
           Either.cond(actual == published, (), s"$url: $algorithm mismatch (published $published, downloaded $actual)")
         }
@@ -228,7 +228,7 @@ final class PluginOps(using console: Console)(
         source <- fetch(origin, stage, wantAsc = verifying, repos)
         sha = sha256(stage)
         _ <- o.sha256
-          .map(_.value.trim.toLowerCase)
+          .map(_.value.trim.toLowerCase(java.util.Locale.ROOT))
           .filter(_ != sha.value)
           .map(w => err(shown"SHA-256 mismatch: expected $w, got $sha — not installed"))
           .toLeft(())
@@ -462,5 +462,5 @@ object PluginOps:
   def ask(question: Cli.Question)(using console: Console): Boolean =
     console
       .readTerminalLine(Console.Prompt(shown"$question [y/N] "))
-      .map(_.value.trim.toLowerCase)
+      .map(_.value.trim.toLowerCase(java.util.Locale.ROOT))
       .exists(a => a == "y" || a == "yes")

@@ -84,7 +84,9 @@ object Finding:
       periodEnd = f.period.map(_.end),
       periodName = f.periodName,
       tags = f.tags,
-      confidence = f.confidence.map(c => com.histmersion.api.library.Confidence.Wire(c.toString.toLowerCase)),
+      confidence = f.confidence.map(c =>
+        com.histmersion.api.library.Confidence.Wire(c.toString.toLowerCase(java.util.Locale.ROOT))
+      ),
       significance = f.significance
     )
 
