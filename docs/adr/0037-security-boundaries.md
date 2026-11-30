@@ -18,7 +18,11 @@ page shows text and pictures from anywhere. Each boundary below is enforced in o
   token for another agent's path is 403, and the bare `/mcp/agent` is routed to the token's own agent, whose MCP server
   holds only that agent's tools. A refusal is answered as every problem is, and a refused request's body chunks are
   dropped, as in the access gate every request passes first.
-- A file a model names (the MCP `ingest` tool's `path`) is confined to `corpus.dir` when that is set.
+- A server-side path a caller names (the MCP `ingest` tool's `path`, `seed {dir}`) is read only inside `corpus.dir`:
+  while that is empty the path is refused with a problem naming the setting (`histmersion.corpus.dir is empty`), never
+  read unconfined with a warning (owner decision of 2026-11-30, issue #172). A file the caller sends itself (an
+  upload, the tool's `base64`, the CLI's local `seed`) is not a server path and keeps working. `SafePath.confine` takes
+  the directory, not an optional one, so no caller can ask for an unconfined read.
 - A tool's arguments decode with the record's Scala defaults for fields the model leaves out (otherwise every
   non-`Option` field is required: `get_source {"citekey":"x"}` was refused for a missing `fullText`), and an argument
   the tool does not know is refused.
@@ -55,11 +59,14 @@ page shows text and pictures from anywhere. Each boundary below is enforced in o
 - A new tool reaches no model until a step allowlists it; a new tile server is unreachable from the page until the
   policy lists it.
 - Pictures are the one open channel of the page, by design.
+- A server with no `corpus.dir` cannot ingest or seed by server path at all; it takes files only as uploads.
 
 ## Code
 
 `modules/server/.../domain/automation/agents/Toolbox.scala`, `RunTokenGate.scala`,
 `modules/server/.../domain/library/ingest/ToolFiles.scala`, `modules/server/.../server/ServerToolFiles.scala`,
+`modules/server/.../server/instance/SeedControllers.scala`, `modules/files/.../util/storage/SafePath.scala`,
+`modules/config/.../config/CorpusConfig.scala`,
 `modules/server/.../util/mcp/ToolInputs.scala`, `modules/server/.../server/agents/CliProcess.scala`,
 `modules/plugin-host/.../pluginhost/HostAiHttp.scala`, `modules/plugins/media/.../Smithsonian.scala`,
 `modules/server/.../util/access/` (`Admission`, `Cidr`, `AccessPolicy`, `SecurityHeaders`),

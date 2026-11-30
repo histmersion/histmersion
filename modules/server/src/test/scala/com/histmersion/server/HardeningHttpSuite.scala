@@ -229,6 +229,28 @@ class HardeningHttpSuite extends munit.FunSuite:
       finally b.stop()
     }
 
+  test("without corpus.dir, `seed` reads no server path: it is refused, naming the setting"):
+    val dir = java.nio.file.Files.createTempDirectory("histmersion-seed-unset")
+    val base = AppConfig.load()
+    val cfg = base
+      .modify(_.db)
+      .setTo(base.db.modify(_.url).setTo(TestDb.dbUrl.get))
+      .modify(_.corpus)
+      .setTo(base.corpus.modify(_.dir).setTo(CorpusConfig.Dir("")))
+    supervised {
+      val b = Composition.server(cfg, ServerConfig.Host("127.0.0.1"), ServerConfig.Port(0)).start()
+      val url = s"http://127.0.0.1:${b.port}"
+      try
+        List(s"""{"dir":"${dir.toString}"}""", """{"dir":"/etc"}""", """{"dir":""}""").foreach { body =>
+          val (s, answer) = post(s"$url/api/seed", body)
+          assertEquals(s, 503, s"$body was not refused: $answer")
+          assert(answer.contains("histmersion.corpus.dir is empty"), answer)
+        }
+      finally
+        b.stop()
+        val _ = java.nio.file.Files.deleteIfExists(dir)
+    }
+
   test("with corpus.dir configured, `seed {dir}` cannot read outside it"):
     val corpus = java.nio.file.Files.createTempDirectory("histmersion-corpus-test")
     val base = AppConfig.load()

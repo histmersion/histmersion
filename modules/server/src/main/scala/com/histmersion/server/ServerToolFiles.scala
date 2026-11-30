@@ -16,12 +16,6 @@ import com.histmersion.lint.{tolerated, LintRule}
 final class ServerToolFiles(cfg: () => AppConfig) extends ToolFiles:
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def file(path: ToolFiles.Path): Either[Problem, Option[Upload]] =
-    val root = Option(cfg().corpus.dir.value).map(_.trim).filter(_.nonEmpty).map(SafePath.Base(_))
-    if !SafePath.configured(root) then
-      scribe.warn(
-        "histmersion.corpus.dir is not configured — the `ingest` tool's `path` is " +
-          "unconfined; set it (HISTMERSION_CORPUS_DIR) to bound server-side reads"
-      )
-    SafePath
-      .confine(root, SafePath.Candidate(path.value))
+    cfg().corpus.dir.configured
+      .flatMap(root => SafePath.confine(SafePath.Base(root.value), SafePath.Candidate(path.value)))
       .map(f => Option.when(Files.isRegularFile(f))(Upload.handed(HandedFile.snapshot(f.toFile))))

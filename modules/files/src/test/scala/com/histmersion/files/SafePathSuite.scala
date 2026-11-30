@@ -11,7 +11,7 @@ import com.histmersion.lint.{tolerated, LintRule}
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class SafePathSuite extends munit.FunSuite:
 
-  private val base = Some(SafePath.Base("/srv/corpus"))
+  private val base = SafePath.Base("/srv/corpus")
 
   test("a path inside the corpus resolves"):
     assertEquals(
@@ -30,18 +30,16 @@ class SafePathSuite extends munit.FunSuite:
     val e = SafePath.confine(base, SafePath.Candidate("/etc/passwd")).swap.toOption.get
     assert(e.sentence.contains("/srv/corpus"), e)
 
-  test("no corpus configured = the old behaviour, unchanged"):
-    assert(SafePath.confine(None, SafePath.Candidate("/etc/passwd")).isRight)
-    assert(SafePath.confine(Some(SafePath.Base("  ")), SafePath.Candidate("/etc/passwd")).isRight)
-    assert(!SafePath.configured(None))
-    assert(!SafePath.configured(Some(SafePath.Base(""))))
-    assert(SafePath.configured(base))
+  test("a blank base confines to nothing: every path is refused, a relative one is not read from the cwd"):
+    List("/etc/passwd", "sources", ".").foreach(p =>
+      assert(SafePath.confine(SafePath.Base("  "), SafePath.Candidate(p)).isLeft, s"'$p' MUST be refused")
+    )
 
-  test("an empty path is refused whatever the configuration"):
+  test("an empty path is refused whatever the base"):
     assert(SafePath.confine(base, SafePath.Candidate("")).isLeft)
-    assert(SafePath.confine(None, SafePath.Candidate("   ")).isLeft)
+    assert(SafePath.confine(SafePath.Base(""), SafePath.Candidate("   ")).isLeft)
 
   test("`within` is the same test for an already-built path"):
-    assert(SafePath.within(base, Paths.get("/srv/corpus/md/x/paper.md")))
-    assert(!SafePath.within(base, Paths.get("/srv/corpus/../etc/shadow")))
+    assert(SafePath.within(Some(base), Paths.get("/srv/corpus/md/x/paper.md")))
+    assert(!SafePath.within(Some(base), Paths.get("/srv/corpus/../etc/shadow")))
     assert(SafePath.within(None, Paths.get("/etc/shadow")), "unconfigured = unconfined")

@@ -190,7 +190,7 @@ The settings of backups and portable bundles are listed with them, in
 | `converter.dpi` | `HISTMERSION_CONVERTER_DPI` | `150` | rasterisation dpi for extracted figures |
 | `converter.max-image-px` | `HISTMERSION_CONVERTER_MAX_IMAGE_PX` | `2000` | longest side of a stored figure; larger ones are downscaled |
 | `converter.spool-dir` | `HISTMERSION_SPOOL_DIR` | `/var/tmp/histmersion-uploads` | server-side copy of each upload, keyed by sha256 — what makes `reocr` work without a re-upload (the bundle: `<data>/uploads`) |
-| `corpus.dir` | `HISTMERSION_CORPUS_DIR` | *(empty)* | **server-side** path `seed` reads when given no directory. `just install` passes it to the service (default: `./corpus` in the repo). |
+| `corpus.dir` | `HISTMERSION_CORPUS_DIR` | *(empty)* | **server-side** path `seed` reads when given no directory. It is also the only directory the server reads a named path from: `seed <dir>` and the MCP `ingest` tool's `path` must lie inside it, and while it is empty both are refused (uploading a file still works). `just install` passes it to the service (default: `./corpus` in the repo). |
 | `storage.ttl-seconds` | `HISTMERSION_STORAGE_TTL_SECONDS` | `60` | About's Storage part: a measurement of the directories is reused this long, then measured again in the background (About never walks a disk itself) |
 | `storage.wait-millis` | `HISTMERSION_STORAGE_WAIT_MILLIS` | `1500` | the first About after a start waits this long for the first measurement, then answers *measuring…* |
 | `storage.max-millis` | `HISTMERSION_STORAGE_MAX_MILLIS` | `5000` | one measurement stops walking after this long; what it did not finish is shown as *at least* |
