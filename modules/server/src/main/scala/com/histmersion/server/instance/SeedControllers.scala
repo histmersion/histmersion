@@ -18,7 +18,6 @@ import com.histmersion.lint.{tolerated, LintRule}
 final class SeedControllers(deps: Deps, importer: => SeedImport):
   private def cfg = deps.cfg
 
-  @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(
     LintRule.G44Conversion,
     "pending G44 (a controller hands the wire value to the domain's parse, not .value)"
@@ -37,7 +36,7 @@ final class SeedControllers(deps: Deps, importer: => SeedImport):
       corpusRoot
         .flatMap { root =>
           val asked = Option(req.dir).map(_.value.trim).filter(_.nonEmpty).getOrElse(root.value)
-          SafePath.confine(root, SafePath.Candidate(asked)).map(root -> _)
+          root.confine(SafePath.Candidate(asked)).map(root -> _)
         }
         .left
         .map(p => Api.Error(p))

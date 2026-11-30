@@ -17,5 +17,5 @@ final class ServerToolFiles(cfg: () => AppConfig) extends ToolFiles:
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def file(path: ToolFiles.Path): Either[Problem, Option[Upload]] =
     cfg().corpus.dir.configured
-      .flatMap(root => SafePath.confine(SafePath.Base(root.value), SafePath.Candidate(path.value)))
+      .flatMap(root => SafePath.Base(root.value).confine(SafePath.Candidate(path.value)))
       .map(f => Option.when(Files.isRegularFile(f))(Upload.handed(HandedFile.snapshot(f.toFile))))
