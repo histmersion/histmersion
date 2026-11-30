@@ -1,6 +1,7 @@
 package com.histmersion
 package domain
 
+import com.histmersion.util.json.JsonCodec
 import com.histmersion.util.json.JsonCodec.given
 import com.histmersion.domain.automation.Approval
 import com.histmersion.domain.automation.agents.Checkpointed
@@ -18,6 +19,8 @@ object KernelTransformers extends TwinTransformers:
   given planIn: Transformer[WireGoal.Plans.Plan, PlanAnswer.Plan] = Transformer.derive
   given planOut: Transformer[PlanAnswer.Plan, WireGoal.Plans.Plan] = Transformer.derive
   given plan: Checkpointed[PlanAnswer.Plan] = stored[PlanAnswer.Plan, WireGoal.Plans.Plan]
+
+  val planAnswer: JsonCodec[PlanAnswer] = answer[PlanAnswer, WireGoal.Plans.Answer]
 
   extension (p: Proposal)
     def patch: Source.Patch = p.kind match

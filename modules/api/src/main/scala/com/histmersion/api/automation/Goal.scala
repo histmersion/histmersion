@@ -27,6 +27,9 @@ import com.histmersion.api.automation.Creation
 import com.histmersion.api.automation.Creation
 import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.api.json.TwoStates
+import sttp.tapir.Schema.SName
+import sttp.tapir.Schema.annotations.customise
+import sttp.tapir.Schema.annotations.description
 
 @tolerated(LintRule.Direction, "pending G12 (a domain names only lower places)")
 final case class Goal(
@@ -270,6 +273,64 @@ object Goal:
       type Dropped = Dropped.T
       object Dropped extends Newtype[String, Pure]:
         given Display[T] = Display(_.value)
+
+    @customise(_.name(SName("PlanAnswer")))
+    final case class Answer(
+        @description("How the plan covers the goal, in two or three sentences") rationale: Answer.Rationale,
+        @description("Narrower goals that split this one; empty if it needs none") subGoals: scala.List[
+          Answer.SubGoal
+        ] = Nil,
+        @description(
+          "Literature search queries (plain words) that find the works the goal needs"
+        ) queries: scala.List[Answer.Queries] = Nil,
+        @description(
+          "Specific works to read or acquire, by DOI — only DOIs you are sure of"
+        ) works: scala.List[Answer.Work] = Nil
+    ) derives JsonCodec,
+          KindlingsSchema,
+          api.json.Schema
+
+    object Answer:
+      type Rationale = Rationale.T
+      object Rationale extends Newtype[String, Pure]
+      type Queries = Queries.T
+      object Queries extends Newtype[String, Pure]
+
+      @customise(_.name(SName("SubGoalAnswer")))
+      final case class SubGoal(
+          @description("A new, lower-case slug for the sub-goal (letters, digits, '-', '_')") slug: SubGoal.Slug,
+          @description("What the sub-goal is about, in a short phrase") title: SubGoal.Title,
+          @description(
+            "What it should establish, in one or two sentences; null if obvious"
+          ) notes: Option[SubGoal.Notes] = None,
+          @description("Tags from the corpus vocabulary (facets), not new ones") tags: scala.List[SubGoal.Tags] = Nil
+      ) derives JsonCodec,
+            KindlingsSchema,
+            api.json.Schema
+
+      object SubGoal:
+        type Slug = Slug.T
+        object Slug extends Newtype[String, Pure]
+        type Title = Title.T
+        object Title extends Newtype[String, Pure]
+        type Notes = Notes.T
+        object Notes extends Newtype[String, Pure]
+        type Tags = Tags.T
+        object Tags extends Newtype[String, Pure]
+
+      @customise(_.name(SName("WorkAnswer")))
+      final case class Work(
+          @description("The work's DOI (10.xxxx/…), exactly; never invent one") doi: Work.Doi,
+          @description("Why this work matters for the goal, in one sentence") why: Work.Rationale
+      ) derives JsonCodec,
+            KindlingsSchema,
+            api.json.Schema
+
+      object Work:
+        type Doi = Doi.T
+        object Doi extends Newtype[String, Pure]
+        type Rationale = Rationale.T
+        object Rationale extends Newtype[String, Pure]
 
     export Goal.LinkKind as LinkKind
     export com.histmersion.api.research.DraftMode

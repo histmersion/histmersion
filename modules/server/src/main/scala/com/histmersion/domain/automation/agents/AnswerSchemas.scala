@@ -2,7 +2,8 @@ package com.histmersion
 package domain.automation.agents
 
 import com.histmersion.api.automation.agents.ProbeAnswer
-import com.histmersion.domain.PlanAnswer
+import com.histmersion.api.automation.Goal
+import com.histmersion.domain.{KernelTransformers, PlanAnswer}
 import com.histmersion.domain.automation.agents.SttpAiJson.given
 
 import com.histmersion.domain.HintProposals
@@ -24,8 +25,8 @@ object AnswerSchemas:
 
   @tolerated(LintRule.Derives, "pending G18 (derives instead of hand-written givens)")
   val probe: ResponseSchema[ProbeAnswer] = ResponseSchema.derived[ProbeAnswer]()
-  @tolerated(LintRule.Derives, "pending G18 (derives instead of hand-written givens)")
-  val plan: ResponseSchema[PlanAnswer] = ResponseSchema.derived[PlanAnswer]()
+  val plan: ResponseSchema[PlanAnswer] =
+    SttpAiJson.answerOf[PlanAnswer, Goal.Plans.Answer](KernelTransformers.planAnswer)
   @tolerated(LintRule.Derives, "pending G18 (derives instead of hand-written givens)")
   val hintEffect: ResponseSchema[HintProposals.HintAnswer] = ResponseSchema.derived[HintProposals.HintAnswer]()
 

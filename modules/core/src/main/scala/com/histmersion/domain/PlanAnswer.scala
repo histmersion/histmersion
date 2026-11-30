@@ -5,8 +5,6 @@ import com.histmersion.api.json.NewtypeCodecs.given
 import com.histmersion.util.json.StoredIdCodecs.given
 import com.histmersion.api.given
 import com.histmersion.util.json.JsonCodec
-import hearth.kindlings.tapirschemaderivation.KindlingsSchema
-import sttp.tapir.Schema
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.tolerated
 import com.histmersion.lint.LintRule
@@ -30,23 +28,13 @@ final case class PlanAnswer(
     subGoals: List[PlanAnswer.SubGoalAnswer] = Nil,
     queries: List[PlanAnswer.Queries] = Nil,
     works: List[PlanAnswer.WorkAnswer] = Nil
-) derives JsonCodec
+)
 
 object PlanAnswer:
   type Rationale = Rationale.T
   object Rationale extends Newtype[String, Pure]
   type Queries = Queries.T
   object Queries extends Newtype[String, Pure]
-
-  @tolerated(LintRule.Derives, "pending G18 (derives instead of hand-written givens)")
-  @tolerated(LintRule.G48, "pending G48 (schemas from Kindlings annotations)")
-  given Schema[PlanAnswer] = KindlingsSchema
-    .derived[PlanAnswer]
-    .schema
-    .modify(_.rationale)(_.description("How the plan covers the goal, in two or three sentences"))
-    .modify(_.subGoals)(_.description("Narrower goals that split this one; empty if it needs none"))
-    .modify(_.queries)(_.description("Literature search queries (plain words) that find the works the goal needs"))
-    .modify(_.works)(_.description("Specific works to read or acquire, by DOI — only DOIs you are sure of"))
 
   type AcquireText = AcquireText.T
 
@@ -85,7 +73,7 @@ object PlanAnswer:
       title: SubGoalAnswer.Title,
       notes: Option[SubGoalAnswer.Notes] = None,
       tags: List[SubGoalAnswer.Tags] = Nil
-  ) derives JsonCodec
+  )
 
   object SubGoalAnswer:
     type Slug = Slug.T
@@ -97,30 +85,12 @@ object PlanAnswer:
     type Tags = Tags.T
     object Tags extends Newtype[String, Pure]
 
-    @tolerated(LintRule.Derives, "pending G18 (derives instead of hand-written givens)")
-    @tolerated(LintRule.G48, "pending G48 (schemas from Kindlings annotations)")
-    given Schema[SubGoalAnswer] = KindlingsSchema
-      .derived[SubGoalAnswer]
-      .schema
-      .modify(_.slug)(_.description("A new, lower-case slug for the sub-goal (letters, digits, '-', '_')"))
-      .modify(_.title)(_.description("What the sub-goal is about, in a short phrase"))
-      .modify(_.notes)(_.description("What it should establish, in one or two sentences; null if obvious"))
-      .modify(_.tags)(_.description("Tags from the corpus vocabulary (facets), not new ones"))
-
   @tolerated(LintRule.G9Prefix, "pending G9 (namespaces, not prefixes)")
-  final case class WorkAnswer(doi: WorkAnswer.Doi, why: PlannedWork.Rationale) derives JsonCodec
+  final case class WorkAnswer(doi: WorkAnswer.Doi, why: PlannedWork.Rationale)
 
   object WorkAnswer:
     type Doi = Doi.T
     object Doi extends Newtype[String, Pure]
-
-    @tolerated(LintRule.Derives, "pending G18 (derives instead of hand-written givens)")
-    @tolerated(LintRule.G48, "pending G48 (schemas from Kindlings annotations)")
-    given Schema[WorkAnswer] = KindlingsSchema
-      .derived[WorkAnswer]
-      .schema
-      .modify(_.doi)(_.description("The work's DOI (10.xxxx/…), exactly; never invent one"))
-      .modify(_.why)(_.description("Why this work matters for the goal, in one sentence"))
 
   @tolerated(LintRule.G9Prefix, "pending G9 (namespaces, not prefixes)")
   final case class ProposedWork(doi: Doi, why: PlannedWork.Rationale) derives JsonCodec
