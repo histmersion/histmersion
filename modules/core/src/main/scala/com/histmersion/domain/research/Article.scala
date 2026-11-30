@@ -196,7 +196,7 @@ object Article:
   type UpdatedAt = UpdatedAt.T
   object UpdatedAt extends Newtype[String, Pure]
 
-  export domain.automation.Goal.Plans.ArticleDraft.Section
+  export domain.research.Drafting.ArticleDraft.Section
 
   final case class Span(start: Year, end: Year)
 

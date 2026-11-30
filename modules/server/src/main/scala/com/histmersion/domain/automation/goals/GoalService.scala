@@ -270,10 +270,10 @@ object GoalService:
       Goal.UpdatedAt(s"${Updated.format(at)}$fraction+00")
     private def shown(r: GoalRecord): Goal = r.goal.modify(_.updatedAt).setTo(Some(updatedText(r.updatedAt)))
     private def kindOrder(k: domain.automation.Goal.LinkKind): Int = k match
-      case domain.automation.Goal.LinkKind.Source      => 0
-      case domain.automation.Goal.LinkKind.Article     => 1
-      case domain.automation.Goal.LinkKind.SearchQuery => 2
-      case _                                           => 3
+      case domain.automation.Goal.LinkKind.Source  => 0
+      case domain.automation.Goal.LinkKind.Article => 1
+      case domain.automation.Goal.LinkKind.Query   => 2
+      case _                                       => 3
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     private def refused(problem: Problem, code: String): Api.Error = Api.Error(problem, Some(Api.Error.Code(code)))
 

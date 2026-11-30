@@ -4,10 +4,10 @@ package domain
 import com.histmersion.domain.automation.autopilot.PlannedFacts
 import com.histmersion.domain.automation.autopilot.Ruling
 import com.histmersion.domain.automation.autopilot.DraftFacts
-import com.histmersion.domain.automation.autopilot.GoalPlanFacts
-import com.histmersion.domain.automation.autopilot.GoalFacts
+import com.histmersion.domain.automation.autopilot.ProposedPlanFacts
+import com.histmersion.domain.automation.autopilot.ProgressFacts
 import com.histmersion.domain.automation.autopilot.Pacing
-import com.histmersion.domain.automation.autopilot.GoalRow
+import com.histmersion.domain.automation.autopilot.ManagedGoal
 import com.histmersion.domain.automation.autopilot.Stride
 import com.histmersion.domain.automation.autopilot.ManagerRow
 import com.histmersion.domain.automation.managers.Assignable
@@ -175,39 +175,39 @@ class AutopilotPolicySuite extends munit.FunSuite:
   test(
     "goal-plan: something proposed → approved; sub-goals at the depth limit rejected; nothing rejected; the cap leaves it"
   ):
-    val p = GoalPlanFacts(
-      GoalPlanFacts.Goal("g"),
-      subGoals = GoalPlanFacts.SubGoals(3),
-      queries = GoalPlanFacts.Queries(4),
-      works = GoalPlanFacts.Works(2),
-      depth = GoalPlanFacts.Depth(1)
+    val p = ProposedPlanFacts(
+      ProposedPlanFacts.Goal("g"),
+      subGoals = ProposedPlanFacts.SubGoals(3),
+      queries = ProposedPlanFacts.Queries(4),
+      works = ProposedPlanFacts.Works(2),
+      depth = ProposedPlanFacts.Depth(1)
     )
     assert(
       p.goalPlan(AutopilotPolicy.DepthLimit(2), AutopilotPolicy.ApprovedToday(0), AutopilotPolicy.Cap(5))
         .isInstanceOf[Ruling.Approve]
     )
     p.modify(_.depth)
-      .setTo(GoalPlanFacts.Depth(2))
+      .setTo(ProposedPlanFacts.Depth(2))
       .goalPlan(AutopilotPolicy.DepthLimit(2), AutopilotPolicy.ApprovedToday(0), AutopilotPolicy.Cap(5)) match
       case Ruling.Reject(r) =>
         assert(s"$r".contains("3 sub-goals") && s"$r".contains("2 level(s) below a root"), r)
       case v => fail(v.toString)
     assert(
       p.modify(_.subGoals)
-        .setTo(GoalPlanFacts.SubGoals(0))
+        .setTo(ProposedPlanFacts.SubGoals(0))
         .modify(_.depth)
-        .setTo(GoalPlanFacts.Depth(2))
+        .setTo(ProposedPlanFacts.Depth(2))
         .goalPlan(AutopilotPolicy.DepthLimit(2), AutopilotPolicy.ApprovedToday(0), AutopilotPolicy.Cap(5))
         .isInstanceOf[Ruling.Approve],
       "no sub-goals: fine at any depth"
     )
     assert(
       p.modify(_.subGoals)
-        .setTo(GoalPlanFacts.SubGoals(0))
+        .setTo(ProposedPlanFacts.SubGoals(0))
         .modify(_.queries)
-        .setTo(GoalPlanFacts.Queries(0))
+        .setTo(ProposedPlanFacts.Queries(0))
         .modify(_.works)
-        .setTo(GoalPlanFacts.Works(0))
+        .setTo(ProposedPlanFacts.Works(0))
         .goalPlan(AutopilotPolicy.DepthLimit(2), AutopilotPolicy.ApprovedToday(0), AutopilotPolicy.Cap(5))
         .isInstanceOf[Ruling.Reject]
     )
@@ -231,13 +231,13 @@ class AutopilotPolicySuite extends munit.FunSuite:
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private val g =
-    GoalFacts(
-      GoalFacts.Slug("g"),
+    ProgressFacts(
+      ProgressFacts.Slug("g"),
       Goal.Status.Wire(Goal.Status.Planned),
-      managed = GoalFacts.Managed(false),
-      articles = GoalFacts.Articles(0),
-      compileOpen = GoalFacts.CompileOpen(false),
-      reviewed = GoalFacts.Reviewed(false),
+      managed = ProgressFacts.Managed(false),
+      articles = ProgressFacts.Articles(0),
+      compileOpen = ProgressFacts.CompileOpen(false),
+      reviewed = ProgressFacts.Reviewed(false),
       Nil
     )
 
@@ -246,25 +246,25 @@ class AutopilotPolicySuite extends munit.FunSuite:
   ):
     assertEquals(g.advance, None)
     assertEquals(
-      g.modify(_.managed).setTo(GoalFacts.Managed(true)).advance.map(_._1),
+      g.modify(_.managed).setTo(ProgressFacts.Managed(true)).advance.map(_._1),
       Some(Goal.Status.Seeding)
     )
     assertEquals(
       g.modify(_.managed)
-        .setTo(GoalFacts.Managed(true))
+        .setTo(ProgressFacts.Managed(true))
         .modify(_.articles)
-        .setTo(GoalFacts.Articles(2))
+        .setTo(ProgressFacts.Articles(2))
         .modify(_.compileOpen)
-        .setTo(GoalFacts.CompileOpen(true))
+        .setTo(ProgressFacts.CompileOpen(true))
         .advance
         .map(_._1),
       Some(Goal.Status.Seeding)
     )
     assertEquals(
       g.modify(_.managed)
-        .setTo(GoalFacts.Managed(true))
+        .setTo(ProgressFacts.Managed(true))
         .modify(_.articles)
-        .setTo(GoalFacts.Articles(2))
+        .setTo(ProgressFacts.Articles(2))
         .advance
         .map(_._1),
       Some(Goal.Status.Compiled)
@@ -273,11 +273,11 @@ class AutopilotPolicySuite extends munit.FunSuite:
       g.modify(_.status)
         .setTo(Goal.Status.Wire(Goal.Status.Compiled))
         .modify(_.managed)
-        .setTo(GoalFacts.Managed(true))
+        .setTo(ProgressFacts.Managed(true))
         .modify(_.articles)
-        .setTo(GoalFacts.Articles(2))
+        .setTo(ProgressFacts.Articles(2))
         .modify(_.reviewed)
-        .setTo(GoalFacts.Reviewed(true))
+        .setTo(ProgressFacts.Reviewed(true))
         .advance
         .map((a, p) => (a, s"$p")),
       Some((Goal.Status.Reviewed, "its 2 articles passed review"))
@@ -288,7 +288,7 @@ class AutopilotPolicySuite extends munit.FunSuite:
       g.modify(_.status)
         .setTo(Goal.Status.Wire(Goal.Status.Reviewed))
         .modify(_.managed)
-        .setTo(GoalFacts.Managed(true))
+        .setTo(ProgressFacts.Managed(true))
         .advance,
       None
     )
@@ -296,11 +296,11 @@ class AutopilotPolicySuite extends munit.FunSuite:
       g.modify(_.status)
         .setTo(Goal.Status.Wire(Goal.Status.Done))
         .modify(_.managed)
-        .setTo(GoalFacts.Managed(true))
+        .setTo(ProgressFacts.Managed(true))
         .modify(_.articles)
-        .setTo(GoalFacts.Articles(3))
+        .setTo(ProgressFacts.Articles(3))
         .modify(_.reviewed)
-        .setTo(GoalFacts.Reviewed(true))
+        .setTo(ProgressFacts.Reviewed(true))
         .advance,
       None
     )
@@ -308,7 +308,7 @@ class AutopilotPolicySuite extends munit.FunSuite:
       g.modify(_.status)
         .setTo(Goal.Status.Wire("frozen"))
         .modify(_.managed)
-        .setTo(GoalFacts.Managed(true))
+        .setTo(ProgressFacts.Managed(true))
         .advance,
       None
     )
@@ -316,11 +316,11 @@ class AutopilotPolicySuite extends munit.FunSuite:
       g.modify(_.status)
         .setTo(Goal.Status.Wire(Goal.Status.Compiled))
         .modify(_.managed)
-        .setTo(GoalFacts.Managed(true))
+        .setTo(ProgressFacts.Managed(true))
         .modify(_.articles)
-        .setTo(GoalFacts.Articles(1))
+        .setTo(ProgressFacts.Articles(1))
         .modify(_.compileOpen)
-        .setTo(GoalFacts.CompileOpen(true))
+        .setTo(ProgressFacts.CompileOpen(true))
         .advance,
       None
     )
@@ -330,7 +330,7 @@ class AutopilotPolicySuite extends munit.FunSuite:
       g.modify(_.status)
         .setTo(Goal.Status.Wire(Goal.Status.Seeding))
         .modify(_.managed)
-        .setTo(GoalFacts.Managed(true))
+        .setTo(ProgressFacts.Managed(true))
         .modify(_.children)
         .setTo(List(Goal.Status.Wire(Goal.Status.Compiled), Goal.Status.Wire(Goal.Status.Seeding)))
     assertEquals(p.advance, None)
@@ -351,7 +351,7 @@ class AutopilotPolicySuite extends munit.FunSuite:
     )
     assertEquals(
       p.modify(_.articles)
-        .setTo(GoalFacts.Articles(1))
+        .setTo(ProgressFacts.Articles(1))
         .modify(_.children)
         .setTo(List(Goal.Status.Wire(Goal.Status.Reviewed)))
         .advance
@@ -375,15 +375,15 @@ class AutopilotPolicySuite extends munit.FunSuite:
   ):
     val steps = ensure(
       List(
-        GoalRow(
+        ManagedGoal(
           Goal.Slug("a"),
           Goal.Status.Wire(Goal.Status.Planned),
-          needsPlan = GoalRow.NeedsPlan(true)
+          needsPlan = ManagedGoal.NeedsPlan(true)
         ),
-        GoalRow(
+        ManagedGoal(
           Goal.Slug("r"),
           Goal.Status.Wire(Goal.Status.Reviewed),
-          needsPlan = GoalRow.NeedsPlan(false)
+          needsPlan = ManagedGoal.NeedsPlan(false)
         )
       ),
       Nil,
@@ -448,15 +448,15 @@ class AutopilotPolicySuite extends munit.FunSuite:
     )
     val steps = ensure(
       List(
-        GoalRow(
+        ManagedGoal(
           Goal.Slug("a"),
           Goal.Status.Wire(Goal.Status.Seeding),
-          needsPlan = GoalRow.NeedsPlan(true)
+          needsPlan = ManagedGoal.NeedsPlan(true)
         ),
-        GoalRow(
+        ManagedGoal(
           Goal.Slug("b"),
           Goal.Status.Wire(Goal.Status.Planned),
-          needsPlan = GoalRow.NeedsPlan(true)
+          needsPlan = ManagedGoal.NeedsPlan(true)
         )
       ),
       ms,
@@ -497,8 +497,8 @@ class AutopilotPolicySuite extends munit.FunSuite:
     assertEquals(
       ensure(
         List(
-          GoalRow(Goal.Slug("a"), Goal.Status.Wire(Goal.Status.Seeding), GoalRow.NeedsPlan(true)),
-          GoalRow(Goal.Slug("b"), Goal.Status.Wire(Goal.Status.Planned), GoalRow.NeedsPlan(true))
+          ManagedGoal(Goal.Slug("a"), Goal.Status.Wire(Goal.Status.Seeding), ManagedGoal.NeedsPlan(true)),
+          ManagedGoal(Goal.Slug("b"), Goal.Status.Wire(Goal.Status.Planned), ManagedGoal.NeedsPlan(true))
         ),
         done,
         Set.empty,

@@ -1,6 +1,6 @@
 package com.histmersion
 package domain.automation.goals
-import com.histmersion.domain.GoalFocus
+import com.histmersion.domain.ActiveGoals
 
 import com.histmersion.domain.automation.goals.FocusRepo
 import com.histmersion.domain.automation.AutomationState
@@ -29,16 +29,16 @@ trait FocusService:
   ): Map[com.histmersion.api.automation.Goal.Plans.GoalLink.Ref, List[domain.automation.Goal.Slug]]
 
   /** Per goal: the outcome of its last settled model-using item when it stopped or failed. */
-  def lastStops(): Map[domain.automation.Goal.Slug, GoalFocus.Rationale]
+  def lastStops(): Map[domain.automation.Goal.Slug, ActiveGoals.Rationale]
 
   /** Per goal: how many sources it links. */
   def sourceCounts(): Map[domain.automation.Goal.Slug, RowCount]
 
   /** The goal became active at `now`, `why`. */
-  def joined(slug: domain.automation.Goal.Slug, why: GoalFocus.Rationale, now: Instant)(using WritePermit): Unit
+  def joined(slug: domain.automation.Goal.Slug, why: ActiveGoals.Rationale, now: Instant)(using WritePermit): Unit
 
   /** The goal left the active set at `now`, `why`. */
-  def left(slug: domain.automation.Goal.Slug, why: GoalFocus.Rationale, now: Instant)(using WritePermit): Unit
+  def left(slug: domain.automation.Goal.Slug, why: ActiveGoals.Rationale, now: Instant)(using WritePermit): Unit
 
   /** A person's pin; false = no such goal. */
   def pin(slug: domain.automation.Goal.Slug, pinned: FocusRepo.GoalRow.Pinned)(using WritePermit): Boolean
@@ -59,12 +59,12 @@ object FocusService:
         refs: List[com.histmersion.api.automation.Goal.Plans.GoalLink.Ref]
     ): Map[com.histmersion.api.automation.Goal.Plans.GoalLink.Ref, List[domain.automation.Goal.Slug]] =
       db.read(FocusRepo.goalsOf(kind, refs))
-    def lastStops(): Map[domain.automation.Goal.Slug, GoalFocus.Rationale] =
+    def lastStops(): Map[domain.automation.Goal.Slug, ActiveGoals.Rationale] =
       db.read(FocusRepo.lastStops())
     def sourceCounts(): Map[domain.automation.Goal.Slug, RowCount] = db.read(FocusRepo.sourceCounts())
-    def joined(slug: domain.automation.Goal.Slug, why: GoalFocus.Rationale, now: Instant)(using WritePermit): Unit =
+    def joined(slug: domain.automation.Goal.Slug, why: ActiveGoals.Rationale, now: Instant)(using WritePermit): Unit =
       db.write(FocusRepo.joined(slug, why, now))
-    def left(slug: domain.automation.Goal.Slug, why: GoalFocus.Rationale, now: Instant)(using WritePermit): Unit =
+    def left(slug: domain.automation.Goal.Slug, why: ActiveGoals.Rationale, now: Instant)(using WritePermit): Unit =
       db.write(FocusRepo.left(slug, why, now))
     def pin(slug: domain.automation.Goal.Slug, pinned: FocusRepo.GoalRow.Pinned)(using WritePermit): Boolean =
       db.write(FocusRepo.pin(slug, pinned))
@@ -114,7 +114,7 @@ object FocusService:
           )
           .toMap
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def lastStops(): Map[domain.automation.Goal.Slug, GoalFocus.Rationale] =
+    def lastStops(): Map[domain.automation.Goal.Slug, ActiveGoals.Rationale] =
       val s = state.get
       val goalOf = s.managers.flatMap(m => m.goal.map(g => m.id.value -> g.value)).toMap
       s.items
@@ -128,7 +128,7 @@ object FocusService:
         .collect {
           case (g, i) if i.status.value == "stopped" || i.status.value == "failed" =>
             domain.automation.Goal.Slug.assume(g) ->
-              GoalFocus.Rationale(i.outcome.fold(i.status.value)(_.value))
+              ActiveGoals.Rationale(i.outcome.fold(i.status.value)(_.value))
         }
         .toMap
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -152,7 +152,7 @@ object FocusService:
         )
         .goals
         .contains(goalKey) || !mustExist
-    def joined(slug: domain.automation.Goal.Slug, why: GoalFocus.Rationale, now: Instant)(using WritePermit): Unit =
+    def joined(slug: domain.automation.Goal.Slug, why: ActiveGoals.Rationale, now: Instant)(using WritePermit): Unit =
       val _ = changeFocus(slug, mustExist = false)(
         _.modify(_.active)
           .setTo(FocusRecord.Active(true))
@@ -162,7 +162,7 @@ object FocusService:
           .setTo(Some(why))
       )
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def left(slug: domain.automation.Goal.Slug, why: GoalFocus.Rationale, now: Instant)(using WritePermit): Unit =
+    def left(slug: domain.automation.Goal.Slug, why: ActiveGoals.Rationale, now: Instant)(using WritePermit): Unit =
       val focusKey = AutomationState.FocusKey(slug.value)
       val _ = state.updateAndGet(
         _.modify(_.focus).using(fs =>

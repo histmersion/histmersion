@@ -4,8 +4,8 @@ package domain.automation.autopilot
 import com.histmersion.domain.automation.Goal
 import io.github.iltotore.iron.constraint.any.Pure
 
-final case class GoalRow(slug: Goal.Slug, status: Goal.Status.Wire, needsPlan: GoalRow.NeedsPlan)
+final case class ManagedGoal(slug: Goal.Slug, status: Goal.Status.Wire, needsPlan: ManagedGoal.NeedsPlan)
 
-object GoalRow:
+object ManagedGoal:
   type NeedsPlan = NeedsPlan.T
   object NeedsPlan extends Newtype[Boolean, Pure]

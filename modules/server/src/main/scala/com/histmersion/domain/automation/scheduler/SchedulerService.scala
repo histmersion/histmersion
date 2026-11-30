@@ -140,7 +140,7 @@ final class SchedulerService(
         f.slug -> GoalInfo(
           f.priority.value + (if f.pinned.value then PinBoost else 0),
           instantOf(f.createdAt.value),
-          !GoalFocus.finished(f.status) && f.stage(
+          !ActiveGoals.finished(f.status) && f.stage(
             domain.automation.goals.Thresholds.MinSources(agents.sourcesToPlan.value)
           ) == Stage.Gathering,
           NextFacts
@@ -640,7 +640,7 @@ final class SchedulerService(
       now: Instant = Instant.now(agents.clock)
   ): Stall.StallReport =
     val n = math.max(0, days.fold(cfg.autopilot.stallDays.value)(_.value))
-    val goals = agents.focusStore.goals().filterNot(g => GoalFocus.finished(DomainGoal.Status.Wire(g.status.value)))
+    val goals = agents.focusStore.goals().filterNot(g => ActiveGoals.finished(DomainGoal.Status.Wire(g.status.value)))
     val progress = agents.managerStore.lastProgress()
     val articles = agents.workflows.linked()
     val bySubj = agents.approvalStore.openLight().groupBy(_.subject)

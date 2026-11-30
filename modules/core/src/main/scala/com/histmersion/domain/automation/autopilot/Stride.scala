@@ -24,7 +24,7 @@ object Stride:
   object CreateSeed:
     export automation.Goal.Slug as Goal
     export AutopilotPolicy.Cron
-    export GoalRow.NeedsPlan as PlanFirst
+    export ManagedGoal.NeedsPlan as PlanFirst
   object CreateWatch:
     export automation.Goal.Slug as Goal
     export AutopilotPolicy.Cron

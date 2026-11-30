@@ -7,13 +7,13 @@ import com.histmersion.api.automation.autopilot.EngineStatus
 import com.histmersion.api.automation.managers.ManagerInfo
 import com.histmersion.domain.automation.autopilot.ManagerRow
 import com.histmersion.domain.automation.autopilot.Pacing
-import com.histmersion.domain.automation.autopilot.GoalRow
+import com.histmersion.domain.automation.autopilot.ManagedGoal
 import com.histmersion.api.automation.managers.ManagerItem
 import com.histmersion.domain.automation.autopilot.Stride
 import com.histmersion.api.automation.managers.ManagerConfig
 import com.histmersion.api.automation.managers.ItemOrigin
 import com.histmersion.api.automation.managers.Sweep
-import com.histmersion.domain.automation.autopilot.GoalFacts
+import com.histmersion.domain.automation.autopilot.ProgressFacts
 import com.histmersion.domain.automation.autopilot.NextFacts
 import com.histmersion.api.automation.queue.QueueAdd
 import com.histmersion.api.automation.queue.QueueItem
@@ -231,10 +231,10 @@ final class AutopilotService(
     val links = agents.goals.linkCounts()
     val gs = goals.map(g =>
       val slug = slugOf(g)
-      GoalRow(
+      ManagedGoal(
         slug,
         DomainGoal.Status.Wire(g.status.value),
-        needsPlan = GoalRow.NeedsPlan(
+        needsPlan = ManagedGoal.NeedsPlan(
           !planned(slug) && links
             .getOrElse((slug, DomainGoal.LinkKind.Wire(LinkKind.SearchQuery.wire.value)), RowCount(0))
             .value == 0
@@ -465,13 +465,13 @@ final class AutopilotService(
       val kids = goals
         .filter(_.parentSlug.exists(_.value == slug))
         .map(c => DomainGoal.Status.Wire(status.getOrElse(c.slug.value, c.status).value))
-      val facts = GoalFacts(
-        GoalFacts.Slug(slug),
+      val facts = ProgressFacts(
+        ProgressFacts.Slug(slug),
         DomainGoal.Status.Wire(status(slug).value),
-        GoalFacts.Managed(managed),
-        GoalFacts.Articles(arts.size),
-        GoalFacts.CompileOpen(compileOpen),
-        GoalFacts.Reviewed(arts.forall(passed)),
+        ProgressFacts.Managed(managed),
+        ProgressFacts.Articles(arts.size),
+        ProgressFacts.CompileOpen(compileOpen),
+        ProgressFacts.Reviewed(arts.forall(passed)),
         kids
       )
       facts.advance.flatMap { (to, why) =>

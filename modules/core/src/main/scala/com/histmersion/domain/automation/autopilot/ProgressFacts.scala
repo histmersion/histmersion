@@ -8,17 +8,17 @@ import com.histmersion.lint.LintRule
 import com.histmersion.domain.AutopilotPolicy.Rationale
 import com.histmersion.domain.Plural
 
-final case class GoalFacts(
-    slug: GoalFacts.Slug,
+final case class ProgressFacts(
+    slug: ProgressFacts.Slug,
     status: Goal.Status.Wire,
-    managed: GoalFacts.Managed,
-    articles: GoalFacts.Articles,
-    compileOpen: GoalFacts.CompileOpen,
-    reviewed: GoalFacts.Reviewed,
+    managed: ProgressFacts.Managed,
+    articles: ProgressFacts.Articles,
+    compileOpen: ProgressFacts.CompileOpen,
+    reviewed: ProgressFacts.Reviewed,
     children: List[Goal.Status.Wire]
 )
 
-object GoalFacts:
+object ProgressFacts:
   type Slug = Slug.T
   object Slug extends Newtype[String, Pure]
   type Managed = Managed.T
@@ -32,7 +32,7 @@ object GoalFacts:
 
   private def rank(s: Goal.Status.Wire): Int = Goal.Status.all.indexOf(s)
 
-  extension (f: GoalFacts)
+  extension (f: ProgressFacts)
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def advance: Option[(Goal.Status.Wire, Rationale)] =
       val cur = rank(f.status)

@@ -8,7 +8,7 @@ import com.histmersion.util.database.given
 import com.histmersion.util.database.NewtypeColumns.given
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.domain.automation.Goal
-import com.histmersion.domain.GoalFocus
+import com.histmersion.domain.ActiveGoals
 import com.histmersion.util.database.Timestamps
 import com.histmersion.util.database.Unused
 import com.histmersion.lint.{atBoundary, BoundaryKind}
@@ -34,9 +34,9 @@ object FocusRepo:
       pinned: GoalRow.Pinned,
       priority: GoalRow.Priority,
       since: Option[GoalRow.Since],
-      why: Option[GoalFocus.Rationale],
+      why: Option[ActiveGoals.Rationale],
       leftAt: Option[GoalRow.LeftAt],
-      leftWhy: Option[GoalFocus.Rationale]
+      leftWhy: Option[ActiveGoals.Rationale]
   ) derives DbCodec
 
   object GoalRow:
@@ -159,7 +159,7 @@ object FocusRepo:
   /** Per goal: the outcome of its LAST settled model-using item when that one stopped or failed (a goal whose newest
     * settled item is done has no stop to report).
     */
-  def lastStops()(using DbCon): Map[Goal.Slug, GoalFocus.Rationale] =
+  def lastStops()(using DbCon): Map[Goal.Slug, ActiveGoals.Rationale] =
     sql"""SELECT goal, outcome FROM (
             SELECT DISTINCT ON (m.goal_slug) m.goal_slug AS goal, i.status, coalesce(i.outcome, i.status) AS outcome
             FROM manager_items i JOIN agent_managers m ON m.id = i.manager_id
@@ -169,7 +169,7 @@ object FocusRepo:
           WHERE status IN ('stopped', 'failed')"""
       .query[(String, String)]
       .run()
-      .map((goal, why) => Goal.Slug.assume(goal) -> GoalFocus.Rationale(s"$why"))
+      .map((goal, why) => Goal.Slug.assume(goal) -> ActiveGoals.Rationale(s"$why"))
       .toMap
 
   /** Open goal-plan approvals (what a person has to decide). */
@@ -221,7 +221,7 @@ object FocusRepo:
 
   /** The goal became active now, `why`. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
-  def joined(slug: Goal.Slug, why: GoalFocus.Rationale, now: java.time.Instant)(using DbCon): Unit =
+  def joined(slug: Goal.Slug, why: ActiveGoals.Rationale, now: java.time.Instant)(using DbCon): Unit =
     val t = now.toString
     val _ =
       sql"""INSERT INTO goal_focus (slug, active, since, why, updated_at) VALUES ($slug, true, $t::timestamptz, $why, now())
@@ -230,7 +230,7 @@ object FocusRepo:
 
   /** The goal left the active set now, `why`. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
-  def left(slug: Goal.Slug, why: GoalFocus.Rationale, now: java.time.Instant)(using DbCon): Unit =
+  def left(slug: Goal.Slug, why: ActiveGoals.Rationale, now: java.time.Instant)(using DbCon): Unit =
     val t = now.toString
     Unused(
       sql"""UPDATE goal_focus SET active = false, left_at = $t::timestamptz, left_why = $why, updated_at = now()
@@ -252,7 +252,7 @@ object FocusRepo:
 
   /** Every goal leaves the active set (the focus is not in force any more): how many did. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
-  def clearActive(why: GoalFocus.Rationale, now: java.time.Instant)(using DbCon): RowCount =
+  def clearActive(why: ActiveGoals.Rationale, now: java.time.Instant)(using DbCon): RowCount =
     val t = now.toString
     RowCount(
       sql"""UPDATE goal_focus SET active = false, left_at = $t::timestamptz, left_why = $why, updated_at = now()

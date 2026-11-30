@@ -88,7 +88,7 @@ class SchedulerPolicySuite extends munit.FunSuite:
       c(Candidate.Id(2), goal = Some(Candidate.Goal("old")), created = day(2)),
       c(Candidate.Id(3), goal = Some(Candidate.Goal("new")), created = day(20))
     )
-    val d = run(cs, res(Capacity.MaxRuns(1)), settings(GoalFirst), now)(ok)
+    val d = run(cs, res(Capacity.MaxRuns(1)), settings(DepthFirst), now)(ok)
     assertEquals(ids(d), List(2L))
     val (_, w) = d.waiting.find(_._1.c.id.value == 1).get
     assertEquals(w.code, Code.Capacity)
@@ -102,7 +102,7 @@ class SchedulerPolicySuite extends munit.FunSuite:
       c(Candidate.Id(2), goal = Some(Candidate.Goal("new")), created = day(20)),
       c(Candidate.Id(3), goal = Some(Candidate.Goal("newer")), created = day(22))
     )
-    assertEquals(ids(run(cs, res(Capacity.MaxRuns(2)), settings(GoalFirst), now)(ok)), List(1L, 2L))
+    assertEquals(ids(run(cs, res(Capacity.MaxRuns(2)), settings(DepthFirst), now)(ok)), List(1L, 2L))
 
   test("goal-first: a higher priority beats age; inside a goal the job type's priority orders"):
     val cs = List(
@@ -116,14 +116,14 @@ class SchedulerPolicySuite extends munit.FunSuite:
         created = day(23)
       )
     )
-    assertEquals(ids(run(cs, res(Capacity.MaxRuns(3)), settings(GoalFirst), now)(ok)), List(3L, 2L, 1L))
+    assertEquals(ids(run(cs, res(Capacity.MaxRuns(3)), settings(DepthFirst), now)(ok)), List(3L, 2L, 1L))
 
   test("library work (no goal) goes after every goal of the same priority"):
     val cs = List(
       c(Candidate.Id(1), Candidate.Kind(SourceEnrich), None, created = None),
       c(Candidate.Id(2), Candidate.Kind(SourceEnrich), Some(Candidate.Goal("g")), created = day(20))
     )
-    assertEquals(ids(run(cs, res(Capacity.MaxRuns(1)), settings(GoalFirst), now)(ok)), List(2L))
+    assertEquals(ids(run(cs, res(Capacity.MaxRuns(1)), settings(DepthFirst), now)(ok)), List(2L))
 
   // ── type-balanced ──────────────────────────────────────────────────────────────────────────────
 
@@ -181,10 +181,10 @@ class SchedulerPolicySuite extends munit.FunSuite:
         c(Candidate.Id(1), goal = Some(Candidate.Goal("hi")), prio = Candidate.GoalPriority(1), created = day(1)),
         c(Candidate.Id(2), goal = Some(Candidate.Goal("lo")), created = day(20), waited = 49)
       )
-    val d = run(cs, res(Capacity.MaxRuns(1)), settings(GoalFirst, aging = Settings.AgingHours(24)), now)(ok)
+    val d = run(cs, res(Capacity.MaxRuns(1)), settings(DepthFirst, aging = Settings.AgingHours(24)), now)(ok)
     assertEquals(ids(d), List(2L), "2 levels aged beat priority 1")
     assertEquals(
-      ids(run(cs, res(Capacity.MaxRuns(1)), settings(GoalFirst, aging = Settings.AgingHours(0)), now)(ok)),
+      ids(run(cs, res(Capacity.MaxRuns(1)), settings(DepthFirst, aging = Settings.AgingHours(0)), now)(ok)),
       List(1L),
       "no aging: priority wins"
     )
@@ -198,7 +198,7 @@ class SchedulerPolicySuite extends munit.FunSuite:
     val d = run(
       cs,
       res(Capacity.MaxRuns(2)),
-      settings(GoalFirst, aging = Settings.AgingHours(0), maxWait = Settings.MaxWaitHours(72)),
+      settings(DepthFirst, aging = Settings.AgingHours(0), maxWait = Settings.MaxWaitHours(72)),
       now
     )(ok)
     assertEquals(ids(d), List(3L, 2L))
@@ -210,7 +210,7 @@ class SchedulerPolicySuite extends munit.FunSuite:
       c(Candidate.Id(2), Candidate.Kind(SourceEnrich))
     )
     val recent = List.fill(20)(JobType.Review)
-    val d = run(cs, res(Capacity.MaxRuns(1), recent), settings(GoalFirst, minShare = Settings.MinShare(0.05)), now)(ok)
+    val d = run(cs, res(Capacity.MaxRuns(1), recent), settings(DepthFirst, minShare = Settings.MinShare(0.05)), now)(ok)
     assertEquals(ids(d), List(2L))
     assert(d.started.head._2.value.contains("minimum share"), d.started.head._2)
     // too few starts to measure a share: the strategy decides
@@ -219,7 +219,7 @@ class SchedulerPolicySuite extends munit.FunSuite:
         run(
           cs,
           res(Capacity.MaxRuns(1), recent.take(5)),
-          settings(GoalFirst, minShare = Settings.MinShare(0.05)),
+          settings(DepthFirst, minShare = Settings.MinShare(0.05)),
           now
         )(ok)
       ),
@@ -243,7 +243,7 @@ class SchedulerPolicySuite extends munit.FunSuite:
       ),
       c(Candidate.Id(3), Candidate.Kind(ArticleReview), Some(Candidate.Goal("done2")), prio = Candidate.GoalPriority(9))
     )
-    val d = run(cs, res(Capacity.MaxRuns(2)), settings(GoalFirst, gathering = Settings.GatheringSlots(1)), now)(ok)
+    val d = run(cs, res(Capacity.MaxRuns(2)), settings(DepthFirst, gathering = Settings.GatheringSlots(1)), now)(ok)
     assertEquals(ids(d), List(2L, 1L))
     assert(d.started.head._2.value.contains("gathering"), d.started.head._2)
     // its place is taken already (a gathering run in flight): the strategy decides
@@ -252,7 +252,7 @@ class SchedulerPolicySuite extends munit.FunSuite:
         run(
           cs,
           res(Capacity.MaxRuns(1)).modify(_.gatheringUsed).setTo(Capacity.GatheringUsed(1)),
-          settings(GoalFirst, gathering = Settings.GatheringSlots(1)),
+          settings(DepthFirst, gathering = Settings.GatheringSlots(1)),
           now
         )(ok)
       ),
@@ -287,7 +287,7 @@ class SchedulerPolicySuite extends munit.FunSuite:
       )
       .modify(_.poolUsed)
       .setTo(Map(Candidate.Pools("chatgpt-plan") -> Capacity.PoolUsedValue(2)))
-    val d = run(cs, r, settings(GoalFirst), now)(ok)
+    val d = run(cs, r, settings(DepthFirst), now)(ok)
     assertEquals(ids(d), List(2L))
     assertEquals(d.waitOf(Candidate.Id(1)).map(_.code), Some(Code.Pool))
     assert(d.waitOf(Candidate.Id(1)).exists(_.why.render.contains("chatgpt-plan")))
@@ -305,7 +305,7 @@ class SchedulerPolicySuite extends munit.FunSuite:
     val d = run(
       cs,
       res(Capacity.MaxRuns(3)).modify(_.poolCap).setTo(Map(Candidate.Pools("p") -> Capacity.PoolCapValue(1))),
-      settings(GoalFirst),
+      settings(DepthFirst),
       now
     )(ok)
     assertEquals(ids(d).toSet, Set(1L, 3L))
@@ -319,7 +319,7 @@ class SchedulerPolicySuite extends munit.FunSuite:
         run(
           cs,
           Capacity(maxRuns = Capacity.MaxRuns(4), occupied = Capacity.Occupied(3)),
-          settings(GoalFirst),
+          settings(DepthFirst),
           now
         )(ok)
       ).size,
@@ -330,7 +330,7 @@ class SchedulerPolicySuite extends munit.FunSuite:
         run(
           cs,
           Capacity(maxRuns = Capacity.MaxRuns(4), occupied = Capacity.Occupied(5)),
-          settings(GoalFirst),
+          settings(DepthFirst),
           now
         )(ok)
       ),
@@ -351,7 +351,7 @@ class SchedulerPolicySuite extends munit.FunSuite:
           .setTo(Map(Candidate.ManagerId("review") -> Capacity.ManagerCapValue(2)))
           .modify(_.managerUsed)
           .setTo(Map(Candidate.ManagerId("review") -> Capacity.ManagerUsedValue(1))),
-        settings(GoalFirst),
+        settings(DepthFirst),
         now
       )(
         ok
@@ -370,7 +370,7 @@ class SchedulerPolicySuite extends munit.FunSuite:
         res(Capacity.MaxRuns(4))
           .modify(_.stop)
           .setTo(Some(Block(Block.Why.Draining(Block.Since("2026-11-01"), None)))),
-        settings(GoalFirst),
+        settings(DepthFirst),
         now
       )(ok)
     assertEquals(d.started, Nil)
@@ -381,7 +381,7 @@ class SchedulerPolicySuite extends munit.FunSuite:
       c(Candidate.Id(1), prio = Candidate.GoalPriority(9), goal = Some(Candidate.Goal("a"))),
       c(Candidate.Id(2), goal = Some(Candidate.Goal("b")))
     )
-    val d = run(cs, res(Capacity.MaxRuns(1)), settings(GoalFirst), now)(x =>
+    val d = run(cs, res(Capacity.MaxRuns(1)), settings(DepthFirst), now)(x =>
       if x.id.value == 1 then Left(Block.Refusal.TargetWritten) else Right(())
     )
     assertEquals(ids(d), List(2L))
@@ -393,10 +393,10 @@ class SchedulerPolicySuite extends munit.FunSuite:
       c(Candidate.Id(2), goal = Some(Candidate.Goal("a")), created = day(1)),
       c(Candidate.Id(3), goal = Some(Candidate.Goal("a")), created = day(1))
     )
-      .map(_.score(settings(GoalFirst), now))
-    val o1 = order(cs, res(Capacity.MaxRuns(0)), settings(GoalFirst)).map(_._1.c.id)
+      .map(_.score(settings(DepthFirst), now))
+    val o1 = order(cs, res(Capacity.MaxRuns(0)), settings(DepthFirst)).map(_._1.c.id)
     assertEquals(o1, List(2L, 3L, 1L))
-    assertEquals(order(cs.reverse, res(Capacity.MaxRuns(0)), settings(GoalFirst)).map(_._1.c.id), o1)
+    assertEquals(order(cs.reverse, res(Capacity.MaxRuns(0)), settings(DepthFirst)).map(_._1.c.id), o1)
 
   test("strategies by name; job types of every item kind; type maps parse leniently"):
     assertEquals(Strategies.parse(SchedulerPolicy.StrategyName(" Goal-First ")).map(_.name), Some("goal-first"))
@@ -457,7 +457,7 @@ class SchedulerPolicySuite extends munit.FunSuite:
       gatheringSlots = SchedulerDefaults.GatheringSlots(-2)
     )
     val s = SchedulerPolicy.settings(d)
-    assertEquals(s.strategy, GoalFirst)
+    assertEquals(s.strategy, DepthFirst)
     assertEquals((s.agingHours, s.maxWaitHours, s.minShare, s.gatheringSlots), (0, 48, 1.0, 0))
     assertEquals(s.weights, parseWeights("review=5, compile=3"))
     assertEquals(s.typePriority, parsePriorities("review=9, sweep=4"))

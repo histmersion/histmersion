@@ -11,7 +11,6 @@ import com.histmersion.domain.media.MediaRole
 import com.histmersion.domain.research.DraftMode
 import com.histmersion.util.data.exchange.DecisionKind
 import com.histmersion.domain.automation.Approval
-import com.histmersion.domain.automation.Goal
 import com.histmersion.domain.automation.Manager
 import com.histmersion.domain.automation.Run
 import com.histmersion.domain.catalogue.Event
@@ -46,7 +45,6 @@ class VocabularySuite extends munit.FunSuite:
     roundTrips[MatchMethod]
     roundTrips[Approval.Kind]
     roundTrips[DraftMode]
-    roundTrips[Goal.LinkKind]
     roundTrips[ScheduleKind]
 
   test("the agent and manager vocabularies parse what they spell"):
@@ -81,7 +79,6 @@ class VocabularySuite extends munit.FunSuite:
 
   test("the string vocabularies list each value once"):
     for all <- List(
-        Goal.Status.all,
         Place.Kind.all,
         MediaRole.all,
         Historicity.all,

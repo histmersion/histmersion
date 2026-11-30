@@ -577,7 +577,7 @@ class ManagerAutopilotSuite extends DbSuite with RunTranscripts:
       Right(AgentScheduler.Code.Person)
     )
     assert(
-      a.focus.info().waiting.exists(w => w.slug.value == Goal.value && w.code.value == GoalFocus.Code.Person.value),
+      a.focus.info().waiting.exists(w => w.slug.value == Goal.value && w.code.value == ActiveGoals.Code.Person.value),
       a.focus.info().waiting
     )
     assert(

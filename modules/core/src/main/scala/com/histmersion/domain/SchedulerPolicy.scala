@@ -107,7 +107,7 @@ object SchedulerPolicy:
   /** Depth first: the best goal (effective priority, then the oldest) takes everything it can use, then the next goal;
     * inside a goal the job type's priority.
     */
-  object GoalFirst extends Strategy:
+  object DepthFirst extends Strategy:
 
     val name = StrategyName("goal-first")
     val describe =
@@ -163,7 +163,7 @@ object SchedulerPolicy:
   /** Every strategy by name; the first is the default when a name does not parse. */
   object Strategies:
 
-    val all: List[Strategy] = List(TypeBalanced, GoalFirst)
+    val all: List[Strategy] = List(TypeBalanced, DepthFirst)
     @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def parse(s: StrategyName): Option[Strategy] =

@@ -270,7 +270,7 @@ final class PlanGoalPipeline(
       Unused(
         goals.link(
           slug,
-          DomainGoal.LinkKind.SearchQuery,
+          DomainGoal.LinkKind.Query,
           GoalLink.Ref(q.value),
           Some(GoalLink.Note("from the approved plan"))
         ),

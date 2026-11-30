@@ -10,7 +10,7 @@ import com.histmersion.api.automation.agents.Decision
 import com.histmersion.api.automation.agents.DecisionRequest
 import com.histmersion.api.automation.queue.QueueAdd
 import com.histmersion.api.automation.queue.QueueItem
-import com.histmersion.domain.automation.autopilot.GoalPlanFacts
+import com.histmersion.domain.automation.autopilot.ProposedPlanFacts
 import com.histmersion.util.problem.Problem
 import com.histmersion.util.problem.Text.{sentence, sentences}
 
@@ -254,11 +254,11 @@ final class AutoApprovals(
                       .flatMap(_.parentSlug)
                       .flatMap(parent => Slug.option(parent.value))
                 )
-                GoalPlanFacts(
-                  GoalPlanFacts.Goal(raw),
-                  GoalPlanFacts.SubGoals(p.subGoals.size),
-                  GoalPlanFacts.Queries(p.queries.size),
-                  GoalPlanFacts.Works(p.works.size),
+                ProposedPlanFacts(
+                  ProposedPlanFacts.Goal(raw),
+                  ProposedPlanFacts.SubGoals(p.subGoals.size),
+                  ProposedPlanFacts.Queries(p.queries.size),
+                  ProposedPlanFacts.Works(p.works.size),
                   depth
                 ).goalPlan(
                   AutopilotPolicy.DepthLimit(caps.maxGoalDepth.value),

@@ -15,7 +15,7 @@ import com.histmersion.domain.automation.{EngineStores, EngineStoreSuite}
 
 import java.time.Instant
 import com.histmersion.domain.automation.Goal
-import com.histmersion.domain.GoalFocus
+import com.histmersion.domain.ActiveGoals
 import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
@@ -49,7 +49,7 @@ abstract class FocusServiceContract extends EngineStoreSuite:
       f(s).goals().map(g => (g.slug, g.active, g.pinned, g.priority, g.parent)),
       List(("zz-a", false, false, 0, None), ("zz-b", false, false, 0, Some("zz-a")))
     )
-    f(s).joined(Goal.Slug("zz-a"), GoalFocus.Rationale("pinned"), t)
+    f(s).joined(Goal.Slug("zz-a"), ActiveGoals.Rationale("pinned"), t)
     assert(f(s).pin(Goal.Slug("zz-a"), pinned = FocusRepo.GoalRow.Pinned(true)))
     assert(f(s).priority(Goal.Slug("zz-b"), FocusRepo.GoalRow.Priority(5)))
     assert(!f(s).pin(Goal.Slug("zz-none"), pinned = FocusRepo.GoalRow.Pinned(true)))
@@ -59,7 +59,7 @@ abstract class FocusServiceContract extends EngineStoreSuite:
       (a.active, a.pinned, a.since, a.why.map(w => s"$w")),
       (true, true, Some("2026-11-03T06:00:00Z"), Some("pinned"))
     )
-    f(s).left(Goal.Slug("zz-a"), GoalFocus.Rationale("done"), t.plusSeconds(60))
+    f(s).left(Goal.Slug("zz-a"), ActiveGoals.Rationale("done"), t.plusSeconds(60))
     val Some(a2) = f(s).goals().find(_.slug.value == "zz-a"): @unchecked
     assertEquals(
       (a2.active, a2.leftAt, a2.leftWhy.map(w => s"$w"), a2.pinned),

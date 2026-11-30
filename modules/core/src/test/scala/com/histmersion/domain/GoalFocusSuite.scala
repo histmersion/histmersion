@@ -22,7 +22,7 @@ import com.histmersion.config.*
 import com.histmersion.api.given
 import com.histmersion.config.given
 
-import com.histmersion.domain.GoalFocus.*
+import com.histmersion.domain.ActiveGoals.*
 import com.histmersion.api.automation.Managers.*
 import com.histmersion.api.automation.{Autopilot, AutopilotMarkdown}
 import com.histmersion.domain.automation.{Goal, ItemStatus}
@@ -393,7 +393,7 @@ class GoalFocusSuite extends munit.FunSuite:
   test("holds: a queued goal's pending model items are held; an active goal's focus holds released; in flight never"):
     val goals = List(g(Goal.Slug("on"), active = Facts.Active(true)), g(Goal.Slug("off")))
     val plan =
-      Plan(active = List(Pick(Goal.Slug("on"), domain.automation.goals.Stage.Gathering, GoalFocus.Rationale(""))))
+      Plan(active = List(Pick(Goal.Slug("on"), domain.automation.goals.Stage.Gathering, ActiveGoals.Rationale(""))))
     val items = List(
       Item(
         Work.ItemId(1),
@@ -461,7 +461,7 @@ class GoalFocusSuite extends munit.FunSuite:
       g(Goal.Slug("k"), Some(Goal.Slug("p")))
     )
     val plan =
-      Plan(active = List(Pick(Goal.Slug("p"), domain.automation.goals.Stage.Gathering, GoalFocus.Rationale(""))))
+      Plan(active = List(Pick(Goal.Slug("p"), domain.automation.goals.Stage.Gathering, ActiveGoals.Rationale(""))))
     val items = List(
       Item(
         Work.ItemId(1),
@@ -503,13 +503,13 @@ class GoalFocusSuite extends munit.FunSuite:
   test("fair order: ratio to one, counted on from the last starts; the order inside each class kept"):
     val cs = List("f1", "o1", "f2", "f3", "o2", "f4", "f5")
     val f = (s: String) => s.startsWith("f")
-    assertEquals(fairOrder(cs, f, Nil, GoalFocus.Ratio(3)), List("f1", "f2", "f3", "o1", "f4", "f5", "o2"))
+    assertEquals(fairOrder(cs, f, Nil, ActiveGoals.Ratio(3)), List("f1", "f2", "f3", "o1", "f4", "f5", "o2"))
     assertEquals(
       fairOrder(
         cs,
         f,
-        List(GoalFocus.Recent(true), GoalFocus.Recent(true), GoalFocus.Recent(true)),
-        GoalFocus.Ratio(3)
+        List(ActiveGoals.Recent(true), ActiveGoals.Recent(true), ActiveGoals.Recent(true)),
+        ActiveGoals.Ratio(3)
       ),
       List("o1", "f1", "f2", "f3", "o2", "f4", "f5")
     )
@@ -517,18 +517,18 @@ class GoalFocusSuite extends munit.FunSuite:
       fairOrder(
         cs,
         f,
-        List(GoalFocus.Recent(true), GoalFocus.Recent(false), GoalFocus.Recent(true)),
-        GoalFocus.Ratio(3)
+        List(ActiveGoals.Recent(true), ActiveGoals.Recent(false), ActiveGoals.Recent(true)),
+        ActiveGoals.Ratio(3)
       ),
       List("f1", "f2", "o1", "f3", "f4", "f5", "o2")
     )
     assertEquals(
-      fairOrder(cs, f, Nil, GoalFocus.Ratio(0)),
+      fairOrder(cs, f, Nil, ActiveGoals.Ratio(0)),
       List("f1", "f2", "f3", "f4", "f5", "o1", "o2"),
       "0: active goals first"
     )
     assertEquals(
-      fairOrder(List("o1", "o2"), f, List(GoalFocus.Recent(true)), GoalFocus.Ratio(3)),
+      fairOrder(List("o1", "o2"), f, List(ActiveGoals.Recent(true)), ActiveGoals.Ratio(3)),
       List("o1", "o2"),
       "no starvation without focus items"
     )

@@ -3,8 +3,8 @@ package domain
 
 import com.histmersion.domain.automation.autopilot.PlannedFacts
 import com.histmersion.domain.automation.autopilot.Ruling
-import com.histmersion.domain.automation.autopilot.GoalPlanFacts
-import com.histmersion.domain.automation.autopilot.GoalRow
+import com.histmersion.domain.automation.autopilot.ProposedPlanFacts
+import com.histmersion.domain.automation.autopilot.ManagedGoal
 import com.histmersion.domain.automation.autopilot.ManagerRow
 import com.histmersion.domain.automation.autopilot.Pacing
 import com.histmersion.domain.automation.autopilot.Stride
@@ -240,15 +240,15 @@ object AutopilotPolicy:
   def depth(
       slug: research.Slug,
       parentOf: research.Slug => Option[research.Slug]
-  ): GoalPlanFacts.Depth =
+  ): ProposedPlanFacts.Depth =
     @annotation.tailrec
     def go(
         s: research.Slug,
         seen: Set[research.Slug],
         n: Int
-    ): GoalPlanFacts.Depth = parentOf(s) match
+    ): ProposedPlanFacts.Depth = parentOf(s) match
       case Some(p) if !seen(p) && n < 64 => go(p, seen + p, n + 1)
-      case _                             => GoalPlanFacts.Depth(n)
+      case _                             => ProposedPlanFacts.Depth(n)
     go(slug, Set(slug), 0)
 
   /** Finished: reviewed or done — such a goal keeps a watcher (new sources, the currency check), no new seeding
@@ -267,7 +267,7 @@ object AutopilotPolicy:
     */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def ensure(
-      goals: List[GoalRow],
+      goals: List[ManagedGoal],
       managers: List[ManagerRow],
       pausedByAutopilot: Set[ManagerRow.Id],
       s: Pacing

@@ -11,13 +11,13 @@ import com.histmersion.domain.AutopilotPolicy
 import com.histmersion.Newtype
 import com.histmersion.domain.automation.autopilot.NextFacts
 import com.histmersion.domain.Plural
-import com.histmersion.domain.GoalFocus.finished
+import com.histmersion.domain.ActiveGoals.finished
 import com.histmersion.domain.automation.goals.Stage
 import com.histmersion.domain.automation.goals.Thresholds
-import com.histmersion.domain.GoalFocus.Rationale
+import com.histmersion.domain.ActiveGoals.Rationale
 import com.histmersion.domain.automation.ItemStatus
 import com.histmersion.domain.automation.goals.Fit
-import com.histmersion.domain.GoalFocus.Code
+import com.histmersion.domain.ActiveGoals.Code
 
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 final case class Facts(

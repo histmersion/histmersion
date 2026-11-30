@@ -10,15 +10,15 @@ import com.histmersion.domain.AutopilotPolicy.Cap
 import com.histmersion.domain.AutopilotPolicy.Rationale
 import com.histmersion.domain.Plural
 
-final case class GoalPlanFacts(
-    goal: GoalPlanFacts.Goal,
-    subGoals: GoalPlanFacts.SubGoals,
-    queries: GoalPlanFacts.Queries,
-    works: GoalPlanFacts.Works,
-    depth: GoalPlanFacts.Depth
+final case class ProposedPlanFacts(
+    goal: ProposedPlanFacts.Goal,
+    subGoals: ProposedPlanFacts.SubGoals,
+    queries: ProposedPlanFacts.Queries,
+    works: ProposedPlanFacts.Works,
+    depth: ProposedPlanFacts.Depth
 )
 
-object GoalPlanFacts:
+object ProposedPlanFacts:
   type Goal = Goal.T
   object Goal extends Newtype[String, Pure]
   type SubGoals = SubGoals.T
@@ -30,7 +30,7 @@ object GoalPlanFacts:
   type Depth = Depth.T
   object Depth extends Newtype[Int, Pure]
 
-  extension (p: GoalPlanFacts)
+  extension (p: ProposedPlanFacts)
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def goalPlan(maxDepth: DepthLimit, approvedToday: ApprovedToday, cap: Cap): Ruling =
       if p.subGoals.value + p.queries.value + p.works.value == 0 then

@@ -1,6 +1,6 @@
 package com.histmersion
 package domain.automation.goals
-import com.histmersion.domain.GoalFocus
+import com.histmersion.domain.ActiveGoals
 
 import java.time.Instant
 import io.github.iltotore.iron.constraint.any.Pure
@@ -11,9 +11,9 @@ final case class FocusRecord(
     pinned: FocusRecord.Pinned,
     priority: FocusRecord.Priority,
     since: Option[Instant],
-    why: Option[GoalFocus.Rationale],
+    why: Option[ActiveGoals.Rationale],
     leftAt: Option[Instant],
-    leftWhy: Option[GoalFocus.Rationale]
+    leftWhy: Option[ActiveGoals.Rationale]
 )
 
 object FocusRecord:

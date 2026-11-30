@@ -206,7 +206,7 @@ abstract class GoalServiceContract extends EngineStoreSuite:
     assert(
       s.goals.link(
         domain.automation.Goal.Slug("zz-g"),
-        domain.automation.Goal.LinkKind.SearchQuery,
+        domain.automation.Goal.LinkKind.Query,
         Goal.Plans.GoalLink.Ref("storm gods"),
         None
       )
@@ -214,7 +214,7 @@ abstract class GoalServiceContract extends EngineStoreSuite:
     assert(
       s.goals.link(
         domain.automation.Goal.Slug("zz-g"),
-        domain.automation.Goal.LinkKind.SearchQuery,
+        domain.automation.Goal.LinkKind.Query,
         Goal.Plans.GoalLink.Ref("anatolia"),
         None
       )
@@ -230,7 +230,7 @@ abstract class GoalServiceContract extends EngineStoreSuite:
     assert(
       s.goals.link(
         domain.automation.Goal.Slug("zz-h"),
-        domain.automation.Goal.LinkKind.SearchQuery,
+        domain.automation.Goal.LinkKind.Query,
         Goal.Plans.GoalLink.Ref("elsewhere"),
         None
       )
@@ -238,7 +238,7 @@ abstract class GoalServiceContract extends EngineStoreSuite:
     assertEquals(
       s.goals.refs(
         domain.automation.Goal.Slug("zz-g"),
-        domain.automation.Goal.LinkKind.SearchQuery
+        domain.automation.Goal.LinkKind.Query
       ),
       List("storm gods", "anatolia")
     )
@@ -252,7 +252,7 @@ abstract class GoalServiceContract extends EngineStoreSuite:
     assertEquals(
       s.goals.refs(
         domain.automation.Goal.Slug("zz-none"),
-        domain.automation.Goal.LinkKind.SearchQuery
+        domain.automation.Goal.LinkKind.Query
       ),
       Nil
     )

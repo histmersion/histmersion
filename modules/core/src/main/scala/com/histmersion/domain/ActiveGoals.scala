@@ -44,7 +44,7 @@ import com.histmersion.lint.{tolerated, LintRule}
   */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 @movesTo(FeaturePlace.AutomationGoals)
-object GoalFocus:
+object ActiveGoals:
   type Description = Description.T
   object Description extends Newtype[String, Pure]
   type Ratio = Ratio.T

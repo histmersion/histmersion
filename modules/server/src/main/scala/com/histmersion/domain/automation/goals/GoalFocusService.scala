@@ -54,11 +54,11 @@ import com.histmersion.domain.Plural
   * cap (`agents.autopilot.max-active-goals`, or a person's `focus max`) is above 0, at most that many research goals
   * are ACTIVE for model work. Every managers' tick, just before the dispatch ([[tick]]):
   *
-  *   1. the facts of every goal are read in a few aggregate queries and [[GoalFocus.select]] decides the active set
+  *   1. the facts of every goal are read in a few aggregate queries and [[ActiveGoals.select]] decides the active set
   *      (finish-first, depth-first, a person's pins and priority, then the oldest);
   *   2. the goals that joined or left are recorded (`goal_focus`), as an `autopilot` event on the goal's seeding
   *      manager (else its watcher) and one worklog line;
-  *   3. [[GoalFocus.holds]]: a pending model-using item of a goal that is not active is HELD with a `focus` hold
+  *   3. [[ActiveGoals.holds]]: a pending model-using item of a goal that is not active is HELD with a `focus` hold
   *      (nothing is cancelled; runs in flight finish); a focus hold whose goal became active is released.
   *
   * The currency check and the ingest backlog use no model and are never held; the enrich and review managers start the
@@ -141,7 +141,7 @@ final class GoalFocusService(
       facts: List[Facts],
       work: List[FocusRepo.WorkRow],
       titles: Map[Goal.Slug, FocusRepo.GoalRow.Title],
-      left: Map[Goal.Slug, (Option[FocusRepo.GoalRow.LeftAt], Option[GoalFocus.Rationale])],
+      left: Map[Goal.Slug, (Option[FocusRepo.GoalRow.LeftAt], Option[ActiveGoals.Rationale])],
       openPlans: RowCount
   )
 
@@ -174,7 +174,7 @@ final class GoalFocusService(
         since = g.since.map(s => Facts.Since(s.value))
       )
     )
-    val facts = GoalFocus.build(
+    val facts = ActiveGoals.build(
       base,
       work,
       agents.focusStore.sourceCounts().map((g, n) => g -> Facts.Sources(n.value)),
@@ -221,15 +221,15 @@ final class GoalFocusService(
         List(line)
     else
       val r = read()
-      val plan = GoalFocus.select(r.facts, settings(r, cap._1))
+      val plan = ActiveGoals.select(r.facts, settings(r, cap._1))
       current = Some(plan.activeSet)
-      queued = r.facts.filter(f => !GoalFocus.finished(f.status) && !plan.activeSet(f.slug)).map(_.slug).toSet
+      queued = r.facts.filter(f => !ActiveGoals.finished(f.status) && !plan.activeSet(f.slug)).map(_.slug).toSet
       val changes = record(plan, r, now) ++ applyHolds(plan, r)
       if changes.nonEmpty then log(s"autopilot focus: ${changes.mkString("; ")}".take(1000))
       changes
 
-  private def notInForce: GoalFocus.Rationale =
-    GoalFocus.Rationale("the central scheduler admits the work (agents.scheduler.strategy)")
+  private def notInForce: ActiveGoals.Rationale =
+    ActiveGoals.Rationale("the central scheduler admits the work (agents.scheduler.strategy)")
 
   /** The goal's manager an event about it goes to: its seeding manager, else its watcher. */
   private def managerOf(goal: Goal.Slug): Option[ManagerInfo.Id] =
@@ -270,7 +270,7 @@ final class GoalFocusService(
         Work.FocusHeld(w.focusHeld.value)
       )
     )
-    val hs = GoalFocus.holds(items, plan, r.facts)
+    val hs = ActiveGoals.holds(items, plan, r.facts)
     val mgr = r.work.map(w => Work.ItemId(w.id.value) -> w.managerId.value).toMap
     val held =
       hs.hold.filter((id, goal, why) =>
@@ -322,11 +322,11 @@ final class GoalFocusService(
         )
         def mine(t: String): Boolean = goalsOf.getOrElse(ApiGoal.Plans.GoalLink.Ref(t), Nil).exists(active)
         val person = pending.filter(_.origin == ItemOrigin.Person.wire).map(_.id.value).toSet
-        GoalFocus.fairOrder(
+        ActiveGoals.fairOrder(
           due,
           c => person(c.id.value) || mine(c.target.value),
-          recent.map(t => GoalFocus.Recent(mine(t.value))),
-          GoalFocus.Ratio(ratio.value)
+          recent.map(t => ActiveGoals.Recent(mine(t.value))),
+          ActiveGoals.Ratio(ratio.value)
         )
       case _ => due
 
@@ -347,7 +347,7 @@ final class GoalFocusService(
         .getOrElse(s, Nil)
         .filterNot(k => seen(k.slug.value))
         .map { k =>
-          (if GoalFocus.finished(Goal.Status.Wire(k.status.value)) then 0 else 1) + open(
+          (if ActiveGoals.finished(Goal.Status.Wire(k.status.value)) then 0 else 1) + open(
             k.slug.value,
             seen + k.slug.value
           )
@@ -383,7 +383,7 @@ final class GoalFocusService(
     val (max, from) = cap
     val r = read()
     val plan =
-      GoalFocus.select(
+      ActiveGoals.select(
         r.facts,
         settings(r, if max.value > 0 then max else Thresholds.Max(acfg.maxActiveGoals.value))
       )
@@ -402,10 +402,10 @@ final class GoalFocusService(
         (if p.pinned.value then FocusGoal.Pinned.Pinned else FocusGoal.Pinned.Unpinned),
         FocusGoal.Priority(f.fold(0)(_.priority.value)),
         p.since.map(s => FocusGoal.Since(s.value)),
-        if active then f.flatMap(x => GoalFocus.doing(x.work)).map(d => FocusGoal.Doing(d.value)) else None,
+        if active then f.flatMap(x => ActiveGoals.doing(x.work)).map(d => FocusGoal.Doing(d.value)) else None,
         FocusGoal.Open(open),
         FocusGoal.DoneLast7(done),
-        GoalFocus
+        ActiveGoals
           .etaDays(AutopilotPolicy.OpenCount(open), AutopilotPolicy.DoneLast7(done))
           .map(d => FocusGoal.EtaDays(d.value))
       )

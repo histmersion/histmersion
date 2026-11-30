@@ -20,19 +20,6 @@ object Goal:
 
   object Uid extends Newtype[java.util.UUID, Pure]
 
-  object Plans:
-    object ArticleDraft:
-      type Section = Section.T
-      object Section extends Newtype[String, Pure]:
-        def tidy(section: Option[Section]): Option[Section] =
-          section.map(s => Section(s.value.trim)).filter(_.value.nonEmpty)
-
-        extension (section: Section)
-          def heads(line: String): Boolean =
-            def bare(s: String) = s.replaceAll("^#+\\s*", "").trim.toLowerCase
-            val t = line.trim
-            t.startsWith("#") && bare(t) == bare(section.value)
-
   object Status:
     type Wire = Wire.T
     object Wire extends Newtype[String, Pure]
@@ -55,8 +42,6 @@ object Goal:
 
     type Wire = Wire.T
     object Wire extends Newtype[String, Pure]
-
-    val SearchQuery: LinkKind = Query
 
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def parse(s: Wire): Option[LinkKind] = values.find(_.wire == Wire((s).value.trim.toLowerCase))
