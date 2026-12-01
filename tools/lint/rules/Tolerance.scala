@@ -11,7 +11,7 @@ final case class Mark(rule: String, owner: Tree, annotation: Mod.Annot, topLevel
 object Tolerance:
 
   val FileScoped: Set[String] =
-    Set("Placement", "Direction", "Layer", "FileSystem", "Process", "Repository", "Bucket", "G47Package")
+    Set("Placement", "Direction", "Layer", "FileSystem", "Process", "Repository", "Bucket", "G47Package", "FeatureBoundary")
 
   def modsOf(t: Tree): List[Mod] = t match
     case d: Defn.Def        => d.mods
