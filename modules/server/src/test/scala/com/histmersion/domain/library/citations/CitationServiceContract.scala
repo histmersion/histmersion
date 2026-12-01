@@ -10,6 +10,8 @@ import com.histmersion.api.library.Citekey
 import com.histmersion.api.catalogue.Year
 import com.histmersion.api.library.Title
 import com.histmersion.domain.library.LibraryStores
+import com.histmersion.domain.library.sources.LibraryTransformers.given
+import io.scalaland.chimney.dsl.*
 import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
@@ -74,7 +76,7 @@ abstract class CitationServiceContract extends LibraryStoreSuite:
         Source.Status.Current,
         List(Edge(A, B, Edge.Kind.References), Edge(A, Citekey("zq_topic"), Edge.Kind.References))
       )
-    ).foreach(x => s.sources.put(x, Caller.Local): Unit)
+    ).foreach(x => s.sources.put(x.transformInto[domain.library.Source], Caller.Local): Unit)
 
   stest("neighbors: both ways, narrowed by kind, a parked target unresolved, an unknown source none") { s =>
     corpus(s)

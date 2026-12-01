@@ -15,23 +15,21 @@ import com.histmersion.util.ocr.Chunk
 import com.histmersion.util.ocr.Chunker
 import com.histmersion.api.text.WikiLinks
 
-import com.histmersion.api.{GeoPoint, Write}
+import com.histmersion.api.Write
 import com.histmersion.util.database.given
 
 import com.augustnagro.magnum.*
 import scala.util.chaining.*
 import com.histmersion.util.database.NewtypeColumns.given
-import com.histmersion.api.catalogue.Period
 import com.histmersion.api.library.{CalibreGap, Edge, Finding, Rename, Source, TocEntry}
 import com.histmersion.api.Api
 import io.github.iltotore.iron.constraint.any.Pure
-import com.histmersion.domain.library.Citekey
-import com.histmersion.api.library.AuthorName
+import com.histmersion.domain.library
+import com.histmersion.domain.library.{Citekey, Doi}
+import com.histmersion.domain.library.sources.LibraryTransformers.given
+import com.histmersion.domain.library.findings.FindingColumns.given
 import com.histmersion.api.catalogue.Year
-import com.histmersion.api.catalogue.Longitude
-import com.histmersion.api.catalogue.Latitude
-import com.histmersion.api.library.Confidence
-import com.histmersion.domain.Licence
+import com.histmersion.domain.{AuthorName, Licence}
 import com.histmersion.domain.library.search.FilterSql
 import com.histmersion.util.database.Unused
 import com.histmersion.domain.{CreatedAt, Creator}
@@ -117,22 +115,26 @@ private[sources] object SourceRepo:
 
   /** [[put]] inside the caller's transaction. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
-  def putIn(s: Source, chunkChars: Chunker.ChunkMaxChars, toleranceKm: FindingPlacement.Implementation.ToleranceKm)(
-      using DbCon
-  )(using Creator.New, CreatedAt): Source.UpdatedAt =
+  def putIn(
+      s: library.Source,
+      chunkChars: Chunker.ChunkMaxChars,
+      toleranceKm: FindingPlacement.Implementation.ToleranceKm
+  )(using
+      DbCon
+  )(using Creator.New, CreatedAt): library.Source.UpdatedAt =
     write(s, chunkChars, toleranceKm)
-    Source.UpdatedAt(domainCitekey(s.citekey).flatMap(token(_)).getOrElse(""))
+    library.Source.UpdatedAt(token(s.citekey).getOrElse(""))
 
   /** [[patch]] inside the caller's transaction. */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def patchIn(
       requested: Citekey,
-      p: Source.Patch,
+      p: library.Source.Patch,
       chunkChars: Chunker.ChunkMaxChars,
       toleranceKm: FindingPlacement.Implementation.ToleranceKm
   )(using
       DbCon
-  )(using Creator.New, CreatedAt): Either[Api.Error, Source.UpdatedAt] =
+  )(using Creator.New, CreatedAt): Either[Api.Error, library.Source.UpdatedAt] =
     // an OLD citekey (V027) patches the source it was renamed to — see [[canonical]]
     val citekey = canonical(requested).getOrElse(requested)
     // FOR UPDATE, not a plain read: `ifUpdatedAt` is a compare-and-swap, and two patches that both
@@ -143,16 +145,14 @@ private[sources] object SourceRepo:
     load(citekey) match
       case None           => Left(Write.notFound(apiCitekey(citekey)))
       case Some(existing) =>
-        Source.Write.precondition(existing, p) match
+        existing.precondition(p) match
           case Left(msg) => Left(Api.Error(msg, Some(Api.Error.Code(Write.CodePrecondition))))
           case Right(_)  =>
-            Source.Write.applyPatch(
-              existing,
-              Source.Write.srcAliased(p, apiCitekey(requested), apiCitekey(citekey))
-            ) match
-              case Left(refusal)  => Left(refusal.error)
+            existing.applyPatch(p.followed(requested, citekey)) match
+              case Left(refusal)  => Left(refusal.transformInto[Api.Error])
               case Right(updated) =>
-                write(updated, chunkChars, toleranceKm); Right(Source.UpdatedAt(token(citekey).getOrElse("")))
+                write(updated, chunkChars, toleranceKm)
+                Right(library.Source.UpdatedAt(token(citekey).getOrElse("")))
 
   /** Take the row lock the patch's compare-and-swap needs. A missing row is not an error here — `load` reports the 404
     * — so nothing is read out of it.
@@ -165,19 +165,19 @@ private[sources] object SourceRepo:
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   private def write(
-      s: Source,
+      s: library.Source,
       chunkChars: Chunker.ChunkMaxChars,
       toleranceKm: FindingPlacement.Implementation.ToleranceKm
   )(using DbCon)(using creator: Creator.New, at: CreatedAt): Unit =
     // Creating a source under an OLD citekey would make the alias and a new row answer to the same
     // name. The handlers refuse it with a readable 400 first; this is the net under every other
     // writer (a seed of a stale `<old>.md`, an ingest job queued before the rename).
-    val ck = apiToDomain(s.citekey)
+    val ck = s.citekey
     aliasTarget(ck).foreach { now =>
       throw IllegalStateException(s"'${s.citekey}' was renamed to '${now.value}' — write to '${now.value}' instead")
     }
-    val status = s.status.toString.toLowerCase
-    val periodLit = RangeSql.literal(s.period)
+    val status = s.status.wire
+    val periodLit = RangeSql.literalOf(s.period)
     sql"""INSERT INTO sources
             (citekey, title, authors, year, venue, status, topics, regions, tags,
              period, summary, ocr_markdown, notes, source, calibre_id, doi,
@@ -211,7 +211,7 @@ private[sources] object SourceRepo:
       Unused.Why.Idempotent
     )
     s.findings.foreach { f =>
-      val fperiod = RangeSql.literal(f.period)
+      val fperiod = RangeSql.literalOf(f.period)
       val lon = f.geo.map(_.lon)
       val lat = f.geo.map(_.lat)
       sql"""INSERT INTO findings (id, citekey, claim, region_name, geom, period, period_name, tags, confidence, significance, creator,
@@ -233,7 +233,10 @@ private[sources] object SourceRepo:
 
     Unused(sql"DELETE FROM edges WHERE src = ${s.citekey}".update.run(), Unused.Why.Idempotent)
     Unused(sql"DELETE FROM unresolved_edges WHERE src = ${s.citekey}".update.run(), Unused.Why.Idempotent)
-    Unused(insertEdges(s.edges.map(_.modify(_.src).setTo(s.citekey))), Unused.Why.Reported)
+    Unused(
+      insertEdges(s.edges.map(_.modify(_.src).setTo(s.citekey).transformInto[Edge])),
+      Unused.Why.Reported
+    )
     promote(ck)
     Unused(
       replaceChunks(ck, s.ocrMarkdown.map(o => Chunker.ChunkMarkdown(o.value)), chunkChars),
@@ -286,9 +289,7 @@ private[sources] object SourceRepo:
           FROM sources WHERE citekey = $citekey""".query[String].run().headOption
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
-  @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
-  @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
-  def load(citekey: Citekey)(using DbCon): Option[Source] =
+  def load(citekey: Citekey)(using DbCon): Option[library.Source] =
     sql"""SELECT citekey, title, authors, doi, year, venue, status, topics, regions, tags,
                  ${RangeSql.cols(sql"period")}, summary, cited_by_count, influential_citations,
                  source, calibre_id, ocr_markdown, notes,
@@ -304,58 +305,35 @@ private[sources] object SourceRepo:
                      UNION ALL
                      SELECT src, dst, kind FROM unresolved_edges WHERE src = $citekey
                      ORDER BY kind, dst""".query[EdgeRow].run()
-      Source(
-        citekey = apiCitekey(r.citekey),
-        title = com.histmersion.api.library.Title(r.title.value),
-        authors = r.authors.map(a => AuthorName(a.value)),
-        doi = r.doi.map(d => com.histmersion.api.library.Doi(d.value)),
-        year = r.year.map(y => Year(y.value.toLong)),
-        venue = r.venue.map(v => Source.Venue(v.value)),
-        status = r.status.transformInto[Source.Status],
-        topics = r.topics.map(t => Source.Topics(t.value)),
-        regions = r.regions.map(t => Source.Regions(t.value)),
-        tags = r.tags.map(t => Source.Tags(t.value)),
-        period = (r.periodStart, r.periodEnd) match
-          case (Some(a), Some(b)) =>
-            Some(Period(Year(a.value.toLong), Year(b.value.toLong)))
-          case _ => None,
-        summary = r.summary.map(v => Source.Summary(v.value)),
-        citedByCount = r.citedByCount.map(v => Source.CitedByCount(v.value)),
-        influentialCitations = r.influentialCitations.map(v => Source.InfluentialCitations(v.value)),
-        provenance = r.provenance.map(v => Source.Provenance(v.value)),
-        calibreId = r.calibreId.map(v => Source.CalibreId(v.value)),
-        ocrMarkdown = r.ocrMarkdown.map(v => Source.OcrMarkdown(v.value)),
-        findings = fs.toList.map { f =>
-          val geo = (f.lon, f.lat) match
-            case (Some(x), Some(y)) =>
-              Some(GeoPoint(Longitude(x.value), Latitude(y.value)))
-            case _ => None
-          Finding(
-            Finding.Id(f.id.value),
-            apiCitekey(r.citekey),
-            Finding.Claim(f.claim.value),
-            f.regionName.map(v => Finding.Region(v.value)),
-            geo,
-            (f.periodStart, f.periodEnd) match
-              case (Some(a), Some(b)) =>
-                Some(Period(Year(a.value.toLong), Year(b.value.toLong)))
-              case _ => None,
-            f.periodName.map(v => Finding.PeriodName(v.value)),
-            f.tags.map(v => Finding.Tags(v.value)),
-            f.confidence.transformInto[Option[Confidence]],
-            f.significance.map(v => Finding.Significance(v.value))
+      r.into[library.Source]
+        .withFieldComputed(_.authors, _.authors.map(a => AuthorName(s"$a")))
+        .withFieldComputed(_.doi, _.doi.map(Doi.stored(_)))
+        .withFieldComputed(_.period, r => r.periodStart.zip(r.periodEnd).flatMap((a, b) => Period.from(a, b).toOption))
+        .withFieldConst(
+          _.findings,
+          fs.toList.map(
+            _.into[library.Source.Finding]
+              .withFieldConst(_.citekey, r.citekey)
+              .withFieldComputed(_.region, _.regionName.map(n => library.Source.Finding.Region(s"$n")))
+              .withFieldComputed(_.geo, f => f.lon.zip(f.lat).map((x, y) => LatLon(y, x)))
+              .withFieldComputed(
+                _.period,
+                f => f.periodStart.zip(f.periodEnd).flatMap((a, b) => Period.from(a, b).toOption)
+              )
+              .transform
           )
-        },
-        edges = es.toList.map(e =>
-          Edge(
-            com.histmersion.api.library.Citekey(e.src.value),
-            com.histmersion.api.library.Citekey(e.dst.value),
-            Edge.Kind.fromWire(Edge.Kind.Wire(e.kind.value)).getOrElse(Edge.Kind.References)
+        )
+        .withFieldConst(
+          _.edges,
+          es.toList.map(e =>
+            library.Edge(
+              Citekey.stored(e.src),
+              library.Edge.Target.stored(e.dst),
+              library.Edge.Kind.fromWire(library.Edge.Kind.Wire(s"${e.kind}")).getOrElse(library.Edge.Kind.References)
+            )
           )
-        ),
-        notes = r.notes.map(v => Source.Notes(v.value)),
-        updatedAt = Some(Source.UpdatedAt(r.updatedAt.value))
-      )
+        )
+        .transform
     }
 
   def citekeys()(using DbCon): Vector[Citekey] =

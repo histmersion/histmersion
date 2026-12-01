@@ -5,7 +5,9 @@ import com.histmersion.util.problem.{Problem, Problems}
 import io.scalaland.chimney.dsl.*
 
 import com.histmersion.domain.Caller
+import com.histmersion.domain.library
 import com.histmersion.domain.library.sources.SourceService
+import com.histmersion.domain.library.sources.LibraryTransformers.given
 
 import hearth.kindlings.optics.syntax.*
 import com.histmersion.api.library.MetadataPatch
@@ -62,21 +64,23 @@ final class SkeletonIngest(sources: SourceService) extends IngestJobs:
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def create(citekey: Citekey, meta: IngestMeta)(using WritePermit)(using Creator.New): Either[Problems, Unit] =
-    Source.Write
+    library.Source
       .applyPut(
-        apiKey(citekey),
-        Source.Put(
-          title = Title(meta.title.value),
-          authors = meta.authors.map(a => AuthorName(a.value)),
-          doi = meta.doi.map(d => Doi(d.value)),
-          year = meta.year.map(y => Year(y.value.toLong)),
-          venue = meta.venue.map(v => Source.Venue(v.value)),
-          status = Some(Source.Status.Unassessed),
-          summary = meta.summary.map(x => Source.Summary(x.value)),
-          citedByCount = meta.citedByCount.map(c => Source.CitedByCount(c.value)),
-          influentialCitations = meta.influentialCitations.map(c => Source.InfluentialCitations(c.value)),
-          provenance = Some(Source.Provenance(meta.provenance.value))
-        )
+        citekey,
+        Source
+          .Put(
+            title = Title(meta.title.value),
+            authors = meta.authors.map(a => AuthorName(a.value)),
+            doi = meta.doi.map(d => Doi(d.value)),
+            year = meta.year.map(y => Year(y.value.toLong)),
+            venue = meta.venue.map(v => Source.Venue(v.value)),
+            status = Some(Source.Status.Unassessed),
+            summary = meta.summary.map(x => Source.Summary(x.value)),
+            citedByCount = meta.citedByCount.map(c => Source.CitedByCount(c.value)),
+            influentialCitations = meta.influentialCitations.map(c => Source.InfluentialCitations(c.value)),
+            provenance = Some(Source.Provenance(meta.provenance.value))
+          )
+          .transformInto[library.Source.Put]
       )
       .map { s =>
         val _ = sources.put(s, Caller.Local)
@@ -89,18 +93,20 @@ final class SkeletonIngest(sources: SourceService) extends IngestJobs:
     sources
       .patch(
         citekey,
-        Source.Patch(
-          metadata = Some(
-            MetadataPatch(
-              title = Some(meta.title).filter(_.value.nonEmpty).map(t => Title(t.value)),
-              authors = Option(meta.authors).filter(_.nonEmpty).map(_.map(a => AuthorName(a.value))),
-              year = meta.year.map(y => Year(y.value.toLong)),
-              venue = meta.venue.map(v => Source.Venue(v.value)),
-              doi = meta.doi.map(d => Doi(d.value))
-            )
-          ),
-          summary = meta.summary.map(x => Source.Summary(x.value))
-        ),
+        Source
+          .Patch(
+            metadata = Some(
+              MetadataPatch(
+                title = Some(meta.title).filter(_.value.nonEmpty).map(t => Title(t.value)),
+                authors = Option(meta.authors).filter(_.nonEmpty).map(_.map(a => AuthorName(a.value))),
+                year = meta.year.map(y => Year(y.value.toLong)),
+                venue = meta.venue.map(v => Source.Venue(v.value)),
+                doi = meta.doi.map(d => Doi(d.value))
+              )
+            ),
+            summary = meta.summary.map(x => Source.Summary(x.value))
+          )
+          .transformInto[library.Source.Patch],
         Caller.Local
       )
       .map(_ => ())

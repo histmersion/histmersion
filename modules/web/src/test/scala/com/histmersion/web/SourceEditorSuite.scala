@@ -148,7 +148,7 @@ class SourceEditorSuite extends munit.FunSuite:
 
   test("a server refusal is shown next to the field its message names") {
     def refusal(field: Option[Api.Error.Field], message: Problem) =
-      Source.Write.Refusal(message, field).error
+      field.fold(Write.invalid(message))(f => Write.invalid(message, f.code))
     assertEquals(
       Field.of(
         refusal(

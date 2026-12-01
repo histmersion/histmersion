@@ -244,7 +244,12 @@ final class IngestControllers(
                 )
               )
             case Some(file) =>
-              Right(file -> Ingest.originalDisposition(s.citekey, Ingest.StoredName(file.key.name.value)))
+              Right(
+                file -> Ingest.originalDisposition(
+                  s.citekey.transformInto[com.histmersion.api.library.Citekey],
+                  Ingest.StoredName(file.key.name.value)
+                )
+              )
     }
 
   // ── the acquisition item ───────────────────────────────────────────────────────────────────

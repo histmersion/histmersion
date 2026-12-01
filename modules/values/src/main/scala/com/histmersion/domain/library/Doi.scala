@@ -10,6 +10,8 @@ object Doi extends Newtype[String, Match["10\\.[0-9]+/\\S+"]]:
 
   def stored[W](wire: W)(using RefinedType.Mirror[W]): Doi = assume(s"$wire")
 
+  extension (doi: Doi) def trimmed: Option[Doi] = Option(doi.value.trim).filter(_.nonEmpty).map(assume)
+
   def normalize(raw: String): Option[Doi] =
     val s = Option(raw)
       .getOrElse("")

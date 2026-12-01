@@ -16,6 +16,7 @@ import io.scalaland.chimney.dsl.*
 import com.histmersion.domain.automation.worklists.{QueueScope, QueueService}
 import com.histmersion.domain.library.ingest.{FetchedCopy, IngestJobs, IngestMeta}
 import com.histmersion.domain.library.sources.SourceService
+import com.histmersion.domain.library.sources.LibraryTransformers.given
 import com.histmersion.util.data.maintenance.WriteGate
 import com.histmersion.util.jobs.{Pinning, Quiescent}
 import com.histmersion.domain.library.acquisition.Spool
@@ -462,7 +463,7 @@ final class AcquisitionControllers(
         val rw = assessments.retractionsFor(doi)
         val updates = discovery.updates(doi).getOrElse(Nil)
         val work = discovery.meta(doi).toOption
-        val stored = t.citekey.flatMap(sources.load)
+        val stored = t.citekey.flatMap(sources.load).map(_.transformInto[Source])
         val cited = work.flatMap(_.citedByCount).orElse(stored.flatMap(_.citedByCount))
         val citedCount = cited.map(c => c)
         val influential = stored.flatMap(_.influentialCitations)
@@ -803,7 +804,7 @@ final class AcquisitionControllers(
     // without (metadata only, e.g. created when no OA copy was found) is fetched and converted
     val original =
       AcquisitionControllers.originalOf(
-        sources.load(citekey).map(_.ocrMarkdown),
+        sources.load(citekey).map(_.transformInto[Source].ocrMarkdown),
         sources.original(citekey).map(o => o)
       )
     val skip = original.filter(_ => !refetch)
@@ -1147,10 +1148,10 @@ final class AcquisitionControllers(
   private def setStatus(
       citekey: Citekey,
       status: domain.library.Source.Status
-  )(using WritePermit)(using Creator.New): Either[Api.Error, Source.UpdatedAt] =
+  )(using WritePermit)(using Creator.New): Either[Api.Error, domain.library.Source.UpdatedAt] =
     sources.patch(
       citekey,
-      Source.Patch(metadata = Some(MetadataPatch(status = Some(status.transformInto[Source.Status])))),
+      domain.library.Source.Patch(metadata = Some(domain.library.Source.Patch.Metadata(status = Some(status)))),
       Caller.Local
     )
 

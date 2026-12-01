@@ -22,6 +22,8 @@ import com.histmersion.db.DbSuite
 import com.histmersion.util.storage.TextFiles
 import com.histmersion.util.storage.DiskTextFiles
 import com.histmersion.domain.library.Citekey
+import com.histmersion.domain.library.sources.LibraryTransformers.given
+import io.scalaland.chimney.dsl.*
 import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.util.database.TestCreators
@@ -67,7 +69,13 @@ class SeedImportSuite extends DbSuite:
     // an agent enriches the row → updated_at now newer than the file's mtime
     assert(
       sources
-        .patch(ckS, Source.Patch(tags = Some(ListPatch(add = List(ListPatch.Add("enriched"))))), Caller.Local)
+        .patch(
+          ckS,
+          Source
+            .Patch(tags = Some(ListPatch(add = List(ListPatch.Add("enriched")))))
+            .transformInto[domain.library.Source.Patch],
+          Caller.Local
+        )
         .isRight
     )
 

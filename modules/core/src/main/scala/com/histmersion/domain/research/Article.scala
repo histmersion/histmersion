@@ -1,7 +1,7 @@
 package com.histmersion
 package domain.research
 
-import com.histmersion.domain.Title
+import com.histmersion.domain.{ListEdit, Title}
 import com.histmersion.domain.library
 import com.histmersion.domain.library.Citekey
 import com.histmersion.util.nonempty.NonEmptyVector
@@ -259,7 +259,7 @@ object Article:
       body: Option[Body] = None,
       append: Option[Patch.Append] = None,
       section: Option[Section] = None,
-      tags: Option[Patch.TagEdit] = None,
+      tags: Option[ListEdit[Tags]] = None,
       regions: Option[List[Regions]] = None,
       period: Option[Span] = None,
       kind: Option[Kind] = None,
@@ -278,11 +278,6 @@ object Article:
   object Patch:
     type Append = Append.T
     object Append extends Newtype[String, Pure]
-
-    final case class TagEdit(add: List[Tags] = Nil, remove: List[Tags] = Nil, replace: Option[List[Tags]] = None):
-      def applyTo(current: List[Tags]): List[Tags] =
-        val removed = remove.toSet
-        (replace.getOrElse(current).filterNot(removed) ++ add.filterNot(removed)).distinct
 
   def applyPut(slug: domain.research.Slug, p: Put): Either[Problem, Article] =
     for

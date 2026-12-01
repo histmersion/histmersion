@@ -12,7 +12,8 @@ enum Confidence:
 
 object Confidence:
   type Wire = Wire.T
-  object Wire extends Newtype[String, Pure]
+  object Wire extends Newtype[String, Pure]:
+    extension (wire: Wire) def stated: Option[Wire] = Option(wire.value.trim).filter(_.nonEmpty).map(Wire(_))
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def fromString(s: Wire): Option[Confidence] =

@@ -16,7 +16,6 @@ import com.histmersion.domain.automation.Run
 import com.histmersion.domain.catalogue.Event
 import com.histmersion.domain.catalogue.Place
 import com.histmersion.domain.library.Edge
-import com.histmersion.domain.library.Source
 import com.histmersion.util.data.exchange.Bundle
 import com.histmersion.util.data.exchange.Issue
 import com.histmersion.lint.{tolerated, LintRule}
@@ -31,7 +30,6 @@ class VocabularySuite extends munit.FunSuite:
     assertEquals(w.fromWire(WireEnumValues.Wire("no-such-value")), None)
 
   test("every enum vocabulary reads back what it writes, and no two values share a spelling"):
-    roundTrips[Source.Status]
     roundTrips[Confidence]
     roundTrips[Edge.Kind]
     roundTrips[Place.Precision]
@@ -69,8 +67,6 @@ class VocabularySuite extends munit.FunSuite:
   test("the wire spellings the store and the clients rely on"):
     assertEquals(Edge.Kind.wireOf(Edge.Kind.SupersededBy), "superseded_by")
     assertEquals(Edge.Kind.fromWire(Edge.Kind.Wire("SUPERSEDED_BY")), Some(Edge.Kind.SupersededBy))
-    assertEquals(Source.Status.fromString(Source.Status.Wire("nonsense")), Source.Status.Unassessed)
-    assertEquals(Source.Status.Current.wire, "current")
     assertEquals(Place.Precision.GridCell.wire, "grid-cell")
     assertEquals(Issue.Kind.wireOf(Issue.Kind.DeletedThereChangedHere), "deleted-there-changed-here")
     assertEquals(DecisionKind.wireOf(DecisionKind.KeepUnanchored), "keep-unanchored")
@@ -105,10 +101,6 @@ class VocabularySuite extends munit.FunSuite:
   test("the spellings lower-case A-Z only, as Locale.ROOT does for them"):
     assertEquals(Ascii.lower("SupersededBy_X-1"), "supersededby_x-1")
     assertEquals(Ascii.lower("İK"), "İk")
-    assertEquals(
-      Source.Status.values.toList.map(_.wire),
-      List("foundational", "current", "contested", "superseded", "debunked", "retracted", "unassessed")
-    )
     assertEquals(Confidence.values.toList.map(_.wire), List("high", "medium", "low", "contested"))
 
   test("every kind of record a bundle carries has its own letter of an issue id"):

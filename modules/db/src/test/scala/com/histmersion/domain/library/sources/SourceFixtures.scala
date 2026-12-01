@@ -16,7 +16,10 @@ import com.histmersion.api.Api
 import com.histmersion.api.library.Finding
 import com.histmersion.api.library.Rename
 import com.histmersion.api.text.WikiLinks
+import com.histmersion.domain.library
 import com.histmersion.domain.library.Citekey
+import com.histmersion.domain.library.sources.LibraryTransformers.given
+import io.scalaland.chimney.dsl.*
 import com.histmersion.config.Limits
 import com.histmersion.config.PlacesConfig
 import com.histmersion.util.ocr.Chunker
@@ -43,7 +46,8 @@ object SourceFixtures:
 
   def citekeyOfSha256(ds: DataSource, sha: Sha256): Option[Citekey] = db(ds).read(SourceRepo.citekeyOfSha256(sha))
   def citekeys(ds: DataSource): Vector[Citekey] = db(ds).read(SourceRepo.citekeys())
-  def load(ds: DataSource, citekey: Citekey): Option[Source] = db(ds).read(SourceRepo.load(citekey))
+  def load(ds: DataSource, citekey: Citekey): Option[Source] =
+    db(ds).read(SourceRepo.load(citekey)).map(_.transformInto[Source])
   def resolveEdges(ds: DataSource): RowCount = db(ds).write(SourceRepo.resolveEdges())
   def setSha256(ds: DataSource, citekey: Citekey, sha: Sha256): Unit =
     db(ds).write(SourceRepo.setSha256(citekey, sha))
@@ -56,13 +60,15 @@ object SourceFixtures:
       chunkChars: Limits.ChunkChars,
       toleranceKm: PlacesConfig.PointToleranceKm =
         PlacesConfig.PointToleranceKm(FindingPlacement.DefaultToleranceKm.value)
-  ): Source.UpdatedAt = db(ds).write(
-    SourceRepo.putIn(
-      s,
-      Chunker.ChunkMaxChars(chunkChars.value),
-      FindingPlacement.Implementation.ToleranceKm(toleranceKm.value)
+  ): Source.UpdatedAt = db(ds)
+    .write(
+      SourceRepo.putIn(
+        s.transformInto[library.Source],
+        Chunker.ChunkMaxChars(chunkChars.value),
+        FindingPlacement.Implementation.ToleranceKm(toleranceKm.value)
+      )
     )
-  )
+    .transformInto[Source.UpdatedAt]
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def upsert(
@@ -82,14 +88,16 @@ object SourceFixtures:
       chunkChars: Limits.ChunkChars,
       toleranceKm: PlacesConfig.PointToleranceKm =
         PlacesConfig.PointToleranceKm(FindingPlacement.DefaultToleranceKm.value)
-  ): Either[Api.Error, Source.UpdatedAt] = db(ds).write(
-    SourceRepo.patchIn(
-      requested,
-      p,
-      Chunker.ChunkMaxChars(chunkChars.value),
-      FindingPlacement.Implementation.ToleranceKm(toleranceKm.value)
+  ): Either[Api.Error, Source.UpdatedAt] = db(ds)
+    .write(
+      SourceRepo.patchIn(
+        requested,
+        p.transformInto[library.Source.Patch],
+        Chunker.ChunkMaxChars(chunkChars.value),
+        FindingPlacement.Implementation.ToleranceKm(toleranceKm.value)
+      )
     )
-  )
+    .map(_.transformInto[Source.UpdatedAt])
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def reindexChunks(

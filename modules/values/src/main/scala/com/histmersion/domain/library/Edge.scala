@@ -2,12 +2,28 @@ package com.histmersion
 package domain.library
 
 import com.histmersion.WireEnumValues
+import io.github.iltotore.iron.*
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-object Edge:
+final case class Edge(src: Citekey, dst: Edge.Target, kind: Edge.Kind) derives CanEqual
 
-  enum Kind:
+object Edge:
+  type Target = Target.T
+  object Target extends Newtype[String, Pure]:
+    def of(citekey: Citekey): Target = Target(s"$citekey")
+
+    def stored[W](wire: W)(using RefinedType.Mirror[W]): Target = Target(s"$wire")
+
+    def arrow(src: Target, kind: Kind, dst: Target): Target = Target(s"'$src' --${Kind.wireOf(kind)}--> '$dst'")
+
+    extension (target: Target)
+      def tidy: Target = Target(target.value.trim)
+      def stated: Option[Target] = Option(target.value.trim).filter(_.nonEmpty).map(Target(_))
+
+  final case class Input(dst: Target, kind: Kind, src: Option[Target] = None)
+
+  enum Kind derives CanEqual:
     case References, Challenges, Refutes, Updates, SupersededBy, Supersedes,
       Confirms, Cites, FoundationalFor, CompilationOf, ReviewOf, Verifies
 

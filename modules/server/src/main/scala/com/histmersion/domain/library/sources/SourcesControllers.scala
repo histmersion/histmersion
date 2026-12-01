@@ -17,6 +17,7 @@ import com.histmersion.domain.media.assets.AssetsControllers
 import com.histmersion.util.data.maintenance.WriteGate
 import com.histmersion.api.aliases.AliasKind
 import com.histmersion.domain.library.Citekey
+import com.histmersion.domain.library.sources.LibraryTransformers.given
 
 import hearth.kindlings.optics.syntax.*
 
@@ -136,7 +137,7 @@ final class SourcesControllers(
 
   /** The note as it would live on disk — frontmatter YAML + the `notes` body. */
   def note(citekey: Citekey): Either[Api.Error, SourceNote.Text] =
-    sources.load(canonical(citekey)).map(SourceNote.note).toRight(notFound(citekey))
+    sources.load(canonical(citekey)).map(s => SourceNote.note(s.transformInto[Source])).toRight(notFound(citekey))
 
   // ── writes ─────────────────────────────────────────────────────────────────────────────────
 
@@ -152,11 +153,11 @@ final class SourcesControllers(
   )(using Creator.New): Either[Api.Error, Source.WithFindings] =
     maintenance.guard(WriteGate.OperationName("put_source")):
       val ck = current(AliasKinds.SourceRecords, citekey)
-      Source.Write
-        .applyPut(apiCk(ck), in, sources.aliasesOf(ck).map(apiCk))
+      domain.library.Source
+        .applyPut(ck, in.transformInto[domain.library.Source.Put], sources.aliasesOf(ck))
         .left
         .map(m => Write.invalid(m))
-        .flatMap(s => strictGate(strict.value, issuesOf(s.summary, s.notes)).map(_ => s))
+        .flatMap(s => strictGate(strict.value, issuesOf(in.summary, in.notes)).map(_ => s))
         .flatMap { s =>
           val _ = sources.put(s, Caller.Local); get(ck).left.map(Api.Error(_)).map(withFormatting)
         }
@@ -172,7 +173,7 @@ final class SourcesControllers(
     maintenance.guard(WriteGate.OperationName("patch_source")):
       // only what this patch writes is gated: a strict patch of the tags is not refused for old notes
       strictGate(strict.value, issuesOf(p.summary, p.notes))
-        .flatMap(_ => sources.patch(citekey, p, Caller.Local))
+        .flatMap(_ => sources.patch(citekey, p.transformInto[domain.library.Source.Patch], Caller.Local))
         .flatMap(_ => get(citekey).left.map(Api.Error(_)))
         .map(withFormatting)
 
@@ -312,7 +313,7 @@ final class SourcesControllers(
                           )
                         )
                       )
-                  val _ = sources.put(normalised, Caller.Local)
+                  val _ = sources.put(normalised.transformInto[domain.library.Source], Caller.Local)
                   if req.assets.isEmpty then
                     Right(SeedResult(SeedResult.Imported(1), Nil, SeedResult.EdgesResolved(0), Nil))
                   else
@@ -359,7 +360,7 @@ final class SourcesControllers(
   def fix(citekey: Citekey)(using Creator.New): Either[Api.Error, FormatReport] =
     maintenance.guard(WriteGate.OperationName("fix_source_format")):
       val ck = canonical(citekey)
-      sources.load(ck).toRight(notFound(citekey)).flatMap { s =>
+      sources.load(ck).map(_.transformInto[Source]).toRight(notFound(citekey)).flatMap { s =>
         val (summary, fs) =
           s.summary
             .map(t => formatting.fix(domain.library.Source.Text(t.value), FormatField.Summary))
@@ -375,11 +376,13 @@ final class SourcesControllers(
             sources
               .patch(
                 ck,
-                Source.Patch(
-                  summary = summary.filter(_ => fs.nonEmpty).map(t => Source.Summary(t.value)),
-                  notes = notes.filter(_ => fn.nonEmpty).map(t => Source.Notes(t.value)),
-                  ifUpdatedAt = s.updatedAt
-                ),
+                Source
+                  .Patch(
+                    summary = summary.filter(_ => fs.nonEmpty).map(t => Source.Summary(t.value)),
+                    notes = notes.filter(_ => fn.nonEmpty).map(t => Source.Notes(t.value)),
+                    ifUpdatedAt = s.updatedAt
+                  )
+                  .transformInto[domain.library.Source.Patch],
                 Caller.Local
               )
               .map(_ => ())

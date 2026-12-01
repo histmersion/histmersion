@@ -4,7 +4,7 @@ package domain.research.workflows
 import com.histmersion.util.json.JsonCodec
 import com.histmersion.util.json.JsonCodec.given
 import com.histmersion.domain.automation.agents.Checkpointed
-import com.histmersion.domain.{KernelTransformers, Proposal}
+import com.histmersion.domain.{KernelTransformers, ListEdit, Proposal}
 import com.histmersion.domain.library.workflows.TwinTransformers
 import com.histmersion.api.research.workflows as wire
 import com.histmersion.api.research.{Coverage as WireCoverage, CritiquePair as WirePair, CritiqueReason as WireReason}
@@ -87,7 +87,7 @@ object ResearchTransformers extends ResearchRecords, TwinTransformers:
         _.tags,
         p =>
           p.tags.map(lp =>
-            Article.Patch.TagEdit(
+            ListEdit(
               lp.add.map(Article.Tags.stored(_)),
               lp.remove.map(Article.Tags.stored(_)),
               lp.replace.map(_.map(Article.Tags.stored(_)))

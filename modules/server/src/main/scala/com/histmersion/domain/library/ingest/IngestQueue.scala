@@ -17,7 +17,9 @@ import com.histmersion.domain.Caller
 import com.histmersion.domain.automation.worklists.{QueueError, QueueItemId}
 import com.histmersion.domain.automation.worklists.QueueScope
 import com.histmersion.domain.automation.worklists.QueueService
+import com.histmersion.domain.library
 import com.histmersion.domain.library.sources.SourceService
+import com.histmersion.domain.library.sources.LibraryTransformers.given
 import com.histmersion.domain.media.assets.AssetService
 import com.histmersion.domain.media.assets.NewFigure
 import com.histmersion.util.data.maintenance.WriteGate
@@ -319,13 +321,13 @@ final class IngestQueue(
       val written =
         if sources.load(citekey).isDefined then
           sources
-            .patch(citekey, Source.Patch(body = Some(body)), Caller.Local)
+            .patch(citekey, Source.Patch(body = Some(body)).transformInto[library.Source.Patch], Caller.Local)
             .map(_ => ())
             .left
             .map(_.problems.sentences.mkString("; "))
         else
-          Source.Write
-            .applyPut(job.params.citekey, skeleton(job.params, body))
+          library.Source
+            .applyPut(citekey, skeleton(job.params, body).transformInto[library.Source.Put])
             .left
             .map(_.sentence)
             .map(s =>

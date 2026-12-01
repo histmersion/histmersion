@@ -12,7 +12,7 @@ import com.histmersion.api.research.{Article as WireArticle, Coverage as WireCov
 import com.histmersion.api.ListPatch
 import com.histmersion.api.library.{Citekey as WireCitekey, Source as WireSource}
 import com.histmersion.api.Write
-import com.histmersion.domain.Title
+import com.histmersion.domain.{ListEdit, Title}
 import com.histmersion.domain.library.Citekey
 import com.histmersion.domain.library.Source.Status
 import com.histmersion.domain.research.workflows.ResearchTransformers.given
@@ -107,7 +107,7 @@ class ArticleSuite extends munit.FunSuite:
     val a = existing
       .applyPatch(
         Article.Patch(tags =
-          Some(Article.Patch.TagEdit(add = List(Article.Tags("sea-peoples")), remove = List(Article.Tags("levant"))))
+          Some(ListEdit(add = List(Article.Tags("sea-peoples")), remove = List(Article.Tags("levant"))))
         )
       )
       .toOption

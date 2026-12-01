@@ -13,6 +13,8 @@ import com.histmersion.api.library.Citekey
 import com.histmersion.api.library.Title
 import com.histmersion.api.catalogue.Year
 import com.histmersion.domain.Caller
+import com.histmersion.domain.library.sources.LibraryTransformers.given
+import io.scalaland.chimney.dsl.*
 import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
@@ -79,7 +81,7 @@ abstract class AssessmentServiceContract extends AcquisitionStoreSuite:
         None,
         None,
         None
-      ),
+      ).transformInto[domain.library.Source],
       Caller.Local
     )
     assertEquals(s.assessments.lastFor(domain.library.Citekey("zqa_one")), None)

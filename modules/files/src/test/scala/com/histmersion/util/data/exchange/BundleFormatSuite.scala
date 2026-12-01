@@ -13,7 +13,6 @@ import java.io.{ByteArrayInputStream, ByteArrayOutputStream}
 import java.nio.charset.StandardCharsets.UTF_8
 import java.util.UUID
 import com.histmersion.api.exchange.{Bundle, BundleMarkdown}
-import com.histmersion.domain.library.Source
 import com.histmersion.api.catalogue.Year
 import com.histmersion.api.Sha256
 import com.histmersion.lint.{tolerated, LintRule}

@@ -5,7 +5,10 @@ import com.histmersion.util.problem.Text.sentence
 import com.histmersion.api.media.AssetLinks
 import com.histmersion.api.library.SeedResult
 import com.histmersion.domain.Caller
+import com.histmersion.domain.library
 import com.histmersion.domain.library.sources.{CitekeyMillis, SourceService}
+import com.histmersion.domain.library.sources.LibraryTransformers.given
+import io.scalaland.chimney.dsl.*
 import com.histmersion.domain.media.assets.{AssetService, NewFigure}
 
 import hearth.kindlings.optics.syntax.*
@@ -64,7 +67,7 @@ final class SeedImport(
                       )
                     )
                   )
-                val _ = sources.put(s, Caller.Local)
+                val _ = sources.put(s.transformInto[library.Source], Caller.Local)
                 if found.nonEmpty then
                   val _ = addFigures(ck, found)
                 Right(None)

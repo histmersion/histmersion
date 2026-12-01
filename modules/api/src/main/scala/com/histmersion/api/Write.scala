@@ -22,9 +22,6 @@ object Write:
   type ListItem = ListItem.T
   object ListItem extends Newtype[String, Pure]
 
-  private[api] def blankToNone(v: Option[String]): Option[String] =
-    (v.map((_).trim).filter(_.nonEmpty)).map(refactorValue => (refactorValue))
-
   val CodeNotFound = "not_found"
   val CodePrecondition = "precondition_failed"
   val CodeInvalid = "invalid"
@@ -44,8 +41,3 @@ object Write:
       Problem.NotFound.Entity(Problem.TypeName.of(Citekey), Problem.Raw(s"$citekey")),
       Some(Api.Error.Code(CodeNotFound))
     )
-
-  def applyList(current: List[ListItem], p: ListPatch): List[ListItem] =
-    val base = p.replace.getOrElse(current)
-    val removed = p.remove.toSet
-    (base.filterNot(removed) ++ p.add.filterNot(removed)).distinct

@@ -17,6 +17,7 @@ import com.histmersion.domain.{AcquireRecheck, Caller}
 import com.histmersion.domain.automation.worklists.QueueItemId
 import com.histmersion.util.problem.{Problem, Problems}
 import io.scalaland.chimney.dsl.*
+import com.histmersion.domain.library.sources.LibraryTransformers.given
 
 import java.time.Instant
 import com.histmersion.api.library.Citekey
@@ -55,6 +56,7 @@ abstract class AcquireCheckServiceContract extends AcquisitionStoreSuite:
       None
     )
       .copy(ocrMarkdown = body)
+      .transformInto[domain.library.Source]
 
   private val challenged = Problem.NotFound.Answer(
     Problem.NotFound.Fetcher("landing"),

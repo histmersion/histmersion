@@ -5,8 +5,11 @@ import com.histmersion.util.problem.{Problem, Raised}
 import com.histmersion.api.Write
 import com.histmersion.domain.Caller
 import com.histmersion.domain.Licence
+import com.histmersion.domain.library
 import com.histmersion.domain.library.Citekey
 import com.histmersion.domain.library.LibraryState
+import com.histmersion.domain.library.sources.LibraryTransformers.given
+import io.scalaland.chimney.dsl.*
 import com.histmersion.domain.library.search.FilterSql
 import com.histmersion.domain.library.sources.referrers.{DeleteReport, SourceReferrers}
 import com.histmersion.util.database.Transactor
@@ -69,7 +72,7 @@ trait SourceService:
   def get(citekey: Citekey): Option[(Source.Detail, List[Finding.Row])]
 
   /** A source as written: the record with its findings and edges. */
-  def load(citekey: Citekey): Option[Source]
+  def load(citekey: Citekey): Option[library.Source]
 
   /** The citation-link view of the stored sources among `citekeys`, in citekey order. */
   def refs(citekeys: List[Citekey]): List[Source.Ref]
@@ -86,12 +89,12 @@ trait SourceService:
   def markdown(citekey: Citekey): FullSourceRow.OcrMarkdown
 
   /** Replace everything under `source.citekey`; the new last-write token. */
-  def put(source: Source, caller: Caller)(using WritePermit)(using Creator.New): Source.UpdatedAt
+  def put(source: library.Source, caller: Caller)(using WritePermit)(using Creator.New): library.Source.UpdatedAt
 
   /** Merge `patch` into the source `requested` names (an old citekey follows); the new last-write token. */
-  def patch(requested: Citekey, patch: Source.Patch, caller: Caller)(using
+  def patch(requested: Citekey, patch: library.Source.Patch, caller: Caller)(using
       WritePermit
-  )(using Creator.New): Either[Api.Error, Source.UpdatedAt]
+  )(using Creator.New): Either[Api.Error, library.Source.UpdatedAt]
 
   def rename(from: Citekey, to: Citekey, caller: Caller)(using
       WritePermit
@@ -174,7 +177,7 @@ object SourceService:
     def calibreId(citekey: Citekey): Option[FullSourceRow.CalibreId] = db.read(SourceRepo.calibreId(citekey))
     def get(citekey: Citekey): Option[(Source.Detail, List[Finding.Row])] =
       db.read(SourceRepo.get(citekey)).map((s, fs) => (s, fs.toList))
-    def load(citekey: Citekey): Option[Source] = db.read(SourceRepo.load(citekey))
+    def load(citekey: Citekey): Option[library.Source] = db.read(SourceRepo.load(citekey))
     def refs(citekeys: List[Citekey]): List[Source.Ref] = db.read(SourceRepo.refs(citekeys))
     def resolveLinks(targets: List[WikiLinks.Occurrence.Target]): Map[WikiLinks.Occurrence.Target, Citekey] =
       db.read(SourceRepo.resolveAliases(targets))
@@ -187,16 +190,20 @@ object SourceService:
     def markdown(citekey: Citekey): FullSourceRow.OcrMarkdown = db.read(SourceRepo.markdown(citekey))
 
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def put(source: Source, caller: Caller)(using WritePermit)(using Creator.New): Source.UpdatedAt =
+    def put(source: library.Source, caller: Caller)(using
+        WritePermit
+    )(using
+        Creator.New
+    ): library.Source.UpdatedAt =
       val s = settings()
       db.write:
         given CreatedAt = CreatedAt.now(clock)
         SourceRepo.putIn(source, Chunker.ChunkMaxChars(s.chunkChars.value), toleranceKm(s))
 
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def patch(requested: Citekey, patch: Source.Patch, caller: Caller)(using
+    def patch(requested: Citekey, patch: library.Source.Patch, caller: Caller)(using
         WritePermit
-    )(using Creator.New): Either[Api.Error, Source.UpdatedAt] =
+    )(using Creator.New): Either[Api.Error, library.Source.UpdatedAt] =
       val s = settings()
       db.write:
         given CreatedAt = CreatedAt.now(clock)
@@ -380,7 +387,7 @@ object SourceService:
           .setTo(Some(Source.UpdatedAt(token(stored.updatedAt))))
       }
 
-    def load(citekey: Citekey): Option[Source] = loadIn(state.get, citekey)
+    def load(citekey: Citekey): Option[library.Source] = loadIn(state.get, citekey).map(_.transformInto[library.Source])
 
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def refs(citekeys: List[Citekey]): List[Source.Ref] =
@@ -543,35 +550,38 @@ object SourceService:
       st.modify(_.edges).using(_ ++ waiting).modify(_.parked).setTo(rest)
 
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def put(source: Source, caller: Caller)(using WritePermit)(using Creator.New): Source.UpdatedAt =
+    def put(source: library.Source, caller: Caller)(using
+        WritePermit
+    )(using
+        Creator.New
+    ): library.Source.UpdatedAt =
       val at = clock.instant()
-      val _ = state.updateAndGet(written(_, source, at))
-      Source.UpdatedAt(token(at))
+      val _ = state.updateAndGet(written(_, source.transformInto[Source], at))
+      library.Source.UpdatedAt(token(at))
 
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    def patch(requested: Citekey, patch: Source.Patch, caller: Caller)(using
+    def patch(requested: Citekey, patch: library.Source.Patch, caller: Caller)(using
         WritePermit
-    )(using Creator.New): Either[Api.Error, Source.UpdatedAt] =
+    )(using Creator.New): Either[Api.Error, library.Source.UpdatedAt] =
       val at = clock.instant()
-      var answer: Either[Api.Error, Source.UpdatedAt] = Left(Write.notFound(apiKey(requested)))
+      var answer: Either[Api.Error, library.Source.UpdatedAt] = Left(Write.notFound(apiKey(requested)))
       val _ = state.updateAndGet { st =>
         val citekey = currentIn(st, requested).getOrElse(requested)
-        loadIn(st, citekey) match
+        loadIn(st, citekey).map(_.transformInto[library.Source]) match
           case None           => { answer = Left(Write.notFound(apiKey(citekey))); st }
           case Some(existing) =>
-            Source.Write.precondition(existing, patch) match
+            existing.precondition(patch) match
               case Left(msg) =>
                 answer = Left(Api.Error(msg, Some(Api.Error.Code(Write.CodePrecondition))))
                 st
               case Right(_) =>
-                Source.Write.applyPatch(
-                  existing,
-                  Source.Write.srcAliased(patch, apiKey(requested), apiKey(citekey))
-                ) match
+                existing.applyPatch(patch.followed(requested, citekey)) match
                   case Left(refusal) =>
-                    answer = Left(refusal.error)
+                    answer = Left(refusal.transformInto[Api.Error])
                     st
-                  case Right(updated) => { answer = Right(Source.UpdatedAt(token(at))); written(st, updated, at) }
+                  case Right(updated) =>
+                    answer = Right(library.Source.UpdatedAt(token(at)))
+                    written(st, updated.transformInto[Source], at)
       }
       answer
 
