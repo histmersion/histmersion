@@ -33,6 +33,6 @@ final private[periods] case class PeriodRow(
       preset.flatMap(PresetRegion.fromWire)
     )
 
-object PeriodRow:
+private[periods] object PeriodRow:
   export HistoricalPeriod.{Authority, Id, Id as ParentId, Label, Region}
   export PresetRegion.Wire as Preset

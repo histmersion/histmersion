@@ -24,7 +24,7 @@ final private[articles] case class FullArticleRow(
     reasons: FullArticleRow.Reasons
 ) derives DbCodec
 
-object FullArticleRow:
+private[articles] object FullArticleRow:
   @tolerated(LintRule.G46, "pending G46 (re-export, don't alias)")
   type Slug = domain.research.Slug
   val Slug: domain.research.Slug.type = domain.research.Slug

@@ -20,7 +20,7 @@ final private[places] case class BPlaceTypeRow(
     citekey: Option[Citekey]
 ) derives DbCodec
 
-object BPlaceTypeRow:
+private[places] object BPlaceTypeRow:
   type TypeLabel = TypeLabel.T
   object TypeLabel extends Newtype[String, Pure]
   enum PNull derives CanEqual:

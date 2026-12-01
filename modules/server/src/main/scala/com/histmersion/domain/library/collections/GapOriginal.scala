@@ -8,7 +8,7 @@ import com.histmersion.api.library.AuthorName
 import com.histmersion.lint.{tolerated, LintRule}
 
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
-enum GapOriginal(val label: GapOriginal.Label) derives CanEqual:
+private[collections] enum GapOriginal(val label: GapOriginal.Label) derives CanEqual:
   case Local extends GapOriginal(GapOriginal.Label("local"))
 
   case Stored extends GapOriginal(GapOriginal.Label("stored"))
@@ -17,7 +17,7 @@ enum GapOriginal(val label: GapOriginal.Label) derives CanEqual:
 
   case Missing extends GapOriginal(GapOriginal.Label("none"))
 
-object GapOriginal:
+private[collections] object GapOriginal:
   type Label = Label.T
   object Label extends Newtype[String, Pure]
 

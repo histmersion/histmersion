@@ -5,7 +5,7 @@ import java.time.Instant
 import com.histmersion.domain.automation.Run
 import io.github.iltotore.iron.constraint.any.Pure
 
-final case class ManagerEventRecord(
+final private[automation] case class ManagerEventRecord(
     id: ManagerEventRecord.Id,
     managerId: ManagerEventRecord.ManagerId,
     itemId: Option[ManagerEventRecord.ItemId],
@@ -15,7 +15,7 @@ final case class ManagerEventRecord(
     text: ManagerEventRecord.Text
 )
 
-object ManagerEventRecord:
+private[automation] object ManagerEventRecord:
   type Id = Id.T
   object Id extends Newtype[Long, Pure]
   type ManagerId = ManagerId.T

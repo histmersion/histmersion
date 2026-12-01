@@ -21,7 +21,7 @@ final private[assets] case class AssetDetailRow(
     periodEnd: Option[Year]
 ) derives DbCodec
 
-object AssetDetailRow:
+private[assets] object AssetDetailRow:
   type Name = Name.T
   object Name extends Newtype[String, Pure]
   type Mime = Mime.T

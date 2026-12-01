@@ -67,7 +67,7 @@ final private[findings] case class GeoFeedRow(
       )
     )
 
-object GeoFeedRow:
+private[findings] object GeoFeedRow:
   type Doi = Doi.T
   object Doi extends Newtype[String, Pure]
   type Title = Title.T

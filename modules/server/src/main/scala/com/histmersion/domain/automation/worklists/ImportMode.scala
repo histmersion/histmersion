@@ -3,9 +3,9 @@ package domain.automation.worklists
 
 import com.histmersion.lint.{tolerated, LintRule}
 
-enum ImportMode derives CanEqual:
+private[worklists] enum ImportMode derives CanEqual:
   case Replace, Append
 
-object ImportMode:
+private[worklists] object ImportMode:
   @tolerated(LintRule.BooleanParam, "pending ADR 0027 (a state is an enum, not a Boolean)")
   def of(replace: Boolean): ImportMode = if replace then Replace else Append

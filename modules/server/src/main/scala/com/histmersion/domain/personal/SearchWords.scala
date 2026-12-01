@@ -4,7 +4,7 @@ package domain.personal
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-final case class SearchWords(words: List[SearchWords.Words]):
+final private[personal] case class SearchWords(words: List[SearchWords.Words]):
   def isEmpty: Boolean = words.isEmpty
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -12,7 +12,7 @@ final case class SearchWords(words: List[SearchWords.Words]):
     val all = texts.mkString(" ").toLowerCase(java.util.Locale.ROOT)
     words.forall(w => all.contains(w.value))
 
-object SearchWords:
+private[personal] object SearchWords:
   type Query = Query.T
   object Query extends Newtype[String, Pure]
 

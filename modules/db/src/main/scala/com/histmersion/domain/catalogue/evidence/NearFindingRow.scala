@@ -18,7 +18,7 @@ final private[evidence] case class NearFindingRow(
     periodEnd: Option[Year]
 ) derives DbCodec
 
-object NearFindingRow:
+private[evidence] object NearFindingRow:
   type Id = Id.T
   object Id extends Newtype[String, Pure]
   type Claim = Claim.T

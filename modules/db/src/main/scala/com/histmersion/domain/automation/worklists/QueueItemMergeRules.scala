@@ -9,7 +9,7 @@ import com.histmersion.util.data.exchange.MergeRules
 import com.histmersion.lint.{tolerated, LintRule}
 
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
-object QueueItemMergeRules extends MergeRules:
+private[automation] object QueueItemMergeRules extends MergeRules:
 
   val owner: DataOwner = DataOwner("automation")
   val kind: Bundle.Kind = Bundle.Kind.QueueItem

@@ -7,7 +7,7 @@ import java.time.Instant
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.TwoCases
 
-final case class GoalScheduleRecord(
+final private[automation] case class GoalScheduleRecord(
     goal: GoalScheduleRecord.Goal,
     kind: ScheduleKind,
     cron: GoalScheduleRecord.Cron,
@@ -16,7 +16,7 @@ final case class GoalScheduleRecord(
     nextRunAt: Option[Instant]
 )
 
-object GoalScheduleRecord:
+private[automation] object GoalScheduleRecord:
   type Goal = Goal.T
   object Goal extends Newtype[String, Pure]
   type Cron = Cron.T

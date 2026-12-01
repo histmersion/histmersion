@@ -20,7 +20,7 @@ import com.histmersion.lint.{tolerated, LintRule}
 @tolerated(LintRule.Direction, "pending G12 (a domain names only lower places)")
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
-final case class Note(
+final private[personal] case class Note(
     id: com.histmersion.api.personal.Note.Id,
     target: MarkTarget,
     text: com.histmersion.api.personal.Note.Text,
@@ -29,7 +29,6 @@ final case class Note(
     updatedAt: MarkTime
 ):
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  @tolerated(LintRule.G44PlainDef, "pending G1 (the parameter takes the newtype, not its raw value)")
   def matches(words: SearchWords): Boolean =
     words.matches(text.value, title.value, target.itemRef.fold("")(_.key.value))
 
@@ -44,7 +43,7 @@ final case class Note(
     WireNote.At(updatedAt.iso.value)
   )
 
-object Note:
+private[personal] object Note:
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def idOf(raw: WireNote.Id): Either[Problem, WireNote.Id] =

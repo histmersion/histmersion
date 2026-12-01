@@ -307,7 +307,6 @@ object PlaceService:
         )
 
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    @tolerated(LintRule.G44PlainDef, "pending G1 (the parameter takes the newtype, not its raw value)")
     def search(
         q: Option[SearchQ],
         asOf: Option[DeepTime.SignedYear],
@@ -402,7 +401,6 @@ object PlaceService:
       kidsOf(apiId(id), asOf).take(limit.value).toList.map(_.summary)
 
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    @tolerated(LintRule.G44PlainDef, "pending G1 (the parameter takes the newtype, not its raw value)")
     def hierarchy(
         asOf: Option[DeepTime.SignedYear],
         root: Option[DPlace.Id],

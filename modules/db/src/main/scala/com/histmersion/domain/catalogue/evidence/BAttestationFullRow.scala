@@ -32,7 +32,7 @@ final private[evidence] case class BAttestationFullRow(
     creator: Option[Jsonb.JsonText] = None
 ) derives DbCodec
 
-object BAttestationFullRow:
+private[evidence] object BAttestationFullRow:
   type TargetType = TargetType.T
   @tolerated(LintRule.G9Prefix, "pending G9 (namespaces, not prefixes)")
   object TargetType extends Newtype[String, Pure]

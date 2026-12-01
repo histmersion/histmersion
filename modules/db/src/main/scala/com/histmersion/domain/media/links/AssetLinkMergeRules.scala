@@ -8,6 +8,6 @@ import com.histmersion.util.data.exchange.MergeRules
 import com.histmersion.lint.{tolerated, LintRule}
 
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
-object AssetLinkMergeRules extends MergeRules:
+private[media] object AssetLinkMergeRules extends MergeRules:
   val owner: DataOwner = DataOwner("media")
   val kind: Bundle.Kind = Bundle.Kind.AssetLink

@@ -21,7 +21,7 @@ final private[evidence] case class CandidateRow(
     reasons: List[CandidateRow.Reasons]
 ) derives DbCodec
 
-object CandidateRow:
+private[evidence] object CandidateRow:
   type Score = Score.T
   object Score extends Newtype[Double, Pure]
   type Status = Status.T

@@ -18,7 +18,7 @@ final private[events] case class BParticipantRow(
     sourceUid: Option[UUID]
 ) derives DbCodec
 
-object BParticipantRow:
+private[events] object BParticipantRow:
   type Actor = Actor.T
   object Actor extends Newtype[String, Pure]
   type Role = Role.T

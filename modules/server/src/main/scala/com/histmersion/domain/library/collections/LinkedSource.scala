@@ -6,7 +6,7 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.domain.AuthorName
 import com.histmersion.lint.{tolerated, LintRule}
 
-final case class LinkedSource(
+final private[collections] case class LinkedSource(
     citekey: Citekey,
     id: LinkedSource.Id,
     title: LinkedSource.Title,
@@ -14,7 +14,7 @@ final case class LinkedSource(
     year: Option[Year]
 )
 
-object LinkedSource:
+private[collections] object LinkedSource:
   type Id = Id.T
   object Id extends Newtype[String, Pure]
   @tolerated(LintRule.G46, "pending G46 (re-export, don't alias)")

@@ -5,7 +5,7 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.TwoCases
 
-final case class HeldSite(
+final private[catalogue] case class HeldSite(
     id: HeldSite.Id,
     onMap: HeldSite.OnMap,
     importClass: Option[HeldSite.ImportClass],
@@ -13,7 +13,7 @@ final case class HeldSite(
     checkedAt: Option[HeldSite.CheckedAt] = None
 )
 
-object HeldSite:
+private[catalogue] object HeldSite:
   type Id = Id.T
   object Id extends Newtype[String, Pure]
   enum OnMap derives CanEqual:

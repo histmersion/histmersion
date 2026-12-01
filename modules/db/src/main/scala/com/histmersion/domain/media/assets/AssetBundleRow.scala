@@ -31,7 +31,7 @@ final private[assets] case class AssetBundleRow(
     creator: Option[Jsonb.JsonText] = None
 ) derives DbCodec
 
-object AssetBundleRow:
+private[assets] object AssetBundleRow:
   type Name = Name.T
   object Name extends Newtype[String, Pure]
   type Mime = Mime.T

@@ -7,4 +7,4 @@ import com.histmersion.lint.{tolerated, LintRule}
 
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 @tolerated(LintRule.G9Prefix, "pending G9 (namespaces, not prefixes)")
-final case class StoredPeriod(period: HistoricalPeriod, dataset: Dataset)
+final private[catalogue] case class StoredPeriod(period: HistoricalPeriod, dataset: Dataset)

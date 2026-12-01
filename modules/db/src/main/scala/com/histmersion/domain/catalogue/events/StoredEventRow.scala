@@ -21,7 +21,7 @@ final private[events] case class StoredEventRow(
     label: StoredEventRow.Label
 ) derives DbCodec
 
-object StoredEventRow:
+private[events] object StoredEventRow:
   type Id = Id.T
   object Id extends Newtype[String, Pure]
   type Kind = Kind.T

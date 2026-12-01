@@ -15,7 +15,7 @@ import hearth.kindlings.optics.syntax.*
 import com.histmersion.lint.{tolerated, LintRule}
 
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
-object PlaceMergeRules extends MergeRules:
+private[catalogue] object PlaceMergeRules extends MergeRules:
 
   override val planning: Option[PlanRules] = Some(CataloguePlan)
   val owner: DataOwner = DataOwner("catalogue")

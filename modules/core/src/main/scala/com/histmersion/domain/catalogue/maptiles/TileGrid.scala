@@ -4,7 +4,7 @@ package domain.catalogue.maptiles
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-final case class TileGrid private (
+final private[maptiles] case class TileGrid private (
     maxZoom: TileGrid.MaxZoom,
     maxPoints: TileGrid.MaxPoints,
     cellUnits: TileGrid.CellUnits
@@ -13,7 +13,7 @@ final case class TileGrid private (
   def pointsAt(c: TileCoord): TileGrid.MaxPoints =
     if c.z.value >= maxZoom.value then TileGrid.MaxPoints(Int.MaxValue) else maxPoints
 
-object TileGrid:
+private[maptiles] object TileGrid:
   type TilePx = TilePxValue
   type TilePxValue = TilePxValue.T
   object TilePxValue extends Newtype[Int, Pure]

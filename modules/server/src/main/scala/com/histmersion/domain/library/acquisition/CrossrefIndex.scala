@@ -13,7 +13,7 @@ import java.time.LocalDate
 import com.histmersion.domain.library.search.Search
 import com.histmersion.lint.{tolerated, LintRule}
 
-final class CrossrefIndex(cfg: AcquireConfig, http: Http) extends ScholarlyIndex:
+final private[acquisition] class CrossrefIndex(cfg: AcquireConfig, http: Http) extends ScholarlyIndex:
   val name = ScholarlyIndex.Name("crossref")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def search(query: Search.Query, since: LocalDate, limit: ScholarlyIndex.Limit) =

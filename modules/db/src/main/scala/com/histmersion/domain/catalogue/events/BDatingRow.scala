@@ -22,7 +22,7 @@ final private[events] case class BDatingRow(
     note: Option[BDatingRow.Note]
 ) derives DbCodec
 
-object BDatingRow:
+private[events] object BDatingRow:
   type NotBefore = NotBefore.T
   object NotBefore extends Newtype[Long, Pure]
   type BeginBy = BeginBy.T

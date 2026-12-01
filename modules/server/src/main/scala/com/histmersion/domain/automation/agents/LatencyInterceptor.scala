@@ -19,7 +19,7 @@ import com.histmersion.util.time.Timer
 import com.histmersion.lint.{tolerated, LintRule}
 
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
-final private[automation] class LatencyInterceptor(slots: Semaphore, beat: () => Unit = () => ())(using timer: Timer)
+final private[agents] class LatencyInterceptor(slots: Semaphore, beat: () => Unit = () => ())(using timer: Timer)
     extends AgentInterceptor[Identity]:
   @volatile var millis: Vector[AgentRepo.MessageRecord.LatencyMs] = Vector.empty
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")

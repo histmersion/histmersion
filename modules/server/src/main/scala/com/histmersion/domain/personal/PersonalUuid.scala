@@ -4,7 +4,7 @@ package domain.personal
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-object PersonalUuid:
+private[personal] object PersonalUuid:
   type Text = Text.T
   object Text extends Newtype[String, Pure]
 

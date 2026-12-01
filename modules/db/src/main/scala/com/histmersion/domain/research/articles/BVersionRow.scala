@@ -20,7 +20,7 @@ final private[articles] case class BVersionRow(
     creator: Option[Jsonb.JsonText] = None
 ) derives DbCodec
 
-object BVersionRow:
+private[articles] object BVersionRow:
   @tolerated(LintRule.G46, "pending G46 (re-export, don't alias)")
   type BodySha = Sha256
   val BodySha: Sha256.type = Sha256

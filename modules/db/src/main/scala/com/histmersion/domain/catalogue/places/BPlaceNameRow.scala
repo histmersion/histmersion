@@ -17,7 +17,7 @@ final private[places] case class BPlaceNameRow(
     pHi: Option[BPlaceNameRow.PHi]
 ) derives DbCodec
 
-object BPlaceNameRow:
+private[places] object BPlaceNameRow:
   type Name = Name.T
   object Name extends Newtype[String, Pure]
   type Lang = Lang.T

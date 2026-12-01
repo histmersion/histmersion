@@ -46,7 +46,7 @@ final private[places] case class PlaceDetailRow(
       importSource
     )
 
-object PlaceDetailRow:
+private[places] object PlaceDetailRow:
   type Geometry = Geometry.T
   object Geometry extends Newtype[String, Pure]
   type Findings = Findings.T

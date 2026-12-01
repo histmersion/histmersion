@@ -10,7 +10,7 @@ import com.histmersion.util.data.exchange.MergeRules
 import com.histmersion.lint.{tolerated, LintRule}
 
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
-object AttestationMergeRules extends MergeRules:
+private[catalogue] object AttestationMergeRules extends MergeRules:
   override val planning: Option[PlanRules] = Some(CataloguePlan)
   val owner: DataOwner = DataOwner("catalogue")
   val kind: Bundle.Kind = Bundle.Kind.Attestation

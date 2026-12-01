@@ -3,9 +3,9 @@ package domain.automation.worklists
 
 import io.github.iltotore.iron.constraint.any.Pure
 
-final case class ImportCounts(written: ImportCounts.Written, removed: ImportCounts.Removed)
+final private[worklists] case class ImportCounts(written: ImportCounts.Written, removed: ImportCounts.Removed)
 
-object ImportCounts:
+private[worklists] object ImportCounts:
   type Written = Written.T
   object Written extends Newtype[Int, Pure]
   type Removed = Removed.T

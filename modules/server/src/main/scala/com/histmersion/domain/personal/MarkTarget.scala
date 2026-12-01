@@ -20,7 +20,7 @@ import com.histmersion.lint.{tolerated, LintRule}
 
 @tolerated(LintRule.Direction, "pending G12 (a domain names only lower places)")
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
-enum MarkTarget:
+private[personal] enum MarkTarget:
   case Item(ref: ItemRef)
   case Point(lat: Latitude, lon: Longitude, zoom: Option[MapZoom], from: Option[Year], to: Option[Year])
   case View(
@@ -93,7 +93,7 @@ enum MarkTarget:
         to = Some(com.histmersion.api.catalogue.Year(to.value.toLong))
       )
 
-object MarkTarget:
+private[personal] object MarkTarget:
 
   val MaxZoom = 24.0
 

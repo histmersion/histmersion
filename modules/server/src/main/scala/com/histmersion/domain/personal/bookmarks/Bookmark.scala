@@ -20,7 +20,7 @@ import com.histmersion.lint.{tolerated, LintRule}
 @tolerated(LintRule.Direction, "pending G12 (a domain names only lower places)")
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
-final case class Bookmark(
+final private[personal] case class Bookmark(
     id: com.histmersion.api.personal.Bookmark.Id,
     target: MarkTarget,
     title: Title,
@@ -43,7 +43,7 @@ final case class Bookmark(
     WireBookmark.UpdatedAt(updatedAt.iso.value)
   )
 
-object Bookmark:
+private[personal] object Bookmark:
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def idOf(raw: WireBookmark.Id): Either[Problem, WireBookmark.Id] =

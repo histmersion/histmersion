@@ -28,7 +28,7 @@ final private[assets] case class MediaGeoRow(
     author: Option[MediaGeoRow.Author]
 ) derives DbCodec
 
-object MediaGeoRow:
+private[assets] object MediaGeoRow:
   type Name = Name.T
   object Name extends Newtype[String, Pure]
   type Kind = Kind.T

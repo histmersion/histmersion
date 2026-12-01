@@ -5,7 +5,7 @@ import com.augustnagro.magnum.*
 import com.histmersion.util.data.TableName
 import com.histmersion.lint.{tolerated, LintRule}
 
-object BackupRepo:
+private[backup] object BackupRepo:
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")

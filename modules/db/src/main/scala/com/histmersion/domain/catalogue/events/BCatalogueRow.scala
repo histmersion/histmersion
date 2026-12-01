@@ -29,7 +29,7 @@ final private[events] case class BCatalogueRow(
     retrievedAt: BCatalogueRow.RetrievedAt
 ) derives DbCodec
 
-object BCatalogueRow:
+private[events] object BCatalogueRow:
   type Provider = Provider.T
   object Provider extends Newtype[String, Pure]
   type ProviderId = ProviderId.T

@@ -7,7 +7,7 @@ import io.github.iltotore.iron.constraint.any.Pure
 
 final private[assets] case class AssetBytesRow(mime: AssetBytesRow.Mime, bytes: AssetBytesRow.Bytes) derives DbCodec
 
-object AssetBytesRow:
+private[assets] object AssetBytesRow:
   type Bytes = Bytes.T
   object Bytes extends Newtype[Array[Byte], Pure]
 

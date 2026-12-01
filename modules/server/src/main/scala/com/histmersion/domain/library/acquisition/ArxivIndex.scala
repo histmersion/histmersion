@@ -12,7 +12,7 @@ import com.histmersion.domain.library.search.Search
 import com.histmersion.lint.{tolerated, LintRule}
 
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
-final class ArxivIndex(cfg: AcquireConfig, http: Http) extends ScholarlyIndex:
+final private[acquisition] class ArxivIndex(cfg: AcquireConfig, http: Http) extends ScholarlyIndex:
   val name = ScholarlyIndex.Name("arxiv")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G44PlainDef, "pending G1 (the parameter takes the newtype, not its raw value)")

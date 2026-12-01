@@ -17,7 +17,7 @@ final private[sources] case class BAssessmentRow(
     verdict: BAssessmentRow.Verdict
 ) derives DbCodec
 
-object BAssessmentRow:
+private[sources] object BAssessmentRow:
   type CheckedAt = CheckedAt.T
   object CheckedAt extends Newtype[String, Pure]
   enum Retracted derives CanEqual:

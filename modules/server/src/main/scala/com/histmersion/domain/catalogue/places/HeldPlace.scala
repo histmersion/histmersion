@@ -15,7 +15,7 @@ import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.TwoCases
 
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
-final case class HeldPlace(
+final private[catalogue] case class HeldPlace(
     place: Place,
     dataset: Dataset,
     names: Vector[HeldPlace.Name] = Vector.empty,
@@ -57,7 +57,7 @@ final case class HeldPlace(
       None
     )
 
-object HeldPlace:
+private[catalogue] object HeldPlace:
   final case class Name(
       name: Place.Name.Value,
       lang: Place.Name.Lang,

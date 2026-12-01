@@ -71,7 +71,7 @@ final private[events] case class EventRow(
       datingMethod.map(d => EventSummary.DatingMethod(d.value))
     )
 
-object EventRow:
+private[events] object EventRow:
   type Label = Label.T
   object Label extends Newtype[String, Pure]
   type Kind = Kind.T

@@ -11,7 +11,7 @@ import hearth.kindlings.optics.syntax.*
 import com.histmersion.lint.{tolerated, LintRule}
 
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
-object AssetLinksCarried:
+private[media] object AssetLinksCarried:
 
   val assetLinks: CarriedKind = CarriedKind.records[Bundle.AssetLink](
     DataOwner("media"),

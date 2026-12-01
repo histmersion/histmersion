@@ -4,7 +4,7 @@ package domain.media.assets
 import com.histmersion.domain.media.MediaRole
 import com.histmersion.domain.media.imports.MediaMatch
 
-final case class HeldMediaLink(
+final private[media] case class HeldMediaLink(
     assetUid: AssetService.AssetUid,
     targetType: AssetService.TargetType,
     targetId: AssetService.TargetId,

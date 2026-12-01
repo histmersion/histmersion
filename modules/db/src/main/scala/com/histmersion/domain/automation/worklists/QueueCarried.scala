@@ -11,7 +11,7 @@ import hearth.kindlings.optics.syntax.*
 import com.histmersion.lint.{tolerated, LintRule}
 
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
-object QueueCarried:
+private[automation] object QueueCarried:
   val items: CarriedKind = CarriedKind.records[Bundle.QueueItem](
     DataOwner("automation"),
     Bundle.Kind.QueueItem,

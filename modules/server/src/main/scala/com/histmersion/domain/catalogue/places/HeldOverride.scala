@@ -9,7 +9,7 @@ import com.histmersion.api.catalogue.Place.Rationale as PlaceRationale
 import com.histmersion.lint.{tolerated, LintRule}
 
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
-final case class HeldOverride(
+final private[catalogue] case class HeldOverride(
     placeId: Place.Id,
     kind: Option[HeldOverride.Kind],
     period: Option[(Option[HeldOverride.Bound.Start], Option[HeldOverride.Bound.End])],
@@ -19,7 +19,7 @@ final case class HeldOverride(
     updatedAt: HeldOverride.UpdatedAt
 )
 
-object HeldOverride:
+private[catalogue] object HeldOverride:
   type Kind = Kind.T
   object Kind extends Newtype[String, Pure]
   object Bound:

@@ -8,7 +8,7 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
-final case class GoalRecord(
+final private[automation] case class GoalRecord(
     goal: Goal,
     plan: Option[GoalRecord.Plan],
     planApprovedAt: Option[Instant],
@@ -17,6 +17,6 @@ final case class GoalRecord(
     updatedAt: Instant
 )
 
-object GoalRecord:
+private[automation] object GoalRecord:
   type Plan = Plan.T
   object Plan extends Newtype[String, Pure]

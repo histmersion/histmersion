@@ -4,9 +4,9 @@ package domain.personal
 import io.github.iltotore.iron.*
 import io.github.iltotore.iron.constraint.any.Pure
 
-type TargetLabel = TargetLabel.T
+private[personal] type TargetLabel = TargetLabel.T
 
-object TargetLabel extends Newtype[String, Pure]:
+private[personal] object TargetLabel extends Newtype[String, Pure]:
   type Label = Label.T
   object Label extends Newtype[String, Pure]
 

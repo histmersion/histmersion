@@ -9,7 +9,7 @@ import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
 @atBoundary(BoundaryKind.Sql, "counts rows and measures table sizes for the diagnostics")
-object StatsRepo:
+private[diagnostics] object StatsRepo:
   type ColumnName = ColumnName.T
   object ColumnName extends Newtype[String, Pure]
   type Count = Count.T
