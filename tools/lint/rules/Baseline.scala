@@ -69,7 +69,9 @@ object Baseline:
     "Process" -> "pending G39 (processes only through util.process)",
     "Repository" -> "pending G11 (a repository stays inside its feature)",
     "TotalOrder" -> "pending G58 (ORDER BY ends with a unique key)",
-    "Placement" -> "pending G38 (package by feature)"
+    "Placement" -> "pending G38 (package by feature)",
+    "Visibility" -> "pending G11 (what only its (sub)domain names is package-private)",
+    "FeatureBoundary" -> "pending G12 (another feature only through its service, its types and its interfaces)"
   )
 
   private def rows(path: String): List[Array[String]] =
