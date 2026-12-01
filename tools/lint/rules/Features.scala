@@ -21,7 +21,6 @@ object Features:
     case "com" :: "histmersion" :: "domain" :: d :: rest if Domains.contains(d) => Some(Feature(d, rest.headOption))
     case _                                                                     => None
 
-  /** The package a repository or a row must not be visible outside of: its feature's, a domain's root, or a supporting area's. */
   def featurePackage(pkg: String): Option[String] = pkg.split('.').toList match
     case "com" :: "histmersion" :: "domain" :: d :: rest if Domains.contains(d) =>
       Some(("com.histmersion.domain" :: d :: rest.take(1)).mkString("."))
@@ -42,7 +41,6 @@ object Features:
         else Descriptor.findFirstMatchIn(sym.substring(owner.length)).map(n => owner + n.matched)
       }
 
-  /** The symbols between a top-level owner (exclusive) and the symbol (inclusive): `A.B#c().` gives `A.B#`, `A.B#c().`. */
   def path(sym: String, top: String): List[String] =
     if !sym.startsWith(top) then Nil
     else
@@ -121,7 +119,6 @@ object Features:
   private def isContribution(i: s.SymbolInformation, info: Info): Boolean =
     parents(i).exists(p => p.startsWith("com/histmersion/") && info(p).exists(_.kind == Kind.TRAIT))
 
-  /** What a top-level definition is, as the two rules see it. */
   def category(top: String, info: Info): String =
     val name = nameOf(top)
     def named: Option[String] =
@@ -163,11 +160,9 @@ object Features:
           case Kind.FIELD              => "val"
           case other                   => other.toString.toLowerCase
 
-  /** The kinds another feature may name: its service trait, its types, the interfaces it offers and the contributions it registers. */
   val Open: Set[String] = Set("service-trait", "service-class", "trait", "sealed", "case-class", "enum", "type", "newtype", "namespace",
     "contribution") ++ Set("case-class", "enum", "sealed", "trait", "type").map("companion-of-" + _)
 
-  /** A reference through a nested type (`SourceService.Saved`, `Goal.Status.Open`) names a type, whatever its owner is. */
   def throughType(sym: String, top: String, info: Info): Boolean =
     path(sym, top).exists { p =>
       p.endsWith("#") || info(p).exists { i =>
@@ -175,7 +170,6 @@ object Features:
       }
     }
 
-  /** None when a reference to `sym` from feature `from` keeps to the boundary, else what it reaches. */
   def crossing(from: Feature, sym: String, info: Info): Option[(String, Feature, String)] =
     topLevel(sym).flatMap { top =>
       unitOf(packageOf(top)).flatMap { to =>
@@ -194,13 +188,11 @@ object Features:
     case _ => false
   }
 
-  /** The name a qualifier is selected by: in `ApprovalService.Payload(json)` the reference is to `Payload`. */
   def outermost(n: Name): Name = n.parent match
     case Some(s @ Term.Select(q, name)) if q eq n => outermost(name)
     case Some(s @ Type.Select(q, name)) if q eq n => outermost(name)
     case _                                         => n
 
-  /** An imported name stands for its type when it has one: `import x.SourceService` brings in the trait. */
   def referenced(n: Name, info: Info)(using SemanticDocument): String =
     val selected = outermost(n)
     val sym = if selected.symbol.isNone then n.symbol.value else selected.symbol.value
@@ -209,7 +201,6 @@ object Features:
 
   val Surfaces: List[String] = List("Routes", "Tools")
 
-  /** Controllers are what surfaces call: another feature's REST routes, MCP and agent tools may name them. */
   def surface(rel: String): Boolean =
     val base = rel.substring(rel.lastIndexOf('/') + 1).stripSuffix(".scala")
     Surfaces.exists(base.endsWith)
@@ -256,21 +247,16 @@ object Features:
     case Some(p)  => qualifier(p)
     case None     => "private"
 
-  /** The package every file naming `syms` (other than `rel`) shares with `pkg`, or None when one is outside its domain. */
   def need(syms: List[String], rel: String, pkg: String, idx: Index): Option[String] =
     val users = syms.flatMap(idx.refs.getOrElse(_, Set.empty)).filterNot(_ == rel).flatMap(idx.packages.get)
     val common = commonPackage(pkg :: users)
     Option.when(depth(common) >= 4)(common)
 
-  /** A visibility finding on a definition, with the package it can be made private to when every user is inside it. */
   final case class Issue(definition: Tree, name: Name, message: String, fix: Option[String]):
     def finding: Finding = Finding("Visibility", name.pos, message)
 
   def isStore(name: String): Boolean = name.endsWith("Repo") || name.endsWith("Row")
 
-  /** Judges one top-level definition, given its declared boundary ("" public), the package its users need, and, for a
-    * repository or a row, its feature's package.
-    */
   def judge(name: String, declared: String, needed: Option[String], home: Option[String]): Option[(String, Option[String])] =
     val store = home.filter(_ => isStore(name))
     val fix = needed.filter(n => depth(n) > depth(declared) && store.forall(within(n, _)))
@@ -321,7 +307,6 @@ object Features:
   def visibilityFindings(rel: String, pkg: String, info: Info, idx: Index)(using doc: SemanticDocument): List[Finding] =
     visibilityIssues(rel, pkg, info, idx).map(_.finding)
 
-  /** `private[q]` in place of the definition's access modifier, or before its first non-annotation token. */
   def restrict(d: Tree, qualified: String): Patch =
     val mods = Tolerance.modsOf(d)
     val access = mods.collectFirst { case m @ (_: Mod.Private | _: Mod.Protected) => m }
@@ -352,7 +337,6 @@ final class FeatureLint(scalaVersion: String) extends SemanticRule("FeatureLint"
   override def fix(using doc: SemanticDocument): Patch =
     Tolerance.patch(Tolerance.diagnostics(Features.findings(scalaVersion), doc.tree, Features.Owned))
 
-/** The G11 rewrite: each fixable `Visibility` finding's definition becomes `private[<the package its users share>]`. */
 final class VisibilityFix(scalaVersion: String) extends SemanticRule("VisibilityFix"):
   def this() = this("")
 
