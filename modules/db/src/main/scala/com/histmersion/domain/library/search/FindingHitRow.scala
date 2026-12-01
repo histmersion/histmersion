@@ -46,7 +46,7 @@ final private[search] case class FindingHitRow(
   def assignedPlaceIds: List[domain.catalogue.Place.Id] =
     placeIds.map(id => domain.catalogue.Place.Id.applyUnsafe(id.value))
 
-object FindingHitRow:
+private[search] object FindingHitRow:
 
   type Id = Id.T
   object Id extends Newtype[String, Pure]

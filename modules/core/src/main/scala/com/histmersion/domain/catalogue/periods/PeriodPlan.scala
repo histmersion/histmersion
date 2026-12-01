@@ -22,7 +22,7 @@ import com.histmersion.api.exchange.Bundle.uidEquality
 import com.histmersion.lint.{tolerated, LintRule}
 
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
-final class PeriodPlan(in: MergePlanner.Input) extends PlanRun:
+final private[catalogue] class PeriodPlan(in: MergePlanner.Input) extends PlanRun:
   import PeriodPlan.*
 
   private val km = MergeDecision.Kind
@@ -150,7 +150,7 @@ final class PeriodPlan(in: MergePlanner.Input) extends PlanRun:
           .replaced(es0.periods, _.uid, periodLine, es0, (_: Bundle.Period) => true)
       )
 
-object PeriodPlan:
+private[catalogue] object PeriodPlan:
 
   @tolerated(LintRule.Copy, "pending G19 (lenses instead of .copy)")
   def repoint(es: BundleEntities, periods: Map[Bundle.Period.ParentId, Bundle.Period.ParentId]): BundleEntities =

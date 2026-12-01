@@ -6,14 +6,14 @@ import com.histmersion.util.jobs.Job
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.TwoCases
 
-final case class IngestOutcome(
+final private[library] case class IngestOutcome(
     citekey: Citekey,
     created: IngestOutcome.Created,
     jobId: Option[Job.Id],
     detail: IngestOutcome.Detail
 )
 
-object IngestOutcome:
+private[library] object IngestOutcome:
   enum Created derives CanEqual:
     case Created, Existing
   object Created extends TwoCases[Created]:

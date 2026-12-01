@@ -3,11 +3,11 @@ package domain.automation.goals
 
 import com.histmersion.domain.automation.Goal
 import io.github.iltotore.iron.constraint.any.Pure
-trait GoalLinkTargets:
+private[automation] trait GoalLinkTargets:
   def title(kind: Goal.LinkKind, ref: BGoalLinkRow.Ref): Option[GoalLinkTargets.LinkTitle]
   def queueList(ref: BGoalLinkRow.Ref): Option[GoalLinkTargets.QueueLines]
 
-object GoalLinkTargets:
+private[automation] object GoalLinkTargets:
   type LinkTitle = LinkTitle.T
   object LinkTitle extends Newtype[String, Pure]
   type QueueLines = QueueLines.T

@@ -9,7 +9,7 @@ import com.histmersion.domain.Creator
 import com.histmersion.lint.{tolerated, LintRule}
 
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
-final case class IngestPending(
+final private[ingest] case class IngestPending(
     params: Ingest.Params,
     citekey: Citekey,
     file: Store.Key,
@@ -18,7 +18,7 @@ final case class IngestPending(
     kind: Job.Kind = IngestPending.IngestKind
 )
 
-object IngestPending:
+private[ingest] object IngestPending:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   val IngestKind: Job.Kind = Job.Kind.applyUnsafe(Ingest.KindIngest)
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")

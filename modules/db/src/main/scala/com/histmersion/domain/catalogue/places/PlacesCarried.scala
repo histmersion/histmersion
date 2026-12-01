@@ -13,7 +13,7 @@ import com.histmersion.lint.{tolerated, LintRule}
 
 @tolerated(LintRule.FileSystem, "pending G23 (files only through util.storage)")
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
-object PlacesCarried:
+private[catalogue] object PlacesCarried:
   private val Catalogue = DataOwner("catalogue")
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")

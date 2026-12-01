@@ -16,7 +16,7 @@ final private[places] case class BPlaceRelRow(
     pHi: Option[BPlaceRelRow.PHi]
 ) derives DbCodec
 
-object BPlaceRelRow:
+private[places] object BPlaceRelRow:
   type ChildId = ChildId.T
   object ChildId extends Newtype[String, Pure]
   type ParentId = ParentId.T

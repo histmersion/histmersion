@@ -19,7 +19,7 @@ final private[events] case class BEventEdgeRow(
     note: Option[BEventEdgeRow.Note]
 ) derives DbCodec
 
-object BEventEdgeRow:
+private[events] object BEventEdgeRow:
   type Kind = Kind.T
   object Kind extends Newtype[String, Pure]
   type Note = Note.T

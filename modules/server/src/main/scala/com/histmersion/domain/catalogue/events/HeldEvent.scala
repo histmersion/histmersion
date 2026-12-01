@@ -24,7 +24,7 @@ import com.histmersion.lint.{tolerated, LintRule}
 
 @tolerated(LintRule.Direction, "pending G12 (a domain names only lower places)")
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
-final case class HeldEvent(
+final private[catalogue] case class HeldEvent(
     id: HeldEvent.Id,
     label: HeldEvent.Label,
     kind: HeldEvent.Kind,
@@ -84,7 +84,7 @@ final case class HeldEvent(
       datingMethod.map(m => EventSummary.DatingMethod(m.value))
     )
 
-object HeldEvent:
+private[catalogue] object HeldEvent:
   export domain.catalogue.Event.Id
   export EventRow.{Kind, Label}
   export domain.catalogue.Historicity.Wire as Historicity

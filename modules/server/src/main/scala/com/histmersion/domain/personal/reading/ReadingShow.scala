@@ -5,12 +5,12 @@ import com.histmersion.util.problem.Problem
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-enum ReadingShow(val wire: ReadingShow.Wire):
+private[personal] enum ReadingShow(val wire: ReadingShow.Wire):
   case Read extends ReadingShow(ReadingShow.Wire("read"))
   case Opened extends ReadingShow(ReadingShow.Wire("opened"))
   case All extends ReadingShow(ReadingShow.Wire("all"))
 
-object ReadingShow:
+private[personal] object ReadingShow:
   type Wire = Wire.T
   object Wire extends Newtype[String, Pure]
 

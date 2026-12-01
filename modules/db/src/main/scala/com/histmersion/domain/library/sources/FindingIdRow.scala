@@ -24,7 +24,7 @@ final private[sources] case class FindingIdRow(
     significance: Option[FindingIdRow.Significance]
 ) derives DbCodec
 
-object FindingIdRow:
+private[sources] object FindingIdRow:
   type Id = Id.T
   object Id extends Newtype[String, Pure]
   type Claim = Claim.T

@@ -27,7 +27,7 @@ import hearth.kindlings.optics.syntax.*
 import com.histmersion.lint.{tolerated, LintRule}
 
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
-object AssetsCarried extends CarriedKind:
+private[media] object AssetsCarried extends CarriedKind:
   val owner: DataOwner = DataOwner("media")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   val entry: BundleEntry = BundleEntry(Bundle.Kind.Asset.file)

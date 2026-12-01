@@ -28,7 +28,7 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
-object ArticlesCarried:
+private[research] object ArticlesCarried:
   type Stem = Stem.T
   object Stem extends Newtype[String, Pure]
 

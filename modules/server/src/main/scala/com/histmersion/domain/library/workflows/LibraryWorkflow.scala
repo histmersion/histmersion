@@ -19,7 +19,7 @@ import com.histmersion.util.database.WritePermit
 import com.histmersion.lint.{tolerated, LintRule}
 
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
-final class LibraryWorkflow(
+final private[workflows] class LibraryWorkflow(
     impl: PipelineDef,
     agents: List[StepAgent],
     definitions: AgentDefinitions,

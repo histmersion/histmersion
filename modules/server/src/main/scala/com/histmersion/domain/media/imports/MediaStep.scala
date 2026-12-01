@@ -1,7 +1,7 @@
 package com.histmersion
 package domain.media.imports
 
-object MediaStep:
+private[imports] object MediaStep:
   def each[A](failed: scala.collection.mutable.Builder[String, List[String]])(what: => String)(write: => A): Option[A] =
     try Some(write)
     catch

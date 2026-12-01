@@ -33,6 +33,6 @@ final private[places] case class PlaceTypeRow(
       citekey.map(c => com.histmersion.api.library.Citekey(c.value))
     )
 
-object PlaceTypeRow:
+private[places] object PlaceTypeRow:
   type TypeLabel = TypeLabel.T
   object TypeLabel extends Newtype[String, Pure]

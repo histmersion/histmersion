@@ -9,7 +9,7 @@ import com.histmersion.lint.{tolerated, LintRule}
 
 @tolerated(LintRule.Concept, "pending G5 (one concept, one type within a layer)")
 @atBoundary(BoundaryKind.Sql, "reads and writes the source status column")
-private[library] object SourceColumns:
+private[sources] object SourceColumns:
   @tolerated(LintRule.Derives, "pending G18 (derives instead of hand-written givens)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   given given_DbCodec_SourceStatus: DbCodec[Source.Status] =

@@ -9,7 +9,7 @@ import com.histmersion.util.database.NewtypeColumns.given
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.TwoCases
 
-final private[histmersion] case class BGoalScheduleRow(
+final private[goals] case class BGoalScheduleRow(
     goalUid: UUID,
     kind: BGoalScheduleRow.Kind,
     cron: BGoalScheduleRow.Cron,
@@ -17,7 +17,7 @@ final private[histmersion] case class BGoalScheduleRow(
     budgetUsd: Option[BigDecimal]
 ) derives DbCodec
 
-object BGoalScheduleRow:
+private[goals] object BGoalScheduleRow:
   type Kind = Kind.T
   object Kind extends Newtype[String, Pure]
   type Cron = Cron.T

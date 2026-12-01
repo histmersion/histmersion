@@ -4,7 +4,7 @@ package domain.media.imports
 import java.time.Instant
 import io.github.iltotore.iron.constraint.any.Pure
 
-final case class HeldCheck(
+final private[media] case class HeldCheck(
     provider: HeldCheck.Provider,
     targetType: HeldCheck.TargetType,
     targetId: HeldCheck.TargetId,
@@ -13,7 +13,7 @@ final case class HeldCheck(
     checkedAt: Instant
 )
 
-object HeldCheck:
+private[media] object HeldCheck:
   type Provider = Provider.T
   object Provider extends Newtype[String, Pure]
   export domain.media.assets.PictureTarget.Wire as TargetType

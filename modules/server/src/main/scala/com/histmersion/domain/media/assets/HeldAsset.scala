@@ -8,7 +8,7 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
 @tolerated(LintRule.Direction, "pending G12 (a domain names only lower places)")
-final case class HeldAsset(
+final private[media] case class HeldAsset(
     uid: AssetService.AssetUid,
     citekey: Option[Citekey],
     name: AssetService.AssetName,
@@ -36,7 +36,7 @@ final case class HeldAsset(
     period: Option[(Option[DeepTime.SignedYear], Option[DeepTime.SignedYear])] = None
 )
 
-object HeldAsset:
+private[media] object HeldAsset:
   type Width = Width.T
   object Width extends Newtype[Int, Pure]
   type Height = Height.T

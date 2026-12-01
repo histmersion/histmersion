@@ -3,9 +3,14 @@ package domain.catalogue.maptiles
 
 import io.github.iltotore.iron.constraint.any.Pure
 
-final case class UndatedSite(id: UndatedSite.Id, lat: Latitude, lon: Longitude, siteType: Option[UndatedSite.SiteType])
+final private[maptiles] case class UndatedSite(
+    id: UndatedSite.Id,
+    lat: Latitude,
+    lon: Longitude,
+    siteType: Option[UndatedSite.SiteType]
+)
 
-object UndatedSite:
+private[maptiles] object UndatedSite:
   type Id = Id.T
   object Id extends Newtype[String, Pure]
   type SiteType = SiteType.T

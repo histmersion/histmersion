@@ -14,7 +14,7 @@ import com.histmersion.domain.Creator
 import com.histmersion.lint.{tolerated, LintRule}
 
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
-object ImportRunner:
+private[places] object ImportRunner:
   private val BatchSize = 1000
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")

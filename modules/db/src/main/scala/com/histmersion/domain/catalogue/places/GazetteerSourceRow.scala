@@ -11,7 +11,7 @@ import com.augustnagro.magnum.*
 import com.histmersion.util.database.NewtypeColumns.given
 import io.github.iltotore.iron.constraint.any.Pure
 
-final case class GazetteerSourceRow(
+final private[places] case class GazetteerSourceRow(
     key: GazetteerSourceRow.Key,
     kind: GazetteerSourceRow.Kind,
     title: GazetteerSourceRow.Title,
@@ -29,7 +29,7 @@ final case class GazetteerSourceRow(
     importedAt: GazetteerSourceRow.ImportedAt
 ) derives DbCodec
 
-object GazetteerSourceRow:
+private[places] object GazetteerSourceRow:
   type Key = Key.T
   object Key extends Newtype[String, Pure]
   type Kind = Kind.T

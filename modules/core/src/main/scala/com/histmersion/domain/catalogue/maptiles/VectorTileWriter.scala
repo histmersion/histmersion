@@ -6,7 +6,7 @@ import java.nio.charset.StandardCharsets
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
-object VectorTileWriter:
+private[maptiles] object VectorTileWriter:
 
   type VectorTile = VectorTile.T
   object VectorTile extends Newtype[Array[Byte], Pure]
@@ -52,7 +52,6 @@ object VectorTileWriter:
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  @tolerated(LintRule.G44PlainDef, "pending G1 (the parameter takes the newtype, not its raw value)")
   private def value(v: TileValue): Array[Byte] =
     val out = ByteArrayOutputStream()
     v match

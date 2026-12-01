@@ -5,7 +5,7 @@ import com.histmersion.util.data.diagnostics.DataCount
 import com.augustnagro.magnum.DbCon
 import com.histmersion.lint.{tolerated, LintRule}
 
-object PeriodsData:
+private[catalogue] object PeriodsData:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def figures(using DbCon): List[DataCount] =
     List(

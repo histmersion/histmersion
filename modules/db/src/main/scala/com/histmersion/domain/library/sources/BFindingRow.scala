@@ -33,7 +33,7 @@ final private[sources] case class BFindingRow(
     creator: Option[Jsonb.JsonText] = None
 ) derives DbCodec
 
-object BFindingRow:
+private[sources] object BFindingRow:
   type Id = Id.T
   object Id extends Newtype[String, Pure]
   type Claim = Claim.T

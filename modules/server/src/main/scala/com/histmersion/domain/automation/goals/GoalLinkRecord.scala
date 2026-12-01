@@ -5,7 +5,7 @@ import java.time.Instant
 import com.histmersion.domain.automation.Goal
 import io.github.iltotore.iron.constraint.any.Pure
 
-final case class GoalLinkRecord(
+final private[automation] case class GoalLinkRecord(
     goal: GoalLinkRecord.Goal,
     kind: Goal.LinkKind,
     ref: GoalLinkRecord.Ref,
@@ -13,7 +13,7 @@ final case class GoalLinkRecord(
     createdAt: Instant
 )
 
-object GoalLinkRecord:
+private[automation] object GoalLinkRecord:
   type Goal = Goal.T
   object Goal extends Newtype[String, Pure]
   type Ref = Ref.T

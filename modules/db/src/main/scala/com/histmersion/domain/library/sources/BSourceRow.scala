@@ -45,7 +45,7 @@ final private[sources] case class BSourceRow(
     creator: Option[Jsonb.JsonText] = None
 ) derives DbCodec
 
-object BSourceRow:
+private[sources] object BSourceRow:
   type Doi = Doi.T
   object Doi extends Newtype[String, Pure]
   @tolerated(LintRule.G46, "pending G46 (re-export, don't alias)")

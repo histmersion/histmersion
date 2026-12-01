@@ -8,7 +8,7 @@ import com.histmersion.lint.{tolerated, LintRule}
 
 final private[articles] case class SlugMillis(slug: SlugMillis.Slug, millis: SlugMillis.Millis) derives DbCodec
 
-object SlugMillis:
+private[articles] object SlugMillis:
   @tolerated(LintRule.G46, "pending G46 (re-export, don't alias)")
   type Slug = domain.research.Slug
   val Slug: domain.research.Slug.type = domain.research.Slug

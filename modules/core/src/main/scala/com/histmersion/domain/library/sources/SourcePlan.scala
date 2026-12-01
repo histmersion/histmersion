@@ -38,7 +38,7 @@ import com.histmersion.api.exchange.Bundle.uidEquality
 import com.histmersion.lint.{tolerated, LintRule}
 
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
-final class SourcePlan(in: MergePlanner.Input) extends PlanRun:
+final private[library] class SourcePlan(in: MergePlanner.Input) extends PlanRun:
   import SourcePlan.*
 
   private val km = MergeDecision.Kind
@@ -477,7 +477,7 @@ final class SourcePlan(in: MergePlanner.Input) extends PlanRun:
     }
   }
 
-object SourcePlan:
+private[library] object SourcePlan:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
   private def wire(ck: String): com.histmersion.api.library.Citekey = com.histmersion.api.library.Citekey(ck)

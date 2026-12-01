@@ -13,7 +13,7 @@ import hearth.kindlings.optics.syntax.*
 import com.histmersion.lint.{tolerated, LintRule}
 
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
-object AssetMergeRules extends MergeRules:
+private[media] object AssetMergeRules extends MergeRules:
 
   val owner: DataOwner = DataOwner("media")
   val kind: Bundle.Kind = Bundle.Kind.Asset

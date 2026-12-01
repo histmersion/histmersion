@@ -6,7 +6,7 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.TwoCases
 
-final case class AutopilotRowState(
+final private[automation] case class AutopilotRowState(
     enabled: AutopilotRowState.Enabled,
     changedAt: Instant,
     changedBy: AutopilotRowState.ChangedBy,
@@ -23,7 +23,7 @@ final case class AutopilotRowState(
     drainedAt: Option[Instant]
 )
 
-object AutopilotRowState:
+private[automation] object AutopilotRowState:
   enum Enabled derives CanEqual:
     case Enabled, Disabled
   object Enabled extends TwoCases[Enabled]:

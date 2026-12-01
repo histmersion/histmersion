@@ -12,6 +12,6 @@ final private[events] case class EventDetailRow(row: EventRow, geometry: Option[
     derives DbCodec:
   def toSummary: EventSummary = row.toSummary
 
-object EventDetailRow:
+private[events] object EventDetailRow:
   type Geometry = Geometry.T
   object Geometry extends Newtype[String, Pure]

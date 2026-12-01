@@ -31,7 +31,7 @@ import com.histmersion.domain.Creator
 import com.histmersion.lint.{tolerated, LintRule}
 
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
-object SourcesCarried:
+private[library] object SourcesCarried:
   type Stem = Stem.T
   object Stem extends Newtype[String, Pure]
 

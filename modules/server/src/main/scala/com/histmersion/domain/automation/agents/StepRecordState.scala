@@ -6,4 +6,4 @@ import com.histmersion.domain.automation.agents.AgentRepo
 import java.time.Instant
 import com.histmersion.util.jobs.Job
 
-final case class StepRecordState(jobId: Job.Id, step: AgentRepo.StepRecord, finishedAt: Instant)
+final private[automation] case class StepRecordState(jobId: Job.Id, step: AgentRepo.StepRecord, finishedAt: Instant)

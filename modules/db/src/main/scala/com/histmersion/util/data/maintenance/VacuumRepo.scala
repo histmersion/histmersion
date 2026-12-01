@@ -11,7 +11,7 @@ import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.TwoCases
 
 @atBoundary(BoundaryKind.Sql, "runs vacuum and reads table maintenance state")
-object VacuumRepo:
+private[maintenance] object VacuumRepo:
   enum Analyze derives CanEqual:
     case Analyze, VacuumOnly
   object Analyze extends TwoCases[Analyze]:

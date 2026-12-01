@@ -10,7 +10,7 @@ import io.github.iltotore.iron.constraint.any.Pure
 import BQueueRow.Rationale
 import com.histmersion.util.database.Jsonb
 
-final private[histmersion] case class BQueueRow(
+final private[worklists] case class BQueueRow(
     uid: UUID,
     origin: UUID,
     list: BQueueRow.List,
@@ -24,7 +24,7 @@ final private[histmersion] case class BQueueRow(
     creator: Option[Jsonb.JsonText] = None
 ) derives DbCodec
 
-object BQueueRow:
+private[worklists] object BQueueRow:
   type Rationale = Rationale.T
   object Rationale extends Newtype[String, Pure]
   type List = List.T

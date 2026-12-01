@@ -7,7 +7,7 @@ import java.time.Instant
 import com.histmersion.util.jobs.Job
 import io.github.iltotore.iron.constraint.any.Pure
 
-final case class MessageRecordState(
+final private[automation] case class MessageRecordState(
     jobId: Job.Id,
     seq: MessageRecordState.Seq,
     attempt: MessageRecordState.Attempt,
@@ -15,7 +15,7 @@ final case class MessageRecordState(
     createdAt: Instant
 )
 
-object MessageRecordState:
+private[automation] object MessageRecordState:
   type Seq = Seq.T
   object Seq extends Newtype[Int, Pure]
   type Attempt = Attempt.T

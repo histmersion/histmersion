@@ -11,7 +11,7 @@ import hearth.kindlings.optics.syntax.*
 import com.histmersion.lint.{tolerated, LintRule}
 
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
-object PeriodsCarried:
+private[catalogue] object PeriodsCarried:
 
   val periods: CarriedKind = CarriedKind.records[Bundle.Period](
     DataOwner("catalogue"),

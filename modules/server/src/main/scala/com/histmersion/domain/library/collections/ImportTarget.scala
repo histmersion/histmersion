@@ -14,12 +14,12 @@ import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.TwoCases
 
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
-enum ImportTarget:
+private[collections] enum ImportTarget:
   case Create
 
   case Update(previous: Option[ImportTarget.Previous])
 
-object ImportTarget:
+private[collections] object ImportTarget:
   type Id = Id.T
   object Id extends Newtype[String, Pure]
   type RomanNumeral = RomanNumeral.T

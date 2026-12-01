@@ -10,7 +10,7 @@ import com.histmersion.util.data.exchange.{MergeRules, PlanRules}
 import com.histmersion.lint.{tolerated, LintRule}
 
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
-object ArticleMergeRules extends MergeRules:
+private[research] object ArticleMergeRules extends MergeRules:
 
   val owner: DataOwner = DataOwner("research")
   val kind: Bundle.Kind = Bundle.Kind.Article

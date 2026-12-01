@@ -37,7 +37,7 @@ final private[places] case class FootprintRow(
       citekey.map(c => com.histmersion.api.library.Citekey(c.value))
     )
 
-object FootprintRow:
+private[places] object FootprintRow:
   type Citekey = Citekey.T
   object Citekey extends Newtype[String, Pure]
   type Id = Id.T

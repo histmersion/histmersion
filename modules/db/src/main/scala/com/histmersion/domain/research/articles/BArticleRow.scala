@@ -29,7 +29,7 @@ final private[articles] case class BArticleRow(
     creator: Option[Jsonb.JsonText] = None
 ) derives DbCodec
 
-object BArticleRow:
+private[articles] object BArticleRow:
   @tolerated(LintRule.G46, "pending G46 (re-export, don't alias)")
   type Slug = domain.research.Slug
   val Slug: domain.research.Slug.type = domain.research.Slug

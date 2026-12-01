@@ -39,7 +39,7 @@ final private[exchange] case class LedgerRow(
     recordedAt: LedgerRow.RecordedAt
 ) derives DbCodec
 
-object LedgerRow:
+private[exchange] object LedgerRow:
   type Kind = Kind.T
   object Kind extends Newtype[String, Pure]
   type ForeignRev = ForeignRev.T

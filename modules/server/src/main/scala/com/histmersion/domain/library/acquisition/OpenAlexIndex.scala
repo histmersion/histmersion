@@ -20,7 +20,9 @@ import com.histmersion.domain.library.Doi
 import com.histmersion.lint.{tolerated, LintRule}
 
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
-final class OpenAlexIndex(cfg: AcquireConfig, http: Http) extends ScholarlyIndex with CitationAlerts:
+final private[acquisition] class OpenAlexIndex(cfg: AcquireConfig, http: Http)
+    extends ScholarlyIndex
+    with CitationAlerts:
   val name = ScholarlyIndex.Name("openalex")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def works(filter: String, limit: Int, search: Option[Search.Query]): Either[Problem, List[WorkRef]] =

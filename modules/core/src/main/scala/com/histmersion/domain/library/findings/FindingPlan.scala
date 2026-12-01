@@ -33,7 +33,7 @@ import com.histmersion.api.exchange.Bundle.uidEquality
 import com.histmersion.lint.{tolerated, LintRule}
 
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
-final class FindingPlan(in: MergePlanner.Input) extends PlanRun:
+final private[library] class FindingPlan(in: MergePlanner.Input) extends PlanRun:
   import FindingPlan.*
 
   private val km = MergeDecision.Kind
@@ -229,7 +229,7 @@ final class FindingPlan(in: MergePlanner.Input) extends PlanRun:
           .replaced(es0.findings, _.uid, findingLine, es0, (_: Bundle.Finding) => true)
       )
 
-object FindingPlan:
+private[library] object FindingPlan:
 
   type ClaimKey = ClaimKey.T
   object ClaimKey extends Newtype[String, Pure]

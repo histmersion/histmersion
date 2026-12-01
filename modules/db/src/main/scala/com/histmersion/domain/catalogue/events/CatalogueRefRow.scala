@@ -16,7 +16,7 @@ final private[events] case class CatalogueRefRow(
     retrievedAt: CatalogueRefRow.RetrievedAt
 ) derives DbCodec
 
-object CatalogueRefRow:
+private[events] object CatalogueRefRow:
   type Provider = Provider.T
   object Provider extends Newtype[String, Pure]
   type ProviderId = ProviderId.T
