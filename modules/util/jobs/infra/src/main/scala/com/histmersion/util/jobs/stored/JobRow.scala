@@ -11,8 +11,14 @@ final case class JobRow(
     status: String,
     progress: Option[Job.Progress],
     created: Job.Time,
-    updated: Job.Time
+    updated: Job.Time,
+    error: Option[String]
 ) derives DbCodec:
+  def errorReadable: JobRow.Error = error match
+    case None                                                      => JobRow.Error.Absent
+    case Some(document) if StoredEntry.entries(document).isDefined => JobRow.Error.Entries
+    case Some(_)                                                   => JobRow.Error.Unreadable
+
   def job: Option[Job] =
     StoredStage.values
       .find(stored => stored.wire == status)
@@ -21,4 +27,7 @@ final case class JobRow(
       )
 
 object JobRow:
-  def selected: Frag = sql"SELECT id::uuid, kind, status, progress, created_at, updated_at FROM jobs"
+  def selected: Frag = sql"SELECT id::uuid, kind, status, progress, created_at, updated_at, error::text FROM jobs"
+
+  enum Error derives CanEqual:
+    case Absent, Entries, Unreadable

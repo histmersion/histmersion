@@ -25,21 +25,26 @@ final class JobTableSuite extends FunSuite:
         Vector.fill(7)(jobs.create(Job.Kind("ingest"))).foreach(created => assert(created.isRight))
         val stranger = database.transactor.write(
           Right(
-            sql"""INSERT INTO jobs (id, kind, status, creator)
-                  VALUES ('0193a1b2-0000-7000-8000-000000000001', 'agent', 'waiting', '{"kind": "unknown"}'),
-                         ('0193a1b2-0000-7000-8000-000000000002', 'agent', 'done', '{"kind": "unknown"}'),
-                         ('0193a1b2-0000-7000-8000-000000000003', 'ingest', 'waiting', '{"kind": "unknown"}')""".update.written
+            sql"""INSERT INTO jobs (id, kind, status, creator, error)
+                  VALUES ('0193a1b2-0000-7000-8000-000000000001', 'agent', 'waiting', '{"kind": "unknown"}', NULL),
+                         ('0193a1b2-0000-7000-8000-000000000002', 'agent', 'done', '{"kind": "unknown"}', NULL),
+                         ('0193a1b2-0000-7000-8000-000000000003', 'ingest', 'waiting', '{"kind": "unknown"}', NULL),
+                         ('0193a1b2-0000-7000-8000-000000000004', 'ocr', 'failed', '{"kind": "unknown"}',
+                          '[{"group": "Run", "case": "Interrupted", "data": {}, "text": "interrupted by a restart"}]'),
+                         ('0193a1b2-0000-7000-8000-000000000005', 'ocr', 'failed', '{"kind": "unknown"}',
+                          '"connection refused"')""".update.written
           )
         )
-        assertEquals(stranger, Right(3))
+        assertEquals(stranger, Right(5))
         val report = database.transactor.read(JobTable().check(Sql.FetchSize(3)))
         assertEquals(
           report,
           Right(
             JobTable.Report(
-              read = 7L,
+              read = 9L,
               runs = 2L,
-              refused = Map(JobTable.Refusal(kind = Job.Kind("ingest"), status = "waiting") -> 1L)
+              refused = Map(JobTable.Refusal(kind = Job.Kind("ingest"), status = "waiting") -> 1L),
+              unreadableErrors = Map(Job.Kind("ocr") -> 1L)
             )
           )
         )
@@ -51,7 +56,15 @@ final class JobTableSuite extends FunSuite:
     val ids = Ids(clock, Random(7))
     val ocr = Job.Kind("ocr")
     def row(kind: Job.Kind, status: String): JobRow =
-      JobRow(id = ids.next[Job](), kind = kind, status = status, progress = None, created = at, updated = at)
+      JobRow(
+        id = ids.next[Job](),
+        kind = kind,
+        status = status,
+        progress = None,
+        created = at,
+        updated = at,
+        error = None
+      )
     val rows = Vector(
       row(kind = JobTable.runs, status = "waiting"),
       row(kind = Job.Kind("agent"), status = "running"),
@@ -60,8 +73,16 @@ final class JobTableSuite extends FunSuite:
     )
     assertEquals(
       JobTable.counted(rows.iterator),
-      JobTable.Report(read = 1L, runs = 2L, refused = Map(JobTable.Refusal(Job.Kind("ocr"), "waiting") -> 1L))
+      JobTable.Report(
+        read = 1L,
+        runs = 2L,
+        refused = Map(JobTable.Refusal(Job.Kind("ocr"), "waiting") -> 1L),
+        unreadableErrors = Map.empty
+      )
     )
 
   test("an empty table reads as nothing read and nothing refused"):
-    assertEquals(JobTable.counted(Iterator.empty), JobTable.Report(read = 0L, runs = 0L, refused = Map.empty))
+    assertEquals(
+      JobTable.counted(Iterator.empty),
+      JobTable.Report(read = 0L, runs = 0L, refused = Map.empty, unreadableErrors = Map.empty)
+    )
