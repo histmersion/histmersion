@@ -23,10 +23,10 @@ final class PostgresJobRepository extends Job.Repository:
     )
 
   def find(job: Id[Job])(using ReadTx): Either[Problems, Option[Job]] =
-    decoded(sql"$columns WHERE id = $job::text".query[JobRow].rows)
+    sql"$columns WHERE id = $job::text".query[JobRow].rows.flatMap(decoded)
 
   def locked(job: Id[Job])(using WriteTx): Either[Problems, Option[Job]] =
-    decoded(sql"$columns WHERE id = $job::text FOR UPDATE".query[JobRow].rows)
+    sql"$columns WHERE id = $job::text FOR UPDATE".query[JobRow].rows.flatMap(decoded)
 
   def transition(moved: Job, from: Stage)(using WriteTx): Either[Problems, Job] =
     counted(

@@ -9,9 +9,11 @@ final class MigratorSuite extends FunSuite:
   private val application = Instance.Holder("migrator-suite")
 
   private def applied(database: Database): Vector[String] =
-    database.transactor.read(
-      sql"SELECT version FROM flyway_schema_history WHERE success ORDER BY installed_rank".query[String].rows
-    )
+    database.transactor
+      .read(
+        sql"SELECT version FROM flyway_schema_history WHERE success ORDER BY installed_rank".query[String].rows
+      )
+      .getOrElse(fail("the history is unreadable"))
 
   test("the index lists the adopted chain V109-V116 in order"):
     assertEquals(
@@ -35,7 +37,7 @@ final class MigratorSuite extends FunSuite:
         assertEquals(first, Vector("109", "110", "111", "112", "113", "115", "116"))
         assertEquals(database.migrate(), Right(Schema.Version("116")))
         assertEquals(applied(database), first)
-        assertEquals(database.transactor.read(sql"SELECT count(*) FROM jobs".query[Long].rows), Vector(0L))
+        assertEquals(database.transactor.read(sql"SELECT count(*) FROM jobs".query[Long].rows), Right(Vector(0L)))
       }
     }
 
