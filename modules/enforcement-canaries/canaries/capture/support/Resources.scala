@@ -11,12 +11,6 @@ final class ReadTx extends Tx:
 final class Transactor:
   def read[A](work: ReadTx ?=> A): A = work(using ReadTx())
 
-final class ProcessSession extends SharedCapability:
-  def run(): Int = 0
-
-final class Processes:
-  def session[A](work: ProcessSession ?=> A): A = work(using ProcessSession())
-
 final class Granted extends SharedCapability:
   def check(): Boolean = true
 
