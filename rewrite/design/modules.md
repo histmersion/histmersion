@@ -64,8 +64,8 @@ expressed.
 | `media` | `util.*`, automation, catalogue | `assets`, `asset_links`, `media_links`, `media_checks` |
 | `library` | `util.*`, automation, catalogue, media | `sources`, `source_*`, `findings`, `finding_places`, `edges`, `unresolved_edges`, `assessments`, `retraction_watch`, `source_candidates`, `candidate_watches`, `acquire_*`, `upstream_quota`, `queue_items` (acquire) |
 | `research` | `util.*`, automation, catalogue, media, library | `articles`, `article_*`, `review_ledgers` |
-| `personal` | `util.*` | `bookmarks`, `notes`, `read_marks` |
-| `server` | everything | `ui_seen` |
+| `personal` | `util.*` | `bookmarks`, `notes`, `read_marks`, `ui_seen` (the boards' seen marks: the server implements no repository) |
+| `server` | everything | — |
 
 A lower area reaches a higher one only through an interface the lower one owns and the higher one implements
 (`features.md` §6): `WorkflowDefinition`, `ToolContribution`, `ManagerKindDefinition`, `ObjectiveProgress` (automation),

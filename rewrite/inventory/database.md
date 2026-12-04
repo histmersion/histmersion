@@ -44,12 +44,11 @@ from a generated `db/migration/index.txt` because class-path scanning fails unde
 | media | `assets` `asset_links` `media_links` `media_checks` |
 | library | `sources` `source_aliases` `source_chunks` `source_identifiers` `source_candidates` `findings` `finding_places` `edges` `unresolved_edges` `assessments` `retraction_watch` `candidate_watches` `acquire_checks` `acquire_attempts` `upstream_quota` `queue_items` (acquire) |
 | research | `articles` `article_aliases` `article_critique_reasons` `article_links` `article_versions` `review_ledgers` |
-| personal | `bookmarks` `notes` `read_marks` |
+| personal | `bookmarks` `notes` `read_marks` `ui_seen` (one mark per board, not per person, until accounts add its owner) |
 | util.data | `merges` `merge_decisions` `merge_ledger` `merge_sessions` |
 | util.jobs | `jobs` |
 | util.identity | `instance` `uid_aliases` `tombstones` `alias_tombstones` |
 | util.log | `log_events` `log_counts` `log_writes` |
-| server | `ui_seen` |
 
 Every carried record has `uid uuid DEFAULT uuidv7()` and `origin uuid DEFAULT histmersion_instance_id()` (record
 identity across collections); deep time is `int8range` (`[a,b]` read back as `upper − 1`); geometry crosses as WKT;
