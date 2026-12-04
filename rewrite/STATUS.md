@@ -83,6 +83,18 @@ Results in `spikes/`, sources on the branch `m0-spikes` (`spikes/<name>/`). What
 - **Inline traits** (`spikes/inline-traits.md`): not adopted.
 - **GraalVM 25.6** (`spikes/graalvm-25.6.md`): no blocker for the M0 images.
 
+## Decided on 2026-12-04 (after the spikes)
+
+- **Owner:** Scala 3.10.2-RC2 on `next` with `-Wall` restored, 3.10.2 when released (D16); `-Yexplicit-nulls` off
+  only in the parts deriving JSON codecs with `kindlings-jsoniter-derivation`, on everywhere else, until Kindlings is
+  fixed (D9).
+- **Coordinator, the owner may veto:** capture types only in the forms scalameta parses, `NotGiven` for "no transaction
+  in a fork" and "no I/O in a transaction" (`design/capabilities.md` §3); the format check fails on a file scalafmt
+  cannot parse; the package roots of `design/kernel.md` §1; lane A's choices (E-CONST exempts verified parts, E-FS and
+  E-PROC allowed in tool projects, the supporting areas' order, the infra allow-lists accepting their generated
+  dependencies); E-CAPABILITY-MEMBER (`enforcement.md` §5.8); E-VERIFIED's full list, a bare method-level `.ensuring`
+  refused (`enforcement.md` §5.9).
+
 ## Next
 
 1. The owner decides D1–D25 (`README.md`).

@@ -37,7 +37,10 @@ trait Newtype[A, C](using RuntimeConstraint[A, C]):
   `boundary-*` projects (package `com.histmersion.kernel.boundary.<library>`) are the only code under `kernel`
   besides the newtype trait and the proved decisions of `kernel-verified` (`com.histmersion.kernel.verified`,
   `verification.md`), and the enforcement plugin refuses a `package com.histmersion.kernel…` clause in any
-  other project (`../enforcement.md` E-PKG). A wire record, a row or a setting therefore gets its codec from the
+  other project (`../enforcement.md` E-PKG). The package roots (coordinator call, 2026-12-04): `newtype` →
+  `com.histmersion.kernel`, `domain-kernel` → `com.histmersion.domain.kernel`, `wire-kernel` →
+  `com.histmersion.api.kernel`, `boundary-<x>` → `com.histmersion.kernel.boundary.<x>`, a verified part →
+  `<its model root>.verified` (`kernel-verified`: `com.histmersion.kernel.verified`). A wire record, a row or a setting therefore gets its codec from the
   base type's codec, never by hand (G45).
 - **Client copies are unconstrained.** A newtype in a wire part is `Newtype[A, Pure]` (G8); the enforcement plugin
   refuses any other constraint there (E-CLIENT). The server checks once, where a wire value becomes a domain value
