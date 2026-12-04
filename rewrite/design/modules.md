@@ -38,6 +38,7 @@ Composition and clients:
 | `cli-kernel` | the CLI's runtime: command tree from operation descriptors, exit codes from outcomes, job following | wire-kernel, console, sttp client | JVM |
 | `web-kernel` | the page's runtime: the one request type, typed state keys, the DOM facade, entitlements | wire-kernel (JS), Laminar | JS |
 | `enforcement-rules` | the compiler plugin (`../enforcement.md` §3); a build input, never a run-time dependency | the Scala 3 compiler | JVM |
+| `agent-sandbox` (only if D18's runtime is adopted) | the Histmersion capability library a TACIT-style runtime compiles agent code against (`agents.md` §3); the one part where `@assumeSafe` is allowed | domain-kernel, the read operations' wire types | JVM, run in a sidecar |
 
 ## 3. The areas and what each may see
 
@@ -90,17 +91,19 @@ settings the plugin does not own (a module's description, its resources). A hand
 
 | part | allowed third-party organisations (and nothing transitive outside them) |
 |---|---|
-| model | `org.scala-lang`, `io.github.iltotore` (iron), `com.softwaremill.ox` (core) |
-| infra | the above + `com.augustnagro` (magnum), `org.postgresql`, `com.zaxxer` (Hikari), `org.flywaydb` (util.database only), `com.softwaremill.sttp.client4` (util.http only) |
+| model | `org.scala-lang`, `io.github.iltotore` (iron), `com.softwaremill.ox` (core; named in code by `util.runtime` only, `capabilities.md` §3.2), `kindlings-optics`, `kindlings-parser` |
+| infra | the above + `com.augustnagro` (magnum), `org.postgresql`, `com.zaxxer` (Hikari), `org.flywaydb` (util.database only), `com.softwaremill.sttp.client4` (util.http only), scala-yaml with `kindlings-yaml-derivation` (the note and mirror stores only, if D21 is taken) |
 | wire | the above minus ox + `com.github.plokhotnyuk.jsoniter-scala`, Kindlings and Hearth (`com.kubuszok`, compile-time derivation modules `% Provided`), `com.softwaremill.sttp.tapir` (core only) |
 | surface | the model and wire sets + `io.scalaland` (chimney), chimney-iron `% Provided` |
 | config | the model set + sconfig and its Kindlings derivation |
 | cli | wire set + scallop (in `boundary-cli` and `cli` only), sttp client |
 | web | wire set (JS) + Laminar, scala-js-dom |
-| server | everything above + tapir netty-sync, Chimp, scribe |
+| server | everything above + tapir netty-sync, Chimp, scribe, `kindlings-di` |
+| every part, test scope | munit, scalacheck, `kindlings-scalacheck-derivation`, `kindlings-diff-derivation`, `kindlings-fast-show-pretty` |
 
 A library a part does not list fails dependency resolution of that part (`../enforcement.md` E-LIB). Adding one is an
-edit of the protected plugin, i.e. an owner decision.
+edit of the protected plugin, i.e. an owner decision. Where a concern has a Kindlings module, that module is the only
+one listed (`dependencies.md`); a known alternative on any class path is E-ALTERNATIVE.
 
 ## 6. Plugins
 

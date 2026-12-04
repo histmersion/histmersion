@@ -8,7 +8,7 @@
   A shutdown test asserts that no `histmersion-*` thread survives `stop()`.
 - **Resources are lent, never returned** (G80): a process session, a connection, a temporary directory and a store
   handle are reachable only inside `use(resource => …)` brackets; there is no public method returning an
-  `AutoCloseable`.
+  `AutoCloseable`, and the lent resource is a capability that cannot outlive its bracket (§2).
 - **Shared mutable state is confined** (G82): an `AtomicReference` over an immutable record, owned by one class; no
   `var` outside a method body, no `@volatile`, no `synchronized` outside `util.runtime`.
 - **The scheduler tick never blocks** on I/O (#130): a candidate search or upstream call is a job the tick enqueues; the
@@ -19,7 +19,37 @@
   a restart through their stored state.
 - No sleeping in tests (G103): tests wait on a condition with a deadline from an injected clock, or on a latch.
 
-## 2. Configuration (G15, G121, B7, ADR 0006)
+## 2. Structured concurrency under capture checking (owner, 2026-12-04)
+
+The structured-concurrency rules of §1 are compile errors through capabilities and capture checking, as the VirtusLab
+post on Ox's `fork` shows (`capabilities.md` §1 has what it says and the flags). Ox 1.0.2 is not capture-checked yet
+(the post: Ox "will become capture-checked once capture checking becomes stable"), so `util.runtime` is the only part
+that names Ox and gives everyone else its own capabilities:
+
+```scala
+package com.histmersion.util.runtime
+
+final class Scope private[runtime] (ox: ox.Ox) extends SharedCapability
+
+def supervised[A](body: Scope ?=> A): A
+def fork[A](body: ->{any.except[Control].except[Tx]} A)(using scope: Scope): Fork[A]^{scope}
+def worker(name: Worker.Name)(loop: Scope ?=> Unit)(using Generation): Worker
+```
+
+| misuse | today | under capture checking |
+|---|---|---|
+| a fork outside a scope | E-THREAD (only `util.runtime` creates threads) | `fork` needs a `Scope` (plain Scala 3, the post's step 1) |
+| the scope escaping in a closure (`supervised { () => fork(…) }`) | runtime failure after the scope ended | "Capability … outlives its scope" (step 2) |
+| a `Fork` handle returned from its scope | runtime failure | the same error: `Fork[A]^{scope}` captures the scope (step 3) |
+| `break` to a `boundary` outside the fork | silently lost exception | `any.except[Control]` (step 4) |
+| a transaction used from a fork (another thread on the same connection) | review | `.except[Tx]` |
+| a process session, temporary directory or stream used after its bracket | E-CLOSEABLE for the JDK types | the resource is a capability lent by `session`/`temporary`; returning it or a closure over it is the escape error |
+| a `var` shared between the parent and a fork | E-MUTABLE | unchanged: separation checking (the post's step 5) needs a nightly compiler and is not adopted (`capabilities.md` §2) |
+
+A worker's loop receives the `Scope` of its generation; stopping the generation ends the scope, so no worker survives
+a reload or `stop()` by construction, and the shutdown test of §1 stays as its proof.
+
+## 3. Configuration (G15, G121, B7, ADR 0006)
 
 - Precedence unchanged: environment > the user file > `reference.conf`; `${?HISTMERSION_*}` per key; parsed without
   `ConfigFactory.load()`, eagerly, on the main thread (native image).
@@ -34,7 +64,7 @@
 - Every port, URL, limit and UI default is a key; the literal check for `:8000|5432|8100|unpkg` and the like is a
   compile-time rule (E-CONST).
 
-## 3. Files and processes (G23, ADR 0037)
+## 4. Files and processes (G23, ADR 0037)
 
 - Files only through `util.storage`'s named stores (`Location` as today) with rooted handles and relative paths; the
   file-system API (`java.nio.file`, `java.io.File`, channels, mapped buffers) is referenced only in
@@ -43,7 +73,7 @@
 - Outgoing HTTP only through `util.http` (one sttp backend with the proxy settings of #105, user agent, quotas, the
   record/replay hook of the testkit); `java.net` sockets and HTTP clients nowhere else (E-NET).
 
-## 4. The structured log (ADR 0018-structured-log)
+## 5. The structured log (ADR 0018-structured-log)
 
 One writer, typed events (`RequestAnswered`, `ProviderCalled`, `Written`, `ProblemRaised`, `ToolCalled`, …), a
 table and rolling JSON-lines files under the same ids, traced on the thread across jobs and runs. No free text, no
@@ -51,7 +81,7 @@ bodies, no secrets: events are records of newtypes and enums, so a `Secret` cann
 User output goes through `Console` (CLI) only; diagnostics through scribe; `println` and `System.out/err` nowhere
 (E-OUT).
 
-## 5. The native image (ADR 0035, G122)
+## 6. The native image (ADR 0035, G122)
 
 - Both binaries are native images built by the project's own task on the pinned GraalVM; Sloth runs and is verified
   (ADR 0004).
@@ -62,3 +92,7 @@ User output goes through `Console` (CLI) only; diagnostics through scribe; `prin
 - CI builds both images on every PR (#70); a PR that breaks the image fails.
 - Reflection in our own code is a compile error (E-REFLECT): `getClass.getMethod`, `Class.forName`,
   `java.lang.reflect`, `ServiceLoader` outside `util.plugins`' discovery.
+- Capture checking is a compile-time check; the M0 spike confirms the flag leaves the bytecode unchanged
+  (`capabilities.md` §5). Code compiled at run time (a TACIT-style executor that compiles and loads an agent's code,
+  `agents.md` §3) cannot run inside the closed-world image: it is a JVM sidecar process, as the converter is a Python
+  one.

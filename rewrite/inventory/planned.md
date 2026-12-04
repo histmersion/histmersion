@@ -133,4 +133,4 @@ milestone; **after** = after the cut-over (`../roadmap.md` M13+), with its seam 
 | Clear the Dependabot alerts | #79 | core (fresh dependency set) |
 | Refresh the docs site against the finished app (last item) | #87 | M12 |
 | Credentials how-to: the Semantic Scholar key | #84 | parity+ |
-| Research: capabilities in the type system; inline traits for the newtype kernel | #118, #138 | core (decided in `../design/kernel.md`, spikes in M0) |
+| Research: capabilities in the type system; inline traits for the newtype kernel | #118, #138 | core (capture checking adopted by the owner on 2026-12-04, `../design/capabilities.md`; inline traits in `../design/kernel.md`; spikes in M0) |

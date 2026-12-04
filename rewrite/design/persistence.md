@@ -19,24 +19,32 @@ binary switch, `../migration.md` §5).
 ```scala
 package com.histmersion.kernel.database
 
-sealed trait ReadTx
+sealed trait ReadTx extends Tx
 sealed trait WriteTx extends ReadTx
 
 trait Transactor:
-  def read[A](work: ReadTx ?=> A)(using NotGiven[ReadTx], Detached[A]): A
-  def write[A](work: WriteTx ?=> Either[Problems, A])(using NotGiven[ReadTx], Detached[A]): Either[Problems, A]
+  def read[A](work: ReadTx ?->{any.except[Io]} A)(using NotGiven[ReadTx]): A
+  def write[A](work: WriteTx ?->{any.except[Io]} Either[Problems, A])(using NotGiven[ReadTx]): Either[Problems, A]
 ```
 
+- `Tx` and `Io` are the kernel's capability classifiers and the project is capture-checked (`capabilities.md` §3; a
+  sketch, its exact syntax settled by the M0 spike). `read` and `write` have the shape of Ox's `supervised` in the
+  VirtusLab post, so the transaction is a capability that cannot outlive the block.
 - A repository method that writes takes `(using WriteTx)`; a read takes `(using ReadTx)`. A write inside `read` does not
-  compile; a nested transaction does not compile (`NotGiven`); a lazy result (`Iterator`, `LazyList`, a `View`, a
-  function, the capability itself) cannot escape, because `Detached[A]` has no instance for them.
+  compile; a nested transaction does not compile (`NotGiven`); a result that captures the transaction (`Iterator` over
+  a cursor, `LazyList`, a `View`, a function, the capability itself) is the capture checker's "outlives its scope"
+  error. Until the spike proves that error covers every case, the `Detached[A]` evidence of the earlier draft stays
+  beside it (`capabilities.md` §4), then goes.
 - `write` rolls back when the work answers `Left`, as when it throws; it takes the **write permit** of the maintenance
   gate first, so a restore, vacuum or merge apply waits for writes in flight and new writes wait for it (G89, A1).
 - Only `util.database` builds a `Transactor`, a `DataSource` or calls Magnum's `connect`/`transact` (G78); the
   capability types are opaque to everyone else, so a repository can neither open a transaction nor hold a connection.
 - One server per database: an advisory lock taken at start, refused start when held (A2, G90).
-- No HTTP call, process or file I/O while a transaction is open: `WriteTx`/`ReadTx` are not given inside the
-  `util.http`, `util.process` and `util.storage` entry points' contexts (`NotGiven[ReadTx]` on each).
+- No HTTP call, process or file I/O while a transaction is open: the work's capture set excludes `Io` (`Files`,
+  `Processes`, `Http` are `Io` capabilities), and `WriteTx`/`ReadTx` are not given inside the `util.http`,
+  `util.process` and `util.storage` entry points' contexts (`NotGiven[ReadTx]` on each).
+- A transaction is never used from a fork: `util.runtime`'s `fork` excludes `Tx` from its body's capture set
+  (`runtime.md` §2), since the connection belongs to the thread that opened it.
 
 ## 3. SQL (G58, G97, TotalOrder, ADR 0036)
 

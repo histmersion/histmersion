@@ -14,6 +14,9 @@ physical: wherever a rule can be a module boundary, a visibility modifier or a t
 | [runtime.md](runtime.md) | concurrency, the one background runtime, configuration and reload, files and processes, the structured log, the native image |
 | [plugins.md](plugins.md) | the SPI, grants, the attenuated context, the guard, the host, first-party plugins, CLI and web contributions |
 | [web.md](web.md) | the Scala.js client: one request type, typed state, the DOM boundary, CSS tokens, entitlements in types |
+| [capabilities.md](capabilities.md) | capture checking (owner, 2026-12-04): what the sources say, compiler and flags, the capabilities (scopes and forks, resources, transactions, I/O, grants, secrets), what they replace, the M0 spike, which projects, risks |
+| [agents.md](agents.md) | the AI agents under TACIT's model: tool grants as capabilities per role, agents read and people write, TACIT itself as a later runtime, the rewrite's own coding agents |
+| [dependencies.md](dependencies.md) | Kindlings first (owner, 2026-12-04): the rule, every concern's choice, what stays outside the family and why, how it is checked |
 
 ## Principles
 
@@ -24,7 +27,8 @@ physical: wherever a rule can be a module boundary, a visibility modifier or a t
    such, with how to shrink it.
 3. **Physical before logical.** A layer or domain that must not see another is a separate sbt project that does not
    depend on it. Package-private visibility guards what one project holds. Types guard the rest (a write needs a
-   `WriteTx`, a handler needs `Granted[P]`, a raw value needs a boundary instance).
+   `WriteTx`, a handler needs `Granted[P]`, a raw value needs a boundary instance), and capture checking makes those
+   capabilities unable to outlive their scope (`capabilities.md`).
 4. **The data is the only compatibility constraint.** Wire shapes, CLI output, plugin SPI and the Flyway history of the
    new code may change (owner, 2 Nov: no compatibility engineering). The live database, the data directory and the
    user's configuration carry over unchanged and are proven to (`../migration.md`).
@@ -33,7 +37,9 @@ physical: wherever a rule can be a module boundary, a visibility modifier or a t
 6. **Libraries stay.** Tapir on netty-sync, Chimp for MCP, Magnum 2 on pgjdbc and HikariCP, Flyway, Kindlings
    (jsoniter-scala, tapir schemas, sconfig, optics), Iron, Chimney with chimney-iron, Laminar with MapLibre, scribe,
    GraalVM native-image, sbt 2 with sbt-kubuszok. The rewrite changes the structure, not the stack; each library's
-   quirks are already recorded (ADRs 0034–0040).
+   quirks are already recorded (ADRs 0034–0040). Where a concern has a Kindlings module it is the choice, and a gap in
+   Kindlings or Hearth is fixed upstream (`dependencies.md`); the additions are `kindlings-diff`,
+   `kindlings-fast-show-pretty` (tests), `kindlings-parser`, `kindlings-di` and, if D21 is taken, `kindlings-yaml`.
 
 ## ADRs the design inherits unchanged
 
