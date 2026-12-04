@@ -13,6 +13,8 @@ import java.security.KeyStore
 import java.security.cert.{CertificateFactory, X509Certificate}
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.{SSLContext, TrustManagerFactory, X509TrustManager}
+import java.net.http.{HttpClient, HttpRequest, HttpResponse}
+import java.time.Duration
 import scala.util.Using
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{atBoundary, BoundaryKind}
@@ -128,10 +130,30 @@ object OutboundTls:
       .collectFirst { case t: X509TrustManager => t }
       .getOrElse(throw new IllegalStateException("no X509 trust manager over the merged store"))
 
-  def context(extra: List[X509Certificate]): SSLContext =
+  def context(extra: List[X509Certificate], issuers: Option[IssuerFetchingTrust.Fetch] = None): SSLContext =
     val ctx = SSLContext.getInstance("TLS")
-    ctx.init(null, Array(trustManager(extra)), null)
+    val roots = trustManager(extra)
+    ctx.init(null, Array(issuers.fold(roots)(IssuerFetchingTrust(roots, _))), null)
     ctx
+
+  private val IssuerBytes = 65536
+
+  val fetchIssuer: IssuerFetchingTrust.Fetch = uri =>
+    scala.util
+      .Try {
+        val client = HttpClient
+          .newBuilder()
+          .connectTimeout(Duration.ofSeconds(Wait))
+          .followRedirects(HttpClient.Redirect.NORMAL)
+          .build()
+        val reply = client.send(
+          HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(Wait)).GET().build(),
+          HttpResponse.BodyHandlers.ofInputStream()
+        )
+        Using.resource(reply.body)(in => Option.when(reply.statusCode == 200)(in.readNBytes(IssuerBytes)))
+      }
+      .toOption
+      .flatten
 
   @tolerated(LintRule.Global, "pending G15 (no globals; everything from config)")
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
@@ -157,7 +179,9 @@ object OutboundTls:
         case (s, Right(cs)) => s"${describe(s)}: ${cs.size} root(s)"
         case (s, Left(e))   => s"${describe(s)}: NOT used (${e.sentences.mkString("; ")})"
       }
-      context(extra) -> Summary(s"acquire TLS trusts the JDK's roots + ${notes.mkString("; ")}")
+      val issuers = Option.when(cfg.fetchMissingIntermediates.value)(fetchIssuer)
+      val parts = notes ++ issuers.map(_ => "missing intermediates fetched from the certificate's AIA link")
+      context(extra, issuers) -> Summary(s"acquire TLS trusts the JDK's roots${parts.map(n => s" + $n").mkString}")
     }
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")

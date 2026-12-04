@@ -7,7 +7,11 @@ import com.histmersion.lint.{movesTo, FeaturePlace}
 import com.histmersion.lint.{tolerated, LintRule}
 
 @movesTo(FeaturePlace.Config)
-final case class TlsConfig(systemTrust: TlsConfig.SystemTrust, extraCaFile: TlsConfig.ExtraCaFile) derives ConfigReader:
+final case class TlsConfig(
+    systemTrust: TlsConfig.SystemTrust,
+    extraCaFile: TlsConfig.ExtraCaFile,
+    fetchMissingIntermediates: TlsConfig.FetchMissingIntermediates
+) derives ConfigReader:
   @tolerated(LintRule.Global, "pending G15 (no globals; everything from config)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def extraCa: Option[TlsConfig.ExtraCaFile] =
@@ -18,9 +22,11 @@ final case class TlsConfig(systemTrust: TlsConfig.SystemTrust, extraCaFile: TlsC
       .map(TlsConfig.ExtraCaFile(_))
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  def custom: Boolean = systemTrust.value || extraCa.isDefined
+  def custom: Boolean = systemTrust.value || extraCa.isDefined || fetchMissingIntermediates.value
 
 object TlsConfig:
+  type FetchMissingIntermediates = FetchMissingIntermediates.T
+  object FetchMissingIntermediates extends Newtype[Boolean, Pure]
 
   type SystemTrust = SystemTrust.T
   object SystemTrust extends Newtype[Boolean, Pure]

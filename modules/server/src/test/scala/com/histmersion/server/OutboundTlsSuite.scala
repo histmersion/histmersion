@@ -30,6 +30,8 @@ class OutboundTlsSuite extends munit.FunSuite:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private val intermediatePem = HttpPolicy.PemText(resource("geant-tls-rsa-1.pem"))
 
+  private val noFetch = TlsConfig.FetchMissingIntermediates(false)
+
   private def subject(c: X509Certificate) = c.getSubjectX500Principal.getName
 
   private def validates(roots: Array[X509Certificate], cert: X509Certificate): Boolean =
@@ -72,7 +74,11 @@ class OutboundTlsSuite extends munit.FunSuite:
   test("system trust on macOS reads the system keychains with `security`"):
     val seen = collection.mutable.Buffer.empty[List[String]]
     val got = OutboundTls.configure(
-      TlsConfig(systemTrust = TlsConfig.SystemTrust(true), extraCaFile = TlsConfig.ExtraCaFile("")),
+      TlsConfig(
+        systemTrust = TlsConfig.SystemTrust(true),
+        extraCaFile = TlsConfig.ExtraCaFile(""),
+        fetchMissingIntermediates = TlsConfig.FetchMissingIntermediates(false)
+      ),
       HttpPolicy.OsName("Mac OS X"),
       fakeRun(seen),
       present = _ => true
@@ -87,30 +93,35 @@ class OutboundTlsSuite extends munit.FunSuite:
     Files.writeString(pem, rootPem.value)
     val (_, ok) = OutboundTls
       .configure(
-        TlsConfig(TlsConfig.SystemTrust(false), TlsConfig.ExtraCaFile(pem.toString)),
+        TlsConfig(TlsConfig.SystemTrust(false), TlsConfig.ExtraCaFile(pem.toString), noFetch),
         HttpPolicy.OsName("Linux")
       )
       .getOrElse(fail("configured"))
     assert(ok.value.contains(s"$pem: 1 root(s)"), ok)
     val missing = TlsConfig.ExtraCaFile(dir.resolve("nope.pem").toString)
     val (_, bad) = OutboundTls
-      .configure(TlsConfig(TlsConfig.SystemTrust(false), missing), HttpPolicy.OsName("Linux"))
+      .configure(TlsConfig(TlsConfig.SystemTrust(false), missing, noFetch), HttpPolicy.OsName("Linux"))
       .getOrElse(fail("configured"))
     assert(bad.value.contains(s"$missing: NOT used"), bad)
     val empty = dir.resolve("empty.pem")
     Files.writeString(empty, "nothing here")
     val (_, none) = OutboundTls
       .configure(
-        TlsConfig(TlsConfig.SystemTrust(false), TlsConfig.ExtraCaFile(empty.toString)),
+        TlsConfig(TlsConfig.SystemTrust(false), TlsConfig.ExtraCaFile(empty.toString), noFetch),
         HttpPolicy.OsName("Linux")
       )
       .getOrElse(fail("configured"))
     assert(none.value.contains(s"the text data at $empty cannot be decoded"), none)
 
-  test("off by default: no custom context, the HTTP client keeps its own"):
+  test("by default the JDK's roots alone, with missing intermediates fetched; nothing asked, no custom context"):
     val cfg = AppConfig.load().acquire.tls
-    assertEquals((cfg.systemTrust, cfg.extraCa), (false, None))
-    assertEquals(OutboundTls.configure(cfg), None)
+    assertEquals((cfg.systemTrust, cfg.extraCa, cfg.fetchMissingIntermediates), (false, None, true))
+    val (_, line) = OutboundTls.configure(cfg).getOrElse(fail("configured"))
+    assertEquals(
+      line.value,
+      "acquire TLS trusts the JDK's roots + missing intermediates fetched from the certificate's AIA link"
+    )
+    assertEquals(OutboundTls.configure(cfg.modify(_.fetchMissingIntermediates).setTo(noFetch)), None)
 
   test("a Linux bundle that is missing is reported, not fatal"):
     val got = OutboundTls.roots(HttpPolicy.Trust.Bundle(List(HttpPolicy.Trust.Bundle.Paths("/nonexistent/ca.crt"))))
