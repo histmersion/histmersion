@@ -1,0 +1,62 @@
+package com.histmersion.util.database
+
+import com.histmersion.domain.kernel.problem.Problems
+import com.histmersion.util.nonempty.NonEmptyVector
+import java.nio.charset.StandardCharsets
+import java.util.Collection
+import javax.sql.DataSource
+import org.flywaydb.core.Flyway
+import org.flywaydb.core.api.{Location, MigrationVersion, ResourceProvider}
+import org.flywaydb.core.api.resource.LoadableResource
+import org.flywaydb.core.internal.resource.classpath.ClassPathResource
+import scala.io.Source
+import scala.jdk.CollectionConverters.*
+
+object Migrator:
+  private val location = "db/migration"
+  private val adopted = "116"
+
+  def migrate(pool: DataSource): Either[Problems, Schema.Version] =
+    val flyway = configured(pool)
+    Option(flyway.info().current()).map(_.getVersion) match
+      case Some(found) if !found.isAtLeast(adopted) =>
+        Left(
+          NonEmptyVector.one(DatabaseProblem.SchemaBehind(found = versionOf(found), required = Schema.Version("116")))
+        )
+      case _ =>
+        val _ = flyway.migrate()
+        Right(Option(flyway.info().current()).map(info => versionOf(info.getVersion)).getOrElse(Schema.Version("0")))
+
+  private[database] def configured(pool: DataSource): Flyway =
+    Flyway
+      .configure()
+      .dataSource(pool)
+      .locations(s"classpath:$location")
+      .resourceProvider(Index)
+      .baselineOnMigrate(false)
+      .loggers("slf4j")
+      .load()
+
+  private def versionOf(version: MigrationVersion): Schema.Version = Schema.Version.written(version.getVersion)
+
+  private def loader: ClassLoader = Migrator.getClass.getClassLoader
+
+  private[database] def names: List[String] =
+    val index = Source.fromResource(s"$location/index.txt", loader)
+    try index.getLines().map(_.trim).filter(_.nonEmpty).toList
+    finally index.close()
+
+  private def migration(name: String): LoadableResource =
+    ClassPathResource(Location.fromPath("classpath:", location), s"$location/$name", loader, StandardCharsets.UTF_8)
+
+  private object Index extends ResourceProvider:
+    private def all: List[LoadableResource] = names.map(migration)
+
+    def getResource(name: String): LoadableResource =
+      all.find(resource => resource.getAbsolutePath == name || resource.getFilename == name).orNull
+
+    def getResources(prefix: String, suffixes: Array[String]): Collection[LoadableResource] =
+      all
+        .filter(resource => resource.getFilename.startsWith(prefix) && suffixes.exists(resource.getFilename.endsWith))
+        .map(resource => resource: LoadableResource)
+        .asJavaCollection

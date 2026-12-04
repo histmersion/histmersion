@@ -8,12 +8,17 @@ import com.histmersion.kernel.boundary.db.NewtypeDb.given
 import com.histmersion.util.nonempty.NonEmptyVector
 import com.zaxxer.hikari.{HikariConfig, HikariDataSource}
 import java.time.Duration
+import javax.sql.DataSource
 
 final class Database private (pool: HikariDataSource, session: HikariDataSource, gate: WriteGate, key: Instance.Key):
   val transactor: Transactor = PostgresTransactor(pool, Some(gate))
 
   def quiesce[A](patience: Duration)(work: Transactor => A): Either[Problems, A] =
     gate.quiesce(patience)(work(PostgresTransactor(pool, None)))
+
+  def migrate(): Either[Problems, Schema.Version] = Migrator.migrate(pool)
+
+  private[database] def dataSource: DataSource = pool
 
   def holding[A](work: => A): Either[Problems, A] =
     connect(session) {

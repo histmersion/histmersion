@@ -61,7 +61,7 @@ object PartExtras {
           Seq(out)
         }.taskValue
       )
-    case "util-database-infra" => TestDatabase.settings
+    case "util-database-infra" => TestDatabase.settings ++ MigrationIndex.settings
     case "server"              => NativeImage.settings("histmersion-server", "com.histmersion.server.histmersionServer")
     case "cli"                 => NativeImage.settings("histmersion", "com.histmersion.cli.histmersionCli")
     case Verification.libraryProjectId       => Verification.librarySettings
