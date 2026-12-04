@@ -68,7 +68,7 @@ jobs:
       - uses: sbt/setup-sbt@v1
       - uses: coursier/cache-action@v6
       - name: the hello CLI and server build as native images, capture-checked and with kernel-verified linked, and run
-        run: sbt -batch "cli/nativeHello" "server/nativeHello"
+        run: sbt -batch "cli/nativeHello; server/nativeHello"
 
   build-canaries:
     runs-on: ubuntu-24.04
