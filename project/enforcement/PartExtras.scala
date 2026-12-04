@@ -9,6 +9,11 @@ object PartExtras {
     fileConverter.value.toPath(jar).toString
   }
 
+  private def stainlessLibrary: Def.Initialize[Task[String]] = Def.task {
+    val jar = (LocalProject(Verification.libraryProjectId) / Compile / packageBin).value
+    fileConverter.value.toPath(jar).toString
+  }
+
   private def testClasspath: Def.Initialize[Task[String]] = Def.task {
     val converter = fileConverter.value
     (Test / fullClasspath).value
@@ -38,7 +43,8 @@ object PartExtras {
       Seq(
         Test / javaOptions ++= Seq(
           s"-Dhistmersion.rules.plugin=${rulesJar.value}",
-          s"-Dhistmersion.classpath=${testClasspath.value}"
+          s"-Dhistmersion.classpath=${testClasspath.value}",
+          s"-Dhistmersion.stainless=${stainlessLibrary.value}"
         )
       )
     case "enforcement-canaries" =>
@@ -52,6 +58,7 @@ object PartExtras {
             Seq(
               s"plugin\t${rulesJar.value}",
               s"classpath\t${dependencies.mkString(java.io.File.pathSeparator)}",
+              s"stainless\t${stainlessLibrary.value}",
               s"canaries\t${(baseDirectory.value / "canaries").getAbsolutePath}"
             ).mkString("", "\n", "\n")
           )

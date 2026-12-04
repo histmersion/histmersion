@@ -15,6 +15,9 @@ final class RulesSuite extends munit.FunSuite:
   private val runtime = Placement("util.runtime", "model", List("com.histmersion.util.runtime"))
   private val verified = Placement("library", "verified", List("com.histmersion.domain.library.verified"))
   private val header = "package com.histmersion.domain.library.sources\n\n"
+  private val stainlessProbe = probe.withClasspath(java.nio.file.Path.of(sys.props("histmersion.stainless")))
+  private val verifiedHeader =
+    "package com.histmersion.domain.library.verified\n\nimport stainless.lang.*\nimport stainless.lang.StaticChecks.*\n\n"
 
   private def file(text: String): Map[String, String] = Map("src/main/scala/A.scala" -> text)
 
@@ -304,6 +307,69 @@ final class RulesSuite extends munit.FunSuite:
     val source =
       "package com.histmersion.domain.library.verified\n\nobject Bounds:\n  private def check(x: Int): Int =\n    require(x > 0)\n    x\n  def one(): Int = check(1)\n"
     refuses(Rule.Verified, verified, file(source))
+
+  private def verifiedOutcome(body: String, expected: Set[String])(using munit.Location): Unit =
+    val errors = stainlessProbe.errors(verified, file(verifiedHeader + body))
+    val found = errors.flatMap(ruleId.findAllMatchIn(_).map(_.group(1))).toSet
+    assertEquals(found, expected, errors.mkString("\n"))
+    assertEquals(errors.filterNot(ruleId.findFirstIn(_).isDefined), Nil)
+
+  private def refusesVerified(body: String)(using munit.Location): Unit = verifiedOutcome(body, Set(Rule.Verified.id))
+  private def admitsVerified(body: String)(using munit.Location): Unit = verifiedOutcome(body, Set.empty)
+
+  test("E-VERIFIED: a public function's postcondition is the braced whole body"):
+    admitsVerified("object A:\n  def next(a: BigInt): BigInt = {\n    a + 1\n  }.ensuring(r => r > a)\n")
+    admitsVerified("object A:\n  def next(a: BigInt): BigInt = { a + 1 }.ensuring(r => r > a)\n")
+    admitsVerified(
+      "object A:\n  def next(a: BigInt): BigInt = {\n    val b = a + 1\n    b\n  }.ensuring(r => r > a)\n"
+    )
+    admitsVerified(
+      "object A:\n  private def next(a: BigInt): BigInt = a + 1\n  private[verified] def two: BigInt = 2\n"
+    )
+    refusesVerified("object A:\n  def next(a: BigInt): BigInt = a + 1\n")
+    refusesVerified("object A:\n  def next(a: BigInt): BigInt =\n    (a +\n      1).ensuring(r => r > a)\n")
+    refusesVerified(
+      "object A:\n  def next(a: BigInt): BigInt = {\n    val b = a + 1\n    b.ensuring(r => r > a)\n  }\n"
+    )
+
+  test("E-VERIFIED: no ensuring nested, no require in a public function"):
+    refusesVerified("object A:\n  private def next(a: BigInt): BigInt = {\n    (a + 1).ensuring(r => r > a) + 1\n  }\n")
+    refusesVerified(
+      "object A:\n  def next(a: BigInt): BigInt = {\n    require(a > 0)\n    a + 1\n  }.ensuring(r => r > a)\n"
+    )
+    admitsVerified(
+      "object A:\n  private def next(a: BigInt): BigInt = {\n    require(a > 0)\n    a + 1\n  }.ensuring(r => r > a)\n"
+    )
+    admitsVerified("final case class Positive(value: BigInt):\n  require(value > 0)\n")
+
+  test("E-VERIFIED: forall, old, snapshot and ghost functions only in a specification"):
+    refusesVerified(
+      "object A:\n  def all(a: BigInt): Boolean = {\n    forall((b: BigInt) => b == b)\n  }.ensuring(r => r)\n"
+    )
+    admitsVerified(
+      "object A:\n  def same(a: BigInt): BigInt = {\n    a\n  }.ensuring(r => forall((b: BigInt) => b == b) && r == a)\n"
+    )
+    refusesVerified("object A:\n  def same(a: BigInt): BigInt = {\n    snapshot(a)\n  }.ensuring(r => r == a)\n")
+    refusesVerified("object A:\n  def same(a: BigInt): BigInt = {\n    old(a)\n  }.ensuring(r => r == a)\n")
+    refusesVerified(
+      "import stainless.annotation.ghost\n\nobject A:\n  @ghost private def twice(a: BigInt): BigInt = a + a\n" +
+        "  def same(a: BigInt): BigInt = {\n    twice(a) - a\n  }.ensuring(r => r == a)\n"
+    )
+    admitsVerified(
+      "import stainless.annotation.ghost\n\nobject A:\n  @ghost private def twice(a: BigInt): BigInt = a + a\n" +
+        "  def same(a: BigInt): BigInt = {\n    a\n  }.ensuring(r => twice(r) == a + a)\n"
+    )
+
+  test("E-VERIFIED: no scala.Option and no scala.collection in a verified part"):
+    refusesVerified(
+      "import scala.Option as Maybe\n\nobject A:\n  def none(a: BigInt): Maybe[BigInt] = {\n    Maybe.empty[BigInt]\n  }.ensuring(r => r.isEmpty)\n"
+    )
+    refusesVerified(
+      "object A:\n  def size(a: BigInt): BigInt = {\n    BigInt(List(a).size)\n  }.ensuring(r => r == 1)\n"
+    )
+    admitsVerified(
+      "object A:\n  def none(a: BigInt): Option[BigInt] = {\n    None[BigInt]()\n  }.ensuring(r => r.isEmpty)\n"
+    )
 
   private def capability = "import scala.caps.SharedCapability\n\n"
 
