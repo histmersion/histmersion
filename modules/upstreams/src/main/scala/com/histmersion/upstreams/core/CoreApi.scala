@@ -30,11 +30,20 @@ final class CoreApi(core: CoreEndpoint, http: Plugin.Http, quota: UpstreamQuota)
     quota.take(purpose) match
       case Left(why) => Left(CoreFailure.Skipped(why))
       case Right(_)  =>
-        http.get(output.downloadUrl(core.url), Map(key.bearer)) match
-          case Left(throttled @ Problem.Upstream.Http(_, _, status, _, _)) if status.asksToWait =>
-            Left(CoreFailure.Skipped(throttled))
-          case Left(why)   => Left(CoreFailure.Failed(why))
-          case Right(body) => Right(body)
+        val url = output.downloadUrl(core.url)
+        http.fetch(url, Map(key.bearer)) match
+          case Left(why)    => Left(CoreFailure.Failed(why))
+          case Right(reply) =>
+            quota.observe(reply.status, reply.headers)
+            val answered = Problem.Upstream.Http.here(
+              Problem.Upstream.Name("core"),
+              Problem.Upstream.Url.of(url),
+              reply.status,
+              External.ReplyExcerpt("no PDF")
+            )
+            if reply.status.asksToWait then Left(CoreFailure.Skipped(answered))
+            else if reply.status.isSuccess then Right(reply.body)
+            else Left(CoreFailure.Failed(answered))
 
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def searchWorks(

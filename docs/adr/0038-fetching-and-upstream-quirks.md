@@ -40,6 +40,13 @@ licence marking and failure modes, and some of them changed under us.
   `core` step asks the `downloadUrl` first and, when that gives no PDF, the API endpoint for at most
   `acquire.core.api-downloads` of the work's outputs, each taken from the PDF-lookup budget. Without a key CORE
   answers that endpoint with a redirect back to the challenged host.
+- CORE does not publish what a download costs. Its answers carry `X-RateLimit-Limit` and `X-RateLimit-Remaining`
+  (recorded 2026-12-04 on `/search/works/` and on `/outputs/<id>/download`, a 404 and a redirect alike), so a download
+  is reserved as a PDF lookup and then charged the drop of `Remaining` from the window CORE reported before it to the
+  one its answer reports (`CoreQuota.Window.downloadCost`). The drop is read only when it can be the download's alone:
+  every call before it was answered, no call was taken after it, the limit is the same, the answers are less than a
+  minute apart, and `Remaining` fell (a key-less probe saw it rise between two answers one second apart: the window
+  refills). Otherwise the PDF lookup stands.
 - Zenodo and the other InvenioRDM repositories (`acquire.landing.invenio-repositories`: Knowledge Commons Works,
   `works.hcommons.org`, DOI prefix 10.17613) are read through their own REST API (`/api/records/<id>`, and
   `/api/records/<id>/files` for InvenioRDM), never through their landing pages: Knowledge Commons' DOI landing pages

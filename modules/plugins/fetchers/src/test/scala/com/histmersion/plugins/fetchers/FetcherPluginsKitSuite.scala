@@ -181,6 +181,42 @@ class FetcherPluginsKitSuite extends munit.FunSuite:
     )
     assert(!h.log.exists(_.message.value.contains("k-secret")))
 
+  test("oa-core: an API download CORE answers with an error is no copy, and the next output is downloaded"):
+    val missing = StubAnswer(
+      HttpAnswer.Code(404),
+      HttpAnswer.Body("""{"message":"Output with identifier 4105112 not found."}""".getBytes(UTF_8)),
+      Map(
+        CoreQuota.HeaderName("x-ratelimit-limit") -> CoreQuota.HeaderValue("10"),
+        CoreQuota.HeaderName("x-ratelimit-remaining") -> CoreQuota.HeaderValue("10")
+      )
+    )
+    val h = load(
+      Plugin.Info.Id("oa-core"),
+      Map(
+        HttpTransport.Url("https://api.core.ac.uk/v3/search/works/?q=doi:%2210.1/coretwo%22&limit=1") ->
+          json(
+            HttpAnswer.Text(
+              """{"results":[{"outputs":["https://api.core.ac.uk/v3/outputs/4105112",
+                |"https://api.core.ac.uk/v3/outputs/610429038"]}]}""".stripMargin
+            )
+          ),
+        HttpTransport.Url("https://api.core.ac.uk/v3/outputs/4105112/download") -> missing,
+        HttpTransport.Url("https://api.core.ac.uk/v3/outputs/610429038/download") -> StubAnswer
+          .ok(HttpAnswer.Body(Pdf), CoreQuota.HeaderValue("application/pdf"))
+      ),
+      "api-key = \"env:ZQ_CORE_KEY\"",
+      Map(Secret.Ref.ParseText("env:ZQ_CORE_KEY") -> Secret.Resolved("k-secret"))
+    )
+    val r = h.fetch(WorkKey(doi = Some(Doi.applyUnsafe("10.1/coretwo"))))
+    assertEquals(r.file.map(_.source), Some("core"), r.toString)
+    assertEquals(
+      r.requests.map(_.value).drop(1),
+      List(
+        "GET https://api.core.ac.uk/v3/outputs/4105112/download",
+        "GET https://api.core.ac.uk/v3/outputs/610429038/download"
+      )
+    )
+
   test("oa-core: no API download while the downloadUrl gives the PDF"):
     val h = load(
       Plugin.Info.Id("oa-core"),

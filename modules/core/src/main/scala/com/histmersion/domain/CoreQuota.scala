@@ -55,6 +55,8 @@ object CoreQuota:
     /** The new-source search's `core` index: one saved query of a goal. */
     case Search extends Purpose(Purpose.Wire("search"), Purpose.Label("searches"))
 
+    case Download extends Purpose(Purpose.Wire("download"), Purpose.Label("PDF downloads"))
+
   object Purpose:
     type Wire = Wire.T
     object Wire extends Newtype[String, Pure]
@@ -73,8 +75,8 @@ object CoreQuota:
   ):
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def cost(p: Purpose): Cost = p match
-      case Purpose.Lookup => Cost(lookupCost.value.max(0))
-      case Purpose.Search => Cost(searchCost.value.max(0))
+      case Purpose.Lookup | Purpose.Download => Cost(lookupCost.value.max(0))
+      case Purpose.Search                    => Cost(searchCost.value.max(0))
 
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def dailyCap: Cap = Cap(dailyTokens.value)
@@ -153,7 +155,19 @@ object CoreQuota:
     type Limit = Limit.T
     object Limit extends Newtype[Int, Pure]
     type Remaining = Remaining.T
-    object Remaining extends Newtype[Int, Pure]
+    object Remaining extends Newtype[Int, Pure]:
+      extension (before: Remaining)
+        def spentUntil(after: Remaining): Option[Cost] =
+          Option.when(after.value < before.value)(Cost(Remaining(before.value - after.value).value))
+
+    def downloadCost(before: Window, after: Window): Option[Cost] =
+      (before.remaining, after.remaining) match
+        case (Some(was), Some(is))
+            if before.limit == after.limit && !after.at.isAfter(before.at.plusSeconds(WindowSeconds)) =>
+          was.spentUntil(is)
+        case _ => None
+
+    private val WindowSeconds = 60L
 
   /** The budget's state. `recent` — the slots of the calls of the last minute — lives in memory only: a restart forgets
     * at most one minute of pacing, which CORE's own 429 then covers. The rest is kept in the database, so a restart
@@ -165,14 +179,16 @@ object CoreQuota:
       searchTokens: State.SearchTokens,
       block: Option[Block],
       window: Option[Window],
-      recent: Vector[Instant] = Vector.empty
+      recent: Vector[Instant] = Vector.empty,
+      grants: State.Grants = State.Grants(0L),
+      download: Option[State.Download] = None
   ):
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def spent: Spent = Spent(lookupTokens.value + searchTokens.value)
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def spentOn(p: Purpose): Spent = p match
-      case Purpose.Lookup => Spent(lookupTokens.value)
-      case Purpose.Search => Spent(searchTokens.value)
+      case Purpose.Lookup | Purpose.Download => Spent(lookupTokens.value)
+      case Purpose.Search                    => Spent(searchTokens.value)
 
   object State:
 
@@ -180,6 +196,11 @@ object CoreQuota:
     object LookupTokens extends Newtype[Int, Pure]
     type SearchTokens = SearchTokens.T
     object SearchTokens extends Newtype[Int, Pure]
+    type Grants = Grants.T
+    object Grants extends Newtype[Long, Pure]:
+      extension (g: Grants) def next: Grants = Grants(g.value + 1L)
+
+    final case class Download(before: Window, grant: Grants)
 
     def fresh(day: LocalDate): State = State(day, LookupTokens(0), SearchTokens(0), None, None)
 
@@ -266,15 +287,22 @@ object CoreQuota:
           if waitMs > limits.maxWaitSeconds.value.toLong.max(0L) * 1000L then Left(Refusal.Paced(Grant.WaitMs(waitMs)))
           else
             val spent = purpose match
-              case Purpose.Lookup => s.modify(_.lookupTokens).using(t => State.LookupTokens(t.value + cost.value))
+              case Purpose.Lookup | Purpose.Download =>
+                s.modify(_.lookupTokens).using(t => State.LookupTokens(t.value + cost.value))
               case Purpose.Search => s.modify(_.searchTokens).using(t => State.SearchTokens(t.value + cost.value))
+            val grant = s.grants.next
+            val answeredSince = s.window.filter(w => s.recent.lastOption.forall(last => !w.at.isBefore(last)))
             Right(
               Grant(
                 spent
                   .modify(_.block)
                   .setTo(None)
                   .modify(_.recent)
-                  .setTo((inWindow :+ slot).sortBy(_.toEpochMilli).takeRight(perMinute)),
+                  .setTo((inWindow :+ slot).sortBy(_.toEpochMilli).takeRight(perMinute))
+                  .modify(_.grants)
+                  .setTo(grant)
+                  .modify(_.download)
+                  .setTo(answeredSince.filter(_ => purpose == Purpose.Download).map(State.Download(_, grant))),
                 Grant.WaitMs(waitMs)
               )
             )
@@ -304,7 +332,16 @@ object CoreQuota:
       case Some(b) => Some(s.block.filter(_.until.isAfter(b.until)).getOrElse(b))
       case None    => s.block
     val known = window.limit.isDefined || window.remaining.isDefined
-    s.modify(_.block).setTo(block).modify(_.window).setTo(if known then Some(window) else s.window)
+    val reserved = limits.cost(Purpose.Download)
+    val observed = s.download.filter(_.grant == s.grants).flatMap(d => Window.downloadCost(d.before, window))
+    s.modify(_.block)
+      .setTo(block)
+      .modify(_.window)
+      .setTo(if known then Some(window) else s.window)
+      .modify(_.download)
+      .setTo(None)
+      .modify(_.lookupTokens)
+      .using(t => observed.fold(t)(c => State.LookupTokens((t.value + c.value - reserved.value).max(0))))
 
   private val CoreTime = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ssZ")
 
