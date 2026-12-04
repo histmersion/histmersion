@@ -25,6 +25,14 @@ licence marking and failure modes, and some of them changed under us.
 - An Anubis page (OAPEN's file server runs one) is recognised by its own markers (the `anubis_challenge` script, its
   assets under `/.within.website/x/`) whatever the status (200 by default, 401/403 as configured); a file never starts
   with them, so a PDF is never read as one.
+- A server whose chain lacks an intermediate (it sends the leaf alone, or the leaf with a root that did not issue it)
+  is completed the way browsers do: from the leaf up, each issuer the server did not send is downloaded from the
+  certificate's Authority Information Access `caIssuers` link (DER, PEM or PKCS#7), taken only when it verifies the
+  certificate's signature, at most four, cached per link; the walk stops at an issuer the trust store holds, and the
+  completed chain goes to the same trust manager, so only a chain to a trusted root passes
+  (`acquire.tls.fetch-missing-intermediates`, `IssuerFetchingTrust`). Measured 2026-12-04 on the five hosts of #176:
+  www.hrpub.org, journals.ufs.ac.za, etnografia.kunstkamera.ru and ejournal.uinsgd.ac.id answer; www.ejournals.eu's
+  chain ends at Certum Trusted Network CA, which the JDK does not hold (`acquire.tls.system-trust` covers it on macOS).
 - Every request is HTTP/1.1. java.net.http negotiates HTTP/2 by ALPN, and some hosts that offer h2 then drop the
   stream: Europe PMC's www.ebi.ac.uk answered every h2 request with "EOF reached while reading" while HTTP/1.1 got a
   200. One download per request gains nothing from h2's multiplexing.

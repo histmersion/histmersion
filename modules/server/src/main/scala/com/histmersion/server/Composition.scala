@@ -425,7 +425,7 @@ object Composition:
   ): AcquireClients =
     val cfg = app.acquire
     // the one outbound policy's Retry-After cap is the media one (`media.max-retry-after-seconds`)
-    // `acquire.tls` (#1568): more roots than the JDK's, only when asked for
+    // `acquire.tls` (#1568, #176): more roots than the JDK's when asked for, missing intermediates fetched
     val tls = OutboundTls.configure(cfg.tls)
     tls.foreach((_, line) => scribe.info(line.value))
     val http = SttpHttp(
