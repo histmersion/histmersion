@@ -1,31 +1,38 @@
 package com.histmersion.util.runtime
 
-import com.histmersion.domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
+import com.histmersion.domain.kernel.problem.{Outcome as KernelOutcome, Problem as KernelProblem, Problems}
 import com.histmersion.util.nonempty.NonEmptyVector
+import java.time.{Clock, Duration, Instant}
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.locks.ReentrantLock
 import scala.annotation.tailrec
 import scala.util.control.NonFatal
 
-final class Graph[C] private (initial: C):
+final class Graph[C] private (initial: C, clock: Clock):
   import Graph.*
 
   private val state = AtomicReference(State[C](Generation.Number.first, initial, Map.empty, Phase.Open))
   private val slots = AtomicReference(Vector.empty[Slot[C, ?]])
   private val changing = ReentrantLock()
   private val configs = AtomicReference(Map(Generation.Number.first -> initial))
+  private val settling = ReentrantLock()
+  private val unpinned = settling.newCondition()
 
   def generation: Generation.Number = state.get().current
 
   def config(using pinned: Hot.Pinned): C =
     configs.get().getOrElse(pinned.generation, throw IllegalStateException(s"generation ${pinned.generation} retired"))
 
-  def node[A](name: Plan.Name, dependencies: Vector[Hot[?]], keys: Vector[Plan.Key])(
-      build: Hot.Build[C, A]
-  )(using release: Hot.Release[A]): Either[Problems, Hot[A]] =
+  def node[A](
+      name: Plan.Name,
+      dependencies: Vector[Hot[?]],
+      keys: Vector[Plan.Key],
+      publish: Hot.Publish[A] = Hot.Publish.nothing[A]
+  )(build: Hot.Build[C, A])(using release: Hot.Release[A]): Either[Problems, Hot[A]] =
     changing.lock()
     try
-      val hot = Hot[A](name, dependencies.map(_.name), keys, release)
+      val hot = Hot[A](name, dependencies.map(_.name), keys, release, publish)
       val slot = Slot(hot, build)
       for
         _ <- opened
@@ -39,19 +46,25 @@ final class Graph[C] private (initial: C):
         hot
     finally changing.unlock()
 
-  def reload(config: C, changed: Set[Plan.Key]): Either[Problems, Generation.Number] =
+  def reload(config: C, changed: Set[Plan.Key], drain: Duration): Either[Problems, Reload] =
     changing.lock()
     try
       val all = slots.get()
       for
         _ <- opened
         order <- Plan(all.map(_.node)).plan(changed)
+        rebuilt = order.flatMap(name => all.find(_.node.name == name))
         next = Generation.Number.after(state.get().current)
-        _ <- built(order.flatMap(name => all.find(_.node.name == name)), config, next)
+        _ <- built(rebuilt, config, next)
       yield
         published(next, config)
-        next
+        val notes = pinned(rebuilt.flatMap(_.hot.published(next).left.toOption.toVector.flatMap(_.toVector)))
+        Reload(generation = next, rebuilt = order, draining = drained(clock.instant().plus(drain)), notes = notes)
     finally changing.unlock()
+
+  def draining: Vector[Hot.Draining] =
+    slots.get().foreach(_.hot.settle())
+    slots.get().flatMap(_.hot.draining)
 
   def pinned[B](work: Hot.Pinned ?-> B): B =
     val held = pin()
@@ -93,6 +106,17 @@ final class Graph[C] private (initial: C):
     val _ = state.updateAndGet(current => State(next, config, current.pins, current.phase))
     sweep()
 
+  @tailrec private def drained(deadline: Instant): Vector[Hot.Draining] =
+    val busy = draining
+    val left = Duration.between(clock.instant(), deadline)
+    if busy.isEmpty || left.isNegative || left.isZero then busy
+    else
+      settling.lock()
+      try
+        val _ = unpinned.await(left.toNanos.min(pollNanos), TimeUnit.NANOSECONDS)
+      finally settling.unlock()
+      drained(deadline)
+
   @tailrec private def pin(): Generation.Number =
     val current = state.get()
     val pins = current.pins.updated(current.current, current.pins.getOrElse(current.current, 0) + 1)
@@ -103,7 +127,11 @@ final class Graph[C] private (initial: C):
     val current = state.get()
     val left = current.pins.getOrElse(held, 1) - 1
     val pins = if left > 0 then current.pins.updated(held, left) else current.pins.removed(held)
-    if state.compareAndSet(current, State(current.current, current.config, pins, current.phase)) then sweep()
+    if state.compareAndSet(current, State(current.current, current.config, pins, current.phase)) then
+      sweep()
+      settling.lock()
+      try unpinned.signalAll()
+      finally settling.unlock()
     else unpin(held)
 
   private def sweep(): Unit =
@@ -113,13 +141,22 @@ final class Graph[C] private (initial: C):
     val _ = configs.updateAndGet(_.filter((generation, _) => live.contains(generation)))
 
 object Graph:
-  def apply[C](initial: C): Graph[C] = new Graph(initial)
+  def apply[C](initial: C, clock: Clock): Graph[C] = new Graph(initial, clock)
+
+  private def pollNanos: Long = TimeUnit.MILLISECONDS.toNanos(20L)
+
+  final case class Reload(
+      generation: Generation.Number,
+      rebuilt: Vector[Plan.Name],
+      draining: Vector[Hot.Draining],
+      notes: Vector[KernelProblem]
+  )
 
   enum Problem extends KernelProblem derives CanEqual:
     case Closed
 
-    def outcome: Outcome = this match
-      case Closed => Outcome.Unavailable
+    def outcome: KernelOutcome = this match
+      case Closed => KernelOutcome.Unavailable
 
   final private case class State[C](
       current: Generation.Number,
