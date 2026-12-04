@@ -1,6 +1,6 @@
 package com.histmersion.domain.library.canary
 
-import com.histmersion.canary.capability.Concurrency.{fork, supervised}
+import com.histmersion.util.runtime.Scope.{fork, supervised}
 
 final class ForkEscapes:
   def leak(): Int =
