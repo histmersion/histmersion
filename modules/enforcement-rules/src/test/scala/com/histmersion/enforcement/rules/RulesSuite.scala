@@ -159,6 +159,7 @@ final class RulesSuite extends munit.FunSuite:
       file(header + "final class A\nobject A:\n  given CanEqual[A, A] = CanEqual.canEqualAny\n")
     )
     admits(infra, file(header + "final case class A(x: Int) derives CanEqual\n"))
+    admits(infra, file(header + "final class B[+T](val t: T) derives CanEqual\n"))
 
   test("E-EMPTY: getOrElse(\"\")"):
     refuses(Rule.Empty, infra, file(header + "object A:\n  def name(o: Option[String]): String = o.getOrElse(\"\")\n"))
