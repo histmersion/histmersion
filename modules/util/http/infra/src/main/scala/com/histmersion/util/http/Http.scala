@@ -1,0 +1,61 @@
+package com.histmersion.util.http
+
+import com.histmersion.domain.kernel.capability.Io
+import com.histmersion.domain.kernel.problem.Problems
+import com.histmersion.kernel.boundary.faults.Faults
+import com.histmersion.util.nonempty.NonEmptyVector
+import com.histmersion.util.storage.Content
+import java.util.concurrent.TimeUnit
+import scala.concurrent.duration.FiniteDuration
+import sttp.client4.{asByteArrayAlways, basicRequest, BackendOptions, DefaultSyncBackend, SyncBackend}
+import sttp.model.{Header as WireHeader, Method as WireMethod, Uri}
+
+sealed trait Http extends Io:
+  def send(request: Request): Either[Problems, Response]
+
+object Http:
+  def open[A](client: Client)(work: Http^ ?=> A): A =
+    val backend = DefaultSyncBackend(BackendOptions.connectionTimeout(seconds(client.connectTimeout)))
+    try work(using Sending(backend, client))
+    finally backend.close()
+
+  def scripted(answer: Request -> Either[Problems, Response]): Http = Scripted(answer)
+
+  private def seconds(count: Client.Seconds): FiniteDuration = FiniteDuration(count.count, TimeUnit.SECONDS)
+
+  final private class Sending(backend: SyncBackend, client: Client) extends Http:
+    def send(request: Request): Either[Problems, Response] =
+      Uri.parse(request.url.text).toOption.filter(absolute) match
+        case None      => Left(NonEmptyVector.one(HttpProblem.Malformed(request.url)))
+        case Some(uri) =>
+          try Right(sent(request, uri))
+          catch case Faults.Caught(fault) => Left(NonEmptyVector.one(HttpProblem.Unreachable(request.url, fault)))
+
+    private def absolute(uri: Uri): Boolean =
+      uri.scheme.exists(scheme => scheme == "http" || scheme == "https") && uri.host.exists(_.nonEmpty)
+
+    private def sent(request: Request, uri: Uri): Response =
+      val headers = (Header(Header.Name("User-Agent"), Header.Value.of(client.agent.text)) +: request.headers)
+        .map(header => WireHeader(header.name.text, header.value.text))
+      val prepared = basicRequest
+        .method(wire(request.method), uri)
+        .headers(headers*)
+        .readTimeout(seconds(client.readTimeout))
+        .response(asByteArrayAlways)
+      val answer = request.body.fold(prepared)(content => prepared.body(Array.from(content.toBytes))).send(backend)
+      Response(
+        Status.of(answer.code.code),
+        answer.headers.map(header => Header(Header.Name.of(header.name), Header.Value.of(header.value))).toVector,
+        Content.of(IArray.unsafeFromArray(answer.body))
+      )
+
+    private def wire(method: Method): WireMethod = method match
+      case Method.Get    => WireMethod.GET
+      case Method.Head   => WireMethod.HEAD
+      case Method.Post   => WireMethod.POST
+      case Method.Put    => WireMethod.PUT
+      case Method.Patch  => WireMethod.PATCH
+      case Method.Delete => WireMethod.DELETE
+
+  final private class Scripted(answer: Request -> Either[Problems, Response]) extends Http:
+    def send(request: Request): Either[Problems, Response] = answer(request)

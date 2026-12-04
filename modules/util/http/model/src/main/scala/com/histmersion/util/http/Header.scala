@@ -1,0 +1,25 @@
+package com.histmersion.util.http
+
+import com.histmersion.kernel.Newtype
+import io.github.iltotore.iron.constraint.any.Pure
+import java.util.Locale
+
+final case class Header(name: Header.Name, value: Header.Value) derives CanEqual
+
+object Header:
+  type Name = Name.T
+  object Name extends Newtype[String, Pure]:
+    extension (name: Name)
+      def sameAs(other: Name): Header.Match =
+        if unwrap(name).toLowerCase(Locale.ROOT) == unwrap(other).toLowerCase(Locale.ROOT) then Header.Match.Same
+        else Header.Match.Different
+      private[http] def text: String = unwrap(name)
+    private[http] def of(text: String): Name = carry(text)
+
+  type Value = Value.T
+  object Value extends Newtype[String, Pure]:
+    extension (value: Value) private[http] def text: String = unwrap(value)
+    private[http] def of(text: String): Value = carry(text)
+
+  enum Match derives CanEqual:
+    case Same, Different

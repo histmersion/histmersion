@@ -1,0 +1,57 @@
+package com.histmersion.util.http
+
+import com.histmersion.domain.kernel.problem.Problem
+import com.histmersion.util.storage.Content
+import com.sun.net.httpserver.HttpServer
+import java.net.{InetAddress, InetSocketAddress}
+import munit.FunSuite
+
+final class HttpSuite extends FunSuite:
+  private val client = Client(Client.Agent("histmersion-test"), Client.Seconds(5L), Client.Seconds(5L))
+
+  private val server = FunFixture[Url](
+    setup = _ =>
+      val started = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress, 0), 0)
+      started.createContext(
+        "/",
+        exchange =>
+          val agent = Option(exchange.getRequestHeaders.getFirst("User-Agent")).getOrElse("none")
+          val sent = String(exchange.getRequestBody.readAllBytes(), "UTF-8")
+          val reply = s"${exchange.getRequestMethod} $agent $sent".getBytes("UTF-8")
+          exchange.getResponseHeaders.add("X-Seen", "yes")
+          exchange.sendResponseHeaders(if exchange.getRequestURI.getPath == "/missing" then 404 else 200, reply.length)
+          exchange.getResponseBody.write(reply)
+          exchange.close()
+      )
+      started.start()
+      Url.of(s"http://127.0.0.1:${started.getAddress.getPort.toString}")
+    ,
+    teardown = _ => ()
+  )
+
+  server.test("a request reaches the server with the client's user agent, and the answer comes back whole"): base =>
+    val answer = Http.open(client)(
+      summon[Http].send(Request(Method.Post, Url.of(s"$base/echo"), Vector.empty, Some(Content.utf8("body"))))
+    )
+    assertEquals(answer.map(_.status.family), Right(Status.Family.Success))
+    assertEquals(answer.map(_.body.text), Right("POST histmersion-test body"))
+    assertEquals(answer.map(_.header(Header.Name("x-seen"))), Right(Some(Header.Value("yes"))))
+
+  server.test("an error status is an answer, not a problem"): base =>
+    val answer = Http.open(client)(summon[Http].send(Request.get(Url.of(s"$base/missing"))))
+    assertEquals(answer.map(_.status.family), Right(Status.Family.ClientError))
+
+  test("an unreachable host and a malformed URL are problems naming the URL"):
+    val outcomes = Http.open(client) {
+      List(Url("http://127.0.0.1:1/"), Url("not a url")).map(url => summon[Http].send(Request.get(url)))
+    }
+    val problems: List[Option[Problem]] = outcomes.map(_.left.toOption.map(_.head))
+    assert(problems.head.exists {
+      case HttpProblem.Unreachable(url, _) => url == Url("http://127.0.0.1:1/")
+      case _                               => false
+    })
+    assertEquals(problems(1), Some(HttpProblem.Malformed(Url("not a url"))))
+
+  test("a scripted twin answers from its script"):
+    val scripted = Http.scripted(request => Right(Response(Status(204), request.headers, Content.utf8(""))))
+    assertEquals(scripted.send(Request.get(Url("https://example.org"))).map(_.status), Right(Status(204)))
