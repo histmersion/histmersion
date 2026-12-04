@@ -42,5 +42,9 @@ object PersonalTables:
         judged.malformed match
           case None         => loop(read = read + 1, removed = gone, malformed = malformed)
           case Some(reason) =>
-            loop(read = read, removed = gone, malformed = malformed.updated(reason, malformed.getOrElse(reason, 0L) + 1))
+            loop(
+              read = read,
+              removed = gone,
+              malformed = malformed.updated(reason, malformed.getOrElse(reason, 0L) + 1)
+            )
     loop(read = 0L, removed = 0L, malformed = Map.empty)

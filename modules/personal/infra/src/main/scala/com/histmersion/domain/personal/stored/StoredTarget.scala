@@ -18,3 +18,17 @@ enum StoredTarget(val item: Option[Target.Kind]) derives CanEqual:
 
 object StoredTarget:
   def of(wire: String): Option[StoredTarget] = values.find(stored => stored.wire == wire)
+
+  def of(target: Target): StoredTarget = target match
+    case Target.Item(kind, _, _) => item(kind)
+    case Target.Point(_, _, _)   => Point
+    case Target.View(_, _, _, _) => View
+    case Target.Span(_)          => Period
+
+  def item(kind: Target.Kind): StoredTarget = kind match
+    case Target.Kind.Source  => Source
+    case Target.Kind.Article => Article
+    case Target.Kind.Event   => Event
+    case Target.Kind.Place   => Place
+    case Target.Kind.Picture => Picture
+    case Target.Kind.Goal    => Goal

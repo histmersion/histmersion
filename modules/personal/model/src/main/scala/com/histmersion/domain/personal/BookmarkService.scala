@@ -1,0 +1,132 @@
+package com.histmersion.domain.personal
+
+import com.histmersion.domain.kernel.creator.Creator
+import com.histmersion.domain.kernel.database.Transactor
+import com.histmersion.domain.kernel.entity.{Id, IdSource}
+import com.histmersion.domain.kernel.problem.Problems
+import com.histmersion.util.identity.Origin
+import com.histmersion.util.nonempty.NonEmptyVector
+import java.time.Clock
+import java.util.concurrent.atomic.AtomicReference
+
+trait BookmarkService:
+  def list(owner: Personal.Owner): Either[Problems, Vector[Bookmark]]
+  def add(owner: Personal.Owner, added: BookmarkService.Added, creator: Creator): Either[Problems, Bookmark]
+  def relabel(owner: Personal.Owner, bookmark: Id[Bookmark], label: Option[Bookmark.Label]): Either[Problems, Bookmark]
+  def remove(owner: Personal.Owner, bookmark: Id[Bookmark]): Either[Problems, Unit]
+
+object BookmarkService:
+  final case class Added(target: Target, label: Option[Bookmark.Label], shown: Option[Target.Label])
+
+  final case class Site(clock: Clock, ids: IdSource, origin: Id[Origin])
+
+  def apply(transactor: Transactor, repository: Bookmark.Repository, site: Site): BookmarkService =
+    Implementation(transactor = transactor, repository = repository, site = site)
+
+  private def missing(bookmark: Id[Bookmark]): Problems = NonEmptyVector.one(Bookmark.Problem.Missing(bookmark))
+
+  private def present(bookmark: Id[Bookmark], found: Option[Bookmark]): Either[Problems, Bookmark] =
+    found.toRight(missing(bookmark))
+
+  private def made(owner: Personal.Owner, added: Added, creator: Creator, site: Site): Bookmark =
+    val at = Personal.Time.of(site.clock)
+    Bookmark(
+      id = site.ids.next[Bookmark](),
+      owner = owner,
+      target = added.target,
+      label = added.label,
+      shown = added.shown,
+      creator = creator,
+      origin = site.origin,
+      created = at,
+      updated = at
+    )
+
+  private def item(target: Target): Option[Target.Item] = target match
+    case Target.Item(kind, key, uid)                                      => Some(Target.Item(kind, key, uid))
+    case Target.Point(_, _, _) | Target.View(_, _, _, _) | Target.Span(_) => None
+
+  private def marks(bookmark: Bookmark, item: Target.Item): Boolean =
+    BookmarkService.item(bookmark.target).exists(marked => marked.kind == item.kind && marked.key == item.key)
+
+  final private class Implementation(transactor: Transactor, repository: Bookmark.Repository, site: Site)
+      extends BookmarkService:
+    def list(owner: Personal.Owner): Either[Problems, Vector[Bookmark]] = transactor.read(repository.live(owner))
+
+    def add(owner: Personal.Owner, added: Added, creator: Creator): Either[Problems, Bookmark] =
+      val bookmark = made(owner = owner, added = added, creator = creator, site = site)
+      transactor.write(
+        item(added.target)
+          .fold[Either[Problems, Option[Bookmark]]](Right(None))(marked => repository.ofItem(owner, marked))
+          .flatMap {
+          case Some(existing) => Right(existing)
+          case None           => repository.insert(bookmark)
+        }
+      )
+
+    def relabel(
+        owner: Personal.Owner,
+        bookmark: Id[Bookmark],
+        label: Option[Bookmark.Label]
+    ): Either[Problems, Bookmark] =
+      val at = Personal.Time.of(site.clock)
+      transactor.write(
+        repository
+          .find(owner, bookmark)
+          .flatMap(found => present(bookmark, found))
+          .flatMap(current => repository.relabel(current.relabelled(label, at)))
+      )
+
+    def remove(owner: Personal.Owner, bookmark: Id[Bookmark]): Either[Problems, Unit] =
+      val at = Personal.Time.of(site.clock)
+      transactor.write(
+        repository
+          .find(owner, bookmark)
+          .flatMap(found => present(bookmark, found))
+          .flatMap(current => repository.remove(current, at))
+      )
+
+  final class InMemory(state: AtomicReference[Map[Id[Bookmark], Bookmark]], site: Site) extends BookmarkService:
+    def list(owner: Personal.Owner): Either[Problems, Vector[Bookmark]] =
+      Right(state.get().values.filter(_.owner == owner).toVector.sorted(using Bookmark.newestFirst))
+
+    def add(owner: Personal.Owner, added: Added, creator: Creator): Either[Problems, Bookmark] =
+      val bookmark = made(owner = owner, added = added, creator = creator, site = site)
+      val after = state.updateAndGet(bookmarks =>
+        if existing(bookmarks, owner, added.target).isDefined then bookmarks
+        else bookmarks.updated(bookmark.id, bookmark)
+      )
+      Right(existing(after, owner, added.target).getOrElse(bookmark))
+
+    def relabel(
+        owner: Personal.Owner,
+        bookmark: Id[Bookmark],
+        label: Option[Bookmark.Label]
+    ): Either[Problems, Bookmark] =
+      val at = Personal.Time.of(site.clock)
+      val before = state.getAndUpdate(bookmarks =>
+        owned(bookmarks, owner, bookmark).fold(bookmarks)(current =>
+          bookmarks.updated(bookmark, current.relabelled(label, at))
+        )
+      )
+      present(bookmark, owned(before, owner, bookmark)).map(_.relabelled(label, at))
+
+    def remove(owner: Personal.Owner, bookmark: Id[Bookmark]): Either[Problems, Unit] =
+      val before = state.getAndUpdate(bookmarks =>
+        owned(bookmarks, owner, bookmark).fold(bookmarks)(_ => bookmarks.removed(bookmark))
+      )
+      present(bookmark, owned(before, owner, bookmark)).map(_ => ())
+
+    private def owned(
+        bookmarks: Map[Id[Bookmark], Bookmark],
+        owner: Personal.Owner,
+        bookmark: Id[Bookmark]
+    ): Option[Bookmark] =
+      bookmarks.get(bookmark).filter(_.owner == owner)
+
+    private def existing(
+        bookmarks: Map[Id[Bookmark], Bookmark],
+        owner: Personal.Owner,
+        target: Target
+    ): Option[Bookmark] =
+      item(target).flatMap(marked => bookmarks.values.find(kept => kept.owner == owner && marks(kept, marked)))
