@@ -81,6 +81,10 @@ final class TypedRules(placement: Placement, testSources: Boolean, entryPoint: B
   def check(tree: Tree)(using Context): Unit = traverser.traverse(tree)
 
   private var inlined: Int = 0
+  private var foreignInlined: Int = 0
+
+  private def isForeign(call: Tree)(using Context): Boolean =
+    call.symbol.exists && !Names.qualified(call.symbol).startsWith("com.histmersion.")
 
   private object traverser extends TreeTraverser:
     private var synthetic: Int = 0
@@ -96,10 +100,14 @@ final class TypedRules(placement: Placement, testSources: Boolean, entryPoint: B
         tree match
           case PackageDef(_, statements) => statements.foreach(traverse)
           case _: Import                 => ()
-          case _: Inlined                =>
+          case Inlined(call, _, _)       =>
+            val foreign = isForeign(call)
             inlined += 1
+            if foreign then foreignInlined += 1
             try traverseChildren(tree)
-            finally inlined -= 1
+            finally
+              inlined -= 1
+              if foreign then foreignInlined -= 1
           case _ => traverseChildren(tree)
       finally if enteredSynthetic then synthetic -= 1
 
@@ -205,7 +213,8 @@ final class TypedRules(placement: Placement, testSources: Boolean, entryPoint: B
       if math.abs(number) > 1024 then
         error(Rule.Const, s"$number is a constant in code: a port, limit or size belongs in reference.conf", position)
 
-  private def constantsBanned: Boolean = !testSources && !placement.isPart("config", "verified")
+  private def constantsBanned: Boolean =
+    !testSources && !placement.isPart("config", "verified") && foreignInlined == 0
 
   private def call(apply: Apply)(using Context): Unit =
     ArgumentRules.check(apply)
@@ -298,7 +307,7 @@ final class TypedRules(placement: Placement, testSources: Boolean, entryPoint: B
 
   private def given_(symbol: Symbol, position: SrcPos)(using Context): Unit =
     kernel.given_(symbol, symbol.info.finalResultType, position)
-    if symbol.is(Flags.Given) && !symbol.name.toString.startsWith("derived$") then
+    if symbol.is(Flags.Given) && !symbol.is(Flags.Param) && !symbol.name.toString.startsWith("derived$") then
       val result = Names.qualified(symbol.info.finalResultType.widenDealias.typeSymbol)
       if result == "scala.CanEqual" && !placement.inArea("newtype") then
         error(Rule.CanEqual, "a hand-written CanEqual: derive it (derives CanEqual) or take it from Newtype", position)
