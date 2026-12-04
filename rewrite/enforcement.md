@@ -159,7 +159,7 @@ Ids `E-…` are the compiler plugin's or the build's error ids. "Current check" 
 | Only `util.database` mints a transaction | `design/capabilities.md` §3.3 | M-RULES E-TX (a class, object or anonymous class that is a `ReadTx` or `WriteTx` outside the `util.database` parts; `ReadTx`/`WriteTx` stay open traits because no Scala visibility reaches `util.database` from `domain.kernel.database`; test sources may fake one) | compile | — |
 | Every problem kept | G60 | M-TYPE (`Problems` is non-empty, services return all) + E-NONEMPTY | compile | FirstProblem |
 | Outcome decides HTTP status, MCP error flag and exit code | ADR 0014, G111, G116 | M-TYPE (total matches over `Outcome`) + M-FLAGS (exhaustivity) | compile | ExitOnProblemsSuite |
-| Catch `NonFatal`, never `Throwable` | AGENTS.md | M-FLAGS `-Wconf:id=E235:e` with no `@nowarn` possible; the two process edges that must catch everything are `util.runtime`'s worker shell and the entry points, which use the kernel's `Faults.last(…)` — a method, not a suppression | compile | E235 |
+| Catch `NonFatal`, never `Throwable` | AGENTS.md | M-FLAGS `-Wconf:id=E235:e` with no `@nowarn` possible, and M-RULES E-CATCH: a catch case every `Throwable` matches (`_`, a bare name, a type test on `Throwable` or a supertype), guarded or after other cases — which E235 does not see (`case NonFatal(_)` then `case _: Throwable` compiles under it) —, outside `boundary-faults`; the two process edges that must catch everything are `util.runtime`'s worker shell and the entry points, which use the kernel's `Faults.last(…)` — a method, not a suppression | compile | E235 |
 | No wildcard `case _` on our sealed types | G92 | M-RULES E-WILDCARD | compile | — |
 
 ### 5.4 Services, transactions, persistence

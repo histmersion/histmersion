@@ -227,6 +227,25 @@ final class RulesSuite extends munit.FunSuite:
       file("package com.histmersion.util.runtime.x\n\nobject A:\n  def t(): Unit = Thread.sleep(1)\n")
     )
 
+  test("E-CATCH: a catch case every Throwable matches, after other cases or guarded, outside boundary-faults"):
+    def attempt(cases: String): String =
+      header + "import scala.util.control.NonFatal\n\nobject A:\n  def t(work: () => Unit): Boolean =\n" +
+        "    try\n      work()\n      true\n    catch\n" + cases
+    refuses(Rule.Catch, infra, file(attempt("      case NonFatal(_)  => false\n      case _: Throwable => false\n")))
+    refuses(Rule.Catch, infra, file(attempt("      case fatal: Throwable if !NonFatal(fatal) => false\n")))
+    refuses(Rule.Catch, infra, file(attempt("      case _ => false\n")))
+    refuses(Rule.Catch, infra, file(attempt("      case failure => NonFatal(failure)\n")))
+    refuses(Rule.Catch, infra, file(attempt("      case _: Any => false\n")))
+    admits(infra, file(attempt("      case NonFatal(_) => false\n")))
+    admits(infra, file(attempt("      case _: InterruptedException => false\n      case _: Exception => false\n")))
+    admits(
+      Placement("boundary-faults", "boundary", List("com.histmersion.kernel.boundary.faults")),
+      file(
+        "package com.histmersion.kernel.boundary.faults\n\nobject A:\n  def t(work: () => Unit): Boolean =\n" +
+          "    try\n      work()\n      true\n    catch\n      case _: Throwable => false\n"
+      )
+    )
+
   test("E-CLOSEABLE: a public method handing out a resource"):
     refuses(Rule.Closeable, infra, file(header + "object A:\n  def open(): AutoCloseable = () => ()\n"))
     refuses(
