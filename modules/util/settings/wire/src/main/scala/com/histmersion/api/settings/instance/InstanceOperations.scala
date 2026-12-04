@@ -1,0 +1,40 @@
+package com.histmersion.api.settings.instance
+
+import com.histmersion.api.kernel.operation.{Catalogue, Operation, Surfaces}
+import sttp.tapir.stringToPath
+
+sealed trait InstanceOperations[I, O]
+
+object InstanceOperations extends Catalogue[InstanceOperations]:
+  case object Version extends InstanceOperations[Unit, Info]
+  case object Health extends InstanceOperations[Unit, Health]
+  case object Session extends InstanceOperations[Unit, Session]
+
+  def operations: Vector[Catalogue.Declared[InstanceOperations, ?, ?]] =
+    val version: Catalogue.Declared[InstanceOperations, ?, ?] = declare(Version)
+    val health: Catalogue.Declared[InstanceOperations, ?, ?] = declare(Health)
+    val session: Catalogue.Declared[InstanceOperations, ?, ?] = declare(Session)
+    Vector(version, health, session)
+
+  def operation[I, O](declared: InstanceOperations[I, O]): Operation[I, O] = declared match
+    case Version =>
+      Operation(
+        id = Operation.Id("version"),
+        summary = Operation.Summary("the server's name and version"),
+        surfaces = Surfaces.All,
+        endpoint = Operation.answering.get.in("api" / "version").out(Operation.json[Info])
+      )
+    case Health =>
+      Operation(
+        id = Operation.Id("health"),
+        summary = Operation.Summary("whether the server and its database answer, and the schema version"),
+        surfaces = Surfaces.All,
+        endpoint = Operation.answering.get.in("api" / "health").out(Operation.json[Health])
+      )
+    case Session =>
+      Operation(
+        id = Operation.Id("session"),
+        summary = Operation.Summary("who the request acts as and which permissions it holds"),
+        surfaces = Surfaces.All,
+        endpoint = Operation.answering.get.in("api" / "session").out(Operation.json[Session])
+      )

@@ -8,6 +8,8 @@ import scala.util.NotGiven
 final class Scope private[runtime] (ox: Ox) extends SharedCapability:
   private[runtime] def started[A](body: => A): Fork[A]^{this} = Fork(forked(body)(using ox))
 
+  def lending[A](library: Ox ?-> A): A = library(using ox)
+
 object Scope:
   def supervised[A](body: Scope ?-> A): A = structured(body(using Scope(summon[Ox])))
 
