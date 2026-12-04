@@ -44,10 +44,24 @@ class ConvertArguments(config: ConvertArguments.Config) extends SemanticRule("Co
     if (converted.forall(_.isEmpty)) Patch.empty
     else {
       val present = doc.tree.collect { case i: Importer => i.syntax }.toSet
-      converted.asPatch + config.imports
-        .filterNot(p => present.contains(importerOf(p).syntax))
-        .map(p => Patch.addGlobalImport(importerOf(p)))
-        .asPatch
+      val missing = config.imports.filterNot(p => present.contains(importerOf(p).syntax))
+      converted.asPatch + importsAfterPackage(doc.tree, missing)
     }
+  }
+
+  private def importsAfterPackage(tree: Tree, paths: List[String]): Patch = {
+    def inner(t: Tree): List[Stat] = t match {
+      case s: Source => s.stats.collectFirst { case p: Pkg => inner(p) }.getOrElse(s.stats)
+      case p: Pkg    => p.stats.collectFirst { case q: Pkg => inner(q) }.getOrElse(p.stats)
+      case _         => Nil
+    }
+    val stats = inner(tree)
+    if (paths.isEmpty) Patch.empty
+    else
+      stats.takeWhile(_.is[Import]).lastOption match {
+        case Some(last) => Patch.addRight(last, paths.map("\nimport " + _).mkString)
+        case None =>
+          stats.headOption.map(s => Patch.addLeft(s, paths.map("import " + _ + "\n").mkString + "\n")).getOrElse(Patch.empty)
+      }
   }
 }

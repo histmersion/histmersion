@@ -705,6 +705,17 @@ definition, an enclosing def of that name, a parameter, a case or for binding. R
   tools/refactor/strip-self-qualifier-fixture/input tools/refactor/strip-self-qualifier-fixture/expected
 ```
 
+`ConvertArguments` (G7, a signature moving from the wire record to the domain one) appends a conversion to one argument
+of every call to the configured method symbols (`calls`: symbol -> `index`, `suffix`; an argument that is not a name,
+selection or application is parenthesised) and adds the configured `imports` a converted file lacks after its imports.
+Run it on the compiled tree while the methods still accept the old type, over every module's SemanticDB root:
+`bash tools/refactor/move-onto-type.sh tools/refactor/convert-f5-source-writes.conf`; the fixture:
+
+```text
+.claude/skills/scalafix/scripts/run-rule.sh tools/refactor/ConvertArguments.scala \
+  tools/refactor/convert-arguments-fixture/input tools/refactor/convert-arguments-fixture/expected
+```
+
 `RetargetPlural` (Layer, domain side) moves the domain's files from the api's `Plural` to the domain's own
 (`domain.Plural`, operations on its `Count`): `Plural.count(Plural.CountN(n), Plural.CountSingular(s))` becomes
 `Plural.Count(n).counted(Plural.Singular(s))`, `Plural.noun(…)` becomes `….noun(…)`, `CountPlural` becomes `Irregular`,
