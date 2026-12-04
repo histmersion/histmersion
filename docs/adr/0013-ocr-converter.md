@@ -39,6 +39,12 @@ image with no image codec that works there. Conversions of scanned books run to 
   is reported once known. A converter that imported docling on every health call answered too late and was reported
   degraded.
 - **Thumbnails** are made here: JPEG for photographs, PNG when the picture has transparency, never upscaled.
+- **A library's failure is an answer, never a crash.** Each call into docling, pymupdf, pymupdf4llm or Pillow catches
+  every exception (`noqa: BLE001`): a document that cannot be converted or read and a picture Pillow cannot decode are a
+  422 with the reason, and for a thumbnail the caller shows the original. docling failing to import, for any reason, means
+  docling is not usable here. Without pymupdf4llm's layout helpers there is no OCR engine to restrict, so the fast path
+  runs without OCR settings; without Pillow, or for a picture it cannot decode, a normalised image passes through as
+  it came.
 - **Figure fixture.** `converter/tests/test_figures.py` converts a paper laid out as journals print them and checks the
   answer carries what the server's illustration choice (`FigurePick`) needs. The same answer is checked in as
   `modules/core/src/test/resources/figures/paper.json` for `FigurePickSuite`; regenerate it with

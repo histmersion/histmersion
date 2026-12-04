@@ -70,6 +70,10 @@ asks)
   error's help goes to stderr) and match the Usage block anywhere or drop the `WARNING:` lines, because the runtime may
   print an `Unsafe` or native-access warning first (ADR 0035).
 
+**The documentation's screenshots** (`scripts/docs/screenshots.sh`, added 2026-12-04)
+- The throwaway server's config turns the agents on, so their windows exist to be captured, and names no provider and
+  no role, so a screenshot run never calls a model.
+
 ## Consequences
 
 - Worktrees can build in parallel without corrupting each other's results.
@@ -80,4 +84,4 @@ asks)
 `scripts/dev/` (`sbt.sh`, `cache-isolation-check.sh`, `seed-cache.sh`, `affected.py`, `test-weights.py`,
 `third_party_licences.py`), `scripts/ci/` (`classify.py`, `plan.py`, `check.py`), `scripts/perf/*_live.py`,
 `project/TestGroups.scala`, `project/CiShard.scala`, `project/Dependencies.scala` (`BuildVersions.write`),
-`tools/check_skills.sh`, `tools/gen-cli-docs.sh`.
+`tools/check_skills.sh`, `tools/gen-cli-docs.sh`, `scripts/docs/screenshots.sh`.

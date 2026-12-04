@@ -44,7 +44,7 @@ rule_spec() {
 run_scalafix() {
   local spec=$1
   shift
-  # shellcheck disable=SC2086  # $sources is a list of file names
+  # shellcheck disable=SC2086
   (cd "$work" && scalafix_cli \
     --rules "$spec" \
     --scala-version "$scala_version" \

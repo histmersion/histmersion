@@ -28,7 +28,7 @@ def _docling_available() -> bool:
         import docling.document_converter  # type: ignore  # noqa: F401
 
         return True
-    except Exception:  # noqa: BLE001 — any import-time failure means "not usable here"
+    except Exception:  # noqa: BLE001
         return False
 
 
@@ -72,7 +72,7 @@ async def convert(
                 out.write(chunk)
         try:
             markdown, pages, images = _to_markdown(str(src), Path(work), force_quality, use_dpi, use_max)
-        except Exception as e:  # noqa: BLE001 — report conversion failure to the caller
+        except Exception as e:  # noqa: BLE001
             return JSONResponse(status_code=422, content={"error": f"conversion failed: {e}"})
     return {"markdown": markdown, "pages": pages, "images": images, "filename": file.filename}
 
@@ -94,7 +94,7 @@ async def inspect(file: UploadFile = File(...)):
             with pymupdf.open(str(src)) as doc:
                 pages = doc.page_count
                 scanned = sum(1 for page in doc if len(page.get_text().strip()) < SCANNED_TEXT_CHARS)
-        except Exception as e:  # noqa: BLE001 — an unreadable file is the caller's answer, not a crash
+        except Exception as e:  # noqa: BLE001
             return JSONResponse(status_code=422, content={"error": f"cannot read the document: {e}"})
     return {"pages": pages, "scanned": scanned}
 
@@ -109,7 +109,7 @@ async def thumbnail(file: UploadFile = File(...), max_px: int = Form(330)):
         return JSONResponse(status_code=422, content={"error": "empty or too large"})
     try:
         data, mime, width, height = _thumbnail(raw, max(16, max_px))
-    except Exception as e:  # noqa: BLE001 — not an image Pillow reads: the caller shows the original
+    except Exception as e:  # noqa: BLE001
         return JSONResponse(status_code=422, content={"error": f"not a readable image: {e}"})
     return {"mime": mime, "base64": base64.b64encode(data).decode("ascii"), "width": width, "height": height}
 
@@ -160,7 +160,7 @@ def _pymupdf(path: str, work: Path, dpi: int, max_px: int) -> tuple[str, int, li
 def _ocr_kwargs() -> dict:
     try:
         from pymupdf4llm.helpers import document_layout  # type: ignore
-    except Exception:  # noqa: BLE001 — the legacy (non-layout) path has no OCR to restrict
+    except Exception:  # noqa: BLE001
         return {}
     engine = document_layout.select_ocr_function()
     if not callable(engine):
@@ -270,7 +270,7 @@ def _normalise(raw: bytes, suffix: str, max_px: int) -> tuple[bytes, int, int, s
                 im.save(buf, format=fmt)
                 return buf.getvalue(), im.size[0], im.size[1], "image/png" if fmt == "PNG" else mime
             return raw, width, height, mime
-    except Exception:  # noqa: BLE001 — Pillow missing or the file is not decodable: pass it through
+    except Exception:  # noqa: BLE001
         return raw, 0, 0, mime
 
 

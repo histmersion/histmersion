@@ -111,7 +111,6 @@ launch() {
 }
 
 arms=()
-# one arm per --from tree: its plugin, its role settings, its answer schema, its MCP tools on a stand-in
 run_from() {
   local i=0
   for f in "${froms[@]}"; do

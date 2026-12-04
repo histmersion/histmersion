@@ -8,41 +8,6 @@
 #   histmersion-relink --describe [--lib <dir>] <jar>…                 what a jar provides, as JSON
 #   histmersion-relink --resolve [--lib <dir>] [--repo <url|dir>]… [--check] [<jar>…]
 #                                                                      the plugins' dependencies into lib/
-#
-# A relink re-runs GraalVM native-image over the KIT this bundle ships (kit/: the server's Sloth-
-# patched jars in class-path order, its native-image arguments, kit.json + SHA256SUMS) plus the jars of
-# the plugins directory (<data>/plugins/*.jar) and their dependencies (<data>/plugins/lib/, resolved from
-# the POMs beside the jars). No sbt, no Scala compile. Every step can stop it, and nothing changes in bin/
-# until the new binary passed its own --self-check:
-#
-#   1. lock          <data>/plugins/.relink.lock — one relink at a time
-#   2. kit           every kit file matches SHA256SUMS
-#   3. toolchain     GraalVM CE of the kit's version (histmersion-toolchain install), a C toolchain
-#                    (Xcode CLT / cc), memory (HISTMERSION_RELINK_MIN_MEMORY_GB, default 16) and disk
-#   4. provenance    with a GPG key set up (histmersion-signing use-gpg): the plugins directory matches
-#                    its signed manifest — else refused unless --unsigned
-#   5. pre-flight    on the JVM: the plugins' dependencies resolved into lib/ (a plugin that needs a
-#                    newer version of a library than the server ships is refused); a provider in every
-#                    jar, its SPI, no id or class twice; then the server's own --self-check with the
-#                    plugins and their dependencies on the class path (the user's config)
-#   6. Sloth         the plugin jars and their dependencies (the kit's are patched already)
-#   7. native-image  → .relink/histmersion-server.new  (log: <data>/logs/relink.log)
-#   8. self-check    the NEW binary's --self-check: config and plugins load, the plugin-set digest is
-#                    the directory's, no new plugin failed — never started as a server
-#   9. sign          codesign with the identity (HISTMERSION_CODESIGN_IDENTITY, "-" = ad hoc) on macOS;
-#                    a detached .asc of its SHA-256 with the GPG key, when set up — what
-#                    libexec/histmersion-server-verified checks at every start of the service (§21.3)
-#  10. swap          bin/histmersion-server → .prev, the new one in its place (one rename each), with
-#                    its records: the plugin set, and the build record (histmersion-server.build: the
-#                    kit, the plugin jars and the machine it was linked from — what lets an install
-#                    keep a binary instead of linking the same one again)
-#  11. restart       the LaunchAgent / systemd unit (not with --no-restart); /api/health within 120 s
-#                    and /api/about's plugin digest the expected one — else the previous binary is put
-#                    back and the service restarted again
-#
-# Exit codes: 0 done · 1 usage · 2 refused before anything was built (kit, toolchain, provenance,
-# pre-flight) · 3 the build or the new binary's self-check failed (nothing changed) · 4 the new binary
-# did not come up and the previous one was put back.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 common="$here/../libexec/kit-common.sh"; [ -f "$common" ] || common="$here/kit-common.sh"
@@ -205,7 +170,6 @@ for f in "$kit"/lib/*.jar; do
   grep -qF "  lib/$(basename "$f")" "$kit/SHA256SUMS" || hk_die 2 "the kit holds a jar its manifest does not list: $f"
 done
 
-# ── 3. the toolchain ──────────────────────────────────────────────────────────────────────────────
 need_native=""; [ "$mode" = relink ] && need_native=1
 if [ -n "$need_native" ]; then
   gv="$(hk_find_graalvm "$graalvm_version")" \
@@ -221,7 +185,6 @@ if [ -n "$need_native" ]; then
   echo "  GraalVM $gv · cc $(hk_cc) · $((mem / 1073741824)) GB memory"
 fi
 
-# ── 4. provenance ─────────────────────────────────────────────────────────────────────────────────
 if [ -n "$(hk_gpg_key)" ]; then
   if "$signing" verify-plugins >/dev/null 2>&1; then echo "  plugins directory: signed manifest verified"
   elif [ -n "$unsigned" ]; then echo "  warning: the plugins directory does not match its signed manifest — going on (--unsigned)"
@@ -229,7 +192,6 @@ if [ -n "$(hk_gpg_key)" ]; then
   fi
 fi
 
-# ── 5. pre-flight on the JVM ──────────────────────────────────────────────────────────────────────
 step "pre-flight: ${#jars[@]} plugin jar(s) in $plugins"
 if [ "${#jars[@]}" -gt 0 ]; then
   deps_out="$(hk_resolve "$jh" "$install" "$plugins/lib" "${jars[@]}" 2>&1)" && rc=0 || rc=$?
