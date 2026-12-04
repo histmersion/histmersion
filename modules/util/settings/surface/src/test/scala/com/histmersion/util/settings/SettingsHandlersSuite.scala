@@ -55,8 +55,8 @@ final class SettingsHandlersSuite extends FunSuite:
 
   private val readers = new Authorizer.Policy:
     def permits(principal: Principal): Set[Grant.Name] = principal match
-      case Principal.Person(_) => Set(Grant.SettingsRead.name)
-      case Principal.Anonymous => Set.empty
+      case Principal.Person(_) | Principal.Local => Set(Grant.SettingsRead.name)
+      case Principal.Anonymous                   => Set.empty
 
   private val handlers =
     SettingsHandlers(SettingsControllers(SettingsService.InMemory(AtomicReference(state))), Authorizer(readers))

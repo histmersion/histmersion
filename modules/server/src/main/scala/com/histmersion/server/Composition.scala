@@ -1,0 +1,28 @@
+package com.histmersion.server
+
+import com.histmersion.api.settings.SettingsOperations
+import com.histmersion.api.settings.instance.{Info, InstanceOperations}
+import com.histmersion.operations.grant.Authorizer
+import com.histmersion.operations.registry.Registry
+import com.histmersion.util.database.Schema
+import com.histmersion.util.settings.instance.{InstanceControllers, InstanceHandlers}
+import com.histmersion.util.settings.{Access, SettingsControllers, SettingsHandlers, SettingsService, SettingsSource}
+import hearth.kindlings.di.DI
+import sttp.shared.Identity
+import sttp.tapir.server.ServerEndpoint
+
+final class Composition(val settings: SettingsSource, val access: Access, val info: Info, val schema: Schema.Version):
+  lazy val policy: ServerPolicy = DI.wire[ServerPolicy]
+  lazy val authorizer: Authorizer = DI.wire[Authorizer]
+  lazy val authentication: ServerAuthentication = DI.wire[ServerAuthentication]
+  lazy val answers: ServerAnswers = DI.wire[ServerAnswers]
+  lazy val registry: Registry = DI.wire[Registry]
+  lazy val settingsService: SettingsService = SettingsService(settings)
+  lazy val settingsControllers: SettingsControllers = DI.wire[SettingsControllers]
+  lazy val settingsHandlers: SettingsHandlers = DI.wire[SettingsHandlers]
+  lazy val instanceControllers: InstanceControllers = DI.wire[InstanceControllers]
+  lazy val instanceHandlers: InstanceHandlers = DI.wire[InstanceHandlers]
+
+  def endpoints: Vector[ServerEndpoint[Any, Identity]] =
+    registry.rest[InstanceOperations](InstanceOperations, instanceHandlers) ++
+      registry.rest[SettingsOperations](SettingsOperations, settingsHandlers)
