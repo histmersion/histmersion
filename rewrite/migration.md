@@ -148,5 +148,7 @@ docs the cut-over commit updates. The first candidates, all from planned items t
 
 The `openapi.json` comparison (`server/OpenApiContractSuite`, against an excerpt of master's file at the pinned commit,
 `contract/master-4bbd94b98/openapi.json`: the compared paths and their schemas) lists every difference as one line: those
-above, those of G64 (`statedFields`), and the ones still to close (`notYet`: the settings write, `Problem.data`, `Error.problems` without `minItems: 1` until the wire has a non-empty collection codec, decode failures
-answered as text instead of an `Error`). Closing one deletes its line; a new difference fails the suite.
+above, those of G64 (`statedFields`), and the ones still to close (`notYet`: the settings write, `Problem.data`, `Error.problems` without `minItems: 1` until the wire has a non-empty collection codec). Closing one deletes its
+line; a new difference fails the suite. A request that does not decode is answered as an `Error` with outcome `Usage`
+(`operations.registry.Undecodable`), and the document describes the operations as declared
+(`Registry.documented`), so it shows that `Error` only where an operation has an input that can fail, as master's does.

@@ -1,11 +1,16 @@
 package com.histmersion.server
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
+import com.histmersion.api.kernel.operation.Operation
+import com.histmersion.api.kernel.problem.Error
 import hearth.kindlings.jsoniterjson.Json
 import hearth.kindlings.jsoniterjson.codec.JsonCodec
 import hearth.kindlings.tapiropenapijsoniter.OpenApiJsoniter
 import munit.FunSuite
+import sttp.model.StatusCode
 import sttp.tapir.docs.openapi.{OpenAPIDocsInterpreter, OpenAPIDocsOptions}
+import sttp.tapir.internal.RichEndpointOutput
+import sttp.tapir.{statusCode, EndpointIO, EndpointOutput}
 
 final class OpenApiContractSuite extends FunSuite:
   import OpenApiContractSuite.*
@@ -13,9 +18,12 @@ final class OpenApiContractSuite extends FunSuite:
   private val reference = "histmersion { server { port = 8000 } }"
 
   private def document: Json =
-    val endpoints = TestComposition(reference, Vector.empty).composition.endpoints.map(_.endpoint).toList
-    val openApi = OpenAPIDocsInterpreter(OpenAPIDocsOptions.default.copy(markOptionsAsNullable = true))
-      .toOpenAPI(endpoints, "Histmersion", "contract")
+    val endpoints = TestComposition(reference, Vector.empty).composition.documented.toList
+    val options = OpenAPIDocsOptions.default.copy(
+      markOptionsAsNullable = true,
+      defaultDecodeFailureOutput = input => OpenAPIDocsOptions.defaultDecodeFailureOutput(input).map(usage)
+    )
+    val openApi = OpenAPIDocsInterpreter(options).toOpenAPI(endpoints, "Histmersion", "contract")
     readFromString(writeToString(openApi)(using OpenApiJsoniter.openapi_3_1.openAPICodec))(using
       JsonCodec.jsonValueCodec
     )
@@ -34,11 +42,15 @@ final class OpenApiContractSuite extends FunSuite:
     assertEquals(found.filter(_.startsWith("schema Error")).filterNot(notYet.contains), errorOutcome)
 
 object OpenApiContractSuite:
+  private def usage(text: EndpointOutput[?]): EndpointOutput[?] =
+    val description = text.traverseOutputs { case body: EndpointIO.Body[?, ?] => body.info.description.toVector }
+    statusCode(StatusCode.BadRequest).and(Operation.json[Error].description(description.mkString(", ")))
+
   def compared: Vector[String] = Vector("/api/version", "/api/health", "/api/settings", "/api/session")
 
   def intended: Vector[String] = errorOutcome ++ session ++ statedFields ++ enumerations
 
-  def notYet: Vector[String] = settingsWrite ++ problemData ++ nonEmptyProblems ++ decodeFailures
+  def notYet: Vector[String] = settingsWrite ++ problemData ++ nonEmptyProblems
 
   def errorOutcome: Vector[String] = Vector(
     "schema Error.required: only next lists outcome",
@@ -81,9 +93,3 @@ object OpenApiContractSuite:
   )
 
   def nonEmptyProblems: Vector[String] = Vector("schema Error.properties.problems: only master has minItems = 1")
-
-  def decodeFailures: Vector[String] =
-    Vector("/api/version.get", "/api/health.get", "/api/settings.get").map(operation =>
-      s"""$operation.responses: only next has 400 = """ +
-        """{"description":"Invalid value","content":{"text/plain":{"schema":{"type":"string"}}}}"""
-    )

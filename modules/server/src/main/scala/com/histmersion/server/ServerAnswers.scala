@@ -3,7 +3,7 @@ package com.histmersion.server
 import com.histmersion.api.kernel.problem.Problem as WireProblem
 import com.histmersion.domain.kernel.problem.Problem
 import com.histmersion.operations.grant.Grant
-import com.histmersion.operations.registry.Answers
+import com.histmersion.operations.registry.{Answers, Undecodable}
 import com.histmersion.util.settings.{Access, Setting}
 
 final class ServerAnswers extends Answers:
@@ -14,6 +14,7 @@ final class ServerAnswers extends Answers:
         WireProblem.Case("NotPermitted"),
         WireProblem.Text("the request is not permitted to do this")
       )
+    case Undecodable(_, failure)  => ServerAnswers.undecodable(failure)
     case access: Access.Problem   => ServerAnswers.access(access)
     case setting: Setting.Problem => ServerAnswers.setting(setting)
     case _                        =>
@@ -26,6 +27,24 @@ final class ServerAnswers extends Answers:
 object ServerAnswers:
   private def entry(group: WireProblem.Group, problemCase: WireProblem.Case, text: WireProblem.Text): WireProblem =
     WireProblem(group, problemCase, text)
+
+  private def undecodable(failure: Undecodable.Failure): WireProblem =
+    val group = WireProblem.Group("request")
+    failure match
+      case Undecodable.Failure.Missing =>
+        entry(
+          group,
+          WireProblem.Case("Missing"),
+          WireProblem.Text("a part of the request the operation needs is missing")
+        )
+      case Undecodable.Failure.Repeated =>
+        entry(group, WireProblem.Case("Repeated"), WireProblem.Text("a part of the request given once is repeated"))
+      case Undecodable.Failure.Mismatched =>
+        entry(group, WireProblem.Case("Mismatched"), WireProblem.Text("a part of the request is not what it should be"))
+      case Undecodable.Failure.Unreadable =>
+        entry(group, WireProblem.Case("Unreadable"), WireProblem.Text("a part of the request cannot be read"))
+      case Undecodable.Failure.Invalid =>
+        entry(group, WireProblem.Case("Invalid"), WireProblem.Text("a part of the request has a value out of bounds"))
 
   private def access(problem: Access.Problem): WireProblem =
     val group = WireProblem.Group("access")

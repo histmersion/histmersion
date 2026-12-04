@@ -1,10 +1,12 @@
 package com.histmersion.server
 
+import com.histmersion.api.kernel.operation.Operation
 import com.histmersion.util.runtime.Scope
 import com.histmersion.util.settings.Access
 import munit.FunSuite
 import sttp.client4.{basicRequest, DefaultSyncBackend, UriContext}
 import sttp.tapir.server.netty.sync.NettySyncServer
+import sttp.tapir.{query, stringToPath}
 
 final class ListenerSuite extends FunSuite:
   private val reference =
@@ -41,6 +43,27 @@ final class ListenerSuite extends FunSuite:
     assert(found(1)._2.contains(""""schemaVersion":"116""""), found(1)._2)
     assert(found(2)._2.startsWith("""{"principal":"local","permissions":["instance.read","""), found(2)._2)
     assert(found(3)._2.contains(""""key":"histmersion.server.port""""), found(3)._2)
+
+  test("a request whose input does not decode is answered as the caller's mistake, as an Error"):
+    val composition = TestComposition(reference, Vector(loopback)).composition
+    val probe = Operation.answering.get.in("api" / "probe").in(query[Int]("limit")).handleSuccess(_ => ())
+    val found = Scope.supervised {
+      val server = NettySyncServer(composition.options).host("127.0.0.1").port(0).addEndpoint(probe)
+      val binding = summon[Scope].lending(server.start())
+      val backend = DefaultSyncBackend()
+      try
+        val answer = basicRequest.get(uri"http://127.0.0.1:${binding.port}/api/probe?limit=many").send(backend)
+        (answer.code.code, answer.body.fold(identity, identity))
+      finally backend.close()
+    }
+    assertEquals(
+      found,
+      (
+        400,
+        """{"outcome":"Usage","problems":[{"group":"request","case":"Unreadable",""" +
+          """"text":"a part of the request cannot be read"}]}"""
+      )
+    )
 
   test("a request from a network the settings do not let in is refused with the outcome and its problem"):
     val found = answers(Vector("version"), trusted = Vector.empty)
