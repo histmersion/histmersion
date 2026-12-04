@@ -16,7 +16,7 @@ USAGE = """usage: comments.py <command> [path ...]
   inventory [path ...]   every comment of the scanned languages, one tab-separated row each:
                          path, language, first line, last line, verdict, text
   check [path ...]       exit 1 when a comment that is not exempt remains
-  strip path ...         remove the comments that are not exempt from the given files, each file
+  strip [path ...]       remove the comments that are not exempt from the given files, each file
                          written only when its code is proved unchanged (Python: equal AST;
                          shell: bash -n and equal declare -f of the file as a function body)
 
@@ -578,9 +578,6 @@ def command_check(root: Path, arguments: list[str]) -> int:
 
 
 def command_strip(root: Path, arguments: list[str]) -> int:
-    if not arguments:
-        print("strip needs the paths of the files to change", file=sys.stderr)
-        return 2
     refused = 0
     for path, text, language in scanned(root, arguments):
         counted = [comment for comment in comments_of(path, text, language) if comment.verdict == COUNTED]
