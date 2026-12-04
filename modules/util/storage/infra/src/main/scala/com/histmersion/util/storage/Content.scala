@@ -1,0 +1,13 @@
+package com.histmersion.util.storage
+
+import java.nio.charset.StandardCharsets
+
+final class Content private (bytes: IArray[Byte]):
+  def toBytes: IArray[Byte] = bytes
+  def text: String = String(Array.from(bytes), StandardCharsets.UTF_8)
+  def size: Long = bytes.length.toLong
+  def sameAs(other: Content): Boolean = bytes.sameElements(other.toBytes)
+
+object Content:
+  def of(bytes: IArray[Byte]): Content = Content(bytes)
+  def utf8(text: String): Content = Content(IArray.unsafeFromArray(text.getBytes(StandardCharsets.UTF_8)))

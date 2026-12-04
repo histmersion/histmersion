@@ -1,0 +1,17 @@
+package com.histmersion.util.storage
+
+import com.histmersion.domain.kernel.problem.{Fault, Outcome, Problem}
+
+enum StorageProblem extends Problem derives CanEqual:
+  case Missing(location: Location, key: Key)
+  case NotAFile(location: Location, key: Key)
+  case Unmounted(location: Location, root: Root, fault: Fault)
+  case Failed(location: Location, key: Key, fault: Fault)
+  case Unlisted(location: Location, key: Key)
+
+  def outcome: Outcome = this match
+    case Missing(_, _)      => Outcome.NotFound
+    case NotAFile(_, _)     => Outcome.Conflict
+    case Unmounted(_, _, _) => Outcome.Unavailable
+    case Failed(_, _, _)    => Outcome.Fault
+    case Unlisted(_, _)     => Outcome.Fault
