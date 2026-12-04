@@ -1,0 +1,1 @@
+a newtype is built from a literal; parse raw through its companion instead

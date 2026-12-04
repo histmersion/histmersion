@@ -75,7 +75,7 @@ object HistmersionBuild extends AutoPlugin {
       update := Def.uncached(LibraryCheck.verified(part, update.value))
     ) ++ (part.platform match {
       case Target.JVM => Seq(Test / fork := true)
-      case Target.JS  => Seq.empty
+      case Target.JS  => Seq(Compile / scalacOptions += "-scalajs", Test / scalacOptions += "-scalajs")
     }) ++ PartExtras.settings(part)
   }
 

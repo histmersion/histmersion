@@ -49,6 +49,10 @@ final class CanarySuite extends FunSuite:
     "GrantEscapes",
     "SecretLeaks"
   )
+  private val typeRoot = root.resolve("types")
+  private val typeCanaries = Set("NewtypeFromRuntimePure", "NewtypeFromRuntimeConstrained", "NewtypeOverNonLiteral")
+  private val admittedRoot = root.resolve("admitted")
+  private val admittedCases = Set("NewtypeFromLiteral")
 
   private lazy val captureSupport: Path =
     val output = Files.createTempDirectory("canary-capture-support")
@@ -77,6 +81,42 @@ final class CanarySuite extends FunSuite:
       assert(on.exists(captureError.findFirstIn(_).isDefined), on.mkString("\n"))
       val off = Probe.withPlugin(plugin, classpath, flags.filterNot(_ == captureFlag)).withClasspath(captureSupport)
       assertEquals(off.errors(sources), Nil, "without capture checking the canary must compile")
+
+  private def withSupport(flags: List[String], partDirectory: Path): Probe =
+    val support = scalaFiles(partDirectory.resolve("support"))
+    val probe = Probe.withPlugin(pluginJar = plugin, classpath = classpath, flags = flags)
+    if support.isEmpty then probe
+    else
+      val output = Files.createTempDirectory("canary-support")
+      assertEquals(Probe(List("-source:future", captureFlag), classpath).errorsInto(output, support), Nil)
+      probe.withClasspath(output)
+
+  test("every type-level refusal of rewrite/design/kernel.md has its canary, and every admitted case is listed"):
+    assertEquals(children(typeRoot).map(name).toSet, typeCanaries)
+    assertEquals(children(admittedRoot).map(name).toSet, admittedCases)
+
+  for
+    canaryDirectory <- children(typeRoot)
+    partDirectory <- children(canaryDirectory).filter(Files.isDirectory(_))
+  do
+    test(s"${canaryPath(partDirectory)}: the kernel's types refuse it with their own error, no rule firing"):
+      val flags = flagsByPart.getOrElse(name(partDirectory), fail(s"${name(partDirectory)} is not a rules project"))
+      val expected = expectedErrors(canaryDirectory.resolve("expected"))
+      val errors = withSupport(flags, partDirectory).errors(scalaFiles(partDirectory))
+      assert(errors.nonEmpty, s"${name(canaryDirectory)} compiled: the kernel admits it")
+      assertEquals(errors.filter(ruleId.findFirstIn(_).isDefined), Nil, "a rule fired: the type must refuse it")
+      assert(expected.forall(line => errors.exists(_.contains(line))), errors.mkString("\n"))
+
+  for
+    caseDirectory <- children(admittedRoot)
+    partDirectory <- children(caseDirectory)
+  do
+    test(s"${canaryPath(partDirectory)}: the kernel's types admit it under every rule of the part"):
+      val flags = flagsByPart.getOrElse(name(partDirectory), fail(s"${name(partDirectory)} is not a rules project"))
+      assertEquals(withSupport(flags, partDirectory).errors(scalaFiles(partDirectory)), Nil)
+
+  private def expectedErrors(path: Path): List[String] =
+    Files.readAllLines(path).asScala.toList.filter(_.nonEmpty)
 
   private def name(path: Path): String = path.getFileName.toString
 

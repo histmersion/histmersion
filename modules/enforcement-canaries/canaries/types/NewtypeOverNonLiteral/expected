@@ -1,0 +1,1 @@
+a newtype over java.time.Instant has no literals; parse the value through its companion instead
