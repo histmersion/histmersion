@@ -116,7 +116,7 @@ type Problems = NonEmptyVector[Problem]
 | `Instant` | time below the wire is `java.time.Instant` (G101), never text; read from an injected `Clock` (G12, G88) |
 | `Id[E]` | UUIDv7 from an injected `IdSource` (G88); never `UUID.randomUUID()` |
 | `Revision[E]` | the optimistic-concurrency token of an entity (G85); every patch and put input carries the revision it was read at |
-| `Secret` | no `toString` content, no codec, no `Show`, no `CanEqual` (G73); revealed only inside `boundary-*` and `util.http`'s request signing through `Secret.reveal(using Secret.Use)`, whose given only those projects can mint |
+| `Secret` | no `toString` content, no codec, no `Show`, no `CanEqual` (G73); revealed only inside `boundary-*` and `util.http`'s request signing through `Secret.reveal(using Secret.Use)`, whose given only those projects can mint; like TACIT's `Classified[T]`, `map`/`flatMap` take only pure functions (`A -> B`), so a secret can be transformed but not sent anywhere (`capabilities.md` §3.6) |
 | `Html` | one markup type in `wire-kernel`; built only by `html"…"`, which escapes every spliced text and splices only `Html` (G96, ADR 0016) |
 | `Creator` | the person or the (plugin, workflow, agent) that created a record (ADR 0029); taken from the `Principal`, never passed by hand |
 | `Absent` | "no value" is `Option`, never an empty string (G100); a `Pure` text newtype refuses `""` only where the domain says so |

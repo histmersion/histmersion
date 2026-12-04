@@ -26,6 +26,13 @@ over unchanged and is never at risk (`migration.md`).
    the database and files carry over as they are, proven by a read-only check of every row.
 6. **Same stack.** Scala 3 direct style, Tapir/netty, Chimp, Magnum, Flyway, Kindlings, Iron, Chimney, Laminar,
    GraalVM native-image, sbt 2 with sbt-kubuszok. The structure changes, not the libraries.
+7. **Capabilities, checked by the compiler** (owner, 2026-12-04). Scala 3 capture checking makes scopes, forks,
+   transactions, lent resources, grants and secrets capabilities that cannot outlive the block that lends them, as the
+   VirtusLab post does for Ox's `fork` (`design/capabilities.md`); the application's AI agents get only the tool
+   capabilities their role is granted, after TACIT (`design/agents.md`).
+8. **Kindlings first** (owner, 2026-12-04). When a concern has a Kindlings module (the owner's libraries), it is the
+   choice over any alternative, and a gap or bug in Kindlings or Hearth is fixed upstream, never worked around here
+   (`design/dependencies.md`).
 
 ## How to read the plan
 
@@ -54,7 +61,13 @@ Each has a recommendation; the plan is written assuming it.
 | D9 | `-Yexplicit-nulls` | (a) every project · (b) model and wire parts only | **(a)**, with `.nn` and Java-null handling allowed only in `boundary-*`, `util.*` infra parts and the map facade (a compiler-plugin rule); the M0 spike confirms the libraries' macros compile under it |
 | D10 | The old app during the rewrite | (a) data-safety fixes, the V115/V116 deploy and data-check migrations only · (b) features continue there | **(a)**: two moving targets double the verification work; planned features go to the new app |
 | D11 | Lanes | at most four (owner feedback); how many on the rewrite | **three steady lanes, a fourth for the web UI from M3** |
-| D12 | Capture checking, Stainless, Crema | adopt now, spike, or not | **not adopted**: the guarantees come from ordinary types (`WriteTx`, `NotGiven`, `Detached`, brackets) and property tests, as the 17 Nov review recommended; Crema re-tested per GraalVM release (#136) |
+| D12 | Capture checking, Stainless, Crema | adopt now, spike, or not | **Decided by the owner on 2026-12-04: capture checking is adopted** (reversing this plan's earlier "not adopted" and the 17 Nov review's advice), from M0, on the projects of `design/capabilities.md` §6; the ordinary-type mechanisms (`NotGiven`, `Detached`, brackets) stay until a canary proves the capture-checked one catches the same code. Stainless: not adopted. Crema: re-tested per GraalVM release (#136) |
+| D16 | The compiler for capture checking | (a) the stable 3.10.x line with `-language:experimental.captureChecking` (the VirtusLab post's steps 2–4 run on 3.10.0) · (b) a pinned nightly, as TACIT does, to get separation checking too | **(a)**: no nightly in a product whose build must stay reproducible and whose binaries ship; separation checking (mutable state, `consume`) waits for a stable release, E-MUTABLE covers it meanwhile |
+| D17 | Which projects are capture-checked | (a) every JVM project of the application; web as the M0 spike decides; plugin-api and plugins off until stable · (b) everything, plugin-api included · (c) only the kernel and `util.*` | **(a)** (`design/capabilities.md` §6): plugin-api is published and would force an experimental flag on plugin authors; the host's guard and grants bound plugins meanwhile. A library whose macro output cannot pass is fixed upstream if it is Kindlings or Hearth; otherwise this decision is revisited for the parts that use it |
+| D18 | TACIT for the application's agents | (a) tool grants as capabilities in M9, TACIT itself as a sidecar runtime spiked in M9 and decided after the cut-over · (b) (a) plus the TACIT runtime built in M9 · (c) tool grants only | **(a)** (`design/agents.md`): the grants give TACIT's "cannot forge, cannot exceed the budget" for the engine's own tools at no run-time cost; TACIT itself pins a Scala nightly, runs a compiler per session and cannot live inside the native image |
+| D19 | The rewrite's own coding agents under TACIT/ATC | (a) trial ATC on one lane for a week in M0, decide from the friction log · (b) all lanes from M0 · (c) no | **(a)**: a harness bounds what a lane may do on the machine, the build bounds the code; lanes need sbt, git, gh and native-image, which a harness must allow, so the gain is uncertain until tried |
+| D20 | Fixing Kindlings and Hearth upstream | (a) lanes open issues and pull requests in the libraries' repositories; `next` may use a snapshot of a fix, the cut-over only releases · (b) lanes only report, the owner fixes | **(a)**: the slice keeps moving on other work; the owner merges and releases as for any PR |
+| D21 | YAML (notes' and mirror front matter, the merge resolution file, agent definitions) | (a) scala-yaml with `kindlings-yaml-derivation`, replacing snakeyaml · (b) keep snakeyaml mapped by hand | **(a)** if the M4 spike shows every existing source and article note reads back identically and the mirror's output is byte-identical (or the difference is accepted in `migration.md` §6), and the native image holds; otherwise (b) until a Kindlings fix |
 | D13 | The OCR converter | rewrite or keep | **keep** the Python sidecar as it is (ADR 0013); OCR providers as plugins (#107) after the cut-over |
 | D14 | Rollback window | length before the first new migration | **two weeks**, or until the owner closes it |
 | D15 | The rewrite's issues | one issue per milestone, or per slice | **one issue per milestone** linking this plan, slices as PRs referencing it; the register (#49) and the review issues (#61, #62, #132) are closed as superseded when M0 lands, with a pointer to `enforcement.md` |

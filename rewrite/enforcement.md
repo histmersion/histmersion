@@ -12,7 +12,9 @@ shrink the list).
 
 - No suppression: `@nowarn`, `@SuppressWarnings`, `@unchecked`, `@uncheckedVariance`, `-Wconf` entries that silence or
   demote, `scalafix:off`, `scalafmt: off`, `// format: off`, a `@tolerated`-like annotation, `import
-  scala.language.unsafeNulls`, `caps.unsafe`. Each is itself a compile error (E-SUPPRESS).
+  scala.language.unsafeNulls`, anything from the `caps.unsafe` module (it "explicitly escapes capture checking", as
+  TACIT's validator puts it), `@assumeSafe` outside the `agent-sandbox` part (`design/agents.md` §3). Each is itself a
+  compile error (E-SUPPRESS).
 - No baseline, ratchet, count, allow-list or exception file that names an application file, symbol or line. A rule's
   **definition** (which areas exist and what each may see, which libraries a part may use, which tables an area owns)
   says what the design is for everybody; it lives in the protected enforcement code (§8) and changing it is changing
@@ -30,7 +32,8 @@ shrink the list).
 | **M-GRAPH** | the build's enforcement plugin (`project/enforcement/`) **generates** every area project and its `dependsOn` edges from the architecture table (`design/modules.md`); at load it compares each project's actual dependencies, `scalacOptions`, `libraryDependencies`, compiler plugins and resolvers with what it generated and fails the load on any difference | `sbt` load | the build definition |
 | **M-LIB** | the same plugin checks each project's **resolved** classpath (`update`) against its part's library allow-list (`design/modules.md` §5), transitively | `update` (every compile depends on it) | every jar on the classpath |
 | **M-VIS** | Scala visibility: `private[feature]`, `protected` unwrap, opaque types, sealed hierarchies, private constructors | `compile` | one compilation unit's references |
-| **M-TYPE** | capabilities and evidence: `ReadTx`/`WriteTx`, `NotGiven`, `Detached[A]`, `Granted[P]`, `Self`, `Allowed[P]`, `Secret.Use`, the boundary instances, exhaustive operation binding | `compile` | types |
+| **M-TYPE** | capabilities and evidence: `ReadTx`/`WriteTx`, `NotGiven`, `Detached[A]`, `Granted[P]`, `ToolGrant[T]`, `Self`, `Allowed[P]`, `Secret.Use`, the boundary instances, exhaustive operation binding | `compile` | types |
+| **M-CAPTURE** | Scala 3 **capture checking** (`-language:experimental.captureChecking`, `design/capabilities.md`): the kernel's capabilities (`Scope`, `Fork^{scope}`, `ReadTx`/`WriteTx`, `Files`/`Processes`/`Http`, `Granted[P]`, `ToolGrant[T]`, `Secret`) cannot outlive the block that lends them, and a block's capture set excludes what it must not touch (`.except[Control]`, `.except[Tx]`, `.except[Io]`) | `compile` | what every value retains |
 | **M-FLAGS** | Scala 3 compiler flags, set by the plugin and verified at load (§4) | `compile` | the compiler's own checks |
 | **M-RULES** | **`histmersion-rules`, our Scala 3 compiler plugin** (§3): typed-tree rules after `typer` and `inlining`, reported with `report.error` | `compile` of every project | the typed trees and the source text of the unit |
 | **M-DERIVE** | Kindlings' derivation policy `opt-in` with `allowedScopes` set to the wire, stored and config packages (`kindlings-derivation-policy`): a derivation outside them is a compile error ("Derivation of X is enabled only in the following scopes") | `compile` | macro expansion sites |
@@ -70,6 +73,7 @@ Set for every project by the enforcement plugin and verified at load:
 -Wsafe-init  -Wshadow:all  -Wtostring-interpolated  -Wrecurse-with-default  -Winfer-union
 -Wenum-comment-discard  -WunstableInlineAccessors  -Wwrong-arrow
 -Yexplicit-nulls  -Xcheck-macros
+-language:experimental.captureChecking          (the projects of design/capabilities.md §6)
 -Wconf:id=E165:e  -Wconf:id=E235:e
 -Xmacro-settings:<kindlings derivation policy and timeouts>
 -P:histmersion:area=…  -P:histmersion:part=…  -P:histmersion:roots=…
@@ -78,6 +82,12 @@ Set for every project by the enforcement plugin and verified at load:
 The M0 spike confirms each flag on Scala 3.10.x with Kindlings, Iron, Chimney, Tapir, Magnum and Laminar, and adds
 `-Ysafe-init-global` and `-Ycheck-all-patmat` if they hold. A flag a library's macro output cannot pass is not
 dropped: the plugin's own rule replaces it for our code, recorded in an ADR.
+
+Capture checking is on a stable 3.10.x compiler, never a nightly (decision D16): the VirtusLab post runs it on 3.10.0
+with the language flag; whether a stable compiler also needs `-experimental` is the M0 spike's first question
+(`design/capabilities.md` §5), and if it does the flag joins this list. Separation checking
+(`-language:experimental.separationChecking`) is not on: it needs a nightly. A compiler upgrade is merged only with
+every capture canary still failing with its expected error.
 
 ## 5. Every rule and its mechanism
 
@@ -102,6 +112,7 @@ Ids `E-…` are the compiler plugin's or the build's error ids. "Current check" 
 | Config split by area; the domain never reads config | AGENTS.md, G31 | M-GRAPH (config parts depend on model, never the reverse) | compile | config-place |
 | Upstreams dissolved into plugins | G32 | M-GRAPH (upstreams projects see plugin-api only; no area sees them) | compile | bucket on upstreams |
 | The CLI is a pure HTTP client | AGENTS.md | M-LIB (no pgjdbc, Magnum, Flyway in `cli`'s classpath) + M-GRAPH | build | — |
+| Kindlings first: where a concern has a Kindlings module, no alternative library | owner, 2026-12-04; `design/dependencies.md` | M-LIB E-ALTERNATIVE (a resolved class path holding circe-generic, jsoniter-scala-macros, pureconfig-generic, scalacheck-shapeless or -derived, quicklens, Monocle, macwire, ScalaMock, Mockito, difflicious, diffx, avro4s or kittens fails `update`, naming the Kindlings module to use) | build | — |
 
 ### 5.2 Values and models
 
@@ -112,7 +123,7 @@ Ids `E-…` are the compiler plugin's or the build's error ids. "Current check" 
 | A newtype from a runtime value only in its companion or a boundary | rule 1, G44 | M-TYPE: `apply` requires a constant (`requireConst`) | compile | G44 construct |
 | Client newtypes are `Pure` | rule 2, G8 | M-RULES E-CLIENT (a `Newtype[_, C]` with `C` other than `Pure` in a wire part, `plugin-api`, `cli`, `web`) | compile | ClientRefined |
 | A record with an invariant has a private constructor | rule 2, G6 | M-RULES E-SMART (a case class with a constrained field whose companion has a smart constructor but the constructor is public; a public constructor of a type whose companion returns `Either` from `from`/`parse`) | compile | smart-constructor (G59 had no check) |
-| Separate models per layer; codecs only in wire, stored and config packages | rule 3, G7, G18 | M-LIB (no codec library in model) + M-DERIVE + M-RULES E-DERIVE (a hand-written `given` of `JsonValueCodec`, `Schema`, `DbCodec`, `ConfigReader` outside `boundary-*`) | compile | Layer, Derives |
+| Separate models per layer; codecs only in wire, stored and config packages | rule 3, G7, G18 | M-LIB (no codec library in model) + M-DERIVE + M-RULES E-DERIVE (a hand-written `given` of `JsonValueCodec`, `Schema`, `DbCodec`, `ConfigReader` outside `boundary-*`; an upstream derivation that lives in a core artifact — `Schema.derived`, `sttp.tapir.generic.auto`, `JsonCodecMaker.make`, scala-yaml's `derives YamlCodec` — naming the Kindlings replacement) | compile | Layer, Derives |
 | `derives`, not a separate `given … = derived` line | rule 7, G18 | M-RULES E-DERIVE (`.derived` call outside a `derives` clause) | compile | Derives |
 | Lenses, not `.copy`; `@tailrec` loops, not allocating folds | rule 8, G19, G20 | M-RULES E-COPY (`.copy(` on our case classes), E-FOLD (`foldLeft`/`foldRight` whose accumulator is a case class or tuple) | compile | Copy, fold |
 | Strict equality; no comparison of unrelated types | G53, G67 | M-FLAGS `-language:strictEquality`; `CanEqual` only from `derives` or `Newtype` (E-CANEQUAL for a hand-written `CanEqual` given) | compile | SilentCompare, CanEqualHome |
@@ -147,7 +158,8 @@ Ids `E-…` are the compiler plugin's or the build's error ids. "Current check" 
 | Tests run on `InMemory`; every service has one contract suite on both | G17, B4 | M-ARCH (every service trait has a suite extending its contract and instantiated with both twins; a non-contract suite that opens a database fails) | build | test-db |
 | Controllers, not handlers; controllers never call repositories | G26, G79 | M-GRAPH (surface parts do not depend on infra parts, so a port's Postgres implementation and the `…Store` facades are out of reach) + M-RULES E-CONTROLLER (a `…Controllers` class referencing a repository port or a `Transactor`, which share its package) | compile | — |
 | Repositories never own transactions | rule 11, G13, G14, G78 | M-TYPE (`ReadTx`/`WriteTx` opaque; only `util.database` builds a `Transactor`) + M-LIB (Magnum's `connect`/`transact` hidden behind `private[database]`) | compile | Transaction, datasource |
-| Writes need a write transaction; no nested or escaping transactions | G76, G77 | M-TYPE (`WriteTx`, `NotGiven[ReadTx]`, `Detached[A]`) | compile | — |
+| Writes need a write transaction; no nested or escaping transactions | G76, G77 | M-TYPE (`WriteTx`, `NotGiven[ReadTx]`) + M-CAPTURE (a result capturing the transaction outlives its scope; `Detached[A]` beside it until the M0 spike retires it) | compile | — |
+| No I/O while a transaction is open; no transaction used from a fork | G76, `design/persistence.md` §2 | M-CAPTURE (the work's capture set excludes `Io`; `fork`'s body excludes `Tx`) + M-TYPE (`NotGiven[ReadTx]` on the I/O entry points) | compile | — |
 | Every write takes the maintenance permit | G89 | M-TYPE (`Transactor.write` takes it; nothing else writes) | compile | G89Unguarded |
 | No discarded outcome of a write | G94 | M-FLAGS `-Wnonunit-statement`, `-Wvalue-discard` | compile | DiscardedOutcome |
 | No String reaches SQL text | G58, #53 | M-VIS (raw Magnum constructors behind `private[database]`) + M-RULES E-SQL | compile | G58Raw |
@@ -185,7 +197,8 @@ Ids `E-…` are the compiler plugin's or the build's error ids. "Current check" 
 | No globals: environment, properties, clock, default locale, working directory | rule 12, G15 | M-RULES E-GLOBAL (`System.getenv`, `sys.env`, `sys.props`, `System.getProperty`, `user.home`/`user.dir`, `currentTimeMillis`, `.now()`, `Clock.system*`, `toLowerCase`/`toUpperCase`/`format` without a `Locale`) outside the entry points | compile | Global |
 | No side effects in object initialisers | AGENTS.md | M-RULES E-INIT (a `val` in a top-level object whose right side is not a literal, a pure constructor call or a function) + `-Wsafe-init` | compile | — |
 | No constants in code: ports, URLs, limits | AGENTS.md | M-RULES E-CONST (an integer literal > 1024 or a URL literal outside the config parts and tests) | compile | the reference.conf grep test |
-| Threads only in `util.runtime`; resources lent in brackets; mutable state confined | G80–G82 | M-RULES E-THREAD, E-CLOSEABLE (a public method returning `AutoCloseable` outside `util.runtime`), E-MUTABLE (`var` outside a method body, `@volatile`, `synchronized`) | compile | — |
+| Threads only in `util.runtime`; resources lent in brackets; mutable state confined | G80–G82 | M-RULES E-THREAD (also: `ox.` named outside `util.runtime`), E-CLOSEABLE (a public method returning `AutoCloseable` outside `util.runtime`), E-MUTABLE (`var` outside a method body, `@volatile`, `synchronized`) + M-CAPTURE (§5.8) | compile | — |
+| No I/O in domain code | AGENTS.md "core: no side effects", owner 2026-12-04 | M-GRAPH (model parts do not see infra) + M-RULES E-IO (a parameter, field or `using` clause of an `Io` capability type in a model or surface part) + E-PURE (a function-typed parameter of a model part's public method written with the impure `=>` instead of `->` or `->{…}`) + M-CAPTURE | compile | — |
 | Files only through `util.storage`; processes only through `util.process`; HTTP only through `util.http` | G23, G39, rule 10 | M-RULES E-FS, E-PROC, E-NET by reference to the JDK types, per area/part | compile | FileSystem, Process |
 | No reflection in our code | AGENTS.md native image | M-RULES E-REFLECT | compile | — |
 | No `println`; user output through `Console`; console only in CLI command code | AGENTS.md | M-RULES E-OUT | compile | — |
@@ -209,6 +222,24 @@ Ids `E-…` are the compiler plugin's or the build's error ids. "Current check" 
 | Formatted | AGENTS.md "Formatting" | M-CHECK `scalafmtCheckAll` as a dependency of `compile` (format-on-compile off, so a CI checkout cannot silently fix it) | build | fmt-check |
 | No licence headers | AGENTS.md | E-COMMENT already refuses them | compile | — |
 | Prose of the writing guide in agents' prompts | `PromptTrimSuite` | M-CHECK (as today, ported) | build | PromptTrimSuite |
+
+### 5.8 Capabilities (capture checking) and agents
+
+From the owner's decision of 2026-12-04 (`design/capabilities.md`, `design/agents.md`). Every row has a canary that
+must fail with the capture checker's error and must compile with the flag off, so a project that loses the flag fails
+the build.
+
+| rule | source | mechanism | class | current check |
+|---|---|---|---|---|
+| Capture checking is on in the projects the design lists, on a stable compiler | owner; D16, D17 | M-FLAGS (verified at load per project) + M-CANARY | compile | — |
+| A fork only inside a scope; neither the scope nor a `Fork` escapes it; no `break` across threads | VirtusLab post, steps 1–4; G80 | M-CAPTURE (`supervised(body: Scope ?=> A)`, `fork(body: ->{any.except[Control].except[Tx]} A)(using scope: Scope): Fork[A]^{scope}`) | compile | — |
+| A lent resource (process session, temporary directory, stream, store handle) is not used after its bracket | G80 | M-CAPTURE (the resource type is a capability; the bracket's result cannot capture it) + E-CLOSEABLE | compile | — |
+| A request's grant does not outlive the request | G114, E34 | M-CAPTURE (`Granted[P]` extends `Authority`) | compile | — |
+| A secret is transformed only by pure functions and revealed only at the boundary | G73; TACIT `Classified` | M-CAPTURE (`Secret.map(f: A -> B)`) + M-TYPE (`Secret.Use`) | compile | — |
+| An agent tool is callable only with its grant; grants are minted only by the engine and only for the role's tools | ADR 0037; TACIT | M-VIS (`ToolGrant` constructor `private[agents]`) + M-TYPE (`Toolbox[R]` derived from the role's tool types) + M-ARCH (the registry refuses a workflow naming a tool no area contributes) | compile + build | the run-token allowlist (run time) |
+| A tool grant does not outlive its step | TACIT | M-CAPTURE (`ToolGrant[T]` extends `Authority`) | compile | — |
+| Agent tools cannot write | ADR 0037, approvals | M-TYPE (write methods need a write `Granted[P]`; a step lends only the read grants its tools declare) + M-ARCH (the operation × principal matrix includes `Principal.Agent`) | compile + build | — |
+| Command-line runtimes start with their built-in tools off | TACIT's "disable built-in tools"; today's `ClaudeCode`/Codex flags | M-ARCH (a suite renders each runtime plugin's command line for every role and asserts the built-in tool set is empty or the role's declared web tools) | build | — |
 
 ## 6. What the build prints: examples
 
@@ -266,6 +297,49 @@ db.read:
 ```
 [error] -- [E172] Type Error: …/library/sources/SourceService.scala:41:16
 [error]   |No given instance of type com.histmersion.kernel.database.WriteTx was found for parameter x$2 of method save
+```
+
+**A transaction escaping in a lazy result** (capture checking; the message is the one the VirtusLab post shows on Scala
+3.10.0 for its escaping `Ox`, here for the context parameter of `read`):
+
+```scala
+val rows: Iterator[Source] = db.read(repo.cursor(filter))
+```
+```
+[error] -- Error: …/library/search/SearchService.scala:27:22
+[error]   |Capability `contextual$1` outlives its scope
+```
+
+**A transaction used from a fork** (the message below is illustrative, not quoted from a compiler run):
+
+```scala
+db.write:
+  supervised:
+    fork(repo.save(source))
+```
+```
+[error]   |the argument of fork may not capture ReadTx: its capture set is {any.except[Control].except[Tx]}
+```
+(The canary asserts that compilation fails in the capture checker at that position, not the sentence; the M0 spike
+records the real wording.)
+
+**A tool call without its grant** (an agent step whose role does not have `followups`):
+
+```scala
+step(ArticleFixer):
+  followups.call(FollowupsInput(citekey))
+```
+```
+[error]   |No given instance of type com.histmersion.domain.automation.agents.ToolGrant[Followups] was found for parameter of method call
+```
+
+**An alternative to a Kindlings module** (`build.sbt` of any part):
+
+```scala
+libraryDependencies += "com.softwaremill.quicklens" %% "quicklens" % "1.9.12"
+```
+```
+[error] [E-ALTERNATIVE] library-model resolves com.softwaremill.quicklens:quicklens_3: use kindlings-optics (rewrite/design/dependencies.md §4)
 ```
 
 **A service write without its permission:**
@@ -337,6 +411,8 @@ sql"SELECT citekey FROM sources WHERE status = 'contested'"
 | User-facing wording | judgement | the sentence ledger pins every sentence; the writing guide |
 | The UI's look and interaction | judgement | browser tests, budgets, screenshots in the docs build |
 | A plugin's manifest grants are reasonable | judgement at `plugin add` | the allow-list scan and the attenuated context bound what a grant can do |
+| A role's tools are the right ones for its job | judgement, as for permissions | the role → tool table is generated from the role types and read by the owner on every change; `ToolGrant` makes the table the whole truth |
+| A Kindlings gap was fixed upstream, not worked around | intent is not decidable | E-DERIVE and E-ALTERNATIVE refuse the two usual workarounds (a hand-written instance, another library); what remains is a lane waiting for a release, visible in its issue |
 
 ## 8. Protecting the enforcement itself
 

@@ -126,8 +126,12 @@ enum Principal:
   case System(job: Job.Kind)
   case Anonymous(network: Network.Trusted)
 
-opaque type Granted[+P <: Permission] = Principal
+final class Granted[+P <: Permission] private[operations] (val principal: Principal) extends Authority
 ```
+
+`Granted[P]` is a capability (`capabilities.md` §3.5): lent to a handler for one request, it cannot be kept in a
+longer-lived object, returned, or captured by a fork that outlives the request. An agent's tools get a narrower
+capability of their own (`agents.md` §2).
 
 - Authentication runs in the registry, in this order: Host/Origin check (G71), run token → `Agent`, personal access
   token → `Person`, session cookie with CSRF header → `Person`, the local token file (the CLI and the MCP shim) →
