@@ -101,7 +101,7 @@ Run.Unstarted	unjustified	-
 Run.UploadUnheld	unjustified	-
 Stored.Unrecognised	branch	modules/api/src/main/scala/com/histmersion/api/automation/Stopped.scala
 Unclassified	unjustified	-
-Upstream.BadReply	shape	choice, list
+Upstream.BadReply	branch	modules/plugin-api/src/main/scala/com/histmersion/plugin/Fetch.scala
 Upstream.CallFailed	shape	problem
 Upstream.CallThrew	unjustified	-
 Upstream.Challenged	shape	list
