@@ -4952,6 +4952,21 @@
           "resolved" : null
         },
         {
+          "key" : "histmersion.acquire.core.api-downloads",
+          "section" : "acquire",
+          "kind" : "number",
+          "doc" : "outputs of one work fetched through /outputs/<id>/download when downloadUrl fails",
+          "default" : "2",
+          "value" : null,
+          "effective" : "2",
+          "source" : "default",
+          "envVar" : "HISTMERSION_ACQUIRE_CORE_API_DOWNLOADS",
+          "restart" : null,
+          "credential" : null,
+          "locked" : null,
+          "resolved" : null
+        },
+        {
           "key" : "histmersion.acquire.semantic-scholar.url",
           "section" : "acquire",
           "kind" : "text",
@@ -5235,6 +5250,21 @@
           "effective" : "\"degruyter.com,degruyterbrill.com,mdpi.com,stockholmuniversitypress.se,brill.com,doiserbia.nb.rs\"",
           "source" : "default",
           "envVar" : "HISTMERSION_ACQUIRE_LANDING_BROWSER_DOWNLOAD_HOSTS",
+          "restart" : null,
+          "credential" : null,
+          "locked" : null,
+          "resolved" : null
+        },
+        {
+          "key" : "histmersion.acquire.landing.invenio-repositories",
+          "section" : "acquire",
+          "kind" : "text",
+          "doc" : "",
+          "default" : "\"works.hcommons.org=10.17613\"",
+          "value" : null,
+          "effective" : "\"works.hcommons.org=10.17613\"",
+          "source" : "default",
+          "envVar" : "HISTMERSION_ACQUIRE_LANDING_INVENIO_REPOSITORIES",
           "restart" : null,
           "credential" : null,
           "locked" : null,
