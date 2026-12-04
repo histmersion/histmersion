@@ -716,6 +716,16 @@ Run it on the compiled tree while the methods still accept the old type, over ev
   tools/refactor/convert-arguments-fixture/input tools/refactor/convert-arguments-fixture/expected
 ```
 
+`RetargetArguments` (G7, the same move when the arguments are built in place) rewrites the configured companions
+(`terms`) and types (`types`) named inside chosen arguments (`calls`: symbol -> argument indices) to other ones, and adds
+the configured `imports` a rewritten file lacks; a value that already has the old type is left for a hand edit. Run it
+like ConvertArguments: `bash tools/refactor/move-onto-type.sh tools/refactor/retarget-f4c-goal-links.conf`; the fixture:
+
+```text
+.claude/skills/scalafix/scripts/run-rule.sh tools/refactor/RetargetArguments.scala \
+  tools/refactor/retarget-arguments-fixture/input tools/refactor/retarget-arguments-fixture/expected
+```
+
 `RetargetPlural` (Layer, domain side) moves the domain's files from the api's `Plural` to the domain's own
 (`domain.Plural`, operations on its `Count`): `Plural.count(Plural.CountN(n), Plural.CountSingular(s))` becomes
 `Plural.Count(n).counted(Plural.Singular(s))`, `Plural.noun(…)` becomes `….noun(…)`, `CountPlural` becomes `Irregular`,
