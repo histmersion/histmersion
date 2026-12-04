@@ -309,7 +309,14 @@ object Architecture {
 
   val kernel: Seq[Part] =
     crossBuilt(
-      single("newtype", Kernel, Seq("com.histmersion.kernel"), Seq.empty, Seq(L.iron), Seq(L.scala, L.iron))
+      single(
+        "newtype",
+        Kernel,
+        Seq("com.histmersion.kernel"),
+        Seq.empty,
+        Seq(L.iron, L.hearth),
+        Seq(L.scala, L.iron, L.hearth)
+      )
     ) ++
       crossBuilt(
         single("nonempty", Kernel, Seq("com.histmersion.util.nonempty"), Seq.empty, Seq.empty, Seq(L.scala))

@@ -45,6 +45,11 @@ object Libraries {
     Seq("io.github.iltotore" %% "iron" % Versions.iron),
     Seq(Allowed("io.github.iltotore", "iron"))
   )
+  val hearth: Library = Library(
+    "hearth",
+    Seq("com.kubuszok" %% "hearth" % Versions.hearth),
+    Seq(Allowed("com.kubuszok", "hearth.*"))
+  )
   val ox: Library = Library(
     "ox",
     Seq("com.softwaremill.ox" %% "core" % Versions.ox),
