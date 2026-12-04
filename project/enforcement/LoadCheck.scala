@@ -1,0 +1,116 @@
+package histmersion.enforcement
+
+import java.nio.file.{Files, Path}
+import sbt.*
+import sbt.internal.util.FilePosition
+import scala.jdk.CollectionConverters.*
+
+object LoadCheck {
+  val enforcementDirectory: String = "project/enforcement/"
+
+  def verified(state: State): State = {
+    val extracted = Project.extract(state)
+    val structure = extracted.structure
+    val base = structure.root.getPath match {
+      case null => file(".").getAbsoluteFile.toPath
+      case path => file(path).toPath
+    }
+    val found = projects(structure) ++ settings(structure, base) ++ metaPlugins(structure, base) ++ files(base)
+    if found.nonEmpty then {
+      throw new MessageOnlyException(
+        (found :+ "The build is generated from project/enforcement (rewrite/design/modules.md §4); it cannot be edited by hand.")
+          .mkString("\n")
+      )
+    }
+    state
+  }
+
+  private def projects(structure: sbt.internal.BuildStructure): Seq[String] = {
+    val expected =
+      Architecture.parts.map(p => p.id -> p.dependsOn.toSet).toMap + (HistmersionBuild.rootId -> Set.empty[String])
+    val actual = structure.allProjects.map(p => p.id -> p.dependencies.map(_.project.project).toSet).toMap
+    val unknown = (actual.keySet -- expected.keySet).toSeq.sorted.map(id =>
+      s"[E-GRAPH] project $id is not in the architecture table (project/enforcement/Architecture.scala)"
+    )
+    val missing = (expected.keySet -- actual.keySet).toSeq.sorted.map(id =>
+      s"[E-GRAPH] project $id of the architecture table is missing"
+    )
+    val edges = expected.toSeq.sortBy(_._1).flatMap { case (id, wanted) =>
+      actual.get(id).toSeq.flatMap { has =>
+        (has -- wanted).toSeq.sorted
+          .map(extra => s"[E-GRAPH] $id depends on $extra, which the architecture table does not allow") ++
+          (wanted -- has).toSeq.sorted.map(lost => s"[E-GRAPH] $id lost its generated edge to $lost")
+      }
+    }
+    unknown ++ missing ++ edges
+  }
+
+  private def relative(base: Path, path: String): Option[String] = {
+    val raw = path.stripPrefix("file:")
+    val candidate = file(raw).toPath
+    val absolute = if candidate.isAbsolute then candidate.normalize else base.resolve(candidate).normalize
+    Option.when(absolute.startsWith(base))(base.relativize(absolute).toString.replace('\\', '/'))
+  }
+
+  private def settings(structure: sbt.internal.BuildStructure, base: Path): Seq[String] =
+    structure.settings.flatMap { setting =>
+      setting.pos match {
+        case position: FilePosition if position.path.endsWith(".sbt") =>
+          Some(s"[E-GRAPH] ${position.path}:${position.startLine} sets ${setting.key.key.label} by hand")
+        case _ => None
+      }
+    }.distinct
+
+  private def metaPlugins(structure: sbt.internal.BuildStructure, base: Path): Seq[String] =
+    structure.units.values.toSeq.flatMap { unit =>
+      unit.unit.plugins.detected.autoPlugins.flatMap { detected =>
+        val location = Option(detected.value.getClass.getProtectionDomain.getCodeSource).map(_.getLocation.getPath)
+        val local = location.flatMap(relative(base, _)).isDefined
+        Option.when(local && !detected.name.startsWith("histmersion.enforcement."))(
+          s"[E-GRAPH] ${detected.name} is an sbt plugin defined in the build outside project/enforcement"
+        )
+      }
+    }
+
+  private def walk(directory: Path): Seq[Path] =
+    if !Files.isDirectory(directory) then Seq.empty
+    else {
+      val stream = Files.walk(directory)
+      try stream.iterator.asScala.filter(Files.isRegularFile(_)).filterNot(_.toString.contains("/target/")).toSeq
+      finally stream.close()
+    }
+
+  private def files(base: Path): Seq[String] = {
+    val modules = walk(base.resolve("modules"))
+    val project = walk(base.resolve("project")).filterNot(_.toString.contains("/project/project/"))
+    val buildFiles = (modules ++ project).flatMap { path =>
+      val name = path.getFileName.toString
+      val rel = base.relativize(path).toString
+      if name.endsWith(".sbt") && rel != "project/plugins.sbt" then
+        Some(s"[E-GRAPH] $rel: build definitions live in project/enforcement only")
+      else if name.endsWith(".java") && !rel.startsWith("project/") then
+        Some(
+          s"[E-GRAPH] $rel: Java sources are not compiled (rewrite/enforcement.md §3: every source passes the rules plugin)"
+        )
+      else if name.endsWith(".scala") && rel.startsWith("project/") && !rel.startsWith(enforcementDirectory) then
+        Some(s"[E-GRAPH] $rel: build code lives in project/enforcement only")
+      else None
+    }
+    val migrations = modules
+      .filter(path => path.toString.contains("/src/main/resources/db/migration/") && path.toString.endsWith(".sql"))
+      .flatMap { path =>
+        val rel = base.relativize(path).toString
+        val owner = Architecture.parts.find(p => rel.startsWith(p.directory + "/src/")).map(_.id)
+        owner match {
+          case Some(id) => Seq(id -> path)
+          case None     => Seq("(no project)" -> path)
+        }
+      }
+    val unowned = migrations.collect { case ("(no project)", path) =>
+      s"[E-MIG] ${base.relativize(path)} belongs to no project"
+    }
+    buildFiles ++ unowned ++ Migrations.violations(
+      migrations.filterNot(_._1 == "(no project)") ++ Canary.extraMigrations()
+    )
+  }
+}

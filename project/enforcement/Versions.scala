@@ -1,0 +1,25 @@
+package histmersion.enforcement
+
+object Versions {
+  val scala = "3.10.1"
+  val iron = "3.4.1"
+  val ox = "1.0.2"
+  val kindlings = "0.4.1"
+  val jsoniter = "2.43.0"
+  val tapir = "1.14.1"
+  val sttp = "4.1.3"
+  val magnum = "2.0.0"
+  val postgres = "42.7.14"
+  val hikari = "7.1.0"
+  val flyway = "13.12.2"
+  val sconfig = "2.1.0"
+  val chimney = "2.1.1"
+  val chimp = "0.6.0"
+  val scallop = "6.0.1"
+  val laminar = "17.2.1"
+  val scalaJsDom = "2.8.1"
+  val scribe = "3.19.1"
+  val munit = "1.3.6"
+  val scalacheck = "1.19.0"
+  val coursierInterface = "1.0.30"
+}

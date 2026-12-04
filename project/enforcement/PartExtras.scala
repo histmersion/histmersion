@@ -1,0 +1,56 @@
+package histmersion.enforcement
+
+import sbt.*
+import sbt.Keys.*
+
+object PartExtras {
+  private def rulesJar: Def.Initialize[Task[String]] = Def.task {
+    val jar = (LocalProject(HistmersionBuild.rulesProject) / Compile / packageBin).value
+    fileConverter.value.toPath(jar).toString
+  }
+
+  private def testClasspath: Def.Initialize[Task[String]] = Def.task {
+    val converter = fileConverter.value
+    (Test / fullClasspath).value
+      .map(entry => converter.toPath(entry.data).toString)
+      .mkString(java.io.File.pathSeparator)
+  }
+
+  def partsTable: String =
+    Architecture.parts
+      .filter(_.rulesPlugin)
+      .map(part => (Seq(part.id) ++ Flags.main(part)).mkString("\t"))
+      .mkString("", "\n", "\n")
+
+  def settings(part: Part): Seq[Setting[?]] = part.id match {
+    case HistmersionBuild.rulesProject =>
+      Seq(
+        Test / javaOptions ++= Seq(
+          s"-Dhistmersion.rules.plugin=${rulesJar.value}",
+          s"-Dhistmersion.classpath=${testClasspath.value}"
+        )
+      )
+    case "enforcement-canaries" =>
+      Seq(
+        Test / resourceGenerators += Def.task {
+          val converter = fileConverter.value
+          val dependencies = (Test / dependencyClasspath).value.map(entry => converter.toPath(entry.data).toString)
+          val inputs = (Test / resourceManaged).value / "histmersion" / "canary-inputs.tsv"
+          IO.write(
+            inputs,
+            Seq(
+              s"plugin\t${rulesJar.value}",
+              s"classpath\t${dependencies.mkString(java.io.File.pathSeparator)}",
+              s"canaries\t${(baseDirectory.value / "canaries").getAbsolutePath}"
+            ).mkString("", "\n", "\n")
+          )
+          val out = (Test / resourceManaged).value / "histmersion" / "parts.tsv"
+          IO.write(out, partsTable)
+          val rules = (Test / resourceManaged).value / "histmersion" / "build-rules.txt"
+          IO.write(rules, BuildRules.ids.mkString("", "\n", "\n"))
+          Seq(out, rules, inputs)
+        }.taskValue
+      )
+    case _ => Seq.empty
+  }
+}
