@@ -118,10 +118,11 @@ expect fail "an everyday-key enforcement commit after an owner's still fails" \
 
 canaries="$work/canaries"
 mkdir -p "$canaries/compile/E-X/part-a/support" "$canaries/compile/E-X/part-a/case-b" "$canaries/capture/Foo/part-b" \
-  "$canaries/capture/support" "$canaries/builds/E-B"
+  "$canaries/capture/support" "$canaries/builds/E-B" "$canaries/verify/V-POSTCONDITION"
 touch "$canaries/compile/E-X/part-a/A.scala" "$canaries/compile/E-X/part-a/support/S.scala" \
   "$canaries/compile/E-X/part-a/case-b/B.scala" "$canaries/capture/Foo/part-b/F.scala" \
-  "$canaries/capture/support/C.scala" "$canaries/builds/E-B/command"
+  "$canaries/capture/support/C.scala" "$canaries/builds/E-B/command" "$canaries/verify/V-POSTCONDITION/Wrong.scala"
+verified='[info] [M-CANARY] V-POSTCONDITION: [M-VERIFY] not proved (rewrite/design/verification.md §6):'
 log="$work/log"
 reports="$work/reports"
 mkdir -p "$reports"
@@ -145,9 +146,12 @@ part_a="compile/E-X/part-a: the canary in part-a does not compile, and fails wit
 case_b="compile/E-X/part-a/case-b: the canary in part-a does not compile, and fails with E-X only"
 part_ab="compile/E-X/part-ab: the canary in part-ab does not compile, and fails with E-X only"
 foo="capture/Foo/part-b: the capture checker refuses it, and it compiles without the flag"
-echo "ok   builds/E-B" > "$log"
+printf '%s\nok   builds/E-B\n' "$verified" > "$log"
 report "passed|$part_a" "passed|$case_b" "passed|$foo"
 expect pass "every canary passed" coverage
+echo "ok   builds/E-B" > "$log"
+expect fail "a Stainless canary that did not run is missing" coverage
+printf '%s\nok   builds/E-B\n' "$verified" > "$log"
 report "failure|$part_a" "passed|$case_b" "passed|$foo"
 expect fail "a canary that failed its test is missing" coverage
 report "skipped|$part_a" "passed|$case_b" "passed|$foo"
@@ -155,7 +159,7 @@ expect fail "a skipped canary is missing" coverage
 report "passed|$part_ab" "passed|$case_b" "passed|$foo"
 expect fail "a canary whose path only prefixes another's is missing" coverage
 report "passed|$part_a" "passed|$case_b" "passed|$foo"
-echo "FAIL E-B: 'projects' succeeded with the canary on" > "$log"
+printf '%s\nFAIL E-B: the rule is off\n' "$verified" > "$log"
 expect fail "a build canary that did not pass is missing" coverage
 
 checkout() {

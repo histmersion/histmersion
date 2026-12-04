@@ -5,6 +5,8 @@ import xml.etree.ElementTree as ElementTree
 from pathlib import Path
 
 PASSED_BUILD = re.compile(r"^ok {3}(builds/\S+)$")
+RAN_VERIFY = re.compile(r"\[M-CANARY\] (V-[A-Z-]+):")
+ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 NOT_PASSED = ("failure", "error", "skipped")
 
 
@@ -27,9 +29,11 @@ def passed_tests(reports: Path) -> list[str]:
     return names
 
 
-def passed_builds(log: Path) -> list[str]:
-    lines = log.read_text(encoding="utf-8", errors="replace").splitlines()
-    return [match.group(1) for match in map(PASSED_BUILD.match, lines) if match]
+def passed_in_log(log: Path) -> list[str]:
+    lines = [ANSI.sub("", line) for line in log.read_text(encoding="utf-8", errors="replace").splitlines()]
+    builds = [match.group(1) for match in map(PASSED_BUILD.match, lines) if match]
+    verified = ["verify/" + match.group(1) for line in lines for match in [RAN_VERIFY.search(line)] if match]
+    return builds + verified
 
 
 def covered(path: str, names: list[str]) -> bool:
@@ -45,7 +49,7 @@ def main(arguments: list[str]) -> int:
     if not paths:
         print(f"::error::no canary found under {canaries}")
         return 1
-    names = passed_tests(reports) + passed_builds(log)
+    names = passed_tests(reports) + passed_in_log(log)
     missing = [path for path in paths if not covered(path, names)]
     for path in paths:
         if path in missing:
