@@ -185,3 +185,16 @@ own (M1). `EntityLawSuite`, `SecretSuite` and the capture canary `SecretLeaks`, 
   policy is `opt-in` with allowed scopes `com.histmersion.api` (wire), `com.histmersion.domain.*.stored` (infra) and
   `com.histmersion.config` (config) — deriving one anywhere else is a compile error (`../enforcement.md` E-DERIVE).
 - One `JsoniterConfig` for codecs and schemas (ADR 0026), given in the wire kernel.
+
+**As built (M0, `wire-kernel`, first slice).** `WireConfig.json` is the one `JsoniterConfig` (circe-like objects, enums
+of words as strings, collections required and empty as empty, unknown fields skipped; E-SCHEMA refuses a second one); a
+wire record imports `WireConfig.given` and `derives KindlingsJsonValueCodec, KindlingsSchema`. `Outcome` on the wire
+(`api.kernel.problem`) is written as its case's name, and `OutcomeWireSuite` proves the schema enumerates exactly the
+strings the codec writes. `Html` is a case class with a private constructor, built by `html"…"` (literal parts are
+markup, a spliced `String` is escaped, a spliced `Html` goes in as it is), `++`, `Html.empty` and `Html.joined`;
+`HtmlLawSuite` proves that spliced text never opens a tag, an attribute value or a character reference and reads back
+unchanged. `Wording[P]` is the trait E-TEXTBRANCH watches. The first client copy is `api.kernel.time.Year`
+(`Newtype[Long, Pure]`: year 0 and any number cross, the server judges); its JSON and schema come from
+`boundary-json`. Still to come in `wire-kernel`: the remaining client copies as their domain types land (`Period`,
+`LatLon`, `Id`, `Revision`), `Markdown`, the JSON AST, `Operation`/`Surfaces` descriptors and the problem entry (with
+the operation registry, M1), and E-HTML's sink rule with `web-kernel`'s `HtmlSink`.

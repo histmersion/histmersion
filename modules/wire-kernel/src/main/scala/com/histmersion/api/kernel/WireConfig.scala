@@ -1,0 +1,8 @@
+package com.histmersion.api.kernel
+
+import hearth.kindlings.jsoniterderivation.JsoniterConfig
+
+object WireConfig:
+  given json: JsoniterConfig =
+    JsoniterConfig.default.withCirceLikeObjectEncoding.withEnumAsStrings.withRequireCollectionFields.withEmptyCollectionsAsEmpty
+      .withSkipUnexpectedFields(true)
