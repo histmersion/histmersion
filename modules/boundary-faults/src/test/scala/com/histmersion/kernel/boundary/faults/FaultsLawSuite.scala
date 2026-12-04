@@ -3,6 +3,7 @@ package com.histmersion.kernel.boundary.faults
 import com.histmersion.domain.kernel.problem.{Fault, Outcome}
 import munit.FunSuite
 import org.scalacheck.{Arbitrary, Prop, Test}
+import scala.util.control.Exception.allCatch
 
 final class FaultsLawSuite extends FunSuite:
   private def holds(property: Prop): Unit =
@@ -30,6 +31,30 @@ final class FaultsLawSuite extends FunSuite:
       case Faults.Caught(fault) => fail(s"${failure(fault)} became a Fault")
       case _                    => ()
     }
+
+  test("at a process edge, a non-fatal failure is reported as a Fault and answered by the report"):
+    val answered = Faults.last[Either[String, Int]](Right(Integer.parseInt("forty")))(fault => Left(failure(fault)))
+    assertEquals(answered, Left("java.lang.NumberFormatException"))
+    assertEquals(Faults.last[Either[String, Int]](Right(40))(fault => Left(failure(fault))), Right(40))
+
+  test("at a process edge, a fatal failure is reported, then thrown on"):
+    List[Throwable](StackOverflowError(), LinkageError("link")).foreach { fatal =>
+      val reported = Vector.newBuilder[String]
+      val thrown = allCatch.either(Faults.last[Unit](throw fatal)(fault => reported += failure(fault)))
+      assert(thrown.left.exists(_ eq fatal))
+      assertEquals(reported.result(), Vector(fatal.getClass.getName))
+    }
+
+  test("at a process edge, an interrupt is reported, then thrown on"):
+    val stop = InterruptedException("stop")
+    val reported = Vector.newBuilder[String]
+    val thrown =
+      try
+        Faults.last[Unit](throw stop)(fault => reported += failure(fault))
+        None
+      catch case interrupted: InterruptedException => Some(interrupted)
+    assert(thrown.exists(_ eq stop))
+    assertEquals(reported.result(), Vector("java.lang.InterruptedException"))
 
   test("a Fault's outcome is Fault, and a catch through Caught turns a thrown failure into one"):
     val caught =

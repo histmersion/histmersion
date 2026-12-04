@@ -7,6 +7,14 @@ object Faults:
   object Caught:
     def unapply(failure: Throwable): Option[Fault] = Option.when(NonFatal(failure))(of(failure))
 
+  def last[A](work: => A)(report: Fault => A): A =
+    try work
+    catch
+      case Caught(fault)    => report(fault)
+      case fatal: Throwable =>
+        val _ = report(of(fatal))
+        throw fatal
+
   private def of(failure: Throwable): Fault =
     Fault(
       Fault.Failure.lift.carry(failure.getClass.getName),
