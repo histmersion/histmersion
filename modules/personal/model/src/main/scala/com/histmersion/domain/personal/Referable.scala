@@ -2,7 +2,7 @@ package com.histmersion.domain.personal
 
 import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
-import com.histmersion.kernel.Newtype
+import com.histmersion.kernel.{Newtype, Words}
 import com.histmersion.util.identity.Record
 import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
@@ -32,6 +32,10 @@ object Referable:
   final case class Shown(target: Target, title: Option[Target.Label], state: State)
 
   object Shown:
+    extension (shown: Shown)
+      def texts: Vector[Words.Text] =
+        shown.title.map(Words.text(_)).toVector ++ Target.item(shown.target).map(item => Words.text(item.key))
+
     def of(target: Target, stored: Option[Target.Label], described: Map[Target.Item, Described]): Shown =
       target match
         case Target.Item(kind, key, uid) =>

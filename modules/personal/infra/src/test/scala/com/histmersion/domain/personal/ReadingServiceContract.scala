@@ -1,6 +1,7 @@
 package com.histmersion.domain.personal
 
 import com.histmersion.domain.kernel.entity.Id
+import com.histmersion.domain.kernel.page.Page
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.util.identity.{Ids, Origin, Record}
 import java.time.{Clock, Instant, ZoneId, ZoneOffset}
@@ -17,16 +18,32 @@ abstract class ReadingServiceContract extends FunSuite:
     override def withZone(zone: ZoneId): Clock = this
     def instant(): Instant = start.plusSeconds(seconds.getAndIncrement())
 
-  private def referring[A](use: (ReadingService, Referable.InMemory) => A): A =
+  private def reading[A](use: (ReadingService, Referable.InMemory, Readable.InMemory) => A): A =
     val clock = Ticking(Instant.parse("2026-12-04T10:15:30.123456Z"))
     val origin = Id.v7[Origin](Instant.parse("2026-12-04T10:00:00Z"), Id.Random(high = 1L, low = 2L))
     val sources = Referable.InMemory(Target.Kind.Source, AtomicReference(Referable.Records.empty))
     val referables = Referables.of(Vector(sources)).getOrElse(fail("one owner per kind"))
+    val library = Readable.InMemory(Target.Kind.Source, AtomicReference(Vector.empty[Readable.Unread]))
+    val readables = Readables.of(Vector(library)).getOrElse(fail("one owner per kind"))
     withService(
-      ReadingService.Site(clock = clock, ids = Ids(clock, Random(29)), origin = origin, referables = referables)
-    )(reading => use(reading, sources))
+      ReadingService.Site(
+        clock = clock,
+        ids = Ids(clock, Random(29)),
+        origin = origin,
+        referables = referables,
+        readables = readables
+      )
+    )(service => use(service, sources, library))
+
+  private def referring[A](use: (ReadingService, Referable.InMemory) => A): A =
+    reading((service, sources, _) => use(service, sources))
 
   private def service[A](use: ReadingService => A): A = referring((reading, _) => use(reading))
+
+  private def asked(kind: Option[Target.Kind], show: ReadMark.Show, size: Page.Size): ReadingService.Asked =
+    ReadingService.Asked(kind = kind, show = show, size = size)
+
+  private def all: ReadingService.Asked = asked(None, ReadMark.Show.All, Page.Size(1000))
 
   private def records(listed: Either[Problems, Vector[Listed[ReadMark]]]): Either[Problems, Vector[ReadMark]] =
     listed.map(_.map(_.record))
@@ -58,8 +75,8 @@ abstract class ReadingServiceContract extends FunSuite:
           assertEquals(mark.read, Some(mark.created))
           assertEquals(mark.opened, None)
           assertEquals(mark.shown, Some(Target.Label("Hittite")))
-          assertEquals(records(reading.marks(me)), Right(Vector(mark)))
-          assertEquals(records(reading.marks(someoneElse)), Right(Vector.empty))
+          assertEquals(records(reading.marks(me, all)), Right(Vector(mark)))
+          assertEquals(records(reading.marks(someoneElse, all)), Right(Vector.empty))
         case Left(problems) => fail(problems.toString)
     }
 
@@ -74,7 +91,7 @@ abstract class ReadingServiceContract extends FunSuite:
           opened <- reading.mark(me, marked(hittites, ReadMark.Change.Opened))
           unread <- reading.mark(me, marked(hittites, ReadMark.Change.Unread))
           other <- reading.mark(me, marked(troy, ReadMark.Change.Opened))
-          listed <- records(reading.marks(me))
+          listed <- records(reading.marks(me, all))
         yield (read, opened, unread, other, listed)
       result match
         case Right((read, opened, unread, other, listed)) =>
@@ -96,7 +113,7 @@ abstract class ReadingServiceContract extends FunSuite:
         refusals(reading.mark(me, marked(event, ReadMark.Change.Read))),
         Vector(ReadMark.Problem.Unreadable(Target.Kind.Event))
       )
-      assertEquals(records(reading.marks(me)), Right(Vector.empty))
+      assertEquals(records(reading.marks(me, all)), Right(Vector.empty))
     }
 
   test("a source its domain knows is marked with its uid, and listed with its current title"):
@@ -106,7 +123,7 @@ abstract class ReadingServiceContract extends FunSuite:
       val result =
         for
           mark <- reading.mark(me, marked(hittites, ReadMark.Change.Read))
-          listed <- reading.marks(me)
+          listed <- reading.marks(me, all)
         yield (mark, listed)
       val known: Target.Item = Target.Item(Target.Kind.Source, hittites.key, Some(uid))
       result match
@@ -117,4 +134,57 @@ abstract class ReadingServiceContract extends FunSuite:
             Vector(Referable.Shown(known, Some(Target.Label("Hittite texts")), Referable.State.Live))
           )
         case Left(problems) => fail(problems.toString)
+    }
+
+  test("a list shows the read, the opened or every mark, of one kind, the latest first, at most its size"):
+    service { reading =>
+      val anatolia: Target.Item = Target.Item(Target.Kind.Source, Target.Key("anatolia"), None)
+      val result =
+        for
+          readFirst <- reading.mark(me, marked(hittites, ReadMark.Change.Read))
+          openedOnly <- reading.mark(me, marked(troy, ReadMark.Change.Opened))
+          readSecond <- reading.mark(me, marked(anatolia, ReadMark.Change.Read))
+          read <- records(reading.marks(me, asked(None, ReadMark.Show.Read, Page.Size(10))))
+          opened <- records(reading.marks(me, asked(None, ReadMark.Show.Opened, Page.Size(10))))
+          articles <- records(reading.marks(me, asked(Some(Target.Kind.Article), ReadMark.Show.All, Page.Size(10))))
+          latest <- records(reading.marks(me, asked(None, ReadMark.Show.All, Page.Size(1))))
+        yield (Vector(readFirst, openedOnly, readSecond), Vector(read, opened, articles, latest))
+      result match
+        case Right((Vector(readFirst, openedOnly, readSecond), lists)) =>
+          assertEquals(
+            lists,
+            Vector(Vector(readSecond, readFirst), Vector(openedOnly), Vector(openedOnly), Vector(readSecond))
+          )
+        case Right(other)   => fail(other.toString)
+        case Left(problems) => fail(problems.toString)
+    }
+
+  test("the unread are what the kind's owner keeps less what is read, by title, a page at a time"):
+    reading { (service, _, library) =>
+      def kept(item: Target.Item, title: Target.Label): Readable.Unread =
+        Readable.Unread(item = item, title = title, authors = Vector.empty, year = None, status = None, period = None)
+      val bogazkoy: Target.Item = Target.Item(Target.Kind.Source, Target.Key("bogazkoy"), None)
+      library.put(kept(hittites, Target.Label("Hittite texts")))
+      library.put(kept(Target.Item(Target.Kind.Source, Target.Key("amarna"), None), Target.Label("amarna letters")))
+      library.put(kept(bogazkoy, Target.Label("Boğazköy archives")))
+      val result =
+        for
+          before <- service.unread(me, Target.Kind.Source, Page.first(Page.Size(10)))
+          _ <- service.mark(me, marked(hittites, ReadMark.Change.Read))
+          _ <- service.mark(me, marked(bogazkoy, ReadMark.Change.Opened))
+          after <- service.unread(me, Target.Kind.Source, Page(size = Page.Size(1), from = Page.Offset(1)))
+          theirs <- service.unread(someoneElse, Target.Kind.Source, Page.first(Page.Size(10)))
+          articles <- service.unread(me, Target.Kind.Article, Page.first(Page.Size(10)))
+        yield (before, after, theirs, articles)
+      result match
+        case Right((before, after, theirs, articles)) =>
+          assertEquals(before.items.map(_.item.key), Vector(Target.Key("amarna"), Target.Key("bogazkoy"), hittites.key))
+          assertEquals(after, Page.Of(Vector(before.items(1)), Page.Total(2)))
+          assertEquals(theirs.total, Page.Total(3))
+          assertEquals(articles, Page.Of(Vector.empty[Readable.Unread], Page.Total(0)))
+        case Left(problems) => fail(problems.toString)
+      assertEquals(
+        refusals(service.unread(me, Target.Kind.Event, Page.first(Page.Size(10)))),
+        Vector(ReadMark.Problem.Unreadable(Target.Kind.Event))
+      )
     }

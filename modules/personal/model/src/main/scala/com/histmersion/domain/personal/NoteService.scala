@@ -3,14 +3,16 @@ package com.histmersion.domain.personal
 import com.histmersion.domain.kernel.creator.Creator
 import com.histmersion.domain.kernel.database.Transactor
 import com.histmersion.domain.kernel.entity.{Id, IdSource}
+import com.histmersion.domain.kernel.page.Page
 import com.histmersion.domain.kernel.problem.Problems
+import com.histmersion.kernel.Words
 import com.histmersion.util.identity.Origin
 import com.histmersion.util.nonempty.NonEmptyVector
 import java.time.Clock
 import java.util.concurrent.atomic.AtomicReference
 
 trait NoteService:
-  def list(owner: Personal.Owner): Either[Problems, Vector[Listed[Note]]]
+  def list(owner: Personal.Owner, asked: NoteService.Asked): Either[Problems, Vector[Listed[Note]]]
   def add(owner: Personal.Owner, added: NoteService.Added, creator: Creator): Either[Problems, Note]
   def edit(owner: Personal.Owner, edited: NoteService.Edited): Either[Problems, Note]
   def remove(owner: Personal.Owner, note: Id[Note]): Either[Problems, Unit]
@@ -20,13 +22,27 @@ object NoteService:
 
   final case class Edited(note: Id[Note], body: Note.Body, read: Personal.Time)
 
+  final case class Asked(shape: Option[Target.Shape], item: Option[Target.Key], words: Words, size: Page.Size)
+
   final case class Site(clock: Clock, ids: IdSource, origin: Id[Origin], referables: Referables)
 
   def apply(transactor: Transactor, repository: Note.Repository, site: Site): NoteService =
     Implementation(transactor = transactor, repository = repository, site = site)
 
-  private def listed(notes: Vector[Note], site: Site): Either[Problems, Vector[Listed[Note]]] =
-    site.referables.listed(notes)(target = _.target, stored = _.shown)
+  private def listed(notes: Vector[Note], asked: Asked, site: Site): Either[Problems, Vector[Listed[Note]]] =
+    site.referables
+      .listed(notes.filter(note => asked.shape.forall(_ == Target.shape(note.target))))(
+        target = _.target,
+        stored = _.shown
+      )
+      .map(all => asked.size.first(asked.words.found(all.filter(listed => about(listed, asked.item)))(texts)))
+
+  private def about(listed: Listed[Note], item: Option[Target.Key]): Boolean =
+    item.forall(key =>
+      Vector(listed.record.target, listed.shown.target).flatMap(Target.item).exists(marked => marked.key == key)
+    )
+
+  private def texts(listed: Listed[Note]): Vector[Words.Text] = Words.text(listed.record.body) +: listed.shown.texts
 
   private def present(note: Id[Note], found: Option[Note]): Either[Problems, Note] =
     found.toRight(NonEmptyVector.one(Note.Problem.Missing(note)))
@@ -59,8 +75,8 @@ object NoteService:
 
   final private class Implementation(transactor: Transactor, repository: Note.Repository, site: Site)
       extends NoteService:
-    def list(owner: Personal.Owner): Either[Problems, Vector[Listed[Note]]] =
-      transactor.read(repository.live(owner)).flatMap(notes => listed(notes, site))
+    def list(owner: Personal.Owner, asked: Asked): Either[Problems, Vector[Listed[Note]]] =
+      transactor.read(repository.live(owner)).flatMap(notes => listed(notes, asked, site))
 
     def add(owner: Personal.Owner, added: Added, creator: Creator): Either[Problems, Note] =
       made(owner = owner, added = added, creator = creator, site = site).flatMap(note =>
@@ -88,8 +104,8 @@ object NoteService:
       )
 
   final class InMemory(state: AtomicReference[Map[Id[Note], Note]], site: Site) extends NoteService:
-    def list(owner: Personal.Owner): Either[Problems, Vector[Listed[Note]]] =
-      listed(state.get().values.filter(_.owner == owner).toVector.sorted(using Note.latestFirst), site)
+    def list(owner: Personal.Owner, asked: Asked): Either[Problems, Vector[Listed[Note]]] =
+      listed(state.get().values.filter(_.owner == owner).toVector.sorted(using Note.latestFirst), asked, site)
 
     def add(owner: Personal.Owner, added: Added, creator: Creator): Either[Problems, Note] =
       made(owner = owner, added = added, creator = creator, site = site).map { note =>

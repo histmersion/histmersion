@@ -22,6 +22,22 @@ object ReadMark:
   enum Change derives CanEqual:
     case Read, Unread, Opened
 
+  enum Show derives CanEqual:
+    case Read, Opened, All
+
+  def shown(marks: Vector[ReadMark], show: Show): Vector[ReadMark] = show match
+    case Show.Read   => latest(marks)(_.read)
+    case Show.Opened => latest(marks)(_.opened)
+    case Show.All    => marks.sorted(using latestFirst)
+
+  private def latest(marks: Vector[ReadMark])(at: ReadMark -> Option[Personal.Time]): Vector[ReadMark] =
+    marks
+      .flatMap(mark => at(mark).map(time => (time, mark)))
+      .sorted(using
+        Ordering.by[(Personal.Time, ReadMark), (Personal.Time, Id[ReadMark])]((time, mark) => (time, mark.id)).reverse
+      )
+      .map((_, mark) => mark)
+
   enum Problem extends KernelProblem derives CanEqual:
     case Unreadable(kind: Target.Kind)
 

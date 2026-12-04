@@ -162,6 +162,26 @@ Results in `spikes/`, sources on the branch `m0-spikes` (`spikes/<name>/`). What
   wire-kernel), which master's reader reads as absent. Taking it from the `Principal` is lane 2's (`JobService.create`
   takes it explicitly until then).
 
+## Decided on 2026-12-05 (M2 lane 1; coordinator, the owner may veto)
+
+- **A page is a kernel value** (`domain.kernel.page.Page`, `design/kernel.md` §5): `Page.Size` 1–1000 (master
+  clamped a `limit` to 1–1000 and read a missing or non-positive one as 200; the clamp and the default belong to the
+  surface that parses the limit, with 200 as a setting), `Page.Offset` never negative, `Page.Of(items, total)`. Taking
+  a page drops and takes, with no arithmetic; M3's `kernel-verified` proves the arithmetic clients need.
+- **Words are searched in the kernel** (`com.histmersion.kernel.Words`, in the `newtype` project, beside `Secret`):
+  the one way to match a query against text newtypes. It reads each text through the newtype's `Lift`, inside
+  `com.histmersion.kernel`, so a domain never reads a raw string to search; master's substring match on lower-cased
+  text (`Locale.ROOT`) is kept. This widens the `newtype` project from the trait and `Secret` to a third kernel
+  value; the alternative (a `searched` given written in each text newtype's companion) repeats one line per type.
+- **Personal lists filter and page in memory**, after the marks are described (master filtered the words after
+  describing too): the personal tables hold a handful of rows per person. `Target.Shape` (an item's kind, a point, a
+  view, a span) is master's `kind` filter over every shape; a note list also takes an item's key, matched against the
+  key it was made on and the key it has now. `ReadMark.Show` (read, opened, all) orders by that time, latest first.
+- **`Readable` is the unread port** (master `domain.personal.marks.Readable`): the library (sources) and research
+  (articles) implement it in M3 and M5; `Readables` refuses a kind claimed twice, and a kind no owner keeps has
+  nothing unread. An item read is matched by its key or, renamed since, by its uid; the unread are ordered by folded
+  title, then key.
+
 ## Next
 
 1. The owner decides D1–D25 (`README.md`).

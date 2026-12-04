@@ -22,6 +22,16 @@ object Target:
   enum Kind derives CanEqual:
     case Source, Article, Event, Place, Picture, Goal
 
+  enum Shape derives CanEqual:
+    case Item(kind: Kind)
+    case Point, View, Span
+
+  def shape(target: Target): Shape = target match
+    case Item(kind, _, _) => Shape.Item(kind)
+    case Point(_, _, _)   => Shape.Point
+    case View(_, _, _, _) => Shape.View
+    case Span(_)          => Shape.Span
+
   type Key = Key.T
   object Key extends Newtype[String, Pure]
 

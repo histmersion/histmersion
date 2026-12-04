@@ -3,7 +3,9 @@ package com.histmersion.domain.personal
 import com.histmersion.domain.kernel.creator.Creator
 import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.domain.kernel.geo.{Latitude, LatLon, Longitude}
+import com.histmersion.domain.kernel.page.Page
 import com.histmersion.domain.kernel.problem.Problems
+import com.histmersion.kernel.Words
 import com.histmersion.domain.kernel.time.{Period, Year}
 import com.histmersion.util.identity.{Ids, Origin, Record}
 import java.time.{Clock, Instant, ZoneId, ZoneOffset}
@@ -37,6 +39,16 @@ abstract class NoteServiceContract extends FunSuite:
   private def refusals[A](result: Either[Problems, A]): Vector[Note.Problem] =
     result.left.toOption.map(_.toVector).getOrElse(Vector.empty).collect { case problem: Note.Problem => problem }
 
+  private def asked(
+      shape: Option[Target.Shape],
+      item: Option[Target.Key],
+      words: Words,
+      size: Page.Size
+  ): NoteService.Asked =
+    NoteService.Asked(shape = shape, item = item, words = words, size = size)
+
+  private def all: NoteService.Asked = asked(None, None, Words.everything, Page.Size(1000))
+
   private val me = Personal.Owner("local")
   private val someoneElse = Personal.Owner("guest")
   private val cli = Creator.Manual(Creator.Part.Known(Creator.Surface.Cli))
@@ -54,10 +66,10 @@ abstract class NoteServiceContract extends FunSuite:
     service { notes =>
       val first = notes.add(me, added(troyArticle, Note.Body("compare with Korfmann")), cli)
       val second = notes.add(me, added(Target.Point(troy, None, Some(bronzeAge)), Note.Body("the citadel")), cli)
-      assertEquals(records(notes.list(me)), first.flatMap(one => second.map(two => Vector(two, one))))
+      assertEquals(records(notes.list(me, all)), first.flatMap(one => second.map(two => Vector(two, one))))
       assertEquals(first.map(_.body), Right(Note.Body("compare with Korfmann")))
       assertEquals(first.map(_.creator), Right(cli))
-      assertEquals(records(notes.list(someoneElse)), Right(Vector.empty))
+      assertEquals(records(notes.list(someoneElse, all)), Right(Vector.empty))
     }
 
   test("a note is attached to an item or a point, never to a view or a period"):
@@ -66,7 +78,7 @@ abstract class NoteServiceContract extends FunSuite:
       val span = Target.Span(bronzeAge)
       assertEquals(refusals(notes.add(me, added(view, Note.Body("v")), cli)), Vector(Note.Problem.Unattached(view)))
       assertEquals(refusals(notes.add(me, added(span, Note.Body("s")), cli)), Vector(Note.Problem.Unattached(span)))
-      assertEquals(records(notes.list(me)), Right(Vector.empty))
+      assertEquals(records(notes.list(me, all)), Right(Vector.empty))
     }
 
   test("a note on an item its domain knows keeps the uid, and is listed as the item now is"):
@@ -78,7 +90,7 @@ abstract class NoteServiceContract extends FunSuite:
         for
           note <- notes.add(me, added(troyArticle, Note.Body("compare Korfmann")), cli)
           _ = articles.delete(Target.Key("troy"), removed)
-          listed <- notes.list(me)
+          listed <- notes.list(me, all)
         yield (note, listed)
       result match
         case Right((note, listed)) =>
@@ -101,7 +113,7 @@ abstract class NoteServiceContract extends FunSuite:
           assert(Ordering[Personal.Time].gt(note.updated, first.updated))
           val stale = notes.edit(me, NoteService.Edited(first.id, Note.Body("lost"), first.updated))
           assertEquals(refusals(stale), Vector(Note.Problem.Changed(first.id, note.updated)))
-          assertEquals(records(notes.list(me)), Right(Vector(note)))
+          assertEquals(records(notes.list(me, all)), Right(Vector(note)))
         case Left(problems) => fail(problems.toString)
     }
 
@@ -112,7 +124,39 @@ abstract class NoteServiceContract extends FunSuite:
       assertEquals(refusals(notes.edit(someoneElse, theirs)), Vector(Note.Problem.Missing(first.id)))
       assertEquals(refusals(notes.remove(someoneElse, first.id)), Vector(Note.Problem.Missing(first.id)))
       assertEquals(notes.remove(me, first.id), Right(()))
-      assertEquals(records(notes.list(me)), Right(Vector.empty))
+      assertEquals(records(notes.list(me, all)), Right(Vector.empty))
       assertEquals(refusals(notes.remove(me, first.id)), Vector(Note.Problem.Missing(first.id)))
       assertEquals(refusals(notes.edit(me, theirs)), Vector(Note.Problem.Missing(first.id)))
+    }
+
+  test("a list keeps one shape, one item by its key now or then, the words its text or title holds, and its size"):
+    referring { (notes, articles) =>
+      articles.put(Target.Key("troy"), Target.Label("Troy VIIa"), None)
+      val result =
+        for
+          onTroy <- notes.add(me, added(troyArticle, Note.Body("compare with Korfmann")), cli)
+          onPoint <- notes.add(me, added(Target.Point(troy, None, Some(bronzeAge)), Note.Body("the citadel")), cli)
+          _ = articles.rename(from = Target.Key("troy"), to = Target.Key("troy-viia"))
+          points <- records(notes.list(me, asked(Some(Target.Shape.Point), None, Words.everything, Page.Size(10))))
+          now <- records(notes.list(me, asked(None, Some(Target.Key("troy-viia")), Words.everything, Page.Size(10))))
+          before <- records(notes.list(me, asked(None, Some(Target.Key("troy")), Words.everything, Page.Size(10))))
+          byBody <- records(notes.list(me, asked(None, None, Words.of(Note.Body("KORFMANN")), Page.Size(10))))
+          byTitle <- records(notes.list(me, asked(None, None, Words.of(Note.Body("viia")), Page.Size(10))))
+          latest <- records(notes.list(me, asked(None, None, Words.everything, Page.Size(1))))
+        yield (Vector(onTroy, onPoint), Vector(points, now, before, byBody, byTitle, latest))
+      result match
+        case Right((Vector(onTroy, onPoint), lists)) =>
+          assertEquals(
+            lists,
+            Vector(
+              Vector(onPoint),
+              Vector(onTroy),
+              Vector(onTroy),
+              Vector(onTroy),
+              Vector(onTroy),
+              Vector(onPoint)
+            )
+          )
+        case Right(other)   => fail(other.toString)
+        case Left(problems) => fail(problems.toString)
     }

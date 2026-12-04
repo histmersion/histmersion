@@ -3,7 +3,9 @@ package com.histmersion.domain.personal
 import com.histmersion.domain.kernel.creator.Creator
 import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.domain.kernel.geo.{Latitude, LatLon, Longitude}
+import com.histmersion.domain.kernel.page.Page
 import com.histmersion.domain.kernel.problem.Problems
+import com.histmersion.kernel.Words
 import com.histmersion.domain.kernel.time.{Period, Year}
 import com.histmersion.util.identity.{Ids, Origin, Record}
 import java.time.{Clock, Instant, ZoneId, ZoneOffset}
@@ -44,6 +46,9 @@ abstract class BookmarkServiceContract extends FunSuite:
       problem
     }
 
+  private def all: BookmarkService.Asked =
+    BookmarkService.Asked(shape = None, words = Words.everything, size = Page.Size(1000))
+
   private val me = Personal.Owner("local")
   private val someoneElse = Personal.Owner("guest")
   private val web = Creator.Manual(Creator.Part.Known(Creator.Surface.Web))
@@ -69,11 +74,11 @@ abstract class BookmarkServiceContract extends FunSuite:
         web
       )
       val second = bookmarks.add(me, added(Target.Span(bronzeAge)), web)
-      val listed = records(bookmarks.list(me))
+      val listed = records(bookmarks.list(me, all))
       assertEquals(listed, first.flatMap(one => second.map(two => Vector(two, one))))
       assertEquals(first.map(_.label), Right(Some(Bookmark.Label("read first"))))
       assertEquals(first.map(_.creator), Right(web))
-      assertEquals(records(bookmarks.list(someoneElse)), Right(Vector.empty))
+      assertEquals(records(bookmarks.list(someoneElse, all)), Right(Vector.empty))
     }
 
   test("every target shape is kept as added"):
@@ -89,7 +94,7 @@ abstract class BookmarkServiceContract extends FunSuite:
       )
       val kept = targets.map(target => bookmarks.add(me, added(target), web).map(_.target))
       assertEquals(kept, targets.map(Right(_)))
-      assertEquals(records(bookmarks.list(me)).map(_.map(_.target).toSet), Right(targets.toSet))
+      assertEquals(records(bookmarks.list(me, all)).map(_.map(_.target).toSet), Right(targets.toSet))
     }
 
   test("an item is bookmarked once: adding it again answers the bookmark it has"):
@@ -97,7 +102,7 @@ abstract class BookmarkServiceContract extends FunSuite:
       val first = bookmarks.add(me, added(hittites), web)
       val again = bookmarks.add(me, added(hittites), web)
       assertEquals(again, first)
-      assertEquals(bookmarks.list(me).map(_.length), Right(1))
+      assertEquals(bookmarks.list(me, all).map(_.length), Right(1))
       val theirs = bookmarks.add(someoneElse, added(hittites), web)
       assertNotEquals(theirs.map(_.id), first.map(_.id))
     }
@@ -108,7 +113,7 @@ abstract class BookmarkServiceContract extends FunSuite:
         for
           first <- bookmarks.add(me, added(hittites), web)
           relabelled <- bookmarks.relabel(me, first.id, Some(Bookmark.Label("cited in troy")))
-          listed <- records(bookmarks.list(me))
+          listed <- records(bookmarks.list(me, all))
         yield (first, relabelled, listed)
       result match
         case Right((first, relabelled, listed)) =>
@@ -124,19 +129,19 @@ abstract class BookmarkServiceContract extends FunSuite:
       val first = bookmarks.add(me, added(hittites), web).getOrElse(fail("added"))
       assertEquals(refusals(bookmarks.relabel(someoneElse, first.id, None)), Vector(Bookmark.Problem.Missing(first.id)))
       assertEquals(refusals(bookmarks.remove(someoneElse, first.id)), Vector(Bookmark.Problem.Missing(first.id)))
-      assertEquals(records(bookmarks.list(me)), Right(Vector(first)))
+      assertEquals(records(bookmarks.list(me, all)), Right(Vector(first)))
     }
 
   test("a removed bookmark is no longer listed, removed once, and its item can be bookmarked anew"):
     service { bookmarks =>
       val first = bookmarks.add(me, added(hittites), web).getOrElse(fail("added"))
       assertEquals(bookmarks.remove(me, first.id), Right(()))
-      assertEquals(records(bookmarks.list(me)), Right(Vector.empty))
+      assertEquals(records(bookmarks.list(me, all)), Right(Vector.empty))
       assertEquals(refusals(bookmarks.remove(me, first.id)), Vector(Bookmark.Problem.Missing(first.id)))
       assertEquals(refusals(bookmarks.relabel(me, first.id, None)), Vector(Bookmark.Problem.Missing(first.id)))
       val anew = bookmarks.add(me, added(hittites), web)
       assertNotEquals(anew.map(_.id), Right(first.id))
-      assertEquals(records(bookmarks.list(me)).map(_.map(_.id)), anew.map(bookmark => Vector(bookmark.id)))
+      assertEquals(records(bookmarks.list(me, all)).map(_.map(_.id)), anew.map(bookmark => Vector(bookmark.id)))
     }
 
   test("an item its domain knows is kept with its uid, and listed under its current key and title"):
@@ -153,7 +158,7 @@ abstract class BookmarkServiceContract extends FunSuite:
             web
           )
           _ = sources.rename(from = beckman, to = Target.Key("beckman1999"))
-          listed <- bookmarks.list(me)
+          listed <- bookmarks.list(me, all)
         yield (bookmark, listed)
       result match
         case Right((bookmark, listed)) =>
@@ -182,7 +187,7 @@ abstract class BookmarkServiceContract extends FunSuite:
             BookmarkService.Added(target = hittites, label = Some(Bookmark.Label("again")), shown = None),
             web
           )
-          listed <- records(bookmarks.list(me))
+          listed <- records(bookmarks.list(me, all))
         yield (first, plain, labelled, listed)
       result match
         case Right((first, plain, labelled, listed)) =>
@@ -190,5 +195,46 @@ abstract class BookmarkServiceContract extends FunSuite:
           assertEquals(labelled.id, first.id)
           assertEquals(labelled.label, Some(Bookmark.Label("again")))
           assertEquals(listed, Vector(labelled))
+        case Left(problems) => fail(problems.toString)
+    }
+
+  private def asked(shape: Option[Target.Shape], words: Words, size: Page.Size): BookmarkService.Asked =
+    BookmarkService.Asked(shape = shape, words = words, size = size)
+
+  test("a list keeps one shape, the words its label, title or key holds, and at most its size, newest first"):
+    referring { (bookmarks, sources) =>
+      val diplomaticKey = Target.Key("beckman1999")
+      sources.put(diplomaticKey, Target.Label("Hittite Diplomatic Texts"), None)
+      val ofSources = Some(Target.Shape.Item(Target.Kind.Source))
+      val result =
+        for
+          diplomatic <- bookmarks.add(me, added(Target.Item(Target.Kind.Source, diplomaticKey, None)), web)
+          labelled <- bookmarks.add(
+            me,
+            BookmarkService.Added(target = hittites, label = Some(Bookmark.Label("Treaty draft")), shown = None),
+            web
+          )
+          span <- bookmarks.add(me, added(Target.Span(bronzeAge)), web)
+          sourcesOnly <- records(bookmarks.list(me, asked(ofSources, Words.everything, Page.Size(10))))
+          spans <- records(bookmarks.list(me, asked(Some(Target.Shape.Span), Words.everything, Page.Size(10))))
+          byTitle <- records(bookmarks.list(me, asked(None, Words.of(Target.Label("DIPLOMATIC texts")), Page.Size(10))))
+          byLabel <- records(bookmarks.list(me, asked(None, Words.of(Target.Label("treaty")), Page.Size(10))))
+          byKey <- records(bookmarks.list(me, asked(None, Words.of(Target.Label("hittite2003")), Page.Size(10))))
+          newest <- records(bookmarks.list(me, asked(None, Words.everything, Page.Size(2))))
+        yield (Vector(diplomatic, labelled, span), Vector(sourcesOnly, spans, byTitle, byLabel, byKey, newest))
+      result match
+        case Right((Vector(diplomatic, labelled, span), lists)) =>
+          assertEquals(
+            lists,
+            Vector(
+              Vector(labelled, diplomatic),
+              Vector(span),
+              Vector(diplomatic),
+              Vector(labelled),
+              Vector(labelled),
+              Vector(span, labelled)
+            )
+          )
+        case Right(other)   => fail(other.toString)
         case Left(problems) => fail(problems.toString)
     }

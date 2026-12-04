@@ -12,6 +12,8 @@ final class Words private (asked: Vector[String]):
 object Words:
   opaque type Text = String
 
+  given Ordering[Text] = Ordering.String
+
   def everything: Words = Words(Vector.empty)
 
   def of[Q](query: Q)(using lift: Newtype.Lift[Q, String, ?]): Words =

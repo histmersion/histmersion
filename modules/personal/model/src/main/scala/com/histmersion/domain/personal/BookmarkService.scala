@@ -3,20 +3,24 @@ package com.histmersion.domain.personal
 import com.histmersion.domain.kernel.creator.Creator
 import com.histmersion.domain.kernel.database.Transactor
 import com.histmersion.domain.kernel.entity.{Id, IdSource}
+import com.histmersion.domain.kernel.page.Page
 import com.histmersion.domain.kernel.problem.Problems
+import com.histmersion.kernel.Words
 import com.histmersion.util.identity.Origin
 import com.histmersion.util.nonempty.NonEmptyVector
 import java.time.Clock
 import java.util.concurrent.atomic.AtomicReference
 
 trait BookmarkService:
-  def list(owner: Personal.Owner): Either[Problems, Vector[Listed[Bookmark]]]
+  def list(owner: Personal.Owner, asked: BookmarkService.Asked): Either[Problems, Vector[Listed[Bookmark]]]
   def add(owner: Personal.Owner, added: BookmarkService.Added, creator: Creator): Either[Problems, Bookmark]
   def relabel(owner: Personal.Owner, bookmark: Id[Bookmark], label: Option[Bookmark.Label]): Either[Problems, Bookmark]
   def remove(owner: Personal.Owner, bookmark: Id[Bookmark]): Either[Problems, Unit]
 
 object BookmarkService:
   final case class Added(target: Target, label: Option[Bookmark.Label], shown: Option[Target.Label])
+
+  final case class Asked(shape: Option[Target.Shape], words: Words, size: Page.Size)
 
   final case class Site(clock: Clock, ids: IdSource, origin: Id[Origin], referables: Referables)
 
@@ -28,8 +32,20 @@ object BookmarkService:
   private def present(bookmark: Id[Bookmark], found: Option[Bookmark]): Either[Problems, Bookmark] =
     found.toRight(missing(bookmark))
 
-  private def listed(bookmarks: Vector[Bookmark], site: Site): Either[Problems, Vector[Listed[Bookmark]]] =
-    site.referables.listed(bookmarks)(target = _.target, stored = _.shown)
+  private def listed(
+      bookmarks: Vector[Bookmark],
+      asked: Asked,
+      site: Site
+  ): Either[Problems, Vector[Listed[Bookmark]]] =
+    site.referables
+      .listed(bookmarks.filter(bookmark => asked.shape.forall(_ == Target.shape(bookmark.target))))(
+        target = _.target,
+        stored = _.shown
+      )
+      .map(all => asked.size.first(asked.words.found(all)(texts)))
+
+  private def texts(listed: Listed[Bookmark]): Vector[Words.Text] =
+    listed.record.label.map(Words.text(_)).toVector ++ listed.shown.texts
 
   private def made(owner: Personal.Owner, added: Added, creator: Creator, site: Site): Either[Problems, Bookmark] =
     val at = Personal.Time.of(site.clock)
@@ -57,8 +73,8 @@ object BookmarkService:
 
   final private class Implementation(transactor: Transactor, repository: Bookmark.Repository, site: Site)
       extends BookmarkService:
-    def list(owner: Personal.Owner): Either[Problems, Vector[Listed[Bookmark]]] =
-      transactor.read(repository.live(owner)).flatMap(bookmarks => listed(bookmarks, site))
+    def list(owner: Personal.Owner, asked: Asked): Either[Problems, Vector[Listed[Bookmark]]] =
+      transactor.read(repository.live(owner)).flatMap(bookmarks => listed(bookmarks, asked, site))
 
     def add(owner: Personal.Owner, added: Added, creator: Creator): Either[Problems, Bookmark] =
       made(owner = owner, added = added, creator = creator, site = site).flatMap(bookmark =>
@@ -97,8 +113,8 @@ object BookmarkService:
       )
 
   final class InMemory(state: AtomicReference[Map[Id[Bookmark], Bookmark]], site: Site) extends BookmarkService:
-    def list(owner: Personal.Owner): Either[Problems, Vector[Listed[Bookmark]]] =
-      listed(state.get().values.filter(_.owner == owner).toVector.sorted(using Bookmark.newestFirst), site)
+    def list(owner: Personal.Owner, asked: Asked): Either[Problems, Vector[Listed[Bookmark]]] =
+      listed(state.get().values.filter(_.owner == owner).toVector.sorted(using Bookmark.newestFirst), asked, site)
 
     def add(owner: Personal.Owner, added: Added, creator: Creator): Either[Problems, Bookmark] =
       made(owner = owner, added = added, creator = creator, site = site).map { bookmark =>
