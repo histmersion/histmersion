@@ -214,7 +214,7 @@ object Architecture {
       part(
         Infra,
         Seq(area.modelRoot),
-        Seq(model.id, "boundary-db", "boundary-json") ++ mechanisms,
+        Seq(model.id, "boundary-db", "boundary-json", "boundary-faults") ++ mechanisms,
         infraLibraries ++ area.infraLibraries,
         infraAllowed ++ area.infraLibraries,
         Seq(s"${area.modelRoot}.stored")
@@ -398,6 +398,14 @@ object Architecture {
           Seq(L.scala, L.iron, L.optics, L.sconfig, L.configDerivation)
         ),
         single(
+          "boundary-faults",
+          Boundary,
+          Seq("com.histmersion.kernel.boundary.faults"),
+          Seq("newtype", "domain-kernel"),
+          Seq.empty,
+          Seq(L.scala, L.iron, L.optics)
+        ),
+        single(
           "boundary-cli",
           Boundary,
           Seq("com.histmersion.kernel.boundary.cli"),
@@ -424,7 +432,7 @@ object Architecture {
           "operations",
           Runtime,
           Seq("com.histmersion.operations"),
-          Seq("domain-kernel", "wire-kernel"),
+          Seq("domain-kernel", "wire-kernel", "boundary-faults"),
           Seq(L.tapirServer, L.chimp),
           Seq(L.scala, L.iron, L.optics) ++ wireAllowed ++ Seq(L.tapirServer, L.chimp)
         ),

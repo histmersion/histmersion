@@ -469,6 +469,41 @@ final class RulesSuite extends munit.FunSuite:
       )
     )
 
+  private def kernelFault: (String, String) =
+    "src/main/scala/Fault.scala" ->
+      ("package com.histmersion.domain.kernel.problem\n\n" +
+        "final case class Fault(code: Int) extends Problem:\n  def outcome: Int = 1\n")
+
+  test("E-PROBLEM: a Fault built or constructed outside the kernel's boundaries"):
+    val builds = List("Fault(1)", "new Fault(1)")
+    builds.foreach { built =>
+      refuses(
+        Rule.Problem,
+        withKernel,
+        Map(
+          kernelProblem,
+          kernelFault,
+          "src/main/scala/A.scala" -> (header +
+            "import com.histmersion.domain.kernel.problem.Fault\n\n" +
+            s"object A:\n  def failed: Fault = $built\n")
+        )
+      )
+    }
+    admits(
+      Placement(
+        "boundary-faults",
+        "boundary",
+        List("com.histmersion.kernel.boundary.faults", "com.histmersion.domain.kernel")
+      ),
+      Map(
+        kernelProblem,
+        kernelFault,
+        "src/main/scala/Faults.scala" -> ("package com.histmersion.kernel.boundary.faults\n\n" +
+          "import com.histmersion.domain.kernel.problem.Fault\n\n" +
+          "object Faults:\n  def failed: Fault = Fault(1)\n")
+      )
+    )
+
   test("E-NONEMPTY: .head on a List or a Vector"):
     refuses(Rule.NonEmpty, infra, file(header + "object A:\n  def first(xs: List[Int]): Int = xs.head\n"))
     refuses(Rule.NonEmpty, infra, file(header + "object A:\n  def first(xs: Vector[Int]): Int = xs.head\n"))

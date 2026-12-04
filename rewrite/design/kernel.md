@@ -129,6 +129,13 @@ type Problems = NonEmptyVector[Problem]
   differs, or its data has a shape (ADR 0030). Fields are newtypes or enums, never free text (G60, E-PROBLEM).
 - **No problem is built from a string.** The one case that carries outside text is `Fault`, built only by the
   boundary's `Faults.of(NonFatal)` and by the stored-entry reader (`Unrecognised`) — both in kernel packages.
+  **As built (M0, `boundary-faults`):** `Fault(failure: Fault.Failure, detail: Option[Fault.Detail])` in
+  `domain.kernel.problem` (the failing class and its message, `Pure` newtypes); `Faults.Caught` is an extractor that
+  matches only a `NonFatal` failure, so a catch reads `case Faults.Caught(fault) => Left(fault)` and no fatal error can
+  become a problem. E-PROBLEM refuses `Fault(…)`/`new Fault(…)` (and `Unrecognised`, once the stored-entry reader
+  brings it) anywhere but a kernel package, a boundary or the type's own file; canary
+  `compile/E-PROBLEM/library-infra/FaultBuilt`. `Faults.last(…)` for the process edges (`../enforcement.md`) comes
+  with `util.runtime` (M1).
 - `Outcome` maps totally (exhaustive matches) to the HTTP status, the MCP `isError` flag and the CLI exit code
   (1–8), in `operations` and `cli-kernel`. A refusal is never a successful result (G116).
 - The sentence of each case is a `Wording[P]` instance in the area's wire part; a sentence ledger test pins them.

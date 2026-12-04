@@ -1,0 +1,42 @@
+package com.histmersion.kernel.boundary.faults
+
+import com.histmersion.domain.kernel.problem.{Fault, Outcome}
+import munit.FunSuite
+import org.scalacheck.{Arbitrary, Prop, Test}
+
+final class FaultsLawSuite extends FunSuite:
+  private def holds(property: Prop): Unit =
+    val result = Test.check(Test.Parameters.default.withMinSuccessfulTests(500), property)
+    assert(result.passed, result.status.toString)
+
+  private def detail(fault: Fault): Option[String] = fault.detail.map(Fault.Detail.lift.raw)
+  private def failure(fault: Fault): String = Fault.Failure.lift.raw(fault.failure)
+
+  test("a non-fatal failure becomes a Fault naming its class and carrying its message unchanged"):
+    holds(Prop.forAll(Arbitrary.arbitrary[String]) { message =>
+      IllegalStateException(message) match
+        case Faults.Caught(fault) =>
+          failure(fault) == "java.lang.IllegalStateException" && detail(fault).contains(message)
+        case _ => false
+    })
+
+  test("a failure without a message becomes a Fault without a detail"):
+    RuntimeException() match
+      case Faults.Caught(fault) => assertEquals(detail(fault), None)
+      case other                => fail(s"${other.getClass.getName} was not caught")
+
+  test("a fatal failure is not caught: it is never a Fault"):
+    List[Throwable](InterruptedException("stop"), StackOverflowError(), LinkageError("link")).foreach {
+      case Faults.Caught(fault) => fail(s"${failure(fault)} became a Fault")
+      case _                    => ()
+    }
+
+  test("a Fault's outcome is Fault, and a catch through Caught turns a thrown failure into one"):
+    val caught =
+      try Right(Integer.parseInt("forty"))
+      catch case Faults.Caught(fault) => Left(fault)
+    caught match
+      case Left(fault) =>
+        assertEquals(fault.outcome, Outcome.Fault)
+        assertEquals(failure(fault), "java.lang.NumberFormatException")
+      case Right(number) => fail(s"parsed $number")
