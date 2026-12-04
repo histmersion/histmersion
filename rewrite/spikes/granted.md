@@ -1,5 +1,8 @@
 # Spike: who may mint `Granted[P]` (M1, `design/features.md` §5, `design/capabilities.md` §3.5)
 
+**Decided by the owner, 2026-12-04: design 3**, built with the three holes closed (no case class or enum case, so no
+public `fromProduct`; the check in the factory's own expansion, not in an unused evidence; services name the case).
+
 ## The problem
 
 Services in the model parts ask for a grant (`using Granted[Permission.DeleteSource]`), so the type must live where
