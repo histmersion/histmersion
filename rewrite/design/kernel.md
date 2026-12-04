@@ -75,7 +75,7 @@ trait Newtype[A, C](using RuntimeConstraint[A, C]):
 | `boundary-db` | Magnum `DbCodec[N.T]` (a constrained column decodes through `parse`; a stored value that fails is a `Problem.Stored` naming table and column, never an exception, G68) |
 | `boundary-config` | sconfig `ConfigReader[N.T]` through `parse`, the refusal naming the key |
 | `boundary-cli` | scallop `ValueConverter[N.T]` (`Pure`: the CLI only carries values) |
-| `boundary-dom` | reading and writing a newtype to a DOM attribute, a CSS custom property or an input's value (JS) |
+| `boundary-dom` | reading and writing a newtype to a DOM attribute, a CSS custom property or an input's value (JS). As built (M0): `DomValue[T]` lifted from the base's `DomText[A]` through `parse`, with `writeAttribute`/`readAttribute`, `writeProperty`/`readProperty`, `writeInput`/`readInput`; an absent attribute or property is `None`, unreadable text a `Refusal` naming the newtype; its suites run on jsdom |
 | `boundary-text` | `Show[N.T]` for rendering into Markdown, HTML text and log lines |
 
 A wire record, row, setting or command gets these by derivation; no hand-written given exists outside these projects
