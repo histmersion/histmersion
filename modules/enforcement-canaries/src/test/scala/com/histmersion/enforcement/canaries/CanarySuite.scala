@@ -50,10 +50,21 @@ final class CanarySuite extends FunSuite:
     "SecretLeaks"
   )
   private val typeRoot = root.resolve("types")
-  private val typeCanaries =
-    Set("NewtypeFromRuntimePure", "NewtypeFromRuntimeConstrained", "NewtypeOverNonLiteral", "LiftOutsideKernel")
+  private val typeCanaries = Set(
+    "NewtypeFromRuntimePure",
+    "NewtypeFromRuntimeConstrained",
+    "NewtypeOverNonLiteral",
+    "LiftOutsideKernel",
+    "GrantMintedOutsideOperations",
+    "GrantMintedThroughInlineWrapper",
+    "GrantConstructedOutsideKernel",
+    "GrantFromProduct",
+    "GrantSubclassed",
+    "GrantEvidenceSupplied"
+  )
   private val admittedRoot = root.resolve("admitted")
-  private val admittedCases = Set("LibraryExpansion", "NewtypeFromLiteral", "TransactionInUtilDatabase")
+  private val admittedCases =
+    Set("LibraryExpansion", "NewtypeFromLiteral", "TransactionInUtilDatabase", "GrantMintedByOperations")
 
   private lazy val captureSupport: Path =
     val output = Files.createTempDirectory("canary-capture-support")
