@@ -92,8 +92,11 @@ constraint's reason (`NewtypeJsonLawSuite`, JVM and JS). `boundary-text`'s `Show
 lifted instance in its companion (`ShowLawSuite`). A `Pure` newtype is carried without a check through `Lift.carry`,
 which needs the evidence `C =:= Pure`: `boundary-cli`'s `NewtypeCli` (scallop's `ValueConverter`) and `boundary-db`'s
 `NewtypeDb` (Magnum's `DbCodec`) lift only `Pure` newtypes in M0. A constrained column must report a stored value it
-refuses as a problem naming its table and column, which only the row reader of `util.database` knows: its lifted
-`DbCodec` comes with `util.database` in M1.
+refuses as a problem naming its table and column. As built in M1: `NewtypeDb.checked` lifts it and throws
+`StoredRefusal` (table and column from the result set's metadata) on a refused value; `util.database`'s `Sql.rows` and
+`Sql.streamed` answer `Either` and turn it into `DatabaseProblem.Unreadable(table, column)`. `TextArrayDb` crosses
+`text[]` as `Vector[T]` of a newtype over `String`; `PeriodDb` crosses the kernel's `Period` as `int8range` through
+`kernel-verified`'s `Int8Range.upperOf`/`endOf` (a NULL, empty, unbounded or year-0 range is the same problem).
 
 ## 3. Records: parse, don't validate
 
