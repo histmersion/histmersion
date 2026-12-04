@@ -8,6 +8,8 @@ scripts/comments/
 .scalafmt.conf
 .github/workflows/
 .github/CODEOWNERS
+.github/sbt-repositories
+.github/coursier-mirrors.properties
 .github/enforcement/
 .claude/hooks/
 .claude/settings.json
