@@ -1,0 +1,107 @@
+package com.histmersion.domain.personal
+
+import com.histmersion.domain.kernel.creator.Creator
+import com.histmersion.domain.kernel.database.Transactor
+import com.histmersion.domain.kernel.entity.{Id, IdSource}
+import com.histmersion.domain.kernel.problem.Problems
+import com.histmersion.util.identity.Origin
+import com.histmersion.util.nonempty.NonEmptyVector
+import java.time.Clock
+import java.util.concurrent.atomic.AtomicReference
+
+trait NoteService:
+  def list(owner: Personal.Owner): Either[Problems, Vector[Note]]
+  def add(owner: Personal.Owner, added: NoteService.Added, creator: Creator): Either[Problems, Note]
+  def edit(owner: Personal.Owner, edited: NoteService.Edited): Either[Problems, Note]
+  def remove(owner: Personal.Owner, note: Id[Note]): Either[Problems, Unit]
+
+object NoteService:
+  final case class Added(target: Target, body: Note.Body, shown: Option[Target.Label])
+
+  final case class Edited(note: Id[Note], body: Note.Body, read: Personal.Time)
+
+  final case class Site(clock: Clock, ids: IdSource, origin: Id[Origin])
+
+  def apply(transactor: Transactor, repository: Note.Repository, site: Site): NoteService =
+    Implementation(transactor = transactor, repository = repository, site = site)
+
+  private def present(note: Id[Note], found: Option[Note]): Either[Problems, Note] =
+    found.toRight(NonEmptyVector.one(Note.Problem.Missing(note)))
+
+  private def unchanged(current: Note, read: Personal.Time): Either[Problems, Note] =
+    if current.updated == read then Right(current)
+    else Left(NonEmptyVector.one(Note.Problem.Changed(current.id, current.updated)))
+
+  private def attached(target: Target): Either[Problems, Target] = target match
+    case Target.Item(_, _, _) | Target.Point(_, _, _) => Right(target)
+    case Target.View(_, _, _, _) | Target.Span(_)     => Left(NonEmptyVector.one(Note.Problem.Unattached(target)))
+
+  private def made(owner: Personal.Owner, added: Added, creator: Creator, site: Site): Either[Problems, Note] =
+    val at = Personal.Time.of(site.clock)
+    attached(added.target).map(target =>
+      Note(
+      id = site.ids.next[Note](),
+        owner = owner,
+        target = target,
+        body = added.body,
+        shown = added.shown,
+        creator = creator,
+        origin = site.origin,
+        created = at,
+        updated = at
+      )
+    )
+
+  final private class Implementation(transactor: Transactor, repository: Note.Repository, site: Site)
+      extends NoteService:
+    def list(owner: Personal.Owner): Either[Problems, Vector[Note]] = transactor.read(repository.live(owner))
+
+    def add(owner: Personal.Owner, added: Added, creator: Creator): Either[Problems, Note] =
+      made(owner = owner, added = added, creator = creator, site = site).flatMap(note =>
+        transactor.write(repository.insert(note))
+      )
+
+    def edit(owner: Personal.Owner, edited: Edited): Either[Problems, Note] =
+      val at = Personal.Time.of(site.clock)
+      transactor.write(
+        for
+          found <- repository.find(owner, edited.note)
+          current <- present(edited.note, found)
+          read <- unchanged(current, edited.read)
+          written <- repository.edit(read.edited(edited.body, at), edited.read)
+        yield written
+      )
+
+    def remove(owner: Personal.Owner, note: Id[Note]): Either[Problems, Unit] =
+      val at = Personal.Time.of(site.clock)
+      transactor.write(
+        repository.find(owner, note).flatMap(found => present(note, found)).flatMap(current => repository.remove(current, at))
+      )
+
+  final class InMemory(state: AtomicReference[Map[Id[Note], Note]], site: Site) extends NoteService:
+    def list(owner: Personal.Owner): Either[Problems, Vector[Note]] =
+      Right(state.get().values.filter(_.owner == owner).toVector.sorted(using Note.latestFirst))
+
+    def add(owner: Personal.Owner, added: Added, creator: Creator): Either[Problems, Note] =
+      made(owner = owner, added = added, creator = creator, site = site).map { note =>
+        val _ = state.updateAndGet(notes => notes.updated(note.id, note))
+        note
+      }
+
+    def edit(owner: Personal.Owner, edited: Edited): Either[Problems, Note] =
+      val at = Personal.Time.of(site.clock)
+      def change(current: Note): Either[Problems, Note] =
+        unchanged(current, edited.read).map(_.edited(edited.body, at))
+      val before = state.getAndUpdate(notes =>
+        owned(notes, owner, edited.note).map(change) match
+          case Some(Right(next)) => notes.updated(edited.note, next)
+          case Some(Left(_)) | None => notes
+      )
+      present(edited.note, owned(before, owner, edited.note)).flatMap(change)
+
+    def remove(owner: Personal.Owner, note: Id[Note]): Either[Problems, Unit] =
+      val before = state.getAndUpdate(notes => owned(notes, owner, note).fold(notes)(_ => notes.removed(note)))
+      present(note, owned(before, owner, note)).map(_ => ())
+
+    private def owned(notes: Map[Id[Note], Note], owner: Personal.Owner, note: Id[Note]): Option[Note] =
+      notes.get(note).filter(_.owner == owner)

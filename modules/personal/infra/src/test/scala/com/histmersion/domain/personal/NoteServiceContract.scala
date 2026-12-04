@@ -1,0 +1,88 @@
+package com.histmersion.domain.personal
+
+import com.histmersion.domain.kernel.creator.Creator
+import com.histmersion.domain.kernel.entity.Id
+import com.histmersion.domain.kernel.geo.{LatLon, Latitude, Longitude}
+import com.histmersion.domain.kernel.problem.Problems
+import com.histmersion.domain.kernel.time.{Period, Year}
+import com.histmersion.util.identity.{Ids, Origin}
+import java.time.{Clock, Instant, ZoneId, ZoneOffset}
+import java.util.Random
+import java.util.concurrent.atomic.AtomicLong
+import munit.FunSuite
+
+abstract class NoteServiceContract extends FunSuite:
+  protected def withService[A](site: NoteService.Site)(use: NoteService => A): A
+
+  final private class Ticking(start: Instant) extends Clock:
+    private val seconds = AtomicLong(0L)
+    def getZone: ZoneId = ZoneOffset.UTC
+    override def withZone(zone: ZoneId): Clock = this
+    def instant(): Instant = start.plusSeconds(seconds.getAndIncrement())
+
+  private def service[A](use: NoteService => A): A =
+    val clock = Ticking(Instant.parse("2026-12-04T10:15:30.123456Z"))
+    val origin = Id.v7[Origin](Instant.parse("2026-12-04T10:00:00Z"), Id.Random(high = 1L, low = 2L))
+    withService(NoteService.Site(clock = clock, ids = Ids(clock, Random(23)), origin = origin))(use)
+
+  private def refusals[A](result: Either[Problems, A]): Vector[Note.Problem] =
+    result.left.toOption.map(_.toVector).getOrElse(Vector.empty).collect { case problem: Note.Problem => problem }
+
+  private val me = Personal.Owner("local")
+  private val someoneElse = Personal.Owner("guest")
+  private val cli = Creator.Manual(Creator.Part.Known(Creator.Surface.Cli))
+
+  private def troyArticle: Target = Target.Item(Target.Kind.Article, Target.Key("troy"), None)
+
+  private def bronzeAge: Period = Period.from(start = Year(-3300L), end = Year(-1200L)).getOrElse(fail("a period"))
+
+  private def troy: LatLon = LatLon(Latitude(39.96), Longitude(26.24))
+
+  private def added(target: Target, body: Note.Body): NoteService.Added =
+    NoteService.Added(target = target, body = body, shown = None)
+
+  test("a note added is listed, the latest edited first, with what it was added with"):
+    service { notes =>
+      val first = notes.add(me, added(troyArticle, Note.Body("compare with Korfmann")), cli)
+      val second = notes.add(me, added(Target.Point(troy, None, Some(bronzeAge)), Note.Body("the citadel")), cli)
+      assertEquals(notes.list(me), first.flatMap(one => second.map(two => Vector(two, one))))
+      assertEquals(first.map(_.body), Right(Note.Body("compare with Korfmann")))
+      assertEquals(first.map(_.creator), Right(cli))
+      assertEquals(notes.list(someoneElse), Right(Vector.empty))
+    }
+
+  test("a note is attached to an item or a point, never to a view or a period"):
+    service { notes =>
+      val view = Target.View(state = None, at = Some(troy), zoom = None, period = None)
+      val span = Target.Span(bronzeAge)
+      assertEquals(refusals(notes.add(me, added(view, Note.Body("v")), cli)), Vector(Note.Problem.Unattached(view)))
+      assertEquals(refusals(notes.add(me, added(span, Note.Body("s")), cli)), Vector(Note.Problem.Unattached(span)))
+      assertEquals(notes.list(me), Right(Vector.empty))
+    }
+
+  test("an edit made on the note as read replaces its body; one made on an older read is refused"):
+    service { notes =>
+      val first = notes.add(me, added(troyArticle, Note.Body("draft")), cli).getOrElse(fail("added"))
+      val edited = notes.edit(me, NoteService.Edited(first.id, Note.Body("second thoughts"), first.updated))
+      edited match
+        case Right(note) =>
+          assertEquals(note.body, Note.Body("second thoughts"))
+          assertEquals(note.target, first.target)
+          assert(Ordering[Personal.Time].gt(note.updated, first.updated))
+          val stale = notes.edit(me, NoteService.Edited(first.id, Note.Body("lost"), first.updated))
+          assertEquals(refusals(stale), Vector(Note.Problem.Changed(first.id, note.updated)))
+          assertEquals(notes.list(me), Right(Vector(note)))
+        case Left(problems) => fail(problems.toString)
+    }
+
+  test("a note that is not the owner's, or removed, is missing"):
+    service { notes =>
+      val first = notes.add(me, added(troyArticle, Note.Body("mine")), cli).getOrElse(fail("added"))
+      val theirs = NoteService.Edited(first.id, Note.Body("theirs"), first.updated)
+      assertEquals(refusals(notes.edit(someoneElse, theirs)), Vector(Note.Problem.Missing(first.id)))
+      assertEquals(refusals(notes.remove(someoneElse, first.id)), Vector(Note.Problem.Missing(first.id)))
+      assertEquals(notes.remove(me, first.id), Right(()))
+      assertEquals(notes.list(me), Right(Vector.empty))
+      assertEquals(refusals(notes.remove(me, first.id)), Vector(Note.Problem.Missing(first.id)))
+      assertEquals(refusals(notes.edit(me, theirs)), Vector(Note.Problem.Missing(first.id)))
+    }
