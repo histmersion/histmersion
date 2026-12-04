@@ -26,8 +26,15 @@
   is thrown on). A reader pins the current generation explicitly (`graph.pinned { hot.value }`, a context parameter
   rather than master's thread-local, so work forked inside the pin reads the same generation); a superseded value is
   released when no live generation (pinned or current) reads it. Builds and pinned work are pure functions (E-PURE),
-  as worker loops are: capabilities reach them as context parameters. Still to come: master's `idle` check (a pool
-  with a connection out), the bounded wait with its report, `onPublish`, and the server's config watcher.
+  as worker loops are: capabilities reach them as context parameters. A superseded value no generation reads is
+  released only once its `Hot.Release.use` says `Idle` (master's `idle`: a pool with a connection out is `Busy`);
+  until then it is draining (`graph.draining`), settled again on every unpin, reload and `draining` call.
+  `reload(config, changed, drain)` waits up to `drain` (`config.drain-seconds`) on the graph's injected clock, woken by
+  every unpin and polling the busy values, and answers `Graph.Reload` (the generation, the rebuilt nodes, what is
+  still draining, the publish hooks' refusals as notes). A node's `Hot.Publish` (master's `onPublish`) runs after the
+  swap, pinned to the new generation, for the nodes the reload rebuilt; a refusal is a note, never a rollback. Still to
+  come: the server's config watcher (`config.watch`, in the server with `util.storage`), and the composition building
+  its nodes from `Graph`.
 
 ## 2. Structured concurrency under capture checking (owner, 2026-12-04)
 

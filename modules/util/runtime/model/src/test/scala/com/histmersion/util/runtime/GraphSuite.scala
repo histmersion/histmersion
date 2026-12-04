@@ -3,6 +3,7 @@ package com.histmersion.util.runtime
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.util.nonempty.NonEmptyVector
 import com.histmersion.util.runtime.Plan.{Key, Name}
+import java.time.{Clock, Duration, Instant, ZoneId, ZoneOffset}
 import java.util.concurrent.atomic.AtomicReference
 import munit.FunSuite
 
@@ -13,12 +14,32 @@ final class GraphSuite extends FunSuite:
 
   final private case class Client(pool: Pool, label: String)
 
-  final private class World:
+  final private class Ticking(start: Instant, step: Duration, onTick: Int -> Unit) extends Clock:
+    private val ticks = AtomicReference(0)
+    def getZone: ZoneId = ZoneOffset.UTC
+    override def withZone(zone: ZoneId): Clock = this
+    def instant(): Instant =
+      val tick = ticks.updateAndGet(_ + 1)
+      onTick(tick)
+      start.plus(step.multipliedBy(tick.toLong))
+
+  final private class World(
+      clock: Clock = Clock.fixed(Instant.parse("2026-12-04T10:00:00Z"), ZoneOffset.UTC),
+      val busy: AtomicReference[Set[Int]] = AtomicReference(Set.empty[Int])
+  ):
     val released = AtomicReference(Vector.empty[String])
     val serials = AtomicReference(0)
-    val graph: Graph[Settings] = Graph(Settings(pool = 4, label = "first"))
-    given Hot.Release[Pool] = pool => { val _ = released.updateAndGet(_ :+ s"pool ${pool.serial}") }
-    given Hot.Release[Client] = service => { val _ = released.updateAndGet(_ :+ s"service ${service.label}") }
+    val graph: Graph[Settings] = Graph(Settings(pool = 4, label = "first"), clock)
+    given Hot.Release[Pool]:
+      def release(pool: Pool): Unit = { val _ = released.updateAndGet(_ :+ s"pool ${pool.serial}") }
+      override def use(pool: Pool): Hot.Use = if busy.get().contains(pool.serial) then Hot.Use.Busy else Hot.Use.Idle
+    given Hot.Release[Client] =
+      Hot.Release.idle { service =>
+        val _ = released.updateAndGet(_ :+ s"service ${service.label}")
+      }
+
+    def reload(settings: Settings, changed: Set[Key]): Either[Problems, Graph.Reload] =
+      graph.reload(settings, changed, Duration.ZERO)
 
     def poolNode: Hot[Pool] =
       graph
@@ -47,10 +68,10 @@ final class GraphSuite extends FunSuite:
     val world = World()
     val pool = world.poolNode
     val service = world.serviceNode(pool)
-    assert(world.graph.reload(Settings(pool = 4, label = "second"), Set(Key("histmersion.service.label"))).isRight)
+    assert(world.reload(Settings(pool = 4, label = "second"), Set(Key("histmersion.service.label"))).isRight)
     world.graph.pinned(assertEquals(service.value, Client(Pool(size = 4, serial = 1), "second")))
     assertEquals(world.released.get(), Vector("service first"))
-    assert(world.graph.reload(Settings(pool = 8, label = "second"), Set(Key("histmersion.db.pool.max"))).isRight)
+    assert(world.reload(Settings(pool = 8, label = "second"), Set(Key("histmersion.db.pool.max"))).isRight)
     world.graph.pinned(assertEquals(service.value, Client(Pool(size = 8, serial = 2), "second")))
     assertEquals(world.released.get(), Vector("service first", "pool 1", "service second"))
 
@@ -58,7 +79,7 @@ final class GraphSuite extends FunSuite:
     val world = World()
     val pool = world.poolNode
     val before = world.graph.generation
-    assert(world.graph.reload(Settings(pool = 9, label = "x"), Set(Key("histmersion.server.port"))).isRight)
+    assert(world.reload(Settings(pool = 9, label = "x"), Set(Key("histmersion.server.port"))).isRight)
     assert(world.graph.generation != before)
     world.graph.pinned {
       assertEquals(pool.value, Pool(size = 4, serial = 1))
@@ -70,7 +91,7 @@ final class GraphSuite extends FunSuite:
     val world = World()
     val pool = world.poolNode
     world.graph.pinned {
-      assert(world.graph.reload(Settings(pool = 8, label = "first"), Set(Key("histmersion.db"))).isRight)
+      assert(world.reload(Settings(pool = 8, label = "first"), Set(Key("histmersion.db"))).isRight)
       assertEquals(pool.value, Pool(size = 4, serial = 1))
       assertEquals(world.graph.config.pool, 4)
       assertEquals(world.released.get(), Vector.empty)
@@ -90,7 +111,7 @@ final class GraphSuite extends FunSuite:
       )
       .getOrElse(fail("refused"))
     val before = world.graph.generation
-    assertEquals(world.graph.reload(Settings(pool = 8, label = "bad"), Set(Key("histmersion"))), Left(refusal))
+    assertEquals(world.reload(Settings(pool = 8, label = "bad"), Set(Key("histmersion"))), Left(refusal))
     assertEquals(world.graph.generation, before)
     assertEquals(world.released.get(), Vector("pool 2"))
     world.graph.pinned(assertEquals(failing.value, Client(Pool(size = 4, serial = 1), "first")))
@@ -106,9 +127,9 @@ final class GraphSuite extends FunSuite:
       )
       .getOrElse(fail("refused"))
     val _ =
-      intercept[IllegalStateException](world.graph.reload(Settings(pool = 8, label = "boom"), Set(Key("histmersion"))))
+      intercept[IllegalStateException](world.reload(Settings(pool = 8, label = "boom"), Set(Key("histmersion"))))
     assertEquals(world.released.get(), Vector("pool 2"))
-    assert(world.graph.reload(Settings(pool = 8, label = "fine"), Set(Key("histmersion"))).isRight)
+    assert(world.reload(Settings(pool = 8, label = "fine"), Set(Key("histmersion"))).isRight)
     world.graph.pinned(assertEquals(throwing.value, Client(Pool(size = 8, serial = 3), "fine")))
 
   test("a node named twice, or reading a node it did not declare, is refused"):
@@ -136,9 +157,7 @@ final class GraphSuite extends FunSuite:
       })
       Vector
         .range(0, 200)
-        .foreach(round =>
-          assert(world.graph.reload(Settings(pool = round, label = "x"), Set(Key("histmersion.db"))).isRight)
-        )
+        .foreach(round => assert(world.reload(Settings(pool = round, label = "x"), Set(Key("histmersion.db"))).isRight))
       forks.map(_.join())
     }
     assertEquals(readers, Vector.fill(8)(true))
@@ -151,6 +170,77 @@ final class GraphSuite extends FunSuite:
     world.graph.close()
     assertEquals(world.released.get().toSet, Set("pool 1", "service first"))
     assertEquals(
-      world.graph.reload(Settings(pool = 1, label = "x"), Set.empty),
+      world.reload(Settings(pool = 1, label = "x"), Set.empty),
       Left(NonEmptyVector.one(Graph.Problem.Closed))
     )
+
+  test("a superseded value still in use is reported draining, and released once it is idle"):
+    val world = World()
+    val pool = world.poolNode
+    val _ = world.busy.updateAndGet(_ + 1)
+    val reloaded = world.reload(Settings(pool = 8, label = "first"), Set(Key("histmersion.db")))
+    val first = Hot.Draining(node = Name("pool"), generation = Generation.Number.after(Generation.Number.first))
+    assertEquals(reloaded.map(_.draining), Right(Vector(first)))
+    assertEquals(world.graph.draining, Vector(first))
+    assertEquals(world.released.get(), Vector.empty)
+    world.graph.pinned(assertEquals(pool.value, Pool(size = 8, serial = 2)))
+    val _ = world.busy.updateAndGet(_ - 1)
+    assertEquals(world.graph.draining, Vector.empty)
+    assertEquals(world.released.get(), Vector("pool 1"))
+
+  test("a reload waits for a busy value up to its drain time, then reports it"):
+    val start = Instant.parse("2026-12-04T10:00:00Z")
+    val world = World(Ticking(start = start, step = Duration.ofMillis(5), onTick = _ => ()))
+    val _ = world.poolNode
+    val _ = world.busy.updateAndGet(_ + 1)
+    val reloaded =
+      world.graph.reload(Settings(pool = 8, label = "first"), Set(Key("histmersion.db")), Duration.ofMillis(30))
+    assertEquals(reloaded.map(_.draining.map(_.node)), Right(Vector(Name("pool"))))
+    assertEquals(world.released.get(), Vector.empty)
+
+  test("a reload's wait ends as soon as the busy value is idle, and it is released"):
+    val start = Instant.parse("2026-12-04T10:00:00Z")
+    val busy = AtomicReference(Set.empty[Int])
+    val clock =
+      Ticking(start = start, step = Duration.ofMillis(5), onTick = tick => if tick == 3 then busy.set(Set.empty))
+    val world = World(clock, busy)
+    val _ = world.poolNode
+    busy.set(Set(1))
+    val reloaded =
+      world.graph.reload(Settings(pool = 8, label = "first"), Set(Key("histmersion.db")), Duration.ofDays(1))
+    assertEquals(reloaded.map(_.draining), Right(Vector.empty))
+    assertEquals(world.released.get(), Vector("pool 1"))
+
+  test("a rebuilt node's publish hook runs in the new generation; its refusals are the reload's notes"):
+    val world = World()
+    import world.given
+    val seen = AtomicReference(Vector.empty[Pool])
+    val refusal: Problems = NonEmptyVector.one(Graph.Problem.Closed)
+    val pool = world.graph
+      .node[Pool](
+        Name("pool"),
+        Vector.empty,
+        Vector(Key("histmersion.db")),
+        new Hot.Publish[Pool]:
+          def published(value: Pool)(using Hot.Pinned): Either[Problems, Unit] =
+            val _ = seen.updateAndGet(_ :+ value)
+            if value.size > 10 then Left(refusal) else Right(())
+      )(building => Right(Pool(size = building.config.pool, serial = world.serials.updateAndGet(_ + 1))))
+      .getOrElse(fail("the pool was refused"))
+    val _ = world.serviceNode(pool)
+    assertEquals(seen.get(), Vector.empty)
+    assertEquals(
+      world.reload(Settings(pool = 8, label = "x"), Set(Key("histmersion.service"))).map(_.notes),
+      Right(Vector.empty)
+    )
+    assertEquals(seen.get(), Vector.empty)
+    assertEquals(
+      world.reload(Settings(pool = 8, label = "x"), Set(Key("histmersion.db"))).map(_.notes),
+      Right(Vector.empty)
+    )
+    assertEquals(seen.get(), Vector(Pool(size = 8, serial = 2)))
+    assertEquals(
+      world.reload(Settings(pool = 12, label = "x"), Set(Key("histmersion.db"))).map(_.notes),
+      Right(refusal.toVector)
+    )
+    world.graph.pinned(assertEquals(pool.value, Pool(size = 12, serial = 3)))
