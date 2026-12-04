@@ -1,6 +1,6 @@
 package com.histmersion.domain.personal.stored
 
-import com.histmersion.domain.kernel.geo.{LatLon, Latitude, Longitude}
+import com.histmersion.domain.kernel.geo.{Latitude, LatLon, Longitude}
 import com.histmersion.domain.kernel.time.{Period, Year}
 import com.histmersion.domain.personal.Target
 import munit.FunSuite
@@ -44,6 +44,15 @@ final class TargetColumnsSuite extends FunSuite:
     assertEquals(view.target, Right(Target.View(state = None, at = None, zoom = None, period = Some(bronzeAge))))
     val span = columns("period", None, None, None, bronzeAgeBounds)
     assertEquals(span.target, Right(Target.Span(bronzeAge)))
+
+  test("a target written to its columns reads back as itself"):
+    val targets = Target.Kind.values.toVector.map(kind => Target.Item(kind, Target.Key("k"), None)) ++ Vector(
+      Target.Point(troy, Some(Target.Zoom(24.0)), Some(bronzeAge)),
+      Target.View(state = Some(Target.State("s")), at = Some(troy), zoom = Some(Target.Zoom(0.0)), period = None),
+      Target.View(state = None, at = None, zoom = None, period = None),
+      Target.Span(bronzeAge)
+    )
+    assertEquals(targets.map(target => TargetColumns.of(target).target), targets.map(Right(_)))
 
   test("every stored kind has its wire spelling, each once"):
     assertEquals(
