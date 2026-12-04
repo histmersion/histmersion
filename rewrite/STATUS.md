@@ -62,6 +62,27 @@ and issues, and the solvers' licences (`design/verification.md` §1 lists what e
 - `roadmap.md`: the verification skeleton and `kernel-verified` in M0; proofs in M1, M3, M5, M8, M9. Estimate:
   73–101 lane-weeks (was 68–93).
 
+## Changed on 2026-12-04 (later): the M0 spikes (lane B)
+
+Results in `spikes/`, sources on the branch `m0-spikes` (`spikes/<name>/`). What they change:
+
+- **Capture checking** (`spikes/capture-checking.md`): stable compiler, no `-experimental`; every library's macro
+  output compiles under it, Laminar on Scala.js included (web projects: on); bytecode identical; every designed escape
+  fails. Untracked library types smuggle capabilities, so `Detached` stays for good and E-CAPABILITY-MEMBER is
+  proposed (`design/capabilities.md` §4). scalafmt cannot parse `->{…}`/`.except[…]` and its `--check` passes files it
+  cannot parse (handoff Q1, a canary for lane A). D16: pin 3.10.2 (3.10.1 rejects every `enum` under `-Wall -Werror`).
+  D9: blocked in codec-deriving parts by a Kindlings jsoniter bug (upstream draft in the handoff).
+- **Stainless** (`spikes/stainless.md`): works under sbt 2; D24 is (b); M-VERIFY runs the standalone command with its
+  JSON verdict (`design/verification.md` §7 outcome); every §5.9 canary behaves; `@extern`, `forall` in a body and
+  `Predef.require` verify, so only E-VERIFIED refuses them; the deep-time kernel is proved.
+- **Derivation policy** (`spikes/derivation-policy.md`): works, marker import refused with `optInByImport=false`;
+  scopes are prefixes, so the enforcement plugin lists one `domain.<area>.stored` per area.
+- **`Detached`/`NotGiven`** (`spikes/detached-notgiven.md`): both work in plain types and are kept.
+- **Literal newtypes** (`spikes/require-const.md`): `compiletime.requireConst` cannot take a generic `A`; the
+  constructor is a macro (on Hearth in M0), proved feasible.
+- **Inline traits** (`spikes/inline-traits.md`): not adopted.
+- **GraalVM 25.6** (`spikes/graalvm-25.6.md`): no blocker for the M0 images.
+
 ## Next
 
 1. The owner decides D1–D25 (`README.md`).
