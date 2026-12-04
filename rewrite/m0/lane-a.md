@@ -46,7 +46,7 @@ of a same-named type of another package).
 | E-IO, E-PURE, the §5.8 capture canaries (fail with the flag, compile without) | lane B's capture-checking spike |
 | E-VERIFIED's Stainless canaries, M-VERIFY, the check projects, `stainless.conf`, the cache rule | lane B's Stainless spike (D22, D24) |
 | E-SMART, E-PROBLEM, E-NONEMPTY, E-VOCAB, E-TEXTBRANCH, E-EXTERNAL, E-SCHEMA, E-DOC, E-NULL (D9's `.nn` rule) | done (lane F, `KernelRules`, `DocRules`); E-PROBLEM's "`Fault`/`Unrecognised` built outside the kernel" waits for `Faults` |
-| E-CONCEPT (a name defined twice in one part kind spans projects) | M-ARCH | the kernel types (`Newtype`, `Problem`, `NonEmptyVector`, `Faults`) |
+| E-CONCEPT (a name defined twice in one part kind spans projects) | done in M-ARCH (lane F: `architecture`'s `ConceptSuite` over the build's generated source layout) |
 | E-SQL, E-SQLVOCAB, E-TABLE, E-LIFECYCLE | `util.database` (M1) |
 | E-CONTROLLER, E-SURFACE, E-PLUGINCALL, E-HTML, E-STYLE | the operations runtime, the plugin host, the web kernel |
 | M-ARCH (the `architecture` project exists, empty) | the registries |
