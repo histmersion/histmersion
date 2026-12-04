@@ -1,7 +1,11 @@
 package com.histmersion.util.runtime
 
 import com.histmersion.domain.kernel.database.ReadTx
+import java.time.Duration
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.locks.{Condition, ReentrantLock}
 import ox.{fork as forked, supervised as structured, Ox}
+import scala.annotation.tailrec
 import scala.caps.SharedCapability
 import scala.util.NotGiven
 
@@ -15,3 +19,15 @@ object Scope:
 
   def fork[A](body: => A)(using scope: Scope, outsideTransaction: NotGiven[ReadTx]): Fork[A]^{scope} =
     scope.started(body)
+
+  def every(period: Duration)(tick: => Unit)(using scope: Scope, outsideTransaction: NotGiven[ReadTx]): Unit =
+    val waiting = ReentrantLock()
+    val _ = scope.started(ticking(period, waiting, waiting.newCondition())(() => tick))
+
+  @tailrec private def ticking(period: Duration, waiting: ReentrantLock, never: Condition)(tick: () => Unit): Unit =
+    waiting.lock()
+    try
+      val _ = never.await(period.toNanos, TimeUnit.NANOSECONDS)
+    finally waiting.unlock()
+    tick()
+    ticking(period, waiting, never)(tick)

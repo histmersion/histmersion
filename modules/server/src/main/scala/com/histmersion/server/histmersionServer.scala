@@ -5,6 +5,7 @@ import com.histmersion.config.database.DatabaseConfig
 import com.histmersion.config.settings.{AccessConfig, LayeredSettings, Layers, ReferenceConf}
 import com.histmersion.kernel.boundary.config.NewtypeConfig.given
 import com.histmersion.util.database.{Database, Instance}
+import com.histmersion.util.runtime.Scope
 import com.histmersion.util.storage.{Files, Key, Location, Root}
 import hearth.kindlings.sconfigderivation.ConfigReader
 import org.ekrich.config.ConfigValueFactory
@@ -56,15 +57,24 @@ import sttp.tapir.server.netty.sync.NettySyncServer
               )
               val hosts = layers.resolved.getStringList("histmersion.server.host").asScala.toList
               val port = layers.resolved.getInt("histmersion.server.port")
+              val held = summon[Database.Held]
               Logger.root.info(s"Histmersion listening on ${hosts.mkString(", ")}, port ${port.toString}")
-              NettySyncServer(
-                composition.options,
-                NettyConfig.default.eventLoopConfig(NettyConfig.EventLoopConfig.nio)
-              )
-                .host(hosts.headOption.getOrElse("127.0.0.1"))
-                .port(port)
-                .addEndpoints(composition.endpoints.toList)
-                .startAndWait()
+              Scope.supervised {
+                Scope.every(database.lockCheck.every)(
+                  held
+                    .check()
+                    .left
+                    .foreach(problems => Logger.root.error(s"the database is no longer held: ${problems.toString}"))
+                )
+                NettySyncServer(
+                  composition.options,
+                  NettyConfig.default.eventLoopConfig(NettyConfig.EventLoopConfig.nio)
+                )
+                  .host(hosts.headOption.getOrElse("127.0.0.1"))
+                  .port(port)
+                  .addEndpoints(composition.endpoints.toList)
+                  .startAndWait()
+              }
         }
       } match
         case Left(problems)        => Logger.root.error(s"the database could not be opened: ${problems.toString}")

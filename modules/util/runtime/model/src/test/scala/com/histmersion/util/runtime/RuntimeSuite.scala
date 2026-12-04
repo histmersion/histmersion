@@ -8,6 +8,13 @@ final class RuntimeSuite extends FunSuite:
   test("a fork runs beside its parent and is joined inside its scope"):
     assertEquals(Scope.supervised(Scope.fork(21 * 2).join()), 42)
 
+  test("a tick repeats after every period until its scope ends"):
+    val ticked = CountDownLatch(3)
+    Scope.supervised {
+      Scope.every(java.time.Duration.ofMillis(1L))(ticked.countDown())
+      assert(ticked.await(10, TimeUnit.SECONDS), "the tick did not repeat")
+    }
+
   test("a fork outside a scope does not compile"):
     assert(compileErrors("Scope.fork(1)").nonEmpty)
 
