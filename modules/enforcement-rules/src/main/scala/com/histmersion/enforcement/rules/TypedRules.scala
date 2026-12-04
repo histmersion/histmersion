@@ -72,6 +72,7 @@ final class TypedRules(placement: Placement, testSources: Boolean, entryPoint: B
     "com.histmersion.plugins"
   )
   private val anyMembers = Set("equals", "hashCode", "toString", "canEqual")
+  private val capabilities = CapabilityRules(placement, testSources)
 
   private def error(rule: Rule, text: String, position: SrcPos)(using Context): Unit =
     report.error(rule.message(text), position)
@@ -274,12 +275,14 @@ final class TypedRules(placement: Placement, testSources: Boolean, entryPoint: B
         given_(symbol, definition.srcPos)
         if symbol.owner.isClass && !symbol.is(Flags.Module) then
           signature(symbol, Nil, valDef.tpt.tpe, definition.srcPos)
+          capabilities.member(symbol, Nil, valDef.tpt.tpe, definition.srcPos)
       case defDef: DefDef =>
         given_(symbol, definition.srcPos)
         mainMethod(defDef)
         if symbol.owner.isClass && !symbol.isConstructor then
           signature(symbol, defDef.termParamss.flatten.map(_.tpt.tpe), defDef.tpt.tpe, definition.srcPos)
           closeable(symbol, defDef.tpt.tpe, definition.srcPos)
+          capabilities.member(symbol, defDef.termParamss.flatten, defDef.tpt.tpe, definition.srcPos)
       case typeDef: TypeDef if symbol.isClass =>
         classRules(symbol.asClass, typeDef.srcPos)
       case typeDef: TypeDef =>

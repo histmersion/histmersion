@@ -7,7 +7,7 @@ import scala.io.Source
 import scala.jdk.CollectionConverters.*
 
 final class CanarySuite extends FunSuite:
-  private val ruleId = """\[(E-[A-Z]+)\]""".r
+  private val ruleId = """\[(E-[A-Z]+(?:-[A-Z]+)*)\]""".r
 
   private def lines(resource: String): List[String] =
     val source = Source.fromResource(resource)
@@ -36,6 +36,47 @@ final class CanarySuite extends FunSuite:
 
   private def scalaFiles(directory: Path): List[Path] = children(directory).filter(_.toString.endsWith(".scala"))
 
+  private val captureFlag = "-language:experimental.captureChecking"
+  private val captureError = """(?i)captur|outlives its scope|cannot flow into""".r
+  private val captureRoot = root.resolve("capture")
+  private val captureCanaries = Set(
+    "ForkEscapes",
+    "TxReturned",
+    "TxClosureEscapes",
+    "CursorEscapes",
+    "SessionEscapes",
+    "GrantEscapes",
+    "SecretLeaks"
+  )
+
+  private lazy val captureSupport: Path =
+    val output = Files.createTempDirectory("canary-capture-support")
+    val errors =
+      Probe(List("-source:future", captureFlag), classpath)
+        .errorsInto(output, scalaFiles(captureRoot.resolve("support")))
+    assertEquals(errors, Nil)
+    output
+
+  test("every capability escape of rewrite/enforcement.md §5.8 has its capture canary"):
+    assertEquals(children(captureRoot).map(name).filterNot(_ == "support").toSet, captureCanaries)
+
+  for
+    canaryDirectory <- children(captureRoot).filterNot(directory => name(directory) == "support")
+    partDirectory <- children(canaryDirectory)
+  do
+    val canary = name(canaryDirectory)
+    val part = name(partDirectory)
+    test(s"$canary: the capture checker refuses it in $part, and it compiles without the flag"):
+      val flags = flagsByPart.getOrElse(part, fail(s"$part is not a project the rules plugin runs in"))
+      assert(flags.contains(captureFlag), s"$part is not capture-checked")
+      val sources = scalaFiles(partDirectory)
+      val on = Probe.withPlugin(plugin, classpath, flags).withClasspath(captureSupport).errors(sources)
+      assert(on.nonEmpty, s"$canary compiled under capture checking: the escape is not caught")
+      assertEquals(on.filter(ruleId.findFirstIn(_).isDefined), Nil, "a rule fired: the canary must fail in the checker")
+      assert(on.exists(captureError.findFirstIn(_).isDefined), on.mkString("\n"))
+      val off = Probe.withPlugin(plugin, classpath, flags.filterNot(_ == captureFlag)).withClasspath(captureSupport)
+      assertEquals(off.errors(sources), Nil, "without capture checking the canary must compile")
+
   private def name(path: Path): String = path.getFileName.toString
 
   test("every rule has a canary and every canary names a rule"):
@@ -60,7 +101,7 @@ final class CanarySuite extends FunSuite:
         if support.isEmpty then Probe.withPlugin(plugin, classpath, flags)
         else
           val output = Files.createTempDirectory("canary-support")
-          assertEquals(Probe(List("-source:future"), classpath).errorsInto(output, support), Nil)
+          assertEquals(Probe(List("-source:future", captureFlag), classpath).errorsInto(output, support), Nil)
           Probe.withPlugin(plugin, classpath, flags).withClasspath(output)
       val canary = scalaFiles(partDirectory)
       assert(canary.nonEmpty, s"${partDirectory.toString} holds no canary")
