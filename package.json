@@ -1,0 +1,7 @@
+{
+  "name": "histmersion-build",
+  "private": true,
+  "devDependencies": {
+    "jsdom": "26.1.0"
+  }
+}

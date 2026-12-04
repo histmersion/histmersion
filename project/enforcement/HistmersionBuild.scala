@@ -75,7 +75,13 @@ object HistmersionBuild extends AutoPlugin {
       update := Def.uncached(LibraryCheck.verified(part, update.value))
     ) ++ (part.platform match {
       case Target.JVM => Seq(Test / fork := true)
-      case Target.JS  => Seq(Compile / scalacOptions += "-scalajs", Test / scalacOptions += "-scalajs")
+      case Target.JS  =>
+        Seq(Compile / scalacOptions += "-scalajs", Test / scalacOptions += "-scalajs") ++
+          (if part.libraries.contains(Libraries.scalaJsDom) then
+             Seq(
+               Test / ScalaJSPlugin.autoImport.jsEnv := Def.uncached(new org.scalajs.jsenv.jsdomnodejs.JSDOMNodeJSEnv())
+             )
+           else Seq.empty)
     }) ++ PartExtras.settings(part)
   }
 

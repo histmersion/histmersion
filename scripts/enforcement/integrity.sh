@@ -31,6 +31,7 @@ case "$step" in
     "$scripts/overlay.sh" "$base" "$head"
     cd "$head"
     scripts/enforcement/format-check.sh
+    npm ci --no-audit --no-fund --ignore-scripts
     sbt -Dhistmersion.verify.fresh=true -batch "testOnly *"
     scripts/enforcement/build-canaries.sh
     ;;
