@@ -394,8 +394,8 @@ object Architecture {
           Boundary,
           Seq("com.histmersion.kernel.boundary.config"),
           Seq("newtype", "domain-kernel"),
-          Seq(L.iron, L.sconfig),
-          Seq(L.scala, L.iron, L.optics, L.sconfig)
+          Seq(L.iron, L.sconfig, L.configDerivation),
+          Seq(L.scala, L.iron, L.optics, L.sconfig, L.configDerivation)
         ),
         single(
           "boundary-cli",
