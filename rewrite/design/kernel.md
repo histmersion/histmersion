@@ -81,6 +81,15 @@ trait Newtype[A, C](using RuntimeConstraint[A, C]):
 A wire record, row, setting or command gets these by derivation; no hand-written given exists outside these projects
 (the enforcement plugin refuses a `given` of a codec type elsewhere, E-DERIVE).
 
+**As built (M0).** Every newtype companion gives `Newtype.Lift[T, A, C]` (`newtype`), an evidence whose `raw` and
+`parse` are `private[kernel]`: a boundary project, under `com.histmersion.kernel.boundary`, lifts a base instance
+through it once for every newtype, and no other code can read the raw value through it (type canary
+`LiftOutsideKernel`). `boundary-json`'s `NewtypeJson` holds the lifted `JsonValueCodec`, `JsonKeyCodec` and `Schema`
+(the base type's schema) for every newtype, the path and query `Codec` for `Pure` ones only (a constrained newtype has
+none), and the base codecs of the newtypes' base types; a refused value fails the read with the newtype's name and the
+constraint's reason (`NewtypeJsonLawSuite`, JVM and JS). `boundary-text`'s `Show` is the rendering type class, its
+lifted instance in its companion (`ShowLawSuite`).
+
 ## 3. Records: parse, don't validate
 
 - A record with an invariant has a private constructor and a smart constructor returning `Either[Problems, X]`

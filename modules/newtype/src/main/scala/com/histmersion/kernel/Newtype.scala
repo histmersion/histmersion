@@ -26,7 +26,15 @@ trait Newtype[A, C](using constraint: RuntimeConstraint[A, C], name: Newtype.Nam
   given CanEqual[T, T] = CanEqual.canEqualAny[T, T]
   given (base: Ordering[A]) => Ordering[T] = Ordering.by(raw)
 
+  given lift: Newtype.Lift[T, A, C] = new Newtype.Lift[T, A, C](name):
+    private[kernel] def raw(value: T): A = Newtype.this.raw(value)
+    private[kernel] def parse(raw: A): Either[Refusal[T], T] = Newtype.this.parse(raw)
+
 object Newtype:
+  abstract class Lift[T, A, C] private[kernel] (val typeName: Name):
+    private[kernel] def raw(value: T): A
+    private[kernel] def parse(raw: A): Either[Refusal[T], T]
+
   final class Name @publicInBinary private[kernel] (val text: String) derives CanEqual:
     override def toString: String = text
 
