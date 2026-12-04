@@ -204,6 +204,9 @@ jobs:
           zstd -d -q -c "$RUNNER_TEMP/compiled.tar.zst" | tar -C target -xf -
           rm "$RUNNER_TEMP/compiled.tar.zst"
           $SBT "$NOFMT" Test/compile
+      - name: the lint tools' dependencies, each scala-cli attempt bounded and retried (a stalled download hangs it silently)
+        timeout-minutes: 10
+        run: tools/lint/fetch.sh
       - name: the lint rules' own tests (unit tests, and the guideline rule over its fixture)
         timeout-minutes: 8
         run: tools/lint/test.sh
