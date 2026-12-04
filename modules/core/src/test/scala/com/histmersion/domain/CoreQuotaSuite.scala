@@ -264,3 +264,49 @@ class CoreQuotaSuite extends munit.FunSuite:
     )
     assert(Refusal.Paced(Refusal.Paced.WaitMs(4_200L)).describe.value.contains("5 s"))
     assert(Refusal.Blocked(t0, CoreQuota.Block.Rationale.Throttled).describe.value.contains("HTTP 429"))
+
+  private val recordedBefore = Map(
+    HeaderName("x-ratelimit-limit") -> HeaderValue("10"),
+    HeaderName("x-ratelimit-remaining") -> HeaderValue("10"),
+    HeaderName("x-ratelimit-retry-after") -> HeaderValue("2026-12-04T07:36:36+0000")
+  )
+  private val recordedDownload = Map(
+    HeaderName("x-ratelimit-limit") -> HeaderValue("10"),
+    HeaderName("x-ratelimit-remaining") -> HeaderValue("8"),
+    HeaderName("x-ratelimit-retry-after") -> HeaderValue("2026-12-04T07:36:45+0000")
+  )
+  private val ok = CoreQuota.StatusCode(200)
+
+  private def lookedUp: State = observe(granted(fresh), limits, ok, recordedBefore, t0.plusSeconds(1))
+
+  test("a download is charged the drop of X-RateLimit-Remaining its answer shows (answers recorded 2026-12-04)"):
+    val taken = granted(lookedUp, Purpose.Download, t0.plusSeconds(2))
+    assertEquals(taken.lookupTokens, State.LookupTokens(2))
+    val answered = observe(taken, limits, ok, recordedDownload, t0.plusSeconds(10))
+    assertEquals(answered.lookupTokens, State.LookupTokens(3))
+    assertEquals(answered.download, None)
+    val again = observe(answered, limits, ok, recordedDownload, t0.plusSeconds(11))
+    assertEquals(again.lookupTokens, answered.lookupTokens)
+
+  test("a download whose answer says nothing of the window, or a window that refilled, costs a PDF lookup"):
+    val taken = granted(lookedUp, Purpose.Download, t0.plusSeconds(2))
+    assertEquals(observe(taken, limits, ok, Map.empty, t0.plusSeconds(10)).lookupTokens, State.LookupTokens(2))
+    val refilled = recordedDownload + (HeaderName("x-ratelimit-remaining") -> HeaderValue("10"))
+    assertEquals(observe(taken, limits, ok, refilled, t0.plusSeconds(10)).lookupTokens, State.LookupTokens(2))
+
+  test("a download is charged a PDF lookup when another call may share the drop"):
+    val other = granted(granted(lookedUp, Purpose.Download, t0.plusSeconds(2)), Purpose.Lookup, t0.plusSeconds(3))
+    assertEquals(other.download, None)
+    assertEquals(observe(other, limits, ok, recordedDownload, t0.plusSeconds(10)).lookupTokens, State.LookupTokens(3))
+    val unanswered = granted(granted(lookedUp, at = t0.plusSeconds(2)), Purpose.Download, t0.plusSeconds(3))
+    assertEquals(unanswered.download, None)
+
+  test("only one window's drop is a cost: the same limit, within a minute, Remaining fallen"):
+    val before = Window(Some(Window.Limit(10)), Some(Window.Remaining(10)), t0)
+    def after(limit: Int, remaining: Int, seconds: Long) =
+      Window(Some(Window.Limit(limit)), Some(Window.Remaining(remaining)), t0.plusSeconds(seconds))
+    assertEquals(Window.downloadCost(before, after(10, 7, 5)), Some(Cost(3)))
+    assertEquals(Window.downloadCost(before, after(25, 7, 5)), None)
+    assertEquals(Window.downloadCost(before, after(10, 7, 61)), None)
+    assertEquals(Window.downloadCost(before, after(10, 10, 5)), None)
+    assertEquals(Window.downloadCost(before, Window(None, None, t0)), None)

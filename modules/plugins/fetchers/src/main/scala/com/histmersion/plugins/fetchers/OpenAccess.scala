@@ -126,7 +126,7 @@ final class OpenAccess(cfg: UpstreamSettings, client: () => Plugin.Http, log: Pl
         case Right(json) =>
           val api = CoreApi(cfg.core, http, quota)
           def viaApi(id: CoreApi.OutputId): Fetch =
-            api.downloadOutput(CoreApi.SearchWorksKey(key.value), id, OpenAccess.Lookup) match
+            api.downloadOutput(CoreApi.SearchWorksKey(key.value), id, OpenAccess.Download) match
               case Left(skip @ CoreFailure.Skipped(_)) => Fetch.Miss(Fetch.Absence.RateLimited, skip.message)
               case Left(CoreFailure.Failed(why))       =>
                 ctx.log.info(Plugin.Log.Line(s"CORE output $id: no download (${why.sentence})"))
@@ -351,3 +351,4 @@ object OpenAccess:
   val OpenAlex: Fetch.Context.RegisteredPluginId = Fetch.Context.RegisteredPluginId("oa-openalex")
 
   val Lookup: UpstreamQuota.TakePurpose = UpstreamQuota.TakePurpose("lookup")
+  val Download: UpstreamQuota.TakePurpose = UpstreamQuota.TakePurpose("download")

@@ -709,6 +709,8 @@ object Problem:
 
         def isServerError: Boolean = s.value >= 500 && s.value < 600
 
+        def isSuccess: Boolean = s.value >= 200 && s.value < 300
+
       val PaymentRequired: Status = Status(402)
       val TooManyRequests: Status = Status(429)
 
