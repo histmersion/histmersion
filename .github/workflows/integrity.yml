@@ -12,32 +12,43 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  integrity:
+  integrity-signatures:
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
-    env:
-      CI: "true"
     steps:
-      - name: the base branch's enforcement code
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           path: base
           persist-credentials: false
-      - name: the pull request's sources
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
-          repository: ${{ github.event.pull_request.head.repo.full_name }}
           ref: ${{ github.event.pull_request.head.sha }}
           path: head
           fetch-depth: 0
           persist-credentials: false
-      - name: every commit that changes enforcement code carries the owner's enforcement signature
-        working-directory: head
+      - name: every commit that changes an enforcement path carries the owner's enforcement signature
         run: >-
-          ../base/scripts/enforcement/verify-signatures.sh ../base/.github/enforcement
+          base/scripts/enforcement/integrity.sh signatures base head
           ${{ github.event.pull_request.base.sha }} ${{ github.event.pull_request.head.sha }}
-      - name: the base branch's enforcement code replaces the pull request's
-        run: base/scripts/enforcement/overlay.sh base head
+
+  integrity-base-rules:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    env:
+      CI: "true"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: head
+          fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -46,12 +57,34 @@ jobs:
       - uses: coursier/setup-action@v1
         with:
           apps: scalafmt
-      - name: formatted under the base branch's rules
-        working-directory: head
-        run: scripts/enforcement/format-check.sh
-      - name: every project and suite under the base branch's rules, every proof re-checked without the cache
-        working-directory: head
-        run: sbt -Dhistmersion.verify.fresh=true -batch "testOnly *"
-      - name: the base branch's build canaries
-        working-directory: head
-        run: scripts/enforcement/build-canaries.sh
+      - name: the pull request's code under the base branch's enforcement
+        run: >-
+          base/scripts/enforcement/integrity.sh base-rules base head
+          ${{ github.event.pull_request.base.sha }} ${{ github.event.pull_request.head.sha }}
+
+  integrity-base-canaries:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    env:
+      CI: "true"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: head
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+      - uses: sbt/setup-sbt@v1
+      - name: every canary of the base branch still fails under the pull request's enforcement
+        run: >-
+          base/scripts/enforcement/integrity.sh base-canaries base head
+          ${{ github.event.pull_request.base.sha }} ${{ github.event.pull_request.head.sha }}

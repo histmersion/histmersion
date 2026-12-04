@@ -23,7 +23,9 @@
           { "context": "format" },
           { "context": "build" },
           { "context": "build-canaries" },
-          { "context": "integrity" }
+          { "context": "integrity-signatures" },
+          { "context": "integrity-base-rules" },
+          { "context": "integrity-base-canaries" }
         ]
       }
     }

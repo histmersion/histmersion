@@ -66,7 +66,7 @@ final class CanarySuite extends FunSuite:
   do
     val canary = name(canaryDirectory)
     val part = name(partDirectory)
-    test(s"$canary: the capture checker refuses it in $part, and it compiles without the flag"):
+    test(s"${canaryPath(partDirectory)}: the capture checker refuses it, and it compiles without the flag"):
       val flags = flagsByPart.getOrElse(part, fail(s"$part is not a project the rules plugin runs in"))
       assert(flags.contains(captureFlag), s"$part is not capture-checked")
       val sources = scalaFiles(partDirectory)
@@ -78,6 +78,9 @@ final class CanarySuite extends FunSuite:
       assertEquals(off.errors(sources), Nil, "without capture checking the canary must compile")
 
   private def name(path: Path): String = path.getFileName.toString
+
+  private def canaryPath(directory: Path): String =
+    root.relativize(directory).iterator.asScala.map(_.toString).mkString("/")
 
   test("every rule has a canary and every canary names a rule"):
     assertEquals(children(root.resolve("compile")).map(name).toSet, compileRules)
@@ -94,7 +97,7 @@ final class CanarySuite extends FunSuite:
   do
     val id = name(ruleDirectory)
     val part = name(partDirectory)
-    test(s"$id: the canary in $part does not compile, and fails with $id only"):
+    test(s"${canaryPath(partDirectory)}: the canary in $part does not compile, and fails with $id only"):
       val flags = flagsByPart.getOrElse(part, fail(s"$part is not a project the rules plugin runs in"))
       val support = scalaFiles(partDirectory.resolve("support"))
       val probe =
