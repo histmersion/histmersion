@@ -84,7 +84,8 @@ of a same-named type of another package).
    `SHA256:` fingerprint and `allowed_signers`, committed signed with it).
 2. **Ruleset on `next`**: `gh api repos/histmersion/histmersion/rulesets -X POST --input
    .github/enforcement/ruleset-next.json` (no deletion, no force push, linear, signed, required checks `format`,
-   `build`, `build-canaries`, the three integrity jobs of `integrity.md`, no bypass actors). The existing "Linear signed" ruleset stays.
+   `build`, `build-canaries`, `integrity-base-rules`, `integrity-base-canaries`, no bypass actors; the signature job
+   is required on `master` only, `ruleset-master.json`, see `integrity.md`). The existing "Linear signed" ruleset stays.
 3. **Hook**: once M0's enforcement has landed, add to the research workspace's and `next`'s `.claude/settings.json`
    a `PreToolUse` entry (matcher `Edit|Write|NotebookEdit|MultiEdit|Bash`) running
    `.claude/hooks/deny-enforcement-edits.sh`.

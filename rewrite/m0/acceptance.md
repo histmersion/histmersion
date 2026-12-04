@@ -57,8 +57,10 @@ content into the compile key.
   `owner-fingerprints`; until then the signature job only warns.
 - **`integrity.yml` on the default branch**: a pull request into `master` adding the launcher copy, or making `next`
   the default branch; without it no integrity job runs, so the last acceptance criterion cannot be shown.
-- **The ruleset** (`.github/enforcement/ruleset-next.json`): required checks (format, build, build-canaries, native,
-  the three integrity jobs) and signed, linear history on `next`, applied by the owner.
+- **The rulesets** (`.github/enforcement/ruleset-next.json`, `ruleset-master.json`): required checks (format, build,
+  build-canaries, integrity-base-rules, integrity-base-canaries; on `master` also integrity-signatures) and signed,
+  linear history, applied by the owner (`master`'s at the cut-over). Since 2026-12-05 the owner's key is needed only
+  for a batch into `master` (`integrity.md`).
 - **#188** (the owner's issue on the integrity bootstrap).
 - **`git signed-merge`'s fast-forward**: the helper re-signs and cherry-picks every commit, so a merged PR's commits get
   new SHAs and every stacked PR must be rebased and re-run; a fast-forward when the PR is already on top of the base

@@ -1,14 +1,16 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-usage="usage: integrity.sh signatures|base-rules|base-canaries <base checkout> <head checkout> <base sha> <head sha>"
+usage="usage: integrity.sh signatures|base-rules|base-canaries <base checkout> <head checkout> <base sha> <head sha> [<base branch>]"
 step="${1:?$usage}"
 base="$(cd "${2:?$usage}" && pwd)"
 head="$(cd "${3:?$usage}" && pwd)"
 base_sha="${4:?$usage}"
 head_sha="${5:?$usage}"
+base_branch="${6:-${GITHUB_BASE_REF:-}}"
 scripts="$base/scripts/enforcement"
 policy="$base/.github/enforcement"
+signed_branch=master
 
 changed_enforcement_paths() {
   local file prefix
@@ -24,6 +26,10 @@ changed_enforcement_paths() {
 
 case "$step" in
   signatures)
+    if [ -n "$base_branch" ] && [ "$base_branch" != "$signed_branch" ]; then
+      echo "the pull request goes into $base_branch: only a batch into $signed_branch needs the owner's enforcement signature"
+      exit 0
+    fi
     cd "$head"
     "$scripts/verify-signatures.sh" "$policy" "$base_sha" "$head_sha"
     ;;
