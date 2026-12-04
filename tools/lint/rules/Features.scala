@@ -218,11 +218,18 @@ object Features:
     case p           => importerOf(p)
   }
 
-  def importOnly(n: Name): Boolean =
-    inImportStatement(n) && !importerOf(n).exists(_.importees.exists {
-      case _: Importee.Given | _: Importee.GivenAll => true
-      case _                                        => false
-    })
+  def importOnly(n: Name): Boolean = importerOf(n).exists { i =>
+    if inImportStatement(n) then
+      !i.importees.exists {
+        case _: Importee.Given | _: Importee.GivenAll => true
+        case _                                        => false
+      }
+    else
+      Tolerance.encloses(i.ref, n.pos) && i.importees.forall {
+        case _: Importee.Name | _: Importee.Rename | _: Importee.Unimport => true
+        case _                                                            => false
+      }
+  }
 
   val Surfaces: List[String] = List("Routes", "Tools")
 
