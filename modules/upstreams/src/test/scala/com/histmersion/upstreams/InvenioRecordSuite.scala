@@ -21,7 +21,9 @@ class InvenioRecordSuite extends munit.FunSuite:
 
   test("the configured repositories: host=DOI prefix, comma-separated, malformed entries left out"):
     assertEquals(
-      LandingSettings.InvenioRepositories(" Works.HCommons.org=10.17613 , broken, =10.1, zenodo.example= ").repositories,
+      LandingSettings
+        .InvenioRepositories(" Works.HCommons.org=10.17613 , broken, =10.1, zenodo.example= ")
+        .repositories,
       List(
         InvenioRecord.Repository(
           InvenioRecord.Repository.Host("works.hcommons.org"),

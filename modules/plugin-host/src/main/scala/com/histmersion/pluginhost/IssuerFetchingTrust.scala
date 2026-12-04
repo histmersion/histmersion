@@ -51,8 +51,7 @@ object IssuerFetchingTrust:
     def loop(path: List[X509Certificate], added: Int): Option[List[X509Certificate]] =
       val last = path.last
       val selfIssued = last.getSubjectX500Principal == last.getIssuerX500Principal
-      if selfIssued || anchored(last.getIssuerX500Principal) || added >= MostAdded then
-        Option.when(added > 0)(path)
+      if selfIssued || anchored(last.getIssuerX500Principal) || added >= MostAdded then Option.when(added > 0)(path)
       else
         chain.find(c => !path.contains(c) && issued(last, c)) match
           case Some(sent) => loop(path :+ sent, added)
