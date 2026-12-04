@@ -35,6 +35,7 @@ object Verification {
   object Conf {
     val timeoutSeconds: Int = 60
     val canaryTimeoutSeconds: Int = 2
+    val z3MillionsOfResourceUnits: Int = 50
 
     def text(timeoutSeconds: Int): String =
       Seq(
@@ -217,6 +218,7 @@ object Verification {
       "stainless.Main",
       s"--config-file=${conf.getAbsolutePath}",
       s"--json=${report.getAbsolutePath}",
+      s"--z3-rlimit=${Conf.z3MillionsOfResourceUnits}",
       s"--vc-cache=$cache",
       s"--cache-dir=${(workDirectory / "cache").getAbsolutePath}"
     ) ++ sources.map(_.getAbsolutePath)

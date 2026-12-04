@@ -191,6 +191,10 @@ wraps the result.
   `../enforcement.md`): `timeout` per VC, `solvers = nativez3` (decision D25), `strict-aritmetic`, `sat-precond = all`
   (no vacuous proofs), `check-measures` and `infer-measures` on, `json` to the project's target directory. Under sbt
   the plugin reads it (epfl-lara/stainless#2029 is about Bloop); the spike proves it with the timeout canary (§7, item 6).
+  As built (M0): beside the wall-clock `timeout`, the command line passes `--z3-rlimit=50` (millions of z3 resource
+  units per solver query, `Verification.Conf.z3MillionsOfResourceUnits`), so a loaded machine cannot turn a valid VC
+  unknown and a proof that outgrows it fails the same everywhere. The deep-time kernel's costliest query takes 5.4
+  million; at a limit of 1 million three of its conditions are "Inconclusive (resource limit reached)".
 - **The verdict.** M-VERIFY does not trust the warning stream alone: after the check compile it reads the JSON report
   and fails unless every VC is valid and every function terminates; an invalid VC prints its counterexample, an
   unknown or timed-out one (cached or not) its function and kind. `-Werror` makes the plugin's warnings errors as
