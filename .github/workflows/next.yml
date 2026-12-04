@@ -53,6 +53,23 @@ jobs:
       - name: compile every project (M-VERIFY proves the verified parts) and run every suite and canary
         run: sbt -Dhistmersion.verify.fresh=true -batch "testOnly *"
 
+  native:
+    runs-on: ubuntu-24.04
+    env:
+      CI: "true"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: the pinned GraalVM CE, its SHA-256 checked (scripts/bundle/graalvm-pins.txt)
+        run: |
+          scripts/bundle/toolchain.sh install
+          echo "JAVA_HOME=$(scripts/bundle/toolchain.sh path)" >> "$GITHUB_ENV"
+      - uses: sbt/setup-sbt@v1
+      - uses: coursier/cache-action@v6
+      - name: the hello CLI and server build as native images, capture-checked and with kernel-verified linked, and run
+        run: sbt -batch "cli/nativeHello" "server/nativeHello"
+
   build-canaries:
     runs-on: ubuntu-24.04
     env:
