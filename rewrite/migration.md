@@ -1,0 +1,143 @@
+# Migration: the owner's data carries over unchanged
+
+The rule: **user data is never at risk.** The new app is developed and verified only against test databases and
+restored copies; it touches the live database for the first time at the cut-over, after a backup, with a schema it
+does not change, and with the old app installed beside it so that rollback is switching binaries.
+
+## 1. What is user data
+
+| data | where | size / count (2026-12-04) | carried how |
+|---|---|---|---|
+| the corpus: sources, findings, edges, articles, versions, places, periods, events, attestations, assets (bytea), goals, queues, agent runs and messages, approvals, managers, merges, log, personal marks | the PostgreSQL cluster (bundled, `DatabaseCluster` location) | 92 tables; the largest `place_names` 17.8 M rows; `assets` 6.1 GB | the same database, opened by the new app (§2) |
+| stored originals, the fetch spool, the acquisition spool | `IngestOriginals`, `Spool`, the acquire spool | files | the same directories; the new `util.storage` reads the same layout (`oracle/data-tree.txt`) |
+| backups and bundles | `Backups`, `Bundles` | `pg_dump -Fc` files, `.hmx` | read by the new app (§4.6) |
+| base map, gazetteer extracts and drop folder | `Basemap`, `Gazetteer*` | PMTiles, caches | same layout |
+| the structured log files | `Logs` | JSON lines, 1 GB cap | same format (typed events keep their names) |
+| agent homes and Codex sessions | `AgentHomes`, `CodexSessions` | files | same layout |
+| the user's configuration | `histmersion.conf` (+ `.bak`), the LaunchAgent's `EnvironmentVariables` | 703 keys possible | read by the new config parts unchanged; the installer keeps the environment (ADR 0006) |
+| the user's own plugins and their linked server | `Plugins`, `RelinkKit` | the owner's set | the SPI changes (`design/plugins.md`): a third-party plugin is rebuilt against the new plugin-api; first-party ones ship with the app |
+| Calibre links | `sources.calibre_id` and the collection settings | per source | unchanged column; Calibre itself is never written except through the collection's push/update operations |
+| the research workspace | its `CLAUDE.md`, skills, hooks, `.mcp.json` | — | updated in the cut-over commit for any intended difference of CLI or MCP names (§6) |
+
+## 2. Schema strategy: adopt, do not convert
+
+- The new app's migration chain begins with **byte-identical copies** of the current files V109–V116 (SHA-256 pinned
+  in the enforcement plugin, `design/persistence.md` §1). Flyway on the live database therefore sees its own history.
+- The live database is at **V113**; master carries V115 and V116. **Before the cut-over the current app is deployed
+  with V115 and V116** (its own release, its own backup), so the new app's first start against the live database
+  applies nothing. If that deploy has not happened, the new app's start refuses a database below V116 instead of
+  migrating it (a release must not do two risky things at once).
+- **The cut-over release adds no migration.** The first new migration (V117+) ships in a later release, after the
+  rollback window (§5) has closed. Every new migration is rehearsed on a restored copy of the live database and
+  carries a data check that runs before it (`§3`).
+- No data is copied between schemas, no table is rewritten at the cut-over: at 25 GB with 17.8 M place names, a copy
+  would be the riskiest step of the whole plan, and the adopted schema makes it unnecessary.
+
+## 3. The data check (read-only, before the cut-over and before every migration)
+
+A command of the new app, `histmersion-server --data-check <url>`, opens a database read-only (a `ReadTx` on a role with
+`SELECT` only) and reads **every row** of every table through the new infra parts' row types and stored shapes. It
+writes a report and changes nothing. It runs on a restored copy first, then on the live database.
+
+| check | what it proves | on failure |
+|---|---|---|
+| every row of every table converts to its domain type | every constrained newtype, enum and record of the new model accepts the stored data | the report lists table, key, column and the refusal; the owner decides per case: fix the data with a migration in the **current** app, or widen the new type (a design change) |
+| every `jsonb` value decodes into its stored shape, with no fallback | G91 holds on the real data | as above |
+| every stored problem entry reads, translations included | ADR 0030's read-back on live entries, not only the frozen file | as above |
+| years: no stored zero bounds, or the list of them | decision D5 (historical years without 0) can be applied | the owner decides (D5) before any write of a year by the new app |
+| vocabulary columns hold only their enum's wire values | the CHECK constraints of G83 can be added later | listed; fixed by a migration in the current app |
+| no stored body links a host path (#164) | normalisation at import is enough | an idempotent migration in the current app, after a backup |
+| no polymorphic link dangles (G102) | the delete suite's property holds on live data | listed for the owner |
+| the schema of the live database equals a fresh migrate of V109–V116 (#66) | no drift outside Flyway | the diff is listed; the cut-over waits |
+
+## 4. Verification: the current app's proofs, run against the new app
+
+### 4.1 Contract snapshots
+
+`openapi.json`, `mcp-tools.json`, `cli-help.txt`, `settings.json`, `plugins.json`, `toolbox.json`, `wire.txt`,
+`search-sql.txt`: the new app generates each from its registry. Every difference from the current file is either
+listed in §6 with the owner's decision, or a defect. The comparison is a test in the new build that reads the current
+app's files from a pinned commit (`4bbd94b98` or the last commit before the cut-over).
+
+### 4.2 Oracles
+
+The oracle files (`oracle/**.txt`, 52 files across acquisition, automation runs, catalogue, data, library, media,
+pages, registries, research) are text renderings of scenarios. Each oracle suite is ported as a scenario over the
+new app's services (or over HTTP where the scenario is a surface's), and must produce the **same text**, except for
+the lines §6 lists. The agent-engine transcripts are regenerated on the current app first (#67), so the new app is
+compared against reviewed, current transcripts.
+
+### 4.3 Contract and law suites
+
+Every service's contract suite runs on both twins; the current app's DB suites that state behaviour (not
+implementation) are ported as contract cases. The generated law suites (G98) cover the new code's codecs and
+conversions.
+
+### 4.4 Read equivalence on a copy of the live database
+
+Two copies of one restored backup; the current app on one, the new app on the other, each on its own port.
+A harness calls **every read operation** of the inventory (`inventory/rest-endpoints.md`, `mcp-tools.md`) with
+arguments drawn from the data (a sample of citekeys, slugs, place and event ids, every facet, every filter field,
+bounding boxes and periods around the densest areas) and with the requests the structured log recorded where it
+records their parameters. Answers are normalised (field order, ids generated at request time, timings) and compared;
+every difference is a defect or a §6 line.
+
+### 4.5 Write equivalence
+
+Scripted write scenarios — each oracle's writes, every write operation with generated inputs, an ingest of a fixture
+PDF through a stubbed converter, a merge of a fixture bundle, an agent run with a scripted AI provider (the
+`hello-ai` fixture's kind) — run on both copies. The databases are then compared table by table (`COPY … TO` sorted by
+primary key, minus volatile columns: generated uids and timestamps, log rows), and the data directories file by file.
+
+### 4.6 Cross-reading (the rollback guarantee)
+
+- A database written by the new app's scenarios is read by the **current** app's read suite and its data check:
+  everything the new app writes during the rollback window must be readable by the old one.
+- A backup taken by either app restores into the other; a bundle exported by either imports into the other.
+
+### 4.7 Load and budgets
+
+The web budgets and the server's interactive latencies are measured on a restored copy at live volumes (owner
+feedback: "test at real volumes"), against the current app's figures on the same machine.
+
+## 5. Cut-over and rollback
+
+**Rehearsal** (on a restored copy, on the owner's machine, twice): install the new bundle beside the live install
+(as `smoke.sh` does today), run the data check, run §4.4–4.6, stop, uninstall.
+
+**Cut-over** (one session, the owner present):
+
+1. Deploy the current app with V115/V116 if not done (§2); wait a day of normal use.
+2. `histmersion backup` (and copy it off the machine); record its SHA-256.
+3. Run the data check on the live database (read-only). Stop if it reports anything not already decided.
+4. Stop the old service. Install the new bundle; it keeps the user's settings and environment (ADR 0006); the old
+   bundle stays installed under its own directory.
+5. Start the new service against the live database. It applies no migration (§2) and refuses to start if Flyway
+   would apply one.
+6. Smoke: health, a search, a source page, an article page, an MCP `tools/list`, `histmersion state`, one agent probe.
+7. Update the research workspace (skills, hooks, `.mcp.json`) for §6's differences, in one commit.
+
+**Rollback window** (two weeks, or until the owner closes it): no migration ships. Rolling back is: stop the new
+service, start the old one. Because the schema did not change and the new app writes only what the old one reads
+(§4.6), no restore is needed. If the new app wrote something the old one cannot read (a defect §4.6 missed), the
+rollback is: stop, restore the step-2 backup into a fresh database name, point the old app at it, and replay the
+owner's own changes since the cut-over from the structured log's `Written` events by hand.
+
+**After the window:** the old bundle is removed, the current repository's `master` is replaced by the new tree (one
+signed commit; `README.md` decision D1), and forward migrations (V117+) start.
+
+## 6. Intended differences (filled during the rewrite, decided by the owner)
+
+Each line: what differs, which surface, why (design rule or planned item), the owner's decision, and the skills or
+docs the cut-over commit updates. The first candidates, all from planned items the design builds in:
+
+| difference | surface | why | decision |
+|---|---|---|---|
+| patch and put inputs carry the `Revision` they were read at; a stale write answers 409 | REST, MCP, CLI | G85 (E39: before publishing) | needed |
+| creating operations take an idempotency key or are idempotent by their key fields | REST, MCP, CLI | G124 | needed |
+| MCP tool inputs are the API types (enums and bounds in the schema) | MCP | G115 | needed |
+| every request is authenticated through the registry; the local CLI and MCP use a token file; reads are gated | all | G69–G71, G74 | needed |
+| no GET writes: bundle export, event links and searches become explicit actions | REST, CLI | #133 (E43) | needed |
+| CLI commands rendered from server descriptors; Calibre commands become the collection's operations | CLI | #135 (E36) | needed |
+| problem answers carry the new areas' problem cases | REST, MCP, CLI `--json` | G60 | needed |
+| wire records without defaults (every field stated) | REST | G64, #165 | needed |
