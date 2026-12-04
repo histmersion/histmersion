@@ -5,6 +5,7 @@ object Versions {
   val iron = "3.4.1"
   val ox = "1.0.2"
   val kindlings = "0.4.1"
+  val hearth = "0.4.6"
   val jsoniter = "2.43.0"
   val tapir = "1.14.1"
   val sttp = "4.1.3"
