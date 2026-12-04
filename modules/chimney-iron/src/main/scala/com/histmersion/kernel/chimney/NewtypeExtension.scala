@@ -23,11 +23,11 @@ final class NewtypeExtension extends ChimneyMacroExtension:
             val pairs = NewtypePairs(using quotes)
             pairs.pair[From, To] match
               case pairs.Pair.SameConstraint(from, to) =>
-                specialCasedTotal(pairs.rewrapped[To](from, to, sourceOf(using context)))
+                specialCasedTotal(pairs.rewrapped[From, To](from, to, sourceOf(using context)))
               case pairs.Pair.DifferentConstraints(from, to) if pairs.judgesNothing(to) =>
-                specialCasedTotal(pairs.carried[To](from, to, sourceOf(using context)))
+                specialCasedTotal(pairs.carried[From, To](from, to, sourceOf(using context)))
               case pairs.Pair.DifferentConstraints(from, to) if isPartialContext(using context) =>
-                specialCasedPartial(pairs.parsed[To](from, to, sourceOf(using context)))
+                specialCasedPartial(pairs.parsed[From, To](from, to, sourceOf(using context)))
               case pairs.Pair.DifferentConstraints(from, to) =>
                 MIO.fail(DerivationError.PolicyViolation(pairs.differentConstraints(from, to)))
               case pairs.Pair.Unrelated => specialCaseYield[To]

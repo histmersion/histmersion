@@ -46,23 +46,28 @@ final class NewtypePairs(using val quotes: Quotes):
 
   private def lift(named: Named): Term = Select.unique(Ref(named.companion), "lift")
 
-  def rewrapped[To: Type](from: Named, to: Named, source: Expr[?]): Expr[To] =
+  def rewrapped[From: Type, To: Type](from: Named, to: Named, source: Expr[?]): Expr[To] =
     Select
-      .unique(lift(to), "wrapped")
-      .appliedTo(Select.unique(lift(from), "refined").appliedTo(source.asTerm))
+      .unique(lift(to), "rewrapped")
+      .appliedToType(plain(TypeRepr.of[From]))
+      .appliedTo(source.asTerm)
+      .appliedTo(lift(from))
       .asExprOf[To]
 
-  def carried[To: Type](from: Named, to: Named, source: Expr[?]): Expr[To] =
+  def carried[From: Type, To: Type](from: Named, to: Named, source: Expr[?]): Expr[To] =
     Select
-      .unique(lift(to), "carry")
-      .appliedTo(Select.unique(lift(from), "raw").appliedTo(source.asTerm))
-      .appliedTo('{ <:<.refl[Pure] }.asTerm)
+      .unique(lift(to), "carried")
+      .appliedToTypes(List(plain(TypeRepr.of[From]), from.constraint))
+      .appliedTo(source.asTerm)
+      .appliedToArgs(List(lift(from), '{ <:<.refl[Pure] }.asTerm))
       .asExprOf[To]
 
-  def parsed[To: Type](from: Named, to: Named, source: Expr[?]): Expr[Result[To]] =
+  def parsed[From: Type, To: Type](from: Named, to: Named, source: Expr[?]): Expr[Result[To]] =
     val either = Select
-      .unique(lift(to), "parse")
-      .appliedTo(Select.unique(lift(from), "raw").appliedTo(source.asTerm))
+      .unique(lift(to), "parsed")
+      .appliedToTypes(List(plain(TypeRepr.of[From]), from.constraint))
+      .appliedTo(source.asTerm)
+      .appliedTo(lift(from))
       .asExprOf[Either[Refusal[To], To]]
     '{ NewtypeExtension.result($either) }
 
