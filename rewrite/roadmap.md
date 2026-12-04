@@ -1,0 +1,71 @@
+# Roadmap: the build order
+
+The enforcement comes first, before any feature: milestone M0 builds the rules, the canaries and the protection, so
+every line of application code is written under them from its first commit. Each later milestone names its scope (the
+inventory lines it ticks), its acceptance proof, and an **estimate** in lane-weeks (one agent lane working
+continuously, with the owner's reviews), which is a planning figure and not a commitment.
+
+## How agents work in the rewrite
+
+- **Where:** the branch `next` (decision D1), developed in lanes: one git worktree and one branch per lane, a PR into
+  `next` per slice, merged with `git signed-merge` when CI is green (linear, signed history, as today).
+- **How many:** at most four lanes at once (owner feedback on concurrency and memory); a native build and the full
+  DB suites only when free memory allows (owner feedback on heavy jobs).
+- **CI on every PR:** format, compile (which runs the compiler plugin and the library checks), unit and contract
+  suites, DB suites on throwaway databases (a skipped suite fails), the architecture project, the canaries, the
+  integrity job against the base branch's enforcement, the browser tests, both native images (#70). All required;
+  there is no "allowed to fail" job.
+- **No suppressions exist, so there is nothing to add.** When a rule blocks a design the lane believes is right, the
+  lane stops and asks the owner in its issue with a proposed rule change; it does not work around the rule. A rule
+  change is an enforcement commit the owner signs (`enforcement.md` §8).
+- **The current app is read as the specification, not copied.** A lane reads the current code, oracles and docs to
+  learn behaviour; it writes new code under the rules. Non-Scala assets are reused as they are: the converter
+  (`converter/`), the runtimes (`runtime/`), the bundle scripts, `skills/` and `agents/`, the user guide, `style.css`,
+  the base-map styles and vendored fonts, the ADRs.
+- **Every slice carries its proof:** the inventory lines it ticks, the oracle or snapshot it makes pass, its contract
+  suites on both twins. A slice that changes behaviour adds its §6 line (`migration.md`) for the owner's decision.
+- **The old app meanwhile:** in service; it gets only data-safety fixes and the migrations the data check asks for
+  (`migration.md` §3), plus the V115/V116 deploy. Planned features go to the new app.
+
+## Milestones
+
+| | milestone | scope | acceptance | estimate (lane-weeks) | depends on |
+|---|---|---|---|---:|---|
+| **M0** | Enforcement skeleton and kernel | the build: sbt 2 + sbt-kubuszok, the enforcement sbt plugin (generated graph, library allow-lists, flags, migration pins), the compiler plugin with every compile-time rule of `enforcement.md` §5, the canaries, the architecture test project (empty registries), CI with all required jobs, the integrity job and rulesets, the agent hooks; the kernel projects (`newtype`, `nonempty`, `domain-kernel`, `wire-kernel`, `boundary-*`); spikes: Scala 3.10 flags with the libraries, inline traits (#138), `Detached`/`NotGiven` transactions, `requireConst` newtypes, Kindlings derivation policy scopes, GraalVM 25.6 (#120) | every canary fails with its id; a native "hello" server and CLI build in CI; the kernel's law suites pass; a PR that edits enforcement paths fails the integrity job | 4–6 | — |
+| **M1** | Platform | `util.database` (Transactor, write permits, advisory lock, Flyway with V109–V116 copied), `util.runtime`, `util.storage`, `util.process`, `util.http`, `util.log`, `util.identity`, `util.jobs`, `util.settings` with the config parts; the operations runtime with authentication (G69–G71), `Granted`, `/api/session`; the server shell (`server.instance`: version, health, about, config, settings, restart, reload); the CLI shell from descriptors; the web shell (routing, request type, entitlements, CSS generation) | `settings.json` and the instance operations of `openapi.json` match; the new server starts on a restored live copy and Flyway applies nothing; the data check reads every row of the util tables | 7–9 | M0 |
+| **M2** | `personal`, the template slice | bookmarks, notes, reading, seen, `Referable`; end to end through REST, MCP, CLI and web | the personal lines of all inventories; contract suites on both twins; read equivalence for personal operations | 1–2 | M1 |
+| **M3** | Library, read side | sources (get, view, passages, export, aliases), findings and the map feed, citations (neighbors, graph, contradictions), labels (facets), search, histogram, aggregate, query and schema, the `/source` page | `search-sql.txt`; `oracle/library/{search,citations,sources}`; read equivalence for every library read; `PagesOracleSuite` for `/source` | 4–5 | M2 |
+| **M4** | Library, write side and acquisition | put, patch, rename, delete, lint and fix, import; ingest and re-OCR with the converter; acquisition (discover, refs, assess, retractions, followups, ingest by identifier, archive, candidates, research state, acquire why); collections; the plugin host, guard and grants; first-party fetchers, archive.org and Calibre plugins; the acquire worklist | `oracle/library/{written,referrers,exchange,lint}`, `oracle/acquisition/*`; the plugin testkit suites; write equivalence for library writes; the allow-list scan passes on every first-party plugin | 6–8 | M3 |
+| **M5** | Research | articles (all operations), versions, coverage, review state, check and lint, export and import, the `/article` pages | `oracle/research/*`; read and write equivalence; `CliHelpSnapshotSuite` lines for `article` | 4–5 | M4 |
+| **M6** | Catalogue | places (gazetteer, names, overrides, hierarchy, merge, footprints, fetch/load/rebuild, site types), periods (seed, PeriodO), events (catalogues, corrections, rederive, links, candidates, leads), attestations, evidence, map tiles and undated cells; gazetteer and event-catalogue plugins | `oracle/catalogue/*`; tile equivalence on the live copy; map budgets at live density | 6–8 | M3 |
+| **M7** | Media | assets and IIIF, thumbnails, links, imports, covers, figures, licences, the pictures' map layer; media plugins | `oracle/media/*`; read and write equivalence | 3–4 | M6, M4 |
+| **M8** | Data management | backup, restore (quiescing), vacuum, storage figures, bundle export (streamed, #139) and import, merge planning, sessions, apply and ledger, the Markdown mirror, the seed, the lint runner with every area's checks | `oracle/data/*`, `oracle/{data-tree,alias-tables,job-kinds}`, `MergePlanOracleSuite`; cross-reading of backups and bundles with the current app (`migration.md` §4.6) | 5–7 | M5, M6, M7 |
+| **M9** | Automation | runs, steps, leases, the toolbox and agent MCP endpoint, model chains, allowances, quotas, the AI providers (HTTP plugins; command-line runtimes as plugins, G40), workflows contributed by library and research, managers, scheduler (non-blocking tick), autopilot, approvals, goals and objectives, worklists, activity, the agent-definition generator | `oracle/automation/**` (transcripts regenerated on the current app first, #67), `toolbox.json`, `PluginTreeSuite`; write equivalence of scripted runs | 9–12 | M5, M8 |
+| **M10** | Web UI | Explore (map, timeline, layers, filters, results), Library, Research, Activity, Settings, Setup, windows, item pages, phone and tablet layouts | every line of `inventory/web.md`; browser tests and budgets at live density; screenshots for the docs | 10–14 (in parallel from M3) | M3 onward |
+| **M11** | Packaging | both native images with generated metadata, Sloth, the bundle, installers, relink kit, JVM mode, signing and provenance, the install's Maven repository and plugin templates, `smoke.sh`, the docs site and reference pages generated from the registry | `inventory/packaging.md`; `smoke.sh` beside the live install; `plugin-template-check.sh` | 4–6 | M9 |
+| **M12** | Verification and cut-over | the full §4 verification on a fresh restore, two rehearsals, the §6 decisions, the cut-over and the rollback window, the docs refresh (#87) | `migration.md` §4 and §5 | 3–4 | all |
+| **M13+** | Planned features after the cut-over | the "after" lines of `inventory/planned.md`, each as its own issue: accounts (#99), notifications (#95), assistants (#112, #113), Docker, external Postgres, S3, OpenTelemetry (#103, #108–#110), offline web (#64), OCR plugins (#107), Windows bundles (#77), … | per issue | — | M12 |
+
+**Total M0–M12: about 66–90 lane-weeks** (estimate). With three steady lanes and a fourth on the web UI from M3, that
+is roughly five to seven months of calendar time, assuming the owner reviews and decides within a few days. The
+largest uncertainties: the compiler plugin's rule set on real Scala 3 trees (M0), the merge planner (M8, 2.4 k lines
+today), the automation engine (M9, the largest area), and the web UI's budgets at live density (M10).
+
+## Order and parallelism
+
+```
+M0 ─► M1 ─► M2 ─► M3 ─┬─► M4 ─► M5 ─┬────────────► M8 ─► M9 ─► M11 ─► M12
+                      ├─► M6 ─► M7 ─┘
+                      └─► M10 (web, follows each area as it lands)
+```
+
+The planned "core" items of `inventory/planned.md` are not separate milestones: each is built in the milestone of its
+area (the registry, principals, revisions and idempotency in M1; plugin grants and the guard in M4; the non-blocking
+scheduler in M9; virtualised lists in M10).
+
+## Enforcement in place at each milestone
+
+All of `enforcement.md` §5 is on from M0; later milestones add no rule switches. The architecture table is written
+whole in M0 (every area and part of `design/modules.md`, most of them empty projects at first), so no milestone needs
+an enforcement change to start. What grows is what the rules look at: the registries gain operations, the
+architecture tests gain services and stored shapes to check, the canaries stay as they are.
