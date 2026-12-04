@@ -8,8 +8,8 @@ missing and why. "CI" is the `next` workflow, as in `../m0/acceptance.md`.
 | criterion | evidence | state |
 |---|---|---|
 | `settings.json` matches | `SettingsContractSuite` (util-settings-config): master's 706 settings unchanged and in order; the settings the new app adds are listed once (`added`, `../migration.md` §6) | met for the catalogue; the settings page's operations come with lane 2's registry |
-| the instance operations of `openapi.json` match | lane 2 (`server.instance` over the operation registry) | open |
-| the new server starts on a restored live copy and Flyway applies nothing | §2 | met for the database layer; the full server waits for the composition |
+| the instance operations of `openapi.json` match | lane 2: the instance and settings operations served over the registry (#253, on `next`); `OpenApiContractSuite` compares them with master's document (#258) | in flight: #258 lists the differences left (`notYet`) |
+| the new server starts on a restored live copy and Flyway applies nothing | §2 | met: the native server binary served the instance and settings operations on the copy, Flyway applied nothing |
 | the data check reads every row of the util tables | §3 | met for jobs and identity (and personal, ahead of M2); `log_*` and `merge_*` have no check yet |
 | the jobs' lifecycle table is proved | `util-jobs-verified`: M-VERIFY proves `Stage` (201 verification conditions valid with the stack of #245); `StageLawSuite` runs the shipped bytecode | met |
 
@@ -28,8 +28,24 @@ and the Flyway history. The code: the head of the stack #241 → #244 → #245 �
 - `Database.open` on the copy (the instance lock taken), then `migrate()`: history 7 rows, highest rank 7 before;
   `Right(116)`; 7 rows, highest rank 7 after. Flyway applied nothing.
 
-What is not yet shown: the server binary starting on the copy. `server` has no composition serving the registry yet
-(lane 2's `Composition`); when it has, the same copy is the check, with the server started on its URL.
+### The server binary on the copy (2026-12-05)
+
+The same backup restored again the same way (history 109 110 111 112 113 115 116; the schema differs from a fresh
+migrate only by the three extensions above). The binary: `server/nativeHello` on macOS with the pinned GraalVM CE
+25.5, built from `m1-db-open` 85a38354e (#263, on `next` 9d0714aec with lane 2's server shell #253 and the stack
+#244 → #245 → #254 below it), started with `HISTMERSION_DB_URL` on the copy, an empty configuration directory and
+port 18473.
+
+- Flyway: "Successfully validated 8 migrations", "Schema "public" is up to date. No migration necessary." History
+  7 rows, highest rank 7, version 116 before and after.
+- The instance lock: one granted advisory lock held by the session named `histmersion-server` on the copy while it
+  served.
+- `GET /api/version` `{"name":"Histmersion","version":"next"}`, `GET /api/health` `{"status":"ok","db":"ok",
+  "schemaVersion":"116",…}`, `/api/session` and `/api/settings` 200.
+- Stopped with SIGTERM (exit 143); the copy and the fresh database were dropped afterwards.
+
+The same binary against an unreachable database logs `DatabaseProblem.Unreachable` with HikariCP's cause and no stack
+trace (#263).
 
 ## 3. The data check on the restored copy
 
