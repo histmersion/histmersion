@@ -88,7 +88,11 @@ through it once for every newtype, and no other code can read the raw value thro
 (the base type's schema) for every newtype, the path and query `Codec` for `Pure` ones only (a constrained newtype has
 none), and the base codecs of the newtypes' base types; a refused value fails the read with the newtype's name and the
 constraint's reason (`NewtypeJsonLawSuite`, JVM and JS). `boundary-text`'s `Show` is the rendering type class, its
-lifted instance in its companion (`ShowLawSuite`).
+lifted instance in its companion (`ShowLawSuite`). A `Pure` newtype is carried without a check through `Lift.carry`,
+which needs the evidence `C =:= Pure`: `boundary-cli`'s `NewtypeCli` (scallop's `ValueConverter`) and `boundary-db`'s
+`NewtypeDb` (Magnum's `DbCodec`) lift only `Pure` newtypes in M0. A constrained column must report a stored value it
+refuses as a problem naming its table and column, which only the row reader of `util.database` knows: its lifted
+`DbCodec` comes with `util.database` in M1.
 
 ## 3. Records: parse, don't validate
 

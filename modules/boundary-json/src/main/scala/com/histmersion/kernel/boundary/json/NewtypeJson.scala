@@ -25,7 +25,7 @@ object NewtypeJson:
 
   given text: [T, A] => (lift: Newtype.Lift[T, A, Pure], base: Codec[String, A, CodecFormat.TextPlain])
     => Codec[String, T, CodecFormat.TextPlain] =
-    base.mapEither(raw => lift.parse(raw).left.map(refused))(lift.raw)
+    base.map(raw => lift.carry(raw))(lift.raw)
 
   private def refused[T](refusal: Refusal[T]): String = s"${refusal.newtype.text}: ${refusal.reason.text}"
 
