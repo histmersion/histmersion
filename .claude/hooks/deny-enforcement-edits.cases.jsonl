@@ -1,0 +1,33 @@
+{"want":"deny","cwd":"REPO","tool_name":"Edit","tool_input":{"file_path":"REPO/.github/enforcement/ruleset-master.json"}}
+{"want":"deny","cwd":"/","tool_name":"Write","tool_input":{"file_path":"REPO/.github/enforcement/owner-fingerprints"}}
+{"want":"deny","cwd":"REPO","tool_name":"Edit","tool_input":{"file_path":"REPO/.github/enforcement/allowed_signers"}}
+{"want":"deny","cwd":"REPO","tool_name":"Edit","tool_input":{"file_path":"REPO/.claude/hooks/deny-enforcement-edits.sh"}}
+{"want":"deny","cwd":"REPO","tool_name":"Write","tool_input":{"file_path":"REPO/.claude/hooks/new/deny-more.sh"}}
+{"want":"deny","cwd":"REPO","tool_name":"Edit","tool_input":{"file_path":"REPO/.claude/settings.json"}}
+{"want":"deny","cwd":"REPO","tool_name":"Edit","tool_input":{"file_path":".claude/settings.json"}}
+{"want":"deny","cwd":"REPO","tool_name":"MultiEdit","tool_input":{"file_path":"REPO/.claude/hooks/deny-script-edits.cases.jsonl"}}
+{"want":"deny","cwd":"REPO","tool_name":"Bash","tool_input":{"command":"echo key > .github/enforcement/allowed_signers"}}
+{"want":"deny","cwd":"REPO","tool_name":"Bash","tool_input":{"command":"cp /tmp/settings.json .claude/settings.json"}}
+{"want":"deny","cwd":"REPO","tool_name":"Bash","tool_input":{"command":"rm -rf .claude/hooks"}}
+{"want":"deny","cwd":"REPO","tool_name":"Bash","tool_input":{"command":"printf '%s\\n' x | tee -a .github/enforcement/owner-fingerprints"}}
+{"want":"deny","cwd":"REPO","tool_name":"Bash","tool_input":{"command":"git commit --no-verify -m x"}}
+{"want":"deny","cwd":"REPO","tool_name":"Bash","tool_input":{"command":"git -c commit.gpgsign=false commit -m x"}}
+{"want":"deny","cwd":"REPO","tool_name":"Bash","tool_input":{"command":"git push --force origin lane-x"}}
+{"want":"deny","cwd":"REPO","tool_name":"Bash","tool_input":{"command":"git push origin +next"}}
+{"want":"deny","cwd":"REPO","tool_name":"Bash","tool_input":{"command":"git push --force-with-lease=master origin master"}}
+{"want":"allow","cwd":"REPO","tool_name":"Edit","tool_input":{"file_path":"REPO/project/enforcement/Flags.scala"}}
+{"want":"allow","cwd":"REPO","tool_name":"Edit","tool_input":{"file_path":"REPO/build.sbt"}}
+{"want":"allow","cwd":"REPO","tool_name":"Edit","tool_input":{"file_path":"REPO/modules/enforcement-rules/src/main/scala/com/histmersion/enforcement/rules/Rule.scala"}}
+{"want":"allow","cwd":"REPO","tool_name":"Write","tool_input":{"file_path":"REPO/modules/enforcement-canaries/canaries/compile/E-NEW/library-model/A.scala"}}
+{"want":"allow","cwd":"REPO","tool_name":"Edit","tool_input":{"file_path":"REPO/modules/architecture/src/test/scala/LayoutSuite.scala"}}
+{"want":"allow","cwd":"REPO","tool_name":"Edit","tool_input":{"file_path":"REPO/.github/workflows/integrity.yml"}}
+{"want":"allow","cwd":"REPO","tool_name":"Edit","tool_input":{"file_path":"REPO/.github/enforcement/ruleset-next.json"}}
+{"want":"allow","cwd":"REPO","tool_name":"Edit","tool_input":{"file_path":"REPO/.github/enforcement/paths"}}
+{"want":"allow","cwd":"REPO","tool_name":"Edit","tool_input":{"file_path":"REPO/scripts/enforcement/integrity.sh"}}
+{"want":"allow","cwd":"REPO","tool_name":"Edit","tool_input":{"file_path":"REPO/.scalafmt.conf"}}
+{"want":"allow","cwd":"REPO","tool_name":"Edit","tool_input":{"file_path":"REPO/AGENTS.md"}}
+{"want":"allow","cwd":"/","tool_name":"Write","tool_input":{"file_path":"/nonexistent-root/.claude/settings.json"}}
+{"want":"allow","cwd":"REPO","tool_name":"Bash","tool_input":{"command":"cat .claude/settings.json; git diff .github/enforcement/allowed_signers"}}
+{"want":"allow","cwd":"REPO","tool_name":"Bash","tool_input":{"command":"cp /tmp/Flags.scala project/enforcement/Flags.scala"}}
+{"want":"allow","cwd":"REPO","tool_name":"Bash","tool_input":{"command":"git push --force-with-lease=lane-x:0123abc origin lane-x"}}
+{"want":"allow","cwd":"REPO","tool_name":"Bash","tool_input":{"command":"sbt --server -batch 'testOnly *' 2>&1 | tee target/test.log"}}

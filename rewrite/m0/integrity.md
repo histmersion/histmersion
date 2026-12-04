@@ -38,7 +38,7 @@ Three jobs, each a step of `scripts/enforcement/integrity.sh` read from the base
 |---|---|---|
 | `integrity-signatures` | into `master` only (any other base passes with a note): every commit of the pull request (`base..head`) that touches a path of `.github/enforcement/paths` carries an SSH signature that verifies against the base's `allowed_signers`, made by a **security key** (`sk-…`, ssh-keygen reports `ED25519-SK`/`ECDSA-SK`) whose `SHA256:…` fingerprint the base's `owner-fingerprints` lists | once the base names the key: an enforcement commit signed by any other key (the owner's everyday GPG key, a software SSH key even when listed, a security key not listed), or unsigned. Before that: a warning only |
 | `integrity-base-rules` | the base's enforcement paths replace the pull request's (`overlay.sh`), then the format check, every suite (`testOnly *`, the proof cache off) and the build canaries | the pull request's code breaks a rule the base has: a rule loosened in the same pull request does not help it |
-| `integrity-base-canaries` | only when the pull request changes an enforcement path: the base's canaries are copied over the pull request's (its new canaries stay), then the pull request's own canary suite and build canaries run; `canary-coverage.py` requires, in the suite's JUnit report (sbt prints no line for a passing test) the build canaries' `ok` lines or the Stainless canaries' `[M-CANARY]` lines (whose task fails the suite's run unless each meets its verdict), a passing test named after each of the base's canary directories (`compile/<id>/<part>[/<case>]`, `capture/<name>/<part>`, `builds/<id>`, `verify/<id>`) | a base canary compiles, fails with another id, names a rule that no longer exists, or is no longer run: a rule was removed or loosened. Also when the pull request is not rebased on the base |
+| `integrity-base-canaries` | only when the pull request changes an enforcement path, in two runs. **The base judges the rules:** a worktree of the pull request takes the base's enforcement paths (`overlay.sh`: its `project/`, `build.sbt`, canary suite sources and scripts), keeping only the pull request's compiler plugin (`modules/enforcement-rules`) and its new compile canaries; the base's canary suite runs there under the base's build, over the base's canaries except `builds/`, so a pull request that edits `CanarySuite` to skip a canary or fakes its report in its own build changes nothing the judge reads. **The pull request's build:** the base's canaries are copied over the pull request's (its new canaries stay), then the pull request's own canary suite and the base's `build-canaries.sh` run on its tree, which judges the build rules, flags and verification settings in `project/` (a build that deliberately recognises a canary could still pass this run; the compiler rules cannot). In each run `canary-coverage.py` (the base's) requires, in the suite's JUnit report (sbt prints no line for a passing test) the build canaries' `ok` lines or the Stainless canaries' `[M-CANARY]` lines (whose task fails the suite's run unless each meets its verdict), a passing test named after each of the base's canary directories (`compile/<id>/<part>[/<case>]`, `capture/<name>/<part>`, `builds/<id>`, `verify/<id>`) | a base canary compiles, fails with another id, names a rule that no longer exists, or is no longer run: a rule was removed or loosened. Also when the pull request is not rebased on the base |
 
 So:
 
@@ -62,7 +62,16 @@ everyday-key or unsigned enforcement commit passes, into `master` it fails and a
 no base branch named (neither argument nor `GITHUB_BASE_REF`) the signatures are required. It runs under an empty
 global git configuration, so a developer's `gpg.ssh.program` does not bypass the test double. It also proves the coverage cases (a failed test, a path that only
 prefixes another, a build canary that did not run) and the two early exits of `base-canaries` (no enforcement change;
-not rebased).
+not rebased). Over a test double of `sbt` that compiles nothing but reads the tree it runs in (which rules and build
+rules are off, which canaries the suite skips, whether the build fakes the report), it runs `base-canaries` whole:
+a pull request adding a rule with its canary passes; one turning a compiler rule off fails, and still fails when it
+also edits `CanarySuite` to skip that canary or makes its build fake the suite's report (the cases the single run
+over the pull request's own suite let through); one turning a build rule off fails.
+
+`scripts/enforcement/tests/hook-test.sh` (the same job) runs the agent hook `.claude/hooks/deny-enforcement-edits.sh`
+over its cases (`deny-enforcement-edits.cases.jsonl`): it refuses edits of the files that take effect only on
+`master` (`ruleset-master.json`, `owner-fingerprints`, `allowed_signers`), of the hooks and of `.claude/settings.json`,
+and allows a lane's edits of rules, canaries, `project/`, `build.sbt`, the architecture tests and the workflows.
 
 ## Merging
 
