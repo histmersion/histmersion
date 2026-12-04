@@ -1,7 +1,8 @@
 package com.histmersion.kernel
 
 import hearth.MacroCommonsScala3
-import io.github.iltotore.iron.{:|, autoRefine, refineEither, Constraint, RuntimeConstraint}
+import io.github.iltotore.iron.{:|, assume, autoRefine, refineEither, Constraint, RuntimeConstraint}
+import io.github.iltotore.iron.constraint.any.Pure
 import scala.annotation.publicInBinary
 import scala.language.adhocExtensions
 import scala.quoted.{Expr as Quoted, Quotes, Type as Typed}
@@ -29,11 +30,13 @@ trait Newtype[A, C](using constraint: RuntimeConstraint[A, C], name: Newtype.Nam
   given lift: Newtype.Lift[T, A, C] = new Newtype.Lift[T, A, C](name):
     private[kernel] def raw(value: T): A = Newtype.this.raw(value)
     private[kernel] def parse(raw: A): Either[Refusal[T], T] = Newtype.this.parse(raw)
+    private[kernel] def carry(raw: A)(using C =:= Pure): T = raw.assume[C]
 
 object Newtype:
   abstract class Lift[T, A, C] private[kernel] (val typeName: Name):
     private[kernel] def raw(value: T): A
     private[kernel] def parse(raw: A): Either[Refusal[T], T]
+    private[kernel] def carry(raw: A)(using C =:= Pure): T
 
   final class Name @publicInBinary private[kernel] (val text: String) derives CanEqual:
     override def toString: String = text
