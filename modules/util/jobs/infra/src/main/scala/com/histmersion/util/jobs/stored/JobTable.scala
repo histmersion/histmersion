@@ -17,28 +17,51 @@ final class JobTable:
 object JobTable:
   final case class Refusal(kind: Job.Kind, status: String)
 
-  final case class Report(read: Long, runs: Long, refused: Map[Refusal, Long], unreadableErrors: Map[Job.Kind, Long])
+  final case class Report(
+      read: Long,
+      runs: Long,
+      refused: Map[Refusal, Long],
+      unreadableErrors: Map[Job.Kind, Long],
+      unreadableCreators: Map[Job.Kind, Long]
+  )
 
   def runs: Job.Kind = Job.Kind("agent")
 
   def counted(rows: Iterator[JobRow]^): Report =
-    @tailrec def loop(read: Long, runRows: Long, refused: Map[Refusal, Long], errors: Map[Job.Kind, Long]): Report =
-      if !rows.hasNext then Report(read = read, runs = runRows, refused = refused, unreadableErrors = errors)
+    @tailrec def loop(
+        read: Long,
+        runRows: Long,
+        refused: Map[Refusal, Long],
+        errors: Map[Job.Kind, Long],
+        creators: Map[Job.Kind, Long]
+    ): Report =
+      if !rows.hasNext then
+        Report(read = read, runs = runRows, refused = refused, unreadableErrors = errors, unreadableCreators = creators)
       else
         val row = rows.next()
-        val counted = row.errorReadable match
-          case JobRow.Error.Unreadable => errors.updated(row.kind, errors.getOrElse(row.kind, 0L) + 1)
+        val erred = row.errorReadable match
+          case JobRow.Error.Unreadable                    => tallied(errors, row.kind)
           case JobRow.Error.Absent | JobRow.Error.Entries => errors
-        if row.kind == runs then loop(read = read, runRows = runRows + 1, refused = refused, errors = counted)
+        val created = row.recordedCreator match
+          case Some(_) => creators
+          case None    => tallied(creators, row.kind)
+        if row.kind == runs then
+          loop(read = read, runRows = runRows + 1, refused = refused, errors = erred, creators = created)
         else
-          row.job match
-            case Some(_) => loop(read = read + 1, runRows = runRows, refused = refused, errors = counted)
-            case None    =>
-              val refusal = Refusal(kind = row.kind, status = row.status)
+          (row.stage, row.recordedCreator) match
+            case (Some(_), Some(_)) =>
+              loop(read = read + 1, runRows = runRows, refused = refused, errors = erred, creators = created)
+            case (Some(_), None) =>
+              loop(read = read, runRows = runRows, refused = refused, errors = erred, creators = created)
+            case (None, _) =>
               loop(
                 read = read,
                 runRows = runRows,
-                refused = refused.updated(refusal, refused.getOrElse(refusal, 0L) + 1),
-                errors = counted
+                refused = tallied(refused, Refusal(kind = row.kind, status = row.status)),
+                errors = erred,
+                creators = created
               )
-    loop(read = 0L, runRows = 0L, refused = Map.empty, errors = Map.empty)
+    loop(read = 0L, runRows = 0L, refused = Map.empty, errors = Map.empty, creators = Map.empty)
+
+  private def tallied[K](counts: Map[K, Long], key: K): Map[K, Long] =
+    counts.updated(key, counts.getOrElse(key, 0L) + 1)
