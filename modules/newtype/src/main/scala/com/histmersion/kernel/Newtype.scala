@@ -44,6 +44,12 @@ object Newtype:
     private[kernel] def refined(value: T): A :| C
     private[kernel] def wrapped(refined: A :| C): T
 
+    final def rewrapped[F](from: F)(using source: Lift[F, A, C]): T = wrapped(source.refined(from))
+
+    final def carried[F, D](from: F)(using source: Lift[F, A, D], pure: Pure =:= C): T = carry(source.raw(from))
+
+    final def parsed[F, D](from: F)(using source: Lift[F, A, D]): Either[Refusal[T], T] = parse(source.raw(from))
+
   final class Name @publicInBinary private[kernel] (val text: String) derives CanEqual:
     override def toString: String = text
 
