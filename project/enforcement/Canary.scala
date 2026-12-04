@@ -27,6 +27,15 @@ object Canary {
       Seq(directory.toFile)
     } else Seq.empty
 
+  def commentedRepository(): Option[File] =
+    Option.when(is(AssetComments.ruleId)) {
+      val directory = java.nio.file.Files.createTempDirectory("histmersion-canary-comments").toFile
+      IO.write(directory / "canary.sh", "#!/usr/bin/env bash\n# a remark the scan must refuse\necho canary\n")
+      scala.sys.process.Process(Seq("git", "init", "-q"), directory).!
+      scala.sys.process.Process(Seq("git", "add", "canary.sh"), directory).!
+      directory
+    }
+
   def extraMigrations(): Seq[(String, java.nio.file.Path)] =
     if is("E-MIG") then {
       val directory = java.nio.file.Files.createTempDirectory("histmersion-canary")
