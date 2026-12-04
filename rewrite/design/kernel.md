@@ -1,0 +1,138 @@
+# Kernel types
+
+The kernel makes the value-level rules (G1, G2, G6, G8, G44, G45, G53, G60, G64, G67, G73, G86, G88, G96, G100,
+G101) properties of types, so that the wrong code does not compile instead of being found afterwards.
+
+## 1. Newtypes: no public way to the raw value
+
+```scala
+package com.histmersion.kernel
+
+import io.github.iltotore.iron.*
+
+trait Newtype[A, C](using RuntimeConstraint[A, C]):
+  opaque type T = A :| C
+
+  inline def apply(inline literal: A): T =
+    compiletime.requireConst(literal)
+    literal.refineUnsafe[C]
+
+  protected inline def unwrap(value: T): A = value
+  protected inline def wrap(refined: A :| C): T = refined
+  protected def refine(raw: A): Either[Refusal[T], T] = raw.refineEither[C].left.map(Refusal(typeName, _))
+
+  private[kernel] final def raw(value: T): A = value
+  private[kernel] final def parse(raw: A): Either[Refusal[T], T] = refine(raw)
+
+  given CanEqual[T, T] = CanEqual.derived
+  given (using base: Ordering[A]): Ordering[T] = Ordering.by(unwrap)
+  def typeName: TypeName
+```
+
+- **There is no `.value`.** A companion reaches its own raw value through `unwrap`/`wrap`/`refine` (protected: only the
+  companion, which is the subclass), so every domain operation on a type is written on its companion (G3, G49).
+- **Building from a literal works anywhere** (`Citekey("hattusa_1990")`), checked at compile time; building from a
+  runtime value does not compile outside the companion (`requireConst` fails with "expected a constant value").
+- **The boundary is the only other door.** `raw` and `parse` are `private[kernel]`; the lifted instances in the
+  `boundary-*` projects (package `com.histmersion.kernel.boundary.<library>`) are the only code under `kernel`
+  besides the newtype trait, and the enforcement plugin refuses a `package com.histmersion.kernel…` clause in any
+  other project (`../enforcement.md` E-PKG). A wire record, a row or a setting therefore gets its codec from the
+  base type's codec, never by hand (G45).
+- **Client copies are unconstrained.** A newtype in a wire part is `Newtype[A, Pure]` (G8); the enforcement plugin
+  refuses any other constraint there (E-CLIENT). The server checks once, where a wire value becomes a domain value
+  (§6).
+- **One concept, one type; roles by entity.** `Id[E]`, `CreatedAt[E]`, `Revision[E]` are parameterised by a phantom
+  entity type (`Id[Source]` and `Id[Run]` do not compare, #57). A newtype that checks nothing and duplicates a base
+  type's meaning is still a newtype: the point is the name.
+- **Equality is checked.** `-language:strictEquality` with the companion's `CanEqual[T, T]`; records and enums
+  `derives CanEqual` (G53, G67).
+- Inline traits (#138) are spiked in M0: if `inline trait Newtype` removes the companion's per-instance givens
+  without losing the protected unwrap, the kernel adopts it; nothing else depends on the choice.
+
+## 2. Boundary instances (the lifted type classes)
+
+| project | instances (each defined once, for every newtype `N` whose base type has one) |
+|---|---|
+| `boundary-json` | `JsonValueCodec[N.T]` (constrained types decode through `parse`, `Pure` ones without a check, ADR 0019), `JsonKeyCodec`, tapir `Schema` and the text `Codec` for path and query parameters (`Pure` only) |
+| `boundary-db` | Magnum `DbCodec[N.T]` (a constrained column decodes through `parse`; a stored value that fails is a `Problem.Stored` naming table and column, never an exception, G68) |
+| `boundary-config` | sconfig `ConfigReader[N.T]` through `parse`, the refusal naming the key |
+| `boundary-cli` | scallop `ValueConverter[N.T]` (`Pure`: the CLI only carries values) |
+| `boundary-dom` | reading and writing a newtype to a DOM attribute, a CSS custom property or an input's value (JS) |
+| `boundary-text` | `Show[N.T]` for rendering into Markdown, HTML text and log lines |
+
+A wire record, row, setting or command gets these by derivation; no hand-written given exists outside these projects
+(the enforcement plugin refuses a `given` of a codec type elsewhere, E-DERIVE).
+
+## 3. Records: parse, don't validate
+
+- A record with an invariant has a private constructor and a smart constructor returning `Either[Problems, X]`
+  (`Period.from(start, end)`); Scala 3 makes `apply` and `copy` private with it (G6).
+- A record built from already-valid parts has a public constructor and no smart constructor.
+- No default arguments in wire records (G64): a caller states every field; an optional field is an `Option`, a
+  defaulted input is defaulted once, in the operation's declaration, and shows in the schema (G115).
+- Updates of one field go through Kindlings optics, not `.copy` (G19); folds that rebuild a value per element are
+  `@tailrec` loops (G20).
+
+## 4. Problems and outcomes (G60, ADR 0014, ADR 0030)
+
+```scala
+enum Outcome:
+  case Usage, Refused, Unreachable, NotFound, Conflict, Unavailable, Fault, Unknown
+
+trait Problem:
+  def outcome: Outcome
+
+enum SourceProblem extends Problem:
+  case Missing(citekey: Citekey)
+  case CitekeyTaken(wanted: Citekey, holder: Citekey)
+  case Stale(citekey: Citekey, expected: Revision[Source], found: Revision[Source])
+  def outcome: Outcome = this match
+    case Missing(_)            => Outcome.NotFound
+    case CitekeyTaken(_, _)    => Outcome.Conflict
+    case Stale(_, _, _)        => Outcome.Conflict
+
+type Problems = NonEmptyVector[Problem]
+```
+
+- Each area owns its problem enum in its model part; a case exists only where something branches on it, its status
+  differs, or its data has a shape (ADR 0030). Fields are newtypes or enums, never free text (G60, E-PROBLEM).
+- **No problem is built from a string.** The one case that carries outside text is `Fault`, built only by the
+  boundary's `Faults.of(NonFatal)` and by the stored-entry reader (`Unrecognised`) — both in kernel packages.
+- `Outcome` maps totally (exhaustive matches) to the HTTP status, the MCP `isError` flag and the CLI exit code
+  (1–8), in `operations` and `cli-kernel`. A refusal is never a successful result (G116).
+- The sentence of each case is a `Wording[P]` instance in the area's wire part; a sentence ledger test pins them.
+- Stored problems are entries `{group, case, data, text}`; the infra part's reader translates former cases
+  (`Answer.translations`) and reads every entry of the frozen `problem-entries-v1.json` from the current app.
+- Every problem is kept: problems accumulate in `Problems`; nothing keeps "the first" (G60 FirstProblem).
+- Plugins have their own small error type (`plugins.md` §2), translated by the host's guard.
+
+## 5. Shared values
+
+| type | decision |
+|---|---|
+| `Year` | historical numbering, BCE negative, **no year 0** (E42, G86), constraint `Not[StrictEqual[0]]`; `Year.Astronomical` for arithmetic, with the explicit `±1` shift; `Int.MinValue` and overflow are refused by the constraint `GreaterEqual[-1_000_000] & LessEqual[1_000_000]` (bounds to be confirmed in D5) |
+| `Period` | private constructor, `start ≤ end`, inclusive bounds; the database's `int8range` upper bound is read as `upper − 1` in `boundary-db` only |
+| `LatLon`, `Latitude`, `Longitude` | WGS84 degrees, as ADR 0010 |
+| `Instant` | time below the wire is `java.time.Instant` (G101), never text; read from an injected `Clock` (G12, G88) |
+| `Id[E]` | UUIDv7 from an injected `IdSource` (G88); never `UUID.randomUUID()` |
+| `Revision[E]` | the optimistic-concurrency token of an entity (G85); every patch and put input carries the revision it was read at |
+| `Secret` | no `toString` content, no codec, no `Show`, no `CanEqual` (G73); revealed only inside `boundary-*` and `util.http`'s request signing through `Secret.reveal(using Secret.Use)`, whose given only those projects can mint |
+| `Html` | one markup type in `wire-kernel`; built only by `html"…"`, which escapes every spliced text and splices only `Html` (G96, ADR 0016) |
+| `Creator` | the person or the (plugin, workflow, agent) that created a record (ADR 0029); taken from the `Principal`, never passed by hand |
+| `Absent` | "no value" is `Option`, never an empty string (G100); a `Pure` text newtype refuses `""` only where the domain says so |
+
+## 6. Layers and conversions
+
+- Three model sets: the domain's (model part), the wire's (wire part, `Pure` newtypes, codecs), the database's (infra
+  part, rows and `DbCodec`s). A layer reuses another's type only where nothing is in the way (rule 3).
+- **Domain → wire** is `transformInto` (Chimney): constrained → `Pure` of the same name is free (chimney-iron).
+- **Wire → domain** is `transformIntoPartial`: `Pure` → constrained goes through the target companion's `parse`
+  (chimney-iron is in the kernel package and may call it); every refusal is accumulated and becomes `Problems` with
+  outcome `Usage` (400, exit 1) naming each field (G1, G44Conversion). This is the controller's only job besides the
+  call (`features.md` §3).
+- **Row ↔ domain** is Chimney in the infra part, the same way; a row that fails to parse is a stored-data problem
+  (§2), never a silent fallback (G68, A3).
+- Codecs, schemas, `DbCodec`s and `ConfigReader`s are requested in `derives` clauses (G18); Kindlings' derivation
+  policy is `opt-in` with allowed scopes `com.histmersion.api` (wire), `com.histmersion.domain.*.stored` (infra) and
+  `com.histmersion.config` (config) — deriving one anywhere else is a compile error (`../enforcement.md` E-DERIVE).
+- One `JsoniterConfig` for codecs and schemas (ADR 0026), given in the wire kernel.

@@ -1,0 +1,124 @@
+# Modules, layers and the allowed-dependency graph
+
+## 1. Areas and parts
+
+An **area** is a domain (`automation`, `catalogue`, `media`, `library`, `research`, `personal`) or a supporting area
+(`util.<x>`). Every area is split into up to four sbt projects, its **parts**. The part decides what the code may
+touch; the area decides which other areas it may see.
+
+| part | project id | holds | may use (libraries) | platform |
+|---|---|---|---|---|
+| **model** | `<area>-model` | the area's types (newtypes, enums, records, problems), its pure rules, its service traits with `Implementation` and `InMemory` in the companions, its ports (repository traits, store and client interfaces), its settings record, its contributions (workflows, tools, data rules) | Scala library, Iron, the kernel, ox (scopes only); no codec, schema, SQL, HTTP or file library | JVM |
+| **infra** | `<area>-infra` | the ports' implementations: Postgres repositories and row types, `DbCodec`s, stored JSON shapes, file stores over `util.storage`, outbound clients over `util.http` and the plugin host; the public `<Feature>Store` facades that build a service from its ports | the model part, Magnum, `util.database`, the boundary instances for the database and stored JSON | JVM |
+| **wire** | `<area>-wire` | the contract: wire records (`derives JsonCodec, KindlingsSchema`), the operation declarations (id, input, output, permission, surfaces, documentation), the Markdown renderers of its records | jsoniter-scala, Kindlings (codec and schema derivation), tapir core, the wire kernel | JVM + JS |
+| **surface** | `<area>-surface` | the controllers: wire value → domain value (the one parse boundary), the service call with the principal's grant, domain → wire (Chimney); the handlers bound to its operations | the model and wire parts, Chimney (+ chimney-iron `% Provided`), the operations runtime | JVM |
+
+The **config** reader of an area is a small fifth part (`<area>-config`, sconfig + Kindlings config derivation) only
+where the area has settings; it depends on the model part (it builds the area's settings record) and nothing else.
+
+Composition and clients:
+
+| project | holds | depends on |
+|---|---|---|
+| `server` | `@main def histmersionServer`, the composition (builds every service, controller and registry; implements none), `server.views` (operations joining domains), `server.instance` (version, health, about, the page's config and counters, restart) | every `*-surface`, `*-infra`, `*-config`, the operations runtime, the HTTP and MCP adapters, the plugin host |
+| `cli` | `@main def histmersionCli`, the command line generated from the operation catalogue, the console adapters | every `*-wire` (JVM), `cli-kernel`, `console`, the boundary instances for scallop — never a model, infra or surface part |
+| `web` | `@main def histmersionWeb`, the Laminar page | every `*-wire` (JS), `web-kernel` — nothing else |
+
+## 2. The kernel projects
+
+| project | holds | depends on | platform |
+|---|---|---|---|
+| `newtype` | `Newtype[A, C]`: opaque over Iron, no public unwrap (`kernel.md` §1); `Entity`-parameterised newtypes | Iron | JVM + JS |
+| `nonempty` | `NonEmptyVector` | — | JVM + JS |
+| `domain-kernel` | the shared kernel of the domain: `Principal`, `Permission`, `Granted[P]`, `Self`, `Creator`, `Licence`, `Attribution`, `Year`, `Period`, `LatLon`, `Revision`, `Problem` and `Outcome`, `Clock`, `IdSource`, `Transactor` and the transaction capabilities | newtype, nonempty | JVM |
+| `wire-kernel` | the client copies of the shared values (all `Pure`), `Html` and `html"…"`, `Markdown`, the JSON AST, `Operation` and `Surfaces` (descriptors only), the problem entry and `Outcome` on the wire | newtype, nonempty, jsoniter, Kindlings, tapir core | JVM + JS |
+| `boundary-json`, `boundary-db`, `boundary-config`, `boundary-cli`, `boundary-dom` | the lifted instances that translate a newtype to and from the outside (`kernel.md` §2); the only code that can reach a newtype's raw value | newtype + their one library | JSON: JVM + JS; DOM: JS; others JVM |
+| `operations` | the registry runtime: binds each operation to its handler, projects REST (Tapir), MCP (Chimp) and the CLI descriptor, resolves the principal, grants permissions, maps problems to outcomes | domain-kernel, wire-kernel, tapir server, Chimp | JVM |
+| `console` | the `Console` interface and stream adapters (as today) | — | JVM |
+| `cli-kernel` | the CLI's runtime: command tree from operation descriptors, exit codes from outcomes, job following | wire-kernel, console, sttp client | JVM |
+| `web-kernel` | the page's runtime: the one request type, typed state keys, the DOM facade, entitlements | wire-kernel (JS), Laminar | JS |
+| `enforcement-rules` | the compiler plugin (`../enforcement.md` §3); a build input, never a run-time dependency | the Scala 3 compiler | JVM |
+
+## 3. The areas and what each may see
+
+The order of the current design (`docs/research-domain-model.md` §3.3) is kept; it is a DAG, so a cycle cannot be
+expressed.
+
+| area | may see (model parts) | owns tables (`../inventory/database.md`) |
+|---|---|---|
+| `util.database` | — (domain-kernel only) | — (Flyway history) |
+| `util.runtime` (threads, workers, brackets, the hot component graph), `util.storage`, `util.process`, `util.http`, `util.log`, `util.identity`, `util.jobs`, `util.settings` | other `util.*` lower in this list | identity: `instance`, `uid_aliases`, `tombstones`, `alias_tombstones`; jobs: `jobs`; log: `log_*` |
+| `util.plugins` (the host) | `util.http`, `util.storage`, `util.process`, `util.settings`, `util.log` | — |
+| `util.data` (backup, bundle, merge, checks, mirror, maintenance) | every `util.*` | `merges`, `merge_*` |
+| `util.ocr`, `util.basemap` | `util.*` | — |
+| `automation` | `util.*` | `agent_*`, `approvals`, `manager_*`, `plan_*`, `goals`, `goal_*`, `queue_items` (tasks, log) |
+| `catalogue` | `util.*`, automation | `places`, `place_*`, `gazetteer_sources`, `land`, `periods`, `seed_versions`, `events`, `event_*`, `corrections`, `attestations`, `site_undated_*`, `map_changes` |
+| `media` | `util.*`, automation, catalogue | `assets`, `asset_links`, `media_links`, `media_checks` |
+| `library` | `util.*`, automation, catalogue, media | `sources`, `source_*`, `findings`, `finding_places`, `edges`, `unresolved_edges`, `assessments`, `retraction_watch`, `source_candidates`, `candidate_watches`, `acquire_*`, `upstream_quota`, `queue_items` (acquire) |
+| `research` | `util.*`, automation, catalogue, media, library | `articles`, `article_*`, `review_ledgers` |
+| `personal` | `util.*` | `bookmarks`, `notes`, `read_marks` |
+| `server` | everything | `ui_seen` |
+
+A lower area reaches a higher one only through an interface the lower one owns and the higher one implements
+(`features.md` §6): `WorkflowDefinition`, `ToolContribution`, `ManagerKindDefinition`, `ObjectiveProgress` (automation),
+`DataContribution` (util.data), `MapLayer` and `PassageSource` (catalogue), `SourceReferrer` (library), `Referable`
+(personal). The higher area's implementation lives in its own model part; the composition registers it.
+
+The same order holds within each part kind: `library-wire` may depend on `catalogue-wire`, never the reverse;
+`library-infra` on `catalogue-infra` never (infra parts do not see each other: a feature reaches another's data only
+through that feature's service, G12).
+
+## 4. The edges, generated
+
+The project list and every `dependsOn` edge are **generated** from one table in the build's enforcement plugin
+(`project/enforcement/Architecture.scala`, `../enforcement.md` §2): areas, their order, their parts and the extra
+interface edges. `build.sbt` declares no `dependsOn` and no `libraryDependencies` for an area part; it may only add
+settings the plugin does not own (a module's description, its resources). A hand-written edge is a load error.
+
+```
+                 server ─────────────────────────────────────────────┐
+                   │  (every surface, infra, config)                  │
+   cli ── *-wire(JVM)            web ── *-wire(JS)                    │
+                                                                      ▼
+  research-surface ──► research-model ──► library-model ──► media-model ──► catalogue-model ──► automation-model ──► util.*-model ──► domain-kernel
+        │                    ▲                                                                                                      ▲
+        └──► research-wire ──┼──► library-wire ──► … ──► wire-kernel                                                                   │
+  research-infra ────────────┘──► util.database ──► boundary-db ──────────────────────────────────────────────────────────────────────┘
+```
+
+## 5. Libraries per part (allow-list, by part kind, in the plugin)
+
+| part | allowed third-party organisations (and nothing transitive outside them) |
+|---|---|
+| model | `org.scala-lang`, `io.github.iltotore` (iron), `com.softwaremill.ox` (core) |
+| infra | the above + `com.augustnagro` (magnum), `org.postgresql`, `com.zaxxer` (Hikari), `org.flywaydb` (util.database only), `com.softwaremill.sttp.client4` (util.http only) |
+| wire | the above minus ox + `com.github.plokhotnyuk.jsoniter-scala`, Kindlings and Hearth (`com.kubuszok`, compile-time derivation modules `% Provided`), `com.softwaremill.sttp.tapir` (core only) |
+| surface | the model and wire sets + `io.scalaland` (chimney), chimney-iron `% Provided` |
+| config | the model set + sconfig and its Kindlings derivation |
+| cli | wire set + scallop (in `boundary-cli` and `cli` only), sttp client |
+| web | wire set (JS) + Laminar, scala-js-dom |
+| server | everything above + tapir netty-sync, Chimp, scribe |
+
+A library a part does not list fails dependency resolution of that part (`../enforcement.md` E-LIB). Adding one is an
+edit of the protected plugin, i.e. an owner decision.
+
+## 6. Plugins
+
+| project | depends on | never sees |
+|---|---|---|
+| `plugin-api` | `newtype` (its own `Pure` newtypes), the Scala library | every area, the kernel's problems, JSON, the database |
+| `plugin-host` (= `util.plugins` model + infra) | plugin-api, `util.http`, `util.storage`, `util.process`, `util.settings` | domains |
+| `upstreams-<service>` (openalex, crossref, archiveorg, core, pmc, europepmc, wikidata, jats, landing, dating, media, unpaywall) | plugin-api, sttp core | the host, every area |
+| `plugins-<kind>` (fetchers, events, media, gazetteers, ai-http, ai-cli, calibre, vaults) | plugin-api, their upstreams | the host, every area |
+| `plugin-testkit` | plugin-host | areas |
+| `plugin-fixtures/*` | plugin-api only; never on the server's class path | everything else |
+| `plugin-resolver` | console, coursier | everything else |
+
+## 7. What this costs and why it is worth it
+
+About 70 sbt projects (6 domains × 4 parts, 13 supporting areas × 2–3, the kernel, the plugins), against 30 today.
+sbt 2 builds independent projects in parallel and caches per project, so a change to `library-model` recompiles
+library and research only. The cost is the project count in the IDE and a longer cold load; the gain is that the
+three most expensive classes of violation today (G7 layers, G12 feature boundaries, G24 client dependencies — together
+more than half of the tolerated findings) cannot be written at all. The alternative (one project per layer, the
+direction checked by the compiler plugin) is a fallback recorded as decision D2 in `../README.md`.
