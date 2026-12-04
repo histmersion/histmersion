@@ -2,6 +2,9 @@ package com.histmersion.util.settings
 
 import com.histmersion.kernel.Newtype
 import io.github.iltotore.iron.constraint.any.Pure
+import java.nio.charset.StandardCharsets
+import java.security.MessageDigest
+import java.util.Locale
 
 final case class Page(header: Page.Header, sections: Vector[Page.Section]) derives CanEqual
 
@@ -20,6 +23,15 @@ object Page:
     type Version = Version.T
     object Version extends Newtype[String, Pure]:
       def missing: Version = Version("none")
+
+    type Text = Text.T
+    object Text extends Newtype[String, Pure]:
+      extension (text: Text)
+        def version: Version =
+          val digest = MessageDigest.getInstance("SHA-256").digest(unwrap(text).getBytes(StandardCharsets.UTF_8))
+          Version.lift.carried(
+            carry(digest.map(byte => String.format(Locale.ROOT, "%02x", Integer.valueOf(byte & 0xff))).mkString)
+          )
 
     enum Presence derives CanEqual:
       case Exists, Missing

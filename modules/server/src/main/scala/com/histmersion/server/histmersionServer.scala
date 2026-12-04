@@ -31,14 +31,13 @@ import sttp.tapir.server.netty.sync.NettySyncServer
     val configDirectory = environment
       .get("HISTMERSION_CONFIG_DIR")
       .getOrElse(s"${System.getProperty("user.home")}/.config/histmersion")
-    val userText: Option[String] = ConfigReader[Root].from(ConfigValueFactory.fromAnyRef(configDirectory)) match
-      case Left(_)     => None
-      case Right(root) =>
-        Files.mount(Location.UserConfig, root) match
-          case Left(_)      => None
-          case Right(files) => files.read(Key("histmersion.conf")).toOption.map(_.text)
-    val userFile = Layers.UserFile(path = Some(s"$configDirectory/histmersion.conf"), text = userText)
     val started = for
+      root <- ConfigReader[Root].from(ConfigValueFactory.fromAnyRef(configDirectory)).left.map(_.toString)
+      files <- Files.mount(Location.UserConfig, root).left.map(_.toString)
+      userText = Option
+        .when(files.exists(Key("histmersion.conf")))(files.read(Key("histmersion.conf")))
+        .flatMap(_.toOption)
+      userFile = Layers.UserFile(path = Some(s"$configDirectory/histmersion.conf"), text = userText.map(_.text))
       layers <- Layers.of(reference, userFile, environment).left.map(_.toString)
       database <- DatabaseConfig.settings(layers.resolved).left.map(_.toString)
       access <- AccessConfig.access(layers.resolved).left.map(_.toString)
@@ -50,7 +49,7 @@ import sttp.tapir.server.netty.sync.NettySyncServer
             case Left(problems) => Logger.root.error(s"the database could not be migrated: ${problems.toString}")
             case Right(schema)  =>
               val composition = Composition(
-                settings = LayeredSettings(layers, catalogue),
+                settings = LayeredSettings(layers, catalogue, StoredSettingsFile(root)),
                 access = access,
                 info = Info(Info.Name("Histmersion"), Info.Version("next")),
                 schema = schema

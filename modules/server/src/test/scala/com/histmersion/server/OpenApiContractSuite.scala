@@ -50,7 +50,7 @@ object OpenApiContractSuite:
 
   def intended: Vector[String] = errorOutcome ++ session ++ statedFields ++ enumerations
 
-  def notYet: Vector[String] = settingsWrite ++ problemData ++ nonEmptyProblems
+  def notYet: Vector[String] = problemData ++ nonEmptyProblems
 
   def errorOutcome: Vector[String] = Vector(
     "schema Error.required: only next lists outcome",
@@ -65,7 +65,10 @@ object OpenApiContractSuite:
     "schema Page1 (next: Page): only next has required = " +
       """["exists","version","sections","problems","restartable","setupDue"]""",
     "schema Section.required: only next lists doc, fields",
-    "schema Field.required: only next lists doc, source"
+    "schema Field.required: only next lists doc, source",
+    "schema Write.required: only next lists literalConsent, reload",
+    "schema Written.required: only next lists changed, unchanged, version, created, restart, warnings, restartable",
+    "schema ReloadReport.required: only next lists applied, restartOnly, rebuilt, plugins, draining, errors, warnings"
   )
 
   def enumerations: Vector[String] = Vector(
@@ -75,16 +78,6 @@ object OpenApiContractSuite:
     """schema Field.properties.source: master states {"type":"string"}, next refers to Source""",
     """schema Credential.properties.rule: master states {"type":"string"}, next refers to Rule""",
     """schema Credential.properties.form: master states {"type":"string"}, next refers to Form"""
-  )
-
-  def settingsWrite: Vector[String] = Vector(
-    "/api/settings: only master has post = " +
-      """{"operationId":"postApiSettings","requestBody":{"content":{"application/json":{"schema":""" +
-      """{"$ref":"#/components/schemas/Write"}}},"required":true},"responses":{"200":{"description":"",""" +
-      """"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Written"}}}},"400":""" +
-      """{"description":"Invalid value for: body","content":{"application/json":{"schema":""" +
-      """{"$ref":"#/components/schemas/Error"}}}},"default":{"description":"","content":""" +
-      """{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}}}"""
   )
 
   def problemData: Vector[String] = Vector(

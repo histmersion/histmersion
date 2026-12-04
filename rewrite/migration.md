@@ -145,10 +145,11 @@ docs the cut-over commit updates. The first candidates, all from planned items t
 | the wire `Error` is `{outcome, problems}`: master's optional free-form `code` is replaced by the required `outcome` (`Usage`, `Refused`, `Unreachable`, `NotFound`, `Conflict`, `Unavailable`, `Fault`, `Unknown`), from which the status and the CLI's exit code follow; the `openapi.json` comparison names this difference | REST, MCP, CLI `--json` | one status and one exit code per outcome (`operations.registry.Answers`, #249) | accepted (coordinator, 2026-12-04: unreleased, only user data is protected) |
 | `GET /api/session` is new: the principal the request acts as and the permissions it holds (`OpenApiContractSuite.session`) | REST, MCP, CLI | G69–G71: a client shows what it may do before it tries | proposed (lane 2); the owner may veto |
 | a closed vocabulary in a wire record is an enum schema with its values (`Health.status`/`db`, the settings `Field.kind`/`source`, `Credential.rule`/`form`; `OpenApiContractSuite.enumerations`) where master's schema says `string` | REST, MCP | G115: the API types carry their vocabularies; the JSON is unchanged | proposed (lane 2); the owner may veto |
+| `POST /api/settings` states every field of `Write` (`literalConsent` and `reload` required, G64); it answers `reload: null` until the server reloads its graph, and its warnings no longer name the key (the changed keys are listed beside them) | REST, MCP, CLI | G64; a sentence is not built from data (kernel §4) | proposed (lane 2); the owner may veto |
 
 The `openapi.json` comparison (`server/OpenApiContractSuite`, against an excerpt of master's file at the pinned commit,
 `contract/master-4bbd94b98/openapi.json`: the compared paths and their schemas) lists every difference as one line: those
-above, those of G64 (`statedFields`), and the ones still to close (`notYet`: the settings write, `Problem.data`, `Error.problems` without `minItems: 1` until the wire has a non-empty collection codec). Closing one deletes its
+above, those of G64 (`statedFields`), and the ones still to close (`notYet`: `Problem.data`, `Error.problems` without `minItems: 1` until the wire has a non-empty collection codec). Closing one deletes its
 line; a new difference fails the suite. A request that does not decode is answered as an `Error` with outcome `Usage`
 (`operations.registry.Undecodable`), and the document describes the operations as declared
 (`Registry.documented`), so it shows that `Error` only where an operation has an input that can fail, as master's does.

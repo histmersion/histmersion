@@ -3,7 +3,8 @@ package com.histmersion.config.settings
 import com.histmersion.domain.kernel.grant.Granted
 import com.histmersion.domain.kernel.principal.Principal
 import com.histmersion.kernel.boundary.config.NewtypeConfig.given
-import com.histmersion.util.settings.{Page, Setting, SettingsService}
+import com.histmersion.util.settings.{Page, Setting, SettingsFile, SettingsService}
+import java.util.concurrent.atomic.AtomicReference
 import munit.FunSuite
 
 final class LayeredSettingsSuite extends FunSuite:
@@ -30,7 +31,10 @@ final class LayeredSettingsSuite extends FunSuite:
         environment = Map("HISTMERSION_PORT" -> "9000")
       )
       .fold(problem => fail(problem.toString), identity)
-    val page = SettingsService(LayeredSettings(layers, catalogue), Page.Restart.Manual)
+    val page = SettingsService(
+      LayeredSettings(layers, catalogue, SettingsFile.InMemory(AtomicReference(None))),
+      Page.Restart.Manual
+    )
       .page(None)(using Granted.SettingsRead(Principal.Anonymous))
       .fold(problems => fail(problems.toString), identity)
     assertEquals(

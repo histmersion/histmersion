@@ -11,3 +11,4 @@ final class SettingsHandlers(controllers: SettingsControllers, authorizer: Autho
   def answer[I, O](operation: SettingsOperations[I, O], input: I, principal: Principal): Either[Problems, O] =
     operation match
       case SettingsOperations.Read => authorizer.lend(Grant.SettingsRead, principal)(controllers.page(input)).flatten
+      case SettingsOperations.Save => authorizer.lend(Grant.SettingsWrite, principal)(controllers.write(input)).flatten

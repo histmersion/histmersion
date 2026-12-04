@@ -4,7 +4,7 @@ import com.histmersion.api.kernel.problem.Problem as WireProblem
 import com.histmersion.domain.kernel.problem.Problem
 import com.histmersion.operations.grant.Grant
 import com.histmersion.operations.registry.{Answers, Undecodable}
-import com.histmersion.util.settings.{Access, Setting}
+import com.histmersion.util.settings.{Access, Setting, Write}
 
 final class ServerAnswers extends Answers:
   def wire(problem: Problem): WireProblem = problem match
@@ -17,6 +17,7 @@ final class ServerAnswers extends Answers:
     case Undecodable(_, failure)  => ServerAnswers.undecodable(failure)
     case access: Access.Problem   => ServerAnswers.access(access)
     case setting: Setting.Problem => ServerAnswers.setting(setting)
+    case write: Write.Problem     => ServerAnswers.write(write)
     case _                        =>
       ServerAnswers.entry(
         WireProblem.Group("server"),
@@ -63,6 +64,52 @@ object ServerAnswers:
         entry(group, WireProblem.Case("KeyRequired"), WireProblem.Text("requests from this network need the API key"))
       case Access.Problem.WrongKey =>
         entry(group, WireProblem.Case("WrongKey"), WireProblem.Text("the API key is not this server's"))
+
+  private def write(problem: Write.Problem): WireProblem =
+    val group = WireProblem.Group("settings")
+    problem match
+      case Write.Problem.NothingToChange =>
+        entry(group, WireProblem.Case("NothingToChange"), WireProblem.Text("the request names no setting to change"))
+      case Write.Problem.Unknown(_) =>
+        entry(group, WireProblem.Case("Unknown"), WireProblem.Text("no setting has this key"))
+      case Write.Problem.WrongKind(_, _) =>
+        entry(group, WireProblem.Case("WrongKind"), WireProblem.Text("the value is not of its setting's kind"))
+      case Write.Problem.OnlyFromEnvironment(_, _) =>
+        entry(
+          group,
+          WireProblem.Case("OnlyFromEnvironment"),
+          WireProblem.Text("this credential is read from its environment variable, never from the file")
+        )
+      case Write.Problem.NotAReference(_) =>
+        entry(
+          group,
+          WireProblem.Case("NotAReference"),
+          WireProblem.Text("a credential in the file is a reference: env:NAME, <vault>:<name> or value:<key>")
+        )
+      case Write.Problem.LiteralWithheld(_) =>
+        entry(
+          group,
+          WireProblem.Case("LiteralWithheld"),
+          WireProblem.Text("writing the key itself into the file needs the literal consent")
+        )
+      case Write.Problem.Changed(_, _) =>
+        entry(
+          group,
+          WireProblem.Case("Changed"),
+          WireProblem.Text("the settings file changed since it was read; read it again")
+        )
+      case Write.Problem.Substituted(_) =>
+        entry(
+          group,
+          WireProblem.Case("Substituted"),
+          WireProblem.Text("the setting is written with a substitution or an include; change it in the file by hand")
+        )
+      case Write.Problem.NotReadBack(_) =>
+        entry(
+          group,
+          WireProblem.Case("NotReadBack"),
+          WireProblem.Text("the edited file does not read back as the change asked")
+        )
 
   private def setting(problem: Setting.Problem): WireProblem =
     val group = WireProblem.Group("settings")
