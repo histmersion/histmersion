@@ -229,6 +229,20 @@ final class RulesSuite extends munit.FunSuite:
 
   test("E-CLOSEABLE: a public method handing out a resource"):
     refuses(Rule.Closeable, infra, file(header + "object A:\n  def open(): AutoCloseable = () => ()\n"))
+    refuses(
+      Rule.Closeable,
+      infra,
+      Map(
+        "src/main/scala/Opener.scala" -> (header + "trait Opener:\n  def open(): AutoCloseable\n"),
+        "src/main/scala/A.scala" -> (header + "final class A extends Opener:\n  def open(): AutoCloseable = () => ()\n")
+      )
+    )
+    admits(
+      infra,
+      file(
+        header + "import java.io.{Reader, StringReader}\nimport java.util.concurrent.Callable\n\nfinal private class A extends Callable[Reader]:\n  def call(): Reader = StringReader(\"\")\n"
+      )
+    )
 
   test("E-MUTABLE: a mutable field, @volatile, synchronized"):
     refuses(Rule.Mutable, infra, file(header + "final class A:\n  private var x = 1\n  def get(): Int = x\n"))

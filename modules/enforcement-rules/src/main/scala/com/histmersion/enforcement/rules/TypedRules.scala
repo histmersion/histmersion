@@ -335,7 +335,9 @@ final class TypedRules(placement: Placement, testSources: Boolean, entryPoint: B
 
   private def closeable(symbol: Symbol, result: Type, position: SrcPos)(using Context): Unit =
     val autoCloseable = requiredClass("java.lang.AutoCloseable")
-    if isPublic(symbol) && !placement.inArea("util.runtime") && result.derivesFrom(autoCloseable) then
+    val implementsLibrary = symbol.allOverriddenSymbols.exists(overridden => !ours(overridden.owner))
+    if isPublic(symbol) && !placement.inArea("util.runtime") && !implementsLibrary && result.derivesFrom(autoCloseable)
+    then
       error(
         Rule.Closeable,
         s"${symbol.name.toString} hands out a resource: lend it in a bracket of util.runtime",
