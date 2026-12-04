@@ -39,6 +39,23 @@ final class MigratorSuite extends FunSuite:
       }
     }
 
+  test("the query role is ensured before the chain, as often as asked"):
+    TestDatabase.scratch("role") { settings =>
+      Database.open(settings, application) { database =>
+        Migrator.ensureQueryRole(database.dataSource)
+        Migrator.ensureQueryRole(database.dataSource)
+        assertEquals(
+          database.transactor.read(
+            sql"SELECT rolcanlogin, rolsuper FROM pg_roles WHERE rolname = 'histmersion_query'"
+              .query[(Boolean, Boolean)]
+              .rows
+          ),
+          Vector((true, false))
+        )
+        assertEquals(database.migrate(), Right(Schema.Version("116")))
+      }
+    }
+
   test("a database whose history stops below V116 is refused, not migrated"):
     TestDatabase.scratch("behind") { settings =>
       Database.open(settings, application) { database =>
