@@ -26,8 +26,10 @@ object TopLevel:
       .sortBy(group => group.map(_.name).mkString)
 
   def report(conflict: List[TopLevel]): String =
-    conflict.map(definition => s"${definition.part}: ${definition.file.toString}").mkString(
-      s"[E-CONCEPT] ${conflict.map(_.name).distinct.mkString} is defined twice among the ${conflict.map(_.kind).distinct.mkString} parts: one concept, one type per layer (",
-      ", ",
-      ")"
-    )
+    conflict
+      .map(definition => s"${definition.part}: ${definition.file.toString}")
+      .mkString(
+        s"[E-CONCEPT] ${conflict.map(_.name).distinct.mkString} is defined twice among the ${conflict.map(_.kind).distinct.mkString} parts: one concept, one type per layer (",
+        ", ",
+        ")"
+      )
