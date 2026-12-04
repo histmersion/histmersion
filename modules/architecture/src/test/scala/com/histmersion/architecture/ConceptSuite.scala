@@ -46,6 +46,13 @@ final class ConceptSuite extends FunSuite:
         TopLevel.in(source = title, part = "nonempty-js", kind = "kernel", file = shared)
     assertEquals(TopLevel.conflicts(definitions), Nil)
 
+  test("the domain kernel is of the model layer and the wire kernel of the wire layer: a client copy keeps its name"):
+    val layers = layout.map((part, kind, _) => part -> kind).toMap
+    assertEquals(layers.get("domain-kernel"), Some("model"))
+    assertEquals(layers.get("wire-kernel"), Some("wire"))
+    assertEquals(layers.get("wire-kernel-js"), Some("wire"))
+    assertEquals(layers.get("newtype"), Some("kernel"))
+
   test("E-CONCEPT: no top-level name is defined twice among the parts of one kind"):
     val definitions =
       for
