@@ -42,6 +42,16 @@ final class JobTableSuite extends FunSuite:
           )
         )
         assertEquals(stranger, Right(7))
+        val documents = database.transactor.write(
+          Right(
+            sql"""INSERT INTO jobs (id, kind, status, creator, params, detail)
+                  VALUES ('0193a1b2-0000-7000-8000-000000000008', 'vacuum', 'done', '{"kind": "unknown"}', '{}',
+                          '"vacuumed"'),
+                         ('0193a1b2-0000-7000-8000-000000000009', 'vacuum', 'done', '{"kind": "unknown"}',
+                          '{"vacuum": true}', '{"tables": 3}')""".update.written
+          )
+        )
+        assertEquals(documents, Right(2))
         val report = database.transactor.read(JobTable().check(Sql.FetchSize(3)))
         assertEquals(
           report,
@@ -50,8 +60,12 @@ final class JobTableSuite extends FunSuite:
               read = 9L,
               runs = 3L,
               refused = Map(JobTable.Refusal(kind = Job.Kind("ingest"), status = "waiting") -> 1L),
-              unreadableErrors = Map(Job.Kind("ocr") -> 1L),
-              unreadableCreators = Map(Job.Kind("ocr") -> 1L, JobTable.runs -> 1L)
+              unreadable = Map(
+                JobTable.Unread(Job.Kind("ocr"), JobRow.Column.Error) -> 1L,
+                JobTable.Unread(Job.Kind("ocr"), JobRow.Column.Creator) -> 1L,
+                JobTable.Unread(JobTable.runs, JobRow.Column.Creator) -> 1L,
+                JobTable.Unread(Job.Kind("vacuum"), JobRow.Column.Detail) -> 1L
+              )
             )
           )
         )
@@ -71,7 +85,13 @@ final class JobTableSuite extends FunSuite:
         created = at,
         updated = at,
         error = None,
-        creator = """{"kind": "unknown"}"""
+        creator = """{"kind": "unknown"}""",
+        params = "{}",
+        detail = None,
+        result = None,
+        citekey = None,
+        sha256 = None,
+        acquireItem = None
       )
     val rows = Vector(
       row(kind = JobTable.runs, status = "waiting"),
@@ -85,19 +105,12 @@ final class JobTableSuite extends FunSuite:
         read = 1L,
         runs = 2L,
         refused = Map(JobTable.Refusal(Job.Kind("ocr"), "waiting") -> 1L),
-        unreadableErrors = Map.empty,
-        unreadableCreators = Map.empty
+        unreadable = Map.empty
       )
     )
 
   test("an empty table reads as nothing read and nothing refused"):
     assertEquals(
       JobTable.counted(Iterator.empty),
-      JobTable.Report(
-        read = 0L,
-        runs = 0L,
-        refused = Map.empty,
-        unreadableErrors = Map.empty,
-        unreadableCreators = Map.empty
-      )
+      JobTable.Report(read = 0L, runs = 0L, refused = Map.empty, unreadable = Map.empty)
     )

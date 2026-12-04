@@ -15,6 +15,16 @@ final class JobRowSuite extends FunSuite:
   private val unknown = """{"kind": "unknown"}"""
 
   private def rowOf(status: String, error: Option[String], creator: String): JobRow =
+    full(status = status, error = error, creator = creator, params = "{}", detail = None, result = None)
+
+  private def full(
+      status: String,
+      error: Option[String],
+      creator: String,
+      params: String,
+      detail: Option[String],
+      result: Option[String]
+  ): JobRow =
     JobRow(
       id = id,
       kind = Job.Kind("ingest"),
@@ -23,7 +33,13 @@ final class JobRowSuite extends FunSuite:
       created = at,
       updated = at,
       error = error,
-      creator = creator
+      creator = creator,
+      params = params,
+      detail = detail,
+      result = result,
+      citekey = None,
+      sha256 = None,
+      acquireItem = None
     )
 
   private def row(status: String): JobRow = rowOf(status = status, error = None, creator = unknown)
@@ -60,3 +76,26 @@ final class JobRowSuite extends FunSuite:
     assert(refused.stage.isDefined)
     assertEquals(refused.recordedCreator, None)
     assertEquals(refused.job, None)
+    assertEquals(refused.unreadable, Vector(JobRow.Column.Creator))
+
+  test("params, detail and result read as JSON objects, detail and result absent or an object"):
+    val fine = row("done")
+    assertEquals(fine.unreadable, Vector.empty)
+    def documents(params: String, detail: Option[String], result: Option[String]): Vector[JobRow.Column] =
+      full(
+        status = "done",
+        error = None,
+        creator = unknown,
+        params = params,
+        detail = detail,
+        result = result
+      ).unreadable
+    assertEquals(documents(params = """{"about": 1}""", detail = Some("{}"), result = Some("{}")), Vector.empty)
+    assertEquals(
+      documents(params = "[]", detail = Some("\"done\""), result = Some("{")),
+      Vector(JobRow.Column.Params, JobRow.Column.Detail, JobRow.Column.Result)
+    )
+    assertEquals(
+      rowOf(status = "done", error = Some("[]"), creator = unknown).unreadable,
+      Vector(JobRow.Column.Error)
+    )
