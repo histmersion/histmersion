@@ -58,7 +58,10 @@ import sttp.tapir.server.netty.sync.NettySyncServer
               val hosts = layers.resolved.getStringList("histmersion.server.host").asScala.toList
               val port = layers.resolved.getInt("histmersion.server.port")
               Logger.root.info(s"Histmersion listening on ${hosts.mkString(", ")}, port ${port.toString}")
-              NettySyncServer(NettyConfig.default.eventLoopConfig(NettyConfig.EventLoopConfig.nio))
+              NettySyncServer(
+                composition.options,
+                NettyConfig.default.eventLoopConfig(NettyConfig.EventLoopConfig.nio)
+              )
                 .host(hosts.headOption.getOrElse("127.0.0.1"))
                 .port(port)
                 .addEndpoints(composition.endpoints.toList)

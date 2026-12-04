@@ -7,7 +7,7 @@ import com.histmersion.domain.kernel.problem.{Problem, Problems}
 import com.histmersion.util.nonempty.NonEmptyVector
 import munit.FunSuite
 import sttp.tapir.model.ServerRequest
-import sttp.tapir.stringToPath
+import sttp.tapir.{stringToPath, EndpointIO}
 
 final class RegistrySuite extends FunSuite:
   private val catalogue = new Catalogue[Probe]:
@@ -48,3 +48,17 @@ final class RegistrySuite extends FunSuite:
   test("REST serves the operations that offer REST, and no other"):
     val served = registry.rest[Probe](catalogue, handlers).map(_.endpoint.showShort)
     assertEquals(served, Vector("GET /api/everywhere"))
+
+  test("the documented endpoints are the REST operations as declared, without the server's own inputs"):
+    val documented = registry.documented[Probe](catalogue)
+    assertEquals(documented.map(_.showShort), Vector("GET /api/everywhere"))
+    val security = documented.map(_.securityInput match
+      case _: EndpointIO.Empty[?] => "none"
+      case _                      => "some")
+    assertEquals(security, Vector("none"))
+    val servedSecurity = registry
+      .rest[Probe](catalogue, handlers)
+      .map(_.endpoint.securityInput match
+        case _: EndpointIO.Empty[?] => "none"
+        case _                      => "some")
+    assertEquals(servedSecurity, Vector("some"))

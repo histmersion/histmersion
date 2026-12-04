@@ -16,7 +16,9 @@ import com.histmersion.util.settings.{
 }
 import hearth.kindlings.di.DI
 import sttp.shared.Identity
+import sttp.tapir.AnyEndpoint
 import sttp.tapir.server.ServerEndpoint
+import sttp.tapir.server.netty.sync.NettySyncServerOptions
 
 final class Composition(val settings: SettingsSource, val access: Access, val info: Info, val schema: Schema.Version):
   lazy val policy: ServerPolicy = DI.wire[ServerPolicy]
@@ -29,6 +31,13 @@ final class Composition(val settings: SettingsSource, val access: Access, val in
   lazy val settingsHandlers: SettingsHandlers = DI.wire[SettingsHandlers]
   lazy val instanceControllers: InstanceControllers = DI.wire[InstanceControllers]
   lazy val instanceHandlers: InstanceHandlers = DI.wire[InstanceHandlers]
+
+  def options: NettySyncServerOptions =
+    NettySyncServerOptions.customiseInterceptors.decodeFailureHandler(registry.decodeFailures).options
+
+  def documented: Vector[AnyEndpoint] =
+    registry.documented[InstanceOperations](InstanceOperations) ++
+      registry.documented[SettingsOperations](SettingsOperations)
 
   def endpoints: Vector[ServerEndpoint[Any, Identity]] =
     registry.rest[InstanceOperations](InstanceOperations, instanceHandlers) ++
