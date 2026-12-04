@@ -58,14 +58,59 @@ object Setting:
   enum Source derives CanEqual:
     case Default, File, Environment
 
-  final case class Reading(setting: Setting, inFile: Option[Value], effective: Option[Value], source: Source)
-      derives CanEqual
+  enum Form derives CanEqual:
+    case Unset, Environment, Vault, Literal, Plain
+
+  final case class Disclosure(form: Form, shown: Option[Text]) derives CanEqual
+
+  object Disclosure:
+    def unset: Disclosure = Disclosure(Form.Unset, None)
+
+  type Text = Text.T
+  object Text extends Newtype[String, Pure]:
+    extension (text: Text)
+      def disclosed(rule: Credential): Disclosure =
+        val trimmed = unwrap(text).trim
+        val form =
+          if trimmed.isEmpty then Form.Unset
+          else
+            rule match
+              case Credential.FromEnvironment => Form.Plain
+              case Credential.Reference       => referenced(trimmed)
+        form match
+          case Form.Environment | Form.Vault => Disclosure(form, Some(carry(trimmed)))
+          case Form.Literal                  => Disclosure(form, Some(Text("value:***")))
+          case Form.Unset | Form.Plain       => Disclosure(form, None)
+
+    private def referenced(trimmed: String): Form =
+      trimmed.indexOf(':') match
+        case colon if colon <= 0 => Form.Plain
+        case colon               =>
+          val scheme = trimmed.take(colon)
+          val rest = trimmed.drop(colon + 1).trim
+          scheme match
+            case "value" => if rest.nonEmpty then Form.Literal else Form.Plain
+            case "env"   => if EnvironmentName.matches(rest) then Form.Environment else Form.Plain
+            case _       => if VaultName.matches(scheme) && rest.nonEmpty then Form.Vault else Form.Plain
+
+    private def EnvironmentName = "[A-Za-z_][A-Za-z0-9_]*".r
+    private def VaultName = "[a-z0-9][a-z0-9-]*".r
+
+  final case class Reading(
+      setting: Setting,
+      inFile: Option[Value],
+      effective: Option[Value],
+      source: Source,
+      credential: Option[Disclosure]
+  ) derives CanEqual
 
   type Line = Line.T
   object Line extends Newtype[Int, Pure]
 
   enum Problem extends KernelProblem derives CanEqual:
     case Unreadable(line: Option[Line])
+    case Mistyped(variable: Variable, kind: Kind)
 
     def outcome: Outcome = this match
-      case Unreadable(_) => Outcome.Usage
+      case Unreadable(_)  => Outcome.Usage
+      case Mistyped(_, _) => Outcome.Usage

@@ -34,7 +34,7 @@ final class LayeredSettingsSuite extends FunSuite:
       Vector(
         (
           ReferenceConf.read[Setting.Key]("histmersion.server.port"),
-          Some(ReferenceConf.read[Setting.Value]("\"9000\"")),
+          Some(ReferenceConf.read[Setting.Value]("9000")),
           Setting.Source.Environment
         ),
         (

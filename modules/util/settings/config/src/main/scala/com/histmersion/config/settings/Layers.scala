@@ -13,6 +13,8 @@ import org.ekrich.config.{
   ConfigValue,
   ConfigValueFactory
 }
+import java.lang.{Boolean as Flag, Double as Real, Long as Whole}
+import java.util.Locale
 import scala.jdk.CollectionConverters.*
 
 final class Layers private (user: Config, environment: Config, val resolved: Config):
@@ -24,7 +26,12 @@ final class Layers private (user: Config, environment: Config, val resolved: Con
         if environment.hasPath(path) then Setting.Source.Environment
         else if inFile.isDefined then Setting.Source.File
         else Setting.Source.Default
-      Setting.Reading(setting, inFile, Layers.rendered(resolved, path), source)
+      setting.credential match
+        case Some(rule) =>
+          val disclosure = Layers.text(resolved, path).fold(Setting.Disclosure.unset)(_.disclosed(rule))
+          Setting.Reading(setting, inFile = None, effective = None, source = source, credential = Some(disclosure))
+        case None =>
+          Setting.Reading(setting, inFile, Layers.rendered(resolved, path), source, credential = None)
     }
 
 object Layers:
@@ -36,23 +43,43 @@ object Layers:
     try
       val defaults = ConfigFactory.parseString(reference)
       val written = user.fold(ConfigFactory.empty)(ConfigFactory.parseString)
-      val overrides = overridden(ReferenceConf.of(reference).catalogue, environment)
-      val resolved = overrides.withFallback(written).withFallback(defaults).resolve(ConfigResolveOptions.noSystem)
-      Right(Layers(user = written, environment = overrides, resolved = resolved))
+      overridden(ReferenceConf.of(reference).catalogue, environment).map { overrides =>
+        val resolved = overrides.withFallback(written).withFallback(defaults).resolve(ConfigResolveOptions.noSystem)
+        Layers(user = written, environment = overrides, resolved = resolved)
+      }
     catch case refused: ConfigException => Left(Setting.Problem.Unreadable(line(refused.origin)))
 
-  private def overridden(catalogue: Catalogue, environment: Map[String, String]): Config =
-    catalogue.settings.foldLeft(ConfigFactory.empty) { (layer, setting) =>
-      setting.variable.map(name).flatMap(environment.get) match
-        case Some(text) => layer.withValue(path(setting.key), value(setting.kind, text))
-        case None       => layer
+  private def overridden(catalogue: Catalogue, environment: Map[String, String]): Either[Setting.Problem, Config] =
+    catalogue.settings.foldLeft[Either[Setting.Problem, Config]](Right(ConfigFactory.empty)) { (layer, setting) =>
+      setting.variable.flatMap(variable => environment.get(name(variable)).map(variable -> _)) match
+        case Some((variable, text)) =>
+          for
+            built <- layer
+            typed <- value(setting.kind, text).toRight(Setting.Problem.Mistyped(variable, setting.kind))
+          yield built.withValue(path(setting.key), typed)
+        case None => layer
     }
 
-  private def value(kind: Setting.Kind, text: String): ConfigValue = kind match
+  private def value(kind: Setting.Kind, text: String): Option[ConfigValue] = kind match
     case Setting.Kind.Items =>
-      ConfigValueFactory.fromIterable(text.split(',').toList.map(_.trim).filter(_.nonEmpty).asJava)
-    case Setting.Kind.Text | Setting.Kind.Number | Setting.Kind.Flag | Setting.Kind.Any =>
-      ConfigValueFactory.fromAnyRef(text)
+      Some(ConfigValueFactory.fromIterable(text.split(',').toList.map(_.trim).filter(_.nonEmpty).asJava))
+    case Setting.Kind.Number =>
+      text.trim.toLongOption
+        .map(whole => ConfigValueFactory.fromAnyRef(Whole.valueOf(whole)))
+        .orElse(text.trim.toDoubleOption.map(real => ConfigValueFactory.fromAnyRef(Real.valueOf(real))))
+    case Setting.Kind.Flag =>
+      flag(text.trim.toLowerCase(Locale.ROOT)).map(set => ConfigValueFactory.fromAnyRef(set))
+    case Setting.Kind.Text | Setting.Kind.Any => Some(ConfigValueFactory.fromAnyRef(text))
+
+  private def flag(text: String): Option[Flag] = text match
+    case "true" | "yes" | "on"  => Some(Flag.TRUE)
+    case "false" | "no" | "off" => Some(Flag.FALSE)
+    case _                      => None
+
+  private def text(config: Config, path: String): Option[Setting.Text] =
+    Option
+      .when(config.hasPath(path))(config.getValue(path).unwrapped)
+      .collect { case text: String => ReferenceConf.read[Setting.Text](text) }
 
   private def rendered(config: Config, path: String): Option[Setting.Value] =
     Option

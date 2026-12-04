@@ -15,6 +15,16 @@ final class LayersSuite extends FunSuite:
       |    port = 8000
       |    port = ${?HISTMERSION_PORT}
       |  }
+      |  config {
+      |    # Watch the file.
+      |    watch = false
+      |    watch = ${?HISTMERSION_WATCH}
+      |  }
+      |  db {
+      |    # The database password.
+      |    password = ""
+      |    password = ${?HISTMERSION_DB_PASSWORD}
+      |  }
       |  ui {
       |    # The page's title.
       |    title = "Histmersion"
@@ -54,7 +64,33 @@ final class LayersSuite extends FunSuite:
     )
     assertEquals(
       (found.inFile, found.effective, found.source),
-      (value("9000"), value("\"9100\""), Setting.Source.Environment)
+      (value("9000"), value("9100"), Setting.Source.Environment)
+    )
+
+  test("an environment variable is read as its setting's kind"):
+    val found = layers(None, Map("HISTMERSION_PORT" -> " 9100 ", "HISTMERSION_WATCH" -> "Yes"))
+    assertEquals(reading(found, "histmersion.server.port").effective, value("9100"))
+    assertEquals(reading(found, "histmersion.config.watch").effective, value("true"))
+
+  test("an environment variable that is not its setting's kind is refused, naming the variable"):
+    assertEquals(
+      Layers.of(reference, None, Map("HISTMERSION_PORT" -> "eighty")),
+      Left(Setting.Problem.Mistyped(ReferenceConf.read[Setting.Variable]("HISTMERSION_PORT"), Setting.Kind.Number))
+    )
+    assertEquals(
+      Layers.of(reference, None, Map("HISTMERSION_WATCH" -> "maybe")).left.map(_.outcome.toString),
+      Left("Usage")
+    )
+
+  test("a credential shows only its form, never its value"):
+    val found = reading(layers(Some("histmersion.db.password = hunter2"), Map.empty), "histmersion.db.password")
+    assertEquals(
+      (found.inFile, found.effective, found.credential.map(_.form)),
+      (None, None, Some(Setting.Form.Plain))
+    )
+    assertEquals(
+      reading(layers(None, Map.empty), "histmersion.db.password").credential.map(_.form),
+      Some(Setting.Form.Unset)
     )
 
   test("a list setting reads its variable as comma-separated items"):
@@ -74,6 +110,7 @@ final class LayersSuite extends FunSuite:
     )
     val line = Layers.of(reference, Some("histmersion {\n  ui {\n    title = \n"), Map.empty) match
       case Left(Setting.Problem.Unreadable(at)) => at
+      case Left(Setting.Problem.Mistyped(_, _)) => fail("a file was refused for a variable")
       case Right(_)                             => fail("an unreadable file was read")
     assert(line.isDefined)
 
