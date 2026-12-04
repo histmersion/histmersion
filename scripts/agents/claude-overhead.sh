@@ -46,7 +46,7 @@ while [ $# -gt 0 ]; do
     --env)   envs+=("$2"); custom=1; shift 2 ;;
     --flag)  flags+=("$2"); custom=1; shift 2 ;;
     --from)  froms+=("$2"); shift 2 ;;
-    -h|--help) sed -n '2,27p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,28p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown argument: $1 (see --help)" >&2; exit 1 ;;
   esac
 done

@@ -83,7 +83,7 @@ config reload`. `bin/histmersion-relink` (what `plugin rebuild` runs) re-runs Gr
 the bundle's `kit/` — the server's Sloth-patched jars, their order and native-image flags, `kit.json` +
 `SHA256SUMS` — plus the plugin jars: no sbt, no compile. It locks, checks the kit's checksums, the
 toolchain (`histmersion-toolchain check`; `histmersion-toolchain install` provisions GraalVM CE), memory
-(`HISTMERSION_RELINK_MIN_MEMORY_GB`, default 12) and disk; runs a **pre-flight on the JVM** (the plugins'
+(`HISTMERSION_RELINK_MIN_MEMORY_GB`, default 16) and disk; runs a **pre-flight on the JVM** (the plugins'
 dependencies resolved into `plugins/lib/`, every jar has a provider of this SPI, no id or class twice
 among the kit, the plugins and their dependencies, then the server's own `--self-check` with the plugins,
 their dependencies and your config) before spending 9–10 GB; Sloth-patches the plugin jars and their
