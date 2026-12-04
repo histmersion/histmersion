@@ -115,7 +115,7 @@ Ids `E-…` are the compiler plugin's or the build's error ids. "Current check" 
 | One top-level type per file | rule 9, G21 | M-RULES E-ONETYPE | compile | OneType |
 | No free-standing helper objects; functions on their type | rule 14, G3, G34, G63 | M-RULES E-HELPER (top-level object without a same-named type that is not a repository, operations catalogue, view group, given holder, format codec or store facade) | compile | Helper, G3Misplaced |
 | Entry points are `@main def`, named unlike any type of the package | rule 14, G27 | M-RULES E-MAIN (`def main` in an object; a `@main` outside `server`, `cli`, `web` and the tool projects) | compile | main |
-| One concept, one type per layer | G5 | M-RULES E-CONCEPT (a top-level type name defined twice in one part kind) | compile | Concept |
+| One concept, one type per layer | G5 | M-ARCH E-CONCEPT (a top-level type name defined twice among the main sources of one part kind, the JVM and JS rows of a project counted once; `architecture`'s `ConceptSuite`, its canary a test over two model parts naming one type) | build | Concept |
 | Namespaces, not prefixes (`Approval.Kind`) | rule 5, G9 | M-RULES E-PREFIX (a type `<Entity><Property>` beside type `<Entity>` in a part) | compile | Prefix, G9Prefix, G9PrefixRole |
 | Re-export, don't alias; no FQN noise; one package clause chain | G46, G47 | M-RULES E-ALIAS, E-FQN (a fully qualified reference to a symbol the file could import; a `type X = other.X` alias outside a re-export) | compile | G46, G47Root, G47Fqn, G47Self, G47Package |
 | Config split by area; the domain never reads config | AGENTS.md, G31 | M-GRAPH (config parts depend on model, never the reverse) | compile | config-place |

@@ -36,7 +36,25 @@ object PartExtras {
     loop(part.dependsOn.toList, Set.empty).toSeq.sorted.filter(id => Architecture.part(id).kind == PartKind.Verified)
   }
 
+  def sourceLayout(root: File): String =
+    Architecture.parts
+      .map { part =>
+        val origin = root / part.sharedSources.getOrElse(part.directory)
+        val platform = if part.platform == Target.JS then "scalajs" else "scalajvm"
+        val roots = Seq(origin / "src" / "main" / "scala", origin / "src" / "main" / platform).map(_.getAbsolutePath)
+        (Seq(part.id, part.kind.id) ++ roots).mkString("\t")
+      }
+      .mkString("", "\n", "\n")
+
   def settings(part: Part): Seq[Setting[?]] = part.id match {
+    case "architecture" =>
+      Seq(
+        Test / resourceGenerators += Def.task {
+          val out = (Test / resourceManaged).value / "histmersion" / "source-layout.tsv"
+          IO.write(out, sourceLayout((ThisBuild / baseDirectory).value))
+          Seq(out)
+        }.taskValue
+      )
     case Verification.libraryProjectId       => Verification.librarySettings
     case _ if part.kind == PartKind.Verified => Verification.verifiedSettings(lowerVerifiedParts(part))
     case HistmersionBuild.rulesProject       =>
