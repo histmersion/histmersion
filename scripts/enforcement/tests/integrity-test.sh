@@ -6,6 +6,8 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 export GNUPGHOME="$work/gnupg"
 mkdir -m 700 "$GNUPGHOME"
+export GIT_CONFIG_GLOBAL="$work/gitconfig" GIT_CONFIG_NOSYSTEM=1
+touch "$GIT_CONFIG_GLOBAL"
 
 failures=0
 expect() {
@@ -116,6 +118,37 @@ commit owner project/Rules.scala > /dev/null
 expect fail "an everyday-key enforcement commit after an owner's still fails" \
   verify "$(commit everyday project/Flags.scala)"
 
+checkout() {
+  local target="$1" revision="$2"
+  git clone -q "$repo" "$target"
+  git -C "$target" checkout -q "$revision"
+  mkdir -p "$target/.github/enforcement" "$target/scripts/enforcement"
+  cp "$policy"/* "$target/.github/enforcement/"
+  cp "$scripts"/*.sh "$target/scripts/enforcement/"
+}
+signatures_into() {
+  local branch="$1" revision="$2"
+  rm -rf "$work/base" "$work/head"
+  checkout "$work/base" "$base"
+  checkout "$work/head" "$revision"
+  env -u GITHUB_BASE_REF "$scripts/integrity.sh" signatures "$work/base" "$work/head" "$base" "$revision" ${branch:+"$branch"}
+}
+lane_enforcement="$(git -C "$repo" rev-parse HEAD)"
+expect pass "into next, an everyday-key enforcement commit needs no owner signature" \
+  signatures_into next "$lane_enforcement"
+expect pass "into a lane branch, an unsigned enforcement commit needs no owner signature" \
+  signatures_into lane-x "$(commit none modules/enforcement-canaries/E-NEW/B.scala)"
+expect fail "into master, an everyday-key enforcement commit fails" signatures_into master "$lane_enforcement"
+expect fail "with no base branch named, the owner's signature is required" signatures_into "" "$lane_enforcement"
+expect pass "with no base branch named, GITHUB_BASE_REF names it" \
+  env GITHUB_BASE_REF=next "$scripts/integrity.sh" signatures "$work/base" "$work/head" "$base" "$lane_enforcement"
+git -C "$repo" reset -q --hard "$agent_product"
+expect pass "into master, an owner-signed enforcement commit passes" \
+  signatures_into master "$(commit owner project/Rules.scala)"
+expect pass "into master, an everyday-key commit outside the enforcement paths passes" \
+  signatures_into master "$agent_product"
+rm -rf "$work/base" "$work/head"
+
 canaries="$work/canaries"
 mkdir -p "$canaries/compile/E-X/part-a/support" "$canaries/compile/E-X/part-a/case-b" "$canaries/capture/Foo/part-b" \
   "$canaries/capture/support" "$canaries/builds/E-B" "$canaries/verify/V-POSTCONDITION"
@@ -162,14 +195,6 @@ report "passed|$part_a" "passed|$case_b" "passed|$foo"
 printf '%s\nFAIL E-B: the rule is off\n' "$verified" > "$log"
 expect fail "a build canary that did not pass is missing" coverage
 
-checkout() {
-  local target="$1" revision="$2"
-  git clone -q "$repo" "$target"
-  git -C "$target" checkout -q "$revision"
-  mkdir -p "$target/.github/enforcement" "$target/scripts/enforcement"
-  cp "$policy/paths" "$target/.github/enforcement/paths"
-  cp "$scripts"/*.sh "$target/scripts/enforcement/"
-}
 git -C "$repo" reset -q --hard "$agent_product"
 checkout "$work/base" "$base"
 checkout "$work/head" "$agent_product"

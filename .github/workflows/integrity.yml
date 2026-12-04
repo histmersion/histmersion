@@ -2,7 +2,7 @@ name: integrity
 
 on:
   pull_request_target:
-    branches: [next]
+    branches: [next, master]
 
 permissions:
   contents: read
@@ -31,10 +31,11 @@ jobs:
           path: head
           fetch-depth: 0
           persist-credentials: false
-      - name: every commit that changes an enforcement path carries the owner's enforcement signature
+      - name: into master, every commit that changes an enforcement path carries the owner's enforcement signature
         run: >-
           base/scripts/enforcement/integrity.sh signatures base head
           ${{ github.event.pull_request.base.sha }} ${{ github.event.pull_request.head.sha }}
+          ${{ github.event.pull_request.base.ref }}
 
   integrity-base-rules:
     if: github.event.pull_request.head.repo.full_name == github.repository

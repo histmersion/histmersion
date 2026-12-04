@@ -2,9 +2,9 @@ name: next
 
 on:
   pull_request:
-    branches: [next]
+    branches: [next, master]
   push:
-    branches: [next]
+    branches: [next, master]
 
 permissions:
   contents: read

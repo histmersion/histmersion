@@ -488,20 +488,26 @@ and the agent hooks in the research workspace's `.claude/`.
    the **base** commit's enforcement code and runs its canaries, its load-time checks and the verification (with the
    proof cache off) against the PR's sources. A
    PR that edits the enforcement code therefore still meets the old rules in CI, and the job fails it until the
-   owner merges the enforcement change on its own. A PR that changes enforcement paths also runs the base's canaries
+   enforcement change is merged on its own. A PR that changes enforcement paths also runs the base's canaries
    under its own enforcement: every one must still fail, so a rule can be added or tightened, never removed or
    loosened. GitHub reads a `pull_request_target` workflow from the default branch only, so the workflow file is on
    the default branch too. As built: `m0/integrity.md`.
-3. **An enforcement change needs the owner's hardware key.** A commit that touches an enforcement path must be signed
-   by the owner's enforcement key (a FIDO2 SSH signing key, `ed25519-sk`, not resident, a touch per signature: an
-   agent can read the key handle on disk but cannot sign without the token); the integrity job verifies the SSH
-   signature against the base branch's `.github/enforcement/allowed_signers` and accepts only a security key whose
-   `SHA256:` fingerprint the base's `owner-fingerprints` lists. The owner's everyday GPG key does not count.
-   Agents sign with the ordinary key and therefore cannot land an enforcement change, whoever runs `git signed-merge`.
-4. **GitHub rulesets on the rewrite branch:** required status checks (build, test, integrity, native), required linear
-   history and signatures (as today), no bypass actors; CODEOWNERS on the enforcement paths.
+3. **A batch into `master` needs the owner's hardware key; a lane never waits for it** (decided 2026-12-05). Into
+   `next` and the lane and feature branches, an enforcement change merges on green like any other: points 1 and 2 make
+   loosening fail there without a signature. Into `master`, the protected branch (the cut-over and each later
+   promotion), a commit that touches an enforcement path must be signed by the owner's enforcement key (a FIDO2 SSH
+   signing key, `ed25519-sk`, not resident, a touch per signature: an agent can read the key handle on disk but cannot
+   sign without the token); the integrity job verifies the SSH signature against the base branch's
+   `.github/enforcement/allowed_signers` and accepts only a security key whose `SHA256:` fingerprint the base's
+   `owner-fingerprints` lists. The owner's everyday GPG key does not count, so agents cannot promote enforcement into
+   `master`. A batch is one snapshot commit of `next`'s tree (`m0/integrity.md`).
+4. **GitHub rulesets:** on `next`, required status checks (format, build, build-canaries, the base-rules and
+   base-canaries integrity jobs), required linear history and signatures, no force push, no deletion, no bypass actors
+   (`.github/enforcement/ruleset-next.json`); on `master`, the same plus the signature job (`ruleset-master.json`);
+   CODEOWNERS on the enforcement paths.
 5. **Agent hooks:** the research workspace's `PreToolUse` hook (as `deny-ratchet-edits.sh` today) refuses agent writes
    to the enforcement paths and the use of `--no-verify`, `git push --force` on the rewrite branch, and edits of the
    hooks themselves. Hooks are a convenience, not the guarantee: points 1–4 hold without them.
 6. **Nothing to edit to pass.** There is no list a PR could extend to make a violation pass: rule definitions name
-   areas, parts and libraries, never application files or symbols, and the only way to change them is point 3.
+   areas, parts and libraries, never application files or symbols, and the only way to change them is an enforcement
+   pull request on its own, checked by points 1–3.
