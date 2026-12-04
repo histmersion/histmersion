@@ -141,6 +141,16 @@ request signing (TACIT's `secretHeaders`: "sent to the allowlisted host but … 
 No rule loses its existing mechanism until a canary proves the capture-checked one catches the same code: the
 canaries are the measure, not a reading of the documentation.
 
+**Changed by the M0 spike (2026-12-04, `../spikes/capture-checking.md`, `../spikes/detached-notgiven.md`).** The
+capture checker treats types of libraries compiled without it as pure: a `java.sql.Connection`, a plain `Iterator` or
+an `ox.Ox` read from a capability leaves the lending block without an error. Therefore `Detached[A]` is **kept
+permanently** (a positive list; records through their `Mirror`), not removed, and a new compiler-plugin rule
+(E-CAPABILITY-MEMBER, proposed) forbids a capability class to expose a member of an untracked library type (the Ox,
+Magnum, JDBC, netty and process handles stay private to the infra part that wraps them). The `except[Control]`,
+`except[Tx]`, `except[Io]` signatures of §3 compile and their canaries fail as designed, but scalafmt (scalameta 4.17.3)
+cannot parse `->{…}` or `.except[…]`; how to proceed is question Q1 of the M0 handoff. The web projects are
+capture-checked (row 2 of §6 resolves to "on": a Laminar page with Kindlings codecs compiles and links under the flag).
+
 ## 5. The M0 spike: what must be true before the flag is on
 
 1. A stable 3.10.x compiles every kernel project with `-language:experimental.captureChecking` and `-Werror`; whether
