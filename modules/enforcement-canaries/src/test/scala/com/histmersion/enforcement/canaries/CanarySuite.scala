@@ -50,7 +50,8 @@ final class CanarySuite extends FunSuite:
     "SecretLeaks"
   )
   private val typeRoot = root.resolve("types")
-  private val typeCanaries = Set("NewtypeFromRuntimePure", "NewtypeFromRuntimeConstrained", "NewtypeOverNonLiteral")
+  private val typeCanaries =
+    Set("NewtypeFromRuntimePure", "NewtypeFromRuntimeConstrained", "NewtypeOverNonLiteral", "LiftOutsideKernel")
   private val admittedRoot = root.resolve("admitted")
   private val admittedCases = Set("NewtypeFromLiteral")
 
