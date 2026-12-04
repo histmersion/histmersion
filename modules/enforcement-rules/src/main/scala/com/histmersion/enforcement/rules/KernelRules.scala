@@ -29,6 +29,7 @@ final class KernelRules(placement: Placement, testSources: Boolean):
   private val schemaNames = Set("sttp.tapir.Schema.apply", "sttp.tapir.Schema.<init>")
   private val problemTrait = "com.histmersion.domain.kernel.problem.Problem"
   private val wording = "com.histmersion.api.kernel.Wording"
+  private val readTransaction = "com.histmersion.domain.kernel.database.ReadTx"
 
   private def error(rule: Rule, text: String, position: SrcPos)(using Context): Unit =
     report.error(rule.message(text), position)
@@ -69,6 +70,17 @@ final class KernelRules(placement: Placement, testSources: Boolean):
       smartConstructor(cls, position)
       problemFields(cls, position)
       vocabulary(cls, position)
+      transactionMinted(cls, position)
+
+  private def transactionMinted(cls: ClassSymbol, position: SrcPos)(using Context): Unit =
+    if !cls.is(Flags.Trait) && !placement.inArea("util.database") &&
+      cls.baseClasses.exists(base => Names.qualified(base) == readTransaction)
+    then
+      error(
+        Rule.Transaction,
+        s"${cls.name.toString} implements a transaction: only util.database mints ReadTx and WriteTx, inside Transactor",
+        position
+      )
 
   private def smartConstructor(cls: ClassSymbol, position: SrcPos)(using Context): Unit =
     if cls.is(Flags.CaseClass) && !cls.is(Flags.ModuleClass) then

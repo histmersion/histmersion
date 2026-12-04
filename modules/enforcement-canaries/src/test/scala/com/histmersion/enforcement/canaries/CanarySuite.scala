@@ -52,7 +52,7 @@ final class CanarySuite extends FunSuite:
   private val typeRoot = root.resolve("types")
   private val typeCanaries = Set("NewtypeFromRuntimePure", "NewtypeFromRuntimeConstrained", "NewtypeOverNonLiteral")
   private val admittedRoot = root.resolve("admitted")
-  private val admittedCases = Set("NewtypeFromLiteral")
+  private val admittedCases = Set("NewtypeFromLiteral", "TransactionInUtilDatabase")
 
   private lazy val captureSupport: Path =
     val output = Files.createTempDirectory("canary-capture-support")
