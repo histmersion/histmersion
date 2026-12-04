@@ -3,6 +3,7 @@ package histmersion.enforcement
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.security.MessageDigest
+import java.util.Locale
 
 import scala.sys.process.{Process, ProcessLogger}
 import scala.util.{Failure, Success}
@@ -128,14 +129,8 @@ object Verification {
     case Postcondition extends Expectation("V-POSTCONDITION", refutedBy(_ == "postcondition"))
     case Precondition extends Expectation("V-PRECONDITION", refutedBy(_.startsWith("precond.")))
     case Overflow extends Expectation("V-OVERFLOW", refutedBy(_.contains("overflow")))
-    case Timeout
-        extends Expectation(
-          "V-TIMEOUT",
-          {
-            case Outcome.Refuted(failures) => failures.exists(c => c.status == "Inconclusive" || c.status == "Unknown")
-            case _                         => false
-          }
-        )
+    case Timeout extends Expectation("V-TIMEOUT", inconclusiveFor(_.contains("timeout")))
+    case ResourceLimit extends Expectation("V-RESOURCE-LIMIT", inconclusiveFor(_.contains("resource limit")))
     case MeasureMissing extends Expectation("V-MEASURE-MISSING", refutedBy(_ == "measure missing"))
     case MeasureDecreases extends Expectation("V-MEASURE-DECREASES", refutedBy(_ == "measure decreases"))
     case Vacuous extends Expectation("V-VACUOUS", refutedBy(_ == "precondition satisfiability"))
@@ -148,6 +143,17 @@ object Verification {
           }
         )
   }
+
+  private def inconclusiveFor(reason: String => Boolean): Outcome => Boolean = {
+    case Outcome.Refuted(failures) =>
+      failures.exists(c => c.status == "Inconclusive" && c.reason.exists(r => reason(r.toLowerCase(Locale.ROOT))))
+    case _ => false
+  }
+
+  def canaryLimits(id: String): (Int, Option[Int]) =
+    if id == Expectation.Timeout.id then (Conf.canaryTimeoutSeconds, None)
+    else if id == Expectation.ResourceLimit.id then (Conf.timeoutSeconds, Some(Conf.z3MillionsOfResourceUnits))
+    else (Conf.canaryTimeoutSeconds, Some(Conf.z3MillionsOfResourceUnits))
 
   private def refutedBy(kind: String => Boolean): Outcome => Boolean = {
     case Outcome.Refuted(failures) => failures.exists(c => c.status == "Invalid" && kind(c.kind))
@@ -202,6 +208,7 @@ object Verification {
       sources: Seq[File],
       workDirectory: File,
       confText: String,
+      resourceLimit: Option[Int],
       cache: Boolean,
       log: Logger
   ): Outcome = {
@@ -217,8 +224,8 @@ object Verification {
       toolClasspath.map(_.getAbsolutePath).mkString(java.io.File.pathSeparator),
       "stainless.Main",
       s"--config-file=${conf.getAbsolutePath}",
-      s"--json=${report.getAbsolutePath}",
-      s"--z3-rlimit=${Conf.z3MillionsOfResourceUnits}",
+      s"--json=${report.getAbsolutePath}"
+    ) ++ resourceLimit.map(limit => s"--z3-rlimit=$limit") ++ Seq(
       s"--vc-cache=$cache",
       s"--cache-dir=${(workDirectory / "cache").getAbsolutePath}"
     ) ++ sources.map(_.getAbsolutePath)
@@ -311,7 +318,7 @@ object Verification {
       else {
         val result =
           if own.isEmpty then Outcome.Proved(0)
-          else stainless(javaBinary, tool, sources, work, confText, !fresh, log)
+          else stainless(javaBinary, tool, sources, work, confText, Some(Conf.z3MillionsOfResourceUnits), !fresh, log)
         result match {
           case Outcome.Proved(_) =>
             provedInputs.add(inputs)
@@ -333,12 +340,14 @@ object Verification {
       val work = target.value / "stainless-canaries"
       val found = directories.map { directory =>
         val sources = (directory ** "*.scala").get().sortBy(_.getPath)
+        val (timeoutSeconds, resourceLimit) = canaryLimits(directory.getName)
         val result = stainless(
           javaBinary,
           tool,
           sources,
           work / directory.getName,
-          Conf.text(Conf.canaryTimeoutSeconds),
+          Conf.text(timeoutSeconds),
+          resourceLimit,
           cache = false,
           log
         )
