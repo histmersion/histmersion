@@ -18,7 +18,10 @@ object Generation:
     Scope.supervised(body(using Generation(summon[Scope], number)))
 
   type Number = Number.T
-  object Number extends Newtype[Long, Pure]
+  object Number extends Newtype[Long, Pure]:
+    private[runtime] def first: Number = carry(0L)
+    private[runtime] def after(number: Number): Number = carry(unwrap(number) + 1L)
+    private[runtime] def atOrBefore(one: Number, other: Number): Boolean = unwrap(one) <= unwrap(other)
 
   type Worker = Worker.T
   object Worker extends Newtype[String, Pure]:
