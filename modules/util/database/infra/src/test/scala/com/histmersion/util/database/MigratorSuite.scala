@@ -1,0 +1,60 @@
+package com.histmersion.util.database
+
+import com.augustnagro.magnum.sql
+import com.histmersion.util.database.Sql.rows
+import munit.FunSuite
+import org.flywaydb.core.Flyway
+
+final class MigratorSuite extends FunSuite:
+  private val application = Instance.Holder("migrator-suite")
+
+  private def applied(database: Database): Vector[String] =
+    database.transactor.read(
+      sql"SELECT version FROM flyway_schema_history WHERE success ORDER BY installed_rank".query[String].rows
+    )
+
+  test("the index lists the adopted chain V109-V116 in order"):
+    assertEquals(
+      Migrator.names,
+      List(
+        "V109__schema.sql",
+        "V110__problems_as_entries.sql",
+        "V111__structured_log.sql",
+        "V112__acquire_attempts.sql",
+        "V113__queue_creator_actor.sql",
+        "V115__record_creators.sql",
+        "V116__record_creators_required.sql"
+      )
+    )
+
+  test("an empty database is migrated to V116, and a second start applies nothing"):
+    TestDatabase.scratch("migrate") { settings =>
+      Database.open(settings, application) { database =>
+        assertEquals(database.migrate(), Right(Schema.Version("116")))
+        val first = applied(database)
+        assertEquals(first, Vector("109", "110", "111", "112", "113", "115", "116"))
+        assertEquals(database.migrate(), Right(Schema.Version("116")))
+        assertEquals(applied(database), first)
+        assertEquals(database.transactor.read(sql"SELECT count(*) FROM jobs".query[Long].rows), Vector(0L))
+      }
+    }
+
+  test("a database whose history stops below V116 is refused, not migrated"):
+    TestDatabase.scratch("behind") { settings =>
+      Database.open(settings, application) { database =>
+        val _ = Flyway
+          .configure()
+          .configuration(Migrator.configured(database.dataSource).getConfiguration)
+          .target("113")
+          .load()
+          .migrate()
+        val refusals = database.migrate().left.toOption.map(_.toVector).getOrElse(Vector.empty).collect {
+          case problem: DatabaseProblem => problem
+        }
+        assertEquals(
+          refusals,
+          Vector(DatabaseProblem.SchemaBehind(found = Schema.Version("113"), required = Schema.Version("116")))
+        )
+        assertEquals(applied(database).last, "113")
+      }
+    }
