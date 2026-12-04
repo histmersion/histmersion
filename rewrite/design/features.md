@@ -27,16 +27,16 @@
 package com.histmersion.domain.library.sources
 
 trait SourceService:
-  def get(citekey: Citekey)(using Granted[Permission.SourcesRead]): Either[Problems, Source]
+  def get(citekey: Citekey)(using Granted.SourcesRead): Either[Problems, Source]
   def patch(citekey: Citekey, patch: Source.Patch, at: Revision[Source])
-      (using Granted[Permission.SourcesWrite]): Either[Problems, Source]
+      (using Granted.SourcesWrite): Either[Problems, Source]
 
 object SourceService:
   private[sources] def apply(db: Transactor, repo: SourceRepository, clock: Clock): SourceService =
     Implementation(db, repo, clock)
 
   private final class Implementation(db: Transactor, repo: SourceRepository, clock: Clock) extends SourceService:
-    def patch(citekey: Citekey, patch: Source.Patch, at: Revision[Source])(using g: Granted[Permission.SourcesWrite]) =
+    def patch(citekey: Citekey, patch: Source.Patch, at: Revision[Source])(using g: Granted.SourcesWrite) =
       db.write:
         repo.lockedAt(citekey, at).flatMap(found => repo.save(found.patched(patch, g.creator, clock.now())))
     …
@@ -70,7 +70,7 @@ package com.histmersion.domain.library.sources
 
 final class SourcesControllers(sources: SourceService):
   def patch(input: api.library.sources.Source.PatchRequest)
-      (using Granted[Permission.SourcesWrite]): Either[Problems, api.library.sources.Source.View] =
+      (using Granted.SourcesWrite): Either[Problems, api.library.sources.Source.View] =
     for
       request <- input.transformIntoPartial[Source.PatchRequest].asProblems
       patched <- sources.patch(request.citekey, request.patch, request.revision)
@@ -126,8 +126,26 @@ enum Principal:
   case System(job: Job.Kind)
   case Anonymous(network: Network.Trusted)
 
-final class Granted[+P <: Permission] private[operations] (val principal: Principal) extends Authority
+sealed trait Granted[+P <: Permission] extends Authority:
+  def principal: Principal
+
+object Granted:
+  final class SourcesWrite @publicInBinary private[grant] (val principal: Principal)
+      extends Granted[Permission.SourcesWrite]
+  object SourcesWrite:
+    inline def apply(principal: Principal): SourcesWrite =
+      Minting.atOperations()
+      new SourcesWrite(principal)
+  …
 ```
+
+As built (`domain.kernel.grant`, the owner's pick of `../spikes/granted.md`, design 3): one plain final class per
+permission (never a case class or an enum case, whose companion keeps a public `fromProduct`), its constructor private
+to the kernel's `grant` package, minted only through its inline factory. The factory's Hearth macro
+(`Granted.Minting`) aborts the expansion unless the calling code is in a `com.histmersion.operations` package (which
+only `operations` may declare, E-PKG) or in a test source, with its own message; the check is in the factory's own
+expansion, not in an evidence parameter a caller could fill with `???`. `Principal` and `Permission` (marker types,
+one per permission) are in the kernel beside it; each area adds its permissions and their cases as its operations land.
 
 `Granted[P]` is a capability (`capabilities.md` §3.5): lent to a handler for one request, it cannot be kept in a
 longer-lived object, returned, or captured by a fork that outlives the request. An agent's tools get a narrower
@@ -139,8 +157,10 @@ capability of their own (`agents.md` §2).
 - `Permission` is a closed enum (about 25 values); a role is data in settings (`people.roles.<name>`); an agent's
   authority is its definition's tools mapped to permissions intersected with the starting person's; scheduled runs act
   as `System` with a configured role (E34).
-- `Granted[P]` is minted only by the registry's `Authorizer` (its constructor is `private[operations]`); a service
-  method that writes requires it, so a handler without the check does not compile. `Self` (a person's own marks) is
+- `Granted[P]` is minted only by the registry's `Authorizer` (the factory's macro check above); a service
+  method that writes requires it, so a handler without the check does not compile. A service names the **case**
+  (`using Granted.SourcesWrite`), never `Granted[Permission.SourcesWrite]`: the type parameter is erased, so a cast of
+  another grant to `Granted[P]` would pass, while a cast to the final case class fails at the call. `Self` (a person's own marks) is
   minted only from `Principal.Person`.
 - `GET /api/session` returns the principal's permissions and the operation ids it may call; `tools/list` and the CLI's
   command tree show only those; the web page needs `Allowed[P]` evidence to build a control that calls an operation
