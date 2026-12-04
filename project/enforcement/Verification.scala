@@ -183,6 +183,18 @@ object Verification {
       .map(b => f"${b & 0xff}%02x")
       .mkString
 
+  private val provedInputs = java.util.concurrent.ConcurrentHashMap.newKeySet[String]()
+
+  def proofInputs(part: String, sources: Seq[File], confText: String, cache: Boolean): String = {
+    val digest = MessageDigest.getInstance("SHA-256")
+    digest.update(s"$part\n$cache\n$confText".getBytes(StandardCharsets.UTF_8))
+    sources.sortBy(_.getAbsolutePath).foreach { source =>
+      digest.update(source.getAbsolutePath.getBytes(StandardCharsets.UTF_8))
+      digest.update(Files.readAllBytes(source.toPath))
+    }
+    digest.digest().map(b => f"${b & 0xff}%02x").mkString
+  }
+
   private def stainless(
       javaBinary: File,
       toolClasspath: Seq[File],
@@ -289,12 +301,21 @@ object Verification {
       val fresh = sys.props.contains(freshProperty)
       val javaBinary = javaExecutable.value
       val tool = toolClasspath.value
-      val result =
-        if own.isEmpty then Outcome.Proved(0)
-        else stainless(javaBinary, tool, sources, work, Conf.text(Conf.timeoutSeconds), !fresh, log)
-      result match {
-        case Outcome.Proved(_) => log.info(s"[M-VERIFY] ${thisProject.value.id}: ${describe(result)}")
-        case _                 => throw new MessageOnlyException(describe(result))
+      val part = thisProject.value.id
+      val confText = Conf.text(Conf.timeoutSeconds)
+      val inputs = proofInputs(part, sources, confText, !fresh)
+      if own.nonEmpty && provedInputs.contains(inputs) then
+        log.info(s"[M-VERIFY] $part: proved earlier in this sbt session from the same sources and configuration")
+      else {
+        val result =
+          if own.isEmpty then Outcome.Proved(0)
+          else stainless(javaBinary, tool, sources, work, confText, !fresh, log)
+        result match {
+          case Outcome.Proved(_) =>
+            provedInputs.add(inputs)
+            log.info(s"[M-VERIFY] $part: ${describe(result)}")
+          case _ => throw new MessageOnlyException(describe(result))
+        }
       }
     },
     Compile / compile := (Compile / compile).dependsOn(verify).value
