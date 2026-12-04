@@ -226,6 +226,16 @@ wraps the result.
 7. The kernel's deep-time functions (§3.1, first two rows) are proved, with the time of a cold and a cached check.
 8. The fork's and the plugin's licences are read from their POMs (`just licences`).
 
+**Outcome (2026-12-04, `../spikes/stainless.md`).** All eight hold, with three changes to this file's design:
+(1) the verdict comes from the **standalone `stainless.Main`** (it is inside the plugin jar) run by the M-VERIFY task in
+a forked JVM with explicit `--config-file`, `--json` and `--cache-dir`; the plugin ignores `json`, reads
+`stainless.conf` from the sbt server's working directory and caches into the build root, so the generated
+`scalaOrganization` check project of §4.1 is replaced by that task (the plugin route works with `-Werror` and is the
+fallback); (2) D24 is (b), the library built from its sources jar; (3) only `stainless.lang.Option` and
+`stainless.collection.List` are extracted, and the product compiler refuses the pattern `case None()` on Stainless's
+`None`, so verified code uses `isEmpty`/`get`. Overflow checks are on by default in 0.11.2. The deep-time kernel
+(years without 0, `Period`, the `int8range` round trip) is proved: 69 VCs in about a second of solver time.
+
 ## 8. Risks
 
 - **The compiler lag.** Stainless pins one nightly of a fork, which moves with Stainless's releases, not with ours.

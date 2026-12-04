@@ -47,7 +47,11 @@ trait Newtype[A, C](using RuntimeConstraint[A, C]):
   type's meaning is still a newtype: the point is the name.
 - **Equality is checked.** `-language:strictEquality` with the companion's `CanEqual[T, T]`; records and enums
   `derives CanEqual` (G53, G67).
-- Inline traits (#138) are spiked in M0: if `inline trait Newtype` removes the companion's per-instance givens
+- **Changed by the M0 spike (2026-12-04, `../spikes/require-const.md`):** the sketch's `compiletime.requireConst(literal)`
+  does not compile for a generic `A`, and an inline match with a cast is not constant-folded; `apply` calls a macro (on
+  Hearth, in `newtype`) that refuses any argument that is not a literal, then Iron's compile-time refinement checks the
+  literal. A runtime value is refused for `Pure` newtypes too.
+- Inline traits (#138) are spiked in M0 (result: not adopted, `../spikes/inline-traits.md`): if `inline trait Newtype` removes the companion's per-instance givens
   without losing the protected unwrap, the kernel adopts it; nothing else depends on the choice.
 
 ## 2. Boundary instances (the lifted type classes)
