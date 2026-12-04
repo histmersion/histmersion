@@ -1,0 +1,2655 @@
+{
+  "reflection": [
+    {
+      "type": "com.histmersion.api.kernel.WireConfig$",
+      "fields": [
+        {
+          "name": "json$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.kernel.operation.Operation$Id$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.kernel.operation.Operation$Summary$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy2"
+        },
+        {
+          "name": "lift$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.kernel.operation.Surface$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.kernel.operation.Surfaces$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.kernel.problem.Error$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.kernel.problem.Outcome$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy1"
+        },
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.kernel.problem.Problem$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.kernel.problem.Problem$Case$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy2"
+        },
+        {
+          "name": "lift$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.kernel.problem.Problem$Group$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.kernel.problem.Problem$Text$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy3"
+        },
+        {
+          "name": "lift$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.Field$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy6"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy6"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.Field$Credential$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy5"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy5"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.Field$Credential$Form$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy4"
+        },
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy4"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy4"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.Field$Credential$Rule$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy3"
+        },
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy3"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.Field$Doc$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy3"
+        },
+        {
+          "name": "lift$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.Field$Key$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.Field$Kind$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy1"
+        },
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.Field$Lock$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy7"
+        },
+        {
+          "name": "lift$lzy7"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.Field$Restart$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy6"
+        },
+        {
+          "name": "lift$lzy6"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.Field$Section$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy2"
+        },
+        {
+          "name": "lift$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.Field$Source$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy2"
+        },
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy2"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.Field$Text$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy8"
+        },
+        {
+          "name": "lift$lzy8"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.Field$Value$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy4"
+        },
+        {
+          "name": "lift$lzy4"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.Field$Variable$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy5"
+        },
+        {
+          "name": "lift$lzy5"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.Page$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy2"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.Page$Section$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.instance.Health$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy3"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.instance.Health$Converter$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy2"
+        },
+        {
+          "name": "lift$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.instance.Health$Database$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy2"
+        },
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy2"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.instance.Health$Status$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy1"
+        },
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.instance.Health$Version$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.instance.Health$Warning$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy3"
+        },
+        {
+          "name": "lift$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.instance.Info$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.instance.Info$Name$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.instance.Info$Version$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy2"
+        },
+        {
+          "name": "lift$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.instance.Session$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy2"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.instance.Session$Name$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.instance.Session$Principal$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy1"
+        },
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.config.database.DatabaseConfig$",
+      "fields": [
+        {
+          "name": "derived$ConfigReader$lzy4"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.config.database.DatabaseConfig$Block$",
+      "fields": [
+        {
+          "name": "derived$ConfigReader$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.config.database.DatabaseConfig$Pool$",
+      "fields": [
+        {
+          "name": "derived$ConfigReader$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.config.database.DatabaseConfig$Root$",
+      "fields": [
+        {
+          "name": "derived$ConfigReader$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.config.settings.AccessConfig$",
+      "fields": [
+        {
+          "name": "derived$ConfigReader$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.config.settings.AccessConfig$Block$",
+      "fields": [
+        {
+          "name": "derived$ConfigReader$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.config.settings.AccessConfig$Root$",
+      "fields": [
+        {
+          "name": "derived$ConfigReader$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.config.settings.ReferenceConf$Shape$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.domain.kernel.principal.Principal$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.operations.grant.Grant$Name$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.server.Composition",
+      "fields": [
+        {
+          "name": "answers$lzy1"
+        },
+        {
+          "name": "authentication$lzy1"
+        },
+        {
+          "name": "authorizer$lzy1"
+        },
+        {
+          "name": "instanceControllers$lzy1"
+        },
+        {
+          "name": "instanceHandlers$lzy1"
+        },
+        {
+          "name": "policy$lzy1"
+        },
+        {
+          "name": "registry$lzy1"
+        },
+        {
+          "name": "settingsControllers$lzy1"
+        },
+        {
+          "name": "settingsHandlers$lzy1"
+        },
+        {
+          "name": "settingsService$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.util.database.DatabaseSettings$LockCheck$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy5"
+        },
+        {
+          "name": "lift$lzy5"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.util.database.DatabaseSettings$Login$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy2"
+        },
+        {
+          "name": "lift$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.util.database.DatabaseSettings$Password$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy3"
+        },
+        {
+          "name": "lift$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.util.database.DatabaseSettings$PoolSize$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy4"
+        },
+        {
+          "name": "lift$lzy4"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.util.database.DatabaseSettings$Url$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.util.database.Instance$Holder$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.util.database.Instance$Key$Server$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy3"
+        },
+        {
+          "name": "lift$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.util.database.Instance$Key$Space$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy2"
+        },
+        {
+          "name": "lift$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.util.database.Schema$Version$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.util.settings.Access$Address$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy4"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.util.settings.Access$Admission$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.util.settings.Access$Change$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.util.settings.Access$Network$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy5"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.util.settings.Access$Written$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.util.settings.Catalogue$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.util.settings.Page$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.util.settings.Page$Section$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.util.settings.Setting$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy11"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.util.settings.Setting$Change$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.util.settings.Setting$Credential$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy5"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.util.settings.Setting$Disclosure$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy8"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.util.settings.Setting$Doc$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy3"
+        },
+        {
+          "name": "lift$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.util.settings.Setting$Form$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy7"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.util.settings.Setting$Key$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.util.settings.Setting$Kind$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.util.settings.Setting$Placement$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.util.settings.Setting$Reading$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy9"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.util.settings.Setting$Restart$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy4"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.util.settings.Setting$Section$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy2"
+        },
+        {
+          "name": "lift$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.util.settings.Setting$Source$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy6"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.util.settings.Setting$Text$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy6"
+        },
+        {
+          "name": "lift$lzy6"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.util.settings.Setting$Value$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy4"
+        },
+        {
+          "name": "lift$lzy4"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.util.settings.Setting$Variable$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy5"
+        },
+        {
+          "name": "lift$lzy5"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.util.storage.Key$package$Key$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.util.storage.Location$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.util.storage.Root$package$Root$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.softwaremill.jox.Channel",
+      "fields": [
+        {
+          "name": "bufferEnd"
+        },
+        {
+          "name": "bufferEndSegment"
+        },
+        {
+          "name": "closedReason"
+        },
+        {
+          "name": "receiveSegment"
+        },
+        {
+          "name": "receivers"
+        },
+        {
+          "name": "sendSegment"
+        },
+        {
+          "name": "sendersAndClosedFlag"
+        }
+      ]
+    },
+    {
+      "type": "com.softwaremill.jox.Continuation",
+      "fields": [
+        {
+          "name": "data"
+        }
+      ]
+    },
+    {
+      "type": "com.softwaremill.jox.Segment",
+      "fields": [
+        {
+          "name": "next"
+        },
+        {
+          "name": "pointers_notProcessed_notInterrupted"
+        },
+        {
+          "name": "prev"
+        }
+      ]
+    },
+    {
+      "type": "com.zaxxer.hikari.HikariConfig",
+      "fields": [
+        {
+          "name": "catalog"
+        },
+        {
+          "name": "connectionInitSql"
+        },
+        {
+          "name": "connectionTestQuery"
+        },
+        {
+          "name": "connectionTimeout"
+        },
+        {
+          "name": "credentials"
+        },
+        {
+          "name": "credentialsProvider"
+        },
+        {
+          "name": "credentialsProviderClassName"
+        },
+        {
+          "name": "dataSource"
+        },
+        {
+          "name": "dataSourceClassName"
+        },
+        {
+          "name": "dataSourceJndiName"
+        },
+        {
+          "name": "dataSourceProperties"
+        },
+        {
+          "name": "driverClassName"
+        },
+        {
+          "name": "exceptionOverride"
+        },
+        {
+          "name": "exceptionOverrideClassName"
+        },
+        {
+          "name": "healthCheckProperties"
+        },
+        {
+          "name": "healthCheckRegistry"
+        },
+        {
+          "name": "idleTimeout"
+        },
+        {
+          "name": "initializationFailTimeout"
+        },
+        {
+          "name": "isAllowPoolSuspension"
+        },
+        {
+          "name": "isAutoCommit"
+        },
+        {
+          "name": "isIsolateInternalQueries"
+        },
+        {
+          "name": "isReadOnly"
+        },
+        {
+          "name": "isRegisterMbeans"
+        },
+        {
+          "name": "jdbcUrl"
+        },
+        {
+          "name": "keepaliveTime"
+        },
+        {
+          "name": "leakDetectionThreshold"
+        },
+        {
+          "name": "maxLifetime"
+        },
+        {
+          "name": "maxPoolSize"
+        },
+        {
+          "name": "metricRegistry"
+        },
+        {
+          "name": "metricsTrackerFactory"
+        },
+        {
+          "name": "minIdle"
+        },
+        {
+          "name": "poolName"
+        },
+        {
+          "name": "scheduledExecutor"
+        },
+        {
+          "name": "schema"
+        },
+        {
+          "name": "sealed"
+        },
+        {
+          "name": "threadFactory"
+        },
+        {
+          "name": "transactionIsolationName"
+        },
+        {
+          "name": "unitTest"
+        },
+        {
+          "name": "validationTimeout"
+        }
+      ],
+      "methods": [
+        {
+          "name": "setJdbcUrl",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "setMaximumPoolSize",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "setMinimumIdle",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "setPassword",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "setPoolName",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "setUsername",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "com.zaxxer.hikari.pool.PoolBase"
+    },
+    {
+      "type": "com.zaxxer.hikari.pool.PoolEntry"
+    },
+    {
+      "type": "com.zaxxer.hikari.util.ConcurrentBag$IConcurrentBagEntry[]"
+    },
+    {
+      "type": "hearth.kindlings.jsoniterderivation.JsoniterConfig$",
+      "fields": [
+        {
+          "name": "EnforcePascalCase$lzy1"
+        },
+        {
+          "name": "enforce$minuskebab$minuscase$lzy1"
+        },
+        {
+          "name": "enforce$minuskebab$minuscase2$lzy1"
+        },
+        {
+          "name": "enforceCamelCase$lzy1"
+        },
+        {
+          "name": "enforce_snake_case$lzy1"
+        },
+        {
+          "name": "enforce_snake_case2$lzy1"
+        },
+        {
+          "name": "makeCirceLike$lzy1"
+        },
+        {
+          "name": "makeCirceLikeSnakeCased$lzy1"
+        },
+        {
+          "name": "makeOpenapiLike$lzy1"
+        },
+        {
+          "name": "makeOpenapiLikeWithoutDiscriminator$lzy1"
+        },
+        {
+          "name": "makeWithRequiredCollectionFields$lzy1"
+        },
+        {
+          "name": "makeWithRequiredCollectionFieldsAndNameAsDiscriminatorFieldName$lzy1"
+        },
+        {
+          "name": "makeWithRequiredDefaultFields$lzy1"
+        },
+        {
+          "name": "makeWithSkipNestedOptionValues$lzy1"
+        },
+        {
+          "name": "makeWithoutDiscriminator$lzy1"
+        },
+        {
+          "name": "screamingSnakeCase$lzy1"
+        },
+        {
+          "name": "simpleClassName$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "io.netty.bootstrap.ServerBootstrap$1"
+    },
+    {
+      "type": "io.netty.bootstrap.ServerBootstrap$ServerBootstrapAcceptor"
+    },
+    {
+      "type": "io.netty.buffer.AbstractByteBufAllocator"
+    },
+    {
+      "type": "io.netty.buffer.AdaptivePoolingAllocator$Magazine"
+    },
+    {
+      "type": "io.netty.buffer.AdaptivePoolingAllocator$SizeClassedChunk"
+    },
+    {
+      "type": "io.netty.channel.AbstractChannelHandlerContext"
+    },
+    {
+      "type": "io.netty.channel.ChannelOutboundBuffer"
+    },
+    {
+      "type": "io.netty.channel.DefaultChannelConfig"
+    },
+    {
+      "type": "io.netty.channel.DefaultChannelPipeline"
+    },
+    {
+      "type": "io.netty.channel.DefaultChannelPipeline$HeadContext"
+    },
+    {
+      "type": "io.netty.channel.DefaultChannelPipeline$TailContext"
+    },
+    {
+      "type": "io.netty.channel.DefaultFileRegion"
+    },
+    {
+      "type": "io.netty.channel.epoll.NativeDatagramPacketArray$NativeDatagramPacket"
+    },
+    {
+      "type": "io.netty.channel.socket.nio.NioServerSocketChannel",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "io.netty.channel.unix.PeerCredentials"
+    },
+    {
+      "type": "io.netty.handler.codec.http.HttpServerCodec"
+    },
+    {
+      "type": "io.netty.handler.timeout.IdleStateHandler"
+    },
+    {
+      "type": "io.netty.util.DefaultAttributeMap"
+    },
+    {
+      "type": "io.netty.util.Recycler$DefaultHandle"
+    },
+    {
+      "type": "io.netty.util.ReferenceCountUtil"
+    },
+    {
+      "type": "io.netty.util.concurrent.ConcurrentSkipListIntObjMultimap"
+    },
+    {
+      "type": "io.netty.util.concurrent.ConcurrentSkipListIntObjMultimap$Index"
+    },
+    {
+      "type": "io.netty.util.concurrent.ConcurrentSkipListIntObjMultimap$Node"
+    },
+    {
+      "type": "io.netty.util.concurrent.DefaultPromise"
+    },
+    {
+      "type": "io.netty.util.concurrent.MpscIntQueue$MpscAtomicIntegerArrayQueue"
+    },
+    {
+      "type": "io.netty.util.concurrent.SingleThreadEventExecutor"
+    },
+    {
+      "type": "io.netty.util.internal.CleanerJava25$CleanableDirectBufferImpl",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.AutoCloseable",
+            "java.nio.ByteBuffer",
+            "long"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "io.netty.util.internal.NativeLibraryUtil",
+      "methods": [
+        {
+          "name": "loadLibrary",
+          "parameterTypes": [
+            "java.lang.String",
+            "boolean"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "io.netty.util.internal.shaded.org.jctools.queues.varhandle.BaseMpscLinkedVarHandleArrayQueueColdProducerFields",
+      "fields": [
+        {
+          "name": "producerLimit"
+        }
+      ]
+    },
+    {
+      "type": "io.netty.util.internal.shaded.org.jctools.queues.varhandle.BaseMpscLinkedVarHandleArrayQueueConsumerFields",
+      "fields": [
+        {
+          "name": "consumerIndex"
+        }
+      ]
+    },
+    {
+      "type": "io.netty.util.internal.shaded.org.jctools.queues.varhandle.BaseMpscLinkedVarHandleArrayQueueProducerFields",
+      "fields": [
+        {
+          "name": "producerIndex"
+        }
+      ]
+    },
+    {
+      "type": "io.netty.util.internal.shaded.org.jctools.queues.varhandle.MpmcVarHandleArrayQueueConsumerIndexField",
+      "fields": [
+        {
+          "name": "consumerIndex"
+        }
+      ]
+    },
+    {
+      "type": "io.netty.util.internal.shaded.org.jctools.queues.varhandle.MpmcVarHandleArrayQueueProducerIndexField",
+      "fields": [
+        {
+          "name": "producerIndex"
+        }
+      ]
+    },
+    {
+      "type": "java.io.FileDescriptor"
+    },
+    {
+      "type": "java.lang.Boolean",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "getBoolean",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "java.lang.Class",
+      "methods": [
+        {
+          "name": "getModule",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "java.lang.ClassValue"
+    },
+    {
+      "type": "java.lang.Math",
+      "methods": [
+        {
+          "name": "unsignedMultiplyHigh",
+          "parameterTypes": [
+            "long",
+            "long"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "java.lang.Module",
+      "methods": [
+        {
+          "name": "isNativeAccessEnabled",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "java.lang.Object"
+    },
+    {
+      "type": "java.lang.Object[][]"
+    },
+    {
+      "type": "java.lang.ProcessHandle",
+      "methods": [
+        {
+          "name": "current",
+          "parameterTypes": []
+        },
+        {
+          "name": "pid",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "java.lang.SecurityManager",
+      "methods": [
+        {
+          "name": "checkPermission",
+          "parameterTypes": [
+            "java.security.Permission"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "java.lang.String[]"
+    },
+    {
+      "type": "java.lang.System",
+      "methods": [
+        {
+          "name": "getSecurityManager",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "java.lang.Thread",
+      "methods": [
+        {
+          "name": "isVirtual",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "java.lang.foreign.Arena",
+      "methods": [
+        {
+          "name": "ofShared",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "java.lang.foreign.MemorySegment",
+      "methods": [
+        {
+          "name": "address",
+          "parameterTypes": []
+        },
+        {
+          "name": "asByteBuffer",
+          "parameterTypes": []
+        },
+        {
+          "name": "ofBuffer",
+          "parameterTypes": [
+            "java.nio.Buffer"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "java.lang.foreign.SegmentAllocator",
+      "methods": [
+        {
+          "name": "allocate",
+          "parameterTypes": [
+            "long"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "java.lang.invoke.MethodHandles",
+      "methods": [
+        {
+          "name": "byteArrayViewVarHandle",
+          "parameterTypes": [
+            "java.lang.Class",
+            "java.nio.ByteOrder"
+          ]
+        },
+        {
+          "name": "byteBufferViewVarHandle",
+          "parameterTypes": [
+            "java.lang.Class",
+            "java.nio.ByteOrder"
+          ]
+        },
+        {
+          "name": "privateLookupIn",
+          "parameterTypes": [
+            "java.lang.Class",
+            "java.lang.invoke.MethodHandles$Lookup"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "java.lang.invoke.MethodHandles$Lookup",
+      "methods": [
+        {
+          "name": "findVarHandle",
+          "parameterTypes": [
+            "java.lang.Class",
+            "java.lang.String",
+            "java.lang.Class"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "java.lang.invoke.VarHandle",
+      "methods": [
+        {
+          "name": "acquireFence",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "java.nio.ByteBuffer",
+      "methods": [
+        {
+          "name": "alignedSlice",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "put",
+          "parameterTypes": [
+            "int",
+            "java.nio.ByteBuffer",
+            "int",
+            "int"
+          ]
+        },
+        {
+          "name": "put",
+          "parameterTypes": [
+            "int",
+            "byte[]",
+            "int",
+            "int"
+          ]
+        },
+        {
+          "name": "slice",
+          "parameterTypes": [
+            "int",
+            "int"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "java.nio.channels.FileChannel"
+    },
+    {
+      "type": "java.nio.channels.spi.SelectorProvider"
+    },
+    {
+      "type": "java.security.AccessController",
+      "methods": [
+        {
+          "name": "doPrivileged",
+          "parameterTypes": [
+            "java.security.PrivilegedExceptionAction"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "java.sql.Statement[]"
+    },
+    {
+      "type": "java.util.SplittableRandom",
+      "methods": [
+        {
+          "name": "nextBytes",
+          "parameterTypes": [
+            "byte[]"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.ekrich.config.impl.AbstractConfigObject[]"
+    },
+    {
+      "type": "org.flywaydb.core.api.migration.baseline.BaselineAppliedMigration"
+    },
+    {
+      "type": "org.flywaydb.core.api.migration.baseline.BaselineMigrationConfigurationExtension",
+      "fields": [
+        {
+          "name": "baselineMigrationPrefix"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.flywaydb.core.api.migration.baseline.BaselineMigrationResolver"
+    },
+    {
+      "type": "org.flywaydb.core.api.migration.baseline.BaselineResourceTypeProvider"
+    },
+    {
+      "type": "org.flywaydb.core.internal.NullFlywayTelemetryManager"
+    },
+    {
+      "type": "org.flywaydb.core.internal.configuration.resolvers.EnvironmentProvisionerNone"
+    },
+    {
+      "type": "org.flywaydb.core.internal.configuration.resolvers.EnvironmentVariableResolver"
+    },
+    {
+      "type": "org.flywaydb.core.internal.configuration.resolvers.PlaceholderPropertyResolver"
+    },
+    {
+      "type": "org.flywaydb.core.internal.database.base.TestContainersDatabaseType"
+    },
+    {
+      "type": "org.flywaydb.core.internal.database.h2.H2DatabaseType"
+    },
+    {
+      "type": "org.flywaydb.core.internal.database.sqlite.SQLiteDatabaseType"
+    },
+    {
+      "type": "org.flywaydb.core.internal.logging.slf4j.Slf4jLogCreator",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.flywaydb.core.internal.proprietaryStubs.AuthCommandExtensionStub"
+    },
+    {
+      "type": "org.flywaydb.core.internal.proprietaryStubs.AwsSecretsManagerSupportStub"
+    },
+    {
+      "type": "org.flywaydb.core.internal.proprietaryStubs.CheckCommandExtensionStub"
+    },
+    {
+      "type": "org.flywaydb.core.internal.proprietaryStubs.CherryPickConfigurationExtensionStub",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.flywaydb.core.internal.proprietaryStubs.CherryPickSupportStub"
+    },
+    {
+      "type": "org.flywaydb.core.internal.proprietaryStubs.DeployCommandExtensionStub"
+    },
+    {
+      "type": "org.flywaydb.core.internal.proprietaryStubs.DiffCommandExtensionStub"
+    },
+    {
+      "type": "org.flywaydb.core.internal.proprietaryStubs.DiffTextCommandExtensionStub"
+    },
+    {
+      "type": "org.flywaydb.core.internal.proprietaryStubs.DryRunConfigurationExtensionStub",
+      "fields": [
+        {
+          "name": "cachedOutputStream"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.flywaydb.core.internal.proprietaryStubs.DryRunSupportStub"
+    },
+    {
+      "type": "org.flywaydb.core.internal.proprietaryStubs.ErrorOverrideInitializerStub"
+    },
+    {
+      "type": "org.flywaydb.core.internal.proprietaryStubs.ErrorOverridesSupportStub"
+    },
+    {
+      "type": "org.flywaydb.core.internal.proprietaryStubs.GenerateCommandExtensionStub"
+    },
+    {
+      "type": "org.flywaydb.core.internal.proprietaryStubs.InitCommandExtensionStub"
+    },
+    {
+      "type": "org.flywaydb.core.internal.proprietaryStubs.LicenseSupportStub"
+    },
+    {
+      "type": "org.flywaydb.core.internal.proprietaryStubs.LicensingConfigurationExtensionStub"
+    },
+    {
+      "type": "org.flywaydb.core.internal.proprietaryStubs.ModelCommandExtensionStub"
+    },
+    {
+      "type": "org.flywaydb.core.internal.proprietaryStubs.OfflinePermitConfigurationExtensionStub"
+    },
+    {
+      "type": "org.flywaydb.core.internal.proprietaryStubs.PATTokenConfigurationExtensionStub"
+    },
+    {
+      "type": "org.flywaydb.core.internal.proprietaryStubs.PrepareCommandExtensionStub"
+    },
+    {
+      "type": "org.flywaydb.core.internal.proprietaryStubs.ShouldExecuteEvaluatorStub"
+    },
+    {
+      "type": "org.flywaydb.core.internal.proprietaryStubs.UndoCommandExtensionStub"
+    },
+    {
+      "type": "org.flywaydb.core.internal.resource.CoreResourceTypeProvider"
+    },
+    {
+      "type": "org.flywaydb.core.internal.scanner.classpath.ClasspathLocationHandlerImpl"
+    },
+    {
+      "type": "org.flywaydb.core.internal.scanner.filesystem.FilesystemLocationHandler"
+    },
+    {
+      "type": "org.flywaydb.core.internal.schemahistory.BaseAppliedMigration"
+    },
+    {
+      "type": "org.flywaydb.database.cockroachdb.CockroachDBDatabaseType"
+    },
+    {
+      "type": "org.flywaydb.database.cockroachdb.authentication.CockroachDBExternalAuthSupportStub"
+    },
+    {
+      "type": "org.flywaydb.database.postgresql.PostgreSQLConfigurationExtension",
+      "fields": [
+        {
+          "name": "transactional"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.flywaydb.database.postgresql.PostgreSQLDatabaseType"
+    },
+    {
+      "type": "org.flywaydb.database.postgresql.authentication.PostgreSQLExternalAuthSupportStub"
+    },
+    {
+      "type": "org.postgresql.Driver"
+    },
+    {
+      "type": "org.postgresql.core.QueryExecutorCloseAction"
+    },
+    {
+      "type": "org.postgresql.jdbc.PgStatement"
+    },
+    {
+      "type": "ox.OxError",
+      "fields": [
+        {
+          "name": "runInScopeActor$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "ox.channels.BufferCapacity$package$BufferCapacity$",
+      "fields": [
+        {
+          "name": "default$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "ox.channels.Channel",
+      "fields": [
+        {
+          "name": "Receive$lzy1"
+        },
+        {
+          "name": "Received$lzy1"
+        },
+        {
+          "name": "Send$lzy1"
+        },
+        {
+          "name": "Sent$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "ox.oxThreadFactory$package$",
+      "fields": [
+        {
+          "name": "oxThreadFactory$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "scala.Function2[]"
+    },
+    {
+      "type": "scala.Option[]"
+    },
+    {
+      "type": "scala.StringContext",
+      "fields": [
+        {
+          "name": "s$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "scala.collection.immutable.ArraySeq$",
+      "fields": [
+        {
+          "name": "emptyImpl$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "scala.collection.immutable.LazyList$",
+      "fields": [
+        {
+          "name": "_tailUpdater$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "scala.collection.immutable.NumericRange",
+      "fields": [
+        {
+          "name": "hashCode$lzy1"
+        },
+        {
+          "name": "isEmpty$lzy1"
+        },
+        {
+          "name": "length$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "scala.concurrent.ExecutionContext$",
+      "fields": [
+        {
+          "name": "global$lzy1"
+        },
+        {
+          "name": "opportunistic$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "scala.io.BufferedSource",
+      "fields": [
+        {
+          "name": "charReader$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "scala.io.Codec$",
+      "fields": [
+        {
+          "name": "fallbackSystemCodec$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "scala.io.Source",
+      "fields": [
+        {
+          "name": "NoPositioner$lzy1"
+        },
+        {
+          "name": "RelaxedPosition$lzy1"
+        },
+        {
+          "name": "RelaxedPositioner$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "scala.math.BigDecimal$",
+      "fields": [
+        {
+          "name": "cache$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "scala.util.matching.Regex$Match",
+      "fields": [
+        {
+          "name": "ends$lzy1"
+        },
+        {
+          "name": "scala$util$matching$Regex$MatchData$$nameToIndex$lzy1"
+        },
+        {
+          "name": "starts$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "scribe.ANSI$",
+      "fields": [
+        {
+          "name": "threadLocal$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "scribe.ANSI$fg$",
+      "fields": [
+        {
+          "name": "Black$lzy2"
+        },
+        {
+          "name": "Blue$lzy2"
+        },
+        {
+          "name": "BrightBlue$lzy2"
+        },
+        {
+          "name": "BrightCyan$lzy2"
+        },
+        {
+          "name": "BrightGreen$lzy2"
+        },
+        {
+          "name": "BrightMagenta$lzy2"
+        },
+        {
+          "name": "BrightRed$lzy2"
+        },
+        {
+          "name": "BrightWhite$lzy2"
+        },
+        {
+          "name": "BrightYellow$lzy2"
+        },
+        {
+          "name": "Cyan$lzy2"
+        },
+        {
+          "name": "Gray$lzy2"
+        },
+        {
+          "name": "Green$lzy2"
+        },
+        {
+          "name": "Magenta$lzy2"
+        },
+        {
+          "name": "Red$lzy2"
+        },
+        {
+          "name": "White$lzy2"
+        },
+        {
+          "name": "Yellow$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "scribe.ANSI$fx$",
+      "fields": [
+        {
+          "name": "Blink$lzy1"
+        },
+        {
+          "name": "Bold$lzy1"
+        },
+        {
+          "name": "Invisible$lzy1"
+        },
+        {
+          "name": "Italic$lzy1"
+        },
+        {
+          "name": "Reversed$lzy1"
+        },
+        {
+          "name": "Strikethrough$lzy1"
+        },
+        {
+          "name": "Underline$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "scribe.LogRecord",
+      "fields": [
+        {
+          "name": "logOutput$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "scribe.Logger",
+      "fields": [
+        {
+          "name": "isEmpty$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "scribe.Logger$",
+      "fields": [
+        {
+          "name": "DefaultRootMinimumLevel$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "scribe.Platform$",
+      "fields": [
+        {
+          "name": "cacheDirectory$lzy1"
+        },
+        {
+          "name": "scriptFile$lzy1"
+        },
+        {
+          "name": "supportsANSI$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "scribe.Priority$",
+      "fields": [
+        {
+          "name": "Critical$lzy1"
+        },
+        {
+          "name": "Fallthrough$lzy1"
+        },
+        {
+          "name": "High$lzy1"
+        },
+        {
+          "name": "Highest$lzy1"
+        },
+        {
+          "name": "Important$lzy1"
+        },
+        {
+          "name": "Low$lzy1"
+        },
+        {
+          "name": "Lower$lzy1"
+        },
+        {
+          "name": "Lowest$lzy1"
+        },
+        {
+          "name": "Normal$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "scribe.format.Formatter$",
+      "fields": [
+        {
+          "name": "advanced$lzy1"
+        },
+        {
+          "name": "advancedTabbed$lzy1"
+        },
+        {
+          "name": "classic$lzy1"
+        },
+        {
+          "name": "colored$lzy1"
+        },
+        {
+          "name": "compact$lzy1"
+        },
+        {
+          "name": "enhanced$lzy1"
+        },
+        {
+          "name": "simple$lzy1"
+        },
+        {
+          "name": "strict$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "scribe.format.package$",
+      "fields": [
+        {
+          "name": "closeBracket$lzy1"
+        },
+        {
+          "name": "openBracket$lzy1"
+        },
+        {
+          "name": "space$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "scribe.mdc.MDC$",
+      "fields": [
+        {
+          "name": "global$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "scribe.message.LazyMessage",
+      "fields": [
+        {
+          "name": "logOutput$lzy1"
+        },
+        {
+          "name": "value$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "scribe.modify.LevelFilter$",
+      "fields": [
+        {
+          "name": "ExcludeAll$lzy1"
+        },
+        {
+          "name": "IncludeAll$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "scribe.output.Color$Black$",
+      "fields": [
+        {
+          "name": "name$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "scribe.output.Color$Blue$",
+      "fields": [
+        {
+          "name": "name$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "scribe.output.Color$Cyan$",
+      "fields": [
+        {
+          "name": "name$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "scribe.output.Color$Green$",
+      "fields": [
+        {
+          "name": "name$lzy4"
+        }
+      ]
+    },
+    {
+      "type": "scribe.output.ColoredOutput",
+      "fields": [
+        {
+          "name": "plainText$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "scribe.output.CompositeOutput",
+      "fields": [
+        {
+          "name": "plainText$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "scribe.output.LogOutput$",
+      "fields": [
+        {
+          "name": "NewLine$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "sttp.model.Header$",
+      "fields": [
+        {
+          "name": "GMT$lzy1"
+        },
+        {
+          "name": "Rfc850DatetimeFormat$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "sttp.model.MediaType",
+      "fields": [
+        {
+          "name": "hashCode$lzy1"
+        },
+        {
+          "name": "toStringCache$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "sttp.model.UriInterpolator$Token[]"
+    },
+    {
+      "type": "sttp.tapir.Codec$",
+      "fields": [
+        {
+          "name": "cookieWithMeta$lzy1"
+        },
+        {
+          "name": "cookiesWithMeta$lzy1"
+        },
+        {
+          "name": "date$lzy1"
+        },
+        {
+          "name": "duration$lzy1"
+        },
+        {
+          "name": "instant$lzy1"
+        },
+        {
+          "name": "localDate$lzy1"
+        },
+        {
+          "name": "localDateTime$lzy1"
+        },
+        {
+          "name": "localTime$lzy1"
+        },
+        {
+          "name": "offsetDateTime$lzy1"
+        },
+        {
+          "name": "offsetTime$lzy1"
+        },
+        {
+          "name": "path$lzy1"
+        },
+        {
+          "name": "period$lzy1"
+        },
+        {
+          "name": "zoneId$lzy1"
+        },
+        {
+          "name": "zoneOffset$lzy1"
+        },
+        {
+          "name": "zonedDateTime$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "sttp.tapir.Endpoint",
+      "fields": [
+        {
+          "name": "method$lzy1"
+        },
+        {
+          "name": "show$lzy1"
+        },
+        {
+          "name": "showDetail$lzy1"
+        },
+        {
+          "name": "showShort$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "sttp.tapir.Schema",
+      "fields": [
+        {
+          "name": "hasRuntimeValidation$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "sttp.tapir.Schema$",
+      "fields": [
+        {
+          "name": "schemaForDate$lzy1"
+        },
+        {
+          "name": "schemaForInstant$lzy1"
+        },
+        {
+          "name": "schemaForJavaDuration$lzy1"
+        },
+        {
+          "name": "schemaForLocalDate$lzy1"
+        },
+        {
+          "name": "schemaForLocalDateTime$lzy1"
+        },
+        {
+          "name": "schemaForLocalTime$lzy1"
+        },
+        {
+          "name": "schemaForOffsetDateTime$lzy1"
+        },
+        {
+          "name": "schemaForOffsetTime$lzy1"
+        },
+        {
+          "name": "schemaForPeriod$lzy1"
+        },
+        {
+          "name": "schemaForZoneId$lzy1"
+        },
+        {
+          "name": "schemaForZoneOffset$lzy1"
+        },
+        {
+          "name": "schemaForZonedDateTime$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "sttp.tapir.internal.package$ParamsAsAny",
+      "fields": [
+        {
+          "name": "asVector$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "sttp.tapir.json.jsoniter.package$",
+      "fields": [
+        {
+          "name": "readerConfig$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "sttp.tapir.package$",
+      "fields": [
+        {
+          "name": "NoTrailingSlash$lzy1"
+        },
+        {
+          "name": "filesGetEndpoint$lzy1"
+        },
+        {
+          "name": "resourcesGetEndpoint$lzy1"
+        },
+        {
+          "name": "sttp$tapir$static$TapirStaticContentEndpoints$$staticHeadEndpoint$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "sttp.tapir.server.PartialServerEndpointSync",
+      "fields": [
+        {
+          "name": "method$lzy1"
+        },
+        {
+          "name": "show$lzy1"
+        },
+        {
+          "name": "showDetail$lzy1"
+        },
+        {
+          "name": "showShort$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "sttp.tapir.server.ServerEndpoint",
+      "fields": [
+        {
+          "name": "method$lzy1"
+        },
+        {
+          "name": "show$lzy1"
+        },
+        {
+          "name": "showDetail$lzy1"
+        },
+        {
+          "name": "showShort$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "sttp.tapir.server.netty.NettyServerRequest",
+      "fields": [
+        {
+          "name": "acceptsContentTypes$lzy1"
+        },
+        {
+          "name": "connectionInfo$lzy1"
+        },
+        {
+          "name": "contentTypeParsed$lzy1"
+        },
+        {
+          "name": "headers$lzy1"
+        },
+        {
+          "name": "method$lzy1"
+        },
+        {
+          "name": "pathSegments$lzy1"
+        },
+        {
+          "name": "protocol$lzy1"
+        },
+        {
+          "name": "queryParameters$lzy1"
+        },
+        {
+          "name": "showShort$lzy1"
+        },
+        {
+          "name": "underlying$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "sttp.tapir.server.netty.TapirHttpStreamsServerHandler"
+    },
+    {
+      "type": "sttp.tapir.server.netty.internal.NettyBootstrap$$anon$1"
+    },
+    {
+      "type": "sttp.tapir.server.netty.internal.NettyServerHandler"
+    },
+    {
+      "type": "sttp.tapir.server.netty.internal.RequestBodyCompletionTracker"
+    },
+    {
+      "type": "sttp.tapir.server.netty.internal.UnhandledExceptionHandler",
+      "fields": [
+        {
+          "name": "logger$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "sttp.tapir.server.netty.sync.NettySyncServerOptions$",
+      "fields": [
+        {
+          "name": "defaultServerLog$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "sttp.tapir.server.netty.sync.internal.NettySyncRequestBody",
+      "fields": [
+        {
+          "name": "monad$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "sun.management.VMManagementImpl",
+      "jniAccessible": true,
+      "fields": [
+        {
+          "name": "compTimeMonitoringSupport"
+        },
+        {
+          "name": "currentThreadCpuTimeSupport"
+        },
+        {
+          "name": "objectMonitorUsageSupport"
+        },
+        {
+          "name": "otherThreadCpuTimeSupport"
+        },
+        {
+          "name": "remoteDiagnosticCommandsSupport"
+        },
+        {
+          "name": "synchronizerUsageSupport"
+        },
+        {
+          "name": "threadAllocatedMemorySupport"
+        },
+        {
+          "name": "threadContentionMonitoringSupport"
+        }
+      ]
+    },
+    {
+      "type": "sun.misc.Unsafe",
+      "fields": [
+        {
+          "name": "theUnsafe"
+        }
+      ]
+    },
+    {
+      "type": "sun.net.www.protocol.https.Handler",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "sun.nio.ch.SelectorImpl"
+    },
+    {
+      "type": "sun.security.provider.NativePRNG",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.security.SecureRandomParameters"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "sun.security.provider.SHA",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "sun.text.resources.cldr.FormatData"
+    },
+    {
+      "type": "sun.text.resources.cldr.FormatData_en"
+    },
+    {
+      "type": "sun.util.resources.cldr.CalendarData"
+    },
+    {
+      "type": "tools.jackson.databind.ObjectMapper"
+    },
+    {
+      "type": {
+        "proxy": [
+          "java.sql.Connection"
+        ]
+      }
+    }
+  ],
+  "resources": [
+    {
+      "glob": "META-INF/native/libnetty_transport_native_kqueue.dylib"
+    },
+    {
+      "glob": "META-INF/native/libnetty_transport_native_kqueue.jnilib"
+    },
+    {
+      "glob": "META-INF/native/libnetty_transport_native_kqueue_aarch_64.dylib"
+    },
+    {
+      "glob": "META-INF/native/libnetty_transport_native_kqueue_aarch_64.jnilib"
+    },
+    {
+      "glob": "META-INF/services/java.net.spi.InetAddressResolverProvider"
+    },
+    {
+      "glob": "META-INF/services/java.net.spi.URLStreamHandlerProvider"
+    },
+    {
+      "glob": "META-INF/services/java.nio.channels.spi.SelectorProvider"
+    },
+    {
+      "glob": "META-INF/services/java.sql.Driver"
+    },
+    {
+      "glob": "META-INF/services/java.time.zone.ZoneRulesProvider"
+    },
+    {
+      "glob": "META-INF/services/org.flywaydb.core.extensibility.Plugin"
+    },
+    {
+      "glob": "META-INF/services/org.slf4j.spi.SLF4JServiceProvider"
+    },
+    {
+      "glob": "db/callback"
+    },
+    {
+      "glob": "db/migration"
+    },
+    {
+      "glob": "db/migration/V109__schema.sql"
+    },
+    {
+      "glob": "db/migration/V110__problems_as_entries.sql"
+    },
+    {
+      "glob": "db/migration/V111__structured_log.sql"
+    },
+    {
+      "glob": "db/migration/V112__acquire_attempts.sql"
+    },
+    {
+      "glob": "db/migration/V113__queue_creator_actor.sql"
+    },
+    {
+      "glob": "db/migration/V115__record_creators.sql"
+    },
+    {
+      "glob": "db/migration/V116__record_creators_required.sql"
+    },
+    {
+      "glob": "db/migration/index.txt"
+    },
+    {
+      "glob": "moduload.list"
+    },
+    {
+      "glob": "org/flywaydb/core/internal/version.txt"
+    },
+    {
+      "glob": "org/postgresql/driverconfig.properties"
+    },
+    {
+      "glob": "org/slf4j/impl/StaticLoggerBinder.class"
+    },
+    {
+      "glob": "reference.conf"
+    },
+    {
+      "module": "jdk.jfr",
+      "glob": "jdk/jfr/internal/types/metadata.bin"
+    }
+  ]
+}
