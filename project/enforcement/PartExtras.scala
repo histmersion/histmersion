@@ -36,13 +36,19 @@ object PartExtras {
     loop(part.dependsOn.toList, Set.empty).toSeq.sorted.filter(id => Architecture.part(id).kind == PartKind.Verified)
   }
 
+  def layer(part: Part): String = part.id.stripSuffix("-js") match {
+    case "domain-kernel" => PartKind.Model.id
+    case "wire-kernel"   => PartKind.Wire.id
+    case _               => part.kind.id
+  }
+
   def sourceLayout(root: File): String =
     Architecture.parts
       .map { part =>
         val origin = root / part.sharedSources.getOrElse(part.directory)
         val platform = if part.platform == Target.JS then "scalajs" else "scalajvm"
         val roots = Seq(origin / "src" / "main" / "scala", origin / "src" / "main" / platform).map(_.getAbsolutePath)
-        (Seq(part.id, part.kind.id) ++ roots).mkString("\t")
+        (Seq(part.id, layer(part)) ++ roots).mkString("\t")
       }
       .mkString("", "\n", "\n")
 
