@@ -28,6 +28,8 @@ final class KernelRules(placement: Placement, testSources: Boolean):
     )
   private val schemaNames = Set("sttp.tapir.Schema.apply", "sttp.tapir.Schema.<init>")
   private val problemTrait = "com.histmersion.domain.kernel.problem.Problem"
+  private val outsideTextProblems =
+    Set("com.histmersion.domain.kernel.problem.Fault", "com.histmersion.domain.kernel.problem.Unrecognised")
   private val wording = "com.histmersion.api.kernel.Wording"
   private val readTransaction = "com.histmersion.domain.kernel.database.ReadTx"
 
@@ -131,7 +133,20 @@ final class KernelRules(placement: Placement, testSources: Boolean):
     val method = Names.qualified(apply.fun.symbol)
     if schemaNames.contains(method) && !testSources then
       error(Rule.Schema, "a Schema built by hand: request KindlingsSchema in a derives clause", apply.srcPos)
+    outsideTextProblem(apply)
     interpolation(method, apply)
+
+  private def outsideTextProblem(apply: Apply)(using Context): Unit =
+    val method = apply.fun.symbol
+    val builds = method.isConstructor || method.name.toString == "apply"
+    val built = Names.qualified(method.owner)
+    val ownFile = method.owner.source eq summon[Context].compilationUnit.source
+    if builds && outsideTextProblems.contains(built) && !ownFile && !testSources && !kernelOrBoundary then
+      error(
+        Rule.Problem,
+        s"$built carries outside text: only the kernel's Faults and the stored-entry reader build one",
+        apply.srcPos
+      )
 
   private def interpolation(method: String, apply: Apply)(using Context): Unit =
     if method == "scala.StringContext.s" then
