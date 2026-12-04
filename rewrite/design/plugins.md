@@ -1,0 +1,57 @@
+# Plugins
+
+What stays from today (`docs/research-plugins.md` §15–25, ADRs 0001, 0003, 0008, 0011): one `Plugin` service found by
+`ServiceLoader`, typed per-plugin config with secret references, staged registries, per-jar reachability metadata, the
+relink kit with pre-flight and rollback, JVM mode, optional GPG provenance, the testkit on the real host, the install's
+Maven repository, plugins never shade. What changes is the authority a plugin gets and the surface it sees.
+
+## 1. The SPI surface (G87, G99, #134)
+
+- `plugin-api` depends on `newtype` and the Scala library only: no kernel problems, no JSON library, no upstreams. Its
+  newtypes are its own (`Pure`); the host converts them (chimney-iron, same names).
+- **Its own small error type** (E38): `PluginFailure` = `Unreachable | RateLimited(retryAfter) | Refused(reason) |
+  NotFound | Invalid(field) | Broken(kind)`, with the fetcher's typed `Miss`/`Refused` answers of ADR 0018. The host's
+  guard translates a `PluginFailure` into the area's problem.
+- The SPI surface is generated from `plugin-api`'s public signatures (as `plugin-api-api.txt` is today) and stored under
+  the SPI version; a surface that changes without a version change fails the build (G99). Before the first release the
+  version moves freely (owner, 8 Nov); MiMa starts at the release (#86).
+- Kinds: source fetcher, source collection (with `options` as data, #135), event catalogue, gazetteer source, media
+  collection, AI provider (HTTP), AI runtime (command line, SPI-9: `ai-claude-code`, `ai-codex`, `ai-opencode`, G40),
+  secret vault, and reserved for after the cut-over: OCR provider (#107), notification sink (#95).
+
+## 2. Authority: a plugin gets only what it declares (G120, E35)
+
+- **Manifest grants** in `META-INF/histmersion/plugin.conf`: HTTP hosts, file roots (by config key), tools it runs, the
+  registries it adds to, image hosts for the CSP (#63). `histmersion plugin add` shows them and asks.
+- **An attenuated `Context` per plugin**: `http` refuses hosts outside the grant; `files` is a rooted handle with
+  relative paths; `processes` is `tool(name)` resolved by the host; secrets only those of its own settings.
+- **A bytecode allow-list scan** at `plugin add`, at relink pre-flight, in the testkit and in this build for every
+  first-party plugin: no `java.io.File*`, `java.nio.file.Files`, sockets or HTTP clients, `ProcessBuilder`,
+  `Runtime.exec`, reflection, `Unsafe`, class loaders, `System.getenv`, `Thread`, `java.sql`. In the native image's
+  closed world nothing loads code around it. (Not a boundary against a determined attacker in JVM mode; untrusted
+  plugins out of process are a later option.)
+- First-party plugins pass the same scan: Calibre and the vaults use `ctx.files` and `ctx.processes`, not the JDK.
+
+## 3. One guard (G119)
+
+Every call into a plugin goes through `PluginCall.guarded`: it contains `LinkageError`, `NoClassDefFoundError`,
+`AbstractMethodError`, a `null` answer, an exception and an overrun of its time budget, records a `ProviderCalled`
+event, and answers `Either[PluginFailure, A]`. Nothing else in the host may invoke a plugin type's method (E-PLUGINCALL:
+the enforcement plugin refuses a call on a `com.histmersion.plugin` type outside `util.plugins.guard`).
+
+## 4. The host
+
+- Discovery, config, registration, generations of the plugin set rebuilt by the hot graph on a settings change (only
+  the plugins a key concerns), the fetch chain (order, legal gate, quotas, ADR 0038), first-party settings paths.
+- The legacy `oa-index` mapping (#10) and the legacy installer flags (#9) are not carried.
+- Plugin operations (from #135 and the design review): a plugin may contribute **operations** to the registry
+  (`features.md` §4) — they get authorisation, the session descriptor, MCP and CLI for free. The web shows plugin
+  contributions only declaratively (a slot, a title, the operation supplying the data, a renderer from a closed set);
+  no plugin JavaScript runs in the page.
+
+## 5. CLI-side collections (#135, E36)
+
+The server owns every collection operation (`library <name> …` from descriptors). A collection that must run on the
+user's machine (a local Calibre or Zotero library when the server is elsewhere) is a **client-side collection
+provider** the CLI hosts: first-party providers compiled in and enabled by config; third-party ones as executables
+speaking a small JSON protocol on stdio. No Calibre code is duplicated in the CLI (today's `cli/Calibre.scala`).
