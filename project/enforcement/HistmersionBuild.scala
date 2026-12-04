@@ -1,0 +1,89 @@
+package histmersion.enforcement
+
+import org.scalafmt.sbt.ScalafmtPlugin.autoImport.*
+import org.scalajs.sbtplugin.ScalaJSPlugin
+import sbt.*
+import sbt.Keys.*
+
+object HistmersionBuild extends AutoPlugin {
+  override def trigger = allRequirements
+  override def requires = plugins.JvmPlugin
+
+  val rulesProject: String = "enforcement-rules"
+  val rootId: String = "histmersion"
+
+  override def extraProjects: Seq[Project] = Architecture.parts.map(project)
+
+  override def globalSettings: Seq[Setting[?]] = Seq(
+    Global / onLoad := {
+      val previous = (Global / onLoad).value
+      (state: State) => LoadCheck.verified(previous(state))
+    }
+  )
+
+  def root: Project =
+    Project(rootId, file("."))
+      .aggregate(Architecture.parts.map(p => LocalProject(p.id): ProjectReference)*)
+      .settings(
+        scalaVersion := Versions.scala,
+        Compile / unmanagedSourceDirectories := Nil,
+        Test / unmanagedSourceDirectories := Nil,
+        Compile / unmanagedResourceDirectories := Nil,
+        Test / unmanagedResourceDirectories := Nil,
+        scalafmtOnCompile := false
+      )
+
+  private def sourceRoots(part: Part, base: File, configuration: String): Seq[File] = {
+    val shared = part.sharedSources.map(dir => file(dir).getAbsoluteFile)
+    part.platform match {
+      case Target.JS =>
+        val origin = shared.getOrElse(base)
+        Seq(origin / "src" / configuration / "scala", origin / "src" / configuration / "scalajs")
+      case Target.JVM =>
+        Seq(base / "src" / configuration / "scala", base / "src" / configuration / "scalajvm")
+    }
+  }
+
+  private def rulesPluginOption: Def.Initialize[Task[Seq[String]]] = Def.task {
+    val jar = (LocalProject(rulesProject) / Compile / packageBin).value
+    Seq(s"-Xplugin:${fileConverter.value.toPath(jar)}")
+  }
+
+  def expectedFlags(part: Part, configuration: Configuration): Seq[String] =
+    if configuration == Test then Flags.test(part) else Flags.main(part)
+
+  private def settings(part: Part): Seq[Setting[?]] = {
+    val pluginOption: Def.Initialize[Task[Seq[String]]] =
+      if part.rulesPlugin then rulesPluginOption else Def.task(Seq.empty[String])
+    Seq(
+      organization := "com.histmersion",
+      scalaVersion := Versions.scala,
+      scalafmtOnCompile := false,
+      libraryDependencies ++= part.libraries.flatMap(_.modules) ++ Libraries.tests.modules ++ Canary.extraLibraries(
+        part
+      ),
+      Compile / unmanagedSourceDirectories := sourceRoots(part, baseDirectory.value, "main"),
+      Test / unmanagedSourceDirectories := sourceRoots(part, baseDirectory.value, "test"),
+      Compile / unmanagedSources / includeFilter := "*.scala",
+      Test / unmanagedSources / includeFilter := "*.scala",
+      Compile / scalacOptions := Flags.main(part) ++ pluginOption.value,
+      Test / scalacOptions := Flags.test(part) ++ pluginOption.value,
+      Compile / compile := (Compile / compile).dependsOn(Compile / scalafmtCheck).value,
+      Test / compile := (Test / compile).dependsOn(Test / scalafmtCheck).value,
+      update := Def.uncached(LibraryCheck.verified(part, update.value))
+    ) ++ (part.platform match {
+      case Target.JVM => Seq(Test / fork := true)
+      case Target.JS  => Seq.empty
+    }) ++ PartExtras.settings(part)
+  }
+
+  private def project(part: Part): Project = {
+    val base = Project(part.id, file(part.directory))
+      .settings(settings(part))
+      .dependsOn((part.dependsOn ++ Canary.extraEdges(part)).map(id => ClasspathDependency(LocalProject(id), None))*)
+    part.platform match {
+      case Target.JS  => base.enablePlugins(ScalaJSPlugin)
+      case Target.JVM => base
+    }
+  }
+}

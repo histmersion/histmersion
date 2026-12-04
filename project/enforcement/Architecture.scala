@@ -1,0 +1,617 @@
+package histmersion.enforcement
+
+enum Target {
+  case JVM, JS
+}
+
+enum PartKind(val id: String) {
+  case Model extends PartKind("model")
+  case Infra extends PartKind("infra")
+  case Wire extends PartKind("wire")
+  case Surface extends PartKind("surface")
+  case Config extends PartKind("config")
+  case Verified extends PartKind("verified")
+  case Kernel extends PartKind("kernel")
+  case Boundary extends PartKind("boundary")
+  case Runtime extends PartKind("runtime")
+  case Client extends PartKind("client")
+  case PluginApi extends PartKind("plugin-api")
+  case Upstream extends PartKind("upstream")
+  case Plugin extends PartKind("plugin")
+  case PluginTestkit extends PartKind("plugin-testkit")
+  case PluginFixture extends PartKind("plugin-fixture")
+  case PluginResolver extends PartKind("plugin-resolver")
+  case CompilerPlugin extends PartKind("compiler-plugin")
+  case Tool extends PartKind("tool")
+}
+
+final case class Area(
+    name: String,
+    sees: Seq[String],
+    parts: Seq[PartKind],
+    infraLibraries: Seq[Library]
+) {
+  def isUtil: Boolean = name.startsWith("util.")
+  def short: String = name.stripPrefix("util.")
+  def idPrefix: String = name.replace('.', '-')
+  def directory: String = if isUtil then s"modules/util/$short" else s"modules/$name"
+  def modelRoot: String = if isUtil then s"com.histmersion.util.$short" else s"com.histmersion.domain.$name"
+  def wireRoot: String = s"com.histmersion.api.$short"
+  def configRoot: String = s"com.histmersion.config.$short"
+  def has(kind: PartKind): Boolean = parts.contains(kind)
+}
+
+final case class Part(
+    id: String,
+    kind: PartKind,
+    area: String,
+    roots: Seq[String],
+    platform: Target,
+    directory: String,
+    sharedSources: Option[String],
+    dependsOn: Seq[String],
+    libraries: Seq[Library],
+    allowed: Seq[Library],
+    captureChecked: Boolean,
+    rulesPlugin: Boolean,
+    derivationScopes: Seq[String]
+)
+
+object Architecture {
+  import PartKind.*
+  import Libraries as L
+
+  private val full = Seq(Model, Infra, Wire, Surface)
+
+  val utilAreas: Seq[Area] = Seq(
+    Area("util.database", Seq.empty, Seq(Model, Infra, Config), Seq(L.flyway, L.hikari, L.postgres)),
+    Area("util.runtime", Seq("util.database"), Seq(Model, Infra), Seq.empty),
+    Area("util.storage", Seq("util.database", "util.runtime"), Seq(Model, Infra, Config), Seq.empty),
+    Area("util.process", Seq("util.database", "util.runtime", "util.storage"), Seq(Model, Infra), Seq.empty),
+    Area(
+      "util.http",
+      Seq("util.database", "util.runtime", "util.storage", "util.process"),
+      Seq(Model, Infra, Config),
+      Seq(L.sttpClient)
+    ),
+    Area(
+      "util.log",
+      Seq("util.database", "util.runtime", "util.storage", "util.process", "util.http"),
+      full,
+      Seq.empty
+    ),
+    Area(
+      "util.identity",
+      Seq("util.database", "util.runtime", "util.storage", "util.process", "util.http", "util.log"),
+      full,
+      Seq.empty
+    ),
+    Area(
+      "util.jobs",
+      Seq("util.database", "util.runtime", "util.storage", "util.process", "util.http", "util.log", "util.identity"),
+      full :+ Verified,
+      Seq.empty
+    ),
+    Area(
+      "util.settings",
+      Seq(
+        "util.database",
+        "util.runtime",
+        "util.storage",
+        "util.process",
+        "util.http",
+        "util.log",
+        "util.identity",
+        "util.jobs"
+      ),
+      full :+ Config,
+      Seq.empty
+    ),
+    Area(
+      "util.plugins",
+      Seq("util.http", "util.storage", "util.process", "util.settings", "util.log"),
+      full :+ Config,
+      Seq.empty
+    ),
+    Area("util.data", Seq.empty, full ++ Seq(Config, Verified), Seq.empty),
+    Area("util.ocr", Seq.empty, full :+ Config, Seq.empty),
+    Area("util.basemap", Seq.empty, full :+ Config, Seq.empty)
+  )
+
+  private def utilNamesBefore(area: String): Seq[String] =
+    utilAreas.map(_.name).takeWhile(_ != area)
+
+  private val utilNames: Seq[String] = utilAreas.map(_.name)
+
+  val domainAreas: Seq[Area] = Seq(
+    Area("automation", utilNames, full ++ Seq(Config, Verified), Seq.empty),
+    Area("catalogue", utilNames :+ "automation", full :+ Config, Seq.empty),
+    Area("media", utilNames ++ Seq("automation", "catalogue"), full :+ Config, Seq.empty),
+    Area("library", utilNames ++ Seq("automation", "catalogue", "media"), full ++ Seq(Config, Verified), Seq.empty),
+    Area(
+      "research",
+      utilNames ++ Seq("automation", "catalogue", "media", "library"),
+      full ++ Seq(Config, Verified),
+      Seq.empty
+    ),
+    Area("personal", utilNames, full, Seq.empty)
+  )
+
+  val areas: Seq[Area] = utilAreas.map { area =>
+    area.name match {
+      case "util.data" | "util.ocr" | "util.basemap" => area.copy(sees = utilNamesBefore(area.name))
+      case _                                         => area
+    }
+  } ++ domainAreas
+
+  def area(name: String): Area = areas.find(_.name == name).get
+
+  val infraMechanisms: Seq[String] = Seq("util.database", "util.storage", "util.process", "util.http", "util.plugins")
+
+  private val modelLibraries = Seq(L.iron, L.optics, L.parser)
+  private val modelAllowed = Seq(L.scala, L.iron, L.ox, L.optics, L.parser)
+  private val wireLibraries =
+    Seq(L.iron, L.jsoniter, L.jsonDerivation, L.schemaDerivation, L.ironIntegration, L.jsonAst, L.tapirCore)
+  private val wireAllowed = Seq(L.scala, L.iron, L.optics, L.parser) ++ wireLibraries
+  private val infraAllowed =
+    modelAllowed ++ Seq(L.magnum, L.postgres, L.hikari, L.jsoniter, L.jsonDerivation, L.ironIntegration, L.jsonAst)
+  private val infraLibraries = Seq(L.magnum, L.jsoniter, L.jsonDerivation, L.ironIntegration, L.jsonAst)
+  private val surfaceLibraries = Seq(L.chimney)
+  private val configLibraries = Seq(L.sconfig, L.configDerivation, L.ironIntegration)
+
+  private def id(area: Area, kind: PartKind): String = s"${area.idPrefix}-${kind.id}"
+
+  private def jsId(jvmId: String): String = s"$jvmId-js"
+
+  private def visible(area: Area, kind: PartKind): Seq[String] =
+    area.sees.map(this.area).filter(_.has(kind)).map(id(_, kind))
+
+  private def areaParts(area: Area): Seq[Part] = {
+    val base = area.directory
+    def part(
+        kind: PartKind,
+        roots: Seq[String],
+        deps: Seq[String],
+        libraries: Seq[Library],
+        allowed: Seq[Library],
+        scopes: Seq[String] = Seq.empty
+    ): Part =
+      Part(
+        id(area, kind),
+        kind,
+        area.name,
+        roots,
+        Target.JVM,
+        s"$base/${kind.id}",
+        None,
+        deps,
+        libraries,
+        allowed,
+        captureChecked = true,
+        rulesPlugin = true,
+        derivationScopes = scopes
+      )
+    val verified = Option.when(area.has(Verified)) {
+      part(
+        Verified,
+        Seq(s"${area.modelRoot}.verified"),
+        "kernel-verified" +: visible(area, Verified),
+        Seq.empty,
+        Seq(L.scala)
+      )
+    }
+    val model = part(
+      Model,
+      Seq(area.modelRoot),
+      Seq("domain-kernel") ++ visible(area, Model) ++ verified.map(_.id) ++
+        (if area.name == "util.plugins" then Seq("plugin-api") else Seq.empty),
+      modelLibraries ++ (if area.name == "util.runtime" then Seq(L.ox) else Seq.empty),
+      modelAllowed
+    )
+    val infra = Option.when(area.has(Infra)) {
+      val mechanisms = area.sees.filter(infraMechanisms.contains).map(this.area).filter(_.has(Infra)).map(id(_, Infra))
+      part(
+        Infra,
+        Seq(area.modelRoot),
+        Seq(model.id, "boundary-db", "boundary-json") ++ mechanisms,
+        infraLibraries ++ area.infraLibraries,
+        infraAllowed ++ area.infraLibraries,
+        Seq(s"${area.modelRoot}.stored")
+      )
+    }
+    val wire = Option.when(area.has(Wire)) {
+      part(
+        Wire,
+        Seq(area.wireRoot),
+        "wire-kernel" +: visible(area, Wire),
+        wireLibraries,
+        wireAllowed,
+        Seq(area.wireRoot)
+      )
+    }
+    val wireJs = wire.map(jvm => jvmToJs(jvm))
+    val surface = Option.when(area.has(Surface)) {
+      part(
+        Surface,
+        Seq(area.modelRoot),
+        Seq(model.id) ++ wire.map(_.id) ++ Seq("operations"),
+        surfaceLibraries,
+        modelAllowed ++ wireAllowed ++ surfaceLibraries
+      )
+    }
+    val config = Option.when(area.has(Config)) {
+      part(
+        Config,
+        Seq(area.configRoot),
+        Seq(model.id, "boundary-config"),
+        configLibraries,
+        modelAllowed ++ configLibraries,
+        Seq(area.configRoot)
+      )
+    }
+    Seq(model) ++ verified ++ infra ++ wire ++ wireJs ++ surface ++ config
+  }
+
+  private def jvmToJs(jvm: Part): Part =
+    jvm.copy(
+      id = jsId(jvm.id),
+      platform = Target.JS,
+      directory = s"${jvm.directory}/js",
+      sharedSources = Some(jvm.directory),
+      dependsOn = jvm.dependsOn.map(jsId),
+      captureChecked = CaptureChecking.onScalaJs
+    )
+
+  private def single(
+      id: String,
+      kind: PartKind,
+      roots: Seq[String],
+      deps: Seq[String],
+      libraries: Seq[Library],
+      allowed: Seq[Library],
+      captureChecked: Boolean = true,
+      rulesPlugin: Boolean = true,
+      scopes: Seq[String] = Seq.empty,
+      directory: Option[String] = None
+  ): Part =
+    Part(
+      id,
+      kind,
+      id,
+      roots,
+      Target.JVM,
+      directory.getOrElse(s"modules/$id"),
+      None,
+      deps,
+      libraries,
+      allowed,
+      captureChecked,
+      rulesPlugin,
+      scopes
+    )
+
+  private def crossBuilt(
+      jvm: Part,
+      jsDependsOn: Option[Seq[String]] = None,
+      jsLibraries: Seq[Library] = Seq.empty
+  ): Seq[Part] = {
+    val js = jvmToJs(jvm)
+    Seq(
+      jvm,
+      js.copy(
+        dependsOn = jsDependsOn.getOrElse(js.dependsOn),
+        libraries = js.libraries ++ jsLibraries,
+        allowed = js.allowed ++ jsLibraries
+      )
+    )
+  }
+
+  val kernel: Seq[Part] =
+    crossBuilt(
+      single("newtype", Kernel, Seq("com.histmersion.kernel"), Seq.empty, Seq(L.iron), Seq(L.scala, L.iron))
+    ) ++
+      crossBuilt(
+        single("nonempty", Kernel, Seq("com.histmersion.util.nonempty"), Seq.empty, Seq.empty, Seq(L.scala))
+      ) ++
+      Seq(
+        single("kernel-verified", Verified, Seq("com.histmersion.kernel.verified"), Seq.empty, Seq.empty, Seq(L.scala)),
+        single(
+          "domain-kernel",
+          Kernel,
+          Seq("com.histmersion.domain.kernel"),
+          Seq("newtype", "nonempty", "kernel-verified"),
+          Seq(L.iron, L.optics),
+          Seq(L.scala, L.iron, L.optics)
+        )
+      ) ++
+      crossBuilt(
+        single(
+          "wire-kernel",
+          Kernel,
+          Seq("com.histmersion.api.kernel"),
+          Seq("newtype", "nonempty", "boundary-json"),
+          wireLibraries,
+          wireAllowed,
+          scopes = Seq("com.histmersion.api.kernel")
+        )
+      ) ++
+      crossBuilt(
+        single(
+          "boundary-json",
+          Boundary,
+          Seq("com.histmersion.kernel.boundary.json"),
+          Seq("newtype"),
+          Seq(L.iron, L.jsoniter, L.tapirCore),
+          Seq(L.scala, L.iron, L.jsoniter, L.tapirCore)
+        )
+      ) ++
+      crossBuilt(
+        single(
+          "boundary-text",
+          Boundary,
+          Seq("com.histmersion.kernel.boundary.text"),
+          Seq("newtype"),
+          Seq(L.iron),
+          Seq(L.scala, L.iron)
+        )
+      ) ++
+      Seq(
+        single(
+          "boundary-db",
+          Boundary,
+          Seq("com.histmersion.kernel.boundary.db"),
+          Seq("newtype", "domain-kernel"),
+          Seq(L.iron, L.magnum),
+          Seq(L.scala, L.iron, L.optics, L.magnum)
+        ),
+        single(
+          "boundary-config",
+          Boundary,
+          Seq("com.histmersion.kernel.boundary.config"),
+          Seq("newtype", "domain-kernel"),
+          Seq(L.iron, L.sconfig),
+          Seq(L.scala, L.iron, L.optics, L.sconfig)
+        ),
+        single(
+          "boundary-cli",
+          Boundary,
+          Seq("com.histmersion.kernel.boundary.cli"),
+          Seq("newtype"),
+          Seq(L.iron, L.scallop),
+          Seq(L.scala, L.iron, L.scallop)
+        ),
+        jvmToJs(
+          single(
+            "boundary-dom",
+            Boundary,
+            Seq("com.histmersion.kernel.boundary.dom"),
+            Seq("newtype"),
+            Seq(L.iron, L.scalaJsDom),
+            Seq(L.scala, L.iron, L.scalaJsDom)
+          )
+        ).copy(
+          id = "boundary-dom",
+          sharedSources = None,
+          directory = "modules/boundary-dom",
+          dependsOn = Seq("newtype-js")
+        ),
+        single(
+          "operations",
+          Runtime,
+          Seq("com.histmersion.operations"),
+          Seq("domain-kernel", "wire-kernel"),
+          Seq(L.tapirServer, L.chimp),
+          Seq(L.scala, L.iron, L.optics) ++ wireAllowed ++ Seq(L.tapirServer, L.chimp)
+        ),
+        single("console", Runtime, Seq("com.histmersion.util.console"), Seq.empty, Seq.empty, Seq(L.scala)),
+        single(
+          "cli-kernel",
+          Runtime,
+          Seq("com.histmersion.cli.kernel"),
+          Seq("wire-kernel", "console", "boundary-cli"),
+          Seq(L.sttpClient),
+          wireAllowed ++ Seq(L.sttpClient, L.scallop)
+        ),
+        jvmToJs(
+          single(
+            "web-kernel",
+            Runtime,
+            Seq("com.histmersion.web.kernel"),
+            Seq("wire-kernel", "boundary-dom"),
+            Seq(L.laminar),
+            wireAllowed ++ Seq(L.laminar, L.scalaJsDom)
+          )
+        ).copy(
+          id = "web-kernel",
+          sharedSources = None,
+          directory = "modules/web-kernel",
+          dependsOn = Seq("wire-kernel-js", "boundary-dom")
+        )
+      )
+
+  private val areaPartList: Seq[Part] = areas.flatMap(areaParts)
+
+  private def partsOf(kind: PartKind, platform: Target): Seq[String] =
+    areaPartList.filter(p => p.kind == kind && p.platform == platform).map(_.id)
+
+  private val everyLibrary: Seq[Library] =
+    Seq(
+      L.scala,
+      L.iron,
+      L.ox,
+      L.optics,
+      L.parser,
+      L.magnum,
+      L.postgres,
+      L.hikari,
+      L.flyway,
+      L.sttpClient,
+      L.sconfig,
+      L.configDerivation,
+      L.chimney
+    ) ++ wireLibraries ++ Seq(L.tapirServer, L.chimp, L.scribe, L.di)
+
+  val clients: Seq[Part] = Seq(
+    single(
+      "server",
+      Client,
+      Seq("com.histmersion.server"),
+      partsOf(Surface, Target.JVM) ++ partsOf(Infra, Target.JVM) ++ partsOf(Config, Target.JVM) ++
+        Seq("operations"),
+      Seq(L.tapirServer, L.chimp, L.scribe, L.di),
+      everyLibrary
+    ),
+    single(
+      "cli",
+      Client,
+      Seq("com.histmersion.cli"),
+      partsOf(Wire, Target.JVM) ++ Seq("cli-kernel", "console", "boundary-cli"),
+      Seq(L.scallop, L.sttpClient),
+      wireAllowed ++ Seq(L.scallop, L.sttpClient)
+    ),
+    jvmToJs(
+      single(
+        "web",
+        Client,
+        Seq("com.histmersion.web"),
+        Seq.empty,
+        Seq(L.laminar),
+        wireAllowed ++ Seq(L.laminar, L.scalaJsDom)
+      )
+    ).copy(
+      id = "web",
+      sharedSources = None,
+      directory = "modules/web",
+      dependsOn = partsOf(Wire, Target.JS) ++ Seq("web-kernel", "boundary-dom")
+    )
+  )
+
+  val upstreamServices: Seq[String] =
+    Seq(
+      "openalex",
+      "crossref",
+      "archiveorg",
+      "core",
+      "pmc",
+      "europepmc",
+      "wikidata",
+      "jats",
+      "landing",
+      "dating",
+      "media",
+      "unpaywall"
+    )
+
+  val pluginKinds: Map[String, Seq[String]] = Map(
+    "fetchers" -> Seq("openalex", "crossref", "archiveorg", "core", "pmc", "europepmc", "landing", "jats", "unpaywall"),
+    "events" -> Seq("wikidata", "dating"),
+    "media" -> Seq("media", "wikidata", "dating"),
+    "gazetteers" -> Seq("wikidata"),
+    "ai-http" -> Seq.empty,
+    "ai-cli" -> Seq.empty,
+    "calibre" -> Seq.empty,
+    "vaults" -> Seq.empty
+  )
+
+  private val pluginAllowed = Seq(L.scala, L.iron)
+
+  val plugins: Seq[Part] =
+    Seq(
+      single(
+        "plugin-api",
+        PluginApi,
+        Seq("com.histmersion.plugin.api"),
+        Seq("newtype"),
+        Seq(L.iron),
+        pluginAllowed,
+        captureChecked = false
+      )
+    ) ++ upstreamServices.map { service =>
+      single(
+        s"upstreams-$service",
+        Upstream,
+        Seq(s"com.histmersion.upstreams.$service"),
+        Seq("plugin-api"),
+        Seq(L.sttpClient),
+        pluginAllowed :+ L.sttpClient,
+        captureChecked = false,
+        directory = Some(s"modules/upstreams/$service")
+      )
+    } ++ pluginKinds.toSeq.sortBy(_._1).map { case (kind, upstreams) =>
+      single(
+        s"plugins-$kind",
+        Plugin,
+        Seq(s"com.histmersion.plugins.${kind.replace("-", "")}"),
+        "plugin-api" +: upstreams.map(u => s"upstreams-$u"),
+        Seq(L.sttpClient),
+        pluginAllowed :+ L.sttpClient,
+        captureChecked = false,
+        directory = Some(s"modules/plugins/$kind")
+      )
+    } ++ Seq(
+      single(
+        "plugin-testkit",
+        PluginTestkit,
+        Seq("com.histmersion.plugin.testkit"),
+        Seq("plugin-api", "util-plugins-infra"),
+        Seq.empty,
+        infraAllowed ++ Seq(L.sttpClient),
+        captureChecked = false
+      ),
+      single(
+        "plugin-resolver",
+        PluginResolver,
+        Seq("com.histmersion.pluginresolver"),
+        Seq("console"),
+        Seq(L.coursierInterface),
+        Seq(L.scala, L.coursierInterface),
+        captureChecked = false
+      )
+    ) ++ Seq("hello", "hello-ai", "hello-lib", "hello-deps").map { fixture =>
+      single(
+        s"plugin-fixtures-$fixture",
+        PluginFixture,
+        Seq(s"com.histmersion.fixtures.${fixture.replace("-", "")}"),
+        Seq("plugin-api"),
+        Seq.empty,
+        pluginAllowed,
+        captureChecked = false,
+        directory = Some(s"modules/plugin-fixtures/$fixture")
+      )
+    }
+
+  val tools: Seq[Part] = Seq(
+    single(
+      "enforcement-rules",
+      CompilerPlugin,
+      Seq("com.histmersion.enforcement.rules"),
+      Seq.empty,
+      Seq(L.compiler),
+      Seq(L.scala, L.compiler),
+      captureChecked = false,
+      rulesPlugin = false
+    ),
+    single(
+      "enforcement-canaries",
+      Tool,
+      Seq("com.histmersion.enforcement.canaries"),
+      Seq("enforcement-rules"),
+      Seq(L.compilerForTests),
+      Seq(L.scala, L.compiler),
+      captureChecked = false
+    ),
+    single(
+      "architecture",
+      Tool,
+      Seq("com.histmersion.architecture"),
+      Seq.empty,
+      Seq.empty,
+      Seq(L.scala),
+      captureChecked = false
+    )
+  )
+
+  val parts: Seq[Part] = kernel ++ areaPartList ++ clients ++ plugins ++ tools
+
+  def part(id: String): Part = parts.find(_.id == id).get
+}
