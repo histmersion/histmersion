@@ -11,6 +11,10 @@ concurrency:
   group: integrity-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
+env:
+  SBT_OPTS: -Dsbt.override.build.repos=true -Dsbt.repository.config=${{ github.workspace }}/base/.github/sbt-repositories
+  COURSIER_MIRRORS: ${{ github.workspace }}/base/.github/coursier-mirrors.properties
+
 jobs:
   integrity-signatures:
     if: github.event.pull_request.head.repo.full_name == github.repository
@@ -54,9 +58,12 @@ jobs:
           distribution: temurin
           java-version: "25"
       - uses: sbt/setup-sbt@v1
+      - name: the scalafmt version the base's .scalafmt.conf pins
+        id: scalafmt
+        run: echo "version=$(sed -n 's/^version *= *//p' base/.scalafmt.conf)" >> "$GITHUB_OUTPUT"
       - uses: coursier/setup-action@v1
         with:
-          apps: scalafmt
+          apps: scalafmt:${{ steps.scalafmt.outputs.version }}
       - name: the pull request's code under the base branch's enforcement
         run: >-
           base/scripts/enforcement/integrity.sh base-rules base head
