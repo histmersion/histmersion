@@ -72,3 +72,9 @@ Stainless itself verifies them.
    To decide in M0 with the first real proofs.
 6. Time: the deep-time kernel verifies in ~1 s of solver time, ~5 s per standalone run; the budget per verified part
    can be 60 s wall without strain.
+7. **Contracts are written `{ body }.ensuring(…)`** (found while building the skeleton on `next`). The usual Scala 3
+   spelling, a method-level `.ensuring(…)` under an indented body, is re-indented by scalafmt (the repository's
+   `.scalafmt.conf`) onto the body's **last line**: in `fromHistorical` the postcondition then covered only the
+   `else` branch. Stainless still verifies the weakened contract, so nothing would fail. With braces the formatter
+   leaves the contract on the whole body. E-VERIFIED should refuse a public function whose `ensuring` receiver is not
+   the whole body (a braced block or a single expression).
