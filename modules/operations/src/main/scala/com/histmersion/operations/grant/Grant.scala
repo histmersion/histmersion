@@ -1,0 +1,35 @@
+package com.histmersion.operations.grant
+
+import com.histmersion.domain.kernel.grant.{Granted, Permission}
+import com.histmersion.domain.kernel.principal.Principal
+import com.histmersion.domain.kernel.problem.{Outcome, Problem as KernelProblem}
+import com.histmersion.kernel.Newtype
+import io.github.iltotore.iron.constraint.any.Pure
+
+sealed abstract class Grant[P <: Permission](val name: Grant.Name):
+  type Case <: Granted[P]
+  private[grant] def minted(principal: Principal): Case
+
+object Grant:
+  type Name = Name.T
+  object Name extends Newtype[String, Pure]
+
+  enum Problem extends KernelProblem derives CanEqual:
+    case NotPermitted(principal: Principal, permission: Name)
+
+    def outcome: Outcome = this match
+      case NotPermitted(_, _) => Outcome.Refused
+
+  object InstanceRead extends Grant[Permission.InstanceRead](Name("instance.read")):
+    type Case = Granted.InstanceRead
+    private[grant] def minted(principal: Principal): Granted.InstanceRead = Granted.InstanceRead(principal)
+
+  object SettingsRead extends Grant[Permission.SettingsRead](Name("settings.read")):
+    type Case = Granted.SettingsRead
+    private[grant] def minted(principal: Principal): Granted.SettingsRead = Granted.SettingsRead(principal)
+
+  object SettingsWrite extends Grant[Permission.SettingsWrite](Name("settings.write")):
+    type Case = Granted.SettingsWrite
+    private[grant] def minted(principal: Principal): Granted.SettingsWrite = Granted.SettingsWrite(principal)
+
+  def all: Vector[Grant[?]] = Vector(InstanceRead, SettingsRead, SettingsWrite)
