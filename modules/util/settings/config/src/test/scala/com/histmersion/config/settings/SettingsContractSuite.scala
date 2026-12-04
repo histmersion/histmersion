@@ -1,0 +1,110 @@
+package com.histmersion.config.settings
+
+import com.histmersion.util.settings.{Catalogue, Setting}
+import munit.FunSuite
+import org.ekrich.config.{Config, ConfigFactory}
+import scala.jdk.CollectionConverters.*
+
+final class SettingsContractSuite extends FunSuite:
+  private val catalogue = ReferenceConf.bundled(getClass.getClassLoader).catalogue
+
+  final private case class Expected(
+      key: String,
+      section: String,
+      kind: String,
+      doc: String,
+      default: Option[String],
+      variable: Option[String],
+      restart: Option[String],
+      credential: Option[String]
+  )
+
+  private val snapshot: Config =
+    val stream = getClass.getClassLoader.getResourceAsStream("settings.json")
+    try ConfigFactory.parseString(String(stream.readAllBytes(), "UTF-8"))
+    finally stream.close()
+
+  private def optional(field: Config, path: String): Option[String] =
+    Option.unless(field.getIsNull(path))(field.getString(path))
+
+  private val sections: List[Config] = snapshot.getConfigList("sections").asScala.toList
+
+  private val expected: List[Expected] =
+    sections.flatMap(_.getConfigList("fields").asScala.toList).map { field =>
+      Expected(
+        field.getString("key"),
+        field.getString("section"),
+        field.getString("kind"),
+        field.getString("doc"),
+        optional(field, "default"),
+        optional(field, "envVar"),
+        optional(field, "restart"),
+        Option.unless(field.getIsNull("credential"))(field.getString("credential.rule"))
+      )
+    }
+
+  private def wire(kind: Setting.Kind): String = kind match
+    case Setting.Kind.Text   => "text"
+    case Setting.Kind.Number => "number"
+    case Setting.Kind.Flag   => "flag"
+    case Setting.Kind.Items  => "list"
+    case Setting.Kind.Any    => "any"
+
+  private def wire(credential: Setting.Credential): String = credential match
+    case Setting.Credential.FromEnvironment => "environment"
+    case Setting.Credential.Reference       => "reference"
+
+  private def text[T](value: T): String = value.toString
+
+  private def reason(setting: Setting): Option[String] = setting.change match
+    case Setting.Change.SetOnce(reason) => Some(reason.toString)
+    case Setting.Change.Rebuilt         => None
+
+  private def actual(setting: Setting, restart: Option[String]): Expected =
+    Expected(
+      key = text(setting.key),
+      section = text(setting.section),
+      kind = wire(setting.kind),
+      doc = setting.doc.fold("")(text),
+      default = setting.default.map(text),
+      variable = setting.variable.map(text),
+      restart = restart,
+      credential = setting.credential.map(wire)
+    )
+
+  test("settings.json: every setting of the current app, in its order and section"):
+    assertEquals(catalogue.settings.map(setting => text(setting.key)).toList, expected.map(_.key))
+    assertEquals(catalogue.sections.map(section => text(section.id)).toList, sections.map(_.getString("id")))
+
+  test("settings.json: each setting's kind, documentation, default, variable and credential rule"):
+    catalogue.settings.toList.zip(expected).foreach { (setting, wanted) =>
+      assertEquals(actual(setting, wanted.restart), wanted, wanted.key)
+    }
+
+  test("settings.json: exactly the settings it marks set-once need a restart, one reason per sentence"):
+    val reasons = catalogue.settings.toList.zip(expected).collect {
+      case (setting, Expected(_, _, _, _, _, _, Some(sentence), _)) => sentence -> reason(setting)
+    }
+    assertEquals(reasons.size, expected.count(_.restart.isDefined))
+    assert(reasons.forall(_._2.isDefined), reasons.toString)
+    assertEquals(reasons.groupMap(_._1)(_._2).values.map(_.distinct.size).toSet, Set(1))
+    assertEquals(catalogue.settings.count(_.change != Setting.Change.Rebuilt), reasons.size)
+
+  test("settings.json: each section's documentation"):
+    sections.foreach { section =>
+      val id = section.getString("id")
+      val found = catalogue.sections.find(candidate => text(candidate.id) == id).flatMap(_.doc).fold("")(text)
+      assertEquals(found, section.getString("doc"), id)
+    }
+
+  test("a key's leaf and prefix are read by segment"):
+    assertEquals(Setting.Key("histmersion.db.password").leaf, Setting.Key("password"))
+    assertEquals(
+      Setting.Key("histmersion.runtime.pg-port").under(Setting.Key("histmersion.runtime")),
+      Setting.Placement.Inside
+    )
+    assertEquals(
+      Setting.Key("histmersion.runtimes").under(Setting.Key("histmersion.runtime")),
+      Setting.Placement.Outside
+    )
+    assertEquals(Catalogue.credential(Setting.Key("histmersion.plugins.x.token")), Some(Setting.Credential.Reference))
