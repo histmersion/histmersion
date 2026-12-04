@@ -18,6 +18,16 @@
 - Background jobs run on `util.jobs`' pool and record through `JobRecords`; agent runs through `JobRuns`; both survive
   a restart through their stored state.
 - No sleeping in tests (G103): tests wait on a condition with a deadline from an injected clock, or on a latch.
+- **The hot component graph** (ADR 0040; as built in M1, `util.runtime`): `Plan` is the pure part (declared nodes,
+  their dependencies and settings keys; the order, a node named twice, an unknown dependency, a cycle with its path;
+  the nodes a changed key rebuilds, with their dependents, keys overlapping by whole segments). `Graph[C]` holds the
+  nodes (`Hot[A]`, each with its `Hot.Release[A]`); `reload(config, changed)` builds the plan into the next generation
+  and publishes it whole, or publishes nothing and releases what it built (a `Left`, or a non-fatal exception, which
+  is thrown on). A reader pins the current generation explicitly (`graph.pinned { hot.value }`, a context parameter
+  rather than master's thread-local, so work forked inside the pin reads the same generation); a superseded value is
+  released when no live generation (pinned or current) reads it. Builds and pinned work are pure functions (E-PURE),
+  as worker loops are: capabilities reach them as context parameters. Still to come: master's `idle` check (a pool
+  with a connection out), the bounded wait with its report, `onPublish`, and the server's config watcher.
 
 ## 2. Structured concurrency under capture checking (owner, 2026-12-04)
 
