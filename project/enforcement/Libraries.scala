@@ -186,8 +186,12 @@ object Libraries {
   )
   val scribe: Library = Library(
     "scribe",
-    Seq("com.outr" %% "scribe" % Versions.scribe),
-    Seq(Allowed("com.outr", "scribe.*|perfolation|moduload"), Allowed("com.lihaoyi", "sourcecode"))
+    Seq("com.outr" %% "scribe" % Versions.scribe, "com.outr" %% "scribe-slf4j2" % Versions.scribe),
+    Seq(
+      Allowed("com.outr", "scribe.*|perfolation|moduload"),
+      Allowed("com.lihaoyi", "sourcecode"),
+      Allowed("org.slf4j", "slf4j-api")
+    )
   )
   val di: Library = kubuszok("kindlings-di")
   val openApiForTests: Library = Library(

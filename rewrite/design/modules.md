@@ -106,7 +106,7 @@ settings the plugin does not own (a module's description, its resources). A hand
 | config | the model set + sconfig and its Kindlings derivation |
 | cli | wire set + scallop (in `boundary-cli` and `cli` only), sttp client |
 | web | wire set (JS) + Laminar, scala-js-dom |
-| server | everything above + tapir netty-sync, Chimp, scribe, `kindlings-di`; test scope: `tapir-openapi-docs` (without quicklens) and `kindlings-tapir-openapi-jsoniter`, the OpenAPI document compared with master's (sttp-apispec 0.12 evicts Chimp's 0.11, as on master) |
+| server | everything above + tapir netty-sync, Chimp, scribe with its SLF4J 2 provider `scribe-slf4j2`, `kindlings-di`; test scope: `tapir-openapi-docs` (without quicklens) and `kindlings-tapir-openapi-jsoniter`, the OpenAPI document compared with master's (sttp-apispec 0.12 evicts Chimp's 0.11, as on master) |
 | every part, test scope | munit, scalacheck, `kindlings-scalacheck-derivation`, `kindlings-diff-derivation`, `kindlings-fast-show-pretty` |
 
 A library a part does not list fails dependency resolution of that part (`../enforcement.md` E-LIB). Adding one is an

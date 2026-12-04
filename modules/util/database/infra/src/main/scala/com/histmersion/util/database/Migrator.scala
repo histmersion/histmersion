@@ -7,7 +7,8 @@ import java.nio.charset.StandardCharsets
 import java.util.Collection
 import javax.sql.DataSource
 import org.flywaydb.core.Flyway
-import org.flywaydb.core.api.{Location, MigrationVersion, ResourceProvider}
+import org.flywaydb.core.api.{ClassProvider, Location, MigrationVersion, ResourceProvider}
+import org.flywaydb.core.api.migration.JavaMigration
 import org.flywaydb.core.api.resource.LoadableResource
 import org.flywaydb.core.internal.resource.classpath.ClassPathResource
 import scala.io.Source
@@ -48,6 +49,7 @@ object Migrator:
       .dataSource(pool)
       .locations(s"classpath:$location")
       .resourceProvider(Index)
+      .javaMigrationClassProvider(NoJavaMigrations)
       .baselineOnMigrate(false)
       .loggers("slf4j")
       .load()
@@ -63,6 +65,9 @@ object Migrator:
 
   private def migration(name: String): LoadableResource =
     ClassPathResource(Location.fromPath("classpath:", location), s"$location/$name", loader, StandardCharsets.UTF_8)
+
+  private object NoJavaMigrations extends ClassProvider[JavaMigration]:
+    def getClasses: Collection[Class[? <: JavaMigration]] = Vector.empty[Class[? <: JavaMigration]].asJavaCollection
 
   private object Index extends ResourceProvider:
     private def all: List[LoadableResource] = names.map(migration)

@@ -517,6 +517,36 @@
       ]
     },
     {
+      "type": "com.histmersion.domain.kernel.problem.Fault$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.domain.kernel.problem.Fault$Detail$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy2"
+        },
+        {
+          "name": "lift$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.domain.kernel.problem.Fault$Failure$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
       "type": "com.histmersion.operations.grant.Grant$Name$",
       "fields": [
         {
@@ -1566,6 +1596,9 @@
       ]
     },
     {
+      "type": "java.sql.SQLException"
+    },
+    {
       "type": "java.sql.Statement[]"
     },
     {
@@ -2176,6 +2209,22 @@
       ]
     },
     {
+      "type": "scribe.output.Color$Magenta$",
+      "fields": [
+        {
+          "name": "name$lzy5"
+        }
+      ]
+    },
+    {
+      "type": "scribe.output.Color$Red$",
+      "fields": [
+        {
+          "name": "name$lzy6"
+        }
+      ]
+    },
+    {
       "type": "scribe.output.ColoredOutput",
       "fields": [
         {
@@ -2196,6 +2245,33 @@
       "fields": [
         {
           "name": "NewLine$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "scribe.slf4j.ScribeLoggerFactory$",
+      "fields": [
+        {
+          "name": "map$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "scribe.slf4j.ScribeServiceProvider",
+      "fields": [
+        {
+          "name": "markerFactory$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "scribe.throwable.TraceLoggableMessage",
+      "fields": [
+        {
+          "name": "logOutput$lzy1"
+        },
+        {
+          "name": "value$lzy1"
         }
       ]
     },
@@ -2597,6 +2673,9 @@
       "glob": "META-INF/services/java.time.zone.ZoneRulesProvider"
     },
     {
+      "glob": "META-INF/services/java.util.spi.ResourceBundleControlProvider"
+    },
+    {
       "glob": "META-INF/services/org.flywaydb.core.extensibility.Plugin"
     },
     {
@@ -2642,6 +2721,15 @@
       "glob": "org/postgresql/driverconfig.properties"
     },
     {
+      "glob": "org/postgresql/translation/messages.properties"
+    },
+    {
+      "glob": "org/postgresql/translation/messages_en.properties"
+    },
+    {
+      "glob": "org/postgresql/translation/messages_en_PL.properties"
+    },
+    {
       "glob": "org/slf4j/impl/StaticLoggerBinder.class"
     },
     {
@@ -2650,6 +2738,9 @@
     {
       "module": "jdk.jfr",
       "glob": "jdk/jfr/internal/types/metadata.bin"
+    },
+    {
+      "bundle": "org.postgresql.translation.messages"
     }
   ]
 }
