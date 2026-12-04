@@ -122,7 +122,8 @@ impure `=>` (E-PURE), so a rule given a callback knows it cannot do I/O.
 
 ### 3.5 Permissions (`operations`, `features.md` §5)
 
-`Granted[P]` becomes a capability class extending `Authority` (constructor `private[operations]`, as before). The
+`Granted[P]` becomes a capability extending `Authority` (a sealed trait of one final class per permission, minted only
+through factories whose macro admits the `operations` packages and test sources, `features.md` §5). The
 registry lends it to the handler for the duration of one request: a handler that stores it in a longer-lived object,
 returns it, or hands it to a fork that outlives the request does not compile. A background job never acts with a
 person's grant; it gets its own `Principal.System` grant when it runs (E34).
