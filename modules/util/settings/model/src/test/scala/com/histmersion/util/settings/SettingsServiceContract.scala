@@ -20,7 +20,13 @@ abstract class SettingsServiceContract extends FunSuite:
     )
 
   private def read(setting: Setting): Setting.Reading =
-    Setting.Reading(setting, inFile = None, effective = Some(Setting.Value("x")), source = Setting.Source.Default)
+    Setting.Reading(
+      setting,
+      inFile = None,
+      effective = Some(Setting.Value("x")),
+      source = Setting.Source.Default,
+      credential = None
+    )
 
   private val host = read(setting(Setting.Key("histmersion.server.host"), Setting.Section("server")))
   private val port = read(setting(Setting.Key("histmersion.server.port"), Setting.Section("server")))
