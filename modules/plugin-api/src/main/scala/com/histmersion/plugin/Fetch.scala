@@ -42,13 +42,21 @@ object Fetch:
 
   def firstFound(tries: Iterator[Fetch], none: => Fetch): Fetch =
     @scala.annotation.tailrec
-    def loop(strongest: Option[Fetch]): Fetch =
-      if !tries.hasNext then strongest.filter(weight(_) > 0).getOrElse(none)
+    def loop(strongest: Option[Fetch], located: Option[Fetch]): Fetch =
+      if !tries.hasNext then strongest.filter(weight(_) > 0).orElse(located).getOrElse(none)
       else
         tries.next() match
           case found: Found => found
-          case other        => loop(Some(strongest.filter(s => weight(s) >= weight(other)).getOrElse(other)))
-    loop(None)
+          case other        =>
+            loop(
+              Some(strongest.filter(s => weight(s) >= weight(other)).getOrElse(other)),
+              located.orElse(Option.when(answeredOtherThanADocument(other))(other))
+            )
+    loop(None, None)
+
+  private def answeredOtherThanADocument(answer: Fetch): Boolean = answer match
+    case Miss(Absence.NotHeld, Problem.Upstream.BadReply(_, _, Problem.Upstream.Shape.Document, _, _)) => true
+    case _                                                                                             => false
 
   private def weight(answer: Fetch): Int = answer match
     case _: Found                                          => 3

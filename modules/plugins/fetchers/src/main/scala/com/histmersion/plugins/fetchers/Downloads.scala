@@ -6,9 +6,9 @@ import com.histmersion.plugin.Header
 
 import com.histmersion.plugin.{Fetch, FetchedFile}
 import com.histmersion.plugin.Plugin
-import com.histmersion.util.problem.Problem
+import com.histmersion.util.problem.{External, Problem}
+import com.histmersion.upstreams.landing.RepositoryLanding
 import io.github.iltotore.iron.constraint.any.Pure
-import Downloads.NotPdf
 import com.histmersion.lint.{tolerated, LintRule}
 
 final class Downloads(http: Plugin.Http):
@@ -27,7 +27,17 @@ final class Downloads(http: Plugin.Http):
         log.info(
           Plugin.Log.Line(s"$source: $url returned ${b.value.length} bytes that are not a PDF — skipping")
         )
-        NotPdf
+        Fetch.Miss(
+          Fetch.Absence.NotHeld,
+          Problem.Upstream.BadReply.here(
+            Problem.Upstream.Name.of(source),
+            Problem.Upstream.Url.of(url),
+            Problem.Upstream.Shape.Document,
+            if RepositoryLanding.looksLikeHtml(RepositoryLanding.PageBytes(b.value)) then
+              External.Reported("a web page, not a PDF")
+            else External.Reported(s"${b.value.length} bytes that are not a PDF")
+          )
+        )
       case Left(e) =>
         log.info(Plugin.Log.Line(s"$source fetch failed (${e.sentence})"))
         Fetch.failed(e)

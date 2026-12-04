@@ -311,3 +311,26 @@ class FetcherPluginsKitSuite extends munit.FunSuite:
     )
     val r = h.fetch(WorkKey(doi = Some(Doi.applyUnsafe("10.1/kc"))))
     assertEquals(r.file.map(_.source), Some("openalex"), r.toString)
+
+  test("oa-openalex: a PDF location that answers a web page is the miss's reason, with its URL (#176)"):
+    val h = load(
+      Plugin.Info.Id("oa-openalex"),
+      Map(
+        HttpTransport.Url(
+          "https://api.openalex.org/works/https://doi.org/10.1/page?select=id,doi,display_name,publication_year," +
+            "authorships,open_access,primary_location,best_oa_location,locations,cited_by_count,is_retracted,type," +
+            "abstract_inverted_index,referenced_works"
+        ) -> json(HttpAnswer.Text("""{"locations":[{"pdf_url":"https://journal.example/article/view/1/2"}]}""")),
+        HttpTransport.Url("https://journal.example/article/view/1/2") -> StubAnswer.text(
+          HttpAnswer.Text("<!DOCTYPE html><html><head><title>Article</title></head><body>" + ("x" * 2048) + "</body>"),
+          CoreQuota.HeaderValue("text/html")
+        )
+      )
+    )
+    h.fetch(WorkKey(doi = Some(Doi.applyUnsafe("10.1/page")))).outcome match
+      case FetchOutcome.Miss(why) =>
+        assertEquals(
+          why.sentences.mkString("; "),
+          "openalex: openalex's answer at https://journal.example/article/view/1/2 is not a document — a web page, not a PDF"
+        )
+      case other => fail(other.toString)
