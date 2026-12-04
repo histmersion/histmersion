@@ -108,6 +108,8 @@ class FeaturesSuite extends munit.FunSuite:
     cls(root + "library/sources/SourceService#", Kind.TRAIT)(),
     cls(root + "library/sources/SourceService.", Kind.OBJECT)(),
     cls(root + "library/sources/SourceService.Saved#", Kind.CLASS, Property.CASE)(),
+    cls(root + "library/sources/SourceService.TargetType#", Kind.TYPE)(),
+    cls(root + "library/sources/SourceService.TargetType().", Kind.METHOD)(),
     cls(root + "library/sources/SourceRepo.", Kind.OBJECT)(),
     cls(root + "library/sources/SourceRepairs#", Kind.CLASS)(),
     cls(root + "library/sources/SourceRepairs.", Kind.OBJECT)(),
@@ -130,6 +132,7 @@ class FeaturesSuite extends munit.FunSuite:
     assertEquals(reach(research, "library/sources/SourceService#find()."), None)
     assertEquals(reach(research, "library/sources/SourceService.Saved#"), None)
     assertEquals(reach(research, "library/sources/SourceService.apply()."), Some("companion-of-service-trait"))
+    assertEquals(reach(research, "library/sources/SourceService.TargetType().apply()."), None)
     assertEquals(reach(research, "library/sources/Source#citekey."), None)
     assertEquals(reach(research, "library/sources/SourceReferrer#"), None)
     assertEquals(reach(research, "library/sources/SourcesCarried."), None)

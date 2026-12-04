@@ -165,10 +165,13 @@ object Features:
   val Open: Set[String] = Set("service-trait", "service-class", "trait", "sealed", "case-class", "enum", "type", "newtype", "namespace",
     "contribution") ++ Set("case-class", "enum", "sealed", "trait", "type").map("companion-of-" + _)
 
+  def exportedTypeOf(term: String): String = term.stripSuffix("().") + "#"
+
   def throughType(sym: String, top: String, info: Info): Boolean =
     path(sym, top).exists { p =>
       p.endsWith("#") || info(p).exists { i =>
-        i.kind == Kind.TYPE || (i.kind == Kind.OBJECT && (info(p.dropRight(1) + "#").nonEmpty || isNewtype(i)))
+        i.kind == Kind.TYPE || (i.kind == Kind.OBJECT && (info(p.dropRight(1) + "#").nonEmpty || isNewtype(i))) ||
+        (i.kind == Kind.METHOD && p.endsWith("().") && info(exportedTypeOf(p)).exists(_.kind == Kind.TYPE))
       }
     }
 
