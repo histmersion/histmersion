@@ -4,7 +4,6 @@ package domain.library.citations
 import com.histmersion.util.database.Vocab
 import com.histmersion.util.database.given
 import com.histmersion.util.database.NewtypeColumns.given
-import com.histmersion.domain.library.sources.EdgeRow
 
 import com.augustnagro.magnum.*
 import com.histmersion.api.library.{
@@ -98,7 +97,7 @@ private[citations] object CitationRepo:
         else
           val touching = sql"""SELECT src, dst, kind FROM edges
                                  WHERE src = ANY($frontier::text[]) OR dst = ANY($frontier::text[])"""
-            .query[EdgeRow]
+            .query[GraphEdgeRow]
             .run()
             .flatMap(e =>
               Edge.Kind
