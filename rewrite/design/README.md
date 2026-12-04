@@ -16,6 +16,7 @@ physical: wherever a rule can be a module boundary, a visibility modifier or a t
 | [web.md](web.md) | the Scala.js client: one request type, typed state, the DOM boundary, CSS tokens, entitlements in types |
 | [capabilities.md](capabilities.md) | capture checking (owner, 2026-12-04): what the sources say, compiler and flags, the capabilities (scopes and forks, resources, transactions, I/O, grants, secrets), what they replace, the M0 spike, which projects, risks |
 | [agents.md](agents.md) | the AI agents under TACIT's model: tool grants as capabilities per role, agents read and people write, TACIT itself as a later runtime, the rewrite's own coding agents |
+| [verification.md](verification.md) | Stainless (owner, 2026-12-04): what the sources say, why the verified code is compiled twice, what is verified and what is not, the verified parts, the boundary with unverified code, running it, the M0 spike, risks |
 | [dependencies.md](dependencies.md) | Kindlings first (owner, 2026-12-04): the rule, every concern's choice, what stays outside the family and why, how it is checked |
 
 ## Principles
@@ -39,7 +40,9 @@ physical: wherever a rule can be a module boundary, a visibility modifier or a t
    GraalVM native-image, sbt 2 with sbt-kubuszok. The rewrite changes the structure, not the stack; each library's
    quirks are already recorded (ADRs 0034–0040). Where a concern has a Kindlings module it is the choice, and a gap in
    Kindlings or Hearth is fixed upstream (`dependencies.md`); the additions are `kindlings-diff`,
-   `kindlings-fast-show-pretty` (tests), `kindlings-parser`, `kindlings-di` and, if D21 is taken, `kindlings-yaml`.
+   `kindlings-fast-show-pretty` (tests), `kindlings-parser`, `kindlings-di` and, if D21 is taken, `kindlings-yaml`;
+   Stainless verifies the pure decisions of `verification.md` §3.1 (its library at run time, its compiler and solvers
+   at build time only).
 
 ## ADRs the design inherits unchanged
 

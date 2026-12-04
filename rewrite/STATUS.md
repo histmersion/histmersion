@@ -2,7 +2,7 @@
 
 ## Complete
 
-- `README.md`: goal, principles, how to read, decisions D1–D21 with recommendations.
+- `README.md`: goal, principles, how to read, decisions D1–D25 with recommendations.
 - `inventory/`: REST (verified line by line against `openapi.json`: 237 paths, 283 operations), MCP tools and agent
   roles, CLI, web, plugins and SPI, background work, database (with the live migration state and volumes), config,
   packaging and docs site, planned functionality from every open issue and the three design reviews.
@@ -33,11 +33,41 @@
   (upstream fixes, snapshots on `next` only) and D21 (YAML through `kindlings-yaml`).
 - Estimate: 68–93 lane-weeks (was 66–90).
 
+## Changed on 2026-12-04 (later): Stainless adopted
+
+The owner: "adopt stainless" (D12 updated; Crema unchanged). Read first: the Stainless README, the documentation
+site, the release notes v0.10.3–v0.11.2, its `build.sbt`, compiler plugin and library sources, its Scala 3 benchmarks
+and issues, and the solvers' licences (`design/verification.md` §1 lists what each says and what none says).
+
+- The finding that shapes the design: Stainless verifies code as compiled by **its own fork of the Scala 3 compiler,
+  an exact 3.10.1-RC1 nightly** (`ch.epfl.lara`), and the plugin reports failed proofs as warnings. So the verified
+  code is one source tree compiled twice: the product's stable 3.10.x builds what ships, a generated check project
+  with the fork and the plugin proves the same files and its output is discarded (D16 holds); specifications come from
+  `StaticChecks` and are no-ops at run time; the verdict is read from Stainless's JSON report.
+- `design/verification.md` (new): sources, the two compiles, what is verified (deep time and the `int8range`
+  encoding, lifecycles, histogram and page arithmetic, filter normalisation, coverage pairing, merge-planner decisions,
+  automation policies and allowances) and what is not (I/O, macro output, Iron, capabilities, parsers, exit codes,
+  floating point, strings, corpus-wide loops) with the reasons, the verified parts and their rules, the boundary
+  through the kernel companions, running it (conf, verdict, cache, solvers), the M0 spike, risks.
+- `enforcement.md`: M-VERIFY; §4 the check projects' compiler and options; §1 Stainless's escapes as suppressions;
+  §5.9 (new) with a canary per rule (false postcondition, broken precondition, overflow, timeout, non-termination,
+  vacuous precondition, each escape, `Predef.require`, a hand-made check project, a committed cache); §6 examples;
+  §7 a review row; §8 the Stainless pins as enforcement code and the integrity job verifying with the cache off.
+- `design/modules.md` (the `verified` part kind, `kernel-verified`, allow-lists), `design/kernel.md` (`Year`,
+  `Period`, the kernel package), `design/capabilities.md` §6 (verified parts capture-checked in the product compile),
+  `design/dependencies.md` §3 and §5 (new: artifacts, what ships, licences — all permissive, only `stainless-library`
+  is distributed; provisioning), `design/README.md`, README principle 9.
+- New decisions D22 (two compiles), D23 (what is verified), D24 (the run-time library: the jar or a source build),
+  D25 (solvers: the bundled native Z3 first).
+- `roadmap.md`: the verification skeleton and `kernel-verified` in M0; proofs in M1, M3, M5, M8, M9. Estimate:
+  73–101 lane-weeks (was 68–93).
+
 ## Next
 
-1. The owner decides D1–D21 (`README.md`).
+1. The owner decides D1–D25 (`README.md`).
 2. Before M0: deploy the current app with V115/V116 (`migration.md` §2) and regenerate the agent-engine transcripts
    (#67), so the acceptance targets are current.
 3. M0's first slice: the enforcement sbt plugin and the compiler plugin's first rules with their canaries, the capture
-   checking spike (`design/capabilities.md` §5), then the kernel projects; open one issue per milestone (D15).
+   checking spike (`design/capabilities.md` §5), the Stainless spike (`design/verification.md` §7), then the kernel
+   projects; open one issue per milestone (D15).
 4. Fill `migration.md` §6 as slices find intended differences.

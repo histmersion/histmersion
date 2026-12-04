@@ -165,6 +165,7 @@ canaries are the measure, not a reading of the documentation.
 | kernel (`newtype`, `nonempty`, `domain-kernel`, `boundary-*` JVM), `operations`, `console`, `cli-kernel`, every `util.*` and area part (model, infra, wire JVM, surface, config), `server`, `cli` | **on from M0** | the capabilities of §3 live and are used here |
 | `wire-kernel` and the wire parts on Scala.js, `web-kernel`, `web` | decided by the M0 spike: on if a Laminar page with the wire codecs compiles under it, otherwise off until it does (an enforcement change the owner signs) | Laminar's and scala-js-dom's interplay with capture checking is unknown |
 | `plugin-api`, `plugin-testkit`, first-party plugins, `upstreams-*` | **off** until capture checking is stable | `plugin-api` is published to plugin authors, who would then have to compile with an experimental flag; the host's guard, grants and attenuated context (`plugins.md`) keep their authority bounded meanwhile |
+| the verified parts (`kernel-verified`, `<area>-verified`) | **on** in the product compile; their Stainless check projects off | pure code passes it trivially; the sources hold no capture syntax, so the same text compiles under Stainless's compiler (`verification.md` §4.2) |
 | `enforcement-rules`, the tool projects | off | compiler plugin and build tools |
 
 ## 7. Risks the owner should know

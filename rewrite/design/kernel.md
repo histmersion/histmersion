@@ -35,7 +35,8 @@ trait Newtype[A, C](using RuntimeConstraint[A, C]):
   runtime value does not compile outside the companion (`requireConst` fails with "expected a constant value").
 - **The boundary is the only other door.** `raw` and `parse` are `private[kernel]`; the lifted instances in the
   `boundary-*` projects (package `com.histmersion.kernel.boundary.<library>`) are the only code under `kernel`
-  besides the newtype trait, and the enforcement plugin refuses a `package com.histmersion.kernel…` clause in any
+  besides the newtype trait and the proved decisions of `kernel-verified` (`com.histmersion.kernel.verified`,
+  `verification.md`), and the enforcement plugin refuses a `package com.histmersion.kernel…` clause in any
   other project (`../enforcement.md` E-PKG). A wire record, a row or a setting therefore gets its codec from the
   base type's codec, never by hand (G45).
 - **Client copies are unconstrained.** A newtype in a wire part is `Newtype[A, Pure]` (G8); the enforcement plugin
@@ -110,8 +111,8 @@ type Problems = NonEmptyVector[Problem]
 
 | type | decision |
 |---|---|
-| `Year` | historical numbering, BCE negative, **no year 0** (E42, G86), constraint `Not[StrictEqual[0]]`; `Year.Astronomical` for arithmetic, with the explicit `±1` shift; `Int.MinValue` and overflow are refused by the constraint `GreaterEqual[-1_000_000] & LessEqual[1_000_000]` (bounds to be confirmed in D5) |
-| `Period` | private constructor, `start ≤ end`, inclusive bounds; the database's `int8range` upper bound is read as `upper − 1` in `boundary-db` only |
+| `Year` | historical numbering, BCE negative, **no year 0** (E42, G86), constraint `Not[StrictEqual[0]]`; `Year.Astronomical` for arithmetic, with the explicit `±1` shift; `Int.MinValue` and overflow are refused by the constraint `GreaterEqual[-1_000_000] & LessEqual[1_000_000]` (bounds to be confirmed in D5); the conversions and the bounds are **proved** by Stainless in `kernel-verified` and the constraint's run-time test calls the proved predicate (`verification.md` §3.1, §5) |
+| `Period` | private constructor, `start ≤ end`, inclusive bounds; the database's `int8range` upper bound is read as `upper − 1` in `boundary-db` only, through the encoding `kernel-verified` proves is the identity on every bounded period; the period operations are proved to keep `start ≤ end` |
 | `LatLon`, `Latitude`, `Longitude` | WGS84 degrees, as ADR 0010 |
 | `Instant` | time below the wire is `java.time.Instant` (G101), never text; read from an injected `Clock` (G12, G88) |
 | `Id[E]` | UUIDv7 from an injected `IdSource` (G88); never `UUID.randomUUID()` |

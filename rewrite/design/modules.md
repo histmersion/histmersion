@@ -13,6 +13,12 @@ touch; the area decides which other areas it may see.
 | **wire** | `<area>-wire` | the contract: wire records (`derives JsonCodec, KindlingsSchema`), the operation declarations (id, input, output, permission, surfaces, documentation), the Markdown renderers of its records | jsoniter-scala, Kindlings (codec and schema derivation), tapir core, the wire kernel | JVM + JS |
 | **surface** | `<area>-surface` | the controllers: wire value → domain value (the one parse boundary), the service call with the principal's grant, domain → wire (Chimney); the handlers bound to its operations | the model and wire parts, Chimney (+ chimney-iron `% Provided`), the operations runtime | JVM |
 
+A **verified** part (`<area>-verified`, JVM) holds the area's decisions proved by Stainless (`verification.md`): pure
+code in Stainless's subset, visible only to the area's model part and to the verified parts of higher areas; it
+depends on lower verified parts and the Stainless library only. Only the areas of `verification.md` §3.1 have one. The
+enforcement plugin generates its check project `<area>-verified-check` (the same sources under Stainless's compiler and
+plugin, output discarded, M-VERIFY), which nothing depends on.
+
 The **config** reader of an area is a small fifth part (`<area>-config`, sconfig + Kindlings config derivation) only
 where the area has settings; it depends on the model part (it builds the area's settings record) and nothing else.
 
@@ -30,7 +36,8 @@ Composition and clients:
 |---|---|---|---|
 | `newtype` | `Newtype[A, C]`: opaque over Iron, no public unwrap (`kernel.md` §1); `Entity`-parameterised newtypes | Iron | JVM + JS |
 | `nonempty` | `NonEmptyVector` | — | JVM + JS |
-| `domain-kernel` | the shared kernel of the domain: `Principal`, `Permission`, `Granted[P]`, `Self`, `Creator`, `Licence`, `Attribution`, `Year`, `Period`, `LatLon`, `Revision`, `Problem` and `Outcome`, `Clock`, `IdSource`, `Transactor` and the transaction capabilities | newtype, nonempty | JVM |
+| `kernel-verified` | the kernel's decisions proved by Stainless (`verification.md` §3.1): historical and astronomical years, periods, the `int8range` encoding, page arithmetic; its check project `kernel-verified-check` | the Stainless library | JVM |
+| `domain-kernel` | the shared kernel of the domain: `Principal`, `Permission`, `Granted[P]`, `Self`, `Creator`, `Licence`, `Attribution`, `Year`, `Period`, `LatLon`, `Revision`, `Problem` and `Outcome`, `Clock`, `IdSource`, `Transactor` and the transaction capabilities | newtype, nonempty, kernel-verified | JVM |
 | `wire-kernel` | the client copies of the shared values (all `Pure`), `Html` and `html"…"`, `Markdown`, the JSON AST, `Operation` and `Surfaces` (descriptors only), the problem entry and `Outcome` on the wire | newtype, nonempty, jsoniter, Kindlings, tapir core | JVM + JS |
 | `boundary-json`, `boundary-db`, `boundary-config`, `boundary-cli`, `boundary-dom` | the lifted instances that translate a newtype to and from the outside (`kernel.md` §2); the only code that can reach a newtype's raw value | newtype + their one library | JSON: JVM + JS; DOM: JS; others JVM |
 | `operations` | the registry runtime: binds each operation to its handler, projects REST (Tapir), MCP (Chimp) and the CLI descriptor, resolves the principal, grants permissions, maps problems to outcomes | domain-kernel, wire-kernel, tapir server, Chimp | JVM |
@@ -91,7 +98,8 @@ settings the plugin does not own (a module's description, its resources). A hand
 
 | part | allowed third-party organisations (and nothing transitive outside them) |
 |---|---|
-| model | `org.scala-lang`, `io.github.iltotore` (iron), `com.softwaremill.ox` (core; named in code by `util.runtime` only, `capabilities.md` §3.2), `kindlings-optics`, `kindlings-parser` |
+| verified | `org.scala-lang`, `ch.epfl.lara:stainless-library` (decision D24; named in code only here, E-VERIFIED); its check project: Stainless's pinned compiler (`ch.epfl.lara` scala3-compiler and library) and `stainless-dotty-plugin`, never on any other class path |
+| model | `org.scala-lang`, `io.github.iltotore` (iron), `com.softwaremill.ox` (core; named in code by `util.runtime` only, `capabilities.md` §3.2), `kindlings-optics`, `kindlings-parser`; `stainless-library` only through the area's verified part |
 | infra | the above + `com.augustnagro` (magnum), `org.postgresql`, `com.zaxxer` (Hikari), `org.flywaydb` (util.database only), `com.softwaremill.sttp.client4` (util.http only), scala-yaml with `kindlings-yaml-derivation` (the note and mirror stores only, if D21 is taken) |
 | wire | the above minus ox + `com.github.plokhotnyuk.jsoniter-scala`, Kindlings and Hearth (`com.kubuszok`, compile-time derivation modules `% Provided`), `com.softwaremill.sttp.tapir` (core only) |
 | surface | the model and wire sets + `io.scalaland` (chimney), chimney-iron `% Provided` |
@@ -119,7 +127,8 @@ one listed (`dependencies.md`); a known alternative on any class path is E-ALTER
 
 ## 7. What this costs and why it is worth it
 
-About 70 sbt projects (6 domains × 4 parts, 13 supporting areas × 2–3, the kernel, the plugins), against 30 today.
+About 70 sbt projects (6 domains × 4 parts, 13 supporting areas × 2–3, the kernel, the plugins), plus about a
+dozen for the verified parts and their check projects (kernel, `util.jobs`, `util.data`, library, research, automation), against 30 today.
 sbt 2 builds independent projects in parallel and caches per project, so a change to `library-model` recompiles
 library and research only. The cost is the project count in the IDE and a longer cold load; the gain is that the
 three most expensive classes of violation today (G7 layers, G12 feature boundaries, G24 client dependencies — together
