@@ -67,6 +67,7 @@ already part of the build.
 | coursier interface | plugin dependency resolution | no Kindlings module |
 | munit, scalacheck | test frameworks | Kindlings derives generators and diffs for them |
 | scala-java-time (JS) | time on Scala.js | no Kindlings module |
+| Stainless (`stainless-library` at run time; its compiler fork, plugin and solvers at build time only) | formal verification of the pure decisions (owner, 2026-12-04) | not a derivation concern; §5 |
 
 ## 4. How it is checked
 
@@ -83,3 +84,27 @@ already part of the build.
   refused by the class path: `Schema.derived` and `sttp.tapir.generic.auto`, scala-yaml's own `derives YamlCodec`.
 - **Review:** "fixed upstream rather than worked around" is judged in review; E-DERIVE and E-ALTERNATIVE remove the two
   usual workarounds, so what is left is a lane waiting for a release, which shows in its issue.
+
+## 5. Stainless (formal verification)
+
+Adopted by the owner on 2026-12-04; the design is `verification.md`, the decisions D22–D25.
+
+| artifact | where it is used | ships in the binaries | licence |
+|---|---|---|---|
+| `ch.epfl.lara:stainless-library_3` (`StaticChecks`, the annotations, `stainless.collection`) | the verified parts, product compile and check compile (or its sources built by the product compiler, D24) | **yes** (the verified parts call it; its specifications are no-ops at run time) | Apache-2.0 |
+| `ch.epfl.lara:stainless-dotty-plugin_<fork version>` (bundles Inox and the native Z3 interface) | the check projects only | no | Apache-2.0 (Stainless, Inox); Z3 MIT |
+| `ch.epfl.lara:scala3-compiler` and its library, the exact nightly the Stainless release names (`3.10.1-RC1-bin-20260903-e1f9361-NIGHTLY` for v0.11.0) | the check projects only (`scalaOrganization`) | no | Apache-2.0 as Scala 3; read from its POM by `just licences` in the M0 spike |
+| Z3 5.4.1 (native, inside the plugin jar) | solving, on macOS ARM64, Linux x64/ARM64 with glibc ≥ 2.39, Windows x64 | no | MIT |
+| cvc5 (only if D25 (b)) | a second solver in a portfolio | no | modified BSD; the released builds do not link the optional GPL libraries ("by default it is not") |
+| Princess (inside Stainless, the fallback when no other solver is found) | not relied on: the generated `stainless.conf` names the solvers | no | BSD-3-Clause |
+
+Every licence is permissive, so all are compatible with the AGPL-3.0-or-later; only `stainless-library` is distributed
+(it goes into `THIRD-PARTY.md` with the commit that adds it). The build-time artifacts are pinned in the protected
+enforcement plugin (`../enforcement.md` §8) beside each other, because a Stainless release names the exact compiler
+it needs: they move together in one PR, with every proof and canary re-run with the cache off. Nothing is installed
+on a development machine or in CI for the default solver (`verification.md` §6). `sbt-stainless` is not used: it is
+not on Maven Central, targets sbt 1.7+, and has a setting that switches verification off.
+
+Stainless is not a Kindlings concern, so §1 does not apply to it; its own rule is §1.2's spirit: a gap in Stainless
+that blocks a proof is reported upstream (with a minimal reproducer, as epfl-lara/stainless#2029 is), and the decision stays
+unverified-and-tested only by the owner's choice under D23, never by an `@extern`.

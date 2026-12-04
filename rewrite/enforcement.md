@@ -14,7 +14,8 @@ shrink the list).
   demote, `scalafix:off`, `scalafmt: off`, `// format: off`, a `@tolerated`-like annotation, `import
   scala.language.unsafeNulls`, anything from the `caps.unsafe` module (it "explicitly escapes capture checking", as
   TACIT's validator puts it), `@assumeSafe` outside the `agent-sandbox` part (`design/agents.md` §3). Each is itself a
-  compile error (E-SUPPRESS).
+  compile error (E-SUPPRESS). Stainless's escapes (`@extern`, `@ignore`, `@library`, `@dropVCs`, `assume`, `choose`)
+  are the verified parts' suppressions and are refused the same way (E-VERIFIED, §5.9).
 - No baseline, ratchet, count, allow-list or exception file that names an application file, symbol or line. A rule's
   **definition** (which areas exist and what each may see, which libraries a part may use, which tables an area owns)
   says what the design is for everybody; it lives in the protected enforcement code (§8) and changing it is changing
@@ -40,6 +41,7 @@ shrink the list).
 | **M-CHECK** | build tasks `compile` or `test` depends on: `scalafmtCheckAll`, the non-Scala comment scan, the migration pins, the CSS class/token generator, the SPI surface, the native metadata coverage, the skills/agents tree generator | `compile` / `test` | files |
 | **M-ARCH** | the `architecture` test project: cross-project rules over the whole build's SemanticDB and over the running registries (unused public members, the operation × permission matrix, every service has a contract suite run on both twins, every stored shape has golden rows) | `test` | the whole build |
 | **M-LAW** | generated law suites (G98): codecs, rows, conversions, parsers, lifecycles, twins | `test` | values |
+| **M-VERIFY** | **Stainless** (`design/verification.md`): each verified part's generated check project compiles the same sources with Stainless's pinned compiler and plugin and the generated `stainless.conf`; the task reads the JSON report and fails unless every verification condition is valid and every function terminates (invalid, unknown and timed-out, cached or not, all fail); the product part's `compile` depends on it | `compile` of a verified part (so every `compile` and `test` above it) | the verified parts' sources, as Stainless extracts them |
 | **M-CANARY** | the `enforcement-canaries` project: one small source per rule that **must not compile**, each with the rule id it must fail with; the build compiles each in isolation and fails if any compiles or fails with another id | `test` | the enforcement itself |
 | **M-GUARD** | protection of the enforcement code itself (§8) | CI, GitHub, agent hooks | the repository |
 
@@ -88,6 +90,13 @@ with the language flag; whether a stable compiler also needs `-experimental` is 
 (`design/capabilities.md` §5), and if it does the flag joins this list. Separation checking
 (`-language:experimental.separationChecking`) is not on: it needs a nightly. A compiler upgrade is merged only with
 every capture canary still failing with its expected error.
+
+The verified parts' **check projects** (M-VERIFY) are the one place another compiler runs: Stainless's fork
+(`scalaOrganization` `ch.epfl.lara`, the exact version its release names), with the Stainless plugin, `-Werror` and
+nothing else; their output is discarded, so no byte of it ships (decision D22). The plugin's options
+(`-P:stainless:verify:false`, `-P:stainless:ghost-elim:…`) and `stainless.conf` are the enforcement plugin's, verified
+at load like every flag: verification cannot be turned off in the build definition, `sbt-stainless` (whose
+`stainlessEnabled` setting switches it off) is not used, and CI runs the build as checked in.
 
 ## 5. Every rule and its mechanism
 
@@ -241,6 +250,25 @@ the build.
 | Agent tools cannot write | ADR 0037, approvals | M-TYPE (write methods need a write `Granted[P]`; a step lends only the read grants its tools declare) + M-ARCH (the operation × principal matrix includes `Principal.Agent`) | compile + build | — |
 | Command-line runtimes start with their built-in tools off | TACIT's "disable built-in tools"; today's `ClaudeCode`/Codex flags | M-ARCH (a suite renders each runtime plugin's command line for every role and asserts the built-in tool set is empty or the role's declared web tools) | build | — |
 
+### 5.9 Formal verification (Stainless)
+
+From the owner's decision of 2026-12-04 (`design/verification.md`). Every row has a canary in `enforcement-canaries`,
+compiled in a check configuration of its own: it must fail with the expected verdict in the JSON report (or the
+expected rule id), and the canary runner derives the expected set from M-VERIFY's verdict kinds and E-VERIFIED's
+cases, so a verdict or a case without a canary fails, as in §8.1.
+
+| rule | source | mechanism | class | canary |
+|---|---|---|---|---|
+| Every verification condition of a verified part is proved: postconditions, preconditions at every call, assertions, pattern-match exhaustiveness, arithmetic without overflow (`strict-aritmetic`), measures | owner; D22, D23 | M-VERIFY (any VC not valid fails, with its counterexample) | build | a false `ensuring`; a call breaking a callee's `require`; an `Int` sum that overflows within its stated bounds |
+| A timed-out or undecided proof fails like a false one | owner | M-VERIFY (unknown and timeout, from the cache or not, are failures; a per-VC timeout set in the generated `stainless.conf`) | build | a VC no solver proves (Fermat for n = 3) with a two-second timeout, which must come back unknown, not hang (this also proves `stainless.conf` is read) |
+| Every verified function terminates | owner | M-VERIFY (`check-measures`, `infer-measures`; any status other than "terminates" fails) | build | a recursion without a decreasing measure; a `decreases` that does not decrease |
+| No vacuous proof | Stainless v0.11.2 notes | M-VERIFY (`sat-precond = all`: an unsatisfiable precondition fails) | build | a function whose `require` is `x > 0 && x < 0` and whose false `ensuring` would otherwise verify |
+| No escape in a verified part: `@extern`, `@ignore`, `@library`, `@dropVCs`, `@pure` on an extern, `choose`, `???`, `assume`, `sys.error`; the rule's definition may name a package where one is allowed, never a file, and names none | owner; `design/verification.md` §4.2 | M-RULES E-VERIFIED (product compile of every verified part) | compile | one per construct |
+| Specifications do not run in the binary and cannot fail there: `require`/`assert`/`ensuring` only from `stainless.lang.StaticChecks`; `forall`, `old`, `snapshot` and `@ghost` definitions only inside a specification, `ghost(…)` or `decreases(…)` argument; no `require` on a public function; every public function has an `ensuring` | `design/verification.md` §2, §4.2 | M-RULES E-VERIFIED + Stainless's own ghost check in the check compile | compile | `Predef.require` in a verified part; `forall` in a function body; a public function with a `require` |
+| The proof is about the source that ships | D22 | M-GRAPH (the check project is generated; its source directories equal the product part's; it has no dependents; its compiler, plugin and conf are the pinned ones) | compile | a check project with a source directory of its own; the plugin's `verify:false` |
+| Verified parts are pure and see nothing but lower verified parts and the Stainless library; the library is named only in verified parts | `design/verification.md` §4.1 | M-GRAPH + M-LIB (allow-list: the Scala library and `ch.epfl.lara:stainless-library`; on a model part's class path only through its verified part) + M-RULES E-VERIFIED (a reference to `stainless.*` outside a verified part) | compile + build | a verified part depending on Iron or a model part; `import stainless.annotation.*` in a model part |
+| The proof cache cannot make a false proof pass where it counts | `design/verification.md` §6 | M-CHECK (`.stainless-cache/` tracked by git is an error) + the integrity job verifies with the cache off | build | a committed cache entry |
+
 ## 6. What the build prints: examples
 
 **The raw value in the domain** (`library-model`):
@@ -386,6 +414,31 @@ val limit = settings.pageSize // the UI asks for 20
 [error]   |Instant.now reads the system clock: take the Clock the composition gives you
 ```
 
+**A false proof in a verified part** (`kernel-verified`; Stainless's own report shows "=> INVALID" and "Found
+counter-example:" for a failed VC, Getting Started page; the M-VERIFY line is illustrative, the spike records the
+report's real fields):
+
+```scala
+private[kernel] def toHistorical(year: AstronomicalYear): Long =
+  if year < 0L then year - 1L else year
+.ensuring(historical => historical != 0L)
+```
+```
+[error] [E-VERIFY] kernel-verified-check: postcondition of AstronomicalYear.toHistorical is INVALID
+[error]   counterexample: year = 0
+[error]   (rewrite/design/verification.md §3.1)
+```
+
+**An escape in a verified part:**
+
+```scala
+@extern def mergeKey(left: Citekey, right: Citekey): Citekey = …
+```
+```
+[error] -- [E-VERIFIED] …/data/verified/merge/Renames.scala:12:1
+[error]   |@extern is not allowed in a verified part: prove it, or move it out of the verified part (rewrite/design/verification.md §4.2)
+```
+
 **A vocabulary in SQL:**
 
 ```scala
@@ -412,12 +465,13 @@ sql"SELECT citekey FROM sources WHERE status = 'contested'"
 | The UI's look and interaction | judgement | browser tests, budgets, screenshots in the docs build |
 | A plugin's manifest grants are reasonable | judgement at `plugin add` | the allow-list scan and the attenuated context bound what a grant can do |
 | A role's tools are the right ones for its job | judgement, as for permissions | the role → tool table is generated from the role types and read by the owner on every change; `ToolGrant` makes the table the whole truth |
+| A verified part proves what matters | a proof shows the specification holds, not that it is the right one | every public function must carry an `ensuring` (E-VERIFIED); the specifications are read in review like a newtype's constraint; the law suites check the same properties on the shipped bytecode |
 | A Kindlings gap was fixed upstream, not worked around | intent is not decidable | E-DERIVE and E-ALTERNATIVE refuse the two usual workarounds (a hand-written instance, another library); what remains is a lane waiting for a release, visible in its issue |
 
 ## 8. Protecting the enforcement itself
 
 The enforcement code is: `project/enforcement/**` (the sbt plugin: architecture table, library allow-lists, flags,
-migration pins), `modules/enforcement-rules/**` (the compiler plugin), `modules/enforcement-canaries/**`,
+migration pins, the Stainless pins — fork compiler, plugin, library — and the generated `stainless.conf`), `modules/enforcement-rules/**` (the compiler plugin), `modules/enforcement-canaries/**`,
 `modules/architecture/**` (the cross-project tests), `.scalafmt.conf`, `.github/workflows/**`, `.github/CODEOWNERS`,
 and the agent hooks in the research workspace's `.claude/`.
 
@@ -426,7 +480,8 @@ and the agent hooks in the research workspace's `.claude/`.
    canary cannot be deleted silently: the canary runner derives the expected set from the rule ids the compiler
    plugin and the sbt plugin declare, so a rule without a canary fails, and a canary without a rule fails.
 2. **The integrity job reads the policy from the base branch.** A CI job that runs on `pull_request_target` checks out
-   the **base** commit's enforcement code and runs its canaries and its load-time checks against the PR's sources. A
+   the **base** commit's enforcement code and runs its canaries, its load-time checks and the verification (with the
+   proof cache off) against the PR's sources. A
    PR that edits the enforcement code therefore still meets the old rules in CI, and the job fails it until the
    owner merges the enforcement change on its own.
 3. **An enforcement change needs the owner's hardware key.** A commit that touches an enforcement path must be signed
