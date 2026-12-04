@@ -1,5 +1,6 @@
 package com.histmersion.util.jobs
 
+import com.histmersion.domain.kernel.creator.Creator
 import com.histmersion.domain.kernel.database.Transactor
 import com.histmersion.domain.kernel.entity.{Id, IdSource}
 import com.histmersion.domain.kernel.problem.Problems
@@ -9,7 +10,7 @@ import java.time.Clock
 import java.util.concurrent.atomic.AtomicReference
 
 trait JobService:
-  def create(kind: Job.Kind): Either[Problems, Job]
+  def create(kind: Job.Kind, creator: Creator): Either[Problems, Job]
   def find(job: Id[Job]): Either[Problems, Job]
   def transition(job: Id[Job], expected: Stage, to: Stage): Either[Problems, Job]
   def progress(job: Id[Job], note: Job.Progress): Either[Problems, Job]
@@ -26,8 +27,8 @@ object JobService:
 
   final private class Implementation(transactor: Transactor, repository: Job.Repository, clock: Clock, ids: IdSource)
       extends JobService:
-    def create(kind: Job.Kind): Either[Problems, Job] =
-      val job = Job.queued(id = ids.next[Job](), kind = kind, at = Job.Time.of(clock))
+    def create(kind: Job.Kind, creator: Creator): Either[Problems, Job] =
+      val job = Job.queued(id = ids.next[Job](), kind = kind, creator = creator, at = Job.Time.of(clock))
       transactor.write(repository.insert(job))
 
     def find(job: Id[Job]): Either[Problems, Job] =
@@ -54,8 +55,8 @@ object JobService:
       )
 
   final class InMemory(state: AtomicReference[Map[Id[Job], Job]], clock: Clock, ids: IdSource) extends JobService:
-    def create(kind: Job.Kind): Either[Problems, Job] =
-      val job = Job.queued(id = ids.next[Job](), kind = kind, at = Job.Time.of(clock))
+    def create(kind: Job.Kind, creator: Creator): Either[Problems, Job] =
+      val job = Job.queued(id = ids.next[Job](), kind = kind, creator = creator, at = Job.Time.of(clock))
       val _ = state.updateAndGet(jobs => jobs.updated(job.id, job))
       Right(job)
 

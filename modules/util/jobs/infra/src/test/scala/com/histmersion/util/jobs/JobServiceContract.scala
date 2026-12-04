@@ -1,5 +1,6 @@
 package com.histmersion.util.jobs
 
+import com.histmersion.domain.kernel.creator.Creator
 import com.histmersion.domain.kernel.entity.{Id, IdSource}
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.util.identity.Ids
@@ -24,8 +25,42 @@ abstract class JobServiceContract extends FunSuite:
   private def refusals[A](result: Either[Problems, A]): Vector[Job.Problem] =
     result.left.toOption.map(_.toVector).getOrElse(Vector.empty).collect { case problem: Job.Problem => problem }
 
+  private val scheduler = Creator.Automated(
+    plugin = Creator.Part.Known(Creator.Plugin("engine")),
+    workflow = Creator.Part.Known(Creator.Workflow("scheduler")),
+    agent = Creator.Part.Known(Creator.Agent.Code),
+    surface = Creator.Part.Known(Creator.Surface.Internal)
+  )
+
+  private val creators = Vector[Creator](
+    scheduler,
+    Creator.Manual(Creator.Part.Known(Creator.Surface.Cli)),
+    Creator.Manual(Creator.Part.Unrecorded),
+    Creator.Automated(
+      plugin = Creator.Part.Unrecorded,
+      workflow = Creator.Part.Known(Creator.Workflow("enrich-source")),
+      agent = Creator.Part.Known(
+        Creator.Agent.Model(
+          definition = Creator.Definition("enricher"),
+          provider = Creator.Provider("anthropic"),
+          model = Creator.LanguageModel("claude-opus-5-5")
+        )
+      ),
+      surface = Creator.Part.Unrecorded
+    ),
+    Creator.Automated(
+      plugin = Creator.Part.Unrecorded,
+      workflow = Creator.Part.Unrecorded,
+      agent = Creator.Part.Known(Creator.Agent.RunModels(None)),
+      surface = Creator.Part.Known(Creator.Surface.Mcp)
+    ),
+    Creator.Unattributed(Creator.Surface.Rest),
+    Creator.unrecorded,
+    Creator.Unknown(Some(Creator.Job("412")))
+  )
+
   private def created(jobs: JobService): Job =
-    jobs.create(ocr).getOrElse(fail("a job could not be created"))
+    jobs.create(kind = ocr, creator = scheduler).getOrElse(fail("a job could not be created"))
 
   private def walked(jobs: JobService, to: Stage): Job =
     val job = created(jobs)
@@ -47,9 +82,17 @@ abstract class JobServiceContract extends FunSuite:
     service { jobs =>
       val job = created(jobs)
       val at = Job.Time.of(clock)
-      assertEquals(job, Job.queued(id = job.id, kind = ocr, at = at))
+      assertEquals(job, Job.queued(id = job.id, kind = ocr, creator = scheduler, at = at))
       assertEquals(at, Job.Time.of(Clock.fixed(Instant.parse("2026-12-04T10:15:30.123456Z"), ZoneOffset.UTC)))
       assertEquals(jobs.find(job.id), Right(job))
+    }
+
+  test("a job reads back with the creator it was created by, whoever that was"):
+    service { jobs =>
+      creators.foreach { creator =>
+        val job = jobs.create(kind = ocr, creator = creator).getOrElse(fail("a job could not be created"))
+        assertEquals(jobs.find(job.id).map(_.creator), Right(creator))
+      }
     }
 
   test("a job no one created is missing to every operation"):

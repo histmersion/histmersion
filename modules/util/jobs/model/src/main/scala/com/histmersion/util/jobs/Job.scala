@@ -1,5 +1,6 @@
 package com.histmersion.util.jobs
 
+import com.histmersion.domain.kernel.creator.Creator
 import com.histmersion.domain.kernel.database.{ReadTx, WriteTx}
 import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
@@ -15,6 +16,7 @@ final case class Job(
     kind: Job.Kind,
     stage: Stage,
     progress: Option[Job.Progress],
+    creator: Creator,
     created: Job.Time,
     updated: Job.Time
 )
@@ -47,8 +49,8 @@ object Job:
     def transition(moved: Job, from: Stage)(using WriteTx): Either[Problems, Job]
     def progress(noted: Job)(using WriteTx): Either[Problems, Job]
 
-  def queued(id: Id[Job], kind: Kind, at: Time): Job =
-    Job(id = id, kind = kind, stage = Stage.Queued, progress = None, created = at, updated = at)
+  def queued(id: Id[Job], kind: Kind, creator: Creator, at: Time): Job =
+    Job(id = id, kind = kind, stage = Stage.Queued, progress = None, creator = creator, created = at, updated = at)
 
   extension (job: Job)
     def moved(expected: Stage, to: Stage, at: Time): Either[Problem, Job] =

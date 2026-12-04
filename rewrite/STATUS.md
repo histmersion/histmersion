@@ -154,6 +154,13 @@ Results in `spikes/`, sources on the branch `m0-spikes` (`spikes/<name>/`). What
   (`design/persistence.md` §4).
 - **The advisory lock's keys are settings** (`histmersion.db.instance-lock-space`/`-server`); `SettingsContractSuite`
   holds master's 706 settings unchanged and lists the settings the new app adds once (`migration.md` §6).
+- **`Creator` is a kernel value** (`domain.kernel.creator.Creator`, master's four cases with `Part.Unrecorded` for a
+  part no record names; master's `Facts.Unreadable` is gone: a document no creator reads from is refused, never read
+  as unknown). Its stored document is shared by every table that records one, so `StoredCreator` is in
+  `util.database.stored` (util-database-infra, which every infra part sees). The new app writes every field, an
+  unrecorded part as `null` (Kindlings' default configuration; E-SCHEMA keeps the one `JsoniterConfig` in
+  wire-kernel), which master's reader reads as absent. Taking it from the `Principal` is lane 2's (`JobService.create`
+  takes it explicitly until then).
 
 ## Next
 

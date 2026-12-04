@@ -7,7 +7,8 @@ import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.kernel.boundary.db.NewtypeDb.given
 import com.histmersion.util.database.{DatabaseProblem, Schema}
 import com.histmersion.util.database.Sql.{rows, written}
-import com.histmersion.util.jobs.stored.{JobRow, StoredCreator, StoredStage}
+import com.histmersion.util.database.stored.StoredCreator
+import com.histmersion.util.jobs.stored.{JobRow, StoredStage}
 import com.histmersion.util.jobs.verified.Stage
 import com.histmersion.util.nonempty.NonEmptyVector
 
@@ -19,7 +20,7 @@ final class PostgresJobRepository extends Job.Repository:
       job,
       sql"""INSERT INTO jobs (id, kind, status, progress, created_at, updated_at, creator)
             VALUES (${job.id}::text, ${job.kind}, ${wire(job.stage)}, ${job.progress}, ${job.created}, ${job.updated},
-                    ${StoredCreator.Unrecorded.document}::jsonb)""".update.written
+                    ${StoredCreator.written(job.creator)}::jsonb)""".update.written
     )
 
   def find(job: Id[Job])(using ReadTx): Either[Problems, Option[Job]] =
@@ -49,10 +50,15 @@ final class PostgresJobRepository extends Job.Repository:
     found.headOption match
       case None      => Right(None)
       case Some(row) =>
-        row.job.map(Some(_)).toRight(NonEmptyVector.one(DatabaseProblem.Unreadable(table = jobs, column = status)))
+        row.job match
+          case Some(job) => Right(Some(job))
+          case None      =>
+            val column = if row.stage.isEmpty then status else creator
+            Left(NonEmptyVector.one(DatabaseProblem.Unreadable(table = jobs, column = column)))
 
   private def jobs: Schema.Table = Schema.Table("jobs")
   private def status: Schema.Column = Schema.Column("status")
+  private def creator: Schema.Column = Schema.Column("creator")
 
   private def wire(stage: Stage): String = stored(stage).wire
 

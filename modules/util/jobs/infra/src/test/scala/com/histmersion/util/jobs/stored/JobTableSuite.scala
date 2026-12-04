@@ -1,6 +1,7 @@
 package com.histmersion.util.jobs.stored
 
 import com.augustnagro.magnum.sql
+import com.histmersion.domain.kernel.creator.Creator
 import com.histmersion.util.database.{Database, Instance, Sql, TestDatabase}
 import com.histmersion.util.database.Sql.written
 import com.histmersion.util.identity.Ids
@@ -22,7 +23,9 @@ final class JobTableSuite extends FunSuite:
           clock = clock,
           ids = Ids(clock, Random(5))
         )
-        Vector.fill(7)(jobs.create(Job.Kind("ingest"))).foreach(created => assert(created.isRight))
+        Vector
+          .fill(7)(jobs.create(kind = Job.Kind("ingest"), creator = Creator.unrecorded))
+          .foreach(created => assert(created.isRight))
         val stranger = database.transactor.write(
           Right(
             sql"""INSERT INTO jobs (id, kind, status, creator, error)
@@ -32,19 +35,23 @@ final class JobTableSuite extends FunSuite:
                          ('0193a1b2-0000-7000-8000-000000000004', 'ocr', 'failed', '{"kind": "unknown"}',
                           '[{"group": "Run", "case": "Interrupted", "data": {}, "text": "interrupted by a restart"}]'),
                          ('0193a1b2-0000-7000-8000-000000000005', 'ocr', 'failed', '{"kind": "unknown"}',
-                          '"connection refused"')""".update.written
+                          '"connection refused"'),
+                         ('0193a1b2-0000-7000-8000-000000000006', 'ocr', 'done', '{"kind": "robot"}', NULL),
+                         ('0193a1b2-0000-7000-8000-000000000007', 'agent', 'done',
+                          '{"kind": "automated", "workflow": "Enrich Source", "surface": "internal"}', NULL)""".update.written
           )
         )
-        assertEquals(stranger, Right(5))
+        assertEquals(stranger, Right(7))
         val report = database.transactor.read(JobTable().check(Sql.FetchSize(3)))
         assertEquals(
           report,
           Right(
             JobTable.Report(
               read = 9L,
-              runs = 2L,
+              runs = 3L,
               refused = Map(JobTable.Refusal(kind = Job.Kind("ingest"), status = "waiting") -> 1L),
-              unreadableErrors = Map(Job.Kind("ocr") -> 1L)
+              unreadableErrors = Map(Job.Kind("ocr") -> 1L),
+              unreadableCreators = Map(Job.Kind("ocr") -> 1L, JobTable.runs -> 1L)
             )
           )
         )
@@ -63,7 +70,8 @@ final class JobTableSuite extends FunSuite:
         progress = None,
         created = at,
         updated = at,
-        error = None
+        error = None,
+        creator = """{"kind": "unknown"}"""
       )
     val rows = Vector(
       row(kind = JobTable.runs, status = "waiting"),
@@ -77,12 +85,19 @@ final class JobTableSuite extends FunSuite:
         read = 1L,
         runs = 2L,
         refused = Map(JobTable.Refusal(Job.Kind("ocr"), "waiting") -> 1L),
-        unreadableErrors = Map.empty
+        unreadableErrors = Map.empty,
+        unreadableCreators = Map.empty
       )
     )
 
   test("an empty table reads as nothing read and nothing refused"):
     assertEquals(
       JobTable.counted(Iterator.empty),
-      JobTable.Report(read = 0L, runs = 0L, refused = Map.empty, unreadableErrors = Map.empty)
+      JobTable.Report(
+        read = 0L,
+        runs = 0L,
+        refused = Map.empty,
+        unreadableErrors = Map.empty,
+        unreadableCreators = Map.empty
+      )
     )
