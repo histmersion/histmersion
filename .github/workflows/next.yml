@@ -1,0 +1,60 @@
+name: next
+
+on:
+  pull_request:
+    branches: [next]
+  push:
+    branches: [next]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: next-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  format:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: coursier/setup-action@v1
+        with:
+          apps: scalafmt
+      - run: scalafmt --check
+
+  build:
+    runs-on: ubuntu-24.04
+    env:
+      CI: "true"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+      - uses: sbt/setup-sbt@v1
+      - uses: coursier/cache-action@v6
+      - name: compile every project and run every suite, the rules' and the canaries' included
+        run: sbt -batch "testOnly *"
+
+  build-canaries:
+    runs-on: ubuntu-24.04
+    env:
+      CI: "true"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+      - uses: sbt/setup-sbt@v1
+      - uses: coursier/cache-action@v6
+      - name: every build rule fails its canary with its own id
+        run: scripts/enforcement/build-canaries.sh

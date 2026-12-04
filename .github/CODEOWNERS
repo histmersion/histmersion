@@ -1,0 +1,10 @@
+/project/ @MateuszKubuszok
+/build.sbt @MateuszKubuszok
+/modules/enforcement-rules/ @MateuszKubuszok
+/modules/enforcement-canaries/ @MateuszKubuszok
+/modules/architecture/ @MateuszKubuszok
+/scripts/enforcement/ @MateuszKubuszok
+/.scalafmt.conf @MateuszKubuszok
+/.github/ @MateuszKubuszok
+/.claude/hooks/ @MateuszKubuszok
+/.claude/settings.json @MateuszKubuszok
