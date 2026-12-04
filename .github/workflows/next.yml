@@ -40,8 +40,8 @@ jobs:
           java-version: "25"
       - uses: sbt/setup-sbt@v1
       - uses: coursier/cache-action@v6
-      - name: compile every project and run every suite, the rules' and the canaries' included
-        run: sbt -batch "testOnly *"
+      - name: compile every project (M-VERIFY proves the verified parts) and run every suite and canary
+        run: sbt -Dhistmersion.verify.fresh=true -batch "testOnly *"
 
   build-canaries:
     runs-on: ubuntu-24.04

@@ -86,7 +86,11 @@ object Flags {
       )
     else Seq.empty
 
-  def main(part: Part): Seq[String] = common(part) ++ DerivationPolicy.main(part) ++ rules(part)
+  def main(part: Part): Seq[String] =
+    if part.kind == PartKind.ThirdParty then Seq.empty
+    else common(part) ++ DerivationPolicy.main(part) ++ rules(part)
 
-  def test(part: Part): Seq[String] = common(part) ++ DerivationPolicy.test(part) ++ rules(part)
+  def test(part: Part): Seq[String] =
+    if part.kind == PartKind.ThirdParty then Seq.empty
+    else common(part) ++ DerivationPolicy.test(part) ++ rules(part)
 }

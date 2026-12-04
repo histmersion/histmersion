@@ -283,13 +283,14 @@ object Verification {
             .map(f => s"[M-VERIFY] a Stainless cache outside target/: $f (rewrite/design/verification.md §6)")
             .mkString("\n")
         )
+      val own = (Compile / unmanagedSources).value
       val sources = verifiedSources.value
       val work = target.value / "stainless"
       val fresh = sys.props.contains(freshProperty)
       val javaBinary = javaExecutable.value
       val tool = toolClasspath.value
       val result =
-        if sources.isEmpty then Outcome.Proved(0)
+        if own.isEmpty then Outcome.Proved(0)
         else stainless(javaBinary, tool, sources, work, Conf.text(Conf.timeoutSeconds), !fresh, log)
       result match {
         case Outcome.Proved(_) => log.info(s"[M-VERIFY] ${thisProject.value.id}: ${describe(result)}")
@@ -324,6 +325,7 @@ object Verification {
       val problems = canaryProblems(found)
       if problems.nonEmpty then throw new MessageOnlyException(problems.mkString("\n"))
     },
-    Test / test := (Test / test).dependsOn(verifyCanaries).evaluated
+    Test / test := (Test / test).dependsOn(verifyCanaries).evaluated,
+    Test / testOnly := (Test / testOnly).dependsOn(verifyCanaries).evaluated
   )
 }

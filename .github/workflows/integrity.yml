@@ -49,9 +49,9 @@ jobs:
       - name: formatted under the base branch's rules
         working-directory: head
         run: scripts/enforcement/format-check.sh
-      - name: every project and suite under the base branch's rules
+      - name: every project and suite under the base branch's rules, every proof re-checked without the cache
         working-directory: head
-        run: sbt -batch "testOnly *"
+        run: sbt -Dhistmersion.verify.fresh=true -batch "testOnly *"
       - name: the base branch's build canaries
         working-directory: head
         run: scripts/enforcement/build-canaries.sh
