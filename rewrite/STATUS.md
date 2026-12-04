@@ -137,6 +137,14 @@ Results in `spikes/`, sources on the branch `m0-spikes` (`spikes/<name>/`). What
   as marker types (`sealed trait Permission`, one member type per permission) so `Granted[Permission.SourcesWrite]`
   is a type.
 
+## Decided on 2026-12-04 (M1 lane 1; coordinator, the owner may veto)
+
+- **Runs are split from jobs in M9 (G95).** The `jobs` table's 58 `waiting` rows of the backup are agent runs; `Job`'s
+  `Stage` is not widened for them. The data check counts every `agent` row as a run, read in M9, not as a refusal
+  (`design/persistence.md` §4).
+- **The advisory lock's keys are settings** (`histmersion.db.instance-lock-space`/`-server`); `SettingsContractSuite`
+  holds master's 706 settings unchanged and lists the settings the new app adds once (`migration.md` §6).
+
 ## Next
 
 1. The owner decides D1–D25 (`README.md`).

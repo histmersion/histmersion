@@ -78,6 +78,11 @@ trait Transactor:
   link dangles (G102).
 - The `jobs` table's three kinds of row become a sealed ADT over the stored shape (`jobs.params/detail/result` per
   kind), with per-kind constraints (G95).
+- **Runs are split from jobs (G95, M9).** Agent runs (`kind = 'agent'`) share the `jobs` table with their own
+  lifecycle (`waiting` for an approval among others), so `util.jobs`' `Job` and its `Stage` describe only the one-piece
+  and background jobs and are not widened for them. Automation reads its runs through its own row type in M9; until
+  then the data check counts them apart as "runs, read in M9" (`JobTable.Report.runs`), not as refused rows. The
+  2026-12-04 backup: 11,532 rows, 58 of them runs in `waiting` that no job stage reads.
 - Read-modify-write is compare-and-set on the row's `Revision` (G85, B5); a lost race is `Conflict`, never a silent
   overwrite.
 - No write outcome is discarded: a repository write returns its row count or the row, and `-Wnonunit-statement` with

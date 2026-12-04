@@ -12,7 +12,7 @@ import munit.FunSuite
 final class JobTableSuite extends FunSuite:
   private def clock: Clock = Clock.fixed(Instant.parse("2026-12-04T10:15:30Z"), ZoneOffset.UTC)
 
-  test("every row of jobs is read in pages, and a row no stage reads is counted by kind and status"):
+  test("every row of jobs is read in pages; runs are counted apart, a row no stage reads by kind and status"):
     TestDatabase.scratch("jobtable") { settings =>
       Database.open(settings, Instance.Holder("job-table-suite")) { database =>
         val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
@@ -26,20 +26,40 @@ final class JobTableSuite extends FunSuite:
         val stranger = database.transactor.write(
           Right(
             sql"""INSERT INTO jobs (id, kind, status, creator)
-                  VALUES ('0193a1b2-0000-7000-8000-000000000001', 'agent', 'waiting', '{"kind": "unknown"}')""".update.written
+                  VALUES ('0193a1b2-0000-7000-8000-000000000001', 'agent', 'waiting', '{"kind": "unknown"}'),
+                         ('0193a1b2-0000-7000-8000-000000000002', 'agent', 'done', '{"kind": "unknown"}'),
+                         ('0193a1b2-0000-7000-8000-000000000003', 'ingest', 'waiting', '{"kind": "unknown"}')""".update.written
           )
         )
-        assertEquals(stranger, Right(1))
+        assertEquals(stranger, Right(3))
         val report = database.transactor.read(JobTable().check(Sql.FetchSize(3)))
         assertEquals(
           report,
           JobTable.Report(
             read = 7L,
-            refused = Map(JobTable.Refusal(kind = Job.Kind("agent"), status = "waiting") -> 1L)
+            runs = 2L,
+            refused = Map(JobTable.Refusal(kind = Job.Kind("ingest"), status = "waiting") -> 1L)
           )
         )
       }
     }
 
+  test("an agent run is counted as a run in any status, never read as a job or refused"):
+    val at = Job.Time.of(clock)
+    val ids = Ids(clock, Random(7))
+    val ocr = Job.Kind("ocr")
+    def row(kind: Job.Kind, status: String): JobRow =
+      JobRow(id = ids.next[Job](), kind = kind, status = status, progress = None, created = at, updated = at)
+    val rows = Vector(
+      row(kind = JobTable.runs, status = "waiting"),
+      row(kind = Job.Kind("agent"), status = "running"),
+      row(kind = ocr, status = "done"),
+      row(kind = ocr, status = "waiting")
+    )
+    assertEquals(
+      JobTable.counted(rows.iterator),
+      JobTable.Report(read = 1L, runs = 2L, refused = Map(JobTable.Refusal(Job.Kind("ocr"), "waiting") -> 1L))
+    )
+
   test("an empty table reads as nothing read and nothing refused"):
-    assertEquals(JobTable.counted(Iterator.empty), JobTable.Report(read = 0L, refused = Map.empty))
+    assertEquals(JobTable.counted(Iterator.empty), JobTable.Report(read = 0L, runs = 0L, refused = Map.empty))
