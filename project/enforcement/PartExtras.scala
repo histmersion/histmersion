@@ -61,8 +61,9 @@ object PartExtras {
           Seq(out)
         }.taskValue
       )
-    case "server" => NativeImage.settings("histmersion-server", "com.histmersion.server.histmersionServer")
-    case "cli"    => NativeImage.settings("histmersion", "com.histmersion.cli.histmersionCli")
+    case "util-database-infra" => TestDatabase.settings
+    case "server"              => NativeImage.settings("histmersion-server", "com.histmersion.server.histmersionServer")
+    case "cli"                 => NativeImage.settings("histmersion", "com.histmersion.cli.histmersionCli")
     case Verification.libraryProjectId       => Verification.librarySettings
     case _ if part.kind == PartKind.Verified => Verification.verifiedSettings(lowerVerifiedParts(part))
     case HistmersionBuild.rulesProject       =>
