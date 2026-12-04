@@ -53,9 +53,9 @@ case "$step" in
     cd "$head"
     find target -type d -name test-reports -prune -exec rm -rf {} + 2> /dev/null || true
     set +e
-    sbt -batch "enforcement-canaries/testOnly *"
-    suite=$?
-    scripts/enforcement/build-canaries.sh 2>&1 | tee "$log"
+    sbt --server -batch "enforcement-canaries/testOnly *" 2>&1 | tee "$log"
+    suite=${PIPESTATUS[0]}
+    scripts/enforcement/build-canaries.sh 2>&1 | tee -a "$log"
     builds=${PIPESTATUS[0]}
     set -e
     reports="$(find target -type d -path '*/enforcement-canaries/test-reports' 2> /dev/null | head -n 1 || true)"
