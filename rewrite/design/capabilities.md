@@ -58,10 +58,18 @@ must not be constructible or extendable" by other code), handed to a block as a 
 capture checker. Code below is a sketch in the syntax the blog and TACIT use; the exact spelling is settled by the M0
 spike.
 
+**Package and syntax (coordinator call, 2026-12-04, the owner may veto).** The classifiers and the transaction
+capabilities live in `domain-kernel` (`com.histmersion.domain.kernel.capability`, `com.histmersion.domain.kernel.database`),
+not under `com.histmersion.kernel`, which holds only the newtype trait, the boundaries and `kernel-verified`
+(`kernel.md` §1). Until scalameta parses them, the sources use only `^`, `^{x}` and `->`; the `->{any.except[…]}` forms
+below are the target. Meanwhile "no transaction in a fork" is `fork(body: => A)(using Scope, NotGiven[ReadTx])` and "no
+I/O in a transaction" is `NotGiven[ReadTx]` on the `Io` entry points, each with its canary; a `break` across a fork is
+the one escape not caught until the `except[Control]` form is allowed.
+
 ### 3.1 Classifiers
 
 ```scala
-package com.histmersion.kernel.capability
+package com.histmersion.domain.kernel.capability
 
 import scala.caps.{Classifier, SharedCapability}
 

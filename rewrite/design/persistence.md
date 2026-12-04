@@ -17,7 +17,7 @@ binary switch, `../migration.md` §5).
 ## 2. Transactions are capabilities (G13, G14, G76–G78, G89)
 
 ```scala
-package com.histmersion.kernel.database
+package com.histmersion.domain.kernel.database
 
 sealed trait ReadTx extends Tx
 sealed trait WriteTx extends ReadTx
