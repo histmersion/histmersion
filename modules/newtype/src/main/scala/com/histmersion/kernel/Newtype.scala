@@ -15,11 +15,11 @@ trait Newtype[A, C](using constraint: RuntimeConstraint[A, C], name: Newtype.Nam
 
   protected inline def unwrap(value: T): A = value
   protected inline def wrap(refined: A :| C): T = refined
-  protected final def refine(raw: A): Either[Refusal[T], T] =
+  final protected def refine(raw: A): Either[Refusal[T], T] =
     raw.refineEither[C].left.map(reason => Refusal(name, Refusal.Reason(reason)))
 
-  private[kernel] final def raw(value: T): A = value
-  private[kernel] final def parse(raw: A): Either[Refusal[T], T] = refine(raw)
+  final private[kernel] def raw(value: T): A = value
+  final private[kernel] def parse(raw: A): Either[Refusal[T], T] = refine(raw)
 
   final def typeName: Newtype.Name = name
 
