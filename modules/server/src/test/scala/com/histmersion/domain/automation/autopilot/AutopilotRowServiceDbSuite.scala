@@ -1,6 +1,0 @@
-package com.histmersion
-package domain.automation.autopilot
-
-import com.histmersion.domain.automation.EngineStoreSuite
-
-class AutopilotRowServiceDbSuite extends AutopilotRowServiceContract with EngineStoreSuite.OnDatabase

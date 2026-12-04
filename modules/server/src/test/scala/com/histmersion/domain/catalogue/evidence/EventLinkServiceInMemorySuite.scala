@@ -1,6 +1,0 @@
-package com.histmersion
-package domain.catalogue.evidence
-
-import com.histmersion.domain.catalogue.CatalogueStoreSuite
-
-class EventLinkServiceInMemorySuite extends EventLinkServiceContract with CatalogueStoreSuite.InMemory

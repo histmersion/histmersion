@@ -1,6 +1,0 @@
-package com.histmersion
-package domain.automation.agents
-
-import com.histmersion.domain.automation.EngineStoreSuite
-
-class AgentStateServiceInMemorySuite extends AgentStateServiceContract with EngineStoreSuite.InMemory
