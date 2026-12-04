@@ -12,8 +12,7 @@ import com.histmersion.util.jobs.verified.Stage
 import com.histmersion.util.nonempty.NonEmptyVector
 
 final class PostgresJobRepository extends Job.Repository:
-  private val columns: Frag =
-    sql"SELECT id::uuid, kind, status, progress, created_at, updated_at FROM jobs"
+  private def columns: Frag = JobRow.selected
 
   def insert(job: Job)(using WriteTx): Either[Problems, Job] =
     counted(
