@@ -2,7 +2,9 @@ package com.histmersion
 package domain.library.citations
 
 import com.histmersion.domain.library.LibraryState
+import com.histmersion.domain.library.sources.LibraryTransformers.given
 import com.histmersion.util.database.Transactor
+import io.scalaland.chimney.dsl.*
 
 import java.util.concurrent.atomic.AtomicReference
 import scala.annotation.tailrec
@@ -15,6 +17,7 @@ import com.histmersion.api.library.{
   NeighborTarget
 }
 import com.histmersion.api.library.Source
+import com.histmersion.api.library.Edge as WireEdge
 import com.histmersion.domain.library.Citekey
 import com.histmersion.domain.library.Edge
 import io.github.iltotore.iron.constraint.any.Pure
@@ -75,7 +78,9 @@ object CitationService:
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
     private def stored(st: LibraryState, ck: com.histmersion.api.library.Citekey) =
-      st.sources.get(LibraryState.SourcesKey(ck.value)).map(_.source)
+      st.sources.get(LibraryState.SourcesKey(ck.value)).map(_.source.transformInto[Source])
+
+    private def edges(held: Set[Edge]): List[WireEdge] = held.toList.map(_.transformInto[WireEdge])
 
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
@@ -84,15 +89,16 @@ object CitationService:
       val self = com.histmersion.api.library.Citekey(citekey.value)
       def wanted(kind: com.histmersion.api.library.Edge.Kind) = kinds.isEmpty || kinds.exists(_.value == wire(kind))
       def source(ck: com.histmersion.api.library.Citekey) = stored(st, ck)
-      val out = st.edges.toList.filter(e => e.src == self && wanted(e.kind)).flatMap { e =>
+      val cited = edges(st.edges)
+      val out = cited.filter(e => e.src == self && wanted(e.kind)).flatMap { e =>
         source(e.dst).map(s =>
           NeighborRow(NeighborRow.Direction("out"), e.kind, e.dst, Some(s.title), Some(s.status), NeighborTarget.Source)
         )
       }
-      val parked = st.parked.toList
+      val parked = edges(st.parked)
         .filter(e => e.src == self && wanted(e.kind))
         .map(e => NeighborRow(NeighborRow.Direction("out"), e.kind, e.dst, None, None, NeighborTarget.Unresolved))
-      val in = st.edges.toList.filter(e => e.dst == self && wanted(e.kind)).flatMap { e =>
+      val in = cited.filter(e => e.dst == self && wanted(e.kind)).flatMap { e =>
         source(e.src).map(s =>
           NeighborRow(NeighborRow.Direction("in"), e.kind, e.src, Some(s.title), Some(s.status), NeighborTarget.Source)
         )
@@ -103,6 +109,7 @@ object CitationService:
     @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
     def graph(citekey: Citekey, depth: Depth): Source.Graph =
       val st = state.get
+      val cited = edges(st.edges)
       val maxDepth = depth.value.max(0).min(4)
       @tailrec def walk(
           d: Int,
@@ -118,7 +125,7 @@ object CitationService:
           val grown = nodes ++ found
           if d >= maxDepth then (grown, links)
           else
-            val touching = st.edges.toList
+            val touching = cited
               .filter(e => frontier.contains(e.src) || frontier.contains(e.dst))
               .map(e => GraphLink(e.src, e.dst, e.kind))
             val seen = grown.iterator.map(_.id).toSet
@@ -161,7 +168,7 @@ object CitationService:
             o.flatMap(_.year),
             Some(o.fold(Source.Status.Unassessed)(_.status))
           )
-      val disagreeing = st.edges.toList.filter(e => Disagreeing(e.kind))
+      val disagreeing = edges(st.edges).filter(e => Disagreeing(e.kind))
       val out = ContradictionRow.Direction.Wire("out")
       val in = ContradictionRow.Direction.Wire("in")
       def sides = disagreeing.flatMap(e => List((e.src, out, e.kind, e.dst), (e.dst, in, e.kind, e.src)))
@@ -180,7 +187,7 @@ object CitationService:
             .sortBy(r => (r.citekey.value, r.direction.map(_.value), r.kind.map(wire), r.otherCitekey.map(_.value)))
           val touched = disagreeing.flatMap(e => List(e.src, e.dst)).toSet
           val byStatus = st.sources.values.toList
-            .map(_.source)
+            .map(_.source.transformInto[Source])
             .filter(s => DisagreeingStatuses(s.status) && !touched(s.citekey))
             .sortBy(_.citekey.value)
             .map(s => ContradictionRow(s.citekey, s.title, s.year, s.status, None, None, None, None, None, None))

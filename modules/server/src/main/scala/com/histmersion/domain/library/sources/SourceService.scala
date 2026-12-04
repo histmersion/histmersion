@@ -289,7 +289,8 @@ object SourceService:
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     private def tk(ck: Citekey): LibraryState.AliasTombstones = LibraryState.AliasTombstones(ck.value)
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    private def fk(id: Finding.Id): LibraryState.Stored.FindingUidsKey = LibraryState.Stored.FindingUidsKey(id.value)
+    private def fk(id: library.Source.Finding.Id): LibraryState.Stored.FindingUidsKey =
+      LibraryState.Stored.FindingUidsKey(id.value)
 
     /** A citekey this library is handed (an api source's) or holds (a key of its state), parsed: one that is none is
       * [[Citekey.parse]]'s problem.
@@ -332,7 +333,7 @@ object SourceService:
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def get(citekey: Citekey): Option[(Source.Detail, List[Finding.Row])] =
       state.get.sources.get(sk(citekey)).map { st =>
-        val s = st.source
+        val s = st.source.transformInto[Source]
         val detail = Source.Detail(
           s.citekey,
           s.title,
@@ -354,7 +355,8 @@ object SourceService:
           Some(st.uid),
           None
         )
-        val findings = s.findings.sortBy[String](_.id.value).map { f =>
+        val findings = st.source.findings.sortBy[String](_.id.value).map { kept =>
+          val f = kept.transformInto[Finding]
           Finding.Row(
             f.claim,
             f.region.map(r => r),
@@ -366,28 +368,28 @@ object SourceService:
             f.tags,
             f.confidence,
             f.significance,
-            st.findingUids.get(fk(f.id))
+            st.findingUids.get(fk(kept.id))
           )
         }
         (detail, findings)
       }
 
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    private def loadIn(st: LibraryState, citekey: Citekey): Option[Source] =
+    private def loadIn(st: LibraryState, citekey: Citekey): Option[library.Source] =
       st.sources.get(sk(citekey)).map { stored =>
         val edges = (st.edges.toList ++ st.parked.toList)
           .filter(_.src.value == citekey.value)
-          .sortBy[(String, String)](e => (Edge.Kind.wireOf(e.kind).value, e.dst.value))
+          .sortBy[(String, String)](e => (library.Edge.Kind.wireOf(e.kind).value, e.dst.value))
         stored.source
           .modify(_.findings)
           .using(_.sortBy[String](_.id.value))
           .modify(_.edges)
           .setTo(edges)
           .modify(_.updatedAt)
-          .setTo(Some(Source.UpdatedAt(token(stored.updatedAt))))
+          .setTo(Some(library.Source.UpdatedAt(token(stored.updatedAt))))
       }
 
-    def load(citekey: Citekey): Option[library.Source] = loadIn(state.get, citekey).map(_.transformInto[library.Source])
+    def load(citekey: Citekey): Option[library.Source] = loadIn(state.get, citekey)
 
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def refs(citekeys: List[Citekey]): List[Source.Ref] =
@@ -397,16 +399,8 @@ object SourceService:
         .flatMap(ck =>
           st.sources
             .get(sk(ck))
-            .map(x =>
-              Source.Ref(
-                ApiCitekey(ck.value),
-                x.source.doi,
-                x.source.authors,
-                x.source.year,
-                x.source.title,
-                x.source.status
-              )
-            )
+            .map(_.source.transformInto[Source])
+            .map(s => Source.Ref(ApiCitekey(ck.value), s.doi, s.authors, s.year, s.title, s.status))
         )
 
     /** The precedence of the database's resolution: the citekey itself, an old citekey, a short form. */
@@ -490,7 +484,7 @@ object SourceService:
       * edges that named it promoted.
       */
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    private def written(st: LibraryState, s: Source, at: Instant): LibraryState =
+    private def written(st: LibraryState, s: library.Source, at: Instant): LibraryState =
       val ck = heldKey(s.citekey.value)
       st.aliases.get(ak(ck)).foreach { now =>
         throw IllegalStateException(s"'${ck.value}' was renamed to '${now.value}' — write to '${now.value}' instead")
@@ -534,12 +528,16 @@ object SourceService:
       promoted(edgesInserted(cleared, s.edges.map(_.modify(_.src).setTo(s.citekey)).distinct), ck)
 
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-    private def edgesInserted(st: LibraryState, edges: List[Edge]): LibraryState =
-      @tailrec def loop(rest: List[Edge], resolved: Set[Edge], parked: Set[Edge]): LibraryState =
+    private def edgesInserted(st: LibraryState, edges: List[library.Edge]): LibraryState =
+      @tailrec def loop(
+          rest: List[library.Edge],
+          resolved: Set[library.Edge],
+          parked: Set[library.Edge]
+      ): LibraryState =
         rest match
           case e :: tail =>
             Citekey.option(e.dst.value).flatMap(currentIn(st, _)) match
-              case Some(dst) => loop(tail, resolved + e.modify(_.dst).setTo(ApiCitekey(dst.value)), parked)
+              case Some(dst) => loop(tail, resolved + e.modify(_.dst).setTo(library.Edge.Target.of(dst)), parked)
               case None      => loop(tail, resolved, parked + e)
           case Nil => st.modify(_.edges).setTo(resolved).modify(_.parked).setTo(parked)
       loop(edges, st.edges, st.parked)
@@ -556,7 +554,7 @@ object SourceService:
         Creator.New
     ): library.Source.UpdatedAt =
       val at = clock.instant()
-      val _ = state.updateAndGet(written(_, source.transformInto[Source], at))
+      val _ = state.updateAndGet(written(_, source, at))
       library.Source.UpdatedAt(token(at))
 
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -567,7 +565,7 @@ object SourceService:
       var answer: Either[Api.Error, library.Source.UpdatedAt] = Left(Write.notFound(apiKey(requested)))
       val _ = state.updateAndGet { st =>
         val citekey = currentIn(st, requested).getOrElse(requested)
-        loadIn(st, citekey).map(_.transformInto[library.Source]) match
+        loadIn(st, citekey) match
           case None           => { answer = Left(Write.notFound(apiKey(citekey))); st }
           case Some(existing) =>
             existing.precondition(patch) match
@@ -581,7 +579,7 @@ object SourceService:
                     st
                   case Right(updated) =>
                     answer = Right(library.Source.UpdatedAt(token(at)))
-                    written(st, updated.transformInto[Source], at)
+                    written(st, updated, at)
       }
       answer
 
@@ -660,21 +658,25 @@ object SourceService:
       val prefix = from.value + "#"
       val stored = st.sources(sk(from))
       val renumbered = stored.source.findings.count(_.id.value.startsWith(prefix))
-      def newId(id: Finding.Id): Finding.Id = Rename.findingId(id, fromApi, toApi).getOrElse(id)
+      def newId(id: library.Source.Finding.Id): library.Source.Finding.Id =
+        Rename
+          .findingId(id.transformInto[Finding.Id], fromApi, toApi)
+          .fold(id)(_.transformInto[library.Source.Finding.Id])
+      val toTarget = library.Edge.Target.of(to)
       val moved = stored
         .modify(_.source.citekey)
-        .setTo(toApi)
+        .setTo(to)
         .modify(_.source.findings)
-        .using(_.map(f => f.modify(_.id).using(newId).modify(_.citekey).setTo(toApi)))
+        .using(_.map(f => f.modify(_.id).using(newId).modify(_.citekey).setTo(to)))
         .modify(_.findingUids)
-        .using(_.map((id, u) => fk(newId(Finding.Id(id.value))) -> u))
+        .using(_.map((id, u) => fk(newId(library.Source.Finding.Id(id.value))) -> u))
         .modify(_.updatedAt)
         .setTo(at)
-      def follow(e: Edge): Edge =
+      def follow(e: library.Edge): library.Edge =
         e.modify(_.src)
-          .using(s => if s.value == from.value then toApi else s)
+          .using(s => if s.value == from.value then to else s)
           .modify(_.dst)
-          .using(d => if d.value == from.value then toApi else d)
+          .using(d => if d.value == from.value then toTarget else d)
       val keyed = st
         .modify(_.sources)
         .using(_ - sk(from) + (sk(to) -> moved))
@@ -683,13 +685,13 @@ object SourceService:
         .modify(_.edges)
         .using(_.map(follow))
         .modify(_.parked)
-        .using(_.map(e => e.modify(_.src).using(s => if s.value == from.value then toApi else s)))
+        .using(_.map(e => e.modify(_.src).using(s => if s.value == from.value then to else s)))
       val waiting =
         keyed.parked.map(_.dst).filter(d => d.value == to.value || to.value.startsWith(d.value + "_")).toList.distinct
       val resolvedNow = resolveIn(keyed, waiting.map(d => WikiLinks.Occurrence.Target(d.value)))
       val promotable = waiting.filter(d => resolvedNow.get(WikiLinks.Occurrence.Target(d.value)).contains(to)).toSet
       val promoting = keyed.parked.filter(e => promotable(e.dst) && e.src.value != to.value)
-      val newEdges = promoting.map(_.modify(_.dst).setTo(toApi)).filterNot(keyed.edges)
+      val newEdges = promoting.map(_.modify(_.dst).setTo(toTarget)).filterNot(keyed.edges)
       val linked = keyed.modify(_.edges).using(_ ++ newEdges).modify(_.parked).using(_ -- promoting)
       val target: WikiLinks.Occurrence.Target => Option[WikiLinks.Occurrence.Target] =
         t => Option.when(t.value == from.value || shorts(t))(WikiLinks.Occurrence.Target(to.value))
@@ -702,7 +704,12 @@ object SourceService:
           val s = x.source.summary.map(sum => WikiLinks.retarget(WikiLinks.Body(sum.value), target))
           val count = n.fold(0)(_._2.value) + s.fold(0)(_._2.value)
           Option.when(count > 0)(
-            (ck, count, n.map(r => Source.Notes(r._1.value)), s.map(r => Source.Summary(r._1.value)))
+            (
+              ck,
+              count,
+              n.map(r => library.Source.Notes(r._1.value)),
+              s.map(r => library.Source.Summary(r._1.value))
+            )
           )
       }
       val rewritten = retargeted.map((ck, _, n, s) =>
@@ -755,12 +762,14 @@ object SourceService:
             case None => Write.notFound(apiKey(requested)))
         case Some(x) =>
           val ck = requested
+          val s = x.source.transformInto[Source]
           val aliases =
             st.aliases.collect { case (a, c) if c.value == ck.value => heldKey(a.value) }.toList.sortBy[String](_.value)
           val edgesIn = st.edges
             .filter(e => e.dst.value == ck.value && e.src.value != ck.value)
             .toList
-            .sortBy[(String, String)](e => (e.src.value, Edge.Kind.wireOf(e.kind).value))
+            .sortBy[(String, String)](e => (e.src.value, library.Edge.Kind.wireOf(e.kind).value))
+            .map(_.transformInto[Edge])
           import com.histmersion.api.library.DeletePart.*
           val counts = List(
             Findings -> x.source.findings.size,
@@ -769,16 +778,16 @@ object SourceService:
             EdgesIn -> edgesIn.size,
             Chunks -> x.chunks.size,
             Aliases -> aliases.size,
-            Identifiers -> doiKey(x.source.doi).size
+            Identifiers -> doiKey(s.doi).size
           ).collect { case (p, rows) if rows > 0 => DeleteCount(p, DeleteCount.Rows(rows)) }
           val d = Source.Deletion(
             citekey = apiKey(ck),
-            title = x.source.title,
+            title = s.title,
             applied = Source.Deletion.Applied.Previewed,
             counts = counts,
             aliases = aliases.map(a => Source.Deletion.Aliases(a.value)),
             edgesIn = edgesIn,
-            calibreId = x.source.calibreId.map(c => Source.CalibreId(c.value.trim)).filter(_.value.nonEmpty)
+            calibreId = s.calibreId.map(c => Source.CalibreId(c.value.trim)).filter(_.value.nonEmpty)
           )
           Right(
             SourceDeletePlan(
@@ -811,15 +820,15 @@ object SourceService:
               .setTo(Source.Deletion.Applied.Applied)
             answer = Right(p)
             val ck = p.deletion.citekey
-            val incoming = st.edges.filter(e => e.dst == ck && e.src != ck)
+            val incoming = st.edges.filter(e => e.dst.value == ck.value && e.src.value != ck.value)
             st.modify(_.sources)
               .using(_ - sk(citekey))
               .modify(_.aliases)
               .using(_.filterNot(_._2.value == citekey.value))
               .modify(_.edges)
-              .using(_.filterNot(e => e.src == ck || e.dst == ck))
+              .using(_.filterNot(e => e.src.value == ck.value || e.dst.value == ck.value))
               .modify(_.parked)
-              .using(ps => ps.filterNot(_.src == ck) ++ incoming)
+              .using(ps => ps.filterNot(_.src.value == ck.value) ++ incoming)
       }
       answer
 
@@ -836,7 +845,7 @@ object SourceService:
         )
         moved = moves.size
         st.modify(_.edges)
-          .using(_ ++ moves.map((e, ck) => e.modify(_.dst).setTo(apiKey(ck))))
+          .using(_ ++ moves.map((e, ck) => e.modify(_.dst).setTo(library.Edge.Target.of(ck))))
           .modify(_.parked)
           .using(_ -- moves.map(_._1))
       }
@@ -867,7 +876,7 @@ object SourceService:
 
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def addEdges(edges: List[Edge], caller: Caller)(using WritePermit)(using Creator.New): RowCount =
-      val es = edges.distinct
+      val es = edges.map(_.transformInto[library.Edge]).distinct
       if es.isEmpty then RowCount(0)
       else
         var added = 0
@@ -918,7 +927,7 @@ object SourceService:
 
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     private def gapOf(x: LibraryState.Stored): CalibreGap =
-      val s = x.source
+      val s = x.source.transformInto[Source]
       CalibreGap(
         s.citekey,
         s.title,
@@ -949,7 +958,7 @@ object SourceService:
     ): Either[Api.Error, Unit] =
       if updated(citekey)(
           _.modify(_.source.calibreId)
-            .setTo(Some(Source.CalibreId(calibreId.value)))
+            .setTo(Some(library.Source.CalibreId(calibreId.value)))
             .modify(_.updatedAt)
             .setTo(clock.instant())
         )
