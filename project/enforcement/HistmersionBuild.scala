@@ -46,8 +46,8 @@ object HistmersionBuild extends AutoPlugin {
   }
 
   private def rulesPluginOption: Def.Initialize[Task[Seq[String]]] = Def.task {
-    val jar = (LocalProject(rulesProject) / Compile / packageBin).value
-    Seq(s"-Xplugin:${fileConverter.value.toPath(jar)}")
+    val jar = fileConverter.value.toPath((LocalProject(rulesProject) / Compile / packageBin).value)
+    Seq(s"-Xplugin:$jar", s"-P:histmersion:rules=${Hash.toHex(Hash(jar.toFile))}")
   }
 
   def expectedFlags(part: Part, configuration: Configuration): Seq[String] =
