@@ -2,8 +2,12 @@ package com.histmersion.enforcement.rules
 
 final class RulesSuite extends munit.FunSuite:
   private val probe =
-    Probe.withPlugin(sys.props("histmersion.rules.plugin"), sys.props("histmersion.classpath"), List("-source:future"))
-  private val ruleId = """\[(E-[A-Z]+)\]""".r
+    Probe.withPlugin(
+      sys.props("histmersion.rules.plugin"),
+      sys.props("histmersion.classpath"),
+      List("-source:future", "-language:experimental.captureChecking")
+    )
+  private val ruleId = """\[(E-[A-Z]+(?:-[A-Z]+)*)\]""".r
 
   private val model = Placement("library", "model", List("com.histmersion.domain.library"))
   private val infra = Placement("library", "infra", List("com.histmersion.domain.library"))
@@ -300,3 +304,56 @@ final class RulesSuite extends munit.FunSuite:
     val source =
       "package com.histmersion.domain.library.verified\n\nobject Bounds:\n  private def check(x: Int): Int =\n    require(x > 0)\n    x\n  def one(): Int = check(1)\n"
     refuses(Rule.Verified, verified, file(source))
+
+  private def capability = "import scala.caps.SharedCapability\n\n"
+
+  test("E-CAPABILITY-MEMBER: a capability exposing a library type capture checking does not see"):
+    refuses(
+      Rule.CapabilityMember,
+      infra,
+      file(
+        header + capability +
+          "final class Session(rows: Iterator[String]) extends SharedCapability:\n  def raw: Iterator[String] = rows\n"
+      )
+    )
+    admits(
+      infra,
+      file(
+        header + capability +
+          "final class Session(rows: Iterator[String]) extends SharedCapability:\n  def lines: Iterator[String]^{this} = rows\n  def count: Int = rows.size\n"
+      )
+    )
+
+  private def kernelModel =
+    Placement("library", "model", List("com.histmersion.domain.library", "com.histmersion.domain.kernel"))
+  private def io = Map(
+    "src/main/scala/Io.scala" -> ("package com.histmersion.domain.kernel.capability\n\n" + capability + "trait Io extends SharedCapability\n"),
+    "src/main/scala/Files.scala" -> "package com.histmersion.domain.kernel.capability\n\ntrait Files extends Io\n"
+  )
+
+  test("E-IO: an I/O capability in a model part's signature"):
+    val rules =
+      "import com.histmersion.domain.kernel.capability.Files\n\nfinal class Rules:\n  def save(files: Files): Unit = ()\n"
+    refuses(Rule.Io, kernelModel, io + ("src/main/scala/A.scala" -> (header + rules)))
+    admits(
+      Placement("library", "infra", List("com.histmersion.domain.library", "com.histmersion.domain.kernel")),
+      io + ("src/main/scala/A.scala" -> (header + rules))
+    )
+
+  test("E-PURE: an impure function parameter of a model part's public method"):
+    val title = "src/main/scala/T.scala" -> (header + "final class Title\n")
+    refuses(
+      Rule.Pure,
+      model,
+      Map(
+        title,
+        "src/main/scala/A.scala" -> (header + "final class Rules:\n  def renamed(f: Title => Title): Title = f(Title())\n")
+      )
+    )
+    admits(
+      model,
+      Map(
+        title,
+        "src/main/scala/A.scala" -> (header + "final class Rules:\n  def renamed(f: Title -> Title): Title = f(Title())\n")
+      )
+    )

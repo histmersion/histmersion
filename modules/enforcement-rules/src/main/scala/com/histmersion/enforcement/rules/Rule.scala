@@ -36,5 +36,8 @@ enum Rule(val id: String, val section: String):
   case Prefix extends Rule("E-PREFIX", "rewrite/enforcement.md §5.1")
   case Fqn extends Rule("E-FQN", "rewrite/enforcement.md §5.1")
   case Alias extends Rule("E-ALIAS", "rewrite/enforcement.md §5.1")
+  case CapabilityMember extends Rule("E-CAPABILITY-MEMBER", "rewrite/enforcement.md §5.8")
+  case Io extends Rule("E-IO", "rewrite/design/capabilities.md §3.4")
+  case Pure extends Rule("E-PURE", "rewrite/design/capabilities.md §3.4")
 
   def message(text: String): String = s"[$id] $text ($section)"
