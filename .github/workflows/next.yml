@@ -13,6 +13,10 @@ concurrency:
   group: next-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  SBT_OPTS: -Dsbt.override.build.repos=true -Dsbt.repository.config=${{ github.workspace }}/.github/sbt-repositories
+  COURSIER_MIRRORS: ${{ github.workspace }}/.github/coursier-mirrors.properties
+
 jobs:
   format:
     runs-on: ubuntu-24.04
@@ -20,9 +24,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: coursier/cache-action@v6
+      - name: the scalafmt version .scalafmt.conf pins
+        id: scalafmt
+        run: echo "version=$(sed -n 's/^version *= *//p' .scalafmt.conf)" >> "$GITHUB_OUTPUT"
       - uses: coursier/setup-action@v1
         with:
-          apps: scalafmt
+          apps: scalafmt:${{ steps.scalafmt.outputs.version }}
       - name: every tracked source formatted and parseable (an unparseable one fails, its canary first)
         run: scripts/enforcement/format-check.sh
       - name: the integrity job's signature, coverage and staleness checks behave as rewrite/m0/integrity.md says
