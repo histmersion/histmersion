@@ -69,13 +69,22 @@ object Database:
       finally changing.unlock()
 
     private[database] def taken(): Either[Problems, Unit] =
-      val connection = session.getConnection()
-      if tried(connection) then
-        holding.set(Some(connection))
-        Right(())
-      else
-        connection.close()
-        Left(NonEmptyVector.one(DatabaseProblem.Held(holder)))
+      reached(session.getConnection()).flatMap { connection =>
+        reached(tried(connection)) match
+          case Right(true) =>
+            holding.set(Some(connection))
+            Right(())
+          case Right(false) =>
+            closed(connection)
+            reached(holder).flatMap(other => Left(NonEmptyVector.one(DatabaseProblem.Held(other))))
+          case Left(problems) =>
+            closed(connection)
+            Left(problems)
+      }
+
+    private def reached[A](work: => A): Either[Problems, A] =
+      try Right(work)
+      catch case Faults.Caught(fault) => Left(NonEmptyVector.one(DatabaseProblem.Disconnected(fault)))
 
     private[database] def let(): Unit =
       changing.lock()
@@ -84,13 +93,11 @@ object Database:
         dropped()
       finally changing.unlock()
 
-    private def dropped(): Unit =
-      holding
-        .getAndSet(None)
-        .foreach(connection =>
-          try connection.close()
-          catch case NonFatal(_) => ()
-        )
+    private def dropped(): Unit = holding.getAndSet(None).foreach(closed)
+
+    private def closed(connection: Connection): Unit =
+      try connection.close()
+      catch case NonFatal(_) => ()
 
     private def alive(connection: Connection): Boolean =
       try connection.isValid(Held.validSeconds)

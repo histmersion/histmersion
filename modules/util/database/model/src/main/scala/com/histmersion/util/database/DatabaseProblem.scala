@@ -4,6 +4,7 @@ import com.histmersion.domain.kernel.problem.{Fault, Outcome, Problem}
 
 enum DatabaseProblem extends Problem derives CanEqual:
   case Unreachable(url: DatabaseSettings.Url, fault: Fault)
+  case Disconnected(fault: Fault)
   case Held(holder: Instance.Holder)
   case Quiescing
   case WritesInFlight(outstanding: Writes.Outstanding)
@@ -12,6 +13,7 @@ enum DatabaseProblem extends Problem derives CanEqual:
 
   def outcome: Outcome = this match
     case Unreachable(_, _)  => Outcome.Unreachable
+    case Disconnected(_)    => Outcome.Unavailable
     case Held(_)            => Outcome.Conflict
     case Quiescing          => Outcome.Unavailable
     case WritesInFlight(_)  => Outcome.Conflict
