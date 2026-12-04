@@ -78,12 +78,15 @@ class FeaturesSuite extends munit.FunSuite:
     assertEquals(selectedBy("Search"), "Query")
     assertEquals(selectedBy("run"), "run")
 
-  test("an import names what the file uses; an export re-exports it"):
+  test("an import names what the file uses; an export is judged by what it re-exports"):
     val tree = parse("import a.b.Search\nimport a.b.Search.run\nexport a.b.Search.*\nobject A:\n  val x = Search\n")
     def names(value: String) = tree.collect { case n: Name if n.value == value => n }
     assertEquals(names("Search").map(Features.inImportStatement), List(true, true, false, false))
     assertEquals(names("run").map(Features.inImportStatement), List(true))
     assertEquals(names("Search").map(Features.importOnly), List(true, true, false, false))
+    val exports = parse("object A:\n  export a.b.Search.Query\n  export a.b.Search.{Query as Q}\n  val x = 1\n")
+    assert(exports.collect { case n: Name if n.value == "Search" => n }.forall(Features.importOnly))
+    assert(exports.collect { case n: Name if n.value == "Query" => n }.forall(n => !Features.importOnly(n)))
     val givens = parse("import a.b.Search.given\nimport a.b.Search.{run, given}\nobject A\n")
     assert(givens.collect { case n: Name if n.value == "Search" => n }.forall(n => !Features.importOnly(n)))
     assert(Features.surface("modules/server/src/main/scala/com/histmersion/domain/library/workflows/LibraryAgentTools.scala"))
