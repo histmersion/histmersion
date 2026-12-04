@@ -2,10 +2,11 @@ package com.histmersion.enforcement.canaries
 
 import com.histmersion.enforcement.rules.{Probe, Rule}
 import java.nio.file.{Files, Path}
+import munit.FunSuite
 import scala.io.Source
 import scala.jdk.CollectionConverters.*
 
-final class CanarySuite extends munit.FunSuite:
+final class CanarySuite extends FunSuite:
   private val ruleId = """\[(E-[A-Z]+)\]""".r
 
   private def lines(resource: String): List[String] =

@@ -1,3 +1,6 @@
 package com.histmersion.api.library.canary
 
-object Count extends com.histmersion.kernel.Newtype[Int, io.github.iltotore.iron.constraint.numeric.Positive]
+import com.histmersion.kernel.Newtype
+import io.github.iltotore.iron.constraint.numeric.Positive
+
+object Count extends Newtype[Int, Positive]

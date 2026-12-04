@@ -30,7 +30,7 @@ final class RulesSuite extends munit.FunSuite:
     assertEquals(probe.errors(placement, sources), Nil)
 
   test("E-SUPPRESS: @nowarn, and a formatter switch"):
-    refuses(Rule.Suppress, infra, file(header + "@scala.annotation.nowarn final class A\n"))
+    refuses(Rule.Suppress, infra, file(header + "import scala.annotation.nowarn\n\n@nowarn final class A\n"))
     refuses(Rule.Suppress, infra, file(header + "// scalafmt: off\nfinal class A\n"))
     refuses(Rule.Suppress, infra, file(header + "import scala.language.unsafeNulls\nfinal class A\n"))
     admits(infra, file(header + "final class A\n"))
@@ -105,11 +105,11 @@ final class RulesSuite extends munit.FunSuite:
     refuses(
       Rule.Client,
       roots,
-      shared + ("src/main/scala/A.scala" -> "package com.histmersion.api.library.x\n\nobject Count extends com.histmersion.kernel.Newtype[Int, io.github.iltotore.iron.constraint.any.Positive]\n")
+      shared + ("src/main/scala/A.scala" -> "package com.histmersion.api.library.x\n\nimport com.histmersion.kernel.Newtype\nimport io.github.iltotore.iron.constraint.any.Positive\n\nobject Count extends Newtype[Int, Positive]\n")
     )
     admits(
       roots,
-      shared + ("src/main/scala/A.scala" -> "package com.histmersion.api.library.x\n\nobject Count extends com.histmersion.kernel.Newtype[Int, io.github.iltotore.iron.constraint.any.Pure]\n")
+      shared + ("src/main/scala/A.scala" -> "package com.histmersion.api.library.x\n\nimport com.histmersion.kernel.Newtype\nimport io.github.iltotore.iron.constraint.any.Pure\n\nobject Count extends Newtype[Int, Pure]\n")
     )
 
   test("E-DERIVE: .derived outside a derives clause, an upstream derivation"):
@@ -169,7 +169,10 @@ final class RulesSuite extends munit.FunSuite:
   test("E-GLOBAL: the clock, the environment, the default locale"):
     refuses(Rule.Global, infra, file(header + "object A:\n  def now(): Long = System.currentTimeMillis()\n"))
     refuses(Rule.Global, infra, file(header + "object A:\n  def low(s: String): String = s.toLowerCase()\n"))
-    admits(infra, file(header + "object A:\n  def low(s: String): String = s.toLowerCase(java.util.Locale.ROOT)\n"))
+    admits(
+      infra,
+      file(header + "import java.util.Locale\n\nobject A:\n  def low(s: String): String = s.toLowerCase(Locale.ROOT)\n")
+    )
 
   test("E-WILDCARD: case _ on our sealed types"):
     val source = "final class A\nobject A:\n  enum E:\n    case X, Y\n  def f(e: E): Unit = e match\n"
@@ -224,9 +227,17 @@ final class RulesSuite extends munit.FunSuite:
     admits(infra, file(header + "final class A:\n  def get(): Int =\n    var x = 1\n    x += 1\n    x\n"))
 
   test("E-FS, E-PROC, E-NET, E-REFLECT, E-OUT, E-CIRCE"):
-    refuses(Rule.FileSystem, infra, file(header + "object A:\n  def p(): Any = java.nio.file.Paths.get(\"a\")\n"))
+    refuses(
+      Rule.FileSystem,
+      infra,
+      file(header + "import java.nio.file.Paths\n\nobject A:\n  def p(): Any = Paths.get(\"a\")\n")
+    )
     refuses(Rule.Process, infra, file(header + "object A:\n  def p(): Any = new ProcessBuilder(\"ls\")\n"))
-    refuses(Rule.Network, infra, file(header + "object A:\n  def p(): Any = new java.net.ServerSocket()\n"))
+    refuses(
+      Rule.Network,
+      infra,
+      file(header + "import java.net.ServerSocket\n\nobject A:\n  def p(): Any = new ServerSocket()\n")
+    )
     refuses(Rule.Reflect, infra, file(header + "object A:\n  def p(): Any = Class.forName(\"a\")\n"))
     refuses(Rule.Out, infra, file(header + "object A:\n  def p(): Unit = println(\"a\")\n"))
     val circe = "package io.circe\n\nfinal class Json\n"
@@ -236,7 +247,7 @@ final class RulesSuite extends munit.FunSuite:
       roots,
       Map(
         "src/main/scala/C.scala" -> circe,
-        "src/main/scala/A.scala" -> (header + "object A:\n  def p(): Any = new io.circe.Json\n")
+        "src/main/scala/A.scala" -> (header + "import io.circe.Json\n\nobject A:\n  def p(): Any = new Json\n")
       )
     )
 
@@ -274,6 +285,16 @@ final class RulesSuite extends munit.FunSuite:
       infra,
       source + ("src/main/scala/T.scala" -> (header + "trait SourceService\nobject SourceService:\n  private final class Implementation extends SourceService\n  final class InMemory extends SourceService\n"))
     )
+
+  test("E-FQN and E-ALIAS: a fully qualified reference, an alias of a same-named type"):
+    refuses(Rule.Fqn, infra, file(header + "object A:\n  def zero(): Any = java.time.Duration.ZERO\n"))
+    admits(infra, file(header + "import java.time.Duration\n\nobject A:\n  def zero(): Any = Duration.ZERO\n"))
+    refuses(
+      Rule.Alias,
+      infra,
+      file(header + "import java.time.Duration as Span\n\nobject A:\n  type Duration = Span\n")
+    )
+    admits(infra, file(header + "type Title = Title.T\nobject Title:\n  opaque type T = Int\n"))
 
   test("E-VERIFIED: Predef's require in a verified part"):
     val source =

@@ -15,7 +15,7 @@
   compiler plugin; capture checking per `design/capabilities.md` §6 behind `CaptureChecking` (JS off until lane B's
   spike); the Kindlings derivation policy, `opt-in` with `optInByImport=false` in every namespace, scopes per part.
   Formatting is checked before every compile (`scalafmtCheck`, format-on-compile off).
-- **`histmersion-rules`** (`modules/enforcement-rules`): 33 rules as errors (below), each with a unit test (refused and
+- **`histmersion-rules`** (`modules/enforcement-rules`): 35 rules as errors (below), each with a unit test (refused and
   admitted code) and a canary.
 - **Canaries** (`modules/enforcement-canaries`): one source per compile rule, compiled with the real flags of the part
   it names and the plugin; it must fail with its id only. One build canary per build rule
@@ -35,7 +35,9 @@ E-EMPTY, E-DEFAULT, E-GLOBAL, E-WILDCARD, E-SERVICE, E-ASSUME, E-CONST, E-THREAD
 E-NET, E-REFLECT, E-OUT, E-SLEEP, E-CIRCE, E-VERIFIED (Predef's checks, `???`, `sys.error`, Stainless escapes by name,
 Stainless outside a verified part), E-INIT (a top-level object's `val` that runs more than a literal, a constructor or
 a function), E-ARG (a call of our own method passing positionally two arguments of one type, or a Boolean literal),
-E-PREFIX (a type `<Entity><Property>` beside `<Entity>` in its package, components such as `…Service` excepted).
+E-PREFIX (a type `<Entity><Property>` beside `<Entity>` in its package, components such as `…Service` excepted),
+E-FQN (a reference written with its package outside an import; macro expansions are not judged), E-ALIAS (a type alias
+of a same-named type of another package).
 
 ## Pending
 
@@ -43,7 +45,8 @@ E-PREFIX (a type `<Entity><Property>` beside `<Entity>` in its package, componen
 |---|---|
 | E-IO, E-PURE, the §5.8 capture canaries (fail with the flag, compile without) | lane B's capture-checking spike |
 | E-VERIFIED's Stainless canaries, M-VERIFY, the check projects, `stainless.conf`, the cache rule | lane B's Stainless spike (D22, D24) |
-| E-SMART, E-PROBLEM, E-NONEMPTY, E-VOCAB, E-TEXTBRANCH, E-EXTERNAL, E-CONCEPT, E-ALIAS, E-FQN, E-SCHEMA, E-DOC | the kernel types (`Newtype`, `Problem`, `NonEmptyVector`, `Faults`) |
+| E-SMART, E-PROBLEM, E-NONEMPTY, E-VOCAB, E-TEXTBRANCH, E-EXTERNAL, E-SCHEMA, E-DOC |
+| E-CONCEPT (a name defined twice in one part kind spans projects) | M-ARCH | the kernel types (`Newtype`, `Problem`, `NonEmptyVector`, `Faults`) |
 | E-SQL, E-SQLVOCAB, E-TABLE, E-LIFECYCLE | `util.database` (M1) |
 | E-CONTROLLER, E-SURFACE, E-PLUGINCALL, E-HTML, E-STYLE | the operations runtime, the plugin host, the web kernel |
 | D9's `.nn` rule | the kernel |
