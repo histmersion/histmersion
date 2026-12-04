@@ -1,0 +1,58 @@
+package com.histmersion.domain.personal.stored
+
+import com.histmersion.domain.kernel.entity.Id
+import com.histmersion.domain.kernel.geo.{LatLon, Latitude, Longitude}
+import com.histmersion.domain.kernel.time.{Period, Year}
+import com.histmersion.domain.personal.Target
+import com.histmersion.util.identity.Record
+
+final case class TargetColumns(
+    kind: String,
+    key: Option[Target.Key],
+    uid: Option[Id[Record]],
+    latitude: Option[Latitude],
+    longitude: Option[Longitude],
+    zoom: Option[Target.Zoom],
+    start: Option[Year],
+    end: Option[Year],
+    state: Option[Target.State]
+):
+  def target: Either[Malformed, Target] =
+    for
+      stored <- StoredTarget.of(kind).toRight(Malformed.UnknownKind)
+      at <- TargetColumns.place(latitude, longitude)
+      period <- TargetColumns.span(start, end)
+      target <- shaped(stored, at, period)
+    yield target
+
+  def item: Either[Malformed, Target.Item] =
+    target.flatMap {
+      case item: Target.Item                       => Right(item)
+      case _: Target.Point | _: Target.View | _: Target.Span => Left(Malformed.NotAnItem)
+    }
+
+  private def shaped(stored: StoredTarget, at: Option[LatLon], period: Option[Period]): Either[Malformed, Target] =
+    stored match
+      case StoredTarget.Source | StoredTarget.Article | StoredTarget.Event | StoredTarget.Place |
+          StoredTarget.Picture | StoredTarget.Goal =>
+        stored.item
+          .zip(key)
+          .map((itemKind, itemKey) => Target.Item(itemKind, itemKey, uid))
+          .toRight(Malformed.MissingKey)
+      case StoredTarget.Point  => at.toRight(Malformed.MissingPoint).map(Target.Point(_, zoom, period))
+      case StoredTarget.View   => Right(Target.View(state = state, at = at, zoom = zoom, period = period))
+      case StoredTarget.Period => period.toRight(Malformed.MissingPeriod).map(Target.Span(_))
+
+object TargetColumns:
+  private def place(latitude: Option[Latitude], longitude: Option[Longitude]): Either[Malformed, Option[LatLon]] =
+    (latitude, longitude) match
+      case (Some(north), Some(east)) => Right(Some(LatLon(north, east)))
+      case (None, None)              => Right(None)
+      case _                         => Left(Malformed.HalfPoint)
+
+  private def span(start: Option[Year], end: Option[Year]): Either[Malformed, Option[Period]] =
+    (start, end) match
+      case (Some(first), Some(last)) =>
+        Period.from(start = first, end = last).map(Some(_)).left.map(_ => Malformed.EndsBeforeStart)
+      case (None, None) => Right(None)
+      case _            => Left(Malformed.HalfPeriod)
