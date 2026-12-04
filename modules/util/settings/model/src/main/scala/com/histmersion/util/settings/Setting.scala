@@ -1,5 +1,6 @@
 package com.histmersion.util.settings
 
+import com.histmersion.domain.kernel.problem.{Outcome, Problem as KernelProblem}
 import com.histmersion.kernel.Newtype
 import io.github.iltotore.iron.constraint.any.Pure
 
@@ -53,3 +54,18 @@ object Setting:
 
   enum Credential derives CanEqual:
     case FromEnvironment, Reference
+
+  enum Source derives CanEqual:
+    case Default, File, Environment
+
+  final case class Reading(setting: Setting, inFile: Option[Value], effective: Option[Value], source: Source)
+      derives CanEqual
+
+  type Line = Line.T
+  object Line extends Newtype[Int, Pure]
+
+  enum Problem extends KernelProblem derives CanEqual:
+    case Unreadable(line: Option[Line])
+
+    def outcome: Outcome = this match
+      case Unreadable(_) => Outcome.Usage
