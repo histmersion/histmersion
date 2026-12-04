@@ -73,6 +73,7 @@ final class TypedRules(placement: Placement, testSources: Boolean, entryPoint: B
   )
   private val anyMembers = Set("equals", "hashCode", "toString", "canEqual")
   private val capabilities = CapabilityRules(placement, testSources)
+  private val kernel = KernelRules(placement, testSources)
 
   private def error(rule: Rule, text: String, position: SrcPos)(using Context): Unit =
     report.error(rule.message(text), position)
@@ -112,10 +113,13 @@ final class TypedRules(placement: Placement, testSources: Boolean, entryPoint: B
       case Annotated(_, annotation) =>
         annotationRule(Names.qualified(annotation.tpe.typeSymbol), annotation.srcPos)
       case Literal(constant)      => literal(constant, tree.srcPos)
-      case Match(selector, cases) => wildcard(selector, cases)
-      case apply: Apply           => call(apply)
-      case _: Ident | _: Select   => symbolReference(tree)
-      case _                      => ()
+      case Match(selector, cases) =>
+        wildcard(selector, cases)
+        kernel.branch(selector)
+      case If(condition, _, _)  => kernel.branch(condition)
+      case apply: Apply         => call(apply)
+      case _: Ident | _: Select => symbolReference(tree)
+      case _                    => ()
 
   private def symbolReference(tree: Tree)(using Context): Unit =
     val symbol = tree.symbol
@@ -165,6 +169,7 @@ final class TypedRules(placement: Placement, testSources: Boolean, entryPoint: B
         )
     else if Names.isPrefixOf("stainless", name) then
       error(Rule.Verified, s"$name names Stainless outside a verified part", position)
+    kernel.reference(name, position)
     Ban.all.find(_.matches(name)).foreach { ban =>
       if !ban.allowedIn(placement) && !(ban.entryPointsExempt && entryPoint) then
         error(ban.rule, s"$name ${ban.reason}", position)
@@ -184,6 +189,7 @@ final class TypedRules(placement: Placement, testSources: Boolean, entryPoint: B
 
   private def literal(constant: Constant, position: SrcPos)(using Context): Unit =
     val tag = constant.tag
+    if tag == Constants.NullTag then kernel.nullLiteral(position, insideInline = inlined > 0)
     if tag == Constants.StringTag then
       val text = constant.stringValue
       if (text == "user.home" || text == "user.dir") && !entryPoint then
@@ -203,6 +209,7 @@ final class TypedRules(placement: Placement, testSources: Boolean, entryPoint: B
 
   private def call(apply: Apply)(using Context): Unit =
     ArgumentRules.check(apply)
+    kernel.call(apply)
     val method = apply.fun.symbol
     if method.exists then
       val name = method.name.toString
@@ -290,6 +297,7 @@ final class TypedRules(placement: Placement, testSources: Boolean, entryPoint: B
       case _ => ()
 
   private def given_(symbol: Symbol, position: SrcPos)(using Context): Unit =
+    kernel.given_(symbol, symbol.info.finalResultType, position)
     if symbol.is(Flags.Given) && !symbol.name.toString.startsWith("derived$") then
       val result = Names.qualified(symbol.info.finalResultType.widenDealias.typeSymbol)
       if result == "scala.CanEqual" && !placement.inArea("newtype") then
@@ -347,6 +355,7 @@ final class TypedRules(placement: Placement, testSources: Boolean, entryPoint: B
       error(Rule.Main, "def main in an object: an entry point is a @main def", defDef.srcPos)
 
   private def classRules(cls: ClassSymbol, position: SrcPos)(using Context): Unit =
+    kernel.classDefinition(cls, position)
     val name = cls.name.toString
     if name.endsWith("Service") && ours(cls) && !cls.is(Flags.ModuleClass) then
       if !cls.is(Flags.Trait) then error(Rule.Service, s"$name is a class: a service is a trait", position)

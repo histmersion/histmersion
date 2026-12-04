@@ -39,5 +39,14 @@ enum Rule(val id: String, val section: String):
   case CapabilityMember extends Rule("E-CAPABILITY-MEMBER", "rewrite/enforcement.md §5.8")
   case Io extends Rule("E-IO", "rewrite/design/capabilities.md §3.4")
   case Pure extends Rule("E-PURE", "rewrite/design/capabilities.md §3.4")
+  case Smart extends Rule("E-SMART", "rewrite/design/kernel.md §3")
+  case Problem extends Rule("E-PROBLEM", "rewrite/design/kernel.md §4")
+  case NonEmpty extends Rule("E-NONEMPTY", "rewrite/enforcement.md §5.2")
+  case Vocab extends Rule("E-VOCAB", "rewrite/enforcement.md §5.2")
+  case TextBranch extends Rule("E-TEXTBRANCH", "rewrite/design/kernel.md §4")
+  case External extends Rule("E-EXTERNAL", "rewrite/design/kernel.md §4")
+  case Schema extends Rule("E-SCHEMA", "rewrite/design/kernel.md §6")
+  case Doc extends Rule("E-DOC", "rewrite/enforcement.md §5.7")
+  case Null extends Rule("E-NULL", "rewrite/README.md D9")
 
   def message(text: String): String = s"[$id] $text ($section)"
