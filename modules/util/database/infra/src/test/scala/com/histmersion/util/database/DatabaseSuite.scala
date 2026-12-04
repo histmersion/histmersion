@@ -3,7 +3,7 @@ package com.histmersion.util.database
 import com.augustnagro.magnum.sql
 import com.histmersion.domain.kernel.database.Transactor
 import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.util.database.Sql.{rows, written}
+import com.histmersion.util.database.Sql.{rows, streamed, written}
 import com.histmersion.util.nonempty.NonEmptyVector
 import java.time.Duration
 import munit.FunSuite
@@ -55,6 +55,17 @@ final class DatabaseSuite extends FunSuite:
         }
       }
       assertEquals(stored(database.transactor), Vector.empty)
+    }
+
+  test("a cursor lends the rows inside the read, in fetches"):
+    withDatabase { database =>
+      val _ = database.transactor.write(
+        Right(sql"INSERT INTO probe SELECT generate_series(1, 25)".update.written)
+      )
+      val total = database.transactor.read(
+        sql"SELECT n FROM probe ORDER BY n".query[Int].streamed(Sql.FetchSize(4))(rows => rows.sum)
+      )
+      assertEquals(total, 325)
     }
 
   test("a read cannot write: the read transaction is no write transaction"):
