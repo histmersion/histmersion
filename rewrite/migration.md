@@ -143,3 +143,11 @@ docs the cut-over commit updates. The first candidates, all from planned items t
 | wire records without defaults (every field stated) | REST | G64, #165 | needed |
 | settings the new app adds: `histmersion.db.instance-lock-space` and `histmersion.db.instance-lock-server` (the advisory lock's two keys, master's constants `0x4853544d` and `1`, `HISTMERSION_DB_INSTANCE_LOCK_SPACE`/`_SERVER`); `SettingsContractSuite.added` lists exactly these | settings page, config reference | no constants in code (AGENTS.md *Configuration*) | coordinator; the owner may veto |
 | the wire `Error` is `{outcome, problems}`: master's optional free-form `code` is replaced by the required `outcome` (`Usage`, `Refused`, `Unreachable`, `NotFound`, `Conflict`, `Unavailable`, `Fault`, `Unknown`), from which the status and the CLI's exit code follow; the `openapi.json` comparison names this difference | REST, MCP, CLI `--json` | one status and one exit code per outcome (`operations.registry.Answers`, #249) | accepted (coordinator, 2026-12-04: unreleased, only user data is protected) |
+| `GET /api/session` is new: the principal the request acts as and the permissions it holds (`OpenApiContractSuite.session`) | REST, MCP, CLI | G69–G71: a client shows what it may do before it tries | proposed (lane 2); the owner may veto |
+| a closed vocabulary in a wire record is an enum schema with its values (`Health.status`/`db`, the settings `Field.kind`/`source`, `Credential.rule`/`form`; `OpenApiContractSuite.enumerations`) where master's schema says `string` | REST, MCP | G115: the API types carry their vocabularies; the JSON is unchanged | proposed (lane 2); the owner may veto |
+
+The `openapi.json` comparison (`server/OpenApiContractSuite`, against an excerpt of master's file at the pinned commit,
+`contract/master-4bbd94b98/openapi.json`: the compared paths and their schemas) lists every difference as one line: those
+above, those of G64 (`statedFields`), and the ones still to close (`notYet`: the settings write, the page header,
+`Problem.data`, `Error.problems` without `minItems: 1` until the wire has a non-empty collection codec, decode failures
+answered as text instead of an `Error`). Closing one deletes its line; a new difference fails the suite.
