@@ -18,6 +18,7 @@ import com.histmersion.TwoCases
   * The migration makes the row (`V109__schema.sql`, as V096 did before the squash), so a read only reads: a database
   * without it (a row deleted by hand) reads as the row the migration makes, and the first write makes it again.
   */
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 @atBoundary(BoundaryKind.Sql, "reads and writes the autopilot tables and their row codecs")
 object AutopilotRepo:

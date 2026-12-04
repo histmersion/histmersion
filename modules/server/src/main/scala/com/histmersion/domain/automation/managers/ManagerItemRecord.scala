@@ -10,6 +10,7 @@ import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.api.automation.ItemStatus
 
 /** A manager's work item as [[ManagerService.InMemory]] holds it. */
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 final case class ManagerItemRecord(
     id: ManagerItemRecord.Id,
@@ -31,6 +32,7 @@ final case class ManagerItemRecord(
     updatedAt: Instant
 )
 
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 object ManagerItemRecord:
   type Id = Id.T
   object Id extends Newtype[Long, Pure]

@@ -11,6 +11,7 @@ import com.histmersion.api.library.Citekey
 import com.histmersion.lint.{tolerated, LintRule}
 
 /** The pictures' share of the media's data contribution: the check of their licences. */
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 @tolerated(LintRule.Direction, "pending G12 (a domain names only lower places)")
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 object AssetsData:

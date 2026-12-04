@@ -62,6 +62,7 @@ import com.histmersion.lint.{tolerated, LintRule}
   * read only; a plan with nothing left after the checks goes back with why) · record (the approval) · close (the
   * worklog line). A DRY run records the approval it would open on its step.
   */
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 @tolerated(LintRule.Repository, "pending G11 (a repository stays inside its feature)")
 final class ProposeArticlesPipeline(
@@ -281,6 +282,7 @@ final class ProposeArticlesPipeline(
         ).map(a => Recorded(Some(a.id), Recorded.Line(s"approval ${a.id} waits for a person")))
       )(Right(Recorded(None, Recorded.Line(s"no approval opened (${AgentsMarkdown.DryRunNote})"))))
 
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 object ProposeArticlesPipeline:
   /** How many of the most used topics and tags the planner is shown; how many sources of a filter an overlap is
     * measured on.

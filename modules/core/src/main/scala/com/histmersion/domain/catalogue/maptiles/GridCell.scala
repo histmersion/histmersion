@@ -10,6 +10,7 @@ import com.histmersion.lint.{tolerated, LintRule}
   * undated sites' own count holds too), the sums of their places in the tile's units (all, and of those `dup`), the
   * least and greatest middle of their dated spans, their bounding box in degrees, and the least key among them.
   */
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 final case class GridCell(
     gx: GridCell.Gx,
     gy: GridCell.Gy,
@@ -28,6 +29,7 @@ final case class GridCell(
     one: GridCell.One
 )
 
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 object GridCell:
   type Gx = Gx.T
   object Gx extends Newtype[Long, Pure]

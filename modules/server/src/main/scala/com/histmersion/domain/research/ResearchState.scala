@@ -13,6 +13,7 @@ import com.histmersion.lint.{tolerated, LintRule}
   * body links), the old slugs, the recorded versions, the critique reasons beside each article and each article's
   * review ledger.
   */
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 final case class ResearchState(
     articles: Map[ResearchState.ArticlesKey, ResearchState.Stored],
@@ -23,6 +24,7 @@ final case class ResearchState(
     ledgers: Map[ResearchState.LedgersKey, Ledger] = Map.empty
 )
 
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 object ResearchState:
   type ArticlesKey = ArticlesKey.T
   object ArticlesKey extends Newtype[String, Pure]

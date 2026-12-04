@@ -11,6 +11,7 @@ import com.histmersion.util.database.Jsonb
 import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.TwoCases
 
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 final private[histmersion] case class BGoalRow(
     uid: UUID,
     origin: UUID,
@@ -32,6 +33,7 @@ final private[histmersion] case class BGoalRow(
     creator: Option[Jsonb.JsonText] = None
 ) derives DbCodec
 
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 object BGoalRow:
   type Slug = Slug.T
   object Slug extends Newtype[String, Pure]

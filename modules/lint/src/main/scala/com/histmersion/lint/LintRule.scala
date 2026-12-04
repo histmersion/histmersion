@@ -9,4 +9,4 @@ enum LintRule:
   case Primitive, Layer, ClientRefined, Concept, Derives, Copy, OneType, Transaction, Global, Service, Helper, Prefix,
     Bucket, Circe, Scallop, NonEmptyPattern, ProblemField, Unrecognised, Relayed, FirstProblem, HtmlSink, HtmlNewtype,
     FailureRequest, RawRequest, SchemaConfig, Unclassified, CaseDefault, CanEqualHome
-  case Placement, Direction, FileSystem, Process, Repository, TotalOrder, GetWrites
+  case Placement, Direction, FileSystem, Process, Repository, TotalOrder, GetWrites, Visibility

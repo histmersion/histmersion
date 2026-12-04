@@ -20,6 +20,7 @@ import com.histmersion.lint.{tolerated, LintRule}
   * their checks with the repairs safe to make without a person — the short edge targets unified, the stale chunks
   * rebuilt, the old geocoder's points moved and the unplaced findings given a point when named.
   */
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 object SourcesData:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")

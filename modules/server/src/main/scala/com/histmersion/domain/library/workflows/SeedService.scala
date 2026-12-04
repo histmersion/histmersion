@@ -34,6 +34,7 @@ import com.histmersion.lint.{tolerated, LintRule}
   * index requests and the ingests' own caps. A goal without a watcher yet (the autopilot makes one) is left for the
   * next tick.
   */
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 final class SeedService(
     candidates: CandidateService,

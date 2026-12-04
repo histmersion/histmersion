@@ -8,6 +8,7 @@ import com.histmersion.util.database.NewtypeColumns.given
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.util.database.Jsonb
 import com.histmersion.TwoCases
+import com.histmersion.lint.{tolerated, LintRule}
 
 final private[places] case class BPlaceRow(
     uid: UUID,
@@ -25,6 +26,7 @@ final private[places] case class BPlaceRow(
     creator: Option[Jsonb.JsonText] = None
 ) derives DbCodec
 
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 object BPlaceRow:
   type Id = Id.T
   object Id extends Newtype[String, Pure]

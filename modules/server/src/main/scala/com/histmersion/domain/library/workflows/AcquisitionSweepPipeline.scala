@@ -59,6 +59,7 @@ import com.histmersion.lint.{tolerated, LintRule}
   * ([[OaBacklog.add]]) for a later day; the acquisition list gets only the closed picks and the ones with no legal
   * file.
   */
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 @tolerated(LintRule.Repository, "pending G11 (a repository stays inside its feature)")
 final class AcquisitionSweepPipeline(
@@ -437,6 +438,7 @@ final class AcquisitionSweepPipeline(
         case Right(added) => added
     }
 
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 object AcquisitionSweepPipeline:
   @tolerated(LintRule.Derives, "pending G18 (derives instead of hand-written givens)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")

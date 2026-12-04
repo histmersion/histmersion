@@ -7,6 +7,7 @@ import com.histmersion.plugin.WorkKey
 import com.histmersion.upstreams.ArxivId
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 final case class FollowupRow(
     title: Option[FollowupRow.Title] = None,
     year: Option[Year] = None,
@@ -18,6 +19,7 @@ final case class FollowupRow(
     contexts: List[FollowupRow.Contexts] = Nil
 )
 
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 object FollowupRow:
   export WorkKey.Title
   @tolerated(LintRule.G46, "pending G46 (re-export, don't alias)")

@@ -43,6 +43,7 @@ import com.histmersion.lint.{tolerated, LintRule}
   *
   * Steps: load · assess · followups · close.
   */
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 @tolerated(LintRule.Repository, "pending G11 (a repository stays inside its feature)")
 final class CurrencyCheckPipeline(
@@ -153,6 +154,7 @@ final class CurrencyCheckPipeline(
       Followed.Queued(counts.map(_._3).sum)
     )
 
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 object CurrencyCheckPipeline:
   final case class Target(citekey: Citekey, doi: Option[Doi]) derives JsonCodec
   final case class Assessed(checked: Assessed.Checked, retracted: List[Assessed.Retracted]) derives JsonCodec

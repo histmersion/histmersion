@@ -5,7 +5,9 @@ import com.histmersion.domain.GoalFocus
 import java.time.Instant
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.TwoCases
+import com.histmersion.lint.{tolerated, LintRule}
 
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 final case class FocusRecord(
     active: FocusRecord.Active,
     pinned: FocusRecord.Pinned,
@@ -16,6 +18,7 @@ final case class FocusRecord(
     leftWhy: Option[GoalFocus.Rationale]
 )
 
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 object FocusRecord:
   enum Active derives CanEqual:
     case Active, Inactive

@@ -13,6 +13,7 @@ import com.histmersion.lint.{tolerated, LintRule}
 /** The events' share of the catalogue's data contribution: their count, and the check of the corrections a catalogue's
   * later import contradicts.
   */
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 @tolerated(LintRule.Direction, "pending G12 (a domain names only lower places)")
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 object EventsData:

@@ -16,6 +16,7 @@ import com.histmersion.lint.{tolerated, LintRule}
   * last ensured the goals' managers and kept house, a person's scheduler strategy, the approval digest's day and the
   * drain. Times are ISO instants (UTC, to the second).
   */
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 trait AutopilotRowService:
   def row(): AutopilotRepo.Row
@@ -53,6 +54,7 @@ trait AutopilotRowService:
   /** First seen drained at (kept until lifted or work runs again: None). */
   def drained(at: Option[Instant])(using WritePermit): Unit
 
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 object AutopilotRowService:
   def apply(db: Transactor): AutopilotRowService = Implementation(db)
 

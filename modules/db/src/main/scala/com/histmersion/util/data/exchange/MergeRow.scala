@@ -41,6 +41,7 @@ final private[exchange] case class MergeRow(
     redirects: MergeRow.Redirects
 ) derives DbCodec
 
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 object MergeRow:
   @tolerated(LintRule.G46, "pending G46 (re-export, don't alias)")
   type BundleSha256 = Sha256

@@ -51,6 +51,7 @@ final private[events] case class EventGeoRow(
       e.datingNote.map(EventGeo.Dating(_))
     )
 
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 object EventGeoRow:
   type Anchor = Anchor.T
   object Anchor extends Newtype[String, Pure]

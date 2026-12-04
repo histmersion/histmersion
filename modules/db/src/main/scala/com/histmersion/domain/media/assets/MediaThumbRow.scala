@@ -17,6 +17,7 @@ final private[assets] case class MediaThumbRow(
     height: Option[MediaThumbRow.Height]
 ) derives DbCodec
 
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 object MediaThumbRow:
   type Uid = Uid.T
   object Uid extends Newtype[String, Pure]

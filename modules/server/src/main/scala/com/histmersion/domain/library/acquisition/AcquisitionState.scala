@@ -12,6 +12,7 @@ import com.histmersion.lint.{tolerated, LintRule}
   * with its stamp), each goal's candidates and watches, the metered upstreams' budgets and the acquisition list's
   * checks.
   */
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 final case class AcquisitionState(
     retractions: Map[AcquisitionState.RetractionsKey, Acquire.RetractionRow],
@@ -25,6 +26,7 @@ final case class AcquisitionState(
     attempts: Map[AcquireAttemptRow.Id, List[AcquireAttempt]]
 )
 
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 object AcquisitionState:
   type RetractionsKey = RetractionsKey.T
   object RetractionsKey extends Newtype[String, Pure]

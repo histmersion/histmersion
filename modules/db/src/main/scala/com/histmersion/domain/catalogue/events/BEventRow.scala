@@ -41,6 +41,7 @@ final private[events] case class BEventRow(
     creator: Option[Jsonb.JsonText] = None
 ) derives DbCodec
 
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 object BEventRow:
   export AliasTable.Id
   type Label = Label.T

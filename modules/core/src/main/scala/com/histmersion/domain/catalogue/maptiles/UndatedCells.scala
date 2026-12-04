@@ -9,6 +9,7 @@ import com.histmersion.lint.{tolerated, LintRule}
   * each counted by the squares of the tile's grid ([[GridCell]]), as ONE count a square. An undated site the span shows
   * by its findings is in both counts; it stays a dated one, and leaves the undated count. Pure.
   */
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 object UndatedCells:
   type Total = Total.T
   object Total extends Newtype[Long, Pure]

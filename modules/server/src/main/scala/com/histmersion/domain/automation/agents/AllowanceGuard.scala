@@ -22,6 +22,7 @@ import com.histmersion.lint.{tolerated, LintRule}
   * (tokens or USD, as [[ModelPicker]] measured at the pick), the loop is told to finish, and the engine hands the step
   * to the chain's next model. At most one call overshoots.
   */
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 final private[automation] class AllowanceGuard(
     headroomTokens: Option[AllowanceGuard.HeadroomTokens],
@@ -40,6 +41,7 @@ final private[automation] class AllowanceGuard(
       )
     else LoopDecision.Continue
 
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 private[automation] object AllowanceGuard:
   type HeadroomTokens = HeadroomTokens.T
   object HeadroomTokens extends Newtype[Long, Pure]

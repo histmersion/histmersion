@@ -37,6 +37,7 @@ import com.histmersion.TwoCases
   * model runs here: the sweep only calls the indexes, so a schedule can run it as often as it likes for the price of
   * the requests, and starts a model only when it found something new.
   */
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 final class CandidateSearch(
     candidates: CandidateService,
@@ -251,6 +252,7 @@ final class CandidateSearch(
         )
       }
 
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 object CandidateSearch:
   enum SweepDryRun derives CanEqual:
     case DryRun, Applied

@@ -8,6 +8,7 @@ import com.histmersion.util.database.NewtypeColumns.given
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.util.database.Jsonb
 import com.histmersion.TwoCases
+import com.histmersion.lint.{tolerated, LintRule}
 
 final private[periods] case class BPeriodRow(
     uid: UUID,
@@ -24,6 +25,7 @@ final private[periods] case class BPeriodRow(
     creator: Option[Jsonb.JsonText] = None
 ) derives DbCodec
 
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 object BPeriodRow:
   type Id = Id.T
   object Id extends Newtype[String, Pure]

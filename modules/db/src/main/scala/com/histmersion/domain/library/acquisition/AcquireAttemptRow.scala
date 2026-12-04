@@ -5,7 +5,9 @@ import com.histmersion.domain.AcquireRecheck
 
 import java.time.Instant
 import io.github.iltotore.iron.constraint.any.Pure
+import com.histmersion.lint.{tolerated, LintRule}
 
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 object AcquireAttemptRow:
   type Id = Id.T
   object Id extends Newtype[Int, Pure]

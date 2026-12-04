@@ -18,6 +18,7 @@ import com.histmersion.lint.{tolerated, LintRule}
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 private given DbCodec[Creation] = Jsonb.codec(Creation(Creation.Unreadable))
 
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 final private[histmersion] case class GoalRow(
     slug: GoalRow.Slug,
     title: GoalRow.Title,
@@ -49,6 +50,7 @@ final private[histmersion] case class GoalRow(
       createdAt
     )
 
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 object GoalRow:
   type Slug = Slug.T
   object Slug extends Newtype[String, Pure]
