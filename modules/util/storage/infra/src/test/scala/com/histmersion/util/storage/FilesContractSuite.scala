@@ -1,0 +1,66 @@
+package com.histmersion.util.storage
+
+import com.histmersion.domain.kernel.problem.Problems
+import munit.FunSuite
+
+abstract class FilesContractSuite(twin: String) extends FunSuite:
+  def files(): Files
+
+  private def problemOf[A](result: Either[Problems, A]): Option[StorageProblem] =
+    result.left.toOption.map(_.head).collect { case problem: StorageProblem => problem }
+
+  test(s"$twin: what is written reads back, and a write replaces"):
+    val store = files()
+    assertEquals(store.write(Key("a/b.txt"), Content.utf8("one")), Right(()))
+    assertEquals(store.write(Key("a/b.txt"), Content.utf8("two")), Right(()))
+    assertEquals(store.read(Key("a/b.txt")).map(_.text), Right("two"))
+
+  test(s"$twin: a missing key is Missing, a directory is not a file"):
+    val store = files()
+    assertEquals(problemOf(store.read(Key("nothing"))), Some(StorageProblem.Missing(store.location, Key("nothing"))))
+    assertEquals(store.write(Key("dir/inside"), Content.utf8("x")), Right(()))
+    assertEquals(problemOf(store.read(Key("dir"))), Some(StorageProblem.NotAFile(store.location, Key("dir"))))
+    assertEquals(
+      problemOf(store.write(Key("dir"), Content.utf8("x"))),
+      Some(StorageProblem.NotAFile(store.location, Key("dir")))
+    )
+    assert(store.exists(Key("dir")))
+    assert(!store.exists(Key("nothing")))
+
+  test(s"$twin: list answers the direct children, sorted, and nothing for a missing prefix"):
+    val store = files()
+    List(Key("z"), Key("m/x"), Key("m/y/deep"), Key("a")).foreach(key =>
+      assertEquals(store.write(key, Content.utf8("x")), Right(()))
+    )
+    assertEquals(store.list(Key.Root), Right(Vector(Key("a"), Key("m"), Key("z"))))
+    assertEquals(store.list(Key("m")), Right(Vector(Key("m/x"), Key("m/y"))))
+    assertEquals(store.list(Key("none")), Right(Vector.empty))
+
+  test(s"$twin: delete removes a file or a whole tree, and a missing key is no problem"):
+    val store = files()
+    assertEquals(store.write(Key("t/a"), Content.utf8("a")), Right(()))
+    assertEquals(store.write(Key("t/b/c"), Content.utf8("c")), Right(()))
+    assertEquals(store.delete(Key("t")), Right(()))
+    assert(!store.exists(Key("t/b/c")))
+    assertEquals(store.delete(Key("t")), Right(()))
+
+  test(s"$twin: move carries a file or a tree to its new key"):
+    val store = files()
+    assertEquals(store.write(Key("from/x"), Content.utf8("x")), Right(()))
+    assertEquals(store.move(Key("from"), Key("to/here")), Right(()))
+    assertEquals(store.read(Key("to/here/x")).map(_.text), Right("x"))
+    assert(!store.exists(Key("from")))
+    assertEquals(
+      problemOf(store.move(Key("from"), Key("to"))),
+      Some(StorageProblem.Missing(store.location, Key("from")))
+    )
+
+  test(s"$twin: a temporary directory is lent for its block and gone after it"):
+    val store = files()
+    val seen = store.temporary {
+      val lent = summon[Files]
+      val _ = lent.write(Key("scratch"), Content.utf8("s"))
+      lent.read(Key("scratch")).map(_.text)
+    }
+    assertEquals(seen, Right(Right("s")))
+    assertEquals(store.list(Key.Root), Right(Vector.empty))
