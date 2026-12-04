@@ -1,0 +1,22 @@
+package com.histmersion.kernel.boundary.dom
+
+import com.histmersion.kernel.Refusal
+
+trait DomText[A]:
+  def write(value: A): String
+  def read(text: String): Either[Refusal.Reason, A]
+
+object DomText:
+  private def parsed[A](parse: String -> Option[A], expected: String): DomText[A] = new DomText[A]:
+    def write(value: A): String = value.toString
+    def read(text: String): Either[Refusal.Reason, A] =
+      parse(text).toRight(Refusal.Reason(s"expected $expected, found \"$text\""))
+
+  given string: DomText[String]:
+    def write(value: String): String = value
+    def read(text: String): Either[Refusal.Reason, String] = Right(text)
+
+  given int: DomText[Int] = parsed(_.toIntOption, "a whole number")
+  given long: DomText[Long] = parsed(_.toLongOption, "a whole number")
+  given double: DomText[Double] = parsed(_.toDoubleOption, "a number")
+  given boolean: DomText[Boolean] = parsed(_.toBooleanOption, "true or false")
