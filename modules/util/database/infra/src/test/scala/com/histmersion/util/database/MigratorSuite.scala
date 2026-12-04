@@ -52,7 +52,7 @@ final class MigratorSuite extends FunSuite:
               .query[(Boolean, Boolean)]
               .rows
           ),
-          Vector((true, false))
+          Right(Vector((true, false)))
         )
         assertEquals(database.migrate(), Right(Schema.Version("116")))
       }

@@ -33,22 +33,25 @@ final class IdentityTablesSuite extends FunSuite:
         )
         assertEquals(seeded, Right(4))
         val report = database.transactor.read(IdentityTables().check(Sql.FetchSize(2)))
-        assertEquals(report, IdentityTables.Report(origins = 1L, aliases = 1L, tombstones = 1L, removedAliases = 1L))
+        assertEquals(
+          report,
+          Right(IdentityTables.Report(origins = 1L, aliases = 1L, tombstones = 1L, removedAliases = 1L))
+        )
         val read = database.transactor.read(
           (
-            sql"${OriginRow.selected}".query[OriginRow].rows.map(_.origin),
-            sql"${AliasRow.selected}".query[AliasRow].rows.map(_.alias),
-            sql"${TombstoneRow.selected}".query[TombstoneRow].rows.map(_.tombstone),
-            sql"${RemovedAliasRow.selected}".query[RemovedAliasRow].rows.map(_.removed)
+            sql"${OriginRow.selected}".query[OriginRow].rows.map(_.map(_.origin)),
+            sql"${AliasRow.selected}".query[AliasRow].rows.map(_.map(_.alias)),
+            sql"${TombstoneRow.selected}".query[TombstoneRow].rows.map(_.map(_.tombstone)),
+            sql"${RemovedAliasRow.selected}".query[RemovedAliasRow].rows.map(_.map(_.removed))
           )
         )
         assertEquals(
           read,
           (
-            Vector(Origin(origin, Some(Origin.Label("here")), at)),
-            Vector(Alias(retired, current, Record.Kind("source"), None, at)),
-            Vector(Tombstone(retired, Record.Kind("event"), origin, at)),
-            Vector(Alias.Removed(Alias.Name("hittite2003"), current, origin, at))
+            Right(Vector(Origin(origin, Some(Origin.Label("here")), at))),
+            Right(Vector(Alias(retired, current, Record.Kind("source"), None, at))),
+            Right(Vector(Tombstone(retired, Record.Kind("event"), origin, at))),
+            Right(Vector(Alias.Removed(Alias.Name("hittite2003"), current, origin, at)))
           )
         )
       }

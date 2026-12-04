@@ -110,7 +110,7 @@ final class DatabaseSuite extends FunSuite:
   test("a holder whose session died takes the lock again on its check, or names who took it meanwhile"):
     def holders(result: Either[Problems, ?]): Vector[String] =
       refusals(result).collect { case DatabaseProblem.Held(holder) => holder.toString }
-    def terminated(database: Database): Vector[Int] =
+    def terminated(database: Database): Either[Problems, Vector[Int]] =
       database.transactor.read(
         sql"""SELECT count(pg_terminate_backend(a.pid, 5000))::int
                 FROM pg_locks l JOIN pg_stat_activity a ON a.pid = l.pid
@@ -124,11 +124,11 @@ final class DatabaseSuite extends FunSuite:
           val outcome = first.holding {
             val held = summon[Database.Held]
             assertEquals(held.check(), Right(()))
-            assertEquals(terminated(second), Vector(1))
+            assertEquals(terminated(second), Right(Vector(1)))
             assertEquals(held.check(), Right(()))
             val refused = holders(second.holding(()))
             assert(refused.exists(_.startsWith("first-server, Postgres session ")), refused.toString)
-            assertEquals(terminated(second), Vector(1))
+            assertEquals(terminated(second), Right(Vector(1)))
             second.holding(holders(held.check()))
           }
           outcome match
