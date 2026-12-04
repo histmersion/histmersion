@@ -190,7 +190,7 @@ object ReviewArticle:
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private[domain] def findQuote(quote: String, body: String, minRatio: CritiqueRule.MinRatio): AgentVerify.QuoteMatch =
-    AgentVerify.findQuote(domain.Proposal.Quote(quote), AgentVerify.SourceBody(body), minRatio)
+    AgentVerify.findQuote(domain.Proposal.Quote(quote), AgentVerify.Body(body), minRatio)
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private[domain] def normalise(s: String): String = AgentVerify.normalise(AgentVerify.Text(s)).value
@@ -439,7 +439,7 @@ object ReviewArticle:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def evidenceCheck(
       isCitekey: library.Citekey => Boolean,
-      text: library.Citekey => Option[AgentVerify.SourceBody],
+      text: library.Citekey => Option[AgentVerify.Body],
       minRatio: CritiqueRule.MinRatio
   ): EvidenceCheck =
     e =>

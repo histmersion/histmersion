@@ -9,14 +9,14 @@ import com.histmersion.domain.MergeFold
 import com.histmersion.domain.MergePlanner
 import com.histmersion.domain.MergeSettings
 import com.histmersion.domain.library.sources.MergeText
-import com.histmersion.domain.library.sources.SourceMatcher
+import com.histmersion.domain.library.sources.BundleMatcher
 import com.histmersion.util.data.exchange.BundleEntities
 import com.histmersion.util.data.exchange.BundlePlan
 import com.histmersion.util.data.exchange.PairQuestions
 import com.histmersion.util.data.exchange.PlanFolds
 import com.histmersion.util.data.exchange.PlanRelabels
 import com.histmersion.util.data.exchange.PlanRun
-import com.histmersion.util.data.exchange.SourceFate
+import com.histmersion.util.data.exchange.ImportFate
 import com.histmersion.api.library.Confidence
 
 import hearth.kindlings.optics.syntax.*
@@ -89,7 +89,7 @@ final class FindingPlan(in: MergePlanner.Input) extends PlanRun:
             MergeIssue.Severity.Default,
             Bundle.Kind.Finding,
             MergeIssue.Title(
-              s"near-duplicate findings (claim words alike, Jaccard ${SourceMatcher.fixed(SourceMatcher.Figure(j.value), SourceMatcher.Decimals(2))})"
+              s"near-duplicate findings (claim words alike, Jaccard ${BundleMatcher.fixed(BundleMatcher.Figure(j.value), BundleMatcher.Decimals(2))})"
             ),
             Some(
               IssueSide(
@@ -204,11 +204,11 @@ final class FindingPlan(in: MergePlanner.Input) extends PlanRun:
   // as a whole, its findings with it)
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
-  override def relabelFirst(fates: Map[UUID, SourceFate], relabels: PlanRelabels): Unit =
+  override def relabelFirst(fates: Map[UUID, ImportFate], relabels: PlanRelabels): Unit =
     val colliding: Set[UUID] = in.foreign.sources
       .filter(s =>
         fates.get(s.uid).exists {
-          case SourceFate.New | SourceFate.Gate(_, _) => true
+          case ImportFate.New | ImportFate.Gate(_, _) => true
           case _                                      => false
         } && (in.labels.citekeys.contains(s.citekey) || in.labels.aliases.contains(s.citekey))
       )

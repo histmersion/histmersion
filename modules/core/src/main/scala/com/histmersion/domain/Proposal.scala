@@ -101,7 +101,7 @@ object Proposal:
   def check(
       a: ProposalAnswer,
       isCitekey: library.Citekey => Boolean,
-      text: library.Citekey => Option[AgentVerify.SourceBody],
+      text: library.Citekey => Option[AgentVerify.Body],
       minRatio: AgentVerify.MinRatio
   ): Either[Problem, Proposal] =
     val raw = a.citekey.value.trim

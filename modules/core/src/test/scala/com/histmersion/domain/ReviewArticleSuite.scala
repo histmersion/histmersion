@@ -85,7 +85,7 @@ class ReviewArticleSuite extends munit.FunSuite:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private val isCk = (t: Citekey) => t.value == "knapp2016_tin"
   private val record = Map(
-    Citekey("knapp2016_tin") -> AgentVerify.SourceBody(
+    Citekey("knapp2016_tin") -> AgentVerify.Body(
       "The Uluburun ship carried ten tons of copper and one ton of tin."
     )
   )
@@ -1716,7 +1716,7 @@ class ReviewArticleSuite extends munit.FunSuite:
   // ── spot-checks (#1840) ─────────────────────────────────────────────────────────────────────────
 
   private val records2 =
-    record + (Citekey("tin2024_iso") -> AgentVerify.SourceBody(
+    record + (Citekey("tin2024_iso") -> AgentVerify.Body(
       "We show that the tin of the Uluburun cargo came from Central Asia."
     ))
   private val spotEv = evidenceCheck(records2.contains, records2.get, minRatio)

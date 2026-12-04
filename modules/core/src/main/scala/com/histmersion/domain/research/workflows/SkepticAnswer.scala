@@ -46,7 +46,7 @@ object SkepticAnswer:
     def checkSkeptic(
         last: CheckSkepticLast,
         isCitekey: library.Citekey => Boolean,
-        text: library.Citekey => Option[AgentVerify.SourceBody],
+        text: library.Citekey => Option[AgentVerify.Body],
         minRatio: CritiqueRule.MinRatio,
         prior: Option[Prior] = None,
         critique: Option[CritiqueRule] = None

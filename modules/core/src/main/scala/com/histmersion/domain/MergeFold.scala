@@ -21,7 +21,7 @@ import com.histmersion.lint.{tolerated, LintRule}
 
 /** How two records that are one are folded into one (docs/research-merge-import.md §5.4, milestones M4–M5): goals,
   * queue items and articles, and the small rules every kind's folds share (a source's and a finding's are the library's
-  * `SourcePlan.fold` and `FindingPlan.fold`). The survivor is always THIS collection's row (left): it keeps its uid,
+  * `PairingPlan.fold` and `FindingPlan.fold`). The survivor is always THIS collection's row (left): it keeps its uid,
   * and the bundle's (right) uid becomes a redirect to it. Pure; the planner decides which records are one and what the
   * user chose, these functions only compute the result.
   *

@@ -155,7 +155,7 @@ final class EnrichSourcePipeline(
               updatedAt = s.updatedAt,
               head = Loaded.Head(body.take(lib.enrich.headChars.value)),
               windows = windows(
-                SourceBody(body),
+                Body(body),
                 WindowChars(lib.enrich.windowChars.value),
                 MaxWindows(lib.enrich.maxWindows.value)
               ),

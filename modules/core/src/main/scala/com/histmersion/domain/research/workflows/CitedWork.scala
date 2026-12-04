@@ -7,4 +7,4 @@ import com.histmersion.api.library.Source
 import com.histmersion.Year
 import com.histmersion.domain.Title
 
-final case class SourceFact(citekey: Citekey, title: Title, year: Option[Year], status: Source.Status)
+final case class CitedWork(citekey: Citekey, title: Title, year: Option[Year], status: Source.Status)

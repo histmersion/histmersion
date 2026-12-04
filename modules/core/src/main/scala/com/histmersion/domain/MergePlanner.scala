@@ -19,8 +19,8 @@ import com.histmersion.util.data.exchange.PlanQuestions
 import com.histmersion.util.data.exchange.PlanRelabels
 import com.histmersion.util.data.exchange.PlanRules
 import com.histmersion.util.data.exchange.PlanRuns
-import com.histmersion.util.data.exchange.SourceFate
-import com.histmersion.util.data.exchange.SourcePair
+import com.histmersion.util.data.exchange.ImportFate
+import com.histmersion.util.data.exchange.MatchedPair
 import hearth.kindlings.optics.syntax.*
 import com.histmersion.domain.Plural
 import com.histmersion.api.exchange.{
@@ -561,26 +561,26 @@ object MergePlanner:
     def liveHere(u: UUID): Boolean = in.live(u) || (localRevs.contains(u) && !in.tombstoned(u))
 
     // ── 2. sources ──
-    val matched: List[SourcePair] = run.matchSources(sketches, cfg, policy.editions)
+    val matched: List[MatchedPair] = run.matchSources(sketches, cfg, policy.editions)
     val sourcesByUid = in.sources.map(s => s.uid -> s).toMap
     def rightRev(u: UUID): Ledger.ForeignRev = Ledger.ForeignRev(rawRevs.get(u).map(_.rev).getOrElse(""))
     def localRev(u: UUID): Local.Rev = Local.Rev(localRevs.get(u).map(_.rev).getOrElse(""))
-    def gateId(g: SourceFate.Gate.Issue): MergeIssue.Id = MergeIssue.Id(g.value)
+    def gateId(g: ImportFate.Gate.Issue): MergeIssue.Id = MergeIssue.Id(g.value)
 
-    val fates: Map[UUID, SourceFate] = fes.sources.map { s =>
+    val fates: Map[UUID, ImportFate] = fes.sources.map { s =>
       val l = idOf(s.uid)
-      s.uid -> (if in.tombstoned(l) && !localRevs.contains(l) then SourceFate.Deleted
-                else if localRevs.contains(l) then SourceFate.Same(l, SourceFate.Same.ByLedger(l != s.uid))
+      s.uid -> (if in.tombstoned(l) && !localRevs.contains(l) then ImportFate.Deleted
+                else if localRevs.contains(l) then ImportFate.Same(l, ImportFate.Same.ByLedger(l != s.uid))
                 else
                   matched.find(_.right.uid == s.uid) match
                     case Some(p) =>
-                      p.gate.fold(SourceFate.Auto(p))(g => SourceFate.Gate(p, SourceFate.Gate.Issue(g.value)))
-                    case None => SourceFate.New)
+                      p.gate.fold(ImportFate.Auto(p))(g => ImportFate.Gate(p, ImportFate.Gate.Issue(g.value)))
+                    case None => ImportFate.New)
     }.toMap
-    val pairs: List[(SourcePair, Option[IssueCondition])] = fes.sources.flatMap(s =>
+    val pairs: List[(MatchedPair, Option[IssueCondition])] = fes.sources.flatMap(s =>
       fates(s.uid) match
-        case SourceFate.Auto(p)    => Some(p -> None)
-        case SourceFate.Gate(p, g) => Some(p -> Some(IssueCondition(gateId(g), MergeDecision.Kind.Map)))
+        case ImportFate.Auto(p)    => Some(p -> None)
+        case ImportFate.Gate(p, g) => Some(p -> Some(IssueCondition(gateId(g), MergeDecision.Kind.Map)))
         case _                     => None
     )
 
@@ -651,17 +651,17 @@ object MergePlanner:
             )
           }
         fates.get(a.sourceUid) match
-          case Some(SourceFate.Same(l, _)) => conflict(l, None).foreach(add)
-          case Some(SourceFate.Auto(p))    => conflict(p.left.uid, None).foreach(add)
-          case Some(SourceFate.Gate(p, g)) =>
+          case Some(ImportFate.Same(l, _)) => conflict(l, None).foreach(add)
+          case Some(ImportFate.Auto(p))    => conflict(p.left.uid, None).foreach(add)
+          case Some(ImportFate.Gate(p, g)) =>
             (
               conflict(p.left.uid, Some(IssueCondition(gateId(g), km.Map))),
               conflict(a.sourceUid, Some(IssueCondition(gateId(g), km.Both)))
             ) match
               case (Some(x), Some(_)) => add(x.modify(_.issue.condition).setTo(None))
               case (x, y)             => (x ++ y).foreach(add)
-          case Some(SourceFate.New) | None => conflict(a.sourceUid, None).foreach(add)
-          case Some(SourceFate.Deleted)    => ()
+          case Some(ImportFate.New) | None => conflict(a.sourceUid, None).foreach(add)
+          case Some(ImportFate.Deleted)    => ()
       }
     }
 
@@ -685,7 +685,7 @@ object MergePlanner:
       case _                  => run.ownerSource(f, kind)
     def heldBy(f: UUID, kind: Bundle.Kind): Boolean =
       ownerSource(f, kind).flatMap(fates.get).exists {
-        case SourceFate.Auto(_) | SourceFate.Gate(_, _) => true
+        case ImportFate.Auto(_) | ImportFate.Gate(_, _) => true
         case _                                          => false
       }
 
@@ -1333,8 +1333,8 @@ object MergePlanner:
     pairs.foreach { (p, _) =>
       val (r, l) = (p.right, p.left)
       val mapTo: Option[Citekey] = fates(r.uid) match
-        case SourceFate.Auto(_)    => Some(l.citekey)
-        case SourceFate.Gate(_, g) =>
+        case ImportFate.Auto(_)    => Some(l.citekey)
+        case ImportFate.Gate(_, g) =>
           decisionIn(gateId(g)).filter(_.kind == km.Map).flatMap(_.argument).map(a => Citekey(a.value))
         case _ => None
       mapTo.flatMap(ck => library.Citekey.option(ck.value).map(ck -> _)).foreach { (ck, domainCk) =>
@@ -1359,7 +1359,7 @@ object MergePlanner:
     fes.sources.foreach { s =>
       if !finalCitekey.contains(s.uid) then
         fates(s.uid) match
-          case SourceFate.Same(l, _) =>
+          case ImportFate.Same(l, _) =>
             val writes =
               initialOf.get(s.uid).exists(r => r.decision == Decision.FastForward || r.decision == Decision.Insert)
             finalCitekey(s.uid) = if writes then localized.sources.find(_.uid == l).fold(s.citekey)(_.citekey)
@@ -1647,7 +1647,7 @@ object MergePlanner:
     val gateBoth: Set[UUID] = fes.sources
       .filter(s =>
         fates(s.uid) match
-          case SourceFate.Gate(_, g) => gateDecision.get(gateId(g)).exists(_.kind == km.Both)
+          case ImportFate.Gate(_, g) => gateDecision.get(gateId(g)).exists(_.kind == km.Both)
           case _                     => false
       )
       .map(_.uid)
@@ -1756,12 +1756,12 @@ object MergePlanner:
       needsApply += Problem.Conflict.Held(Problem.Where(s"$subject"), hold)
     fes.sources.foreach { s =>
       fates(s.uid) match
-        case SourceFate.Auto(p) =>
+        case ImportFate.Auto(p) =>
           holdsUp(
             s"source ${s.citekey}",
             Problem.Conflict.Hold.SameWork(Problem.Raw(s"${p.left.citekey}"), Problem.Raw(s"${p.basis}"))
           )
-        case SourceFate.Gate(p, g) if gateDecision.get(gateId(g)).exists(_.kind == km.Map) =>
+        case ImportFate.Gate(p, g) if gateDecision.get(gateId(g)).exists(_.kind == km.Map) =>
           holdsUp(
             s"source ${s.citekey}",
             Problem.Conflict.Hold.Folds(
@@ -1816,30 +1816,30 @@ object MergePlanner:
           )
         case s :: tail =>
           fates(s.uid) match
-            case SourceFate.Same(_, viaLedger) if !viaLedger.value =>
+            case ImportFate.Same(_, viaLedger) if !viaLedger.value =>
               countMatches(tail, byUid + 1, byLedger, byStrongKey, byScore, undecided, unmatched, deletedHere)
-            case SourceFate.Same(_, _) =>
+            case ImportFate.Same(_, _) =>
               countMatches(tail, byUid, byLedger + 1, byStrongKey, byScore, undecided, unmatched, deletedHere)
-            case SourceFate.Deleted =>
+            case ImportFate.Deleted =>
               countMatches(tail, byUid, byLedger, byStrongKey, byScore, undecided, unmatched, deletedHere + 1)
-            case SourceFate.Auto(p) if p.byKey.value =>
+            case ImportFate.Auto(p) if p.byKey.value =>
               countMatches(tail, byUid, byLedger, byStrongKey + 1, byScore, undecided, unmatched, deletedHere)
-            case SourceFate.Auto(_) =>
+            case ImportFate.Auto(_) =>
               countMatches(tail, byUid, byLedger, byStrongKey, byScore + 1, undecided, unmatched, deletedHere)
-            case SourceFate.Gate(_, _) =>
+            case ImportFate.Gate(_, _) =>
               countMatches(tail, byUid, byLedger, byStrongKey, byScore, undecided + 1, unmatched, deletedHere)
-            case SourceFate.New =>
+            case ImportFate.New =>
               countMatches(tail, byUid, byLedger, byStrongKey, byScore, undecided, unmatched + 1, deletedHere)
     val counts = countMatches(fes.sources, 0, 0, 0, 0, 0, 0, 0)
     // how each of the bundle's sources was matched, by citekey, as the plan's hash reads it
     val matched0: List[String] = fes.sources.sortBy(_.citekey.value).flatMap { s =>
       def line(left: Option[UUID], o: MatchOutcome) = s"${s.uid}>${left.fold("")(_.toString)}:${MatchOutcome.wireOf(o)}"
       fates(s.uid) match
-        case SourceFate.Same(_, _) => None
-        case SourceFate.Deleted    => Some(line(None, MatchOutcome.DeletedHere))
-        case SourceFate.New        => Some(line(None, MatchOutcome.New))
-        case SourceFate.Auto(p)    => Some(line(Some(p.left.uid), MatchOutcome.AutoMerge))
-        case SourceFate.Gate(p, _) => Some(line(Some(p.left.uid), MatchOutcome.NeedsDecision))
+        case ImportFate.Same(_, _) => None
+        case ImportFate.Deleted    => Some(line(None, MatchOutcome.DeletedHere))
+        case ImportFate.New        => Some(line(None, MatchOutcome.New))
+        case ImportFate.Auto(p)    => Some(line(Some(p.left.uid), MatchOutcome.AutoMerge))
+        case ImportFate.Gate(p, _) => Some(line(Some(p.left.uid), MatchOutcome.NeedsDecision))
     }
     val held =
       rows

@@ -4,7 +4,7 @@ package domain.research.workflows
 import com.histmersion.api.automation.agents.RunRequest
 import com.histmersion.api.automation.agents.RunInfo
 import com.histmersion.domain.research.workflows.Support
-import com.histmersion.domain.research.workflows.SourceFact
+import com.histmersion.domain.research.workflows.CitedWork
 import com.histmersion.domain.research.workflows.Extracted
 import com.histmersion.domain.research.workflows.ExtractAnswer
 import com.histmersion.domain.research.workflows.EdgeFact
@@ -224,7 +224,7 @@ final class CompileArticlePipeline(
     val res = site.search.sources(f)
     val line = af.line
     val facts = res.hits.map(x =>
-      SourceFact(
+      CitedWork(
         Citekey.assume(x.source.citekey.value),
         Title(x.source.title.value),
         x.source.year.map(y => Year(y.value.toInt)),
@@ -283,7 +283,7 @@ final class CompileArticlePipeline(
             ) { (a, last) =>
               a.checkExtract(
                 ck,
-                AgentVerify.SourceBody(text),
+                AgentVerify.Body(text),
                 AgentVerify.MinRatio(lib.verify.quoteMinRatio.value),
                 MaxClaims(research.compile.maxClaims.value),
                 CompileArticle.Last(last.value)
@@ -569,7 +569,7 @@ object CompileArticlePipeline:
   final case class Found(
       filter: Draft.Filter,
       total: RowCount,
-      sources: List[SourceFact],
+      sources: List[CitedWork],
       toExtract: List[Citekey]
   )
 

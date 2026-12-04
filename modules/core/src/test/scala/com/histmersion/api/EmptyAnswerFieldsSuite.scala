@@ -10,7 +10,7 @@ import com.histmersion.domain.library.workflows.FindingProposal
 import com.histmersion.domain.library.workflows.Findings
 import com.histmersion.domain.research.workflows.ClaimAnswer
 import com.histmersion.domain.research.workflows.ExtractAnswer
-import com.histmersion.domain.research.workflows.SourceFact
+import com.histmersion.domain.research.workflows.CitedWork
 import com.histmersion.domain.research.workflows.Extracted
 import com.histmersion.domain.research.workflows.Corpus
 import com.histmersion.domain.research.workflows.DraftAnswer
@@ -187,7 +187,7 @@ class EmptyAnswerFieldsSuite extends munit.FunSuite:
   import CompileArticle.*
 
   private val record =
-    AgentVerify.SourceBody("Summary:\nThe Uluburun ship carried ten tons of copper and one ton of tin.")
+    AgentVerify.Body("Summary:\nThe Uluburun ship carried ten tons of copper and one ton of tin.")
 
   test("extract: an empty claim, quote or confidence fails; an unused record must say why"):
     def problems(c: ClaimAnswer) =
@@ -230,7 +230,7 @@ class EmptyAnswerFieldsSuite extends munit.FunSuite:
 
   @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
   private val facts = List(
-    SourceFact(
+    CitedWork(
       domain.library.Citekey("a2019_tin"),
       Title("Tin"),
       Some(com.histmersion.Year(2019)),

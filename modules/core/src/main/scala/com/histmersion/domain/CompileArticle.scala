@@ -1,7 +1,7 @@
 package com.histmersion
 package domain
 
-import com.histmersion.domain.research.workflows.SourceFact
+import com.histmersion.domain.research.workflows.CitedWork
 import com.histmersion.domain.research.workflows.Extracted
 import com.histmersion.domain.research.workflows.EdgeFact
 import com.histmersion.domain.research.workflows.Support
@@ -83,7 +83,7 @@ object CompileArticle:
   def evidence(
       filter: research.Article.Draft.Filter,
       total: RowCount,
-      facts: List[SourceFact],
+      facts: List[CitedWork],
       extracted: List[Extracted],
       edges: List[EdgeFact]
   ): Support =

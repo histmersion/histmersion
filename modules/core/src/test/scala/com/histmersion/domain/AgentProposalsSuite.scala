@@ -23,9 +23,9 @@ class AgentProposalsSuite extends munit.FunSuite:
   )
   private val text = Map(
     Citekey("knapp2016_tin") ->
-      AgentVerify.SourceBody("The Uluburun ship carried ten tons of copper and one ton of tin."),
+      AgentVerify.Body("The Uluburun ship carried ten tons of copper and one ton of tin."),
     Citekey("jones2021_tin") ->
-      AgentVerify.SourceBody("We show that the tin of the Uluburun cargo came from Central Asia, not Anatolia.")
+      AgentVerify.Body("We show that the tin of the Uluburun cargo came from Central Asia, not Anatolia.")
   )
   private def check(a: Proposal.ProposalAnswer) = Proposal.check(a, cks, text.get, AgentVerify.MinRatio(0.9))
 

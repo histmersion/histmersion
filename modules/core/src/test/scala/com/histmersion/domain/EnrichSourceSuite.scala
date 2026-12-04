@@ -76,7 +76,7 @@ class EnrichSourceSuite extends munit.FunSuite:
     )
 
   test("windows: paragraph-aligned, under the size, each under its heading"):
-    val body = SourceBody("# One\n\n" + ("a" * 400) + "\n\n" + ("b" * 400) + "\n\n# Two\n\n" + ("c" * 400))
+    val body = Body("# One\n\n" + ("a" * 400) + "\n\n" + ("b" * 400) + "\n\n# Two\n\n" + ("c" * 400))
     val ws = windows(body, EnrichSource.WindowChars(900), EnrichSource.MaxWindows(10))
     assert(ws.forall(_.text.value.length <= 900), ws.map(_.text.value.length))
     assertEquals(ws.head.heading, Some("One"))
@@ -84,7 +84,7 @@ class EnrichSourceSuite extends munit.FunSuite:
     assertEquals(ws.map(_.index), (1 to ws.size).toList)
 
   test("windows: more than the cap are spread evenly from first to last"):
-    val body = SourceBody((1 to 20).map(i => s"# H$i\n\n" + ("x" * 450)).mkString("\n\n"))
+    val body = Body((1 to 20).map(i => s"# H$i\n\n" + ("x" * 450)).mkString("\n\n"))
     val ws = windows(body, EnrichSource.WindowChars(500), EnrichSource.MaxWindows(4))
     assertEquals(ws.size, 4)
     assertEquals(ws.head.heading, Some("H1"))

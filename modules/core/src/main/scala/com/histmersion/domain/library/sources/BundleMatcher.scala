@@ -34,7 +34,7 @@ import com.histmersion.lint.{tolerated, LintRule}
   * classified: auto-merge, needs-decision, or new.
   */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
-object SourceMatcher:
+object BundleMatcher:
   /** A number written out in the evidence text: a weight or a similarity. */
   type Figure = Figure.T
   object Figure extends Newtype[Double, Pure]
@@ -133,7 +133,7 @@ object SourceMatcher:
 
       /** The part of the score this comparison is: it adds `weight`. */
       @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-      private[SourceMatcher] def weighs(weight: Double): (Reason, Weight) = (this, Weight(weight))
+      private[BundleMatcher] def weighs(weight: Double): (Reason, Weight) = (this, Weight(weight))
 
       /** The comparison as the evidence lists it. */
       @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")

@@ -9,15 +9,15 @@ import com.histmersion.lint.{tolerated, LintRule}
   * file, an ISBN) made them one, `basis` how they were matched as the plan says it (the keys, or the score).
   */
 @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
-final case class SourcePair(
+final case class MatchedPair(
     right: com.histmersion.api.exchange.Bundle.Source,
     left: com.histmersion.api.exchange.Bundle.Source,
-    gate: Option[SourcePair.Gate],
-    byKey: SourcePair.ByKey,
-    basis: SourcePair.Basis
+    gate: Option[MatchedPair.Gate],
+    byKey: MatchedPair.ByKey,
+    basis: MatchedPair.Basis
 )
 
-object SourcePair:
+object MatchedPair:
   type Gate = Gate.T
   object Gate extends Newtype[String, Pure]
   type ByKey = ByKey.T

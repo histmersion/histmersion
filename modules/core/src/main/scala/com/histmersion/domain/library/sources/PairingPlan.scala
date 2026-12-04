@@ -19,15 +19,15 @@ import com.histmersion.util.data.exchange.PlanFolds
 import com.histmersion.util.data.exchange.PlanQuestions
 import com.histmersion.util.data.exchange.PlanRules
 import com.histmersion.util.data.exchange.PlanRun
-import com.histmersion.util.data.exchange.SourceFate
-import com.histmersion.util.data.exchange.SourcePair
+import com.histmersion.util.data.exchange.ImportFate
+import com.histmersion.util.data.exchange.MatchedPair
 import com.histmersion.util.text.MinHash
 import com.histmersion.api.exchange.EditionsPolicy
 import com.histmersion.api.library.MatchMethod
 import com.histmersion.api.library.MatchOutcome
 
 import hearth.kindlings.optics.syntax.*
-import SourceMatcher.{Outcome, Pair, Side}
+import BundleMatcher.{Outcome, Pair, Side}
 import java.util.UUID
 import scala.collection.mutable
 import com.histmersion.api.library.Source
@@ -38,13 +38,13 @@ import com.histmersion.api.exchange.Bundle.uidEquality
 import com.histmersion.lint.{tolerated, LintRule}
 
 /** How a merge plan treats the sources themselves (docs/research-merge-import.md §5.2–§5.3): the bundle's sources
-  * matched with the ones here ([[SourceMatcher]]), the question whether a pair is one work, the fields of a pair that
+  * matched with the ones here ([[BundleMatcher]]), the question whether a pair is one work, the fields of a pair that
   * is (or may be) one — conditional under an open question —, a citekey taken here, the arguments that name a citekey,
   * a pair folded field by field, a source renamed, how each was matched, and the final lines.
   */
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
-final class SourcePlan(in: MergePlanner.Input) extends PlanRun:
-  import SourcePlan.*
+final class PairingPlan(in: MergePlanner.Input) extends PlanRun:
+  import PairingPlan.*
 
   private val km = MergeDecision.Kind
   private val lr = List(km.KeepLeft, km.KeepRight)
@@ -53,7 +53,7 @@ final class SourcePlan(in: MergePlanner.Input) extends PlanRun:
   private val (rights, lefts) = matchSides(in)
   private val pairOf = mutable.LinkedHashMap.empty[UUID, Pair] // the bundle's source → its pair
   private val pairFieldIds = mutable.Map.empty[UUID, Map[MergeIssue.Kind, MergeIssue.Id]] // the fields' issues, by pair
-  private val fatesSeen = mutable.Map.empty[UUID, SourceFate]
+  private val fatesSeen = mutable.Map.empty[UUID, ImportFate]
   private val sourceLine = mutable.Map.empty[UUID, BundleEntities => Bundle.Source]
 
   private def leftRev(u: UUID): BundlePlan.Local.Rev =
@@ -62,9 +62,9 @@ final class SourcePlan(in: MergePlanner.Input) extends PlanRun:
     BundlePlan.Ledger.ForeignRev(BundleFormat.stamp(s).rev)
 
   override def sketchesWanted(cfg: MergeSettings): Set[Bundle.Source.BodySha256] =
-    val byKey = lefts.flatMap(l => SourceMatcher.blockingKeys(l).map(_ -> l)).groupMap(_._1)(_._2)
+    val byKey = lefts.flatMap(l => BundleMatcher.blockingKeys(l).map(_ -> l)).groupMap(_._1)(_._2)
     rights.flatMap { r =>
-      SourceMatcher.blockingKeys(r).toList.flatMap(k => byKey.getOrElse(k, Nil)).distinctBy(_.uid).flatMap { l =>
+      BundleMatcher.blockingKeys(r).toList.flatMap(k => byKey.getOrElse(k, Nil)).distinctBy(_.uid).flatMap { l =>
         (r.source.bodySha256, l.source.bodySha256) match
           case (Some(a), Some(b)) if a != b => List(a, b)
           case _                            => Nil
@@ -76,8 +76,8 @@ final class SourcePlan(in: MergePlanner.Input) extends PlanRun:
       sketches: Map[Bundle.Source.BodySha256, MinHash],
       cfg: MergeSettings,
       editions: Option[EditionsPolicy]
-  ): List[SourcePair] =
-    val matching = SourceMatcher.assign(rights, lefts, sketches, cfg, editions)
+  ): List[MatchedPair] =
+    val matching = BundleMatcher.assign(rights, lefts, sketches, cfg, editions)
     matching.pairs.map { p =>
       pairOf(p.right.uid) = p
       val gate = Option.when(p.outcome == Outcome.NeedsDecision)(
@@ -93,12 +93,12 @@ final class SourcePlan(in: MergePlanner.Input) extends PlanRun:
       val basis =
         if p.evidence.strongKey then p.evidence.strong.mkString(", ")
         else s"score ${signedScore(p.evidence.score)}"
-      SourcePair(
+      MatchedPair(
         p.right.source,
         p.left.source,
-        gate.map(g => SourcePair.Gate(g.value)),
-        SourcePair.ByKey(p.evidence.strongKey),
-        SourcePair.Basis(basis)
+        gate.map(g => MatchedPair.Gate(g.value)),
+        MatchedPair.ByKey(p.evidence.strongKey),
+        MatchedPair.Basis(basis)
       )
     }
 
@@ -113,7 +113,7 @@ final class SourcePlan(in: MergePlanner.Input) extends PlanRun:
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   override def sourceQuestions(
-      fates: Map[UUID, SourceFate],
+      fates: Map[UUID, ImportFate],
       sketches: Map[Bundle.Source.BodySha256, MinHash],
       cfg: MergeSettings,
       questions: PairQuestions
@@ -150,13 +150,13 @@ final class SourcePlan(in: MergePlanner.Input) extends PlanRun:
     // the fields of a pair that is (or may be) merged; a source that would be new under a citekey taken here
     fes.sources.foreach { s =>
       fates(s.uid) match
-        case SourceFate.Auto(p) => fieldIssues(pairOf(p.right.uid), None, sketches).foreach(questions.ask(_, Set.empty))
-        case SourceFate.Gate(p, g) =>
+        case ImportFate.Auto(p) => fieldIssues(pairOf(p.right.uid), None, sketches).foreach(questions.ask(_, Set.empty))
+        case ImportFate.Gate(p, g) =>
           fieldIssues(pairOf(p.right.uid), Some(IssueCondition(MergeIssue.Id(g.value), km.Map)), sketches)
             .foreach(questions.ask(_, Set.empty))
           collision(s, Some(IssueCondition(MergeIssue.Id(g.value), km.Both)), sketches, cfg)
             .foreach(questions.ask(_, Set.empty))
-        case SourceFate.New => collision(s, None, sketches, cfg).foreach(questions.ask(_, Set.empty))
+        case ImportFate.New => collision(s, None, sketches, cfg).foreach(questions.ask(_, Set.empty))
         case _              => ()
     }
 
@@ -271,7 +271,7 @@ final class SourcePlan(in: MergePlanner.Input) extends PlanRun:
           .get(a)
           .zip(sketches.get(b))
           .map((x, y) =>
-            s" (MinHash ${SourceMatcher.fixed(SourceMatcher.Figure(x.similarity(y).value), SourceMatcher.Decimals(2))})"
+            s" (MinHash ${BundleMatcher.fixed(BundleMatcher.Figure(x.similarity(y).value), BundleMatcher.Decimals(2))})"
           )
           .getOrElse("")
         mk(
@@ -306,7 +306,7 @@ final class SourcePlan(in: MergePlanner.Input) extends PlanRun:
       val asAlias = !in.labels.citekeys.contains(s.citekey)
       val score = lefts
         .find(_.uid == o.uid)
-        .map(l => SourceMatcher.evidence(Side(s, Set.empty), l, sketches, cfg.weights).score)
+        .map(l => BundleMatcher.evidence(Side(s, Set.empty), l, sketches, cfg.weights).score)
       val title = MergeIssue.Title(
         if asAlias then s"citekey ${s.citekey} is an old citekey (alias) of another source here"
         else s"same citekey, different works" + score.fold("")(sc => s" (score ${signedScore(sc)})")
@@ -444,18 +444,18 @@ final class SourcePlan(in: MergePlanner.Input) extends PlanRun:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def matches: List[Source.Match] = fes.sources.sortBy(_.citekey.value).flatMap { s =>
     fatesSeen.get(s.uid).flatMap {
-      case SourceFate.Same(_, _) => None
-      case SourceFate.Deleted    =>
+      case ImportFate.Same(_, _) => None
+      case ImportFate.Deleted    =>
         Some(
           Source
             .Match(s.uid, s.citekey, None, None, MatchMethod.Unmatched, MatchOutcome.DeletedHere)
         )
-      case SourceFate.New =>
+      case ImportFate.New =>
         Some(
           Source
             .Match(s.uid, s.citekey, None, None, MatchMethod.Unmatched, MatchOutcome.New)
         )
-      case SourceFate.Auto(p) =>
+      case ImportFate.Auto(p) =>
         val ev = pairOf(s.uid).evidence
         Some(
           Source.Match(
@@ -469,7 +469,7 @@ final class SourcePlan(in: MergePlanner.Input) extends PlanRun:
             ev.why.map(r => MergeIssue.Rationale(r.said))
           )
         )
-      case SourceFate.Gate(p, g) =>
+      case ImportFate.Gate(p, g) =>
         val ev = pairOf(s.uid).evidence
         Some(
           Source.Match(
@@ -487,7 +487,7 @@ final class SourcePlan(in: MergePlanner.Input) extends PlanRun:
     }
   }
 
-object SourcePlan:
+object PairingPlan:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   @tolerated(LintRule.G47Fqn, "pending G47 (no FQN noise)")
   private def wire(ck: String): com.histmersion.api.library.Citekey = com.histmersion.api.library.Citekey(ck)
@@ -530,8 +530,8 @@ object SourcePlan:
     aliases.flatMap(a => Citekey.option(a.value)).toSet
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  private def signedScore(score: SourceMatcher.Evidence.Score): SourceMatcher.Written =
-    SourceMatcher.signed(SourceMatcher.Evidence.Weight(score.value))
+  private def signedScore(score: BundleMatcher.Evidence.Score): BundleMatcher.Written =
+    BundleMatcher.signed(BundleMatcher.Evidence.Weight(score.value))
 
   private def trimmed[A](o: Option[A])(text: A => String): Option[String] = o.map(a => text(a).trim).filter(_.nonEmpty)
 

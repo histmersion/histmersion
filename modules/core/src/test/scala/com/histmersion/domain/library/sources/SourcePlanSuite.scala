@@ -49,7 +49,7 @@ class SourcePlanSuite extends munit.FunSuite:
         topics = List(Bundle.Source.Topics("anatolia"), Bundle.Source.Topics("Religion")),
         status = Source.Status.Contested
       )
-    val f = SourcePlan.fold(
+    val f = PairingPlan.fold(
       l,
       r,
       Map(MergeIssue.Kind.NotesDiffers -> MergeDecision.of(MergeDecision.Kind.Concat)),
@@ -66,7 +66,7 @@ class SourcePlanSuite extends munit.FunSuite:
     assertEquals(f.notes, Some("home's\n\nwork's"))
     assertEquals(f.status, l.status) // two verdicts: ours until decided…
     val taken =
-      SourcePlan.fold(
+      PairingPlan.fold(
         l,
         r,
         Map(MergeIssue.Kind.StatusDiffers -> MergeDecision.of(MergeDecision.Kind.KeepRight)),
@@ -76,7 +76,9 @@ class SourcePlanSuite extends munit.FunSuite:
     assertEquals(taken.notes, Some("home's")) // no decision on the notes: ours
     // an unassessed side never wins over a verdict
     assertEquals(
-      SourcePlan.fold(l.copy(status = Source.Status.Unassessed), r, Map.empty, Citekey("guterbock1997_hittite")).status,
+      PairingPlan
+        .fold(l.copy(status = Source.Status.Unassessed), r, Map.empty, Citekey("guterbock1997_hittite"))
+        .status,
       Source.Status.Contested
     )
 
@@ -86,7 +88,7 @@ class SourcePlanSuite extends munit.FunSuite:
     val r = src("w", "a2000_y", "X", Nil, Some(2000), body = Some("theirs"), sha = Some("2" * 64))
       .copy(period = Some(Bundle.Range(Some(Year(-1400)), Some(Year(-1100)))))
     val hull =
-      SourcePlan.fold(
+      PairingPlan.fold(
         l,
         r,
         Map(MergeIssue.Kind.PeriodDiffers -> MergeDecision.of(MergeDecision.Kind.Hull)),
@@ -95,7 +97,7 @@ class SourcePlanSuite extends munit.FunSuite:
     assertEquals(hull.period, Some(Bundle.Range(Some(Year(-1500)), Some(Year(-1100)))))
     assertEquals(hull.bodySha256, l.bodySha256)
     val right =
-      SourcePlan.fold(
+      PairingPlan.fold(
         l,
         r,
         Map(MergeIssue.Kind.BodyDiffers -> MergeDecision.of(MergeDecision.Kind.KeepRight)),
@@ -104,4 +106,4 @@ class SourcePlanSuite extends munit.FunSuite:
     assertEquals(right.bodySha256, r.bodySha256)
     assertEquals(right.originalSha256, r.originalSha256)
     // one side without a body: the other's
-    assertEquals(SourcePlan.fold(l.copy(bodySha256 = None), r, Map.empty, Citekey("a2000_x")).bodySha256, r.bodySha256)
+    assertEquals(PairingPlan.fold(l.copy(bodySha256 = None), r, Map.empty, Citekey("a2000_x")).bodySha256, r.bodySha256)

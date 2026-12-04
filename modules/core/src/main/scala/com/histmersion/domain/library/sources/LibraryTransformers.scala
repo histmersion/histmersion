@@ -38,7 +38,8 @@ object LibraryTransformers extends TwinTransformers:
     p => Period.from(p.start.transformInto[Year], p.end.transformInto[Year]).toOption
   given periodOut: Transformer[Period, WirePeriod] =
     p => WirePeriod(p.start.transformInto[WireYear], p.end.transformInto[WireYear])
-  given geoIn: Transformer[GeoPoint, LatLon] = g => LatLon(g.lat.transformInto[Latitude], g.lon.transformInto[Longitude])
+  given geoIn: Transformer[GeoPoint, LatLon] = g =>
+    LatLon(g.lat.transformInto[Latitude], g.lon.transformInto[Longitude])
   given geoOut: Transformer[LatLon, GeoPoint] = Transformer.derive
   given edgeIn: Transformer[WireEdge, Edge] = Transformer.derive
   given edgeOut: Transformer[Edge, WireEdge] = Transformer.derive

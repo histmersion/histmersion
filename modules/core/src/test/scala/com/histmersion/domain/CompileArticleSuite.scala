@@ -3,7 +3,7 @@ package domain
 
 import com.histmersion.domain.research.workflows.ClaimAnswer
 import com.histmersion.domain.research.workflows.ExtractAnswer
-import com.histmersion.domain.research.workflows.SourceFact
+import com.histmersion.domain.research.workflows.CitedWork
 import com.histmersion.domain.research.workflows.Extracted
 import com.histmersion.domain.research.workflows.EdgeFact
 import com.histmersion.domain.research.workflows.NotUsed
@@ -36,7 +36,7 @@ import com.histmersion.lint.{tolerated, LintRule}
 @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
 class CompileArticleSuite extends munit.FunSuite:
 
-  private val record = AgentVerify.SourceBody(
+  private val record = AgentVerify.Body(
     "Summary:\nThe Uluburun ship carried ten tons of copper and one ton of tin.\n\nText:\nIts cargo dates to about 1320 BCE."
   )
   private val minRatio = AgentVerify.MinRatio(0.9)
@@ -99,9 +99,9 @@ class CompileArticleSuite extends munit.FunSuite:
     assertEquals(e.notUsed.map(r => s"$r"), Some("about Egypt, not the Aegean"))
 
   private val facts = List(
-    SourceFact(Citekey("a2019_tin"), Title("Tin"), Some(Year(2019)), Source.Status.Current),
-    SourceFact(Citekey("b2024_iso"), Title("Isotopes"), Some(Year(2024)), Source.Status.Contested),
-    SourceFact(Citekey("c2001_old"), Title("Old"), Some(Year(2001)), Source.Status.Current)
+    CitedWork(Citekey("a2019_tin"), Title("Tin"), Some(Year(2019)), Source.Status.Current),
+    CitedWork(Citekey("b2024_iso"), Title("Isotopes"), Some(Year(2024)), Source.Status.Contested),
+    CitedWork(Citekey("c2001_old"), Title("Old"), Some(Year(2001)), Source.Status.Current)
   )
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def claim(ck: Citekey) = domain.research.workflows.Claim(

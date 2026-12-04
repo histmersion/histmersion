@@ -20,7 +20,7 @@ import com.histmersion.lint.{tolerated, LintRule}
 class AgentVerifySuite extends munit.FunSuite:
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  private val body = SourceBody(
+  private val body = Body(
     """# Results
       |
       |The Uluburun ship carried ten tons of cop-

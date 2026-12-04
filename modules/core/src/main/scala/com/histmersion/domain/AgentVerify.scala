@@ -38,8 +38,8 @@ object AgentVerify:
   object Ratio extends Newtype[Double, Pure]
   type SignedYear = SignedYear.T
   object SignedYear extends Newtype[Long, Pure]
-  type SourceBody = SourceBody.T
-  object SourceBody extends Newtype[String, Pure]
+  type Body = Body.T
+  object Body extends Newtype[String, Pure]
   type Text = Text.T
   object Text extends Newtype[String, Pure]
   type Wikilink = Wikilink.T
@@ -136,7 +136,7 @@ object AgentVerify:
     */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  def findQuote(quote: domain.Proposal.Quote, body: SourceBody, minRatio: MinRatio): QuoteMatch =
+  def findQuote(quote: domain.Proposal.Quote, body: Body, minRatio: MinRatio): QuoteMatch =
     val q = normalised(quote.value)
     val b = normalised(body.value)
     if q.value.isEmpty then QuoteMatch.Missing(QuoteMatch.Missing.Best(0))

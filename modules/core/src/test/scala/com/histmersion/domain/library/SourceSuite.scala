@@ -101,7 +101,10 @@ class SourceSuite extends munit.FunSuite:
 
   test("a tags-only patch leaves findings, body, notes and everything else untouched"):
     val out =
-      patched(existing, WireSource.Patch(tags = Some(ListPatch(add = List(Write.ListItem("sea-peoples")))))).toOption.get
+      patched(
+        existing,
+        WireSource.Patch(tags = Some(ListPatch(add = List(Write.ListItem("sea-peoples")))))
+      ).toOption.get
     assertEquals(out.tags, List("adna", "yamnaya", "sea-peoples"))
     assertEquals(out.findings, existing.findings)
     assertEquals(out.ocrMarkdown, existing.ocrMarkdown)
@@ -114,7 +117,8 @@ class SourceSuite extends munit.FunSuite:
     assertEquals(patched(existing, WireSource.Patch()), Right(existing))
 
   test("tags: remove drops, add appends, both dedupe and keep order"):
-    val edit = ListEdit(add = List(Source.Tags("sea-peoples"), Source.Tags("adna")), remove = List(Source.Tags("yamnaya")))
+    val edit =
+      ListEdit(add = List(Source.Tags("sea-peoples"), Source.Tags("adna")), remove = List(Source.Tags("yamnaya")))
     assertEquals(edit.applyTo(List(Source.Tags("adna"), Source.Tags("yamnaya"))), List("adna", "sea-peoples"))
 
   test("tags: replace is the new baseline, then remove and add apply to it"):
@@ -136,7 +140,9 @@ class SourceSuite extends munit.FunSuite:
     val once = patched(existing, WireSource.Patch(findings = Some(add))).toOption.get
     val twice = patched(
       once,
-      WireSource.Patch(findings = Some(FindingsPatch(add = List(WireFinding.Input(claim = WireFinding.Claim("fourth"))))))
+      WireSource.Patch(findings =
+        Some(FindingsPatch(add = List(WireFinding.Input(claim = WireFinding.Claim("fourth")))))
+      )
     ).toOption.get
     assertEquals(once.findings.map(_.id), List("haak2015_massive#0", "haak2015_massive#1", "haak2015_massive#2"))
     assertEquals(
@@ -215,7 +221,9 @@ class SourceSuite extends munit.FunSuite:
 
   test("findings: geo needs BOTH lon and lat; period needs both bounds"):
     val p = FindingsPatch(add =
-      List(WireFinding.Input(WireFinding.Claim("half"), lat = Some(Latitude(39.0)), periodStart = None, periodEnd = None))
+      List(
+        WireFinding.Input(WireFinding.Claim("half"), lat = Some(Latitude(39.0)), periodStart = None, periodEnd = None)
+      )
     )
     val out = patched(existing, WireSource.Patch(findings = Some(p))).toOption.get
     assertEquals(out.findings.last.geo, None)
@@ -247,7 +255,10 @@ class SourceSuite extends munit.FunSuite:
 
   test("period: replaced when present, and an inverted range is rejected"):
     val ok =
-      patched(existing, WireSource.Patch(period = Some(WirePeriod.Input(WireYear(-3300), WireYear(-2600))))).toOption.get
+      patched(
+        existing,
+        WireSource.Patch(period = Some(WirePeriod.Input(WireYear(-3300), WireYear(-2600))))
+      ).toOption.get
     assertEquals(ok.period, Some(WirePeriod(WireYear(-3300), WireYear(-2600))))
     val inverted = patched(existing, WireSource.Patch(period = Some(WirePeriod.Input(WireYear(-100), WireYear(-900)))))
     assertEquals(inverted.left.map(_.part), Left(Some(Source.Refusal.Part.Period)))
@@ -307,10 +318,15 @@ class SourceSuite extends munit.FunSuite:
 
   test("ifUpdatedAt: matching token passes, stale token fails with an actionable message"):
     val source = existing.transformInto[Source]
-    assertEquals(source.precondition(WireSource.Patch(ifUpdatedAt = existing.updatedAt).transformInto[Source.Patch]), Right(()))
+    assertEquals(
+      source.precondition(WireSource.Patch(ifUpdatedAt = existing.updatedAt).transformInto[Source.Patch]),
+      Right(())
+    )
     val e = source
       .precondition(
-        WireSource.Patch(ifUpdatedAt = Some(WireSource.UpdatedAt("2026-01-01T00:00:00.000000Z"))).transformInto[Source.Patch]
+        WireSource
+          .Patch(ifUpdatedAt = Some(WireSource.UpdatedAt("2026-01-01T00:00:00.000000Z")))
+          .transformInto[Source.Patch]
       )
       .swap
       .toOption
@@ -375,7 +391,10 @@ class SourceSuite extends munit.FunSuite:
       )
     )
     val viaAlias =
-      WireSource.Put(title = WireTitle("T"), edges = List(WireEdge.Input(WireCitekey("old_key"), WireEdge.Kind.Challenges)))
+      WireSource.Put(
+        title = WireTitle("T"),
+        edges = List(WireEdge.Input(WireCitekey("old_key"), WireEdge.Kind.Challenges))
+      )
     assert(put(viaAlias, Set(Old)).isLeft)
 
   test("put: a src naming an old citekey of this source is this source"):
@@ -395,7 +414,11 @@ class SourceSuite extends munit.FunSuite:
 
   test("a period bound outside [Earliest, Latest] is a 400, not a stored sentinel"):
     val far =
-      WireSource.Put(title = WireTitle("T"), periodStart = Some(WireYear(-9223372036854775807L)), periodEnd = Some(WireYear(-1200)))
+      WireSource.Put(
+        title = WireTitle("T"),
+        periodStart = Some(WireYear(-9223372036854775807L)),
+        periodEnd = Some(WireYear(-1200))
+      )
     val e = put(far).swap.toOption.get
     assert(
       e match
@@ -410,19 +433,31 @@ class SourceSuite extends munit.FunSuite:
         "[1000000000 BCE, 1000000000 CE] — deep time is signed YEARS, BCE negative"
     )
     assert(
-      put(WireSource.Put(title = WireTitle("T"), periodStart = Some(WireYear(-1200)), periodEnd = Some(WireYear(9223372036854775807L)))).isLeft
+      put(
+        WireSource.Put(
+          title = WireTitle("T"),
+          periodStart = Some(WireYear(-1200)),
+          periodEnd = Some(WireYear(9223372036854775807L))
+        )
+      ).isLeft
     )
 
   test("the sentinels themselves are the boundary, and are allowed"):
     assert(
       put(
-        WireSource.Put(title = WireTitle("T"), periodStart = Some(WireYear(-1000000000L)), periodEnd = Some(WireYear(1000000000L)))
+        WireSource.Put(
+          title = WireTitle("T"),
+          periodStart = Some(WireYear(-1000000000L)),
+          periodEnd = Some(WireYear(1000000000L))
+        )
       ).isRight
     )
 
   test("ordinary deep time still passes"):
     assertEquals(
-      put(WireSource.Put(title = WireTitle("T"), periodStart = Some(WireYear(-3300)), periodEnd = Some(WireYear(-1200))))
+      put(
+        WireSource.Put(title = WireTitle("T"), periodStart = Some(WireYear(-3300)), periodEnd = Some(WireYear(-1200)))
+      )
         .map(_.period),
       Right(Some(WirePeriod(WireYear(-3300), WireYear(-1200))))
     )
@@ -466,7 +501,8 @@ class SourceSuite extends munit.FunSuite:
     assertEquals((kept.doi, kept.year, kept.calibreId), (ex.doi, ex.year, ex.calibreId))
 
   test("metadata: a field both set and cleared is refused"):
-    val p = WireSource.Patch(metadata = Some(MetadataPatch(doi = Some(WireDoi("10.1/x")), clear = List(MetadataField.Doi))))
+    val p =
+      WireSource.Patch(metadata = Some(MetadataPatch(doi = Some(WireDoi("10.1/x")), clear = List(MetadataField.Doi))))
     assertEquals(
       patched(existing, p).swap.toOption.map(_.problem),
       Some(

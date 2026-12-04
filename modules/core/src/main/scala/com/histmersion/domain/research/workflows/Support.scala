@@ -6,7 +6,7 @@ import com.histmersion.domain.library.Citekey
 import com.histmersion.domain.research.Article
 import com.histmersion.domain.research.workflows.NotUsed
 import com.histmersion.RowCount
-import com.histmersion.domain.research.workflows.SourceFact
+import com.histmersion.domain.research.workflows.CitedWork
 import com.histmersion.domain.research.workflows.EdgeFact
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.Newtype
@@ -18,7 +18,7 @@ import com.histmersion.domain.CompileArticle.Description
 final case class Support(
     filter: Article.Draft.Filter,
     total: RowCount,
-    sources: List[SourceFact],
+    sources: List[CitedWork],
     claims: Map[Citekey, Support.ClaimCount],
     edges: List[EdgeFact],
     disputed: List[Citekey],

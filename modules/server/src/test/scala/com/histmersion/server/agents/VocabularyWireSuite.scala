@@ -1,7 +1,7 @@
 package com.histmersion
 package server.agents
 
-import com.histmersion.domain.research.workflows.SourceFact
+import com.histmersion.domain.research.workflows.CitedWork
 import com.histmersion.util.json.RawJson.*
 import com.histmersion.domain.research.workflows.CompileStepTransformers.given
 import com.histmersion.testsupport.CheckpointCodecs.given
@@ -28,7 +28,7 @@ class VocabularyWireSuite extends munit.FunSuite:
     val found = CompileArticlePipeline.Found(
       domain.research.Article.Draft.Filter("f"),
       RowCount(1),
-      List(SourceFact(Citekey("ck"), Title("T"), None, Source.Status.Superseded)),
+      List(CitedWork(Citekey("ck"), Title("T"), None, Source.Status.Superseded)),
       Nil
     )
     assert(found.asJson.noSpaces.contains("\"status\":\"superseded\""), found.asJson.noSpaces)

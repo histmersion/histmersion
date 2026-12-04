@@ -36,7 +36,7 @@ object ExtractAnswer:
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def checkExtract(
         citekey: Citekey,
-        record: AgentVerify.SourceBody,
+        record: AgentVerify.Body,
         minRatio: AgentVerify.MinRatio,
         maxClaims: MaxClaims,
         last: Last

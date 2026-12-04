@@ -39,10 +39,10 @@ final class PlanRuns(runs: List[PlanRun]) extends PlanRun:
       sketches: Map[Bundle.Source.BodySha256, MinHash],
       cfg: MergeSettings,
       editions: Option[EditionsPolicy]
-  ): List[SourcePair] = runs.flatMap(_.matchSources(sketches, cfg, editions))
+  ): List[MatchedPair] = runs.flatMap(_.matchSources(sketches, cfg, editions))
 
   override def sourceQuestions(
-      fates: Map[UUID, SourceFate],
+      fates: Map[UUID, ImportFate],
       sketches: Map[Bundle.Source.BodySha256, MinHash],
       cfg: MergeSettings,
       questions: PairQuestions
@@ -77,7 +77,7 @@ final class PlanRuns(runs: List[PlanRun]) extends PlanRun:
 
   override def renamed(source: UUID, citekey: Citekey): Unit = runs.foreach(_.renamed(source, citekey))
 
-  override def relabelFirst(fates: Map[UUID, SourceFate], relabels: PlanRelabels): Unit =
+  override def relabelFirst(fates: Map[UUID, ImportFate], relabels: PlanRelabels): Unit =
     runs.foreach(_.relabelFirst(fates, relabels))
 
   override def ownerSource(foreign: UUID, kind: Bundle.Kind): Option[UUID] =

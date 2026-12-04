@@ -39,13 +39,13 @@ trait PlanRun:
       sketches: Map[Bundle.Source.BodySha256, MinHash],
       cfg: MergeSettings,
       editions: Option[EditionsPolicy]
-  ): List[SourcePair] = Nil
+  ): List[MatchedPair] = Nil
 
   /** The questions about the bundle's sources themselves, before every other: whether a pair is one work, the fields of
     * a pair, a citekey taken here. `fates` is what became of each of the bundle's sources.
     */
   def sourceQuestions(
-      fates: Map[UUID, SourceFate],
+      fates: Map[UUID, ImportFate],
       sketches: Map[Bundle.Source.BodySha256, MinHash],
       cfg: MergeSettings,
       questions: PairQuestions
@@ -144,7 +144,7 @@ trait PlanRun:
   /** The kind's labels of inserted records that a different record has here, given new ones before every kind's
     * [[relabel]]; `fates` is what became of each of the bundle's sources.
     */
-  def relabelFirst(fates: Map[UUID, SourceFate], relabels: PlanRelabels): Unit = ()
+  def relabelFirst(fates: Map[UUID, ImportFate], relabels: PlanRelabels): Unit = ()
 
   /** The kind's labels of inserted records that a different record has here, given new ones. */
   def relabel(relabels: PlanRelabels): Unit = ()

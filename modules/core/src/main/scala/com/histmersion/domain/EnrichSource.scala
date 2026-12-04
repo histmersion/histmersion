@@ -52,7 +52,7 @@ object EnrichSource:
   @tolerated(LintRule.G46, "pending G46 (re-export, don't alias)")
   type MaxAbsYear = AgentVerify.MaxAbsYear
   val MaxAbsYear: AgentVerify.MaxAbsYear.type = AgentVerify.MaxAbsYear
-  export AgentVerify.{MinRatio, SourceBody}
+  export AgentVerify.{Body, MinRatio}
   type Topic = Topic.T
   object Topic extends Newtype[String, Pure]
   type Region = Region.T
@@ -96,7 +96,7 @@ object EnrichSource:
     */
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  def windows(body: SourceBody, windowChars: WindowChars, maxWindows: MaxWindows): List[Frame] =
+  def windows(body: Body, windowChars: WindowChars, maxWindows: MaxWindows): List[Frame] =
     val size = math.max(500, windowChars.value)
     val paras = body.value
       .split("\\n\\s*\\n")

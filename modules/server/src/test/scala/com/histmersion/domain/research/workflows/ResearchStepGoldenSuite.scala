@@ -33,7 +33,7 @@ class ResearchStepGoldenSuite extends munit.FunSuite:
     AgentVerify.Ratio(0.97)
   )
 
-  private val sourceFact = SourceFact(ck, Title("Tin and trade"), Some(Year(1987)), Source.Status.Current)
+  private val sourceFact = CitedWork(ck, Title("Tin and trade"), Some(Year(1987)), Source.Status.Current)
 
   private val all: List[Golden[?]] = List(
     Golden(
@@ -145,7 +145,7 @@ class ResearchStepGoldenSuite extends munit.FunSuite:
         Support(
           Draft.Filter("tin AND trade"),
           RowCount(2),
-          List(sourceFact, SourceFact(Citekey("doe2001_tin"), Title("Against"), None, Source.Status.Contested)),
+          List(sourceFact, CitedWork(Citekey("doe2001_tin"), Title("Against"), None, Source.Status.Contested)),
           Map(ck -> Support.ClaimCount(2), Citekey("doe2001_tin") -> Support.ClaimCount(0)),
           List(EdgeFact(Citekey("doe2001_tin"), Article.Coverage.DisagreementKind("challenges"), ck)),
           List(Citekey("doe2001_tin")),

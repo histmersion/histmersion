@@ -48,7 +48,7 @@ object Findings:
         guards: FindingGuards,
         last: Last
     ): Either[List[Problem], (VerifiedFindings, List[Description])] =
-      val windowBody = AgentVerify.SourceBody(window.text.value)
+      val windowBody = AgentVerify.Body(window.text.value)
       val quotes = f.findings.map(p => findQuote(p.quote, windowBody, minRatio))
       val checked = f.findings.zip(quotes).zipWithIndex.map { case ((p, quote), i) =>
         val at = Where(s"finding ${i + 1} (${p.claim.value.take(60)})")

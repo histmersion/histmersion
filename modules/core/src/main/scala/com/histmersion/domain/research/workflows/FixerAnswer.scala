@@ -73,7 +73,7 @@ object FixerAnswer:
         kind: Snapshot.Kind,
         corpus: BodyCorpus,
         isCitekey: library.Citekey => Boolean,
-        text: library.Citekey => Option[AgentVerify.SourceBody],
+        text: library.Citekey => Option[AgentVerify.Body],
         minRatio: CritiqueRule.MinRatio,
         last: LastRound,
         coverage: Option[research.Coverage] = None,

@@ -607,9 +607,9 @@ final class ReviewArticlePipeline(
   /** What a quote may be checked against: a source's summary, findings, notes and body — what `get_source` shows.
     */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  private def recordText(ck: Citekey): Option[AgentVerify.SourceBody] =
+  private def recordText(ck: Citekey): Option[AgentVerify.Body] =
     site.sources.get(ck, body = SourcesControllers.GetBody(true)).left.map(Api.Error(_)).toOption.map { s =>
-      AgentVerify.SourceBody(
+      AgentVerify.Body(
         (s.source.summary.toList.map(_.value) ++ s.findings.map(_.claim.value) ++ s.source.notes.toList.map(_.value) ++
           s.source.ocrMarkdown.toList.map(_.value)).mkString("\n\n")
       )
@@ -618,8 +618,8 @@ final class ReviewArticlePipeline(
   /** [[recordText]] read once per source for one answer's checks (a reviewer cites a few records many times over).
     */
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  private def records(): Citekey => Option[AgentVerify.SourceBody] =
-    val seen = java.util.concurrent.ConcurrentHashMap[String, Option[AgentVerify.SourceBody]]()
+  private def records(): Citekey => Option[AgentVerify.Body] =
+    val seen = java.util.concurrent.ConcurrentHashMap[String, Option[AgentVerify.Body]]()
     ck => seen.computeIfAbsent(ck.value, _ => recordText(ck))
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -953,7 +953,7 @@ final class ReviewArticlePipeline(
           f.quote.value.trim.nonEmpty && AgentVerify
             .findQuote(
               f.quote,
-              AgentVerify.SourceBody(u.text.value),
+              AgentVerify.Body(u.text.value),
               minRatio
             )
             .accepted

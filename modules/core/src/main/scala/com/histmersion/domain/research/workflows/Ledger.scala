@@ -404,7 +404,7 @@ object Ledger:
         AgentVerify
           .findQuote(
             Proposal.Quote(q),
-            AgentVerify.SourceBody(body.value),
+            AgentVerify.Body(body.value),
             AgentVerify.MinRatio(minRatio.value)
           )
           .accepted
