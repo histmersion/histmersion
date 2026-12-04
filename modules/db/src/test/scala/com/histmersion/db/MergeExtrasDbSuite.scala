@@ -71,6 +71,7 @@ import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
+import com.histmersion.domain.automation.Goal.Linked
 
 /** What a bundle carries and a merge decides beyond M5, against real Postgres (docs/research-merge-import.md §7.8): a
   * collection's own places and named periods (V052) and not its seeds, a goal's plan, links and schedules (#881, V054),
@@ -345,8 +346,8 @@ class MergeExtrasDbSuite extends DbSuite with Bounded:
         GoalLinkRepo.link(
           domain.automation.Goal.Slug("zz_goal"),
           LinkKind.Source,
-          Goal.Plans.GoalLink.Ref("zzgoal2020_src"),
-          Some(Goal.Plans.GoalLink.Note("why"))
+          Linked.Ref("zzgoal2020_src"),
+          Some(Linked.Note("why"))
         )
       )
     )
@@ -355,7 +356,7 @@ class MergeExtrasDbSuite extends DbSuite with Bounded:
         GoalLinkRepo.link(
           domain.automation.Goal.Slug("zz_goal"),
           LinkKind.Query,
-          Goal.Plans.GoalLink.Ref("hittite storm god"),
+          Linked.Ref("hittite storm god"),
           None
         )
       )
@@ -413,7 +414,7 @@ class MergeExtrasDbSuite extends DbSuite with Bounded:
         GoalLinkRepo.link(
           domain.automation.Goal.Slug("zz_goal"),
           LinkKind.Query,
-          Goal.Plans.GoalLink.Ref("ahhiyawa"),
+          Linked.Ref("ahhiyawa"),
           None
         )
       )
@@ -423,7 +424,7 @@ class MergeExtrasDbSuite extends DbSuite with Bounded:
         GoalLinkRepo.link(
           domain.automation.Goal.Slug("zz_goal"),
           LinkKind.Query,
-          Goal.Plans.GoalLink.Ref("mycenae"),
+          Linked.Ref("mycenae"),
           None
         )
       )

@@ -86,6 +86,7 @@ import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.domain.library.sources.LibraryTransformers.given
 import io.scalaland.chimney.dsl.*
+import com.histmersion.domain.automation.Goal.Linked
 
 /** The central scheduler against a `*_test` database (docs/research-goal-advancement.md "As built"): 20 goals under the
   * autopilot — `goal-first` with 3 runs at once gives every place to the best goal (a pin, then a person's priority,
@@ -114,7 +115,7 @@ class SchedulerDbSuite extends DbSuite with RunTranscripts:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def goalLink(g: DomainGoal.Slug) = GoalLink.Ref(g.value)
   private val Art = Slug("zzfocus_art")
-  private val ArtLink = GoalLink.Ref("zzfocus_art")
+  private val ArtLink = Linked.Ref("zzfocus_art")
   private val ArtRunTarget = RunInfo.Target("zzfocus_art")
   private val ArtItem = ManagerItem.Target("zzfocus_art")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
@@ -262,7 +263,7 @@ class SchedulerDbSuite extends DbSuite with RunTranscripts:
           )
           .isRight
       )
-      assert(transact(ds)(GoalLinkRepo.link(g(10), LinkKind.Source, GoalLink.Ref(c.value), None)))
+      assert(transact(ds)(GoalLinkRepo.link(g(10), LinkKind.Source, Linked.Ref(c.value), None)))
     }
     assert(
       h.research.articles

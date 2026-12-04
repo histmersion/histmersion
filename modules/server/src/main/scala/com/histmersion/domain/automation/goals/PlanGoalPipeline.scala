@@ -43,6 +43,7 @@ import com.histmersion.util.database.WritePermit
 import com.histmersion.util.database.Unused
 import com.histmersion.domain.Creator
 import com.histmersion.lint.{tolerated, LintRule}
+import com.histmersion.domain.automation.Goal.Linked
 
 /** `plan-goal <goal>` (docs/research-embedded-agents.md §7 P3, §14): the planner proposes sub-goals, search queries and
   * candidate works for one goal, as a typed answer. Code checks the vocabulary (slugs, DOIs, caps), looks every DOI up
@@ -270,8 +271,8 @@ final class PlanGoalPipeline(
         goals.link(
           slug,
           DomainGoal.LinkKind.Query,
-          GoalLink.Ref(q.value),
-          Some(GoalLink.Note("from the approved plan"))
+          Linked.Ref(q.value),
+          Some(Linked.Note("from the approved plan"))
         ),
         Unused.Why.Idempotent
       )
@@ -290,8 +291,8 @@ final class PlanGoalPipeline(
         goals.link(
           slug,
           DomainGoal.LinkKind.Source,
-          GoalLink.Ref(w.citekey.get.value),
-          Option(w.why).filter(w => s"$w".nonEmpty).map(y => GoalLink.Note(s"$y"))
+          Linked.Ref(w.citekey.get.value),
+          Option(w.why).filter(w => s"$w".nonEmpty).map(y => Linked.Note(s"$y"))
         ),
         Unused.Why.Idempotent
       )
@@ -318,8 +319,8 @@ final class PlanGoalPipeline(
           goals.linkIfThere(
             slug,
             DomainGoal.LinkKind.QueueItem,
-            GoalLink.Ref(id.value.toString),
-            Some(GoalLink.Note(w.doi.value))
+            Linked.Ref(id.value.toString),
+            Some(Linked.Note(w.doi.value))
           );
           Some(id)
         case Left(e) => ctx.warn(s"apply: ${w.doi.value} not queued — ${e.problems.sentences.mkString("; ")}"); None

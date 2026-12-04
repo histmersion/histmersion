@@ -7,7 +7,7 @@ import io.scalaland.chimney.dsl.*
 import com.histmersion.api.Write
 import com.histmersion.api.automation.Goal
 import com.histmersion.domain.automation.Goal as DomainGoal
-import com.histmersion.api.automation.Goal.Plans.{GoalLink, GoalSchedule}
+import com.histmersion.api.automation.Goal.Plans.GoalSchedule
 import com.histmersion.domain.automation.goals.{GoalLinkRepo, GoalRepo}
 import com.histmersion.domain.automation.AutomationState
 import com.histmersion.util.database.Transactor
@@ -76,20 +76,20 @@ trait GoalService:
   def link(
       goal: domain.automation.Goal.Slug,
       kind: domain.automation.Goal.LinkKind,
-      ref: GoalLink.Ref,
-      note: Option[GoalLink.Note]
+      ref: DomainGoal.Linked.Ref,
+      note: Option[DomainGoal.Linked.Note]
   )(using WritePermit)(using Creator.New): Boolean
   def unlink(
       goal: domain.automation.Goal.Slug,
       kind: domain.automation.Goal.LinkKind,
-      ref: GoalLink.Ref
+      ref: DomainGoal.Linked.Ref
   )(using WritePermit): Boolean
 
   /** The refs of a goal's links of one kind (a sweep's queries, a currency check's sources), oldest first. */
   def refs(
       goal: domain.automation.Goal.Slug,
       kind: domain.automation.Goal.LinkKind
-  ): List[GoalLink.Ref]
+  ): List[DomainGoal.Linked.Ref]
 
   /** Every goal's links counted by kind; an article link counts only while the article exists. */
   def linkCounts(): Map[
@@ -145,8 +145,8 @@ object GoalService:
     def linkIfThere(
         goal: domain.automation.Goal.Slug,
         kind: domain.automation.Goal.LinkKind,
-        ref: GoalLink.Ref,
-        note: Option[GoalLink.Note]
+        ref: DomainGoal.Linked.Ref,
+        note: Option[DomainGoal.Linked.Note]
     )(using WritePermit)(using Creator.New): Unit =
       if !goals.link(goal, kind, ref, note) then scribe.warn(s"goal $goal is gone: a link to it was not written")
 
@@ -182,20 +182,20 @@ object GoalService:
     def link(
         goal: domain.automation.Goal.Slug,
         kind: domain.automation.Goal.LinkKind,
-        ref: GoalLink.Ref,
-        note: Option[GoalLink.Note]
+        ref: DomainGoal.Linked.Ref,
+        note: Option[DomainGoal.Linked.Note]
     )(using WritePermit)(using Creator.New): Boolean =
       db.write(GoalLinkRepo.link(goal, kind, ref, note))
     def unlink(
         goal: domain.automation.Goal.Slug,
         kind: domain.automation.Goal.LinkKind,
-        ref: GoalLink.Ref
+        ref: DomainGoal.Linked.Ref
     )(using WritePermit): Boolean =
       db.write(GoalLinkRepo.unlink(goal, kind, ref))
     def refs(
         goal: domain.automation.Goal.Slug,
         kind: domain.automation.Goal.LinkKind
-    ): List[GoalLink.Ref] =
+    ): List[DomainGoal.Linked.Ref] =
       db.read(GoalLinkRepo.refsIn(goal, kind))
     def linkCounts(): Map[
       (domain.automation.Goal.Slug, domain.automation.Goal.LinkKind.Wire),
@@ -459,8 +459,8 @@ object GoalService:
     def link(
         goal: domain.automation.Goal.Slug,
         kind: domain.automation.Goal.LinkKind,
-        ref: GoalLink.Ref,
-        note: Option[GoalLink.Note]
+        ref: DomainGoal.Linked.Ref,
+        note: Option[DomainGoal.Linked.Note]
     )(using WritePermit)(using Creator.New): Boolean =
       goals.contains(key(goal)) && {
         val at = now
@@ -479,18 +479,18 @@ object GoalService:
     def refs(
         goal: domain.automation.Goal.Slug,
         kind: domain.automation.Goal.LinkKind
-    ): List[GoalLink.Ref] =
+    ): List[DomainGoal.Linked.Ref] =
       state.get.links
         .filter(l => l.goal.value == goal.value && l.kind == kind)
         .sortBy(l => (l.createdAt, l.ref.value))
-        .map(l => GoalLink.Ref(l.ref.value))
+        .map(l => DomainGoal.Linked.Ref(l.ref.value))
         .toList
 
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def unlink(
         goal: domain.automation.Goal.Slug,
         kind: domain.automation.Goal.LinkKind,
-        ref: GoalLink.Ref
+        ref: DomainGoal.Linked.Ref
     )(using WritePermit): Boolean =
       val before =
         state.getAndUpdate(

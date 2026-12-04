@@ -19,6 +19,7 @@ import com.histmersion.domain.ActiveGoals
 import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
+import com.histmersion.domain.automation.Goal.Linked
 
 /** The contract the focus's reads and records keep: every goal with what the focus recorded; the goals of linked
   * sources and articles; each goal's last stop and its sources.
@@ -81,7 +82,7 @@ abstract class FocusServiceContract extends EngineStoreSuite:
       s.goals.link(
         Goal.Slug("zz-b"),
         Goal.LinkKind.Source,
-        api.automation.Goal.Plans.GoalLink.Ref("zz2020_s"),
+        Linked.Ref("zz2020_s"),
         None
       )
     )
@@ -89,7 +90,7 @@ abstract class FocusServiceContract extends EngineStoreSuite:
       s.goals.link(
         Goal.Slug("zz-a"),
         Goal.LinkKind.Source,
-        api.automation.Goal.Plans.GoalLink.Ref("zz2020_s"),
+        Linked.Ref("zz2020_s"),
         None
       )
     )
@@ -97,7 +98,7 @@ abstract class FocusServiceContract extends EngineStoreSuite:
       s.goals.link(
         Goal.Slug("zz-a"),
         Goal.LinkKind.Article,
-        api.automation.Goal.Plans.GoalLink.Ref("zz-art"),
+        Linked.Ref("zz-art"),
         None
       )
     )

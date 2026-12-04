@@ -75,6 +75,7 @@ import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.domain.library.sources.LibraryTransformers.given
 import io.scalaland.chimney.dsl.*
+import com.histmersion.domain.automation.Goal.Linked
 
 /** The watchers' ingest backlog against a `*_test` database (docs/research-process-managers.md "As built: the ingest
   * backlog"): a sweep's legal open-access picks past the day's allowance wait in the backlog — never the acquisition
@@ -568,7 +569,7 @@ class IngestBacklogDbSuite extends DbSuite with RunTranscripts:
       .get
     assert(
       transact(ds)(
-        GoalLinkRepo.link(Goal, LinkKind.QueueItem, GoalLink.Ref(mine.id.toString), Some(GoalLink.Note(doi("p"))))
+        GoalLinkRepo.link(Goal, LinkKind.QueueItem, Linked.Ref(mine.id.toString), Some(Linked.Note(doi("p"))))
       )
     )
     a.managers.tick(Instant.now())

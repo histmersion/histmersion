@@ -56,6 +56,7 @@ import com.histmersion.util.database.Unused
 import com.histmersion.domain.library.acquisition.{AcquireAttempt, AcquireAttemptRow, AcquireCheckService}
 import com.histmersion.domain.Creator
 import com.histmersion.lint.{tolerated, LintRule}
+import com.histmersion.domain.automation.Goal.Linked
 
 /** The watchers' INGEST BACKLOG (docs/research-process-managers.md "As built: the ingest backlog"). A watcher with
   * auto-ingest on used to send every legal open-access pick past the day's allowance to the acquisition list — the
@@ -120,8 +121,8 @@ final class OaBacklog(
         agents.goals.linkIfThere(
           goal,
           Goal.LinkKind.Source,
-          GoalLink.Ref(ck.value),
-          Some(GoalLink.Note(s"found again by a watcher sweep: ${w.why}".take(500)))
+          Linked.Ref(ck.value),
+          Some(Linked.Note(s"found again by a watcher sweep: ${w.why}".take(500)))
         )
 
         p
@@ -129,8 +130,8 @@ final class OaBacklog(
         agents.goals.linkIfThere(
           goal,
           Goal.LinkKind.QueueItem,
-          GoalLink.Ref(id.value.toString),
-          Some(GoalLink.Note(doi.value))
+          Linked.Ref(id.value.toString),
+          Some(Linked.Note(doi.value))
         )
         p
       case p @ Placement.JoinBacklog(id) =>
@@ -355,8 +356,8 @@ final class OaBacklog(
             agents.goals.link(
               g,
               Goal.LinkKind.Source,
-              GoalLink.Ref(ck.value),
-              Some(GoalLink.Note(s"found by a watcher sweep: ${w.why}".take(500)))
+              Linked.Ref(ck.value),
+              Some(Linked.Note(s"found by a watcher sweep: ${w.why}".take(500)))
             ),
             Unused.Why.Idempotent
           )
@@ -376,8 +377,8 @@ final class OaBacklog(
                 agents.goals.link(
                   g,
                   Goal.LinkKind.Source,
-                  GoalLink.Ref(r.citekey.value),
-                  Some(GoalLink.Note(s"ingested from a watcher's backlog: ${w.why}".take(500)))
+                  Linked.Ref(r.citekey.value),
+                  Some(Linked.Note(s"ingested from a watcher's backlog: ${w.why}".take(500)))
                 ),
                 Unused.Why.Idempotent
               )
@@ -506,8 +507,8 @@ final class OaBacklog(
           agents.goals.link(
             g,
             Goal.LinkKind.QueueItem,
-            GoalLink.Ref(i.value.toString),
-            Some(GoalLink.Note(doi.value))
+            Linked.Ref(i.value.toString),
+            Some(Linked.Note(doi.value))
           ),
           Unused.Why.Idempotent
         )
@@ -570,8 +571,8 @@ final class OaBacklog(
                 agents.goals.link(
                   g,
                   Goal.LinkKind.Source,
-                  GoalLink.Ref(ck.value),
-                  Some(GoalLink.Note("found by a watcher sweep"))
+                  Linked.Ref(ck.value),
+                  Some(Linked.Note("found by a watcher sweep"))
                 ),
                 Unused.Why.Idempotent
               )
@@ -687,7 +688,7 @@ final class OaBacklog(
   private def removeAcquire(item: SweepAcquireItem.Item, goals: List[Goal.Slug])(using WritePermit): Unit =
     site.workLists.removeItem(QueueItemId(item.value))
     goals.foreach(g =>
-      Unused(agents.goals.unlink(g, Goal.LinkKind.QueueItem, GoalLink.Ref(item.value.toString)), Unused.Why.Idempotent)
+      Unused(agents.goals.unlink(g, Goal.LinkKind.QueueItem, Linked.Ref(item.value.toString)), Unused.Why.Idempotent)
     )
 
 object OaBacklog:

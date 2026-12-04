@@ -48,6 +48,7 @@ import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.util.database.TestCreators
 import com.histmersion.lint.{tolerated, LintRule}
+import com.histmersion.domain.automation.Goal.Linked
 
 /** The deterministic new-source search (#3761) over fake indexes: what a sweep stores, the watermarks it keeps,
   * deduplication across indexes and against the corpus and the acquisition list, a failed index, a dry run, marking —
@@ -111,7 +112,7 @@ class CandidateSearchSuite extends DbSuite:
         GoalLinkRepo.link(
           Goal,
           LinkKind.Query,
-          api.automation.Goal.Plans.GoalLink.Ref("bronze age collapse"),
+          Linked.Ref("bronze age collapse"),
           None
         )
       )
@@ -296,7 +297,7 @@ class CandidateSearchSuite extends DbSuite:
         GoalLinkRepo.link(
           Goal,
           LinkKind.Source,
-          api.automation.Goal.Plans.GoalLink.Ref("zzcand_src"),
+          Linked.Ref("zzcand_src"),
           None
         )
       )
@@ -333,7 +334,7 @@ class CandidateSearchSuite extends DbSuite:
         GoalLinkRepo.link(
           Goal,
           LinkKind.Query,
-          api.automation.Goal.Plans.GoalLink.Ref("late bronze age"),
+          Linked.Ref("late bronze age"),
           None
         )
       )
@@ -343,7 +344,7 @@ class CandidateSearchSuite extends DbSuite:
         GoalLinkRepo.link(
           Goal,
           LinkKind.Query,
-          api.automation.Goal.Plans.GoalLink.Ref("sea peoples"),
+          Linked.Ref("sea peoples"),
           None
         )
       )

@@ -80,6 +80,7 @@ import com.histmersion.util.database.WritePermit
 import com.histmersion.util.database.Unused
 import com.histmersion.domain.Creator
 import com.histmersion.lint.{tolerated, LintRule}
+import com.histmersion.domain.automation.Goal.Linked
 
 /** The process managers' supervisor (docs/research-process-managers.md §3): a daemon thread that ticks every
   * `agents.managers.tick-seconds`, and at once when a manager's run settles ([[Engine.onSettled]] → [[nudge]]). One
@@ -1255,8 +1256,8 @@ final class ManagerSupervisor(
     agents.goals.linkIfThere(
       goal,
       kind,
-      ref.transformInto[Goal.Plans.GoalLink.Ref],
-      note.map(_.transformInto[Goal.Plans.GoalLink.Note])
+      ref.transformInto[Linked.Ref],
+      note.map(_.transformInto[Linked.Note])
     )
   def goalLinks(goal: DomainGoal.Slug, kind: DomainGoal.LinkKind): List[BGoalLinkRow.Ref] =
     agents.goals.links(goal).filter(_.kind == kind).map(_.ref.transformInto[BGoalLinkRow.Ref])

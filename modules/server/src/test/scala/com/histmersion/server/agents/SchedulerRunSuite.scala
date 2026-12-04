@@ -84,7 +84,7 @@ class SchedulerRunSuite extends DbSuite with db.Bounded with RunTranscripts:
   private val Ck = Citekey("zzagent2000_old")
   private val Ck2 = Citekey("zzagent2024_new")
   private val ApiCk2 = api.library.Citekey("zzagent2024_new")
-  private val CkRef = GoalLink.Ref("zzagent2000_old")
+  private val CkRef = Linked.Ref("zzagent2000_old")
   private val Model = ModelRef(ProviderKind.Local, ModelRef.Model("scripted"))
   private val Usage1 = Some(TokenUsage(Tokens(1000), Tokens(100), Tokens.Zero, Tokens.Zero))
 

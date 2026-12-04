@@ -24,6 +24,7 @@ import com.histmersion.api.automation.Managers
 import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
+import com.histmersion.domain.automation.Goal.Linked
 
 /** The contract the managers keep: made once, their settings; items added once and brought back, held and released (for
   * a person, for the focus), settled and dispatched; events; the reads over every manager at once.
@@ -412,7 +413,7 @@ abstract class ManagerServiceContract extends EngineStoreSuite:
       s.goals.link(
         Goal.Slug("zz-g"),
         Goal.LinkKind.Source,
-        api.automation.Goal.Plans.GoalLink.Ref("zz2020_s"),
+        Linked.Ref("zz2020_s"),
         None
       )
     )

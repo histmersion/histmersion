@@ -62,6 +62,7 @@ import com.histmersion.util.database.WritePermit
 import com.histmersion.util.database.Unused
 import com.histmersion.domain.Creator
 import com.histmersion.lint.{tolerated, LintRule}
+import com.histmersion.domain.automation.Goal.Linked
 
 /** `compile-article <slug>` (docs/research-embedded-agents.md §4.5, §14): the five phases of the writing guide, run by
   * the server.
@@ -516,8 +517,8 @@ final class CompileArticlePipeline(
             goals.link(
               g,
               domain.automation.Goal.LinkKind.Article,
-              Goal.Plans.GoalLink.Ref(d.slug.value),
-              Some(Goal.Plans.GoalLink.Note("compiled by an agent run"))
+              Linked.Ref(d.slug.value),
+              Some(Linked.Note("compiled by an agent run"))
             ),
             Unused.Why.Idempotent
           )

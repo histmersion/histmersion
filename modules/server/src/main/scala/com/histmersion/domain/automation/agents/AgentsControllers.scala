@@ -116,6 +116,7 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.util.database.Unused
 import com.histmersion.domain.Creator
 import com.histmersion.lint.{tolerated, LintRule}
+import com.histmersion.domain.automation.Goal.Linked
 
 /** The ONE implementation of the embedded-agent operations (docs/research-embedded-agents.md): the model check, the
   * probe and (through [[Engine]]) pipeline runs. REST ([[AgentsRoutes]]) and the CLI reach it; it is held as
@@ -1460,9 +1461,9 @@ final class AgentsControllers(
       _ <- host.goal(slug)
       r <- in.kind match
         case LinkKind.Source =>
-          host.linkRef(LinkKind.Source, AutomationHost.LinkRefRaw(ref)).map(x => GoalLink.Ref(x.value))
+          host.linkRef(DomainGoal.LinkKind.Source, AutomationHost.LinkRefRaw(ref)).map(x => GoalLink.Ref(x.value))
         case LinkKind.Article =>
-          host.linkRef(LinkKind.Article, AutomationHost.LinkRefRaw(ref)).map(x => GoalLink.Ref(x.value))
+          host.linkRef(DomainGoal.LinkKind.Article, AutomationHost.LinkRefRaw(ref)).map(x => GoalLink.Ref(x.value))
         case LinkKind.QueueItem =>
           ref.toIntOption
             .flatMap(i => site.queues.get(QueueItemId(i)))
@@ -1484,8 +1485,8 @@ final class AgentsControllers(
       _ = goals.link(
         slug,
         in.kind.transformInto[DomainGoal.LinkKind],
-        r,
-        in.note.map(_.value.trim).filter(_.nonEmpty).map(GoalLink.Note(_))
+        r.transformInto[Linked.Ref],
+        in.note.map(_.value.trim).filter(_.nonEmpty).map(Linked.Note(_))
       )
       l <- goals
         .links(slug)
@@ -1519,7 +1520,7 @@ final class AgentsControllers(
           )
         )
     yield Removed(
-      (if goals.unlink(slug, k.transformInto[DomainGoal.LinkKind], GoalLink.Ref(ref.value.trim)) then
+      (if goals.unlink(slug, k.transformInto[DomainGoal.LinkKind], Linked.Ref(ref.value.trim)) then
          Removed.Value.Removed
        else Removed.Value.Kept)
     )

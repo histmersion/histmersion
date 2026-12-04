@@ -76,9 +76,9 @@ object GoalLinkRepo:
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   def refsIn(goal: domain.automation.Goal.Slug, kind: domain.automation.Goal.LinkKind)(using
       DbCon
-  ): List[GoalLink.Ref] =
+  ): List[domain.automation.Goal.Linked.Ref] =
     sql"SELECT ref FROM goal_links WHERE goal_slug = $goal AND kind = ${kind.wire} ORDER BY created_at, ref"
-      .query[GoalLink.Ref]
+      .query[domain.automation.Goal.Linked.Ref]
       .run()
       .toList
 
@@ -88,8 +88,8 @@ object GoalLinkRepo:
   def link(
       goal: domain.automation.Goal.Slug,
       kind: domain.automation.Goal.LinkKind,
-      ref: GoalLink.Ref,
-      note: Option[GoalLink.Note]
+      ref: domain.automation.Goal.Linked.Ref,
+      note: Option[domain.automation.Goal.Linked.Note]
   )(using DbCon)(using creator: Creator.New): Boolean =
     val exists = sql"SELECT 1 FROM goals WHERE slug = $goal".query[Int].run().nonEmpty
     if exists then
@@ -100,9 +100,11 @@ object GoalLinkRepo:
     exists
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
-  def unlink(goal: domain.automation.Goal.Slug, kind: domain.automation.Goal.LinkKind, ref: GoalLink.Ref)(using
-      DbCon
-  ): Boolean =
+  def unlink(
+      goal: domain.automation.Goal.Slug,
+      kind: domain.automation.Goal.LinkKind,
+      ref: domain.automation.Goal.Linked.Ref
+  )(using DbCon): Boolean =
 
     sql"DELETE FROM goal_links WHERE goal_slug = $goal AND kind = ${kind.wire} AND ref = $ref".update.run() > 0
 

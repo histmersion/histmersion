@@ -24,6 +24,7 @@ import com.histmersion.Year as ModelYear
 import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
+import com.histmersion.domain.automation.Goal.Linked
 
 /** The contract the goals keep: put and read back (sub-goals, a refused period), links in their order with what they
   * point at, plans and caps, the schedules not moved yet and their move.
@@ -113,7 +114,7 @@ abstract class GoalServiceContract extends EngineStoreSuite:
       !g(s).link(
         domain.automation.Goal.Slug("zz-none"),
         domain.automation.Goal.LinkKind.Source,
-        ApiGoal.Plans.GoalLink.Ref("zz2020_src"),
+        Linked.Ref("zz2020_src"),
         None
       ),
       "no such goal"
@@ -122,7 +123,7 @@ abstract class GoalServiceContract extends EngineStoreSuite:
       g(s).link(
         domain.automation.Goal.Slug("zz-g"),
         domain.automation.Goal.LinkKind.Query,
-        ApiGoal.Plans.GoalLink.Ref("tin trade"),
+        Linked.Ref("tin trade"),
         None
       )
     )
@@ -130,23 +131,23 @@ abstract class GoalServiceContract extends EngineStoreSuite:
       g(s).link(
         domain.automation.Goal.Slug("zz-g"),
         domain.automation.Goal.LinkKind.Article,
-        ApiGoal.Plans.GoalLink.Ref("zz-art"),
-        Some(ApiGoal.Plans.GoalLink.Note("why"))
+        Linked.Ref("zz-art"),
+        Some(Linked.Note("why"))
       )
     )
     assert(
       g(s).link(
         domain.automation.Goal.Slug("zz-g"),
         domain.automation.Goal.LinkKind.Source,
-        ApiGoal.Plans.GoalLink.Ref("zz2020_src"),
-        Some(ApiGoal.Plans.GoalLink.Note("first"))
+        Linked.Ref("zz2020_src"),
+        Some(Linked.Note("first"))
       )
     )
     assert(
       g(s).link(
         domain.automation.Goal.Slug("zz-g"),
         domain.automation.Goal.LinkKind.Source,
-        ApiGoal.Plans.GoalLink.Ref("zz2020_src"),
+        Linked.Ref("zz2020_src"),
         None
       )
     )
@@ -164,8 +165,8 @@ abstract class GoalServiceContract extends EngineStoreSuite:
       g(s).link(
         domain.automation.Goal.Slug("zz-g"),
         domain.automation.Goal.LinkKind.Source,
-        ApiGoal.Plans.GoalLink.Ref("zz2020_src"),
-        Some(ApiGoal.Plans.GoalLink.Note("second"))
+        Linked.Ref("zz2020_src"),
+        Some(Linked.Note("second"))
       )
     )
     assertEquals(g(s).links(domain.automation.Goal.Slug("zz-g")).head.note, Some("second"))
@@ -187,14 +188,14 @@ abstract class GoalServiceContract extends EngineStoreSuite:
       g(s).unlink(
         domain.automation.Goal.Slug("zz-g"),
         domain.automation.Goal.LinkKind.Query,
-        ApiGoal.Plans.GoalLink.Ref("tin trade")
+        Linked.Ref("tin trade")
       )
     )
     assert(
       !g(s).unlink(
         domain.automation.Goal.Slug("zz-g"),
         domain.automation.Goal.LinkKind.Query,
-        ApiGoal.Plans.GoalLink.Ref("tin trade")
+        Linked.Ref("tin trade")
       )
     )
     assertEquals(
@@ -210,7 +211,7 @@ abstract class GoalServiceContract extends EngineStoreSuite:
       s.goals.link(
         domain.automation.Goal.Slug("zz-g"),
         domain.automation.Goal.LinkKind.Query,
-        ApiGoal.Plans.GoalLink.Ref("storm gods"),
+        Linked.Ref("storm gods"),
         None
       )
     )
@@ -218,7 +219,7 @@ abstract class GoalServiceContract extends EngineStoreSuite:
       s.goals.link(
         domain.automation.Goal.Slug("zz-g"),
         domain.automation.Goal.LinkKind.Query,
-        ApiGoal.Plans.GoalLink.Ref("anatolia"),
+        Linked.Ref("anatolia"),
         None
       )
     )
@@ -226,15 +227,15 @@ abstract class GoalServiceContract extends EngineStoreSuite:
       s.goals.link(
         domain.automation.Goal.Slug("zz-g"),
         domain.automation.Goal.LinkKind.QueueItem,
-        ApiGoal.Plans.GoalLink.Ref("7"),
-        Some(ApiGoal.Plans.GoalLink.Note("10.5555/zz"))
+        Linked.Ref("7"),
+        Some(Linked.Note("10.5555/zz"))
       )
     )
     assert(
       s.goals.link(
         domain.automation.Goal.Slug("zz-h"),
         domain.automation.Goal.LinkKind.Query,
-        ApiGoal.Plans.GoalLink.Ref("elsewhere"),
+        Linked.Ref("elsewhere"),
         None
       )
     )
@@ -449,7 +450,7 @@ abstract class GoalServiceContract extends EngineStoreSuite:
       g(s).link(
         domain.automation.Goal.Slug("zz-old"),
         domain.automation.Goal.LinkKind.Query,
-        ApiGoal.Plans.GoalLink.Ref("tin"),
+        Linked.Ref("tin"),
         None
       )
     )
@@ -507,7 +508,7 @@ abstract class GoalServiceContract extends EngineStoreSuite:
       g(s).link(
         domain.automation.Goal.Slug("zz-g1"),
         domain.automation.Goal.LinkKind.QueueItem,
-        ApiGoal.Plans.GoalLink.Ref("7"),
+        Linked.Ref("7"),
         None
       )
     )
@@ -515,7 +516,7 @@ abstract class GoalServiceContract extends EngineStoreSuite:
       g(s).link(
         domain.automation.Goal.Slug("zz-g2"),
         domain.automation.Goal.LinkKind.QueueItem,
-        ApiGoal.Plans.GoalLink.Ref("7"),
+        Linked.Ref("7"),
         None
       )
     )
@@ -523,7 +524,7 @@ abstract class GoalServiceContract extends EngineStoreSuite:
       g(s).link(
         domain.automation.Goal.Slug("zz-g2"),
         domain.automation.Goal.LinkKind.QueueItem,
-        ApiGoal.Plans.GoalLink.Ref("8"),
+        Linked.Ref("8"),
         None
       )
     )

@@ -29,6 +29,7 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.util.database.WritePermit
 import com.histmersion.domain.Creator
 import com.histmersion.lint.{tolerated, LintRule}
+import com.histmersion.domain.automation.Goal.Linked
 
 /** What both goal sweeps share: the goal's sources, the DOIs already in the acquisition queue, and adding an item there
   * at most once.
@@ -83,8 +84,8 @@ private[workflows] trait GoalSweep:
           goals.linkIfThere(
             goal,
             Goal.LinkKind.QueueItem,
-            GoalLink.Ref(id.value.toString),
-            Some(GoalLink.Note(doi.value))
+            Linked.Ref(id.value.toString),
+            Some(Linked.Note(doi.value))
           )
         }(())
         Right(false)
@@ -104,8 +105,8 @@ private[workflows] trait GoalSweep:
               goals.linkIfThere(
                 goal,
                 Goal.LinkKind.QueueItem,
-                GoalLink.Ref(added.id.value.toString),
-                Some(GoalLink.Note(doi.value))
+                Linked.Ref(added.id.value.toString),
+                Some(Linked.Note(doi.value))
               )
               true
             }

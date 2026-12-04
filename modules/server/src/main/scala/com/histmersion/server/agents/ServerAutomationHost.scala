@@ -18,7 +18,7 @@ import com.histmersion.api.research.Article
 import com.histmersion.domain.library.Citekey
 import com.histmersion.api.automation.{Goal, Queue}
 import com.histmersion.api.automation.Agents.{Pipeline, Role}
-import com.histmersion.api.automation.Goal.Plans.LinkKind
+import com.histmersion.domain.automation.Goal.LinkKind
 import com.histmersion.domain.AgentVerify
 import com.histmersion.domain.automation.worklists.QueueItemId
 import com.histmersion.api.automation.TargetKind

@@ -8,7 +8,7 @@ import com.histmersion.api.checks.lint.LintFixResult
 
 import com.histmersion.api.automation.Goal
 import com.histmersion.api.automation.Agents.{Pipeline, Role}
-import com.histmersion.api.automation.Goal.Plans.LinkKind
+import com.histmersion.domain.automation.Goal.LinkKind
 import com.histmersion.api.Api
 import com.histmersion.api.backup.Backup
 import com.histmersion.domain.research.Slug
