@@ -1,0 +1,246 @@
+package com.histmersion.enforcement.rules
+
+final class RulesSuite extends munit.FunSuite:
+  private val probe =
+    Probe.withPlugin(sys.props("histmersion.rules.plugin"), sys.props("histmersion.classpath"), List("-source:future"))
+  private val ruleId = """\[(E-[A-Z]+)\]""".r
+
+  private val model = Placement("library", "model", List("com.histmersion.domain.library"))
+  private val infra = Placement("library", "infra", List("com.histmersion.domain.library"))
+  private val wire = Placement("library", "wire", List("com.histmersion.api.library"))
+  private val runtime = Placement("util.runtime", "model", List("com.histmersion.util.runtime"))
+  private val verified = Placement("library", "verified", List("com.histmersion.domain.library.verified"))
+  private val header = "package com.histmersion.domain.library.sources\n\n"
+
+  private def file(text: String): Map[String, String] = Map("src/main/scala/A.scala" -> text)
+
+  private def outcome(placement: Placement, sources: Map[String, String], expected: Set[String])(using
+      munit.Location
+  ): Unit =
+    val errors = probe.errors(placement, sources)
+    val found = errors.flatMap(ruleId.findAllMatchIn(_).map(_.group(1))).toSet
+    assertEquals(found, expected, errors.mkString("\n"))
+    if expected.nonEmpty then assertEquals(errors.filterNot(ruleId.findFirstIn(_).isDefined), Nil)
+
+  private def refuses(rule: Rule, placement: Placement, sources: Map[String, String])(using munit.Location): Unit =
+    outcome(placement, sources, Set(rule.id))
+
+  private def admits(placement: Placement, sources: Map[String, String])(using munit.Location): Unit =
+    outcome(placement, sources, Set.empty)
+    assertEquals(probe.errors(placement, sources), Nil)
+
+  test("E-SUPPRESS: @nowarn, and a formatter switch"):
+    refuses(Rule.Suppress, infra, file(header + "@scala.annotation.nowarn final class A\n"))
+    refuses(Rule.Suppress, infra, file(header + "// scalafmt: off\nfinal class A\n"))
+    refuses(Rule.Suppress, infra, file(header + "import scala.language.unsafeNulls\nfinal class A\n"))
+    admits(infra, file(header + "final class A\n"))
+
+  test("E-COMMENT: any comment, Scaladoc outside the public API modules included"):
+    refuses(Rule.Comment, infra, file(header + "final class A // why\n"))
+    refuses(Rule.Comment, infra, file(header + "/** docs */\nfinal class A\n"))
+    admits(
+      Placement("plugin-api", "plugin-api", List("com.histmersion.plugin.api")),
+      file("package com.histmersion.plugin.api.x\n\n/** What a plugin sees. */\nfinal class A\n")
+    )
+
+  test("E-PKG: packages outside the project's roots, buckets, verified packages and no package"):
+    refuses(Rule.Package, infra, file("package com.histmersion.domain.research\n\nfinal class A\n"))
+    refuses(
+      Rule.Package,
+      Placement("x", "infra", List("com.histmersion")),
+      file("package com.histmersion\n\nfinal class A\n")
+    )
+    refuses(Rule.Package, infra, file("package com.histmersion.domain.library.verified\n\nfinal class A\n"))
+    refuses(Rule.Package, infra, file("final class A\n"))
+    admits(infra, file("package com.histmersion.domain.library.sources.stored\n\nfinal class A\n"))
+
+  test("E-ONETYPE: two top-level types in a file; a companion, a newtype alias and sealed cases are one"):
+    refuses(Rule.OneType, infra, file(header + "final class A\nfinal class B\n"))
+    admits(infra, file(header + "final class A\nobject A\n"))
+    admits(infra, file(header + "sealed trait A\nfinal class B extends A\nfinal class C extends A\n"))
+    admits(infra, file(header + "type A = A.T\nobject A:\n  opaque type T = Int\n"))
+
+  test("E-HELPER: helper objects and free-standing functions"):
+    refuses(Rule.Helper, infra, file(header + "object SourceUtils\n"))
+    refuses(Rule.Helper, infra, file(header + "def shorten(): Unit = ()\n"))
+    refuses(
+      Rule.Helper,
+      infra,
+      Map(
+        "src/main/scala/A.scala" -> (header + "final class Source\n"),
+        "src/main/scala/B.scala" -> (header + "object Sources\n")
+      )
+    )
+    admits(infra, file(header + "object SourceRepo\n"))
+
+  test("E-MAIN: def main in an object, @main outside entry projects"):
+    refuses(Rule.Main, infra, file(header + "object A:\n  def main(args: Array[String]): Unit = ()\n"))
+    refuses(Rule.Main, infra, file(header + "@main def run(): Unit = ()\n"))
+    admits(
+      Placement("server", "client", List("com.histmersion.server")),
+      file("package com.histmersion.server.x\n\n@main def histmersionServer(): Unit = ()\n")
+    )
+
+  test("E-PRIMITIVE: a public model signature with a primitive"):
+    refuses(Rule.Primitive, model, file(header + "final class A:\n  def name: String = \"a\"\n"))
+    admits(
+      model,
+      file(
+        header + "final class A:\n  private def name: String = \"a\"\n  def same(other: A): A = if name.isEmpty then other else this\n"
+      )
+    )
+    admits(infra, file(header + "final class A:\n  def name: String = \"a\"\n"))
+
+  test("E-CLIENT: a client newtype that checks"):
+    val kernel = "package com.histmersion.kernel\n\ntrait Newtype[A, C]\n"
+    val iron = "package io.github.iltotore.iron.constraint.any\n\nfinal class Pure\n"
+    val constraint = "package io.github.iltotore.iron.constraint.any\n\nfinal class Positive\n"
+    val roots = Placement(
+      "library",
+      "wire",
+      List("com.histmersion.api.library", "com.histmersion.kernel", "io.github.iltotore.iron")
+    )
+    val shared =
+      Map("src/main/scala/K.scala" -> kernel, "src/main/scala/P.scala" -> iron, "src/main/scala/Q.scala" -> constraint)
+    refuses(
+      Rule.Client,
+      roots,
+      shared + ("src/main/scala/A.scala" -> "package com.histmersion.api.library.x\n\nobject Count extends com.histmersion.kernel.Newtype[Int, io.github.iltotore.iron.constraint.any.Positive]\n")
+    )
+    admits(
+      roots,
+      shared + ("src/main/scala/A.scala" -> "package com.histmersion.api.library.x\n\nobject Count extends com.histmersion.kernel.Newtype[Int, io.github.iltotore.iron.constraint.any.Pure]\n")
+    )
+
+  test("E-DERIVE: .derived outside a derives clause, an upstream derivation"):
+    val typeClass = header + "trait Show[A]\nobject Show:\n  def derived[A]: Show[A] = new Show[A] {}\n"
+    refuses(
+      Rule.Derive,
+      infra,
+      Map(
+        "src/main/scala/S.scala" -> typeClass,
+        "src/main/scala/B.scala" -> (header + "final class B\nobject B:\n  given Show[B] = Show.derived\n")
+      )
+    )
+    admits(
+      infra,
+      Map("src/main/scala/S.scala" -> typeClass, "src/main/scala/B.scala" -> (header + "final class B derives Show\n"))
+    )
+
+  test("E-COPY: .copy on our case classes"):
+    refuses(
+      Rule.Copy,
+      infra,
+      file(header + "final case class A(x: Int)\nobject A:\n  def reset(a: A): A = a.copy(x = 0)\n")
+    )
+    admits(infra, file(header + "final case class A(x: Int)\nobject A:\n  def reset(a: A): A = A(a.x - a.x)\n"))
+
+  test("E-FOLD: a fold that rebuilds a record per element"):
+    refuses(
+      Rule.Fold,
+      infra,
+      file(
+        header + "object A:\n  def sum(xs: List[Int]): (Int, Int) = xs.foldLeft((0, 0))((acc, x) => (acc._1 + x, acc._2))\n"
+      )
+    )
+    admits(infra, file(header + "object A:\n  def sum(xs: List[Int]): Int = xs.foldLeft(0)(_ + _)\n"))
+
+  test("E-CANEQUAL: a hand-written CanEqual"):
+    refuses(
+      Rule.CanEqual,
+      infra,
+      file(header + "final class A\nobject A:\n  given CanEqual[A, A] = CanEqual.canEqualAny\n")
+    )
+    admits(infra, file(header + "final case class A(x: Int) derives CanEqual\n"))
+
+  test("E-EMPTY: getOrElse(\"\")"):
+    refuses(Rule.Empty, infra, file(header + "object A:\n  def name(o: Option[String]): String = o.getOrElse(\"\")\n"))
+    admits(infra, file(header + "object A:\n  def name(o: Option[String]): String = o.getOrElse(\"anonymous\")\n"))
+
+  test("E-DEFAULT: a default argument in a wire record"):
+    val wireHeader = "package com.histmersion.api.library.sources\n\n"
+    refuses(
+      Rule.Default,
+      wire,
+      file(wireHeader + "final case class A(x: A.N = A.N())\nobject A:\n  final case class N()\n")
+    )
+    admits(wire, file(wireHeader + "final case class A(x: A.N)\nobject A:\n  final case class N()\n"))
+
+  test("E-GLOBAL: the clock, the environment, the default locale"):
+    refuses(Rule.Global, infra, file(header + "object A:\n  def now(): Long = System.currentTimeMillis()\n"))
+    refuses(Rule.Global, infra, file(header + "object A:\n  def low(s: String): String = s.toLowerCase()\n"))
+    admits(infra, file(header + "object A:\n  def low(s: String): String = s.toLowerCase(java.util.Locale.ROOT)\n"))
+
+  test("E-WILDCARD: case _ on our sealed types"):
+    val source = "final class A\nobject A:\n  enum E:\n    case X, Y\n  def f(e: E): Unit = e match\n"
+    refuses(Rule.Wildcard, infra, file(header + source + "    case E.X => ()\n    case _ => ()\n"))
+    admits(infra, file(header + source + "    case E.X => ()\n    case E.Y => ()\n"))
+
+  test("E-SERVICE: a service without its twins"):
+    refuses(Rule.Service, infra, file(header + "trait SourceService\n"))
+    admits(
+      infra,
+      file(
+        header + "trait SourceService\nobject SourceService:\n  private final class Implementation extends SourceService\n  final class InMemory extends SourceService\n"
+      )
+    )
+
+  test("E-ASSUME: an unchecked refinement outside the kernel"):
+    val iron = "package io.github.iltotore\n\npackage object iron:\n  extension (x: Int) def assume: Int = x\n"
+    val roots = Placement("library", "infra", List("com.histmersion.domain.library", "io.github.iltotore.iron"))
+    refuses(
+      Rule.Assume,
+      roots,
+      Map(
+        "src/main/scala/I.scala" -> iron,
+        "src/main/scala/A.scala" -> (header + "import io.github.iltotore.iron.assume\n\nobject A:\n  def f(x: Int): Int = x.assume\n")
+      )
+    )
+
+  test("E-CONST: a large number or a URL in code"):
+    refuses(Rule.Const, infra, file(header + "object A:\n  def port(): Int = 8080\n"))
+    refuses(Rule.Const, infra, file(header + "object A:\n  def home(): String = \"https://example.org\"\n"))
+    admits(infra, Map("src/test/scala/A.scala" -> (header + "object A:\n  def port(): Int = 8080\n")))
+
+  test("E-THREAD: threads outside util.runtime"):
+    refuses(Rule.Thread, infra, file(header + "object A:\n  def t(): Unit = new Thread().start()\n"))
+    admits(
+      runtime,
+      file("package com.histmersion.util.runtime.x\n\nobject A:\n  def t(): Unit = new Thread().start()\n")
+    )
+
+  test("E-SLEEP: sleeping"):
+    refuses(
+      Rule.Sleep,
+      runtime,
+      file("package com.histmersion.util.runtime.x\n\nobject A:\n  def t(): Unit = Thread.sleep(1)\n")
+    )
+
+  test("E-CLOSEABLE: a public method handing out a resource"):
+    refuses(Rule.Closeable, infra, file(header + "object A:\n  def open(): AutoCloseable = () => ()\n"))
+
+  test("E-MUTABLE: a mutable field, @volatile, synchronized"):
+    refuses(Rule.Mutable, infra, file(header + "final class A:\n  private var x = 1\n  def get(): Int = x\n"))
+    admits(infra, file(header + "final class A:\n  def get(): Int =\n    var x = 1\n    x += 1\n    x\n"))
+
+  test("E-FS, E-PROC, E-NET, E-REFLECT, E-OUT, E-CIRCE"):
+    refuses(Rule.FileSystem, infra, file(header + "object A:\n  def p(): Any = java.nio.file.Paths.get(\"a\")\n"))
+    refuses(Rule.Process, infra, file(header + "object A:\n  def p(): Any = new ProcessBuilder(\"ls\")\n"))
+    refuses(Rule.Network, infra, file(header + "object A:\n  def p(): Any = new java.net.ServerSocket()\n"))
+    refuses(Rule.Reflect, infra, file(header + "object A:\n  def p(): Any = Class.forName(\"a\")\n"))
+    refuses(Rule.Out, infra, file(header + "object A:\n  def p(): Unit = println(\"a\")\n"))
+    val circe = "package io.circe\n\nfinal class Json\n"
+    val roots = Placement("library", "infra", List("com.histmersion.domain.library", "io.circe"))
+    refuses(
+      Rule.Circe,
+      roots,
+      Map(
+        "src/main/scala/C.scala" -> circe,
+        "src/main/scala/A.scala" -> (header + "object A:\n  def p(): Any = new io.circe.Json\n")
+      )
+    )
+
+  test("E-VERIFIED: Predef's require in a verified part"):
+    val source =
+      "package com.histmersion.domain.library.verified\n\nobject Bounds:\n  private def check(x: Int): Int =\n    require(x > 0)\n    x\n  def one(): Int = check(1)\n"
+    refuses(Rule.Verified, verified, file(source))
