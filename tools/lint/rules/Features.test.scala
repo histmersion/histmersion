@@ -73,6 +73,19 @@ class FeaturesSuite extends munit.FunSuite:
     val tree = parse("object A:\n  val x = ApprovalService.Payload(json)\n")
     val qualifierName = tree.collect { case n @ Term.Name("ApprovalService") => n }.head
     assertEquals(Features.outermost(qualifierName).value, "Payload")
+    val qualified = parse("object A:\n  def f(q: domain.library.search.Search.Query) = Search.run(q).size\n")
+    def selectedBy(name: String) = Features.outermost(qualified.collect { case n: Name if n.value == name => n }.head).value
+    assertEquals(selectedBy("Search"), "Query")
+    assertEquals(selectedBy("run"), "run")
+
+  test("an import names what the file uses; an export re-exports it"):
+    val tree = parse("import a.b.Search\nimport a.b.Search.run\nexport a.b.Search.*\nobject A:\n  val x = Search\n")
+    def names(value: String) = tree.collect { case n: Name if n.value == value => n }
+    assertEquals(names("Search").map(Features.inImportStatement), List(true, true, false, false))
+    assertEquals(names("run").map(Features.inImportStatement), List(true))
+    assertEquals(names("Search").map(Features.importOnly), List(true, true, false, false))
+    val givens = parse("import a.b.Search.given\nimport a.b.Search.{run, given}\nobject A\n")
+    assert(givens.collect { case n: Name if n.value == "Search" => n }.forall(n => !Features.importOnly(n)))
     assert(Features.surface("modules/server/src/main/scala/com/histmersion/domain/library/workflows/LibraryAgentTools.scala"))
     assert(Features.surface("modules/server/src/main/scala/com/histmersion/domain/library/LibraryRoutes.scala"))
     assert(!Features.surface("modules/server/src/main/scala/com/histmersion/domain/library/workflows/OaBacklog.scala"))

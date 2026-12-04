@@ -190,16 +190,39 @@ object Features:
     case _ => false
   }
 
-  def outermost(n: Name): Name = n.parent match
-    case Some(s @ Term.Select(q, name)) if q eq n => outermost(name)
-    case Some(s @ Type.Select(q, name)) if q eq n => outermost(name)
-    case _                                         => n
+  def inImportStatement(t: Tree): Boolean = t.parent.exists {
+    case _: Import                         => true
+    case _: Export                         => false
+    case _: Importer | _: Importee | _: Term.Select | _: Term.Name => inImportStatement(t.parent.get)
+    case _                                 => false
+  }
+
+  def outermost(n: Name): Name =
+    val node: Tree = n.parent match
+      case Some(s: Term.Select) if s.name eq n => s
+      case Some(s: Type.Select) if s.name eq n => s
+      case _                                    => n
+    node.parent match
+      case Some(Term.Select(q, name)) if q eq node => name
+      case Some(Type.Select(q, name)) if q eq node => name
+      case _                                        => n
 
   def referenced(n: Name, info: Info)(using SemanticDocument): String =
-    val selected = outermost(n)
+    val selected = if n.symbol.value.endsWith("/") then n else outermost(n)
     val sym = if selected.symbol.isNone then n.symbol.value else selected.symbol.value
     val asType = sym.dropRight(1) + "#"
     if sym.endsWith(".") && inImport(n) && info(asType).nonEmpty then asType else sym
+
+  def importerOf(t: Tree): Option[Importer] = t.parent.flatMap {
+    case i: Importer => Some(i)
+    case p           => importerOf(p)
+  }
+
+  def importOnly(n: Name): Boolean =
+    inImportStatement(n) && !importerOf(n).exists(_.importees.exists {
+      case _: Importee.Given | _: Importee.GivenAll => true
+      case _                                        => false
+    })
 
   val Surfaces: List[String] = List("Routes", "Tools")
 
@@ -212,7 +235,9 @@ object Features:
       val seen = scala.collection.mutable.Set.empty[String]
       doc.tree.collect {
         case n: Name if !n.symbol.isNone && n.symbol.value.startsWith("com/histmersion/domain/") =>
-          crossing(from, referenced(n, info), info)
+          Option
+            .unless(importOnly(n))(referenced(n, info))
+            .flatMap(crossing(from, _, info))
             .filterNot((kind, _, _) => surface(rel) && kind.endsWith("controllers"))
             .filter((_, to, name) => seen.add(to.show + "." + name))
             .map {
