@@ -15,6 +15,7 @@ final class RulesPhase(placement: Placement) extends PluginPhase:
     val testSources = source.file.path.contains("/src/test/")
     SourceRules(placement).check(source)
     TypedRules(placement, testSources, entryPoint = declaresMain(tree)).check(tree)
+    if placement.isPart("verified") && !testSources then VerifiedRules().check(tree)
     tree
 
   private def declaresMain(tree: Tree)(using Context): Boolean =
