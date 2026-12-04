@@ -39,7 +39,10 @@ trait Transactor:
   gate first, so a restore, vacuum or merge apply waits for writes in flight and new writes wait for it (G89, A1).
 - Only `util.database` builds a `Transactor`, a `DataSource` or calls Magnum's `connect`/`transact` (G78); the
   capability types are opaque to everyone else, so a repository can neither open a transaction nor hold a connection.
-- One server per database: an advisory lock taken at start, refused start when held (A2, G90).
+- One server per database: an advisory lock taken at start, refused start when held (A2, G90). **As built (M1):**
+  `Database.holding` lends a `Database.Held` whose `check()` takes the lock again on a fresh session when the holding
+  one died (master's renewal), or answers `Held` naming whoever took it meanwhile; the server's worker calls it every
+  `db.instance-lock-check-seconds` (`DatabaseSettings.lockCheck`).
 - No HTTP call, process or file I/O while a transaction is open: the work's capture set excludes `Io` (`Files`,
   `Processes`, `Http` are `Io` capabilities), and `WriteTx`/`ReadTx` are not given inside the `util.http`,
   `util.process` and `util.storage` entry points' contexts (`NotGiven[ReadTx]` on each).

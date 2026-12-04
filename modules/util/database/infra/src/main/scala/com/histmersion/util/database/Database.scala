@@ -7,8 +7,13 @@ import com.histmersion.kernel.boundary.db.JdbcSource
 import com.histmersion.kernel.boundary.db.NewtypeDb.given
 import com.histmersion.util.nonempty.NonEmptyVector
 import com.zaxxer.hikari.{HikariConfig, HikariDataSource}
+import java.sql.Connection
 import java.time.Duration
+import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.locks.ReentrantLock
 import javax.sql.DataSource
+import scala.util.Using
+import scala.util.control.NonFatal
 
 final class Database private (pool: HikariDataSource, session: HikariDataSource, gate: WriteGate, key: Instance.Key):
   val transactor: Transactor = PostgresTransactor(pool, Some(gate))
@@ -20,31 +25,14 @@ final class Database private (pool: HikariDataSource, session: HikariDataSource,
 
   private[database] def dataSource: DataSource = pool
 
-  def holding[A](work: => A): Either[Problems, A] =
-    connect(session) {
-      if locked then
-        try Right(work)
-        finally
-          val _ = sql"SELECT pg_advisory_unlock(${key.space}, ${key.server})".query[Boolean].run()
-      else Left(NonEmptyVector.one(DatabaseProblem.Held(holder)))
-    }
-
-  private def locked(using DbCon): Boolean =
-    sql"SELECT pg_try_advisory_lock(${key.space}, ${key.server})".query[Boolean].run().contains(true)
-
-  private def holder(using DbCon): Instance.Holder =
-    sql"""SELECT coalesce(nullif(a.application_name, ''), 'a session with no name') || ', Postgres session ' ||
-                 a.pid || ' from ' || coalesce(host(a.client_addr), 'a local socket')
-            FROM pg_locks l JOIN pg_stat_activity a ON a.pid = l.pid
-           WHERE l.locktype = 'advisory' AND l.granted AND l.objsubid = 2
-             AND l.classid::bigint = ${key.space} AND l.objid::bigint = ${key.server}
-             AND l.database = (SELECT oid FROM pg_database WHERE datname = current_database())
-           ORDER BY a.pid"""
-      .query[String]
-      .run()
-      .headOption
-      .map(Instance.Holder.written)
-      .getOrElse(Instance.Holder("a session that has ended since"))
+  def holding[A](work: Database.Held ?=> A): Either[Problems, A] =
+    val held = Database.Held(session, key)
+    held
+      .taken()
+      .map(_ =>
+        try work(using held)
+        finally held.let()
+      )
 
 object Database:
   def open[A](settings: DatabaseSettings, application: Instance.Holder)(use: Database => A): A =
@@ -58,3 +46,74 @@ object Database:
       try use(Database(pool = pool, session = session, gate = WriteGate(), key = settings.instance))
       finally session.close()
     finally pool.close()
+
+  final class Held private[database] (session: DataSource, key: Instance.Key):
+    private val changing = ReentrantLock()
+    private val holding = AtomicReference(Option.empty[Connection])
+
+    def check(): Either[Problems, Unit] =
+      changing.lock()
+      try
+        holding.get() match
+          case Some(connection) if alive(connection) => Right(())
+          case _                                     =>
+            dropped()
+            taken()
+      finally changing.unlock()
+
+    private[database] def taken(): Either[Problems, Unit] =
+      val connection = session.getConnection()
+      if tried(connection) then
+        holding.set(Some(connection))
+        Right(())
+      else
+        connection.close()
+        Left(NonEmptyVector.one(DatabaseProblem.Held(holder)))
+
+    private[database] def let(): Unit =
+      changing.lock()
+      try
+        holding.get().filter(alive).foreach(connection => advisory(connection, "SELECT pg_advisory_unlock(?, ?)"))
+        dropped()
+      finally changing.unlock()
+
+    private def dropped(): Unit =
+      holding
+        .getAndSet(None)
+        .foreach(connection =>
+          try connection.close()
+          catch case NonFatal(_) => ()
+        )
+
+    private def alive(connection: Connection): Boolean =
+      try connection.isValid(Held.validSeconds)
+      catch case NonFatal(_) => false
+
+    private def tried(connection: Connection): Boolean = advisory(connection, "SELECT pg_try_advisory_lock(?, ?)")
+
+    private def advisory(connection: Connection, statement: String): Boolean =
+      Using.resource(connection.prepareStatement(statement)) { prepared =>
+        prepared.setInt(1, Instance.Key.Space.number(key.space))
+        prepared.setInt(2, Instance.Key.Server.number(key.server))
+        Using.resource(prepared.executeQuery())(answer => answer.next() && answer.getBoolean(1))
+      }
+
+    private def holder: Instance.Holder =
+      connect(session)(holderOf(key))
+
+  object Held:
+    private def validSeconds: Int = 5
+
+  private def holderOf(key: Instance.Key)(using DbCon): Instance.Holder =
+    sql"""SELECT coalesce(nullif(a.application_name, ''), 'a session with no name') || ', Postgres session ' ||
+                 a.pid || ' from ' || coalesce(host(a.client_addr), 'a local socket')
+            FROM pg_locks l JOIN pg_stat_activity a ON a.pid = l.pid
+           WHERE l.locktype = 'advisory' AND l.granted AND l.objsubid = 2
+             AND l.classid::bigint = ${key.space} AND l.objid::bigint = ${key.server}
+             AND l.database = (SELECT oid FROM pg_database WHERE datname = current_database())
+           ORDER BY a.pid"""
+      .query[String]
+      .run()
+      .headOption
+      .map(Instance.Holder.written)
+      .getOrElse(Instance.Holder("a session that has ended since"))

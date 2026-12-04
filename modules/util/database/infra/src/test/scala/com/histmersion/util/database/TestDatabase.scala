@@ -54,7 +54,8 @@ object TestDatabase:
           login = DatabaseSettings.Login.written(setting("login")),
           password = Secret(DatabaseSettings.Password("")),
           poolSize = DatabaseSettings.PoolSize(4),
-          instance = Instance.Key(Instance.Key.Space(4242), Instance.Key.Server(1))
+          instance = Instance.Key(Instance.Key.Space(4242), Instance.Key.Server(1)),
+          lockCheck = DatabaseSettings.LockCheck(30)
         )
       )
     finally execute(s"DROP DATABASE IF EXISTS $name WITH (FORCE)")

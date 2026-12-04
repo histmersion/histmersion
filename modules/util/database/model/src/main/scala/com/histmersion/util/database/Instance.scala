@@ -12,7 +12,9 @@ object Instance:
 
   object Key:
     type Space = Space.T
-    object Space extends Newtype[Int, Pure]
+    object Space extends Newtype[Int, Pure]:
+      private[database] def number(space: Space): Int = unwrap(space)
 
     type Server = Server.T
-    object Server extends Newtype[Int, Pure]
+    object Server extends Newtype[Int, Pure]:
+      private[database] def number(server: Server): Int = unwrap(server)
