@@ -10,7 +10,7 @@ import java.time.Clock
 import java.util.concurrent.atomic.AtomicReference
 
 trait BookmarkService:
-  def list(owner: Personal.Owner): Either[Problems, Vector[Bookmark]]
+  def list(owner: Personal.Owner): Either[Problems, Vector[Listed[Bookmark]]]
   def add(owner: Personal.Owner, added: BookmarkService.Added, creator: Creator): Either[Problems, Bookmark]
   def relabel(owner: Personal.Owner, bookmark: Id[Bookmark], label: Option[Bookmark.Label]): Either[Problems, Bookmark]
   def remove(owner: Personal.Owner, bookmark: Id[Bookmark]): Either[Problems, Unit]
@@ -18,7 +18,7 @@ trait BookmarkService:
 object BookmarkService:
   final case class Added(target: Target, label: Option[Bookmark.Label], shown: Option[Target.Label])
 
-  final case class Site(clock: Clock, ids: IdSource, origin: Id[Origin])
+  final case class Site(clock: Clock, ids: IdSource, origin: Id[Origin], referables: Referables)
 
   def apply(transactor: Transactor, repository: Bookmark.Repository, site: Site): BookmarkService =
     Implementation(transactor = transactor, repository = repository, site = site)
@@ -28,40 +28,50 @@ object BookmarkService:
   private def present(bookmark: Id[Bookmark], found: Option[Bookmark]): Either[Problems, Bookmark] =
     found.toRight(missing(bookmark))
 
-  private def made(owner: Personal.Owner, added: Added, creator: Creator, site: Site): Bookmark =
-    val at = Personal.Time.of(site.clock)
-    Bookmark(
-      id = site.ids.next[Bookmark](),
-      owner = owner,
-      target = added.target,
-      label = added.label,
-      shown = added.shown,
-      creator = creator,
-      origin = site.origin,
-      created = at,
-      updated = at
-    )
+  private def listed(bookmarks: Vector[Bookmark], site: Site): Either[Problems, Vector[Listed[Bookmark]]] =
+    site.referables.listed(bookmarks)(target = _.target, stored = _.shown)
 
-  private def item(target: Target): Option[Target.Item] = target match
-    case Target.Item(kind, key, uid)                                      => Some(Target.Item(kind, key, uid))
-    case Target.Point(_, _, _) | Target.View(_, _, _, _) | Target.Span(_) => None
+  private def made(owner: Personal.Owner, added: Added, creator: Creator, site: Site): Either[Problems, Bookmark] =
+    val at = Personal.Time.of(site.clock)
+    site.referables
+      .resolvedTarget(added.target)
+      .map(target =>
+        Bookmark(
+          id = site.ids.next[Bookmark](),
+          owner = owner,
+          target = target,
+          label = added.label,
+          shown = added.shown,
+          creator = creator,
+          origin = site.origin,
+          created = at,
+          updated = at
+        )
+      )
+
+  private def kept(existing: Bookmark, label: Option[Bookmark.Label], at: Personal.Time): Option[Bookmark] =
+    label.map(relabelled => existing.relabelled(Some(relabelled), at))
 
   private def marks(bookmark: Bookmark, item: Target.Item): Boolean =
-    BookmarkService.item(bookmark.target).exists(marked => marked.kind == item.kind && marked.key == item.key)
+    Target.item(bookmark.target).exists(marked => marked.kind == item.kind && marked.key == item.key)
 
   final private class Implementation(transactor: Transactor, repository: Bookmark.Repository, site: Site)
       extends BookmarkService:
-    def list(owner: Personal.Owner): Either[Problems, Vector[Bookmark]] = transactor.read(repository.live(owner))
+    def list(owner: Personal.Owner): Either[Problems, Vector[Listed[Bookmark]]] =
+      transactor.read(repository.live(owner)).flatMap(bookmarks => listed(bookmarks, site))
 
     def add(owner: Personal.Owner, added: Added, creator: Creator): Either[Problems, Bookmark] =
-      val bookmark = made(owner = owner, added = added, creator = creator, site = site)
-      transactor.write(
-        item(added.target)
-          .fold[Either[Problems, Option[Bookmark]]](Right(None))(marked => repository.ofItem(owner, marked))
-          .flatMap {
-            case Some(existing) => Right(existing)
-            case None           => repository.insert(bookmark)
-          }
+      made(owner = owner, added = added, creator = creator, site = site).flatMap(bookmark =>
+        transactor.write(
+          Target
+            .item(bookmark.target)
+            .fold[Either[Problems, Option[Bookmark]]](Right(None))(marked => repository.ofItem(owner, marked))
+            .flatMap {
+              case Some(existing) =>
+                kept(existing, added.label, bookmark.created).fold(Right(existing))(repository.relabel)
+              case None => repository.insert(bookmark)
+            }
+        )
       )
 
     def relabel(
@@ -87,16 +97,19 @@ object BookmarkService:
       )
 
   final class InMemory(state: AtomicReference[Map[Id[Bookmark], Bookmark]], site: Site) extends BookmarkService:
-    def list(owner: Personal.Owner): Either[Problems, Vector[Bookmark]] =
-      Right(state.get().values.filter(_.owner == owner).toVector.sorted(using Bookmark.newestFirst))
+    def list(owner: Personal.Owner): Either[Problems, Vector[Listed[Bookmark]]] =
+      listed(state.get().values.filter(_.owner == owner).toVector.sorted(using Bookmark.newestFirst), site)
 
     def add(owner: Personal.Owner, added: Added, creator: Creator): Either[Problems, Bookmark] =
-      val bookmark = made(owner = owner, added = added, creator = creator, site = site)
-      val after = state.updateAndGet(bookmarks =>
-        if existing(bookmarks, owner, added.target).isDefined then bookmarks
-        else bookmarks.updated(bookmark.id, bookmark)
-      )
-      Right(existing(after, owner, added.target).getOrElse(bookmark))
+      made(owner = owner, added = added, creator = creator, site = site).map { bookmark =>
+        val after = state.updateAndGet(bookmarks =>
+          existing(bookmarks, owner, bookmark.target) match
+            case Some(found) =>
+              kept(found, added.label, bookmark.created).fold(bookmarks)(next => bookmarks.updated(found.id, next))
+            case None => bookmarks.updated(bookmark.id, bookmark)
+        )
+        existing(after, owner, bookmark.target).getOrElse(bookmark)
+      }
 
     def relabel(
         owner: Personal.Owner,
@@ -129,4 +142,4 @@ object BookmarkService:
         owner: Personal.Owner,
         target: Target
     ): Option[Bookmark] =
-      item(target).flatMap(marked => bookmarks.values.find(kept => kept.owner == owner && marks(kept, marked)))
+      Target.item(target).flatMap(marked => bookmarks.values.find(kept => kept.owner == owner && marks(kept, marked)))

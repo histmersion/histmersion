@@ -5,10 +5,10 @@ import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.domain.kernel.geo.{Latitude, LatLon, Longitude}
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.domain.kernel.time.{Period, Year}
-import com.histmersion.util.identity.{Ids, Origin}
+import com.histmersion.util.identity.{Ids, Origin, Record}
 import java.time.{Clock, Instant, ZoneId, ZoneOffset}
 import java.util.Random
-import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.{AtomicLong, AtomicReference}
 import munit.FunSuite
 
 abstract class NoteServiceContract extends FunSuite:
@@ -20,10 +20,19 @@ abstract class NoteServiceContract extends FunSuite:
     override def withZone(zone: ZoneId): Clock = this
     def instant(): Instant = start.plusSeconds(seconds.getAndIncrement())
 
-  private def service[A](use: NoteService => A): A =
+  private def referring[A](use: (NoteService, Referable.InMemory) => A): A =
     val clock = Ticking(Instant.parse("2026-12-04T10:15:30.123456Z"))
     val origin = Id.v7[Origin](Instant.parse("2026-12-04T10:00:00Z"), Id.Random(high = 1L, low = 2L))
-    withService(NoteService.Site(clock = clock, ids = Ids(clock, Random(23)), origin = origin))(use)
+    val articles = Referable.InMemory(Target.Kind.Article, AtomicReference(Referable.Records.empty))
+    val referables = Referables.of(Vector(articles)).getOrElse(fail("one owner per kind"))
+    withService(
+      NoteService.Site(clock = clock, ids = Ids(clock, Random(23)), origin = origin, referables = referables)
+    )(notes => use(notes, articles))
+
+  private def service[A](use: NoteService => A): A = referring((notes, _) => use(notes))
+
+  private def records(listed: Either[Problems, Vector[Listed[Note]]]): Either[Problems, Vector[Note]] =
+    listed.map(_.map(_.record))
 
   private def refusals[A](result: Either[Problems, A]): Vector[Note.Problem] =
     result.left.toOption.map(_.toVector).getOrElse(Vector.empty).collect { case problem: Note.Problem => problem }
@@ -45,10 +54,10 @@ abstract class NoteServiceContract extends FunSuite:
     service { notes =>
       val first = notes.add(me, added(troyArticle, Note.Body("compare with Korfmann")), cli)
       val second = notes.add(me, added(Target.Point(troy, None, Some(bronzeAge)), Note.Body("the citadel")), cli)
-      assertEquals(notes.list(me), first.flatMap(one => second.map(two => Vector(two, one))))
+      assertEquals(records(notes.list(me)), first.flatMap(one => second.map(two => Vector(two, one))))
       assertEquals(first.map(_.body), Right(Note.Body("compare with Korfmann")))
       assertEquals(first.map(_.creator), Right(cli))
-      assertEquals(notes.list(someoneElse), Right(Vector.empty))
+      assertEquals(records(notes.list(someoneElse)), Right(Vector.empty))
     }
 
   test("a note is attached to an item or a point, never to a view or a period"):
@@ -57,7 +66,28 @@ abstract class NoteServiceContract extends FunSuite:
       val span = Target.Span(bronzeAge)
       assertEquals(refusals(notes.add(me, added(view, Note.Body("v")), cli)), Vector(Note.Problem.Unattached(view)))
       assertEquals(refusals(notes.add(me, added(span, Note.Body("s")), cli)), Vector(Note.Problem.Unattached(span)))
-      assertEquals(notes.list(me), Right(Vector.empty))
+      assertEquals(records(notes.list(me)), Right(Vector.empty))
+    }
+
+  test("a note on an item its domain knows keeps the uid, and is listed as the item now is"):
+    referring { (notes, articles) =>
+      val uid = Id.v7[Record](Instant.parse("2026-12-04T09:00:00Z"), Id.Random(high = 7L, low = 1L))
+      articles.put(Target.Key("troy"), Target.Label("Troy VI and VIIa"), Some(uid))
+      val removed = Referable.Removed.of(Clock.fixed(Instant.parse("2026-12-04T12:00:00Z"), ZoneOffset.UTC))
+      val result =
+        for
+          note <- notes.add(me, added(troyArticle, Note.Body("compare Korfmann")), cli)
+          _ = articles.delete(Target.Key("troy"), removed)
+          listed <- notes.list(me)
+        yield (note, listed)
+      result match
+        case Right((note, listed)) =>
+          assertEquals(note.target, Target.Item(Target.Kind.Article, Target.Key("troy"), Some(uid)))
+          assertEquals(
+            listed.map(_.shown),
+            Vector(Referable.Shown(note.target, None, Referable.State.Deleted(removed)))
+          )
+        case Left(problems) => fail(problems.toString)
     }
 
   test("an edit made on the note as read replaces its body; one made on an older read is refused"):
@@ -71,7 +101,7 @@ abstract class NoteServiceContract extends FunSuite:
           assert(Ordering[Personal.Time].gt(note.updated, first.updated))
           val stale = notes.edit(me, NoteService.Edited(first.id, Note.Body("lost"), first.updated))
           assertEquals(refusals(stale), Vector(Note.Problem.Changed(first.id, note.updated)))
-          assertEquals(notes.list(me), Right(Vector(note)))
+          assertEquals(records(notes.list(me)), Right(Vector(note)))
         case Left(problems) => fail(problems.toString)
     }
 
@@ -82,7 +112,7 @@ abstract class NoteServiceContract extends FunSuite:
       assertEquals(refusals(notes.edit(someoneElse, theirs)), Vector(Note.Problem.Missing(first.id)))
       assertEquals(refusals(notes.remove(someoneElse, first.id)), Vector(Note.Problem.Missing(first.id)))
       assertEquals(notes.remove(me, first.id), Right(()))
-      assertEquals(notes.list(me), Right(Vector.empty))
+      assertEquals(records(notes.list(me)), Right(Vector.empty))
       assertEquals(refusals(notes.remove(me, first.id)), Vector(Note.Problem.Missing(first.id)))
       assertEquals(refusals(notes.edit(me, theirs)), Vector(Note.Problem.Missing(first.id)))
     }

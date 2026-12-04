@@ -29,22 +29,24 @@ object Referable:
 
   final case class Described(key: Target.Key, title: Option[Target.Label], state: State)
 
-  final case class Shown(item: Target.Item, title: Option[Target.Label], state: State)
+  final case class Shown(target: Target, title: Option[Target.Label], state: State)
 
   object Shown:
-    def of(item: Target.Item, stored: Option[Target.Label], described: Option[Described]): Shown =
-      described match
-        case None                                => Shown(item = item, title = stored, state = State.Live)
-        case Some(Described(key, title, state)) =>
-          Shown(item = item.modify(_.key).setTo(key), title = title.orElse(stored), state = state)
+    def of(target: Target, stored: Option[Target.Label], described: Map[Target.Item, Described]): Shown =
+      target match
+        case Target.Item(kind, key, uid) =>
+          described.get(Target.Item(kind, key, uid)) match
+            case None                               => Shown(target = target, title = stored, state = State.Live)
+            case Some(Described(now, title, state)) =>
+              Shown(target = Target.Item(kind, now, uid), title = title.orElse(stored), state = state)
+        case Target.Point(_, _, _) | Target.View(_, _, _, _) | Target.Span(_) =>
+          Shown(target = target, title = stored, state = State.Live)
 
   enum Problem extends KernelProblem derives CanEqual:
-    case Unregistered(kind: Target.Kind)
     case Claimed(kind: Target.Kind)
 
     def outcome: Outcome = this match
-      case Unregistered(_) => Outcome.Usage
-      case Claimed(_)      => Outcome.Fault
+      case Claimed(_) => Outcome.Fault
 
   final case class Kept(uid: Option[Id[Record]], title: Target.Label)
 

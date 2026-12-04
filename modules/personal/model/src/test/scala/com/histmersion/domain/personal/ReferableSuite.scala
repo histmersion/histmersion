@@ -1,6 +1,7 @@
 package com.histmersion.domain.personal
 
 import com.histmersion.domain.kernel.entity.Id
+import com.histmersion.domain.kernel.time.{Period, Year}
 import com.histmersion.util.identity.Record
 import java.time.{Clock, Instant, ZoneOffset}
 import java.util.concurrent.atomic.AtomicReference
@@ -94,19 +95,22 @@ final class ReferableSuite extends FunSuite:
 
   test("an item is shown under its current key and title, else the label it was kept with"):
     val kept = item(hittite, Some(uid(1L)))
+    val old = Some(Target.Label("old"))
+    def shown(described: Referable.Described): Referable.Shown =
+      Referable.Shown.of(kept, old, Map(kept -> described))
+    assertEquals(Referable.Shown.of(kept, old, Map.empty), Referable.Shown(kept, old, Referable.State.Live))
     assertEquals(
-      Referable.Shown.of(kept, Some(Target.Label("old")), None),
-      Referable.Shown(kept, Some(Target.Label("old")), Referable.State.Live)
-    )
-    assertEquals(
-      Referable.Shown.of(
-        kept,
-        Some(Target.Label("old")),
-        Some(Referable.Described(beckman, Some(Target.Label("Beckman")), Referable.State.Renamed(beckman)))
-      ),
+      shown(Referable.Described(beckman, Some(Target.Label("Beckman")), Referable.State.Renamed(beckman))),
       Referable.Shown(item(beckman, Some(uid(1L))), Some(Target.Label("Beckman")), Referable.State.Renamed(beckman))
     )
     assertEquals(
-      Referable.Shown.of(kept, Some(Target.Label("old")), Some(Referable.Described(hittite, None, Referable.State.Deleted(removed)))),
-      Referable.Shown(kept, Some(Target.Label("old")), Referable.State.Deleted(removed))
+      shown(Referable.Described(hittite, None, Referable.State.Deleted(removed))),
+      Referable.Shown(kept, old, Referable.State.Deleted(removed))
+    )
+
+  test("a target that is no item is shown as kept"):
+    val span = Target.Span(Period.from(start = Year(-1200L), end = Year(-1100L)).getOrElse(fail("a period")))
+    assertEquals(
+      Referable.Shown.of(span, Some(Target.Label("collapse")), Map.empty),
+      Referable.Shown(span, Some(Target.Label("collapse")), Referable.State.Live)
     )

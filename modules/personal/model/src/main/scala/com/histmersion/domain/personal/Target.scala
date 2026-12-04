@@ -15,6 +15,10 @@ enum Target derives CanEqual:
   case Span(period: Period)
 
 object Target:
+  def item(target: Target): Option[Item] = target match
+    case Item(kind, key, uid)                        => Some(Item(kind, key, uid))
+    case Point(_, _, _) | View(_, _, _, _) | Span(_) => None
+
   enum Kind derives CanEqual:
     case Source, Article, Event, Place, Picture, Goal
 
