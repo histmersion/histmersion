@@ -1,7 +1,7 @@
 package com.histmersion.config.settings
 
 import com.histmersion.kernel.boundary.config.NewtypeConfig.given
-import com.histmersion.util.settings.Setting
+import com.histmersion.util.settings.{Page, Setting}
 import munit.FunSuite
 
 final class LayersSuite extends FunSuite:
@@ -33,7 +33,9 @@ final class LayersSuite extends FunSuite:
       |""".stripMargin
 
   private def layers(user: Option[String], environment: Map[String, String]): Layers =
-    Layers.of(reference, user, environment).fold(problem => fail(problem.toString), identity)
+    Layers
+      .of(reference, Layers.UserFile(path = None, text = user), environment)
+      .fold(problem => fail(problem.toString), identity)
 
   private def reading(found: Layers, key: String): Setting.Reading =
     found
@@ -74,11 +76,11 @@ final class LayersSuite extends FunSuite:
 
   test("an environment variable that is not its setting's kind is refused, naming the variable"):
     assertEquals(
-      Layers.of(reference, None, Map("HISTMERSION_PORT" -> "eighty")),
+      Layers.of(reference, Layers.UserFile.none, Map("HISTMERSION_PORT" -> "eighty")),
       Left(Setting.Problem.Mistyped(ReferenceConf.read[Setting.Variable]("HISTMERSION_PORT"), Setting.Kind.Number))
     )
     assertEquals(
-      Layers.of(reference, None, Map("HISTMERSION_WATCH" -> "maybe")).left.map(_.outcome.toString),
+      Layers.of(reference, Layers.UserFile.none, Map("HISTMERSION_WATCH" -> "maybe")).left.map(_.outcome.toString),
       Left("Usage")
     )
 
@@ -104,11 +106,9 @@ final class LayersSuite extends FunSuite:
     assertEquals(found.resolved.hasPath("java.version"), false)
 
   test("an unreadable user file is refused with the line it fails on"):
-    assertEquals(
-      Layers.of(reference, Some("histmersion {\n  ui {\n    title = \n"), Map.empty).left.map(_.outcome.toString),
-      Left("Usage")
-    )
-    val line = Layers.of(reference, Some("histmersion {\n  ui {\n    title = \n"), Map.empty) match
+    val unreadable = Layers.UserFile(path = None, text = Some("histmersion {\n  ui {\n    title = \n"))
+    assertEquals(Layers.of(reference, unreadable, Map.empty).left.map(_.outcome.toString), Left("Usage"))
+    val line = Layers.of(reference, unreadable, Map.empty) match
       case Left(Setting.Problem.Unreadable(at)) => at
       case Left(Setting.Problem.Mistyped(_, _)) => fail("a file was refused for a variable")
       case Left(Setting.Problem.Malformed(_))   => fail("a file was refused for a malformed setting")
@@ -118,5 +118,29 @@ final class LayersSuite extends FunSuite:
   test("the bundled reference.conf layers without a user file or environment"):
     val bundled = ReferenceConf.bundled(getClass.getClassLoader)
     val text = String(getClass.getClassLoader.getResourceAsStream("reference.conf").readAllBytes(), "UTF-8")
-    val found = Layers.of(text, None, Map.empty).fold(problem => fail(problem.toString), identity)
+    val found = Layers.of(text, Layers.UserFile.none, Map.empty).fold(problem => fail(problem.toString), identity)
     assert(found.readings(bundled.catalogue).forall(_.source == Setting.Source.Default))
+
+  test("the user file is described by where it is shown, whether it exists and the SHA-256 of its text"):
+    assertEquals(layers(None, Map.empty).file, Page.File.absent)
+    val shown =
+      Layers.of(reference, Layers.UserFile(path = Some("/home/a/histmersion.conf"), text = Some("")), Map.empty)
+    assertEquals(
+      shown.map(_.file),
+      Right(
+        Page.File(
+          Some(ReferenceConf.read[Page.File.Path]("/home/a/histmersion.conf")),
+          Page.File.Presence.Exists,
+          ReferenceConf.read[Page.File.Version]("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
+        )
+      )
+    )
+
+  test("the first-run setup is due until it is completed or the user file sets a setting"):
+    assertEquals(layers(None, Map.empty).setup, Page.Setup.Due)
+    assertEquals(layers(Some("# nothing yet"), Map.empty).setup, Page.Setup.Due)
+    assertEquals(layers(Some("histmersion.ui.title = Mine"), Map.empty).setup, Page.Setup.Done)
+    val completed = Layers
+      .of(s"$reference\nhistmersion.setup.completed = true\n", Layers.UserFile.none, Map.empty)
+      .fold(problem => fail(problem.toString), identity)
+    assertEquals(completed.setup, Page.Setup.Done)

@@ -31,12 +31,13 @@ import sttp.tapir.server.netty.sync.NettySyncServer
     val configDirectory = environment
       .get("HISTMERSION_CONFIG_DIR")
       .getOrElse(s"${System.getProperty("user.home")}/.config/histmersion")
-    val userFile: Option[String] = ConfigReader[Root].from(ConfigValueFactory.fromAnyRef(configDirectory)) match
+    val userText: Option[String] = ConfigReader[Root].from(ConfigValueFactory.fromAnyRef(configDirectory)) match
       case Left(_)     => None
       case Right(root) =>
         Files.mount(Location.UserConfig, root) match
           case Left(_)      => None
           case Right(files) => files.read(Key("histmersion.conf")).toOption.map(_.text)
+    val userFile = Layers.UserFile(path = Some(s"$configDirectory/histmersion.conf"), text = userText)
     val started = for
       layers <- Layers.of(reference, userFile, environment).left.map(_.toString)
       database <- DatabaseConfig.settings(layers.resolved).left.map(_.toString)

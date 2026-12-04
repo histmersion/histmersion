@@ -6,7 +6,14 @@ import com.histmersion.operations.grant.Authorizer
 import com.histmersion.operations.registry.Registry
 import com.histmersion.util.database.Schema
 import com.histmersion.util.settings.instance.{InstanceControllers, InstanceHandlers}
-import com.histmersion.util.settings.{Access, SettingsControllers, SettingsHandlers, SettingsService, SettingsSource}
+import com.histmersion.util.settings.{
+  Access,
+  Page,
+  SettingsControllers,
+  SettingsHandlers,
+  SettingsService,
+  SettingsSource
+}
 import hearth.kindlings.di.DI
 import sttp.shared.Identity
 import sttp.tapir.server.ServerEndpoint
@@ -17,7 +24,7 @@ final class Composition(val settings: SettingsSource, val access: Access, val in
   lazy val authentication: ServerAuthentication = DI.wire[ServerAuthentication]
   lazy val answers: ServerAnswers = DI.wire[ServerAnswers]
   lazy val registry: Registry = DI.wire[Registry]
-  lazy val settingsService: SettingsService = SettingsService(settings)
+  lazy val settingsService: SettingsService = SettingsService(settings, Page.Restart.Manual)
   lazy val settingsControllers: SettingsControllers = DI.wire[SettingsControllers]
   lazy val settingsHandlers: SettingsHandlers = DI.wire[SettingsHandlers]
   lazy val instanceControllers: InstanceControllers = DI.wire[InstanceControllers]

@@ -148,6 +148,5 @@ docs the cut-over commit updates. The first candidates, all from planned items t
 
 The `openapi.json` comparison (`server/OpenApiContractSuite`, against an excerpt of master's file at the pinned commit,
 `contract/master-4bbd94b98/openapi.json`: the compared paths and their schemas) lists every difference as one line: those
-above, those of G64 (`statedFields`), and the ones still to close (`notYet`: the settings write, the page header,
-`Problem.data`, `Error.problems` without `minItems: 1` until the wire has a non-empty collection codec, decode failures
+above, those of G64 (`statedFields`), and the ones still to close (`notYet`: the settings write, `Problem.data`, `Error.problems` without `minItems: 1` until the wire has a non-empty collection codec, decode failures
 answered as text instead of an `Error`). Closing one deletes its line; a new difference fails the suite.
