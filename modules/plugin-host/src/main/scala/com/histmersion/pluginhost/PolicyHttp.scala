@@ -58,7 +58,8 @@ final class PolicyHttp(
       attempt(HttpPolicy.Attempt(n.value + 1))
     def attempt(n: HttpPolicy.Attempt): Either[Problem, HttpAnswer.Body] =
       transport.get(url, sent) match
-        case Left(unreachable) =>
+        case Left(malformed: Problem.Invalid) => Left(malformed)
+        case Left(unreachable)                =>
           if n.value < maxRetries.value then again(n, HttpPolicy.backoffMs(n), unreachable.sentence)
           else Left(unreachable)
         case Right(answer) =>
