@@ -2,7 +2,7 @@ package histmersion.enforcement
 
 object CaptureChecking {
   val enabled: Boolean = true
-  val onScalaJs: Boolean = false
+  val onScalaJs: Boolean = true
   val requiresExperimental: Boolean = false
 
   def flags(part: Part): Seq[String] =
@@ -49,6 +49,7 @@ object Flags {
     "-unchecked",
     "-language:strictEquality",
     "-Werror",
+    "-Wall",
     "-Wunused:all",
     "-Wvalue-discard",
     "-Wnonunit-statement",
@@ -68,8 +69,12 @@ object Flags {
 
   val explicitNulls: Seq[String] = Seq("-Yexplicit-nulls")
 
+  def derivesJsonCodecs(part: Part): Boolean = part.libraries.contains(Libraries.jsonDerivation)
+
+  def nullsExplicit(part: Part): Boolean = part.kind != PartKind.CompilerPlugin && !derivesJsonCodecs(part)
+
   def common(part: Part): Seq[String] =
-    strict ++ (if part.kind == PartKind.CompilerPlugin then Seq.empty else explicitNulls) ++ CaptureChecking.flags(part)
+    strict ++ (if nullsExplicit(part) then explicitNulls else Seq.empty) ++ CaptureChecking.flags(part)
 
   def rules(part: Part): Seq[String] =
     if part.rulesPlugin then

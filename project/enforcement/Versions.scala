@@ -1,7 +1,7 @@
 package histmersion.enforcement
 
 object Versions {
-  val scala = "3.10.1"
+  val scala = "3.10.2-RC2"
   val iron = "3.4.1"
   val ox = "1.0.2"
   val kindlings = "0.4.1"

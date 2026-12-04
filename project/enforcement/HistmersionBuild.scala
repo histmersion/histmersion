@@ -62,14 +62,15 @@ object HistmersionBuild extends AutoPlugin {
       libraryDependencies ++= part.libraries.flatMap(_.modules) ++ Libraries.tests.modules ++ Canary.extraLibraries(
         part
       ),
-      Compile / unmanagedSourceDirectories := sourceRoots(part, baseDirectory.value, "main"),
+      Compile / unmanagedSourceDirectories := sourceRoots(part, baseDirectory.value, "main") ++
+        Canary.extraSourceDirectories(part),
       Test / unmanagedSourceDirectories := sourceRoots(part, baseDirectory.value, "test"),
       Compile / unmanagedSources / includeFilter := "*.scala",
       Test / unmanagedSources / includeFilter := "*.scala",
       Compile / scalacOptions := Flags.main(part) ++ pluginOption.value,
       Test / scalacOptions := Flags.test(part) ++ pluginOption.value,
-      Compile / compile := (Compile / compile).dependsOn(Compile / scalafmtCheck).value,
-      Test / compile := (Test / compile).dependsOn(Test / scalafmtCheck).value,
+      Compile / compile := (Compile / compile).dependsOn(Formatting.checked(Compile)).value,
+      Test / compile := (Test / compile).dependsOn(Formatting.checked(Test)).value,
       update := Def.uncached(LibraryCheck.verified(part, update.value))
     ) ++ (part.platform match {
       case Target.JVM => Seq(Test / fork := true)
