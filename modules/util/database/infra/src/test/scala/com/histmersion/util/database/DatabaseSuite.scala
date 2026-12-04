@@ -23,11 +23,11 @@ final class DatabaseSuite extends FunSuite:
     }
 
   private def stored(transactor: Transactor): Vector[Int] =
-    transactor.read(sql"SELECT n FROM probe ORDER BY n".query[Int].rows)
+    transactor.read(sql"SELECT n FROM probe ORDER BY n".query[Int].rows).getOrElse(fail("probe is unreadable"))
 
   test("a read answers what the database computes"):
     withDatabase { database =>
-      assertEquals(database.transactor.read(sql"SELECT 41 + 1".query[Int].rows), Vector(42))
+      assertEquals(database.transactor.read(sql"SELECT 41 + 1".query[Int].rows), Right(Vector(42)))
     }
 
   test("a write that answers Right commits"):
@@ -65,7 +65,7 @@ final class DatabaseSuite extends FunSuite:
       val total = database.transactor.read(
         sql"SELECT n FROM probe ORDER BY n".query[Int].streamed(Sql.FetchSize(4))(rows => rows.sum)
       )
-      assertEquals(total, 325)
+      assertEquals(total, Right(325))
     }
 
   test("a read cannot write: the read transaction is no write transaction"):

@@ -11,6 +11,16 @@ final class NewtypeDbSuite extends FunSuite:
     assertEquals(lifted.queryRepr, DbCodec.StringCodec.queryRepr)
     assertEquals(lifted.cols.toList, DbCodec.StringCodec.cols.toList)
 
-  test("a constrained newtype has no lifted column yet: its refusal must name table and column"):
-    assert(compileErrors("summon[DbCodec[Position]]").nonEmpty)
-    assert(Position.parse(1L).isRight)
+  test("a constrained newtype's column is its base type's column, checked when read"):
+    val checked = summon[DbCodec[Position]]
+    assertEquals(checked.queryRepr, DbCodec.LongCodec.queryRepr)
+    assertEquals(checked.cols.toList, DbCodec.LongCodec.cols.toList)
+
+  test("a stored refusal is found through the exceptions that wrap it"):
+    val refusal = Position.parse(0L).left.getOrElse(fail("0 is not a position"))
+    val wrapped = RuntimeException(
+      "query failed",
+      IllegalStateException("row", StoredRefusal(table = "t", column = "c", refusal = refusal))
+    )
+    assertEquals(StoredRefusal.within(wrapped).map(_.refusal), Some(refusal))
+    assertEquals(StoredRefusal.within(RuntimeException("other")), None)

@@ -35,10 +35,12 @@ final class JobTableSuite extends FunSuite:
         val report = database.transactor.read(JobTable().check(Sql.FetchSize(3)))
         assertEquals(
           report,
-          JobTable.Report(
-            read = 7L,
-            runs = 2L,
-            refused = Map(JobTable.Refusal(kind = Job.Kind("ingest"), status = "waiting") -> 1L)
+          Right(
+            JobTable.Report(
+              read = 7L,
+              runs = 2L,
+              refused = Map(JobTable.Refusal(kind = Job.Kind("ingest"), status = "waiting") -> 1L)
+            )
           )
         )
       }

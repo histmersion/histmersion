@@ -1,0 +1,98 @@
+package com.histmersion.util.database
+
+import com.augustnagro.magnum.sql
+import com.histmersion.domain.kernel.problem.Problems
+import com.histmersion.kernel.boundary.db.NewtypeDb.given
+import com.histmersion.kernel.boundary.db.TextArrayDb.given
+import com.histmersion.util.database.Sql.{rows, streamed, written}
+import com.histmersion.util.database.StoredValues.{Count, Label, Tag}
+import com.histmersion.util.nonempty.NonEmptyVector
+import munit.FunSuite
+
+final class ColumnSuite extends FunSuite:
+  private val application = Instance.Holder("column-suite")
+
+  private def unreadable(column: String): Left[Problems, Nothing] =
+    Left(
+      NonEmptyVector.one(
+        DatabaseProblem.Unreadable(table = Schema.Table.written("stored"), column = Schema.Column.written(column))
+      )
+    )
+
+  private def withTable[A](use: Database => A): A =
+    TestDatabase.scratch("columns") { settings =>
+      Database.open(settings, application) { database =>
+        val created = database.transactor.write(
+          Right(sql"CREATE TABLE stored (id integer PRIMARY KEY, n integer, tags text[])".update.written)
+        )
+        assertEquals(created, Right(0))
+        use(database)
+      }
+    }
+
+  private def insert(database: Database, id: Int, count: Int, tags: Vector[Tag]): Unit =
+    val written = database.transactor.write(
+      Right(sql"INSERT INTO stored VALUES ($id, $count, $tags)".update.written)
+    )
+    assertEquals(written, Right(1))
+
+  test("a constrained column reads the values its newtype admits"):
+    withTable { database =>
+      insert(database, id = 1, count = 3, tags = Vector(Tag("a")))
+      assertEquals(database.transactor.read(sql"SELECT n FROM stored".query[Count].rows), Right(Vector(Count(3))))
+    }
+
+  test("a stored value the newtype refuses is the stored-data problem naming table and column, never a default"):
+    withTable { database =>
+      insert(database, id = 1, count = 0, tags = Vector(Tag("a")))
+      assertEquals(database.transactor.read(sql"SELECT n FROM stored".query[Count].rows), unreadable("n"))
+      assertEquals(
+        database.transactor.read(sql"SELECT n FROM stored".query[Count].streamed(Sql.FetchSize(2))(_.size)),
+        unreadable("n")
+      )
+      assertEquals(
+        database.transactor.read(sql"SELECT n FROM stored".query[Option[Count]].rows),
+        unreadable("n")
+      )
+    }
+
+  test("the problem is answered inside a write too, and rolls nothing forward"):
+    withTable { database =>
+      insert(database, id = 1, count = 0, tags = Vector(Tag("a")))
+      val read = database.transactor.write(sql"SELECT n FROM stored FOR UPDATE".query[Count].rows)
+      assertEquals(read, unreadable("n"))
+    }
+
+  test("text[] crosses as an array, in order, and back"):
+    withTable { database =>
+      val tags = Vector(Tag("b"), Tag("a"), Tag("b, c"))
+      insert(database, id = 1, count = 1, tags = tags)
+      assertEquals(database.transactor.read(sql"SELECT tags FROM stored".query[Vector[Tag]].rows), Right(Vector(tags)))
+      assertEquals(
+        database.transactor.read(sql"SELECT tags FROM stored".query[Vector[Label]].rows),
+        Right(Vector(Vector(Label("b"), Label("a"), Label("b, c"))))
+      )
+      insert(database, id = 2, count = 1, tags = Vector.empty)
+      assertEquals(
+        database.transactor.read(sql"SELECT tags FROM stored WHERE id = 2".query[Vector[Tag]].rows),
+        Right(Vector(Vector.empty))
+      )
+    }
+
+  test("a text[] element the newtype refuses, a NULL element and a NULL array are refused, an optional NULL is None"):
+    withTable { database =>
+      val written = database.transactor.write(
+        Right(
+          sql"""INSERT INTO stored VALUES (1, 1, ARRAY['a', '']), (2, 1, ARRAY['a', NULL]), (3, 1, NULL)""".update.written
+        )
+      )
+      assertEquals(written, Right(3))
+      def tags(id: Int) = sql"SELECT tags FROM stored WHERE id = $id".query[Vector[Tag]]
+      assertEquals(database.transactor.read(tags(1).rows), unreadable("tags"))
+      assertEquals(database.transactor.read(tags(2).rows), unreadable("tags"))
+      assertEquals(database.transactor.read(tags(3).rows), unreadable("tags"))
+      assertEquals(
+        database.transactor.read(sql"SELECT tags FROM stored WHERE id = 3".query[Option[Vector[Tag]]].rows),
+        Right(Vector(None))
+      )
+    }
