@@ -10,7 +10,7 @@ import java.time.Clock
 import java.util.concurrent.atomic.AtomicReference
 
 trait NoteService:
-  def list(owner: Personal.Owner): Either[Problems, Vector[Note]]
+  def list(owner: Personal.Owner): Either[Problems, Vector[Listed[Note]]]
   def add(owner: Personal.Owner, added: NoteService.Added, creator: Creator): Either[Problems, Note]
   def edit(owner: Personal.Owner, edited: NoteService.Edited): Either[Problems, Note]
   def remove(owner: Personal.Owner, note: Id[Note]): Either[Problems, Unit]
@@ -20,10 +20,13 @@ object NoteService:
 
   final case class Edited(note: Id[Note], body: Note.Body, read: Personal.Time)
 
-  final case class Site(clock: Clock, ids: IdSource, origin: Id[Origin])
+  final case class Site(clock: Clock, ids: IdSource, origin: Id[Origin], referables: Referables)
 
   def apply(transactor: Transactor, repository: Note.Repository, site: Site): NoteService =
     Implementation(transactor = transactor, repository = repository, site = site)
+
+  private def listed(notes: Vector[Note], site: Site): Either[Problems, Vector[Listed[Note]]] =
+    site.referables.listed(notes)(target = _.target, stored = _.shown)
 
   private def present(note: Id[Note], found: Option[Note]): Either[Problems, Note] =
     found.toRight(NonEmptyVector.one(Note.Problem.Missing(note)))
@@ -38,23 +41,26 @@ object NoteService:
 
   private def made(owner: Personal.Owner, added: Added, creator: Creator, site: Site): Either[Problems, Note] =
     val at = Personal.Time.of(site.clock)
-    attached(added.target).map(target =>
-      Note(
-        id = site.ids.next[Note](),
-        owner = owner,
-        target = target,
-        body = added.body,
-        shown = added.shown,
-        creator = creator,
-        origin = site.origin,
-        created = at,
-        updated = at
+    attached(added.target)
+      .flatMap(site.referables.resolvedTarget)
+      .map(target =>
+        Note(
+          id = site.ids.next[Note](),
+          owner = owner,
+          target = target,
+          body = added.body,
+          shown = added.shown,
+          creator = creator,
+          origin = site.origin,
+          created = at,
+          updated = at
+        )
       )
-    )
 
   final private class Implementation(transactor: Transactor, repository: Note.Repository, site: Site)
       extends NoteService:
-    def list(owner: Personal.Owner): Either[Problems, Vector[Note]] = transactor.read(repository.live(owner))
+    def list(owner: Personal.Owner): Either[Problems, Vector[Listed[Note]]] =
+      transactor.read(repository.live(owner)).flatMap(notes => listed(notes, site))
 
     def add(owner: Personal.Owner, added: Added, creator: Creator): Either[Problems, Note] =
       made(owner = owner, added = added, creator = creator, site = site).flatMap(note =>
@@ -82,8 +88,8 @@ object NoteService:
       )
 
   final class InMemory(state: AtomicReference[Map[Id[Note], Note]], site: Site) extends NoteService:
-    def list(owner: Personal.Owner): Either[Problems, Vector[Note]] =
-      Right(state.get().values.filter(_.owner == owner).toVector.sorted(using Note.latestFirst))
+    def list(owner: Personal.Owner): Either[Problems, Vector[Listed[Note]]] =
+      listed(state.get().values.filter(_.owner == owner).toVector.sorted(using Note.latestFirst), site)
 
     def add(owner: Personal.Owner, added: Added, creator: Creator): Either[Problems, Note] =
       made(owner = owner, added = added, creator = creator, site = site).map { note =>

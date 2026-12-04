@@ -57,7 +57,18 @@ final class ReferablesSuite extends FunSuite:
         )
       )
     )
+
+  test("records are listed in order, each with its target shown"):
+    val sources = owner(Target.Kind.Source)
+    sources.put(hittite.key, Target.Label("Hittite texts"), None)
+    val referables = registered(Vector(sources))
+    val kept = Vector(hittite -> Some(Target.Label("kept")), eruption -> Some(Target.Label("Thera")))
     assertEquals(
-      referables.shown(eruption, Some(Target.Label("Thera"))),
-      Right(Referable.Shown(eruption, Some(Target.Label("Thera")), Referable.State.Live))
+      referables.listed(kept)(target = _._1, stored = _._2),
+      Right(
+        Vector(
+          Listed(kept(0), Referable.Shown(hittite, Some(Target.Label("Hittite texts")), Referable.State.Live)),
+          Listed(kept(1), Referable.Shown(eruption, Some(Target.Label("Thera")), Referable.State.Live))
+        )
+      )
     )

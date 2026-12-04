@@ -20,6 +20,7 @@ final class PostgresSeenRepository extends Seen.Repository:
       .rows
       .flatMap(
         _.headOption.toRight(
-          NonEmptyVector.one(DatabaseProblem.Unreadable(table = Schema.Table("ui_seen"), column = Schema.Column("seen_at")))
+          NonEmptyVector
+            .one(DatabaseProblem.Unreadable(table = Schema.Table("ui_seen"), column = Schema.Column("seen_at")))
         )
       )

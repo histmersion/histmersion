@@ -2,10 +2,10 @@ package com.histmersion.domain.personal
 
 import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.util.identity.{Ids, Origin}
+import com.histmersion.util.identity.{Ids, Origin, Record}
 import java.time.{Clock, Instant, ZoneId, ZoneOffset}
 import java.util.Random
-import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.{AtomicLong, AtomicReference}
 import munit.FunSuite
 
 abstract class ReadingServiceContract extends FunSuite:
@@ -17,10 +17,19 @@ abstract class ReadingServiceContract extends FunSuite:
     override def withZone(zone: ZoneId): Clock = this
     def instant(): Instant = start.plusSeconds(seconds.getAndIncrement())
 
-  private def service[A](use: ReadingService => A): A =
+  private def referring[A](use: (ReadingService, Referable.InMemory) => A): A =
     val clock = Ticking(Instant.parse("2026-12-04T10:15:30.123456Z"))
     val origin = Id.v7[Origin](Instant.parse("2026-12-04T10:00:00Z"), Id.Random(high = 1L, low = 2L))
-    withService(ReadingService.Site(clock = clock, ids = Ids(clock, Random(29)), origin = origin))(use)
+    val sources = Referable.InMemory(Target.Kind.Source, AtomicReference(Referable.Records.empty))
+    val referables = Referables.of(Vector(sources)).getOrElse(fail("one owner per kind"))
+    withService(
+      ReadingService.Site(clock = clock, ids = Ids(clock, Random(29)), origin = origin, referables = referables)
+    )(reading => use(reading, sources))
+
+  private def service[A](use: ReadingService => A): A = referring((reading, _) => use(reading))
+
+  private def records(listed: Either[Problems, Vector[Listed[ReadMark]]]): Either[Problems, Vector[ReadMark]] =
+    listed.map(_.map(_.record))
 
   private def refusals[A](result: Either[Problems, A]): Vector[ReadMark.Problem] =
     result.left.toOption.map(_.toVector).getOrElse(Vector.empty).collect { case problem: ReadMark.Problem =>
@@ -49,8 +58,8 @@ abstract class ReadingServiceContract extends FunSuite:
           assertEquals(mark.read, Some(mark.created))
           assertEquals(mark.opened, None)
           assertEquals(mark.shown, Some(Target.Label("Hittite")))
-          assertEquals(reading.marks(me), Right(Vector(mark)))
-          assertEquals(reading.marks(someoneElse), Right(Vector.empty))
+          assertEquals(records(reading.marks(me)), Right(Vector(mark)))
+          assertEquals(records(reading.marks(someoneElse)), Right(Vector.empty))
         case Left(problems) => fail(problems.toString)
     }
 
@@ -65,7 +74,7 @@ abstract class ReadingServiceContract extends FunSuite:
           opened <- reading.mark(me, marked(hittites, ReadMark.Change.Opened))
           unread <- reading.mark(me, marked(hittites, ReadMark.Change.Unread))
           other <- reading.mark(me, marked(troy, ReadMark.Change.Opened))
-          listed <- reading.marks(me)
+          listed <- records(reading.marks(me))
         yield (read, opened, unread, other, listed)
       result match
         case Right((read, opened, unread, other, listed)) =>
@@ -87,5 +96,25 @@ abstract class ReadingServiceContract extends FunSuite:
         refusals(reading.mark(me, marked(event, ReadMark.Change.Read))),
         Vector(ReadMark.Problem.Unreadable(Target.Kind.Event))
       )
-      assertEquals(reading.marks(me), Right(Vector.empty))
+      assertEquals(records(reading.marks(me)), Right(Vector.empty))
+    }
+
+  test("a source its domain knows is marked with its uid, and listed with its current title"):
+    referring { (reading, sources) =>
+      val uid = Id.v7[Record](Instant.parse("2026-12-04T09:00:00Z"), Id.Random(high = 7L, low = 3L))
+      sources.put(hittites.key, Target.Label("Hittite texts"), Some(uid))
+      val result =
+        for
+          mark <- reading.mark(me, marked(hittites, ReadMark.Change.Read))
+          listed <- reading.marks(me)
+        yield (mark, listed)
+      val known: Target.Item = Target.Item(Target.Kind.Source, hittites.key, Some(uid))
+      result match
+        case Right((mark, listed)) =>
+          assertEquals(mark.item, known)
+          assertEquals(
+            listed.map(_.shown),
+            Vector(Referable.Shown(known, Some(Target.Label("Hittite texts")), Referable.State.Live))
+          )
+        case Left(problems) => fail(problems.toString)
     }

@@ -14,6 +14,10 @@ final class Referables private (byKind: Map[Target.Kind, Referable]):
       case None        => Right(item)
       case Some(owner) => owner.resolve(item.kind, item.key).map(_.getOrElse(item))
 
+  def resolvedTarget(target: Target): Either[Problems, Target] = target match
+    case Target.Item(kind, key, uid)                                      => resolved(Target.Item(kind, key, uid))
+    case Target.Point(_, _, _) | Target.View(_, _, _, _) | Target.Span(_) => Right(target)
+
   def describe(items: Set[Target.Item]): Either[Problems, Map[Target.Item, Referable.Described]] =
     @tailrec def loop(
         owners: List[(Referable, Set[Target.Item])],
@@ -30,8 +34,13 @@ final class Referables private (byKind: Map[Target.Kind, Referable]):
       Map.empty
     )
 
-  def shown(item: Target.Item, stored: Option[Target.Label]): Either[Problems, Referable.Shown] =
-    describe(Set(item)).map(described => Referable.Shown.of(item, stored, described.get(item)))
+  def listed[A](
+      records: Vector[A]
+  )(target: A -> Target, stored: A -> Option[Target.Label]): Either[Problems, Vector[Listed[A]]] =
+    val items: Set[Target.Item] = records.flatMap(record => Target.item(target(record))).toSet
+    describe(items).map(described =>
+      records.map(record => Listed(record, Referable.Shown.of(target(record), stored(record), described)))
+    )
 
 object Referables:
   def none: Referables = new Referables(Map.empty)
