@@ -290,7 +290,7 @@ final class TypedRules(placement: Placement, testSources: Boolean, entryPoint: B
       case _ => ()
 
   private def given_(symbol: Symbol, position: SrcPos)(using Context): Unit =
-    if symbol.is(Flags.Given) then
+    if symbol.is(Flags.Given) && !symbol.name.toString.startsWith("derived$") then
       val result = Names.qualified(symbol.info.finalResultType.widenDealias.typeSymbol)
       if result == "scala.CanEqual" && !placement.inArea("newtype") then
         error(Rule.CanEqual, "a hand-written CanEqual: derive it (derives CanEqual) or take it from Newtype", position)
