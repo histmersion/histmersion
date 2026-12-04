@@ -7,3 +7,9 @@ object Schema:
   type Version = Version.T
   object Version extends Newtype[String, Pure]:
     private[database] def written(text: String): Version = carry(text)
+
+  type Table = Table.T
+  object Table extends Newtype[String, Pure]
+
+  type Column = Column.T
+  object Column extends Newtype[String, Pure]

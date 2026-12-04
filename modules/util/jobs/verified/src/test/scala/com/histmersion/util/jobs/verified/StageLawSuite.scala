@@ -40,6 +40,7 @@ final class StageLawSuite extends FunSuite:
     do
       val moved = swapped(current = current, expected = expected, to = to)
       assertEquals(moved.isDefined, same(one = current, other = expected) && allows(from = expected, to = to))
+      assertEquals(swaps(current = current, expected = expected, to = to), moved.isDefined)
 
   test("terminal stages have no exit and every stage is reached from Queued"):
     for

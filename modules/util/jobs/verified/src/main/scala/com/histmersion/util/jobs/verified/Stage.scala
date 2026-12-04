@@ -59,6 +59,10 @@ object Stage:
     result.isEmpty || same(one = current, other = expected) && allows(from = current, to = result.get)
   )
 
+  def swaps(current: Stage, expected: Stage, to: Stage): Boolean = {
+    swapped(current = current, expected = expected, to = to).isDefined
+  }.ensuring(swapping => swapping == (same(one = current, other = expected) && allows(from = expected, to = to)))
+
   def terminalHasNoExit(from: Stage, to: Stage): Boolean = {
     !(isTerminal(from) && allows(from = from, to = to))
   }.ensuring(holds => holds)

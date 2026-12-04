@@ -1,0 +1,78 @@
+package com.histmersion.util.jobs
+
+import com.histmersion.domain.kernel.database.Transactor
+import com.histmersion.domain.kernel.entity.{Id, IdSource}
+import com.histmersion.domain.kernel.problem.Problems
+import com.histmersion.util.jobs.verified.Stage
+import com.histmersion.util.nonempty.NonEmptyVector
+import java.time.Clock
+import java.util.concurrent.atomic.AtomicReference
+
+trait JobService:
+  def create(kind: Job.Kind): Either[Problems, Job]
+  def find(job: Id[Job]): Either[Problems, Job]
+  def transition(job: Id[Job], expected: Stage, to: Stage): Either[Problems, Job]
+  def progress(job: Id[Job], note: Job.Progress): Either[Problems, Job]
+
+object JobService:
+  def apply(transactor: Transactor, repository: Job.Repository, clock: Clock, ids: IdSource): JobService =
+    Implementation(transactor = transactor, repository = repository, clock = clock, ids = ids)
+
+  private def missing(job: Id[Job]): Problems = NonEmptyVector.one(Job.Problem.Missing(job))
+
+  private def present(job: Id[Job], found: Option[Job]): Either[Problems, Job] = found.toRight(missing(job))
+
+  private def kept(problem: Job.Problem): Problems = NonEmptyVector.one(problem)
+
+  final private class Implementation(transactor: Transactor, repository: Job.Repository, clock: Clock, ids: IdSource)
+      extends JobService:
+    def create(kind: Job.Kind): Either[Problems, Job] =
+      val job = Job.queued(id = ids.next[Job](), kind = kind, at = Job.Time.of(clock))
+      transactor.write(repository.insert(job))
+
+    def find(job: Id[Job]): Either[Problems, Job] =
+      transactor.read(repository.find(job)).flatMap(found => present(job, found))
+
+    def transition(job: Id[Job], expected: Stage, to: Stage): Either[Problems, Job] =
+      val at = Job.Time.of(clock)
+      transactor.write(
+        for
+          current <- repository.locked(job).flatMap(found => present(job, found))
+          moved <- current.moved(expected = expected, to = to, at = at).left.map(kept)
+          written <- repository.transition(moved = moved, from = current.stage)
+        yield written
+      )
+
+    def progress(job: Id[Job], note: Job.Progress): Either[Problems, Job] =
+      val at = Job.Time.of(clock)
+      transactor.write(
+        for
+          current <- repository.locked(job).flatMap(found => present(job, found))
+          noted <- current.noted(progress = note, at = at).left.map(kept)
+          written <- repository.progress(noted)
+        yield written
+      )
+
+  final class InMemory(state: AtomicReference[Map[Id[Job], Job]], clock: Clock, ids: IdSource) extends JobService:
+    def create(kind: Job.Kind): Either[Problems, Job] =
+      val job = Job.queued(id = ids.next[Job](), kind = kind, at = Job.Time.of(clock))
+      val _ = state.updateAndGet(jobs => jobs.updated(job.id, job))
+      Right(job)
+
+    def find(job: Id[Job]): Either[Problems, Job] = present(job, state.get().get(job))
+
+    def transition(job: Id[Job], expected: Stage, to: Stage): Either[Problems, Job] =
+      val at = Job.Time.of(clock)
+      changed(job)(_.moved(expected = expected, to = to, at = at))
+
+    def progress(job: Id[Job], note: Job.Progress): Either[Problems, Job] =
+      val at = Job.Time.of(clock)
+      changed(job)(_.noted(progress = note, at = at))
+
+    private def changed(job: Id[Job])(change: Job => Either[Job.Problem, Job]): Either[Problems, Job] =
+      val before = state.getAndUpdate(jobs =>
+        jobs.get(job).map(change) match
+          case Some(Right(next)) => jobs.updated(job, next)
+          case _                 => jobs
+      )
+      present(job, before.get(job)).flatMap(current => change(current).left.map(kept))

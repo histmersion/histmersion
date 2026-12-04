@@ -14,6 +14,10 @@ object TestDatabase {
       case None      => ""
     }
 
+  def sharedWith(owner: String): Seq[Setting[?]] = Seq(
+    Test / internalDependencyClasspath ++= (LocalProject(owner) / Test / exportedProducts).value
+  )
+
   val settings: Seq[Setting[?]] = Seq(
     Test / resourceGenerators += Def.task {
       val out = (Test / resourceManaged).value / resource
