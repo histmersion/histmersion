@@ -40,7 +40,7 @@ object NoteService:
     val at = Personal.Time.of(site.clock)
     attached(added.target).map(target =>
       Note(
-      id = site.ids.next[Note](),
+        id = site.ids.next[Note](),
         owner = owner,
         target = target,
         body = added.body,
@@ -75,7 +75,10 @@ object NoteService:
     def remove(owner: Personal.Owner, note: Id[Note]): Either[Problems, Unit] =
       val at = Personal.Time.of(site.clock)
       transactor.write(
-        repository.find(owner, note).flatMap(found => present(note, found)).flatMap(current => repository.remove(current, at))
+        repository
+          .find(owner, note)
+          .flatMap(found => present(note, found))
+          .flatMap(current => repository.remove(current, at))
       )
 
   final class InMemory(state: AtomicReference[Map[Id[Note], Note]], site: Site) extends NoteService:
@@ -94,7 +97,7 @@ object NoteService:
         unchanged(current, edited.read).map(_.edited(edited.body, at))
       val before = state.getAndUpdate(notes =>
         owned(notes, owner, edited.note).map(change) match
-          case Some(Right(next)) => notes.updated(edited.note, next)
+          case Some(Right(next))    => notes.updated(edited.note, next)
           case Some(Left(_)) | None => notes
       )
       present(edited.note, owned(before, owner, edited.note)).flatMap(change)

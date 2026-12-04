@@ -48,7 +48,8 @@ final case class ReadMarkRow(
     )
 
 object ReadMarkRow:
-  def selected: Frag =
-    sql"""SELECT id, user_id, target_kind, target_id, target_uid, target_label, read_at, opened_at, origin, created_at,
-                 updated_at
-            FROM read_marks"""
+  def columns: Frag =
+    sql"""id, user_id, target_kind, target_id, target_uid, target_label, read_at, opened_at, origin, created_at,
+          updated_at"""
+
+  def selected: Frag = sql"SELECT $columns FROM read_marks"

@@ -1,7 +1,10 @@
 package com.histmersion.domain.personal
 
+import com.histmersion.domain.kernel.database.{ReadTx, WriteTx}
 import com.histmersion.domain.kernel.entity.Id
+import com.histmersion.domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
 import com.histmersion.util.identity.Origin
+import hearth.kindlings.optics.syntax.*
 
 final case class ReadMark(
     id: Id[ReadMark],
@@ -14,3 +17,29 @@ final case class ReadMark(
     created: Personal.Time,
     updated: Personal.Time
 )
+
+object ReadMark:
+  enum Change derives CanEqual:
+    case Read, Unread, Opened
+
+  enum Problem extends KernelProblem derives CanEqual:
+    case Unreadable(kind: Target.Kind)
+
+    def outcome: Outcome = this match
+      case Unreadable(_) => Outcome.Usage
+
+  trait Repository:
+    def marks(owner: Personal.Owner)(using ReadTx): Either[Problems, Vector[ReadMark]]
+    def find(owner: Personal.Owner, item: Target.Item)(using ReadTx): Either[Problems, Option[ReadMark]]
+    def write(mark: ReadMark)(using WriteTx): Either[Problems, ReadMark]
+
+  extension (mark: ReadMark)
+    def changed(change: Change, shown: Option[Target.Label], at: Personal.Time): ReadMark =
+      val labelled = mark.modify(_.shown).setTo(shown.orElse(mark.shown)).modify(_.updated).setTo(at)
+      change match
+        case Change.Read   => labelled.modify(_.read).setTo(Some(at))
+        case Change.Unread => labelled.modify(_.read).setTo(None)
+        case Change.Opened => labelled.modify(_.opened).setTo(Some(at))
+
+  def latestFirst: Ordering[ReadMark] =
+    Ordering.by[ReadMark, (Personal.Time, Id[ReadMark])](mark => (mark.updated, mark.id)).reverse
