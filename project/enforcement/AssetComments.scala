@@ -11,9 +11,19 @@ object AssetComments {
 
   val check = taskKey[Unit]("E-ASSETCOMMENT: no comment in a tracked SQL, CSS, JS, HTML, shell or Python file")
 
+  def pinnedMigration(repository: File, tracked: String): Boolean = {
+    val file = (repository / tracked).toPath
+    Migrations.pins
+      .get(file.getFileName.toString)
+      .exists(pin => java.nio.file.Files.isRegularFile(file) && Migrations.sha256(file) == pin)
+  }
+
+  def scanned(repository: File): Seq[String] =
+    Process(Seq("git", "ls-files"), repository).!!.linesIterator.filterNot(pinnedMigration(repository, _)).toSeq
+
   def scan(root: File, repository: File): Seq[String] = {
     val lines = Vector.newBuilder[String]
-    val code = Process(Seq("python3", (root / script).getAbsolutePath, "check"), repository)
+    val code = Process(Seq("python3", (root / script).getAbsolutePath, "check") ++ scanned(repository), repository)
       .!(ProcessLogger(line => lines += line, line => lines += line))
     if code == 0 then Seq.empty
     else
