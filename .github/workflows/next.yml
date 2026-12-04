@@ -23,7 +23,8 @@ jobs:
       - uses: coursier/setup-action@v1
         with:
           apps: scalafmt
-      - run: scalafmt --check
+      - name: every tracked source formatted and parseable (an unparseable one fails, its canary first)
+        run: scripts/enforcement/format-check.sh
 
   build:
     runs-on: ubuntu-24.04

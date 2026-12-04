@@ -17,6 +17,16 @@ object Canary {
     else if is("E-ALTERNATIVE") then Seq("com.softwaremill.quicklens" %% "quicklens" % "1.9.12")
     else Seq.empty
 
+  val unparseableSource: String =
+    "package com.histmersion.domain.library\n\nfinal class Unparseable:\n  def run(f: Int ->{this} Int): Int = f(1)\n"
+
+  def extraSourceDirectories(part: Part): Seq[File] =
+    if is(Formatting.ruleId) && part.id == target then {
+      val directory = java.nio.file.Files.createTempDirectory("histmersion-canary-format")
+      java.nio.file.Files.writeString(directory.resolve("Unparseable.scala"), unparseableSource)
+      Seq(directory.toFile)
+    } else Seq.empty
+
   def extraMigrations(): Seq[(String, java.nio.file.Path)] =
     if is("E-MIG") then {
       val directory = java.nio.file.Files.createTempDirectory("histmersion-canary")

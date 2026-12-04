@@ -48,7 +48,7 @@ jobs:
           apps: scalafmt
       - name: formatted under the base branch's rules
         working-directory: head
-        run: scalafmt --check
+        run: scripts/enforcement/format-check.sh
       - name: every project and suite under the base branch's rules
         working-directory: head
         run: sbt -batch "testOnly *"
