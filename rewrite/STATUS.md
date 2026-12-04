@@ -113,6 +113,30 @@ Results in `spikes/`, sources on the branch `m0-spikes` (`spikes/<name>/`). What
 - **`boundary-dom`'s JS tests run on jsdom** (`scalajs-env-jsdom-nodejs`, the Scala.js environment for a DOM), with
   `jsdom` installed by npm in CI and in the dev setup.
 
+## Decided on 2026-12-04 (M1 lane 2; coordinator, the owner may veto)
+
+- **An I/O capability lives in its area's infra part.** E-IO refuses `Files`, `Processes`/`ProcessSession` and `Http`
+  in a model or surface part, so the capability classes and their brackets are in `util-storage-infra`,
+  `util-process-infra` and `util-http-infra`; the model parts hold the values (`Key`, `Root`, `Location`, `Tool`,
+  `Argument`, `ExitCode`, `Url`, `Header`, `Status`, `Client`) and each area's problem enum.
+- **A mechanism area's infra part is that area's boundary to the outside.** A model newtype whose raw value the area's
+  own infra part must hand to the JDK (a path, a command line, a URL) exposes it only `private[<area>]` from its
+  companion (`Key.text`, `Tool.text`, `Url.text`); no other area can reach it. Building such a value from another
+  area's runtime value needs a boundary of its own (open).
+- **The composition is wired with `kindlings-di`** (`spikes/kindlings-di.md`): a component that holds a capability
+  extends `SharedCapability`; `autowire` loses an inferred capture set (upstream issue draft there).
+- **The settings catalogue is read from `reference.conf`** (copied from master): its comments stay the settings'
+  documentation, its `${?…}` lines their environment overrides; the set-once and credential classes are the model's
+  pure rules (`Catalogue.change`, `Catalogue.credential`). `SettingsContractSuite` holds it to master's
+  `settings.json`.
+- **Open for the owner: where `Granted[P]` is minted.** `design/features.md` §5 gives it a `private[operations]`
+  constructor, but services in model parts take `Granted[P]`, and model parts do not see `operations`; a
+  `private[operations]` constructor is only possible if `Granted` lives in `operations`. Proposal, as E-TX does for
+  transactions: `Granted` an abstract class with a protected constructor in `domain-kernel`, and a compiler rule
+  E-GRANT refusing a subclass (an anonymous one included) outside the `operations` part, with its canary; `Permission`
+  as marker types (`sealed trait Permission`, one member type per permission) so `Granted[Permission.SourcesWrite]`
+  is a type.
+
 ## Next
 
 1. The owner decides D1–D25 (`README.md`).
