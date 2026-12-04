@@ -54,6 +54,16 @@ trait Newtype[A, C](using RuntimeConstraint[A, C]):
   does not compile for a generic `A`, and an inline match with a cast is not constant-folded; `apply` calls a macro (on
   Hearth, in `newtype`) that refuses any argument that is not a literal, then Iron's compile-time refinement checks the
   literal. A runtime value is refused for `Pure` newtypes too.
+- **As built (M0, `modules/newtype`):** `Newtype.Macros` is a Hearth `MacroCommonsScala3`. Hearth reads a constant
+  through an `ExprCodec[B]`, which a generic `A` does not have, so the macro dispatches on the base type: for each
+  type with literals (`String`, `Int`, `Long`, `Double`, `Float`, `Short`, `Byte`, `Char`, `Boolean`) it compares
+  `Type[A] =:= Type[B]`, upcasts the argument and asks Hearth's built-in codec for its constant. A runtime value fails
+  with "a newtype is built from a literal; parse … through its companion instead"; a newtype over a type without
+  literals (`Instant`, `UUID`) has no literal constructor at all ("… has no literals"). The type's name for a
+  `Refusal` is `Newtype.Name`, whose given is a second macro that reads the enclosing companion object. Proved by
+  `NewtypeSuite` and the canaries `types/NewtypeFromRuntimePure`, `types/NewtypeFromRuntimeConstrained`,
+  `types/NewtypeOverNonLiteral` and `admitted/NewtypeFromLiteral` (a literal compiles in a model part under every
+  rule). `CanEqual[T, T]` is `CanEqual.canEqualAny[T, T]` (E-DERIVE refuses a `.derived` call outside `derives`).
 - Inline traits (#138) are spiked in M0 (result: not adopted, `../spikes/inline-traits.md`): if `inline trait Newtype` removes the companion's per-instance givens
   without losing the protected unwrap, the kernel adopts it; nothing else depends on the choice.
 
