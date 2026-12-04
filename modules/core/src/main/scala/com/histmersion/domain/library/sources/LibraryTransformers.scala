@@ -65,6 +65,18 @@ object LibraryTransformers extends TwinTransformers:
   given edgesIn: Transformer[EdgesPatch, Source.Patch.Edges] = Transformer.derive
   given spanIn: Transformer[WirePeriod.Input, Source.Patch.Span] = Transformer.derive
   given patchIn: Transformer[WireSource.Patch, Source.Patch] = Transformer.derive
+  given boundOut: Transformer[Source.Bound, WireYear] = WireYear.stored(_)
+  given tagOut: Transformer[Source.Tags, Write.ListItem] = Write.ListItem.stored(_)
+  given findingRemoveOut: Transformer[Source.Finding.Id, FindingsPatch.Remove] = FindingsPatch.Remove.stored(_)
+  given findingInputOut: Transformer[Source.Finding.Input, WireFinding.Input] = Transformer.derive
+  given edgeInputOut: Transformer[Edge.Input, WireEdge.Input] = Transformer.derive
+  given fieldOut: Transformer[Source.Patch.Metadata.Field, MetadataField] = Transformer.derive
+  given metadataOut: Transformer[Source.Patch.Metadata, MetadataPatch] = Transformer.derive
+  given tagsOut: Transformer[ListEdit[Source.Tags], ListPatch] = Transformer.derive
+  given findingsOut: Transformer[Source.Patch.Findings, FindingsPatch] = Transformer.derive
+  given edgesOut: Transformer[Source.Patch.Edges, EdgesPatch] = Transformer.derive
+  given spanOut: Transformer[Source.Patch.Span, WirePeriod.Input] = Transformer.derive
+  given patchOut: Transformer[Source.Patch, WireSource.Patch] = Transformer.derive
   given refusalOut: Transformer[Source.Refusal, Api.Error] = r =>
     r.part.fold(Write.invalid(r.problem)) {
       case Source.Refusal.Part.Period => Write.invalid(r.problem, Api.Error.Field.Period.code)

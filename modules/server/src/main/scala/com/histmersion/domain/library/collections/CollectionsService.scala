@@ -9,6 +9,7 @@ import com.histmersion.util.problem.Text.{sentence, sentences}
 import hearth.kindlings.optics.syntax.*
 
 import io.scalaland.chimney.dsl.*
+import com.histmersion.domain.library.sources.LibraryTransformers.given
 
 import com.histmersion.api.library.*
 import com.histmersion.domain.Caller
@@ -386,39 +387,43 @@ object CollectionsService:
             current <- library.source(ck)
             res <- library.patch(
               ck,
-              Source.Patch(
-                metadata = Some(
-                  MetadataPatch(
-                    title = Some(Title(item.title.fold("")(_.value))),
-                    authors = Some(apiAuthors(item.authors)),
-                    year = apiYear(item.year),
-                    venue = item.publisher.map(p => Source.Venue(p.value)),
-                    doi = doi,
-                    calibreId = Some(Source.CalibreId(item.id.value))
-                  )
-                ),
-                summary = ImportTarget.summary(summary, current.source.summary)
-              )
+              Source
+                .Patch(
+                  metadata = Some(
+                    MetadataPatch(
+                      title = Some(Title(item.title.fold("")(_.value))),
+                      authors = Some(apiAuthors(item.authors)),
+                      year = apiYear(item.year),
+                      venue = item.publisher.map(p => Source.Venue(p.value)),
+                      doi = doi,
+                      calibreId = Some(Source.CalibreId(item.id.value))
+                    )
+                  ),
+                  summary = ImportTarget.summary(summary, current.source.summary)
+                )
+                .transformInto[domain.library.Source.Patch]
             )
           yield res
         case ImportTarget.Create =>
           library.create(
             ck,
-            Source.Put(
-              title = Title(item.title.fold("")(_.value)),
-              authors = apiAuthors(item.authors),
-              doi = doi,
-              year = apiYear(item.year),
-              venue = item.publisher.map(p => Source.Venue(p.value)),
-              status = Some(
-                domain.library.Source.Status.Unassessed
-                  .transformInto[Source.Status]
-              ),
-              tags = item.tags.map(t => Source.Tags(t.value)),
-              summary = summary,
-              provenance = Some(Source.Provenance("calibre")),
-              calibreId = Some(Source.CalibreId(item.id.value))
-            )
+            Source
+              .Put(
+                title = Title(item.title.fold("")(_.value)),
+                authors = apiAuthors(item.authors),
+                doi = doi,
+                year = apiYear(item.year),
+                venue = item.publisher.map(p => Source.Venue(p.value)),
+                status = Some(
+                  domain.library.Source.Status.Unassessed
+                    .transformInto[Source.Status]
+                ),
+                tags = item.tags.map(t => Source.Tags(t.value)),
+                summary = summary,
+                provenance = Some(Source.Provenance("calibre")),
+                calibreId = Some(Source.CalibreId(item.id.value))
+              )
+              .transformInto[domain.library.Source.Put]
           )
 
     /** The imported book's cover, best-effort: the collection's own, else Open Library's by its ISBN; a missing cover
@@ -514,7 +519,9 @@ object CollectionsService:
         ck <- checked(req.citekey)
         sw <- library.patch(
           ck,
-          Source.Patch(metadata = Some(MetadataPatch(calibreId = Some(Source.CalibreId(req.id.value)))))
+          Source
+            .Patch(metadata = Some(MetadataPatch(calibreId = Some(Source.CalibreId(req.id.value)))))
+            .transformInto[domain.library.Source.Patch]
         )
       yield CollectionLinked(sw.source.citekey, CollectionLinked.Id(req.id.value), Title(item.title.fold("")(_.value)))
 

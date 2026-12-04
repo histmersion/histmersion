@@ -76,6 +76,8 @@ import com.histmersion.api.automation.Creation
 import com.histmersion.domain.Creator
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
+import com.histmersion.domain.library.sources.LibraryTransformers.given
+import io.scalaland.chimney.dsl.*
 
 /** The acquisition list's legal re-check against a `*_test` database (docs/research-process-managers.md "As built: the
   * acquisition list's re-check"): an item the corpus holds with its text is closed, a metadata-only source is fetched
@@ -290,11 +292,13 @@ class AcquireRecheckDbSuite extends DbSuite with RunTranscripts:
       h.library.sources
         .put(
           Citekey("zzrecheck_full"),
-          Source.Put(
-            title = api.library.Title("Full"),
-            doi = (Some(doi("full"))).map(api.library.Doi.apply),
-            body = Some(Source.OcrMarkdown("The text."))
-          )
+          Source
+            .Put(
+              title = api.library.Title("Full"),
+              doi = (Some(doi("full"))).map(api.library.Doi.apply),
+              body = Some(Source.OcrMarkdown("The text."))
+            )
+            .transformInto[domain.library.Source.Put]
         )
         .isRight
     )
@@ -302,11 +306,13 @@ class AcquireRecheckDbSuite extends DbSuite with RunTranscripts:
       h.library.sources
         .put(
           Citekey("zzrecheck_meta"),
-          Source.Put(
-            title = api.library.Title("Meta"),
-            doi = (Some(doi("meta"))).map(api.library.Doi.apply),
-            notes = Some(Source.Notes("Compiled."))
-          )
+          Source
+            .Put(
+              title = api.library.Title("Meta"),
+              doi = (Some(doi("meta"))).map(api.library.Doi.apply),
+              notes = Some(Source.Notes("Compiled."))
+            )
+            .transformInto[domain.library.Source.Put]
         )
         .isRight
     )
@@ -633,11 +639,13 @@ class AcquireRecheckDbSuite extends DbSuite with RunTranscripts:
       h.library.sources
         .put(
           Citekey("zzrecheck_kept"),
-          Source.Put(
-            title = api.library.Title("Kept"),
-            doi = (Some(doi("oa"))).map(api.library.Doi.apply),
-            notes = Some(Source.Notes("Compiled."))
-          )
+          Source
+            .Put(
+              title = api.library.Title("Kept"),
+              doi = (Some(doi("oa"))).map(api.library.Doi.apply),
+              notes = Some(Source.Notes("Compiled."))
+            )
+            .transformInto[domain.library.Source.Put]
         )
         .isRight
     )
@@ -752,11 +760,13 @@ class AcquireRecheckDbSuite extends DbSuite with RunTranscripts:
       h.library.sources
         .put(
           Citekey("zzrecheck_full"),
-          Source.Put(
-            title = api.library.Title("Full"),
-            doi = (Some(doi("full"))).map(api.library.Doi.apply),
-            body = Some(Source.OcrMarkdown("The text."))
-          )
+          Source
+            .Put(
+              title = api.library.Title("Full"),
+              doi = (Some(doi("full"))).map(api.library.Doi.apply),
+              body = Some(Source.OcrMarkdown("The text."))
+            )
+            .transformInto[domain.library.Source.Put]
         )
         .isRight
     )

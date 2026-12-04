@@ -362,8 +362,10 @@ object Composition:
     val library = new CollectionLibrary:
       def source(citekey: Citekey) =
         h.library.sources.get(citekey, body = SourcesControllers.GetBody(false)).left.map(Api.Error(_))
-      def create(citekey: Citekey, put: Source.Put)(using Creator.New) = h.library.sources.put(citekey, put)
-      def patch(citekey: Citekey, patch: Source.Patch)(using Creator.New) = h.library.sources.patch(citekey, patch)
+      def create(citekey: Citekey, put: domain.library.Source.Put)(using Creator.New) =
+        h.library.sources.put(citekey, put)
+      def patch(citekey: Citekey, patch: domain.library.Source.Patch)(using Creator.New) =
+        h.library.sources.patch(citekey, patch)
       def pushMeta(citekey: Citekey) = h.calibreGaps.pushMeta(citekey)
       def pushed(req: CalibrePushRequest) = h.calibreGaps.pushed(req)
       @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")

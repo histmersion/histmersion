@@ -45,6 +45,8 @@ import com.histmersion.api.catalogue.Year
 import com.histmersion.config.ClaudeCodeConfig
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
+import com.histmersion.domain.library.sources.LibraryTransformers.given
+import io.scalaland.chimney.dsl.*
 
 /** `agent probe` against a `*_test` database with a scripted model: an answer that leaves the title empty and the year
   * null (2026-10-08, codex:gpt-6-luna: `{"citekey":"huxley1956_catalogue", "title":"","year":null}`) is not an answer —
@@ -116,10 +118,12 @@ class ProbeRetrySuite extends DbSuite with RunTranscripts:
       h.library.sources
         .put(
           Ck,
-          Source.Put(
-            title = api.library.Title("A Catalogue of Fishes"),
-            year = (Some(1956)).map(Year.apply)
-          )
+          Source
+            .Put(
+              title = api.library.Title("A Catalogue of Fishes"),
+              year = (Some(1956)).map(Year.apply)
+            )
+            .transformInto[domain.library.Source.Put]
         )
         .isRight
     )
@@ -197,10 +201,12 @@ class ProbeRetrySuite extends DbSuite with RunTranscripts:
       h.library.sources
         .put(
           Ck,
-          Source.Put(
-            title = api.library.Title("A Catalogue of Fishes"),
-            year = (Some(1956)).map(Year.apply)
-          )
+          Source
+            .Put(
+              title = api.library.Title("A Catalogue of Fishes"),
+              year = (Some(1956)).map(Year.apply)
+            )
+            .transformInto[domain.library.Source.Put]
         )
         .isRight
     )

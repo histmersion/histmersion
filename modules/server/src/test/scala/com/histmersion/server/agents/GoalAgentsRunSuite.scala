@@ -80,6 +80,8 @@ import com.histmersion.util.database.TestPermits.given
 import com.histmersion.domain.Creator
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
+import com.histmersion.domain.library.sources.LibraryTransformers.given
+import io.scalaland.chimney.dsl.*
 
 /** Answers from fixtures: DOI metadata, citing papers, searches; counts what was asked. */
 final class StubUpstream extends AgentUpstream:
@@ -300,18 +302,20 @@ class GoalAgentsRunSuite extends DbSuite with db.Bounded with RunTranscripts:
       h.library.sources
         .put(
           Ck,
-          Source.Put(
-            title = api.library.Title("Bronze Age tin"),
-            year = (Some(2019)).map(api.catalogue.Year.apply),
-            topics = List(Source.Topics("zzagent_tin")),
-            status = Some(Source.Status.Current),
-            summary = Some(Source.Summary("The Uluburun ship carried ten tons of copper and one ton of tin.")),
-            body = Some(
-              Source.OcrMarkdown(
-                "The Uluburun ship carried ten tons of copper and one ton of tin. Its cargo dates to about 1320 BCE."
+          Source
+            .Put(
+              title = api.library.Title("Bronze Age tin"),
+              year = (Some(2019)).map(api.catalogue.Year.apply),
+              topics = List(Source.Topics("zzagent_tin")),
+              status = Some(Source.Status.Current),
+              summary = Some(Source.Summary("The Uluburun ship carried ten tons of copper and one ton of tin.")),
+              body = Some(
+                Source.OcrMarkdown(
+                  "The Uluburun ship carried ten tons of copper and one ton of tin. Its cargo dates to about 1320 BCE."
+                )
               )
             )
-          )
+            .transformInto[domain.library.Source.Put]
         )
         .isRight
     )
@@ -319,14 +323,16 @@ class GoalAgentsRunSuite extends DbSuite with db.Bounded with RunTranscripts:
       h.library.sources
         .put(
           Ck2,
-          Source.Put(
-            title = api.library.Title("Tin isotopes"),
-            year = (Some(2024)).map(api.catalogue.Year.apply),
-            topics = List(Source.Topics("zzagent_tin")),
-            body = Some(
-              Source.OcrMarkdown("We show that the tin of the Uluburun cargo came from Central Asia, not Anatolia.")
+          Source
+            .Put(
+              title = api.library.Title("Tin isotopes"),
+              year = (Some(2024)).map(api.catalogue.Year.apply),
+              topics = List(Source.Topics("zzagent_tin")),
+              body = Some(
+                Source.OcrMarkdown("We show that the tin of the Uluburun cargo came from Central Asia, not Anatolia.")
+              )
             )
-          )
+            .transformInto[domain.library.Source.Put]
         )
         .isRight
     )
@@ -336,6 +342,7 @@ class GoalAgentsRunSuite extends DbSuite with db.Bounded with RunTranscripts:
           Ck2,
           Source
             .Patch(metadata = Some(MetadataPatch(status = Some(Source.Status.Contested))))
+            .transformInto[domain.library.Source.Patch]
         )
         .isRight
     )

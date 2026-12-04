@@ -33,6 +33,7 @@ import com.histmersion.domain.automation.agents.OutputComparison
 import com.histmersion.domain.library.workflows.EnrichComparison
 import com.histmersion.domain.library.workflows.EnrichmentTransformers
 import com.histmersion.domain.library.workflows.EnrichmentTransformers.given
+import io.scalaland.chimney.dsl.*
 import com.histmersion.testsupport.CheckpointCodecs.given
 import com.histmersion.domain.research.workflows.ResearchTransformers.given
 import com.histmersion.api.library.workflows as wire
@@ -366,7 +367,13 @@ class CompareRunsSuite extends munit.FunSuite:
             )
           )
         ),
-        step(3, Step.Name("geocode"), output = Some(Step.Output(Geocoded(claims, choices).asJson.noSpaces))),
+        step(
+          3,
+          Step.Name("geocode"),
+          output = Some(
+            Step.Output(Geocoded(claims.map(_.transformInto[library.Source.Finding.Input]), choices).asJson.noSpaces)
+          )
+        ),
         step(
           4,
           Step.Name("notes"),

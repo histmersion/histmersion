@@ -84,6 +84,8 @@ import com.histmersion.util.database.NewtypeColumns.given
 import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
+import com.histmersion.domain.library.sources.LibraryTransformers.given
+import io.scalaland.chimney.dsl.*
 
 /** The central scheduler against a `*_test` database (docs/research-goal-advancement.md "As built"): 20 goals under the
   * autopilot — `goal-first` with 3 runs at once gives every place to the best goal (a pin, then a person's priority,
@@ -249,12 +251,14 @@ class SchedulerDbSuite extends DbSuite with RunTranscripts:
         h.library.sources
           .put(
             c,
-            Source.Put(
-              title = api.library.Title(s"Zz $c"),
-              year = (Some(2020)).map(Year.apply),
-              topics = List(Source.Topics("zzfocus_t")),
-              body = Some(Source.OcrMarkdown("Tin."))
-            )
+            Source
+              .Put(
+                title = api.library.Title(s"Zz $c"),
+                year = (Some(2020)).map(Year.apply),
+                topics = List(Source.Topics("zzfocus_t")),
+                body = Some(Source.OcrMarkdown("Tin."))
+              )
+              .transformInto[domain.library.Source.Put]
           )
           .isRight
       )
@@ -279,11 +283,13 @@ class SchedulerDbSuite extends DbSuite with RunTranscripts:
         h.library.sources
           .put(
             ck(d),
-            Source.Put(
-              title = api.library.Title(s"Ingested $d"),
-              year = (Some(2023)).map(Year.apply),
-              doi = (Some(d)).map(Doi.apply)
-            )
+            Source
+              .Put(
+                title = api.library.Title(s"Ingested $d"),
+                year = (Some(2023)).map(Year.apply),
+                doi = (Some(d)).map(Doi.apply)
+              )
+              .transformInto[domain.library.Source.Put]
           )
           .isRight
       )

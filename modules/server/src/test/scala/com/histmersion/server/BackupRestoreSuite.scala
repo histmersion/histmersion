@@ -19,6 +19,8 @@ import com.histmersion.api.library.Filter
 import com.histmersion.api.library.Source
 import com.histmersion.api.library.Finding
 import com.histmersion.api.library.Title
+import com.histmersion.domain.library.sources.LibraryTransformers.given
+import io.scalaland.chimney.dsl.*
 import com.histmersion.api.catalogue.{Latitude, Longitude}
 import com.histmersion.domain.library.Citekey
 import com.histmersion.db.DbSuite
@@ -163,28 +165,30 @@ class BackupRestoreSuite extends DbSuite:
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   private def fixture(ck: Citekey, title: Title) =
-    Source.Put(
-      title = title,
-      authors = (List("Tester")).map(api.library.AuthorName.apply),
-      year = (Some(2026)).map(Year.apply),
-      status = Some(Source.Status.Current),
-      topics = List(Source.Topics("backup")),
-      regions = List(Source.Regions("Anatolia")),
-      tags = List(Source.Tags("zz-backup-test")),
-      periodStart = Some(Year(-1300)),
-      periodEnd = Some(Year(-1100)),
-      summary = Some(Source.Summary(s"fixture $ck")),
-      findings = List(
-        Finding.Input(
-          claim = Finding.Claim(s"$ck says something"),
-          region = Some(Finding.Region("Anatolia")),
-          lon = Some(Longitude(32.0)),
-          lat = Some(Latitude(39.0)),
-          periodStart = Some(Year(-1250)),
-          periodEnd = Some(Year(-1150))
+    Source
+      .Put(
+        title = title,
+        authors = (List("Tester")).map(api.library.AuthorName.apply),
+        year = (Some(2026)).map(Year.apply),
+        status = Some(Source.Status.Current),
+        topics = List(Source.Topics("backup")),
+        regions = List(Source.Regions("Anatolia")),
+        tags = List(Source.Tags("zz-backup-test")),
+        periodStart = Some(Year(-1300)),
+        periodEnd = Some(Year(-1100)),
+        summary = Some(Source.Summary(s"fixture $ck")),
+        findings = List(
+          Finding.Input(
+            claim = Finding.Claim(s"$ck says something"),
+            region = Some(Finding.Region("Anatolia")),
+            lon = Some(Longitude(32.0)),
+            lat = Some(Latitude(39.0)),
+            periodStart = Some(Year(-1250)),
+            periodEnd = Some(Year(-1150))
+          )
         )
       )
-    )
+      .transformInto[domain.library.Source.Put]
 
   private def sql(statement: String): Unit =
     val c = ds.getConnection

@@ -76,6 +76,8 @@ import com.histmersion.api.Api
 import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
+import com.histmersion.domain.library.sources.LibraryTransformers.given
+import io.scalaland.chimney.dsl.*
 
 /** The process managers' phase 3 against a `*_test` database (docs/research-process-managers.md §4 (c), §6): the
   * watcher (created paused with its cron and one item per sweep; an acquisition sweep whose OPT-IN auto-ingest takes
@@ -218,11 +220,13 @@ class ManagerPhase3Suite extends DbSuite with RunTranscripts:
         h.library.sources
           .put(
             ck,
-            Source.Put(
-              title = api.library.Title(s"Ingested $doi"),
-              year = (Some(2023)).map(Year.apply),
-              doi = (Some(doi)).map(Doi.apply)
-            )
+            Source
+              .Put(
+                title = api.library.Title(s"Ingested $doi"),
+                year = (Some(2023)).map(Year.apply),
+                doi = (Some(doi)).map(Doi.apply)
+              )
+              .transformInto[domain.library.Source.Put]
           )
           .isRight
       )
@@ -588,12 +592,22 @@ class ManagerPhase3Suite extends DbSuite with RunTranscripts:
   private def enrichItems(a: AgentsControllers, h: ServerWiring): Unit =
     assert(
       h.library.sources
-        .put(CkA, Source.Put(title = api.library.Title("Hint A"), year = (Some(2020)).map(Year.apply)))
+        .put(
+          CkA,
+          Source
+            .Put(title = api.library.Title("Hint A"), year = (Some(2020)).map(Year.apply))
+            .transformInto[domain.library.Source.Put]
+        )
         .isRight
     )
     assert(
       h.library.sources
-        .put(CkB, Source.Put(title = api.library.Title("Hint B"), year = (Some(2021)).map(Year.apply)))
+        .put(
+          CkB,
+          Source
+            .Put(title = api.library.Title("Hint B"), year = (Some(2021)).map(Year.apply))
+            .transformInto[domain.library.Source.Put]
+        )
         .isRight
     )
     a.managers.ensureDefaults()

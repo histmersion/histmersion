@@ -29,6 +29,8 @@ import com.histmersion.db.*
 import com.histmersion.api.ocr.ConvertedDoc
 import com.histmersion.api.library.Source
 import com.histmersion.api.library.Finding
+import com.histmersion.domain.library.sources.LibraryTransformers.given
+import io.scalaland.chimney.dsl.*
 import com.histmersion.db.DbSuite
 import com.histmersion.db.TestDb
 import com.histmersion.config.AgentToolsConfig
@@ -105,7 +107,7 @@ class AgentToolCapSuite extends DbSuite:
         Finding.Input(Finding.Claim("The formula is Proto-Indo-European."))
       )
     )
-    assert(h.library.sources.put(Citekey("zztool2020_dragon"), put).isRight)
+    assert(h.library.sources.put(Citekey("zztool2020_dragon"), put.transformInto[domain.library.Source.Put]).isRight)
   override def afterSuite(): Unit = if testDb.isDefined then clean()
 
   private def call(box: Toolbox, t: ToolName, args: Json): String =

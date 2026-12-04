@@ -8,7 +8,8 @@ import com.histmersion.config.given
 
 import com.histmersion.api.library.MetadataPatch
 import com.histmersion.api.library.{Edge as WireEdge, Source as WireSource}
-import com.histmersion.domain.KernelTransformers.patch
+import com.histmersion.domain.library.sources.LibraryTransformers.given
+import io.scalaland.chimney.dsl.*
 import com.histmersion.domain.library.{Edge, Source}
 import com.histmersion.domain.library.Citekey
 import com.histmersion.domain.automation.Approval
@@ -43,7 +44,7 @@ class AgentProposalsSuite extends munit.FunSuite:
     ).toOption.get
     assertEquals((p.kind, p.status), (Approval.Kind.StatusChange, Some(Source.Status.Contested)))
     assertEquals(
-      p.patch,
+      p.patch.transformInto[WireSource.Patch],
       WireSource.Patch(metadata = Some(MetadataPatch(status = Some(WireSource.Status.Contested))))
     )
 
@@ -60,7 +61,7 @@ class AgentProposalsSuite extends munit.FunSuite:
       )
     ).toOption.get
     assertEquals(
-      p.patch.edges.map(_.add),
+      p.patch.transformInto[WireSource.Patch].edges.map(_.add),
       Some(List(WireEdge.Input(api.library.Citekey("jones2021_tin"), WireEdge.Kind.SupersededBy)))
     )
     assert(p.describe.value.contains("superseded_by"))

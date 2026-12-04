@@ -62,6 +62,7 @@ import com.histmersion.util.database.TestPermits.given
 import com.histmersion.domain.Creator
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
+import com.histmersion.domain.library.sources.LibraryTransformers.given
 
 /** The goal sweeps and the goal schedules, against a `*_test` database: a currency check (assess and followups over a
   * goal's sources; a disagreeing paper in the corpus becomes ONE edge proposal, one outside it ONE acquisition item,
@@ -133,11 +134,13 @@ class SchedulerRunSuite extends DbSuite with db.Bounded with RunTranscripts:
       h.library.sources
         .put(
           Ck,
-          Source.Put(
-            title = api.library.Title("Old tin"),
-            year = (Some(2000)).map(api.catalogue.Year.apply),
-            doi = (Some("10.5555/zzagent.old")).map(api.library.Doi.apply)
-          )
+          Source
+            .Put(
+              title = api.library.Title("Old tin"),
+              year = (Some(2000)).map(api.catalogue.Year.apply),
+              doi = (Some("10.5555/zzagent.old")).map(api.library.Doi.apply)
+            )
+            .transformInto[domain.library.Source.Put]
         )
         .isRight
     )
@@ -145,11 +148,13 @@ class SchedulerRunSuite extends DbSuite with db.Bounded with RunTranscripts:
       h.library.sources
         .put(
           Ck2,
-          Source.Put(
-            title = api.library.Title("New tin"),
-            year = (Some(2024)).map(api.catalogue.Year.apply),
-            doi = (Some("10.5555/zzagent.new")).map(api.library.Doi.apply)
-          )
+          Source
+            .Put(
+              title = api.library.Title("New tin"),
+              year = (Some(2024)).map(api.catalogue.Year.apply),
+              doi = (Some("10.5555/zzagent.new")).map(api.library.Doi.apply)
+            )
+            .transformInto[domain.library.Source.Put]
         )
         .isRight
     )

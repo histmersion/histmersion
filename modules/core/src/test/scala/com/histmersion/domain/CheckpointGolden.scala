@@ -32,7 +32,8 @@ import com.histmersion.api.ListPatch
 import com.histmersion.domain.research.{CritiqueReason, CritiqueRef}
 import com.histmersion.api.library.{EdgesPatch, FindingsPatch, MetadataField, MetadataPatch, WorkRef}
 import com.histmersion.api.catalogue.{Geocode, Period}
-import com.histmersion.domain.KernelTransformers.patch
+import com.histmersion.domain.library.sources.LibraryTransformers.{findingInputIn, patchOut}
+import io.scalaland.chimney.dsl.*
 import com.histmersion.api.library.Edge
 import com.histmersion.api.library.Source
 import com.histmersion.api.library.Finding
@@ -165,7 +166,7 @@ object CheckpointGolden:
 
   /** What [[AgentProposals.Proposal.patch]] writes for each proposal. */
   val proposalPatches: Golden[Source.Patch] =
-    Golden("proposal-patch.ndjson", proposals.values.map(_.patch))
+    Golden("proposal-patch.ndjson", proposals.values.map(_.patch.transformInto[Source.Patch]))
 
   val classified: Golden[Classified] = Golden(
     "enrich-classified.ndjson",
@@ -257,7 +258,7 @@ object CheckpointGolden:
     "enrich-geocoded.ndjson",
     List(
       Geocoded(
-        findingInputs,
+        findingInputs.map(_.transformInto[library.Source.Finding.Input]),
         List(
           GeocodeChoice(
             GeocodeChoice.Claim("Tin came from the east."),
@@ -287,7 +288,7 @@ object CheckpointGolden:
         List(AuthorName("Smith, J."), AuthorName("Doe, A.")),
         Some(StoredYear(1987)),
         Some(Loaded.Venue("Antiquity")),
-        Source.Status.Wire("current"),
+        library.Source.Status.Wire("current"),
         Loaded.HasSummary(true),
         Loaded.HasNotes(false),
         Loaded.HasPeriod(true),
@@ -295,7 +296,7 @@ object CheckpointGolden:
         List(EnrichSource.Topic("bronze_age")),
         List(EnrichSource.Region("Aegean")),
         List(Loaded.ExistingClaims("Tin came from the east.")),
-        Some(Source.UpdatedAt("2026-11-28T10:00:00Z")),
+        Some(library.Source.UpdatedAt("2026-11-28T10:00:00Z")),
         Loaded.Head("Tin in the Aegean. Smith 1987."),
         frames,
         List(EnrichSource.Tag("tin")),
@@ -307,7 +308,7 @@ object CheckpointGolden:
         Nil,
         None,
         None,
-        Source.Status.Wire("unassessed"),
+        library.Source.Status.Wire("unassessed"),
         Loaded.HasSummary(false),
         Loaded.HasNotes(false),
         Loaded.HasPeriod(false),
@@ -642,7 +643,7 @@ private object EnrichSourceSamples:
     List(AuthorName("Smith, J.")),
     Some(com.histmersion.Year(1987)),
     None,
-    Source.Status.Wire("unassessed"),
+    library.Source.Status.Wire("unassessed"),
     hasSummary = Loaded.HasSummary(false),
     hasNotes = Loaded.HasNotes(false),
     hasPeriod = Loaded.HasPeriod(false),
@@ -650,7 +651,7 @@ private object EnrichSourceSamples:
     List(EnrichSource.Topic("trade")),
     Nil,
     Nil,
-    Some(Source.UpdatedAt("2026-10-25T10:00:00Z")),
+    Some(library.Source.UpdatedAt("2026-10-25T10:00:00Z")),
     Loaded.Head("head"),
     Nil,
     List(EnrichSource.Tag("tin"))
@@ -670,13 +671,15 @@ private object EnrichSourceSamples:
     loaded
       .patch(
         classified,
-        List(Finding.Input(Finding.Claim("A claim."), lon = Some(Longitude(1.0)), lat = Some(Latitude(2.0)))),
+        List(Finding.Input(Finding.Claim("A claim."), lon = Some(Longitude(1.0)), lat = Some(Latitude(2.0))))
+          .map(_.transformInto[library.Source.Finding.Input]),
         Some(EnrichSource.PatchNotes("Notes."))
       )
-      ._1,
+      ._1
+      .transformInto[Source.Patch],
     loaded
       .modify(_.status)
-      .setTo(Source.Status.Wire("current"))
+      .setTo(library.Source.Status.Wire("current"))
       .modify(_.hasSummary)
       .setTo(Loaded.HasSummary(true))
       .modify(_.hasNotes)
@@ -691,4 +694,5 @@ private object EnrichSourceSamples:
       .setTo(List(EnrichSource.Tag("tin"), EnrichSource.Tag("trade")))
       .patch(classified.modify(_.status).setTo(library.Source.Status.Contested), Nil, None)
       ._1
+      .transformInto[Source.Patch]
   )

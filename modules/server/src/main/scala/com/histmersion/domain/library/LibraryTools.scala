@@ -18,6 +18,8 @@ import com.histmersion.domain.library.findings.FindingsControllers
 import com.histmersion.domain.library.labels.LabelsControllers
 import com.histmersion.domain.library.search.SearchControllers
 import com.histmersion.domain.library.sources.{SourcesControllers, SourceService}
+import com.histmersion.domain.library.sources.LibraryTransformers.given
+import io.scalaland.chimney.dsl.*
 import com.histmersion.domain.library.search.FilterSql
 import com.histmersion.util.data.mirror.Frontmatter
 import com.histmersion.util.mcp.McpOut
@@ -284,7 +286,11 @@ object LibraryTools:
         .input[PutSourceInput]
         .handle { in =>
           CreatorControllers.mcp(in) {
-            sources.put(in.citekey, in.source, SourcesControllers.PutStrict(in.strict.value)) match
+            sources.put(
+              in.citekey,
+              in.source.transformInto[Source.Put],
+              SourcesControllers.PutStrict(in.strict.value)
+            ) match
               case Right(sw) =>
                 ToolResult.text(
                   AliasKinds.SourceRecords
@@ -319,7 +325,11 @@ object LibraryTools:
         .input[PatchSourceInput]
         .handle { in =>
           CreatorControllers.mcp(in) {
-            sources.patch(in.citekey, in.patch, SourcesControllers.PatchStrict(in.strict.value)) match
+            sources.patch(
+              in.citekey,
+              in.patch.transformInto[Source.Patch],
+              SourcesControllers.PatchStrict(in.strict.value)
+            ) match
               case Right(sw) =>
                 ToolResult.text(
                   AliasKinds.SourceRecords

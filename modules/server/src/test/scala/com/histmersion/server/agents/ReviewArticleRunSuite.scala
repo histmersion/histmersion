@@ -81,6 +81,8 @@ import com.histmersion.domain.research.CritiqueState
 import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
+import com.histmersion.domain.library.sources.LibraryTransformers.given
+import io.scalaland.chimney.dsl.*
 
 /** A scripted model for steps that run IN PARALLEL: each call is routed by its system prompt to the script queue of its
   * reviewer, so the order the three panel calls arrive in does not matter. A reviewer with no script left answers as an
@@ -330,16 +332,18 @@ class ReviewArticleRunSuite extends DbSuite with RunTranscripts:
       h.library.sources
         .put(
           Ck,
-          Source.Put(
-            title = api.library.Title("Bronze Age tin"),
-            authors = (List("Ann Tinley")).map(api.library.AuthorName.apply),
-            year = (Some(2019)).map(Year.apply),
-            body = Some(
-              Source.OcrMarkdown(
-                "The Uluburun ship carried ten tons of copper and one ton of tin. Its cargo dates to about 1320 BCE."
+          Source
+            .Put(
+              title = api.library.Title("Bronze Age tin"),
+              authors = (List("Ann Tinley")).map(api.library.AuthorName.apply),
+              year = (Some(2019)).map(Year.apply),
+              body = Some(
+                Source.OcrMarkdown(
+                  "The Uluburun ship carried ten tons of copper and one ton of tin. Its cargo dates to about 1320 BCE."
+                )
               )
             )
-          )
+            .transformInto[domain.library.Source.Put]
         )
         .isRight
     )
@@ -347,13 +351,15 @@ class ReviewArticleRunSuite extends DbSuite with RunTranscripts:
       h.library.sources
         .put(
           Ck2,
-          Source.Put(
-            title = api.library.Title("Tin isotopes"),
-            year = (Some(2024)).map(Year.apply),
-            body = Some(
-              Source.OcrMarkdown("We show that the tin of the Uluburun cargo came from Central Asia, not Anatolia.")
+          Source
+            .Put(
+              title = api.library.Title("Tin isotopes"),
+              year = (Some(2024)).map(Year.apply),
+              body = Some(
+                Source.OcrMarkdown("We show that the tin of the Uluburun cargo came from Central Asia, not Anatolia.")
+              )
             )
-          )
+            .transformInto[domain.library.Source.Put]
         )
         .isRight
     )
@@ -847,7 +853,14 @@ class ReviewArticleRunSuite extends DbSuite with RunTranscripts:
     // the two sources under a topic of their own, the article's filter
     List(Ck, Ck2).foreach(ck =>
       assert(
-        h.library.sources.patch(ck, Source.Patch(topics = Some(List(Source.Topics("zzagent_review_tin"))))).isRight
+        h.library.sources
+          .patch(
+            ck,
+            Source
+              .Patch(topics = Some(List(Source.Topics("zzagent_review_tin"))))
+              .transformInto[domain.library.Source.Patch]
+          )
+          .isRight
       )
     )
     assert(
@@ -1914,11 +1927,13 @@ class ReviewArticleRunSuite extends DbSuite with RunTranscripts:
       h.library.sources
         .put(
           Ck3,
-          Source.Put(
-            title = api.library.Title("Tin routes"),
-            year = (Some(2021)).map(Year.apply),
-            body = Some(Source.OcrMarkdown("The tin went overland before it reached the coast."))
-          )
+          Source
+            .Put(
+              title = api.library.Title("Tin routes"),
+              year = (Some(2021)).map(Year.apply),
+              body = Some(Source.OcrMarkdown("The tin went overland before it reached the coast."))
+            )
+            .transformInto[domain.library.Source.Put]
         )
         .isRight
     )
@@ -1928,6 +1943,7 @@ class ReviewArticleRunSuite extends DbSuite with RunTranscripts:
           Ck2,
           Source
             .Patch(edges = Some(EdgesPatch(add = List(Edge.Input(ApiCk, Edge.Kind.Refutes)))))
+            .transformInto[domain.library.Source.Patch]
         )
         .isRight
     )
@@ -1935,7 +1951,9 @@ class ReviewArticleRunSuite extends DbSuite with RunTranscripts:
       h.library.sources
         .patch(
           Ck3,
-          Source.Patch(edges = Some(EdgesPatch(add = List(Edge.Input(ApiCk, Edge.Kind.Challenges)))))
+          Source
+            .Patch(edges = Some(EdgesPatch(add = List(Edge.Input(ApiCk, Edge.Kind.Challenges)))))
+            .transformInto[domain.library.Source.Patch]
         )
         .isRight
     )
@@ -2174,6 +2192,7 @@ class ReviewArticleRunSuite extends DbSuite with RunTranscripts:
           Ck2,
           Source
             .Patch(edges = Some(EdgesPatch(add = List(Edge.Input(ApiCk, Edge.Kind.Refutes)))))
+            .transformInto[domain.library.Source.Patch]
         )
         .isRight
     )

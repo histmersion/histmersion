@@ -32,6 +32,8 @@ import com.histmersion.api.checks.Lint
 import com.histmersion.api.library.WorkRef
 import com.histmersion.api.library.Source
 import com.histmersion.api.library.Finding
+import com.histmersion.domain.library.sources.LibraryTransformers.patchOut
+import io.scalaland.chimney.dsl.*
 import com.histmersion.domain.library.Confidence
 import com.histmersion.api.catalogue.Year
 import com.histmersion.domain.library.Citekey
@@ -319,7 +321,7 @@ class EnrichSourceSuite extends munit.FunSuite:
     Nil,
     Some(com.histmersion.Year(2020)),
     None,
-    Source.Status.Wire("unassessed"),
+    library.Source.Status.Wire("unassessed"),
     hasSummary = Loaded.HasSummary(false),
     hasNotes = Loaded.HasNotes(true),
     hasPeriod = Loaded.HasPeriod(false),
@@ -327,7 +329,7 @@ class EnrichSourceSuite extends munit.FunSuite:
     List(EnrichSource.Topic("trade")),
     Nil,
     Nil,
-    Some(Source.UpdatedAt("2026-01-01T00:00:00.000000Z")),
+    Some(library.Source.UpdatedAt("2026-01-01T00:00:00.000000Z")),
     Loaded.Head(""),
     Nil
   )
@@ -343,17 +345,20 @@ class EnrichSourceSuite extends munit.FunSuite:
   )
 
   test("patch: fills only what is empty, merges lists, carries the read's updatedAt"):
-    val (p, fields, proposal) = loaded.patch(
+    val (written, fields, proposal) = loaded.patch(
       classified,
-      List(Finding.Input(Finding.Claim("c"))),
+      List(library.Source.Finding.Input(library.Source.Finding.Claim("c"))),
       Some(EnrichSource.PatchNotes("Notes [[zz2020_x]]."))
     )
+    assertEquals(written.ifUpdatedAt, loaded.updatedAt)
+    val p = written.transformInto[Source.Patch]
     assertEquals(p.summary, Some("Summary."))
     assertEquals(p.notes, None) // the source already has notes
     assertEquals(p.topics, Some(List("trade", "metallurgy")))
     assertEquals(p.period, Some(Period.Input(Year(-1600), Year(-1200))))
     assertEquals(p.metadata.flatMap(_.status), Some(Source.Status.Current))
-    assertEquals(p.ifUpdatedAt, loaded.updatedAt)
+    assertEquals(p.ifUpdatedAt, Some(Source.UpdatedAt("2026-01-01T00:00:00.000000Z")))
+    assertEquals(p.findings.map(_.add.map(_.claim)), Some(List(Finding.Claim("c"))))
     assertEquals(proposal, None)
     assert(fields.contains("1 finding(s)") && !fields.contains("notes"), fields)
     // a tag the source already has is neither re-sent nor reported
@@ -374,7 +379,8 @@ class EnrichSourceSuite extends munit.FunSuite:
       )
     assertEquals(p.metadata, None)
     assertEquals(proposal, Some("debunked: refuted by X"))
-    val (p2, _, prop2) = loaded.modify(_.status).setTo(Source.Status.Wire("contested")).patch(classified, Nil, None)
+    val (p2, _, prop2) =
+      loaded.modify(_.status).setTo(library.Source.Status.Wire("contested")).patch(classified, Nil, None)
     assertEquals(p2.metadata, None) // never overwrites an assessed status
     assertEquals(prop2, Some("current: cited"))
 

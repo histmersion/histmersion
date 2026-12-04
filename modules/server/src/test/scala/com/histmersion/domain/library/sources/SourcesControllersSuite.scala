@@ -26,6 +26,8 @@ import com.histmersion.api.library.Title
 import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
+import com.histmersion.domain.library.sources.LibraryTransformers.given
+import io.scalaland.chimney.dsl.*
 
 /** A source's controllers over the in-memory services: a citekey that is not one, a strict write refused by the
   * formatting check, an old citekey followed, a section that is not one, passages of a source not there, a delete's dry
@@ -126,23 +128,29 @@ class SourcesControllersSuite extends munit.FunSuite:
   test("a put under a citekey that is not one is refused; a strict put with a formatting error too"):
     val c = controllers()
     assertEquals(
-      c.parseCitekey(api.library.Citekey("Not A Key")).flatMap(c.put(_, put)).left.map(_.code),
+      c.parseCitekey(api.library.Citekey("Not A Key"))
+        .flatMap(c.put(_, put.transformInto[domain.library.Source.Put]))
+        .left
+        .map(_.code),
       Left(Some(Write.CodeInvalid))
     )
     assertEquals(
-      c.put(Walls90, put.modify(_.notes).setTo(Div), strict = SourcesControllers.PutStrict(true))
-        .left
+      c.put(
+        Walls90,
+        put.modify(_.notes).setTo(Div).transformInto[domain.library.Source.Put],
+        strict = SourcesControllers.PutStrict(true)
+      ).left
         .map(_.problems.head)
         .left
         .map(_.sentence),
       Left("refused (strict)")
     )
-    val written = c.put(Walls90, put.modify(_.notes).setTo(Div)).toOption.get
+    val written = c.put(Walls90, put.modify(_.notes).setTo(Div).transformInto[domain.library.Source.Put]).toOption.get
     assertEquals(written.formatting.size, 1)
 
   test("an old citekey is followed by every read and write; a section that is not one, passages of no source"):
     val c = controllers()
-    val _ = c.put(Walls90, put)
+    val _ = c.put(Walls90, put.transformInto[domain.library.Source.Put])
     val _ = c.rename(Walls90, Rename.Request(Walls91))
     assertEquals(
       c.get(Walls90, body = SourcesControllers.GetBody(false)).left.map(Api.Error(_)).map(_.source.citekey),
@@ -150,7 +158,8 @@ class SourcesControllersSuite extends munit.FunSuite:
     )
     assertEquals(c.canonical(Walls90), "zqa1991_walls")
     assertEquals(
-      c.patch(Walls90, Source.Patch(summary = Some(Source.Summary("s")))).map(_.source.summary),
+      c.patch(Walls90, Source.Patch(summary = Some(Source.Summary("s"))).transformInto[domain.library.Source.Patch])
+        .map(_.source.summary),
       Right(Some("s"))
     )
     assert(
@@ -193,7 +202,10 @@ class SourcesControllersSuite extends munit.FunSuite:
 
   test("formatting repaired as one guarded patch; a delete's dry run names the originals, its apply removes them"):
     val c = controllers()
-    val _ = c.put(Walls90, put.modify(_.notes).setTo(Some(Source.Notes("two  spaces"))))
+    val _ = c.put(
+      Walls90,
+      put.modify(_.notes).setTo(Some(Source.Notes("two  spaces"))).transformInto[domain.library.Source.Put]
+    )
     assertEquals(c.fix(Walls90).map(_.fixed), Right(List("notes: double space")))
     assertEquals(c.get(Walls90).left.map(Api.Error(_)).map(_.source.notes), Right(Some("two spaces")))
     assertEquals(
@@ -211,12 +223,13 @@ class SourcesControllersSuite extends munit.FunSuite:
   test("a held lock refuses every write"):
     val gate = WriteGate()
     val c = controllers(gate)
-    val _ = c.put(Walls90, put)
+    val _ = c.put(Walls90, put.transformInto[domain.library.Source.Put])
     val held = gate.exclusively(WriteGate.OperationName("restore"))(
       Right(
         List(
-          c.put(Cove, put).isLeft,
-          c.patch(Walls90, Source.Patch(summary = Some(Source.Summary("x")))).isLeft,
+          c.put(Cove, put.transformInto[domain.library.Source.Put]).isLeft,
+          c.patch(Walls90, Source.Patch(summary = Some(Source.Summary("x"))).transformInto[domain.library.Source.Patch])
+            .isLeft,
           c.rename(Walls90, Rename.Request(Walls91)).isLeft,
           c.delete(Walls90, Source.DeleteRequest(apply = Source.DeleteRequest.Apply.Apply)).isLeft,
           c.fix(Walls90).isLeft,

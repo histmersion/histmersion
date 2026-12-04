@@ -16,6 +16,7 @@ import com.histmersion.api.catalogue.Period
 import com.histmersion.api.checks.Lint
 import com.histmersion.api.library.{Edge, Finding, Source}
 import io.github.iltotore.iron.constraint.any.Pure
+import io.github.iltotore.iron.RefinedType
 import com.histmersion.util.storage.TextFiles
 import com.histmersion.api.library.Citekey
 import com.histmersion.api.catalogue.Year
@@ -36,7 +37,8 @@ import com.histmersion.lint.{tolerated, LintRule}
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 object SourceNote:
   type Text = Text.T
-  object Text extends Newtype[String, Pure]
+  object Text extends Newtype[String, Pure]:
+    def stored[W](wire: W)(using RefinedType.Mirror[W]): Text = Text(s"$wire")
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")

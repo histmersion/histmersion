@@ -2,21 +2,17 @@ package com.histmersion
 package domain.library.workflows
 
 import com.histmersion.api.catalogue.Period
-import com.histmersion.api.library.Source
-import io.scalaland.chimney.dsl.*
+import com.histmersion.domain.library.Source
 import com.histmersion.domain.library.Citekey
 import com.histmersion.domain.library.Doi
 import com.histmersion.lint.tolerated
 import com.histmersion.lint.LintRule
 import com.histmersion.domain.AuthorName
+import com.histmersion.domain.ListEdit
 import com.histmersion.domain.EnrichSource.Topic
 import com.histmersion.domain.EnrichSource.Tag
 import com.histmersion.domain.EnrichSource.Region
 import io.github.iltotore.iron.constraint.any.Pure
-import com.histmersion.api.ListPatch
-import com.histmersion.api.library.FindingsPatch
-import com.histmersion.api.library.MetadataPatch
-import com.histmersion.api.library.Finding
 import com.histmersion.domain.EnrichSource.PatchNotes
 import com.histmersion.domain.EnrichSource.Description
 
@@ -62,12 +58,12 @@ object Loaded:
     @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
     def patch(
         c: Classified,
-        findings: List[Finding.Input],
+        findings: List[Source.Finding.Input],
         notes: Option[PatchNotes]
     ): (Source.Patch, List[Description], Option[Description]) =
       def merge[A](have: List[A], add: List[A]): Option[List[A]] =
         Option.when(add.exists(a => !have.contains(a)))((have ++ add).distinct)
-      val classified = c.status.transformInto[Source.Status]
+      val classified = c.status
       val setStatus = Option.when(
         l.status == Source.Status.Unassessed.wire &&
           (classified == Source.Status.Current || classified == Source.Status.Foundational)
@@ -77,16 +73,18 @@ object Loaded:
           Description(s"${classified.wire}: ${c.statusEvidence}")
         )
       val p = Source.Patch(
-        metadata = setStatus.map(s => MetadataPatch(status = Some(s))),
+        metadata = setStatus.map(s => Source.Patch.Metadata(status = Some(s))),
         summary = Option.when(!l.hasSummary.value)(Source.Summary(c.summary.value)),
         notes = notes.filter(_ => !l.hasNotes.value).map(n => Source.Notes(n.value)),
         topics = merge(l.topics, c.topics).map(_.map(t => Source.Topics(t.value))),
         regions = merge(l.regions, c.regions).map(_.map(r => Source.Regions(r.value))),
-        period = c.period.filter(_ => !l.hasPeriod.value).map(p => Period.Input(p.start, p.end)),
+        period = c.period
+          .filter(_ => !l.hasPeriod.value)
+          .map(p => Source.Patch.Span(Source.Bound.stored(p.start), Source.Bound.stored(p.end))),
         tags = Some(c.tags.filterNot(l.tags.contains))
           .filter(_.nonEmpty)
-          .map(t => ListPatch(add = t.map(x => ListPatch.Add(x.value)))),
-        findings = Option.when(findings.nonEmpty)(FindingsPatch(add = findings)),
+          .map(t => ListEdit(add = t.map(x => Source.Tags(x.value)))),
+        findings = Option.when(findings.nonEmpty)(Source.Patch.Findings(add = findings)),
         ifUpdatedAt = l.updatedAt
       )
       val fields = List(

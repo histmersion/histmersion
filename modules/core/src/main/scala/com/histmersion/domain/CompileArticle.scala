@@ -24,7 +24,7 @@ import sttp.tapir.Schema
 
 import com.histmersion.api.library.Confidence
 import com.histmersion.domain.research.DraftMode
-import com.histmersion.api.library.Source
+import com.histmersion.domain.library.Source
 import com.histmersion.api.research.Article
 import com.histmersion.domain.research.Coverage
 import com.histmersion.api.json.NewtypeCodecs.given

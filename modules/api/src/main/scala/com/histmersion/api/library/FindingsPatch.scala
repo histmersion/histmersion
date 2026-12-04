@@ -8,6 +8,7 @@ import com.histmersion.api.StrictJson
 import com.histmersion.api.given
 import com.histmersion.api.json.NewtypeCodecs.given
 import io.github.iltotore.iron.constraint.any.Pure
+import io.github.iltotore.iron.RefinedType
 
 final case class FindingsPatch(
     add: List[Finding.Input] = Nil,
@@ -19,4 +20,5 @@ final case class FindingsPatch(
 object FindingsPatch:
 
   type Remove = Remove.T
-  object Remove extends Newtype[String, Pure]
+  object Remove extends Newtype[String, Pure]:
+    def stored[W](wire: W)(using RefinedType.Mirror[W]): Remove = Remove(s"$wire")

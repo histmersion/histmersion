@@ -8,6 +8,8 @@ import com.histmersion.domain.library.findings.FindingsControllers
 import com.histmersion.domain.library.labels.LabelsControllers
 import com.histmersion.domain.library.search.{FilterSql, Search, SearchControllers}
 import com.histmersion.domain.library.sources.{SourcesControllers, SourceService}
+import com.histmersion.domain.library.sources.LibraryTransformers.given
+import io.scalaland.chimney.dsl.*
 import sttp.shared.Identity
 import sttp.tapir.server.ServerEndpoint
 import com.histmersion.domain.Creator
@@ -96,12 +98,20 @@ object LibraryRoutes:
       exportSource,
       Api.putSource.serverLogic[Identity]((ck, in, strict) =>
         CreatorControllers.rest(in)(
-          citekey(ck).flatMap(sources.put(_, in, SourcesControllers.PutStrict(strict.strict)))
+          citekey(ck).flatMap(
+            sources.put(_, in.transformInto[domain.library.Source.Put], SourcesControllers.PutStrict(strict.strict))
+          )
         )
       ),
       Api.patchSource.serverLogic[Identity]((ck, p, strict) =>
         CreatorControllers.rest(p) {
-          citekey(ck).flatMap(sources.patch(_, p.patch, SourcesControllers.PatchStrict(strict.strict)))
+          citekey(ck).flatMap(
+            sources.patch(
+              _,
+              p.patch.transformInto[domain.library.Source.Patch],
+              SourcesControllers.PatchStrict(strict.strict)
+            )
+          )
         }
       ),
       Api.renameSource.serverLogic[Identity]((ck, req) =>

@@ -52,6 +52,8 @@ import com.histmersion.api.catalogue.Year
 import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
+import com.histmersion.domain.library.sources.LibraryTransformers.given
+import io.scalaland.chimney.dsl.*
 
 /** #986 `agents.auto-enrich` against a `*_test` database, the converter stubbed: an ingest job that stores a source
   * queues exactly one `enrich-source` run for it and says so in its progress line; nothing is queued with the switch
@@ -235,11 +237,13 @@ class AutoEnrichRunSuite extends DbSuite with RunTranscripts:
         h.library.sources
           .put(
             Ck,
-            Source.Put(
-              title = api.library.Title("Bronze Age tin"),
-              year = (Some(2020)).map(Year.apply),
-              findings = List(Finding.Input(Finding.Claim("The Uluburun ship carried copper.")))
-            )
+            Source
+              .Put(
+                title = api.library.Title("Bronze Age tin"),
+                year = (Some(2020)).map(Year.apply),
+                findings = List(Finding.Input(Finding.Claim("The Uluburun ship carried copper.")))
+              )
+              .transformInto[domain.library.Source.Put]
           )
           .isRight
       )

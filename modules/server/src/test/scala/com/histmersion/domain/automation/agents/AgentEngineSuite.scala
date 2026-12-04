@@ -84,6 +84,8 @@ import com.histmersion.util.database.TestPermits.given
 import com.histmersion.domain.Creator
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
+import com.histmersion.domain.library.sources.LibraryTransformers.given
+import io.scalaland.chimney.dsl.*
 
 /** A scripted stand-in for a provider: each LLM step (each `run`) consumes the next script — the real sttp-ai loop runs
   * against it, the real tools execute in process. Records every request and counts the steps it served. `fail` makes
@@ -224,11 +226,13 @@ class AgentEngineSuite extends DbSuite with RunTranscripts:
     val r = h.library.sources
       .put(
         Ck,
-        Source.Put(
-          title = api.library.Title("Bronze Age tin"),
-          year = (Some(2019)).map(Year.apply),
-          body = Some(body)
-        )
+        Source
+          .Put(
+            title = api.library.Title("Bronze Age tin"),
+            year = (Some(2019)).map(Year.apply),
+            body = Some(body)
+          )
+          .transformInto[domain.library.Source.Put]
       )
     assert(r.isRight, r)
 
@@ -587,6 +591,7 @@ class AgentEngineSuite extends DbSuite with RunTranscripts:
           Ck,
           Source
             .Patch(metadata = Some(MetadataPatch(doi = (Some("10.1/zz")).map(api.library.Doi.apply))))
+            .transformInto[domain.library.Source.Patch]
         )
         .isRight
     )
@@ -639,6 +644,7 @@ class AgentEngineSuite extends DbSuite with RunTranscripts:
           Ck,
           Source
             .Patch(metadata = Some(MetadataPatch(doi = (Some("10.1/zz")).map(api.library.Doi.apply))))
+            .transformInto[domain.library.Source.Patch]
         )
         .isRight
     )
@@ -935,6 +941,7 @@ class AgentEngineSuite extends DbSuite with RunTranscripts:
                 )
               )
             )
+            .transformInto[domain.library.Source.Patch]
         )
         .isRight
     )

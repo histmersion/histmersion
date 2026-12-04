@@ -68,6 +68,8 @@ import com.histmersion.util.database.NewtypeColumns.given
 import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
+import com.histmersion.domain.library.sources.LibraryTransformers.given
+import io.scalaland.chimney.dsl.*
 
 /** Plan pools end to end against a `*_test` database (docs/research-plan-quotas.md §5): the pick with plan readings — a
   * window below its floor, a hold, a provider refusal — pauses a run with `plan-quota` until the reset instead of
@@ -195,11 +197,13 @@ class PlanQuotaRunSuite extends DbSuite with RunTranscripts:
       h.library.sources
         .put(
           Ck,
-          Source.Put(
-            title = api.library.Title("Bronze Age tin"),
-            year = (Some(2019)).map(Year.apply),
-            body = Some(Body)
-          )
+          Source
+            .Put(
+              title = api.library.Title("Bronze Age tin"),
+              year = (Some(2019)).map(Year.apply),
+              body = Some(Body)
+            )
+            .transformInto[domain.library.Source.Put]
         )
         .isRight
     )

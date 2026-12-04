@@ -73,6 +73,8 @@ import com.histmersion.api.Api
 import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
+import com.histmersion.domain.library.sources.LibraryTransformers.given
+import io.scalaland.chimney.dsl.*
 
 /** The watchers' ingest backlog against a `*_test` database (docs/research-process-managers.md "As built: the ingest
   * backlog"): a sweep's legal open-access picks past the day's allowance wait in the backlog — never the acquisition
@@ -220,11 +222,13 @@ class IngestBacklogDbSuite extends DbSuite with RunTranscripts:
         h.library.sources
           .put(
             ck,
-            Source.Put(
-              title = api.library.Title(s"Ingested $d"),
-              year = (Some(2023)).map(Year.apply),
-              doi = (Some(d)).map(Doi.apply)
-            )
+            Source
+              .Put(
+                title = api.library.Title(s"Ingested $d"),
+                year = (Some(2023)).map(Year.apply),
+                doi = (Some(d)).map(Doi.apply)
+              )
+              .transformInto[domain.library.Source.Put]
           )
           .isRight
       )
@@ -575,11 +579,13 @@ class IngestBacklogDbSuite extends DbSuite with RunTranscripts:
       h.library.sources
         .put(
           Citekey("zzagent2023_c"),
-          Source.Put(
-            title = api.library.Title("C"),
-            year = (Some(2023)).map(Year.apply),
-            doi = (Some(doi("c"))).map(Doi.apply)
-          )
+          Source
+            .Put(
+              title = api.library.Title("C"),
+              year = (Some(2023)).map(Year.apply),
+              doi = (Some(doi("c"))).map(Doi.apply)
+            )
+            .transformInto[domain.library.Source.Put]
         )
         .isRight
     )

@@ -48,7 +48,7 @@ import com.histmersion.domain.automation.agents.AgentRepo.StepRecord
 import com.histmersion.domain.research.Slug
 import com.histmersion.domain.automation.approvals.ApprovalQuery
 import com.histmersion.domain.automation.Approval
-import com.histmersion.domain.library.Citekey
+import com.histmersion.domain.library.{Citekey, Source}
 import com.histmersion.domain.library.sources.SourcesControllers
 import com.histmersion.api.library.Filter
 import com.histmersion.domain.automation.agents.RunCtx
@@ -228,7 +228,7 @@ final class CompileArticlePipeline(
         Citekey.assume(x.source.citekey.value),
         Title(x.source.title.value),
         x.source.year.map(y => Year(y.value.toInt)),
-        x.source.status
+        x.source.status.transformInto[Source.Status]
       )
     )
     // cited, or listed (a hand-written Not used list, or a stored reason): handled already
@@ -356,7 +356,7 @@ final class CompileArticlePipeline(
               .left
               .map(Api.Error(_))
               .toOption
-              .map(_.source.status)
+              .map(_.source.status.transformInto[Source.Status])
         )
         val title =
           Option.when(s.mode == DraftMode.Extend)(s.title).orElse(ctx.run.params.title.map(t => Title(t.value)))

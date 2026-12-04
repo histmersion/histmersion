@@ -27,6 +27,9 @@ import com.histmersion.domain.catalogue.Place
 import com.histmersion.api.Api
 import com.histmersion.api.library.Ingest
 import com.histmersion.api.library.Source
+import com.histmersion.domain.library.sources.LibraryTransformers.given
+import com.histmersion.domain.library.Source.{Patch, Put}
+import io.scalaland.chimney.dsl.*
 import com.histmersion.api.research.Article
 import com.histmersion.db.DbSuite
 import com.histmersion.db.TestDb
@@ -109,10 +112,11 @@ class MaintenanceLockSuite extends DbSuite:
 
   test("every source write is refused while a restore holds the lock"):
     refused("put_source")(
-      h.library.sources.put(Citekey("zzlock_src"), Source.Put(title = api.library.Title("T")))
+      h.library.sources.put(Citekey("zzlock_src"), Source.Put(title = api.library.Title("T")).transformInto[Put])
     )
     refused("patch_source")(
-      h.library.sources.patch(Citekey("zzlock_src"), Source.Patch(summary = Some(Source.Summary("x"))))
+      h.library.sources
+        .patch(Citekey("zzlock_src"), Source.Patch(summary = Some(Source.Summary("x"))).transformInto[Patch])
     )
     refused("import")(
       h.library.sources.importNote(NoteImport(text = NoteImport.Text("---\ncitekey: zzlock_src\n---\n")))
@@ -228,6 +232,8 @@ class MaintenanceLockSuite extends DbSuite:
 
   test("once the lock is released, the same writes go through"):
     assert(
-      h.library.sources.put(Citekey("zzlock_src"), Source.Put(title = api.library.Title("T"))).isRight
+      h.library.sources
+        .put(Citekey("zzlock_src"), Source.Put(title = api.library.Title("T")).transformInto[Put])
+        .isRight
     )
     assert(h.places.rebuild(Caller.Local).isRight)

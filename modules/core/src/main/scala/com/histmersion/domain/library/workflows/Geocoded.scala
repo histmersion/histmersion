@@ -1,6 +1,6 @@
 package com.histmersion
 package domain.library.workflows
 
-import com.histmersion.api.library.Finding
+import com.histmersion.domain.library.Source
 
-final case class Geocoded(findings: List[Finding.Input], choices: List[GeocodeChoice])
+final case class Geocoded(findings: List[Source.Finding.Input], choices: List[GeocodeChoice])

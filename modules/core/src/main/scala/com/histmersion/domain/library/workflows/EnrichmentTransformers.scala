@@ -6,8 +6,14 @@ import com.histmersion.util.json.RawJson.*
 import com.histmersion.util.json.JsonCodec.given
 import com.histmersion.domain.automation.agents.Checkpointed
 import com.histmersion.api.library.workflows as wire
+import com.histmersion.api.library.Finding as WireFinding
+import com.histmersion.domain.library.Source
+import com.histmersion.domain.library.sources.LibraryTransformers
+import io.scalaland.chimney.Transformer
 
 object EnrichmentTransformers extends EnrichRecords, TwinTransformers:
+  given findingInputIn: Transformer[WireFinding.Input, Source.Finding.Input] = LibraryTransformers.findingInputIn
+  given findingInputOut: Transformer[Source.Finding.Input, WireFinding.Input] = LibraryTransformers.findingInputOut
   override given loaded: Checkpointed[Loaded] = stored[Loaded, wire.LoadedSource]
   override given metaChecked: Checkpointed[MetaChecked] = stored[MetaChecked, wire.MetaChecked]
   override given classified: Checkpointed[Classified] = stored[Classified, wire.Classified]

@@ -41,10 +41,12 @@ import com.histmersion.domain.EnrichSource.*
 import com.histmersion.api.automation.{AgentsMarkdown, Queue}
 import com.histmersion.api.catalogue.{Geocode, Period}
 import com.histmersion.domain.library.Citekey
-import com.histmersion.api.library.Finding
+import com.histmersion.domain.library.{Confidence, Source}
+import com.histmersion.api.library.Source as WireSource
 import com.histmersion.domain.library.sources.SourcesControllers
+import com.histmersion.domain.library.sources.LibraryTransformers.given
+import io.scalaland.chimney.dsl.*
 import com.histmersion.domain.library.Doi
-import com.histmersion.api.library.Confidence
 import com.histmersion.domain.catalogue.Place
 import com.histmersion.api.automation.Agents
 import com.histmersion.api.Api
@@ -144,7 +146,7 @@ final class EnrichSourcePipeline(
               authors = s.authors.map(a => AuthorName(a.value)),
               year = s.year.map(y => Year(y.value.toInt)),
               venue = s.venue.map(v => Loaded.Venue(v.value)),
-              status = s.status.wire,
+              status = s.status.transformInto[Source.Status].wire,
               hasSummary = Loaded.HasSummary(s.summary.exists(_.value.trim.nonEmpty)),
               hasNotes = Loaded.HasNotes(s.notes.exists(_.value.trim.nonEmpty)),
               hasPeriod = Loaded.HasPeriod(s.periodStart.isDefined),
@@ -152,7 +154,7 @@ final class EnrichSourcePipeline(
               topics = s.topics.map(t => Topic(t.value)),
               regions = s.regions.map(r => Region(r.value)),
               existingClaims = sw.findings.map(f => Loaded.ExistingClaims(f.claim.value)),
-              updatedAt = s.updatedAt,
+              updatedAt = s.updatedAt.transformInto[Option[Source.UpdatedAt]],
               head = Loaded.Head(body.take(lib.enrich.headChars.value)),
               windows = windows(
                 Body(body),
@@ -232,15 +234,15 @@ final class EnrichSourcePipeline(
           case Some(r) if r.isApproximate => ctx.warn(s"geocode: ${r.describe}")
           case Some(_)                    => ()
       }
-      val input = Finding.Input(
-        claim = Finding.Claim(f.claim.value),
-        region = f.place.map(p => Finding.Region(p.value)),
-        lon = hit.map(_.lon),
-        lat = hit.map(_.lat),
-        periodStart = f.start,
-        periodEnd = f.end,
-        periodName = f.periodName.map(n => Finding.PeriodName(n.value)),
-        tags = f.tags.map(t => Finding.Tags(t.value)),
+      val input = Source.Finding.Input(
+        claim = Source.Finding.Claim(f.claim.value),
+        region = f.place.map(p => Source.Finding.Region(p.value)),
+        lon = hit.map(h => Longitude.stored(h.lon)),
+        lat = hit.map(h => Latitude.stored(h.lat)),
+        periodStart = f.start.map(Source.Bound.stored(_)),
+        periodEnd = f.end.map(Source.Bound.stored(_)),
+        periodName = f.periodName.map(n => Source.Finding.PeriodName(n.value)),
+        tags = f.tags.map(t => Source.Finding.Tags(t.value)),
         confidence = Some(Confidence.Wire(f.confidence.value))
       )
       val choice = f.place.map(p =>
@@ -273,12 +275,15 @@ final class EnrichSourcePipeline(
       ck: Citekey,
       l: Loaded,
       c: Classified,
-      fs: List[Finding.Input],
+      fs: List[Source.Finding.Input],
       notes: String
   )(using Creator.New): Either[Problems, Patched] =
     val (p, fields, proposal) = l.patch(c, fs, Option(notes).filter(_.nonEmpty).map(PatchNotes(_)))
     // a dry run's simulated patch "succeeds": its step says what it would have set
-    ctx.write(s"patch [[$ck]]: ${if fields.isEmpty then "nothing new" else fields.mkString(", ")}", p.asJson)(
+    ctx.write(
+      s"patch [[$ck]]: ${if fields.isEmpty then "nothing new" else fields.mkString(", ")}",
+      p.transformInto[WireSource.Patch].asJson
+    )(
       site.sources.patch(ck, p).map(_ => ())
     )(Right(())) match
       case Right(_) =>

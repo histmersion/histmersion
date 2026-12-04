@@ -12,8 +12,7 @@ import com.histmersion.api.VocabularyCodecs.given
 import com.histmersion.api.research.DraftMode
 import com.histmersion.api.automation.ScheduleKind
 import com.histmersion.api.automation.Goal
-import com.histmersion.api.library.Source
-import com.histmersion.domain.library.Citekey
+import com.histmersion.domain.library.{Citekey, Source}
 import com.histmersion.domain.Title
 import com.histmersion.domain.research.Slug
 import com.histmersion.api.research.Article

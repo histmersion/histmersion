@@ -32,6 +32,13 @@ final case class Proposal(
       )
     case k => Proposal.Description(s"${k.wire} (not a source change)")
 
+  def patch: Source.Patch = kind match
+    case Approval.Kind.StatusChange => Source.Patch(metadata = Some(Source.Patch.Metadata(status = status)))
+    case Approval.Kind.Edge         =>
+      Source.Patch(edges = Some(Source.Patch.Edges(add = (for k <- edgeKind; t <- target
+      yield Edge.Input(Edge.Target.of(t), k)).toList)))
+    case _ => Source.Patch()
+
 object Proposal:
 
   type Evidence = Evidence.T

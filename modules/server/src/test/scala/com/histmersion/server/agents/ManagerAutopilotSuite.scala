@@ -82,6 +82,8 @@ import com.histmersion.util.database.NewtypeColumns.given
 import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
+import com.histmersion.domain.library.sources.LibraryTransformers.given
+import io.scalaland.chimney.dsl.*
 
 /** The autopilot against a `*_test` database (docs/research-process-managers.md "As built: the autopilot"): one switch
   * carries a planned goal through plan → sources → articles → review to `reviewed` with the checked auto approvals on —
@@ -252,18 +254,20 @@ class ManagerAutopilotSuite extends DbSuite with RunTranscripts:
       h.library.sources
         .put(
           Ck,
-          Source.Put(
-            title = api.library.Title("Bronze Age tin"),
-            year = (Some(2019)).map(Year.apply),
-            topics = List(Source.Topics("zzagent_tin")),
-            status = Some(Source.Status.Current),
-            summary = Some(Source.Summary("The Uluburun ship carried ten tons of copper and one ton of tin.")),
-            body = Some(
-              Source.OcrMarkdown(
-                "The Uluburun ship carried ten tons of copper and one ton of tin. Its cargo dates to about 1320 BCE."
+          Source
+            .Put(
+              title = api.library.Title("Bronze Age tin"),
+              year = (Some(2019)).map(Year.apply),
+              topics = List(Source.Topics("zzagent_tin")),
+              status = Some(Source.Status.Current),
+              summary = Some(Source.Summary("The Uluburun ship carried ten tons of copper and one ton of tin.")),
+              body = Some(
+                Source.OcrMarkdown(
+                  "The Uluburun ship carried ten tons of copper and one ton of tin. Its cargo dates to about 1320 BCE."
+                )
               )
             )
-          )
+            .transformInto[domain.library.Source.Put]
         )
         .isRight
     )
@@ -271,14 +275,16 @@ class ManagerAutopilotSuite extends DbSuite with RunTranscripts:
       h.library.sources
         .put(
           Ck2,
-          Source.Put(
-            title = api.library.Title("Tin isotopes"),
-            year = (Some(2024)).map(Year.apply),
-            topics = List(Source.Topics("zzagent_tin")),
-            body = Some(
-              Source.OcrMarkdown("We show that the tin of the Uluburun cargo came from Central Asia, not Anatolia.")
+          Source
+            .Put(
+              title = api.library.Title("Tin isotopes"),
+              year = (Some(2024)).map(Year.apply),
+              topics = List(Source.Topics("zzagent_tin")),
+              body = Some(
+                Source.OcrMarkdown("We show that the tin of the Uluburun cargo came from Central Asia, not Anatolia.")
+              )
             )
-          )
+            .transformInto[domain.library.Source.Put]
         )
         .isRight
     )
@@ -288,6 +294,7 @@ class ManagerAutopilotSuite extends DbSuite with RunTranscripts:
           Ck2,
           Source
             .Patch(metadata = Some(MetadataPatch(status = Some(Source.Status.Contested))))
+            .transformInto[domain.library.Source.Patch]
         )
         .isRight
     )

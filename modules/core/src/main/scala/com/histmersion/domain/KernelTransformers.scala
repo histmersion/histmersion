@@ -3,10 +3,8 @@ package domain
 
 import com.histmersion.util.json.JsonCodec
 import com.histmersion.util.json.JsonCodec.given
-import com.histmersion.domain.automation.Approval
 import com.histmersion.domain.automation.agents.Checkpointed
 import com.histmersion.domain.library.workflows.TwinTransformers
-import com.histmersion.api.library.{Citekey, Edge, EdgesPatch, MetadataPatch, Source}
 import com.histmersion.api.research.workflows as wire
 import com.histmersion.api.automation.Goal as WireGoal
 import com.histmersion.api.automation.Creation as WireCreation
@@ -42,16 +40,3 @@ object KernelTransformers extends TwinTransformers:
   given proposed: Checkpointed[PlanAnswer.Proposed] = stored[PlanAnswer.Proposed, WireGoal.Plans.Proposed]
 
   val planAnswer: JsonCodec[PlanAnswer] = answer[PlanAnswer, WireGoal.Plans.Answer]
-
-  extension (p: Proposal)
-    def patch: Source.Patch = p.kind match
-      case Approval.Kind.StatusChange =>
-        Source.Patch(metadata = Some(MetadataPatch(status = p.status.map(_.transformInto[Source.Status]))))
-      case Approval.Kind.Edge =>
-        Source.Patch(edges =
-          Some(
-            EdgesPatch(add = (for k <- p.edgeKind; t <- p.target
-            yield Edge.Input(t.transformInto[Citekey], k.transformInto[Edge.Kind])).toList)
-          )
-        )
-      case _ => Source.Patch()

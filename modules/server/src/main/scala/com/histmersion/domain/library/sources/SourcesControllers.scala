@@ -94,15 +94,17 @@ final class SourcesControllers(
   private def absolute(md: String, citekey: Citekey): String =
     AssetLinks.toAbsolute(AssetLinks.Body(md), apiCk(citekey), AssetLinks.Url(cfg().server.publicUrl.value)).value
 
-  @tolerated(
-    LintRule.G44Conversion,
-    "pending G44 (a controller hands the wire value to the domain's parse, not .value)"
-  )
   private def issuesOf(summary: Option[Source.Summary], notes: Option[Source.Notes]): List[FormatIssue] =
-    formatting.issues(
-      summary.map(s => domain.library.Source.Summary(s.value)),
-      notes.map(n => SourceNote.Text(n.value))
+    issuesIn(
+      summary.transformInto[Option[domain.library.Source.Summary]],
+      notes.transformInto[Option[domain.library.Source.Notes]]
     )
+
+  private def issuesIn(
+      summary: Option[domain.library.Source.Summary],
+      notes: Option[domain.library.Source.Notes]
+  ): List[FormatIssue] =
+    formatting.issues(summary, notes.map(SourceNote.Text.stored(_)))
 
   /** THE citekey resolution (V027): the citekey a source has NOW, when `id` is an old one it was renamed from;
     * otherwise `id` unchanged (and a later lookup reports it unknown).
@@ -148,16 +150,16 @@ final class SourcesControllers(
   @tolerated(LintRule.UnnamedBoolean, "pending ADR 0027 (a Boolean argument is passed by name)")
   def put(
       citekey: Citekey,
-      in: Source.Put,
+      in: domain.library.Source.Put,
       strict: SourcesControllers.PutStrict = SourcesControllers.PutStrict(false)
   )(using Creator.New): Either[Api.Error, Source.WithFindings] =
     maintenance.guard(WriteGate.OperationName("put_source")):
       val ck = current(AliasKinds.SourceRecords, citekey)
       domain.library.Source
-        .applyPut(ck, in.transformInto[domain.library.Source.Put], sources.aliasesOf(ck))
+        .applyPut(ck, in, sources.aliasesOf(ck))
         .left
         .map(m => Write.invalid(m))
-        .flatMap(s => strictGate(strict.value, issuesOf(in.summary, in.notes)).map(_ => s))
+        .flatMap(s => strictGate(strict.value, issuesIn(in.summary, in.notes)).map(_ => s))
         .flatMap { s =>
           val _ = sources.put(s, Caller.Local); get(ck).left.map(Api.Error(_)).map(withFormatting)
         }
@@ -167,13 +169,13 @@ final class SourcesControllers(
   @tolerated(LintRule.UnnamedBoolean, "pending ADR 0027 (a Boolean argument is passed by name)")
   def patch(
       citekey: Citekey,
-      p: Source.Patch,
+      p: domain.library.Source.Patch,
       strict: SourcesControllers.PatchStrict = SourcesControllers.PatchStrict(false)
   )(using Creator.New): Either[Api.Error, Source.WithFindings] =
     maintenance.guard(WriteGate.OperationName("patch_source")):
       // only what this patch writes is gated: a strict patch of the tags is not refused for old notes
-      strictGate(strict.value, issuesOf(p.summary, p.notes))
-        .flatMap(_ => sources.patch(citekey, p.transformInto[domain.library.Source.Patch], Caller.Local))
+      strictGate(strict.value, issuesIn(p.summary, p.notes))
+        .flatMap(_ => sources.patch(citekey, p, Caller.Local))
         .flatMap(_ => get(citekey).left.map(Api.Error(_)))
         .map(withFormatting)
 
@@ -360,7 +362,7 @@ final class SourcesControllers(
   def fix(citekey: Citekey)(using Creator.New): Either[Api.Error, FormatReport] =
     maintenance.guard(WriteGate.OperationName("fix_source_format")):
       val ck = canonical(citekey)
-      sources.load(ck).map(_.transformInto[Source]).toRight(notFound(citekey)).flatMap { s =>
+      sources.load(ck).toRight(notFound(citekey)).flatMap { s =>
         val (summary, fs) =
           s.summary
             .map(t => formatting.fix(domain.library.Source.Text(t.value), FormatField.Summary))
@@ -376,13 +378,11 @@ final class SourcesControllers(
             sources
               .patch(
                 ck,
-                Source
-                  .Patch(
-                    summary = summary.filter(_ => fs.nonEmpty).map(t => Source.Summary(t.value)),
-                    notes = notes.filter(_ => fn.nonEmpty).map(t => Source.Notes(t.value)),
-                    ifUpdatedAt = s.updatedAt
-                  )
-                  .transformInto[domain.library.Source.Patch],
+                domain.library.Source.Patch(
+                  summary = summary.filter(_ => fs.nonEmpty).map(t => domain.library.Source.Summary(t.value)),
+                  notes = notes.filter(_ => fn.nonEmpty).map(t => domain.library.Source.Notes(t.value)),
+                  ifUpdatedAt = s.updatedAt
+                ),
                 Caller.Local
               )
               .map(_ => ())

@@ -33,6 +33,7 @@ import com.histmersion.api.automation.Activity
 import com.histmersion.api.research.Coverage
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
+import com.histmersion.domain.library.sources.LibraryTransformers.given
 
 /** V091 — the critique checklist's stored reasons (docs/research-review-convergence.md §6.8) against a `*_test`
   * database: written and read through `patch_article`'s one path, refused without a disagreement edge, kept under the
@@ -80,7 +81,9 @@ class CritiqueReasonsSuite extends DbSuite:
         h.library.sources
           .put(
             ck,
-            Source.Put(title = api.library.Title(s"Title of $ck"), year = (Some(y)).map(Year.apply))
+            Source
+              .Put(title = api.library.Title(s"Title of $ck"), year = (Some(y)).map(Year.apply))
+              .transformInto[domain.library.Source.Put]
           )
           .isRight
       )
@@ -89,7 +92,9 @@ class CritiqueReasonsSuite extends DbSuite:
       h.library.sources
         .patch(
           Smith,
-          Source.Patch(edges = Some(EdgesPatch(add = List(Edge.Input(FrazerRef, Edge.Kind.Refutes)))))
+          Source
+            .Patch(edges = Some(EdgesPatch(add = List(Edge.Input(FrazerRef, Edge.Kind.Refutes)))))
+            .transformInto[domain.library.Source.Patch]
         )
         .isRight
     )
@@ -97,16 +102,18 @@ class CritiqueReasonsSuite extends DbSuite:
       h.library.sources
         .patch(
           Brown,
-          Source.Patch(edges =
-            Some(
-              EdgesPatch(add =
-                List(
-                  Edge.Input(FrazerRef, Edge.Kind.Challenges),
-                  Edge.Input(FrazerRef, Edge.Kind.Updates)
+          Source
+            .Patch(edges =
+              Some(
+                EdgesPatch(add =
+                  List(
+                    Edge.Input(FrazerRef, Edge.Kind.Challenges),
+                    Edge.Input(FrazerRef, Edge.Kind.Updates)
+                  )
                 )
               )
             )
-          )
+            .transformInto[domain.library.Source.Patch]
         )
         .isRight
     )

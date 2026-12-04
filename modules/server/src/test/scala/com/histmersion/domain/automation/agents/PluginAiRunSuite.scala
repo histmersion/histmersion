@@ -62,6 +62,8 @@ import com.histmersion.api.Api
 import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
+import com.histmersion.domain.library.sources.LibraryTransformers.given
+import io.scalaland.chimney.dsl.*
 
 /** A THIRD-PARTY AI provider end to end (docs/research-plugins.md §23): the hello-ai test plugin's own jar
   * (modules/plugin-fixtures/hello-ai — compiled against plugin-api alone, never on the server's class path) is
@@ -222,11 +224,13 @@ class PluginAiRunSuite extends DbSuite with RunTranscripts:
       h.library.sources
         .put(
           Ck,
-          Source.Put(
-            title = api.library.Title("Bronze Age tin"),
-            year = (Some(2019)).map(Year.apply),
-            body = Some(Body)
-          )
+          Source
+            .Put(
+              title = api.library.Title("Bronze Age tin"),
+              year = (Some(2019)).map(Year.apply),
+              body = Some(Body)
+            )
+            .transformInto[domain.library.Source.Put]
         )
         .isRight
     )

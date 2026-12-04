@@ -76,6 +76,8 @@ import com.histmersion.util.database.NewtypeColumns.given
 import com.histmersion.util.database.TestPermits.given
 import com.histmersion.util.database.TestCreators.given
 import com.histmersion.lint.{tolerated, LintRule}
+import com.histmersion.domain.library.sources.LibraryTransformers.given
+import io.scalaland.chimney.dsl.*
 
 /** The process managers against a `*_test` database (docs/research-process-managers.md §6): the supervisor's tick with
   * a fixed clock — selection, dispatch, evaluation and the stop rules over several runs, holds, pause (with and without
@@ -206,15 +208,17 @@ class ManagerRunSuite extends DbSuite with RunTranscripts:
       h.library.sources
         .put(
           Ck,
-          Source.Put(
-            title = api.library.Title("Bronze Age tin"),
-            year = (Some(2019)).map(Year.apply),
-            body = Some(
-              Source.OcrMarkdown(
-                "The Uluburun ship carried ten tons of copper and one ton of tin. Its cargo dates to about 1320 BCE."
+          Source
+            .Put(
+              title = api.library.Title("Bronze Age tin"),
+              year = (Some(2019)).map(Year.apply),
+              body = Some(
+                Source.OcrMarkdown(
+                  "The Uluburun ship carried ten tons of copper and one ton of tin. Its cargo dates to about 1320 BCE."
+                )
               )
             )
-          )
+            .transformInto[domain.library.Source.Put]
         )
         .isRight
     )
@@ -394,11 +398,13 @@ class ManagerRunSuite extends DbSuite with RunTranscripts:
         h.library.sources
           .put(
             ck,
-            Source.Put(
-              title = api.library.Title(s"Against $ck"),
-              year = (Some(2020)).map(Year.apply),
-              body = Some(Source.OcrMarkdown("The tin was not from Anatolia."))
-            )
+            Source
+              .Put(
+                title = api.library.Title(s"Against $ck"),
+                year = (Some(2020)).map(Year.apply),
+                body = Some(Source.OcrMarkdown("The tin was not from Anatolia."))
+              )
+              .transformInto[domain.library.Source.Put]
           )
           .isRight
       )
@@ -406,7 +412,9 @@ class ManagerRunSuite extends DbSuite with RunTranscripts:
         h.library.sources
           .patch(
             ck,
-            Source.Patch(edges = Some(EdgesPatch(add = List(Edge.Input(ApiCk, Edge.Kind.Refutes)))))
+            Source
+              .Patch(edges = Some(EdgesPatch(add = List(Edge.Input(ApiCk, Edge.Kind.Refutes)))))
+              .transformInto[domain.library.Source.Patch]
           )
           .isRight
       )
@@ -641,7 +649,9 @@ class ManagerRunSuite extends DbSuite with RunTranscripts:
       h.library.sources
         .put(
           Citekey("zzagent2030_new"),
-          Source.Put(title = api.library.Title("New"), year = (Some(2030)).map(Year.apply))
+          Source
+            .Put(title = api.library.Title("New"), year = (Some(2030)).map(Year.apply))
+            .transformInto[domain.library.Source.Put]
         )
         .isRight
     )

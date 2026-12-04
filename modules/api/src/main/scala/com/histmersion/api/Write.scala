@@ -3,6 +3,7 @@ package api
 
 import com.histmersion.util.problem.Problem
 import io.github.iltotore.iron.constraint.any.Pure
+import io.github.iltotore.iron.RefinedType
 import com.histmersion.api.library.Citekey
 import hearth.kindlings.jsoniterderivation.JsoniterConfig
 
@@ -20,7 +21,8 @@ given JsoniterConfig = JsonCodec.schemas
 
 object Write:
   type ListItem = ListItem.T
-  object ListItem extends Newtype[String, Pure]
+  object ListItem extends Newtype[String, Pure]:
+    def stored[W](wire: W)(using RefinedType.Mirror[W]): ListItem = ListItem(s"$wire")
 
   val CodeNotFound = "not_found"
   val CodePrecondition = "precondition_failed"

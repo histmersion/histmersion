@@ -27,8 +27,12 @@ open class RefusingCollectionLibrary extends CollectionLibrary:
   @tolerated(LintRule.G60FromString, "pending G60 (problems built from cases, not text)")
   private def no = Left(Api.Error(Problem.Unclassified(Legacy.Text("not used in this suite"))))
   def source(citekey: Citekey): Either[Api.Error, Source.WithFindings] = no
-  def create(citekey: Citekey, put: Source.Put)(using Creator.New): Either[Api.Error, Source.WithFindings] = no
-  def patch(citekey: Citekey, patch: Source.Patch)(using Creator.New): Either[Api.Error, Source.WithFindings] = no
+  def create(citekey: Citekey, put: domain.library.Source.Put)(using
+      Creator.New
+  ): Either[Api.Error, Source.WithFindings] = no
+  def patch(citekey: Citekey, patch: domain.library.Source.Patch)(using
+      Creator.New
+  ): Either[Api.Error, Source.WithFindings] = no
   def pushMeta(citekey: Citekey): Either[Api.Error, CalibreGap] = no
   def pushed(req: CalibrePushRequest): Either[Api.Error, CalibrePushResult] = no
   def gaps(limit: Option[CollectionLibrary.Limit]): CalibreGaps = CalibreGaps(CalibreGaps.Count(0), Nil)

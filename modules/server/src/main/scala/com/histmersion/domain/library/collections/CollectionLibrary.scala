@@ -29,8 +29,12 @@ import com.histmersion.lint.{tolerated, LintRule}
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 trait CollectionLibrary:
   def source(citekey: Citekey): Either[Api.Error, Source.WithFindings]
-  def create(citekey: Citekey, put: Source.Put)(using Creator.New): Either[Api.Error, Source.WithFindings]
-  def patch(citekey: Citekey, patch: Source.Patch)(using Creator.New): Either[Api.Error, Source.WithFindings]
+  def create(citekey: Citekey, put: domain.library.Source.Put)(using
+      Creator.New
+  ): Either[Api.Error, Source.WithFindings]
+  def patch(citekey: Citekey, patch: domain.library.Source.Patch)(using
+      Creator.New
+  ): Either[Api.Error, Source.WithFindings]
   def pushMeta(citekey: Citekey): Either[Api.Error, CalibreGap]
   def pushed(req: CalibrePushRequest): Either[Api.Error, CalibrePushResult]
   def gaps(limit: Option[CollectionLibrary.Limit]): CalibreGaps
