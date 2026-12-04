@@ -9,7 +9,7 @@ final case class Write(edits: NonEmptyVector[Write.Edit], expected: Option[Page.
     derives CanEqual:
   def checked(catalogue: Catalogue): Either[Problems, Vector[Write.Note]] =
     val judged = lastOfEach.map(edit =>
-      catalogue.find(edit.key).toRight(Write.Problem.Unknown(edit.key)).flatMap(edit.judged(_, consent))
+      catalogue.setting(edit.key).toRight(Write.Problem.Unknown(edit.key)).flatMap(edit.judged(_, consent))
     )
     NonEmptyVector.from(judged.collect { case Left(problem) => problem }) match
       case Some(problems) => Left(problems)
@@ -58,7 +58,7 @@ object Write:
 
   def restarts(catalogue: Catalogue, keys: Vector[Setting.Key]): Vector[Restarted] =
     keys.flatMap(key =>
-      catalogue.find(key).map(_.change) match
+      catalogue.setting(key).map(_.change) match
         case Some(Setting.Change.SetOnce(reason)) => Vector(Restarted(key, reason))
         case Some(Setting.Change.Rebuilt) | None  => Vector.empty
     )

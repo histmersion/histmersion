@@ -7,9 +7,11 @@ import org.ekrich.config.{
   Config,
   ConfigException,
   ConfigFactory,
+  ConfigObject,
   ConfigOrigin,
   ConfigRenderOptions,
   ConfigResolveOptions,
+  ConfigUtil,
   ConfigValue,
   ConfigValueFactory
 }
@@ -35,8 +37,16 @@ final class Layers private (
     val setsAnything = user.hasPath(Layers.root) && !user.getConfig(Layers.root).isEmpty
     if completed || setsAnything then Page.Setup.Done else Page.Setup.Due
 
+  def opened(catalogue: Catalogue): Vector[Setting] =
+    Catalogue.openBlocks
+      .flatMap(block => Layers.leaves(user, Layers.path(block)))
+      .distinct
+      .map(ReferenceConf.read[Setting.Key])
+      .filter(key => catalogue.find(key).isEmpty)
+      .flatMap(Catalogue.opened)
+
   def readings(catalogue: Catalogue): Vector[Setting.Reading] =
-    catalogue.settings.map { setting =>
+    (catalogue.settings ++ opened(catalogue)).map { setting =>
       val path = Layers.path(setting.key)
       val inFile = Layers.rendered(user, path)
       val source =
@@ -58,6 +68,16 @@ object Layers:
     def none: UserFile = UserFile(path = None, text = None)
 
   final private case class Origin(reference: String, path: Option[String], variables: Map[String, String])
+
+  private def leaves(config: Config, path: String): Vector[String] =
+    val found =
+      try Option.when(config.hasPath(path))(config.getValue(path))
+      catch case _: ConfigException => None
+    found match
+      case Some(block: ConfigObject) =>
+        block.keySet.asScala.toVector.sorted.flatMap(name => leaves(config, path + "." + ConfigUtil.joinPath(name)))
+      case Some(_) => Vector(path)
+      case None    => Vector.empty
 
   private def root = "histmersion"
   private def completed = "histmersion.setup.completed"

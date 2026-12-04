@@ -20,6 +20,7 @@ object Setting:
   object Key extends Newtype[String, Pure]:
     extension (key: Key)
       def leaf: Key = carry(unwrap(key).substring(unwrap(key).lastIndexOf('.') + 1))
+      def section: Section = Section.lift.carried(carry(unwrap(key).split('.').lift(1).getOrElse(unwrap(key))))
       def under(prefix: Key): Placement =
         if unwrap(key) == unwrap(prefix) || unwrap(key).startsWith(unwrap(prefix) + ".") then Placement.Inside
         else Placement.Outside

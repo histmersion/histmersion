@@ -99,7 +99,7 @@ object SettingsText:
         val next = (current(user, path), edit) match
           case (Left(_), _)                             => progress.refusing(Write.Problem.Substituted(key))
           case (Right(found), Write.Edit.Set(_, typed)) =>
-            val kind = catalogue.find(key).map(_.kind).getOrElse(Setting.Kind.Any)
+            val kind = catalogue.setting(key).map(_.kind).getOrElse(Setting.Kind.Any)
             Layers.value(kind, raw(typed)).map(rendered) match
               case None => progress.refusing(Write.Problem.WrongKind(key, kind))
               case Some(wanted) if found.map(rendered).contains(wanted) => progress.keeping(key)
