@@ -1,49 +1,55 @@
-# M0 acceptance (2026-12-04)
+# M0 acceptance (2026-12-04, updated by lane H)
 
 The M0 row of `../roadmap.md`, item by item: the evidence that it holds on `next`, what is in flight, and what is
 missing and why. "CI" is the `next` workflow (`.github/workflows/next.yml`): `format`, `build` (`sbt
--Dhistmersion.verify.fresh=true -batch "testOnly *"`, so every suite and canary and M-VERIFY with the proof cache off)
-and `build-canaries`; runs on pushes to `next` and on every pull request into it.
+-Dhistmersion.verify.fresh=true -batch "testOnly *"`, so every suite and canary and M-VERIFY with the proof cache off),
+`build-canaries` and `native`; runs on pushes to `next` and on every pull request into it.
 
-Status in one line: the compile-time enforcement, the canaries, the verification skeleton and the kernel's first types
-are on `next` and green; the native hello images, the boundaries and the remaining kernel types are in pull requests
-#197–#201; the integrity job has never run, for reasons only the owner can remove (§4).
+Status in one line: the compile-time enforcement, the canaries, the verification skeleton, the native hello images,
+every boundary, the kernel's types up to `Faults` and the wire kernel's first slice (#209) are on `next` and green;
+the integrity job has never run, for reasons only the owner can remove (§4).
 
 ## 1. The acceptance criteria
 
 | criterion | evidence | state |
 |---|---|---|
-| every canary fails with its id | `CanarySuite` (`enforcement-canaries`): one compile canary per rule of `Rule.values` under `canaries/compile/<id>/<part>/`, each must fail with exactly its id; `build-canaries.sh` for the build rules (`canaries/builds/<id>`, each with its `command`). CI run [47374155072](https://github.com/histmersion/histmersion/actions/runs/47374155072) (next at 822f676, after #195) and the run of #196's merge; locally 82/82 on next, 83/83 with #197's type canary, 84/84 with #201's E-TX | met |
-| every capture canary fails with the capture checker's error, and compiles with the flag off | `CanarySuite`'s capture tests (`canaries/capture/<name>/<part>`): each must fail with a capture error and no rule id under `-language:experimental.captureChecking`, and compile without it. `TxReturned` and `TxClosureEscapes` run on the real `Transactor`; `SecretLeaks` on the real `Secret` in #198 | met, with stubs (§2) |
-| every §5.9 canary fails with its verdict or id | `verifyCanaries` (`Verification.scala`), a dependency of `enforcement-canaries`' `test`: `V-POSTCONDITION`, `V-PRECONDITION`, `V-OVERFLOW`, `V-TIMEOUT`, `V-MEASURE-MISSING`, `V-MEASURE-DECREASES`, `V-VACUOUS`, `V-EXTRACTION`; E-VERIFIED's escapes are compile canaries. #200 adds `V-RESOURCE-LIMIT` and makes `V-TIMEOUT` require the reason "timeout" (it accepted any inconclusive verdict) | met; #200 tightens it |
-| `kernel-verified` is proved in CI with the cache off, and its law suites pass on the shipped bytecode | CI's `build` step sets `histmersion.verify.fresh`; M-VERIFY reads Stainless's JSON report ("kernel-verified: proved: 111 verification conditions valid" on next; 125 with #198's `Uuid7`). `DeepTimeLawSuite` (kernel-verified), `YearLawSuite` (domain-kernel: `Historical`'s run-time test is the proved predicate), `EntityLawSuite` (#198: `Id.v7` through the proved layout) run on the product's bytecode | met |
-| a native "hello" server and CLI build in CI with capture checking on and `kernel-verified` linked in | #199: `nativeImage`/`nativeHello` (M-NATIVE, `project/enforcement/NativeImage.scala`) on the `server` and `cli` parts, CI job `native` provisioning the pinned GraalVM CE with `scripts/bundle/toolchain.sh` (SHA-256 checked). The server's hello calls kernel-verified's `Uuid7`; both parts carry the capture-checking flag. Locally (GraalVM CE 25.5, macOS arm64): CLI 6 MiB in 15.5 s, server 14 MiB in 20.5 s, both run and say hello | in flight (#199; its first CI runs failed on the job's own wiring, fixed) |
-| the kernel's law suites pass | `NewtypeSuite` 9/9 and `NonEmptyVectorLawSuite` 6/6 (JVM and JS), `TransactorSuite` 3/3, `YearLawSuite` 4/4, `DeepTimeLawSuite` 9/9 on next; #197: `NewtypeJsonLawSuite` 8/8 and `ShowLawSuite` 3/3 (JVM and JS), `NewtypeCliLawSuite` 4/4, `NewtypeDbSuite` 2/2; #198: `EntityLawSuite` 5/5, `SecretSuite` 4/4 | met for what exists; the missing kernel types have none yet (§2) |
+| every canary fails with its id | `CanarySuite` (`enforcement-canaries`): one compile canary per rule of `Rule.values` under `canaries/compile/<id>/<part>/` (a part directory may hold several cases, e.g. `E-PROBLEM/library-infra` and its `FaultBuilt` case), each must fail with exactly its id; `build-canaries.sh` for the build rules (`canaries/builds/<id>`, each with its `command`). Locally 86/86 with #207 (E-PROBLEM's second clause); CI's `build` and `build-canaries` green on every merge of lane H | met |
+| every capture canary fails with the capture checker's error, and compiles with the flag off | `CanarySuite`'s capture tests (`canaries/capture/<name>/<part>`): each must fail with a capture error and no rule id under `-language:experimental.captureChecking`, and compile without it. `TxReturned`, `TxClosureEscapes` (the real `Transactor`) and `SecretLeaks` (the real `Secret`, #198) run on real types | met, four on stubs (§2) |
+| every §5.9 canary fails with its verdict or id | `verifyCanaries` (`Verification.scala`), a dependency of `enforcement-canaries`' `test`: `V-POSTCONDITION`, `V-PRECONDITION`, `V-OVERFLOW`, `V-TIMEOUT` (only the reason "timeout", #200), `V-RESOURCE-LIMIT` (#200), `V-MEASURE-MISSING`, `V-MEASURE-DECREASES`, `V-VACUOUS`, `V-EXTRACTION`; E-VERIFIED's escapes are compile canaries | met |
+| `kernel-verified` is proved in CI with the cache off, and its law suites pass on the shipped bytecode | CI's `build` step sets `histmersion.verify.fresh`; M-VERIFY reads Stainless's JSON report (125 verification conditions valid with #198's `Uuid7`). `DeepTimeLawSuite` (kernel-verified), `YearLawSuite` (domain-kernel), `EntityLawSuite` (`Id.v7` through the proved layout) run on the product's bytecode | met |
+| a native "hello" server and CLI build in CI with capture checking on and `kernel-verified` linked in | #199 (merged): `nativeImage`/`nativeHello` (M-NATIVE, `project/enforcement/NativeImage.scala`) on the `server` and `cli` parts; CI job `native` provisions the pinned GraalVM CE with `scripts/bundle/toolchain.sh` (SHA-256 checked) and builds and runs both; green on #199's last run (3m59s) | met |
+| the kernel's law suites pass | `NewtypeSuite`, `NonEmptyVectorLawSuite` (JVM and JS), `TransactorSuite`, `YearLawSuite`, `DeepTimeLawSuite`, `EntityLawSuite`, `SecretSuite`; the boundaries: `NewtypeJsonLawSuite` and `ShowLawSuite` (JVM and JS), `NewtypeCliLawSuite`, `NewtypeDbSuite`, `NewtypeConfigLawSuite` 4/4 (#205), `FaultsLawSuite` 4/4 (#207), `DomValueLawSuite` 6/6 on jsdom (#208); the wire kernel (#209): `HtmlLawSuite` 4/4, `OutcomeWireSuite` 3/3, `YearWireLawSuite` 2/2 (JVM and JS) | met for what exists; the wire kernel's later types have none yet (§2) |
 | a PR that edits enforcement paths without the owner's enforcement signature, or loosens a rule, fails the integrity job; one that adds a rule, signed by the owner, passes it | `integrity.yml` and `scripts/enforcement/integrity.sh` exist on `next`; their behaviour is tested by `scripts/enforcement/tests/integrity-test.sh` in CI's `format` job. **The job itself has never run**: GitHub takes a `pull_request_target` workflow from the default branch, `master`, where the file is absent (`integrity.md`, "Why it never ran") | **not met**: owner steps (§4) |
 
 ## 2. M0 scope still open
 
 | item | state | why / next |
 |---|---|---|
-| `wire-kernel`: the `Pure` client copies of the shared values, `Html` and `html"…"`, `Markdown`, the JSON AST, `Operation` and `Surfaces` descriptors, the problem entry, `Outcome` on the wire, the one `JsoniterConfig` | not started | the next slice; `Wording[P]` (the sentence of a problem case) is in it, so E-TEXTBRANCH's `Wording` branch has nothing to bite on yet |
-| `boundary-json`, `-text`, `-cli`, `-db` | #197 | the lifted instances through `Newtype.Lift`; a constrained `DbCodec` waits for `util.database` (M1), which alone can name the table and column of a refused stored value |
-| `boundary-config` | not started | its `ConfigReader` is Kindlings' (`kindlings-sconfig-derivation`), which the part's allow-list does not list (iron and sconfig only): an owner decision on `Libraries`/`Architecture` |
-| `boundary-dom` | not started | Scala.js; its tests need a DOM in the JS test environment (jsdom), which the build does not have yet |
-| `Secret`, `Id[E]`, `Revision[E]`, `EntityNewtype` | #198 | `IdSource`'s implementation is `util.identity`'s (M1); `util.http`'s request signing will reveal a secret through a boundary of its own (M1) |
-| `Faults` and E-PROBLEM's second clause (`Fault`/`Unrecognised` built outside the kernel) | not started | `Problem` lives in `domain-kernel` (`com.histmersion.domain.kernel`), but E-EXTERNAL admits `getMessage` only under `com.histmersion.kernel` and in boundaries, so `Faults.of(NonFatal)` has no admitted home: either `Faults` moves to a boundary that depends on `domain-kernel`, or E-EXTERNAL names `domain.kernel.problem.Faults`; an owner call on the rule |
-| capture canaries on stubs: `ForkEscapes` (Scope, fork), `SessionEscapes` (ProcessSession), `GrantEscapes` (Granted), `CursorEscapes` (a cursor of `ReadTx`) | stubs in `canaries/capture/support` | the real types are M1's (`util.runtime`, `util.process`, `operations`, `util.database`); each canary moves when its type lands |
-| only `util.database` mints a transaction | #201 (E-TX) | proposed for M0: one class-definition check, a canary and an admitted case |
-| M-ARCH beyond E-CONCEPT: unused public members, the permission matrix, contract suites, golden rows | not started | each reads a registry (operations, permissions, stored shapes) that M1 builds |
+| `wire-kernel` | first slice merged (#209): `WireConfig.json` (the one `JsoniterConfig`), `Outcome` on the wire, `Html` and `html"…"`, `Wording[P]`, the client `Year`; E-CONCEPT now reads `domain-kernel` as the model layer and `wire-kernel` as the wire layer, so a client copy keeps its name | still to come: the client copies of `Period`, `LatLon`, `Id`, `Revision` as their domain types land; `Markdown`, the JSON AST; `Operation`/`Surfaces` descriptors and the problem entry come with the operation registry (M1); E-HTML's sink rule with `web-kernel`'s `HtmlSink` |
+| `boundary-json`, `-text`, `-cli`, `-db` | merged (#197) | a constrained `DbCodec` waits for `util.database` (M1), which alone can name the table and column of a refused stored value |
+| `boundary-config` | merged (#205) | `kindlings-sconfig-derivation` on its allow-list (coordinator call, `../STATUS.md`) |
+| `boundary-dom` | merged (#208) | its Scala.js suites run on jsdom (`scalajs-env-jsdom-nodejs`, jsdom pinned in `package.json`, `npm ci` in CI). Locally a fresh checkout needs `npm ci` first, or the suite ends with `JSEnvRPC$RunTerminatedException` |
+| `Faults` and E-PROBLEM's second clause | merged (#207) | `boundary-faults` (coordinator call); `Unrecognised` arrives with the stored-entry reader and `Faults.last(…)` with `util.runtime` (both M1); the rule already names `Unrecognised` |
+| `Secret`, `Id[E]`, `Revision[E]`, `EntityNewtype` | merged (#198) | `IdSource`'s implementation is `util.identity`'s (M1); `util.http`'s request signing will reveal a secret through a boundary of its own (M1) |
+| only `util.database` mints a transaction | merged (#201, E-TX) | — |
+| capture canaries on stubs: `ForkEscapes` (Scope, fork), `SessionEscapes` (ProcessSession), `GrantEscapes` (Granted), `CursorEscapes` (a cursor of `ReadTx`) | stubs in `canaries/capture/support` | **M1**: the real types are `util.runtime`'s, `util.process`'s, `operations`' and `util.database`'s; each canary moves when its type lands |
+| M-ARCH beyond E-CONCEPT: unused public members, the permission matrix, contract suites, golden rows | not started | **M1**: each reads a registry (operations, permissions, stored shapes) that M1 builds |
 
-## 3. CI's flakes: Maven Central's rate limit
+## 3. CI's flakes: Maven Central's rate limit (fixed)
 
-The build job of #194 that "hung" for 25 minutes was not the Scala.js test hang: sbt was retrying
-`scala3-library_3-3.10.2-RC2.pom` against `repo1.maven.org`, which answered HTTP 429 with `Retry-After` of about 60 s,
-twelve times, then failed resolution (job 145164103046). The same 429 failed the `format` job of #198 and #199 in
-`coursier/setup-action` (`io.get-coursier:apps:latest.release`). Every job that misses the coursier cache (a pull
-request that changes `project/` gets a new cache key) downloads from Maven Central and can meet it. The remedy is a
-workflow change (an enforcement path): a Maven Central mirror for coursier (`COURSIER_REPOSITORIES`) and sbt in CI, a
-pinned scalafmt version in the `format` job instead of `latest.release`, and the coursier cache in that job too.
+Maven Central answered the shared runners with HTTP 429 (`Retry-After` about 60 s): #194's 25-minute "hang", the
+`format` failures of #198 and #199 in `coursier/setup-action`, the E-ALTERNATIVE canary stalls. #203 (merged): every sbt
+job runs with `sbt.override.build.repos` over `.github/sbt-repositories` (local, Google's Central mirror, Central as
+the fallback; sbt 2.1.0 honours it in client and server mode), the coursier CLI with `COURSIER_MIRRORS`
+(`.github/coursier-mirrors.properties`; `cs install` ignores `COURSIER_REPOSITORIES` for app descriptors), and the
+`format` job installs scalafmt at the version `.scalafmt.conf` pins, with the coursier cache. The integrity jobs read
+the same files from the base checkout and restore no cache (`pull_request_target` runs the head's code). Evidence: run
+47379192730 loaded its jars from `maven-central.storage-download.googleapis.com`; no 429 since. A run started on a base
+older than #203 still stalls (#204's first run): rebase it.
+
+A second, local-only flake: the rules plugin reached scalac as a path, so sbt 2's compile cache replayed a part's old
+verdict after a rule changed. #206 (merged) adds `-P:histmersion:rules=<the jar's SHA-1>`, putting the plugin's
+content into the compile key.
 
 ## 4. Owner-only items
 
@@ -57,5 +63,8 @@ pinned scalafmt version in the `format` job instead of `latest.release`, and the
 - **`git signed-merge`'s fast-forward**: the helper re-signs and cherry-picks every commit, so a merged PR's commits get
   new SHAs and every stacked PR must be rebased and re-run; a fast-forward when the PR is already on top of the base
   would keep them.
-- **Enforcement changes awaiting the owner's signature**: #199 (M-NATIVE, the `native` job), #200 (the resource-limit
-  canary), #201 (E-TX), and the `boundary-config` allow-list above.
+- **Enforcement changes merged before the key exists** (the coordinator's call: the integrity check is not running
+  yet), for the owner to review or veto: #199 (M-NATIVE), #200 (the resource-limit canary), #201 (E-TX), #203 (the
+  Central mirror), #205 (`boundary-config`'s allow-list), #206 (the rules plugin in the compile key), #207
+  (`boundary-faults`, E-PROBLEM's second clause), #208 (jsdom), #209 (E-CONCEPT's layers). The
+  coordinator calls are in `../STATUS.md`.
