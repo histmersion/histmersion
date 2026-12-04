@@ -61,3 +61,32 @@ class FetchAnswerSuite extends munit.FunSuite:
       kind(Fetch.firstFound(Iterator(missing).map(Fetch.failed), Fetch.failed(unavailable))),
       "miss Unanswered"
     )
+
+  private val first = Problem.Upstream.Url("https://a.example/1")
+  private val second = Problem.Upstream.Url("https://b.example/2")
+
+  private def page(at: Problem.Upstream.Url): Fetch = Fetch.Miss(
+    Fetch.Absence.NotHeld,
+    Problem.Upstream.BadReply.here(
+      name,
+      at,
+      Problem.Upstream.Shape.Document,
+      External.Reported("a web page, not a PDF")
+    )
+  )
+  private val noCopy =
+    Fetch.Miss(Fetch.Absence.NotHeld, Problem.NotFound.Entity(Problem.TypeName("Copy"), Problem.Raw("x")))
+
+  private def pageAt(answer: Fetch): Option[Problem.Upstream.Url] = answer match
+    case Fetch.Miss(_, Problem.Upstream.BadReply(_, at, _, _, _)) => Some(at)
+    case _                                                        => None
+
+  private def isNoCopy(answer: Fetch): Boolean = answer match
+    case Fetch.Miss(_, _: Problem.NotFound.Entity) => true
+    case _                                         => false
+
+  test("firstFound with no stronger answer keeps the first URL that answered a page, not the bare no copy (#176)"):
+    val pages = Iterator(Fetch.failed(missing), page(first), page(second))
+    assertEquals(pageAt(Fetch.firstFound(pages, noCopy)), Some(first))
+    assertEquals(kind(Fetch.firstFound(Iterator(page(first), Fetch.failed(tooMany)), noCopy)), "miss RateLimited")
+    assert(isNoCopy(Fetch.firstFound(Iterator(Fetch.failed(missing)), noCopy)))

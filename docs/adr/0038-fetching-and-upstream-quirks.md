@@ -30,6 +30,10 @@ licence marking and failure modes, and some of them changed under us.
   200. One download per request gains nothing from h2's multiplexing.
 - A URL an index gives that does not parse is a miss for that URL (a malformed-URL problem, never retried), not an
   exception: an exception ends the whole fetcher, so one bad location used to hide every location after it (#176).
+- A location that answers something other than a PDF is a miss that names it ("`<step>`'s answer at `<url>` is not a
+  document — a web page, not a PDF"), and when no fetcher has a stronger answer (a copy, a refusal, no answer), the
+  first such miss is the fetcher's answer instead of a bare "no copy": the attempt keeps where the copy probably is,
+  for the To acquire list's link to it (#176).
 - A location whose path names an image or other media file (`.jpg`, `.png`, `.tiff`, `.mp4`, …) is not asked for a
   PDF nor read as a landing page: OpenAlex's best location of a book chapter was once a scanned cover (#176).
 
