@@ -1,8 +1,8 @@
 package com.histmersion.domain.library.canary
 
-import com.histmersion.canary.capability.{ReadTx, Transactor}
+import com.histmersion.domain.kernel.database.{ReadTx, Transactor}
 
 final class TxReturned:
   def leak(db: Transactor): Int =
     val tx = db.read(summon[ReadTx])
-    tx.query().length
+    tx.hashCode

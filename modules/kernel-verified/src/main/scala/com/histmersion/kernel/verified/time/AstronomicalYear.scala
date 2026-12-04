@@ -7,7 +7,12 @@ final case class AstronomicalYear private (private[kernel] val value: Long):
   require(value >= -999_999L && value <= 1_000_000L)
 
 object AstronomicalYear:
-  private[kernel] def isHistorical(year: Long): Boolean = year != 0L && year >= -1_000_000L && year <= 1_000_000L
+  final val Earliest = -1_000_000L
+  final val Latest = 1_000_000L
+
+  def isHistorical(year: Long): Boolean = {
+    year != 0L && year >= Earliest && year <= Latest
+  }.ensuring(result => result == (year != 0L && year >= -1_000_000L && year <= 1_000_000L))
 
   private[kernel] def fromHistorical(year: Long): Option[AstronomicalYear] = {
     if isHistorical(year) then Some(new AstronomicalYear(if year < 0L then year + 1L else year))

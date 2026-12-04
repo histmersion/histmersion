@@ -620,7 +620,7 @@ object Architecture {
       "enforcement-canaries",
       Tool,
       Seq("com.histmersion.enforcement.canaries"),
-      Seq("enforcement-rules", "newtype"),
+      Seq("enforcement-rules", "newtype", "domain-kernel"),
       Seq(L.compilerForTests),
       Seq(L.scala, L.compiler),
       captureChecked = false
