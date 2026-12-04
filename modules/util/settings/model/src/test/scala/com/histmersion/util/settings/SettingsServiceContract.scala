@@ -2,6 +2,7 @@ package com.histmersion.util.settings
 
 import com.histmersion.domain.kernel.grant.Granted
 import com.histmersion.domain.kernel.principal.Principal
+import com.histmersion.util.nonempty.NonEmptyVector
 import munit.FunSuite
 
 abstract class SettingsServiceContract extends FunSuite:
@@ -61,6 +62,66 @@ abstract class SettingsServiceContract extends FunSuite:
           )
         )
       )
+    )
+
+  private def writing[A](work: Granted.SettingsWrite ?=> A): A =
+    work(using Granted.SettingsWrite(Principal.Anonymous))
+
+  private def token: Setting = Setting(
+    key = Setting.Key("histmersion.db.password"),
+    section = Setting.Section("db"),
+    kind = Setting.Kind.Text,
+    doc = None,
+    default = None,
+    variable = Some(Setting.Variable("HISTMERSION_DB_PASSWORD")),
+    change = Setting.Change.Rebuilt,
+    credential = Some(Setting.Credential.FromEnvironment)
+  )
+
+  private def pluginKey: Setting = Setting(
+    key = Setting.Key("histmersion.plugins.demo.api-key"),
+    section = Setting.Section("plugins"),
+    kind = Setting.Kind.Text,
+    doc = None,
+    default = None,
+    variable = None,
+    change = Setting.Change.Rebuilt,
+    credential = Some(Setting.Credential.Reference)
+  )
+
+  private def guarded: SettingsService.State = SettingsService.State(
+    header,
+    Catalogue(Vector(title.setting, token, pluginKey), Map.empty),
+    Vector(title, read(token), read(pluginKey))
+  )
+
+  test("a write is refused, with every problem, for an unknown key and credentials the file may not hold"):
+    val write = Write(
+      NonEmptyVector.of(
+        Write.Edit.Set(Setting.Key("histmersion.nowhere"), Write.Typed("1")),
+        Write.Edit.Set(token.key, Write.Typed("secret")),
+        Write.Edit.Set(pluginKey.key, Write.Typed("plain-text")),
+        Write.Edit.Unset(title.setting.key)
+      ),
+      expected = None,
+      consent = Write.Consent.Given
+    )
+    assertEquals(
+      writing(service(guarded).write(write)),
+      Left(
+        NonEmptyVector.of(
+          Write.Problem.Unknown(Setting.Key("histmersion.nowhere")),
+          Write.Problem.OnlyFromEnvironment(token.key, token.variable),
+          Write.Problem.NotAReference(pluginKey.key)
+        )
+      )
+    )
+
+  test("a key written into the file itself needs the literal consent"):
+    val literal = NonEmptyVector.one(Write.Edit.Set(pluginKey.key, Write.Typed("value:abc")))
+    assertEquals(
+      writing(service(guarded).write(Write(literal, expected = None, consent = Write.Consent.Withheld))),
+      Left(NonEmptyVector.one(Write.Problem.LiteralWithheld(pluginKey.key)))
     )
 
   test("a prefix keeps the settings under it, whole segments only"):

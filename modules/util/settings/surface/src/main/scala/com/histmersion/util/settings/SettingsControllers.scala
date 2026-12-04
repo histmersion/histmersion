@@ -1,15 +1,64 @@
 package com.histmersion.util.settings
 
-import com.histmersion.api.settings.{Field, Page as WirePage}
+import com.histmersion.api.settings.{Change, Field, Page as WirePage, Write as WireWrite, Written as WireWritten}
 import com.histmersion.domain.kernel.grant.Granted
 import com.histmersion.domain.kernel.problem.Problems
+import com.histmersion.util.nonempty.NonEmptyVector
 import io.scalaland.chimney.dsl.*
 
 final class SettingsControllers(settings: SettingsService):
   def page(prefix: Option[Field.Key])(using Granted.SettingsRead): Either[Problems, WirePage] =
     settings.page(prefix.map(_.transformInto[Setting.Key])).map(SettingsControllers.wire)
 
+  def write(request: WireWrite)(using Granted.SettingsWrite): Either[Problems, WireWritten] =
+    NonEmptyVector
+      .from(request.changes.map(SettingsControllers.edit))
+      .toRight(NonEmptyVector.one(Write.Problem.NothingToChange))
+      .flatMap(edits =>
+        settings.write(
+          Write(
+            edits,
+            expected = request.version.transformInto[Option[Page.File.Version]],
+            consent =
+              if request.literalConsent == WireWrite.LiteralConsent(true) then Write.Consent.Given
+              else Write.Consent.Withheld
+          )
+        )
+      )
+      .map(SettingsControllers.written)
+
 object SettingsControllers:
+  private def edit(change: Change): Write.Edit =
+    val key = change.key.transformInto[Setting.Key]
+    change.value.fold(Write.Edit.Unset(key))(value => Write.Edit.Set(key, Write.Typed.lift.carried(value)))
+
+  def written(written: Write.Written): WireWritten =
+    WireWritten(
+      file = written.file.path.fold(WireWritten.File("histmersion.conf"))(WireWritten.File.lift.carried(_)),
+      changed = written.changed.transformInto[Vector[Field.Key]],
+      unchanged = written.unchanged.transformInto[Vector[Field.Key]],
+      backup = written.backup.transformInto[Option[WireWritten.Backup]],
+      version = written.file.version.transformInto[WirePage.Version],
+      created = written.created match
+        case Write.Created.Created => WireWritten.Created(true)
+        case Write.Created.Updated => WireWritten.Created(false)
+      ,
+      restart = written.restarts.map(restarted =>
+        WireWritten.RestartNote(restarted.key.transformInto[Field.Key], sentence(restarted.reason))
+      ),
+      warnings = written.notes.map(warning),
+      reload = None,
+      restartable = written.restart match
+        case Page.Restart.Restartable => WirePage.Restartable(true)
+        case Page.Restart.Manual      => WirePage.Restartable(false)
+    )
+
+  private def warning(note: Write.Note): WireWritten.Warning = note match
+    case Write.Note.LiteralKept(_) =>
+      WireWritten.Warning("a key is written in the file itself (value:): anyone who can read the file can read it")
+    case Write.Note.Shadowed(_, _) =>
+      WireWritten.Warning("an environment variable also sets a changed setting, and wins over the file while it is set")
+
   def wire(page: Page): WirePage =
     val file = page.header.file
     WirePage(
@@ -91,7 +140,7 @@ object SettingsControllers:
     case Setting.Change.Rebuilt         => None
     case Setting.Change.SetOnce(reason) => Some(sentence(reason))
 
-  private def sentence(reason: Setting.Restart): Field.Restart = reason match
+  def sentence(reason: Setting.Restart): Field.Restart = reason match
     case Setting.Restart.Listener       => Field.Restart("the listener is bound once")
     case Setting.Restart.RequestTimeout => Field.Restart("the listener's request timeout is set when it is bound")
     case Setting.Restart.ShutdownGrace  => Field.Restart("the listener's shutdown grace is set when it is bound")

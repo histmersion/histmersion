@@ -44,6 +44,28 @@ final class ListenerSuite extends FunSuite:
     assert(found(2)._2.startsWith("""{"principal":"local","permissions":["instance.read","""), found(2)._2)
     assert(found(3)._2.contains(""""key":"histmersion.server.port""""), found(3)._2)
 
+  test("a settings write over HTTP changes the file and the page reads it back"):
+    val composition = TestComposition(reference, Vector(loopback)).composition
+    val found = Scope.supervised {
+      val server = NettySyncServer(composition.options).host("127.0.0.1").port(0)
+      val binding = summon[Scope].lending(server.addEndpoints(composition.endpoints.toList).start())
+      val backend = DefaultSyncBackend()
+      try
+        val written = basicRequest
+          .post(uri"http://127.0.0.1:${binding.port}/api/settings")
+          .body(
+            """{"changes":[{"key":"histmersion.server.port","value":"8001"}],"literalConsent":false,"reload":false}"""
+          )
+          .send(backend)
+        val page = basicRequest.get(uri"http://127.0.0.1:${binding.port}/api/settings").send(backend)
+        (written.code.code, written.body.fold(identity, identity), page.body.fold(identity, identity))
+      finally backend.close()
+    }
+    assertEquals(found._1, 200, found._2)
+    assert(found._2.contains(""""changed":["histmersion.server.port"]"""), found._2)
+    assert(found._2.contains(""""created":true"""), found._2)
+    assert(found._3.contains(""""value":"8001""""), found._3)
+
   test("a request whose input does not decode is answered as the caller's mistake, as an Error"):
     val composition = TestComposition(reference, Vector(loopback)).composition
     val probe = Operation.answering.get.in("api" / "probe").in(query[Int]("limit")).handleSuccess(_ => ())

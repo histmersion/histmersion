@@ -1,6 +1,13 @@
 package com.histmersion.util.settings
 
-import com.histmersion.api.settings.{Field, Page as WirePage, SettingsOperations}
+import com.histmersion.api.settings.{
+  Change,
+  Field,
+  Page as WirePage,
+  SettingsOperations,
+  Write as WireWrite,
+  Written as WireWritten
+}
 import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.domain.kernel.principal.{Principal, User}
 import com.histmersion.operations.grant.{Authorizer, Grant}
@@ -118,6 +125,55 @@ final class SettingsHandlersSuite extends FunSuite:
           Some(Field.Credential(Field.Credential.Rule.FromEnvironment, Field.Credential.Form.Plain, None))
         )
       )
+    )
+
+  private def writers: Authorizer.Policy = new Authorizer.Policy:
+    def permits(principal: Principal): Set[Grant.Name] = Set(Grant.SettingsRead.name, Grant.SettingsWrite.name)
+
+  private def writing: SettingsHandlers =
+    SettingsHandlers(SettingsControllers(SettingsService.InMemory(AtomicReference(state))), Authorizer(writers))
+
+  private def change(changes: Vector[Change]): WireWrite =
+    WireWrite(
+      changes,
+      version = None,
+      literalConsent = WireWrite.LiteralConsent(false),
+      reload = WireWrite.Reload(true)
+    )
+
+  test("a write answers in master's shape: the file, the keys changed, the restart sentence, the environment's note"):
+    val written = writing
+      .answer(SettingsOperations.Save, change(Vector(Change(Field.Key("histmersion.server.port"), None))), owner)
+      .fold(problems => fail(problems.toString), identity)
+    assertEquals(
+      (written.file, written.changed, written.unchanged, written.backup, written.created, written.reload),
+      (
+        WireWritten.File("/home/a/histmersion.conf"),
+        Vector(Field.Key("histmersion.server.port")),
+        Vector.empty,
+        None,
+        WireWritten.Created(false),
+        None
+      )
+    )
+    assertEquals(
+      written.restart,
+      Vector(WireWritten.RestartNote(Field.Key("histmersion.server.port"), Field.Restart("the listener is bound once")))
+    )
+    assertEquals(written.warnings.size, 1)
+    assertEquals(written.restartable, WirePage.Restartable(false))
+
+  test("a write with no change, or by a principal without settings.write, is refused"):
+    assertEquals(
+      writing.answer(SettingsOperations.Save, change(Vector.empty), owner).left.map(_.toVector),
+      Left(Vector(Write.Problem.NothingToChange))
+    )
+    assertEquals(
+      handlers
+        .answer(SettingsOperations.Save, change(Vector(Change(Field.Key("histmersion.server.port"), None))), owner)
+        .left
+        .map(_.toVector),
+      Left(Vector(Grant.Problem.NotPermitted(owner, Grant.SettingsWrite.name)))
     )
 
   test("a principal without settings.read is refused"):

@@ -4,11 +4,16 @@ import com.histmersion.api.kernel.operation.{Catalogue, Operation, Surfaces}
 import com.histmersion.kernel.boundary.json.NewtypeJson.given
 import sttp.tapir.{query, stringToPath}
 
-enum SettingsOperations[I, O]:
-  case Read extends SettingsOperations[Option[Field.Key], Page]
+sealed trait SettingsOperations[I, O]
 
 object SettingsOperations extends Catalogue[SettingsOperations]:
-  def operations: Vector[Catalogue.Declared[SettingsOperations, ?, ?]] = Vector(declare(Read))
+  case object Read extends SettingsOperations[Option[Field.Key], Page]
+  case object Save extends SettingsOperations[Write, Written]
+
+  def operations: Vector[Catalogue.Declared[SettingsOperations, ?, ?]] =
+    val read: Catalogue.Declared[SettingsOperations, ?, ?] = declare(Read)
+    val save: Catalogue.Declared[SettingsOperations, ?, ?] = declare(Save)
+    Vector(read, save)
 
   def operation[I, O](declared: SettingsOperations[I, O]): Operation[I, O] = declared match
     case Read =>
@@ -20,4 +25,14 @@ object SettingsOperations extends Catalogue[SettingsOperations]:
           .in("api" / "settings")
           .in(query[Option[Field.Key]]("prefix"))
           .out(Operation.json[Page])
+      )
+    case Save =>
+      Operation(
+        id = Operation.Id("settings_write"),
+        summary = Operation.Summary("change settings in the settings file, keeping everything else written in it"),
+        surfaces = Surfaces.All,
+        endpoint = Operation.answering.post
+          .in("api" / "settings")
+          .in(Operation.json[Write])
+          .out(Operation.json[Written])
       )

@@ -2,10 +2,13 @@ package com.histmersion.util.settings
 
 import com.histmersion.domain.kernel.grant.Granted
 import com.histmersion.domain.kernel.problem.Problems
+import com.histmersion.util.nonempty.NonEmptyVector
 import java.util.concurrent.atomic.AtomicReference
+import scala.annotation.tailrec
 
 trait SettingsService:
   def page(within: Option[Setting.Key])(using Granted.SettingsRead): Either[Problems, Page]
+  def write(write: Write)(using Granted.SettingsWrite): Either[Problems, Write.Written]
 
 object SettingsService:
   def apply(source: SettingsSource, restart: Page.Restart): SettingsService = Implementation(source, restart)
@@ -18,7 +21,91 @@ object SettingsService:
         Page.of(Page.Header(source.file, source.setup, restart), source.catalogue, readings, within)
       )
 
+    def write(write: Write)(using Granted.SettingsWrite): Either[Problems, Write.Written] =
+      write.checked(source.catalogue).flatMap(notes => source.write(write, notes, restart))
+
   final class InMemory(state: AtomicReference[State]) extends SettingsService:
     def page(within: Option[Setting.Key])(using Granted.SettingsRead): Either[Problems, Page] =
       val current = state.get
       Right(Page.of(current.header, current.catalogue, current.readings, within))
+
+    def write(write: Write)(using Granted.SettingsWrite): Either[Problems, Write.Written] =
+      @tailrec def attempt(): Either[Problems, Write.Written] =
+        val current = state.get
+        InMemory.written(current, write) match
+          case Left(problems)         => Left(problems)
+          case Right((next, written)) => if state.compareAndSet(current, next) then Right(written) else attempt()
+      attempt()
+
+  object InMemory:
+    private def written(current: State, write: Write): Either[Problems, (State, Write.Written)] =
+      val file = current.header.file
+      for
+        notes <- write.checked(current.catalogue)
+        _ <- write.expected
+          .filter(_ != file.version)
+          .map(expected => NonEmptyVector.one(Write.Problem.Changed(expected, file.version)))
+          .toLeft(())
+      yield
+        val edits = write.lastOfEach
+        val changed = edits.filter(edit => current.readings.exists(reading => changes(reading, edit)))
+        val unchanged = edits.filterNot(changed.contains).map(_.key)
+        val readings = current.readings.map(reading =>
+          changed.find(_.key == reading.setting.key).fold(reading)(edit => edited(reading, edit))
+        )
+        val written = Page.File(
+          path = file.path,
+          presence = Page.File.Presence.Exists,
+          version = if changed.isEmpty then file.version else Page.File.Text.lift.carried(file.version).version
+        )
+        val header = Page.Header(
+          written,
+          if changed.isEmpty then current.header.setup else Page.Setup.Done,
+          current.header.restart
+        )
+        val shadowed = changed.flatMap(edit =>
+          readings
+            .find(reading => reading.setting.key == edit.key && reading.source == Setting.Source.Environment)
+            .flatMap(reading => reading.setting.variable.map(Write.Note.Shadowed(edit.key, _)))
+        )
+        (
+          State(header, current.catalogue, readings),
+          Write.Written(
+            file = written,
+            changed = changed.map(_.key),
+            unchanged = unchanged,
+            backup = None,
+            created =
+              if file.presence == Page.File.Presence.Missing && changed.nonEmpty then Write.Created.Created
+              else Write.Created.Updated,
+            restarts = Write.restarts(current.catalogue, changed.map(_.key)),
+            notes = notes ++ shadowed,
+            restart = current.header.restart
+          )
+        )
+
+    private def changes(reading: Setting.Reading, edit: Write.Edit): Boolean =
+      reading.setting.key == edit.key && (edit match
+        case Write.Edit.Set(_, value) => !reading.inFile.contains(Setting.Value.lift.carried(value))
+        case Write.Edit.Unset(_)      => reading.inFile.isDefined)
+
+    private def edited(reading: Setting.Reading, edit: Write.Edit): Setting.Reading =
+      val environment = reading.source == Setting.Source.Environment
+      edit match
+        case Write.Edit.Set(_, typed) =>
+          val value = Setting.Value.lift.carried(typed)
+          Setting.Reading(
+            reading.setting,
+            inFile = Some(value),
+            effective = if environment then reading.effective else Some(value),
+            source = if environment then Setting.Source.Environment else Setting.Source.File,
+            credential = reading.credential
+          )
+        case Write.Edit.Unset(_) =>
+          Setting.Reading(
+            reading.setting,
+            inFile = None,
+            effective = if environment then reading.effective else reading.setting.default,
+            source = if environment then Setting.Source.Environment else Setting.Source.Default,
+            credential = reading.credential
+          )

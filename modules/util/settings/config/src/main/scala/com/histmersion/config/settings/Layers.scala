@@ -14,17 +14,22 @@ import org.ekrich.config.{
   ConfigValueFactory
 }
 import java.lang.{Boolean as Flag, Double as Real, Long as Whole}
-import java.nio.charset.StandardCharsets
-import java.security.MessageDigest
 import java.util.Locale
 import scala.jdk.CollectionConverters.*
 
 final class Layers private (
-    user: Config,
+    private[settings] val user: Config,
     environment: Config,
     val resolved: Config,
-    val file: Page.File
+    val file: Page.File,
+    origin: Layers.Origin
 ):
+  def withUserText(text: String): Either[Setting.Problem, Layers] =
+    Layers.of(origin.reference, Layers.UserFile(path = origin.path, text = Some(text)), origin.variables)
+
+  def shadowing(key: Setting.Key, catalogue: Catalogue): Option[Setting.Variable] =
+    catalogue.find(key).flatMap(_.variable).filter(_ => environment.hasPath(Layers.path(key)))
+
   def setup: Page.Setup =
     val completed = resolved.hasPath(Layers.completed) && resolved.getBoolean(Layers.completed)
     val setsAnything = user.hasPath(Layers.root) && !user.getConfig(Layers.root).isEmpty
@@ -52,6 +57,8 @@ object Layers:
   object UserFile:
     def none: UserFile = UserFile(path = None, text = None)
 
+  final private case class Origin(reference: String, path: Option[String], variables: Map[String, String])
+
   private def root = "histmersion"
   private def completed = "histmersion.setup.completed"
 
@@ -65,23 +72,22 @@ object Layers:
       val written = user.text.fold(ConfigFactory.empty)(ConfigFactory.parseString)
       overridden(ReferenceConf.of(reference).catalogue, environment).map { overrides =>
         val resolved = overrides.withFallback(written).withFallback(defaults).resolve(ConfigResolveOptions.noSystem)
-        Layers(user = written, environment = overrides, resolved = resolved, file = described(user))
+        Layers(
+          user = written,
+          environment = overrides,
+          resolved = resolved,
+          file = described(user),
+          origin = Origin(reference, user.path, environment)
+        )
       }
-    catch case refused: ConfigException => Left(Setting.Problem.Unreadable(line(refused.origin)))
+    catch case refused: ConfigException => Left(unreadable(refused))
 
   private def described(user: UserFile): Page.File =
     Page.File(
       path = user.path.map(ReferenceConf.read[Page.File.Path]),
       presence = user.text.fold(Page.File.Presence.Missing)(_ => Page.File.Presence.Exists),
-      version = user.text.fold(Page.File.Version.missing)(text => ReferenceConf.read[Page.File.Version](digest(text)))
+      version = user.text.fold(Page.File.Version.missing)(text => ReferenceConf.read[Page.File.Text](text).version)
     )
-
-  private def digest(text: String): String =
-    MessageDigest
-      .getInstance("SHA-256")
-      .digest(text.getBytes(StandardCharsets.UTF_8))
-      .map(byte => String.format(Locale.ROOT, "%02x", Integer.valueOf(byte & 0xff)))
-      .mkString
 
   private def overridden(catalogue: Catalogue, environment: Map[String, String]): Either[Setting.Problem, Config] =
     catalogue.settings.foldLeft[Either[Setting.Problem, Config]](Right(ConfigFactory.empty)) { (layer, setting) =>
@@ -94,7 +100,7 @@ object Layers:
         case None => layer
     }
 
-  private def value(kind: Setting.Kind, text: String): Option[ConfigValue] = kind match
+  private[settings] def value(kind: Setting.Kind, text: String): Option[ConfigValue] = kind match
     case Setting.Kind.Items =>
       Some(ConfigValueFactory.fromIterable(text.split(',').toList.map(_.trim).filter(_.nonEmpty).asJava))
     case Setting.Kind.Number =>
@@ -115,7 +121,7 @@ object Layers:
       .when(config.hasPath(path))(config.getValue(path).unwrapped)
       .collect { case text: String => ReferenceConf.read[Setting.Text](text) }
 
-  private def rendered(config: Config, path: String): Option[Setting.Value] =
+  private[settings] def rendered(config: Config, path: String): Option[Setting.Value] =
     Option
       .when(config.hasPath(path))(config.getValue(path).render(ConfigRenderOptions.concise))
       .map(ReferenceConf.read[Setting.Value])
@@ -126,7 +132,10 @@ object Layers:
       .filter(_ > 0)
       .flatMap(found => ConfigReader[Setting.Line].from(ConfigValueFactory.fromAnyRef(Integer.valueOf(found))).toOption)
 
-  private def path(key: Setting.Key): String = text(ConfigWriter[Setting.Key].to(key))
+  private[settings] def path(key: Setting.Key): String = text(ConfigWriter[Setting.Key].to(key))
+
+  private[settings] def unreadable(refused: ConfigException): Setting.Problem =
+    Setting.Problem.Unreadable(line(refused.origin))
 
   private def name(variable: Setting.Variable): String = text(ConfigWriter[Setting.Variable].to(variable))
 
