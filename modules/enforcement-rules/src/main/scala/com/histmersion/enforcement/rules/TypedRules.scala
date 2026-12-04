@@ -170,6 +170,7 @@ final class TypedRules(placement: Placement, testSources: Boolean, entryPoint: B
   private def constantsBanned: Boolean = !testSources && !placement.isPart("config", "verified")
 
   private def call(apply: Apply)(using Context): Unit =
+    ArgumentRules.check(apply)
     val method = apply.fun.symbol
     if method.exists then
       val name = method.name.toString
@@ -232,6 +233,7 @@ final class TypedRules(placement: Placement, testSources: Boolean, entryPoint: B
     symbol.annotations.foreach(annotation => annotationRule(Names.qualified(annotation.symbol), definition.srcPos))
     definition match
       case valDef: ValDef =>
+        InitRules.check(valDef)
         if symbol.is(Flags.Mutable) && symbol.owner.isClass then
           error(
             Rule.Mutable,
@@ -428,3 +430,44 @@ final class TypedRules(placement: Placement, testSources: Boolean, entryPoint: B
               )
             }
     }
+    entries.filterNot(_.isObjectOnly).foreach(entry => prefixed(entry.name, entry.symbol.owner, entry.position))
+
+  private val components = List(
+    "Service",
+    "Routes",
+    "Tools",
+    "Controllers",
+    "Markdown",
+    "Html",
+    "Repo",
+    "Store",
+    "Operations",
+    "Plan",
+    "Rules",
+    "Data",
+    "State",
+    "Jobs",
+    "Exchange",
+    "Wiring",
+    "Suite",
+    "Fixtures",
+    "Contract",
+    "Laws",
+    "View",
+    "Page",
+    "Endpoints"
+  )
+
+  private def prefixed(name: String, pkgClass: Symbol, position: SrcPos)(using Context): Unit =
+    if !components.exists(name.endsWith) then
+      val entity = (1 until name.length).iterator
+        .filter(cut => name.charAt(cut).isUpper)
+        .map(cut => name.substring(0, cut))
+        .find(prefix => pkgClass.info.decl(prefix.toTypeName).symbol.exists)
+      entity.foreach { owner =>
+        error(
+          Rule.Prefix,
+          s"$name is a property of $owner: make it a member of $owner's companion ($owner.${name.stripPrefix(owner)})",
+          position
+        )
+      }

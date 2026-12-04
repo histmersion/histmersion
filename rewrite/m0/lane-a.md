@@ -15,7 +15,7 @@
   compiler plugin; capture checking per `design/capabilities.md` §6 behind `CaptureChecking` (JS off until lane B's
   spike); the Kindlings derivation policy, `opt-in` with `optInByImport=false` in every namespace, scopes per part.
   Formatting is checked before every compile (`scalafmtCheck`, format-on-compile off).
-- **`histmersion-rules`** (`modules/enforcement-rules`): 30 rules as errors (below), each with a unit test (refused and
+- **`histmersion-rules`** (`modules/enforcement-rules`): 33 rules as errors (below), each with a unit test (refused and
   admitted code) and a canary.
 - **Canaries** (`modules/enforcement-canaries`): one source per compile rule, compiled with the real flags of the part
   it names and the plugin; it must fail with its id only. One build canary per build rule
@@ -33,7 +33,9 @@
 E-SUPPRESS, E-COMMENT, E-PKG, E-ONETYPE, E-HELPER, E-MAIN, E-PRIMITIVE, E-CLIENT, E-DERIVE, E-COPY, E-FOLD, E-CANEQUAL,
 E-EMPTY, E-DEFAULT, E-GLOBAL, E-WILDCARD, E-SERVICE, E-ASSUME, E-CONST, E-THREAD, E-CLOSEABLE, E-MUTABLE, E-FS, E-PROC,
 E-NET, E-REFLECT, E-OUT, E-SLEEP, E-CIRCE, E-VERIFIED (Predef's checks, `???`, `sys.error`, Stainless escapes by name,
-Stainless outside a verified part).
+Stainless outside a verified part), E-INIT (a top-level object's `val` that runs more than a literal, a constructor or
+a function), E-ARG (a call of our own method passing positionally two arguments of one type, or a Boolean literal),
+E-PREFIX (a type `<Entity><Property>` beside `<Entity>` in its package, components such as `…Service` excepted).
 
 ## Pending
 
@@ -41,12 +43,12 @@ Stainless outside a verified part).
 |---|---|
 | E-IO, E-PURE, the §5.8 capture canaries (fail with the flag, compile without) | lane B's capture-checking spike |
 | E-VERIFIED's Stainless canaries, M-VERIFY, the check projects, `stainless.conf`, the cache rule | lane B's Stainless spike (D22, D24) |
-| E-SMART, E-PROBLEM, E-NONEMPTY, E-VOCAB, E-TEXTBRANCH, E-EXTERNAL, E-INIT, E-ARG, E-PREFIX, E-CONCEPT, E-ALIAS, E-FQN, E-SCHEMA, E-DOC | the kernel types (`Newtype`, `Problem`, `NonEmptyVector`, `Faults`) |
+| E-SMART, E-PROBLEM, E-NONEMPTY, E-VOCAB, E-TEXTBRANCH, E-EXTERNAL, E-CONCEPT, E-ALIAS, E-FQN, E-SCHEMA, E-DOC | the kernel types (`Newtype`, `Problem`, `NonEmptyVector`, `Faults`) |
 | E-SQL, E-SQLVOCAB, E-TABLE, E-LIFECYCLE | `util.database` (M1) |
 | E-CONTROLLER, E-SURFACE, E-PLUGINCALL, E-HTML, E-STYLE | the operations runtime, the plugin host, the web kernel |
 | D9's `.nn` rule | the kernel |
 | M-ARCH (the `architecture` project exists, empty) | the registries |
-| the M-CHECK scans (comments in SQL, CSS, JS, HTML, shell, Python) | next lane-A slice |
+| the M-CHECK scans (comments in SQL, CSS, JS, HTML, shell, Python) | the owner's call on the reused assets: the converter, runtimes, bundle scripts and `style.css` carry comments today, so a scan over the whole tree fails until they are cleaned (or the scan covers only new paths) |
 
 ## Findings
 

@@ -240,6 +240,41 @@ final class RulesSuite extends munit.FunSuite:
       )
     )
 
+  test("E-INIT: a top-level object's val that runs code"):
+    refuses(Rule.Init, infra, file(header + "object Registry:\n  val entries: List[Int] = List(1, 2).map(_ + 1)\n"))
+    admits(
+      infra,
+      file(
+        header + "object Registry:\n  val first: Int = 1\n  val label: Registry.Label = Registry.Label(first)\n  final case class Label(value: Int)\n"
+      )
+    )
+
+  test("E-ARG: arguments of one type, and Boolean literals, passed by name"):
+    val period = "final case class Period(start: Int, end: Int)\nobject Period:\n"
+    refuses(Rule.Arg, infra, file(header + period + "  def of(): Period = Period(1, 2)\n"))
+    admits(infra, file(header + period + "  def of(): Period = Period(start = 1, end = 2)\n"))
+    refuses(
+      Rule.Arg,
+      infra,
+      file(
+        header + "object Gate:\n  def open(force: Boolean): Int = if force then 1 else 0\n  def run(): Int = open(true)\n"
+      )
+    )
+    admits(
+      infra,
+      file(
+        header + "object Gate:\n  def open(force: Boolean): Int = if force then 1 else 0\n  def run(): Int = open(force = true)\n"
+      )
+    )
+
+  test("E-PREFIX: a property named with its entity's prefix beside the entity"):
+    val source = Map("src/main/scala/S.scala" -> (header + "final class Source\n"))
+    refuses(Rule.Prefix, infra, source + ("src/main/scala/T.scala" -> (header + "final class SourceStatus\n")))
+    admits(
+      infra,
+      source + ("src/main/scala/T.scala" -> (header + "trait SourceService\nobject SourceService:\n  private final class Implementation extends SourceService\n  final class InMemory extends SourceService\n"))
+    )
+
   test("E-VERIFIED: Predef's require in a verified part"):
     val source =
       "package com.histmersion.domain.library.verified\n\nobject Bounds:\n  private def check(x: Int): Int =\n    require(x > 0)\n    x\n  def one(): Int = check(1)\n"
