@@ -152,6 +152,16 @@ type Problems = NonEmptyVector[Problem]
 | `Creator` | the person or the (plugin, workflow, agent) that created a record (ADR 0029); taken from the `Principal`, never passed by hand |
 | `Absent` | "no value" is `Option`, never an empty string (G100); a `Pure` text newtype refuses `""` only where the domain says so |
 
+**As built (M0).** An entity-parameterised newtype extends `EntityNewtype[A, C]` (`newtype`): `opaque type T[E]`, the
+same protected and `private[kernel]` doors as `Newtype`, `CanEqual` only between the same entity, and a
+`Newtype.Lift` per entity, so the boundaries lift it unchanged. `Id[E]` (`domain-kernel`, `entity`) is a `Pure` UUID
+built only by `Id.v7(at, random)`, whose bit layout is `kernel-verified`'s `Uuid7`, proved by Stainless to set version
+7 and the RFC variant and to keep the millisecond and the random bits (the masks are constants E-CONST admits only in a
+verified part); `IdSource` is the port the composition implements (`util.identity`, M1). `Revision[E]` counts from
+`Revision.first`. `Secret[A]` is in `newtype` (`com.histmersion.kernel`), so `Secret.Use`'s constructor is
+`private[kernel]` and only a boundary can mint it; `util.http`'s request signing will reveal through a boundary of its
+own (M1). `EntityLawSuite`, `SecretSuite` and the capture canary `SecretLeaks`, now on the real type.
+
 ## 6. Layers and conversions
 
 - Three model sets: the domain's (model part), the wire's (wire part, `Pure` newtypes, codecs), the database's (infra

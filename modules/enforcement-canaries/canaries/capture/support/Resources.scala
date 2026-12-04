@@ -25,6 +25,3 @@ object Grants:
 
 final class Http extends SharedCapability:
   def get(url: String): String = url
-
-final class Secret[A](value: A):
-  def map[B](f: A -> B): Secret[B] = Secret(f(value))
