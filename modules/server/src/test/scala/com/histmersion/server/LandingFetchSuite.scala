@@ -205,6 +205,24 @@ class LandingFetchSuite extends munit.FunSuite:
     val got = fetch(c, http, doi).fold(fail2(http), identity)
     assertEquals((got.source, got.url), ("publisher", Some(pdf)))
 
+  test("publicera.kb.se: a listed PDF that redirects to the OJS viewer; the article's PDF is fetched (#176)"):
+    val c = cfg
+    val doi = Doi("10.30549/opathrom-14-14")
+    val page = "https://publicera.kb.se/opuscula/article/view/61975"
+    val pdf = "https://publicera.kb.se/opuscula/article/download/61975/49855"
+    val listed = "https://ecsi.se/wp-content/uploads/2022/05/OpAthRom-14-14.pdf"
+    val http = FakeUpstream {
+      case u if u.startsWith(openalexOf(c, doi))          => bytes(fixture("openalex_10_30549_opathrom-14-14.json"))
+      case u if u == s"${c.doiHandles.url}/$doi?type=URL" =>
+        bytes(fixture("doi_handle_10_30549_opathrom-14-14.json"))
+      case `listed` => bytes(fixture("publicera_article.html"))
+      case `page`   => bytes(fixture("publicera_article.html"))
+      case `pdf`    => Right(Pdf)
+    }
+    val got = fetch(c, http, doi).fold(fail2(http), identity)
+    assertEquals((got.source, got.url), ("publisher", Some(pdf)))
+    assert(fetch(c, http, doi, "histmersion.acquire.landing.oa-publisher-hosts = \"ejournals.eu\"").isLeft)
+
   test("an OA publisher's location is read only when open, and a host off the list never, open or not"):
     val c = cfg
     val doi = Doi("10.9999/zz-oa-pub")
