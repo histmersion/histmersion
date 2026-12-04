@@ -15,5 +15,9 @@ final class SecretSuite extends FunSuite:
   test("a secret is not revealed without a Use"):
     assert(compileErrors("""Secret("token").reveal""").contains("Use"))
 
+  test("a secret verifies an offered value by the given check, without revealing itself"):
+    assert(Secret("sesame").verifies("sesame")(_ == _))
+    assert(!Secret("sesame").verifies("open")(_ == _))
+
   test("secrets do not compare"):
     assert(compileErrors("""Secret("a") == Secret("a")""").contains("cannot be compared"))

@@ -111,6 +111,7 @@ final class LayersSuite extends FunSuite:
     val line = Layers.of(reference, Some("histmersion {\n  ui {\n    title = \n"), Map.empty) match
       case Left(Setting.Problem.Unreadable(at)) => at
       case Left(Setting.Problem.Mistyped(_, _)) => fail("a file was refused for a variable")
+      case Left(Setting.Problem.Malformed(_))   => fail("a file was refused for a malformed setting")
       case Right(_)                             => fail("an unreadable file was read")
     assert(line.isDefined)
 

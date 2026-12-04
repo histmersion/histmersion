@@ -1,0 +1,25 @@
+package com.histmersion.config.settings
+
+import com.histmersion.util.settings.{Access, Setting}
+import munit.FunSuite
+
+final class AccessConfigSuite extends FunSuite:
+  private val reference = String(getClass.getClassLoader.getResourceAsStream("reference.conf").readAllBytes(), "UTF-8")
+
+  private def access(user: Option[String]): Either[Setting.Problem, Access] =
+    Layers.of(reference, user, Map.empty).flatMap(layers => AccessConfig.access(layers.resolved))
+
+  private def loopback(access: Access): Either[Access.Problem, Access.Admission] =
+    val remote = Access.Written("127.0.0.1").address.getOrElse(fail("no address"))
+    access.admit(Access.Request(remote, host = None, origin = None, bearer = None, change = Access.Change.Reads))
+
+  test("the bundled defaults trust the loopback and nothing else"):
+    val found = access(None).fold(problem => fail(problem.toString), identity)
+    assertEquals(loopback(found), Right(Access.Admission.Trusted))
+    assertEquals(found.authenticated, Vector.empty)
+
+  test("a network that does not parse is refused, naming its setting"):
+    assertEquals(
+      access(Some("histmersion.auth.refused-networks = [\"10.0.0.0/40\"]")),
+      Left(Setting.Problem.Malformed(Setting.Key("histmersion.auth.refused-networks")))
+    )
