@@ -78,6 +78,8 @@ final class TypedRules(placement: Placement, testSources: Boolean, entryPoint: B
 
   def check(tree: Tree)(using Context): Unit = traverser.traverse(tree)
 
+  private var inlined: Int = 0
+
   private object traverser extends TreeTraverser:
     private var synthetic: Int = 0
 
@@ -89,7 +91,14 @@ final class TypedRules(placement: Placement, testSources: Boolean, entryPoint: B
       if enteredSynthetic then synthetic += 1
       try
         if synthetic == 0 then inspect(tree)
-        traverseChildren(tree)
+        tree match
+          case PackageDef(_, statements) => statements.foreach(traverse)
+          case _: Import                 => ()
+          case _: Inlined                =>
+            inlined += 1
+            try traverseChildren(tree)
+            finally inlined -= 1
+          case _ => traverseChildren(tree)
       finally if enteredSynthetic then synthetic -= 1
 
   private def inspect(tree: Tree)(using Context): Unit =
@@ -112,6 +121,10 @@ final class TypedRules(placement: Placement, testSources: Boolean, entryPoint: B
     if symbol.exists && !tree.span.isSynthetic then
       val name = Names.qualified(symbol)
       reference(name, tree.srcPos)
+      tree match
+        case Select(qualifier, _) if inlined == 0 && writtenQualified(qualifier, tree) =>
+          error(Rule.Fqn, s"$name is written fully qualified: import it", tree.srcPos)
+        case _ => ()
       if symbol.name.toString == "copy" && symbol.owner.is(Flags.CaseClass) && ours(symbol.owner) then
         error(
           Rule.Copy,
@@ -122,6 +135,24 @@ final class TypedRules(placement: Placement, testSources: Boolean, entryPoint: B
         error(Rule.Derive, s"$name is requested outside a derives clause: write `derives` on the type", tree.srcPos)
       if symbol.name.toString == "synchronized" then
         error(Rule.Mutable, "synchronized shares mutable state: keep state immutable or in util.runtime", tree.srcPos)
+
+  private def writtenQualified(qualifier: Tree, tree: Tree)(using Context): Boolean =
+    val owner = qualifier.symbol
+    owner.exists && owner.is(Flags.Package) && !owner.isEffectiveRoot && !tree.symbol.is(Flags.Package) &&
+    qualifier.span.exists && !qualifier.span.isSynthetic && qualifier.span.start < qualifier.span.end
+
+  private def alias(typeDef: TypeDef)(using Context): Unit =
+    val symbol = typeDef.symbol
+    if !symbol.isClass && !symbol.is(Flags.Opaque) && !symbol.is(Flags.Synthetic) then
+      val target = symbol.info.hiBound.typeSymbol
+      if target.exists && target.isClass && target.name.toString == symbol.name.toString &&
+        target.owner.enclosingPackageClass.ne(symbol.owner.enclosingPackageClass)
+      then
+        error(
+          Rule.Alias,
+          s"type ${symbol.name.toString} aliases ${Names.qualified(target)}: re-export it with export, or import it",
+          typeDef.srcPos
+        )
 
   private def reference(name: String, position: SrcPos)(using Context): Unit =
     if placement.isPart("verified") then
@@ -251,6 +282,8 @@ final class TypedRules(placement: Placement, testSources: Boolean, entryPoint: B
           closeable(symbol, defDef.tpt.tpe, definition.srcPos)
       case typeDef: TypeDef if symbol.isClass =>
         classRules(symbol.asClass, typeDef.srcPos)
+      case typeDef: TypeDef =>
+        alias(typeDef)
       case _ => ()
 
   private def given_(symbol: Symbol, position: SrcPos)(using Context): Unit =

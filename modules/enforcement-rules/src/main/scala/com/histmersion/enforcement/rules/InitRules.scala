@@ -21,18 +21,19 @@ object InitRules:
       )
 
   private def pure(tree: Tree)(using Context): Boolean = tree match
-    case Literal(_)                    => true
-    case Typed(inner, _)               => pure(inner)
-    case Inlined(_, Nil, inner)        => pure(inner)
-    case Block(Nil, inner)             => pure(inner)
-    case Block((_: DefDef) :: Nil, _)  => true
-    case _: Closure                    => true
-    case New(_)                        => true
-    case Ident(_) | Select(_, _)       => tree.symbol.is(Flags.Module) || tree.symbol.is(Flags.Enum) || tree.symbol.isStatic && tree.symbol.isStableMember
-    case TypeApply(inner, _)           => pure(inner)
-    case Apply(function, arguments)    => constructs(function) && arguments.forall(pure)
-    case SeqLiteral(elements, _)       => elements.forall(pure)
-    case _                             => false
+    case Literal(_)                   => true
+    case Typed(inner, _)              => pure(inner)
+    case Inlined(_, Nil, inner)       => pure(inner)
+    case Block(Nil, inner)            => pure(inner)
+    case Block((_: DefDef) :: Nil, _) => true
+    case _: Closure                   => true
+    case New(_)                       => true
+    case Ident(_) | Select(_, _)      =>
+      tree.symbol.is(Flags.Module) || tree.symbol.is(Flags.Enum) || tree.symbol.isStatic && tree.symbol.isStableMember
+    case TypeApply(inner, _)        => pure(inner)
+    case Apply(function, arguments) => constructs(function) && arguments.forall(pure)
+    case SeqLiteral(elements, _)    => elements.forall(pure)
+    case _                          => false
 
   private def constructs(function: Tree)(using Context): Boolean =
     val symbol = function.symbol

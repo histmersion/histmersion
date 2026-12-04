@@ -1,4 +1,6 @@
 package com.histmersion.domain.library.canary
 
+import io.circe.Json
+
 final class Codec:
-  def json(): io.circe.Json = new io.circe.Json
+  def json(): Json = new Json

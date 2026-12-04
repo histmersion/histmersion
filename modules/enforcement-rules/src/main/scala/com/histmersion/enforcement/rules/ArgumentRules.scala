@@ -27,7 +27,9 @@ object ArgumentRules:
           if (shared || booleanLiteral) && !argument.span.isSynthetic && !named(argument, parameter.name.toString) then
             report.error(
               Rule.Arg.message(
-                s"pass ${parameter.name.toString} by name: ${if booleanLiteral then "a Boolean literal" else "it shares its type with another parameter"} of ${method.name.toString}"
+                s"pass ${parameter.name.toString} by name: ${
+                    if booleanLiteral then "a Boolean literal" else "it shares its type with another parameter"
+                  } of ${method.name.toString}"
               ),
               argument.srcPos
             )
