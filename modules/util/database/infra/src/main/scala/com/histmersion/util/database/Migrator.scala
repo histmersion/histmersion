@@ -1,5 +1,6 @@
 package com.histmersion.util.database
 
+import com.augustnagro.magnum.{connect, sql}
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.util.nonempty.NonEmptyVector
 import java.nio.charset.StandardCharsets
@@ -17,6 +18,7 @@ object Migrator:
   private val adopted = "116"
 
   def migrate(pool: DataSource): Either[Problems, Schema.Version] =
+    ensureQueryRole(pool)
     val flyway = configured(pool)
     Option(flyway.info().current()).map(_.getVersion) match
       case Some(found) if !found.isAtLeast(adopted) =>
@@ -26,6 +28,19 @@ object Migrator:
       case _ =>
         val _ = flyway.migrate()
         Right(Option(flyway.info().current()).map(info => versionOf(info.getVersion)).getOrElse(Schema.Version("0")))
+
+  private[database] def ensureQueryRole(pool: DataSource): Unit =
+    connect(pool) {
+      val _ = sql"""DO $$$$
+                    BEGIN
+                      IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'histmersion_query') THEN
+                        CREATE ROLE histmersion_query LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION;
+                      END IF;
+                    EXCEPTION WHEN duplicate_object OR unique_violation OR insufficient_privilege THEN
+                      NULL;
+                    END
+                    $$$$""".update.run()
+    }
 
   private[database] def configured(pool: DataSource): Flyway =
     Flyway
