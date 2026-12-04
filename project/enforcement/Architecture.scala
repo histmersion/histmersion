@@ -152,7 +152,16 @@ object Architecture {
   private val modelLibraries = Seq(L.iron, L.optics, L.parser)
   private val modelAllowed = Seq(L.scala, L.iron, L.ox, L.optics, L.parser)
   private val wireLibraries =
-    Seq(L.iron, L.jsoniter, L.jsonDerivation, L.schemaDerivation, L.ironIntegration, L.jsonAst, L.tapirCore)
+    Seq(
+      L.iron,
+      L.jsoniter,
+      L.jsonDerivation,
+      L.schemaDerivation,
+      L.ironIntegration,
+      L.jsonAst,
+      L.tapirCore,
+      L.tapirJsoniter
+    )
   private val wireAllowed = Seq(L.scala, L.iron, L.optics, L.parser) ++ wireLibraries
   private val infraAllowed =
     modelAllowed ++ Seq(L.magnum, L.postgres, L.hikari, L.jsoniter, L.jsonDerivation, L.ironIntegration, L.jsonAst)

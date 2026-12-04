@@ -78,6 +78,11 @@ object Libraries {
       Allowed("org.portable-scala", "portable-scala-reflect")
     )
   )
+  val tapirJsoniter: Library = Library(
+    "tapir-jsoniter-scala",
+    Seq("com.softwaremill.sttp.tapir" %% "tapir-jsoniter-scala" % Versions.tapir),
+    Seq(Allowed("com.softwaremill.sttp.tapir", "tapir-jsoniter-scala"))
+  )
   val magnum: Library = Library(
     "magnum",
     Seq("com.augustnagro" %% "magnum" % Versions.magnum),
