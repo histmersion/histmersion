@@ -116,6 +116,7 @@ final class TypedRules(placement: Placement, testSources: Boolean, entryPoint: B
       case Match(selector, cases) =>
         wildcard(selector, cases)
         kernel.branch(selector)
+      case Try(_, cases, _)     => catchAll(cases)
       case If(condition, _, _)  => kernel.branch(condition)
       case apply: Apply         => call(apply)
       case _: Ident | _: Select => symbolReference(tree)
@@ -253,6 +254,24 @@ final class TypedRules(placement: Placement, testSources: Boolean, entryPoint: B
             caseDef.pat.srcPos
           )
       }
+
+  private def catchAll(cases: List[CaseDef])(using Context): Unit =
+    if !placement.inArea("boundary-faults") then
+      cases.foreach { caseDef =>
+        if !caseDef.span.isSynthetic && catchesEverything(caseDef.pat) then
+          error(
+            Rule.Catch,
+            "this case catches every Throwable, fatal ones included: catch NonFatal (an interrupt in its own case), " +
+              "or end a process edge with Faults.last",
+            caseDef.pat.srcPos
+          )
+      }
+
+  private def catchesEverything(pattern: Tree)(using Context): Boolean = pattern match
+    case Ident(name)       => name eq nme.WILDCARD
+    case Bind(_, inner)    => catchesEverything(inner)
+    case Typed(inner, tpt) => catchesEverything(inner) && defn.ThrowableType <:< tpt.tpe
+    case _                 => false
 
   private def isWildcard(pattern: Tree)(using Context): Boolean = pattern match
     case Ident(name)     => name eq nme.WILDCARD

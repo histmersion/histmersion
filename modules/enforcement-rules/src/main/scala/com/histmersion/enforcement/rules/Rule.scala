@@ -49,5 +49,6 @@ enum Rule(val id: String, val section: String):
   case Doc extends Rule("E-DOC", "rewrite/enforcement.md §5.7")
   case Null extends Rule("E-NULL", "rewrite/README.md D9")
   case Transaction extends Rule("E-TX", "rewrite/design/capabilities.md §3.3")
+  case Catch extends Rule("E-CATCH", "rewrite/enforcement.md §5.6")
 
   def message(text: String): String = s"[$id] $text ($section)"
