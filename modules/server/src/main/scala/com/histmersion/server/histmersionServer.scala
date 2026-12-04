@@ -10,48 +10,65 @@ import hearth.kindlings.sconfigderivation.ConfigReader
 import org.ekrich.config.ConfigValueFactory
 import scala.jdk.CollectionConverters.*
 import scribe.Logger
+import sttp.tapir.server.netty.NettyConfig
 import sttp.tapir.server.netty.sync.NettySyncServer
 
-@main def histmersionServer(): Unit =
-  val environment = System.getenv().asScala.toMap
+@main def histmersionServer(arguments: String*): Unit =
   val loader = classOf[Composition].getClassLoader
-  val reference = String(loader.getResourceAsStream("reference.conf").readAllBytes(), "UTF-8")
-  val configDirectory = environment
-    .get("HISTMERSION_CONFIG_DIR")
-    .getOrElse(s"${System.getProperty("user.home")}/.config/histmersion")
-  val userFile: Option[String] = ConfigReader[Root].from(ConfigValueFactory.fromAnyRef(configDirectory)) match
-    case Left(_)     => None
-    case Right(root) =>
-      Files.mount(Location.UserConfig, root) match
-        case Left(_)      => None
-        case Right(files) => files.read(Key("histmersion.conf")).toOption.map(_.text)
-  val started = for
-    layers <- Layers.of(reference, userFile, environment).left.map(_.toString)
-    database <- DatabaseConfig.settings(layers.resolved).left.map(_.toString)
-    access <- AccessConfig.access(layers.resolved).left.map(_.toString)
-  yield
+  val stream = loader.getResourceAsStream("reference.conf")
+  val reference =
+    try String(stream.readAllBytes(), "UTF-8")
+    finally stream.close()
+
+  def selfCheck(): Unit =
     val catalogue = ReferenceConf.of(reference).catalogue
-    Database.open(database, Instance.Holder("histmersion-server")) { opened =>
-      opened.holding {
-        opened.migrate() match
-          case Left(problems) => Logger.root.error(s"the database could not be migrated: ${problems.toString}")
-          case Right(schema)  =>
-            val composition = Composition(
-              settings = LayeredSettings(layers, catalogue),
-              access = access,
-              info = Info(Info.Name("Histmersion"), Info.Version("next")),
-              schema = schema
-            )
-            val hosts = layers.resolved.getStringList("histmersion.server.host").asScala.toList
-            val port = layers.resolved.getInt("histmersion.server.port")
-            Logger.root.info(s"Histmersion listening on ${hosts.mkString(", ")}, port ${port.toString}")
-            NettySyncServer()
-              .host(hosts.headOption.getOrElse("127.0.0.1"))
-              .port(port)
-              .addEndpoints(composition.endpoints.toList)
-              .startAndWait()
-      } match
-        case Left(problems) => Logger.root.error(s"another server holds the database: ${problems.toString}")
-        case Right(())      => ()
-    }
-  started.left.foreach(problem => Logger.root.error(s"the settings could not be read: $problem"))
+    Logger.root.info(
+      s"hello from the capture-checked native server: reference.conf read, ${catalogue.settings.size.toString} settings"
+    )
+
+  def serve(): Unit =
+    val environment = System.getenv().asScala.toMap
+    val configDirectory = environment
+      .get("HISTMERSION_CONFIG_DIR")
+      .getOrElse(s"${System.getProperty("user.home")}/.config/histmersion")
+    val userFile: Option[String] = ConfigReader[Root].from(ConfigValueFactory.fromAnyRef(configDirectory)) match
+      case Left(_)     => None
+      case Right(root) =>
+        Files.mount(Location.UserConfig, root) match
+          case Left(_)      => None
+          case Right(files) => files.read(Key("histmersion.conf")).toOption.map(_.text)
+    val started = for
+      layers <- Layers.of(reference, userFile, environment).left.map(_.toString)
+      database <- DatabaseConfig.settings(layers.resolved).left.map(_.toString)
+      access <- AccessConfig.access(layers.resolved).left.map(_.toString)
+    yield
+      val catalogue = ReferenceConf.of(reference).catalogue
+      Database.open(database, Instance.Holder("histmersion-server")) { opened =>
+        opened.holding {
+          opened.migrate() match
+            case Left(problems) => Logger.root.error(s"the database could not be migrated: ${problems.toString}")
+            case Right(schema)  =>
+              val composition = Composition(
+                settings = LayeredSettings(layers, catalogue),
+                access = access,
+                info = Info(Info.Name("Histmersion"), Info.Version("next")),
+                schema = schema
+              )
+              val hosts = layers.resolved.getStringList("histmersion.server.host").asScala.toList
+              val port = layers.resolved.getInt("histmersion.server.port")
+              Logger.root.info(s"Histmersion listening on ${hosts.mkString(", ")}, port ${port.toString}")
+              NettySyncServer(NettyConfig.default.eventLoopConfig(NettyConfig.EventLoopConfig.nio))
+                .host(hosts.headOption.getOrElse("127.0.0.1"))
+                .port(port)
+                .addEndpoints(composition.endpoints.toList)
+                .startAndWait()
+        } match
+          case Left(problems) => Logger.root.error(s"another server holds the database: ${problems.toString}")
+          case Right(())      => ()
+      }
+    started.left.foreach(problem => Logger.root.error(s"the settings could not be read: $problem"))
+
+  arguments match
+    case Seq("--self-check") => selfCheck()
+    case Seq()               => serve()
+    case _                   => Logger.root.error(s"unknown arguments: ${arguments.mkString(" ")}; only --self-check")
