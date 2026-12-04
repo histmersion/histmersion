@@ -110,7 +110,9 @@ object Setting:
   enum Problem extends KernelProblem derives CanEqual:
     case Unreadable(line: Option[Line])
     case Mistyped(variable: Variable, kind: Kind)
+    case Malformed(key: Key)
 
     def outcome: Outcome = this match
       case Unreadable(_)  => Outcome.Usage
       case Mistyped(_, _) => Outcome.Usage
+      case Malformed(_)   => Outcome.Usage
