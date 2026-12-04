@@ -9,7 +9,35 @@ final case class Catalogue(settings: Vector[Setting], docs: Map[Setting.Section,
 
   def find(key: Setting.Key): Option[Setting] = settings.find(_.key == key)
 
+  def setting(key: Setting.Key): Option[Setting] = find(key).orElse(Catalogue.opened(key))
+
 object Catalogue:
+  def openBlocks: Vector[Setting.Key] = Vector(
+    Setting.Key("histmersion.agents.providers.claude-code.env"),
+    Setting.Key("histmersion.plugins"),
+    Setting.Key("histmersion.media.collections.per-collection")
+  )
+
+  def opened(key: Setting.Key): Option[Setting] =
+    openBlocks
+      .find(block => key != block && key.under(block) == Setting.Placement.Inside)
+      .map(_ =>
+        Setting(
+          key = key,
+          section = key.section,
+          kind =
+            if key.leaf == Setting.Key("enabled") && key
+                .under(Setting.Key("histmersion.plugins")) == Setting.Placement.Inside
+            then Setting.Kind.Flag
+            else Setting.Kind.Any,
+          doc = None,
+          default = None,
+          variable = None,
+          change = change(key),
+          credential = credential(key)
+        )
+      )
+
   final case class Section(id: Setting.Section, doc: Option[Setting.Doc], settings: Vector[Setting]) derives CanEqual
 
   def change(key: Setting.Key): Setting.Change =

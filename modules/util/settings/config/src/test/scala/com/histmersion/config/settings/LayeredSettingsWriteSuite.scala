@@ -48,6 +48,23 @@ final class LayeredSettingsWriteSuite extends FunSuite:
     assertEquals(text(file).map(_.trim), Some(""))
     assertEquals(inFile(settings, title), None)
 
+  test("a plugin's own setting, in an open block, is written and read back as a setting of its section"):
+    val (settings, _) = opened(None)
+    val key = Setting.Key("histmersion.plugins.demo.endpoint")
+    val written = settings.write(change(set(key, "https://example.org")), Vector.empty, Page.Restart.Manual)
+    assertEquals(written.map(_.changed), Right(Vector(key)))
+    val reading = settings.readings.toOption.flatMap(_.find(_.setting.key == key))
+    assertEquals(
+      reading.map(found => (found.setting.section, found.source, found.inFile)),
+      Some(
+        (
+          Setting.Section("plugins"),
+          Setting.Source.File,
+          Some(ReferenceConf.read[Setting.Value]("\"https://example.org\""))
+        )
+      )
+    )
+
   test("a value of the wrong kind, a substitution and a stale version are refused, and nothing is written"):
     val before = "histmersion.ui.title = ${?SOMEWHERE}\n"
     val (settings, file) = opened(Some(before))
