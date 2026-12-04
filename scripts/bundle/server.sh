@@ -28,7 +28,6 @@ version="$(sed -n 's/.*version *:= *"\([^"]*\)".*/\1/p' "$root/build.sbt" | head
 commit="$(git -C "$root" rev-parse --short=12 HEAD 2>/dev/null || echo -)"
 "$home/bin/java" -cp "$bundle/kit/lib/*" com.histmersion.server.plugins.pluginTool kit-manifest \
   "$bundle/kit" "$version" "$commit" "$(cat "$bundle/kit/graalvm-version")" | sed 's/^/  /'
-# the stock binary's plugin-set record: first-party plugins only
 printf '{\n  "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",\n  "spiVersion": %s,\n  "jars": [],\n  "mode": "native"\n}\n' \
   "$(sed -n 's/.*"spiVersion" *: *\([0-9]*\).*/\1/p' "$bundle/kit/kit.json" | head -1)" > "$out/histmersion-server.plugin-set.json"
 hk_write_build_record "$out/histmersion-server.build" native "$bundle/kit" "$bundle/.no-plugins" bundle

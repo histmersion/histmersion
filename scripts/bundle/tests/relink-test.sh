@@ -20,9 +20,6 @@ graal="$tmp/graalvm"; mkdir -p "$graal/bin"
 echo 'JAVA_VERSION="25.0.5.0.3"' > "$graal/release"
 cat > "$graal/bin/java" <<'SH'
 #!/bin/bash
-# pluginTool <cmd> …, pluginResolver resolve …, histmersionServer --self-check, -jar sloth.jar, SlothVerify.java — told
-# apart by the arguments. The resolver's answer is $STATE/resolve.out and .rc; with $STATE/resolve.dep it
-# also installs that one dependency jar into the --lib directory, as the real one would.
 echo "java $*" >> "$STATE/java.calls"
 args=" $* "
 digest="$(cat "$STATE/digest" 2>/dev/null || echo d1)"
@@ -80,7 +77,6 @@ echo "launchctl $*" >> "$STATE/restarts"
 bin="$INSTALL/bin/histmersion-server"
 if grep -q WILL-NOT-START "$bin" 2>/dev/null; then echo down > "$STATE/up"; else echo up > "$STATE/up"; fi
 d="$(sed -n 's/^# digest=//p' "$bin")"
-# JVM mode: the launcher reports the plugin set it built at start
 [ -z "$d" ] && grep -q "JVM mode" "$bin" && d="$(cat "$STATE/digest" 2>/dev/null || echo d1)"
 echo "$d" > "$STATE/running"
 SH

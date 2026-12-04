@@ -70,8 +70,6 @@ just test_db_port="$db_port" test_db_dir="$db_dir" test-db >"$tmp/test-db.log" 2
 echo "▸ a throwaway server on $url (data, config and HOME under $tmp)"
 mkdir -p "$tmp/home" "$tmp/data" "$tmp/xdg-config" "$tmp/cache" "$tmp/spool" "$tmp/backups" "$tmp/bundles"
 cat >"$tmp/histmersion.conf" <<'EOF'
-# the documentation demo: agents ON (so their windows exist), with no provider, no role and every
-# manager paused — nothing calls a model
 histmersion {
   agents { enabled = true }
 }

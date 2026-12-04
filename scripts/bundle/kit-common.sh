@@ -191,7 +191,7 @@ hk_machine_id() {
   return 0
 }
 
-hk_write_build_record() { # <file> <mode> <kit dir> <plugins dir> <origin>
+hk_write_build_record() {
   { echo "mode=$2"
     echo "kit=$(hk_kit_fingerprint "$3")"
     echo "plugins=$(hk_plugins_fingerprint "$4")"
@@ -200,11 +200,10 @@ hk_write_build_record() { # <file> <mode> <kit dir> <plugins dir> <origin>
     echo "built=$(date -u '+%Y-%m-%dT%H:%M:%SZ')"; } > "$1"
 }
 
-hk_record_value() { # <record file> <key>
+hk_record_value() {
   sed -n "s/^$2=//p" "$1" 2>/dev/null | head -1
 }
 
-# 0 when <binary>'s build record (<binary>.build) says it is a NATIVE binary linked on THIS machine from
 hk_build_current() {
   local rec="$1.build" m k
   [ -x "$1" ] || { echo "no binary"; return 1; }

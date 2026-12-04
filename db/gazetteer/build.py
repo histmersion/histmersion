@@ -607,7 +607,7 @@ def wikidata_fetch(endpoint, out_dir, user_agent="Histmersion/0.1 (gazetteer imp
         with urllib.request.urlopen(urllib.request.Request(endpoint + "?cmd=stats",
                                     headers={"User-Agent": user_agent}), timeout=60) as r:
             meta["index"] = json.load(r).get("name-index")
-    except Exception:  # noqa: BLE001 — informational only
+    except Exception:  # noqa: BLE001
         pass
     with open(meta_path, "w") as fh:
         json.dump(meta, fh, indent=2, sort_keys=True)
