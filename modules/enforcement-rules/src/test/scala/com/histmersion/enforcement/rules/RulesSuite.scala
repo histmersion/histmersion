@@ -424,3 +424,159 @@ final class RulesSuite extends munit.FunSuite:
         "src/main/scala/A.scala" -> (header + "final class Rules:\n  def renamed(f: Title -> Title): Title = f(Title())\n")
       )
     )
+
+  private def kernelProblem: (String, String) =
+    "src/main/scala/Problem.scala" ->
+      "package com.histmersion.domain.kernel.problem\n\ntrait Problem:\n  def outcome: Int\n"
+  private def withKernel: Placement =
+    Placement("library", "infra", List("com.histmersion.domain.library", "com.histmersion.domain.kernel"))
+
+  test("E-SMART: a case class whose companion parses it keeps its constructor private"):
+    refuses(
+      Rule.Smart,
+      infra,
+      file(
+        header + "final case class P(start: Int, end: Int)\nobject P:\n" +
+          "  def from(start: Int, end: Int): Either[Unit, P] = Either.cond(start <= end, P(start = start, end = end), ())\n"
+      )
+    )
+    admits(
+      infra,
+      file(
+        header + "final case class P private (start: Int, end: Int)\nobject P:\n" +
+          "  def from(start: Int, end: Int): Either[Unit, P] = Either.cond(start <= end, new P(start = start, end = end), ())\n"
+      )
+    )
+
+  test("E-PROBLEM: a problem's case carries no free text"):
+    refuses(
+      Rule.Problem,
+      withKernel,
+      Map(
+        kernelProblem,
+        "src/main/scala/A.scala" -> (header +
+          "import com.histmersion.domain.kernel.problem.Problem\n\n" +
+          "enum SourceProblem extends Problem:\n  case Broken(reason: String)\n  def outcome: Int = 1\n")
+      )
+    )
+    admits(
+      withKernel,
+      Map(
+        kernelProblem,
+        "src/main/scala/A.scala" -> (header +
+          "import com.histmersion.domain.kernel.problem.Problem\n\n" +
+          "enum SourceProblem extends Problem:\n  case Missing\n  def outcome: Int = 1\n")
+      )
+    )
+
+  test("E-NONEMPTY: .head on a List or a Vector"):
+    refuses(Rule.NonEmpty, infra, file(header + "object A:\n  def first(xs: List[Int]): Int = xs.head\n"))
+    refuses(Rule.NonEmpty, infra, file(header + "object A:\n  def first(xs: Vector[Int]): Int = xs.head\n"))
+    admits(infra, file(header + "object A:\n  def first(xs: List[Int]): Option[Int] = xs.headOption\n"))
+
+  test("E-VOCAB: an object of string constants; an enum spliced into text"):
+    refuses(Rule.Vocab, infra, file(header + "object Kinds:\n  val Book = \"book\"\n  val Paper = \"paper\"\n"))
+    refuses(
+      Rule.Vocab,
+      infra,
+      Map(
+        "src/main/scala/Kind.scala" -> (header + "enum Kind:\n  case Book, Paper\n"),
+        "src/main/scala/A.scala" -> (header + "final class A:\n  def text(kind: Kind): String = s\"a $kind\"\n")
+      )
+    )
+    admits(
+      infra,
+      Map(
+        "src/main/scala/Kind.scala" -> (header + "enum Kind(val wire: String):\n  case Book extends Kind(\"book\")\n"),
+        "src/main/scala/A.scala" -> (header + "final class A:\n  def text(kind: Kind): String = s\"a ${kind.wire}\"\n")
+      )
+    )
+
+  private def wordingSource: (String, String) =
+    "src/main/scala/Wording.scala" ->
+      "package com.histmersion.api.kernel\n\ntrait Wording[P]:\n  def sentence(problem: P): String\n"
+  private def withWording: Placement =
+    Placement("library", "infra", List("com.histmersion.domain.library", "com.histmersion.api.kernel"))
+
+  test("E-TEXTBRANCH: a branch on a Wording's sentence"):
+    refuses(
+      Rule.TextBranch,
+      withWording,
+      Map(
+        wordingSource,
+        "src/main/scala/A.scala" -> (header + "import com.histmersion.api.kernel.Wording\n\n" +
+          "final class A:\n  def missing(w: Wording[Int]): Boolean =\n" +
+          "    if w.sentence(1).startsWith(\"no\") then true else false\n")
+      )
+    )
+    admits(
+      withWording,
+      Map(
+        wordingSource,
+        "src/main/scala/A.scala" -> (header + "import com.histmersion.api.kernel.Wording\n\n" +
+          "final class A:\n  def text(w: Wording[Int]): String = w.sentence(1)\n")
+      )
+    )
+
+  test("E-EXTERNAL: getMessage outside the kernel"):
+    refuses(
+      Rule.External,
+      infra,
+      file(header + "object A:\n  def text(e: Exception): Option[String] = Option(e.getMessage)\n")
+    )
+    admits(
+      Placement("boundary-json", "boundary", List("com.histmersion.kernel.boundary.json")),
+      file(
+        "package com.histmersion.kernel.boundary.json\n\n" +
+          "object Faults:\n  def text(e: Exception): Option[String] = Option(e.getMessage)\n"
+      )
+    )
+
+  test("E-SCHEMA: a Schema built by hand; a second JsoniterConfig"):
+    val tapir = Placement("library", "infra", List("com.histmersion.api.library", "sttp.tapir", "hearth.kindlings"))
+    val schema = "src/main/scala/Schema.scala" ->
+      "package sttp.tapir\n\nfinal class Schema[T](val size: Int)\n"
+    val config = "src/main/scala/JsoniterConfig.scala" ->
+      "package hearth.kindlings.jsoniterderivation\n\nfinal class JsoniterConfig\n"
+    val wireHeader = "package com.histmersion.api.library.sources\n\n"
+    refuses(
+      Rule.Schema,
+      tapir,
+      Map(
+        schema,
+        "src/main/scala/A.scala" -> (wireHeader + "import sttp.tapir.Schema\n\nfinal class A:\n" +
+          "  def title: Schema[Int] = new Schema[Int](1)\n")
+      )
+    )
+    refuses(
+      Rule.Schema,
+      tapir,
+      Map(
+        config,
+        "src/main/scala/A.scala" -> (wireHeader + "import hearth.kindlings.jsoniterderivation.JsoniterConfig\n\n" +
+          "final class A:\n  given JsoniterConfig = JsoniterConfig()\n")
+      )
+    )
+    admits(tapir, Map(schema, "src/main/scala/A.scala" -> (wireHeader + "final class A\n")))
+
+  test("E-NULL: .nn and null literals outside the boundaries and the util infra parts"):
+    refuses(Rule.Null, infra, file(header + "object A:\n  def text(s: String | Null): String = s.nn\n"))
+    refuses(Rule.Null, infra, file(header + "object A:\n  def empty: String | Null = null\n"))
+    admits(
+      Placement("util.storage", "infra", List("com.histmersion.util.storage")),
+      file("package com.histmersion.util.storage.files\n\nobject A:\n  def text(s: String | Null): String = s.nn\n")
+    )
+
+  test("E-DOC: an excuse, a restated signature, a @param that repeats its name"):
+    val api = Placement("plugin-api", "plugin-api", List("com.histmersion.plugin.api"))
+    val apiHeader = "package com.histmersion.plugin.api.x\n\n"
+    refuses(Rule.Doc, api, file(apiHeader + "/** A workaround for the host. */\nfinal class A\n"))
+    refuses(Rule.Doc, api, file(apiHeader + "/** The plugin context. */\nfinal class PluginContext\n"))
+    refuses(
+      Rule.Doc,
+      api,
+      file(
+        apiHeader + "/** Opened once, at start, on the host's thread.\n  * @param limit\n  */\nfinal class A(limit: Int)\n"
+      )
+    )
+    admits(api, file(apiHeader + "/** Opened once, at start, on the host's thread. */\nfinal class A\n"))

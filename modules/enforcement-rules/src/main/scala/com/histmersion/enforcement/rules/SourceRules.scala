@@ -19,7 +19,10 @@ final class SourceRules(placement: Placement):
       val position = SourcePosition(source, comment.span)
       if suppressions.exists(comment.raw.contains) then
         report.error(Rule.Suppress.message("a formatter or linter switch is not allowed: fix the code"), position)
-      else if !(scaladocAllowed && comment.isDocComment) then
+      else if scaladocAllowed && comment.isDocComment then
+        val following = source.textContent.drop(comment.span.end)
+        DocRules.problems(comment.raw, following).foreach(problem => report.error(Rule.Doc.message(problem), position))
+      else
         report.error(
           Rule.Comment.message(
             "a comment in code: say it with a name or a type; a decision goes in docs/adr, a shortcut in an issue"
