@@ -2,7 +2,7 @@ package com.histmersion
 package domain.library.acquisition
 import com.histmersion.plugin.Plugin.Config.given
 import hearth.kindlings.sconfigderivation.ConfigReader
-import com.histmersion.upstreams.landing.RepositoryLanding
+import com.histmersion.upstreams.landing.{InvenioRecord, RepositoryLanding}
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 
@@ -16,7 +16,8 @@ final case class LandingSettings(
     generators: LandingSettings.Generators,
     denyGenerators: LandingSettings.DenyGenerators,
     denyHostWords: LandingSettings.DenyHostWords,
-    oaPublisherHosts: LandingSettings.OaPublisherHosts
+    oaPublisherHosts: LandingSettings.OaPublisherHosts,
+    invenioRepositories: LandingSettings.InvenioRepositories = LandingSettings.InvenioRepositories("")
 ) derives ConfigReader:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def rules: RepositoryLanding.Rules =
@@ -54,6 +55,22 @@ object LandingSettings:
   object DenyHostWords extends Newtype[String, Pure]
   type OaPublisherHosts = OaPublisherHosts.T
   object OaPublisherHosts extends Newtype[String, Pure]
+  type InvenioRepositories = InvenioRepositories.T
+  object InvenioRepositories extends Newtype[String, Pure]:
+    extension (listed: InvenioRepositories)
+      def repositories: List[InvenioRecord.Repository] =
+        listed.value
+          .split(",")
+          .toList
+          .flatMap(_.split("=", 2).toList.map(_.trim.toLowerCase(java.util.Locale.ROOT)) match
+            case host :: prefix :: Nil if host.nonEmpty && prefix.nonEmpty =>
+              List(
+                InvenioRecord.Repository(
+                  InvenioRecord.Repository.Host(s"$host"),
+                  InvenioRecord.Repository.DoiPrefix(s"$prefix")
+                )
+              )
+            case _ => Nil)
 
   private def entries(list: String): List[String] =
     Option(list).getOrElse("").split(",").toList.map(_.trim.toLowerCase(java.util.Locale.ROOT)).filter(_.nonEmpty)

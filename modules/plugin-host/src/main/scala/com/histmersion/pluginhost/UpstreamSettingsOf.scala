@@ -14,7 +14,11 @@ extension (c: AcquireConfig)
       Endpoint(Endpoint.Url(c.openalex.url.value)),
       Endpoint(Endpoint.Url(c.crossref.url.value)),
       Endpoint(Endpoint.Url(c.unpaywall.url.value)),
-      CoreEndpoint(CoreEndpoint.Url(c.core.url.value), CoreEndpoint.ApiKey(c.core.apiKey.value)),
+      CoreEndpoint(
+        CoreEndpoint.Url(c.core.url.value),
+        CoreEndpoint.ApiKey(c.core.apiKey.value),
+        CoreEndpoint.ApiDownloads(c.core.apiDownloads.value)
+      ),
       Endpoint(Endpoint.Url(c.europepmc.url.value)),
       Endpoint(Endpoint.Url(c.pmcDataset.url.value)),
       UpstreamSettings.PublicUserAgent(c.publicUserAgent.value),
@@ -40,5 +44,6 @@ extension (l: LandingConfig)
       LandingSettings.Generators(l.generators.value),
       LandingSettings.DenyGenerators(l.denyGenerators.value),
       LandingSettings.DenyHostWords(l.denyHostWords.value),
-      LandingSettings.OaPublisherHosts(l.oaPublisherHosts.value)
+      LandingSettings.OaPublisherHosts(l.oaPublisherHosts.value),
+      LandingSettings.InvenioRepositories(l.invenioRepositories.value)
     )

@@ -71,6 +71,13 @@ MCP `config` tool refuses to change them.
 - **CORE** needs an API key: `plugins.oa-core.api-key`, as a secret reference
   ([Credentials and secrets](credentials.md)). Without one, CORE is skipped. The same key also
   lets the new-source search (`histmersion candidates`) read each goal's saved queries from CORE.
+  CORE's own download links (`core.ac.uk/download/…`) refuse scripts with a bot check, so when one
+  gives no PDF, Histmersion downloads the file through CORE's API with your key, the way CORE asks API
+  users to (`acquire.core.api-downloads`, at most 2 files a work, each counted as a PDF lookup).
+
+Some repositories are read through their own programming interface instead of their web pages:
+Zenodo, and Knowledge Commons Works (`acquire.landing.invenio-repositories`), whose web pages send a
+script round in circles. Locations that are pictures (a scanned cover, `.jpg`) are not asked for a PDF.
 
 ### CORE's limits
 

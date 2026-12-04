@@ -19,8 +19,22 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
-@atBoundary(BoundaryKind.Http, "calls CORE's works search and returns its JSON")
+@atBoundary(BoundaryKind.Http, "calls CORE's works search and its output download, and returns their answers")
 final class CoreApi(core: CoreEndpoint, http: Plugin.Http, quota: UpstreamQuota):
+
+  def downloadOutput(
+      key: CoreApi.SearchWorksKey,
+      output: CoreApi.OutputId,
+      purpose: UpstreamQuota.TakePurpose
+  ): Either[CoreFailure, Plugin.HttpResponse.Body] =
+    quota.take(purpose) match
+      case Left(why) => Left(CoreFailure.Skipped(why))
+      case Right(_)  =>
+        http.get(output.downloadUrl(core.url), Map(key.bearer)) match
+          case Left(throttled @ Problem.Upstream.Http(_, _, status, _, _)) if status.asksToWait =>
+            Left(CoreFailure.Skipped(throttled))
+          case Left(why)   => Left(CoreFailure.Failed(why))
+          case Right(body) => Right(body)
 
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
   def searchWorks(
@@ -69,6 +83,13 @@ final class CoreApi(core: CoreEndpoint, http: Plugin.Http, quota: UpstreamQuota)
 
 object CoreApi:
   type SearchWorksKey = SearchWorksKey.T
-  object SearchWorksKey extends Newtype[String, Pure]
+  object SearchWorksKey extends Newtype[String, Pure]:
+    extension (key: SearchWorksKey)
+      def bearer: (Header.Name, Header.Value) = Header.Name("Authorization") -> Header.Value(s"Bearer ${key.value}")
+
+  type OutputId = OutputId.T
+  object OutputId extends Newtype[String, Pure]:
+    extension (id: OutputId)
+      def downloadUrl(api: CoreEndpoint.Url): Plugin.Http.Url = Plugin.Http.Url(s"$api/outputs/${id.value}/download")
   type SearchWorksQuery = SearchWorksQuery.T
   object SearchWorksQuery extends Newtype[String, Pure]

@@ -13,7 +13,7 @@ import com.histmersion.upstreams.parse.AcquireParse
 import com.histmersion.upstreams.PageSize
 import com.histmersion.upstreams.core.{CoreApi, CoreFailure}
 import com.histmersion.upstreams.openalex.OpenAlexCrossref
-import com.histmersion.upstreams.landing.RepositoryLanding
+import com.histmersion.upstreams.landing.{InvenioRecord, RepositoryLanding}
 import com.histmersion.upstreams.settings.UpstreamSettings
 import com.histmersion.upstreams.http.Url
 import com.histmersion.plugin.Plugin
@@ -124,11 +124,31 @@ final class OpenAccess(cfg: UpstreamSettings, client: () => Plugin.Http, log: Pl
           ctx.log.info(Plugin.Log.Line(s"CORE lookup failed (${why.sentence})"))
           Fetch.failed(why)
         case Right(json) =>
+          val api = CoreApi(cfg.core, http, quota)
+          def viaApi(id: CoreApi.OutputId): Fetch =
+            api.downloadOutput(CoreApi.SearchWorksKey(key.value), id, OpenAccess.Lookup) match
+              case Left(skip @ CoreFailure.Skipped(_)) => Fetch.Miss(Fetch.Absence.RateLimited, skip.message)
+              case Left(CoreFailure.Failed(why))       =>
+                ctx.log.info(Plugin.Log.Line(s"CORE output $id: no download (${why.sentence})"))
+                Fetch.failed(why)
+              case Right(body) if Downloads.looksLikePdf(FetchedFile.Bytes(body.value)) =>
+                Fetch.Found(
+                  FetchedFile(
+                    FetchedFile.Source("core"),
+                    Some(FetchedFile.Url(id.downloadUrl(cfg.core.url).value)),
+                    FetchedFile.Bytes(body.value),
+                    FetchedFile.Extension("pdf")
+                  )
+                )
+              case Right(body) =>
+                ctx.log.info(Plugin.Log.Line(s"CORE output $id: ${body.value.length} bytes that are not a PDF"))
+                Downloads.NotPdf
           Fetch.firstFound(
             AcquireParse
               .coreDownloadUrls(json)
               .iterator
-              .map(u => downloads.pdf(ctx.log, FetchedFile.Source("core"), Plugin.Http.Url(u.value))),
+              .map(u => downloads.pdf(ctx.log, FetchedFile.Source("core"), Plugin.Http.Url(u.value))) ++
+              AcquireParse.coreOutputIds(json).iterator.take(cfg.core.apiDownloads.atMost).map(viaApi),
             ByDoi.notHeld(Problem.Raw(s"$doi"))
           )
     }
@@ -161,16 +181,30 @@ final class OpenAccess(cfg: UpstreamSettings, client: () => Plugin.Http, log: Pl
     else
       val rules = cfg.landing.rules
       val doiUrl = s"https://doi.org/${r.doi}"
+      def invenioRecord(url: RepositoryLanding.Candidate.Url): Option[InvenioRecord] =
+        InvenioRecord.of(InvenioRecord.Locator(url.value), cfg.landing.invenioRepositories.repositories)
+      def asRecord(c: RepositoryLanding.Candidate): RepositoryLanding.Candidate =
+        invenioRecord(c.url).fold(c)(record =>
+          RepositoryLanding.Candidate(
+            record.filesUrl,
+            RepositoryLanding.Candidate.Repository(true),
+            RepositoryLanding.Candidate.Publisher(false),
+            c.open
+          )
+        )
       val indexed = RepositoryLanding.distinct(
-        RepositoryLanding
-          .zenodoRecordId(RepositoryLanding.ZenodoLocator(r.doi.value))
-          .map(_ =>
+        (Option
+          .when(
+            RepositoryLanding.zenodoRecordId(RepositoryLanding.ZenodoLocator(r.doi.value)).isDefined ||
+              invenioRecord(RepositoryLanding.Candidate.Url(doiUrl)).isDefined
+          )(
             RepositoryLanding
               .Candidate(RepositoryLanding.Candidate.Url(doiUrl), RepositoryLanding.Candidate.Repository(true))
           )
           .toList ++
           unpaywall.toList.flatMap(RepositoryLanding.unpaywallCandidates) ++
-          (if openalex then r.openalex.toList else Nil).flatMap(RepositoryLanding.openalexCandidates)
+          (if openalex then r.openalex.toList else Nil).flatMap(RepositoryLanding.openalexCandidates))
+          .map(asRecord)
       )
       def viaDoi(c: RepositoryLanding.Candidate): LazyList[RepositoryLanding.Candidate] =
         val isDoi = RepositoryLanding.host(c.url).exists(h => h.value == "doi.org" || h.value == "dx.doi.org")
@@ -209,11 +243,8 @@ final class OpenAccess(cfg: UpstreamSettings, client: () => Plugin.Http, log: Pl
         }
         .flatMap(_._2)
         .filter(c =>
-          RepositoryLanding.zenodoRecordId(RepositoryLanding.ZenodoLocator(c.url.value)).isDefined || !publisherPage(
-            ctx,
-            c,
-            rules
-          )
+          RepositoryLanding.zenodoRecordId(RepositoryLanding.ZenodoLocator(c.url.value)).isDefined ||
+            invenioRecord(c.url).isDefined || !publisherPage(ctx, c, rules)
         )
         .take(math.max(0, cfg.landing.maxPages.value))
       pages.iterator.map(resolvePage(ctx, _, rules))
@@ -236,10 +267,21 @@ final class OpenAccess(cfg: UpstreamSettings, client: () => Plugin.Http, log: Pl
       rules: RepositoryLanding.Rules
   ): Fetch =
     val none = Downloads.NoPage
-    RepositoryLanding.zenodoRecordId(RepositoryLanding.ZenodoLocator(c.url.value)) match
-      case Some(id)                             => zenodo(ctx, id, none)
-      case None if publisherPage(ctx, c, rules) => none
-      case None                                 =>
+    val invenio =
+      InvenioRecord.of(InvenioRecord.Locator(c.url.value), cfg.landing.invenioRepositories.repositories)
+    (RepositoryLanding.zenodoRecordId(RepositoryLanding.ZenodoLocator(c.url.value)), invenio) match
+      case (Some(id), _) =>
+        recordFiles(
+          ctx,
+          FetchedFile.Source("zenodo"),
+          Url(RepositoryLanding.Candidate.Url(cfg.zenodo.url.value), Url.UrlPath(s"/api/records/$id")).value,
+          RepositoryLanding.zenodoFiles,
+          none
+        )
+      case (None, Some(record)) =>
+        recordFiles(ctx, FetchedFile.Source("repository"), record.filesUrl.value, RepositoryLanding.invenioFiles, none)
+      case (None, None) if publisherPage(ctx, c, rules) => none
+      case (None, None)                                 =>
         val oaPub = RepositoryLanding.oaPublisherPage(c, rules)
         val source = FetchedFile.Source(if oaPub then "publisher" else "repository")
         http.get(Plugin.Http.Url(c.url.value)) match
@@ -274,20 +316,26 @@ final class OpenAccess(cfg: UpstreamSettings, client: () => Plugin.Http, log: Pl
             Fetch.firstFound(pdfs.iterator.map(u => downloads.pdf(ctx.log, source, Plugin.Http.Url(u.value))), none)
 
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
-  private def zenodo(ctx: Fetch.Context, id: RepositoryLanding.ZenodoRecordId, none: Fetch): Fetch =
-    http.json(Url(RepositoryLanding.Candidate.Url(cfg.zenodo.url.value), Url.UrlPath(s"/api/records/$id")).value) match
+  private def recordFiles(
+      ctx: Fetch.Context,
+      source: FetchedFile.Source,
+      api: String,
+      files: Json => List[RepositoryLanding.ZenodoFile],
+      none: Fetch
+  ): Fetch =
+    http.json(api) match
       case Left(e) =>
-        ctx.log.info(Plugin.Log.Line(s"zenodo: record $id failed ($e)")); Fetch.failed(e)
+        ctx.log.info(Plugin.Log.Line(s"$source: record $api failed (${e.sentence})")); Fetch.failed(e)
       case Right(j) =>
-        val files = RepositoryLanding.zenodoFiles(j)
-        if files.isEmpty then ctx.log.info(Plugin.Log.Line(s"zenodo: record $id has no open PDF"))
+        val listed = files(j)
+        if listed.isEmpty then ctx.log.info(Plugin.Log.Line(s"$source: record $api has no open PDF"))
         Fetch.firstFound(
-          files.iterator
+          listed.iterator
             .map { f =>
-              downloads.pdf(ctx.log, FetchedFile.Source("zenodo"), Plugin.Http.Url(f.url.value)) match
+              downloads.pdf(ctx.log, source, Plugin.Http.Url(f.url.value)) match
                 case Fetch.Found(got) if !f.md5.forall(m => Downloads.md5(got.bytes).forall(_ == m)) =>
                   ctx.log.warn(
-                    Plugin.Log.Line(s"zenodo: ${f.url} does not match the MD5 its record gives — skipping")
+                    Plugin.Log.Line(s"$source: ${f.url} does not match the MD5 its record gives — skipping")
                   )
                   Downloads.NotPdf
                 case other => other

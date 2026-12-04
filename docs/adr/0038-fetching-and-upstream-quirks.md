@@ -28,6 +28,25 @@ licence marking and failure modes, and some of them changed under us.
 - Every request is HTTP/1.1. java.net.http negotiates HTTP/2 by ALPN, and some hosts that offer h2 then drop the
   stream: Europe PMC's www.ebi.ac.uk answered every h2 request with "EOF reached while reading" while HTTP/1.1 got a
   200. One download per request gains nothing from h2's multiplexing.
+- A URL an index gives that does not parse is a miss for that URL (a malformed-URL problem, never retried), not an
+  exception: an exception ends the whole fetcher, so one bad location used to hide every location after it (#176).
+- A location whose path names an image or other media file (`.jpg`, `.png`, `.tiff`, `.mp4`, …) is not asked for a
+  PDF nor read as a landing page: OpenAlex's best location of a book chapter was once a scanned cover (#176).
+
+**Repository APIs instead of pages**
+- CORE's `downloadUrl` (`core.ac.uk/download/<id>.pdf`) sits behind a Cloudflare challenge for scripts. CORE's own "PDF
+  download policy" says the `downloadUrl` is preferred and, where a user is blocked from it, to use
+  `GET /v3/outputs/<id>/download` with the API key (and that harvesting around the API gets a key disabled). So the
+  `core` step asks the `downloadUrl` first and, when that gives no PDF, the API endpoint for at most
+  `acquire.core.api-downloads` of the work's outputs, each taken from the PDF-lookup budget. Without a key CORE
+  answers that endpoint with a redirect back to the challenged host.
+- Zenodo and the other InvenioRDM repositories (`acquire.landing.invenio-repositories`: Knowledge Commons Works,
+  `works.hcommons.org`, DOI prefix 10.17613) are read through their own REST API (`/api/records/<id>`, and
+  `/api/records/<id>/files` for InvenioRDM), never through their landing pages: Knowledge Commons' DOI landing pages
+  send a script round a single-sign-on redirect loop. OpenAlex names these records as `https://works.hcommons.org:<id>`
+  (the id where a port goes), which is recognised as the record. A work's own DOI there is often the parent record
+  (404); the version record that holds the file is another 10.17613 DOI among its locations. A record id always has a
+  hyphen (`29rwf-qnx05`), which keeps a port number from being read as one.
 
 **Upstream quirks**
 - archive.org's search index returns only identifiers reliably; each hit's title, creator and restriction come from
@@ -75,7 +94,9 @@ The data licences and the attribution each source asks for are listed in `NOTICE
 
 ## Code
 
-`modules/plugin-host/.../pluginhost/` (`FetchChain`, `Challenge`, `SttpTransport`),
+`modules/plugin-host/.../pluginhost/` (`FetchChain`, `Challenge`, `SttpTransport`, `PolicyHttp`),
+`modules/upstreams/.../upstreams/landing/` (`RepositoryLanding`, `InvenioRecord`),
+`modules/plugins/fetchers/.../fetchers/OpenAccess.scala`,
 `modules/upstreams/.../upstreams/archiveorg/ArchiveOrg.scala`, `modules/plugins/media/.../media/` (`MetCollection`,
 `ArtInstituteCollection`, `ClevelandCollection`, `LocCollection`, `OpenContext`, `PleiadesLinks`, `Smithsonian`),
 `modules/plugins/events/.../events/WikidataCatalogue.scala`, `modules/plugins/gazetteers/.../gazetteers/` (`Awmc`,
