@@ -5,7 +5,7 @@ import com.histmersion.domain.kernel.creator.Creator
 import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.domain.personal.{Bookmark, Note, Personal, ReadMark, Target}
 import com.histmersion.kernel.boundary.db.NewtypeDb.given
-import com.histmersion.util.database.{Database, Instance, Sql, TestDatabase}
+import com.histmersion.util.database.{Instance, Sql, TestDatabase}
 import com.histmersion.util.database.Sql.{rows, written}
 import com.histmersion.util.identity.Origin
 import java.time.{Clock, Instant, ZoneOffset}
@@ -25,7 +25,7 @@ final class PersonalTablesSuite extends FunSuite:
 
   test("every row of the personal tables is read into the model or counted with its reason"):
     TestDatabase.scratch("personaltables") { settings =>
-      Database.open(settings, Instance.Holder("personal-tables-suite")) { database =>
+      TestDatabase.opened(settings, Instance.Holder("personal-tables-suite")) { database =>
         val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
         val seeded = database.transactor.write(
           Right(

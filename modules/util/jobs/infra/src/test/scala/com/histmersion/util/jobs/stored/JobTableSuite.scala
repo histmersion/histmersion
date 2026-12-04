@@ -2,7 +2,7 @@ package com.histmersion.util.jobs.stored
 
 import com.augustnagro.magnum.sql
 import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.util.database.{Database, Instance, Sql, TestDatabase}
+import com.histmersion.util.database.{Instance, Sql, TestDatabase}
 import com.histmersion.util.database.Sql.written
 import com.histmersion.util.identity.Ids
 import com.histmersion.util.jobs.{Job, JobService, PostgresJobRepository}
@@ -15,7 +15,7 @@ final class JobTableSuite extends FunSuite:
 
   test("every row of jobs is read in pages; runs are counted apart, a row no stage reads by kind and status"):
     TestDatabase.scratch("jobtable") { settings =>
-      Database.open(settings, Instance.Holder("job-table-suite")) { database =>
+      TestDatabase.opened(settings, Instance.Holder("job-table-suite")) { database =>
         val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
         val jobs = JobService(
           transactor = database.transactor,

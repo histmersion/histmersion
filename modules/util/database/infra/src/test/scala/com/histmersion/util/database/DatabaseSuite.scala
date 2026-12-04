@@ -2,7 +2,8 @@ package com.histmersion.util.database
 
 import com.augustnagro.magnum.sql
 import com.histmersion.domain.kernel.database.Transactor
-import com.histmersion.domain.kernel.problem.Problems
+import com.histmersion.domain.kernel.problem.{Outcome, Problems}
+import com.histmersion.kernel.Secret
 import com.histmersion.util.database.Sql.{rows, streamed, written}
 import com.histmersion.util.nonempty.NonEmptyVector
 import java.time.Duration
@@ -16,7 +17,7 @@ final class DatabaseSuite extends FunSuite:
 
   private def withDatabase[A](use: Database => A): A =
     TestDatabase.scratch("transactions") { settings =>
-      Database.open(settings, application) { database =>
+      TestDatabase.opened(settings, application) { database =>
         val _ = database.transactor.write(Right(sql"CREATE TABLE probe (n integer NOT NULL)".update.written))
         use(database)
       }
@@ -24,6 +25,20 @@ final class DatabaseSuite extends FunSuite:
 
   private def stored(transactor: Transactor): Vector[Int] =
     transactor.read(sql"SELECT n FROM probe ORDER BY n".query[Int].rows).getOrElse(fail("probe is unreadable"))
+
+  test("a database no one answers at is the unreachable problem naming its URL, and nothing is used"):
+    val url = DatabaseSettings.Url.written("jdbc:postgresql://127.0.0.1:1/nowhere_test")
+    val unreachable = DatabaseSettings(
+      url = url,
+      login = DatabaseSettings.Login.written("nobody"),
+      password = Secret(DatabaseSettings.Password("")),
+      poolSize = DatabaseSettings.PoolSize(1),
+      instance = Instance.Key(Instance.Key.Space(4242), Instance.Key.Server(1)),
+      lockCheck = DatabaseSettings.LockCheck(30)
+    )
+    val opened = Database.open(unreachable, application)(_ => fail("an unreachable database was used"))
+    assertEquals(refusals(opened).collect { case DatabaseProblem.Unreachable(named, _) => named }, Vector(url))
+    assertEquals(opened.left.toOption.map(_.head.outcome), Some(Outcome.Unreachable))
 
   test("a read answers what the database computes"):
     withDatabase { database =>
@@ -95,8 +110,8 @@ final class DatabaseSuite extends FunSuite:
 
   test("one server per database: a second holder is refused and named, and may hold once the first lets go"):
     TestDatabase.scratch("instance") { settings =>
-      Database.open(settings, Instance.Holder("first-server")) { first =>
-        Database.open(settings, Instance.Holder("second-server")) { second =>
+      TestDatabase.opened(settings, Instance.Holder("first-server")) { first =>
+        TestDatabase.opened(settings, Instance.Holder("second-server")) { second =>
           val whileHeld = first.holding(second.holding(()))
           val holders = whileHeld.map(refusals).getOrElse(Vector.empty).collect { case DatabaseProblem.Held(holder) =>
             holder.toString
@@ -119,8 +134,8 @@ final class DatabaseSuite extends FunSuite:
           .rows
       )
     TestDatabase.scratch("relock") { settings =>
-      Database.open(settings, Instance.Holder("first-server")) { first =>
-        Database.open(settings, Instance.Holder("second-server")) { second =>
+      TestDatabase.opened(settings, Instance.Holder("first-server")) { first =>
+        TestDatabase.opened(settings, Instance.Holder("second-server")) { second =>
           val outcome = first.holding {
             val held = summon[Database.Held]
             assertEquals(held.check(), Right(()))

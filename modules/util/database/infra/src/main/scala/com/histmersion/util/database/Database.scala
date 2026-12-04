@@ -5,6 +5,7 @@ import com.histmersion.domain.kernel.database.Transactor
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.kernel.boundary.db.JdbcSource
 import com.histmersion.kernel.boundary.db.NewtypeDb.given
+import com.histmersion.kernel.boundary.faults.Faults
 import com.histmersion.util.nonempty.NonEmptyVector
 import com.zaxxer.hikari.{HikariConfig, HikariDataSource}
 import java.sql.Connection
@@ -35,17 +36,23 @@ final class Database private (pool: HikariDataSource, session: HikariDataSource,
       )
 
 object Database:
-  def open[A](settings: DatabaseSettings, application: Instance.Holder)(use: Database => A): A =
-    def pooled(size: DatabaseSettings.PoolSize): HikariDataSource =
-      HikariDataSource(
-        HikariConfig(JdbcSource.pool(settings.url, settings.login, settings.password, application, size))
-      )
-    val pool = pooled(settings.poolSize)
-    try
-      val session = pooled(DatabaseSettings.PoolSize(1))
-      try use(Database(pool = pool, session = session, gate = WriteGate(), key = settings.instance))
-      finally session.close()
-    finally pool.close()
+  def open[A](settings: DatabaseSettings, application: Instance.Holder)(use: Database => A): Either[Problems, A] =
+    def pooled(size: DatabaseSettings.PoolSize): Either[Problems, HikariDataSource] =
+      try
+        Right(
+          HikariDataSource(
+            HikariConfig(JdbcSource.pool(settings.url, settings.login, settings.password, application, size))
+          )
+        )
+      catch case Faults.Caught(fault) => Left(NonEmptyVector.one(DatabaseProblem.Unreachable(settings.url, fault)))
+    pooled(settings.poolSize).flatMap { pool =>
+      try
+        pooled(DatabaseSettings.PoolSize(1)).map { session =>
+          try use(Database(pool = pool, session = session, gate = WriteGate(), key = settings.instance))
+          finally session.close()
+        }
+      finally pool.close()
+    }
 
   final class Held private[database] (session: DataSource, key: Instance.Key):
     private val changing = ReentrantLock()

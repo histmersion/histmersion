@@ -1,7 +1,7 @@
 package com.histmersion.util.identity.stored
 
 import com.augustnagro.magnum.sql
-import com.histmersion.util.database.{Database, Instance, Sql, TestDatabase}
+import com.histmersion.util.database.{Instance, Sql, TestDatabase}
 import com.histmersion.util.database.Sql.{rows, written}
 import com.histmersion.util.identity.{Alias, Origin, Record, Tombstone}
 import com.histmersion.domain.kernel.entity.Id
@@ -17,7 +17,7 @@ final class IdentityTablesSuite extends FunSuite:
 
   test("every row of the identity tables reads through its row type into the model"):
     TestDatabase.scratch("identitytables") { settings =>
-      Database.open(settings, Instance.Holder("identity-tables-suite")) { database =>
+      TestDatabase.opened(settings, Instance.Holder("identity-tables-suite")) { database =>
         val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
         val seeded = database.transactor.write(
           Right(

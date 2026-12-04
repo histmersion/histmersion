@@ -31,7 +31,7 @@ final class MigratorSuite extends FunSuite:
 
   test("an empty database is migrated to V116, and a second start applies nothing"):
     TestDatabase.scratch("migrate") { settings =>
-      Database.open(settings, application) { database =>
+      TestDatabase.opened(settings, application) { database =>
         assertEquals(database.migrate(), Right(Schema.Version("116")))
         val first = applied(database)
         assertEquals(first, Vector("109", "110", "111", "112", "113", "115", "116"))
@@ -43,7 +43,7 @@ final class MigratorSuite extends FunSuite:
 
   test("the query role is ensured before the chain, as often as asked"):
     TestDatabase.scratch("role") { settings =>
-      Database.open(settings, application) { database =>
+      TestDatabase.opened(settings, application) { database =>
         Migrator.ensureQueryRole(database.dataSource)
         Migrator.ensureQueryRole(database.dataSource)
         assertEquals(
@@ -60,7 +60,7 @@ final class MigratorSuite extends FunSuite:
 
   test("a database whose history stops below V116 is refused, not migrated"):
     TestDatabase.scratch("behind") { settings =>
-      Database.open(settings, application) { database =>
+      TestDatabase.opened(settings, application) { database =>
         val _ = Flyway
           .configure()
           .configuration(Migrator.configured(database.dataSource).getConfiguration)

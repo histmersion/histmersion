@@ -65,10 +65,11 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                 .port(port)
                 .addEndpoints(composition.endpoints.toList)
                 .startAndWait()
-        } match
-          case Left(problems) => Logger.root.error(s"another server holds the database: ${problems.toString}")
-          case Right(())      => ()
-      }
+        }
+      } match
+        case Left(problems)        => Logger.root.error(s"the database could not be opened: ${problems.toString}")
+        case Right(Left(problems)) => Logger.root.error(s"another server holds the database: ${problems.toString}")
+        case Right(Right(()))      => ()
     started.left.foreach(problem => Logger.root.error(s"the settings could not be read: $problem"))
 
   arguments match

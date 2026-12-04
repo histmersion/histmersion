@@ -23,7 +23,7 @@ final class ColumnSuite extends FunSuite:
 
   private def withTable[A](use: Database => A): A =
     TestDatabase.scratch("columns") { settings =>
-      Database.open(settings, application) { database =>
+      TestDatabase.opened(settings, application) { database =>
         val created = database.transactor.write(
           Right(
             sql"CREATE TABLE stored (id integer PRIMARY KEY, n integer, tags text[], span int8range)".update.written

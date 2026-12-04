@@ -43,6 +43,11 @@ object TestDatabase:
       val _ = connection.createStatement().execute(statement)
     finally connection.close()
 
+  def opened[A](settings: DatabaseSettings, application: Instance.Holder)(use: Database => A): A =
+    Database
+      .open(settings, application)(use)
+      .fold(problems => fail(s"the test database did not open: ${problems.toString}"), a => a)
+
   def scratch[A](suite: String)(use: DatabaseSettings => A): A =
     val name = s"util_database_${suite.toLowerCase(Locale.ROOT)}_test"
     execute(s"DROP DATABASE IF EXISTS $name WITH (FORCE)")
