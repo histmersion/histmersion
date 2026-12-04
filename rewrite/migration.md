@@ -141,3 +141,4 @@ docs the cut-over commit updates. The first candidates, all from planned items t
 | CLI commands rendered from server descriptors; Calibre commands become the collection's operations | CLI | #135 (E36) | needed |
 | problem answers carry the new areas' problem cases | REST, MCP, CLI `--json` | G60 | needed |
 | wire records without defaults (every field stated) | REST | G64, #165 | needed |
+| settings the new app adds: `histmersion.db.instance-lock-space` and `histmersion.db.instance-lock-server` (the advisory lock's two keys, master's constants `0x4853544d` and `1`, `HISTMERSION_DB_INSTANCE_LOCK_SPACE`/`_SERVER`); `SettingsContractSuite.added` lists exactly these | settings page, config reference | no constants in code (AGENTS.md *Configuration*) | coordinator; the owner may veto |

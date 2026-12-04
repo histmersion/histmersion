@@ -6,7 +6,15 @@ import org.ekrich.config.{Config, ConfigFactory}
 import scala.jdk.CollectionConverters.*
 
 final class SettingsContractSuite extends FunSuite:
-  private val catalogue = ReferenceConf.bundled(getClass.getClassLoader).catalogue
+  private val bundled = ReferenceConf.bundled(getClass.getClassLoader).catalogue
+
+  private val added: List[String] = List(
+    "histmersion.db.instance-lock-space",
+    "histmersion.db.instance-lock-server"
+  )
+
+  private val catalogue: Catalogue =
+    Catalogue(bundled.settings.filterNot(setting => added.contains(text(setting.key))), bundled.docs)
 
   final private case class Expected(
       key: String,
@@ -75,6 +83,15 @@ final class SettingsContractSuite extends FunSuite:
   test("settings.json: every setting of the current app, in its order and section"):
     assertEquals(catalogue.settings.map(setting => text(setting.key)).toList, expected.map(_.key))
     assertEquals(catalogue.sections.map(section => text(section.id)).toList, sections.map(_.getString("id")))
+
+  test("the settings the new app adds are exactly those migration.md §6 lists, each documented with a variable"):
+    val master = expected.map(_.key).toSet
+    assertEquals(bundled.settings.map(setting => text(setting.key)).filterNot(master.contains).toList, added)
+    bundled.settings.filter(setting => added.contains(text(setting.key))).foreach { setting =>
+      assert(setting.doc.isDefined, text(setting.key))
+      assert(setting.variable.isDefined, text(setting.key))
+      assert(setting.default.isDefined, text(setting.key))
+    }
 
   test("settings.json: each setting's kind, documentation, default, variable and credential rule"):
     catalogue.settings.toList.zip(expected).foreach { (setting, wanted) =>
