@@ -35,6 +35,7 @@ final private[sources] case class FullSourceRow(
     updatedAt: FullSourceRow.UpdatedAt
 ) derives DbCodec
 
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 object FullSourceRow:
   type Doi = Doi.T
   object Doi extends Newtype[String, Pure]

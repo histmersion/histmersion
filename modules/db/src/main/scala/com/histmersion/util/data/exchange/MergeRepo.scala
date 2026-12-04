@@ -38,6 +38,7 @@ import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.TwoCases
 
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 @atBoundary(BoundaryKind.Sql, "reads and writes the merge job rows")
 object MergeRepo:
   type ListLimit = ListLimit.T

@@ -5,6 +5,7 @@ import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.TwoCases
 
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 final case class RunRow(
     kind: RunRow.Kind,
     status: RunRow.Status,
@@ -26,6 +27,7 @@ final case class RunRow(
     managerItem: Option[RunRow.ManagerItem]
 )
 
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 object RunRow:
   type Kind = Kind.T
   object Kind extends Newtype[String, Pure]

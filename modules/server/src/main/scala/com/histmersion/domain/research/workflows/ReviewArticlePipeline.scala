@@ -93,6 +93,7 @@ import com.histmersion.lint.{tolerated, LintRule}
   * them on their steps, carries the ledger in memory, and hands the fixer's unwritten revision to the next pass IN
   * MEMORY, so a `fix` dry run exercises every pass a real one would.
   */
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 @tolerated(LintRule.Repository, "pending G11 (a repository stays inside its feature)")
 final class ReviewArticlePipeline(

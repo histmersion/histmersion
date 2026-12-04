@@ -23,6 +23,7 @@ import com.histmersion.lint.{tolerated, LintRule}
   * pauses the run. Our [[Agents.Billing]] prices the calls (an unpriced metered model never gets this far); a plan
   * model costs 0 USD, so only its tokens count.
   */
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 final private[automation] class RunBudget(
     spentUsd: BigDecimal,
@@ -43,6 +44,7 @@ final private[automation] class RunBudget(
       )
     else LoopDecision.Continue
 
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 object RunBudget:
   type SpentTokens = SpentTokens.T
   object SpentTokens extends Newtype[Long, Pure]

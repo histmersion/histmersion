@@ -16,6 +16,7 @@ import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.TwoCases
 
 /** The plan pools' readings, settings and refresh log (migrations V063–V065, V069). Stateless. */
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 @atBoundary(BoundaryKind.Sql, "reads and writes the plan quota tables and their row codecs")
 object PlanQuotaRepo:

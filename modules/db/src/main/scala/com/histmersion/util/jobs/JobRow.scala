@@ -27,6 +27,7 @@ final private[jobs] case class JobRow(
     detail: Option[JobRow.Detail]
 ) derives DbCodec
 
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 object JobRow:
   type Id = Id.T
   object Id extends Newtype[String, Pure]

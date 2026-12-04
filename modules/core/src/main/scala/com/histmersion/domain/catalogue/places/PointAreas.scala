@@ -18,6 +18,7 @@ import com.histmersion.lint.{tolerated, LintRule}
   * source, kind and dating, then EVERY such place that holds a finding (and how many of those findings it would leave
   * with no place at all), then a sample of the rest. Pure: the rows come from `db.PointAreaRepo`.
   */
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 @tolerated(LintRule.Direction, "pending G12 (a domain names only lower places)")
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 object PointAreas:

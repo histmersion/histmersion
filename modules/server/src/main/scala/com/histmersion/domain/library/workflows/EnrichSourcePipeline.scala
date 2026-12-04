@@ -48,6 +48,7 @@ import com.histmersion.lint.{tolerated, LintRule}
   * the acquisition item and the log line. A DRY run records each on its step instead (`refs` and `assess` then only
   * read upstream).
   */
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 @tolerated(LintRule.Repository, "pending G11 (a repository stays inside its feature)")
 final class EnrichSourcePipeline(

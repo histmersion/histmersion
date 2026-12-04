@@ -11,6 +11,7 @@ import com.histmersion.lint.{tolerated, LintRule}
 import com.histmersion.TwoCases
 
 /** A manager as [[ManagerService.InMemory]] holds it. */
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 final case class ManagerRecord(
     id: ManagerRecord.Id,
@@ -26,6 +27,7 @@ final case class ManagerRecord(
     updatedAt: Instant
 )
 
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 object ManagerRecord:
   type Id = Id.T
   object Id extends Newtype[String, Pure]

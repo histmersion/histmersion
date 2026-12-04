@@ -35,6 +35,7 @@ import com.histmersion.TwoCases
   * Then each bundle source is assigned at most one source here, best first (strong keys, then the highest score), and
   * classified: auto-merge, needs-decision, or new.
   */
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 object SourceMatcher:
   /** A number written out in the evidence text: a weight or a similarity. */

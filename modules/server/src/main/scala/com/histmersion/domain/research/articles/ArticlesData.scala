@@ -15,6 +15,7 @@ import com.histmersion.lint.{tolerated, LintRule}
 /** The articles' share of research's data contribution: their count and their checks, with the one repair safe to make
   * without a person when it is named — the citekey of a disagreement partner a paragraph names and does not cite.
   */
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 object ArticlesData:
 

@@ -25,6 +25,7 @@ import com.histmersion.lint.{tolerated, LintRule}
   * alternative of the body question, so nothing new appears after it is answered; one whose quote is not there is a
   * question (drop it, or keep it without a place). One already here (the same target and quote) is one.
   */
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 final class AttestationPlan(in: MergePlanner.Input) extends PlanRun:
   import AttestationPlan.*
@@ -238,6 +239,7 @@ final class AttestationPlan(in: MergePlanner.Input) extends PlanRun:
       in.foreign.attestations.find(_.uid == u).map(t => (u, Bundle.Kind.Attestation, t.origin))
     )
 
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 object AttestationPlan:
 
   /** An attestation that points into the text (a quote, or offsets): it must move with a body. */

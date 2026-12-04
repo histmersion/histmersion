@@ -33,6 +33,7 @@ import com.histmersion.lint.{tolerated, LintRule}
   *
   * A run does not wait for its approvals: it finishes, and the proposal stays open until decided.
   */
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 @tolerated(LintRule.Direction, "pending G12 (a domain names only lower places)")
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 final class Approvals(

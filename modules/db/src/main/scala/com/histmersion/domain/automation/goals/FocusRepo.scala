@@ -18,6 +18,7 @@ import com.histmersion.TwoCases
   * person's override of the cap, and the few aggregate reads the focus needs for every goal at once. The items' holds
   * themselves are in [[ManagerRepo]] (they are items).
   */
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 @atBoundary(BoundaryKind.Sql, "reads and writes the focus tables and their row codecs")
 object FocusRepo:

@@ -17,6 +17,7 @@ import com.histmersion.lint.{tolerated, LintRule}
   * without a person — a kind the record contradicts, a point at a grid square's centre, an imported area known only by
   * a point.
   */
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 @tolerated(LintRule.Direction, "pending G12 (a domain names only lower places)")
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 object PlacesData:

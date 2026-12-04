@@ -22,6 +22,7 @@ final private[evidence] case class BCandidateRow(
     computedAt: BCandidateRow.ComputedAt
 ) derives DbCodec
 
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 object BCandidateRow:
   type Score = Score.T
   object Score extends Newtype[Double, Pure]

@@ -12,6 +12,7 @@ import com.histmersion.lint.{tolerated, LintRule}
   * in, how a place is dated, its time basis and the time rule of a view at a year or over a window, the base layers'
   * predicates, the labels that name nothing.
   */
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 object PlaceSql:
 
   type DefaultModernFrom = DefaultModernFromValue

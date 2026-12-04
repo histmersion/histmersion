@@ -44,6 +44,7 @@ import com.histmersion.TwoCases
   * its trace is `agent_messages`, and what it proposed for a person to decide is `approvals`. Token and cost totals are
   * sums over the steps, never a second copy.
   */
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 @tolerated(LintRule.Direction, "pending G12 (a domain names only lower places)")
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 @atBoundary(BoundaryKind.Sql, "reads and writes the agent tables and their row codecs")

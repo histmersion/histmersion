@@ -3,7 +3,9 @@ package domain.library
 import com.histmersion.util.problem.Problem
 import io.github.iltotore.iron.*
 import io.github.iltotore.iron.constraint.string.Match
+import com.histmersion.lint.{tolerated, LintRule}
 
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 type CitekeyRule = Match["(?!.*\\.\\.)[a-z][a-z0-9_.-]{1,120}"]
 
 type Citekey = Citekey.T

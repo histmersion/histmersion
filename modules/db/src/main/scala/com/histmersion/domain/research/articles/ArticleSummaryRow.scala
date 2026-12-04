@@ -36,6 +36,7 @@ final private[articles] case class ArticleSummaryRow(
       updatedAt.map(u => Article.Summary.UpdatedAt(u.value))
     )
 
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 object ArticleSummaryRow:
   @tolerated(LintRule.G46, "pending G46 (re-export, don't alias)")
   type Slug = domain.research.Slug

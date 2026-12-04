@@ -12,6 +12,8 @@ object Features:
 
   val Owned: Set[String] = Set("Visibility", "FeatureBoundary")
 
+  val Wired: Set[String] = Set("Visibility")
+
   val Domains: List[String] = Architecture.Place.Domains :+ Architecture.Place.Personal
 
   final case class Feature(domain: String, feature: Option[String]):
@@ -319,14 +321,16 @@ object Features:
           .map(t => Patch.addLeft(t, qualifier(qualified) + " "))
           .getOrElse(Patch.empty)
 
-  def findings(scalaVersion: String)(using doc: SemanticDocument): List[Finding] =
+  def findings(scalaVersion: String, rules: Set[String])(using doc: SemanticDocument): List[Finding] =
     val rel = Project.relative(doc)
     val project = Project.semantic(scalaVersion)
     val info: Info = sym => Option(project.symbols.get(sym))
     val pkg = packageOfText(doc.input.text)
     if Project.staleSemanticdb(doc) then
       List(Finding("SemanticDB", doc.tree.pos, "stale SemanticDB: compile this module (sbt compile Test/compile)"))
-    else boundaryFindings(rel, pkg, info) ++ visibilityFindings(rel, pkg, info, index(scalaVersion))
+    else
+      (if rules("FeatureBoundary") then boundaryFindings(rel, pkg, info) else Nil) ++
+        (if rules("Visibility") then visibilityFindings(rel, pkg, info, index(scalaVersion)) else Nil)
 
 final class FeatureLint(scalaVersion: String) extends SemanticRule("FeatureLint"):
   def this() = this("")
@@ -335,7 +339,16 @@ final class FeatureLint(scalaVersion: String) extends SemanticRule("FeatureLint"
     Configured.ok(new FeatureLint(config.scalaVersion))
 
   override def fix(using doc: SemanticDocument): Patch =
-    Tolerance.patch(Tolerance.diagnostics(Features.findings(scalaVersion), doc.tree, Features.Owned))
+    Tolerance.patch(Tolerance.diagnostics(Features.findings(scalaVersion, Features.Owned), doc.tree, Features.Owned))
+
+final class VisibilityLint(scalaVersion: String) extends SemanticRule("VisibilityLint"):
+  def this() = this("")
+
+  override def withConfiguration(config: Configuration): Configured[Rule] =
+    Configured.ok(new VisibilityLint(config.scalaVersion))
+
+  override def fix(using doc: SemanticDocument): Patch =
+    Tolerance.patch(Tolerance.diagnostics(Features.findings(scalaVersion, Features.Wired), doc.tree, Features.Wired))
 
 final class VisibilityFix(scalaVersion: String) extends SemanticRule("VisibilityFix"):
   def this() = this("")
@@ -362,4 +375,4 @@ final class FeatureBaseline(scalaVersion: String) extends SemanticRule("FeatureB
     Configured.ok(new FeatureBaseline(config.scalaVersion))
 
   override def fix(using doc: SemanticDocument): Patch =
-    Baseline.tolerations(Features.findings(scalaVersion), doc.tree, Project.relative(doc))
+    Baseline.tolerations(Features.findings(scalaVersion, Features.Wired), doc.tree, Project.relative(doc))

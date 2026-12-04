@@ -40,6 +40,7 @@ import com.histmersion.lint.{tolerated, LintRule}
   * job is left claiming to be in progress by a process that no longer exists. Re-running is idempotent — the same file
   * has the same sha256.
   */
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 @tolerated(LintRule.Direction, "pending G12 (a domain names only lower places)")
 @tolerated(LintRule.Repository, "pending G11 (a repository stays inside its feature)")
 @atBoundary(BoundaryKind.Sql, "reads and writes the jobs table")

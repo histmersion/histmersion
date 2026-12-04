@@ -16,6 +16,7 @@ import com.histmersion.TwoCases
   * fingerprints, title keys, personal names, Jaro-Winkler, token Jaccard and MinHash. All pure; JVM-only because of
   * `java.text.Normalizer` (in [[Fingerprint]]).
   */
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 object MergeText:
 

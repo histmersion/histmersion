@@ -8,6 +8,7 @@ import com.histmersion.util.database.Unused
 import com.histmersion.lint.{atBoundary, BoundaryKind}
 import com.histmersion.lint.{tolerated, LintRule}
 
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 @atBoundary(BoundaryKind.Sql, "reads and writes the lease tables and their row codecs")
 object LeaseRepo:
   type LeaseExpiry = LeaseExpiry.T

@@ -46,6 +46,7 @@ import com.histmersion.lint.{tolerated, LintRule}
   *
   * A DRY run records the approval (or the write) it would make on its step and makes neither.
   */
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 @tolerated(LintRule.Repository, "pending G11 (a repository stays inside its feature)")
 final class InferFilterPipeline(site: ResearchSite, cfg: => AgentsConfig, research: => ResearchAgentsConfig)
@@ -262,6 +263,7 @@ final class InferFilterPipeline(site: ResearchSite, cfg: => AgentsConfig, resear
   private def log(ctx: RunCtx, line: FilterInference.LogLine): Either[Problems, String] =
     Pipelines.log(site.workLists, ctx, Pipelines.LogLine(line.value)).map(_.value)
 
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 object InferFilterPipeline:
   /** How many of the most used topics and tags the model is shown, how many cited sources by title, and how much of the
     * article's text.

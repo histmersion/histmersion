@@ -23,6 +23,7 @@ import com.histmersion.lint.{tolerated, LintRule}
 @atBoundary(BoundaryKind.Sql, "reads and writes the bundle bookkeeping rows")
 given DbCodec[InstanceInfo] = DbCodec.derived
 
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 object BundleRepo:
 
   def instance(using DbCon): InstanceInfo =

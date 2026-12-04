@@ -113,6 +113,7 @@ private[workflows] trait GoalSweep:
   protected def log(ctx: RunCtx, line: String): Either[Problems, String] =
     Pipelines.log(site.workLists, ctx, Pipelines.LogLine(line)).map(_.value)
 
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 object GoalSweep:
   type Limit = Limit.T
   object Limit extends Newtype[Int, Pure]

@@ -16,6 +16,7 @@ import com.histmersion.lint.{tolerated, LintRule}
 /** CORE: only with a key (its search refuses anonymous use) — the `oa-core` plugin's resolved `api-key`, else
   * `acquire.core.api-key` — and through the server's CORE budget, at most `acquire.core.search-daily-tokens` a day.
   */
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 final class CoreIndex(api: CoreApi, key: Option[ApiKey], budget: CoreBudget, limits: CoreQuota.Limits)
     extends ScholarlyIndex:

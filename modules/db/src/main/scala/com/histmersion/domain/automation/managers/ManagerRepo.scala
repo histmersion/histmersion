@@ -41,6 +41,7 @@ import com.histmersion.lint.{tolerated, LintRule}
   * evaluation, on the run it evaluates), so a tick that runs twice — or two processes, should the lease ever fail —
   * cannot do a step twice.
   */
+@tolerated(LintRule.Visibility, "pending G11 (what only its (sub)domain names is package-private)")
 @tolerated(LintRule.Direction, "pending G12 (a domain names only lower places)")
 @tolerated(LintRule.Layer, "pending G7 (separate types per layer)")
 @atBoundary(BoundaryKind.Sql, "reads and writes the manager tables and their row codecs")
