@@ -1,0 +1,57 @@
+name: integrity
+
+on:
+  pull_request_target:
+    branches: [next]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: integrity-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  integrity:
+    runs-on: ubuntu-24.04
+    env:
+      CI: "true"
+    steps:
+      - name: the base branch's enforcement code
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+          persist-credentials: false
+      - name: the pull request's sources
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.event.pull_request.head.repo.full_name }}
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: head
+          fetch-depth: 0
+          persist-credentials: false
+      - name: every commit that changes enforcement code carries the owner's enforcement signature
+        working-directory: head
+        run: >-
+          ../base/scripts/enforcement/verify-signatures.sh ../base/.github/enforcement
+          ${{ github.event.pull_request.base.sha }} ${{ github.event.pull_request.head.sha }}
+      - name: the base branch's enforcement code replaces the pull request's
+        run: base/scripts/enforcement/overlay.sh base head
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+      - uses: sbt/setup-sbt@v1
+      - uses: coursier/setup-action@v1
+        with:
+          apps: scalafmt
+      - name: formatted under the base branch's rules
+        working-directory: head
+        run: scalafmt --check
+      - name: every project and suite under the base branch's rules
+        working-directory: head
+        run: sbt -batch "testOnly *"
+      - name: the base branch's build canaries
+        working-directory: head
+        run: scripts/enforcement/build-canaries.sh

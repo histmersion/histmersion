@@ -1,0 +1,12 @@
+project/
+build.sbt
+modules/enforcement-rules/
+modules/enforcement-canaries/
+modules/architecture/
+scripts/enforcement/
+.scalafmt.conf
+.github/workflows/
+.github/CODEOWNERS
+.github/enforcement/
+.claude/hooks/
+.claude/settings.json
