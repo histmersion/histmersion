@@ -1,8 +1,5 @@
 package com.histmersion.server
 
-import com.histmersion.api.settings.instance.Info
-import com.histmersion.config.settings.{LayeredSettings, Layers, ReferenceConf}
-import com.histmersion.util.database.Schema
 import com.histmersion.util.runtime.Scope
 import com.histmersion.util.settings.Access
 import munit.FunSuite
@@ -22,24 +19,8 @@ final class ListenerSuite extends FunSuite:
 
   private def loopback: Access.Network = Access.Written("127.0.0.0/8").network.getOrElse(fail("no network"))
 
-  private def composition(trusted: Vector[Access.Network]): Composition =
-    val layers = Layers.of(reference, None, Map.empty).fold(problem => fail(problem.toString), identity)
-    Composition(
-      settings = LayeredSettings(layers, ReferenceConf.of(reference).catalogue),
-      access = Access(
-        trusted = trusted,
-        authenticated = Vector.empty,
-        refused = Vector.empty,
-        hosts = Vector.empty,
-        origins = Vector.empty,
-        key = None
-      ),
-      info = Info(Info.Name("Histmersion"), Info.Version("test")),
-      schema = Schema.Version("116")
-    )
-
   private def answers(paths: Vector[String], trusted: Vector[Access.Network]): Vector[(Int, String)] =
-    val endpoints = composition(trusted).endpoints.toList
+    val endpoints = TestComposition(reference, trusted).composition.endpoints.toList
     Scope.supervised {
       val binding = summon[Scope].lending(NettySyncServer().host("127.0.0.1").port(0).addEndpoints(endpoints).start())
       val backend = DefaultSyncBackend()

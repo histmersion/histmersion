@@ -129,6 +129,16 @@ Results in `spikes/`, sources on the branch `m0-spikes` (`spikes/<name>/`). What
   documentation, its `${?…}` lines their environment overrides; the set-once and credential classes are the model's
   pure rules (`Catalogue.change`, `Catalogue.credential`). `SettingsContractSuite` holds it to master's
   `settings.json`.
+- **The instance operations live in `util.settings` for now** (`api.settings.instance`, `util.settings.instance`:
+  version, health, session): it is the only util area that sees the database, the operations runtime and Chimney; an
+  `instance` area of its own is an Architecture change, the owner's.
+- **Interim policy until roles exist** (`server/ServerPolicy`): `Principal.Local` and a `Person` hold every grant,
+  `Anonymous` only `instance.read`; roles from `people.roles.*` replace it.
+- **`Scope.lending`** (util.runtime): how the server lends the scope's Ox to a library that needs one (tapir's netty
+  start) without naming `ox.`.
+- **Master's contract files are compared as excerpts.** The `openapi.json` comparison reads the paths it compares and
+  their schemas' closure, cut verbatim from master's file at the pinned commit (`migration.md` §4.1, §6); each slice
+  that compares more operations extends the excerpt from the same commit.
 - **Open for the owner: where `Granted[P]` is minted.** `design/features.md` §5 gives it a `private[operations]`
   constructor, but services in model parts take `Granted[P]`, and model parts do not see `operations`; a
   `private[operations]` constructor is only possible if `Granted` lives in `operations`. Proposal, as E-TX does for
