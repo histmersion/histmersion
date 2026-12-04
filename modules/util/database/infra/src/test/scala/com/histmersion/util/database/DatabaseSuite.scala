@@ -1,0 +1,97 @@
+package com.histmersion.util.database
+
+import com.augustnagro.magnum.sql
+import com.histmersion.domain.kernel.database.Transactor
+import com.histmersion.domain.kernel.problem.Problems
+import com.histmersion.util.database.Sql.{rows, written}
+import com.histmersion.util.nonempty.NonEmptyVector
+import java.time.Duration
+import munit.FunSuite
+
+final class DatabaseSuite extends FunSuite:
+  private val application = Instance.Holder("database-suite")
+
+  private def refusals[A](result: Either[Problems, A]): Vector[DatabaseProblem] =
+    result.left.toOption.map(_.toVector).getOrElse(Vector.empty).collect { case problem: DatabaseProblem => problem }
+
+  private def withDatabase[A](use: Database => A): A =
+    TestDatabase.scratch("transactions") { settings =>
+      Database.open(settings, application) { database =>
+        val _ = database.transactor.write(Right(sql"CREATE TABLE probe (n integer NOT NULL)".update.written))
+        use(database)
+      }
+    }
+
+  private def stored(transactor: Transactor): Vector[Int] =
+    transactor.read(sql"SELECT n FROM probe ORDER BY n".query[Int].rows)
+
+  test("a read answers what the database computes"):
+    withDatabase { database =>
+      assertEquals(database.transactor.read(sql"SELECT 41 + 1".query[Int].rows), Vector(42))
+    }
+
+  test("a write that answers Right commits"):
+    withDatabase { database =>
+      assertEquals(database.transactor.write(Right(sql"INSERT INTO probe VALUES (1)".update.written)), Right(1))
+      assertEquals(stored(database.transactor), Vector(1))
+    }
+
+  test("a write that answers Left rolls back and answers the problems"):
+    withDatabase { database =>
+      val refused = database.transactor.write {
+        val _ = sql"INSERT INTO probe VALUES (2)".update.written
+        Left(NonEmptyVector.one(DatabaseProblem.Quiescing))
+      }
+      assertEquals(refusals(refused), Vector(DatabaseProblem.Quiescing))
+      assertEquals(stored(database.transactor), Vector.empty)
+    }
+
+  test("a write that throws rolls back and rethrows"):
+    withDatabase { database =>
+      val _ = intercept[IllegalStateException] {
+        database.transactor.write {
+          val _ = sql"INSERT INTO probe VALUES (3)".update.written
+          throw IllegalStateException("the work failed")
+        }
+      }
+      assertEquals(stored(database.transactor), Vector.empty)
+    }
+
+  test("a read cannot write: the read transaction is no write transaction"):
+    assert(compileErrors("(t: Transactor) => t.read(sql\"DELETE FROM probe\".update.written)").nonEmpty)
+
+  test("a read transaction is read-only in the database too"):
+    withDatabase { database =>
+      intercept[Exception](database.transactor.read(sql"SELECT n FROM probe FOR UPDATE".query[Int].rows))
+    }
+
+  test("while a maintenance holds the gate, writes are refused and the maintenance writes through its own"):
+    withDatabase { database =>
+      val during = database.quiesce(Duration.ZERO) { maintenance =>
+        val refused = database.transactor.write(Right(sql"INSERT INTO probe VALUES (4)".update.written))
+        val own = maintenance.write(Right(sql"INSERT INTO probe VALUES (5)".update.written))
+        (refusals(refused), own)
+      }
+      assertEquals(during, Right((Vector(DatabaseProblem.Quiescing), Right(1))))
+      assertEquals(stored(database.transactor), Vector(5))
+    }
+
+  test("a maintenance waits for no write it is called from: it is refused with the writes in flight"):
+    withDatabase { database =>
+      val inside = database.transactor.write(Right(refusals(database.quiesce(Duration.ZERO)(_ => ()))))
+      assertEquals(inside, Right(Vector(DatabaseProblem.WritesInFlight(Writes.Outstanding.counted(1)))))
+    }
+
+  test("one server per database: a second holder is refused and named, and may hold once the first lets go"):
+    TestDatabase.scratch("instance") { settings =>
+      Database.open(settings, Instance.Holder("first-server")) { first =>
+        Database.open(settings, Instance.Holder("second-server")) { second =>
+          val whileHeld = first.holding(second.holding(()))
+          val holders = whileHeld.map(refusals).getOrElse(Vector.empty).collect { case DatabaseProblem.Held(holder) =>
+            holder.toString
+          }
+          assert(holders.exists(_.startsWith("first-server, Postgres session ")), holders.toString)
+          assertEquals(second.holding("held"), Right("held"))
+        }
+      }
+    }

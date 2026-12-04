@@ -52,6 +52,12 @@ jobs:
       - uses: coursier/cache-action@v6
       - name: jsdom, the DOM the Scala.js suites of a DOM part run on (package-lock.json)
         run: npm ci --no-audit --no-fund --ignore-scripts
+      - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
+        with:
+          manifest-path: runtime/postgres/pixi.toml
+          cache: true
+      - name: a throwaway PostgreSQL 18 with PostGIS (the bundled runtime) for the DB suites, which never skip
+        run: bash scripts/dev/test-db.sh up 55432 "$RUNNER_TEMP/test-db" | tee -a "$GITHUB_ENV"
       - name: compile every project (M-VERIFY proves the verified parts) and run every suite and canary
         run: sbt -Dhistmersion.verify.fresh=true -batch "testOnly *"
 
