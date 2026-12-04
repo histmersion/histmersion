@@ -16,16 +16,24 @@ final class JobTable:
 object JobTable:
   final case class Refusal(kind: Job.Kind, status: String)
 
-  final case class Report(read: Long, refused: Map[Refusal, Long])
+  final case class Report(read: Long, runs: Long, refused: Map[Refusal, Long])
+
+  def runs: Job.Kind = Job.Kind("agent")
 
   def counted(rows: Iterator[JobRow]^): Report =
-    @tailrec def loop(read: Long, refused: Map[Refusal, Long]): Report =
-      if !rows.hasNext then Report(read = read, refused = refused)
+    @tailrec def loop(read: Long, runRows: Long, refused: Map[Refusal, Long]): Report =
+      if !rows.hasNext then Report(read = read, runs = runRows, refused = refused)
       else
         val row = rows.next()
-        row.job match
-          case Some(_) => loop(read + 1, refused)
-          case None    =>
-            val refusal = Refusal(kind = row.kind, status = row.status)
-            loop(read, refused.updated(refusal, refused.getOrElse(refusal, 0L) + 1))
-    loop(read = 0L, refused = Map.empty)
+        if row.kind == runs then loop(read = read, runRows = runRows + 1, refused = refused)
+        else
+          row.job match
+            case Some(_) => loop(read = read + 1, runRows = runRows, refused = refused)
+            case None    =>
+              val refusal = Refusal(kind = row.kind, status = row.status)
+              loop(
+                read = read,
+                runRows = runRows,
+                refused = refused.updated(refusal, refused.getOrElse(refusal, 0L) + 1)
+              )
+    loop(read = 0L, runRows = 0L, refused = Map.empty)
