@@ -13,7 +13,33 @@ final class JobRowSuite extends FunSuite:
   private val id = Ids(clock, Random(3)).next[Job]()
 
   private def row(status: String): JobRow =
-    JobRow(id = id, kind = Job.Kind("ingest"), status = status, progress = None, created = at, updated = at)
+    JobRow(
+      id = id,
+      kind = Job.Kind("ingest"),
+      status = status,
+      progress = None,
+      created = at,
+      updated = at,
+      error = None
+    )
+
+  test("a row's error is absent, a list of entries, or unreadable"):
+    def storing(error: Option[String]): JobRow.Error =
+      JobRow(
+        id = id,
+        kind = Job.Kind("ingest"),
+        status = "failed",
+        progress = None,
+        created = at,
+        updated = at,
+        error = error
+      ).errorReadable
+    assertEquals(storing(None), JobRow.Error.Absent)
+    assertEquals(
+      storing(Some("""[{"group": "Run", "case": "Interrupted", "data": {}, "text": "interrupted by a restart"}]""")),
+      JobRow.Error.Entries
+    )
+    assertEquals(storing(Some("\"connection refused\"")), JobRow.Error.Unreadable)
 
   test("the stored stages are the current app's status words"):
     assertEquals(
