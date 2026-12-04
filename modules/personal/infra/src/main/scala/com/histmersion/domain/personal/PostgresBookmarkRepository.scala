@@ -3,10 +3,10 @@ package com.histmersion.domain.personal
 import com.augustnagro.magnum.sql
 import com.histmersion.domain.kernel.database.{ReadTx, WriteTx}
 import com.histmersion.domain.kernel.entity.Id
-import com.histmersion.domain.kernel.problem.{Problem, Problems}
-import com.histmersion.domain.personal.stored.{BookmarkRow, StoredTarget, TargetColumns}
+import com.histmersion.domain.kernel.problem.Problems
+import com.histmersion.domain.personal.stored.{BookmarkRow, Malformed, StoredTarget, TargetColumns}
 import com.histmersion.kernel.boundary.db.NewtypeDb.given
-import com.histmersion.util.database.{DatabaseProblem, Schema}
+import com.histmersion.util.database.Schema
 import com.histmersion.util.database.Sql.{rows, written}
 import com.histmersion.util.database.stored.StoredCreator
 import com.histmersion.util.nonempty.NonEmptyVector
@@ -65,8 +65,4 @@ final class PostgresBookmarkRepository extends Bookmark.Repository:
     if count == 1 then Right(bookmark) else Left(NonEmptyVector.one(Bookmark.Problem.Missing(bookmark.id)))
 
   private def decoded(found: Vector[BookmarkRow]): Either[Problems, Vector[Bookmark]] =
-    val read = found.map(_.bookmark)
-    val unreadable: Vector[Problem] = read.collect { case Left(malformed) =>
-      DatabaseProblem.Unreadable(table = Schema.Table("bookmarks"), column = malformed.column)
-    }
-    NonEmptyVector.from(unreadable).toLeft(read.collect { case Right(bookmark) => bookmark })
+    Malformed.decoded(Schema.Table("bookmarks"), found.map(_.bookmark))

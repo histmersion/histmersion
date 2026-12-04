@@ -59,9 +59,9 @@ object BookmarkService:
         item(added.target)
           .fold[Either[Problems, Option[Bookmark]]](Right(None))(marked => repository.ofItem(owner, marked))
           .flatMap {
-          case Some(existing) => Right(existing)
-          case None           => repository.insert(bookmark)
-        }
+            case Some(existing) => Right(existing)
+            case None           => repository.insert(bookmark)
+          }
       )
 
     def relabel(
