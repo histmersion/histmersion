@@ -515,8 +515,8 @@ object Architecture {
       Seq("com.histmersion.server"),
       partsOf(Surface, Target.JVM) ++ partsOf(Infra, Target.JVM) ++ partsOf(Config, Target.JVM) ++
         Seq("operations"),
-      Seq(L.tapirServer, L.chimp, L.scribe, L.di),
-      everyLibrary
+      Seq(L.tapirServer, L.chimp, L.scribe, L.di, L.openApiForTests),
+      everyLibrary :+ L.openApiForTests
     ),
     single(
       "cli",

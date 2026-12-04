@@ -182,6 +182,26 @@ object Libraries {
     Seq(Allowed("com.outr", "scribe.*|perfolation|moduload"), Allowed("com.lihaoyi", "sourcecode"))
   )
   val di: Library = kubuszok("kindlings-di")
+  val openApiForTests: Library = Library(
+    "tapir-openapi-docs + kindlings-tapir-openapi-jsoniter (test)",
+    Seq(
+      ("com.softwaremill.sttp.tapir" %% "tapir-openapi-docs" % Versions.tapir % Test)
+        .exclude("com.softwaremill.quicklens", "quicklens_3"),
+      ("com.kubuszok" %% "kindlings-tapir-openapi-jsoniter" % Versions.kindlings % Test)
+        .exclude("com.softwaremill.sttp.tapir", "tapir-openapi-docs_3")
+    ),
+    Seq(
+      Allowed("com.softwaremill.sttp.tapir", "tapir-openapi-docs|tapir-apispec-docs"),
+      Allowed("com.softwaremill.sttp.apispec", "openapi-model|asyncapi-model|apispec-model"),
+      Allowed("com.kubuszok", "kindlings-tapir-openapi-jsoniter|kindlings-jsoniter-json"),
+      Allowed("com.kubuszok", "hearth.*"),
+      Allowed("com.kubuszok", "kindlings-derivation-commons|kindlings-macro-commons")
+    )
+  )
+  val apispecSchemes: Seq[Setting[?]] = Seq(
+    Keys.libraryDependencySchemes ++= Seq("jsonschema-circe", "apispec-model", "openapi-model")
+      .map(module => "com.softwaremill.sttp.apispec" %% module % VersionScheme.Always)
+  )
   val coursierInterface: Library = Library(
     "coursier-interface",
     Seq("io.get-coursier" % "interface" % Versions.coursierInterface),

@@ -65,9 +65,11 @@ object PartExtras {
     case "util-jobs-infra"     => TestDatabase.settings ++ TestDatabase.sharedWith("util-database-infra")
     case "util-identity-infra" => TestDatabase.settings ++ TestDatabase.sharedWith("util-database-infra")
     case "personal-infra"      => TestDatabase.settings ++ TestDatabase.sharedWith("util-database-infra")
-    case "server"              => NativeImage.settings("histmersion-server", "com.histmersion.server.histmersionServer")
-    case "cli"                 => NativeImage.settings("histmersion", "com.histmersion.cli.histmersionCli")
-    case Verification.libraryProjectId       => Verification.librarySettings
+    case "server"              =>
+      NativeImage.settings("histmersion-server", "com.histmersion.server.histmersionServer") ++
+        Libraries.apispecSchemes
+    case "cli"                         => NativeImage.settings("histmersion", "com.histmersion.cli.histmersionCli")
+    case Verification.libraryProjectId => Verification.librarySettings
     case _ if part.kind == PartKind.Verified => Verification.verifiedSettings(lowerVerifiedParts(part))
     case HistmersionBuild.rulesProject       =>
       Seq(
