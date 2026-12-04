@@ -12,10 +12,18 @@ final case class DatabaseConfig(
     password: DatabaseSettings.Password,
     pool: DatabaseConfig.Pool,
     instanceLockSpace: Instance.Key.Space,
-    instanceLockServer: Instance.Key.Server
+    instanceLockServer: Instance.Key.Server,
+    instanceLockCheckSeconds: DatabaseSettings.LockCheck
 ) derives ConfigReader:
   def settings: DatabaseSettings =
-    DatabaseSettings(url, user, Secret(password), pool.max, Instance.Key(instanceLockSpace, instanceLockServer))
+    DatabaseSettings(
+      url = url,
+      login = user,
+      password = Secret(password),
+      poolSize = pool.max,
+      instance = Instance.Key(instanceLockSpace, instanceLockServer),
+      lockCheck = instanceLockCheckSeconds
+    )
 
 object DatabaseConfig:
   final case class Pool(max: DatabaseSettings.PoolSize) derives ConfigReader

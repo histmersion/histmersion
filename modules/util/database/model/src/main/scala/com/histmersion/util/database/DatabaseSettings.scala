@@ -3,13 +3,15 @@ package com.histmersion.util.database
 import com.histmersion.kernel.{Newtype, Secret}
 import io.github.iltotore.iron.constraint.any.Pure
 import io.github.iltotore.iron.constraint.numeric.Positive
+import java.time.Duration
 
 final case class DatabaseSettings(
     url: DatabaseSettings.Url,
     login: DatabaseSettings.Login,
     password: Secret[DatabaseSettings.Password],
     poolSize: DatabaseSettings.PoolSize,
-    instance: Instance.Key
+    instance: Instance.Key,
+    lockCheck: DatabaseSettings.LockCheck
 )
 
 object DatabaseSettings:
@@ -26,3 +28,7 @@ object DatabaseSettings:
 
   type PoolSize = PoolSize.T
   object PoolSize extends Newtype[Int, Positive]
+
+  type LockCheck = LockCheck.T
+  object LockCheck extends Newtype[Int, Positive]:
+    extension (check: LockCheck) def every: Duration = Duration.ofSeconds(unwrap(check).toLong)

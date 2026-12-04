@@ -2,6 +2,7 @@ package com.histmersion.config.database
 
 import com.histmersion.util.database.{DatabaseSettings, Instance}
 import hearth.kindlings.sconfigderivation.ConfigDecodingError
+import java.time.Duration
 import munit.FunSuite
 import org.ekrich.config.ConfigFactory
 
@@ -30,6 +31,8 @@ final class DatabaseConfigSuite extends FunSuite:
         assertEquals(settings.login, DatabaseSettings.Login("histmersion"))
         assertEquals(settings.poolSize, DatabaseSettings.PoolSize(8))
         assertEquals(settings.instance, Instance.Key(Instance.Key.Space(1213420621), Instance.Key.Server(1)))
+        assertEquals(settings.lockCheck, DatabaseSettings.LockCheck(30))
+        assertEquals(settings.lockCheck.every, Duration.ofSeconds(30))
         assertEquals(settings.password.toString, "Secret(hidden)")
       case Left(refused) => fail(refused.getMessage)
 
