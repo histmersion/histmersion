@@ -73,7 +73,8 @@ trait Newtype[A, C](using RuntimeConstraint[A, C]):
 |---|---|
 | `boundary-json` | `JsonValueCodec[N.T]` (constrained types decode through `parse`, `Pure` ones without a check, ADR 0019), `JsonKeyCodec`, tapir `Schema` and the text `Codec` for path and query parameters (`Pure` only) |
 | `boundary-db` | Magnum `DbCodec[N.T]` (a constrained column decodes through `parse`; a stored value that fails is a `Problem.Stored` naming table and column, never an exception, G68) |
-| `boundary-config` | sconfig `ConfigReader[N.T]` through `parse`, the refusal naming the key |
+| `boundary-config` | Kindlings' sconfig `ConfigReader[N.T]` (`kindlings-sconfig-derivation`, the type the config parts derive) through `parse`, the refusal naming the key |
+| `boundary-faults` | `Faults`: a `NonFatal` exception becomes the `Problem` `Fault`, the only place outside text enters a problem (§4); JVM |
 | `boundary-cli` | scallop `ValueConverter[N.T]` (`Pure`: the CLI only carries values) |
 | `boundary-dom` | reading and writing a newtype to a DOM attribute, a CSS custom property or an input's value (JS) |
 | `boundary-text` | `Show[N.T]` for rendering into Markdown, HTML text and log lines |

@@ -95,6 +95,24 @@ Results in `spikes/`, sources on the branch `m0-spikes` (`spikes/<name>/`). What
   dependencies); E-CAPABILITY-MEMBER (`enforcement.md` §5.8); E-VERIFIED's full list, a bare method-level `.ensuring`
   refused (`enforcement.md` §5.9).
 
+## Decided on 2026-12-04 (M0 lane H; coordinator, the owner may veto)
+
+- **CI resolves through a Maven Central mirror.** Central answers the shared runners with HTTP 429; every sbt job runs
+  with `sbt.override.build.repos` over `.github/sbt-repositories` (local, Google's Central mirror, Central as the
+  fallback) and the coursier CLI with `COURSIER_MIRRORS`; scalafmt is installed at the version `.scalafmt.conf` pins.
+  The integrity jobs read the same files from the base checkout and restore no cache (`pull_request_target` runs the
+  head's code). Both files are enforcement paths.
+- **`boundary-config` may use `kindlings-sconfig-derivation`.** Its `ConfigReader` is Kindlings' type, not sconfig's:
+  lifting a newtype's reader is that boundary's job, as a library belongs to the layer whose job it is
+  (`design/dependencies.md`). The boundary derives nothing (no derivation scope); the config parts still do.
+- **`Faults` is a boundary: `boundary-faults`** (`com.histmersion.kernel.boundary.faults`, JVM, over `domain-kernel`).
+  Translating an outside failure into a `Problem` is a boundary's job, and only a kernel package may read
+  `getMessage` (E-EXTERNAL), so `Faults` cannot live in `domain.kernel`. The cases `Fault` and `Unrecognised` stay in
+  `domain.kernel.problem` (every layer matches on them); E-PROBLEM's second clause refuses building either outside a
+  kernel package.
+- **`boundary-dom`'s JS tests run on jsdom** (`scalajs-env-jsdom-nodejs`, the Scala.js environment for a DOM), with
+  `jsdom` installed by npm in CI and in the dev setup.
+
 ## Next
 
 1. The owner decides D1–D25 (`README.md`).
