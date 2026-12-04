@@ -15,7 +15,8 @@ final case class CoreServiceConfig(
     lookupCost: TokenCount,
     searchCost: TokenCount,
     exhaustedPauseSeconds: Seconds,
-    maxWaitSeconds: Seconds
+    maxWaitSeconds: Seconds,
+    apiDownloads: ItemCount = ItemCount(2)
 ) derives ConfigReader:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def key: Option[ApiKey] = Option(apiKey.value: String).map(_.trim).filter(_.nonEmpty).map(ApiKey(_))

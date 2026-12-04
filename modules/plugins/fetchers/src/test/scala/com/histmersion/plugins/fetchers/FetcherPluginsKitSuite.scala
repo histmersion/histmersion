@@ -147,6 +147,56 @@ class FetcherPluginsKitSuite extends munit.FunSuite:
     assertEquals(r.file.map(_.source), Some("core"), r.toString)
     assert(!h.log.exists(_.message.value.contains("k-secret")))
 
+  test("oa-core: a downloadUrl behind a challenge is fetched through CORE's own /outputs/<id>/download (#176)"):
+    val challenged = StubAnswer(
+      HttpAnswer.Code(403),
+      HttpAnswer.Body("<html><head><title>Just a moment...</title></head></html>".getBytes(UTF_8)),
+      Map(CoreQuota.HeaderName("cf-mitigated") -> CoreQuota.HeaderValue("challenge"))
+    )
+    val h = load(
+      Plugin.Info.Id("oa-core"),
+      Map(
+        HttpTransport.Url("https://api.core.ac.uk/v3/search/works/?q=doi:%2210.1/cored%22&limit=1") ->
+          json(
+            HttpAnswer.Text(
+              """{"results":[{"downloadUrl":"https://core.ac.uk/download/653682928.pdf",
+                |"outputs":["https://api.core.ac.uk/v3/outputs/653682928"]}]}""".stripMargin
+            )
+          ),
+        HttpTransport.Url("https://core.ac.uk/download/653682928.pdf") -> challenged,
+        HttpTransport.Url("https://api.core.ac.uk/v3/outputs/653682928/download") -> StubAnswer
+          .ok(HttpAnswer.Body(Pdf), CoreQuota.HeaderValue("application/pdf"))
+      ),
+      "api-key = \"env:ZQ_CORE_KEY\"",
+      Map(Secret.Ref.ParseText("env:ZQ_CORE_KEY") -> Secret.Resolved("k-secret"))
+    )
+    val r = h.fetch(WorkKey(doi = Some(Doi.applyUnsafe("10.1/cored"))))
+    assertEquals(r.file.map(_.source), Some("core"), r.toString)
+    assertEquals(
+      r.requests.map(_.value).drop(1),
+      List(
+        "GET https://core.ac.uk/download/653682928.pdf",
+        "GET https://api.core.ac.uk/v3/outputs/653682928/download"
+      )
+    )
+    assert(!h.log.exists(_.message.value.contains("k-secret")))
+
+  test("oa-core: no API download while the downloadUrl gives the PDF"):
+    val h = load(
+      Plugin.Info.Id("oa-core"),
+      Map(
+        HttpTransport.Url("https://api.core.ac.uk/v3/search/works/?q=doi:%2210.1/coreok%22&limit=1") ->
+          json(HttpAnswer.Text("""{"results":[{"downloadUrl":"https://core.ac.uk/download/1.pdf"}]}""")),
+        HttpTransport.Url("https://core.ac.uk/download/1.pdf") -> StubAnswer
+          .ok(HttpAnswer.Body(Pdf), CoreQuota.HeaderValue("application/pdf"))
+      ),
+      "api-key = \"env:ZQ_CORE_KEY\"",
+      Map(Secret.Ref.ParseText("env:ZQ_CORE_KEY") -> Secret.Resolved("k-secret"))
+    )
+    val r = h.fetch(WorkKey(doi = Some(Doi.applyUnsafe("10.1/coreok"))))
+    assertEquals(r.file.map(_.source), Some("core"), r.toString)
+    assert(!r.requests.exists(_.value.contains("/outputs/")), r.requests.toString)
+
   test("oa-core with no key at all does not ask CORE, and says which setting would key it"):
     val r = load(Plugin.Info.Id("oa-core")).fetch(WorkKey(doi = Some(Doi.applyUnsafe("10.1/core"))))
     assertEquals(r.requests, Nil)
@@ -186,3 +236,42 @@ class FetcherPluginsKitSuite extends munit.FunSuite:
       )
     )
     assertEquals(h.fetch(WorkKey(arxiv = Some(WorkKey.Arxiv("2101.00001")))).file.map(_.source), Some("arxiv"))
+
+  private val kcFiles = HttpTransport.Url("https://works.hcommons.org/api/records/ab12c-de345/files")
+  private val kcPdf = HttpTransport.Url("https://works.hcommons.org/api/records/ab12c-de345/files/main.pdf/content")
+  private val kcListing =
+    """{"enabled":true,"entries":[{"key":"main.pdf","mimetype":"application/pdf","status":"completed",
+      |"links":{"content":"https://works.hcommons.org/api/records/ab12c-de345/files/main.pdf/content"}}]}""".stripMargin
+
+  test("oa-landing: a Knowledge Commons Works DOI is read through the repository's InvenioRDM API (#176)"):
+    val h = load(
+      Plugin.Info.Id("oa-landing"),
+      Map(
+        kcFiles -> json(HttpAnswer.Text(kcListing)),
+        kcPdf -> StubAnswer.ok(HttpAnswer.Body(Pdf), CoreQuota.HeaderValue("application/pdf"))
+      )
+    )
+    val r = h.fetch(WorkKey(doi = Some(Doi.applyUnsafe("10.17613/ab12c-de345"))))
+    assertEquals(r.file.map(_.source), Some("repository"), r.toString)
+    assertEquals(r.requests.map(_.value).take(2), List(s"GET $kcFiles", s"GET $kcPdf"))
+
+  test("oa-openalex: a location URL that is no valid URL is a miss for that URL, and the next one is tried (#176)"):
+    val h = load(
+      Plugin.Info.Id("oa-openalex"),
+      Map(
+        HttpTransport.Url(
+          "https://api.openalex.org/works/https://doi.org/10.1/kc?select=id,doi,display_name,publication_year," +
+            "authorships,open_access,primary_location,best_oa_location,locations,cited_by_count,is_retracted,type," +
+            "abstract_inverted_index,referenced_works"
+        ) -> json(
+          HttpAnswer.Text(
+            """{"open_access":{"oa_url":"https://works.hcommons.org:ab12c-de345"},
+              |"locations":[{"pdf_url":"https://zenodo.org/records/1/files/kc.pdf"}]}""".stripMargin
+          )
+        ),
+        HttpTransport.Url("https://zenodo.org/records/1/files/kc.pdf") -> StubAnswer
+          .ok(HttpAnswer.Body(Pdf), CoreQuota.HeaderValue("application/pdf"))
+      )
+    )
+    val r = h.fetch(WorkKey(doi = Some(Doi.applyUnsafe("10.1/kc"))))
+    assertEquals(r.file.map(_.source), Some("openalex"), r.toString)

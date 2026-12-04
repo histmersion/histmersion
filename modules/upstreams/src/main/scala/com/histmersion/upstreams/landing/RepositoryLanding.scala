@@ -221,6 +221,11 @@ object RepositoryLanding:
 
   private def notPdfPath(u: String) = !(u).toLowerCase(java.util.Locale.ROOT).split("[?#]").head.endsWith(".pdf")
 
+  private val NotADocument = "(?i)\\.(?:jpe?g|png|gif|tiff?|webp|svg|bmp|ico|mp3|mp4|m4a|wav|avi|mov)$".r
+
+  private[upstreams] def document(u: String): Boolean =
+    NotADocument.findFirstIn(u.trim.split("[?#]").headOption.getOrElse("")).isEmpty
+
   /** Pure: the landing pages an OpenAlex work names — each location's landing page, and a `pdf_url` that is a record
     * page (no `.pdf`: the direct step already tried it as a file) — best location first, repositories marked.
     */
@@ -234,6 +239,7 @@ object RepositoryLanding:
       val pub = kind.exists(k => PublisherSourceTypes.contains(PublisherSourceType(k)))
       val open = h.downField("is_oa").as[Boolean].contains(true)
       (h.str("pdf_url").filter(((notPdfPath))).toList ++ h.str("landing_page_url").toList)
+        .filter(document)
         .map(u =>
           Candidate(Candidate.Url(u), Candidate.Repository(repo), Candidate.Publisher(pub), Candidate.Open(open))
         )
@@ -248,6 +254,7 @@ object RepositoryLanding:
       val repo = h.str("host_type").contains("repository")
       val pub = h.str("host_type").contains("publisher")
       (h.str("url_for_pdf").filter(((notPdfPath))).toList ++ h.str("url_for_landing_page").toList)
+        .filter(document)
         .map(u =>
           Candidate(Candidate.Url(u), Candidate.Repository(repo), Candidate.Publisher(pub), open = Candidate.Open(true))
         )
@@ -339,6 +346,27 @@ object RepositoryLanding:
             name.toLowerCase(java.util.Locale.ROOT).endsWith(".pdf") || mime.equalsIgnoreCase("application/pdf")
           )
           .map(u => ZenodoFile(ZenodoFile.Url(u), (md5).map(refactorValue4 => ZenodoFile.Md5(refactorValue4))))
+      }
+
+  def invenioFiles(json: Json): List[ZenodoFile] =
+    val c = json.cursor
+    if !c.downField("enabled").as[Boolean].contains(true) then Nil
+    else
+      c.arr("entries").flatMap { f =>
+        val h = f.cursor
+        val name = h.str("key").getOrElse("")
+        val mime = h.str("mimetype").getOrElse("")
+        val completed = h.str("status").forall(_.equalsIgnoreCase("completed"))
+        val md5 = h
+          .str("checksum")
+          .filter(_.toLowerCase(java.util.Locale.ROOT).startsWith("md5:"))
+          .map(_.drop(4).toLowerCase(java.util.Locale.ROOT))
+        h.str("links", "content")
+          .filter(_ =>
+            completed && (name.toLowerCase(java.util.Locale.ROOT).endsWith(".pdf") ||
+              mime.equalsIgnoreCase("application/pdf"))
+          )
+          .map(u => ZenodoFile(ZenodoFile.Url(u), md5.map(ZenodoFile.Md5(_))))
       }
 
   // ── an HTML item page ──────────────────────────────────────────────────────────────────────

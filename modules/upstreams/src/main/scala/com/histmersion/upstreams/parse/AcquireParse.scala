@@ -11,6 +11,7 @@ import com.histmersion.upstreams.europepmc.EuropePmcHit
 import com.histmersion.upstreams.identifiers.Identifiers
 import com.histmersion.upstreams.pmc.{PmcObject, PmcRecord}
 import com.histmersion.upstreams.unpaywall.OaAccess
+import com.histmersion.upstreams.core.CoreApi
 import com.histmersion.upstreams.Offset
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.plugin.Year
@@ -118,7 +119,9 @@ object AcquireParse:
     val oa = c.str("open_access", "oa_url").toList
     val best = c.downField("best_oa_location").str("pdf_url").toList
     val rest = c.arr("locations").flatMap(l => l.cursor.str("pdf_url"))
-    ((best ++ oa ++ rest).distinct).map(refactorValue18 => EuropePmcHit.PdfUrls((refactorValue18)))
+    ((best ++ oa ++ rest).distinct)
+      .filter(RepositoryLanding.document)
+      .map(refactorValue18 => EuropePmcHit.PdfUrls((refactorValue18)))
 
   @tolerated(LintRule.G3Misplaced, "pending G3 (a function about a type lives on the type)")
   @tolerated(LintRule.G45Boundary, "pending G45 (boundaries lift type classes instead of hand .value)")
@@ -220,7 +223,9 @@ object AcquireParse:
     val best = c.downField("best_oa_location").str("url_for_pdf").toList
     val rest = c.arr("oa_locations").flatMap(l => l.cursor.str("url_for_pdf"))
     (
-      ((best ++ rest).distinct).map(refactorValue32 => RepositoryLanding.Candidate.Url((refactorValue32))),
+      ((best ++ rest).distinct)
+        .filter(RepositoryLanding.document)
+        .map(refactorValue32 => RepositoryLanding.Candidate.Url((refactorValue32))),
       (c.str("oa_status")).map(refactorValue33 => OaAccess.Status((refactorValue33)))
     )
 
@@ -312,6 +317,20 @@ object AcquireParse:
 
   def coreDownloadUrls(json: Json): List[RepositoryLanding.Candidate.Url] =
     json.cursor.arr("results").flatMap(r => r.cursor.str("downloadUrl").map(RepositoryLanding.Candidate.Url(_)))
+
+  private val CoreDownloadUrl = "(?i)^https?://(?:www\\.)?core\\.ac\\.uk/download/(?:pdf/)?(\\d+)\\.pdf(?:$|[?#])".r
+  private val CoreOutputUrl = "(?i)/v3/outputs/(\\d+)/?$".r
+
+  def coreOutputIds(json: Json): List[CoreApi.OutputId] =
+    json.cursor
+      .arr("results")
+      .flatMap { r =>
+        val c = r.cursor
+        c.str("downloadUrl").flatMap(u => CoreDownloadUrl.findFirstMatchIn(u.trim)).map(_.group(1)).toList ++
+          c.strs("outputs").flatMap(u => CoreOutputUrl.findFirstMatchIn(u.trim).map(_.group(1)))
+      }
+      .distinct
+      .map(CoreApi.OutputId(_))
 
   def s2Citations(json: Json): List[FollowupRow] =
     json.cursor.arr("data").map { d =>

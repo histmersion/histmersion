@@ -18,7 +18,8 @@ final case class LandingConfig(
     denyGenerators: CommaList,
     denyHostWords: CommaList,
     oaPublisherHosts: CommaList,
-    browserDownloadHosts: CommaList = CommaList("")
+    browserDownloadHosts: CommaList = CommaList(""),
+    invenioRepositories: CommaList = CommaList("")
 ) derives ConfigReader:
   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
   def refusingHosts: List[LandingConfig.RefusingHost] =

@@ -217,3 +217,14 @@ class AcquireParseSuite extends munit.FunSuite:
       Some("Hittites")
     )
     assertEquals(AcquireParse.wikiPageTitle(RepositoryLanding.Candidate.Url("Hittites")), Some("Hittites"))
+
+  test("CORE: the output ids its download URLs and output links name, each once (#176)"):
+    val json = RawJson
+      .parse(
+        """{"results":[{"downloadUrl":"https://core.ac.uk/download/653682928.pdf",
+          |"outputs":["https://api.core.ac.uk/v3/outputs/653682928","https://api.core.ac.uk/v3/outputs/12"]},
+          |{"downloadUrl":"https://repo.example.org/x.pdf","outputs":["https://api.core.ac.uk/v3/outputs/x"]},
+          |{"downloadUrl":"https://core.ac.uk/download/pdf/77.pdf"}]}""".stripMargin
+      )
+      .fold(e => throw IllegalArgumentException(e), identity)
+    assertEquals(AcquireParse.coreOutputIds(json).map(_.value), List("653682928", "12", "77"))
