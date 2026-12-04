@@ -6,7 +6,8 @@ import scala.sys.process.{Process, ProcessLogger}
 
 object NativeImage {
   val nativeImage = taskKey[Unit]("M-NATIVE: builds the part's native image with the active GraalVM")
-  val nativeHello = taskKey[Unit]("M-NATIVE: builds the native image, runs it once and fails unless it says hello")
+  val nativeHello =
+    taskKey[Unit]("M-NATIVE: builds the native image, runs it once with --self-check and fails unless it says hello")
 
   private def binary(base: File, name: String): File = base / "target" / "native" / name
 
@@ -32,7 +33,7 @@ object NativeImage {
     nativeHello := Def.uncached {
       nativeImage.value
       val out = binary((ThisBuild / baseDirectory).value, name)
-      val said = Process(Seq(out.getAbsolutePath)).!!
+      val said = Process(Seq(out.getAbsolutePath, "--self-check")).!!
       if !said.contains("hello from the capture-checked native") then
         sys.error(s"[M-NATIVE] $name ran but did not say hello:\n$said")
       streams.value.log.info(s"[M-NATIVE] $name said: ${said.trim}")

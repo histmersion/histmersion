@@ -151,7 +151,15 @@ object Libraries {
   )
   val tapirServer: Library = Library(
     "tapir-netty-server-sync",
-    Seq("com.softwaremill.sttp.tapir" %% "tapir-netty-server-sync" % Versions.tapir),
+    Seq(
+      Seq(
+        "netty-transport-native-kqueue",
+        "netty-transport-native-epoll",
+        "netty-transport-native-io_uring",
+        "netty-resolver-dns-native-macos",
+        "netty-codec-native-quic"
+      ).foldLeft("com.softwaremill.sttp.tapir" %% "tapir-netty-server-sync" % Versions.tapir)(_.exclude("io.netty", _))
+    ),
     Seq(
       Allowed("com.softwaremill.sttp.tapir", "tapir-.*"),
       Allowed("io.netty", ".*"),
