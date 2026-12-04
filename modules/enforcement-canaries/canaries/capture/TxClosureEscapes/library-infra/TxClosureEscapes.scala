@@ -1,8 +1,8 @@
 package com.histmersion.domain.library.canary
 
-import com.histmersion.canary.capability.{ReadTx, Transactor}
+import com.histmersion.domain.kernel.database.{ReadTx, Transactor}
 
 final class TxClosureEscapes:
   def leak(db: Transactor): Int =
-    val later = db.read(() => summon[ReadTx].query())
-    later().length
+    val later = db.read(() => summon[ReadTx].hashCode)
+    later()

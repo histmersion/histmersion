@@ -1,7 +1,5 @@
-package com.histmersion.domain.kernel.capability
+package com.histmersion.util.storage
 
-import scala.caps.SharedCapability
-
-trait Io extends SharedCapability
+import com.histmersion.domain.kernel.capability.Io
 
 trait Files extends Io
