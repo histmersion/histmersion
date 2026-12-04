@@ -20,7 +20,7 @@ for directory in "$canaries"/*/; do
     echo "FAIL $id: '$command' failed without [$id] (log: $log)"
     failures=$((failures + 1))
   else
-    echo "ok   $id"
+    echo "ok   builds/$id"
   fi
 done
 

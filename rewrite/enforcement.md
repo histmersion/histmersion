@@ -484,10 +484,15 @@ and the agent hooks in the research workspace's `.claude/`.
    the **base** commit's enforcement code and runs its canaries, its load-time checks and the verification (with the
    proof cache off) against the PR's sources. A
    PR that edits the enforcement code therefore still meets the old rules in CI, and the job fails it until the
-   owner merges the enforcement change on its own.
+   owner merges the enforcement change on its own. A PR that changes enforcement paths also runs the base's canaries
+   under its own enforcement: every one must still fail, so a rule can be added or tightened, never removed or
+   loosened. GitHub reads a `pull_request_target` workflow from the default branch only, so the workflow file is on
+   the default branch too. As built: `m0/integrity.md`.
 3. **An enforcement change needs the owner's hardware key.** A commit that touches an enforcement path must be signed
-   by the owner's enforcement key (a separate signing key on a touch-required hardware token, never on disk where an
-   agent runs); the integrity job verifies the signature against a fingerprint it reads from the base branch.
+   by the owner's enforcement key (a FIDO2 SSH signing key, `ed25519-sk`, not resident, a touch per signature: an
+   agent can read the key handle on disk but cannot sign without the token); the integrity job verifies the SSH
+   signature against the base branch's `.github/enforcement/allowed_signers` and accepts only a security key whose
+   `SHA256:` fingerprint the base's `owner-fingerprints` lists. The owner's everyday GPG key does not count.
    Agents sign with the ordinary key and therefore cannot land an enforcement change, whoever runs `git signed-merge`.
 4. **GitHub rulesets on the rewrite branch:** required status checks (build, test, integrity, native), required linear
    history and signatures (as today), no bypass actors; CODEOWNERS on the enforcement paths.

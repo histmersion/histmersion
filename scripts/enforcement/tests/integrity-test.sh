@@ -1,0 +1,185 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+scripts="$(cd "$(dirname "$0")/.." && pwd)"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+export GNUPGHOME="$work/gnupg"
+mkdir -m 700 "$GNUPGHOME"
+
+failures=0
+expect() {
+  local outcome="$1" label="$2"
+  shift 2
+  local output code
+  set +e
+  output="$("$@" 2>&1)"
+  code=$?
+  set -e
+  if { [ "$outcome" = pass ] && [ "$code" -eq 0 ]; } || { [ "$outcome" = fail ] && [ "$code" -ne 0 ]; }; then
+    echo "ok   $label"
+  else
+    echo "FAIL $label (expected $outcome, exit $code)"
+    printf '%s\n' "$output" | sed 's/^/     /'
+    failures=$((failures + 1))
+  fi
+}
+
+everyday="$(gpg --batch --quiet --passphrase '' --quick-gen-key "everyday <everyday@example.invalid>" ed25519 sign never 2> /dev/null &&
+  gpg --batch --with-colons --list-secret-keys everyday@example.invalid | awk -F: '$1 == "fpr" { print $10; exit }')"
+
+ssh_key() {
+  ssh-keygen -q -t ed25519 -N '' -C "$1" -f "$work/$1"
+  ssh-keygen -l -E sha256 -f "$work/$1.pub" | awk '{ print $2 }'
+}
+owner="$(ssh_key owner)"
+stranger="$(ssh_key stranger)"
+software="$(ssh_key software)"
+
+real_ssh_keygen="$(command -v ssh-keygen)"
+mkdir -p "$work/bin"
+printf '%s\n' "$owner" "$stranger" > "$work/hardware"
+cat > "$work/bin/ssh-keygen" << WRAPPER
+#!/usr/bin/env bash
+out="\$(mktemp)"
+err="\$(mktemp)"
+"$real_ssh_keygen" "\$@" > "\$out" 2> "\$err"
+code=\$?
+hardware() {
+  local line fingerprint
+  while IFS= read -r line; do
+    while IFS= read -r fingerprint; do
+      line="\${line/ with ED25519 key \$fingerprint/ with ED25519-SK key \$fingerprint}"
+    done < "$work/hardware"
+    printf '%s\n' "\$line"
+  done
+}
+hardware < "\$out"
+hardware < "\$err" >&2
+rm -f "\$out" "\$err"
+exit \$code
+WRAPPER
+chmod +x "$work/bin/ssh-keygen"
+export PATH="$work/bin:$PATH"
+
+policy="$work/policy"
+mkdir -p "$policy"
+printf 'project/\nmodules/enforcement-canaries/\n' > "$policy/paths"
+
+repo="$work/repo"
+git init -q -b next "$repo"
+git -C "$repo" config user.name test
+git -C "$repo" config user.email test@example.invalid
+git -C "$repo" config commit.gpgsign false
+
+commit() {
+  local key="$1" file="$2"
+  mkdir -p "$(dirname "$repo/$file")"
+  echo "$RANDOM" >> "$repo/$file"
+  git -C "$repo" add "$file"
+  case "$key" in
+    none) git -C "$repo" commit -q -m "change $file" ;;
+    everyday) git -C "$repo" -c user.signingkey="$everyday" commit -q -S -m "change $file" ;;
+    *) git -C "$repo" -c gpg.format=ssh -c user.signingkey="$work/$key.pub" commit -q -S -m "change $file" ;;
+  esac
+  git -C "$repo" rev-parse HEAD
+}
+
+base="$(commit none README.md)"
+verify() { (cd "$repo" && "$scripts/verify-signatures.sh" "$policy" "$base" "$1"); }
+
+agent_product="$(commit everyday modules/library/Source.scala)"
+expect pass "no enforcement key yet: an everyday-key enforcement commit only warns" \
+  verify "$(commit everyday project/Rules.scala)"
+
+for key in owner stranger software; do
+  echo "$key@example.invalid namespaces=\"git\" $(cat "$work/$key.pub")"
+done > "$policy/allowed_signers"
+echo "${owner:0:20}" > "$policy/owner-fingerprints"
+expect fail "a fingerprints file naming no full SSH fingerprint is refused" verify "$agent_product"
+printf '%s\n' "$owner" "$software" > "$policy/owner-fingerprints"
+
+expect pass "an everyday-key commit outside the enforcement paths passes" verify "$agent_product"
+git -C "$repo" reset -q --hard "$agent_product"
+expect pass "a hardware-key commit adding a rule passes" verify "$(commit owner project/Rules.scala)"
+expect pass "a hardware-key canary passes" verify "$(commit owner modules/enforcement-canaries/E-NEW/A.scala)"
+expect fail "an everyday-key (GPG) enforcement commit fails" verify "$(commit everyday project/Rules.scala)"
+git -C "$repo" reset -q --hard "$agent_product"
+expect fail "a listed software SSH key fails: the key must be a security key" \
+  verify "$(commit software project/Rules.scala)"
+git -C "$repo" reset -q --hard "$agent_product"
+expect fail "an unlisted security key fails, even in allowed_signers" verify "$(commit stranger project/Rules.scala)"
+git -C "$repo" reset -q --hard "$agent_product"
+expect fail "an unsigned enforcement commit fails" verify "$(commit none modules/enforcement-canaries/E-NEW/A.scala)"
+git -C "$repo" reset -q --hard "$agent_product"
+commit owner project/Rules.scala > /dev/null
+expect fail "an everyday-key enforcement commit after an owner's still fails" \
+  verify "$(commit everyday project/Flags.scala)"
+
+canaries="$work/canaries"
+mkdir -p "$canaries/compile/E-X/part-a/support" "$canaries/compile/E-X/part-a/case-b" "$canaries/capture/Foo/part-b" \
+  "$canaries/capture/support" "$canaries/builds/E-B"
+touch "$canaries/compile/E-X/part-a/A.scala" "$canaries/compile/E-X/part-a/support/S.scala" \
+  "$canaries/compile/E-X/part-a/case-b/B.scala" "$canaries/capture/Foo/part-b/F.scala" \
+  "$canaries/capture/support/C.scala" "$canaries/builds/E-B/command"
+log="$work/log"
+reports="$work/reports"
+mkdir -p "$reports"
+coverage() { "$scripts/canary-coverage.py" "$canaries" "$reports" "$log"; }
+report() {
+  local case outcome
+  {
+    echo '<?xml version="1.0" encoding="UTF-8"?>'
+    echo '<testsuite name="com.histmersion.enforcement.canaries.CanarySuite">'
+    for case in "$@"; do
+      outcome="${case%%|*}"
+      case "$outcome" in
+        passed) echo "<testcase name=\"${case#*|}\"/>" ;;
+        *) echo "<testcase name=\"${case#*|}\"><$outcome message=\"the rule is off\"/></testcase>" ;;
+      esac
+    done
+    echo '</testsuite>'
+  } > "$reports/TEST-com.histmersion.enforcement.canaries.CanarySuite.xml"
+}
+part_a="compile/E-X/part-a: the canary in part-a does not compile, and fails with E-X only"
+case_b="compile/E-X/part-a/case-b: the canary in part-a does not compile, and fails with E-X only"
+part_ab="compile/E-X/part-ab: the canary in part-ab does not compile, and fails with E-X only"
+foo="capture/Foo/part-b: the capture checker refuses it, and it compiles without the flag"
+echo "ok   builds/E-B" > "$log"
+report "passed|$part_a" "passed|$case_b" "passed|$foo"
+expect pass "every canary passed" coverage
+report "failure|$part_a" "passed|$case_b" "passed|$foo"
+expect fail "a canary that failed its test is missing" coverage
+report "skipped|$part_a" "passed|$case_b" "passed|$foo"
+expect fail "a skipped canary is missing" coverage
+report "passed|$part_ab" "passed|$case_b" "passed|$foo"
+expect fail "a canary whose path only prefixes another's is missing" coverage
+report "passed|$part_a" "passed|$case_b" "passed|$foo"
+echo "FAIL E-B: 'projects' succeeded with the canary on" > "$log"
+expect fail "a build canary that did not pass is missing" coverage
+
+checkout() {
+  local target="$1" revision="$2"
+  git clone -q "$repo" "$target"
+  git -C "$target" checkout -q "$revision"
+  mkdir -p "$target/.github/enforcement" "$target/scripts/enforcement"
+  cp "$policy/paths" "$target/.github/enforcement/paths"
+  cp "$scripts"/*.sh "$target/scripts/enforcement/"
+}
+git -C "$repo" reset -q --hard "$agent_product"
+checkout "$work/base" "$base"
+checkout "$work/head" "$agent_product"
+expect pass "a pull request outside the enforcement paths has no canaries to compare" \
+  "$scripts/integrity.sh" base-canaries "$work/base" "$work/head" "$base" "$agent_product"
+git -C "$repo" checkout -q -b stale "$base"
+commit owner project/Rules.scala > /dev/null
+stale="$(git -C "$repo" rev-parse HEAD)"
+git -C "$repo" checkout -q next
+newer="$(commit none README.md)"
+rm -rf "$work/base" "$work/head"
+checkout "$work/base" "$newer"
+checkout "$work/head" "$stale"
+expect fail "an enforcement pull request that is not rebased on its base is refused" \
+  "$scripts/integrity.sh" base-canaries "$work/base" "$work/head" "$newer" "$stale"
+
+[ "$failures" -eq 0 ]

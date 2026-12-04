@@ -81,13 +81,11 @@ of a same-named type of another package).
 
 ## Owner steps
 
-1. **Enforcement key** (D4): create a signing key on a touch-required hardware token, never on disk; commit, signed
-   with it, `.github/enforcement/owner-fingerprints` (one 40-hex fingerprint per line) and
-   `.github/enforcement/owner-key.asc` (the public key). From then on the integrity job refuses enforcement commits
-   without that signature.
+1. **Enforcement key** (D4): superseded by `integrity.md` (a FIDO2 SSH signing key; `owner-fingerprints` with its
+   `SHA256:` fingerprint and `allowed_signers`, committed signed with it).
 2. **Ruleset on `next`**: `gh api repos/histmersion/histmersion/rulesets -X POST --input
    .github/enforcement/ruleset-next.json` (no deletion, no force push, linear, signed, required checks `format`,
-   `build`, `build-canaries`, `integrity`, no bypass actors). The existing "Linear signed" ruleset stays.
+   `build`, `build-canaries`, the three integrity jobs of `integrity.md`, no bypass actors). The existing "Linear signed" ruleset stays.
 3. **Hook**: once M0's enforcement has landed, add to the research workspace's and `next`'s `.claude/settings.json`
    a `PreToolUse` entry (matcher `Edit|Write|NotebookEdit|MultiEdit|Bash`) running
    `.claude/hooks/deny-enforcement-edits.sh`.
