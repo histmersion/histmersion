@@ -11,6 +11,7 @@ object InitRules:
     val owner = symbol.owner
     if owner.is(Flags.ModuleClass) && owner.owner.is(Flags.Package) && !symbol.is(Flags.Synthetic) &&
       !symbol.is(Flags.Module) && !symbol.is(Flags.Given) && !symbol.is(Flags.ParamAccessor) &&
+      !symbol.isAllOf(Flags.EnumValue) &&
       !valDef.rhs.isEmpty && !pure(valDef.rhs)
     then
       report.error(

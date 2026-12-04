@@ -267,6 +267,19 @@ final class RulesSuite extends munit.FunSuite:
         header + "object Registry:\n  val first: Int = 1\n  val label: Registry.Label = Registry.Label(first)\n  final case class Label(value: Int)\n"
       )
     )
+    admits(
+      infra,
+      file(
+        header + "enum Mode derives CanEqual:\n  case Manual, Auto\n\nobject Mode:\n  def configured(auto: Mode): Mode = auto\n"
+      )
+    )
+    refuses(
+      Rule.Init,
+      infra,
+      file(
+        header + "enum Mode derives CanEqual:\n  case Manual, Auto\n\nobject Mode:\n  val chosen: List[Mode] = List(Manual).map(identity)\n"
+      )
+    )
 
   test("E-ARG: arguments of one type, and Boolean literals, passed by name"):
     val period = "final case class Period(start: Int, end: Int)\nobject Period:\n"
