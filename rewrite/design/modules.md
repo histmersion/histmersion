@@ -101,7 +101,7 @@ settings the plugin does not own (a module's description, its resources). A hand
 | verified | `org.scala-lang`, `ch.epfl.lara:stainless-library` (decision D24; named in code only here, E-VERIFIED); its check project: Stainless's pinned compiler (`ch.epfl.lara` scala3-compiler and library) and `stainless-dotty-plugin`, never on any other class path |
 | model | `org.scala-lang`, `io.github.iltotore` (iron), `com.softwaremill.ox` (core; named in code by `util.runtime` only, `capabilities.md` §3.2), `kindlings-optics`, `kindlings-parser`; `stainless-library` only through the area's verified part |
 | infra | the above + `com.augustnagro` (magnum), `org.postgresql`, `com.zaxxer` (Hikari), `org.flywaydb` (util.database only), `com.softwaremill.sttp.client4` (util.http only), scala-yaml with `kindlings-yaml-derivation` (the note and mirror stores only, if D21 is taken) |
-| wire | the above minus ox + `com.github.plokhotnyuk.jsoniter-scala`, Kindlings and Hearth (`com.kubuszok`, compile-time derivation modules `% Provided`), `com.softwaremill.sttp.tapir` (core only) |
+| wire | the above minus ox + `com.github.plokhotnyuk.jsoniter-scala`, Kindlings and Hearth (`com.kubuszok`, compile-time derivation modules `% Provided`), `com.softwaremill.sttp.tapir` (core and tapir-jsoniter-scala, the JSON body over the derived codecs) |
 | surface | the model and wire sets + `io.scalaland` (chimney), chimney-iron `% Provided` |
 | config | the model set + sconfig and its Kindlings derivation |
 | cli | wire set + scallop (in `boundary-cli` and `cli` only), sttp client |

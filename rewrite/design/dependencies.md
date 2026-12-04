@@ -35,6 +35,7 @@ already part of the build.
 | concern | choice | in the current app | change |
 |---|---|---|---|
 | JSON codecs | `kindlings-jsoniter-derivation` over jsoniter-scala core | yes | — |
+| JSON bodies of Tapir endpoints | `tapir-jsoniter-scala` (`jsonBody` over the derived codec and schema; core only, no jsoniter-scala-macros) | yes | allowed in the wire parts (owner, 2026-12-04) instead of a hand-written body codec |
 | JSON without a record | `kindlings-jsoniter-json` (AST) | yes | — |
 | Tapir schemas | `kindlings-tapir-schema-derivation`, one `JsoniterConfig` (ADR 0026) | yes | — |
 | OpenAPI rendering | `kindlings-tapir-openapi-jsoniter` | yes | keeps circe out of the OpenAPI path |
@@ -56,7 +57,7 @@ already part of the build.
 | library | concern | why no Kindlings module replaces it |
 |---|---|---|
 | Scala 3, Iron, Ox | language, refinement, structured concurrency | not derivation concerns; Kindlings derives for Iron |
-| jsoniter-scala core, Tapir (core, netty-sync, sttp client), sttp client4, Chimp, sttp-ai | wire, HTTP, MCP, AI providers | Kindlings derives their instances; it has no server, client or protocol |
+| jsoniter-scala core, Tapir (core, jsoniter-scala, netty-sync, sttp client), sttp client4, Chimp, sttp-ai | wire, HTTP, MCP, AI providers | Kindlings derives their instances; it has no server, client or protocol |
 | Chimney (+ chimney-iron, in the repository) | conversions between layers | no Kindlings transformer module |
 | Magnum, pgjdbc, HikariCP, Flyway | persistence | no Kindlings module; Magnum's `DbCodec` for newtypes comes from `boundary-db` |
 | sconfig | configuration parsing | Kindlings derives its readers |
