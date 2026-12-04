@@ -64,6 +64,12 @@ jobs:
       - uses: coursier/setup-action@v1
         with:
           apps: scalafmt:${{ steps.scalafmt.outputs.version }}
+      - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
+        with:
+          manifest-path: base/runtime/postgres/pixi.toml
+          cache: false
+      - name: a throwaway PostgreSQL 18 with PostGIS from the base branch's runtime, for the DB suites, which never skip
+        run: bash base/scripts/dev/test-db.sh up 55432 "$RUNNER_TEMP/test-db" | tee -a "$GITHUB_ENV"
       - name: the pull request's code under the base branch's enforcement
         run: >-
           base/scripts/enforcement/integrity.sh base-rules base head
