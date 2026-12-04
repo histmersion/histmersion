@@ -7,7 +7,9 @@ final class AccessConfigSuite extends FunSuite:
   private val reference = String(getClass.getClassLoader.getResourceAsStream("reference.conf").readAllBytes(), "UTF-8")
 
   private def access(user: Option[String]): Either[Setting.Problem, Access] =
-    Layers.of(reference, user, Map.empty).flatMap(layers => AccessConfig.access(layers.resolved))
+    Layers
+      .of(reference, Layers.UserFile(path = None, text = user), Map.empty)
+      .flatMap(layers => AccessConfig.access(layers.resolved))
 
   private def loopback(access: Access): Either[Access.Problem, Access.Admission] =
     val remote = Access.Written("127.0.0.1").address.getOrElse(fail("no address"))

@@ -1,15 +1,42 @@
 package com.histmersion.util.settings
 
-final case class Page(sections: Vector[Page.Section]) derives CanEqual
+import com.histmersion.kernel.Newtype
+import io.github.iltotore.iron.constraint.any.Pure
+
+final case class Page(header: Page.Header, sections: Vector[Page.Section]) derives CanEqual
 
 object Page:
   final case class Section(id: Setting.Section, doc: Option[Setting.Doc], readings: Vector[Setting.Reading])
       derives CanEqual
 
-  def of(catalogue: Catalogue, readings: Vector[Setting.Reading], within: Option[Setting.Key]): Page =
+  final case class Header(file: File, setup: Setup, restart: Restart) derives CanEqual
+
+  final case class File(path: Option[File.Path], presence: File.Presence, version: File.Version) derives CanEqual
+
+  object File:
+    type Path = Path.T
+    object Path extends Newtype[String, Pure]
+
+    type Version = Version.T
+    object Version extends Newtype[String, Pure]:
+      def missing: Version = Version("none")
+
+    enum Presence derives CanEqual:
+      case Exists, Missing
+
+    def absent: File = File(None, Presence.Missing, Version.missing)
+
+  enum Setup derives CanEqual:
+    case Due, Done
+
+  enum Restart derives CanEqual:
+    case Restartable, Manual
+
+  def of(header: Header, catalogue: Catalogue, readings: Vector[Setting.Reading], within: Option[Setting.Key]): Page =
     val shown =
       readings.filter(reading => within.forall(prefix => reading.setting.key.under(prefix) == Setting.Placement.Inside))
     Page(
+      header,
       shown
         .map(_.setting.section)
         .distinct

@@ -7,7 +7,9 @@ import com.histmersion.util.settings.Access
 
 final case class TestComposition(reference: String, trusted: Vector[Access.Network]):
   def composition: Composition =
-    val layers = Layers.of(reference, None, Map.empty).fold(problem => throw AssertionError(problem.toString), identity)
+    val layers = Layers
+      .of(reference, Layers.UserFile.none, Map.empty)
+      .fold(problem => throw AssertionError(problem.toString), identity)
     Composition(
       settings = LayeredSettings(layers, ReferenceConf.of(reference).catalogue),
       access = Access(

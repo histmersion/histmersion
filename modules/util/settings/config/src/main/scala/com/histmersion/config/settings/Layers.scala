@@ -1,7 +1,7 @@
 package com.histmersion.config.settings
 
 import com.histmersion.kernel.boundary.config.NewtypeConfig.given
-import com.histmersion.util.settings.{Catalogue, Setting}
+import com.histmersion.util.settings.{Catalogue, Page, Setting}
 import hearth.kindlings.sconfigderivation.{ConfigReader, ConfigWriter}
 import org.ekrich.config.{
   Config,
@@ -14,10 +14,22 @@ import org.ekrich.config.{
   ConfigValueFactory
 }
 import java.lang.{Boolean as Flag, Double as Real, Long as Whole}
+import java.nio.charset.StandardCharsets
+import java.security.MessageDigest
 import java.util.Locale
 import scala.jdk.CollectionConverters.*
 
-final class Layers private (user: Config, environment: Config, val resolved: Config):
+final class Layers private (
+    user: Config,
+    environment: Config,
+    val resolved: Config,
+    val file: Page.File
+):
+  def setup: Page.Setup =
+    val completed = resolved.hasPath(Layers.completed) && resolved.getBoolean(Layers.completed)
+    val setsAnything = user.hasPath(Layers.root) && !user.getConfig(Layers.root).isEmpty
+    if completed || setsAnything then Page.Setup.Done else Page.Setup.Due
+
   def readings(catalogue: Catalogue): Vector[Setting.Reading] =
     catalogue.settings.map { setting =>
       val path = Layers.path(setting.key)
@@ -35,19 +47,41 @@ final class Layers private (user: Config, environment: Config, val resolved: Con
     }
 
 object Layers:
+  final case class UserFile(path: Option[String], text: Option[String])
+
+  object UserFile:
+    def none: UserFile = UserFile(path = None, text = None)
+
+  private def root = "histmersion"
+  private def completed = "histmersion.setup.completed"
+
   def of(
       reference: String,
-      user: Option[String],
+      user: UserFile,
       environment: Map[String, String]
   ): Either[Setting.Problem, Layers] =
     try
       val defaults = ConfigFactory.parseString(reference)
-      val written = user.fold(ConfigFactory.empty)(ConfigFactory.parseString)
+      val written = user.text.fold(ConfigFactory.empty)(ConfigFactory.parseString)
       overridden(ReferenceConf.of(reference).catalogue, environment).map { overrides =>
         val resolved = overrides.withFallback(written).withFallback(defaults).resolve(ConfigResolveOptions.noSystem)
-        Layers(user = written, environment = overrides, resolved = resolved)
+        Layers(user = written, environment = overrides, resolved = resolved, file = described(user))
       }
     catch case refused: ConfigException => Left(Setting.Problem.Unreadable(line(refused.origin)))
+
+  private def described(user: UserFile): Page.File =
+    Page.File(
+      path = user.path.map(ReferenceConf.read[Page.File.Path]),
+      presence = user.text.fold(Page.File.Presence.Missing)(_ => Page.File.Presence.Exists),
+      version = user.text.fold(Page.File.Version.missing)(text => ReferenceConf.read[Page.File.Version](digest(text)))
+    )
+
+  private def digest(text: String): String =
+    MessageDigest
+      .getInstance("SHA-256")
+      .digest(text.getBytes(StandardCharsets.UTF_8))
+      .map(byte => String.format(Locale.ROOT, "%02x", Integer.valueOf(byte & 0xff)))
+      .mkString
 
   private def overridden(catalogue: Catalogue, environment: Map[String, String]): Either[Setting.Problem, Config] =
     catalogue.settings.foldLeft[Either[Setting.Problem, Config]](Right(ConfigFactory.empty)) { (layer, setting) =>

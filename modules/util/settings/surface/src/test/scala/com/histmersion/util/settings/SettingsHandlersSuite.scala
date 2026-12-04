@@ -1,6 +1,6 @@
 package com.histmersion.util.settings
 
-import com.histmersion.api.settings.{Field, SettingsOperations}
+import com.histmersion.api.settings.{Field, Page as WirePage, SettingsOperations}
 import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.domain.kernel.principal.{Principal, User}
 import com.histmersion.operations.grant.{Authorizer, Grant}
@@ -34,6 +34,11 @@ final class SettingsHandlersSuite extends FunSuite:
   )
 
   private val state = SettingsService.State(
+    Page.Header(
+      Page.File(Some(Page.File.Path("/home/a/histmersion.conf")), Page.File.Presence.Exists, Page.File.Version("ab")),
+      Page.Setup.Due,
+      Page.Restart.Manual
+    ),
     Catalogue(Vector(port, password), Map(Setting.Section("server") -> Setting.Doc("Where the server listens."))),
     Vector(
       Setting.Reading(
@@ -83,6 +88,20 @@ final class SettingsHandlersSuite extends FunSuite:
           locked = None,
           resolved = None
         )
+      )
+    )
+
+  test("the page's header names the file, its version, and whether setup is due and a restart is possible"):
+    val page = handlers.answer(SettingsOperations.Read, None, owner).fold(problems => fail(problems.toString), identity)
+    assertEquals(
+      (page.file, page.exists, page.version, page.problems, page.restartable, page.setupDue),
+      (
+        Some(WirePage.Path("/home/a/histmersion.conf")),
+        WirePage.Exists(true),
+        WirePage.Version("ab"),
+        Vector.empty,
+        WirePage.Restartable(false),
+        WirePage.SetupDue(true)
       )
     )
 

@@ -38,7 +38,7 @@ object OpenApiContractSuite:
 
   def intended: Vector[String] = errorOutcome ++ session ++ statedFields ++ enumerations
 
-  def notYet: Vector[String] = settingsWrite ++ pageHeader ++ problemData ++ nonEmptyProblems ++ decodeFailures
+  def notYet: Vector[String] = settingsWrite ++ problemData ++ nonEmptyProblems ++ decodeFailures
 
   def errorOutcome: Vector[String] = Vector(
     "schema Error.required: only next lists outcome",
@@ -50,7 +50,8 @@ object OpenApiContractSuite:
 
   def statedFields: Vector[String] = Vector(
     "schema Health.required: only next lists warnings",
-    """schema Page1 (next: Page): only next has required = ["sections"]""",
+    "schema Page1 (next: Page): only next has required = " +
+      """["exists","version","sections","problems","restartable","setupDue"]""",
     "schema Section.required: only next lists doc, fields",
     "schema Field.required: only next lists doc, source"
   )
@@ -73,16 +74,6 @@ object OpenApiContractSuite:
       """{"$ref":"#/components/schemas/Error"}}}},"default":{"description":"","content":""" +
       """{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}}}"""
   )
-
-  def pageHeader: Vector[String] =
-    Vector(
-      """file = {"type":["string","null"]}""",
-      """exists = {"type":"boolean"}""",
-      """version = {"type":"string"}""",
-      """problems = {"type":"array","items":{"type":"string"}}""",
-      """restartable = {"type":"boolean"}""",
-      """setupDue = {"type":"boolean"}"""
-    ).map(property => s"schema Page1 (next: Page).properties: only master has $property")
 
   def problemData: Vector[String] = Vector(
     "schema Problem.required: only master lists data",

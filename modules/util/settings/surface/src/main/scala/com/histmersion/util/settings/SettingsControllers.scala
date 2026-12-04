@@ -11,13 +11,30 @@ final class SettingsControllers(settings: SettingsService):
 
 object SettingsControllers:
   def wire(page: Page): WirePage =
-    WirePage(page.sections.map { section =>
-      WirePage.Section(
-        id = section.id.transformInto[Field.Section],
-        doc = documented(section.doc),
-        fields = section.readings.map(field)
-      )
-    })
+    val file = page.header.file
+    WirePage(
+      file = file.path.transformInto[Option[WirePage.Path]],
+      exists = file.presence match
+        case Page.File.Presence.Exists  => WirePage.Exists(true)
+        case Page.File.Presence.Missing => WirePage.Exists(false)
+      ,
+      version = file.version.transformInto[WirePage.Version],
+      sections = page.sections.map { section =>
+        WirePage.Section(
+          id = section.id.transformInto[Field.Section],
+          doc = documented(section.doc),
+          fields = section.readings.map(field)
+        )
+      },
+      problems = Vector.empty,
+      restartable = page.header.restart match
+        case Page.Restart.Restartable => WirePage.Restartable(true)
+        case Page.Restart.Manual      => WirePage.Restartable(false)
+      ,
+      setupDue = page.header.setup match
+        case Page.Setup.Due  => WirePage.SetupDue(true)
+        case Page.Setup.Done => WirePage.SetupDue(false)
+    )
 
   def field(reading: Setting.Reading): Field =
     val setting = reading.setting

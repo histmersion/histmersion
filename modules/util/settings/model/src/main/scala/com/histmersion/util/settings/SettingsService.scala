@@ -8,15 +8,17 @@ trait SettingsService:
   def page(within: Option[Setting.Key])(using Granted.SettingsRead): Either[Problems, Page]
 
 object SettingsService:
-  def apply(source: SettingsSource): SettingsService = Implementation(source)
+  def apply(source: SettingsSource, restart: Page.Restart): SettingsService = Implementation(source, restart)
 
-  final case class State(catalogue: Catalogue, readings: Vector[Setting.Reading]) derives CanEqual
+  final case class State(header: Page.Header, catalogue: Catalogue, readings: Vector[Setting.Reading]) derives CanEqual
 
-  final private class Implementation(source: SettingsSource) extends SettingsService:
+  final private class Implementation(source: SettingsSource, restart: Page.Restart) extends SettingsService:
     def page(within: Option[Setting.Key])(using Granted.SettingsRead): Either[Problems, Page] =
-      source.readings.map(readings => Page.of(source.catalogue, readings, within))
+      source.readings.map(readings =>
+        Page.of(Page.Header(source.file, source.setup, restart), source.catalogue, readings, within)
+      )
 
   final class InMemory(state: AtomicReference[State]) extends SettingsService:
     def page(within: Option[Setting.Key])(using Granted.SettingsRead): Either[Problems, Page] =
       val current = state.get
-      Right(Page.of(current.catalogue, current.readings, within))
+      Right(Page.of(current.header, current.catalogue, current.readings, within))
