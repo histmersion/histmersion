@@ -1,0 +1,366 @@
+# Enforcement: a violation fails the build
+
+The owner (2026-12-04): "No stupid shit like measuring how many violations we have in this new code base. If you
+violate the design, build should fail and I am doing absolutely nothing to help you bypass the rule."
+
+This file is the plan's core. For every design rule it names the mechanism that makes a violation **fail
+`sbt compile` or `sbt test`** in every checkout and in CI, and marks the rule **compile** (the compiler refuses the
+code), **build** (a task `compile` or `test` depends on fails) or **review** (no mechanism; §7 lists them and how to
+shrink the list).
+
+## 1. What is not allowed anywhere in the build
+
+- No suppression: `@nowarn`, `@SuppressWarnings`, `@unchecked`, `@uncheckedVariance`, `-Wconf` entries that silence or
+  demote, `scalafix:off`, `scalafmt: off`, `// format: off`, a `@tolerated`-like annotation, `import
+  scala.language.unsafeNulls`, `caps.unsafe`. Each is itself a compile error (E-SUPPRESS).
+- No baseline, ratchet, count, allow-list or exception file that names an application file, symbol or line. A rule's
+  **definition** (which areas exist and what each may see, which libraries a part may use, which tables an area owns)
+  says what the design is for everybody; it lives in the protected enforcement code (§8) and changing it is changing
+  the design. An **exception** (a named site allowed to break a rule) does not exist.
+- No "warn first, error later": every rule is an error from the commit that introduces it. Rules are introduced in
+  milestone M0 before any feature code exists (`roadmap.md`), so there is never existing code to grandfather.
+- Snapshots are not baselines. A contract snapshot (`openapi.json`, `mcp-tools.json`, `cli-help.txt`, `settings.json`,
+  the SQL snapshot, the oracles) records **behaviour** and is rewritten by a command when behaviour changes on purpose;
+  no snapshot lists a violation of a design rule or makes one pass.
+
+## 2. The mechanisms
+
+| id | mechanism | runs in | what it can see |
+|---|---|---|---|
+| **M-GRAPH** | the build's enforcement plugin (`project/enforcement/`) **generates** every area project and its `dependsOn` edges from the architecture table (`design/modules.md`); at load it compares each project's actual dependencies, `scalacOptions`, `libraryDependencies`, compiler plugins and resolvers with what it generated and fails the load on any difference | `sbt` load | the build definition |
+| **M-LIB** | the same plugin checks each project's **resolved** classpath (`update`) against its part's library allow-list (`design/modules.md` §5), transitively | `update` (every compile depends on it) | every jar on the classpath |
+| **M-VIS** | Scala visibility: `private[feature]`, `protected` unwrap, opaque types, sealed hierarchies, private constructors | `compile` | one compilation unit's references |
+| **M-TYPE** | capabilities and evidence: `ReadTx`/`WriteTx`, `NotGiven`, `Detached[A]`, `Granted[P]`, `Self`, `Allowed[P]`, `Secret.Use`, the boundary instances, exhaustive operation binding | `compile` | types |
+| **M-FLAGS** | Scala 3 compiler flags, set by the plugin and verified at load (§4) | `compile` | the compiler's own checks |
+| **M-RULES** | **`histmersion-rules`, our Scala 3 compiler plugin** (§3): typed-tree rules after `typer` and `inlining`, reported with `report.error` | `compile` of every project | the typed trees and the source text of the unit |
+| **M-DERIVE** | Kindlings' derivation policy `opt-in` with `allowedScopes` set to the wire, stored and config packages (`kindlings-derivation-policy`): a derivation outside them is a compile error ("Derivation of X is enabled only in the following scopes") | `compile` | macro expansion sites |
+| **M-CHECK** | build tasks `compile` or `test` depends on: `scalafmtCheckAll`, the non-Scala comment scan, the migration pins, the CSS class/token generator, the SPI surface, the native metadata coverage, the skills/agents tree generator | `compile` / `test` | files |
+| **M-ARCH** | the `architecture` test project: cross-project rules over the whole build's SemanticDB and over the running registries (unused public members, the operation × permission matrix, every service has a contract suite run on both twins, every stored shape has golden rows) | `test` | the whole build |
+| **M-LAW** | generated law suites (G98): codecs, rows, conversions, parsers, lifecycles, twins | `test` | values |
+| **M-CANARY** | the `enforcement-canaries` project: one small source per rule that **must not compile**, each with the rule id it must fail with; the build compiles each in isolation and fails if any compiles or fails with another id | `test` | the enforcement itself |
+| **M-GUARD** | protection of the enforcement code itself (§8) | CI, GitHub, agent hooks | the repository |
+
+Why a compiler plugin rather than Scalafix: it runs inside every `compile` (no second tool, no stale SemanticDB, no
+separate CI job to skip), sees the typed trees of Scala 3 directly (Scalafix runs on Scala 2.13 and loses opaque types
+and Scala 3 signatures, ADR 0041), and reports **errors**, which neither `@nowarn` nor `-Wconf` can silence.
+Standard (non-research) Scala 3 plugins may add phases after `typer`; they cannot rewrite code, which is all a checker
+needs. Mechanical rewrites stay Scalafix rules in `tools/refactor` when they are needed.
+
+## 3. `histmersion-rules`, the compiler plugin
+
+- A project of the build (`enforcement-rules`), added to every other project as a compiler plugin by M-GRAPH, with
+  `-P:histmersion:area=<area>`, `-P:histmersion:part=<part>` and `-P:histmersion:roots=<package roots>` computed from
+  the architecture table. A project cannot leave it out or pass other options (M-GRAPH verifies `scalacOptions`).
+- Two phases: `histmersion-rules-typed` after `typer` (references, calls, definitions, annotations, matches) and
+  `histmersion-rules-source` over the unit's token stream (comments, literals inside `sql"…"`).
+- Every error names its rule id and the design section: `[E-RAW] … (rewrite/design/kernel.md §1)`.
+- It has no configuration file, no annotation it honours and no list of sites. Its only inputs are the three options
+  above and the application's own types (it recognises a newtype by its `Newtype` base, a repository by its port, an
+  operation by `Operation`).
+- Its own tests: unit tests per rule over small sources (positive and negative), plus the canaries (M-CANARY) that
+  prove each rule is wired into the real build.
+
+## 4. Compiler flags (M-FLAGS)
+
+Set for every project by the enforcement plugin and verified at load:
+
+```
+-source:future  -deprecation  -feature  -unchecked  -language:strictEquality
+-Werror  -Wall  -Wunused:all  -Wvalue-discard  -Wnonunit-statement  -Wimplausible-patterns
+-Wsafe-init  -Wshadow:all  -Wtostring-interpolated  -Wrecurse-with-default  -Winfer-union
+-Wenum-comment-discard  -WunstableInlineAccessors  -Wwrong-arrow
+-Yexplicit-nulls  -Xcheck-macros
+-Wconf:id=E165:e  -Wconf:id=E235:e
+-Xmacro-settings:<kindlings derivation policy and timeouts>
+-P:histmersion:area=…  -P:histmersion:part=…  -P:histmersion:roots=…
+```
+
+The M0 spike confirms each flag on Scala 3.10.x with Kindlings, Iron, Chimney, Tapir, Magnum and Laminar, and adds
+`-Ysafe-init-global` and `-Ycheck-all-patmat` if they hold. A flag a library's macro output cannot pass is not
+dropped: the plugin's own rule replaces it for our code, recorded in an ADR.
+
+## 5. Every rule and its mechanism
+
+Ids `E-…` are the compiler plugin's or the build's error ids. "Current check" is the rule's name in today's
+`tools/lint` (`LintRule`) or test suite, for traceability.
+
+### 5.1 Structure and layers
+
+| rule | source | mechanism | class | current check |
+|---|---|---|---|---|
+| A domain sees only lower areas; clients never see model/infra/surface; plugins never see the app | AGENTS.md module boundaries, rule 10 table, G12, G24, G25, G87 | M-GRAPH: edges generated, hand edges a load error (E-GRAPH) | compile | Direction, Layer, module-deps, G87 |
+| No database, HTTP, file or codec library in a model part; no database in the CLI | AGENTS.md, rule 3, G7 | M-LIB per part kind (E-LIB) | build | Layer, ClasspathSuite |
+| A file declares only its project's package roots; no type in a root package; no layer bucket | rule 10, G10, G37, G38 | M-RULES E-PKG | compile | Placement, Bucket |
+| What only a feature uses is package-private | rule 10, G11 | M-ARCH E-VIS (public member referenced only from its own feature) | build | Visibility |
+| Another feature only through its service, types and interfaces | G12 | M-VIS (ports and rows `private[feature]`) + M-LIB (infra parts don't see each other) | compile | FeatureBoundary, Repository |
+| One top-level type per file | rule 9, G21 | M-RULES E-ONETYPE | compile | OneType |
+| No free-standing helper objects; functions on their type | rule 14, G3, G34, G63 | M-RULES E-HELPER (top-level object without a same-named type that is not a repository, operations catalogue, view group, given holder, format codec or store facade) | compile | Helper, G3Misplaced |
+| Entry points are `@main def`, named unlike any type of the package | rule 14, G27 | M-RULES E-MAIN (`def main` in an object; a `@main` outside `server`, `cli`, `web` and the tool projects) | compile | main |
+| One concept, one type per layer | G5 | M-RULES E-CONCEPT (a top-level type name defined twice in one part kind) | compile | Concept |
+| Namespaces, not prefixes (`Approval.Kind`) | rule 5, G9 | M-RULES E-PREFIX (a type `<Entity><Property>` beside type `<Entity>` in a part) | compile | Prefix, G9Prefix, G9PrefixRole |
+| Re-export, don't alias; no FQN noise; one package clause chain | G46, G47 | M-RULES E-ALIAS, E-FQN (a fully qualified reference to a symbol the file could import; a `type X = other.X` alias outside a re-export) | compile | G46, G47Root, G47Fqn, G47Self, G47Package |
+| Config split by area; the domain never reads config | AGENTS.md, G31 | M-GRAPH (config parts depend on model, never the reverse) | compile | config-place |
+| Upstreams dissolved into plugins | G32 | M-GRAPH (upstreams projects see plugin-api only; no area sees them) | compile | bucket on upstreams |
+| The CLI is a pure HTTP client | AGENTS.md | M-LIB (no pgjdbc, Magnum, Flyway in `cli`'s classpath) + M-GRAPH | build | — |
+
+### 5.2 Values and models
+
+| rule | source | mechanism | class | current check |
+|---|---|---|---|---|
+| No primitive for a concept that has a newtype; no Boolean in a public model or wire signature | rule 1, G1, ADR 0027 | M-RULES E-PRIMITIVE (a public def of a model, wire or surface part whose parameter or result is `String`/`Int`/`Long`/`Double`/`Boolean`/`UUID`/`Instant` raw) | compile | Primitive, BooleanParam, G44PlainDef |
+| The raw value only in the companion or a boundary instance | rule 1, G2, G44, G45 | M-VIS: no public unwrap exists; `raw`/`parse` are `private[kernel]`; E-PKG stops anyone declaring `kernel` | compile | G44, G45Boundary, G44Conversion |
+| A newtype from a runtime value only in its companion or a boundary | rule 1, G44 | M-TYPE: `apply` requires a constant (`requireConst`) | compile | G44 construct |
+| Client newtypes are `Pure` | rule 2, G8 | M-RULES E-CLIENT (a `Newtype[_, C]` with `C` other than `Pure` in a wire part, `plugin-api`, `cli`, `web`) | compile | ClientRefined |
+| A record with an invariant has a private constructor | rule 2, G6 | M-RULES E-SMART (a case class with a constrained field whose companion has a smart constructor but the constructor is public; a public constructor of a type whose companion returns `Either` from `from`/`parse`) | compile | smart-constructor (G59 had no check) |
+| Separate models per layer; codecs only in wire, stored and config packages | rule 3, G7, G18 | M-LIB (no codec library in model) + M-DERIVE + M-RULES E-DERIVE (a hand-written `given` of `JsonValueCodec`, `Schema`, `DbCodec`, `ConfigReader` outside `boundary-*`) | compile | Layer, Derives |
+| `derives`, not a separate `given … = derived` line | rule 7, G18 | M-RULES E-DERIVE (`.derived` call outside a `derives` clause) | compile | Derives |
+| Lenses, not `.copy`; `@tailrec` loops, not allocating folds | rule 8, G19, G20 | M-RULES E-COPY (`.copy(` on our case classes), E-FOLD (`foldLeft`/`foldRight` whose accumulator is a case class or tuple) | compile | Copy, fold |
+| Strict equality; no comparison of unrelated types | G53, G67 | M-FLAGS `-language:strictEquality`; `CanEqual` only from `derives` or `Newtype` (E-CANEQUAL for a hand-written `CanEqual` given) | compile | SilentCompare, CanEqualHome |
+| Vocabularies are enums with wire strings; render through the wire string | G35, G28 | M-RULES E-VOCAB (an object whose members are only string constants; a string interpolation of an enum value without its `wire`/label) | compile | vocabulary, SilentInterp |
+| A `Pure` newtype's `option`/`either` never fails | G44 | M-TYPE: the kernel has no `option`/`either` for `Pure` types | compile | SilentPure |
+| No empty string for "absent" | G100 | M-RULES E-EMPTY (`getOrElse("")`, `""` as an argument where a newtype is expected); SQL snapshot rejects `coalesce(…, '')` | compile + build | — |
+| No default arguments in wire records; a caller states every field | G64 | M-RULES E-DEFAULT (a default parameter value in a wire or stored record) | compile | CaseDefault |
+| Arguments of the same type are passed by name | G55, ADR 0027, C6 | M-RULES E-ARG (a call passing positionally to a method with two parameters of one type, or a Boolean literal positionally) | compile | G55Positional, UnnamedBoolean |
+| Years have stated semantics; time is `Instant`; ids from an injected source | G86, G101, G88 | M-TYPE (`Year` constraint, `Year.Astronomical`) + M-RULES E-GLOBAL (`UUID.randomUUID`, `Instant.now`) | compile | — |
+| Secrets cannot be printed or serialised | G73 | M-TYPE (`Secret` has no `Show`, codec or `CanEqual`; `toString` constant) + E-DERIVE refuses a codec for it | compile | — |
+| One markup type; markup reaches the DOM only through the sink | G96, ADR 0016 | M-TYPE (`Html` only from `html"…"`) + M-RULES E-HTML (`innerHTML`, `unsafeHtml`, Laminar `unsafeParseHtml` outside `HtmlSink`; any other `…Html` newtype) | compile | HtmlSink, HtmlNewtype |
+| Schemas from Kindlings annotations; one Jsoniter config for codecs and schemas | G48, ADR 0026 | M-DERIVE + M-RULES E-SCHEMA (a `Schema` built by hand or a second `JsoniterConfig`) | compile | G48, SchemaConfig |
+| `NonEmptyVector` for "at least one" | G66 | M-RULES E-NONEMPTY (`.head` on a `List`/`Vector`; a pattern on a `NonEmptyVector`'s structure) | compile | NonEmptyPattern |
+
+### 5.3 Problems
+
+| rule | source | mechanism | class | current check |
+|---|---|---|---|---|
+| One typed problem ADT per area; no problem built from a string | G60, ADR 0030 | M-TYPE (problem cases take newtypes and enums) + M-RULES E-PROBLEM (a `String`/`Throwable` field in a `Problem` case; `Fault`/`Unrecognised` built outside the kernel) | compile | G5Problem, G60FromString, ProblemField, Unrecognised, Relayed |
+| A caller branches on the case, never the sentence or other text | G60 | M-RULES E-TEXTBRANCH (a `match`/`if` on a `String` produced by `getMessage`, a `Wording`, or a wire text) | compile | G5ProblemText, G5TextBranch |
+| Outside text shown only at an edge | G60 | M-RULES E-EXTERNAL (`getMessage` outside `Faults`) | compile | G60External, Unclassified |
+| Every problem kept | G60 | M-TYPE (`Problems` is non-empty, services return all) + E-NONEMPTY | compile | FirstProblem |
+| Outcome decides HTTP status, MCP error flag and exit code | ADR 0014, G111, G116 | M-TYPE (total matches over `Outcome`) + M-FLAGS (exhaustivity) | compile | ExitOnProblemsSuite |
+| Catch `NonFatal`, never `Throwable` | AGENTS.md | M-FLAGS `-Wconf:id=E235:e` with no `@nowarn` possible; the two process edges that must catch everything are `util.runtime`'s worker shell and the entry points, which use the kernel's `Faults.last(…)` — a method, not a suppression | compile | E235 |
+| No wildcard `case _` on our sealed types | G92 | M-RULES E-WILDCARD | compile | — |
+
+### 5.4 Services, transactions, persistence
+
+| rule | source | mechanism | class | current check |
+|---|---|---|---|---|
+| A service is a trait with `Implementation` and `InMemory` in its companion | rule 13, G16, G42 | M-RULES E-SERVICE (a `…Service` trait whose companion lacks a private `Implementation` or a public `InMemory`, or a `…Service` class) | compile | Service |
+| Tests run on `InMemory`; every service has one contract suite on both | G17, B4 | M-ARCH (every service trait has a suite extending its contract and instantiated with both twins; a non-contract suite that opens a database fails) | build | test-db |
+| Controllers, not handlers; controllers never call repositories | G26, G79 | M-GRAPH (surface parts do not depend on infra parts, so a port's Postgres implementation and the `…Store` facades are out of reach) + M-RULES E-CONTROLLER (a `…Controllers` class referencing a repository port or a `Transactor`, which share its package) | compile | — |
+| Repositories never own transactions | rule 11, G13, G14, G78 | M-TYPE (`ReadTx`/`WriteTx` opaque; only `util.database` builds a `Transactor`) + M-LIB (Magnum's `connect`/`transact` hidden behind `private[database]`) | compile | Transaction, datasource |
+| Writes need a write transaction; no nested or escaping transactions | G76, G77 | M-TYPE (`WriteTx`, `NotGiven[ReadTx]`, `Detached[A]`) | compile | — |
+| Every write takes the maintenance permit | G89 | M-TYPE (`Transactor.write` takes it; nothing else writes) | compile | G89Unguarded |
+| No discarded outcome of a write | G94 | M-FLAGS `-Wnonunit-statement`, `-Wvalue-discard` | compile | DiscardedOutcome |
+| No String reaches SQL text | G58, #53 | M-VIS (raw Magnum constructors behind `private[database]`) + M-RULES E-SQL | compile | G58Raw |
+| No vocabulary literal in SQL; `ORDER BY` ends with a unique key | G97, TotalOrder | M-RULES E-SQLVOCAB (source phase over `sql"…"` literals) + the SQL snapshot suite with `EXPLAIN` | compile + build | TotalOrder |
+| A table is named in SQL only by its owner's infra part | rule 10 | M-RULES E-TABLE (table names in `sql` literals vs the owner table) | compile | — |
+| Applied migrations are immutable; new ones name their owner | G93, A5 | M-CHECK E-MIG (the pins of the copied V109–V116 are constants in the enforcement plugin; a new file must be `V<next>__<area>_…`) + the restored-copy schema diff (#66) | build | MigrationPinsSuite |
+| Every stored JSON column has its own shape, decoded without fallback | G91, G68 | M-ARCH (every `jsonb` column of the migrated schema has a stored type and golden rows) + M-RULES E-ASSUME (`.assume`, `refineUnsafe` outside the kernel) | build + compile | G68 |
+| Vocabulary columns carry a CHECK of the enum's wire values | G83 | M-ARCH generated DB suite | build | — |
+| Lifecycle columns change only through `transition(from, to)` | G84 | M-RULES E-LIFECYCLE (an `UPDATE … SET <lifecycle column>` in a `sql` literal outside a `transition` method) + exhaustive transition tests (M-LAW) | compile + build | — |
+| Concurrent edits cannot overwrite each other | G85, B5 | M-TYPE (every write operation's input type has a `Revision` field — the registry refuses to build otherwise, E-REVISION at registry construction in a test) | build | — |
+| Polymorphic links cannot dangle | G102 | M-ARCH generated delete suite | build | — |
+| `jobs` is a sealed ADT | G95 | M-TYPE (stored shape per kind) | compile | — |
+| No GET writes except named caches and the log | #133, E43 | M-TYPE (an `Operation.read` handler receives only `ReadTx`; caches and the log are `util` services without a `WriteTx`) | compile | GetWrites |
+| One server per database; a restore quiesces workers | G90, G123 | M-ARCH second-start and restore-drain suites | build | — |
+
+### 5.5 Surfaces: operations, security, CLI, MCP
+
+| rule | source | mechanism | class | current check |
+|---|---|---|---|---|
+| Every operation implemented once; REST, MCP, CLI from one registry | AGENTS.md, G72 | M-TYPE (exhaustive handler match per catalogue) + M-RULES E-SURFACE (a Tapir endpoint, Chimp tool or scallop command defined outside `operations`, `cli-kernel` and the catalogues) | compile | Scallop, routes registry |
+| Every request has a resolved principal; reads gated like writes; Host/Origin checked | G69–G71 | M-TYPE (`Granted[P]` minted only by the registry) + M-ARCH matrix test (every operation × principal) + the HTTP suite for Host/Origin | compile + build | — |
+| A permission is required by type | G114 | M-TYPE (service write methods require `Granted[P]`) | compile | — |
+| CLI credentials never on the command line | G74 | M-ARCH (the generated command tree has no option whose type is `Secret`) | build | — |
+| The SQL hatch cannot read authentication or personal tables | G75 | M-ARCH DB suite (`permission denied` for the `query` role on every table an area marks personal or authentication in its `DataContribution`) | build | — |
+| MCP inputs are the API types; one size cap; refusals are errors | G115–G117 | M-TYPE (tools generated from operations) + M-ARCH suite over all tools | compile + build | — |
+| Rule sentences in descriptions tied to tests | G118 | M-TYPE (`RuleRef` in the typed docs) + M-ARCH (every `RuleRef` names an existing test) | build | — |
+| Creating POSTs are idempotent | G124 | M-TYPE (a `create` operation needs an `Idempotency` declaration) | compile | — |
+| `--json` everywhere, exit codes from problems, bounded following | G111–G113 | M-TYPE (generic in `cli-kernel`) + M-ARCH generated command-tree suite | compile + build | JsonEverywhereSuite |
+| Every operation documented in the reference pages | AGENTS.md "Docs and skills" | M-CHECK (the reference pages' generated sections are regenerated and compared in `test`) | build | CliHelpSnapshotSuite |
+
+### 5.6 Runtime, configuration, files, processes, plugins
+
+| rule | source | mechanism | class | current check |
+|---|---|---|---|---|
+| No globals: environment, properties, clock, default locale, working directory | rule 12, G15 | M-RULES E-GLOBAL (`System.getenv`, `sys.env`, `sys.props`, `System.getProperty`, `user.home`/`user.dir`, `currentTimeMillis`, `.now()`, `Clock.system*`, `toLowerCase`/`toUpperCase`/`format` without a `Locale`) outside the entry points | compile | Global |
+| No side effects in object initialisers | AGENTS.md | M-RULES E-INIT (a `val` in a top-level object whose right side is not a literal, a pure constructor call or a function) + `-Wsafe-init` | compile | — |
+| No constants in code: ports, URLs, limits | AGENTS.md | M-RULES E-CONST (an integer literal > 1024 or a URL literal outside the config parts and tests) | compile | the reference.conf grep test |
+| Threads only in `util.runtime`; resources lent in brackets; mutable state confined | G80–G82 | M-RULES E-THREAD, E-CLOSEABLE (a public method returning `AutoCloseable` outside `util.runtime`), E-MUTABLE (`var` outside a method body, `@volatile`, `synchronized`) | compile | — |
+| Files only through `util.storage`; processes only through `util.process`; HTTP only through `util.http` | G23, G39, rule 10 | M-RULES E-FS, E-PROC, E-NET by reference to the JDK types, per area/part | compile | FileSystem, Process |
+| No reflection in our code | AGENTS.md native image | M-RULES E-REFLECT | compile | — |
+| No `println`; user output through `Console`; console only in CLI command code | AGENTS.md | M-RULES E-OUT | compile | — |
+| Every setting classified live/rebuilt/set-once; no long-lived captured config | G121 | M-TYPE (components receive `Setting[A]` handles; `AppConfig` is visible only to `server` and config parts) | compile | — |
+| An unknown key that disables a protection is an error | B7 | M-TYPE (protection settings are read by a strict reader) + M-ARCH suite | build | — |
+| Plugins see only plugin-api | AGENTS.md | M-GRAPH + M-LIB | compile | — |
+| One guard around every plugin call | G119 | M-RULES E-PLUGINCALL | compile | — |
+| A plugin gets only what it declares | G120 | M-CHECK bytecode allow-list scan of every first-party plugin jar in `test`; the same scan in the testkit | build | — |
+| The SPI version tied to the SPI surface | G99 | M-CHECK (generated surface compared with the stored one for the declared version) | build | SpiSurfaceSuite |
+| Native metadata generated or verified | G122 | M-CHECK (generated list vs class path and resources; `--self-check` in CI) | build | NativeMetadataSuite |
+| No sleeping tests; a skipped DB suite fails | G103, B8, G125 | M-RULES E-SLEEP (`Thread.sleep`, `Ox.sleep` in test sources); the test framework's skip hook fails the run in CI | compile + build | — |
+
+### 5.7 Text, style, comments, formatting
+
+| rule | source | mechanism | class | current check |
+|---|---|---|---|---|
+| No comments in code | rule 6, G22 | M-RULES E-COMMENT (source phase: any comment token, except Scaladoc on public definitions of `plugin-api` and `plugin-testkit`); M-CHECK for SQL, CSS, JS, HTML, shell and Python (a tokenizer per language; functional directives are recognised by form: shebang, `//> using`, PEP 723 header) | compile + build | CommentGrowthSuite |
+| Public-API Scaladoc names no excuse and does not restate the signature | rule 6 | M-RULES E-DOC (the excuse words; ≥ 80 % content-word overlap with the signature; a `@param` that repeats its name) | compile | ApiDoc |
+| Styling in CSS; states are classes; colours are tokens; one control look | AGENTS.md "Styling" | M-TYPE (class and token names generated from `style.css`) + M-RULES E-STYLE (Laminar style properties, colour literals in Scala) | compile | StyleLintSuite, CssTokensSuite |
+| circe only where Chimp (MCP) and sttp-ai (agents) need it, each behind one adapter | G62 | M-LIB (circe only on the `operations` and `automation-infra` classpaths) + M-RULES E-CIRCE (a circe reference outside the adapter's package) | compile | Circe |
+| Formatted | AGENTS.md "Formatting" | M-CHECK `scalafmtCheckAll` as a dependency of `compile` (format-on-compile off, so a CI checkout cannot silently fix it) | build | fmt-check |
+| No licence headers | AGENTS.md | E-COMMENT already refuses them | compile | — |
+| Prose of the writing guide in agents' prompts | `PromptTrimSuite` | M-CHECK (as today, ported) | build | PromptTrimSuite |
+
+## 6. What the build prints: examples
+
+**The raw value in the domain** (`library-model`):
+
+```scala
+package com.histmersion.domain.library.sources
+def shortKey(citekey: Citekey): String = citekey.value.take(8)
+```
+```
+[error] -- [E008] Not Found Error: …/library/sources/Short.scala:2:57
+[error] 2 |def shortKey(citekey: Citekey): String = citekey.value.take(8)
+[error]   |                                         ^^^^^^^^^^^^^
+[error]   |value value is not a member of com.histmersion.domain.library.sources.Citekey.T
+[error] -- [E-PRIMITIVE] …/library/sources/Short.scala:2:34
+[error]   |a public definition of a model part returns String for a concept: return a newtype (rewrite/design/kernel.md §1)
+```
+
+**Reaching for the kernel package to unwrap** (any area):
+
+```scala
+package com.histmersion.kernel.sneaky
+```
+```
+[error] -- [E-PKG] …/library/sources/Sneaky.scala:1:9
+[error]   |project library-model may declare packages under com.histmersion.domain.library and com.histmersion.config.library only
+```
+
+**A domain importing the database** (`library-model`):
+
+```scala
+import com.augustnagro.magnum.*
+```
+```
+[error] -- [E008] Not Found Error: …/library/sources/SourceRules.scala:3:11
+[error]   |value augustnagro is not a member of com
+```
+(and `sbt update` already failed if someone added Magnum to the part: `[error] [E-LIB] library-model may not depend on com.augustnagro:magnum_3 (part model allows: scala, iron, ox)`.)
+
+**An upward dependency in the build** (`build.sbt`):
+
+```scala
+libraryModel.dependsOn(researchModel)
+```
+```
+[error] [E-GRAPH] library-model depends on research-model; library may see util.*, automation, catalogue, media (rewrite/design/modules.md §3)
+```
+
+**A write inside a read transaction:**
+
+```scala
+db.read:
+  repo.save(source)
+```
+```
+[error] -- [E172] Type Error: …/library/sources/SourceService.scala:41:16
+[error]   |No given instance of type com.histmersion.kernel.database.WriteTx was found for parameter x$2 of method save
+```
+
+**A service write without its permission:**
+
+```scala
+def rename(from: Citekey, to: Citekey): Either[Problems, Source] = sources.rename(from = from, to = to)
+```
+```
+[error]   |No given instance of type com.histmersion.kernel.Granted[com.histmersion.kernel.Permission.SourcesWrite] was found for parameter of method rename
+```
+
+**An operation without a handler:**
+
+```
+[error] -- [E029] Pattern Match Exhaustivity Warning: …/library/sources/SourceHandlers.scala:12:59
+[error]   |match may not be exhaustive. It would fail on pattern case: SourceOperations.Rename
+[error] No warnings can be incurred under -Werror (or -Xfatal-warnings)
+```
+
+**A suppression:**
+
+```scala
+@nowarn("msg=unused") private val cache = …
+```
+```
+[error] -- [E-SUPPRESS] …/media/assets/Thumbnails.scala:9:1
+[error]   |@nowarn is not allowed: fix the warning (rewrite/enforcement.md §1)
+```
+
+**A comment:**
+
+```scala
+val limit = settings.pageSize // the UI asks for 20
+```
+```
+[error] -- [E-COMMENT] …/personal/BookmarkService.scala:22:31
+[error]   |a comment in code: say it with a name or a type; a decision goes in docs/adr, a shortcut in an issue
+```
+
+**The system clock:**
+
+```
+[error] -- [E-GLOBAL] …/automation/scheduler/Tick.scala:17:22
+[error]   |Instant.now reads the system clock: take the Clock the composition gives you
+```
+
+**A vocabulary in SQL:**
+
+```scala
+sql"SELECT citekey FROM sources WHERE status = 'contested'"
+```
+```
+[error] -- [E-SQLVOCAB] …/library/sources/SourceQueries.scala:30:47
+[error]   |'contested' is a wire value of Source.Status: bind the enum ($status), never write it into SQL text
+```
+
+## 7. Rules only review can judge, and how to shrink the list
+
+| rule | why no mechanism | what shrinks it |
+|---|---|---|
+| Names say what code does (rule 5) | meaning is not decidable | E-ARG, E-PREFIX, E-PRIMITIVE and a banned-name list in public signatures (`data`, `info`, `value`, `tmp`, `x`, `util`, `helper`, `manager` as a type suffix, `_1`-style positional names, G55) |
+| Scaladoc says what the signature cannot | judgement | E-DOC's mechanical parts; Scaladoc only in two modules |
+| A non-obvious decision has an ADR | judgement | a PR template question; the review agent's checklist |
+| The right area and feature for a new type | domain judgement | E-PKG, E-GRAPH and E-VIS make every wrong choice that crosses a boundary fail; the rest is naming |
+| Each operation's permission is the right one | `Granted[P]` proves a check for `P`, not that `P` fits | the generated operation × permission table, a snapshot the owner reads on every change |
+| A newtype's constraint is the domain's | judgement | M-LAW property tests from the constraint; the review of the companion |
+| Tests are meaningful | coverage is not correctness | generated law suites, contract suites on both twins, oracles against the current app |
+| InMemory matches the database beyond the contract suites | equivalence is undecidable | generated operation sequences run on both twins (M-LAW) |
+| User-facing wording | judgement | the sentence ledger pins every sentence; the writing guide |
+| The UI's look and interaction | judgement | browser tests, budgets, screenshots in the docs build |
+| A plugin's manifest grants are reasonable | judgement at `plugin add` | the allow-list scan and the attenuated context bound what a grant can do |
+
+## 8. Protecting the enforcement itself
+
+The enforcement code is: `project/enforcement/**` (the sbt plugin: architecture table, library allow-lists, flags,
+migration pins), `modules/enforcement-rules/**` (the compiler plugin), `modules/enforcement-canaries/**`,
+`modules/architecture/**` (the cross-project tests), `.scalafmt.conf`, `.github/workflows/**`, `.github/CODEOWNERS`,
+and the agent hooks in the research workspace's `.claude/`.
+
+1. **Canaries prove it is on.** Each rule has a canary source that must fail with its id (M-CANARY). Disabling a
+   rule, removing the plugin from a project or loosening a flag makes a canary compile, and the build fails. A
+   canary cannot be deleted silently: the canary runner derives the expected set from the rule ids the compiler
+   plugin and the sbt plugin declare, so a rule without a canary fails, and a canary without a rule fails.
+2. **The integrity job reads the policy from the base branch.** A CI job that runs on `pull_request_target` checks out
+   the **base** commit's enforcement code and runs its canaries and its load-time checks against the PR's sources. A
+   PR that edits the enforcement code therefore still meets the old rules in CI, and the job fails it until the
+   owner merges the enforcement change on its own.
+3. **An enforcement change needs the owner's hardware key.** A commit that touches an enforcement path must be signed
+   by the owner's enforcement key (a separate signing key on a touch-required hardware token, never on disk where an
+   agent runs); the integrity job verifies the signature against a fingerprint it reads from the base branch.
+   Agents sign with the ordinary key and therefore cannot land an enforcement change, whoever runs `git signed-merge`.
+4. **GitHub rulesets on the rewrite branch:** required status checks (build, test, integrity, native), required linear
+   history and signatures (as today), no bypass actors; CODEOWNERS on the enforcement paths.
+5. **Agent hooks:** the research workspace's `PreToolUse` hook (as `deny-ratchet-edits.sh` today) refuses agent writes
+   to the enforcement paths and the use of `--no-verify`, `git push --force` on the rewrite branch, and edits of the
+   hooks themselves. Hooks are a convenience, not the guarantee: points 1–4 hold without them.
+6. **Nothing to edit to pass.** There is no list a PR could extend to make a violation pass: rule definitions name
+   areas, parts and libraries, never application files or symbols, and the only way to change them is point 3.
