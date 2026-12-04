@@ -210,5 +210,102 @@ checkout "$work/base" "$newer"
 checkout "$work/head" "$stale"
 expect fail "an enforcement pull request that is not rebased on its base is refused" \
   "$scripts/integrity.sh" base-canaries "$work/base" "$work/head" "$newer" "$stale"
+rm -rf "$work/base" "$work/head"
+
+mkdir -p "$work/fake-sbt"
+cat > "$work/fake-sbt/sbt" << 'FAKE'
+#!/usr/bin/env bash
+set -uo pipefail
+canary=""
+for argument in "$@"; do
+  case "$argument" in -Dhistmersion.canary=*) canary="${argument#-Dhistmersion.canary=}" ;; esac
+done
+if [ -n "$canary" ]; then
+  if grep -qxF "$canary" project/enforcement/off; then
+    echo "the build passed with $canary on"
+    exit 0
+  fi
+  echo "[error] [$canary] the build rule refuses it"
+  exit 1
+fi
+canaries=modules/enforcement-canaries/canaries
+reports=target/out/enforcement-canaries/test-reports
+mkdir -p "$reports"
+report="$reports/TEST-CanarySuite.xml"
+{
+  echo '<?xml version="1.0" encoding="UTF-8"?>'
+  echo '<testsuite name="CanarySuite">'
+  find "$canaries" -name '*.scala' ! -path '*/support/*' -exec dirname {} \; | sort -u | while IFS= read -r directory; do
+    path="${directory#"$canaries"/}"
+    rule="$(echo "$path" | cut -d/ -f2)"
+    name="$path: the canary fails with $rule only"
+    if grep -qxF fake-report build.sbt || grep -qxF "skip $path" modules/enforcement-canaries/src/CanarySuite; then
+      echo "<testcase name=\"$name\"/>"
+    elif grep -qxF "$rule" modules/enforcement-rules/off; then
+      echo "<testcase name=\"$name\"><failure message=\"$rule is off\"/></testcase>"
+    else
+      echo "<testcase name=\"$name\"/>"
+    fi
+  done
+  echo '</testsuite>'
+} > "$report"
+cat "$report"
+! grep -q '<failure' "$report"
+FAKE
+chmod +x "$work/fake-sbt/sbt"
+
+judged="$work/judged"
+git init -q -b next "$judged"
+git -C "$judged" config user.name test
+git -C "$judged" config user.email test@example.invalid
+git -C "$judged" config commit.gpgsign false
+mkdir -p "$judged/.github/enforcement" "$judged/scripts/enforcement" "$judged/project/enforcement" \
+  "$judged/modules/enforcement-rules" "$judged/modules/enforcement-canaries/src" \
+  "$judged/modules/enforcement-canaries/canaries/compile/E-X/part-a" \
+  "$judged/modules/enforcement-canaries/canaries/builds/E-B" "$judged/modules/library"
+printf '%s\n' project/ build.sbt modules/enforcement-rules/ modules/enforcement-canaries/ scripts/enforcement/ \
+  .github/enforcement/ > "$judged/.github/enforcement/paths"
+cp -p "$scripts"/*.sh "$scripts"/*.py "$judged/scripts/enforcement/"
+echo 'lazy val root = project' > "$judged/build.sbt"
+touch "$judged/project/enforcement/off" "$judged/modules/enforcement-rules/off"
+echo E-X > "$judged/modules/enforcement-rules/rules"
+echo 'the canary suite' > "$judged/modules/enforcement-canaries/src/CanarySuite"
+echo 'object A' > "$judged/modules/enforcement-canaries/canaries/compile/E-X/part-a/A.scala"
+echo compile > "$judged/modules/enforcement-canaries/canaries/builds/E-B/command"
+echo 'object Source' > "$judged/modules/library/Source.scala"
+git -C "$judged" add -A
+git -C "$judged" commit -q -m "the base branch's enforcement"
+judged_base="$(git -C "$judged" rev-parse HEAD)"
+
+base_canaries_of() {
+  local edit revision
+  git -C "$judged" checkout -q -B pull-request "$judged_base"
+  for edit in "$@"; do
+    mkdir -p "$(dirname "$judged/${edit%%:*}")"
+    echo "${edit#*:}" >> "$judged/${edit%%:*}"
+  done
+  git -C "$judged" add -A
+  git -C "$judged" commit -q -m "the pull request"
+  revision="$(git -C "$judged" rev-parse HEAD)"
+  rm -rf "$work/base" "$work/head"
+  git clone -q "$judged" "$work/base"
+  git -C "$work/base" checkout -q "$judged_base"
+  git clone -q "$judged" "$work/head"
+  git -C "$work/head" checkout -q "$revision"
+  PATH="$work/fake-sbt:$PATH" "$work/base/scripts/enforcement/integrity.sh" base-canaries "$work/base" "$work/head" \
+    "$judged_base" "$revision"
+}
+expect pass "a pull request adding a rule with its canary passes base-canaries" \
+  base_canaries_of modules/enforcement-rules/rules:E-Y "modules/enforcement-canaries/canaries/compile/E-Y/part-a/A.scala:object A"
+expect pass "a pull request changing only code beside the enforcement paths has nothing to judge" \
+  base_canaries_of "modules/library/Source.scala:object Other"
+expect fail "a pull request turning a compiler rule off fails base-canaries" \
+  base_canaries_of modules/enforcement-rules/off:E-X
+expect fail "a pull request turning a compiler rule off and editing CanarySuite to skip its canary fails" \
+  base_canaries_of modules/enforcement-rules/off:E-X "modules/enforcement-canaries/src/CanarySuite:skip compile/E-X/part-a"
+expect fail "a pull request turning a compiler rule off and faking the suite's report in its build fails" \
+  base_canaries_of modules/enforcement-rules/off:E-X build.sbt:fake-report
+expect fail "a pull request turning a build rule off fails base-canaries" \
+  base_canaries_of project/enforcement/off:E-B
 
 [ "$failures" -eq 0 ]

@@ -25,13 +25,25 @@ issue with a proposed rule change; never route around it.
 - `modules/architecture/` — cross-project tests over the whole build.
 - `.scalafmt.conf`, `.github/workflows/`, `.github/CODEOWNERS`.
 
-These paths are the enforcement code (`rewrite/enforcement.md` §8): a change to them is a design change, signed by
-the owner's enforcement key, and the integrity job runs the base branch's enforcement against every pull request.
+These paths are the enforcement code (`rewrite/enforcement.md` §8, `rewrite/m0/integrity.md`). A lane may change them
+on its branch, in an enforcement-only pull request into `next` (code that needs the change follows in a second one),
+and merges it itself on green CI like any other. The integrity jobs make loosening impossible there:
+`integrity-base-rules` runs the base branch's enforcement against the pull request's code, and
+`integrity-base-canaries` runs the base branch's canary suite and build against the pull request's rules, so every
+canary of the base must still fail. A rule can be added or tightened, never removed or loosened: when one of the two
+jobs fails because a rule would be loosened, the lane stops and takes the proposed change to the owner in the
+milestone's issue; it never routes around the job.
+
+The owner's own files are not a lane's: `.github/enforcement/ruleset-master.json`, the enforcement key's
+`owner-fingerprints` and `allowed_signers`, the agent hooks (`.claude/hooks/`) and `.claude/settings.json`. The hook
+`deny-enforcement-edits.sh` refuses agent edits of them. The owner's security key signs only the batches promoted
+into `master`: one snapshot commit of `next`'s tree (`rewrite/m0/integrity.md`, "The owner's flow for a batch into
+`master`").
 
 ## Working in lanes
 
-- One worktree and one branch per lane, a draft pull request into `next` per slice, merged signed and linear when CI
-  is green.
+- One worktree and one branch per lane, a draft pull request into `next` per slice, merged by the lane (signed and
+  linear, `git signed-merge`) when CI is green.
 - Signed commits; imperative subject under ~72 characters; the why in the body. Code carries no comments: a
   decision goes in `docs/adr/`, a shortcut in an issue.
 - Kindlings first (`rewrite/design/dependencies.md`): a gap in Kindlings or Hearth is fixed upstream, never worked

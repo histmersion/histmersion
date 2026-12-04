@@ -35,6 +35,8 @@ jobs:
         run: scripts/enforcement/format-check.sh
       - name: the integrity job's signature, coverage and staleness checks behave as rewrite/m0/integrity.md says
         run: scripts/enforcement/tests/integrity-test.sh
+      - name: the agent hook refuses edits of the owner's files and allows a lane's enforcement changes
+        run: scripts/enforcement/tests/hook-test.sh
 
   build:
     runs-on: ubuntu-24.04

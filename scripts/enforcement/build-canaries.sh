@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -uo pipefail
 
-root="$(cd "$(dirname "$0")/../.." && pwd)"
+root="$(cd "${1:-$(dirname "$0")/../..}" && pwd)"
 canaries="$root/modules/enforcement-canaries/canaries/builds"
 logs="$root/target/build-canaries"
 mkdir -p "$logs"

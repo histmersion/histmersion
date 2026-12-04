@@ -505,9 +505,12 @@ and the agent hooks in the research workspace's `.claude/`.
    base-canaries integrity jobs), required linear history and signatures, no force push, no deletion, no bypass actors
    (`.github/enforcement/ruleset-next.json`); on `master`, the same plus the signature job (`ruleset-master.json`);
    CODEOWNERS on the enforcement paths.
-5. **Agent hooks:** the research workspace's `PreToolUse` hook (as `deny-ratchet-edits.sh` today) refuses agent writes
-   to the enforcement paths and the use of `--no-verify`, `git push --force` on the rewrite branch, and edits of the
-   hooks themselves. Hooks are a convenience, not the guarantee: points 1–4 hold without them.
+5. **Agent hooks** (decided 2026-12-05): `.claude/hooks/deny-enforcement-edits.sh`, a `PreToolUse` hook, refuses
+   agent writes to the owner's files — those that take effect only on `master` (`ruleset-master.json`, the key's
+   `owner-fingerprints` and `allowed_signers`), the hooks themselves and `.claude/settings.json` — and the use of
+   `--no-verify`, unsigned commits and force pushes of `next` or `master`. A lane edits the rules, canaries,
+   `project/`, `build.sbt`, the architecture tests and the workflows on its branch: points 1–2 judge that change.
+   Hooks are a convenience, not the guarantee: points 1–4 hold without them.
 6. **Nothing to edit to pass.** There is no list a PR could extend to make a violation pass: rule definitions name
    areas, parts and libraries, never application files or symbols, and the only way to change them is an enforcement
    pull request on its own, checked by points 1–3.
