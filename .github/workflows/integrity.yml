@@ -1,0 +1,90 @@
+name: integrity
+
+on:
+  pull_request_target:
+    branches: [next]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: integrity-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  integrity-signatures:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: head
+          fetch-depth: 0
+          persist-credentials: false
+      - name: every commit that changes an enforcement path carries the owner's enforcement signature
+        run: >-
+          base/scripts/enforcement/integrity.sh signatures base head
+          ${{ github.event.pull_request.base.sha }} ${{ github.event.pull_request.head.sha }}
+
+  integrity-base-rules:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    env:
+      CI: "true"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: head
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+      - uses: sbt/setup-sbt@v1
+      - uses: coursier/setup-action@v1
+        with:
+          apps: scalafmt
+      - name: the pull request's code under the base branch's enforcement
+        run: >-
+          base/scripts/enforcement/integrity.sh base-rules base head
+          ${{ github.event.pull_request.base.sha }} ${{ github.event.pull_request.head.sha }}
+
+  integrity-base-canaries:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    env:
+      CI: "true"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: head
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+      - uses: sbt/setup-sbt@v1
+      - name: every canary of the base branch still fails under the pull request's enforcement
+        run: >-
+          base/scripts/enforcement/integrity.sh base-canaries base head
+          ${{ github.event.pull_request.base.sha }} ${{ github.event.pull_request.head.sha }}
