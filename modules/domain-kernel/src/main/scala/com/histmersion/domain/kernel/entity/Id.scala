@@ -1,0 +1,19 @@
+package com.histmersion.domain.kernel.entity
+
+import com.histmersion.kernel.EntityNewtype
+import com.histmersion.kernel.verified.identity.Uuid7
+import io.github.iltotore.iron.constraint.any.Pure
+import java.time.Instant
+import java.util.UUID
+
+type Id[E] = Id.T[E]
+
+object Id extends EntityNewtype[UUID, Pure]:
+  def v7[E](at: Instant, random: Id.Random): Id[E] =
+    carry(UUID(Uuid7.high(epochMillis = at.toEpochMilli, randomA = random.high), Uuid7.low(random.low)))
+
+  final case class Random(high: Long, low: Long) derives CanEqual
+
+  extension [E](id: Id[E])
+    def createdAt: Instant = Instant.ofEpochMilli(Uuid7.epochMillis(unwrap(id).getMostSignificantBits))
+    def isVersion7: Boolean = unwrap(id).version == 7 && unwrap(id).variant == 2
