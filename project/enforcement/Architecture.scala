@@ -316,6 +316,11 @@ object Architecture {
     )
   }
 
+  val chimneyIron: String = "chimney-iron"
+
+  def providedEdges(part: Part): Seq[String] =
+    if part.libraries.contains(L.chimney) then Seq(chimneyIron) else Seq.empty
+
   val kernel: Seq[Part] =
     crossBuilt(
       single(
@@ -329,6 +334,16 @@ object Architecture {
     ) ++
       crossBuilt(
         single("nonempty", Kernel, Seq("com.histmersion.util.nonempty"), Seq.empty, Seq.empty, Seq(L.scala))
+      ) ++
+      Seq(
+        single(
+          chimneyIron,
+          Kernel,
+          Seq("com.histmersion.kernel.chimney"),
+          Seq("newtype"),
+          Seq(L.chimneyForMacros, L.hearth),
+          Seq(L.scala, L.iron, L.hearth, L.chimney)
+        )
       ) ++
       Seq(
         single(

@@ -27,7 +27,8 @@ object LoadCheck {
 
   private def projects(structure: sbt.internal.BuildStructure): Seq[String] = {
     val expected =
-      Architecture.parts.map(p => p.id -> p.dependsOn.toSet).toMap + (HistmersionBuild.rootId -> Set.empty[String])
+      Architecture.parts.map(p => p.id -> (p.dependsOn ++ Architecture.providedEdges(p)).toSet).toMap +
+        (HistmersionBuild.rootId -> Set.empty[String])
     val actual = structure.allProjects.map(p => p.id -> p.dependencies.map(_.project.project).toSet).toMap
     val unknown = (actual.keySet -- expected.keySet).toSeq.sorted.map(id =>
       s"[E-GRAPH] project $id is not in the architecture table (project/enforcement/Architecture.scala)"

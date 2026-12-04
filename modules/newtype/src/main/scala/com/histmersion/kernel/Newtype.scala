@@ -33,12 +33,16 @@ trait Newtype[A, C](using constraint: RuntimeConstraint[A, C], name: Newtype.Nam
     private[kernel] def raw(value: T): A = Newtype.this.raw(value)
     private[kernel] def parse(raw: A): Either[Refusal[T], T] = Newtype.this.parse(raw)
     private[kernel] def carry(raw: A)(using pure: Pure =:= C): T = Newtype.this.carry(raw)
+    private[kernel] def refined(value: T): A :| C = value
+    private[kernel] def wrapped(refined: A :| C): T = Newtype.this.wrap(refined)
 
 object Newtype:
   abstract class Lift[T, A, C] private[kernel] (val typeName: Name):
     private[kernel] def raw(value: T): A
     private[kernel] def parse(raw: A): Either[Refusal[T], T]
     private[kernel] def carry(raw: A)(using pure: Pure =:= C): T
+    private[kernel] def refined(value: T): A :| C
+    private[kernel] def wrapped(refined: A :| C): T
 
   final class Name @publicInBinary private[kernel] (val text: String) derives CanEqual:
     override def toString: String = text

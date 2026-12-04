@@ -132,6 +132,8 @@ object Libraries {
     Seq("io.scalaland" %% "chimney" % Versions.chimney),
     Seq(Allowed("io.scalaland", "chimney.*"))
   )
+  val chimneyForMacros: Library =
+    chimney.copy(name = "chimney (provided)", modules = Seq("io.scalaland" %% "chimney" % Versions.chimney % Provided))
   val scallop: Library = Library(
     "scallop",
     Seq("org.rogach" %% "scallop" % Versions.scallop),

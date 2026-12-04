@@ -24,3 +24,5 @@ trait EntityNewtype[A, C](using constraint: RuntimeConstraint[A, C], name: Newty
     private[kernel] def raw(value: T[E]): A = EntityNewtype.this.raw(value)
     private[kernel] def parse(raw: A): Either[Refusal[T[E]], T[E]] = EntityNewtype.this.parse(raw)
     private[kernel] def carry(raw: A)(using pure: Pure =:= C): T[E] = EntityNewtype.this.carry(raw)
+    private[kernel] def refined(value: T[E]): A :| C = value
+    private[kernel] def wrapped(refined: A :| C): T[E] = refined

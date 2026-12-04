@@ -179,6 +179,12 @@ own (M1). `EntityLawSuite`, `SecretSuite` and the capture canary `SecretLeaks`, 
   (chimney-iron is in the kernel package and may call it); every refusal is accumulated and becomes `Problems` with
   outcome `Usage` (400, exit 1) naming each field (G1, G44Conversion). This is the controller's only job besides the
   call (`features.md` §3).
+  **As built (M1, `chimney-iron`):** the part `chimney-iron` (package `com.histmersion.kernel.chimney`, a Chimney macro
+  extension) is on the compile class path of every part that names Chimney, as a `provided` edge
+  (`Architecture.providedEdges`), so no binary carries it. It pairs two `Newtype` companions of the same name over the
+  same base: the same constraint rewraps through `Lift.refined`/`Lift.wrapped`, a `Pure` target carries the raw value,
+  a constrained target parses in `transformIntoPartial` (the refusal names the newtype) and refuses `transformInto` at
+  compile time. `NewtypeExtensionSuite`.
 - **Row ↔ domain** is Chimney in the infra part, the same way; a row that fails to parse is a stored-data problem
   (§2), never a silent fallback (G68, A3).
 - Codecs, schemas, `DbCodec`s and `ConfigReader`s are requested in `derives` clauses (G18); Kindlings' derivation
