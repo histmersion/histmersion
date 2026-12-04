@@ -24,6 +24,19 @@ object AstronomicalYear:
       (if historical < 0L then historical + 1L else historical) == year.value
   )
 
+  private def astronomical(value: Long): Option[AstronomicalYear] = {
+    if value >= -999_999L && value <= 1_000_000L then Some(new AstronomicalYear(value)) else None[AstronomicalYear]()
+  }.ensuring(result =>
+    result.isDefined == (value >= -999_999L && value <= 1_000_000L) && (result.isEmpty || result.get.value == value)
+  )
+
+  def shift(year: AstronomicalYear, span: YearSpan): Option[AstronomicalYear] = {
+    astronomical(year.value + span.years)
+  }.ensuring(result =>
+    result.isDefined == (year.value + span.years >= -999_999L && year.value + span.years <= 1_000_000L) &&
+      (result.isEmpty || result.get.value == year.value + span.years)
+  )
+
   def earlier(a: AstronomicalYear, b: AstronomicalYear): AstronomicalYear = {
     if a.value <= b.value then a else b
   }.ensuring(result =>

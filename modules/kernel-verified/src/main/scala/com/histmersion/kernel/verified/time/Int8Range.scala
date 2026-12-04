@@ -22,7 +22,7 @@ object Int8Range:
   def decode(range: Int8Range): Option[Period] = {
     val start = AstronomicalYear.fromHistorical(range.lower)
     val end = AstronomicalYear.fromHistorical(range.upper - 1L)
-    if start.isEmpty || end.isEmpty then None[Period]() else Period.from(start.get, end.get)
+    if start.isEmpty || end.isEmpty then None[Period]() else Period.from(start = start.get, end = end.get)
   }.ensuring(result =>
     result.isEmpty || (
       AstronomicalYear.toHistorical(result.get.start) == range.lower &&

@@ -1,8 +1,9 @@
 package com.histmersion.kernel.verified.time
 
+import munit.FunSuite
 import org.scalacheck.{Gen, Prop, Test}
 
-class DeepTimeLawSuite extends munit.FunSuite:
+final class DeepTimeLawSuite extends FunSuite:
   private val historical: Gen[Long] =
     Gen.oneOf(
       Gen.choose(-1_000_000L, -1L),
@@ -19,10 +20,15 @@ class DeepTimeLawSuite extends munit.FunSuite:
       b <- historical
     yield Period
       .from(
-        AstronomicalYear.fromHistorical(math.min(a, b)).get,
-        AstronomicalYear.fromHistorical(math.max(a, b)).get
+        start = AstronomicalYear.fromHistorical(math.min(a, b)).get,
+        end = AstronomicalYear.fromHistorical(math.max(a, b)).get
       )
       .get
+
+  private val spans: Gen[YearSpan] =
+    Gen
+      .oneOf(Gen.choose(-2_000_000L, 2_000_000L), Gen.choose(-3_000L, 3_000L))
+      .map(span => YearSpan.of(span).get)
 
   private def holds(property: Prop): Unit =
     val result = Test.check(Test.Parameters.default.withMinSuccessfulTests(2_000), property)
@@ -54,7 +60,7 @@ class DeepTimeLawSuite extends munit.FunSuite:
 
   test("a stored range decodes only when it is non-empty and within the bounds"):
     holds(Prop.forAll(anyYear, anyYear) { (lower, upper) =>
-      val stored = Int8Range.stored(lower, upper)
+      val stored = Int8Range.stored(lower = lower, upper = upper)
       stored.isDefined == (lower < upper) &&
       (stored.isEmpty || Int8Range.decode(stored.get).isEmpty ||
         AstronomicalYear.isHistorical(lower) && AstronomicalYear.isHistorical(upper - 1L))
@@ -62,14 +68,30 @@ class DeepTimeLawSuite extends munit.FunSuite:
 
   test("the intersection lies within both periods and exists exactly when they overlap"):
     holds(Prop.forAll(period, period) { (a, b) =>
-      val both = Period.intersection(a, b)
-      both.isDefined == Period.overlaps(a, b) &&
+      val both = Period.intersection(a = a, b = b)
+      both.isDefined == Period.overlaps(a = a, b = b) &&
       (both.isEmpty || Period.contains(a, both.get.start) && Period.contains(b, both.get.end))
     })
 
   test("the span covers both periods"):
     holds(Prop.forAll(period, period) { (a, b) =>
-      val span = Period.span(a, b)
+      val span = Period.span(a = a, b = b)
       span.start.value <= math.min(a.start.value, b.start.value) &&
       span.end.value >= math.max(a.end.value, b.end.value)
     })
+
+  test("a shifted period keeps its length, and shifting back restores it"):
+    holds(Prop.forAll(period, spans) { (p, span) =>
+      val shifted = Period.shift(period = p, span = span)
+      val inBounds = p.start.value + span.years >= -999_999L && p.end.value + span.years <= 1_000_000L
+      shifted.isDefined == inBounds &&
+      (shifted.isEmpty || {
+        val back = Period.shift(period = shifted.get, span = YearSpan.of(-span.years).get)
+        shifted.get.end.value - shifted.get.start.value == p.end.value - p.start.value &&
+        back.isDefined && back.get.start.value == p.start.value && back.get.end.value == p.end.value
+      })
+    })
+
+  test("a span beyond two million years is refused"):
+    assert(YearSpan.of(2_000_001L).isEmpty)
+    assert(YearSpan.of(-2_000_001L).isEmpty)

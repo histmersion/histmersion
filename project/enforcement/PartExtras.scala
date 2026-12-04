@@ -22,8 +22,19 @@ object PartExtras {
       .map(part => (Seq(part.id) ++ Flags.main(part)).mkString("\t"))
       .mkString("", "\n", "\n")
 
+  def lowerVerifiedParts(part: Part): Seq[String] = {
+    def loop(pending: List[String], seen: Set[String]): Set[String] = pending match {
+      case Nil                                 => seen
+      case head :: tail if seen.contains(head) => loop(tail, seen)
+      case head :: tail                        => loop(Architecture.part(head).dependsOn.toList ++ tail, seen + head)
+    }
+    loop(part.dependsOn.toList, Set.empty).toSeq.sorted.filter(id => Architecture.part(id).kind == PartKind.Verified)
+  }
+
   def settings(part: Part): Seq[Setting[?]] = part.id match {
-    case HistmersionBuild.rulesProject =>
+    case Verification.libraryProjectId       => Verification.librarySettings
+    case _ if part.kind == PartKind.Verified => Verification.verifiedSettings(lowerVerifiedParts(part))
+    case HistmersionBuild.rulesProject       =>
       Seq(
         Test / javaOptions ++= Seq(
           s"-Dhistmersion.rules.plugin=${rulesJar.value}",
@@ -50,7 +61,7 @@ object PartExtras {
           IO.write(rules, BuildRules.ids.mkString("", "\n", "\n"))
           Seq(out, rules, inputs)
         }.taskValue
-      )
+      ) ++ Verification.canarySettings
     case _ => Seq.empty
   }
 }

@@ -23,6 +23,7 @@ enum PartKind(val id: String) {
   case PluginResolver extends PartKind("plugin-resolver")
   case CompilerPlugin extends PartKind("compiler-plugin")
   case Tool extends PartKind("tool")
+  case ThirdParty extends PartKind("third-party")
 }
 
 final case class Area(
@@ -314,7 +315,24 @@ object Architecture {
         single("nonempty", Kernel, Seq("com.histmersion.util.nonempty"), Seq.empty, Seq.empty, Seq(L.scala))
       ) ++
       Seq(
-        single("kernel-verified", Verified, Seq("com.histmersion.kernel.verified"), Seq.empty, Seq.empty, Seq(L.scala)),
+        single(
+          Verification.libraryProjectId,
+          ThirdParty,
+          Seq.empty,
+          Seq.empty,
+          Seq.empty,
+          Seq(L.scala),
+          captureChecked = false,
+          rulesPlugin = false
+        ),
+        single(
+          "kernel-verified",
+          Verified,
+          Seq("com.histmersion.kernel.verified"),
+          Seq(Verification.libraryProjectId),
+          Seq.empty,
+          Seq(L.scala)
+        ),
         single(
           "domain-kernel",
           Kernel,
