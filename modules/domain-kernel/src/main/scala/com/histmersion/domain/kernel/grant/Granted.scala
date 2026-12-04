@@ -1,0 +1,69 @@
+package com.histmersion.domain.kernel.grant
+
+import com.histmersion.domain.kernel.capability.Authority
+import com.histmersion.domain.kernel.principal.Principal
+import hearth.MacroCommonsScala3
+import scala.annotation.publicInBinary
+import scala.language.adhocExtensions
+import scala.quoted.{Expr as Quoted, Quotes}
+
+sealed trait Granted[+P <: Permission] extends Authority:
+  def principal: Principal
+
+object Granted:
+  final class InstanceRead @publicInBinary private[grant] (val principal: Principal)
+      extends Granted[Permission.InstanceRead]
+
+  object InstanceRead:
+    inline def apply(principal: Principal): InstanceRead =
+      Minting.atOperations()
+      new InstanceRead(principal)
+
+  final class SettingsRead @publicInBinary private[grant] (val principal: Principal)
+      extends Granted[Permission.SettingsRead]
+
+  object SettingsRead:
+    inline def apply(principal: Principal): SettingsRead =
+      Minting.atOperations()
+      new SettingsRead(principal)
+
+  final class SettingsWrite @publicInBinary private[grant] (val principal: Principal)
+      extends Granted[Permission.SettingsWrite]
+
+  object SettingsWrite:
+    inline def apply(principal: Principal): SettingsWrite =
+      Minting.atOperations()
+      new SettingsWrite(principal)
+
+  final class Minting(q: Quotes) extends MacroCommonsScala3(using q):
+    private val operations = "com.histmersion.operations"
+
+    private def enclosingPackage: Option[String] =
+      Iterator
+        .iterate(q.reflect.Symbol.spliceOwner)(_.owner)
+        .takeWhile(owner => !owner.isNoSymbol)
+        .find(_.isPackageDef)
+        .map(_.fullName)
+
+    private def inOperations(packageName: String): Boolean =
+      packageName.equals(operations) || packageName.startsWith(s"$operations.")
+
+    private def inTestSources: Boolean =
+      Environment.currentPosition.file
+        .map(_.toString.replace('\\', '/'))
+        .exists(path => path.contains("/src/test/") && !path.contains("/src/main/"))
+
+    def checkedSite: Expr[Unit] =
+      val site = enclosingPackage
+      if site.exists(inOperations) || inTestSources then Expr(())
+      else
+        Environment.reportErrorAndAbort(
+          s"Granted is minted only by the operations registry (rewrite/design/features.md §5), not in " +
+            site.fold("the empty package")(packageName => packageName) +
+            ": take the Granted your caller lends (a `using` parameter) instead"
+        )
+
+  object Minting:
+    inline def atOperations(): Unit = ${ checkedSiteExpansion }
+
+    def checkedSiteExpansion(using q: Quotes): Quoted[Unit] = Minting(q).checkedSite
