@@ -19,12 +19,12 @@ final class Downloads(http: Http):
 
 object Downloads:
   def failed(failure: Plugin.Failure): SourceFetcher.Fetched = failure match
-    case Plugin.Failure.NotFound       => SourceFetcher.Fetched.Miss(SourceFetcher.Absence.NotHeld, failure)
-    case Plugin.Failure.RateLimited(_) => SourceFetcher.Fetched.Miss(SourceFetcher.Absence.RateLimited, failure)
-    case Plugin.Failure.Unreachable    => SourceFetcher.Fetched.Miss(SourceFetcher.Absence.Unanswered, failure)
-    case Plugin.Failure.Refused(_)     => SourceFetcher.Fetched.Refused(SourceFetcher.Refusal.BotChallenge, failure)
-    case Plugin.Failure.Invalid(_)     => SourceFetcher.Fetched.Miss(SourceFetcher.Absence.Unconfigured, failure)
-    case Plugin.Failure.Broken(_)      => SourceFetcher.Fetched.Miss(SourceFetcher.Absence.Unanswered, failure)
+    case Plugin.Failure.NotFound          => SourceFetcher.Fetched.Miss(SourceFetcher.Absence.NotHeld, failure)
+    case Plugin.Failure.RateLimited(_, _) => SourceFetcher.Fetched.Miss(SourceFetcher.Absence.RateLimited, failure)
+    case Plugin.Failure.Unreachable       => SourceFetcher.Fetched.Miss(SourceFetcher.Absence.Unanswered, failure)
+    case Plugin.Failure.Refused(_)        => SourceFetcher.Fetched.Refused(SourceFetcher.Refusal.BotChallenge, failure)
+    case Plugin.Failure.Invalid(_)        => SourceFetcher.Fetched.Miss(SourceFetcher.Absence.Unconfigured, failure)
+    case Plugin.Failure.Broken(_)         => SourceFetcher.Fetched.Miss(SourceFetcher.Absence.Unanswered, failure)
 
   def elsewhere(
       source: SourceFetcher.File.Source,
