@@ -115,8 +115,8 @@ takes it when it is built.
   `HISTMERSION_PLUGIN_HTTP` and `HISTMERSION_PLUGIN_LIVE`, and nothing else, into the test resource
   `histmersion/plugin-http.tsv` of every `plugins-<kind>` part (`project/enforcement/PluginRecordings.scala`, as
   `TestDatabase` passes the test database's URL), and the suites hand that table to `HttpMode.chosen`. Recording is
-  `HISTMERSION_PLUGIN_HTTP=record sbt --server -batch "plugins-fetchers/testOnly *Recorded*"`; CI replays the committed
-  recordings offline.
+  a fresh sbt server started with `HISTMERSION_PLUGIN_HTTP=record` running the suite (`plugins-fetchers/testOnly
+  *ArchiveOrgKitSuite`); CI replays the committed recordings offline.
 - As built (M4 P2, redirects): util.http's client never follows a redirect itself (`followRedirects(false)`);
   `Response.redirect` reads a 301, 302, 303, 307 or 308's `Location` resolved against the URL it answered
   (`Url.resolved`: http or https only). `GrantedHttp` follows it as a new GET, judging every hop by the plugin's grants
@@ -135,6 +135,15 @@ takes it when it is built.
   the fetcher as before. Not yet: the size is judged after the body is read (util.http reads whole bodies), and the
   check of the addresses precedes the client's own resolution (a DNS answer that changes between the two is not
   caught); both are util.http's to close with a streaming body and a pinned address.
+- As built (M4 P2, archive.org): `upstreams-archiveorg` (`ArchiveOrg`: `<acquire.archive-org.url>/metadata/<id>` read
+  into an `Item` through the JSON AST, `Item.preferred` an EPUB, then a `_text.pdf`, then any PDF; the download, below
+  the plugin's `smallest-copy` bytes `Broken(Garbled)`) and the `archive-org` plugin (fetcher `archive-org`, open
+  access; a lending-only or dark item is `Refused(LendingOnly)` and never downloaded; an item without an EPUB or PDF,
+  or an identifier archive.org does not hold — it answers `{}` — is `Miss(NotHeld)`). Master's `format` preference is
+  gone with `Work.format`; master's archive.org collection waits for the collection kind. Its grants name
+  `archive.org` and `*.archive.org`: a download is redirected to a storage host (`dnNNN.eu.archive.org`), a hop the
+  guard judges by those grants. The suites replay real answers recorded from arXiv and archive.org
+  (`src/test/recordings`, with `ATTRIBUTION.txt`; e-mail addresses in text answers redacted), the redirect among them.
 - As built (M4 P1, the testkit; `plugin-testkit`): `PluginHarness.run(plugin, block, mode, site)(use)` loads a plugin
   from the test's class path and registers it through the real host (`Guarded`, `PluginsConfig` over the block and the
   jar's defaults, the manifest's grants), lends the harness to `use` and answers its result: `status`, `notes`, `log`

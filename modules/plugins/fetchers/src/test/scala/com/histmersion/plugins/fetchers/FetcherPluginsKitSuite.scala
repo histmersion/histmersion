@@ -4,12 +4,13 @@ import com.histmersion.plugin.api.{Plugin, Registry, SourceFetcher}
 import com.histmersion.plugin.testkit.{HttpMode, PluginHarness}
 import com.histmersion.util.http.{Method, Response, Status, Url}
 import com.histmersion.util.plugins.{CopyLimit, PluginSet}
-import com.histmersion.util.storage.Content
+import com.histmersion.util.storage.{Content, Root}
 import java.time.{Clock, Duration, Instant, ZoneOffset}
 import munit.FunSuite
 
 final class FetcherPluginsKitSuite extends FunSuite:
   private val arxiv = Plugin.Info.Id("arxiv")
+  private val kit = FetcherKit(getClass.getClassLoader)
 
   private def site(host: PluginHarness.Host): PluginHarness.Site =
     PluginHarness.Site(
@@ -101,6 +102,45 @@ final class FetcherPluginsKitSuite extends FunSuite:
         _.status
       }
     assertEquals(unknown.map(statusCase), Right("Failed"))
+
+  test("arxiv, recorded: a CC BY 4.0 preprint's PDF (arXiv:2401.06701)"):
+    assertEquals(
+      kit.fetched(
+        arxiv,
+        acquire,
+        Registry.Id("arxiv"),
+        preprint(SourceFetcher.Work.Arxiv("2401.06701")),
+        Root("src/test/recordings/arxiv-found")
+      ),
+      Right(
+        (
+          FetcherKit.Seen.Found(
+            SourceFetcher.File.Source("arxiv"),
+            Some(SourceFetcher.File.Url("https://arxiv.org/pdf/2401.06701")),
+            SourceFetcher.File.Extension("pdf"),
+            67439
+          ),
+          Vector(PluginHarness.Request(Method.Get, Url("https://arxiv.org/pdf/2401.06701")))
+        )
+      )
+    )
+
+  test("arxiv, recorded: an id arXiv never gave out is a miss"):
+    assertEquals(
+      kit.fetched(
+        arxiv,
+        acquire,
+        Registry.Id("arxiv"),
+        preprint(SourceFetcher.Work.Arxiv("2401.99999")),
+        Root("src/test/recordings/arxiv-missing")
+      ),
+      Right(
+        (
+          FetcherKit.Seen.Missed(SourceFetcher.Fetched.Miss(SourceFetcher.Absence.NotHeld, Plugin.Failure.NotFound)),
+          Vector(PluginHarness.Request(Method.Get, Url("https://arxiv.org/pdf/2401.99999")))
+        )
+      )
+    )
 
   private def statusCase(status: PluginSet.Status): String = status match
     case PluginSet.Status.Registered => "Registered"
