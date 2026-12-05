@@ -1,7 +1,6 @@
 package com.histmersion.domain.library.sources.stored
 
 import com.augustnagro.magnum.sql
-import com.histmersion.domain.library.LibraryState
 import com.histmersion.domain.library.sources.{Samples, SourceSeed}
 import com.histmersion.domain.library.sources.stored.SourceRow.Malformed
 import com.histmersion.kernel.boundary.db.NewtypeDb.given
@@ -20,7 +19,7 @@ final class SourceTablesSuite extends FunSuite:
         val seeded = database.transactor.write(
           Right(
             SourceSeed.written(
-              LibraryState(sources = Map(Samples.tell.citekey -> Samples.tell), renamed = Map.empty, bodies = Map.empty)
+              Samples.only(Samples.tell)
             ) +
               Vector(
                 sql"""INSERT INTO sources (citekey, title, status, creator, origin)
