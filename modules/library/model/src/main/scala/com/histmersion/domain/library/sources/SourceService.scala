@@ -1,0 +1,155 @@
+package com.histmersion.domain.library.sources
+
+import com.histmersion.domain.kernel.database.{ReadTx, Transactor}
+import com.histmersion.domain.kernel.entity.Id
+import com.histmersion.domain.kernel.paging.Paging
+import com.histmersion.domain.kernel.problem.Problems
+import com.histmersion.domain.library.{Citekey, LibraryState}
+import com.histmersion.kernel.Words
+import com.histmersion.util.identity.Record
+import com.histmersion.util.nonempty.NonEmptyVector
+import java.time.Clock
+import java.util.concurrent.atomic.AtomicReference
+
+trait SourceService:
+  def get(citekey: Citekey): Either[Problems, Source]
+  def current(citekey: Citekey): Either[Problems, Option[Citekey]]
+  def body(citekey: Citekey): Either[Problems, Body]
+  def scan(citekey: Citekey): Either[Problems, Option[Body.Text]]
+  def passages(citekey: Citekey, asked: Passages.Asked): Either[Problems, Passages]
+  def citekeys: Either[Problems, Vector[Citekey]]
+  def aliases: Either[Problems, Vector[Source.Alias]]
+  def unread(read: Source.Read, page: Paging): Either[Problems, Paging.Paged[Source]]
+  def known(citekeys: Set[Citekey], uids: Set[Id[Record]]): Either[Problems, Source.Known]
+
+object SourceService:
+  final case class Site(clock: Clock, passages: Passages.Limits)
+
+  def apply(transactor: Transactor, repository: Source.Repository, site: Site): SourceService =
+    Implementation(transactor = transactor, repository = repository, site = site)
+
+  private def missing(citekey: Citekey): Problems = NonEmptyVector.one(Source.Problem.Missing(citekey))
+
+  final private class Implementation(transactor: Transactor, repository: Source.Repository, site: Site)
+      extends SourceService:
+    def get(citekey: Citekey): Either[Problems, Source] =
+      transactor.read(found(citekey))
+
+    def current(citekey: Citekey): Either[Problems, Option[Citekey]] =
+      transactor.read(located(citekey).map(_.map(_.citekey)))
+
+    def body(citekey: Citekey): Either[Problems, Body] =
+      transactor.read(found(citekey).flatMap(source => repository.body(source.citekey)))
+
+    def scan(citekey: Citekey): Either[Problems, Option[Body.Text]] =
+      transactor.read(found(citekey).flatMap(source => repository.scan(source.citekey)))
+
+    def passages(citekey: Citekey, asked: Passages.Asked): Either[Problems, Passages] =
+      transactor
+        .read(found(citekey).flatMap(source => repository.body(source.citekey).map(source.citekey -> _)))
+        .flatMap((current, body) =>
+          Passages.found(citekey = current, body = body, asked = asked, limits = site.passages, clock = site.clock)
+        )
+
+    def citekeys: Either[Problems, Vector[Citekey]] =
+      transactor.read(repository.citekeys)
+
+    def aliases: Either[Problems, Vector[Source.Alias]] =
+      transactor.read(repository.aliases)
+
+    def unread(read: Source.Read, page: Paging): Either[Problems, Paging.Paged[Source]] =
+      transactor.read(repository.unread(read, page))
+
+    def known(citekeys: Set[Citekey], uids: Set[Id[Record]]): Either[Problems, Source.Known] =
+      if citekeys.isEmpty && uids.isEmpty then Right(Source.Known(Vector.empty, Map.empty))
+      else transactor.read(repository.known(citekeys, uids))
+
+    private def found(citekey: Citekey)(using ReadTx): Either[Problems, Source] =
+      located(citekey).flatMap(_.toRight(missing(citekey)))
+
+    private def located(citekey: Citekey)(using ReadTx): Either[Problems, Option[Source]] =
+      repository
+        .find(citekey)
+        .flatMap {
+          case Some(found) => Right(Some(found))
+          case None        =>
+            repository.renamed(citekey).flatMap(_.fold(Right(None))(current => repository.find(current)))
+        }
+
+  final class InMemory(state: AtomicReference[LibraryState], site: Site) extends SourceService:
+    def get(citekey: Citekey): Either[Problems, Source] =
+      found(state.get(), citekey)
+
+    def current(citekey: Citekey): Either[Problems, Option[Citekey]] =
+      Right(located(state.get(), citekey).map(_.citekey))
+
+    def body(citekey: Citekey): Either[Problems, Body] =
+      val library = state.get()
+      found(library, citekey).map(source => bodyOf(library, source.citekey))
+
+    def scan(citekey: Citekey): Either[Problems, Option[Body.Text]] =
+      val library = state.get()
+      found(library, citekey).map(source => library.scans.get(source.citekey))
+
+    def passages(citekey: Citekey, asked: Passages.Asked): Either[Problems, Passages] =
+      val library = state.get()
+      found(library, citekey).flatMap(source =>
+        Passages.found(
+          citekey = source.citekey,
+          body = bodyOf(library, source.citekey),
+          asked = asked,
+          limits = site.passages,
+          clock = site.clock
+        )
+      )
+
+    def citekeys: Either[Problems, Vector[Citekey]] =
+      Right(state.get().sources.keys.toVector.sorted)
+
+    def aliases: Either[Problems, Vector[Source.Alias]] =
+      Right(
+        state
+          .get()
+          .renamed
+          .toVector
+          .sortBy(_._1)
+          .map((former, current) => Source.Alias(former = former, current = current))
+      )
+
+    def unread(read: Source.Read, page: Paging): Either[Problems, Paging.Paged[Source]] =
+      Right(
+        page.of(
+          state
+            .get()
+            .sources
+            .values
+            .toVector
+            .filterNot(source => read.citekeys.contains(source.citekey) || read.uids.contains(source.uid))
+            .sorted(using byTitle)
+        )
+      )
+
+    def known(citekeys: Set[Citekey], uids: Set[Id[Record]]): Either[Problems, Source.Known] =
+      val library = state.get()
+      val renamed = library.renamed.filter((former, _) => citekeys.contains(former))
+      val wanted = citekeys ++ renamed.values
+      Right(
+        Source.Known(
+          sources = library.sources.values.toVector
+            .filter(source => wanted.contains(source.citekey) || uids.contains(source.uid))
+            .sortBy(_.citekey),
+          renamed = renamed
+        )
+      )
+
+    private def byTitle: Ordering[Source] =
+      Ordering.by[Source, (Words.Text, Words.Text)](source => (Words.text(source.title), Words.text(source.citekey)))
+
+    private def bodyOf(library: LibraryState, citekey: Citekey): Body =
+      library.bodies.get(citekey).orElse(library.scans.get(citekey).map(Body.whole)).getOrElse(Body.empty)
+
+    private def found(library: LibraryState, citekey: Citekey): Either[Problems, Source] =
+      located(library, citekey).toRight(missing(citekey))
+
+    private def located(library: LibraryState, citekey: Citekey): Option[Source] =
+      library.sources.get(citekey).orElse(library.renamed.get(citekey).flatMap(library.sources.get))

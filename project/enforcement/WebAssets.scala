@@ -8,6 +8,13 @@ object WebAssets {
   val webProject: String = "web"
   val pageSources: String = "modules/web/src/main/scala"
   val served: String = "web"
+  val buildIdFile: String = "build-id.txt"
+
+  def buildId(files: Seq[File]): String = {
+    val digest = java.security.MessageDigest.getInstance("SHA-256")
+    files.foreach(file => digest.update(IO.readBytes(file)))
+    digest.digest().map(byte => f"${byte & 0xff}%02x").mkString.take(32)
+  }
 
   val page: Seq[Setting[?]] = Seq(scalaJSUseMainModuleInitializer := true) ++ Stylesheet.checked
 
@@ -28,7 +35,9 @@ object WebAssets {
           }
           val stylesheet = out / "style.css"
           IO.copyFile(root / Stylesheet.path, stylesheet)
-          copied :+ stylesheet
+          val build = out / buildIdFile
+          IO.write(build, buildId(copied.sortBy(_.getName) :+ stylesheet))
+          copied :+ stylesheet :+ build
         }
     }.taskValue
   )

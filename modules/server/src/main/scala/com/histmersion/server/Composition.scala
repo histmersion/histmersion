@@ -1,14 +1,32 @@
 package com.histmersion.server
 
-import com.histmersion.api.kernel.operation.Command
+import com.histmersion.api.kernel.BuildId
+import com.histmersion.api.kernel.operation.{Command, Operation}
+import com.histmersion.api.library.LibraryOperations
+import sttp.model.Header
+import sttp.tapir.model.ServerRequest
+import sttp.tapir.server.interceptor.{RequestInterceptor, RequestResult}
+import sttp.tapir.server.interceptor.RequestInterceptor.RequestResultTransform
 import com.histmersion.api.personal.PersonalOperations
+import com.histmersion.domain.library.{LibraryControllers, LibraryHandlers}
+import com.histmersion.domain.library.citations.CitationService
+import com.histmersion.domain.library.findings.FindingService
+import com.histmersion.domain.library.sources.SourceService
 import com.histmersion.api.settings.SettingsOperations
 import com.histmersion.api.settings.instance.{About, Info, InstanceOperations, UiConfig}
 import com.histmersion.config.settings.Ui
 import com.histmersion.domain.kernel.paging.Paging
-import com.histmersion.domain.personal.{BookmarkService, MarksControllers, MarksHandlers, NoteService}
+import com.histmersion.domain.personal.{
+  BookmarkService,
+  MarksControllers,
+  MarksHandlers,
+  Note,
+  NoteService,
+  ReadingService
+}
 import com.histmersion.operations.grant.Authorizer
-import com.histmersion.operations.registry.Registry
+import com.histmersion.kernel.boundary.text.Show.shown
+import com.histmersion.operations.registry.{Mcp, Registry, Tool}
 import com.histmersion.util.database.Schema
 import com.histmersion.util.jobs.JobService
 import com.histmersion.config.personal.PersonalConfig
@@ -43,9 +61,16 @@ final class Composition(
     val schema: Schema.Version,
     val jobs: JobService,
     val ui: Ui,
+    val webBuild: BuildId,
+    val sessions: SessionKey,
     val bookmarks: BookmarkService,
     val notes: NoteService,
+    val reading: ReadingService,
     val listLimit: Live[Paging.Size],
+    val noteLength: Live[Note.Length],
+    val sources: SourceService,
+    val findings: FindingService,
+    val citations: CitationService,
     val reloading: Reloading,
     val restarter: Restarter
 ):
@@ -96,7 +121,8 @@ final class Composition(
       zoom = UiConfig.MapStart.Level.lift.rewrapped(ui.mapStart.zoom),
       label = UiConfig.MapStart.Label.lift.rewrapped(ui.mapStart.label)
     ),
-    setupDue = UiConfig.SetupDue(false)
+    setupDue = UiConfig.SetupDue(false),
+    buildId = webBuild
   )
   lazy val policy: ServerPolicy = DI.wire[ServerPolicy]
   lazy val authorizer: Authorizer = DI.wire[Authorizer]
@@ -106,7 +132,12 @@ final class Composition(
   lazy val listing: Command.Listing = Command.Listing(
     registry.commands[InstanceOperations](InstanceOperations) ++
       registry.commands[SettingsOperations](SettingsOperations) ++
-      registry.commands[PersonalOperations](PersonalOperations)
+      registry.commands[PersonalOperations](PersonalOperations) ++
+      registry.commands[LibraryOperations](LibraryOperations)
+  )
+  lazy val requirements: Operation.Requirements = Operation.Requirements(
+    InstanceOperations.requirements ++ SettingsOperations.requirements ++ PersonalOperations.requirements ++
+      LibraryOperations.requirements
   )
   lazy val settingsService: SettingsService = SettingsService(settings, reloading, restarter)
   lazy val settingsControllers: SettingsControllers = DI.wire[SettingsControllers]
@@ -115,29 +146,67 @@ final class Composition(
   lazy val instanceHandlers: InstanceHandlers = DI.wire[InstanceHandlers]
   lazy val marksControllers: MarksControllers = DI.wire[MarksControllers]
   lazy val marksHandlers: MarksHandlers = DI.wire[MarksHandlers]
+  lazy val libraryControllers: LibraryControllers = DI.wire[LibraryControllers]
+  lazy val libraryHandlers: LibraryHandlers = DI.wire[LibraryHandlers]
 
   def options: NettySyncServerOptions =
-    NettySyncServerOptions.customiseInterceptors.decodeFailureHandler(registry.decodeFailures).options
+    NettySyncServerOptions.customiseInterceptors
+      .decodeFailureHandler(registry.decodeFailures)
+      .prependInterceptor(Composition.stamped(webBuild))
+      .options
 
   def documented: Vector[AnyEndpoint] =
     registry.documented[InstanceOperations](InstanceOperations) ++
       registry.documented[SettingsOperations](SettingsOperations) ++
-      registry.documented[PersonalOperations](PersonalOperations)
+      registry.documented[PersonalOperations](PersonalOperations) ++
+      registry.documented[LibraryOperations](LibraryOperations)
 
   def endpoints: Vector[ServerEndpoint[Any, Identity]] =
     registry.rest[InstanceOperations](InstanceOperations, instanceHandlers) ++
       registry.rest[SettingsOperations](SettingsOperations, settingsHandlers) ++
-      registry.rest[PersonalOperations](PersonalOperations, marksHandlers)
+      registry.rest[PersonalOperations](PersonalOperations, marksHandlers) ++
+      registry.rest[LibraryOperations](LibraryOperations, libraryHandlers)
+
+  def tools: Vector[Tool] =
+    registry.tools[InstanceOperations](InstanceOperations, Tool.Rendering.of(InstanceOperations)) ++
+      registry.tools[SettingsOperations](SettingsOperations, Tool.Rendering.of(SettingsOperations)) ++
+      registry.tools[PersonalOperations](PersonalOperations, Tool.Rendering.of(PersonalOperations)) ++
+      registry.tools[LibraryOperations](LibraryOperations, Tool.Rendering.of(LibraryOperations))
+
+  def served: Vector[ServerEndpoint[Any, Identity]] =
+    val rest = endpoints
+    rest :+ registry.mcp(
+      tools,
+      rest,
+      Mcp.About(name = info.name.shown, version = info.version.shown, path = Vector("mcp"))
+    )
 
 object Composition:
+  def stamped(build: BuildId): RequestInterceptor[Identity] =
+    RequestInterceptor.transformResult(new RequestResultTransform[Identity]:
+      def apply[B](request: ServerRequest, result: RequestResult[B]): RequestResult[B] = result match
+        case RequestResult.Response(response, source) =>
+          RequestResult.Response[B](
+            response.addHeaders(Seq(Header(BuildId.header, BuildId.written(build)))),
+            source
+          )
+        case failure: RequestResult.Failure => failure)
+
   def listLimit(graph: Graph[Layers]): Either[Problems, Live[Paging.Size]] =
+    personal(graph, Plan.Name("personal.list-limit"), Setting.Key("histmersion.personal.list-limit"))(_.listLimit)
+
+  def noteLength(graph: Graph[Layers]): Either[Problems, Live[Note.Length]] =
+    personal(graph, Plan.Name("personal.note-length"), Setting.Key("histmersion.personal.note-length"))(_.noteLength)
+
+  private def personal[A](graph: Graph[Layers], name: Plan.Name, key: Setting.Key)(
+      picked: PersonalConfig -> A
+  ): Either[Problems, Live[A]] =
     graph
-      .node[Paging.Size](Plan.Name("personal.list-limit"), Vector.empty, Vector(Plan.Key("histmersion.personal")))(
-        building =>
-          PersonalConfig
-            .settings(building.config.resolved)
-            .map(_.listLimit)
-            .left
-            .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.personal.list-limit"))))
+      .node[A](name, Vector.empty, Vector(Plan.Key.lift.carried(key)))(building =>
+        PersonalConfig
+          .settings(building.config.resolved)
+          .map(picked)
+          .left
+          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(key)))
       )(using Hot.Release.nothing)
       .map(hot => Live.of(graph, hot))

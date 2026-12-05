@@ -38,10 +38,13 @@ final class CatalogueRenderingSuite extends FunSuite:
         rendering.markdown(
           InstanceOperations.command(InstanceOperations.Session),
           200,
-          """{"principal":"local","permissions":["instance.read","settings.write"]}"""
+          """{"principal":"local","permissions":["instance.read","settings.write"],""" +
+            """"operations":["version","settings_write"]}"""
         )
       ),
-      Some("acting as: local\npermissions: instance.read, settings.write")
+      Some(
+        "acting as: local\npermissions: instance.read, settings.write\noperations: version, settings_write"
+      )
     )
 
   test("a settings answer renders its report"):
@@ -67,5 +70,13 @@ final class CatalogueRenderingSuite extends FunSuite:
       rendering.markdown(version, 403, """{"outcome":"Refused","problems":[{"group":"g","case":"c","text":"t"}]}"""),
       None
     )
-    val unnamed = Command(Vector.empty, version.summary, version.method, version.path, version.parameters, version.body)
+    val unnamed = Command(
+      words = Vector.empty,
+      summary = version.summary,
+      permission = version.permission,
+      method = version.method,
+      path = version.path,
+      parameters = version.parameters,
+      body = version.body
+    )
     assertEquals(rendering.markdown(unnamed, 200, """{"name":"Histmersion","version":"next"}"""), None)
