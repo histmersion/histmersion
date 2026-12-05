@@ -96,6 +96,7 @@ final case class TestComposition(
         )
       ),
       listLimit = Live.fixed(Paging.Size(200)),
+      noteLength = Live.fixed(Note.Length(50000)),
       mcpLimits = Live.fixed(mcpLimits),
       reloading = Reloading(Graph[Layers, Http^{}](layers, TestComposition.clock), settings, Reload.Drain(0L))(using
         TestComposition.offline

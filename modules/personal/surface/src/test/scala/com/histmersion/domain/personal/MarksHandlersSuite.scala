@@ -79,7 +79,8 @@ final class MarksHandlersSuite extends FunSuite:
             readables = Readables.of(Vector(sources)).getOrElse(fail("one owner per kind"))
           )
         ),
-        listLimit = Live.fixed(limit)
+        listLimit = Live.fixed(limit),
+        noteLength = Live.fixed(Note.Length(40))
       ),
       Authorizer(policy)
     )
@@ -237,6 +238,23 @@ final class MarksHandlersSuite extends FunSuite:
     refusedFor(PersonalOperations.AddNote, WireNote.New(target = beckman, text = WireNote.Text("x"), title = None))
     refusedFor(PersonalOperations.EditNote, (note.id, WireNote.Edit(WireNote.Text("y"), None)))
     refusedFor(PersonalOperations.RemoveNote, note.id)
+
+  test("a note's text is tidied as written: line ends to LF, trailing blanks dropped; blank or too long, refused"):
+    val marks = handlers(everyone, Paging.Size(200))
+    val tidied = noted(marks, beckman, WireNote.Text("first\r\nsecond  \r\n\t \n"))
+    assertEquals(tidied.map(_.text), Right(WireNote.Text("first\nsecond")))
+    val blank = noted(marks, beckman, WireNote.Text(" \r\n\t"))
+    assertEquals(blank.left.map(_.toVector), Left(Vector(Note.Problem.Blank)))
+    val long = noted(marks, beckman, WireNote.Text("forty-one characters, one more than fits!"))
+    assertEquals(long.left.map(_.toVector), Left(Vector(Note.Problem.TooLong(Note.Length(40)))))
+    val fits = noted(marks, beckman, WireNote.Text("forty characters exactly, and blanks too    \n"))
+    assertEquals(fits.map(_.text), Right(WireNote.Text("forty characters exactly, and blanks too")))
+    val note = tidied.fold(problems => fail(problems.toString), identity)
+    val edit = WireNote.Edit(WireNote.Text("   "), Some(note.updatedAt))
+    assertEquals(
+      marks.answer(PersonalOperations.EditNote, (note.id, edit), person).left.map(_.toVector),
+      Left(Vector(Note.Problem.Blank))
+    )
 
   test("a note on a period is refused as the caller's mistake"):
     val marks = handlers(everyone, Paging.Size(200))

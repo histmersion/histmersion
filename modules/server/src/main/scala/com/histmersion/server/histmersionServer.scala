@@ -110,14 +110,15 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                 val hot =
                   for
                     listLimit <- Composition.listLimit(graph)
+                    noteLength <- Composition.noteLength(graph)
                     mcpLimits <- Composition.mcpLimits(graph)
                     plugins <- PluginBoot(loader, pluginHost, environment, clock).node(graph)
-                  yield (listLimit, mcpLimits, plugins)
+                  yield (listLimit, noteLength, mcpLimits, plugins)
                 hot match
                   case Left(problems) =>
                     Logger.root.error(s"the hot settings could not be built: ${problems.toString}")
                     ServerExit.Failed
-                  case Right((listLimit, mcpLimits, _)) =>
+                  case Right((listLimit, noteLength, mcpLimits, _)) =>
                     val settings = LayeredSettings(layers, catalogue, stored)
                     val underService =
                       environment.get("XPC_SERVICE_NAME").exists(_.contains("histmersion")) ||
@@ -174,6 +175,7 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                         )
                       ),
                       listLimit = listLimit,
+                      noteLength = noteLength,
                       mcpLimits = mcpLimits,
                       reloading = Reloading(graph, settings, reload.drain),
                       restarter = stop
