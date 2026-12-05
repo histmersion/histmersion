@@ -1,5 +1,6 @@
 package com.histmersion.config.library
 
+import com.histmersion.domain.library.checks.Check
 import com.histmersion.domain.library.citations.Cited
 import com.histmersion.domain.library.sources.{Body, Passages, Source}
 import munit.FunSuite
@@ -14,7 +15,20 @@ final class LibraryConfigSuite extends FunSuite:
       |  graph { depth = 2, max-depth = 4 }
       |  full-text-chars = 60000
       |  chunk-chars = 4000
+      |  reindex-chars = 2000000
       |} }""".stripMargin
+
+  test("histmersion.limits.reindex-chars reads as the body characters one run of the checks' re-cut takes"):
+    assertEquals(
+      LibraryConfig.settings(ConfigFactory.parseString(written)).map(_.reindexChars),
+      Right(Check.Budget(2000000L))
+    )
+
+  test("histmersion.lint.suggestions reads as how many closest citekeys a dangling edge is offered"):
+    assertEquals(
+      LibraryConfig.checks(ConfigFactory.parseString("histmersion { lint { max-items = 50, suggestions = 3 } }")),
+      Right(LibraryConfig.Lint(Check.Suggestions(3)))
+    )
 
   test("histmersion.limits.full-text-chars reads as the most of a body one view shows"):
     assertEquals(
