@@ -1,11 +1,14 @@
 package com.histmersion.domain.library.notes.stored
 
+import com.histmersion.domain.library.citations.Edge
 import com.histmersion.domain.library.findings.Finding
 import com.histmersion.domain.library.notes.SourceNote
 import com.histmersion.domain.library.sources.Source
 import com.histmersion.kernel.Newtype
+import com.histmersion.kernel.boundary.yaml.Document
 import com.histmersion.kernel.boundary.yaml.Yaml.{Field, Key, Mapping}
 import io.github.iltotore.iron.constraint.any.Pure
+import java.util.Locale
 
 final class NoteYaml extends SourceNote.Format:
   import NoteYaml.*
@@ -36,9 +39,64 @@ final class NoteYaml extends SourceNote.Format:
       )
     ).note[SourceNote.Text, Source.Notes, Pure](note.body)
 
+  def read(text: SourceNote.Text): Option[SourceNote.Read] =
+    Document.note[SourceNote.Text, Source.Notes](text).map { note =>
+      val front = note.front
+      SourceNote.Read(
+        citekey = front.get[SourceNote.Read.Name](Key("citekey")),
+        title = front.get[Source.Title](Key("title")),
+        authors = front.get[Vector[Source.Author]](Key("authors")).getOrElse(Vector.empty),
+        doi = front.get[Source.Doi](Key("doi")),
+        year = front.get[SourceNote.Read.Number](Key("year")),
+        venue = front.get[Source.Venue](Key("venue")),
+        provenance = front.get[Source.Provenance](Key("source")),
+        calibre = front.get[Source.CalibreId](Key("calibre_id")),
+        status = front.get[Word](Key("status")).flatMap(status),
+        supersededBy = front.get[Edge.Name](Key("superseded_by")),
+        topics = front.get[Vector[Source.Topic]](Key("topics")).getOrElse(Vector.empty),
+        regions = front.get[Vector[Source.Region]](Key("regions")).getOrElse(Vector.empty),
+        tags = front.get[Vector[Source.Tag]](Key("tags")).getOrElse(Vector.empty),
+        period = span(front),
+        citedBy = front.get[Source.Count](Key("cited_by_count")),
+        influential = front.get[Source.Count](Key("influential_citations")),
+        summary = front.get[Source.Summary](Key("summary")),
+        findings = front.documents(Key("findings")).map(noted),
+        body = note.body
+      )
+    }
+
 object NoteYaml:
   type Word = Word.T
-  object Word extends Newtype[String, Pure]
+  object Word extends Newtype[String, Pure]:
+    extension (word: Word) def folded: Word = carry(unwrap(word).toLowerCase(Locale.ROOT))
+
+  private def span(front: Document): SourceNote.Read.Span =
+    SourceNote.Read.Span(
+      start = front.get[SourceNote.Read.Number](Key("period_start")),
+      end = front.get[SourceNote.Read.Number](Key("period_end"))
+    )
+
+  private def noted(front: Document): SourceNote.Read.Noted =
+    SourceNote.Read.Noted(
+      claim = front.get[Finding.Claim](Key("claim")),
+      region = front.get[Finding.Region](Key("region")),
+      latitude = front.get[SourceNote.Read.Degrees](Key("lat")),
+      longitude = front.get[SourceNote.Read.Degrees](Key("lon")),
+      period = span(front),
+      periodName = front.get[Finding.PeriodName](Key("period_name")),
+      tags = front.get[Vector[Finding.Tag]](Key("tags")).getOrElse(Vector.empty),
+      confidence = front.get[Word](Key("confidence")).flatMap(confidence),
+      significance = front.get[Word](Key("significance")).flatMap(significance)
+    )
+
+  private def status(read: Word): Option[Source.Status] =
+    Source.Status.values.find(known => word(known) == read.folded)
+
+  private def confidence(read: Word): Option[Finding.Confidence] =
+    Finding.Confidence.values.find(known => word(known) == read.folded)
+
+  private def significance(read: Word): Option[Finding.Significance] =
+    Finding.Significance.values.find(known => word(known) == read.folded)
 
   private def mapping(finding: Finding): Mapping =
     Mapping(

@@ -458,6 +458,39 @@ abstract class SourceServiceContract extends FunSuite:
       assertEquals(sources.body(Samples.tell.citekey).map(_.text), Right(Body.Text("Only this.")))
     }
 
+  private def wrote(done: Import.Done): Boolean = done match
+    case Import.Done.Written(_) => true
+    case Import.Done.Skipped(_) => false
+
+  test("an import writes a note's source; one the stored source changed after is skipped, unless edited later"):
+    withService(library) { sources =>
+      val fresh = Import(citekey = Citekey("zqauthor2019_roads"), put = written, edited = Some(Import.Edited(0L)))
+      val stored = sources.imported(fresh, manual)(using writer)
+      assertEquals(stored.map(wrote), Right(true))
+      assertEquals(sources.get(fresh.citekey).map(_.title), Right(written.title))
+      val stale = Import(citekey = Samples.tell.citekey, put = written, edited = Some(Import.Edited(0L)))
+      assertEquals(sources.imported(stale, manual)(using writer), Right(Import.Done.Skipped(Samples.tell.citekey)))
+      assertEquals(sources.get(Samples.tell.citekey), Right(Samples.tell))
+      val later = Import(citekey = Samples.tell.citekey, put = written, edited = Some(Import.Edited(Long.MaxValue)))
+      val replaced = sources.imported(later, manual)(using writer)
+      assertEquals(sources.get(Samples.tell.citekey).map(_.title), Right(written.title))
+      assertEquals(replaced.map(wrote), Right(true))
+      val forced = Import(citekey = Samples.bare.citekey, put = written, edited = None)
+      assertEquals(sources.imported(forced, manual)(using writer).map(wrote), Right(true))
+    }
+
+  test("an import under a former citekey is refused and writes nothing"):
+    withService(library) { sources =>
+      val former = Import(citekey = Citekey("zqalpha1989_walls"), put = written, edited = None)
+      assertEquals(
+        sources.imported(former, manual)(using writer).left.map(_.toVector),
+        Left(
+          Vector[Problem](Source.Problem.Renamed(former = Citekey("zqalpha1989_walls"), current = Samples.tell.citekey))
+        )
+      )
+      assertEquals(sources.get(Samples.tell.citekey), Right(Samples.tell))
+    }
+
   test("a put under a former citekey replaces the current source, keeping its uid, creator and date added"):
     withService(library) { sources =>
       val replaced = sources.put(Citekey("zqalpha1989_walls"), written, manual)(using writer)
