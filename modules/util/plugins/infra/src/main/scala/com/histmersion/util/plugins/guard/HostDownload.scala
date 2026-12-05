@@ -1,7 +1,8 @@
 package com.histmersion.util.plugins.guard
 
 import com.histmersion.plugin.api.{Log, Plugin, SourceFetcher}
-import com.histmersion.util.http.{Address, Http as Outbound, Request, Response, Status, Url}
+import com.histmersion.domain.kernel.problem.Problem
+import com.histmersion.util.http.{Address, Http as Outbound, HttpProblem, Request, Response, Status, Url}
 import com.histmersion.util.plugins.CopyLimit
 import scala.annotation.tailrec
 
@@ -26,15 +27,15 @@ final class HostDownload(outbound: Outbound, largest: CopyLimit):
 
   private def one(copy: SourceFetcher.Copy, log: Log): SourceFetcher.Fetched =
     followed(Url.lift.rewrapped(copy.url), 0) match
-      case Left(failure) =>
+      case Left(HostDownload.Stop.Oversized) =>
+        log.info(Log.Line.of(s"${copy.url.plain} is larger than acquire.download.max-bytes: no copy"))
+        HostDownload.garbled
+      case Left(HostDownload.Stop.Failed(failure)) =>
         log.info(Log.Line.of(s"the host could not download ${copy.url.plain}: no copy"))
         HostDownload.answer(failure)
       case Right(response) =>
         val bytes = response.body.toBytes
-        if largest.admits(bytes) == CopyLimit.Fit.Larger then
-          log.info(Log.Line.of(s"${copy.url.plain} is larger than acquire.download.max-bytes: no copy"))
-          HostDownload.garbled
-        else if copy.extension.plain.equalsIgnoreCase("pdf") && !Guarded.pdf(bytes) then
+        if copy.extension.plain.equalsIgnoreCase("pdf") && !Guarded.pdf(bytes) then
           log.info(Log.Line.of(s"${copy.url.plain} is named a PDF and is none: no copy"))
           HostDownload.garbled
         else
@@ -48,19 +49,25 @@ final class HostDownload(outbound: Outbound, largest: CopyLimit):
             )
           )
 
-  @tailrec private def followed(url: Url, hops: Int): Either[Plugin.Failure, Response] =
+  @tailrec private def followed(url: Url, hops: Int): Either[HostDownload.Stop, Response] =
     admitted(url) match
-      case Some(refused) => Left(refused)
+      case Some(refused) => Left(HostDownload.Stop.Failed(refused))
       case None          =>
-        outbound.send(Request.get(url)) match
-          case Left(_)       => Left(Plugin.Failure.Unreachable)
+        outbound.download(Request.get(url), Response.Largest.lift.rewrapped(largest)) match
+          case Left(problems) if problems.exists(oversized) => Left(HostDownload.Stop.Oversized)
+          case Left(_)       => Left(HostDownload.Stop.Failed(Plugin.Failure.Unreachable))
           case Right(answer) =>
             answer.redirect(url) match
-              case Some(_) if hops >= GrantedHttp.hopLimit => Left(Plugin.Failure.Unreachable)
-              case Some(location)                          => followed(location, hops + 1)
-              case None                                    =>
+              case Some(_) if hops >= GrantedHttp.hopLimit =>
+                Left(HostDownload.Stop.Failed(Plugin.Failure.Unreachable))
+              case Some(location) => followed(location, hops + 1)
+              case None           =>
                 if answer.status.family == Status.Family.Success then Right(answer)
-                else Left(GrantedHttp.failure(answer))
+                else Left(HostDownload.Stop.Failed(GrantedHttp.failure(answer)))
+
+  private def oversized(problem: Problem): Boolean = problem match
+    case HttpProblem.Oversized(_) => true
+    case _                        => false
 
   private def admitted(url: Url): Option[Plugin.Failure] =
     (url.transport, url.host) match
@@ -75,6 +82,10 @@ final class HostDownload(outbound: Outbound, largest: CopyLimit):
   private def public(address: Address): Boolean = address.reach == Address.Reach.Public
 
 object HostDownload:
+  private enum Stop:
+    case Oversized
+    case Failed(failure: Plugin.Failure)
+
   private def outsidePolicy: Plugin.Failure = Plugin.Failure.Broken(Plugin.Failure.Breakage.Ungranted)
 
   private def garbled: SourceFetcher.Fetched =

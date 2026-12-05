@@ -132,9 +132,11 @@ takes it when it is built.
   (`Http.addresses`) before each hop; every redirect judged alike, five at most; no credential; a copy larger than
   `histmersion.acquire.download.max-bytes` (`CopyLimit`), or named a PDF and none, is `Miss(NotHeld, Garbled)`; a
   refused URL `Miss(NotHeld, Ungranted)`; the HTTP answers mapped as `Downloads` maps them. The legal gate applies to
-  the fetcher as before. Not yet: the size is judged after the body is read (util.http reads whole bodies), and the
-  check of the addresses precedes the client's own resolution (a DNS answer that changes between the two is not
-  caught); both are util.http's to close with a streaming body and a pinned address.
+  the fetcher as before. Not yet: the check of the addresses precedes the client's own resolution (a DNS answer that
+  changes between the two is not caught); util.http's to close with a pinned address.
+- As built (M4 P2, bounded downloads): `Http.download(request, largest)` reads the body as a stream and stops at
+  `Response.Largest` + 1 bytes (`HttpProblem.Oversized`, never the whole body read); the scripted twin holds its
+  answers to the same limit. `HostDownload` downloads every hop through it with `acquire.download.max-bytes`.
 - As built (M4 P2, archive.org): `upstreams-archiveorg` (`ArchiveOrg`: `<acquire.archive-org.url>/metadata/<id>` read
   into an `Item` through the JSON AST, `Item.preferred` an EPUB, then a `_text.pdf`, then any PDF; the download, below
   the plugin's `smallest-copy` bytes `Broken(Garbled)`) and the `archive-org` plugin (fetcher `archive-org`, open
