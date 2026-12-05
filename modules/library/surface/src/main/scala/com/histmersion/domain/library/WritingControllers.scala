@@ -7,7 +7,7 @@ import com.histmersion.domain.kernel.creator.Creator
 import com.histmersion.domain.kernel.grant.Granted
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.domain.kernel.time.{Period, Year}
-import com.histmersion.domain.library.sources.{Patch, Put, Source, SourceService}
+import com.histmersion.domain.library.sources.{Body, Patch, Put, Source, SourceService}
 import com.histmersion.kernel.Refusal
 import com.histmersion.util.nonempty.NonEmptyVector
 
@@ -74,6 +74,7 @@ object WritingControllers:
       tags = asked.tags.getOrElse(Vector.empty).map(Source.Tag.lift.carried(_)),
       period = period,
       summary = asked.summary.map(Source.Summary.lift.carried(_)),
+      body = asked.body.map(Body.Text.lift.carried(_)),
       notes = asked.notes.map(Source.Notes.lift.carried(_)),
       citedBy = asked.citedByCount.map(Source.Count.lift.carried(_)),
       influential = asked.influentialCitations.map(Source.Count.lift.carried(_)),
@@ -111,6 +112,7 @@ object WritingControllers:
         clear = (edit.flatMap(_.clear).getOrElse(Vector.empty).map(field) ++ nulled).toSet
       ),
       summary = asked.summary.map(Source.Summary.lift.carried(_)),
+      body = asked.body.map(Body.Text.lift.carried(_)),
       notes = asked.notes.map(Source.Notes.lift.carried(_)),
       topics = asked.topics.map(_.map(Source.Topic.lift.carried(_))),
       regions = asked.regions.map(_.map(Source.Region.lift.carried(_))),

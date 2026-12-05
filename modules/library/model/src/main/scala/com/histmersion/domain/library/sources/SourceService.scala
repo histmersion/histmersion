@@ -35,10 +35,13 @@ object SourceService:
       clock: Clock,
       passages: Passages.Limits,
       fullText: Body.Length,
+      chunk: Body.Length,
       mentions: ArticleMentions,
       ids: IdSource,
       origin: Id[Origin]
   ):
+    def cut(scan: Option[Body.Text]): Body = scan.fold(Body.empty)(Body.cut(_, chunk))
+
     def made(creator: Creator): Put.Made =
       Put.Made(
         uid = ids.next[Record](),
@@ -99,10 +102,13 @@ object SourceService:
     def put(citekey: Citekey, put: Put, creator: Creator)(using Granted.LibraryWrite): Either[Problems, Source] =
       val made = site.made(creator)
       transactor.write(
-        located(citekey).flatMap {
-          case Some(current) => repository.rewrite(put.over(current, made.at), current.updated)
-          case None          => repository.insert(put.fresh(citekey, made))
-        }
+        for
+          written <- located(citekey).flatMap {
+            case Some(current) => repository.rewrite(put.over(current, made.at), current.updated)
+            case None          => repository.insert(put.fresh(citekey, made))
+          }
+          _ <- repository.rescan(written.citekey, put.body, site.cut(put.body))
+        yield written
       )
 
     def patch(citekey: Citekey, patch: Patch)(using Granted.LibraryWrite): Either[Problems, Source] =
@@ -113,6 +119,9 @@ object SourceService:
           outgoing <- repository.outgoing(current.citekey)
           patched <- patch.applied(current, outgoing, at)
           written <- repository.rewrite(patched, current.updated)
+          _ <- patch.body.fold[Either[Problems, Unit]](Right(()))(scan =>
+            repository.rescan(written.citekey, Some(scan), site.cut(Some(scan)))
+          )
         yield written
       )
 
@@ -218,7 +227,7 @@ object SourceService:
       val made = site.made(creator)
       val library = state.get()
       val written = located(library, citekey).fold(put.fresh(citekey, made))(current => put.over(current, made.at))
-      Right(stored(written))
+      Right(rescanned(stored(written), put.body))
 
     def patch(citekey: Citekey, patch: Patch)(using Granted.LibraryWrite): Either[Problems, Source] =
       val library = state.get()
@@ -227,11 +236,24 @@ object SourceService:
         outgoing = (library.edges.filter(_.from == current.citekey).map(_.kind) ++
           library.unresolved.filter(_.from == current.citekey).map(_.kind)).toSet
         patched <- patch.applied(current, outgoing, Source.Time.of(site.clock))
-      yield stored(patched)
+      yield patch.body.fold(stored(patched))(scan => rescanned(stored(patched), Some(scan)))
 
     private def stored(source: Source): Source =
       val _ = state.updateAndGet((library: LibraryState) =>
         library.modify(_.sources).using(_.updated(source.citekey, source))
+      )
+      source
+
+    private def rescanned(source: Source, scan: Option[Body.Text]): Source =
+      val body = site.cut(scan)
+      val _ = state.updateAndGet((library: LibraryState) =>
+        library
+          .modify(_.scans)
+          .using(scans => scan.fold(scans - source.citekey)(scans.updated(source.citekey, _)))
+          .modify(_.bodies)
+          .using(bodies =>
+            if body.chunks.isEmpty then bodies - source.citekey else bodies.updated(source.citekey, body)
+          )
       )
       source
 

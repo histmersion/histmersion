@@ -13,12 +13,19 @@ final class LibraryConfigSuite extends FunSuite:
       |    regex-timeout-ms = 2000 }
       |  graph { depth = 2, max-depth = 4 }
       |  full-text-chars = 60000
+      |  chunk-chars = 4000
       |} }""".stripMargin
 
   test("histmersion.limits.full-text-chars reads as the most of a body one view shows"):
     assertEquals(
       LibraryConfig.settings(ConfigFactory.parseString(written)).map(_.fullTextChars),
       Right(Body.Length(60000))
+    )
+
+  test("histmersion.limits.chunk-chars reads as the most a stored chunk of a body holds"):
+    assertEquals(
+      LibraryConfig.settings(ConfigFactory.parseString(written)).map(_.chunkChars),
+      Right(Body.Length(4000))
     )
 
   test("histmersion.limits.passages reads as the passages' limits, field by field"):

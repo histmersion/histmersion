@@ -45,6 +45,7 @@ final class SourcePagesSuite extends FunSuite:
         clock = LibraryHandlersSuite.clock,
         passages = LibraryHandlersSuite.limits,
         fullText = Body.Length(60000),
+        chunk = Body.Length(4000),
         mentions = ArticleMentions.Known(
           Map(tell.citekey -> Vector(ArticleMentions.Mention(ArticleMentions.Slug("zq_essay"), None)))
         ),

@@ -137,6 +137,13 @@ final class PostgresSourceRepository extends Source.Repository:
              WHERE citekey = ${source.citekey} AND updated_at = $stored""".update.written
     ).left.map(_ => NonEmptyVector.one(Patch.Problem.Stale(source.citekey, stored)))
 
+  def rescan(citekey: Citekey, scan: Option[Body.Text], body: Body)(using WriteTx): Either[Problems, Unit] =
+    val scanned = sql"UPDATE sources SET ocr_markdown = $scan WHERE citekey = $citekey".update.written
+    val _ = sql"DELETE FROM source_chunks WHERE citekey = $citekey".update.written
+    val _ = body.chunks.map(chunk => sql"""INSERT INTO source_chunks (citekey, ord, heading, body)
+            VALUES ($citekey, ${chunk.ord}, ${chunk.heading}, ${chunk.text})""".update.written)
+    if scanned == 1 then Right(()) else Left(NonEmptyVector.one(Source.Problem.Missing(citekey)))
+
   private def one(source: Source, count: Int): Either[Problems, Source] =
     if count == 1 then Right(source) else Left(NonEmptyVector.one(Source.Problem.Missing(source.citekey)))
 

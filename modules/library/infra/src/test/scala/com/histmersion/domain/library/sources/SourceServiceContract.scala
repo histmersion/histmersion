@@ -10,6 +10,7 @@ import com.histmersion.domain.kernel.paging.Paging
 import com.histmersion.domain.kernel.problem.Problem
 import com.histmersion.domain.library.{Citekey, LibraryState}
 import com.histmersion.util.identity.{Readable, Record, RecordService, Referable, Reference}
+import hearth.kindlings.optics.syntax.*
 import java.util.concurrent.atomic.AtomicReference
 import munit.FunSuite
 
@@ -295,6 +296,7 @@ abstract class SourceServiceContract extends FunSuite:
     tags = Vector(Source.Tag("roads")),
     period = Samples.lateBronze,
     summary = Some(Source.Summary("Roads of tin.")),
+    body = Some(Body.Text("# Roads\n\nTin went by road.\n\n## Ports\n\nAnd then by sea.")),
     notes = Some(Source.Notes("Read once.")),
     citedBy = Some(Source.Count(120)),
     influential = Some(Source.Count(4)),
@@ -311,6 +313,7 @@ abstract class SourceServiceContract extends FunSuite:
   private def unchanged: Patch = Patch(
     metadata = Patch.Metadata.unchanged,
     summary = None,
+    body = None,
     notes = None,
     topics = None,
     regions = None,
@@ -330,6 +333,36 @@ abstract class SourceServiceContract extends FunSuite:
       assertEquals(sources.citekeys.map(_.contains(citekey)), Right(true))
     }
 
+  test("a put's body is stored as its scan and cut into chunks by heading; a put without one clears both"):
+    withService(library) { sources =>
+      val citekey = Citekey("zqauthor2019_roads")
+      val _ = sources.put(citekey, written, manual)(using writer)
+      assertEquals(sources.scan(citekey), Right(written.body))
+      assertEquals(
+        sources.body(citekey).map(_.chunks.map(chunk => (chunk.heading, chunk.text))),
+        Right(
+          Vector(
+            Some(Body.Heading("Roads")) -> Body.Text("Tin went by road."),
+            Some(Body.Heading("Roads > Ports")) -> Body.Text("And then by sea.")
+          )
+        )
+      )
+      val _ = sources.put(Samples.tell.citekey, written.modify(_.body).setTo(None), manual)(using writer)
+      assertEquals(sources.scan(Samples.tell.citekey), Right(None))
+      assertEquals(sources.body(Samples.tell.citekey), Right(Body.empty))
+    }
+
+  test("a patch's body replaces the scan and its chunks; a patch without one keeps them"):
+    withService(library) { sources =>
+      val kept = sources.patch(Samples.tell.citekey, unchanged)(using writer)
+      assertEquals(kept.map(_.citekey), Right(Samples.tell.citekey))
+      assertEquals(sources.body(Samples.tell.citekey), Right(Samples.tellBody))
+      val rescanned = unchanged.modify(_.body).setTo(Some(Body.Text("Only this.")))
+      val _ = sources.patch(Samples.tell.citekey, rescanned)(using writer)
+      assertEquals(sources.scan(Samples.tell.citekey), Right(Some(Body.Text("Only this."))))
+      assertEquals(sources.body(Samples.tell.citekey).map(_.text), Right(Body.Text("Only this.")))
+    }
+
   test("a put under a former citekey replaces the current source, keeping its uid, creator and date added"):
     withService(library) { sources =>
       val replaced = sources.put(Citekey("zqalpha1989_walls"), written, manual)(using writer)
@@ -347,6 +380,7 @@ abstract class SourceServiceContract extends FunSuite:
       val first = Patch(
         metadata = Patch.Metadata.unchanged,
         summary = Some(Source.Summary("Walls, again.")),
+        body = None,
         notes = None,
         topics = None,
         regions = None,
@@ -386,6 +420,7 @@ abstract class SourceServiceContract extends FunSuite:
         clear = Set.empty
       ),
       summary = None,
+      body = None,
       notes = None,
       topics = None,
       regions = None,

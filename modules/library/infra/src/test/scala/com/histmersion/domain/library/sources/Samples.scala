@@ -30,6 +30,7 @@ object Samples:
       time = Passages.Millis(2000L)
     ),
     fullText = Body.Length(40),
+    chunk = Body.Length(30),
     mentions = ArticleMentions.Known(Map(tell.citekey -> mentions)),
     ids = Ids(Clock.fixed(Instant.parse("2026-12-05T10:00:00Z"), ZoneOffset.UTC), SplittableRandom(7L)),
     origin = origin
