@@ -53,7 +53,8 @@ object PartExtras {
       .mkString("", "\n", "\n")
 
   def settings(part: Part): Seq[Setting[?]] = part.id match {
-    case "architecture" =>
+    case "plugin-testkit" => TestkitApi.settings
+    case "architecture"   =>
       Seq(
         Test / resourceGenerators += Def.task {
           val out = (Test / resourceManaged).value / "histmersion" / "source-layout.tsv"
