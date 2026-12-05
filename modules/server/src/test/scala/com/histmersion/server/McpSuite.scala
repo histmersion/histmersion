@@ -1,0 +1,109 @@
+package com.histmersion.server
+
+import com.histmersion.util.runtime.Scope
+import com.histmersion.util.settings.{Access, Roles}
+import munit.FunSuite
+import sttp.client4.{basicRequest, DefaultSyncBackend, UriContext}
+import sttp.tapir.server.netty.sync.NettySyncServer
+
+final class McpSuite extends FunSuite:
+  private val reference =
+    """histmersion {
+      |  server {
+      |    # The port.
+      |    port = 8000
+      |    port = ${?HISTMERSION_PORT}
+      |  }
+      |}
+      |""".stripMargin
+
+  private def loopback: Access.Network = Access.Written("127.0.0.0/8").network.getOrElse(fail("no network"))
+
+  private def called(messages: Vector[String], trustedAs: Roles.Name): Vector[(Int, String)] =
+    val composition = TestComposition(reference, Vector(loopback), trustedAs).composition
+    Scope.supervised {
+      val server = NettySyncServer(composition.options).host("127.0.0.1").port(0)
+      val binding = summon[Scope].lending(server.addEndpoints(composition.served.toList).start())
+      val backend = DefaultSyncBackend()
+      try
+        messages.map { message =>
+          val answer = basicRequest
+            .post(uri"http://127.0.0.1:${binding.port}/mcp")
+            .header("Content-Type", "application/json")
+            .header("Accept", "application/json, text/event-stream")
+            .body(message)
+            .send(backend)
+          (answer.code.code, answer.body.fold(identity, identity))
+        }
+      finally backend.close()
+    }
+
+  private def call(tool: String, arguments: String): String =
+    s"""{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"$tool","arguments":$arguments}}"""
+
+  private def listing: String = """{"jsonrpc":"2.0","id":1,"method":"tools/list"}"""
+
+  test("tools/list offers every operation marked for MCP, in the catalogues' order, and nothing else"):
+    val found = called(Vector(listing), TestComposition.owner)
+    assertEquals(found(0)._1, 200, found(0)._2)
+    val names = """"name":"([a-z_]+)"""".r.findAllMatchIn(found(0)._2).map(_.group(1)).toVector
+    assertEquals(
+      names,
+      Vector(
+        "version",
+        "health",
+        "session",
+        "about",
+        "settings",
+        "settings_write",
+        "config_reload",
+        "server_restart",
+        "bookmarks",
+        "notes",
+        "note",
+        "get_source",
+        "passages",
+        "export_source",
+        "neighbors",
+        "graph",
+        "contradictions"
+      )
+    )
+
+  test("every reference in a tool's input points into the input's own definitions"):
+    val found = called(Vector(listing), TestComposition.owner)
+    val references =
+      """"\$ref":"([^"]*)"""".r.findAllMatchIn(found(0)._2).flatMap(found => Option(found.group(1))).toVector
+    assert(references.nonEmpty, found(0)._2)
+    assertEquals(references.filterNot(_.startsWith("#/$defs/")), Vector.empty)
+
+  test("a tool answers with its operation's Markdown, through the same handler as REST"):
+    val found = called(
+      Vector(call(tool = "version", arguments = "{}"), call(tool = "session", arguments = "{}")),
+      TestComposition.owner
+    )
+    assert(found(0)._2.contains("server Histmersion test"), found(0)._2)
+    assert(!found(0)._2.contains(""""isError":true"""), found(0)._2)
+    assert(found(1)._2.contains("acting as: local"), found(1)._2)
+
+  test("a caller is offered only the tools its permissions allow; another is no tool of its"):
+    val write = """{"body":{"changes":[{"key":"histmersion.server.port","value":"8001"}],"literalConsent":false,""" +
+      """"reload":false}}"""
+    val found = called(Vector(listing, call(tool = "settings_write", arguments = write)), TestComposition.reader)
+    val names = """"name":"([a-z_]+)"""".r.findAllMatchIn(found(0)._2).flatMap(found => Option(found.group(1))).toVector
+    assertEquals(names, Vector("version", "health", "session", "about", "settings"))
+    assertEquals(found(1)._1, 200, found(1)._2)
+    assert(found(1)._2.contains("Unknown tool: settings_write"), found(1)._2)
+
+  test("a refusal is the tool's error, with the problem's words"):
+    val found = called(Vector(call(tool = "note", arguments = """{"id":"nothing"}""")), TestComposition.owner)
+    assert(found(0)._2.contains(""""isError":true"""), found(0)._2)
+
+  test("a missing capture is named; a query argument reaches the operation"):
+    val found = called(
+      Vector(call(tool = "note", arguments = "{}"), call(tool = "bookmarks", arguments = """{"limit":"1"}""")),
+      TestComposition.owner
+    )
+    assert(found(0)._2.contains("the argument id is missing"), found(0)._2)
+    assert(found(0)._2.contains(""""isError":true"""), found(0)._2)
+    assert(!found(1)._2.contains(""""isError":true"""), found(1)._2)

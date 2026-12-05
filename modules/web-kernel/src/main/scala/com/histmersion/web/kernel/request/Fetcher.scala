@@ -1,5 +1,6 @@
 package com.histmersion.web.kernel.request
 
+import com.histmersion.api.kernel.{ApiKey, BuildId, SessionToken}
 import com.histmersion.api.kernel.operation.Command
 import com.raquo.laminar.api.L.EventStream
 import org.scalajs.dom.{fetch, Headers, HttpMethod, RequestCredentials, RequestInit, Response}
@@ -8,19 +9,32 @@ import scala.scalajs.js.Promise
 trait Fetcher:
   def send(call: Call): EventStream[Fetcher.Answer]
 
+  def open(key: ApiKey): EventStream[Fetcher.Answer]
+
 object Fetcher:
   enum Answer derives CanEqual:
     case Answered(status: Int, body: String)
     case Unreachable
 
-  def browser: Fetcher = Browser
+  def browser(build: PageBuild, session: Option[SessionToken]): Fetcher = Browser(build, session)
 
   def scripted(answer: Call -> Answer): Fetcher = Scripted(answer)
 
-  private object Browser extends Fetcher:
-    def send(call: Call): EventStream[Answer] =
+  def proving(call: Call, session: Option[SessionToken]): Vector[(String, String)] =
+    if call.method == Command.Method.Get then Vector.empty
+    else session.toVector.map(token => SessionToken.header -> SessionToken.written(token))
+
+  def opening: Call = Call.to(Command.Method.Post).segment(ApiKey.opening)
+
+  final private class Browser(build: PageBuild, session: Option[SessionToken]) extends Fetcher:
+    def send(call: Call): EventStream[Answer] = exchange(call, proving(call, session))
+
+    def open(key: ApiKey): EventStream[Answer] = exchange(opening, Vector(ApiKey.bearer(key)))
+
+    private def exchange(call: Call, extra: Vector[(String, String)]): EventStream[Answer] =
       val headers = new Headers()
       headers.append("Accept", "application/json")
+      extra.foreach((name, value) => headers.append(name, value))
       val init = new RequestInit {}
       init.method = method(call.method)
       init.credentials = RequestCredentials.`same-origin`
@@ -30,9 +44,10 @@ object Fetcher:
       }
       init.headers = headers
       val answered: Promise[Answer] =
-        fetch(call.path, init).`then`[Answer]((response: Response) =>
+        fetch(call.path, init).`then`[Answer] { (response: Response) =>
+          build.answered(Option(response.headers.get(BuildId.header)).flatMap(BuildId.read))
           response.text().`then`[Answer]((text: String) => Answer.Answered(response.status, text))
-        )
+        }
       EventStream.fromJsPromise(answered).recover { case _ => Some(Answer.Unreachable) }
 
   private def method(method: Command.Method): HttpMethod = method match
@@ -44,3 +59,5 @@ object Fetcher:
 
   final private class Scripted(answer: Call -> Answer) extends Fetcher:
     def send(call: Call): EventStream[Answer] = EventStream.fromValue(answer(call))
+
+    def open(key: ApiKey): EventStream[Answer] = EventStream.fromValue(answer(opening))

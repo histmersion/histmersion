@@ -1,0 +1,261 @@
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "result": {
+    "tools": [
+      {
+        "name": "ping",
+        "description": "Liveness check for the Histmersion MCP server",
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "title": "PingInput",
+          "type": "object"
+        }
+      },
+      {
+        "name": "config",
+        "description": "The server's own settings, kept in its settings file (never in the database). `get` shows settings (`key` one, or `prefix` a block such as `acquire`): what the file says, what applies and from where, the default and what the setting does — a credential only as set or not and how it is referred to. `set` (`key`, `value` as a person would type it) and `unset` (`key`) change the file in place, keeping its comments, order, includes and anything written by hand, check the change first (a refused change says why in plain words), keep the old file as .bak and reload the server. A credential is written as a reference — env:NAME or <vault>:<entry> — and `value:` only with `literalConsent`. `reload` reads the file again and switches the running server to it in place; `restart` restarts a server that runs under its service, for the settings only a restart applies (the listening host/port, the bundled runtime, pool sizes). The settings that decide what agents may fetch (acquire.allow-unauthorised, acquire.agents-may-use-unauthorised) are a person's: this tool refuses to change them.",
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "title": "ConfigInput",
+          "type": "object",
+          "required": [
+            "action"
+          ],
+          "properties": {
+            "action": {
+              "description": "get | set | unset | reload | restart",
+              "type": "string"
+            },
+            "key": {
+              "description": "the setting, e.g. backups.keep (get, set, unset)",
+              "type": "string"
+            },
+            "value": {
+              "description": "set: the value as a person types it — text, a number, true/false, a list [a, b]",
+              "type": "string"
+            },
+            "prefix": {
+              "description": "get: the settings under this block, e.g. acquire",
+              "type": "string"
+            },
+            "literalConsent": {
+              "description": "set: a credential may be written as value:… (the key itself in the file)",
+              "type": "boolean"
+            }
+          }
+        }
+      },
+      {
+        "name": "bookmarks",
+        "description": "READ ONLY: the person's own bookmarks, newest first — the sources, articles, events, places, pictures and goals they marked, places on the map, saved views of Explore (filters, map position, span) and periods. `kind` narrows to one (source | article | event | place | picture | goal | view | point | period); `query` = words the bookmark's name or the item's title holds; `limit` (default 200). Use to learn what the person cares about. You cannot add, change or remove a bookmark: only the person does, in the web UI or the CLI.",
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "title": "BookmarksInput",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string"
+            },
+            "query": {
+              "type": "string"
+            },
+            "limit": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        }
+      },
+      {
+        "name": "notes",
+        "description": "READ ONLY: the person's own notes (Markdown), last changed first, each with what it was left on — a source, article, event, place, picture, goal, or a point on the map. `id` = one note in full; `kind` and `item` (a citekey, slug or id) = the notes left on one item; `query` = words in the note or the item's title; `limit` (default 200). Read them as the person's own thoughts, not as sources: never cite a note as evidence. You cannot add, change or remove a note: only the person does, in the web UI or the CLI.",
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "title": "NotesInput",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string"
+            },
+            "item": {
+              "type": "string"
+            },
+            "query": {
+              "type": "string"
+            },
+            "limit": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        }
+      },
+      {
+        "name": "get_source",
+        "description": "Fetch one source by citekey. `section` selects what to return: summary (abstract), findings, notes (the agent's article about this source), toc (table of contents: headings with byte offsets into the body), body (the full converted text, sliceable), or all. Default returns summary + findings + notes. `heading` returns only the body chunks under one heading (case-insensitive prefix match). `offset`/`chars` slice the body: chars characters starting at offset (0-based), with a trailing '…N more chars — pass offset=M' when truncated. `fullText: true` is a shorthand for section=body without offset — capped at the configured limit (default 60 000 chars). Bodies are large (mean 450 KB, max 5.7 MB) — to find a word or a quotation inside one source use `passages`; otherwise prefer `search` snippets or a `section`/`heading` slice over the full body. Use after `search` to read what a source says — not to discover sources.",
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "title": "GetSourceInput",
+          "type": "object",
+          "required": [
+            "citekey"
+          ],
+          "properties": {
+            "citekey": {
+              "description": "The source's citekey (e.g. haak2015_massive)",
+              "type": "string"
+            },
+            "fullText": {
+              "description": "Include the full converted text (shorthand for section=body; capped at the configured limit)",
+              "type": "boolean"
+            },
+            "section": {
+              "description": "What to return: summary|findings|notes|toc|body|all (default: summary+findings+notes)",
+              "type": "string"
+            },
+            "heading": {
+              "description": "Return only chunks under this heading (case-insensitive prefix match on source_chunks.heading)",
+              "type": "string"
+            },
+            "offset": {
+              "description": "Body slice start (0-based character offset)",
+              "type": "integer",
+              "format": "int32"
+            },
+            "chars": {
+              "description": "Body slice length in characters (default: configured full-text-chars limit)",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        }
+      },
+      {
+        "name": "passages",
+        "description": "Find a word, phrase or quotation inside ONE source's full text — `grep` over its body. Returns the passages around each match (the match in **bold**), each with its `offset` into the body (pass it to `get_source` as `offset` to read on) and the heading it sits under, then how many more there are. `query` is matched LITERALLY (no stemming), case-insensitive, accents optional (`Hattusa` finds `Ḫattuša`), curly quotes and dashes as plain ones; its words may span a line break. `regex: true` makes it a Java regex (`^`/`$` per line). `limit` passages (default 10, max 50), `context` characters around each match (default 600, max 3000). Use it to check what a source says about a term instead of paging through `get_source` slices.",
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "title": "PassagesInput",
+          "type": "object",
+          "required": [
+            "citekey",
+            "query"
+          ],
+          "properties": {
+            "citekey": {
+              "description": "The source's citekey (an old, renamed one works too)",
+              "type": "string"
+            },
+            "query": {
+              "description": "The text to find, matched literally (case- and accent-insensitive); a regex when regex=true",
+              "type": "string"
+            },
+            "regex": {
+              "description": "Treat query as a Java regular expression (default false)",
+              "type": "boolean"
+            },
+            "limit": {
+              "description": "Passages to show (default 10, max 50)",
+              "type": "integer",
+              "format": "int32"
+            },
+            "context": {
+              "description": "Characters of context around each match (default 600, max 3000)",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        }
+      },
+      {
+        "name": "export_source",
+        "description": "Render a source as the Markdown note it would be on disk: YAML frontmatter (citekey, doi, title, authors, year, venue, status, topics, regions, tags, period_start/period_end, summary, findings) plus the notes body. This is the git-friendly mirror of the database and it round-trips back in through seed. To add or correct findings/tags/edges/notes on a source that already exists, use patch_source; never re-upload the whole source.",
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "title": "ExportSourceInput",
+          "type": "object",
+          "required": [
+            "citekey"
+          ],
+          "properties": {
+            "citekey": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      {
+        "name": "neighbors",
+        "description": "Typed edges to/from a source: references, challenges, refutes, updates, superseded_by. The output has two sections: **Sources** (edges where the target resolves to a real source, with its status) and **Topics** (unresolved `references` targets collapsed to a list of article slugs). Use `kinds` to filter by edge kind. An empty result is not evidence of agreement — disagreement edges are extremely sparse in the corpus. Use `contradictions` for a focused disagreement view, not this.",
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "title": "NeighborsInput",
+          "type": "object",
+          "required": [
+            "citekey"
+          ],
+          "properties": {
+            "citekey": {
+              "description": "The source's citekey",
+              "type": "string"
+            },
+            "kinds": {
+              "description": "Filter to these edge kinds only: references|challenges|refutes|updates|superseded_by",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      {
+        "name": "graph",
+        "description": "Source dependency GRAPH: BFS traversal of the citation/relationship network around a source, returning a D3-ready node+link structure. Each node carries citekey, title, year, status and BFS depth. Links carry the edge kind. Use `depth` to control how far to walk (0–4, default 2). Edge kinds include: references, challenges, refutes, updates, superseded_by, supersedes, confirms, cites, foundational_for, compilation_of, review_of, verifies.",
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "title": "GraphInput",
+          "type": "object",
+          "required": [
+            "citekey"
+          ],
+          "properties": {
+            "citekey": {
+              "description": "Root source citekey to start BFS from",
+              "type": "string"
+            },
+            "depth": {
+              "description": "BFS depth 0–4 (default 2)",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        }
+      },
+      {
+        "name": "contradictions",
+        "description": "Disagreement edges and contested statuses in the corpus. With a `citekey`: its challenges/refutes/updates/superseded_by edges in both directions, with the other side's year and status. Without: corpus-wide — every source that has such an edge OR whose status is contested|superseded|debunked|retracted. `since` filters on the challenging source's publication year. Edge kinds: references, challenges, refutes, updates, superseded_by. An empty result is not evidence of agreement — disagreement edges are extremely sparse.",
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "title": "ContradictionsInput",
+          "type": "object",
+          "properties": {
+            "citekey": {
+              "description": "Show contradictions for this source only; omit for corpus-wide",
+              "type": "string"
+            },
+            "since": {
+              "description": "Filter by the challenging source's publication year (signed year, BCE negative)",
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        }
+      }
+    ]
+  }
+}
