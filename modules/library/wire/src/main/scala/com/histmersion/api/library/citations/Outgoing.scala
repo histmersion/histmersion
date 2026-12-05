@@ -6,6 +6,6 @@ import com.histmersion.kernel.boundary.json.NewtypeJson.given
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema
 
-final case class Input(dst: Citekey, kind: Edge.Kind, src: Option[Citekey])
+final case class Outgoing(dst: Citekey, kind: Edge.Kind, src: Option[Citekey])
     derives KindlingsJsonValueCodec,
       KindlingsSchema
