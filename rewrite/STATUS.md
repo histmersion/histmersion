@@ -220,6 +220,15 @@ Results in `spikes/`, sources on the branch `m0-spikes` (`spikes/<name>/`). What
   (`Catalogue.declare` takes nothing else), each command and tool carries it, and `tools/list` and
   `GET /api/commands` list only the operations whose permission the caller holds; a call of a tool not listed is
   answered `Unknown tool`, the REST handler's own refusal stays behind it.
+- **The web session is built now, for the owner alone** (G106): a page opened by a request the server admits (a trusted
+  network, or the API key) sets an HttpOnly, SameSite=Strict session cookie (Secure when served over https, directly or
+  through a declared proxy) naming `Principal.Local`, the one principal until accounts; the page carries the session's
+  token (an HMAC of the cookie, synchroniser pattern, in a `<meta>` of the page served with `no-store`) and sends it as
+  `X-Histmersion-Csrf` on every change. A change carrying the cookie without the token is refused (`ForgedRequest`),
+  with a cookie of an earlier run refused as `StaleSession` (the signing secret lives as long as the process); a read
+  with such a cookie falls back to the network's standing. A session lets a network that needs the key in; a refused
+  network stays refused. Accounts extend the cookie with a `Person`. `GET /api/session` lists the operation ids the
+  caller may call, from the same permission table as `tools/list` and `GET /api/commands`.
 
 ## Next
 

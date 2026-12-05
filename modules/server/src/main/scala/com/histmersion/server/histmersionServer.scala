@@ -120,6 +120,7 @@ import sttp.tapir.server.netty.sync.NettySyncServer
               jobs = JobService(opened.transactor, PostgresJobRepository(), clock, Ids(clock, SecureRandom())),
               ui = ui,
               webBuild = build,
+              sessions = SessionKey.random(SecureRandom()),
               bookmarks = BookmarkService(
                 transactor = opened.transactor,
                 repository = PostgresBookmarkRepository(),
@@ -185,7 +186,9 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                 )
                   .host(hosts.headOption.getOrElse("127.0.0.1"))
                   .port(port)
-                  .addEndpoints(composition.served.toList ++ WebPage(index, loader, build).endpoints)
+                  .addEndpoints(
+                    composition.served.toList ++ WebPage(index, loader, build, composition.authentication).endpoints
+                  )
                   .start()
               )
               val asked = stop.awaited()

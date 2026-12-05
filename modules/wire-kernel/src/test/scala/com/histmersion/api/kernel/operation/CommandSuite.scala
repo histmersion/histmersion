@@ -64,3 +64,17 @@ final class CommandSuite extends FunSuite:
       listing
     )
     assertEquals(listing.permitted(Set.empty), Command.Listing(Vector.empty))
+
+  test("the operations callable are those whose permission is held, in their order"):
+    val requirements = Operation.Requirements(
+      Vector(
+        Operation.Requirement(Operation.Id("notes"), Permission.Name("personal.read")),
+        Operation.Requirement(Operation.Id("note_edit"), Permission.Name("personal.write")),
+        Operation.Requirement(Operation.Id("version"), Permission.Name("instance.read"))
+      )
+    )
+    assertEquals(
+      requirements.callable(Set(Permission.Name("instance.read"), Permission.Name("personal.read"))),
+      Vector(Operation.Id("notes"), Operation.Id("version"))
+    )
+    assertEquals(requirements.callable(Set.empty), Vector.empty)

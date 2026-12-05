@@ -11,6 +11,12 @@ trait Catalogue[Op[_, _]]:
   final def command[I, O](declared: Op[I, O] & Requires[?]): Command =
     Command.of(operation(declared), words(declared), declared.permission)
 
+  final def requirements: Vector[Operation.Requirement] =
+    operations.map { case Catalogue.Declared(declared) => requirement(declared) }
+
+  private def requirement[I, O](declared: Op[I, O] & Requires[?]): Operation.Requirement =
+    Operation.Requirement(operation(declared).id, declared.permission)
+
   final protected def declare[I, O](declared: Op[I, O] & Requires[?]): Catalogue.Declared[Op, I, O] =
     Catalogue.Declared[Op, I, O](declared)
 
