@@ -107,27 +107,46 @@ abstract class NoteServiceContract extends FunSuite:
   test("an edit made on the note as read replaces its body; one made on an older read is refused"):
     service { notes =>
       val first = notes.add(me, added(troyArticle, Note.Body("draft")), cli).getOrElse(fail("added"))
-      val edited = notes.edit(me, NoteService.Edited(first.id, Note.Body("second thoughts"), first.updated))
+      val edited = notes.edit(me, NoteService.Edited(first.id, Note.Body("second thoughts"), Some(first.updated)))
       edited match
         case Right(note) =>
           assertEquals(note.body, Note.Body("second thoughts"))
           assertEquals(note.target, first.target)
           assert(Ordering[Personal.Time].gt(note.updated, first.updated))
-          val stale = notes.edit(me, NoteService.Edited(first.id, Note.Body("lost"), first.updated))
+          val stale = notes.edit(me, NoteService.Edited(first.id, Note.Body("lost"), Some(first.updated)))
           assertEquals(refusals(stale), Vector(Note.Problem.Changed(first.id, note.updated)))
           assertEquals(records(notes.list(me, all)), Right(Vector(note)))
         case Left(problems) => fail(problems.toString)
     }
 
+  test("an edit that names no read replaces the body as it is now"):
+    service { notes =>
+      val first = notes.add(me, added(troyArticle, Note.Body("draft")), cli).getOrElse(fail("added"))
+      val once = notes.edit(me, NoteService.Edited(first.id, Note.Body("once"), None))
+      val twice = notes.edit(me, NoteService.Edited(first.id, Note.Body("twice"), None))
+      assertEquals(once.map(_.body), Right(Note.Body("once")))
+      assertEquals(twice.map(_.body), Right(Note.Body("twice")))
+      assertEquals(records(notes.list(me, all)).map(_.map(_.body)), Right(Vector(Note.Body("twice"))))
+    }
+
+  test("a note is found by its id as it is listed, and only by its owner"):
+    service { notes =>
+      val first = notes.add(me, added(troyArticle, Note.Body("found")), cli).getOrElse(fail("added"))
+      assertEquals(notes.find(me, first.id).map(_.record), Right(first))
+      assertEquals(notes.find(me, first.id), notes.list(me, all).map(_.head))
+      assertEquals(refusals(notes.find(someoneElse, first.id)), Vector(Note.Problem.Missing(first.id)))
+    }
+
   test("a note that is not the owner's, or removed, is missing"):
     service { notes =>
       val first = notes.add(me, added(troyArticle, Note.Body("mine")), cli).getOrElse(fail("added"))
-      val theirs = NoteService.Edited(first.id, Note.Body("theirs"), first.updated)
+      val theirs = NoteService.Edited(first.id, Note.Body("theirs"), Some(first.updated))
       assertEquals(refusals(notes.edit(someoneElse, theirs)), Vector(Note.Problem.Missing(first.id)))
       assertEquals(refusals(notes.remove(someoneElse, first.id)), Vector(Note.Problem.Missing(first.id)))
-      assertEquals(notes.remove(me, first.id), Right(()))
+      assertEquals(notes.remove(me, first.id), Right(first))
       assertEquals(records(notes.list(me, all)), Right(Vector.empty))
       assertEquals(refusals(notes.remove(me, first.id)), Vector(Note.Problem.Missing(first.id)))
+      assertEquals(refusals(notes.find(me, first.id)), Vector(Note.Problem.Missing(first.id)))
       assertEquals(refusals(notes.edit(me, theirs)), Vector(Note.Problem.Missing(first.id)))
     }
 

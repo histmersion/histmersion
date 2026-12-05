@@ -153,6 +153,32 @@ final class ListenerSuite extends FunSuite:
     assertEquals(found(2)._2, found(0)._2)
     assert(found(3)._2.startsWith("""{"outcome":"NotFound","problems":[{"group":"bookmark","case":"Missing""""))
 
+  test("a note is added and shown over HTTP; an edit on an older read is a conflict"):
+    val composition = TestComposition(reference, Vector(loopback), TestComposition.owner).composition
+    val found = Scope.supervised {
+      val server = NettySyncServer(composition.options).host("127.0.0.1").port(0)
+      val binding = summon[Scope].lending(server.addEndpoints(composition.endpoints.toList).start())
+      val backend = DefaultSyncBackend()
+      try
+        val added = basicRequest
+          .post(uri"http://127.0.0.1:${binding.port}/api/notes")
+          .body("""{"target":{"kind":"place","id":"troy"},"text":"compare with Korfmann"}""")
+          .send(backend)
+        val body = added.body.fold(identity, identity)
+        val id = body.drop(body.indexOf("\"id\":\"") + 6).takeWhile(_ != '"')
+        val shown = basicRequest.get(uri"http://127.0.0.1:${binding.port}/api/notes/$id").send(backend)
+        val stale = basicRequest
+          .patch(uri"http://127.0.0.1:${binding.port}/api/notes/$id")
+          .body("""{"text":"later","ifUpdatedAt":"2000-01-01T00:00:00Z"}""")
+          .send(backend)
+        Vector(added, shown, stale).map(answer => (answer.code.code, answer.body.fold(identity, identity)))
+      finally backend.close()
+    }
+    assertEquals(found.map(_._1), Vector(200, 200, 409), found.toString)
+    assertEquals(found(1)._2, found(0)._2)
+    assert(found(0)._2.contains(""""text":"compare with Korfmann","title":"troy""""), found(0)._2)
+    assert(found(2)._2.startsWith("""{"outcome":"Conflict","problems":[{"group":"note","case":"Changed""""))
+
   test("a request whose input does not decode is answered as the caller's mistake, as an Error"):
     val composition = TestComposition(reference, Vector(loopback), TestComposition.owner).composition
     val probe = Operation.answering.get.in("api" / "probe").in(query[Int]("limit")).handleSuccess(_ => ())

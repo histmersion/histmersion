@@ -3,7 +3,7 @@ package com.histmersion.server
 import com.histmersion.api.kernel.problem.Problem as WireProblem
 import com.histmersion.domain.kernel.problem.Problem
 import com.histmersion.domain.kernel.time.Period
-import com.histmersion.domain.personal.{Bookmark, Personal, Target}
+import com.histmersion.domain.personal.{Bookmark, Note, Personal, Target}
 import com.histmersion.operations.grant.Grant
 import com.histmersion.operations.registry.{Answers, Undecodable}
 import com.histmersion.util.settings.{Access, Setting, Write}
@@ -23,6 +23,7 @@ final class ServerAnswers extends Answers:
     case owner: Personal.Problem     => ServerAnswers.owner(owner)
     case target: Target.Problem      => ServerAnswers.target(target)
     case missing: Bookmark.Problem   => ServerAnswers.bookmark(missing)
+    case note: Note.Problem          => ServerAnswers.note(note)
     case period: Period.Problem      => ServerAnswers.period(period)
     case _                           =>
       ServerAnswers.entry(
@@ -150,6 +151,24 @@ object ServerAnswers:
   private def bookmark(problem: Bookmark.Problem): WireProblem = problem match
     case Bookmark.Problem.Missing(_) =>
       entry(WireProblem.Group("bookmark"), WireProblem.Case("Missing"), WireProblem.Text("no bookmark has this id"))
+
+  private def note(problem: Note.Problem): WireProblem =
+    val group = WireProblem.Group("note")
+    problem match
+      case Note.Problem.Missing(_) =>
+        entry(group, WireProblem.Case("Missing"), WireProblem.Text("no note has this id"))
+      case Note.Problem.Changed(_, _) =>
+        entry(
+          group,
+          WireProblem.Case("Changed"),
+          WireProblem.Text("the note changed since it was read; read it again")
+        )
+      case Note.Problem.Unattached(_) =>
+        entry(
+          group,
+          WireProblem.Case("Unattached"),
+          WireProblem.Text("a note is written on an item or a place on the map, never on a view or a period")
+        )
 
   private def period(problem: Period.Problem): WireProblem = problem match
     case Period.Problem.EndsBeforeStart(_, _) =>

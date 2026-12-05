@@ -1,16 +1,21 @@
 package com.histmersion.domain.personal
 
 import com.histmersion.api.kernel.time.Year as WireYear
-import com.histmersion.api.personal.{Bookmark as WireBookmark, PersonalOperations, Target as WireTarget}
+import com.histmersion.api.personal.{
+  Bookmark as WireBookmark,
+  Note as WireNote,
+  PersonalOperations,
+  Target as WireTarget
+}
 import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.domain.kernel.paging.Paging
 import com.histmersion.domain.kernel.principal.{Principal, User}
 import com.histmersion.domain.kernel.problem.{Outcome, Problems}
 import com.histmersion.operations.grant.{Authorizer, Grant}
 import com.histmersion.util.identity.{Ids, Origin}
-import java.time.{Clock, Instant, ZoneOffset}
+import java.time.{Clock, Instant, ZoneId, ZoneOffset}
 import java.util.Random
-import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.atomic.{AtomicLong, AtomicReference}
 import munit.FunSuite
 
 final class MarksHandlersSuite extends FunSuite:
@@ -30,10 +35,26 @@ final class MarksHandlersSuite extends FunSuite:
       origin = Id.v7[Origin](Instant.parse("2026-12-05T10:00:00Z"), Id.Random(high = 3L, low = 4L)),
       referables = Referables.none
     )
+    val noteSite = NoteService.Site(
+      clock = Ticking(Instant.parse("2026-12-05T10:15:30Z")),
+      ids = Ids(clock, Random(23)),
+      origin = site.origin,
+      referables = Referables.none
+    )
     MarksHandlers(
-      MarksControllers(BookmarkService.InMemory(AtomicReference(Map.empty[Id[Bookmark], Bookmark]), site), limit),
+      MarksControllers(
+        bookmarks = BookmarkService.InMemory(AtomicReference(Map.empty[Id[Bookmark], Bookmark]), site),
+        notes = NoteService.InMemory(AtomicReference(Map.empty[Id[Note], Note]), noteSite),
+        listLimit = limit
+      ),
       Authorizer(policy)
     )
+
+  final private class Ticking(start: Instant) extends Clock:
+    private val seconds = AtomicLong(0L)
+    def getZone: ZoneId = ZoneOffset.UTC
+    override def withZone(zone: ZoneId): Clock = this
+    def instant(): Instant = start.plusSeconds(seconds.getAndIncrement())
 
   private def beckman: WireTarget =
     WireTarget(
@@ -132,3 +153,33 @@ final class MarksHandlersSuite extends FunSuite:
     )
     val anonymous = marks.answer(PersonalOperations.Bookmarks, (None, None, None), Principal.Anonymous)
     assertEquals(anonymous.left.map(_.toVector), Left(Vector(Personal.Problem.Anonymous)))
+
+  private def noted(handlers: MarksHandlers, target: WireTarget, text: WireNote.Text): Either[Problems, WireNote] =
+    handlers.answer(PersonalOperations.AddNote, WireNote.New(target = target, text = text, title = None), person)
+
+  test("a note is added, shown and listed by its item, edited on the version read, and removed as it was"):
+    val marks = handlers(everyone, Paging.Size(200))
+    val note =
+      noted(marks, beckman, WireNote.Text("compare with Bryce")).fold(problems => fail(problems.toString), identity)
+    assertEquals(
+      (note.target, note.title, note.text),
+      (beckman, WireTarget.Title("beckman2003"), WireNote.Text("compare with Bryce"))
+    )
+    assertEquals(marks.answer(PersonalOperations.ShowNote, note.id, person), Right(note))
+    val byItem = marks.answer(PersonalOperations.Notes, (None, Some(WireTarget.Key("beckman2003")), None, None), person)
+    assertEquals(byItem, Right(Vector(note)))
+    val edit = WireNote.Edit(WireNote.Text("compare with Bryce 2005"), Some(note.updatedAt))
+    val edited = marks
+      .answer(PersonalOperations.EditNote, (note.id, edit), person)
+      .fold(problems => fail(problems.toString), identity)
+    assertEquals(edited.text, WireNote.Text("compare with Bryce 2005"))
+    val stale = marks.answer(PersonalOperations.EditNote, (note.id, edit), person)
+    assertEquals(stale.left.map(_.toVector.map(_.outcome)), Left(Vector(Outcome.Conflict)))
+    assertEquals(marks.answer(PersonalOperations.RemoveNote, note.id, person), Right(edited))
+    val gone = marks.answer(PersonalOperations.ShowNote, note.id, person)
+    assertEquals(gone.left.map(_.toVector.map(_.outcome)), Left(Vector(Outcome.NotFound)))
+
+  test("a note on a period is refused as the caller's mistake"):
+    val marks = handlers(everyone, Paging.Size(200))
+    val refused = noted(marks, lateBronze, WireNote.Text("collapse"))
+    assertEquals(refused.left.map(_.toVector.map(_.outcome)), Left(Vector(Outcome.Usage)))

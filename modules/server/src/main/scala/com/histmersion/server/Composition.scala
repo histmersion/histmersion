@@ -6,7 +6,7 @@ import com.histmersion.api.settings.SettingsOperations
 import com.histmersion.api.settings.instance.{About, Info, InstanceOperations, UiConfig}
 import com.histmersion.config.settings.Ui
 import com.histmersion.domain.kernel.paging.Paging
-import com.histmersion.domain.personal.{BookmarkService, MarksControllers, MarksHandlers}
+import com.histmersion.domain.personal.{BookmarkService, MarksControllers, MarksHandlers, NoteService}
 import com.histmersion.operations.grant.Authorizer
 import com.histmersion.operations.registry.Registry
 import com.histmersion.util.database.Schema
@@ -38,6 +38,7 @@ final class Composition(
     val jobs: JobService,
     val ui: Ui,
     val bookmarks: BookmarkService,
+    val notes: NoteService,
     val listLimit: Paging.Size
 ):
   lazy val page: UiConfig = UiConfig(

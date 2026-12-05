@@ -19,13 +19,27 @@ object PersonalOperations extends Catalogue[PersonalOperations]:
   case object AddBookmark extends PersonalOperations[Bookmark.New, Bookmark]
   case object EditBookmark extends PersonalOperations[(Bookmark.Id, Bookmark.Edit), Bookmark]
   case object RemoveBookmark extends PersonalOperations[Bookmark.Id, Bookmark]
+  case object Notes
+      extends PersonalOperations[
+        (Option[Target.Kind], Option[Target.Key], Option[Note.Words], Option[Note.Limit]),
+        Vector[Note]
+      ]
+  case object ShowNote extends PersonalOperations[Note.Id, Note]
+  case object AddNote extends PersonalOperations[Note.New, Note]
+  case object EditNote extends PersonalOperations[(Note.Id, Note.Edit), Note]
+  case object RemoveNote extends PersonalOperations[Note.Id, Note]
 
   def operations: Vector[Catalogue.Declared[PersonalOperations, ?, ?]] =
     val bookmarks: Catalogue.Declared[PersonalOperations, ?, ?] = declare(Bookmarks)
     val addBookmark: Catalogue.Declared[PersonalOperations, ?, ?] = declare(AddBookmark)
     val editBookmark: Catalogue.Declared[PersonalOperations, ?, ?] = declare(EditBookmark)
     val removeBookmark: Catalogue.Declared[PersonalOperations, ?, ?] = declare(RemoveBookmark)
-    Vector(bookmarks, addBookmark, editBookmark, removeBookmark)
+    val notes: Catalogue.Declared[PersonalOperations, ?, ?] = declare(Notes)
+    val showNote: Catalogue.Declared[PersonalOperations, ?, ?] = declare(ShowNote)
+    val addNote: Catalogue.Declared[PersonalOperations, ?, ?] = declare(AddNote)
+    val editNote: Catalogue.Declared[PersonalOperations, ?, ?] = declare(EditNote)
+    val removeNote: Catalogue.Declared[PersonalOperations, ?, ?] = declare(RemoveNote)
+    Vector(bookmarks, addBookmark, editBookmark, removeBookmark, notes, showNote, addNote, editNote, removeNote)
 
   private given kinds: Codec[String, Target.Kind, CodecFormat.TextPlain] =
     Operation.word(Target.Kind.values.toSeq)
@@ -33,6 +47,18 @@ object PersonalOperations extends Catalogue[PersonalOperations]:
   private def listed: JsonValueCodec[Vector[Bookmark]] = summon[KindlingsJsonValueCodec[Vector[Bookmark]]]
 
   private def listedShape: KindlingsSchema[Vector[Bookmark]] = summon[KindlingsSchema[Vector[Bookmark]]]
+
+  private def kindQuery =
+    query[Option[Target.Kind]]("kind")
+      .description("only these: source, article, event, place, picture, goal, view, point, period")
+
+  private def wordsHeld: String = "words its name, its label or its text holds"
+
+  private def howMany: String = "how many (default 200, at most 1000)"
+
+  private def notesListed: JsonValueCodec[Vector[Note]] = summon[KindlingsJsonValueCodec[Vector[Note]]]
+
+  private def notesShape: KindlingsSchema[Vector[Note]] = summon[KindlingsSchema[Vector[Note]]]
 
   private def bySomeone: Surfaces =
     Surfaces.Only(
@@ -48,12 +74,9 @@ object PersonalOperations extends Catalogue[PersonalOperations]:
         surfaces = Surfaces.All,
         endpoint = Operation.answering.get
           .in("api" / "bookmarks")
-          .in(
-            query[Option[Target.Kind]]("kind")
-              .description("only these: source, article, event, place, picture, goal, view, point, period")
-          )
-          .in(query[Option[Bookmark.Words]]("q").description("words its name, its label or its text holds"))
-          .in(query[Option[Bookmark.Limit]]("limit").description("how many (default 200, at most 1000)"))
+          .in(kindQuery)
+          .in(query[Option[Bookmark.Words]]("q").description(wordsHeld))
+          .in(query[Option[Bookmark.Limit]]("limit").description(howMany))
           .out(Operation.json[Vector[Bookmark]](using listed, listedShape))
       )
     case AddBookmark =>
@@ -84,4 +107,55 @@ object PersonalOperations extends Catalogue[PersonalOperations]:
         endpoint = Operation.answering.delete
           .in("api" / "bookmarks" / path[Bookmark.Id]("id"))
           .out(Operation.json[Bookmark])
+      )
+    case Notes =>
+      Operation(
+        id = Operation.Id("notes"),
+        summary = Operation.Summary("the person's notes, the latest edited first"),
+        surfaces = Surfaces.All,
+        endpoint = Operation.answering.get
+          .in("api" / "notes")
+          .in(kindQuery)
+          .in(query[Option[Target.Key]]("id").description("the item's key"))
+          .in(query[Option[Note.Words]]("q").description(wordsHeld))
+          .in(query[Option[Note.Limit]]("limit").description(howMany))
+          .out(Operation.json[Vector[Note]](using notesListed, notesShape))
+      )
+    case ShowNote =>
+      Operation(
+        id = Operation.Id("note"),
+        summary = Operation.Summary("one of the person's notes"),
+        surfaces = Surfaces.All,
+        endpoint = Operation.answering.get
+          .in("api" / "notes" / path[Note.Id]("id"))
+          .out(Operation.json[Note])
+      )
+    case AddNote =>
+      Operation(
+        id = Operation.Id("note_add"),
+        summary = Operation.Summary("write a note on an item or a place on the map"),
+        surfaces = bySomeone,
+        endpoint = Operation.answering.post
+          .in("api" / "notes")
+          .in(Operation.json[Note.New])
+          .out(Operation.json[Note])
+      )
+    case EditNote =>
+      Operation(
+        id = Operation.Id("note_edit"),
+        summary = Operation.Summary("replace a note's text; refused if it changed since ifUpdatedAt"),
+        surfaces = bySomeone,
+        endpoint = Operation.answering.patch
+          .in("api" / "notes" / path[Note.Id]("id"))
+          .in(Operation.json[Note.Edit])
+          .out(Operation.json[Note])
+      )
+    case RemoveNote =>
+      Operation(
+        id = Operation.Id("note_remove"),
+        summary = Operation.Summary("remove a note; it is answered as it was"),
+        surfaces = bySomeone,
+        endpoint = Operation.answering.delete
+          .in("api" / "notes" / path[Note.Id]("id"))
+          .out(Operation.json[Note])
       )

@@ -33,7 +33,7 @@ final class OpenApiContractSuite extends FunSuite:
     try readFromString(String(stream.readAllBytes(), "UTF-8"))(using JsonCodec.jsonValueCodec)
     finally stream.close()
 
-  test("the instance, settings and bookmark operations differ from master's only where listed"):
+  test("the instance, settings, bookmark and note operations differ from master's only where listed"):
     val found = OpenApiComparison(master = master, next = document).differences(compared)
     assertEquals(found.sorted, (intended ++ notYet).sorted)
 
@@ -55,10 +55,36 @@ object OpenApiContractSuite:
       "/api/about",
       "/api/config",
       "/api/bookmarks",
-      "/api/bookmarks/{id}"
+      "/api/bookmarks/{id}",
+      "/api/notes",
+      "/api/notes/{id}"
     )
 
-  def intended: Vector[String] = errorOutcome ++ session ++ statedFields ++ enumerations ++ titles ++ bookmarks
+  def intended: Vector[String] =
+    errorOutcome ++ session ++ statedFields ++ enumerations ++ titles ++ bookmarks ++ notes
+
+  private def noteById(method: String): Vector[String] =
+    Vector(
+      s"/api/notes/{id}.$method.parameters[0].schema: only next has format = uuid",
+      s"""/api/notes/{id}.$method.responses: only next has 400 = {"description":"Invalid value for: path """ +
+        """parameter id","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}"""
+    )
+
+  def notes: Vector[String] = noteById("get") ++ noteById("delete") ++ Vector(
+    """/api/notes.get.parameters[0].schema: only master has type = ["string","null"]""",
+    """/api/notes.get.parameters[0].schema: only next has anyOf = [{"$ref":"#/components/schemas/Kind1"},""" +
+      """{"type":"null"}]""",
+    "/api/notes.get.responses.400.description: master Invalid value for: query parameter limit, " +
+      "next Invalid value for: query parameter kind, Invalid value for: query parameter limit",
+    "/api/notes/{id}.patch.parameters[0].schema: only next has format = uuid",
+    "/api/notes/{id}.patch.responses.400.description: master Invalid value for: body, " +
+      "next Invalid value for: path parameter id, Invalid value for: body",
+    "schema Edit1.properties.ifUpdatedAt: only next has format = date-time",
+    "schema Note.properties.createdAt: only next has format = date-time",
+    "schema Note.properties.id: only next has format = uuid",
+    "schema Note.properties.updatedAt: only next has format = date-time",
+    "schema Note.required: only next lists createdAt, updatedAt"
+  )
 
   def bookmarks: Vector[String] = Vector(
     """/api/bookmarks.get.parameters[0].schema: only master has type = ["string","null"]""",

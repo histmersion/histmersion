@@ -13,14 +13,15 @@ import java.util.concurrent.atomic.AtomicReference
 
 trait NoteService:
   def list(owner: Personal.Owner, asked: NoteService.Asked): Either[Problems, Vector[Listed[Note]]]
+  def find(owner: Personal.Owner, note: Id[Note]): Either[Problems, Listed[Note]]
   def add(owner: Personal.Owner, added: NoteService.Added, creator: Creator): Either[Problems, Note]
   def edit(owner: Personal.Owner, edited: NoteService.Edited): Either[Problems, Note]
-  def remove(owner: Personal.Owner, note: Id[Note]): Either[Problems, Unit]
+  def remove(owner: Personal.Owner, note: Id[Note]): Either[Problems, Note]
 
 object NoteService:
   final case class Added(target: Target, body: Note.Body, shown: Option[Target.Label])
 
-  final case class Edited(note: Id[Note], body: Note.Body, read: Personal.Time)
+  final case class Edited(note: Id[Note], body: Note.Body, read: Option[Personal.Time])
 
   final case class Asked(shape: Option[Target.Shape], item: Option[Target.Key], words: Words, size: Paging.Size)
 
@@ -47,8 +48,13 @@ object NoteService:
   private def present(note: Id[Note], found: Option[Note]): Either[Problems, Note] =
     found.toRight(NonEmptyVector.one(Note.Problem.Missing(note)))
 
-  private def unchanged(current: Note, read: Personal.Time): Either[Problems, Note] =
-    if current.updated == read then Right(current)
+  private def shown(note: Note, site: Site): Either[Problems, Listed[Note]] =
+    site.referables
+      .listed(Vector(note))(target = _.target, stored = _.shown)
+      .flatMap(listed => listed.headOption.toRight(NonEmptyVector.one(Note.Problem.Missing(note.id))))
+
+  private def unchanged(current: Note, read: Option[Personal.Time]): Either[Problems, Note] =
+    if read.forall(_ == current.updated) then Right(current)
     else Left(NonEmptyVector.one(Note.Problem.Changed(current.id, current.updated)))
 
   private def attached(target: Target): Either[Problems, Target] = target match
@@ -78,6 +84,12 @@ object NoteService:
     def list(owner: Personal.Owner, asked: Asked): Either[Problems, Vector[Listed[Note]]] =
       transactor.read(repository.live(owner)).flatMap(notes => listed(notes, asked, site))
 
+    def find(owner: Personal.Owner, note: Id[Note]): Either[Problems, Listed[Note]] =
+      transactor
+        .read(repository.find(owner, note))
+        .flatMap(found => present(note, found))
+        .flatMap(current => shown(current, site))
+
     def add(owner: Personal.Owner, added: Added, creator: Creator): Either[Problems, Note] =
       made(owner = owner, added = added, creator = creator, site = site).flatMap(note =>
         transactor.write(repository.insert(note))
@@ -90,22 +102,25 @@ object NoteService:
           found <- repository.find(owner, edited.note)
           current <- present(edited.note, found)
           read <- unchanged(current, edited.read)
-          written <- repository.edit(read.edited(edited.body, at), edited.read)
+          written <- repository.edit(read.edited(edited.body, at), current.updated)
         yield written
       )
 
-    def remove(owner: Personal.Owner, note: Id[Note]): Either[Problems, Unit] =
+    def remove(owner: Personal.Owner, note: Id[Note]): Either[Problems, Note] =
       val at = Personal.Time.of(site.clock)
       transactor.write(
         repository
           .find(owner, note)
           .flatMap(found => present(note, found))
-          .flatMap(current => repository.remove(current, at))
+          .flatMap(current => repository.remove(current, at).map(_ => current))
       )
 
   final class InMemory(state: AtomicReference[Map[Id[Note], Note]], site: Site) extends NoteService:
     def list(owner: Personal.Owner, asked: Asked): Either[Problems, Vector[Listed[Note]]] =
       listed(state.get().values.filter(_.owner == owner).toVector.sorted(using Note.latestFirst), asked, site)
+
+    def find(owner: Personal.Owner, note: Id[Note]): Either[Problems, Listed[Note]] =
+      present(note, owned(state.get(), owner, note)).flatMap(current => shown(current, site))
 
     def add(owner: Personal.Owner, added: Added, creator: Creator): Either[Problems, Note] =
       made(owner = owner, added = added, creator = creator, site = site).map { note =>
@@ -124,9 +139,9 @@ object NoteService:
       )
       present(edited.note, owned(before, owner, edited.note)).flatMap(change)
 
-    def remove(owner: Personal.Owner, note: Id[Note]): Either[Problems, Unit] =
+    def remove(owner: Personal.Owner, note: Id[Note]): Either[Problems, Note] =
       val before = state.getAndUpdate(notes => owned(notes, owner, note).fold(notes)(_ => notes.removed(note)))
-      present(note, owned(before, owner, note)).map(_ => ())
+      present(note, owned(before, owner, note))
 
     private def owned(notes: Map[Id[Note], Note], owner: Personal.Owner, note: Id[Note]): Option[Note] =
       notes.get(note).filter(_.owner == owner)

@@ -10,14 +10,14 @@ is missing and why. "CI" is the `next` workflow.
 |---|---|---|
 | the personal lines of every inventory | §2 | in flight |
 | contract suites on both twins | `BookmarkServiceContract`, `NoteServiceContract`, `ReadingServiceContract`, `SeenServiceContract` (personal-infra), each run on the `InMemory` service and on Postgres (`Postgres…ServiceSuite`, test cluster) | met for the services (#254, #264) and the instance's origin (`OriginServiceContract`, util-identity-infra); the bookmarks' handlers over `InMemory` (`MarksHandlersSuite`, personal-surface) and over HTTP (`ListenerSuite`, server) |
-| read equivalence for the personal operations | the live copy of `../m1/acceptance.md` §2 holds `bookmarks`, `notes`, `read_marks`, `ui_seen`; the comparison runs once the operations are served | in flight: the bookmarks are served; their `openapi.json` paths are compared with master's (`OpenApiContractSuite.bookmarks`) |
+| read equivalence for the personal operations | the live copy of `../m1/acceptance.md` §2 holds `bookmarks`, `notes`, `read_marks`, `ui_seen`; the comparison runs once the operations are served | in flight: the bookmarks and notes are served; their `openapi.json` paths are compared with master's (`OpenApiContractSuite.bookmarks`, `.notes`) |
 
 ## 2. The inventory lines
 
 | line | model and store | wire and surface | composition (REST) | MCP, CLI | web |
 |---|---|---|---|---|---|
 | `/api/bookmarks` GET POST, `/api/bookmarks/{id}` PATCH DELETE; MCP `bookmarks`; CLI `bookmarks list add rm` | met (#254, #264; the owner from the principal) | built: `PersonalOperations` Bookmarks, AddBookmark, EditBookmark, RemoveBookmark; `MarksControllers`, `MarksHandlers` | met: `Composition` serves `PersonalOperations` (the main over Postgres, the instance's origin read through `OriginService`; `TestComposition` over `InMemory`) | waits for lane 2's projections | waits for lane 2's web shell |
-| `/api/notes` GET POST, `/api/notes/{id}` GET PATCH DELETE; MCP `notes`; CLI `notes list show add edit rm` | met (#254, #264) | missing | missing | waits | waits |
+| `/api/notes` GET POST, `/api/notes/{id}` GET PATCH DELETE; MCP `notes`; CLI `notes list show add edit rm` | met (#254, #264; `NoteService.find`, a removal answers the note, an edit without `ifUpdatedAt` replaces the note as it is) | built: `PersonalOperations` Notes, ShowNote, AddNote, EditNote, RemoveNote in `MarksControllers`/`MarksHandlers`; missing: master's tidying of the text (CRLF to LF, trailing blanks dropped, a blank text refused, at most 50,000 characters) | met (`ListenerSuite`, `OpenApiContractSuite.notes`) | waits | waits |
 | `/api/reading` GET PUT, `/api/reading/opened` POST, `/api/reading/unread` GET | met (#254, #264; `Readable` implementations come with M3 and M5) | missing | missing | waits | waits |
 | `/api/ui/seen/{board}` POST | met (#254) | missing | missing | waits | waits |
 | `histmersion.personal.list-limit` | — | the controllers take the default `Paging.Size` | met: `reference.conf` (200, `HISTMERSION_PERSONAL_LIST_LIMIT`), `SettingsContractSuite.added`, `config.personal.PersonalConfig` (1–1000, `PersonalConfigSuite`); read at start until the hot graph's node | — | — |

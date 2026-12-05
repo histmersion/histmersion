@@ -1,7 +1,7 @@
 package com.histmersion.domain.personal
 
 import com.histmersion.api.kernel.time.Year as WireYear
-import com.histmersion.api.personal.{Bookmark as WireBookmark, Target as WireTarget}
+import com.histmersion.api.personal.{Bookmark as WireBookmark, Note as WireNote, Target as WireTarget}
 import com.histmersion.domain.kernel.creator.Creator
 import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.domain.kernel.geo.{Latitude, Longitude}
@@ -12,8 +12,60 @@ import com.histmersion.domain.kernel.time.Year
 import com.histmersion.kernel.{Newtype, Refusal, Words}
 import com.histmersion.util.nonempty.NonEmptyVector
 
-final class MarksControllers(bookmarks: BookmarkService, listLimit: Paging.Size):
+final class MarksControllers(bookmarks: BookmarkService, notes: NoteService, listLimit: Paging.Size):
   import MarksControllers.*
+
+  def notes(
+      kind: Option[WireTarget.Kind],
+      item: Option[WireTarget.Key],
+      words: Option[WireNote.Words],
+      limit: Option[WireNote.Limit]
+  )(using granted: Granted.PersonalRead): Either[Problems, Vector[WireNote]] =
+    val asked = NoteService.Asked(
+      shape = kind.map(shape),
+      item = item.map(Target.Key.lift.carried(_)),
+      words = words.fold(Words.everything)(Words.of(_)),
+      size = Paging.Asked.size(limit.map(Paging.Asked.lift.carried(_)), listLimit)
+    )
+    Personal.Owner
+      .of(granted.principal)
+      .flatMap(owner => notes.list(owner, asked))
+      .map(_.map(listed => wire(listed.record, listed.shown.target, listed.shown.title)))
+
+  def showNote(id: WireNote.Id)(using granted: Granted.PersonalRead): Either[Problems, WireNote] =
+    Personal.Owner
+      .of(granted.principal)
+      .flatMap(owner => notes.find(owner, Id.lift[Note].carried(id)))
+      .map(listed => wire(listed.record, listed.shown.target, listed.shown.title))
+
+  def addNote(request: WireNote.New)(using granted: Granted.PersonalWrite): Either[Problems, WireNote] =
+    for
+      owner <- Personal.Owner.of(granted.principal)
+      target <- target(request.target)
+      added = NoteService.Added(
+        target = target,
+        body = Note.Body.lift.carried(request.text),
+        shown = request.title.map(Target.Label.lift.carried(_))
+      )
+      note <- notes.add(owner, added, manual)
+    yield wire(note, note.target, note.shown)
+
+  def editNote(id: WireNote.Id, edit: WireNote.Edit)(using granted: Granted.PersonalWrite): Either[Problems, WireNote] =
+    val edited = NoteService.Edited(
+      note = Id.lift[Note].carried(id),
+      body = Note.Body.lift.carried(edit.text),
+      read = edit.ifUpdatedAt.map(Personal.Time.lift.carried(_))
+    )
+    Personal.Owner
+      .of(granted.principal)
+      .flatMap(owner => notes.edit(owner, edited))
+      .map(note => wire(note, note.target, note.shown))
+
+  def removeNote(id: WireNote.Id)(using granted: Granted.PersonalWrite): Either[Problems, WireNote] =
+    Personal.Owner
+      .of(granted.principal)
+      .flatMap(owner => notes.remove(owner, Id.lift[Note].carried(id)))
+      .map(note => wire(note, note.target, note.shown))
 
   def bookmarks(
       kind: Option[WireTarget.Kind],
@@ -120,6 +172,16 @@ object MarksControllers:
       label = bookmark.label.map(WireBookmark.Label.lift.carried(_)),
       createdAt = WireBookmark.At.lift.carried(bookmark.created),
       updatedAt = WireBookmark.At.lift.carried(bookmark.updated)
+    )
+
+  def wire(note: Note, shownTarget: Target, title: Option[Target.Label]): WireNote =
+    WireNote(
+      id = WireNote.Id.lift.carried(note.id),
+      target = wired(shownTarget),
+      text = WireNote.Text.lift.carried(note.body),
+      title = title.fold(untitled(shownTarget))(WireTarget.Title.lift.carried(_)),
+      createdAt = WireNote.At.lift.carried(note.created),
+      updatedAt = WireNote.At.lift.carried(note.updated)
     )
 
   private def untitled(target: Target): WireTarget.Title = target match
