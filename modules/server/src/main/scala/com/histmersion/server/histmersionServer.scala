@@ -100,6 +100,7 @@ import sttp.tapir.server.netty.sync.NettySyncServer
       noteLength <- Composition.noteLength(graph).left.map(_.toString)
       build <- built.toRight(s"the web page's build id (${WebPage.buildResource}) is missing or no build id")
       library <- LibraryConfig.settings(layers.resolved).left.map(_.toString)
+      shown <- LibraryConfig.pages(layers.resolved).left.map(_.toString)
     yield Database.open(database, Instance.Holder("histmersion-server")) { opened =>
       opened.holding {
         val sources = SourceService(
@@ -202,6 +203,7 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                 )
               ),
               sourceNotes = NoteYaml(),
+              doiResolver = shown.doiResolver,
               reloading = Reloading(graph, settings, reload.drain),
               restarter = stop
             )
@@ -247,7 +249,8 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                   .host(hosts.headOption.getOrElse("127.0.0.1"))
                   .port(port)
                   .addEndpoints(
-                    composition.served.toList ++ WebPage(index, loader, build, composition.authentication).endpoints
+                    composition.served.toList ++ composition.pages.endpoints ++
+                      WebPage(index, loader, build, composition.authentication).endpoints
                   )
                   .start()
               )

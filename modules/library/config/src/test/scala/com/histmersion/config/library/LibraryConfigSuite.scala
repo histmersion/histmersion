@@ -1,7 +1,7 @@
 package com.histmersion.config.library
 
 import com.histmersion.domain.library.citations.Cited
-import com.histmersion.domain.library.sources.{Body, Passages}
+import com.histmersion.domain.library.sources.{Body, Passages, Source}
 import munit.FunSuite
 import org.ekrich.config.ConfigFactory
 
@@ -40,6 +40,12 @@ final class LibraryConfigSuite extends FunSuite:
     assertEquals(
       LibraryConfig.settings(ConfigFactory.parseString(written)).map(_.graph),
       Right(LibraryConfig.Graph(depth = Cited.Graph.Depth(2), maxDepth = Cited.Graph.Depth(4)))
+    )
+
+  test("histmersion.ui.doi-resolver reads as the address a source page's DOI link starts with"):
+    assertEquals(
+      LibraryConfig.pages(ConfigFactory.parseString("histmersion { ui { doi-resolver = \"https://doi.org/\" } }")),
+      Right(LibraryConfig.Pages(Source.Doi.Resolver("https://doi.org/")))
     )
 
   test("a block without the graph's keys is refused under them"):
