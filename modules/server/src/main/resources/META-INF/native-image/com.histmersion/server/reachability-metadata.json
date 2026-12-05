@@ -2642,9 +2642,27 @@
           "java.sql.Connection"
         ]
       }
+    },
+    {
+      "type": "com.vladsch.flexmark.util.ast.TextContainer$Flags"
+    },
+    {
+      "type": "com.vladsch.flexmark.util.sequence.BasedOptionsHolder$Options"
+    },
+    {
+      "type": "com.vladsch.flexmark.util.sequence.LineAppendable$Options"
+    },
+    {
+      "type": "com.vladsch.flexmark.util.sequence.LineInfo$Flags"
+    },
+    {
+      "type": "com.vladsch.flexmark.util.sequence.builder.ISegmentBuilder$Options"
     }
   ],
   "resources": [
+    {
+      "glob": "com/vladsch/flexmark/util/sequence/entities.properties"
+    },
     {
       "glob": "META-INF/native/libnetty_transport_native_kqueue.dylib"
     },

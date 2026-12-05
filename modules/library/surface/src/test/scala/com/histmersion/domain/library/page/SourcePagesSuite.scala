@@ -101,6 +101,12 @@ final class SourcePagesSuite extends FunSuite:
     )
     assert(body.contains("""<a class="art-ref" data-slug="zq_article" href="/article/zq_article">Zq walls</a>"""), body)
     assert(body.contains("""<span class="dangling" title="unresolved link">nobody here</span>"""), body)
+    assertEquals(
+      """data-ck="zqbeta2001_cove" href="/source/zqbeta2001_cove">The Harbour at Zqcove</a>""".r
+        .findAllMatchIn(body.takeWhile(_ != '\n'))
+        .size,
+      2
+    )
     assert(
       body.endsWith(
         """<p class="toggle"><a href="/source/zqalpha1990_tell?full=true">▼ show full text (whole paper)</a></p>"""
@@ -178,7 +184,7 @@ object SourcePagesSuite:
     influential = None,
     summary = Some(
       Source.Summary(
-        "After [[zqbeta2001_cove]] and [[zqalpha1989_tell|old]], see [[zq_article]] and [[nobody_here]]."
+        "After [[zqbeta2001_cove]] and [[zqalpha1989_tell|old]], see [[zq_article]] and [[nobody_here]]. Also [[zqbeta2001]]."
       )
     ),
     notes = None,

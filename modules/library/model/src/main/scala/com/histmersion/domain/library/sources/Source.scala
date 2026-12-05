@@ -103,6 +103,23 @@ object Source:
 
   final case class Alias(former: Citekey, current: Citekey)
 
+  final case class Link(name: Citekey, citekey: Citekey, rank: Link.Rank)
+
+  object Link:
+    enum Rank derives CanEqual:
+      case Exact, Former, Prefix
+
+    def chosen(links: Vector[Link]): Map[Citekey, Citekey] =
+      links
+        .groupBy(_.name)
+        .flatMap { (name, found) =>
+          found.map(_.rank.ordinal).minOption.flatMap { best =>
+            found.filter(_.rank.ordinal == best).map(_.citekey).distinct match
+              case Vector(one) => Some(name -> one)
+              case _           => None
+          }
+        }
+
   final case class Read(citekeys: Set[Citekey], uids: Set[Id[Record]])
 
   final case class Known(sources: Vector[Source], renamed: Map[Citekey, Citekey])
@@ -175,3 +192,4 @@ object Source:
     def scan(citekey: Citekey)(using ReadTx): Either[Problems, Option[Body.Text]]
     def citekeys(using ReadTx): Either[Problems, Vector[Citekey]]
     def aliases(using ReadTx): Either[Problems, Vector[Alias]]
+    def linked(names: Set[Citekey])(using ReadTx): Either[Problems, Vector[Link]]

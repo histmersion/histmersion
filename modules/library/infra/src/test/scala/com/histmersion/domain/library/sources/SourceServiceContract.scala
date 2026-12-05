@@ -137,6 +137,30 @@ abstract class SourceServiceContract extends FunSuite:
       assertEquals(sources.get(Citekey("zqalpha1989_walls")).map(_.citekey), Right(Samples.tell.citekey))
     }
 
+  test("a link's name is a citekey, a former one, or the one citekey it begins; else nothing"):
+    withService(library) { sources =>
+      assertEquals(
+        sources.linked(
+          Set(
+            Citekey("zqalpha1990_tell"),
+            Citekey("zqalpha1989_walls"),
+            Citekey("zqalpha1990"),
+            Citekey("zqnone2000"),
+            Citekey("zqalpha1990_t"),
+            Citekey("zqmissing1900")
+          )
+        ),
+        Right(
+          Map(
+            Citekey("zqalpha1990_tell") -> Samples.tell.citekey,
+            Citekey("zqalpha1989_walls") -> Samples.tell.citekey,
+            Citekey("zqalpha1990") -> Samples.tell.citekey,
+            Citekey("zqnone2000") -> Samples.bare.citekey
+          )
+        )
+      )
+    }
+
   test("a citekey no source has, now or before, is missing"):
     withService(library) { sources =>
       assertEquals(
