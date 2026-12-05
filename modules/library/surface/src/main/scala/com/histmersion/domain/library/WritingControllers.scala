@@ -12,11 +12,12 @@ import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.domain.kernel.time.{Period, Year}
 import com.histmersion.domain.library.citations.Edge
 import com.histmersion.domain.library.findings.Finding
-import com.histmersion.domain.library.sources.{Body, Deletion, Patch, Put, Rename, Source, SourceService}
+import com.histmersion.domain.library.notes.SourceNote
+import com.histmersion.domain.library.sources.{Body, Deletion, Import, Patch, Put, Rename, Source, SourceService}
 import com.histmersion.kernel.Refusal
 import com.histmersion.util.nonempty.NonEmptyVector
 
-final class WritingControllers(sources: SourceService, reads: LibraryControllers):
+final class WritingControllers(sources: SourceService, reads: LibraryControllers, notes: SourceNote.Format):
   import WritingControllers.*
 
   def put(citekey: WireCitekey, asked: WireSource.Put)(using
@@ -57,6 +58,35 @@ final class WritingControllers(sources: SourceService, reads: LibraryControllers
       counts = counted(done),
       calibreId = done.source.calibre.map(WireSource.CalibreId.lift.carried(_))
     )
+
+  def imported(asked: WireSource.Import)(using Granted.LibraryWrite): Either[Problems, WireSource.Imported] =
+    val text = SourceNote.Text.lift.carried(asked.text)
+    for
+      read <- notes.read(text).toRight(NonEmptyVector.one(SourceNote.Problem.Unframed))
+      planned <- read.imported(
+        text = text,
+        asked = asked.citekey.map(SourceNote.Read.Name.lift.carried(_)),
+        scan = asked.body.flatMap(Body.Text.lift.carried(_).written),
+        edited =
+          if asked.force.contains(WireSource.Import.Force(true)) then None
+          else asked.mtime.map(Import.Edited.lift.carried(_))
+      )
+      done <- sources.imported(planned, manual)
+    yield done match
+      case Import.Done.Written(_) =>
+        WireSource.Imported(
+          imported = WireSource.Imported.Count(1),
+          failed = Vector.empty,
+          edgesResolved = WireSource.Imported.Count(0),
+          skipped = Vector.empty
+        )
+      case Import.Done.Skipped(citekey) =>
+        WireSource.Imported(
+          imported = WireSource.Imported.Count(0),
+          failed = Vector.empty,
+          edgesResolved = WireSource.Imported.Count(0),
+          skipped = Vector(WireCitekey.lift.carried(citekey))
+        )
 
   def delete(citekey: WireCitekey, asked: WireSource.Delete)(using
       Granted.LibraryWrite

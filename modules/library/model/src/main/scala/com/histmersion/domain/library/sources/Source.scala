@@ -109,9 +109,11 @@ object Source:
 
   enum Problem extends KernelProblem derives CanEqual:
     case Missing(citekey: Citekey)
+    case Renamed(former: Citekey, current: Citekey)
 
     def outcome: Outcome = this match
-      case Missing(_) => Outcome.NotFound
+      case Missing(_)    => Outcome.NotFound
+      case Renamed(_, _) => Outcome.Conflict
 
   final case class Alias(former: Citekey, current: Citekey)
 

@@ -191,6 +191,88 @@ final class LibraryHandlersSuite extends FunSuite:
       Some(Outcome.NotFound)
     )
 
+  test("an import needs library.write; a note is written, skipped when the source changed after it, unless forced"):
+    def note(text: String, mtime: Option[Long], force: Boolean): WireSource.Import =
+      WireSource.Import(
+        text = WireSource.Import.Text.lift.carried(Line.of(text)),
+        citekey = None,
+        body = Some(WireSource.Scan("# Zqnote\n\u0000Walls.")),
+        mtime = mtime.map(millis => WireSource.Import.Mtime.lift.carried(Stamp.of(millis))),
+        force = Option.when(force)(WireSource.Import.Force(true))
+      )
+    val fresh = note("---zqnote2020_walls", mtime = None, force = false)
+    assertEquals(
+      outcome(handlers(readers).answer(LibraryOperations.ImportSource, fresh, Principal.Local)),
+      Some(Outcome.Refused)
+    )
+    val answered = handlers(writers)
+    val counted = (done: WireSource.Imported) => (done.imported, done.skipped)
+    assertEquals(
+      answered.answer(LibraryOperations.ImportSource, fresh, Principal.Local).map(counted),
+      Right((WireSource.Imported.Count(1), Vector.empty))
+    )
+    val shown =
+      answered.answer(
+        LibraryOperations.ShowSource,
+        (WireCitekey("zqnote2020_walls"), WireSource.WithBody(true)),
+        Principal.Local
+      )
+    assertEquals(
+      shown.map(found => (found.source.title, found.source.status, found.source.ocrMarkdown, found.source.notes)),
+      Right(
+        (
+          WireSource.Title("Imported"),
+          WireSource.Status.Current,
+          Some(WireSource.Scan("# Zqnote\nWalls.")),
+          Some(WireSource.Notes("A note."))
+        )
+      )
+    )
+    val older = note("---zqnote2020_walls", mtime = Some(clock.millis - 1L), force = false)
+    assertEquals(
+      answered.answer(LibraryOperations.ImportSource, older, Principal.Local).map(counted),
+      Right((WireSource.Imported.Count(0), Vector(WireCitekey("zqnote2020_walls"))))
+    )
+    assertEquals(
+      answered
+        .answer(
+          LibraryOperations.ImportSource,
+          note("---zqnote2020_walls", Some(clock.millis), force = false),
+          Principal.Local
+        )
+        .map(counted),
+      Right((WireSource.Imported.Count(1), Vector.empty))
+    )
+    assertEquals(
+      answered
+        .answer(LibraryOperations.ImportSource, note("---zqnote2020_walls", Some(0L), force = true), Principal.Local)
+        .map(counted),
+      Right((WireSource.Imported.Count(1), Vector.empty))
+    )
+
+  test("an import without front matter or citekey is usage; one under a former citekey is a conflict"):
+    val answered = handlers(writers)
+    def imported(text: String, citekey: Option[WireCitekey]) =
+      answered.answer(
+        LibraryOperations.ImportSource,
+        WireSource.Import(
+          text = WireSource.Import.Text.lift.carried(Line.of(text)),
+          citekey = citekey,
+          body = None,
+          mtime = None,
+          force = None
+        ),
+        Principal.Local
+      )
+    assertEquals(outcome(imported("no front matter", Some(WireCitekey("zqnote2020_x")))), Some(Outcome.Usage))
+    assertEquals(outcome(imported("---", None)), Some(Outcome.Usage))
+    assertEquals(outcome(imported("---", Some(WireCitekey("Not A Key")))), Some(Outcome.Usage))
+    assertEquals(outcome(imported("---zqalpha1989_tell", None)), Some(Outcome.Conflict))
+    assertEquals(
+      imported("---", Some(WireCitekey("zqnote2020_named"))).map(_.imported),
+      Right(WireSource.Imported.Count(1))
+    )
+
   test("a put needs library.write; a writer's put is answered with the source as stored"):
     val asked = put(WireSource.Title("Tin roads of Zqland"), (Some(WireYear(-1450L)), Some(WireYear(-1200L))))
     val citekey = WireCitekey("zqauthor2019_roads")
@@ -379,7 +461,7 @@ final class LibraryHandlersSuite extends FunSuite:
       ),
       notes = Listing
     )
-    LibraryHandlers(reads, WritingControllers(sources, reads), Authorizer(policy))
+    LibraryHandlers(reads, WritingControllers(sources, reads, Listing), Authorizer(policy))
 
   private def outcome(answer: Either[Problems, ?]): Option[Outcome] = answer.left.toOption.map(_.head.outcome)
 
@@ -625,8 +707,35 @@ object LibraryHandlersSuite:
       val superseding = note.supersededBy.fold("none")(_.shown)
       SourceNote.Text.lift.carried(Line.of(s"${note.source.citekey.shown}, superseded by $superseding"))
 
+    def read(text: SourceNote.Text): Option[SourceNote.Read] =
+      Option.when(text.shown.startsWith("---"))(
+        SourceNote.Read(
+          citekey = Some(SourceNote.Read.Name.lift.carried(Line.of(text.shown.drop(3).trim))).flatMap(_.present),
+          title = Some(Source.Title("Imported")),
+          authors = Vector.empty,
+          doi = None,
+          year = Some(SourceNote.Read.Number(2020L)),
+          venue = None,
+          provenance = None,
+          calibre = None,
+          status = Some(Source.Status.Current),
+          supersededBy = None,
+          topics = Vector.empty,
+          regions = Vector.empty,
+          tags = Vector.empty,
+          period = SourceNote.Read.Span(start = None, end = None),
+          citedBy = None,
+          influential = None,
+          summary = None,
+          findings = Vector.empty,
+          body = Some(Source.Notes("A note."))
+        )
+      )
+
   object Line extends Newtype[String, Pure]:
     def of(text: String): T = carry(text)
+  object Stamp extends Newtype[Long, Pure]:
+    def of(millis: Long): T = carry(millis)
   object Moment extends Newtype[Instant, Pure]:
     def at(text: String): T = carry(Instant.parse(text))
 

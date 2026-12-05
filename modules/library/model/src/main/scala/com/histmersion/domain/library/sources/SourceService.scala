@@ -31,6 +31,7 @@ trait SourceService:
   def unread(read: Source.Read, page: Paging): Either[Problems, Paging.Paged[Source]]
   def known(citekeys: Set[Citekey], uids: Set[Id[Record]]): Either[Problems, Source.Known]
   def put(citekey: Citekey, put: Put, creator: Creator)(using Granted.LibraryWrite): Either[Problems, Source]
+  def imported(asked: Import, creator: Creator)(using Granted.LibraryWrite): Either[Problems, Import.Done]
   def patch(citekey: Citekey, patch: Patch, creator: Creator)(using Granted.LibraryWrite): Either[Problems, Source]
   def edges(citekey: Citekey): Either[Problems, Edge.Wired]
   def resolve(creator: Creator)(using Granted.LibraryWrite): Either[Problems, Edge.Count]
@@ -147,21 +148,37 @@ object SourceService:
       else transactor.read(repository.known(citekeys, uids))
 
     def put(citekey: Citekey, put: Put, creator: Creator)(using Granted.LibraryWrite): Either[Problems, Source] =
-      val made = site.made(creator)
+      transactor.write(located(citekey).flatMap(current => putting(citekey, current, put, creator)))
+
+    def imported(asked: Import, creator: Creator)(using Granted.LibraryWrite): Either[Problems, Import.Done] =
       transactor.write(
         for
-          current <- located(citekey)
-          key = current.fold(citekey)(_.citekey)
-          formers <- repository.formers(key)
-          outgoing <- put.outgoing(key, formers)
-          written <- current match
-            case Some(stored) => repository.rewrite(put.over(stored, made.at), stored.updated)
-            case None         => repository.insert(put.fresh(citekey, made))
-          _ <- repository.rescan(written.citekey, put.body, site.cut(put.body))
-          _ <- refound(written.citekey, Finding.Replaced.all(written.citekey, put.findings), creator)
-          _ <- rewired(written, outgoing, creator)
-        yield written
+          former <- repository.renamed(asked.citekey)
+          _ <- former.fold[Either[Problems, Unit]](Right(()))(current =>
+            Left(NonEmptyVector.one(Source.Problem.Renamed(former = asked.citekey, current = current)))
+          )
+          current <- repository.find(asked.citekey)
+          done <-
+            if current.exists(asked.stale) then Right(Import.Done.Skipped(asked.citekey))
+            else putting(asked.citekey, current, asked.put, creator).map(Import.Done.Written(_))
+        yield done
       )
+
+    private def putting(citekey: Citekey, current: Option[Source], put: Put, creator: Creator)(using
+        WriteTx
+    ): Either[Problems, Source] =
+      val made = site.made(creator)
+      val key = current.fold(citekey)(_.citekey)
+      for
+        formers <- repository.formers(key)
+        outgoing <- put.outgoing(key, formers)
+        written <- current match
+          case Some(stored) => repository.rewrite(put.over(stored, made.at), stored.updated)
+          case None         => repository.insert(put.fresh(citekey, made))
+        _ <- repository.rescan(written.citekey, put.body, site.cut(put.body))
+        _ <- refound(written.citekey, Finding.Replaced.all(written.citekey, put.findings), creator)
+        _ <- rewired(written, outgoing, creator)
+      yield written
 
     def patch(citekey: Citekey, patch: Patch, creator: Creator)(using
         Granted.LibraryWrite
@@ -393,9 +410,27 @@ object SourceService:
       )
 
     def put(citekey: Citekey, put: Put, creator: Creator)(using Granted.LibraryWrite): Either[Problems, Source] =
-      val made = site.made(creator)
       val library = state.get()
-      val current = located(library, citekey)
+      putting(library, citekey, located(library, citekey), put, creator)
+
+    def imported(asked: Import, creator: Creator)(using Granted.LibraryWrite): Either[Problems, Import.Done] =
+      val library = state.get()
+      library.renamed.get(asked.citekey) match
+        case Some(current) =>
+          Left(NonEmptyVector.one(Source.Problem.Renamed(former = asked.citekey, current = current)))
+        case None =>
+          val current = library.sources.get(asked.citekey)
+          if current.exists(asked.stale) then Right(Import.Done.Skipped(asked.citekey))
+          else putting(library, asked.citekey, current, asked.put, creator).map(Import.Done.Written(_))
+
+    private def putting(
+        library: LibraryState,
+        citekey: Citekey,
+        current: Option[Source],
+        put: Put,
+        creator: Creator
+    ): Either[Problems, Source] =
+      val made = site.made(creator)
       val key = current.fold(citekey)(_.citekey)
       put
         .outgoing(key, library.renamed.collect { case (former, now) if now == key => former }.toSet)
