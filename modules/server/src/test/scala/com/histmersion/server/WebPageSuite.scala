@@ -1,5 +1,6 @@
 package com.histmersion.server
 
+import com.histmersion.api.kernel.BuildId
 import com.histmersion.util.runtime.Scope
 import munit.FunSuite
 import sttp.client4.{basicRequest, DefaultSyncBackend, UriContext}
@@ -8,7 +9,11 @@ import sttp.tapir.server.netty.sync.NettySyncServer
 
 final class WebPageSuite extends FunSuite:
   private def served(paths: Vector[String]): Vector[(String, Int, Option[String], Option[String])] =
-    val page = WebPage("<html>the page</html>", classOf[WebPage].getClassLoader)
+    val page = WebPage(
+      """<html><script src="/web/main.js?v={{build}}"></script></html>""",
+      classOf[WebPage].getClassLoader,
+      TestComposition.build
+    )
     Scope.supervised {
       val binding =
         summon[Scope].lending(NettySyncServer().host("127.0.0.1").port(0).addEndpoints(page.endpoints).start())
@@ -64,6 +69,23 @@ final class WebPageSuite extends FunSuite:
 
   test("the page, its script and its stylesheet are on the server's class path"):
     val loader = classOf[WebPage].getClassLoader
-    Vector(WebPage.indexResource, "web/main.js", "web/style.css").foreach(name =>
+    Vector(WebPage.indexResource, "web/main.js", "web/style.css", WebPage.buildResource).foreach(name =>
       assert(Option(loader.getResource(name)).isDefined, s"$name is missing")
     )
+
+  test("the build wrote its id, and the page names its script by it"):
+    val loader = classOf[WebPage].getClassLoader
+    val stream = loader.getResourceAsStream(WebPage.buildResource)
+    val written =
+      try String(stream.readAllBytes(), "UTF-8").trim
+      finally stream.close()
+    assert(BuildId.read(written).isDefined, written)
+    val page = WebPage("""<script src="/web/main.js?v={{build}}">""", loader, TestComposition.build)
+    val body = Scope.supervised {
+      val binding =
+        summon[Scope].lending(NettySyncServer().host("127.0.0.1").port(0).addEndpoints(page.endpoints).start())
+      val backend = DefaultSyncBackend()
+      try basicRequest.get(uri"http://127.0.0.1:${binding.port}/").send(backend).body
+      finally backend.close()
+    }
+    assertEquals(body, Right("""<script src="/web/main.js?v=0123456789abcdef0123456789abcdef">"""))

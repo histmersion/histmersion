@@ -67,6 +67,11 @@ Long lists are virtualised (#102), the map's points are tiled and drawn on a can
 - Markup: `markup.HtmlSink(signal).bound` puts an `Html` value into its element (the one `innerHTML` E-HTML allows,
   in `web-kernel`); an `Html` comes only from `html"…"`, which escapes every text it splices. Web-kernel's and the
   page's suites run on jsdom.
-- Not yet: the session cookie with CSRF (G106; the server authenticates by address and bearer key today), the build
-  id check (ADR 0015; its id is written by the web build, enforcement code), the hash state (`WindowKey`: no window
+- The build id (master's ADR 0015): the web build writes `web/build-id.txt` (the first 32 hex digits of the SHA-256 of
+  the linked modules and the stylesheet); the server fills it into `index.html`'s addresses (`?v=<id>`), answers it in
+  `UiConfig.buildId` and stamps every answer with `X-Histmersion-Build`; the page reads its own id from its script's
+  address, and `PageBuild` turns an answer of another build into the "Histmersion was updated — reload" prompt, which
+  stays once shown. A page or a server without an id compares nothing.
+- Not yet: the session cookie with CSRF (G106; the server authenticates by address and bearer key today; a session
+  names a `Person`, who arrives with accounts), the hash state (`WindowKey`: no window
   exists yet), the Markdown sanitiser (no rendered Markdown reaches the page yet), offline states, budgets.

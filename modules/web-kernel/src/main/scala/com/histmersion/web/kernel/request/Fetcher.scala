@@ -1,5 +1,6 @@
 package com.histmersion.web.kernel.request
 
+import com.histmersion.api.kernel.BuildId
 import com.histmersion.api.kernel.operation.Command
 import com.raquo.laminar.api.L.EventStream
 import org.scalajs.dom.{fetch, Headers, HttpMethod, RequestCredentials, RequestInit, Response}
@@ -13,11 +14,11 @@ object Fetcher:
     case Answered(status: Int, body: String)
     case Unreachable
 
-  def browser: Fetcher = Browser
+  def browser(build: PageBuild): Fetcher = Browser(build)
 
   def scripted(answer: Call -> Answer): Fetcher = Scripted(answer)
 
-  private object Browser extends Fetcher:
+  final private class Browser(build: PageBuild) extends Fetcher:
     def send(call: Call): EventStream[Answer] =
       val headers = new Headers()
       headers.append("Accept", "application/json")
@@ -30,9 +31,10 @@ object Fetcher:
       }
       init.headers = headers
       val answered: Promise[Answer] =
-        fetch(call.path, init).`then`[Answer]((response: Response) =>
+        fetch(call.path, init).`then`[Answer] { (response: Response) =>
+          build.answered(Option(response.headers.get(BuildId.header)).flatMap(BuildId.read))
           response.text().`then`[Answer]((text: String) => Answer.Answered(response.status, text))
-        )
+        }
       EventStream.fromJsPromise(answered).recover { case _ => Some(Answer.Unreachable) }
 
   private def method(method: Command.Method): HttpMethod = method match

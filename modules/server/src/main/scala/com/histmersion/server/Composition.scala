@@ -1,6 +1,11 @@
 package com.histmersion.server
 
+import com.histmersion.api.kernel.BuildId
 import com.histmersion.api.kernel.operation.Command
+import sttp.model.Header
+import sttp.tapir.model.ServerRequest
+import sttp.tapir.server.interceptor.{RequestInterceptor, RequestResult}
+import sttp.tapir.server.interceptor.RequestInterceptor.RequestResultTransform
 import com.histmersion.api.personal.PersonalOperations
 import com.histmersion.api.settings.SettingsOperations
 import com.histmersion.api.settings.instance.{About, Info, InstanceOperations, UiConfig}
@@ -44,6 +49,7 @@ final class Composition(
     val schema: Schema.Version,
     val jobs: JobService,
     val ui: Ui,
+    val webBuild: BuildId,
     val bookmarks: BookmarkService,
     val notes: NoteService,
     val listLimit: Live[Paging.Size],
@@ -97,7 +103,8 @@ final class Composition(
       zoom = UiConfig.MapStart.Level.lift.rewrapped(ui.mapStart.zoom),
       label = UiConfig.MapStart.Label.lift.rewrapped(ui.mapStart.label)
     ),
-    setupDue = UiConfig.SetupDue(false)
+    setupDue = UiConfig.SetupDue(false),
+    buildId = webBuild
   )
   lazy val policy: ServerPolicy = DI.wire[ServerPolicy]
   lazy val authorizer: Authorizer = DI.wire[Authorizer]
@@ -118,7 +125,10 @@ final class Composition(
   lazy val marksHandlers: MarksHandlers = DI.wire[MarksHandlers]
 
   def options: NettySyncServerOptions =
-    NettySyncServerOptions.customiseInterceptors.decodeFailureHandler(registry.decodeFailures).options
+    NettySyncServerOptions.customiseInterceptors
+      .decodeFailureHandler(registry.decodeFailures)
+      .prependInterceptor(Composition.stamped(webBuild))
+      .options
 
   def documented: Vector[AnyEndpoint] =
     registry.documented[InstanceOperations](InstanceOperations) ++
@@ -144,6 +154,16 @@ final class Composition(
     )
 
 object Composition:
+  def stamped(build: BuildId): RequestInterceptor[Identity] =
+    RequestInterceptor.transformResult(new RequestResultTransform[Identity]:
+      def apply[B](request: ServerRequest, result: RequestResult[B]): RequestResult[B] = result match
+        case RequestResult.Response(response, source) =>
+          RequestResult.Response[B](
+            response.addHeaders(Seq(Header(BuildId.header, BuildId.written(build)))),
+            source
+          )
+        case failure: RequestResult.Failure => failure)
+
   def listLimit(graph: Graph[Layers]): Either[Problems, Live[Paging.Size]] =
     graph
       .node[Paging.Size](Plan.Name("personal.list-limit"), Vector.empty, Vector(Plan.Key("histmersion.personal")))(
