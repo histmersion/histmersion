@@ -1,6 +1,7 @@
 package com.histmersion.domain.library
 
 import com.histmersion.api.kernel.creator.Creation
+import com.histmersion.api.kernel.operation.Requires
 import com.histmersion.api.kernel.time.Year as WireYear
 import com.histmersion.api.library.{Citekey as WireCitekey, LibraryOperations}
 import com.histmersion.api.library.citations.{Edge as WireEdge, Graph as WireGraph, Neighbor as WireNeighbor}
@@ -159,6 +160,23 @@ final class LibraryHandlersSuite extends FunSuite:
         (WireCitekey("zqbeta2001_cove"), Some(WireEdge.Direction.Out), Some(WireCitekey("zqalpha1990_tell")))
       )
     )
+
+  test("every operation is refused for the permission its wire declaration requires"):
+    def refusedFor[I, O](declared: LibraryOperations[I, O] & Requires[?], input: I): Unit =
+      assertEquals(
+        handlers(nobody).answer(declared, input, Principal.Anonymous).left.map(_.toVector),
+        Left(Vector(Grant.Problem.NotPermitted(Principal.Anonymous, Grant.Name.lift.rewrapped(declared.permission))))
+      )
+    val tellKey = WireCitekey("zqalpha1990_tell")
+    refusedFor(
+      LibraryOperations.ShowPassages,
+      (tellKey, WirePassages.Query("walls"), WirePassages.Regex(false), None, None)
+    )
+    refusedFor(LibraryOperations.Citekeys, ())
+    refusedFor(LibraryOperations.Aliases, ())
+    refusedFor(LibraryOperations.Neighbors, (tellKey, Nil))
+    refusedFor(LibraryOperations.ShowGraph, (tellKey, None))
+    refusedFor(LibraryOperations.ShowContradictions, (None, None))
 
   test("a passage is found in the body, its match spanned, a literal query answered as no regex"):
     val answered = handlers(readers)
