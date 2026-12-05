@@ -51,5 +51,5 @@ final class PeriodSearchSuite extends FunSuite:
     assert(PeriodSearch.matches(bySpan(from = Some(Year(-5000L)), to = Some(Year(2000L))), bronzeAge))
 
   test("a search pattern escapes the SQL wildcards of its text"):
-    assertEquals(PeriodSearch.Text.like(PeriodSearch.Text("100% _ \\")), Some(PeriodSearch.Like("100\\% \\_ \\\\")))
+    assertEquals(PeriodSearch.Text.like(PeriodSearch.Text("100% _ \\")), Some(PeriodSearch.Like("%100\\% \\_ \\\\%")))
     assertEquals(PeriodSearch.Text.like(PeriodSearch.Text("   ")), None)

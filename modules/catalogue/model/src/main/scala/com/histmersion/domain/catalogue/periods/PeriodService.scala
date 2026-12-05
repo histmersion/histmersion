@@ -30,6 +30,8 @@ object PeriodService:
   object Count extends Newtype[Int, Pure]:
     def of(rows: Vector[?]): Count = carry(rows.size)
 
+    private[periods] def counted(raw: Int): Count = carry(raw)
+
   type SeedName = SeedName.T
   object SeedName extends Newtype[String, Pure]
 

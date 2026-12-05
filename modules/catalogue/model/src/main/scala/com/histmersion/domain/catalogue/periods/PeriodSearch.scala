@@ -23,7 +23,7 @@ object PeriodSearch:
   object Text extends Newtype[String, Pure]:
     def like(text: Text): Option[Like] =
       val asked = unwrap(text).trim
-      if asked.isEmpty then None else Some(Like.lift.carried(carry(escaped(asked))))
+      if asked.isEmpty then None else Some(Like.lift.carried(carry("%" + escaped(asked) + "%")))
 
     private[periods] def matches(text: Text, label: HistoricalPeriod.Label): Boolean =
       val asked = folded(unwrap(text).trim)
