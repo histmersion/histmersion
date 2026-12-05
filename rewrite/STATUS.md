@@ -243,6 +243,13 @@ Results in `spikes/`, sources on the branch `m0-spikes` (`spikes/<name>/`). What
 - Personal's `Target.Kind` is gone: personal names `Reference.Kind` (an `export` of the enum is refused by E-ALIAS;
   the newtypes `Target.Key` and `Target.Label` are exported from `Reference`).
 
+## Decided on 2026-12-05 (coordinator, the owner may veto; recorded by M3 lane 1)
+
+- **Markdown becomes HTML in `boundary-markdown`** (`com.histmersion.kernel.boundary.markdown`, JVM, over `newtype`
+  and `wire-kernel`): flexmark with its tables extension, as master's pages render it, the result always through
+  `Html.sanitised`. It is flexmark's only part (`design/modules.md` §5); every JVM surface part sees it, so a feature
+  renders its own page, and the server sees it through them. The part lands unused, before the `/source` page (S9).
+
 ## Next
 
 1. The owner decides D1–D25 (`README.md`).

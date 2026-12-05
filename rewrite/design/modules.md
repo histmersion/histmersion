@@ -41,6 +41,7 @@ Composition and clients:
 | `domain-kernel` | the shared kernel of the domain: `Principal`, `Permission`, `Granted[P]`, `Self`, `Creator`, `Licence`, `Attribution`, `Year`, `Period`, `LatLon`, `Revision`, `Problem` and `Outcome`, `Clock`, `IdSource`, `Transactor` and the transaction capabilities | newtype, nonempty, kernel-verified | JVM |
 | `wire-kernel` | the client copies of the shared values (all `Pure`), `Html` and `html"…"`, `Markdown`, the JSON AST, `Operation` and `Surfaces` (descriptors only), the problem entry and `Outcome` on the wire | newtype, nonempty, boundary-json, boundary-text (a renderer's text), jsoniter, Kindlings, tapir core | JVM + JS |
 | `boundary-json`, `boundary-db`, `boundary-config`, `boundary-cli`, `boundary-dom`, `boundary-text`, `boundary-faults` | the lifted instances that translate a newtype to and from the outside (`kernel.md` §2); the only code that can reach a newtype's raw value; `boundary-faults` turns an outside failure into a `Problem` | newtype + their one library (config: sconfig and its Kindlings reader; faults: domain-kernel) | JSON, text: JVM + JS; DOM: JS; others JVM |
+| `boundary-markdown` | Markdown → `Html` (flexmark with its tables extension, master's options), the result always through `Html.sanitised`: the server pages' rendered notes and full text | newtype, wire-kernel, flexmark | JVM |
 | `operations` | the registry runtime: binds each operation to its handler, projects REST (Tapir), MCP (Chimp) and the CLI descriptor, resolves the principal, grants permissions, maps problems to outcomes | domain-kernel, wire-kernel, tapir server, Chimp | JVM |
 | `console` | the `Console` interface and stream adapters (as today) | — | JVM |
 | `cli-kernel` | the CLI's runtime: command tree from operation descriptors, exit codes from outcomes, job following | wire-kernel, console, sttp client | JVM |
@@ -103,11 +104,12 @@ settings the plugin does not own (a module's description, its resources). A hand
 | model | `org.scala-lang`, `io.github.iltotore` (iron), `com.softwaremill.ox` (core; named in code by `util.runtime` only, `capabilities.md` §3.2), `kindlings-optics`, `kindlings-parser`; `stainless-library` only through the area's verified part |
 | infra | the above + `com.augustnagro` (magnum), `org.postgresql`, `com.zaxxer` (Hikari), `org.flywaydb` (util.database only), `com.softwaremill.sttp.client4` (util.http only), scala-yaml with `kindlings-yaml-derivation` (the note and mirror stores only, if D21 is taken) |
 | wire | the above minus ox + `com.github.plokhotnyuk.jsoniter-scala`, Kindlings and Hearth (`com.kubuszok`, compile-time derivation modules `% Provided`), `com.softwaremill.sttp.tapir` (core and tapir-jsoniter-scala, the JSON body over the derived codecs) |
-| surface | the model and wire sets + `io.scalaland` (chimney), chimney-iron `% Provided` |
+| surface | the model and wire sets + `io.scalaland` (chimney), chimney-iron `% Provided`; flexmark through `boundary-markdown` only |
+| `boundary-markdown` | the wire set + `com.vladsch.flexmark` (`flexmark`, `flexmark-ext-tables` and the `flexmark-util-*` they bring), `org.jetbrains:annotations` |
 | config | the model set + sconfig and its Kindlings derivation |
 | cli | wire set + scallop (in `boundary-cli` and `cli` only), sttp client; what `util-storage-infra` and `util-settings-config` bring (no JDBC driver, pool or Flyway: `util.storage` sees no `util.database`) |
 | web | wire set (JS) + Laminar, scala-js-dom |
-| server | everything above + tapir netty-sync, Chimp, scribe with its SLF4J 2 provider `scribe-slf4j2`, `kindlings-di`; test scope: `tapir-openapi-docs` (without quicklens) and `kindlings-tapir-openapi-jsoniter`, the OpenAPI document compared with master's (sttp-apispec 0.12 evicts Chimp's 0.11, as on master) |
+| server | everything above (flexmark included) + tapir netty-sync, Chimp, scribe with its SLF4J 2 provider `scribe-slf4j2`, `kindlings-di`; test scope: `tapir-openapi-docs` (without quicklens) and `kindlings-tapir-openapi-jsoniter`, the OpenAPI document compared with master's (sttp-apispec 0.12 evicts Chimp's 0.11, as on master) |
 | every part, test scope | munit, scalacheck, `kindlings-scalacheck-derivation`, `kindlings-diff-derivation`, `kindlings-fast-show-pretty` |
 
 A library a part does not list fails dependency resolution of that part (`../enforcement.md` E-LIB). Adding one is an

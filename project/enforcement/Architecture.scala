@@ -244,7 +244,7 @@ object Architecture {
       part(
         Surface,
         Seq(area.modelRoot),
-        Seq(model.id) ++ wire.map(_.id) ++ Seq("operations"),
+        Seq(model.id) ++ wire.map(_.id) ++ Seq("operations", "boundary-markdown"),
         surfaceLibraries,
         modelAllowed ++ wireAllowed ++ surfaceLibraries
       )
@@ -458,6 +458,14 @@ object Architecture {
           Seq(L.iron, L.scallop),
           Seq(L.scala, L.iron, L.scallop)
         ),
+        single(
+          "boundary-markdown",
+          Boundary,
+          Seq("com.histmersion.kernel.boundary.markdown"),
+          Seq("newtype", "wire-kernel"),
+          Seq(L.flexmark),
+          wireAllowed :+ L.flexmark
+        ),
         jvmToJs(
           single(
             "boundary-dom",
@@ -527,7 +535,7 @@ object Architecture {
       L.sconfig,
       L.configDerivation,
       L.chimney
-    ) ++ wireLibraries ++ Seq(L.tapirServer, L.chimp, L.scribe, L.di)
+    ) ++ wireLibraries ++ Seq(L.tapirServer, L.chimp, L.scribe, L.di, L.flexmark)
 
   val clients: Seq[Part] = Seq(
     single(
