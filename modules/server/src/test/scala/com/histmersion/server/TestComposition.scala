@@ -28,6 +28,7 @@ import com.histmersion.util.plugins.Grants
 import com.histmersion.util.storage.{Content, Files, Key, Location}
 import com.histmersion.util.nonempty.NonEmptyVector
 import com.histmersion.util.runtime.{Graph, Live}
+import com.histmersion.util.plugins.PluginSet
 import com.histmersion.domain.library.acquisition.{CoreQuota, UpstreamQuotaService}
 import com.histmersion.plugin.api.UpstreamBudget
 import com.histmersion.util.settings.{Access, Reload, Restarter, Roles, SettingsFile}
@@ -40,7 +41,8 @@ final case class TestComposition(
     trusted: Vector[Access.Network],
     trustedAs: Roles.Name,
     keyed: TestComposition.Keyed = TestComposition.Keyed(Vector.empty, None),
-    mcpLimits: Mcp.Limits = TestComposition.mcpLimits
+    mcpLimits: Mcp.Limits = TestComposition.mcpLimits,
+    plugins: Live[PluginSet] = Live.fixed(PluginSet.empty)
 ):
   def composition: Composition^ = composition(
     PlaceService.InMemory(AtomicReference(CatalogueState.empty)),
@@ -151,6 +153,7 @@ final case class TestComposition(
         TestComposition.offline
       ),
       restarter = Restarter.manual,
+      plugins = plugins,
       upstreamQuotas =
         UpstreamQuotaService.InMemory(AtomicReference(Option.empty[CoreQuota.State]), TestComposition.clock),
       upstreamBudgets = UpstreamBudget.Lender.withheld
