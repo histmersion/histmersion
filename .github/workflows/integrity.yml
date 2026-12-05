@@ -87,13 +87,14 @@ jobs:
       - uses: coursier/setup-action@v1
         with:
           apps: ""
-      - name: scalafmt at that version, tried three times (the mirror sometimes fails to list scalafmt-cli's Scala suffixes)
+      - name: scalafmt at that version from its full coordinates (the mirror cannot list scalafmt-cli's Scala suffixes)
         env:
           SCALAFMT_VERSION: ${{ steps.scalafmt.outputs.version }}
         run: |
           bin="$RUNNER_TEMP/scalafmt-bin"
+          mkdir -p "$bin"
           for attempt in 1 2 3; do
-            if cs install --install-dir "$bin" --contrib "scalafmt:$SCALAFMT_VERSION"; then
+            if cs bootstrap "org.scalameta:scalafmt-cli_2.13:$SCALAFMT_VERSION" --main org.scalafmt.cli.Cli -o "$bin/scalafmt" -f; then
               echo "$bin" >> "$GITHUB_PATH"
               exit 0
             fi
