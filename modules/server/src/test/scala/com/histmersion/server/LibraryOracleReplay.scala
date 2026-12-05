@@ -6,8 +6,45 @@ object LibraryOracleReplay:
     case Without(fields: Set[String], reason: String)
     case SameStatus(reason: String)
     case NotYet(reason: String)
+    case Reworded(adjusted: String -> String, reason: String)
+    case Refused(reason: String)
 
-  def counted: Map[String, Int] = Map("same" -> 21, "without" -> 2, "status" -> 4, "not yet" -> 151)
+  final case class Call(tool: String, arguments: String)
+
+  def call(step: String): Option[Call] = step.split(" ", 3).toVector match
+    case Vector("tool", tool, arguments) if arguments.startsWith("{") =>
+      Some(
+        Call(
+          tool = tool,
+          arguments = arguments.replace("\"query\":", "\"q\":").replace("\"kinds\":", "\"kind\":")
+        )
+      )
+    case _ => None
+
+  private def unnamed(header: String): String -> String = text =>
+    text.linesIterator
+      .map(line => if line.startsWith(header) then line.replaceFirst(" · [a-z0-9_]+$", "") else line)
+      .mkString("\n")
+      .replaceFirst("^_No references recorded for \\*\\*[a-z0-9_]+\\*\\*\\._", "_No references recorded._")
+
+  private def tool(call: Call): Expected = call.tool match
+    case "graph"                                        => Expected.Same
+    case "passages" if call.arguments.contains("regex") =>
+      Expected.Refused("a refusal's text is next's problem (migration.md §6)")
+    case "passages" if call.arguments.contains("zqnone") =>
+      Expected.Refused("a refusal's text is next's problem (migration.md §6)")
+    case "passages"       => Expected.Same
+    case "neighbors"      => Expected.Reworded(unnamed("### Sources"), renderedFromAnswer)
+    case "contradictions" => Expected.Reworded(unnamed("### "), renderedFromAnswer)
+    case "get_source"     => Expected.NotYet("S2: master's get_source is the view")
+    case "export_source"  => Expected.NotYet("S2: a source's export")
+    case _                => Expected.NotYet("the writes and the checks: M4")
+
+  private def renderedFromAnswer: String =
+    "a tool's Markdown is rendered from the answer alone, which does not name the citekey asked (migration.md §6)"
+
+  def counted: Map[String, Int] =
+    Map("same" -> 23, "without" -> 2, "status" -> 4, "reworded" -> 6, "refused" -> 2, "not yet" -> 141)
 
   def path(step: String): Option[String] = step match
     case "neighbors after resolve"      => Some("/api/neighbors/zqalpha1990_tell")
@@ -40,7 +77,7 @@ object LibraryOracleReplay:
   def expected(file: String, step: String): Expected =
     (file, path(step)) match
       case ("search", _) => Expected.NotYet("search and its aggregates: lane 2, S5–S7")
-      case (_, None)     => Expected.NotYet("MCP: lane 2's projection")
+      case (_, None)     => call(step).fold(Expected.NotYet("the writes and the checks: M4"))(tool)
       case (_, Some(source)) if source.startsWith("/api/sources/")   => sourceRead(source)
       case (_, Some(resolve)) if resolve.startsWith("/api/resolve/") =>
         Expected.NotYet("the resolve view joins every domain's names")
