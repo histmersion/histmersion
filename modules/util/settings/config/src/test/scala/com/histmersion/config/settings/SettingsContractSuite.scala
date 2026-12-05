@@ -15,6 +15,7 @@ final class SettingsContractSuite extends FunSuite:
     "histmersion.limits.graph.max-depth",
     "histmersion.personal.list-limit",
     "histmersion.personal.note-length",
+    "histmersion.ui.doi-resolver",
     "histmersion.people.roles.owner",
     "histmersion.people.roles.reader",
     "histmersion.people.roles.anonymous",
