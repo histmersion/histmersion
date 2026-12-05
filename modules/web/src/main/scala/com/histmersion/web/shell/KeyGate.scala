@@ -2,6 +2,7 @@ package com.histmersion.web.shell
 
 import com.histmersion.api.kernel.ApiKey
 import com.histmersion.api.kernel.problem.{Error, Problem}
+import com.histmersion.web.kernel.markup.Classes
 import com.histmersion.web.kernel.request.Fetcher
 import com.histmersion.web.kernel.style.Class
 import com.raquo.laminar.api.L.*
@@ -13,10 +14,10 @@ final class KeyGate(transport: Fetcher):
 
   def element: HtmlElement =
     sectionTag(
-      cls(Class.Panel.name),
-      h2(cls(Class.PanelTitle.name), "API key"),
+      Classes.of(Class.Panel),
+      h2(Classes.of(Class.PanelTitle), "API key"),
       p(
-        cls(Class.Status.name),
+        Classes.of(Class.Status),
         "From your network this server answers only with its API key (",
         code("auth.api-key"),
         "). The key opens a session for this browser and is not kept."
@@ -24,11 +25,11 @@ final class KeyGate(transport: Fetcher):
       child.text <-- state.signal.map(KeyGate.notice),
       state.signal.changes.filter(_ == KeyGate.State.Opened) --> (_ => window.location.reload()),
       form(
-        cls(Class.FormRow.name),
+        Classes.of(Class.FormRow),
         onSubmit.preventDefault.compose(_.flatMapSwitch(_ => sent())) --> state.writer,
         input(
           typ := "password",
-          cls(Class.Field.name),
+          Classes.of(Class.Field),
           aria.label := "API key",
           placeholder := "API key",
           autoComplete := "off",
@@ -36,7 +37,7 @@ final class KeyGate(transport: Fetcher):
         ),
         button(
           typ := "submit",
-          cls(Class.Btn.name, Class.BtnPrimary.name),
+          Classes.of(Class.Btn, Class.BtnPrimary),
           disabled <-- entered.signal.map(text => ApiKey.entered(text).isEmpty),
           "Use key"
         )
