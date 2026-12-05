@@ -162,7 +162,7 @@ type Problems = NonEmptyVector[Problem]
 | `Html` | one markup type in `wire-kernel`; built only by `html"…"`, which escapes every spliced text and splices only `Html` (G96, ADR 0016) |
 | `Creator` | the person or the (plugin, workflow, agent) that created a record (ADR 0029); taken from the `Principal`, never passed by hand |
 | `Absent` | "no value" is `Option`, never an empty string (G100); a `Pure` text newtype refuses `""` only where the domain says so |
-| `Page` | `domain.kernel.page`: a `Page.Size` of 1 to 1000 and a `Page.Offset` never negative; `page.of(rows)` answers `Page.Of(items, total)`, `size.first(rows)` a list's first rows; taken by dropping and taking, so nothing can overflow; the page arithmetic a client needs (next offset, last page) is proved in `kernel-verified` in M3 |
+| `Paging` | `domain.kernel.paging` (not `Page`: E-CONCEPT, the settings page is `util.settings.Page`): a `Paging.Size` of 1 to 1000 and a `Paging.Offset` never negative; `paging.of(rows)` answers `Paging.Paged(items, total)`, `size.first(rows)` a list's first rows; taken by dropping and taking, so nothing can overflow; the page arithmetic a client needs (next offset, last page) is proved in `kernel-verified` in M3 |
 | `Words` | `com.histmersion.kernel.Words` (the `newtype` project): a query newtype's text folded (`Locale.ROOT`) into words; `words.found(records)(texts)` keeps the records whose texts hold every word; a text is `Words.text(newtype)`, read through the newtype's `Lift` inside the kernel, so no domain code reads a raw string to search it |
 
 **As built (M0).** An entity-parameterised newtype extends `EntityNewtype[A, C]` (`newtype`): `opaque type T[E]`, the

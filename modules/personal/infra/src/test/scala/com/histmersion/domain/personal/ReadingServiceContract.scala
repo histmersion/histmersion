@@ -1,7 +1,7 @@
 package com.histmersion.domain.personal
 
 import com.histmersion.domain.kernel.entity.Id
-import com.histmersion.domain.kernel.page.Page
+import com.histmersion.domain.kernel.paging.Paging
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.util.identity.{Ids, Origin, Record}
 import java.time.{Clock, Instant, ZoneId, ZoneOffset}
@@ -40,10 +40,10 @@ abstract class ReadingServiceContract extends FunSuite:
 
   private def service[A](use: ReadingService => A): A = referring((reading, _) => use(reading))
 
-  private def asked(kind: Option[Target.Kind], show: ReadMark.Show, size: Page.Size): ReadingService.Asked =
+  private def asked(kind: Option[Target.Kind], show: ReadMark.Show, size: Paging.Size): ReadingService.Asked =
     ReadingService.Asked(kind = kind, show = show, size = size)
 
-  private def all: ReadingService.Asked = asked(None, ReadMark.Show.All, Page.Size(1000))
+  private def all: ReadingService.Asked = asked(None, ReadMark.Show.All, Paging.Size(1000))
 
   private def records(listed: Either[Problems, Vector[Listed[ReadMark]]]): Either[Problems, Vector[ReadMark]] =
     listed.map(_.map(_.record))
@@ -144,10 +144,10 @@ abstract class ReadingServiceContract extends FunSuite:
           readFirst <- reading.mark(me, marked(hittites, ReadMark.Change.Read))
           openedOnly <- reading.mark(me, marked(troy, ReadMark.Change.Opened))
           readSecond <- reading.mark(me, marked(anatolia, ReadMark.Change.Read))
-          read <- records(reading.marks(me, asked(None, ReadMark.Show.Read, Page.Size(10))))
-          opened <- records(reading.marks(me, asked(None, ReadMark.Show.Opened, Page.Size(10))))
-          articles <- records(reading.marks(me, asked(Some(Target.Kind.Article), ReadMark.Show.All, Page.Size(10))))
-          latest <- records(reading.marks(me, asked(None, ReadMark.Show.All, Page.Size(1))))
+          read <- records(reading.marks(me, asked(None, ReadMark.Show.Read, Paging.Size(10))))
+          opened <- records(reading.marks(me, asked(None, ReadMark.Show.Opened, Paging.Size(10))))
+          articles <- records(reading.marks(me, asked(Some(Target.Kind.Article), ReadMark.Show.All, Paging.Size(10))))
+          latest <- records(reading.marks(me, asked(None, ReadMark.Show.All, Paging.Size(1))))
         yield (Vector(readFirst, openedOnly, readSecond), Vector(read, opened, articles, latest))
       result match
         case Right((Vector(readFirst, openedOnly, readSecond), lists)) =>
@@ -169,22 +169,22 @@ abstract class ReadingServiceContract extends FunSuite:
       library.put(kept(bogazkoy, Target.Label("Boğazköy archives")))
       val result =
         for
-          before <- service.unread(me, Target.Kind.Source, Page.first(Page.Size(10)))
+          before <- service.unread(me, Target.Kind.Source, Paging.first(Paging.Size(10)))
           _ <- service.mark(me, marked(hittites, ReadMark.Change.Read))
           _ <- service.mark(me, marked(bogazkoy, ReadMark.Change.Opened))
-          after <- service.unread(me, Target.Kind.Source, Page(size = Page.Size(1), from = Page.Offset(1)))
-          theirs <- service.unread(someoneElse, Target.Kind.Source, Page.first(Page.Size(10)))
-          articles <- service.unread(me, Target.Kind.Article, Page.first(Page.Size(10)))
+          after <- service.unread(me, Target.Kind.Source, Paging(size = Paging.Size(1), from = Paging.Offset(1)))
+          theirs <- service.unread(someoneElse, Target.Kind.Source, Paging.first(Paging.Size(10)))
+          articles <- service.unread(me, Target.Kind.Article, Paging.first(Paging.Size(10)))
         yield (before, after, theirs, articles)
       result match
         case Right((before, after, theirs, articles)) =>
           assertEquals(before.items.map(_.item.key), Vector(Target.Key("amarna"), Target.Key("bogazkoy"), hittites.key))
-          assertEquals(after, Page.Of(Vector(before.items(1)), Page.Total(2)))
-          assertEquals(theirs.total, Page.Total(3))
-          assertEquals(articles, Page.Of(Vector.empty[Readable.Unread], Page.Total(0)))
+          assertEquals(after, Paging.Paged(Vector(before.items(1)), Paging.Total(2)))
+          assertEquals(theirs.total, Paging.Total(3))
+          assertEquals(articles, Paging.Paged(Vector.empty[Readable.Unread], Paging.Total(0)))
         case Left(problems) => fail(problems.toString)
       assertEquals(
-        refusals(service.unread(me, Target.Kind.Event, Page.first(Page.Size(10)))),
+        refusals(service.unread(me, Target.Kind.Event, Paging.first(Paging.Size(10)))),
         Vector(ReadMark.Problem.Unreadable(Target.Kind.Event))
       )
     }

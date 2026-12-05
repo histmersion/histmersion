@@ -3,7 +3,7 @@ package com.histmersion.domain.personal
 import com.histmersion.domain.kernel.creator.Creator
 import com.histmersion.domain.kernel.database.Transactor
 import com.histmersion.domain.kernel.entity.{Id, IdSource}
-import com.histmersion.domain.kernel.page.Page
+import com.histmersion.domain.kernel.paging.Paging
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.kernel.Words
 import com.histmersion.util.identity.Origin
@@ -20,7 +20,7 @@ trait BookmarkService:
 object BookmarkService:
   final case class Added(target: Target, label: Option[Bookmark.Label], shown: Option[Target.Label])
 
-  final case class Asked(shape: Option[Target.Shape], words: Words, size: Page.Size)
+  final case class Asked(shape: Option[Target.Shape], words: Words, size: Paging.Size)
 
   final case class Site(clock: Clock, ids: IdSource, origin: Id[Origin], referables: Referables)
 

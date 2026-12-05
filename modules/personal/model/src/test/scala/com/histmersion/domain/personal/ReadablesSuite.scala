@@ -1,7 +1,7 @@
 package com.histmersion.domain.personal
 
 import com.histmersion.domain.kernel.entity.Id
-import com.histmersion.domain.kernel.page.Page
+import com.histmersion.domain.kernel.paging.Paging
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.util.identity.Record
 import java.time.Instant
@@ -20,7 +20,7 @@ final class ReadablesSuite extends FunSuite:
   private def kept(item: Target.Item, title: Target.Label): Readable.Unread =
     Readable.Unread(item = item, title = title, authors = Vector.empty, year = None, status = None, period = None)
 
-  private def everything: Page = Page.first(Page.Size(10))
+  private def everything: Paging = Paging.first(Paging.Size(10))
 
   private val uid = Id.v7[Record](Instant.parse("2026-12-04T10:00:00Z"), Id.Random(high = 1L, low = 1L))
   private val hittite: Target.Item = Target.Item(Target.Kind.Source, Target.Key("hittite2003"), Some(uid))
@@ -35,7 +35,7 @@ final class ReadablesSuite extends FunSuite:
   test("a kind no owner keeps has nothing unread"):
     assertEquals(
       Readables.none.unread(Target.Kind.Article, Set.empty, everything),
-      Right(Page.Of(Vector.empty[Readable.Unread], Page.Total(0)))
+      Right(Paging.Paged(Vector.empty[Readable.Unread], Paging.Total(0)))
     )
 
   test("an item read is not unread, matched by its key or, renamed since, by its uid"):
@@ -54,7 +54,7 @@ final class ReadablesSuite extends FunSuite:
       Right(Vector(Target.Key("amarna-letters"), hittite.key))
     )
     sources.remove(hittite.key)
-    assertEquals(readables.unread(Target.Kind.Source, Set.empty, everything).map(_.total), Right(Page.Total(1)))
+    assertEquals(readables.unread(Target.Kind.Source, Set.empty, everything).map(_.total), Right(Paging.Total(1)))
 
   test("a target's shape is its item's kind or its form"):
     assertEquals(Target.shape(hittite), Target.Shape.Item(Target.Kind.Source))

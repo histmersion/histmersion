@@ -3,7 +3,7 @@ package com.histmersion.domain.personal
 import com.histmersion.domain.kernel.creator.Creator
 import com.histmersion.domain.kernel.database.Transactor
 import com.histmersion.domain.kernel.entity.{Id, IdSource}
-import com.histmersion.domain.kernel.page.Page
+import com.histmersion.domain.kernel.paging.Paging
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.kernel.Words
 import com.histmersion.util.identity.Origin
@@ -22,7 +22,7 @@ object NoteService:
 
   final case class Edited(note: Id[Note], body: Note.Body, read: Personal.Time)
 
-  final case class Asked(shape: Option[Target.Shape], item: Option[Target.Key], words: Words, size: Page.Size)
+  final case class Asked(shape: Option[Target.Shape], item: Option[Target.Key], words: Words, size: Paging.Size)
 
   final case class Site(clock: Clock, ids: IdSource, origin: Id[Origin], referables: Referables)
 

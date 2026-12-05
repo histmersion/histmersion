@@ -3,7 +3,7 @@ package com.histmersion.domain.personal
 import com.histmersion.domain.kernel.creator.Creator
 import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.domain.kernel.geo.{Latitude, LatLon, Longitude}
-import com.histmersion.domain.kernel.page.Page
+import com.histmersion.domain.kernel.paging.Paging
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.kernel.Words
 import com.histmersion.domain.kernel.time.{Period, Year}
@@ -47,7 +47,7 @@ abstract class BookmarkServiceContract extends FunSuite:
     }
 
   private def all: BookmarkService.Asked =
-    BookmarkService.Asked(shape = None, words = Words.everything, size = Page.Size(1000))
+    BookmarkService.Asked(shape = None, words = Words.everything, size = Paging.Size(1000))
 
   private val me = Personal.Owner("local")
   private val someoneElse = Personal.Owner("guest")
@@ -198,7 +198,7 @@ abstract class BookmarkServiceContract extends FunSuite:
         case Left(problems) => fail(problems.toString)
     }
 
-  private def asked(shape: Option[Target.Shape], words: Words, size: Page.Size): BookmarkService.Asked =
+  private def asked(shape: Option[Target.Shape], words: Words, size: Paging.Size): BookmarkService.Asked =
     BookmarkService.Asked(shape = shape, words = words, size = size)
 
   test("a list keeps one shape, the words its label, title or key holds, and at most its size, newest first"):
@@ -215,12 +215,14 @@ abstract class BookmarkServiceContract extends FunSuite:
             web
           )
           span <- bookmarks.add(me, added(Target.Span(bronzeAge)), web)
-          sourcesOnly <- records(bookmarks.list(me, asked(ofSources, Words.everything, Page.Size(10))))
-          spans <- records(bookmarks.list(me, asked(Some(Target.Shape.Span), Words.everything, Page.Size(10))))
-          byTitle <- records(bookmarks.list(me, asked(None, Words.of(Target.Label("DIPLOMATIC texts")), Page.Size(10))))
-          byLabel <- records(bookmarks.list(me, asked(None, Words.of(Target.Label("treaty")), Page.Size(10))))
-          byKey <- records(bookmarks.list(me, asked(None, Words.of(Target.Label("hittite2003")), Page.Size(10))))
-          newest <- records(bookmarks.list(me, asked(None, Words.everything, Page.Size(2))))
+          sourcesOnly <- records(bookmarks.list(me, asked(ofSources, Words.everything, Paging.Size(10))))
+          spans <- records(bookmarks.list(me, asked(Some(Target.Shape.Span), Words.everything, Paging.Size(10))))
+          byTitle <- records(
+            bookmarks.list(me, asked(None, Words.of(Target.Label("DIPLOMATIC texts")), Paging.Size(10)))
+          )
+          byLabel <- records(bookmarks.list(me, asked(None, Words.of(Target.Label("treaty")), Paging.Size(10))))
+          byKey <- records(bookmarks.list(me, asked(None, Words.of(Target.Label("hittite2003")), Paging.Size(10))))
+          newest <- records(bookmarks.list(me, asked(None, Words.everything, Paging.Size(2))))
         yield (Vector(diplomatic, labelled, span), Vector(sourcesOnly, spans, byTitle, byLabel, byKey, newest))
       result match
         case Right((Vector(diplomatic, labelled, span), lists)) =>

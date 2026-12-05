@@ -164,9 +164,9 @@ Results in `spikes/`, sources on the branch `m0-spikes` (`spikes/<name>/`). What
 
 ## Decided on 2026-12-05 (M2 lane 1; coordinator, the owner may veto)
 
-- **A page is a kernel value** (`domain.kernel.page.Page`, `design/kernel.md` §5): `Page.Size` 1–1000 (master
+- **A page is a kernel value** (`domain.kernel.paging.Paging`, `design/kernel.md` §5): `Paging.Size` 1–1000 (master
   clamped a `limit` to 1–1000 and read a missing or non-positive one as 200; the clamp and the default belong to the
-  surface that parses the limit, with 200 as a setting), `Page.Offset` never negative, `Page.Of(items, total)`. Taking
+  surface that parses the limit, with 200 as a setting), `Paging.Offset` never negative, `Paging.Paged(items, total)`. Taking
   a page drops and takes, with no arithmetic; M3's `kernel-verified` proves the arithmetic clients need.
 - **Words are searched in the kernel** (`com.histmersion.kernel.Words`, in the `newtype` project, beside `Secret`):
   the one way to match a query against text newtypes. It reads each text through the newtype's `Lift`, inside

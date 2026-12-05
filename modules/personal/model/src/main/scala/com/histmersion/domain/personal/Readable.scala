@@ -1,6 +1,6 @@
 package com.histmersion.domain.personal
 
-import com.histmersion.domain.kernel.page.Page
+import com.histmersion.domain.kernel.paging.Paging
 import com.histmersion.domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
 import com.histmersion.domain.kernel.time.{Period, Year}
 import com.histmersion.kernel.{Newtype, Words}
@@ -10,7 +10,7 @@ import java.util.concurrent.atomic.AtomicReference
 
 trait Readable:
   def kinds: Set[Target.Kind]
-  def unread(kind: Target.Kind, read: Set[Target.Item], page: Page): Either[Problems, Page.Of[Readable.Unread]]
+  def unread(kind: Target.Kind, read: Set[Target.Item], page: Paging): Either[Problems, Paging.Paged[Readable.Unread]]
 
 object Readable:
   type Author = Author.T
@@ -54,7 +54,7 @@ object Readable:
 
     def remove(key: Target.Key): Unit = changed(kept => kept.filterNot(_.item.key == key))
 
-    def unread(kind: Target.Kind, read: Set[Target.Item], page: Page): Either[Problems, Page.Of[Unread]] =
+    def unread(kind: Target.Kind, read: Set[Target.Item], page: Paging): Either[Problems, Paging.Paged[Unread]] =
       val keys = read.map(_.key)
       val uids = read.flatMap(_.uid)
       Right(

@@ -2,7 +2,7 @@ package com.histmersion.domain.personal
 
 import com.histmersion.domain.kernel.database.Transactor
 import com.histmersion.domain.kernel.entity.{Id, IdSource}
-import com.histmersion.domain.kernel.page.Page
+import com.histmersion.domain.kernel.paging.Paging
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.util.identity.Origin
 import com.histmersion.util.nonempty.NonEmptyVector
@@ -13,12 +13,12 @@ import java.util.concurrent.atomic.AtomicReference
 trait ReadingService:
   def marks(owner: Personal.Owner, asked: ReadingService.Asked): Either[Problems, Vector[Listed[ReadMark]]]
   def mark(owner: Personal.Owner, marked: ReadingService.Marked): Either[Problems, ReadMark]
-  def unread(owner: Personal.Owner, kind: Target.Kind, page: Page): Either[Problems, Page.Of[Readable.Unread]]
+  def unread(owner: Personal.Owner, kind: Target.Kind, page: Paging): Either[Problems, Paging.Paged[Readable.Unread]]
 
 object ReadingService:
   final case class Marked(item: Target.Item, change: ReadMark.Change, shown: Option[Target.Label])
 
-  final case class Asked(kind: Option[Target.Kind], show: ReadMark.Show, size: Page.Size)
+  final case class Asked(kind: Option[Target.Kind], show: ReadMark.Show, size: Paging.Size)
 
   final case class Site(
       clock: Clock,
@@ -48,9 +48,9 @@ object ReadingService:
   private def unreadOf(
       marks: Vector[ReadMark],
       kind: Target.Kind,
-      page: Page,
+      page: Paging,
       site: Site
-  ): Either[Problems, Page.Of[Readable.Unread]] =
+  ): Either[Problems, Paging.Paged[Readable.Unread]] =
     val read = marks.filter(mark => mark.item.kind == kind && mark.read.isDefined).map(_.item).toSet
     site.readables.unread(kind, read, page)
 
@@ -83,7 +83,11 @@ object ReadingService:
     def marks(owner: Personal.Owner, asked: Asked): Either[Problems, Vector[Listed[ReadMark]]] =
       transactor.read(repository.marks(owner)).flatMap(marks => listed(marks, asked, site))
 
-    def unread(owner: Personal.Owner, kind: Target.Kind, page: Page): Either[Problems, Page.Of[Readable.Unread]] =
+    def unread(
+        owner: Personal.Owner,
+        kind: Target.Kind,
+        page: Paging
+    ): Either[Problems, Paging.Paged[Readable.Unread]] =
       readable(kind).flatMap(_ =>
         transactor.read(repository.marks(owner)).flatMap(marks => unreadOf(marks, kind, page, site))
       )
@@ -105,7 +109,11 @@ object ReadingService:
     def marks(owner: Personal.Owner, asked: Asked): Either[Problems, Vector[Listed[ReadMark]]] =
       listed(mine(owner), asked, site)
 
-    def unread(owner: Personal.Owner, kind: Target.Kind, page: Page): Either[Problems, Page.Of[Readable.Unread]] =
+    def unread(
+        owner: Personal.Owner,
+        kind: Target.Kind,
+        page: Paging
+    ): Either[Problems, Paging.Paged[Readable.Unread]] =
       readable(kind).flatMap(_ => unreadOf(mine(owner), kind, page, site))
 
     private def mine(owner: Personal.Owner): Vector[ReadMark] = state.get().values.filter(_.owner == owner).toVector

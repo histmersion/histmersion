@@ -3,7 +3,7 @@ package com.histmersion.domain.personal
 import com.histmersion.domain.kernel.creator.Creator
 import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.domain.kernel.geo.{Latitude, LatLon, Longitude}
-import com.histmersion.domain.kernel.page.Page
+import com.histmersion.domain.kernel.paging.Paging
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.kernel.Words
 import com.histmersion.domain.kernel.time.{Period, Year}
@@ -43,11 +43,11 @@ abstract class NoteServiceContract extends FunSuite:
       shape: Option[Target.Shape],
       item: Option[Target.Key],
       words: Words,
-      size: Page.Size
+      size: Paging.Size
   ): NoteService.Asked =
     NoteService.Asked(shape = shape, item = item, words = words, size = size)
 
-  private def all: NoteService.Asked = asked(None, None, Words.everything, Page.Size(1000))
+  private def all: NoteService.Asked = asked(None, None, Words.everything, Paging.Size(1000))
 
   private val me = Personal.Owner("local")
   private val someoneElse = Personal.Owner("guest")
@@ -137,12 +137,12 @@ abstract class NoteServiceContract extends FunSuite:
           onTroy <- notes.add(me, added(troyArticle, Note.Body("compare with Korfmann")), cli)
           onPoint <- notes.add(me, added(Target.Point(troy, None, Some(bronzeAge)), Note.Body("the citadel")), cli)
           _ = articles.rename(from = Target.Key("troy"), to = Target.Key("troy-viia"))
-          points <- records(notes.list(me, asked(Some(Target.Shape.Point), None, Words.everything, Page.Size(10))))
-          now <- records(notes.list(me, asked(None, Some(Target.Key("troy-viia")), Words.everything, Page.Size(10))))
-          before <- records(notes.list(me, asked(None, Some(Target.Key("troy")), Words.everything, Page.Size(10))))
-          byBody <- records(notes.list(me, asked(None, None, Words.of(Note.Body("KORFMANN")), Page.Size(10))))
-          byTitle <- records(notes.list(me, asked(None, None, Words.of(Note.Body("viia")), Page.Size(10))))
-          latest <- records(notes.list(me, asked(None, None, Words.everything, Page.Size(1))))
+          points <- records(notes.list(me, asked(Some(Target.Shape.Point), None, Words.everything, Paging.Size(10))))
+          now <- records(notes.list(me, asked(None, Some(Target.Key("troy-viia")), Words.everything, Paging.Size(10))))
+          before <- records(notes.list(me, asked(None, Some(Target.Key("troy")), Words.everything, Paging.Size(10))))
+          byBody <- records(notes.list(me, asked(None, None, Words.of(Note.Body("KORFMANN")), Paging.Size(10))))
+          byTitle <- records(notes.list(me, asked(None, None, Words.of(Note.Body("viia")), Paging.Size(10))))
+          latest <- records(notes.list(me, asked(None, None, Words.everything, Paging.Size(1))))
         yield (Vector(onTroy, onPoint), Vector(points, now, before, byBody, byTitle, latest))
       result match
         case Right((Vector(onTroy, onPoint), lists)) =>
