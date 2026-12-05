@@ -230,6 +230,22 @@ Results in `spikes/`, sources on the branch `m0-spikes` (`spikes/<name>/`). What
   network stays refused. Accounts extend the cookie with a `Person`. `GET /api/session` lists the operation ids the
   caller may call, from the same permission table as `tools/list` and `GET /api/commands`.
 
+## Decided on 2026-12-05 (M4 lane 2; coordinator, the owner may veto)
+
+- **A plugin reads its settings through `Settings` lookups** (#350, #353): plugin-api never sees sconfig, so there is no
+  derived `Config` per plugin as on master; the host's `PluginBlock` answers typed lookups over the user's block layered
+  on the jar's defaults, and a value of the wrong kind is `Invalid` naming the key.
+- **A plugin never reads a credential** (#350, #353): `Settings.credential` answers a handle (`Credential`), the host
+  resolves the reference (`env:`, `value:`, `<vault>:`) once every plugin of the generation has registered and fills
+  it into the request (`Http.Header.Value.Hidden`); only a vault reveals a value, to the host.
+- **util.plugins sees util.runtime** (#351, an enforcement-only PR first: a new edge, not a loosening): the guard's
+  time budget is `util.runtime.Budget`; an overrunning plugin call is abandoned on its own virtual thread, interrupted,
+  and answered at once (`design/plugins.md` §3).
+- **The lent capabilities of plugin-api extend `SharedCapability`** (#357): `Plugin.Context` and `Http` (and the
+  coming `Files`, `Processes`), so the capture-checked host can lend its capabilities; plugins are not capture-checked.
+- **One grants manifest per plugin** (#357): `META-INF/histmersion/grants/<id>.conf`, since a jar may hold several
+  plugins; the user's settings never widen it.
+
 ## Next
 
 1. The owner decides D1–D25 (`README.md`).
