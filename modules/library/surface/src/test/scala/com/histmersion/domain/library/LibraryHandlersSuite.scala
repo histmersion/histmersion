@@ -5,7 +5,13 @@ import com.histmersion.api.kernel.operation.Requires
 import com.histmersion.api.kernel.time.Year as WireYear
 import com.histmersion.api.library.{Citekey as WireCitekey, LibraryOperations}
 import com.histmersion.api.library.citations.{Edge as WireEdge, Graph as WireGraph, Neighbor as WireNeighbor}
-import com.histmersion.api.library.sources.{Alias as WireAlias, Passages as WirePassages, Source as WireSource}
+import com.histmersion.api.library.sources.{
+  Alias as WireAlias,
+  Passages as WirePassages,
+  Source as WireSource,
+  View as WireView
+}
+import com.histmersion.kernel.boundary.text.Show.shown
 import com.histmersion.domain.kernel.creator.Creator
 import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.domain.kernel.principal.Principal
@@ -13,7 +19,7 @@ import com.histmersion.domain.kernel.problem.{Outcome, Problems}
 import com.histmersion.domain.kernel.time.Year
 import com.histmersion.domain.library.citations.{Articles, CitationService, Cited, Edge}
 import com.histmersion.domain.library.findings.FindingService
-import com.histmersion.domain.library.sources.{Body, Passages, Source, SourceService}
+import com.histmersion.domain.library.sources.{ArticleMentions, Body, Passages, Source, SourceService}
 import com.histmersion.kernel.Newtype
 import com.histmersion.operations.grant.{Authorizer, Grant}
 import com.histmersion.util.identity.{Origin, Record}
@@ -58,7 +64,24 @@ final class LibraryHandlersSuite extends FunSuite:
         findings = Vector.empty
       )
     )
-    val sources = SourceService.InMemory(state, SourceService.Site(clock, limits))
+    val sources = SourceService.InMemory(
+      state,
+      SourceService.Site(
+        clock = clock,
+        passages = limits,
+        fullText = Body.Length(12),
+        mentions = ArticleMentions.Known(
+          Map(
+            tell.citekey -> Vector(
+              ArticleMentions.Mention(
+                slug = ArticleMentions.Slug("zq_article"),
+                title = Some(ArticleMentions.Title("Zq walls"))
+              )
+            )
+          )
+        )
+      )
+    )
     LibraryHandlers(
       LibraryControllers(
         sources = sources,
@@ -95,6 +118,48 @@ final class LibraryHandlersSuite extends FunSuite:
     assertEquals(
       outcome(shown(WireCitekey("zqnone2000_x"), WireSource.WithBody(true))),
       Some(Outcome.NotFound)
+    )
+
+  private def viewed(
+      citekey: WireCitekey,
+      scope: WireView.FullText,
+      section: Option[WireView.Section],
+      offset: Option[WireView.Offset]
+  ): Either[Problems, String] =
+    handlers(readers)
+      .answer(LibraryOperations.ShowView, (citekey, scope, section, None, offset, None), Principal.Local)
+      .map(_.shown)
+
+  test("the view of a former citekey is the current source's record, its scan and the articles mentioning it"):
+    val whole = viewed(WireCitekey("zqalpha1989_tell"), WireView.FullText(true), None, None)
+    assert(whole.exists(_.startsWith("# The walls of Zqtell\n\n_1990 · contested_")), whole)
+    assert(
+      whole.exists(
+        _.endsWith(
+          "\n\n---\n\n# Zqtell\n\nThe walls of Zqtell fell twice.\n\n## Mentioned in articles (1)\n" +
+            "- [Zq walls](/article/zq_article)"
+        )
+      ),
+      whole
+    )
+    assertEquals(
+      outcome(viewed(WireCitekey("zqnone2000_x"), WireView.FullText(false), None, None)),
+      Some(Outcome.NotFound)
+    )
+
+  test("the view's body is sliced from an offset to the cap the setting gives, saying where to read on"):
+    assertEquals(
+      viewed(
+        WireCitekey("zqalpha1990_tell"),
+        WireView.FullText(false),
+        Some(WireView.Section.Body),
+        Some(WireView.Offset(4))
+      ),
+      Right("walls of Zqt\n\n_…15 more chars — pass offset=16_")
+    )
+    assertEquals(
+      viewed(WireCitekey("zqalpha1990_tell"), WireView.FullText(false), Some(WireView.Section.Toc), None),
+      Right("_(no headings in body)_")
     )
 
   test("the neighbors list a source citing this one, then a name it cites that no source or article holds"):
@@ -191,6 +256,7 @@ final class LibraryHandlersSuite extends FunSuite:
         Left(Vector(Grant.Problem.NotPermitted(Principal.Anonymous, Grant.Name.lift.rewrapped(declared.permission))))
       )
     val tellKey = WireCitekey("zqalpha1990_tell")
+    refusedFor(LibraryOperations.ShowView, (tellKey, WireView.FullText(false), None, None, None, None))
     refusedFor(
       LibraryOperations.ShowPassages,
       (tellKey, WirePassages.Query("walls"), WirePassages.Regex(false), None, None)

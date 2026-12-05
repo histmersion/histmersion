@@ -6,7 +6,8 @@ import com.histmersion.domain.library.citations.{Articles, CitationService, Edge
 import com.histmersion.domain.library.findings.{FindingService, PostgresFindingRepository}
 import com.histmersion.domain.library.oracle.LibraryOracle
 import com.histmersion.domain.library.oracle.LibraryOracle.{Planned, Snapshot}
-import com.histmersion.domain.library.sources.{PostgresSourceRepository, SourceService}
+import com.histmersion.domain.library.Citekey
+import com.histmersion.domain.library.sources.{ArticleMentions, PostgresSourceRepository, SourceService}
 import com.histmersion.util.database.{Instance, TestDatabase}
 import com.histmersion.util.runtime.Scope
 import com.histmersion.util.settings.Access
@@ -86,7 +87,21 @@ final class LibraryOracleReplaySuite extends FunSuite:
         val sources = SourceService(
           transactor = database.transactor,
           repository = PostgresSourceRepository(),
-          site = SourceService.Site(clock = TestComposition.clock, passages = library.limits)
+          site = SourceService.Site(
+            clock = TestComposition.clock,
+            passages = library.limits,
+            fullText = library.fullTextChars,
+            mentions = ArticleMentions.Known(
+              Map(
+                Citekey("zqalpha1990_tell") -> Vector(
+                  ArticleMentions.Mention(
+                    slug = ArticleMentions.Slug("zq_article"),
+                    title = Some(ArticleMentions.Title("Zq walls"))
+                  )
+                )
+              )
+            )
+          )
         )
         val citations = CitationService(
           transactor = database.transactor,

@@ -86,6 +86,37 @@ abstract class SourceServiceContract extends FunSuite:
       )
     }
 
+  test("a read slices the current source's body under a heading from an offset, at most the site's cap"):
+    withService(library) { sources =>
+      val walls =
+        Body.Asked(heading = Some(Body.Heading("zqtell > the walls")), from = Some(Body.Offset(4)), size = None)
+      val read = sources.read(Citekey("zqalpha1989_walls"), walls)
+      assertEquals(
+        read.map(slice => (slice.text, slice.next, slice.more)),
+        Right((Body.Text("walls of Ḫattuša 𐎀.\n\nThey fell twice."), Body.Offset(42), None))
+      )
+      val whole = sources.read(Samples.tell.citekey, Body.Asked(heading = None, from = None, size = None))
+      assertEquals(whole.map(slice => (slice.next, slice.more)), Right((Body.Offset(40), Some(Body.Length(36)))))
+      assertEquals(
+        sources.read(Samples.bare.citekey, Body.Asked(heading = None, from = None, size = None)).map(_.text),
+        Right(Body.Text(""))
+      )
+      assertEquals(
+        sources.read(Citekey("zqnobody1900_y"), walls).left.map(_.toVector),
+        Left(Vector[Problem](Source.Problem.Missing(Citekey("zqnobody1900_y"))))
+      )
+    }
+
+  test("the articles that mention a source are the port's, under the source's current citekey"):
+    withService(library) { sources =>
+      assertEquals(sources.mentions(Citekey("zqalpha1989_walls")), Right(Samples.mentions))
+      assertEquals(sources.mentions(Samples.bare.citekey), Right(Vector.empty))
+      assertEquals(
+        sources.mentions(Citekey("zqnobody1900_y")).left.map(_.toVector),
+        Left(Vector[Problem](Source.Problem.Missing(Citekey("zqnobody1900_y"))))
+      )
+    }
+
   test("the citekeys are every source's, in byte order; the aliases every former citekey with its current one"):
     withService(library) { sources =>
       assertEquals(sources.citekeys, Right(Vector(Samples.tell.citekey, Samples.bare.citekey)))

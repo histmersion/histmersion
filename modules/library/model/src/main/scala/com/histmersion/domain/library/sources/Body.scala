@@ -3,6 +3,8 @@ package com.histmersion.domain.library.sources
 import com.histmersion.kernel.Newtype
 import io.github.iltotore.iron.constraint.any.Pure
 import java.util.Locale
+import java.util.regex.Matcher
+import scala.util.matching.Regex
 
 final case class Body(chunks: Vector[Body.Chunk]):
   def text: Body.Text = Body.Text.joined(chunks.map(_.text))
@@ -24,7 +26,15 @@ final case class Body(chunks: Vector[Body.Chunk]):
   def under(prefix: Body.Heading): Body =
     Body(chunks.filter(_.heading.exists(_.opensWith(prefix))))
 
+  def read(asked: Body.Asked, cap: Body.Length): Body.Slice =
+    asked.heading
+      .fold(this)(under)
+      .text
+      .sliced(from = asked.from.getOrElse(Body.Offset.at(0)), size = asked.size.flatMap(_.positive).getOrElse(cap))
+
 object Body:
+  final case class Asked(heading: Option[Heading], from: Option[Offset], size: Option[Length])
+
   def empty: Body = Body(chunks = Vector.empty)
 
   def whole(text: Text): Body =
@@ -59,6 +69,9 @@ object Body:
       private[sources] def isEmpty: Boolean = unwrap(text).isEmpty
       private[sources] def plain: String = unwrap(text)
 
+      def cleaned(title: Source.Title): Text =
+        carry(withoutBoilerplate(raw = collapsed(unwrap(text)), title = title.plain))
+
       def sliced(from: Offset, size: Length): Slice =
         val whole = unwrap(text)
         val start = from.index.max(0).min(whole.length)
@@ -69,6 +82,38 @@ object Body:
           next = Offset.at(end),
           rest = Length.of(whole.length - end)
         )
+
+    private def pictureText: Regex =
+      ("(?s)\\*\\*-+\\s*Start of picture text\\s*-+\\*\\*(?:<br\\s*/?>)?\\s*(.*?)\\s*" +
+        "\\*\\*-+\\s*End of picture text\\s*-+\\*\\*(?:<br\\s*/?>)?").r
+
+    private def boilerplate: Regex =
+      "(?i)^(original\\s+|research\\s+|review\\s+|short\\s+)?(article|paper|research|communication|report)$".r
+
+    private def collapsed(raw: String): String =
+      pictureText.replaceAllIn(
+        raw,
+        found =>
+          val inner = Option(found.group(1))
+            .fold("")(picture => picture.replaceAll("(?s)\\R\\s*\\R", "<br>").replaceAll("\\R", " "))
+            .trim
+          Matcher.quoteReplacement(
+            s"""<details class="figtext"><summary>figure text</summary><div>$inner</div></details>"""
+          )
+      )
+
+    private def flattened(raw: String): String =
+      raw.toLowerCase(Locale.ROOT).filter(char => char.isLetterOrDigit || char == ' ').replaceAll("\\s+", " ").trim
+
+    private def withoutBoilerplate(raw: String, title: String): String =
+      val wanted = flattened(title)
+      raw.linesIterator
+        .filterNot { line =>
+          val trimmed = line.trim
+          val words = flattened(trimmed.dropWhile(_ == '#'))
+          trimmed.startsWith("#") && words.nonEmpty && (boilerplate.matches(words) || words == wanted)
+        }
+        .mkString("\n")
 
   final case class Slice private[sources] (text: Text, from: Offset, next: Offset, rest: Length):
     def more: Option[Length] = rest.positive

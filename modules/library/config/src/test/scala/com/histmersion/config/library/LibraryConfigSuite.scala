@@ -12,7 +12,14 @@ final class LibraryConfigSuite extends FunSuite:
       |  passages { limit = 10, max-limit = 50, context = 600, max-context = 3000, max-matches = 10000,
       |    regex-timeout-ms = 2000 }
       |  graph { depth = 2, max-depth = 4 }
+      |  full-text-chars = 60000
       |} }""".stripMargin
+
+  test("histmersion.limits.full-text-chars reads as the most of a body one view shows"):
+    assertEquals(
+      LibraryConfig.settings(ConfigFactory.parseString(written)).map(_.fullTextChars),
+      Right(Body.Length(60000))
+    )
 
   test("histmersion.limits.passages reads as the passages' limits, field by field"):
     assertEquals(

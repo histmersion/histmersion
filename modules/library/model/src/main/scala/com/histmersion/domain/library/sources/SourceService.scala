@@ -16,6 +16,8 @@ trait SourceService:
   def current(citekey: Citekey): Either[Problems, Option[Citekey]]
   def body(citekey: Citekey): Either[Problems, Body]
   def scan(citekey: Citekey): Either[Problems, Option[Body.Text]]
+  def read(citekey: Citekey, asked: Body.Asked): Either[Problems, Body.Slice]
+  def mentions(citekey: Citekey): Either[Problems, Vector[ArticleMentions.Mention]]
   def passages(citekey: Citekey, asked: Passages.Asked): Either[Problems, Passages]
   def citekeys: Either[Problems, Vector[Citekey]]
   def aliases: Either[Problems, Vector[Source.Alias]]
@@ -23,7 +25,7 @@ trait SourceService:
   def known(citekeys: Set[Citekey], uids: Set[Id[Record]]): Either[Problems, Source.Known]
 
 object SourceService:
-  final case class Site(clock: Clock, passages: Passages.Limits)
+  final case class Site(clock: Clock, passages: Passages.Limits, fullText: Body.Length, mentions: ArticleMentions)
 
   def apply(transactor: Transactor, repository: Source.Repository, site: Site): SourceService =
     Implementation(transactor = transactor, repository = repository, site = site)
@@ -43,6 +45,12 @@ object SourceService:
 
     def scan(citekey: Citekey): Either[Problems, Option[Body.Text]] =
       transactor.read(found(citekey).flatMap(source => repository.scan(source.citekey)))
+
+    def read(citekey: Citekey, asked: Body.Asked): Either[Problems, Body.Slice] =
+      body(citekey).map(_.read(asked, site.fullText))
+
+    def mentions(citekey: Citekey): Either[Problems, Vector[ArticleMentions.Mention]] =
+      transactor.read(found(citekey)).flatMap(source => site.mentions.of(source.citekey))
 
     def passages(citekey: Citekey, asked: Passages.Asked): Either[Problems, Passages] =
       transactor
@@ -90,6 +98,12 @@ object SourceService:
     def scan(citekey: Citekey): Either[Problems, Option[Body.Text]] =
       val library = state.get()
       found(library, citekey).map(source => library.scans.get(source.citekey))
+
+    def read(citekey: Citekey, asked: Body.Asked): Either[Problems, Body.Slice] =
+      body(citekey).map(_.read(asked, site.fullText))
+
+    def mentions(citekey: Citekey): Either[Problems, Vector[ArticleMentions.Mention]] =
+      found(state.get(), citekey).flatMap(source => site.mentions.of(source.citekey))
 
     def passages(citekey: Citekey, asked: Passages.Asked): Either[Problems, Passages] =
       val library = state.get()
