@@ -1,6 +1,6 @@
 package com.histmersion.server
 
-import com.histmersion.api.kernel.{BuildId, SessionToken}
+import com.histmersion.api.kernel.{ApiKey, BuildId, SessionToken}
 import sttp.model.{Header, HeaderNames, StatusCode}
 import sttp.shared.Identity
 import sttp.tapir.server.ServerEndpoint
@@ -28,6 +28,7 @@ final class WebPage(index: String, loader: ClassLoader, build: BuildId, authenti
       page(endpoint.get.in("library").in(paths)),
       page(endpoint.get.in("research").in(paths)),
       page(endpoint.get.in("settings").in(paths)),
+      keyed,
       endpoint.get
         .in(WebPage.served)
         .in(paths)
@@ -46,12 +47,30 @@ final class WebPage(index: String, loader: ClassLoader, build: BuildId, authenti
       .out(htmlBodyUtf8)
       .serverLogicSuccess[Identity] { (_, request) =>
         authentication.opening(request) match
-          case Some(opened) =>
+          case ServerAuthentication.Opening.Issued(opened) =>
             (
               List(Header(HeaderNames.SetCookie, opened.setCookie)),
               filled.replace(WebPage.sessionMark, SessionToken.written(opened.issued.token))
             )
-          case None => (Nil, filled.replace(WebPage.sessionMark, ""))
+          case ServerAuthentication.Opening.Resumed(token) =>
+            (Nil, filled.replace(WebPage.sessionMark, SessionToken.written(token)))
+          case ServerAuthentication.Opening.Closed => (Nil, filled.replace(WebPage.sessionMark, ""))
+      }
+
+  private def keyed: ServerEndpoint[Any, Identity] =
+    endpoint.post
+      .in(ApiKey.opening)
+      .in(extractFromRequest(request => request))
+      .out(header(Header(HeaderNames.CacheControl, "no-store")))
+      .out(headers)
+      .out(statusCode(StatusCode.NoContent))
+      .errorOut(statusCode(StatusCode.Forbidden))
+      .serverLogic[Identity] { request =>
+        authentication
+          .keyed(request)
+          .map(opened => List(Header(HeaderNames.SetCookie, opened.setCookie)))
+          .left
+          .map(_ => ())
       }
 
   private def asset(name: String): Option[(String, Array[Byte])] =

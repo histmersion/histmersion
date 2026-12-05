@@ -108,6 +108,29 @@ body {
   width: 100%;
 }
 
+.btn--primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+.field {
+  height: var(--control-h);
+  padding: 0 var(--gap-inline);
+  font: inherit;
+  font-size: var(--fs-control);
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+
+.form-row {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-inline);
+}
+
 .panel {
   max-width: 48rem;
   padding: var(--bar-px);

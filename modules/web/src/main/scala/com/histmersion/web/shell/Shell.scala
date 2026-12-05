@@ -19,6 +19,8 @@ final class Shell(router: Router[Route], transport: Fetcher, build: PageBuild):
 
   private val sessionSeen: Var[Loaded[Session]] = Var(Loaded.Idle)
 
+  private val gate: KeyGate = KeyGate(transport)
+
   private val entitlements: Signal[Entitlements] =
     sessionSeen.signal.map(_.shown.fold(Entitlements.none)(Shell.entitlements))
 
@@ -29,7 +31,12 @@ final class Shell(router: Router[Route], transport: Fetcher, build: PageBuild):
       updated,
       bar,
       navigation,
-      mainTag(cls(Class.ShellMain.name), child <-- router.current.map(page)),
+      mainTag(
+        cls(Class.ShellMain.name),
+        child <-- router.current.combineWith(sessionSeen.signal.map(Shell.locked).distinct).map { (route, locked) =>
+          if locked then gate.element else page(route)
+        }
+      ),
       onMountCallback(_ =>
         session.run(())
         version.run(())
@@ -110,6 +117,10 @@ object Shell:
 
   def entitlements(session: Session): Entitlements =
     Entitlements.of(session.permissions.map(name => Permission.Name.lift.rewrapped(name)))
+
+  def locked(loaded: Loaded[Session]): Boolean = loaded match
+    case Loaded.Failed(error) => KeyGate.needed(error)
+    case Loaded.Ready(_) | Loaded.Loading(_) | Loaded.Idle | Loaded.Unreachable(_) | Loaded.Garbled => false
 
   def principal(session: Session): String = session.principal match
     case Session.Principal.Local     => "this computer's owner"

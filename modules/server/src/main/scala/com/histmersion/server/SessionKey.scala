@@ -18,6 +18,9 @@ final class SessionKey(secret: SessionKey.Material, nonces: SessionKey.Nonces):
     val cookie = SessionKey.Cookie.of(s"$payload.${signed(s"session:$payload")}")
     SessionKey.Issued(cookie, token(cookie))
 
+  def resumed(cookie: SessionKey.Cookie): Option[SessionKey.Issued] =
+    open(cookie).map(_ => SessionKey.Issued(cookie, token(cookie)))
+
   def open(cookie: SessionKey.Cookie): Option[Principal] =
     SessionKey.Cookie.text(cookie).split('.').toVector match
       case Vector(principal, nonce, signature)

@@ -1,6 +1,6 @@
 package com.histmersion.web.kernel.request
 
-import com.histmersion.api.kernel.{BuildId, SessionToken}
+import com.histmersion.api.kernel.{ApiKey, BuildId, SessionToken}
 import com.histmersion.api.kernel.operation.Command
 import com.raquo.laminar.api.L.EventStream
 import org.scalajs.dom.{fetch, Headers, HttpMethod, RequestCredentials, RequestInit, Response}
@@ -8,6 +8,8 @@ import scala.scalajs.js.Promise
 
 trait Fetcher:
   def send(call: Call): EventStream[Fetcher.Answer]
+
+  def open(key: ApiKey): EventStream[Fetcher.Answer]
 
 object Fetcher:
   enum Answer derives CanEqual:
@@ -22,11 +24,17 @@ object Fetcher:
     if call.method == Command.Method.Get then Vector.empty
     else session.toVector.map(token => SessionToken.header -> SessionToken.written(token))
 
+  def opening: Call = Call.to(Command.Method.Post).segment(ApiKey.opening)
+
   final private class Browser(build: PageBuild, session: Option[SessionToken]) extends Fetcher:
-    def send(call: Call): EventStream[Answer] =
+    def send(call: Call): EventStream[Answer] = exchange(call, proving(call, session))
+
+    def open(key: ApiKey): EventStream[Answer] = exchange(opening, Vector(ApiKey.bearer(key)))
+
+    private def exchange(call: Call, extra: Vector[(String, String)]): EventStream[Answer] =
       val headers = new Headers()
       headers.append("Accept", "application/json")
-      proving(call, session).foreach((name, value) => headers.append(name, value))
+      extra.foreach((name, value) => headers.append(name, value))
       val init = new RequestInit {}
       init.method = method(call.method)
       init.credentials = RequestCredentials.`same-origin`
@@ -51,3 +59,5 @@ object Fetcher:
 
   final private class Scripted(answer: Call -> Answer) extends Fetcher:
     def send(call: Call): EventStream[Answer] = EventStream.fromValue(answer(call))
+
+    def open(key: ApiKey): EventStream[Answer] = EventStream.fromValue(answer(opening))

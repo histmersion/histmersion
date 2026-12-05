@@ -82,7 +82,12 @@ Long lists are virtualised (#102), the map's points are tiled and drawn on a can
   `<meta name="histmersion-csrf">` and `Fetcher.browser` sends it as `X-Histmersion-Csrf` on every change; `Access`
   refuses a change that carries the cookie without the token (`ForgedRequest`) or a cookie of an earlier run
   (`StaleSession`). `GET /api/session` lists the operation ids the caller may call.
-- Not yet: a key prompt on the page (a browser on a network that needs the key opens a session only when its page
-  request carries the key, e.g. from a proxy), a `Person` in the session (accounts), the hash state (`WindowKey`: no
+- The key gate: on a network that needs the key the page is served without a session, its `GET /api/session` is
+  refused `KeyRequired`, and the shell shows `KeyGate` in place of the page. The key entered there is posted once
+  as `Authorization: Bearer` to `POST /session` (beside the page, not an API operation; a change, so the origin
+  check applies), which answers 204 with the session cookie or 403; the page reloads and the server resumes the
+  session: a page request with a valid cookie gets its token in the `<meta>` and no new cookie. The key is never
+  kept in the browser (master kept it in local storage and sent it with every request).
+- Not yet: a `Person` in the session (accounts), the hash state (`WindowKey`: no
   window exists yet: M10 builds it with the first window), offline states, budgets (no browser harness in the build
   yet: M10, with the browser tests at live density).
