@@ -2,7 +2,7 @@ package com.histmersion.util.plugins.guard
 
 import com.histmersion.domain.kernel.problem.{Problem as KernelProblem, Problems}
 import com.histmersion.kernel.boundary.faults.Faults
-import com.histmersion.plugin.api.{Plugin, SecretVault, Settings}
+import com.histmersion.plugin.api.{Plugin, SecretVault, Settings, SourceFetcher}
 import com.histmersion.util.plugins.{PluginSet, ProviderCalled, Staged}
 import java.time.{Clock, Duration}
 import java.util.ServiceLoader
@@ -34,6 +34,16 @@ final class Guarded(limit: Duration, clock: Clock, journal: ProviderCalled.Journ
       reference: SecretVault.Reference
   ): Either[Problems, SecretVault.Revealed] =
     call(vault.plugin).guarded(ProviderCalled.Operation.resolve)(vault.value.resolve(reference))
+
+  def access(fetcher: Staged.Contribution[SourceFetcher]): Either[Problems, SourceFetcher.Access] =
+    call(fetcher.plugin).guarded(ProviderCalled.Operation.describe)(Right(fetcher.value.access))
+
+  def fetch(
+      fetcher: Staged.Contribution[SourceFetcher],
+      work: SourceFetcher.Work,
+      context: SourceFetcher.Context
+  ): Either[Problems, SourceFetcher.Fetched] =
+    call(fetcher.plugin).guarded(ProviderCalled.Operation.fetch)(Right(fetcher.value.fetch(work, context)))
 
   private def described(service: Plugin): Either[Problems, Plugin.Info] =
     call(Guarded.unidentified).guarded(ProviderCalled.Operation.describe)(Right(service.info))

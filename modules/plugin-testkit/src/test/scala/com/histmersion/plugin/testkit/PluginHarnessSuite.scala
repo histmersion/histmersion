@@ -1,6 +1,6 @@
 package com.histmersion.plugin.testkit
 
-import com.histmersion.plugin.api.{Plugin, Registry, SecretVault}
+import com.histmersion.plugin.api.{Plugin, Registry, SecretVault, SourceFetcher}
 import com.histmersion.util.http.{Method, Response, Status, Url}
 import com.histmersion.util.nonempty.NonEmptyVector
 import com.histmersion.util.plugins.PluginSet
@@ -58,6 +58,49 @@ final class PluginHarnessSuite extends FunSuite:
           Vector(LogLine(PluginLog.Level.Info, PluginLog.Text("testkit-probe: quiet"))),
           true,
           Left(NonEmptyVector.one(TestkitProblem.NoVault(Registry.Id("elsewhere"))))
+        )
+      )
+    )
+
+  test("a source fetcher fetches through the guard: a found copy, a miss without its identifier, an unknown id"):
+    val pdf = Url("https://zq.example/pdf")
+    val bare = SourceFetcher.Work(None, None, None, None, None, None, None, Vector.empty, None)
+    val preprint = SourceFetcher.Work(
+      None,
+      Some(SourceFetcher.Work.Arxiv("2401.00001")),
+      None,
+      None,
+      None,
+      None,
+      None,
+      Vector.empty,
+      None
+    )
+    val answer = Response(Status(200), Vector.empty, Content.utf8("%PDF"))
+    val seen = PluginHarness.run(kit, PluginHarness.Block(""), HttpMode.Stub(Map(pdf -> answer)), site) { harness =>
+      (
+        harness.fetch(Registry.Id("probe-fetcher"), preprint).map {
+          case SourceFetcher.Fetched.Found(file) => file.bytes.plain.toVector
+          case other                             => fail(other.toString)
+        },
+        harness.fetch(Registry.Id("probe-fetcher"), bare),
+        harness.fetch(Registry.Id("elsewhere"), bare).left.map(_.head),
+        harness.log.map(_.text)
+      )
+    }
+    assertEquals(
+      seen,
+      Right(
+        (
+          Right(Content.utf8("%PDF").toBytes.toVector),
+          Right(
+            SourceFetcher.Fetched.Miss(
+              SourceFetcher.Absence.NoIdentifier,
+              Plugin.Failure.Invalid(Plugin.Failure.Field("arxiv"))
+            )
+          ),
+          Left(TestkitProblem.NoFetcher(Registry.Id("elsewhere"))),
+          Vector(PluginLog.Text("testkit-probe: quiet"), PluginLog.Text("testkit-probe: asking"))
         )
       )
     )
