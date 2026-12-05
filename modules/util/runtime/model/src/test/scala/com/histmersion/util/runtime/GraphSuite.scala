@@ -244,3 +244,14 @@ final class GraphSuite extends FunSuite:
       Right(refusal.toVector)
     )
     world.graph.pinned(assertEquals(pool.value, Pool(size = 12, serial = 3)))
+
+  test("a live value reads the node in the current generation at each use; a fixed one never changes"):
+    val world = World()
+    val live = Live.of(world.graph, world.poolNode)
+    assertEquals(live.current, Pool(size = 4, serial = 1))
+    assertEquals(
+      world.reload(Settings(pool = 8, label = "x"), Set(Key("histmersion.db"))).map(_.rebuilt),
+      Right(Vector(Name("pool")))
+    )
+    assertEquals(live.current, Pool(size = 8, serial = 2))
+    assertEquals(Live.fixed(Pool(size = 1, serial = 0)).current, Pool(size = 1, serial = 0))
