@@ -2,7 +2,7 @@ package com.histmersion.domain.library.oracle
 
 import com.histmersion.domain.library.oracle.LibraryOracle.{Planned, Snapshot}
 import com.histmersion.domain.library.Citekey
-import com.histmersion.domain.library.sources.{Body, PostgresSourceRepository, SourceService}
+import com.histmersion.domain.library.sources.{Body, Passages, PostgresSourceRepository, Samples, SourceService}
 import com.histmersion.domain.library.sources.stored.SourceTables
 import com.histmersion.util.database.{Instance, Sql, TestDatabase}
 import java.util.Locale
@@ -31,7 +31,8 @@ final class LibraryOracleSuite extends FunSuite:
       TestDatabase.opened(settings, Instance.Holder("library-oracle-suite")) { database =>
         val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
         TestDatabase.scripted("oraclebody", LibraryOracle.resource(fixtureFile(Snapshot.Resolved)))
-        val sources = SourceService(transactor = database.transactor, repository = PostgresSourceRepository())
+        val sources =
+          SourceService(transactor = database.transactor, repository = PostgresSourceRepository(), site = Samples.site)
         assertEquals(
           sources.body(Citekey("zqalpha1990_tell")).map(_.toc),
           Right(
@@ -42,6 +43,88 @@ final class LibraryOracleSuite extends FunSuite:
             )
           )
         )
+      }
+    }
+
+  test("alpha's body slice, passages, the citekeys and the aliases on the fixture are master's answers"):
+    TestDatabase.scratch("oraclereads") { settings =>
+      TestDatabase.opened(settings, Instance.Holder("library-oracle-suite")) { database =>
+        val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
+        TestDatabase.scripted("oraclereads", LibraryOracle.resource(fixtureFile(Snapshot.Resolved)))
+        val sources =
+          SourceService(transactor = database.transactor, repository = PostgresSourceRepository(), site = Samples.site)
+        val alpha = Citekey("zqalpha1990_tell")
+        val slice = sources.body(alpha).map(_.text.sliced(from = Body.Offset(20), size = Body.Length(60)))
+        assertEquals(
+          slice.map(found => (found.text, found.next, found.more)),
+          Right(
+            (
+              Body.Text("were raised in the Zq period; the Ḫattuša-style gate faced t"),
+              Body.Offset(80),
+              Some(Body.Length(175))
+            )
+          )
+        )
+        def asked(
+            query: Passages.Query,
+            form: Passages.Form,
+            shown: Option[Passages.Count],
+            context: Option[Body.Length]
+        ) =
+          sources.passages(alpha, Passages.Asked(query = query, form = form, shown = shown, context = context))
+        val walls = asked(Passages.Query("walls"), Passages.Form.Literal, shown = None, context = None)
+        assertEquals(
+          walls.map(found =>
+            (found.matches, found.total, found.searched, found.shown.map(passage => (passage.from, passage.spans)))
+          ),
+          Right(
+            (
+              Passages.Count(2),
+              Passages.Count(1),
+              Body.Length(255),
+              Vector(
+                (
+                  Body.Offset(0),
+                  Vector(
+                    Passages.Span(Body.Offset(4), Body.Offset(9)),
+                    Passages.Span(Body.Offset(144), Body.Offset(149))
+                  )
+                )
+              )
+            )
+          )
+        )
+        val peoples = asked(
+          Passages.Query("sea peoples"),
+          Passages.Form.Literal,
+          shown = Some(Passages.Count(1)),
+          context = Some(Body.Length(12))
+        )
+        assertEquals(
+          peoples.map(_.shown.map(passage => (passage.from, passage.heading, passage.text))),
+          Right(
+            Vector((Body.Offset(95), Some(Body.Heading("Zqtell > The walls")), Body.Text("The sea peoples came")))
+          )
+        )
+        val named =
+          asked(Passages.Query("Zq[a-z]+"), Passages.Form.Pattern, shown = Some(Passages.Count(3)), context = None)
+        assertEquals(
+          named.map(found => (found.matches, found.counting)),
+          Right((Passages.Count(7), Passages.Counting.Complete))
+        )
+        assertEquals(
+          sources.citekeys,
+          Right(
+            Vector(
+              Citekey("zqalpha1990_tell"),
+              Citekey("zqbeta2001_cove"),
+              Citekey("zqdelta2010_gone"),
+              Citekey("zqeps1999_cited"),
+              Citekey("zqgamma1975_kings")
+            )
+          )
+        )
+        assertEquals(sources.aliases, Right(Vector.empty))
       }
     }
 
