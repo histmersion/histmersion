@@ -6,7 +6,7 @@ import com.histmersion.domain.kernel.entity.{Id, IdSource}
 import com.histmersion.domain.kernel.paging.Paging
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.kernel.Words
-import com.histmersion.util.identity.Origin
+import com.histmersion.util.identity.{Origin, Referables}
 import com.histmersion.util.nonempty.NonEmptyVector
 import java.time.Clock
 import java.util.concurrent.atomic.AtomicReference
@@ -31,8 +31,8 @@ object NoteService:
     Implementation(transactor = transactor, repository = repository, site = site)
 
   private def listed(notes: Vector[Note], asked: Asked, site: Site): Either[Problems, Vector[Listed[Note]]] =
-    site.referables
-      .listed(notes.filter(note => asked.shape.forall(_ == Target.shape(note.target))))(
+    Listed
+      .of(site.referables, notes.filter(note => asked.shape.forall(_ == Target.shape(note.target))))(
         target = _.target,
         stored = _.shown
       )
@@ -49,8 +49,8 @@ object NoteService:
     found.toRight(NonEmptyVector.one(Note.Problem.Missing(note)))
 
   private def shown(note: Note, site: Site): Either[Problems, Listed[Note]] =
-    site.referables
-      .listed(Vector(note))(target = _.target, stored = _.shown)
+    Listed
+      .of(site.referables, Vector(note))(target = _.target, stored = _.shown)
       .flatMap(listed => listed.headOption.toRight(NonEmptyVector.one(Note.Problem.Missing(note.id))))
 
   private def unchanged(current: Note, read: Option[Personal.Time]): Either[Problems, Note] =
@@ -64,7 +64,7 @@ object NoteService:
   private def made(owner: Personal.Owner, added: Added, creator: Creator, site: Site): Either[Problems, Note] =
     val at = Personal.Time.of(site.clock)
     attached(added.target)
-      .flatMap(site.referables.resolvedTarget)
+      .flatMap(Target.resolved(_, site.referables))
       .map(target =>
         Note(
           id = site.ids.next[Note](),

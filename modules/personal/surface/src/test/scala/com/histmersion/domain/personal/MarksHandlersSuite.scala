@@ -16,7 +16,7 @@ import com.histmersion.domain.kernel.paging.Paging
 import com.histmersion.domain.kernel.principal.{Principal, User}
 import com.histmersion.domain.kernel.problem.{Outcome, Problems}
 import com.histmersion.operations.grant.{Authorizer, Grant}
-import com.histmersion.util.identity.{Ids, Origin}
+import com.histmersion.util.identity.{Ids, Origin, Readable, Readables, Record, Referable, Referables, Reference}
 import java.time.{Clock, Instant, ZoneId, ZoneOffset}
 import java.util.Random
 import java.util.concurrent.atomic.{AtomicLong, AtomicReference}
@@ -34,7 +34,7 @@ final class MarksHandlersSuite extends FunSuite:
 
   private def unread(key: Target.Key, title: Target.Label): Readable.Unread =
     Readable.Unread(
-      item = Target.Item(Target.Kind.Source, key, None),
+      reference = Reference(Reference.Kind.Source, key, None),
       title = title,
       authors = Vector.empty,
       year = None,
@@ -43,8 +43,11 @@ final class MarksHandlersSuite extends FunSuite:
     )
 
   private def handlers(policy: Authorizer.Policy, limit: Paging.Size): MarksHandlers =
+    referring(policy, limit, Referables.none)
+
+  private def referring(policy: Authorizer.Policy, limit: Paging.Size, referables: Referables): MarksHandlers =
     val sources = Readable.InMemory(
-      Target.Kind.Source,
+      Reference.Kind.Source,
       AtomicReference(
         Vector(
           unread(Target.Key("beckman2003"), Target.Label("Hittite Diplomatic Texts")),
@@ -70,12 +73,12 @@ final class MarksHandlersSuite extends FunSuite:
         bookmarks = BookmarkService.InMemory(AtomicReference(Map.empty[Id[Bookmark], Bookmark]), site),
         notes = NoteService.InMemory(AtomicReference(Map.empty[Id[Note], Note]), noteSite),
         reading = ReadingService.InMemory(
-          AtomicReference(Map.empty[(Personal.Owner, Target.Kind, Target.Key), ReadMark]),
+          AtomicReference(Map.empty[(Personal.Owner, Reference.Kind, Target.Key), ReadMark]),
           ReadingService.Site(
             clock = noteSite.clock,
             ids = Ids(clock, Random(29)),
             origin = site.origin,
-            referables = Referables.none,
+            referables = referables,
             readables = Readables.of(Vector(sources)).getOrElse(fail("one owner per kind"))
           )
         ),
@@ -293,12 +296,34 @@ final class MarksHandlersSuite extends FunSuite:
       Right(Vector(WireTarget.Key("beckman2003")))
     )
 
+  test("a source marked read under a former citekey is listed under its current one, with its title"):
+    val sources = Referable.InMemory(Reference.Kind.Source, AtomicReference(Referable.Records.empty))
+    val uid = Id.v7[Record](Instant.parse("2026-12-05T10:00:00Z"), Id.Random(high = 5L, low = 6L))
+    sources.put(Target.Key("bryce2005"), Target.Label("The Kingdom of the Hittites"), Some(uid))
+    sources.rename(from = Target.Key("bryce2005"), to = Target.Key("bryce2005_kingdom"))
+    val marks =
+      referring(everyone, Paging.Size(200), Referables.of(Vector(sources)).getOrElse(fail("one owner per kind")))
+    val set = WireReadMark.Set(
+      kind = WireTarget.Kind.Source,
+      id = WireTarget.Key("bryce2005"),
+      read = WireReadMark.Read(true),
+      title = None
+    )
+    assertEquals(
+      marks.answer(PersonalOperations.MarkRead, set, person).map(mark => (mark.id, mark.title)),
+      Right((WireTarget.Key("bryce2005_kingdom"), WireTarget.Title("The Kingdom of the Hittites")))
+    )
+    assertEquals(
+      marks.answer(PersonalOperations.Reading, (None, None, None), person).map(_.map(mark => (mark.id, mark.title))),
+      Right(Vector((WireTarget.Key("bryce2005_kingdom"), WireTarget.Title("The Kingdom of the Hittites"))))
+    )
+
   test("only sources and articles are read; a period is no item"):
     val marks = handlers(everyone, Paging.Size(200))
     val place = WireReadOpened(kind = WireTarget.Kind.Place, id = WireTarget.Key("troy"), title = None)
     assertEquals(
       marks.answer(PersonalOperations.MarkOpened, place, person).left.map(_.toVector),
-      Left(Vector(ReadMark.Problem.Unreadable(Target.Kind.Place)))
+      Left(Vector(ReadMark.Problem.Unreadable(Reference.Kind.Place)))
     )
     val period = WireReadOpened(kind = WireTarget.Kind.Period, id = WireTarget.Key("x"), title = None)
     assertEquals(

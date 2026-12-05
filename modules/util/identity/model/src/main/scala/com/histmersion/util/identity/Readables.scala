@@ -1,13 +1,17 @@
-package com.histmersion.domain.personal
+package com.histmersion.util.identity
 
 import com.histmersion.domain.kernel.paging.Paging
 import com.histmersion.domain.kernel.problem.{Problem, Problems}
 import com.histmersion.util.nonempty.NonEmptyVector
 
-final class Readables private (byKind: Map[Target.Kind, Readable]):
-  def kinds: Set[Target.Kind] = byKind.keySet
+final class Readables private (byKind: Map[Reference.Kind, Readable]):
+  def kinds: Set[Reference.Kind] = byKind.keySet
 
-  def unread(kind: Target.Kind, read: Set[Target.Item], page: Paging): Either[Problems, Paging.Paged[Readable.Unread]] =
+  def unread(
+      kind: Reference.Kind,
+      read: Set[Reference],
+      page: Paging
+  ): Either[Problems, Paging.Paged[Readable.Unread]] =
     byKind.get(kind).fold(Right(page.of(Vector.empty)))(owner => owner.unread(kind, read, page))
 
 object Readables:

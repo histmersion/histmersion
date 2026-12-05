@@ -7,7 +7,7 @@ import com.histmersion.domain.personal.{Bookmark, Note, Personal, ReadMark, Targ
 import com.histmersion.kernel.boundary.db.NewtypeDb.given
 import com.histmersion.util.database.{Instance, Sql, TestDatabase}
 import com.histmersion.util.database.Sql.{rows, written}
-import com.histmersion.util.identity.Origin
+import com.histmersion.util.identity.{Origin, Reference}
 import java.time.{Clock, Instant, ZoneOffset}
 import munit.FunSuite
 
@@ -85,7 +85,7 @@ final class PersonalTablesSuite extends FunSuite:
                   Bookmark(
                     id = kept,
                     owner = owner,
-                    target = Target.Item(Target.Kind.Source, Target.Key("hittite2003"), None),
+                    target = Target.Item(Reference.Kind.Source, Target.Key("hittite2003"), None),
                     label = Some(Bookmark.Label("read first")),
                     shown = Some(Target.Label("Hittite texts")),
                     creator = web,
@@ -102,7 +102,7 @@ final class PersonalTablesSuite extends FunSuite:
                   Note(
                     id = noted,
                     owner = owner,
-                    target = Target.Item(Target.Kind.Article, Target.Key("troy"), None),
+                    target = Target.Item(Reference.Kind.Article, Target.Key("troy"), None),
                     body = Note.Body("compare with Korfmann"),
                     shown = None,
                     creator = web,
@@ -120,7 +120,7 @@ final class PersonalTablesSuite extends FunSuite:
                   ReadMark(
                     id = marked,
                     owner = owner,
-                    item = Target.Item(Target.Kind.Source, Target.Key("hittite2003"), None),
+                    item = Target.Item(Reference.Kind.Source, Target.Key("hittite2003"), None),
                     shown = None,
                     read = Some(at),
                     opened = None,
