@@ -3,6 +3,7 @@ package com.histmersion.server
 import com.histmersion.config.library.LibraryConfig
 import com.histmersion.config.settings.Layers
 import com.histmersion.domain.library.citations.{Articles, CitationService, Edge, PostgresEdgeRepository}
+import com.histmersion.domain.library.findings.{FindingService, PostgresFindingRepository}
 import com.histmersion.domain.library.oracle.LibraryOracle
 import com.histmersion.domain.library.oracle.LibraryOracle.{Planned, Snapshot}
 import com.histmersion.domain.library.sources.{PostgresSourceRepository, SourceService}
@@ -73,7 +74,13 @@ final class LibraryOracleReplaySuite extends FunSuite:
             deepest = library.graph.maxDepth
           )
         )
-        val composition = TestComposition(bundled, Vector(loopback), TestComposition.owner).serving(sources, citations)
+        val findings = FindingService(
+          transactor = database.transactor,
+          repository = PostgresFindingRepository(),
+          sources = sources
+        )
+        val composition = TestComposition(bundled, Vector(loopback), TestComposition.owner)
+          .serving(sources = sources, findings = findings, citations = citations)
         Scope.supervised {
           val binding = summon[Scope].lending(
             NettySyncServer(composition.options)
@@ -93,6 +100,10 @@ final class LibraryOracleReplaySuite extends FunSuite:
                   expected match
                     case LibraryOracleReplay.Expected.Same if actual != block.answer =>
                       Some(s"$file: ${block.name}\n--- master\n${block.answer}\n--- next\n$actual")
+                    case LibraryOracleReplay.Expected.Without(fields, _)
+                        if actual != OracleAnswer.without(block.answer, fields) =>
+                      val trimmed = OracleAnswer.without(block.answer, fields)
+                      Some(s"$file: ${block.name}\n--- master, trimmed\n$trimmed\n--- next\n$actual")
                     case LibraryOracleReplay.Expected.SameStatus(_) if actual.take(4) != block.answer.take(4) =>
                       Some(s"$file: ${block.name}: master answered ${block.answer.take(3)}, next ${actual.take(3)}")
                     case _ => None
@@ -113,6 +124,7 @@ final class LibraryOracleReplaySuite extends FunSuite:
       .map((file, block) => LibraryOracleReplay.expected(file, block.name))
       .groupMapReduce {
         case LibraryOracleReplay.Expected.Same          => "same"
+        case LibraryOracleReplay.Expected.Without(_, _) => "without"
         case LibraryOracleReplay.Expected.SameStatus(_) => "status"
         case LibraryOracleReplay.Expected.NotYet(_)     => "not yet"
       }(_ => 1)(_ + _)

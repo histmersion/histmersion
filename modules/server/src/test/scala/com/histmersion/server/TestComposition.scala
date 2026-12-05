@@ -7,6 +7,7 @@ import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.domain.kernel.paging.Paging
 import com.histmersion.domain.library.LibraryState
 import com.histmersion.domain.library.citations.{Articles, CitationService, Cited}
+import com.histmersion.domain.library.findings.FindingService
 import com.histmersion.domain.library.sources.{Body, Passages, SourceService}
 import com.histmersion.domain.personal.{
   Bookmark,
@@ -43,8 +44,9 @@ final case class TestComposition(
   def composition: Composition^ =
     val sources = SourceService.InMemory(library, SourceService.Site(TestComposition.clock, TestComposition.passages))
     serving(
-      sources,
-      CitationService.InMemory(
+      sources = sources,
+      findings = FindingService.InMemory(library, sources),
+      citations = CitationService.InMemory(
         library,
         CitationService.Site(
           sources = sources,
@@ -55,7 +57,7 @@ final case class TestComposition(
       )
     )
 
-  def serving(sources: SourceService, citations: CitationService): Composition^ =
+  def serving(sources: SourceService, findings: FindingService, citations: CitationService): Composition^ =
     val layers = Layers
       .of(reference, Layers.UserFile.none, Map.empty)
       .fold(problem => throw AssertionError(problem.toString), identity)
@@ -117,6 +119,7 @@ final case class TestComposition(
       noteLength = Live.fixed(Note.Length(50000)),
       mcpLimits = Live.fixed(mcpLimits),
       sources = sources,
+      findings = findings,
       citations = citations,
       reloading = Reloading(Graph[Layers, Http^{}](layers, TestComposition.clock), settings, Reload.Drain(0L))(using
         TestComposition.offline

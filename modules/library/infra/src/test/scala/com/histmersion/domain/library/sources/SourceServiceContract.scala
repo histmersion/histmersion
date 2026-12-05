@@ -15,6 +15,7 @@ abstract class SourceServiceContract extends FunSuite:
     sources = Map(Samples.tell.citekey -> Samples.tell, Samples.bare.citekey -> Samples.bare),
     renamed = Map(Citekey("zqalpha1989_walls") -> Samples.tell.citekey),
     bodies = Map(Samples.tell.citekey -> Samples.tellBody),
+    scans = Map(Samples.tell.citekey -> Samples.tellScan),
     edges = Vector.empty,
     unresolved = Vector.empty,
     findings = Vector.empty
@@ -31,6 +32,17 @@ abstract class SourceServiceContract extends FunSuite:
       assertEquals(sources.body(Samples.bare.citekey), Right(Body.empty))
       assertEquals(
         sources.body(Citekey("zqnobody1900_y")).left.map(_.toVector),
+        Left(Vector[Problem](Source.Problem.Missing(Citekey("zqnobody1900_y"))))
+      )
+    }
+
+  test("a source's stored scan is read under its current citekey; a source without one has none"):
+    withService(library) { sources =>
+      assertEquals(sources.scan(Samples.tell.citekey), Right(Some(Samples.tellScan)))
+      assertEquals(sources.scan(Citekey("zqalpha1989_walls")), Right(Some(Samples.tellScan)))
+      assertEquals(sources.scan(Samples.bare.citekey), Right(None))
+      assertEquals(
+        sources.scan(Citekey("zqnobody1900_y")).left.map(_.toVector),
         Left(Vector[Problem](Source.Problem.Missing(Citekey("zqnobody1900_y"))))
       )
     }
@@ -110,6 +122,7 @@ abstract class SourceServiceContract extends FunSuite:
     ),
     renamed = Map(Citekey("zqalpha1989_walls") -> Samples.tell.citekey),
     bodies = Map.empty,
+    scans = Map.empty,
     edges = Vector.empty,
     unresolved = Vector.empty,
     findings = Vector.empty

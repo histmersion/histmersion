@@ -12,6 +12,7 @@ import com.histmersion.domain.kernel.principal.Principal
 import com.histmersion.domain.kernel.problem.{Outcome, Problems}
 import com.histmersion.domain.kernel.time.Year
 import com.histmersion.domain.library.citations.{Articles, CitationService, Cited, Edge}
+import com.histmersion.domain.library.findings.FindingService
 import com.histmersion.domain.library.sources.{Body, Passages, Source, SourceService}
 import com.histmersion.kernel.Newtype
 import com.histmersion.operations.grant.{Authorizer, Grant}
@@ -36,6 +37,7 @@ final class LibraryHandlersSuite extends FunSuite:
         sources = Map(tell.citekey -> tell, cove.citekey -> cove),
         renamed = Map(Citekey("zqalpha1989_tell") -> tell.citekey),
         bodies = Map(tell.citekey -> Body.whole(Body.Text("The walls of Zqtell fell twice."))),
+        scans = Map(tell.citekey -> Body.Text("# Zqtell\n\nThe walls of Zqtell fell twice.\n")),
         edges = Vector(
           Edge(
             from = cove.citekey,
@@ -60,6 +62,7 @@ final class LibraryHandlersSuite extends FunSuite:
     LibraryHandlers(
       LibraryControllers(
         sources = sources,
+        findings = FindingService.InMemory(state, sources),
         citations = CitationService.InMemory(
           state,
           CitationService.Site(
@@ -74,6 +77,25 @@ final class LibraryHandlersSuite extends FunSuite:
     )
 
   private def outcome(answer: Either[Problems, ?]): Option[Outcome] = answer.left.toOption.map(_.head.outcome)
+
+  test("a source is shown under its current citekey with its findings; body=false leaves the scan out"):
+    def shown(citekey: WireCitekey, body: WireSource.WithBody) =
+      handlers(readers).answer(LibraryOperations.ShowSource, (citekey, body), Principal.Local)
+    val whole = shown(WireCitekey("zqalpha1989_tell"), WireSource.WithBody(true))
+    assertEquals(whole.map(_.source.citekey), Right(WireCitekey("zqalpha1990_tell")))
+    assertEquals(whole.map(_.findings), Right(Vector.empty))
+    assertEquals(
+      whole.map(_.source.ocrMarkdown),
+      Right(Some(WireSource.Scan("# Zqtell\n\nThe walls of Zqtell fell twice.\n")))
+    )
+    assertEquals(
+      shown(WireCitekey("zqalpha1990_tell"), WireSource.WithBody(false)).map(_.source.ocrMarkdown),
+      Right(None)
+    )
+    assertEquals(
+      outcome(shown(WireCitekey("zqnone2000_x"), WireSource.WithBody(true))),
+      Some(Outcome.NotFound)
+    )
 
   test("the neighbors list a source citing this one, then a name it cites that no source or article holds"):
     assertEquals(

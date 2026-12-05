@@ -75,6 +75,7 @@ abstract class FindingServiceContract extends FunSuite:
     sources = Map(tell -> Samples.tell, cove -> Samples.cove, Samples.bare.citekey -> Samples.bare),
     renamed = Map(Citekey("zqalpha1989_walls") -> tell),
     bodies = Map.empty,
+    scans = Map.empty,
     edges = Vector.empty,
     unresolved = Vector.empty,
     findings = Vector(walls, harbour, tin)

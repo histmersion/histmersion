@@ -16,6 +16,7 @@ object SourceSeed:
     library.sources.values.toVector.map(inserted).sum +
       library.renamed.toVector.map((former, current) => renamed(former = former, current = current)).sum +
       library.bodies.toVector.flatMap((citekey, body) => body.chunks.map(chunk => chunked(citekey, chunk))).sum +
+      library.scans.toVector.map((citekey, scan) => scanned(citekey = citekey, scan = scan)).sum +
       library.edges.map(edged).sum +
       library.unresolved.map(parked).sum
 
@@ -44,6 +45,9 @@ object SourceSeed:
                   ${source.updated}, ${StoredCreator.written(
         source.creator
       )}::jsonb, ${source.origin})""".update.written
+
+  private def scanned(citekey: Citekey, scan: Body.Text)(using WriteTx): Int =
+    sql"UPDATE sources SET ocr_markdown = $scan WHERE citekey = $citekey".update.written
 
   private def renamed(former: Citekey, current: Citekey)(using WriteTx): Int =
     sql"INSERT INTO source_aliases (alias, citekey) VALUES ($former, $current)".update.written

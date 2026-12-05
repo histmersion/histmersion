@@ -3,10 +3,11 @@ package com.histmersion.server
 object LibraryOracleReplay:
   enum Expected:
     case Same
+    case Without(fields: Set[String], reason: String)
     case SameStatus(reason: String)
     case NotYet(reason: String)
 
-  def counted: Map[String, Int] = Map("same" -> 21, "status" -> 3, "not yet" -> 154)
+  def counted: Map[String, Int] = Map("same" -> 21, "without" -> 2, "status" -> 4, "not yet" -> 151)
 
   def path(step: String): Option[String] = step match
     case "neighbors after resolve"      => Some("/api/neighbors/zqalpha1990_tell")
@@ -28,8 +29,13 @@ object LibraryOracleReplay:
       case "/articles"                      => Expected.NotYet("the articles that cite a source: research, M5")
       case "/lint"                          => Expected.NotYet("a source's lint: the checks, M4")
       case "/export"                        => Expected.NotYet("S2: a source's export")
-      case view if view.startsWith("/view") => Expected.NotYet("S2: a source's view")
-      case _                                => Expected.NotYet("S2: a source's JSON, with its findings (S7a)")
+      case view if view.startsWith("/view") => Expected.NotYet("S2: a source's view, its Markdown after lane 2's #296")
+      case _ if citekey == "zqnone2000_x"   =>
+        Expected.SameStatus("a refusal's body is next's problem: outcome, group, case, text (migration.md §6)")
+      case _ =>
+        Expected.Without(deferred, "formatting (checks, M4) and illustration (media, M7) come with their owners")
+
+  def deferred: Set[String] = Set("formatting", "illustration")
 
   def expected(file: String, step: String): Expected =
     (file, path(step)) match

@@ -13,13 +13,23 @@ import com.histmersion.api.library.sources.{Alias as WireAlias, Passages as Wire
 import com.histmersion.domain.kernel.creator.Creator
 import com.histmersion.domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
 import com.histmersion.domain.kernel.time.Year
+import com.histmersion.api.library.findings.Finding as WireFinding
 import com.histmersion.domain.library.citations.{CitationService, Cited, Contradiction, Edge, Neighbor}
+import com.histmersion.domain.library.findings.{Finding, FindingService}
 import com.histmersion.domain.library.sources.{Body, Passages, Source, SourceService}
 import com.histmersion.kernel.{Newtype, Refusal}
 import com.histmersion.util.nonempty.NonEmptyVector
 
-final class LibraryControllers(sources: SourceService, citations: CitationService):
+final class LibraryControllers(sources: SourceService, findings: FindingService, citations: CitationService):
   import LibraryControllers.*
+
+  def source(citekey: WireCitekey, body: WireSource.WithBody): Either[Problems, WireSource.Shown] =
+    for
+      asked <- parsed(citekey)
+      found <- sources.get(asked)
+      listed <- findings.ofSource(found.citekey)
+      scan <- if body == WireSource.WithBody(true) then sources.scan(found.citekey) else Right(None)
+    yield WireSource.Shown(source = wire(found, scan), findings = listed.map(wire))
 
   def passages(
       citekey: WireCitekey,
@@ -106,6 +116,60 @@ object LibraryControllers:
       ),
       bodyChars = WirePassages.Units.lift.carried(found.searched)
     )
+
+  def wire(source: Source, scan: Option[Body.Text]): WireSource.Detail =
+    WireSource.Detail(
+      citekey = WireCitekey.lift.carried(source.citekey),
+      uid = WireSource.Uid.lift.carried(source.uid),
+      title = WireSource.Title.lift.carried(source.title),
+      authors = source.authors.map(WireSource.Author.lift.carried(_)),
+      doi = source.doi.map(WireSource.Doi.lift.carried(_)),
+      year = source.year.map(WireYear.lift.carried(_)),
+      venue = source.venue.map(WireSource.Venue.lift.carried(_)),
+      status = wire(source.status),
+      topics = source.topics.map(WireSource.Topic.lift.carried(_)),
+      regions = source.regions.map(WireSource.Region.lift.carried(_)),
+      tags = source.tags.map(WireSource.Tag.lift.carried(_)),
+      periodStart = source.period.map(period => WireYear.lift.carried(period.start)),
+      periodEnd = source.period.map(period => WireYear.lift.carried(period.end)),
+      summary = source.summary.map(WireSource.Summary.lift.carried(_)),
+      notes = source.notes.map(WireSource.Notes.lift.carried(_)),
+      provenance = source.provenance.map(WireSource.Provenance.lift.carried(_)),
+      ocrMarkdown = scan.map(WireSource.Scan.lift.carried(_)),
+      creator = wire(source.creator),
+      createdAt = WireSource.Added.lift.carried(source.added),
+      updatedAt = WireSource.At.lift.carried(source.updated),
+      origin = WireSource.Origin.lift.carried(source.origin)
+    )
+
+  def wire(finding: Finding): WireFinding =
+    WireFinding(
+      uid = WireFinding.Uid.lift.carried(finding.uid),
+      claim = WireFinding.Claim.lift.carried(finding.claim),
+      regionName = finding.region.map(WireFinding.Region.lift.carried(_)),
+      lat = finding.point.map(point => WireFinding.Degrees.lift.carried(point.latitude)),
+      lon = finding.point.map(point => WireFinding.Degrees.lift.carried(point.longitude)),
+      periodStart = finding.period.map(period => WireYear.lift.carried(period.start)),
+      periodEnd = finding.period.map(period => WireYear.lift.carried(period.end)),
+      periodName = finding.periodName.map(WireFinding.PeriodName.lift.carried(_)),
+      tags = finding.tags.map(WireFinding.Tag.lift.carried(_)),
+      confidence = finding.confidence.map(wire),
+      significance = finding.significance.map(wire),
+      creator = wire(finding.creator),
+      createdAt = finding.created.map(WireFinding.At.lift.carried(_))
+    )
+
+  private def wire(confidence: Finding.Confidence): WireFinding.Confidence = confidence match
+    case Finding.Confidence.High      => WireFinding.Confidence.High
+    case Finding.Confidence.Medium    => WireFinding.Confidence.Medium
+    case Finding.Confidence.Low       => WireFinding.Confidence.Low
+    case Finding.Confidence.Contested => WireFinding.Confidence.Contested
+
+  private def wire(significance: Finding.Significance): WireFinding.Significance = significance match
+    case Finding.Significance.Mention      => WireFinding.Significance.Mention
+    case Finding.Significance.Discussion   => WireFinding.Significance.Discussion
+    case Finding.Significance.Analysis     => WireFinding.Significance.Analysis
+    case Finding.Significance.PrimaryTopic => WireFinding.Significance.PrimaryTopic
 
   def wire(neighbor: Neighbor): WireNeighbor =
     val (title, status, target) = neighbor.other match

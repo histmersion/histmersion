@@ -3,7 +3,7 @@ package com.histmersion.kernel.boundary.json
 import com.github.plokhotnyuk.jsoniter_scala.core.{JsonKeyCodec, JsonReader, JsonValueCodec, JsonWriter}
 import com.histmersion.kernel.{Newtype, Refusal}
 import io.github.iltotore.iron.constraint.any.Pure
-import java.time.Instant
+import java.time.{Instant, LocalDate}
 import java.util.UUID
 import sttp.tapir.{Codec, CodecFormat, Schema}
 
@@ -69,6 +69,11 @@ object NewtypeJson:
     def decodeValue(in: JsonReader, default: Instant): Instant = in.readInstant(default)
     def encodeValue(raw: Instant, out: JsonWriter): Unit = out.writeVal(raw)
     def nullValue: Instant = null.asInstanceOf[Instant]
+
+  given localDate: JsonValueCodec[LocalDate]:
+    def decodeValue(in: JsonReader, default: LocalDate): LocalDate = in.readLocalDate(default)
+    def encodeValue(raw: LocalDate, out: JsonWriter): Unit = out.writeVal(raw)
+    def nullValue: LocalDate = null.asInstanceOf[LocalDate]
 
   given stringKey: JsonKeyCodec[String]:
     def decodeKey(in: JsonReader): String = in.readKeyAsString()
