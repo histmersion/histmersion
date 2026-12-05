@@ -49,6 +49,19 @@ replays the GET lines of `sources.txt`, `search.txt` and `citations.txt`; a writ
 skipped by name, listed in the suite, and comes back in M4. The tool and the dump are slice S0's; regenerating it is a
 documented command, never a hand edit.
 
+As built (S0): `scripts/dev/library-oracle-fixture.sh [port]` checks master `4bbd94b98` out under `target/`, applies
+`scripts/dev/library-oracle-fixture.patch` to its `LibraryOracleSuite` and runs it on the test cluster with
+`HISTMERSION_ORACLE_FIXTURE_DIR` set. The patched suite dumps the scratch database twice — `crafted` after the craft,
+`resolved` after the citations' `edges resolve` (the state `search.txt` and `sources.txt`'s reads see) — with
+`pg_dump --data-only --column-inserts --on-conflict-do-nothing`, keeps only the tables whose rows differ from the
+freshly migrated template, and writes `fixture-crafted.sql`, `fixture-resolved.sql` and `names.tsv` (master's uid →
+name map, which normalises the answers) into `modules/library/infra/src/test/resources/oracle/library/`, beside the
+three answer files copied from master. The fixtures live in `library-infra`, which has the test database; the replay
+over HTTP moves to `server` with S2, once the server's tests get the test database (an enforcement-only PR, as
+`library-infra`'s did). Next's `LibraryOracleSuite` (library-infra) loads each fixture into next's migrated schema
+and reads every source row through S1's `SourceTables.check`, and plans every step of the answer files: replayed on
+`crafted` (the citations before the resolve), replayed on `resolved`, a write (M4), or a read after writes (M4).
+
 ## 3. Slices
 
 Lane 1 owns the database and model side and the per-source reads; lane 2 owns the filter, search and aggregate side.
