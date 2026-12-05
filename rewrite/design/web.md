@@ -64,5 +64,9 @@ Long lists are virtualised (#102), the map's points are tiled and drawn on a can
 - CSS: `modules/web-kernel/src/main/css/style.css` is the stylesheet; the build generates `style.Class` and
   `style.Token` from it and fails on an unused or undefined name (E-STYLESHEET); the server serves it and the linked
   page (`main.js`, `fullLinkJS`).
+- Markup: `markup.HtmlSink(signal).bound` puts an `Html` value into its element (the one `innerHTML` E-HTML allows,
+  in `web-kernel`); an `Html` comes only from `html"…"`, which escapes every text it splices. Web-kernel's and the
+  page's suites run on jsdom.
 - Not yet: the session cookie with CSRF (G106; the server authenticates by address and bearer key today), the build
-  id check (ADR 0015), the hash state (`WindowKey`), `HtmlSink` and the sanitiser, offline states, budgets.
+  id check (ADR 0015; its id is written by the web build, enforcement code), the hash state (`WindowKey`: no window
+  exists yet), the Markdown sanitiser (no rendered Markdown reaches the page yet), offline states, budgets.
