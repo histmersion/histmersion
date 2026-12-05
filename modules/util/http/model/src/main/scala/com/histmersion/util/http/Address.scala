@@ -9,6 +9,8 @@ object Address extends Newtype[IArray[Byte], Pure]:
   def of(bytes: IArray[Byte]): Address = carry(bytes)
 
   extension (address: Address)
+    private[http] def octets: Array[Byte] = Array.from(unwrap(address))
+
     def reach: Reach =
       val bytes = unwrap(address).map(_ & 0xff)
       bytes.length match

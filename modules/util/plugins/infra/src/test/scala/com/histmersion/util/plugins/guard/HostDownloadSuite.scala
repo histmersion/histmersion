@@ -12,6 +12,8 @@ import munit.FunSuite
 
 final class HostDownloadSuite extends FunSuite:
   private val pdf = Response(Status(200), Vector.empty, Content.of(ChainProbe.pdfBytes))
+  private val firstPublic = Address.of(IArray[Byte](93, 1, 2, 3))
+  private val thenPrivate = Address.of(IArray[Byte](10, 0, 0, 7))
   private val page = Response(Status(200), Vector.empty, Content.utf8("<html>" + "x" * 2048))
   private val silent = new Log:
     def info(line: Log.Line): Unit = ()
@@ -26,10 +28,7 @@ final class HostDownloadSuite extends FunSuite:
   ): (HostDownload^, AtomicReference[Vector[Url]]) =
     val sent = AtomicReference(Vector.empty[Url])
     val outbound = Outbound.scripted(
-      request =>
-        val _ = sent.updateAndGet(_ :+ request.url)
-        Right(web.getOrElse(request.url, Response(Status(404), Vector.empty, Content.utf8(""))))
-      ,
+      request => Left(NonEmptyVector.one(HttpProblem.Malformed(request.url))),
       host =>
         if host == Url.Host("intranet.zq.example") then Right(Vector(Address.of(IArray[Byte](10, 0, 0, 7))))
         else if host == Url.Host("mixed.zq.example") then
@@ -40,7 +39,10 @@ final class HostDownloadSuite extends FunSuite:
               HttpProblem.Unreachable(Url("https://nowhere.zq.example/"), Fault(Fault.Failure("zq"), None))
             )
           )
-        else Right(Vector(Address.of(IArray[Byte](93, 1, 2, 3))))
+        else Right(Vector(Address.of(IArray[Byte](93, 1, 2, 3)))),
+      (request, _, _) =>
+        val _ = sent.updateAndGet(_ :+ request.url)
+        Right(web.getOrElse(request.url, Response(Status(404), Vector.empty, Content.utf8(""))))
     )
     (HostDownload(outbound, limit), sent)
 
@@ -117,6 +119,42 @@ final class HostDownloadSuite extends FunSuite:
     )
     val (small, _) = downloading(Map(Url("https://repo.zq.example/a.pdf") -> pdf), CopyLimit(1024L))
     assertEquals(fetched(small, "https://repo.zq.example/a.pdf"), garbled)
+
+  private def rebinding(web: Map[Url, Response]): (HostDownload^, AtomicReference[Vector[(Url, Address)]]) =
+    val asked = AtomicReference(Map.empty[Url.Host, Int])
+    val connected = AtomicReference(Vector.empty[(Url, Address)])
+    val outbound = Outbound.scripted(
+      request => Left(NonEmptyVector.one(HttpProblem.Malformed(request.url))),
+      host =>
+        val before = asked.getAndUpdate(seen => seen.updated(host, seen.getOrElse(host, 0) + 1))
+        Right(Vector(if before.getOrElse(host, 0) == 0 then firstPublic else thenPrivate))
+      ,
+      (request, at, _) =>
+        val _ = connected.updateAndGet(_ :+ (request.url -> at))
+        Right(web.getOrElse(request.url, Response(Status(404), Vector.empty, Content.utf8(""))))
+    )
+    (HostDownload(outbound, CopyLimit(1048576L)), connected)
+
+  test("a resolver that answers public, then private, cannot redirect the connection: it goes to the checked address"):
+    val (download, connected) = rebinding(Map(Url("https://rebind.zq.example/a.pdf") -> pdf))
+    assertEquals(
+      foundAt(fetched(download, "https://rebind.zq.example/a.pdf")),
+      Some(Some(SourceFetcher.File.Url("https://rebind.zq.example/a.pdf")))
+    )
+    assertEquals(connected.get(), Vector(Url("https://rebind.zq.example/a.pdf") -> firstPublic))
+
+  test("every redirect hop is resolved once, checked, and connected to the address checked"):
+    val (download, connected) = rebinding(
+      Map(
+        Url("https://rebind.zq.example/0") -> moved(Header.Value("https://hop.zq.example/1")),
+        Url("https://hop.zq.example/1") -> moved(Header.Value("https://rebind.zq.example/2"))
+      )
+    )
+    assertEquals(fetched(download, "https://rebind.zq.example/0"), outside)
+    assertEquals(
+      connected.get(),
+      Vector(Url("https://rebind.zq.example/0") -> firstPublic, Url("https://hop.zq.example/1") -> firstPublic)
+    )
 
   test("a host that does not resolve is unanswered; a refusal is a bot challenge"):
     val (download, _) = downloading(
