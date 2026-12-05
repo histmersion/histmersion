@@ -4,6 +4,7 @@ import com.histmersion.domain.kernel.database.Transactor
 import com.histmersion.domain.kernel.grant.Granted
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.domain.library.LibraryState
+import com.histmersion.domain.library.formatting.Format
 import com.histmersion.domain.library.sources.{Body, SourceService}
 import java.util.concurrent.atomic.AtomicReference
 
@@ -12,13 +13,18 @@ trait CheckService:
   def fix(using Granted.LibraryWrite): Either[Problems, Check.Fixed]
 
 object CheckService:
-  final case class Site(sources: SourceService, suggestions: Check.Suggestions, budget: Check.Budget)
+  final case class Site(
+      sources: SourceService,
+      suggestions: Check.Suggestions,
+      budget: Check.Budget,
+      parser: Format.Parser
+  )
 
   def apply(transactor: Transactor, repository: Check.Repository, site: Site): CheckService =
     Implementation(transactor = transactor, repository = repository, site = site)
 
   private def reported(shelf: Shelf, rules: Vector[Check.Rule], site: Site): Vector[Check] =
-    rules.map(rule => Check(rule, shelf.found(rule, site.suggestions)))
+    rules.map(rule => Check(rule, shelf.found(rule, site.suggestions, site.parser)))
 
   private def fixed(site: Site, shelf: () => Either[Problems, Shelf])(using
       Granted.LibraryWrite

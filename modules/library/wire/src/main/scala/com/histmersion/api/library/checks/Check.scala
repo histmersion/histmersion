@@ -34,6 +34,7 @@ object Check:
     @named("year-citekey-mismatch") case YearCitekeyMismatch
     @named("author-pipe") case AuthorPipe
     @named("superseded-without-edge") case SupersededWithoutEdge
+    @named("note-markdown") case NoteMarkdown
 
     def description: Description = this match
       case DanglingEdges =>
@@ -70,6 +71,11 @@ object Check:
         Description("author names containing a pipe '|' — likely a parse artifact (\"Cline| Eric H.\")")
       case SupersededWithoutEdge =>
         Description("sources with status=superseded but no superseded_by edge — set the edge or change the status")
+
+      case NoteMarkdown =>
+        Description(
+          "the same formatting check over each source's summary and notes (`histmersion lint --source <citekey> --fix`)"
+        )
 
   type Description = Description.T
   object Description extends Newtype[String, Pure]

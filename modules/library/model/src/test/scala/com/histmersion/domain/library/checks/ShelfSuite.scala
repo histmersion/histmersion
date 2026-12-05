@@ -4,6 +4,7 @@ import com.histmersion.domain.kernel.creator.Creator
 import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.domain.kernel.time.Year
 import com.histmersion.domain.library.Citekey
+import com.histmersion.domain.library.formatting.Format
 import com.histmersion.domain.library.checks.Check.{Count, Detail, Item, Rule, Scanned, Suggestions, Text}
 import com.histmersion.domain.library.citations.Edge
 import com.histmersion.domain.library.sources.{Body, Source}
@@ -12,6 +13,9 @@ import java.time.{Clock, Instant, ZoneOffset}
 import munit.FunSuite
 
 final class ShelfSuite extends FunSuite:
+  private def unparsed: Format.Parser = new Format.Parser:
+    def nodes(text: Format.Text): Vector[Format.Node] = fail("this rule must not parse Markdown")
+
   private def clock: Clock = Clock.fixed(Instant.parse("2026-12-05T10:00:00Z"), ZoneOffset.UTC)
 
   private def source(citekey: Citekey): Source = Source(
@@ -84,11 +88,11 @@ final class ShelfSuite extends FunSuite:
 
   test("a short target several citekeys continue is ambiguous, the rest beyond the suggestions counted"):
     assertEquals(
-      parked(Edge.Name("zqwalls1990x")).found(Rule.UnresolvedShortCitekeys, Suggestions(2)),
+      parked(Edge.Name("zqwalls1990x")).found(Rule.UnresolvedShortCitekeys, Suggestions(2), unparsed),
       Vector.empty
     )
     assertEquals(
-      parked(Edge.Name("zqwalls1990x")).found(Rule.DanglingEdges, Suggestions(1)),
+      parked(Edge.Name("zqwalls1990x")).found(Rule.DanglingEdges, Suggestions(1), unparsed),
       Vector(
         Item(
           Citekey("zz1990_other"),
@@ -108,7 +112,7 @@ final class ShelfSuite extends FunSuite:
         edges = Vector.empty,
         parked = parked(Edge.Name("zqwalls1990")).parked,
         scans = Vector.empty
-      ).found(Rule.UnresolvedShortCitekeys, Suggestions(2)),
+      ).found(Rule.UnresolvedShortCitekeys, Suggestions(2), unparsed),
       Vector(
         Item(
           Citekey("zz1990_other"),
@@ -134,7 +138,7 @@ final class ShelfSuite extends FunSuite:
       scans = Vector.empty
     )
     assertEquals(
-      shelf.found(Rule.DanglingEdges, Suggestions(3)).map(_.detail),
+      shelf.found(Rule.DanglingEdges, Suggestions(3), unparsed).map(_.detail),
       Vector(
         Detail.Dangling(Edge.Kind.Cites, Edge.Name("zq1999_x"), Check.Form.CitekeyShaped, Vector.empty),
         Detail.Dangling(Edge.Kind.Cites, Edge.Name("bronze_age"), Check.Form.Concept, Vector.empty)

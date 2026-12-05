@@ -7,6 +7,7 @@ import com.histmersion.domain.kernel.grant.Granted
 import com.histmersion.domain.kernel.principal.Principal
 import com.histmersion.domain.library.checks.{CheckControllers, CheckService, PostgresCheckRepository}
 import com.histmersion.domain.library.oracle.LibraryOracle
+import com.histmersion.domain.library.formatting.MarkdownParser
 import com.histmersion.util.database.{Database, Instance, TestDatabase}
 import com.histmersion.util.database.Sql.{rows, written}
 import hearth.kindlings.jsoniterjson.codec.JsonCodec
@@ -37,7 +38,6 @@ final class LibraryLintReplaySuite extends FunSuite:
     writeToString(rule).stripPrefix("\"").stripSuffix("\"")
 
   private def notYet: Map[String, String] = Map(
-    "note-markdown" -> "the formatting rules over a source's summary and notes (W4b)",
     "finding-geocode" -> "the places' rules over findings (catalogue, S6a/M6) through M8's runner",
     "finding-unplaced" -> "the places' rules over findings (catalogue, S6a/M6) through M8's runner",
     "finding-placeholder" -> "the places' rules over findings (catalogue, S6a/M6) through M8's runner",
@@ -93,7 +93,8 @@ final class LibraryLintReplaySuite extends FunSuite:
         site = CheckService.Site(
           sources = LibraryOracleServer.stored(database),
           suggestions = LibraryOracleServer.checks.suggestions,
-          budget = LibraryOracleServer.settings.reindexChars
+          budget = LibraryOracleServer.settings.reindexChars,
+          parser = MarkdownParser.tables
         )
       )
     )
@@ -174,7 +175,7 @@ final class LibraryLintReplaySuite extends FunSuite:
     case other            => other
 
   private def replayed: Vector[String] =
-    TestDatabase.scratch("lintreplay") { settings =>
+    TestDatabase.scratch("l1formatlintreplay") { settings =>
       TestDatabase.opened(settings, Instance.Holder("library-lint-replay")) { database =>
         val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
         LibraryOracleServer.served(database) { (client, port) =>

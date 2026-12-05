@@ -52,7 +52,8 @@ object CheckSamples:
       tags: Vector[Source.Tag] = Vector(Source.Tag("zq_oracle")),
       period: Option[Period] = span,
       summary: Option[Source.Summary] = Some(Source.Summary("On it.")),
-      sha256: Option[Source.Sha256] = None
+      sha256: Option[Source.Sha256] = None,
+      notes: Option[Source.Notes] = None
   ):
     def source: Source = Source(
       citekey = citekey,
@@ -70,7 +71,7 @@ object CheckSamples:
       citedBy = None,
       influential = None,
       summary = summary,
-      notes = None,
+      notes = notes,
       provenance = None,
       calibre = None,
       sha256 = sha256,
