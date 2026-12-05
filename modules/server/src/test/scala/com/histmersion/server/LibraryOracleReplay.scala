@@ -54,7 +54,7 @@ object LibraryOracleReplay:
     "a tool's Markdown is rendered from the answer alone, which does not name the citekey asked (migration.md §6)"
 
   def counted: Map[String, Int] =
-    Map("same" -> 97, "without" -> 2, "status" -> 5, "reworded" -> 6, "refused" -> 3, "not yet" -> 65)
+    Map("same" -> 111, "without" -> 2, "status" -> 6, "reworded" -> 6, "refused" -> 4, "not yet" -> 49)
 
   def path(step: String): Option[String] = step match
     case "neighbors after resolve"      => Some("/api/neighbors/zqalpha1990_tell")
@@ -87,10 +87,17 @@ object LibraryOracleReplay:
   def deferred: Set[String] = Set("formatting", "illustration")
 
   private def search(step: String): Expected = step match
-    case sources if sources.startsWith("GET /api/sources")                           => Expected.Same
-    case quick if quick.startsWith("GET /api/search")                                => Expected.Same
-    case spots if spots.startsWith("GET /api/findings")                              => Expected.Same
-    case geo if geo.startsWith("tool geo_when")                                      => Expected.Same
+    case sources if sources.startsWith("GET /api/sources")               => Expected.Same
+    case quick if quick.startsWith("GET /api/search")                    => Expected.Same
+    case spots if spots.startsWith("GET /api/findings")                  => Expected.Same
+    case geo if geo.startsWith("tool geo_when")                          => Expected.Same
+    case unknown if unknown.startsWith("GET /api/facets?field=nonsense") =>
+      Expected.SameStatus("a refusal's body is next's problem: outcome, group, case, text (migration.md §6)")
+    case facets if facets.startsWith("GET /api/facets")                       => Expected.Same
+    case unknown if unknown.startsWith("tool facets {\"field\":\"nonsense\"") =>
+      Expected.Refused("a refusal's text is next's problem (migration.md §6)")
+    case facets if facets.startsWith("tool facets") =>
+      Expected.NotYet("a facet list's heading names the field asked: the renderer's input (#335)")
     case grouped if grouped.startsWith("tool search") && grouped.contains("groupBy") =>
       Expected.NotYet("search grouped by time or region: the aggregate's tree, S7")
     case brief if brief.startsWith("tool search") && brief.contains("verbose") =>

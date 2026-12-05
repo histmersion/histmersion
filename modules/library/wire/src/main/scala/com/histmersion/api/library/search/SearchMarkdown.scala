@@ -28,6 +28,10 @@ object SearchMarkdown:
         )
       )
 
+  def facets(facets: Vector[Facet]): Markdown =
+    if facets.isEmpty then Markdown.lines(Vector("_No values in the current filter._"))
+    else Markdown.lines(Vector(s"### values (${facets.size.toString})\n\n${facets.map(_.line).mkString("\n")}"))
+
   def spots(page: Spot.Page): Markdown =
     val total = page.total.number
     val from = page.offset.number

@@ -106,7 +106,49 @@ final class PostgresSearchRepository extends Search.Repository:
         total = total.headOption.getOrElse(Paging.Total(0))
       )
 
+  def linked(filter: Filter, scope: Search.Scope)(using ReadTx): Either[Problems, Vector[Place.Id]] =
+    sql"""SELECT DISTINCT fp.place_id FROM sources s JOIN findings f ON f.citekey = s.citekey
+           JOIN finding_places fp ON fp.finding_id = f.id
+           WHERE ${where(filter, scope)} ORDER BY fp.place_id"""
+      .query[Place.Id]
+      .rows
+
+  def facets(asked: Facet.Asked, scope: Search.Scope, labels: Vector[Place])(using
+      ReadTx
+  ): Either[Problems, Vector[Facet.Counted]] =
+    faceted(asked, scope, labels)
+      .query[(Facet.Value, Facet.Count)]
+      .rows
+      .map(_.map((value, count) => Facet.Counted(value = value, count = count)))
+
 object PostgresSearchRepository:
+  private def valued(field: Facet.Field, labels: Vector[Place]): Frag = field match
+    case Facet.Field.Tags =>
+      sql"""SELECT c.citekey, x FROM chosen c, unnest(c.tags) x
+            UNION SELECT f.citekey, y FROM findings f JOIN chosen c ON c.citekey = f.citekey, unnest(f.tags) y"""
+    case Facet.Field.Authors => sql"SELECT c.citekey, x FROM chosen c, unnest(c.authors) x"
+    case Facet.Field.Places  =>
+      val ids = labels.map(_.id)
+      val names = labels.map(_.label)
+      sql"""SELECT c.citekey, x FROM chosen c, unnest(c.regions) x
+            UNION SELECT f.citekey, f.region_name FROM findings f JOIN chosen c ON c.citekey = f.citekey
+                   WHERE f.region_name IS NOT NULL
+            UNION SELECT f.citekey, pl.label FROM findings f JOIN chosen c ON c.citekey = f.citekey
+                   JOIN finding_places fp ON fp.finding_id = f.id
+                   JOIN unnest($ids::text[], $names::text[]) AS pl(id, label) ON pl.id = fp.place_id"""
+    case Facet.Field.Topics     => sql"SELECT c.citekey, x FROM chosen c, unnest(c.topics) x"
+    case Facet.Field.Status     => sql"SELECT c.citekey, c.status FROM chosen c"
+    case Facet.Field.Provenance => sql"SELECT c.citekey, coalesce(c.source, 'unknown') FROM chosen c"
+
+  def faceted(asked: Facet.Asked, scope: Search.Scope, labels: Vector[Place]): Frag =
+    val starting = asked.prefix.fold(sql"")(prefix => sql""" AND replace(v, '_', ' ')
+             ILIKE (replace(replace(replace($prefix, '_', ' '), '#', '##'), '%', '#%') || '%') ESCAPE '#'""")
+    sql"""WITH chosen AS MATERIALIZED (SELECT s.* FROM sources s WHERE ${where(asked.filter, scope)}),
+              valued(citekey, v) AS (${valued(asked.field, labels)})
+          SELECT mode() WITHIN GROUP (ORDER BY v), count(DISTINCT citekey)::int FROM valued
+           WHERE v IS NOT NULL AND v <> ''$starting
+           GROUP BY lower(v) ORDER BY count(DISTINCT citekey) DESC, lower(v) ASC LIMIT ${asked.size}"""
+
   type StatusWord = StatusWord.T
   object StatusWord extends Newtype[String, Pure]
 

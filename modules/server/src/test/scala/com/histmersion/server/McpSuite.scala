@@ -74,7 +74,8 @@ final class McpSuite extends FunSuite:
         "graph",
         "contradictions",
         "search",
-        "geo_when"
+        "geo_when",
+        "facets"
       )
     )
 

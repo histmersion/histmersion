@@ -17,3 +17,5 @@ final class SearchHandlers(controllers: SearchControllers, authorizer: Authorize
         authorizer.lend(Grant.LibraryRead, principal)(controllers.feed(input)).flatten
       case SearchOperations.Spots =>
         authorizer.lend(Grant.LibraryRead, principal)(controllers.spots(input)).flatten
+      case SearchOperations.Labels =>
+        authorizer.lend(Grant.LibraryRead, principal)(controllers.facets(input)).flatten

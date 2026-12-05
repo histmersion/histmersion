@@ -12,6 +12,7 @@ trait PlaceScopeService:
   def scopeOf(asked: Vector[Place.Id], period: Option[Period]): Either[Problems, Place.Scope]
   def named(parts: Vector[Place.Name]): Either[Problems, Map[Place.Name, Vector[Place.Id]]]
   def labelled(ids: Vector[Place.Id]): Either[Problems, Vector[Place]]
+  def called(names: Vector[Place.Name]): Either[Problems, Map[Place.Name, Place.Called]]
 
 object PlaceScopeService:
   def apply(transactor: Transactor, repository: Place.Scope.Repository): PlaceScopeService =
@@ -27,6 +28,9 @@ object PlaceScopeService:
 
     def labelled(ids: Vector[Place.Id]): Either[Problems, Vector[Place]] =
       if ids.isEmpty then Right(Vector.empty) else transactor.read(repository.labelled(ids.distinct))
+
+    def called(names: Vector[Place.Name]): Either[Problems, Map[Place.Name, Place.Called]] =
+      if names.isEmpty then Right(Map.empty) else transactor.read(repository.called(names.distinct))
 
   final class InMemory(state: AtomicReference[CatalogueState]) extends PlaceScopeService:
     def scopeOf(asked: Vector[Place.Id], period: Option[Period]): Either[Problems, Place.Scope] =
@@ -47,6 +51,26 @@ object PlaceScopeService:
     def labelled(ids: Vector[Place.Id]): Either[Problems, Vector[Place]] =
       val catalogue = state.get()
       Right(ids.distinct.flatMap(catalogue.places.get).sortBy(place => (Words.text(place.label), place.id)))
+
+    def called(names: Vector[Place.Name]): Either[Problems, Map[Place.Name, Place.Called]] =
+      val catalogue = state.get()
+      Right(
+        names.distinct.flatMap { name =>
+          val asked = Words.text(name)
+          catalogue.names.toVector
+            .filter((_, known) => known.exists(one => Ordering[Words.Text].equiv(Words.text(one), asked)))
+            .flatMap((id, _) => catalogue.places.get(id))
+            .sortBy(place => (!Ordering[Words.Text].equiv(Words.text(place.label), asked), place.id))
+            .headOption
+            .map(place =>
+              name -> Place.Called(
+                id = place.id,
+                standing =
+                  if catalogue.contested.contains(place.id) then Place.Standing.Contested else Place.Standing.Settled
+              )
+            )
+        }.toMap
+      )
 
     private def reach(catalogue: CatalogueState, asked: Place.Id, period: Option[Period]): Option[Place.Scope.Reach] =
       val target = if catalogue.places.contains(asked) then Some(asked) else catalogue.renamed.get(asked)

@@ -6,9 +6,16 @@ final case class CatalogueState(
     places: Map[Place.Id, Place],
     renamed: Map[Place.Id, Place.Id],
     relations: Vector[Place.Relation],
-    names: Map[Place.Id, Vector[Place.Name]]
+    names: Map[Place.Id, Vector[Place.Name]],
+    contested: Set[Place.Id]
 )
 
 object CatalogueState:
   def empty: CatalogueState =
-    CatalogueState(places = Map.empty, renamed = Map.empty, relations = Vector.empty, names = Map.empty)
+    CatalogueState(
+      places = Map.empty,
+      renamed = Map.empty,
+      relations = Vector.empty,
+      names = Map.empty,
+      contested = Set.empty
+    )

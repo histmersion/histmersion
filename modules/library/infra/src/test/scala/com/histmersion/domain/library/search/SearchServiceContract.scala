@@ -295,6 +295,92 @@ abstract class SearchServiceContract extends FunSuite:
       )
     }
 
+  private def facets(
+      search: SearchService,
+      field: Facet.Field,
+      prefix: Option[Facet.Prefix] = None,
+      filter: Filter = Filter.everything,
+      size: Paging.Size = Paging.Size(20)
+  ): Either[?, Vector[(Facet.Value, Facet.Count, Option[Place.Called])]] =
+    search
+      .facets(Facet.Asked(field = field, prefix = prefix, filter = filter, size = size))
+      .map(_.map(facet => (facet.value, facet.count, facet.place)))
+
+  private def counted(pairs: (Facet.Value, Facet.Count)*): Vector[(Facet.Value, Facet.Count, Option[Place.Called])] =
+    pairs.toVector.map((value, count) => (value, count, None))
+
+  private def one: Facet.Count = Facet.Count(1)
+
+  test("a facet counts the sources each value of a field leaves, most first, then by the value ignoring case"):
+    withService(library, placed) { search =>
+      assertEquals(
+        facets(search, Facet.Field.Tags),
+        Right(
+          counted(
+            Facet.Value("zq-claim") -> one,
+            Facet.Value("zq-oracle") -> one,
+            Facet.Value("ZQ-Port") -> one,
+            Facet.Value("zq-trade") -> one
+          )
+        )
+      )
+      assertEquals(
+        facets(search, Facet.Field.Authors),
+        Right(counted(Facet.Value("Zqwriter, Bo") -> Facet.Count(2), Facet.Value("Zqauthor, Ann") -> one))
+      )
+      assertEquals(
+        facets(search, Facet.Field.Status),
+        Right(counted(Facet.Value("contested") -> one, Facet.Value("current") -> one, Facet.Value("unassessed") -> one))
+      )
+      assertEquals(
+        facets(search, Facet.Field.Provenance),
+        Right(counted(Facet.Value("unknown") -> Facet.Count(2), Facet.Value("openalex") -> one))
+      )
+      assertEquals(facets(search, Facet.Field.Topics), Right(counted(Facet.Value("bronze age") -> one)))
+      assertEquals(
+        facets(search, Facet.Field.Tags, size = Paging.Size(1)),
+        Right(counted(Facet.Value("zq-claim") -> one))
+      )
+    }
+
+  test("a facet is narrowed by the filter and by a prefix that ignores case and reads an underscore as a space"):
+    withService(library, placed) { search =>
+      assertEquals(
+        facets(search, Facet.Field.Status, filter = asked(statuses = Vector(Source.Status.Contested))),
+        Right(counted(Facet.Value("contested") -> one))
+      )
+      assertEquals(
+        facets(search, Facet.Field.Tags, prefix = Some(Facet.Prefix(" ZQ-P"))),
+        Right(counted(Facet.Value("ZQ-Port") -> one))
+      )
+      assertEquals(
+        facets(search, Facet.Field.Authors, prefix = Some(Facet.Prefix("zqwriter,_b"))),
+        Right(counted(Facet.Value("Zqwriter, Bo") -> Facet.Count(2)))
+      )
+    }
+
+  test("the places facet joins regions, the findings' regions and their places' labels, and calls each by name"):
+    withService(library, placed) { search =>
+      assertEquals(
+        facets(search, Facet.Field.Places),
+        Right(
+          Vector(
+            (Facet.Value("Anatolia"), Facet.Count(1), None),
+            (Facet.Value("Zqcove"), Facet.Count(1), None),
+            (
+              Facet.Value("Zqtell"),
+              Facet.Count(1),
+              Some(Place.Called(id = SearchServiceContract.zqtell, standing = Place.Standing.Contested))
+            )
+          )
+        )
+      )
+      assertEquals(
+        facets(search, Facet.Field.Places, prefix = Some(Facet.Prefix("zqt"))).map(_.map((value, _, _) => value)),
+        Right(Vector(Facet.Value("Zqtell")))
+      )
+    }
+
 object SearchServiceContract:
   def zqland: Place.Id = Place.Id("zq_land")
   def zqtell: Place.Id = Place.Id("zq_tell")
@@ -306,5 +392,6 @@ object SearchServiceContract:
     ),
     renamed = Map.empty,
     relations = Vector(Place.Relation(child = zqtell, parent = zqland, span = Place.Span(start = None, end = None))),
-    names = Map(zqland -> Vector(Place.Name("Zqland")), zqtell -> Vector(Place.Name("Zqtell")))
+    names = Map(zqland -> Vector(Place.Name("Zqland")), zqtell -> Vector(Place.Name("Zqtell"))),
+    contested = Set(zqtell)
   )

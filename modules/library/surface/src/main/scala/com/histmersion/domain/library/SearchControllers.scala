@@ -3,14 +3,15 @@ package com.histmersion.domain.library
 import com.histmersion.api.kernel.time.Year as WireYear
 import com.histmersion.api.library.Citekey as WireCitekey
 import com.histmersion.api.library.findings.Finding as WireFinding
-import com.histmersion.api.library.search.{Search as Wire, Spot as WireSpot}
+import com.histmersion.api.library.search.{Facet as WireFacet, Search as Wire, Spot as WireSpot}
+import com.histmersion.domain.catalogue.places.Place
 import com.histmersion.api.library.sources.Source as WireSource
 import com.histmersion.domain.kernel.geo.{Latitude, Longitude}
 import com.histmersion.domain.kernel.paging.Paging
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.domain.kernel.time.Year
 import com.histmersion.domain.library.findings.Finding
-import com.histmersion.domain.library.search.{Filter, Search, SearchService, Spot}
+import com.histmersion.domain.library.search.{Facet, Filter, Search, SearchService, Spot}
 import com.histmersion.domain.library.sources.Source
 import com.histmersion.kernel.{Newtype, Refusal}
 import com.histmersion.util.nonempty.NonEmptyVector
@@ -50,6 +51,22 @@ final class SearchControllers(search: SearchService, limits: Search.Limits):
       hits = found.items.map(spot),
       offset = Wire.Count.lift.carried(page.from)
     )
+
+  def facets(asked: WireFacet.Asked): Either[Problems, Vector[WireFacet]] =
+    for
+      field <- Facet.FieldWord
+        .field(Facet.FieldWord.lift.carried(asked.field))
+        .toRight(refused(Facet.FieldWord.typeName))
+      filter <- parsed(asked.filter)
+      found <- search.facets(
+        Facet.Asked(
+          field = field,
+          prefix = asked.prefix.map(Facet.Prefix.lift.carried(_)),
+          filter = filter,
+          size = limits.paging(limit = asked.filter.limit.map(Paging.Asked.lift.carried(_)), from = None).size
+        )
+      )
+    yield found.map(facet)
 
   def quick(words: Option[Wire.Words], limit: Option[Wire.Count]): Either[Problems, Vector[Wire.Listed]] =
     val filter = Filter(
@@ -248,6 +265,16 @@ object SearchControllers:
         sort = filter.sort
       )
     }
+
+  private def facet(found: Facet): WireFacet =
+    WireFacet(
+      value = WireFacet.Value.lift.carried(found.value),
+      count = WireFacet.Count.lift.carried(found.count),
+      id = found.place.map(place => WireFacet.Id.lift.carried(place.id)),
+      contested = found.place.map(_.standing) match
+        case Some(Place.Standing.Contested)      => WireFacet.Contested.contested
+        case Some(Place.Standing.Settled) | None => WireFacet.Contested.settled
+    )
 
   private def wire(hit: Search.Hit): Wire.Hit =
     Wire.Hit(source = listed(hit.source, hit.text), matched = hit.matched.map(matched), why = hit.why.map(reason))

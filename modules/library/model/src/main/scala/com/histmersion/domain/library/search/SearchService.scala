@@ -14,9 +14,26 @@ import java.util.concurrent.atomic.AtomicReference
 trait SearchService:
   def sources(asked: Filter, page: Paging): Either[Problems, Search.Found]
   def spots(asked: Filter, page: Paging): Either[Problems, Paging.Paged[Spot]]
+  def facets(asked: Facet.Asked): Either[Problems, Vector[Facet]]
 
 object SearchService:
   final case class Site(places: PlaceScopeService, snippet: Search.SnippetWords)
+
+  private def gazetteered(
+      places: PlaceScopeService,
+      field: Facet.Field,
+      counted: Vector[Facet.Counted]
+  ): Either[Problems, Vector[Facet]] = field match
+    case Facet.Field.Places =>
+      places
+        .called(counted.map(one => Place.Name.lift.carried(one.value)))
+        .map(called =>
+          counted.map(one =>
+            Facet(value = one.value, count = one.count, place = called.get(Place.Name.lift.carried(one.value)))
+          )
+        )
+    case Facet.Field.Tags | Facet.Field.Authors | Facet.Field.Topics | Facet.Field.Status | Facet.Field.Provenance =>
+      Right(counted.map(one => Facet(value = one.value, count = one.count, place = None)))
 
   def apply(transactor: Transactor, repository: Search.Repository, site: Site): SearchService =
     Implementation(transactor = transactor, repository = repository, site = site)
@@ -73,6 +90,26 @@ object SearchService:
         found <- transactor.read(repository.spots(normal, scope, page))
       yield found
 
+    def facets(asked: Facet.Asked): Either[Problems, Vector[Facet]] =
+      val normal = Filter.normalised(asked.filter)
+      val wanted = Facet.Asked(
+        field = asked.field,
+        prefix = asked.prefix.flatMap(Facet.Prefix.trimmed),
+        filter = normal,
+        size = asked.size
+      )
+      for
+        scope <- scoped(site.places, normal, Naming.ByName)
+        labels <- asked.field match
+          case Facet.Field.Places =>
+            transactor.read(repository.linked(normal, scope)).flatMap(site.places.labelled)
+          case Facet.Field.Tags | Facet.Field.Authors | Facet.Field.Topics | Facet.Field.Status |
+              Facet.Field.Provenance =>
+            Right(Vector.empty)
+        counted <- transactor.read(repository.facets(wanted, scope, labels))
+        facets <- gazetteered(site.places, asked.field, counted)
+      yield facets
+
   final class InMemory(state: AtomicReference[LibraryState], placed: AtomicReference[Vector[Search.Placed]], site: Site)
       extends SearchService:
     def sources(asked: Filter, page: Paging): Either[Problems, Search.Found] =
@@ -116,6 +153,56 @@ object SearchService:
             .sorted(using spotOrder)
         )
       }
+
+    def facets(asked: Facet.Asked): Either[Problems, Vector[Facet]] =
+      val normal = Filter.normalised(asked.filter)
+      val library = state.get()
+      val links = placed.get()
+      for
+        scope <- scoped(site.places, normal, Naming.ByName)
+        chosen = library.sources.values.toVector
+          .map(source => Search.Row(source = source, text = text(library, source, normal)))
+          .filter(row => selects(normal, scope, row, library, links))
+          .map(_.source)
+        kept = chosen.map(_.citekey).toSet
+        linked = links.filter(link => kept.contains(link.finding.citekey))
+        labels <- asked.field match
+          case Facet.Field.Places =>
+            site.places.labelled(linked.flatMap(_.places).distinct)
+          case Facet.Field.Tags | Facet.Field.Authors | Facet.Field.Topics | Facet.Field.Status |
+              Facet.Field.Provenance =>
+            Right(Vector.empty)
+        labelOf = labels.map(place => place.id -> place.label).toMap
+        values = chosen.flatMap { source =>
+          val findings = library.findings.filter(_.citekey == source.citekey)
+          valuesOf(asked.field, source, findings, linked, labelOf).map(value => source.citekey -> value)
+        }
+        counted = Facet.counted(values, asked.prefix.flatMap(Facet.Prefix.trimmed), asked.size)
+        facets <- gazetteered(site.places, asked.field, counted)
+      yield facets
+
+    private def valuesOf(
+        field: Facet.Field,
+        source: Source,
+        findings: Vector[Finding],
+        linked: Vector[Search.Placed],
+        labelOf: Map[Place.Id, Place.Label]
+    ): Vector[Facet.Value] = field match
+      case Facet.Field.Tags =>
+        source.tags.map(Facet.Value.lift.carried(_)) ++ findings.flatMap(_.tags).map(Facet.Value.lift.carried(_))
+      case Facet.Field.Authors => source.authors.map(Facet.Value.lift.carried(_))
+      case Facet.Field.Places  =>
+        source.regions.map(Facet.Value.lift.carried(_)) ++
+          findings.flatMap(_.region).map(Facet.Value.lift.carried(_)) ++
+          linked
+            .filter(_.finding.citekey == source.citekey)
+            .flatMap(_.places)
+            .flatMap(labelOf.get)
+            .map(Facet.Value.lift.carried(_))
+      case Facet.Field.Topics     => source.topics.map(Facet.Value.lift.carried(_))
+      case Facet.Field.Status     => Vector(Facet.Value.of(source.status))
+      case Facet.Field.Provenance =>
+        Vector(source.provenance.fold(Facet.Value.unknownProvenance)(Facet.Value.lift.carried(_)))
 
     private def spotted(
         filter: Filter,

@@ -31,9 +31,11 @@ object SearchOperations extends Catalogue[SearchOperations], Rendered[SearchOper
       SearchMarkdown.spots(
         Spot.Page.of(total = Search.Count.counted(answer.size), hits = answer, offset = Search.Count.counted(0))
       )
-    case Spots => SearchMarkdown.spots(answer)
+    case Spots  => SearchMarkdown.spots(answer)
+    case Labels => SearchMarkdown.facets(answer)
 
   case object Sources extends SearchOperations[Search.Asked, Search.Found] with Requires[Permission.LibraryRead]
+  case object Labels extends SearchOperations[Facet.Asked, Vector[Facet]] with Requires[Permission.LibraryRead]
   case object Quick
       extends SearchOperations[(Option[Search.Words], Option[Search.Count]), Vector[Search.Listed]]
       with Requires[Permission.LibraryRead]
@@ -45,7 +47,19 @@ object SearchOperations extends Catalogue[SearchOperations], Rendered[SearchOper
     val quick: Catalogue.Declared[SearchOperations, ?, ?] = declare(Quick)
     val feed: Catalogue.Declared[SearchOperations, ?, ?] = declare(Feed)
     val spots: Catalogue.Declared[SearchOperations, ?, ?] = declare(Spots)
-    Vector(sources, quick, feed, spots)
+    val labels: Catalogue.Declared[SearchOperations, ?, ?] = declare(Labels)
+    Vector(sources, quick, feed, spots, labels)
+
+  private def facetsCodec: JsonValueCodec[Vector[Facet]] = summon[KindlingsJsonValueCodec[Vector[Facet]]]
+
+  private def facetsShape: KindlingsSchema[Vector[Facet]] = summon[KindlingsSchema[Vector[Facet]]]
+
+  private def faceted: EndpointInput[Facet.Asked] =
+    query[Facet.Field]("field")
+      .description("tags|authors|places|topics|status|provenance")
+      .and(query[Option[Facet.Prefix]]("prefix").description("Case-insensitive prefix of the values listed"))
+      .and(asked)
+      .mapTo[Facet.Asked]
 
   private def spotsCodec: JsonValueCodec[Vector[Spot]] = summon[KindlingsJsonValueCodec[Vector[Spot]]]
 
@@ -140,6 +154,16 @@ object SearchOperations extends Catalogue[SearchOperations], Rendered[SearchOper
             "not when a source list with `search` would suffice."
         )
       )
+    case Labels =>
+      Some(
+        Operation.Guidance(
+          "List the vocabulary of one dimension — field = tags|authors|places|topics|status — with the " +
+            "number of DISTINCT sources each value would leave inside the CURRENT filter. Use this " +
+            "before `search` to learn which tags/authors/places/topics actually exist (and how big each " +
+            "is), and after a search to see how to narrow it further. `prefix` does case-insensitive " +
+            "prefix matching for autocompletion; the other parameters are the same filter as `search`."
+        )
+      )
     case Quick | Feed => None
 
   def operation[I, O](declared: SearchOperations[I, O]): Operation[I, O] = declared match
@@ -183,4 +207,14 @@ object SearchOperations extends Catalogue[SearchOperations], Rendered[SearchOper
         summary = Operation.Summary("a page of the findings a filter selects, earliest first, with the total"),
         surfaces = Surfaces.All,
         endpoint = Operation.answering.get.in("api" / "findings" / "page").in(spotted).out(Operation.json[Spot.Page])
+      )
+    case Labels =>
+      Operation(
+        id = Operation.Id("facets"),
+        summary = Operation.Summary("the values of one field, with how many of the filter's sources each leaves"),
+        surfaces = Surfaces.All,
+        endpoint = Operation.answering.get
+          .in("api" / "facets")
+          .in(faceted)
+          .out(Operation.json[Vector[Facet]](using facetsCodec, facetsShape))
       )

@@ -21,6 +21,11 @@ object Place:
   enum Provenance derives CanEqual:
     case Curated, Imported
 
+  enum Standing derives CanEqual:
+    case Settled, Contested
+
+  final case class Called(id: Id, standing: Standing)
+
   final case class Relation(child: Id, parent: Id, span: Span)
 
   final case class Span(start: Option[Year], end: Option[Year]):
@@ -41,3 +46,4 @@ object Place:
       def scopeOf(asked: Vector[Id], period: Option[Period])(using ReadTx): Either[Problems, Scope]
       def named(parts: Vector[Name])(using ReadTx): Either[Problems, Map[Name, Vector[Id]]]
       def labelled(ids: Vector[Id])(using ReadTx): Either[Problems, Vector[Place]]
+      def called(names: Vector[Name])(using ReadTx): Either[Problems, Map[Name, Called]]

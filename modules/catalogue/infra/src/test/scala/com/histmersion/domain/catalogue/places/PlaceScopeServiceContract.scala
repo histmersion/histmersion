@@ -47,9 +47,35 @@ abstract class PlaceScopeServiceContract extends FunSuite:
       levant -> Vector(Place.Name("Levant"), Place.Name("Eastern Mediterranean coast")),
       ugarit -> Vector(Place.Name("Ugarit"), Place.Name("Ras Shamra")),
       byblos -> Vector(Place.Name("Byblos"), Place.Name("Gebal")),
-      canaan -> Vector(Place.Name("Canaan"))
-    )
+      canaan -> Vector(Place.Name("Canaan")),
+      belowImported -> Vector(Place.Name("Byblos"))
+    ),
+    contested = Set(canaan)
   )
+
+  test("a whole name calls the place it names, ignoring case, one whose label it is first, then by id"):
+    withService(catalogue) { places =>
+      assertEquals(
+        places.called(
+          Vector(
+            Place.Name("gebal"),
+            Place.Name("byblos"),
+            Place.Name("CANAAN"),
+            Place.Name("Ras"),
+            Place.Name("Levant")
+          )
+        ),
+        Right(
+          Map(
+            Place.Name("gebal") -> Place.Called(id = byblos, standing = Place.Standing.Settled),
+            Place.Name("byblos") -> Place.Called(id = byblos, standing = Place.Standing.Settled),
+            Place.Name("CANAAN") -> Place.Called(id = canaan, standing = Place.Standing.Contested),
+            Place.Name("Levant") -> Place.Called(id = levant, standing = Place.Standing.Settled)
+          )
+        )
+      )
+      assertEquals(places.called(Vector.empty), Right(Map.empty))
+    }
 
   test("a name part finds every place with a name holding it, ignoring case, and a wildcard is literal"):
     withService(catalogue) { places =>

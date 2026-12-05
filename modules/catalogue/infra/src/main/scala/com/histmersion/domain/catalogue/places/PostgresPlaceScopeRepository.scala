@@ -45,6 +45,25 @@ final class PostgresPlaceScopeRepository extends Place.Scope.Repository:
         )
       )
 
+  def called(names: Vector[Place.Name])(using ReadTx): Either[Problems, Map[Place.Name, Place.Called]] =
+    sql"""SELECT a.name, p.id, coalesce((p.properties->>'contested')::boolean, false)
+          FROM unnest($names::text[]) AS a(name)
+          CROSS JOIN LATERAL (
+            SELECT x.id, x.properties FROM place_names pn JOIN places x ON x.id = pn.place_id
+             WHERE lower(pn.name) = lower(a.name)
+             ORDER BY (lower(x.label) = lower(a.name)) DESC, x.id LIMIT 1) p
+          ORDER BY a.name"""
+      .query[(Place.Name, Place.Id, Boolean)]
+      .rows
+      .map(
+        _.map((name, id, contested) =>
+          name -> Place.Called(
+            id = id,
+            standing = if contested then Place.Standing.Contested else Place.Standing.Settled
+          )
+        ).toMap
+      )
+
   private def targets(
       asked: Vector[Place.Id]
   )(using ReadTx): Either[Problems, Vector[(Place.Id, Place.Id, Place.Label)]] =

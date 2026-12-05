@@ -103,6 +103,12 @@ final class SearchSqlSuite extends FunSuite:
       "spotted" -> PostgresSearchRepository
         .spotted(normal, scope, Paging(size = Paging.Size(20), from = Paging.Offset(40))),
       "spotCount" -> PostgresSearchRepository.spotCount(normal, scope)
+    ) ++ Facet.Field.values.toVector.map(field =>
+      s"facets ${field.toString}" -> PostgresSearchRepository.faceted(
+        Facet.Asked(field = field, prefix = Some(Facet.Prefix("zq_")), filter = normal, size = Paging.Size(5)),
+        scope,
+        Vector(Place(id = Place.Id("zq_tell"), label = Place.Label("Zqtell"), provenance = Place.Provenance.Curated))
+      )
     ) ++ normal.words.toVector.map(words =>
       "snippets" -> PostgresSearchRepository.snippets(
         words,
