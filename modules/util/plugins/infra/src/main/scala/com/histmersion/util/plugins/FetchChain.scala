@@ -37,14 +37,14 @@ final class FetchChain(
                         Log.Line("takes copies without the rights holder's leave: acquire.allow-unauthorised is on")
                       )
                     case SourceFetcher.Access.Open | SourceFetcher.Access.Subscription => ()
-                  guarded.fetch(step, work, FetchContext(log, budgets)).map(download.settled(_, log)) match
+                  guarded.completed(step, work, FetchContext(log, budgets), download) match
                     case Left(problems) => next(later, noted(FetchOutcome.Said.Failed(problems)))
                     case Right(SourceFetcher.Fetched.Found(file)) => FetchOutcome.Found(step.id, file, answers)
                     case Right(SourceFetcher.Fetched.Miss(absence, failure)) =>
                       next(later, noted(FetchOutcome.Said.Missed(absence, failure)))
                     case Right(SourceFetcher.Fetched.Refused(refusal, failure)) =>
                       next(later, noted(FetchOutcome.Said.Refused(refusal, failure)))
-                    case Right(SourceFetcher.Fetched.Elsewhere(_)) =>
+                    case Right(SourceFetcher.Fetched.Elsewhere(_) | SourceFetcher.Fetched.AfterCopies(_, _)) =>
                       next(
                         later,
                         noted(FetchOutcome.Said.Missed(SourceFetcher.Absence.NotHeld, Plugin.Failure.NotFound))

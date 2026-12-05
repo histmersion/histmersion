@@ -187,12 +187,24 @@ takes it when it is built.
   `PluginHarness.Site.budgets` supplies the same facility in tests. No budget is constructed by a plugin generation
   or a chain run. CORE's per-minute pace, daily and search token caps, persistence in `upstream_quota`, and sharing
   with candidate search are host responsibilities: their implementation and the oa-core port follow this SPI slice.
+- Implemented on the M4 lane (host CORE budget; Postgres execution pending): `library.acquisition.UpstreamQuotaService`
+  has Postgres and in-memory implementations and one contract suite for both. The server keeps one instance in
+  `Composition`, lends it as `CoreBudget.Lender`, and gives every chain it constructs that lender. Its hot limits come
+  from `acquire.core`; reservations commit before a call may be sent, and pacing waits outside the transaction.
+  The existing `upstream_quota` row keeps UTC spending and upstream backoff across restarts. Recent minute slots
+  remain process-local, as on master. Candidate search must use the same service when that caller is implemented.
+  SPI generation 5 preserves raw retry and rate headers on throttled failures and adds `Http.Header.Value.Bearer`:
+  the host adds the scheme to the hidden credential, dropping it on a cross-host redirect. `upstreams-core` meters
+  DOI lookup and API output downloads; its sanitized keyless response replays offline. The oa-core plugin preserves
+  master's ordinary-copy-first order with `Fetched.AfterCopies`: the host tries its copies, then the guard calls its
+  fallback once under the same identity and context. A nested fallback is rejected. The host resolves the plugin's
+  own key reference, or its legacy host key, without exposing either to the plugin (ADR 0044).
 - As built (M4 P1, the testkit; `plugin-testkit`): `PluginHarness.run(plugin, block, mode, site)(use)` loads a plugin
   from the test's class path and registers it through the real host (`Guarded`, `PluginsConfig` over the block and the
   jar's defaults, the manifest's grants), lends the harness to `use` and answers its result: `status`, `notes`, `log`
   (`LogLine`), `requests` (what reached the wire), `resolve` (a vault it registered). `HttpMode`: `Live` and `Record`
   open util.http's client for the call (`Record` writes `NNN.json`, an `Exchange` record with derived codecs, and
-  `NNN.body`; only the answer's status, seven kept headers and body, never the request's headers), `Replay` answers
+  `NNN.body`; only the answer's status, ten kept headers and body, never the request's headers), `Replay` answers
   from them offline (in order, the last again; an unrecorded request reaches the plugin as unreachable and the run
   answers `TestkitProblem.Unrecorded`), `Stub` by URL (404 otherwise); `HttpMode.chosen` picks one from the environment
   the test passes (`HISTMERSION_PLUGIN_HTTP`, a recording present, `HISTMERSION_PLUGIN_LIVE`). Files go through
