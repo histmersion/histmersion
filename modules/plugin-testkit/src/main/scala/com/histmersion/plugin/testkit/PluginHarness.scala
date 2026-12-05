@@ -1,0 +1,123 @@
+package com.histmersion.plugin.testkit
+
+import com.histmersion.config.plugins.PluginsConfig
+import com.histmersion.domain.kernel.problem.{Problem, Problems}
+import com.histmersion.kernel.{Newtype, Secret}
+import com.histmersion.plugin.api.{Plugin, Registry, SecretVault}
+import com.histmersion.util.http.{Http, Method, Url}
+import com.histmersion.util.nonempty.NonEmptyVector
+import com.histmersion.util.plugins.{PluginHost, PluginSet, ProviderCalled}
+import com.histmersion.util.plugins.guard.{Guarded, PluginLog}
+import com.histmersion.util.process.Processes
+import io.github.iltotore.iron.constraint.any.Pure
+import java.time.{Clock, Duration}
+import java.util.concurrent.atomic.AtomicReference
+import com.histmersion.kernel.boundary.config.NewtypeConfig.given
+import hearth.kindlings.sconfigderivation.ConfigWriter
+import org.ekrich.config.{ConfigException, ConfigFactory, ConfigUtil}
+
+/** One plugin loaded from the test's class path and registered as the server registers it: discovered through
+  * `ServiceLoader`, its settings read over its defaults resource, its grants from its manifest, every call through the
+  * host's guard. Lent to the function given to [[PluginHarness.run]], and only usable inside it.
+  */
+final class PluginHarness private (
+    plugin: Plugin.Info.Id,
+    set: PluginSet,
+    lines: AtomicReference[Vector[LogLine]],
+    wire: Wire,
+    guarded: Guarded
+):
+  /** Whether the plugin registered, was disabled by its settings, or failed with the host's problems. */
+  def status: PluginSet.Status = set.status(plugin).getOrElse(PluginSet.Status.Disabled)
+
+  /** What the host noted while loading: settings no default names, plugins it could not load. */
+  def notes: Vector[Problem] = set.notes
+
+  /** Every line logged so far, by every plugin the harness loaded. */
+  def log: Vector[LogLine] = lines.get()
+
+  /** Every request that reached the wire so far, in order: a request the grants refused never does. */
+  def requests: Vector[PluginHarness.Request] = wire.requests
+
+  /** `reference` resolved by the secret vault the plugin registered as `vault`, as the server resolves a
+    * `<vault>:<reference>` setting.
+    */
+  def resolve(vault: Registry.Id, reference: SecretVault.Reference): Either[Problems, Secret[SecretVault.Revealed]] =
+    set.vaults.find(_.id == vault) match
+      case Some(contribution) => guarded.resolve(contribution, reference).map(Secret(_))
+      case None               => Left(NonEmptyVector.one(TestkitProblem.NoVault(vault)))
+
+object PluginHarness:
+  /** Loads `plugin` with `settings`, lends the harness to `use` and answers what it returned. `Left` when the plugin is
+    * not on the class path, its settings are not HOCON, a recording cannot be read or written, or a replay was asked
+    * for something not recorded ([[TestkitProblem.Unrecorded]]); a plugin that does not register is a [[status]], not a
+    * `Left`. Live and recording modes open util.http's client for the length of the call and close it after.
+    */
+  def run[A](plugin: Plugin.Info.Id, settings: Block, mode: HttpMode, site: Site)(
+      use: PluginHarness => A
+  ): Either[Problems, A] =
+    mode match
+      case HttpMode.Live(client) => Http.open(client)(loaded(plugin, settings, site, Wire.live(summon[Http]))(use))
+      case HttpMode.Record(directory, client) =>
+        for
+          recordings <- Recordings.mounted(directory)
+          _ <- recordings.cleared
+          answer <- Http.open(client)(loaded(plugin, settings, site, Wire.recording(summon[Http], recordings))(use))
+        yield answer
+      case HttpMode.Replay(directory) =>
+        for
+          recordings <- Recordings.existing(directory)
+          entries <- recordings.all
+          answer <- loaded(plugin, settings, site, Wire.replaying(entries))(use)
+        yield answer
+      case HttpMode.Stub(answers) => loaded(plugin, settings, site, Wire.stubbed(answers))(use)
+
+  /** The plugin's settings block as `histmersion.conf` holds it under `histmersion.plugins.<id>`, HOCON (`greeting =
+    * "world"`); `enabled = true` unless the block says otherwise.
+    */
+  type Block = Block.T
+  object Block extends Newtype[String, Pure]:
+    extension (block: Block) private[PluginHarness] def text: String = unwrap(block)
+
+  /** What the host takes from its server: the environment `env:` references and `${?VAR}` defaults read, the clock of
+    * the guard's budget, the budget of one call into the plugin, and the class loader plugins are discovered in.
+    */
+  final case class Site(environment: Map[String, String], clock: Clock, budget: Duration, loader: ClassLoader)
+
+  /** A request as it reached the wire. */
+  final case class Request(method: Method, url: Url) derives CanEqual
+
+  private def loaded[A](plugin: Plugin.Info.Id, settings: Block, site: Site, wire: Wire)(
+      use: PluginHarness => A
+  ): Either[Problems, A] =
+    val lines = AtomicReference(Vector.empty[LogLine])
+    val guarded = Guarded(site.budget, site.clock, ProviderCalled.Journal.none)
+    val discovered = guarded.discover(site.loader)
+    for
+      _ <- Either.cond(
+        discovered.found.exists(_.info.id == plugin),
+        (),
+        NonEmptyVector.one[Problem](TestkitProblem.Missing(plugin))
+      )
+      configuration <- configured(plugin, settings, site.environment)
+      host = PluginHost(guarded, PluginLog(_, sink(lines)), wire.outbound, Processes.launching(Map.empty))
+      set = host.generation(discovered, configuration, PluginSet.empty, PluginSet.Rebuild.Everything)
+      answer = use(PluginHarness(plugin, set, lines, wire, guarded))
+      _ <- wire.problems.toLeft(())
+    yield answer
+
+  private def configured(
+      plugin: Plugin.Info.Id,
+      settings: Block,
+      environment: Map[String, String]
+  ): Either[Problems, PluginsConfig] =
+    try
+      val block = ConfigFactory.parseString(s"enabled = true\n${settings.text}")
+      val id = ConfigWriter[Plugin.Info.Id].to(plugin).unwrapped.toString
+      val root = ConfigFactory.empty.withValue(ConfigUtil.joinPath("histmersion", "plugins", id), block.root)
+      Right(PluginsConfig.of(root, environment))
+    catch case _: ConfigException => Left(NonEmptyVector.one(TestkitProblem.Unparsed(plugin)))
+
+  private def sink(lines: AtomicReference[Vector[LogLine]]): PluginLog.Sink = new PluginLog.Sink:
+    def written(level: PluginLog.Level, text: PluginLog.Text): Unit =
+      val _ = lines.updateAndGet(_ :+ LogLine(level, text))
