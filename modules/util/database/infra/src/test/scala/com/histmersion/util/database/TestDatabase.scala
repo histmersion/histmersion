@@ -43,6 +43,13 @@ object TestDatabase:
       val _ = connection.createStatement().execute(statement)
     finally connection.close()
 
+  def queryRole: DatabaseSettings.Query =
+    DatabaseSettings.Query(
+      login = DatabaseSettings.Login("histmersion_query"),
+      password = Secret(DatabaseSettings.Password("histmersion_query")),
+      limits = Statement.Limits(Statement.Timeout(2000), Statement.Rows(50), Statement.CellChars(200))
+    )
+
   def opened[A](settings: DatabaseSettings, application: Instance.Holder)(use: Database => A): A =
     Database
       .open(settings, application)(use)
@@ -57,7 +64,7 @@ object TestDatabase:
       val _ = connection.createStatement().execute(script)
     finally connection.close()
 
-  def scratch[A](suite: String)(use: DatabaseSettings => A): A =
+  def scratch[A](suite: String, query: DatabaseSettings.Query = queryRole)(use: DatabaseSettings => A): A =
     val name = scratchName(suite)
     execute(s"DROP DATABASE IF EXISTS $name WITH (FORCE)")
     execute(s"CREATE DATABASE $name")
@@ -69,7 +76,8 @@ object TestDatabase:
           password = Secret(DatabaseSettings.Password("")),
           poolSize = DatabaseSettings.PoolSize(4),
           instance = Instance.Key(Instance.Key.Space(4242), Instance.Key.Server(1)),
-          lockCheck = DatabaseSettings.LockCheck(30)
+          lockCheck = DatabaseSettings.LockCheck(30),
+          query = query
         )
       )
     finally execute(s"DROP DATABASE IF EXISTS $name WITH (FORCE)")
