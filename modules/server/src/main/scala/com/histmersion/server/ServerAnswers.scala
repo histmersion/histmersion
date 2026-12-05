@@ -52,6 +52,12 @@ object ServerAnswers:
     problem match
       case Access.Problem.RefusedNetwork =>
         entry(group, WireProblem.Case("RefusedNetwork"), WireProblem.Text("requests from this network are refused"))
+      case Access.Problem.UndeclaredProxy =>
+        entry(
+          group,
+          WireProblem.Case("UndeclaredProxy"),
+          WireProblem.Text("the request came through a proxy from a network no proxy-networks setting declares")
+        )
       case Access.Problem.UnknownHost =>
         entry(group, WireProblem.Case("UnknownHost"), WireProblem.Text("the Host header names no host of this server"))
       case Access.Problem.ForeignOrigin =>

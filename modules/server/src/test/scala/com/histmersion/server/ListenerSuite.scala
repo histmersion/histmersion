@@ -155,3 +155,21 @@ final class ListenerSuite extends FunSuite:
       found(0)._2.startsWith("""{"outcome":"Refused","problems":[{"group":"access","case":"RefusedNetwork""""),
       found(0)._2
     )
+
+  test("a request a proxy forwarded from a network no proxy-networks declares is refused"):
+    val endpoints = TestComposition(reference, Vector(loopback), TestComposition.owner).composition.endpoints.toList
+    val answer = Scope.supervised {
+      val binding = summon[Scope].lending(NettySyncServer().host("127.0.0.1").port(0).addEndpoints(endpoints).start())
+      val backend = DefaultSyncBackend()
+      try
+        basicRequest
+          .get(uri"http://127.0.0.1:${binding.port}/api/version")
+          .header("X-Forwarded-For", "127.0.0.5")
+          .send(backend)
+      finally backend.close()
+    }
+    assertEquals(answer.code.code, 403)
+    assert(
+      answer.body.fold(identity, identity).contains(""""case":"UndeclaredProxy""""),
+      answer.body.fold(identity, identity)
+    )

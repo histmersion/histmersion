@@ -26,6 +26,7 @@ final case class TestComposition(reference: String, trusted: Vector[Access.Netwo
         trusted = trusted,
         authenticated = Vector.empty,
         refused = Vector.empty,
+        proxies = Vector.empty,
         hosts = Vector.empty,
         origins = Vector.empty,
         key = None

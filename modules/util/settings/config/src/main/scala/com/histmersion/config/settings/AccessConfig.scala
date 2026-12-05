@@ -11,6 +11,7 @@ final case class AccessConfig(
     trustedNetworks: Vector[Access.Written],
     authenticatedNetworks: Vector[Access.Written],
     refusedNetworks: Vector[Access.Written],
+    proxyNetworks: Vector[Access.Written],
     hosts: Vector[Access.Written],
     origins: Vector[Access.Written]
 ) derives ConfigReader:
@@ -22,10 +23,12 @@ final case class AccessConfig(
         Setting.Key("histmersion.auth.authenticated-networks")
       )
       refused <- AccessConfig.networks(refusedNetworks, Setting.Key("histmersion.auth.refused-networks"))
+      proxies <- AccessConfig.networks(proxyNetworks, Setting.Key("histmersion.auth.proxy-networks"))
     yield Access(
       trusted = trusted,
       authenticated = authenticated,
       refused = refused,
+      proxies = proxies,
       hosts = hosts,
       origins = origins,
       key = apiKey.map(Secret(_))

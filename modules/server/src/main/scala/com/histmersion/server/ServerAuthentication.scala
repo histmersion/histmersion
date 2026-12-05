@@ -5,7 +5,7 @@ import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.kernel.boundary.json.NewtypeJson.given
 import com.histmersion.operations.registry.Authentication
 import com.histmersion.util.nonempty.NonEmptyVector
-import com.histmersion.util.settings.Access
+import com.histmersion.util.settings.{Access, Forwarding}
 import sttp.model.{HeaderNames, Method}
 import sttp.tapir.{Codec, CodecFormat, DecodeResult}
 import sttp.tapir.model.ServerRequest
@@ -23,6 +23,7 @@ final class ServerAuthentication(access: Access) extends Authentication:
           .admit(
             Access.Request(
               address,
+              forwarding = ServerAuthentication.forwarding(request),
               host = request.header(HeaderNames.Host).flatMap(ServerAuthentication.written),
               origin = request.header(HeaderNames.Origin).flatMap(ServerAuthentication.written),
               bearer = request
@@ -43,3 +44,32 @@ object ServerAuthentication:
     summon[Codec[String, Access.Written, CodecFormat.TextPlain]].decode(text) match
       case DecodeResult.Value(found) => Some(found)
       case _                         => None
+
+  private def headers(request: ServerRequest, name: String): Vector[Forwarding.Header] =
+    request
+      .headers(name)
+      .toVector
+      .flatMap(text =>
+        summon[Codec[String, Forwarding.Header, CodecFormat.TextPlain]].decode(text) match
+          case DecodeResult.Value(found) => Some(found)
+          case _                         => None
+      )
+
+  private def marking: Vector[String] =
+    Vector(
+      HeaderNames.Forwarded,
+      HeaderNames.XForwardedFor,
+      HeaderNames.XForwardedHost,
+      HeaderNames.XForwardedProto,
+      HeaderNames.XRealIp,
+      HeaderNames.Via
+    )
+
+  def forwarding(request: ServerRequest): Forwarding =
+    if marking.exists(name => request.headers(name).nonEmpty) then
+      Forwarding.Marked(
+        forwarded = headers(request, HeaderNames.Forwarded),
+        forwardedFor = headers(request, HeaderNames.XForwardedFor),
+        realIp = headers(request, HeaderNames.XRealIp)
+      )
+    else Forwarding.Absent

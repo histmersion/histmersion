@@ -11,6 +11,7 @@ final case class Access(
     trusted: Vector[Access.Network],
     authenticated: Vector[Access.Network],
     refused: Vector[Access.Network],
+    proxies: Vector[Access.Network],
     hosts: Vector[Access.Written],
     origins: Vector[Access.Written],
     key: Option[Secret[Access.Written]]
@@ -20,26 +21,49 @@ final case class Access(
       request.bearer
         .zip(key)
         .exists((offered, expected) => expected.verifies(offered)((own, other) => other.sameKey(own)))
-    if refused.exists(_.holds(request.remote)) then Left(Access.Problem.RefusedNetwork)
-    else if !request.host.forall(host => host.loopbackHost || hosts.exists(_.sameName(host))) then
-      Left(Access.Problem.UnknownHost)
-    else if request.change == Access.Change.Writes &&
-      !request.origin.forall(origin => origin.loopbackOrigin || origins.exists(_.sameName(origin)))
-    then Left(Access.Problem.ForeignOrigin)
-    else if keyed then Right(Access.Admission.Keyed)
-    else if request.bearer.isDefined then Left(Access.Problem.WrongKey)
-    else if trusted.exists(_.holds(request.remote)) then Right(Access.Admission.Trusted)
-    else if authenticated.exists(_.holds(request.remote)) then Left(Access.Problem.KeyRequired)
+    standing(request) match
+      case Left(problem) => Left(problem)
+      case Right(client) =>
+        if !request.host.forall(host => host.loopbackHost || hosts.exists(_.sameName(host))) then
+          Left(Access.Problem.UnknownHost)
+        else if request.change == Access.Change.Writes &&
+          !request.origin.forall(origin => origin.loopbackOrigin || origins.exists(_.sameName(origin)))
+        then Left(Access.Problem.ForeignOrigin)
+        else if keyed then Right(Access.Admission.Keyed)
+        else if request.bearer.isDefined then Left(Access.Problem.WrongKey)
+        else if client == Access.Standing.Trusted then Right(Access.Admission.Trusted)
+        else Left(Access.Problem.KeyRequired)
+
+  def proxied(address: Access.Address): Forwarding.Proxied =
+    if proxies.exists(_.holds(address)) then Forwarding.Proxied.ByProxy else Forwarding.Proxied.Directly
+
+  private def listed(address: Access.Address): Either[Access.Problem, Access.Standing] =
+    if refused.exists(_.holds(address)) then Left(Access.Problem.RefusedNetwork)
+    else if trusted.exists(_.holds(address)) then Right(Access.Standing.Trusted)
+    else if authenticated.exists(_.holds(address)) then Right(Access.Standing.NeedsKey)
     else Left(Access.Problem.RefusedNetwork)
+
+  private def standing(request: Access.Request): Either[Access.Problem, Access.Standing] =
+    listed(request.remote).flatMap { peer =>
+      Forwarding.client(peer = request.remote, forwarding = request.forwarding, access = this) match
+        case Forwarding.Client.Direct(_)         => Right(peer)
+        case Forwarding.Client.Forwarded(client) => listed(client)
+        case Forwarding.Client.Unusable(_)       => Right(Access.Standing.NeedsKey)
+        case Forwarding.Client.Undeclared        => Left(Access.Problem.UndeclaredProxy)
+    }
 
 object Access:
   final case class Request(
       remote: Address,
+      forwarding: Forwarding,
       host: Option[Written],
       origin: Option[Written],
       bearer: Option[Written],
       change: Change
   )
+
+  private enum Standing derives CanEqual:
+    case Trusted, NeedsKey
 
   enum Change derives CanEqual:
     case Reads, Writes
@@ -48,7 +72,7 @@ object Access:
     case Trusted, Keyed
 
   enum Problem extends KernelProblem derives CanEqual:
-    case RefusedNetwork, UnknownHost, ForeignOrigin, KeyRequired, WrongKey
+    case RefusedNetwork, UndeclaredProxy, UnknownHost, ForeignOrigin, KeyRequired, WrongKey
 
     def outcome: Outcome = Outcome.Refused
 

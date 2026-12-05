@@ -12,6 +12,7 @@ final class AccessSuite extends FunSuite:
     trusted = Vector(network(Access.Written("127.0.0.0/8")), network(Access.Written("::1/128"))),
     authenticated = Vector(network(Access.Written("100.64.0.0/10"))),
     refused = Vector(network(Access.Written("127.0.0.66"))),
+    proxies = Vector(network(Access.Written("127.0.0.0/8"))),
     hosts = Vector(Access.Written("archive.example")),
     origins = Vector(Access.Written("https://archive.example")),
     key = Some(Secret(Access.Written("sesame")))
@@ -24,7 +25,97 @@ final class AccessSuite extends FunSuite:
       bearer: Option[Access.Written],
       change: Access.Change
   ): Either[Access.Problem, Access.Admission] =
-    access.admit(Access.Request(address(remote), host = host, origin = origin, bearer = bearer, change = change))
+    access.admit(
+      Access.Request(
+        address(remote),
+        forwarding = Forwarding.Absent,
+        host = host,
+        origin = origin,
+        bearer = bearer,
+        change = change
+      )
+    )
+
+  private def forwarded(remote: Access.Written, forwarding: Forwarding): Either[Access.Problem, Access.Admission] =
+    access.admit(
+      Access.Request(
+        address(remote),
+        forwarding = forwarding,
+        host = None,
+        origin = None,
+        bearer = None,
+        change = Access.Change.Reads
+      )
+    )
+
+  private def forwardedFor(chain: Forwarding.Header): Forwarding =
+    Forwarding.Marked(forwarded = Vector.empty, forwardedFor = Vector(chain), realIp = Vector.empty)
+
+  test("a request through a declared proxy is judged by the client address the proxy reports"):
+    val proxy = Access.Written("127.0.0.1")
+    assertEquals(forwarded(proxy, forwardedFor(Forwarding.Header("127.0.0.5"))), Right(Access.Admission.Trusted))
+    assertEquals(
+      forwarded(proxy, forwardedFor(Forwarding.Header("100.101.102.103"))),
+      Left(Access.Problem.KeyRequired)
+    )
+    assertEquals(forwarded(proxy, forwardedFor(Forwarding.Header("8.8.8.8"))), Left(Access.Problem.RefusedNetwork))
+
+  test("the chain is walked from the right past the declared proxies"):
+    assertEquals(
+      forwarded(Access.Written("127.0.0.1"), forwardedFor(Forwarding.Header("100.101.102.103, 127.0.0.9"))),
+      Left(Access.Problem.KeyRequired)
+    )
+
+  test("a request marked as forwarded from a peer no proxy network holds is refused"):
+    assertEquals(
+      forwarded(Access.Written("::1"), forwardedFor(Forwarding.Header("127.0.0.5"))),
+      Left(Access.Problem.UndeclaredProxy)
+    )
+
+  test("a report that is hidden, malformed, too long or contradictory needs the key"):
+    val proxy = Access.Written("127.0.0.1")
+    assertEquals(forwarded(proxy, forwardedFor(Forwarding.Header("unknown"))), Left(Access.Problem.KeyRequired))
+    assertEquals(forwarded(proxy, forwardedFor(Forwarding.Header("not an address"))), Left(Access.Problem.KeyRequired))
+    assertEquals(
+      forwarded(
+        proxy,
+        forwardedFor(
+          Forwarding.Header(
+            "1.1.1.1,1.1.1.1,1.1.1.1,1.1.1.1,1.1.1.1,1.1.1.1,1.1.1.1,1.1.1.1,1.1.1.1,1.1.1.1,1.1.1.1,1.1.1.1,1.1.1.1,1.1.1.1,1.1.1.1,1.1.1.1,127.0.0.5"
+          )
+        )
+      ),
+      Left(Access.Problem.KeyRequired)
+    )
+    assertEquals(
+      forwarded(
+        proxy,
+        Forwarding.Marked(
+          forwarded = Vector(Forwarding.Header("for=127.0.0.5")),
+          forwardedFor = Vector(Forwarding.Header("100.101.102.103")),
+          realIp = Vector.empty
+        )
+      ),
+      Left(Access.Problem.KeyRequired)
+    )
+
+  test("Forwarded's for= is read with quotes, brackets and ports"):
+    assertEquals(
+      Forwarding.Header.ofForwarded(Vector(Forwarding.Header("for=\"[::1]:4711\";proto=https, for=127.0.0.5:80"))),
+      Some(
+        Forwarding.Chain.of(
+          Vector(
+            Forwarding.Hop.Address(address(Access.Written("::1"))),
+            Forwarding.Hop.Address(address(Access.Written("127.0.0.5")))
+          )
+        )
+      )
+    )
+    assertEquals(Forwarding.Header.ofForwarded(Vector(Forwarding.Header("proto=https"))), None)
+    assertEquals(
+      Forwarding.Header.ofRealIp(Vector(Forwarding.Header("10.0.0.1"), Forwarding.Header("10.0.0.2"))),
+      Some(Left(Forwarding.Fault.Malformed))
+    )
 
   private def read(remote: Access.Written): Either[Access.Problem, Access.Admission] =
     asked(remote, host = None, origin = None, bearer = None, change = Access.Change.Reads)

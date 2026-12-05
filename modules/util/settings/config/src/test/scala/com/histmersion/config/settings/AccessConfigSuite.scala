@@ -1,6 +1,6 @@
 package com.histmersion.config.settings
 
-import com.histmersion.util.settings.{Access, Setting}
+import com.histmersion.util.settings.{Access, Forwarding, Setting}
 import munit.FunSuite
 
 final class AccessConfigSuite extends FunSuite:
@@ -13,7 +13,16 @@ final class AccessConfigSuite extends FunSuite:
 
   private def loopback(access: Access): Either[Access.Problem, Access.Admission] =
     val remote = Access.Written("127.0.0.1").address.getOrElse(fail("no address"))
-    access.admit(Access.Request(remote, host = None, origin = None, bearer = None, change = Access.Change.Reads))
+    access.admit(
+      Access.Request(
+        remote,
+        forwarding = Forwarding.Absent,
+        host = None,
+        origin = None,
+        bearer = None,
+        change = Access.Change.Reads
+      )
+    )
 
   test("the bundled defaults trust the loopback and nothing else"):
     val found = access(None).fold(problem => fail(problem.toString), identity)
