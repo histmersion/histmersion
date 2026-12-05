@@ -68,6 +68,10 @@ import com.histmersion.util.ocr.ConverterSupervisor
 import com.histmersion.domain.library.ingest.Worker
 import com.histmersion.config.library.OcrConfig
 import scribe.Logger
+import com.histmersion.domain.library.acquisition.UpstreamQuotaService
+import com.histmersion.plugin.api.UpstreamBudget
+import com.histmersion.util.plugins.FetchChain
+import com.histmersion.util.plugins.guard.{Guarded, HostDownload, PluginLog}
 import com.histmersion.util.settings.Setting
 import com.histmersion.util.settings.instance.{InstanceControllers, InstanceHandlers}
 import com.histmersion.util.settings.{
@@ -125,6 +129,8 @@ final class Composition(
     val doiResolver: Source.Doi.Resolver,
     val reloading: Reloading^,
     val restarter: Restarter,
+    val upstreamQuotas: UpstreamQuotaService,
+    val upstreamBudgets: UpstreamBudget.Lender,
     val converterSupervisor: ConverterSupervisor = ConverterSupervisor.none,
     val ocrParallelism: OcrConfig.Parallelism = OcrConfig.Parallelism(1)
 ) extends SharedCapability:
@@ -139,6 +145,13 @@ final class Composition(
     OcrConfig.Parallelism.workers(ocrParallelism).foreach { _ =>
       val _ = Scope.fork(ingestQueue.run())
     }
+
+  def fetchChain(
+      guarded: Guarded,
+      sink: PluginLog.Sink,
+      download: HostDownload^
+  ): FetchChain^{download, upstreamBudgets} =
+    FetchChain(guarded, sink, download, upstreamBudgets)
 
   lazy val page: UiConfig = UiConfig(
     tiles = UiConfig.Tiles.lift.rewrapped(ui.tiles),

@@ -48,6 +48,8 @@ import com.histmersion.util.storage.{Content, Files, Key, Location}
 import com.histmersion.util.nonempty.NonEmptyVector
 import com.histmersion.util.runtime.{Graph, Live}
 import com.histmersion.util.ocr.ConverterSupervisor
+import com.histmersion.domain.library.acquisition.{CoreQuota, UpstreamQuotaService}
+import com.histmersion.plugin.api.UpstreamBudget
 import com.histmersion.util.settings.{Access, Reload, Restarter, Roles, SettingsFile}
 import java.time.{Clock, Instant, ZoneOffset}
 import org.ekrich.config.ConfigFactory
@@ -283,7 +285,10 @@ final case class TestComposition(
         TestComposition.offline
       ),
       restarter = Restarter.manual,
-      converterSupervisor = supervisor
+      converterSupervisor = supervisor,
+      upstreamQuotas =
+        UpstreamQuotaService.InMemory(AtomicReference(Option.empty[CoreQuota.State]), TestComposition.clock),
+      upstreamBudgets = UpstreamBudget.Lender.withheld
     )
 
   def bundledUi: Ui =

@@ -72,7 +72,8 @@ import com.histmersion.util.identity.{
   RecordService
 }
 import com.histmersion.util.jobs.{JobService, PostgresJobRepository}
-import com.histmersion.util.runtime.{Graph, Scope}
+import com.histmersion.domain.library.acquisition.{PostgresUpstreamQuotaRepository, UpstreamQuotaService}
+import com.histmersion.util.runtime.{Graph, Scope, Serial}
 import com.histmersion.util.settings.{Page, Reload, Setting}
 import com.histmersion.util.storage.{Files, Key, Location, Root, Watcher}
 import com.histmersion.operations.grant.Grant
@@ -245,12 +246,13 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                   noteLength <- Composition.noteLength(graph)
                   mcpLimits <- Composition.mcpLimits(graph)
                   plugins <- PluginBoot(loader, pluginHost, environment, clock).node(graph)
-                yield (listLimit, noteLength, mcpLimits, plugins)
+                  coreLimits <- CoreBudgetBoot.limits(graph)
+                yield (listLimit, noteLength, mcpLimits, plugins, coreLimits)
               hot match
                 case Left(problems) =>
                   Logger.root.error(s"the hot settings could not be built: ${problems.toString}")
                   ServerExit.Failed
-                case Right((listLimit, noteLength, mcpLimits, _)) =>
+                case Right((listLimit, noteLength, mcpLimits, _, coreLimits)) =>
                   GazetteerMounts.of(
                     environment,
                     System.getProperty("user.home"),
@@ -262,6 +264,8 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                       Logger.root.error(s"the gazetteer's folders cannot be mounted: ${problems.toString}")
                       ServerExit.Failed
                     case Right(gazetteerFiles) => {
+                      val quotas = UpstreamQuotaService(opened.transactor, PostgresUpstreamQuotaRepository(), clock)
+                      val budgets = CoreBudget.Lender(quotas, coreLimits, clock, Serial.Pause.waiting)
                       val jobs =
                         JobService(opened.transactor, PostgresJobRepository(), clock, Ids(clock, SecureRandom()))
                       val converter = HttpConversion(summon[Http], converterSettings, Ids(clock, SecureRandom()))
@@ -437,6 +441,8 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                         doiResolver = shown.doiResolver,
                         reloading = Reloading(graph, settings, reload.drain),
                         restarter = stop,
+                        upstreamQuotas = quotas,
+                        upstreamBudgets = budgets,
                         converterSupervisor = supervisor,
                         ocrParallelism = ocr.converter.parallelism
                       )
