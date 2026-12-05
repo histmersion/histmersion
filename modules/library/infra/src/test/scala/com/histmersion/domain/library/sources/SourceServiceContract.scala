@@ -9,8 +9,24 @@ abstract class SourceServiceContract extends FunSuite:
 
   private val library = LibraryState(
     sources = Map(Samples.tell.citekey -> Samples.tell, Samples.bare.citekey -> Samples.bare),
-    renamed = Map(Citekey("zqalpha1989_walls") -> Samples.tell.citekey)
+    renamed = Map(Citekey("zqalpha1989_walls") -> Samples.tell.citekey),
+    bodies = Map(Samples.tell.citekey -> Samples.tellBody)
   )
+
+  test("a source's body is its chunks in order, under its current citekey too"):
+    withService(library) { sources =>
+      assertEquals(sources.body(Samples.tell.citekey), Right(Samples.tellBody))
+      assertEquals(sources.body(Citekey("zqalpha1989_walls")), Right(Samples.tellBody))
+    }
+
+  test("a source without chunks has an empty body; a citekey no source has is missing"):
+    withService(library) { sources =>
+      assertEquals(sources.body(Samples.bare.citekey), Right(Body.empty))
+      assertEquals(
+        sources.body(Citekey("zqnobody1900_y")).left.map(_.toVector),
+        Left(Vector[Problem](Source.Problem.Missing(Citekey("zqnobody1900_y"))))
+      )
+    }
 
   test("a source is read whole by its citekey, every field as it was stored"):
     withService(library) { sources =>

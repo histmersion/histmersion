@@ -12,7 +12,12 @@ import com.histmersion.util.database.stored.StoredCreator
 object SourceSeed:
   def written(library: LibraryState)(using WriteTx): Int =
     library.sources.values.toVector.map(inserted).sum +
-      library.renamed.toVector.map((former, current) => renamed(former = former, current = current)).sum
+      library.renamed.toVector.map((former, current) => renamed(former = former, current = current)).sum +
+      library.bodies.toVector.flatMap((citekey, body) => body.chunks.map(chunk => chunked(citekey, chunk))).sum
+
+  private def chunked(citekey: Citekey, chunk: Body.Chunk)(using WriteTx): Int =
+    sql"""INSERT INTO source_chunks (citekey, ord, heading, body)
+          VALUES ($citekey, ${chunk.ord}, ${chunk.heading}, ${chunk.text})""".update.written
 
   private def inserted(source: Source)(using WriteTx): Int =
     sql"""INSERT INTO sources (citekey, uid, title, authors, doi, year, venue, status, topics, regions, tags, period,

@@ -19,7 +19,9 @@ final class SourceTablesSuite extends FunSuite:
         val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
         val seeded = database.transactor.write(
           Right(
-            SourceSeed.written(LibraryState(sources = Map(Samples.tell.citekey -> Samples.tell), renamed = Map.empty)) +
+            SourceSeed.written(
+              LibraryState(sources = Map(Samples.tell.citekey -> Samples.tell), renamed = Map.empty, bodies = Map.empty)
+            ) +
               Vector(
                 sql"""INSERT INTO sources (citekey, title, status, creator, origin)
                       VALUES ('Bad Key', 'a citekey with a space', 'current', $manual::jsonb, ${Samples.origin})""".update.written,
