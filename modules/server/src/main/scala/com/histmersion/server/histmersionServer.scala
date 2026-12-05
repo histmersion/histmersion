@@ -21,13 +21,17 @@ import com.histmersion.domain.personal.{
   PostgresBookmarkRepository,
   PostgresNoteRepository,
   PostgresReadMarkRepository,
-  Readables,
-  ReadingService,
-  Referables
+  ReadingService
 }
 import com.histmersion.kernel.boundary.config.NewtypeConfig.given
 import com.histmersion.util.database.{Database, Instance}
-import com.histmersion.util.identity.{Ids, OriginService, PostgresOriginRepository}
+import com.histmersion.util.identity.{
+  Ids,
+  OriginService,
+  PostgresOriginRepository,
+  PostgresRecordRepository,
+  RecordService
+}
 import com.histmersion.util.jobs.{JobService, PostgresJobRepository}
 import com.histmersion.util.runtime.{Graph, Scope}
 import com.histmersion.util.settings.{Page, Reload}
@@ -96,26 +100,33 @@ import sttp.tapir.server.netty.sync.NettySyncServer
       library <- LibraryConfig.settings(layers.resolved).left.map(_.toString)
     yield Database.open(database, Instance.Holder("histmersion-server")) { opened =>
       opened.holding {
+        val sources = SourceService(
+          transactor = opened.transactor,
+          repository = PostgresSourceRepository(),
+          site = SourceService.Site(clock = clock, passages = library.limits)
+        )
         opened
           .migrate()
           .flatMap(schema =>
             OriginService(opened.transactor, PostgresOriginRepository()).here().map(origin => (schema, origin))
+          )
+          .flatMap((schema, origin) =>
+            PersonalOwners
+              .of(sources, RecordService(opened.transactor, PostgresRecordRepository()))
+              .map(owners => (schema, origin, owners))
           ) match
           case Left(problems) =>
-            Logger.root.error(s"the database could not be migrated or names no origin: ${problems.toString}")
+            Logger.root.error(
+              s"the database could not be migrated, names no origin, or an item kind has two owners: ${problems.toString}"
+            )
             ServerExit.Failed
-          case Right((schema, origin)) =>
+          case Right((schema, origin, owners)) =>
             val settings = LayeredSettings(layers, catalogue, stored)
             val underService =
               environment.get("XPC_SERVICE_NAME").exists(_.contains("histmersion")) ||
                 environment.contains("INVOCATION_ID")
             val stop =
               ServerStop(if underService then Page.Restart.Restartable else Page.Restart.Manual, restartCode)
-            val sources = SourceService(
-              transactor = opened.transactor,
-              repository = PostgresSourceRepository(),
-              site = SourceService.Site(clock = clock, passages = library.limits)
-            )
             val composition = Composition(
               settings = settings,
               access = access,
@@ -141,7 +152,7 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                   clock = clock,
                   ids = Ids(clock, SecureRandom()),
                   origin = origin.id,
-                  referables = Referables.none
+                  referables = owners.referables
                 )
               ),
               notes = NoteService(
@@ -151,7 +162,7 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                   clock = clock,
                   ids = Ids(clock, SecureRandom()),
                   origin = origin.id,
-                  referables = Referables.none
+                  referables = owners.referables
                 )
               ),
               reading = ReadingService(
@@ -161,8 +172,8 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                   clock = clock,
                   ids = Ids(clock, SecureRandom()),
                   origin = origin.id,
-                  referables = Referables.none,
-                  readables = Readables.none
+                  referables = owners.referables,
+                  readables = owners.readables
                 )
               ),
               listLimit = listLimit,

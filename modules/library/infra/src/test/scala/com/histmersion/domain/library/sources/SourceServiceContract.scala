@@ -1,7 +1,11 @@
 package com.histmersion.domain.library.sources
 
+import com.histmersion.domain.kernel.entity.Id
+import com.histmersion.domain.kernel.paging.Paging
 import com.histmersion.domain.kernel.problem.Problem
 import com.histmersion.domain.library.{Citekey, LibraryState}
+import com.histmersion.util.identity.{Readable, Record, RecordService, Referable, Reference}
+import java.util.concurrent.atomic.AtomicReference
 import munit.FunSuite
 
 abstract class SourceServiceContract extends FunSuite:
@@ -95,5 +99,113 @@ abstract class SourceServiceContract extends FunSuite:
       assertEquals(
         sources.get(Citekey("zqnobody1900_y")).left.map(_.toVector),
         Left(Vector[Problem](Source.Problem.Missing(Citekey("zqnobody1900_y"))))
+      )
+    }
+
+  private def shelved: LibraryState = LibraryState(
+    sources = Map(
+      Samples.tell.citekey -> Samples.tell,
+      Samples.bare.citekey -> Samples.bare,
+      Samples.cove.citekey -> Samples.cove
+    ),
+    renamed = Map(Citekey("zqalpha1989_walls") -> Samples.tell.citekey),
+    bodies = Map.empty,
+    edges = Vector.empty,
+    unresolved = Vector.empty,
+    findings = Vector.empty
+  )
+
+  private def nothingRead: Source.Read = Source.Read(citekeys = Set.empty, uids = Set.empty)
+
+  test("the unread are the sources not read by citekey or uid, ordered by title, paged with their total"):
+    withService(shelved) { sources =>
+      val all = sources.unread(nothingRead, Paging.first(Paging.Size(10)))
+      assertEquals(
+        all.map(paged => (paged.items.map(_.citekey), paged.total)),
+        Right((Vector(Samples.cove.citekey, Samples.tell.citekey, Samples.bare.citekey), Paging.Total(3)))
+      )
+      assertEquals(all.map(_.items.headOption), Right(Some(Samples.cove)))
+      assertEquals(
+        sources
+          .unread(
+            Source.Read(citekeys = Set(Samples.tell.citekey), uids = Set(Samples.cove.uid)),
+            Paging.first(Paging.Size(10))
+          )
+          .map(paged => (paged.items.map(_.citekey), paged.total)),
+        Right((Vector(Samples.bare.citekey), Paging.Total(1)))
+      )
+      assertEquals(
+        sources
+          .unread(nothingRead, Paging(size = Paging.Size(1), from = Paging.Offset(1)))
+          .map(paged => (paged.items.map(_.citekey), paged.total)),
+        Right((Vector(Samples.tell.citekey), Paging.Total(3)))
+      )
+    }
+
+  test("the sources known are those asked by citekey or uid and the current ones of former citekeys"):
+    withService(shelved) { sources =>
+      assertEquals(
+        sources.known(Set(Citekey("zqalpha1989_walls"), Citekey("zqnobody1900_y")), Set(Samples.bare.uid)),
+        Right(
+          Source.Known(
+            sources = Vector(Samples.tell, Samples.bare),
+            renamed = Map(Citekey("zqalpha1989_walls") -> Samples.tell.citekey)
+          )
+        )
+      )
+      assertEquals(sources.known(Set.empty, Set.empty), Right(Source.Known(Vector.empty, Map.empty)))
+    }
+
+  private def source(key: Reference.Key, uid: Option[Id[Record]]): Reference =
+    Reference(Reference.Kind.Source, key, uid)
+
+  test("personal's unread sources are those not read, each with its reference, title and status word"):
+    withService(shelved) { sources =>
+      val unread = Source
+        .Readable(sources)
+        .unread(
+          Reference.Kind.Source,
+          Set(
+            source(Reference.Key("zqalpha1990_tell"), None),
+            Reference(Reference.Kind.Source, Reference.Key("Not a citekey"), Some(Samples.cove.uid))
+          ),
+          Paging.first(Paging.Size(10))
+        )
+      assertEquals(
+        unread.map(_.items.map(item => (item.reference, item.title, item.status))),
+        Right(
+          Vector(
+            (
+              source(Reference.Key("zqnone2000_x"), Some(Samples.bare.uid)),
+              Reference.Label("Untitled"),
+              Some(Readable.Status("unassessed"))
+            )
+          )
+        )
+      )
+      assertEquals(unread.map(_.total), Right(Paging.Total(1)))
+    }
+
+  test("personal's sources resolve and are described by citekey, former citekey or uid"):
+    withService(shelved) { sources =>
+      val referable =
+        Referable.Recorded(Source.Referable(sources), RecordService.InMemory(AtomicReference(Record.Fates.none)))
+      val walls = source(Reference.Key("zqalpha1989_walls"), None)
+      val tell = source(Reference.Key("zqalpha1990_tell"), Some(Samples.tell.uid))
+      val bare = source(Reference.Key("zqnone2000_x"), Some(Samples.bare.uid))
+      assertEquals(
+        referable.resolve(Reference.Kind.Source, walls.key),
+        Right(Some(Reference(Reference.Kind.Source, walls.key, Some(Samples.tell.uid))))
+      )
+      assertEquals(referable.resolve(Reference.Kind.Source, Reference.Key("zqnobody1900_y")), Right(None))
+      assertEquals(
+        referable.describe(Set(walls, bare, source(Reference.Key("zqnobody1900_y"), None))),
+        Right(
+          Map(
+            walls -> Referable
+              .Described(tell.key, Some(Reference.Label("The walls of Zqtell")), Referable.State.Renamed(tell.key)),
+            bare -> Referable.Described(bare.key, Some(Reference.Label("Untitled")), Referable.State.Live)
+          )
+        )
       )
     }

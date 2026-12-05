@@ -3,6 +3,7 @@ package com.histmersion.domain.personal.stored
 import com.histmersion.domain.kernel.geo.{Latitude, LatLon, Longitude}
 import com.histmersion.domain.kernel.time.{Period, Year}
 import com.histmersion.domain.personal.Target
+import com.histmersion.util.identity.Reference
 import munit.FunSuite
 
 final class TargetColumnsSuite extends FunSuite:
@@ -35,9 +36,9 @@ final class TargetColumnsSuite extends FunSuite:
 
   test("every stored kind reads into its target shape"):
     val item = columns("source", Some(Target.Key("hittite2003")), None, None, unbounded)
-    assertEquals(item.target, Right(Target.Item(Target.Kind.Source, Target.Key("hittite2003"), None)))
+    assertEquals(item.target, Right(Target.Item(Reference.Kind.Source, Target.Key("hittite2003"), None)))
     val goal = columns("goal", Some(Target.Key("g1")), None, None, unbounded)
-    assertEquals(goal.target, Right(Target.Item(Target.Kind.Goal, Target.Key("g1"), None)))
+    assertEquals(goal.target, Right(Target.Item(Reference.Kind.Goal, Target.Key("g1"), None)))
     val point = columns("point", None, Some(Latitude(39.96)), Some(Longitude(26.24)), unbounded)
     assertEquals(point.target, Right(Target.Point(troy, None, None)))
     val view = columns("view", None, None, None, bronzeAgeBounds)
@@ -46,7 +47,7 @@ final class TargetColumnsSuite extends FunSuite:
     assertEquals(span.target, Right(Target.Span(bronzeAge)))
 
   test("a target written to its columns reads back as itself"):
-    val targets = Target.Kind.values.toVector.map(kind => Target.Item(kind, Target.Key("k"), None)) ++ Vector(
+    val targets = Reference.Kind.values.toVector.map(kind => Target.Item(kind, Target.Key("k"), None)) ++ Vector(
       Target.Point(troy, Some(Target.Zoom(24.0)), Some(bronzeAge)),
       Target.View(state = Some(Target.State("s")), at = Some(troy), zoom = Some(Target.Zoom(0.0)), period = None),
       Target.View(state = None, at = None, zoom = None, period = None),
@@ -79,7 +80,7 @@ final class TargetColumnsSuite extends FunSuite:
   test("a read mark's target is an item"):
     val item: Either[Malformed, Target.Item] = columns("article", Some(Target.Key("troy")), None, None, unbounded).item
     assertEquals(item.map(_.key), Right(Target.Key("troy")))
-    assertEquals(item.map(_.kind), Right(Target.Kind.Article))
+    assertEquals(item.map(_.kind), Right(Reference.Kind.Article))
     assertEquals(columns("period", None, None, None, bronzeAgeBounds).item.map(_.key), Left(Malformed.NotAnItem))
 
   test("the count tallies read, removed and malformed rows per reason"):

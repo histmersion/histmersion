@@ -3,11 +3,12 @@ package com.histmersion.domain.library.sources
 import com.histmersion.domain.kernel.creator.Creator
 import com.histmersion.domain.kernel.database.ReadTx
 import com.histmersion.domain.kernel.entity.Id
+import com.histmersion.domain.kernel.paging.Paging
 import com.histmersion.domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
 import com.histmersion.domain.kernel.time.{Period, Year}
 import com.histmersion.domain.library.Citekey
 import com.histmersion.kernel.Newtype
-import com.histmersion.util.identity.{Origin, Record}
+import com.histmersion.util.identity.{Origin, Readable as Unreads, Record, Referable as References, Reference}
 import io.github.iltotore.iron.constraint.any.Pure
 import java.time.{Instant, LocalDate}
 
@@ -98,7 +99,72 @@ object Source:
 
   final case class Alias(former: Citekey, current: Citekey)
 
+  final case class Read(citekeys: Set[Citekey], uids: Set[Id[Record]])
+
+  final case class Known(sources: Vector[Source], renamed: Map[Citekey, Citekey])
+
+  final class Readable(sources: SourceService) extends Unreads:
+    def kinds: Set[Reference.Kind] = Set(Reference.Kind.Source)
+
+    def unread(
+        kind: Reference.Kind,
+        read: Set[Reference],
+        page: Paging
+    ): Either[Problems, Paging.Paged[Unreads.Unread]] =
+      val marked = Read(
+        citekeys = read.flatMap(reference => Citekey.lift.parsed(reference.key).toOption),
+        uids = read.flatMap(_.uid)
+      )
+      sources.unread(marked, page).map(paged => Paging.Paged(paged.items.map(Readable.unread), paged.total))
+
+  object Readable:
+    def unread(source: Source): Unreads.Unread =
+      Unreads.Unread(
+        reference = Referable.reference(source),
+        title = Reference.Label.lift.carried(source.title),
+        authors = source.authors.map(Unreads.Author.lift.carried(_)),
+        year = source.year,
+        status = Some(status(source.status)),
+        period = source.period
+      )
+
+    def status(status: Status): Unreads.Status = status match
+      case Status.Foundational => Unreads.Status("foundational")
+      case Status.Current      => Unreads.Status("current")
+      case Status.Contested    => Unreads.Status("contested")
+      case Status.Superseded   => Unreads.Status("superseded")
+      case Status.Debunked     => Unreads.Status("debunked")
+      case Status.Retracted    => Unreads.Status("retracted")
+      case Status.Unassessed   => Unreads.Status("unassessed")
+
+  final class Referable(sources: SourceService) extends References.Owner:
+    def kind: Reference.Kind = Reference.Kind.Source
+
+    def known(keys: Set[Reference.Key], uids: Set[Id[Record]]): Either[Problems, References.Known] =
+      sources
+        .known(keys.flatMap(key => Citekey.lift.parsed(key).toOption), uids)
+        .map(found =>
+          References.Known(
+            live = found.sources
+              .map(source =>
+                Referable.key(source.citekey) -> References.Kept(
+                  uid = Some(source.uid),
+                  title = Reference.Label.lift.carried(source.title)
+                )
+              )
+              .toMap,
+            aliases = found.renamed.map((former, current) => Referable.key(former) -> Referable.key(current))
+          )
+        )
+
+  object Referable:
+    def key(citekey: Citekey): Reference.Key = Reference.Key.lift.carried(citekey)
+
+    def reference(source: Source): Reference = Reference(Reference.Kind.Source, key(source.citekey), Some(source.uid))
+
   trait Repository:
+    def unread(read: Read, page: Paging)(using ReadTx): Either[Problems, Paging.Paged[Source]]
+    def known(citekeys: Set[Citekey], uids: Set[Id[Record]])(using ReadTx): Either[Problems, Known]
     def find(citekey: Citekey)(using ReadTx): Either[Problems, Option[Source]]
     def renamed(former: Citekey)(using ReadTx): Either[Problems, Option[Citekey]]
     def body(citekey: Citekey)(using ReadTx): Either[Problems, Body]
