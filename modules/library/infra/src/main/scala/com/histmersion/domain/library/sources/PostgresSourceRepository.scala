@@ -1,13 +1,19 @@
 package com.histmersion.domain.library.sources
 
 import com.augustnagro.magnum.sql
-import com.histmersion.domain.kernel.database.ReadTx
+import com.histmersion.domain.kernel.database.{ReadTx, WriteTx}
 import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.domain.kernel.paging.Paging
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.domain.library.Citekey
+import com.histmersion.domain.library.citations.Edge
+import com.histmersion.domain.library.citations.stored.KindWord
 import com.histmersion.domain.library.sources.stored.SourceRow
 import com.histmersion.kernel.boundary.db.NewtypeDb.given
+import com.histmersion.kernel.boundary.db.PeriodDb.given
+import com.histmersion.util.database.Sql.written
+import com.histmersion.util.database.stored.StoredCreator
+import com.histmersion.util.nonempty.NonEmptyVector
 import com.histmersion.kernel.boundary.db.TextArrayDb.given
 import com.histmersion.kernel.boundary.db.UuidArrayDb.given
 import com.histmersion.util.identity.Record
@@ -95,6 +101,44 @@ final class PostgresSourceRepository extends Source.Repository:
         .rows
         .flatMap(found => SourceRow.decoded(found.map(_.source)))
     yield Source.Known(sources = found, renamed = renamed.toMap)
+
+  def outgoing(citekey: Citekey)(using ReadTx): Either[Problems, Set[Edge.Kind]] =
+    sql"""SELECT kind FROM edges WHERE src = $citekey
+          UNION SELECT kind FROM unresolved_edges WHERE src = $citekey"""
+      .query[KindWord]
+      .rows
+      .map(_.flatMap(_.kind).toSet)
+
+  def insert(source: Source)(using WriteTx): Either[Problems, Source] =
+    one(
+      source,
+      sql"""INSERT INTO sources (citekey, uid, title, authors, doi, year, venue, status, topics, regions, tags, period,
+                                 cited_by_count, influential_citations, summary, notes, source, calibre_id,
+                                 added_date, updated_at, creator, origin)
+            VALUES (${source.citekey}, ${source.uid}, ${source.title}, ${source.authors}, ${source.doi},
+                    ${source.year}, ${source.venue}, ${SourceRow.word(source.status)}, ${source.topics},
+                    ${source.regions}, ${source.tags}, ${source.period}, ${source.citedBy}, ${source.influential},
+                    ${source.summary}, ${source.notes}, ${source.provenance}, ${source.calibre}, ${source.added},
+                    ${source.updated}, ${StoredCreator.written(
+          source.creator
+        )}::jsonb, ${source.origin})""".update.written
+    )
+
+  def rewrite(source: Source, stored: Source.Time)(using WriteTx): Either[Problems, Source] =
+    one(
+      source,
+      sql"""UPDATE sources SET title = ${source.title}, authors = ${source.authors}, doi = ${source.doi},
+                   year = ${source.year}, venue = ${source.venue}, status = ${SourceRow.word(source.status)},
+                   topics = ${source.topics}, regions = ${source.regions}, tags = ${source.tags},
+                   period = ${source.period}, cited_by_count = ${source.citedBy},
+                   influential_citations = ${source.influential}, summary = ${source.summary},
+                   notes = ${source.notes}, source = ${source.provenance}, calibre_id = ${source.calibre},
+                   updated_at = ${source.updated}
+             WHERE citekey = ${source.citekey} AND updated_at = $stored""".update.written
+    ).left.map(_ => NonEmptyVector.one(Patch.Problem.Stale(source.citekey, stored)))
+
+  private def one(source: Source, count: Int): Either[Problems, Source] =
+    if count == 1 then Right(source) else Left(NonEmptyVector.one(Source.Problem.Missing(source.citekey)))
 
   def renamed(former: Citekey)(using ReadTx): Either[Problems, Option[Citekey]] =
     sql"SELECT citekey FROM source_aliases WHERE alias = $former ORDER BY created_at DESC, citekey LIMIT 1"

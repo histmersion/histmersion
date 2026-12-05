@@ -1,6 +1,9 @@
 package com.histmersion.domain.library.sources
 
+import com.histmersion.domain.kernel.creator.Creator
 import com.histmersion.domain.kernel.entity.Id
+import com.histmersion.domain.kernel.time.Year
+import com.histmersion.domain.library.citations.Edge
 import com.histmersion.domain.kernel.paging.Paging
 import com.histmersion.domain.kernel.problem.Problem
 import com.histmersion.domain.library.{Citekey, LibraryState}
@@ -275,5 +278,145 @@ abstract class SourceServiceContract extends FunSuite:
             bare -> Referable.Described(bare.key, Some(Reference.Label("Untitled")), Referable.State.Live)
           )
         )
+      )
+    }
+
+  private def written: Put = Put(
+    title = Source.Title("Tin roads of Zqland"),
+    authors = Vector(Source.Author("Zqauthor, Ann")),
+    doi = Some(Source.Doi("10.5555/zq.open")),
+    year = Some(Year(2019L)),
+    venue = Some(Source.Venue("Journal of Zq Studies")),
+    status = Some(Source.Status.Current),
+    topics = Vector(Source.Topic("tin")),
+    regions = Vector(Source.Region("Zqland")),
+    tags = Vector(Source.Tag("roads")),
+    period = Samples.lateBronze,
+    summary = Some(Source.Summary("Roads of tin.")),
+    notes = Some(Source.Notes("Read once.")),
+    citedBy = Some(Source.Count(120)),
+    influential = Some(Source.Count(4)),
+    provenance = Some(Source.Provenance("unpaywall")),
+    calibre = Some(Source.CalibreId("77"))
+  )
+
+  private def manual: Creator = Creator.Manual(Creator.Part.Unrecorded)
+
+  private def now: Source.Time = Source.Time.of(Samples.site.clock)
+
+  private def unchanged: Patch = Patch(
+    metadata = Patch.Metadata.unchanged,
+    summary = None,
+    notes = None,
+    topics = None,
+    regions = None,
+    period = None,
+    tags = None,
+    expected = None
+  )
+
+  test("a put under a new citekey stores a new source, read back as written"):
+    withService(library) { sources =>
+      val citekey = Citekey("zqauthor2019_roads")
+      val stored = sources.put(citekey, written, manual)
+      assertEquals(stored.map(_.status), Right(Source.Status.Current))
+      assertEquals(stored.map(_.updated), Right(now))
+      assertEquals(stored.map(_.origin), Right(Samples.origin))
+      assertEquals(sources.get(citekey), stored)
+      assertEquals(sources.citekeys.map(_.contains(citekey)), Right(true))
+    }
+
+  test("a put under a former citekey replaces the current source, keeping its uid, creator and date added"):
+    withService(library) { sources =>
+      val replaced = sources.put(Citekey("zqalpha1989_walls"), written, manual)
+      assertEquals(replaced.map(_.citekey), Right(Samples.tell.citekey))
+      assertEquals(replaced.map(_.uid), Right(Samples.tell.uid))
+      assertEquals(replaced.map(_.creator), Right(Samples.tell.creator))
+      assertEquals(replaced.map(_.added), Right(Samples.tell.added))
+      assertEquals(replaced.map(_.sha256), Right(Samples.tell.sha256))
+      assertEquals(replaced.map(_.title), Right(written.title))
+      assertEquals(sources.get(Samples.tell.citekey), replaced)
+    }
+
+  test("a patch asked against the stored time applies and is read back; a second one against the old time is stale"):
+    withService(library) { sources =>
+      val first = Patch(
+        metadata = Patch.Metadata.unchanged,
+        summary = Some(Source.Summary("Walls, again.")),
+        notes = None,
+        topics = None,
+        regions = None,
+        period = None,
+        tags = Some(Patch.Tags(add = Vector(Source.Tag("walls")), remove = Vector(Source.Tag("zq-oracle")), None)),
+        expected = Some(Samples.tell.updated)
+      )
+      val patched = sources.patch(Citekey("zqalpha1989_walls"), first)
+      assertEquals(patched.map(_.summary), Right(Some(Source.Summary("Walls, again."))))
+      assertEquals(patched.map(_.tags), Right(Vector(Source.Tag("zq-trade"), Source.Tag("walls"))))
+      assertEquals(sources.get(Samples.tell.citekey), patched)
+      assertEquals(
+        sources.patch(Samples.tell.citekey, first).left.map(_.toVector),
+        Left(Vector[Problem](Patch.Problem.Stale(Samples.tell.citekey, Samples.tell.updated)))
+      )
+    }
+
+  test("a patch of a citekey no source has is missing"):
+    withService(library) { sources =>
+      assertEquals(
+        sources.patch(Citekey("zqnobody1900_y"), unchanged).left.map(_.toVector),
+        Left(Vector[Problem](Source.Problem.Missing(Citekey("zqnobody1900_y"))))
+      )
+    }
+
+  test("superseded is written only with a superseded_by edge from the source, stored or parked"):
+    val superseded = Patch(
+      metadata = Patch.Metadata(
+        title = None,
+        authors = None,
+        year = None,
+        venue = None,
+        doi = None,
+        status = Some(Source.Status.Superseded),
+        provenance = None,
+        calibre = None,
+        clear = Set.empty
+      ),
+      summary = None,
+      notes = None,
+      topics = None,
+      regions = None,
+      period = None,
+      tags = None,
+      expected = None
+    )
+    val linked = LibraryState(
+      sources = library.sources,
+      renamed = library.renamed,
+      bodies = library.bodies,
+      scans = library.scans,
+      edges = Vector(
+        Edge(
+          from = Samples.bare.citekey,
+          to = Samples.tell.citekey,
+          kind = Edge.Kind.SupersededBy,
+          creator = manual,
+          created = None
+        )
+      ),
+      unresolved = Vector(
+        Edge.Unresolved(
+          from = Samples.tell.citekey,
+          to = Edge.Name("zqlater2024"),
+          kind = Edge.Kind.Cites,
+          creator = manual
+        )
+      ),
+      findings = Vector.empty
+    )
+    withService(linked) { sources =>
+      assertEquals(sources.patch(Samples.bare.citekey, superseded).map(_.status), Right(Source.Status.Superseded))
+      assertEquals(
+        sources.patch(Samples.tell.citekey, superseded).left.map(_.toVector),
+        Left(Vector[Problem](Patch.Problem.SupersededUnlinked(Samples.tell.citekey)))
       )
     }
