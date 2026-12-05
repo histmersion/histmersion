@@ -23,6 +23,13 @@ object Files:
     try Right(Mounted(location, Disk.createDirectories(Path.of(root.text)).toAbsolutePath.normalize))
     catch case Faults.Caught(fault) => Left(NonEmptyVector.one(StorageProblem.Unmounted(location, root, fault)))
 
+  def existing(location: Location, root: Root): Either[Problems, Files] =
+    try
+      val directory = Path.of(root.text).toAbsolutePath.normalize
+      if Disk.isDirectory(directory) then Right(Mounted(location, directory))
+      else refused(StorageProblem.Absent(location, root))
+    catch case Faults.Caught(fault) => Left(NonEmptyVector.one(StorageProblem.Unmounted(location, root, fault)))
+
   def inMemory(location: Location): Files =
     Remembered(location, AtomicReference(Map.empty), AtomicLong(0L), Key.Root)
 

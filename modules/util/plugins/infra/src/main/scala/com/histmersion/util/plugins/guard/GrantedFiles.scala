@@ -21,8 +21,8 @@ final class GrantedFiles(grants: Grants, settings: Settings) extends Files:
     for
       key <- GrantedFiles.key(path)
       directory <- located(root)
-      answer <- Storage.mount(Location.PluginRoot, directory) match
-        case Left(problems) => Left(GrantedFiles.failure(problems))
+      answer <- Storage.existing(Location.PluginRoot, directory) match
+        case Left(problems) => Left(GrantedFiles.unmounted(root, problems))
         case Right(folder)  => work(folder, key).left.map(GrantedFiles.failure)
     yield answer
 
@@ -41,6 +41,11 @@ object GrantedFiles:
   private def invalidPath: Plugin.Failure = Plugin.Failure.Invalid(Plugin.Failure.Field("path"))
 
   private def key(path: Files.Path): Either[Plugin.Failure, Key] = Key.lift.parsed(path).left.map(_ => invalidPath)
+
+  private def unmounted(root: Files.Root, problems: Problems): Plugin.Failure =
+    problems.head match
+      case StorageProblem.Absent(_, _) => Plugin.Failure.Invalid(Plugin.Failure.Field.lift.rewrapped(root))
+      case _                           => failure(problems)
 
   private def failure(problems: Problems): Plugin.Failure =
     problems.head match

@@ -68,6 +68,7 @@ object UserSettings:
     case StorageProblem.Missing(_, key)    => s"${key.spelled} does not exist"
     case StorageProblem.NotAFile(_, key)   => s"${key.spelled} is a directory"
     case StorageProblem.Unmounted(_, _, _) => "its directory cannot be opened"
+    case StorageProblem.Absent(_, _)       => "its directory does not exist"
     case StorageProblem.Failed(_, key, _)  => s"${key.spelled} cannot be read"
     case StorageProblem.Unlisted(_, key)   => s"${key.spelled} cannot be listed"
     case other                             => other.toString

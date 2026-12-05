@@ -36,8 +36,9 @@ Maven repository, plugins never shade. What changes is the authority a plugin ge
   It lists `hosts` (`["api.example.org", "*.example.org"]`), `roots` (settings keys whose values are directories),
   `tools` (program names) and `registries` (the host's extension points: `secret-vaults` so far); each is empty when
   absent. `guard.GrantedFiles` is the Context's `files`: a root outside the grants is `Broken(Ungranted)`, an unset
-  one `Invalid` naming its key; the directory is read from the plugin's settings at each call and mounted through
-  util.storage (`Location.PluginRoot`), a path is util.storage's `Key` (relative, no `..`), else `Invalid("path")`.
+  one `Invalid` naming its key; the directory is read from the plugin's settings at each call and opened through
+  util.storage (`Files.existing`, `Location.PluginRoot`): a directory that does not exist is `Invalid` naming the root's
+  key and is never made (a mistyped setting fails, it does not create a folder), a path is util.storage's `Key` (relative, no `..`), else `Invalid("path")`.
   `guard.GrantedProcesses` is `processes`: a tool outside the grants is `Ungranted` and never starts; the tool name is
   util.process's `Tool` of the same name, run under the host's bounds (no bounds: `Ungranted`; overrun or not
   started: `Unreachable`; too much output: `Broken(Garbled)`). A registry the manifest does not name is `Withheld`:

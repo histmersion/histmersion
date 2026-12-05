@@ -3,6 +3,7 @@ package com.histmersion.util.plugins.guard
 import com.histmersion.plugin.api.{Credential, Files, Plugin, Settings}
 import com.histmersion.util.http.Url
 import com.histmersion.util.plugins.Grants
+import com.histmersion.util.storage.{Files as Storage, Location, Root, StorageProblem}
 import munit.FunSuite
 
 final class GrantedFilesSuite extends FunSuite:
@@ -10,6 +11,7 @@ final class GrantedFilesSuite extends FunSuite:
     Grants(Vector.empty[Url.Host], Vector(Files.Root("library-path"), Files.Root("unset")), Vector.empty, Vector.empty)
 
   test("a granted root reads, writes and lists below its directory"):
+    assert(Storage.mount(Location.PluginRoot, Root("target/granted-files/written")).isRight)
     val files = GrantedFiles(grants, GrantedFilesSuite.Folder("target/granted-files/written"))
     val root = Files.Root("library-path")
     assertEquals(files.write(root, Files.Path("books/one.txt"), Files.Content.of(IArray[Byte](104, 105))), Right(()))
@@ -18,7 +20,20 @@ final class GrantedFilesSuite extends FunSuite:
     assertEquals(files.read(root, Files.Path("books/two.txt")), Left(Plugin.Failure.NotFound))
     assertEquals(files.read(root, Files.Path("books")), Left(Plugin.Failure.Invalid(Plugin.Failure.Field("path"))))
 
+  test("a root whose directory is missing is refused naming its setting, and no directory is made"):
+    val missing = Root("target/granted-files/never-made")
+    val files = GrantedFiles(grants, GrantedFilesSuite.Folder("target/granted-files/never-made"))
+    val root = Files.Root("library-path")
+    val refused = Left(Plugin.Failure.Invalid(Plugin.Failure.Field("library-path")))
+    assertEquals(files.write(root, Files.Path("one.txt"), Files.Content.of(IArray[Byte](104, 105))), refused)
+    assertEquals(files.list(root, Files.Path("books")), refused)
+    assertEquals(
+      Storage.existing(Location.PluginRoot, missing).left.map(_.head),
+      Left(StorageProblem.Absent(Location.PluginRoot, missing))
+    )
+
   test("a path that climbs out, a root the manifest does not name, an unset root are refused"):
+    assert(Storage.mount(Location.PluginRoot, Root("target/granted-files/refused")).isRight)
     val files = GrantedFiles(grants, GrantedFilesSuite.Folder("target/granted-files/refused"))
     val root = Files.Root("library-path")
     assertEquals(
