@@ -1,7 +1,7 @@
 package com.histmersion.server
 
 import com.histmersion.api.kernel.BuildId
-import com.histmersion.api.kernel.operation.Command
+import com.histmersion.api.kernel.operation.{Command, Operation}
 import sttp.model.Header
 import sttp.tapir.model.ServerRequest
 import sttp.tapir.server.interceptor.{RequestInterceptor, RequestResult}
@@ -50,6 +50,7 @@ final class Composition(
     val jobs: JobService,
     val ui: Ui,
     val webBuild: BuildId,
+    val sessions: SessionKey,
     val bookmarks: BookmarkService,
     val notes: NoteService,
     val listLimit: Live[Paging.Size],
@@ -115,6 +116,9 @@ final class Composition(
     registry.commands[InstanceOperations](InstanceOperations) ++
       registry.commands[SettingsOperations](SettingsOperations) ++
       registry.commands[PersonalOperations](PersonalOperations)
+  )
+  lazy val requirements: Operation.Requirements = Operation.Requirements(
+    InstanceOperations.requirements ++ SettingsOperations.requirements ++ PersonalOperations.requirements
   )
   lazy val settingsService: SettingsService = SettingsService(settings, reloading, restarter)
   lazy val settingsControllers: SettingsControllers = DI.wire[SettingsControllers]

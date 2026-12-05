@@ -2,6 +2,7 @@ package com.histmersion.server
 
 import com.histmersion.api.kernel.BuildId
 import com.histmersion.util.runtime.Scope
+import com.histmersion.util.settings.Access
 import munit.FunSuite
 import sttp.client4.{basicRequest, DefaultSyncBackend, UriContext}
 import sttp.model.HeaderNames
@@ -12,7 +13,8 @@ final class WebPageSuite extends FunSuite:
     val page = WebPage(
       """<html><script src="/web/main.js?v={{build}}"></script></html>""",
       classOf[WebPage].getClassLoader,
-      TestComposition.build
+      TestComposition.build,
+      WebPageSuite.authentication
     )
     Scope.supervised {
       val binding =
@@ -80,7 +82,8 @@ final class WebPageSuite extends FunSuite:
       try String(stream.readAllBytes(), "UTF-8").trim
       finally stream.close()
     assert(BuildId.read(written).isDefined, written)
-    val page = WebPage("""<script src="/web/main.js?v={{build}}">""", loader, TestComposition.build)
+    val page =
+      WebPage("""<script src="/web/main.js?v={{build}}">""", loader, TestComposition.build, WebPageSuite.authentication)
     val body = Scope.supervised {
       val binding =
         summon[Scope].lending(NettySyncServer().host("127.0.0.1").port(0).addEndpoints(page.endpoints).start())
@@ -89,3 +92,36 @@ final class WebPageSuite extends FunSuite:
       finally backend.close()
     }
     assertEquals(body, Right("""<script src="/web/main.js?v=0123456789abcdef0123456789abcdef">"""))
+
+  test("a page opened by a request the server does not admit sets no session and carries no token"):
+    val page = WebPage(
+      """<meta content="{{session}}">""",
+      classOf[WebPage].getClassLoader,
+      TestComposition.build,
+      WebPageSuite.authentication
+    )
+    val answer = Scope.supervised {
+      val binding =
+        summon[Scope].lending(NettySyncServer().host("127.0.0.1").port(0).addEndpoints(page.endpoints).start())
+      val backend = DefaultSyncBackend()
+      try basicRequest.get(uri"http://127.0.0.1:${binding.port}/").send(backend)
+      finally backend.close()
+    }
+    assertEquals(answer.body, Right("""<meta content="">"""))
+    assertEquals(answer.header(HeaderNames.SetCookie), None)
+    assertEquals(answer.header(HeaderNames.CacheControl), Some("no-store"))
+
+object WebPageSuite:
+  def authentication: ServerAuthentication =
+    ServerAuthentication(
+      Access(
+        trusted = Vector.empty,
+        authenticated = Vector.empty,
+        refused = Vector.empty,
+        proxies = Vector.empty,
+        hosts = Vector.empty,
+        origins = Vector.empty,
+        key = None
+      ),
+      TestComposition.sessions
+    )

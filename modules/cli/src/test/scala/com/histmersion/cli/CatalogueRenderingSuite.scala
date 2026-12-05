@@ -38,10 +38,13 @@ final class CatalogueRenderingSuite extends FunSuite:
         rendering.markdown(
           InstanceOperations.command(InstanceOperations.Session),
           200,
-          """{"principal":"local","permissions":["instance.read","settings.write"]}"""
+          """{"principal":"local","permissions":["instance.read","settings.write"],""" +
+            """"operations":["version","settings_write"]}"""
         )
       ),
-      Some("acting as: local\npermissions: instance.read, settings.write")
+      Some(
+        "acting as: local\npermissions: instance.read, settings.write\noperations: version, settings_write"
+      )
     )
 
   test("a settings answer renders its report"):

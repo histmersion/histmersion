@@ -72,6 +72,12 @@ Long lists are virtualised (#102), the map's points are tiled and drawn on a can
   `UiConfig.buildId` and stamps every answer with `X-Histmersion-Build`; the page reads its own id from its script's
   address, and `PageBuild` turns an answer of another build into the "Histmersion was updated — reload" prompt, which
   stays once shown. A page or a server without an id compares nothing.
-- Not yet: the session cookie with CSRF (G106; the server authenticates by address and bearer key today; a session
-  names a `Person`, who arrives with accounts), the hash state (`WindowKey`: no window
-  exists yet), the Markdown sanitiser (no rendered Markdown reaches the page yet), offline states, budgets.
+- The session (G106, owner-only until accounts; STATUS.md): opening the page from a trusted network or with the key
+  sets `histmersion-session` (HttpOnly, SameSite=Strict, Secure over https; `server/SessionKey` signs it with a
+  secret drawn at start) naming `Principal.Local`; the page reads the session's token from its
+  `<meta name="histmersion-csrf">` and `Fetcher.browser` sends it as `X-Histmersion-Csrf` on every change; `Access`
+  refuses a change that carries the cookie without the token (`ForgedRequest`) or a cookie of an earlier run
+  (`StaleSession`). `GET /api/session` lists the operation ids the caller may call.
+- Not yet: a key prompt on the page (a browser on a network that needs the key opens a session only when its page
+  request carries the key, e.g. from a proxy), a `Person` in the session (accounts), the hash state (`WindowKey`: no
+  window exists yet), the Markdown sanitiser (no rendered Markdown reaches the page yet), offline states, budgets.

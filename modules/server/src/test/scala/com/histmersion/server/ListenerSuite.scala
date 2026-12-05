@@ -85,6 +85,9 @@ final class ListenerSuite extends FunSuite:
     val found = answers(Vector("session", "settings"), trusted = Vector(loopback), trustedAs = TestComposition.reader)
     assertEquals(found.map(_._1), Vector(200, 200))
     assert(found(0)._2.contains(""""permissions":["instance.read","settings.read"]"""), found(0)._2)
+    assert(found(0)._2.contains(""""operations":["version","health","session","about""""), found(0)._2)
+    assert(!found(0)._2.contains(""""settings_write""""), found(0)._2)
+    assert(!found(0)._2.contains(""""bookmarks""""), found(0)._2)
 
   test("a reader's settings write is refused"):
     val composition = TestComposition(reference, Vector(loopback), TestComposition.reader).composition
