@@ -8,8 +8,9 @@ import com.histmersion.domain.library.checks.CheckSamples.*
 import com.histmersion.domain.library.checks.Check.{Detail, Item, Rule}
 import com.histmersion.domain.library.citations.Edge
 import com.histmersion.domain.library.findings.Finding
-import com.histmersion.domain.library.sources.{Source, SourceService}
-import munit.FunSuite
+import com.histmersion.domain.library.formatting.Format
+import com.histmersion.domain.library.sources.{Body, Source, SourceService}
+import munit.{Assertions, FunSuite}
 
 abstract class CheckServiceContract extends FunSuite:
   protected def withService[A](seeded: LibraryState, budget: Check.Budget)(
@@ -17,7 +18,12 @@ abstract class CheckServiceContract extends FunSuite:
   ): A
 
   protected def site(sources: SourceService, budget: Check.Budget): CheckService.Site =
-    CheckService.Site(sources = sources, suggestions = Check.Suggestions(3), budget = budget)
+    CheckService.Site(sources = sources, suggestions = Check.Suggestions(3), budget = budget, parser = plain)
+
+  private def plain: Format.Parser = new Format.Parser:
+    def nodes(text: Format.Text): Vector[Format.Node] =
+      Assertions.assert(Set(Format.Text("On it."), Format.Text("TODO")).contains(text))
+      Vector.empty
 
   private def writer: Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
 
@@ -161,4 +167,40 @@ abstract class CheckServiceContract extends FunSuite:
       val fixed = checks.fix(using writer).fold(problems => fail(problems.toString), identity)
       assertEquals((fixed.reindexed.sources, fixed.reindexed.remaining), (Check.Count(1), Check.Count(1)))
       assertEquals(items(checks, Rule.StaleChunks).map(_.citekey), Vector(figures))
+    }
+
+  test("note-markdown checks each summary before its notes, in citekey order, without the scan"):
+    val source = Written(
+      citekey = edges,
+      title = Source.Title("Formatting"),
+      serial = 1L,
+      year = Some(Year(2001L)),
+      summary = Some(Source.Summary("TODO")),
+      notes = Some(Source.Notes("TODO"))
+    ).source
+    val later = Written(
+      citekey = nofindings,
+      title = Source.Title("Later formatting"),
+      serial = 2L,
+      year = Some(Year(2002L)),
+      notes = Some(Source.Notes("TODO"))
+    ).source
+    val seeded = LibraryState(
+      sources = Map(later.citekey -> later, source.citekey -> source),
+      renamed = Map.empty,
+      bodies = Map.empty,
+      scans = Map(source.citekey -> Body.Text("TODO")),
+      edges = Vector.empty,
+      unresolved = Vector.empty,
+      findings = Vector.empty
+    )
+    withService(seeded, plenty) { (checks, _) =>
+      val reported = items(checks, Rule.NoteMarkdown)
+      assertEquals(reported.map(_.citekey), Vector(edges, edges, nofindings))
+      val issues = reported.collect { case Item(_, Detail.Formatted(issue)) => issue }
+      assertEquals(issues.map(_.field), Vector(Format.Field.Summary, Format.Field.Notes, Format.Field.Notes))
+      assertEquals(issues.map(_.rule), Vector.fill(3)(Format.Rule.Placeholder))
+      assert(issues.forall(issue => issue.line == Format.Number(1) && issue.column == Format.Number(1)))
+      val _ = checks.fix(using writer).fold(problems => fail(problems.toString), identity)
+      assertEquals(items(checks, Rule.NoteMarkdown), reported)
     }

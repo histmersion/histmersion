@@ -6,6 +6,7 @@ import com.histmersion.domain.kernel.grant.Granted
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.domain.library.Citekey
 import com.histmersion.domain.library.citations.Edge
+import com.histmersion.domain.library.formatting.FormatWording
 import com.histmersion.kernel.Newtype
 import com.histmersion.kernel.boundary.text.Show.shown
 import io.github.iltotore.iron.constraint.any.Pure
@@ -88,7 +89,8 @@ object CheckControllers:
     case Check.Detail.Tagged(tag, canonical)    => s"tag '${tag.shown}' → '${canonical.shown}'"
     case Check.Detail.Mismatch(written, stored) =>
       s"citekey has ${written.shown} but stored year is ${stored.shown}"
-    case Check.Detail.Piped(author) => s"author '${author.shown}'"
+    case Check.Detail.Formatted(issue) => FormatWording.line(issue).shown
+    case Check.Detail.Piped(author)    => s"author '${author.shown}'"
 
   private def word(kind: Edge.Kind): String = kind match
     case Edge.Kind.Challenges      => "challenges"
@@ -124,3 +126,4 @@ object CheckControllers:
     case Check.Rule.YearCitekeyMismatch     => WireCheck.Rule.YearCitekeyMismatch
     case Check.Rule.AuthorPipe              => WireCheck.Rule.AuthorPipe
     case Check.Rule.SupersededWithoutEdge   => WireCheck.Rule.SupersededWithoutEdge
+    case Check.Rule.NoteMarkdown            => WireCheck.Rule.NoteMarkdown

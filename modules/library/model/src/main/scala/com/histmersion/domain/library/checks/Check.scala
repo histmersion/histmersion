@@ -7,6 +7,7 @@ import com.histmersion.domain.kernel.time.Year
 import com.histmersion.domain.library.Citekey
 import com.histmersion.domain.library.citations.Edge
 import com.histmersion.domain.library.findings.Finding
+import com.histmersion.domain.library.formatting.Format
 import com.histmersion.domain.library.sources.{Body, Source}
 import com.histmersion.kernel.Newtype
 import io.github.iltotore.iron.constraint.any.Pure
@@ -20,7 +21,7 @@ object Check:
   enum Rule derives CanEqual:
     case DanglingEdges, UnresolvedShortCitekeys, NoFindings, NoPeriod, NoRegions, EmptySummary, UnassessedStatus,
       DuplicateDoi, DuplicateSha256, OrphanSources, StaleChunks, UndatedFindings, UnlocatedFindings, LegacyFigureLinks,
-      NonCanonicalTag, MissingYear, YearCitekeyMismatch, AuthorPipe, SupersededWithoutEdge
+      NonCanonicalTag, MissingYear, YearCitekeyMismatch, AuthorPipe, SupersededWithoutEdge, NoteMarkdown
 
   object Rule:
     def all: Vector[Rule] = values.toVector
@@ -39,6 +40,7 @@ object Check:
     case Tagged(tag: Source.Tag, canonical: Text)
     case Mismatch(written: Text, stored: Year)
     case Piped(author: Source.Author)
+    case Formatted(issue: Format.Issue)
 
   enum Field derives CanEqual:
     case Doi, Sha256

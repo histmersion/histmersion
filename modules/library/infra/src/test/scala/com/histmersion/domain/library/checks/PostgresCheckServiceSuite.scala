@@ -9,7 +9,7 @@ final class PostgresCheckServiceSuite extends CheckServiceContract:
   protected def withService[A](seeded: LibraryState, budget: Check.Budget)(
       use: (CheckService, SourceService) => A
   ): A =
-    TestDatabase.scratch("checks") { settings =>
+    TestDatabase.scratch("l1formatchecks") { settings =>
       TestDatabase.opened(settings, Instance.Holder("check-service-suite")) { database =>
         val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
         val _ = database.transactor

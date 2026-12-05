@@ -4,6 +4,7 @@ import com.histmersion.domain.library.Citekey
 import com.histmersion.domain.library.checks.Check.{Count, Detail, Item, Rule, Scanned, Suggestions, Text}
 import com.histmersion.domain.library.citations.Edge
 import com.histmersion.domain.library.findings.Finding
+import com.histmersion.domain.library.formatting.Format
 import com.histmersion.domain.library.sources.Source
 import scala.annotation.tailrec
 
@@ -14,7 +15,7 @@ final case class Shelf(
     parked: Vector[Edge.Unresolved],
     scans: Vector[Scanned]
 ):
-  def found(rule: Rule, suggestions: Suggestions): Vector[Item] = rule match
+  def found(rule: Rule, suggestions: Suggestions, parser: Format.Parser): Vector[Item] = rule match
     case Rule.DanglingEdges           => dangling(suggestions)
     case Rule.UnresolvedShortCitekeys => short(suggestions)
     case Rule.NoFindings              =>
@@ -73,6 +74,11 @@ final case class Shelf(
     case Rule.SupersededWithoutEdge =>
       val superseding = links.filter(_.kind == Edge.Kind.SupersededBy).map(_.from).toSet
       titled(source => source.status == Source.Status.Superseded && !superseding.contains(source.citekey))
+
+    case Rule.NoteMarkdown =>
+      ordered.flatMap(source =>
+        Format.source(source, parser, Format.Context.source).map(issue => Item(source.citekey, Detail.Formatted(issue)))
+      )
 
   def unindexed: Vector[Scanned] =
     scans.filter(scanned => scanned.chars.size > 0 && scanned.chunks.size == 0).sortBy(_.citekey)
