@@ -1,16 +1,30 @@
 package com.histmersion.util.plugins.guard
 
 import com.histmersion.domain.kernel.problem.Fault
-import com.histmersion.plugin.api.{Credential, Http, Plugin}
+import com.histmersion.kernel.Secret
+import com.histmersion.plugin.api.{Credential, Http, Plugin, SecretVault}
 import com.histmersion.util.http.{Header, Http as Outbound, HttpProblem, Request, Response, Status, Url}
 import com.histmersion.util.nonempty.NonEmptyVector
-import com.histmersion.util.plugins.Grants
+import com.histmersion.util.plugins.{Grants, Keyring, PluginSet}
 import com.histmersion.util.storage.Content
 import java.util.concurrent.atomic.AtomicReference
 import munit.FunSuite
 
 final class GrantedHttpSuite extends FunSuite:
   private val grants = Grants(Vector(Url.Host("api.zq.example"), Url.Host("*.mirror.zq.example")))
+  private val plugin = Plugin.Info.Id("zq-granted")
+
+  private def keyring: Keyring =
+    val settled = Keyring(plugin)
+    settled.settle(
+      PluginSet(
+        Vector.empty,
+        Vector.empty,
+        Map(PluginSet.Held(plugin, Credential.Setting("api-key")) -> Secret(SecretVault.Revealed("zq-key"))),
+        Vector.empty
+      )
+    )
+    settled
 
   private def answering(status: Status, headers: Header*): (GrantedHttp, AtomicReference[Vector[Request]]) =
     val sent = AtomicReference(Vector.empty[Request])
@@ -18,7 +32,7 @@ final class GrantedHttpSuite extends FunSuite:
       val _ = sent.updateAndGet(_ :+ request)
       Right(Response(status, headers.toVector, Content.utf8("zq body")))
     }
-    (GrantedHttp(grants, outbound), sent)
+    (GrantedHttp(grants, keyring, outbound), sent)
 
   test("a host outside the grants is refused as Ungranted and nothing is sent"):
     val (http, sent) = answering(Status(200))
@@ -43,15 +57,30 @@ final class GrantedHttpSuite extends FunSuite:
     assertEquals(sent.get().map(_.url), Vector(Url("https://eu.mirror.zq.example/works/1")))
     assertEquals(sent.get().flatMap(_.headers), Vector(Header(Header.Name("Accept"), Header.Value("text/plain"))))
 
-  test("a credential header is not sent until the host can sign requests"):
+  test("a credential header leaves as a hidden header carrying the plugin's resolved secret"):
     val (http, sent) = answering(Status(200))
     val hidden = Http.Header(
       Http.Header.Name("Authorization"),
       Http.Header.Value.Hidden(Credential(Credential.Setting("api-key")))
     )
     assertEquals(
+      http.get(Http.Url("https://api.zq.example/"), Vector(hidden)).map(_.status),
+      Right(Http.Answer.Status(200))
+    )
+    val carried = sent.get().flatMap(_.hidden)
+    assertEquals(carried.map(_.name), Vector(Header.Name("Authorization")))
+    assert(carried.forall(_.value.verifies(Header.Value("zq-key"))(_ == _)))
+    assertEquals(sent.get().flatMap(_.headers), Vector.empty)
+
+  test("a credential the plugin's settings do not hold is Invalid, naming it, and nothing is sent"):
+    val (http, sent) = answering(Status(200))
+    val hidden = Http.Header(
+      Http.Header.Name("Authorization"),
+      Http.Header.Value.Hidden(Credential(Credential.Setting("other-key")))
+    )
+    assertEquals(
       http.get(Http.Url("https://api.zq.example/"), Vector(hidden)),
-      Left(Plugin.Failure.Broken(Plugin.Failure.Breakage.Ungranted))
+      Left(Plugin.Failure.Invalid(Plugin.Failure.Field("other-key")))
     )
     assertEquals(sent.get(), Vector.empty)
 
@@ -77,6 +106,6 @@ final class GrantedHttpSuite extends FunSuite:
       Left(NonEmptyVector.one(HttpProblem.Unreachable(request.url, Fault(Fault.Failure("zq"), None))))
     )
     assertEquals(
-      GrantedHttp(grants, outbound).get(Http.Url("https://api.zq.example/"), Vector.empty),
+      GrantedHttp(grants, keyring, outbound).get(Http.Url("https://api.zq.example/"), Vector.empty),
       Left(Plugin.Failure.Unreachable)
     )

@@ -2,30 +2,37 @@ package com.histmersion.util.plugins.guard
 
 import com.histmersion.plugin.api.{Http, Plugin}
 import com.histmersion.util.http.{Header, Http as Outbound, Method, Request, Response, Status, Url}
-import com.histmersion.util.plugins.Grants
+import com.histmersion.util.plugins.{Grants, Keyring}
 
-final class GrantedHttp(grants: Grants, outbound: Outbound) extends Http:
+final class GrantedHttp(grants: Grants, keyring: Keyring, outbound: Outbound) extends Http:
   def get(url: Http.Url, headers: Vector[Http.Header]): Either[Plugin.Failure, Http.Answer] =
     val target = Url.lift.rewrapped(url)
     grants.reaches(target) match
       case Url.Coverage.Outside => Left(GrantedHttp.ungranted)
       case Url.Coverage.Within  =>
         for
-          sent <- GrantedHttp.wire(headers)
-          answer <- outbound.send(Request(Method.Get, target, sent, None)).left.map(_ => Plugin.Failure.Unreachable)
+          hidden <- GrantedHttp.signed(headers, keyring)
+          request = Request(Method.Get, target, GrantedHttp.plain(headers), hidden, None)
+          answer <- outbound.send(request).left.map(_ => Plugin.Failure.Unreachable)
           judged <- GrantedHttp.judged(answer)
         yield judged
 
 object GrantedHttp:
   private def ungranted: Plugin.Failure = Plugin.Failure.Broken(Plugin.Failure.Breakage.Ungranted)
 
-  private def wire(headers: Vector[Http.Header]): Either[Plugin.Failure, Vector[Header]] =
-    headers.foldLeft[Either[Plugin.Failure, Vector[Header]]](Right(Vector.empty)) { (sent, header) =>
-      header.value match
-        case Http.Header.Value.Plain(text) =>
-          sent.map(_ :+ Header(Header.Name.lift.rewrapped(header.name), Header.Value.lift.rewrapped(text)))
-        case Http.Header.Value.Hidden(_) => Left(ungranted)
+  private def plain(headers: Vector[Http.Header]): Vector[Header] =
+    headers.collect { case Http.Header(name, Http.Header.Value.Plain(text)) =>
+      Header(Header.Name.lift.rewrapped(name), Header.Value.lift.rewrapped(text))
     }
+
+  private def signed(headers: Vector[Http.Header], keyring: Keyring): Either[Plugin.Failure, Vector[Header.Hidden]] =
+    val looked = headers.collect { case Http.Header(name, Http.Header.Value.Hidden(credential)) =>
+      keyring
+        .credential(credential.setting)
+        .map(secret => Header.Hidden(Header.Name.lift.rewrapped(name), secret.map(Header.Value.lift.rewrapped(_))))
+        .toRight(Plugin.Failure.Invalid(Plugin.Failure.Field.lift.rewrapped(credential.setting)))
+    }
+    looked.collectFirst { case Left(failure) => failure }.toLeft(looked.collect { case Right(hidden) => hidden })
 
   private def judged(answer: Response): Either[Plugin.Failure, Http.Answer] =
     answer.status.family match

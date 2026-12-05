@@ -37,8 +37,10 @@ Maven repository, plugins never shade. What changes is the authority a plugin ge
   Context members. `guard.GrantedHttp` is the Context's `http`: a host outside the grants is refused as
   `Broken(Ungranted)` without sending; 2xx is the answer (header names lowered), 404/410 `NotFound`, 429/503
   `RateLimited` with `Retry-After`, 401/402/403 `Refused`, anything else `Unreachable`. A `Hidden` header (a
-  credential) is refused as `Ungranted` until util.http signs requests through a boundary of its own (`kernel.md` §5),
-  the next step. `Plugin.Context` and `Http` extend `SharedCapability`: the host lends its capture-checked `util.http`
+  credential) is looked up in the plugin's `Keyring`, which the host settles from the generation once its credentials
+  are resolved, and leaves as util.http's `Header.Hidden` (a `Secret`); only `boundary-http`'s `SecretHeader` reveals
+  it, into the sttp header, as the request is sent (`kernel.md` §5). A credential the plugin's settings did not ask
+  for (or that has not resolved) is `Invalid` naming it, and nothing is sent. `Plugin.Context` and `Http` extend `SharedCapability`: the host lends its capture-checked `util.http`
   capability through them, which capture checking refuses for a plain trait; a plugin is not capture-checked, so
   keeping `context.http` past the server's `Http.open` block is not caught (the server opens it for its whole run).
 

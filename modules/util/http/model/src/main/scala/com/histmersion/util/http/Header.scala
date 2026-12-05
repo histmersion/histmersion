@@ -1,6 +1,6 @@
 package com.histmersion.util.http
 
-import com.histmersion.kernel.Newtype
+import com.histmersion.kernel.{Newtype, Secret}
 import io.github.iltotore.iron.constraint.any.Pure
 import java.util.Locale
 
@@ -21,6 +21,8 @@ object Header:
   object Value extends Newtype[String, Pure]:
     extension (value: Value) private[http] def text: String = unwrap(value)
     private[http] def of(text: String): Value = carry(text)
+
+  final case class Hidden(name: Name, value: Secret[Value])
 
   enum Match derives CanEqual:
     case Same, Different

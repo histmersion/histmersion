@@ -22,7 +22,9 @@ final class PluginHost(guarded: Guarded, logs: Plugin.Info.Id => Log, outbound: 
     val refused = lineup.problems.collect(PluginHost.refusedEntry(discovered))
     val registered =
       admit(admitted.toList, discovered.loader, configuration, previous, rebuild, PluginHost.Progress.start)
-    resolved(registered, refused, notes)
+    val set = resolved(registered, refused, notes)
+    registered.keyrings.foreach(_.settle(set))
+    set
 
   @tailrec private def admit(
       waiting: List[Guarded.Found],
@@ -53,16 +55,17 @@ final class PluginHost(guarded: Guarded, logs: Plugin.Info.Id => Log, outbound: 
       progress: PluginHost.Progress
   ): PluginHost.Progress =
     val vaults = Staged.over[SecretVault](found.info.id, progress.vaults)
+    val keyring = Keyring(found.info.id)
     val outcome =
       for
         granted <- grants
-        context = PluginContext(logs(found.info.id), GrantedHttp(granted, outbound), vaults)
+        context = PluginContext(logs(found.info.id), GrantedHttp(granted, keyring, outbound), vaults)
         _ <- guarded.register(found, block.settings, context)
         asked <- block.asked
       yield asked
     outcome match
       case Left(problems) => progress.entered(found.info, PluginSet.Status.Failed(problems))
-      case Right(asked)   => progress.added(found.info, vaults.staged, asked)
+      case Right(asked)   => progress.added(found.info, vaults.staged, asked, keyring)
 
   private def resolved(
       progress: PluginHost.Progress,
@@ -146,24 +149,28 @@ object PluginHost:
       vaults: Vector[Staged.Contribution[SecretVault]],
       asked: Vector[(Plugin.Info.Id, Map[Credential.Setting, PluginSet.Reference])],
       credentials: Map[PluginSet.Held, Secret[SecretVault.Revealed]],
-      notes: Vector[KernelProblem]
+      notes: Vector[KernelProblem],
+      keyrings: Vector[Keyring]
   ):
     def entered(info: Plugin.Info, status: PluginSet.Status): Progress =
-      Progress(entries :+ PluginSet.Entry(info, status), vaults, asked, credentials, notes)
+      Progress(entries :+ PluginSet.Entry(info, status), vaults, asked, credentials, notes, keyrings)
 
-    def noted(more: Vector[KernelProblem]): Progress = Progress(entries, vaults, asked, credentials, notes ++ more)
+    def noted(more: Vector[KernelProblem]): Progress =
+      Progress(entries, vaults, asked, credentials, notes ++ more, keyrings)
 
     def added(
         info: Plugin.Info,
         contributed: Vector[Staged.Contribution[SecretVault]],
-        references: Map[Credential.Setting, PluginSet.Reference]
+        references: Map[Credential.Setting, PluginSet.Reference],
+        keyring: Keyring
     ): Progress =
       Progress(
         entries :+ PluginSet.Entry(info, PluginSet.Status.Registered),
         vaults ++ contributed,
         asked :+ (info.id -> references),
         credentials,
-        notes
+        notes,
+        keyrings :+ keyring
       )
 
     def carried(info: Plugin.Info, previous: PluginSet): Progress =
@@ -173,8 +180,9 @@ object PluginHost:
         vaults ++ previous.vaults.filter(vault => vault.plugin == info.id && !taken.contains(vault.id)),
         asked,
         credentials ++ previous.credentials.filter((held, _) => held.plugin == info.id),
-        notes
+        notes,
+        keyrings
       )
 
   private object Progress:
-    def start: Progress = Progress(Vector.empty, Vector.empty, Vector.empty, Map.empty, Vector.empty)
+    def start: Progress = Progress(Vector.empty, Vector.empty, Vector.empty, Map.empty, Vector.empty, Vector.empty)

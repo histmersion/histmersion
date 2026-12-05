@@ -1,6 +1,7 @@
 package com.histmersion.util.http
 
 import com.histmersion.domain.kernel.problem.Problem
+import com.histmersion.kernel.Secret
 import com.histmersion.util.storage.Content
 import com.sun.net.httpserver.HttpServer
 import java.net.{InetAddress, InetSocketAddress}
@@ -17,7 +18,8 @@ final class HttpSuite extends FunSuite:
         exchange =>
           val agent = Option(exchange.getRequestHeaders.getFirst("User-Agent")).getOrElse("none")
           val sent = String(exchange.getRequestBody.readAllBytes(), "UTF-8")
-          val reply = s"${exchange.getRequestMethod} $agent $sent".getBytes("UTF-8")
+          val key = Option(exchange.getRequestHeaders.getFirst("X-Key")).getOrElse("unsigned")
+          val reply = s"${exchange.getRequestMethod} $agent $key $sent".getBytes("UTF-8")
           exchange.getResponseHeaders.add("X-Seen", "yes")
           exchange.sendResponseHeaders(if exchange.getRequestURI.getPath == "/missing" then 404 else 200, reply.length)
           exchange.getResponseBody.write(reply)
@@ -31,11 +33,21 @@ final class HttpSuite extends FunSuite:
 
   server.test("a request reaches the server with the client's user agent, and the answer comes back whole"): base =>
     val answer = Http.open(client)(
-      summon[Http].send(Request(Method.Post, Url.of(s"$base/echo"), Vector.empty, Some(Content.utf8("body"))))
+      summon[Http].send(
+        Request(Method.Post, Url.of(s"$base/echo"), Vector.empty, Vector.empty, Some(Content.utf8("body")))
+      )
     )
     assertEquals(answer.map(_.status.family), Right(Status.Family.Success))
-    assertEquals(answer.map(_.body.text), Right("POST histmersion-test body"))
+    assertEquals(answer.map(_.body.text), Right("POST histmersion-test unsigned body"))
     assertEquals(answer.map(_.header(Header.Name("x-seen"))), Right(Some(Header.Value("yes"))))
+
+  server.test("a hidden header leaves with the request, its secret revealed only on the wire"): base =>
+    val key = Header.Hidden(Header.Name("X-Key"), Secret(Header.Value("zq-secret")))
+    val answer = Http.open(client)(
+      summon[Http].send(Request(Method.Get, Url.of(s"$base/echo"), Vector.empty, Vector(key), None))
+    )
+    assertEquals(answer.map(_.body.text), Right("GET histmersion-test zq-secret "))
+    assert(!key.toString.contains("zq-secret"))
 
   server.test("an error status is an answer, not a problem"): base =>
     val answer = Http.open(client)(summon[Http].send(Request.get(Url.of(s"$base/missing"))))

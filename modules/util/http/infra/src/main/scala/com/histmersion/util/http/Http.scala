@@ -3,6 +3,7 @@ package com.histmersion.util.http
 import com.histmersion.domain.kernel.capability.Io
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.kernel.boundary.faults.Faults
+import com.histmersion.kernel.boundary.http.SecretHeader
 import com.histmersion.util.nonempty.NonEmptyVector
 import com.histmersion.util.storage.Content
 import java.util.concurrent.TimeUnit
@@ -36,7 +37,8 @@ object Http:
 
     private def sent(request: Request, uri: Uri): Response =
       val headers = (Header(Header.Name("User-Agent"), Header.Value.of(client.agent.text)) +: request.headers)
-        .map(header => WireHeader(header.name.text, header.value.text))
+        .map(header => WireHeader(header.name.text, header.value.text)) ++
+        request.hidden.map(hidden => SecretHeader.revealed(hidden.name, hidden.value))
       val prepared = basicRequest
         .method(wire(request.method), uri)
         .headers(headers*)
