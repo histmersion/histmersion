@@ -152,7 +152,7 @@ type Problems = NonEmptyVector[Problem]
 
 | type | decision |
 |---|---|
-| `Year` | historical numbering, BCE negative, **no year 0** (E42, G86), constraint `Not[StrictEqual[0]]`; `Year.Astronomical` for arithmetic, with the explicit `±1` shift; `Int.MinValue` and overflow are refused by the constraint `GreaterEqual[-1_000_000] & LessEqual[1_000_000]` (bounds to be confirmed in D5); the conversions and the bounds are **proved** by Stainless in `kernel-verified` and the constraint's run-time test calls the proved predicate (`verification.md` §3.1, §5) |
+| `Year` | historical numbering, BCE negative, **no year 0** (E42, G86), constraint `Not[StrictEqual[0]]`; `Year.Astronomical` for arithmetic, with the explicit `±1` shift; `Int.MinValue` and overflow are refused by the constraint `GreaterEqual[-5_000_000] & LessEqual[1_000_000]` (the owner's D5 bounds, 2026-12-05; a `YearSpan` reaches ±6,000,000, from the earliest year to the latest); the conversions and the bounds are **proved** by Stainless in `kernel-verified` and the constraint's run-time test calls the proved predicate (`verification.md` §3.1, §5) |
 | `Period` | private constructor, `start ≤ end`, inclusive bounds; the database's `int8range` upper bound is read as `upper − 1` in `boundary-db` only, through the encoding `kernel-verified` proves is the identity on every bounded period; the period operations are proved to keep `start ≤ end` |
 | `LatLon`, `Latitude`, `Longitude` | WGS84 degrees, as ADR 0010 |
 | `Instant` | time below the wire is `java.time.Instant` (G101), never text; read from an injected `Clock` (G12, G88) |

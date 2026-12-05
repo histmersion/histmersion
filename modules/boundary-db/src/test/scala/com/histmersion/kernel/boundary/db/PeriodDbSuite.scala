@@ -10,7 +10,7 @@ final class PeriodDbSuite extends FunSuite:
     assert(result.passed, result.status.toString)
 
   private val historical: Gen[Long] =
-    Gen.oneOf(Gen.choose(-1_000_000L, -1L), Gen.choose(1L, 1_000_000L), Gen.oneOf(-1L, 1L, -1_000_000L, 1_000_000L))
+    Gen.oneOf(Gen.choose(-5_000_000L, -1L), Gen.choose(1L, 1_000_000L), Gen.oneOf(-1L, 1L, -5_000_000L, 1_000_000L))
 
   private val periods: Gen[Period] =
     for
@@ -37,6 +37,8 @@ final class PeriodDbSuite extends FunSuite:
   test("every bounded period reads back as itself: the upper bound is read as upper - 1"):
     holds(Prop.forAll(periods)(stored => PeriodDb.period(PeriodDb.text(stored)).contains(stored)))
     assertEquals(PeriodDb.period("[-1274,-1199)"), Some(period(start = -1274L, end = -1200L)))
+    assertEquals(PeriodDb.period("[-2800000,2027)"), Some(period(start = -2_800_000L, end = 2026L)))
+    assertEquals(PeriodDb.period("[-5000001,-4000000)"), None)
 
   test("an empty, unbounded, year-0 or reversed range is no period, never a default"):
     List("empty", "(,5)", "[3,)", "[0,3)", "[5,3)", "[1,1)", "[-1,1)", "[1,2]", "[99999999999999999999,1)")

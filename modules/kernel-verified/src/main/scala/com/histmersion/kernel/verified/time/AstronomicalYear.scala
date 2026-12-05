@@ -4,15 +4,15 @@ import stainless.lang.{None, Option, Some}
 import stainless.lang.StaticChecks.*
 
 final case class AstronomicalYear private (private[kernel] val value: Long):
-  require(value >= -999_999L && value <= 1_000_000L)
+  require(value >= -4_999_999L && value <= 1_000_000L)
 
 object AstronomicalYear:
-  final val Earliest = -1_000_000L
+  final val Earliest = -5_000_000L
   final val Latest = 1_000_000L
 
   def isHistorical(year: Long): Boolean = {
     year != 0L && year >= Earliest && year <= Latest
-  }.ensuring(result => result == (year != 0L && year >= -1_000_000L && year <= 1_000_000L))
+  }.ensuring(result => result == (year != 0L && year >= -5_000_000L && year <= 1_000_000L))
 
   private[kernel] def fromHistorical(year: Long): Option[AstronomicalYear] = {
     if isHistorical(year) then Some(new AstronomicalYear(if year < 0L then year + 1L else year))
@@ -30,15 +30,15 @@ object AstronomicalYear:
   )
 
   private def astronomical(value: Long): Option[AstronomicalYear] = {
-    if value >= -999_999L && value <= 1_000_000L then Some(new AstronomicalYear(value)) else None[AstronomicalYear]()
+    if value >= -4_999_999L && value <= 1_000_000L then Some(new AstronomicalYear(value)) else None[AstronomicalYear]()
   }.ensuring(result =>
-    result.isDefined == (value >= -999_999L && value <= 1_000_000L) && (result.isEmpty || result.get.value == value)
+    result.isDefined == (value >= -4_999_999L && value <= 1_000_000L) && (result.isEmpty || result.get.value == value)
   )
 
   def shift(year: AstronomicalYear, span: YearSpan): Option[AstronomicalYear] = {
     astronomical(year.value + span.years)
   }.ensuring(result =>
-    result.isDefined == (year.value + span.years >= -999_999L && year.value + span.years <= 1_000_000L) &&
+    result.isDefined == (year.value + span.years >= -4_999_999L && year.value + span.years <= 1_000_000L) &&
       (result.isEmpty || result.get.value == year.value + span.years)
   )
 

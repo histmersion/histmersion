@@ -9,8 +9,8 @@ final class YearLawSuite extends FunSuite:
   private val anyYear: Gen[Long] =
     Gen.oneOf(
       Gen.choose(Long.MinValue, Long.MaxValue),
-      Gen.choose(-1_000_002L, 1_000_002L),
-      Gen.oneOf(0L, -1L, 1L, -1_000_000L, 1_000_000L, -1_000_001L, 1_000_001L)
+      Gen.choose(-5_000_002L, 1_000_002L),
+      Gen.oneOf(0L, -1L, 1L, -5_000_000L, 1_000_000L, -5_000_001L, 1_000_001L)
     )
 
   private def holds(property: Prop): Unit =
@@ -29,7 +29,8 @@ final class YearLawSuite extends FunSuite:
     assert(!Year(1990L).isBeforeCommonEra)
     assert(compileErrors("Year(0L)").contains("a historical year"))
     assert(compileErrors("Year(1_000_001L)").contains("a historical year"))
-    assert(compileErrors("Year(-1_000_001L)").contains("a historical year"))
+    assert(compileErrors("Year(-5_000_001L)").contains("a historical year"))
+    assert(Year(-2_800_000L).isBeforeCommonEra)
 
   test("years order as their numbers, 1 BCE before 1 CE"):
     assert(Year(1L).follows(Year(-1L)))

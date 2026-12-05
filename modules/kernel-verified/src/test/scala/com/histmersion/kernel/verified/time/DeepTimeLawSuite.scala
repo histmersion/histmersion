@@ -6,13 +6,17 @@ import org.scalacheck.{Gen, Prop, Test}
 final class DeepTimeLawSuite extends FunSuite:
   private val historical: Gen[Long] =
     Gen.oneOf(
-      Gen.choose(-1_000_000L, -1L),
+      Gen.choose(-5_000_000L, -1L),
       Gen.choose(1L, 1_000_000L),
-      Gen.oneOf(-1_000_000L, -1L, 1L, 1_000_000L)
+      Gen.oneOf(-5_000_000L, -2_800_000L, -1L, 1L, 1_000_000L)
     )
 
   private val anyYear: Gen[Long] =
-    Gen.oneOf(Gen.choose(Long.MinValue, Long.MaxValue), Gen.choose(-1_000_002L, 1_000_002L), Gen.const(0L))
+    Gen.oneOf(
+      Gen.choose(Long.MinValue, Long.MaxValue),
+      Gen.choose(-5_000_002L, 1_000_002L),
+      Gen.oneOf(0L, -5_000_001L, -5_000_000L, 1_000_000L, 1_000_001L)
+    )
 
   private val period: Gen[Period] =
     for
@@ -27,7 +31,7 @@ final class DeepTimeLawSuite extends FunSuite:
 
   private val spans: Gen[YearSpan] =
     Gen
-      .oneOf(Gen.choose(-2_000_000L, 2_000_000L), Gen.choose(-3_000L, 3_000L))
+      .oneOf(Gen.choose(-6_000_000L, 6_000_000L), Gen.choose(-3_000L, 3_000L))
       .map(span => YearSpan.of(span).get)
 
   private def holds(property: Prop): Unit =
@@ -42,7 +46,7 @@ final class DeepTimeLawSuite extends FunSuite:
 
   test("year 0 and years beyond the bounds are refused, every other year accepted"):
     holds(Prop.forAll(anyYear) { year =>
-      AstronomicalYear.fromHistorical(year).isDefined == (year != 0L && year >= -1_000_000L && year <= 1_000_000L)
+      AstronomicalYear.fromHistorical(year).isDefined == (year != 0L && year >= -5_000_000L && year <= 1_000_000L)
     })
 
   test("1 BCE is followed by 1 CE"):
@@ -83,7 +87,7 @@ final class DeepTimeLawSuite extends FunSuite:
   test("a shifted period keeps its length, and shifting back restores it"):
     holds(Prop.forAll(period, spans) { (p, span) =>
       val shifted = Period.shift(period = p, span = span)
-      val inBounds = p.start.value + span.years >= -999_999L && p.end.value + span.years <= 1_000_000L
+      val inBounds = p.start.value + span.years >= -4_999_999L && p.end.value + span.years <= 1_000_000L
       shifted.isDefined == inBounds &&
       (shifted.isEmpty || {
         val back = Period.shift(period = shifted.get, span = YearSpan.of(-span.years).get)
@@ -92,6 +96,11 @@ final class DeepTimeLawSuite extends FunSuite:
       })
     })
 
-  test("a span beyond two million years is refused"):
-    assert(YearSpan.of(2_000_001L).isEmpty)
-    assert(YearSpan.of(-2_000_001L).isEmpty)
+  test("a span reaches from the earliest year to the latest, and no further"):
+    assert(YearSpan.of(AstronomicalYear.Latest - AstronomicalYear.Earliest).isDefined)
+    assert(YearSpan.of(6_000_001L).isEmpty)
+    assert(YearSpan.of(-6_000_001L).isEmpty)
+
+  test("the earliest Pleistocene source on master, 2,800,000 BCE, is a historical year"):
+    assert(AstronomicalYear.isHistorical(-2_800_000L))
+    assert(!AstronomicalYear.isHistorical(-5_000_001L))
