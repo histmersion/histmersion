@@ -23,8 +23,16 @@ source_aliases instance` (history 109–116), read with `SourceTables.check` (fe
 
 No status outside the seven words was found (master read an unknown one as `unassessed`; the new model refuses it).
 
-**Open, for the owner:** the seven refused periods. Master reads them (its year has no bounds and admits 0). Either the
-kernel's `AstronomicalYear.Earliest` (a proved bound in `kernel-verified`) widens to cover the Pleistocene sources, or a
-forward migration rewrites those spans; the two that end at year 0 need a decision on what master meant by an end of 0
-(the int8range upper bound 1). Until one of these lands, `SourceService.get` answers those seven sources as unreadable
-(`DatabaseProblem.Unreadable(sources, period)`), so S2's read equivalence names them.
+**Decided by the owner, 2026-12-05:**
+
+- The five Pleistocene spans: the kernel's earliest year widens to −5,000,000 (`AstronomicalYear.Earliest` in
+  `kernel-verified`, re-proved: 138 verification conditions valid; `YearSpan` reaches ±6,000,000), PR #283.
+  `PeriodDbSuite` reads `[-2800000,2027)`. Expected on the next copy: these five read.
+- The two spans ending in year 0, and 11 findings like them: the kernel **keeps refusing year 0** (D5 (a)). An end of 0
+  was master's era-boundary shorthand (an int8range upper bound of 1); another agent corrects those 2 sources and 11
+  findings in the live data, so the next backup holds none. If a later copy still holds one, it is refused as
+  `BadPeriod` and listed here, never read as a default.
+
+Expected data check on the next backup: 1,344 of 1,344 `sources` rows read. Until a copy shows it, `SourceService.get`
+answers a refused row as unreadable (`DatabaseProblem.Unreadable(sources, period)`), so S2's read equivalence names
+any that remain.
