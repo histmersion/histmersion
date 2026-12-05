@@ -15,7 +15,7 @@ import scribe.Logger
 final class PluginBoot(loader: ClassLoader, settings: PluginHostConfig, environment: Map[String, String], clock: Clock):
   def node(graph: Graph[Layers, Http^{}])(using outbound: Http^): Either[Problems, Live[PluginSet]] =
     graph
-      .node[PluginSet](PluginBoot.name, Vector.empty, Vector(PluginBoot.key))(building =>
+      .node[PluginSet](PluginBoot.name, Vector.empty, PluginsConfig.keys)(building =>
         lent ?=>
           Right(
             generation(
@@ -42,7 +42,6 @@ final class PluginBoot(loader: ClassLoader, settings: PluginHostConfig, environm
 
 object PluginBoot:
   def name: Plan.Name = Plan.Name("plugins")
-  def key: Plan.Key = Plan.Key("histmersion.plugins")
 
   object Logged extends PluginLog.Sink:
     def written(level: PluginLog.Level, text: PluginLog.Text): Unit = level match
