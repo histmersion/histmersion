@@ -10,14 +10,14 @@ import scala.annotation.tailrec
 import scala.util.control.NonFatal
 import sttp.model.Uri
 
-final class Shell(transport: Transport, environment: Map[String, String], rendering: Shell.Rendering):
+final class Shell(transport: Transport, reach: Shell.Reach, rendering: Shell.Rendering):
   def run(arguments: Vector[String])(using console: Console): Exit =
     val options = Shell.Options.of(arguments)
     if options.selfCheck == Shell.Asked.Yes then Shell.selfCheck
     else
-      options.server.orElse(environment.get("HISTMERSION_SERVER_URL")) match
+      options.server.orElse(reach.server) match
         case None =>
-          console.problem("name the server: --server <url> or the environment variable HISTMERSION_SERVER_URL")
+          console.problem("name the server: --server <url>, HISTMERSION_SERVER_URL or cli.server-url")
           Exit.Usage
         case Some(written) =>
           Uri.parse(written) match
@@ -27,7 +27,7 @@ final class Shell(transport: Transport, environment: Map[String, String], render
             case Right(server) => Session(server, options).run
 
   final private class Session(server: Uri, options: Shell.Options)(using console: Console):
-    private val key = environment.get("HISTMERSION_TOKEN")
+    private val key = reach.key
 
     def run: Exit =
       transport.send(
@@ -81,6 +81,8 @@ final class Shell(transport: Transport, environment: Map[String, String], render
 object Shell:
   enum Asked derives CanEqual:
     case Yes, No
+
+  final case class Reach(server: Option[String], key: Option[String])
 
   trait Rendering:
     def markdown(command: Command, status: Int, body: String): Option[Markdown]
