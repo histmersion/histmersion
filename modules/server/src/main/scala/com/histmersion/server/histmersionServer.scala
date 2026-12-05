@@ -1,5 +1,6 @@
 package com.histmersion.server
 
+import com.histmersion.api.kernel.BuildId
 import com.histmersion.api.settings.instance.{About, Info}
 import com.histmersion.config.database.DatabaseConfig
 import com.histmersion.config.settings.{
@@ -44,7 +45,10 @@ import sttp.tapir.server.netty.sync.NettySyncServer
   val index =
     try String(indexStream.readAllBytes(), "UTF-8")
     finally indexStream.close()
-  val page = WebPage(index, loader)
+  val built = Option(loader.getResourceAsStream(WebPage.buildResource)).flatMap { buildStream =>
+    try BuildId.read(String(buildStream.readAllBytes(), "UTF-8").trim)
+    finally buildStream.close()
+  }
 
   def selfCheck(): Unit =
     val catalogue = ReferenceConf.of(reference).catalogue
@@ -81,6 +85,7 @@ import sttp.tapir.server.netty.sync.NettySyncServer
         .map(_.toString)
       graph = Graph(layers, clock)
       listLimit <- Composition.listLimit(graph).left.map(_.toString)
+      build <- built.toRight(s"the web page's build id (${WebPage.buildResource}) is missing or no build id")
     yield Database.open(database, Instance.Holder("histmersion-server")) { opened =>
       opened.holding {
         opened
@@ -114,6 +119,8 @@ import sttp.tapir.server.netty.sync.NettySyncServer
               schema = schema,
               jobs = JobService(opened.transactor, PostgresJobRepository(), clock, Ids(clock, SecureRandom())),
               ui = ui,
+              webBuild = build,
+              sessions = SessionKey.random(SecureRandom()),
               bookmarks = BookmarkService(
                 transactor = opened.transactor,
                 repository = PostgresBookmarkRepository(),
@@ -179,7 +186,9 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                 )
                   .host(hosts.headOption.getOrElse("127.0.0.1"))
                   .port(port)
-                  .addEndpoints(composition.endpoints.toList ++ page.endpoints)
+                  .addEndpoints(
+                    composition.served.toList ++ WebPage(index, loader, build, composition.authentication).endpoints
+                  )
                   .start()
               )
               val asked = stop.awaited()
