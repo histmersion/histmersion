@@ -1,13 +1,15 @@
 package com.histmersion.util.plugins.guard
 
 import com.histmersion.domain.kernel.problem.Fault
-import com.histmersion.plugin.api.{Log, Plugin, SourceFetcher}
+import com.histmersion.plugin.api.{Http, Log, Plugin, SourceFetcher}
 import com.histmersion.util.http.{Address, Header, Http as Outbound, HttpProblem, Response, Status, Url}
 import com.histmersion.util.nonempty.NonEmptyVector
 import com.histmersion.util.plugins.CopyLimit
 import com.histmersion.util.plugins.guard.probe.ChainProbe
 import com.histmersion.util.storage.Content
 import java.util.concurrent.atomic.AtomicReference
+import java.util.HexFormat
+import java.security.MessageDigest
 import munit.FunSuite
 
 final class HostDownloadSuite extends FunSuite:
@@ -60,6 +62,54 @@ final class HostDownloadSuite extends FunSuite:
     case SourceFetcher.Fetched.Miss(_, _) | SourceFetcher.Fetched.Refused(_, _) | SourceFetcher.Fetched.Elsewhere(_) |
         SourceFetcher.Fetched.AfterCopies(_, _) =>
       None
+
+  test("page reads use the same public HTTPS policy, return the resolved URL and enforce the body limit"):
+    val origin = Url("https://repo.zq.example/item")
+    val resolved = Url("https://cdn.zq.example/moved/item")
+    val (download, sent) =
+      downloading(Map(origin -> moved(Header.Value("https://cdn.zq.example/moved/item")), resolved -> page))
+    assertEquals(
+      download.read(Http.Url("https://repo.zq.example/item")).map(_.url),
+      Right(Http.Url("https://cdn.zq.example/moved/item"))
+    )
+    assertEquals(sent.get(), Vector(origin, resolved))
+    val before = sent.get()
+    assertEquals(
+      download.read(Http.Url("https://mixed.zq.example/page")),
+      Left(Plugin.Failure.Broken(Plugin.Failure.Breakage.Ungranted))
+    )
+    assertEquals(
+      download.read(Http.Url("http://repo.zq.example/item")),
+      Left(Plugin.Failure.Broken(Plugin.Failure.Breakage.Ungranted))
+    )
+    assertEquals(sent.get(), before)
+    val (bounded, _) = downloading(Map(origin -> page), CopyLimit(10L))
+    assertEquals(
+      bounded.read(Http.Url("https://repo.zq.example/item")),
+      Left(Plugin.Failure.Broken(Plugin.Failure.Breakage.Garbled))
+    )
+
+  test("the host verifies an advertised checksum before accepting a copy"):
+    val url = Url("https://repo.zq.example/a.pdf")
+    val (download, _) = downloading(Map(url -> pdf))
+    val checksum = HexFormat
+      .of()
+      .formatHex(MessageDigest.getInstance("MD5").digest(pdf.body.toBytes.iterator.toArray))
+    def checked(sum: String): SourceFetcher.Fetched =
+      download.fetch(
+        Vector(
+          SourceFetcher.Copy(
+            SourceFetcher.File.Source("repository"),
+            SourceFetcher.File.Url("https://repo.zq.example/a.pdf"),
+            SourceFetcher.File.Extension("pdf"),
+            None,
+            Some(SourceFetcher.Copy.Md5.of(sum))
+          )
+        ),
+        silent
+      )
+    assert(foundAt(checked(checksum)).isDefined)
+    assertEquals(checked("bad"), garbled)
 
   test("a public https copy is downloaded; no copies is a miss"):
     val (download, sent) = downloading(Map(Url("https://repo.zq.example/a.pdf") -> pdf))
