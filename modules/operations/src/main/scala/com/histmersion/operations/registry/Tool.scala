@@ -1,7 +1,16 @@
 package com.histmersion.operations.registry
 
 import com.histmersion.api.kernel.Markdown
-import com.histmersion.api.kernel.operation.{Answer, Catalogue, Command, Operation, Permission, Rendered, Requires}
+import com.histmersion.api.kernel.operation.{
+  Answer,
+  Asked,
+  Catalogue,
+  Command,
+  Operation,
+  Permission,
+  Rendered,
+  Requires
+}
 import com.histmersion.kernel.boundary.text.Show.shown
 import io.circe.Json
 import io.circe.syntax.*
@@ -17,15 +26,15 @@ final class Tool private (
     val guidance: Option[Operation.Guidance],
     val command: Command,
     val input: Json,
-    answered: (StatusCode, String) => Tool.Result
+    answered: (StatusCode, String, Asked) => Tool.Result
 ):
   def permission: Permission.Name = command.permission
 
   def description: String = guidance.fold(summary.shown)(_.shown)
 
-  def answer(reply: InProcess.Reply): Tool.Result =
+  def answer(request: Tool.Request, reply: InProcess.Reply): Tool.Result =
     reply.body.fold(Tool.Result.Refused(s"the server answered ${reply.status.code.toString} with nothing"))(body =>
-      answered(reply.status, body)
+      answered(reply.status, body, request.asked)
     )
 
   def request(original: ServerRequest, arguments: Json): Either[Tool.Result, Tool.Request] =
@@ -58,24 +67,32 @@ final class Tool private (
           queryParametersOverride = Some(query),
           headersOverride = Some(headers)
         )
-        Right(Tool.Request(forwarded, body))
+        val asked = Asked(
+          captures = command.path
+            .filter(_.role == Command.Segment.Role.Capture)
+            .map(segment => Tool.argument(arguments, segment.text.shown).getOrElse("")),
+          parameters = query.toSeq.toVector,
+          body = body
+        )
+        Right(Tool.Request(forwarded, body, asked))
 
 object Tool:
   enum Result derives CanEqual:
     case Answered(text: String)
     case Refused(text: String)
 
-  final case class Request(request: ServerRequest, body: Option[String])
+  final case class Request(request: ServerRequest, body: Option[String], asked: Asked)
 
   trait Rendering[Op[_, _]]:
-    def markdown[I, O](declared: Op[I, O], answer: O): Option[Markdown]
+    def markdown[I, O](declared: Op[I, O], asked: I, answer: O): Option[Markdown]
 
   object Rendering:
     def of[Op[_, _]](rendered: Rendered[Op]): Rendering[Op] = new Rendering[Op]:
-      def markdown[I, O](declared: Op[I, O], answer: O): Option[Markdown] = Some(rendered.markdown(declared, answer))
+      def markdown[I, O](declared: Op[I, O], asked: I, answer: O): Option[Markdown] =
+        Some(rendered.markdown(declared, asked, answer))
 
     def json[Op[_, _]]: Rendering[Op] = new Rendering[Op]:
-      def markdown[I, O](declared: Op[I, O], answer: O): Option[Markdown] = None
+      def markdown[I, O](declared: Op[I, O], asked: I, answer: O): Option[Markdown] = None
 
   private def bodyField: String = "body"
 
@@ -87,11 +104,13 @@ object Tool:
       guidance = catalogue.guidance(declared),
       command = catalogue.command(declared),
       input = schema(operation),
-      answered = (status, body) =>
+      answered = (status, body, asked) =>
         Answer.of(operation, status.code, body) match
-          case Answer.Answered(value) => Result.Answered(rendering.markdown(declared, value).fold(body)(_.shown))
-          case Answer.Refused(error)  => Result.Refused(error.problems.toVector.map(_.text.shown).mkString("\n"))
-          case Answer.Garbled         => Result.Refused(s"the server answered ${status.code.toString}: $body")
+          case Answer.Answered(value) =>
+            val rendered = asked.input(operation).flatMap(input => rendering.markdown(declared, input, value))
+            Result.Answered(rendered.fold(body)(_.shown))
+          case Answer.Refused(error) => Result.Refused(error.problems.toVector.map(_.text.shown).mkString("\n"))
+          case Answer.Garbled        => Result.Refused(s"the server answered ${status.code.toString}: $body")
     )
 
   private def argument(arguments: Json, name: String): Option[String] =

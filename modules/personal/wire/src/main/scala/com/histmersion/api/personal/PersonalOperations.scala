@@ -23,7 +23,8 @@ import sttp.tapir.{path, query, stringToPath, Codec, CodecFormat}
 sealed trait PersonalOperations[I, O]
 
 object PersonalOperations extends Catalogue[PersonalOperations], Rendered[PersonalOperations]:
-  def markdown[I, O](declared: PersonalOperations[I, O], answer: O): Markdown = PersonalMarkdown.of(declared, answer)
+  def markdown[I, O](declared: PersonalOperations[I, O], asked: I, answer: O): Markdown =
+    PersonalMarkdown.of(declared, answer)
 
   case object Bookmarks
       extends PersonalOperations[(Option[Target.Kind], Option[Bookmark.Words], Option[Bookmark.Limit]), Vector[

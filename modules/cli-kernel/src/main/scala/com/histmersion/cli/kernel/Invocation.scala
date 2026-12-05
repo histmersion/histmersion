@@ -1,6 +1,6 @@
 package com.histmersion.cli.kernel
 
-import com.histmersion.api.kernel.operation.Command
+import com.histmersion.api.kernel.operation.{Asked, Command}
 import com.histmersion.kernel.boundary.cli.NewtypeCli.spelled
 import scala.annotation.tailrec
 import sttp.model.Uri
@@ -11,6 +11,8 @@ final case class Invocation(
     query: Vector[(String, String)],
     body: Option[String]
 ):
+  def asked: Asked = Asked(captures = captures, parameters = query, body = body)
+
   def url(server: Uri): Uri =
     server.addPath(Invocation.filled(command.path.toList, captures.toList, Vector.empty)).addParams(query*)
 

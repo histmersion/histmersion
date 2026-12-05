@@ -63,7 +63,7 @@ final class Shell(transport: Transport, reach: Shell.Reach, rendering: Shell.Ren
             case Right(answer) if answer.succeeded == Transport.Answer.Kind.Success =>
               val rendered =
                 if options.json == Shell.Asked.Yes then None
-                else rendering.markdown(invocation.command, answer.status, answer.body)
+                else rendering.markdown(invocation, answer.status, answer.body)
               console.line(rendered.fold(answer.body)(_.spelled))
               Exit.Done
             case Right(answer) => failed(answer)
@@ -85,7 +85,7 @@ object Shell:
   final case class Reach(server: Option[String], key: Option[String])
 
   trait Rendering:
-    def markdown(command: Command, status: Int, body: String): Option[Markdown]
+    def markdown(invocation: Invocation, status: Int, body: String): Option[Markdown]
 
   object Rendering:
     def raw: Rendering = (_, _, _) => None
