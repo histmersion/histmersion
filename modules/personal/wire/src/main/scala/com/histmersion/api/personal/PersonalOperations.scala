@@ -1,8 +1,19 @@
 package com.histmersion.api.personal
 
 import com.github.plokhotnyuk.jsoniter_scala.core.JsonValueCodec
+import com.histmersion.api.kernel.Markdown
 import com.histmersion.api.kernel.WireConfig.given
-import com.histmersion.api.kernel.operation.{Catalogue, Command, Operation, Rationale, Surface, Surfaces}
+import com.histmersion.api.kernel.operation.{
+  Catalogue,
+  Command,
+  Operation,
+  Permission,
+  Rationale,
+  Rendered,
+  Requires,
+  Surface,
+  Surfaces
+}
 import com.histmersion.kernel.boundary.json.NewtypeJson.given
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema
@@ -11,23 +22,29 @@ import sttp.tapir.{path, query, stringToPath, Codec, CodecFormat}
 
 sealed trait PersonalOperations[I, O]
 
-object PersonalOperations extends Catalogue[PersonalOperations]:
+object PersonalOperations extends Catalogue[PersonalOperations], Rendered[PersonalOperations]:
+  def markdown[I, O](declared: PersonalOperations[I, O], answer: O): Markdown = PersonalMarkdown.of(declared, answer)
+
   case object Bookmarks
       extends PersonalOperations[(Option[Target.Kind], Option[Bookmark.Words], Option[Bookmark.Limit]), Vector[
         Bookmark
       ]]
-  case object AddBookmark extends PersonalOperations[Bookmark.New, Bookmark]
-  case object EditBookmark extends PersonalOperations[(Bookmark.Id, Bookmark.Edit), Bookmark]
-  case object RemoveBookmark extends PersonalOperations[Bookmark.Id, Bookmark]
+      with Requires[Permission.PersonalRead]
+  case object AddBookmark extends PersonalOperations[Bookmark.New, Bookmark] with Requires[Permission.PersonalWrite]
+  case object EditBookmark
+      extends PersonalOperations[(Bookmark.Id, Bookmark.Edit), Bookmark]
+      with Requires[Permission.PersonalWrite]
+  case object RemoveBookmark extends PersonalOperations[Bookmark.Id, Bookmark] with Requires[Permission.PersonalWrite]
   case object Notes
       extends PersonalOperations[
         (Option[Target.Kind], Option[Target.Key], Option[Note.Words], Option[Note.Limit]),
         Vector[Note]
       ]
-  case object ShowNote extends PersonalOperations[Note.Id, Note]
-  case object AddNote extends PersonalOperations[Note.New, Note]
-  case object EditNote extends PersonalOperations[(Note.Id, Note.Edit), Note]
-  case object RemoveNote extends PersonalOperations[Note.Id, Note]
+      with Requires[Permission.PersonalRead]
+  case object ShowNote extends PersonalOperations[Note.Id, Note] with Requires[Permission.PersonalRead]
+  case object AddNote extends PersonalOperations[Note.New, Note] with Requires[Permission.PersonalWrite]
+  case object EditNote extends PersonalOperations[(Note.Id, Note.Edit), Note] with Requires[Permission.PersonalWrite]
+  case object RemoveNote extends PersonalOperations[Note.Id, Note] with Requires[Permission.PersonalWrite]
 
   override def words[I, O](declared: PersonalOperations[I, O]): Vector[Command.Word] = declared match
     case Bookmarks      => Vector(Command.Word("bookmarks"), Command.Word("list"))
@@ -39,6 +56,38 @@ object PersonalOperations extends Catalogue[PersonalOperations]:
     case AddNote        => Vector(Command.Word("notes"), Command.Word("add"))
     case EditNote       => Vector(Command.Word("notes"), Command.Word("edit"))
     case RemoveNote     => Vector(Command.Word("notes"), Command.Word("rm"))
+
+  override def guidance[I, O](declared: PersonalOperations[I, O]): Option[Operation.Guidance] = declared match
+    case Bookmarks =>
+      Some(
+        Operation.Guidance(
+          "READ ONLY: the person's own bookmarks, newest first — the sources, articles, events, places, pictures " +
+            "and goals they marked, places on the map, saved views of Explore (filters, map position, span) and " +
+            "periods. `kind` narrows to one (source | article | event | place | picture | goal | view | point | " +
+            "period); `q` = words the bookmark's name or the item's title holds; `limit` (default 200). Use to " +
+            "learn what the person cares about. You cannot add, change or remove a bookmark: only the person does, " +
+            "in the web UI or the CLI."
+        )
+      )
+    case Notes =>
+      Some(
+        Operation.Guidance(
+          "READ ONLY: the person's own notes (Markdown), last changed first, each with what it was left on — a " +
+            "source, article, event, place, picture, goal, or a point on the map. `kind` and `id` (a citekey, slug " +
+            "or id) = the notes left on one item; `q` = words in the note or the item's title; `limit` (default " +
+            "200); one note in full is the tool `note`. Read them as the person's own thoughts, not as sources: " +
+            "never cite a note as evidence. You cannot add, change or remove a note: only the person does, in the " +
+            "web UI or the CLI."
+        )
+      )
+    case ShowNote =>
+      Some(
+        Operation.Guidance(
+          "READ ONLY: one of the person's own notes in full, by its `id`, with what it was left on. Read it as " +
+            "the person's own thought, not as a source: never cite a note as evidence."
+        )
+      )
+    case AddBookmark | EditBookmark | RemoveBookmark | AddNote | EditNote | RemoveNote => None
 
   def operations: Vector[Catalogue.Declared[PersonalOperations, ?, ?]] =
     val bookmarks: Catalogue.Declared[PersonalOperations, ?, ?] = declare(Bookmarks)
