@@ -207,6 +207,14 @@ object ServerAnswers:
           WireProblem.Case("Unattached"),
           WireProblem.Text("a note is written on an item or a place on the map, never on a view or a period")
         )
+      case Note.Problem.Blank =>
+        entry(group, WireProblem.Case("Blank"), WireProblem.Text("a note needs some text"))
+      case Note.Problem.TooLong(_) =>
+        entry(
+          group,
+          WireProblem.Case("TooLong"),
+          WireProblem.Text("the note is longer than the setting histmersion.personal.note-length allows")
+        )
 
   private def reading(problem: ReadMark.Problem): WireProblem = problem match
     case ReadMark.Problem.Unreadable(_) =>
