@@ -52,6 +52,7 @@ object Http:
         .method(wire(request.method), uri)
         .headers(headers*)
         .readTimeout(seconds(request.timeout.getOrElse(client.readTimeout)))
+        .followRedirects(false)
         .response(asByteArrayAlways)
       val versioned = request.protocol match
         case Client.Protocol.Automatic => prepared

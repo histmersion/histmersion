@@ -117,6 +117,12 @@ takes it when it is built.
   `TestDatabase` passes the test database's URL), and the suites hand that table to `HttpMode.chosen`. Recording is
   `HISTMERSION_PLUGIN_HTTP=record sbt --server -batch "plugins-fetchers/testOnly *Recorded*"`; CI replays the committed
   recordings offline.
+- As built (M4 P2, redirects): util.http's client never follows a redirect itself (`followRedirects(false)`);
+  `Response.redirect` reads a 301, 302, 303, 307 or 308's `Location` resolved against the URL it answered
+  (`Url.resolved`: http or https only). `GrantedHttp` follows it as a new GET, judging every hop by the plugin's grants
+  again (a hop outside them is `Broken(Ungranted)` and never sent), keeps the plugin's credential headers only on a hop
+  to the same host, and answers `Unreachable` after five hops. A host download (`Elsewhere`, next) judges each hop by
+  the host's policy instead.
 - As built (M4 P1, the testkit; `plugin-testkit`): `PluginHarness.run(plugin, block, mode, site)(use)` loads a plugin
   from the test's class path and registers it through the real host (`Guarded`, `PluginsConfig` over the block and the
   jar's defaults, the manifest's grants), lends the harness to `use` and answers its result: `status`, `notes`, `log`
