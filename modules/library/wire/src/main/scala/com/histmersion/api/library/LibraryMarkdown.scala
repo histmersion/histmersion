@@ -26,6 +26,39 @@ object LibraryMarkdown:
     case LibraryOperations.ShowGraph          => Markdown.lines(Vector(graph(answer)))
     case LibraryOperations.ShowContradictions => Markdown.lines(Vector(contradictions(answer)))
     case LibraryOperations.ResolveEdges       => Markdown.lines(Vector(resolved(answer)))
+    case LibraryOperations.RenameSource       => Markdown.lines(Vector(renamed(answer)))
+
+  private def renamed(done: Source.Renamed): String =
+    val counts = done.counts
+    def listed(names: Vector[String]): String = if names.isEmpty then "none" else names.map(n => s"`$n`").mkString(", ")
+    val columns =
+      if counts.columns.isEmpty then " none"
+      else counts.columns.map(column => s"\n  - ${column.table.shown}: ${column.rows.shown}").mkString
+    val (from, to) = (done.oldCitekey.shown, done.newCitekey.shown)
+    val calibre = done.calibreId.fold(
+      s"Calibre: not pushed yet. `histmersion calibre push $to` looks for `<cli.calibre.originals-dir>/$to/paper.*` " +
+        s"— rename the `$from` directory there first, or pass `--file`."
+    )(id =>
+      s"Calibre: book ${id.shown} is linked by its id, and Calibre never stores the citekey — nothing to change there."
+    )
+    Vector(
+      s"# Renamed `$from` → `$to`",
+      "",
+      s"**${done.source.title.shown}**${done.source.year.fold("")(year => s" (${year.shown})")}",
+      "",
+      s"- findings renumbered: ${counts.findings.shown}",
+      s"- articles rewritten (a version recorded for each): ${listed(counts.articles.map(_.shown))}",
+      s"- source notes/summaries rewritten: ${listed(counts.sources.map(_.shown))}",
+      s"- `[[links]]` rewritten: ${counts.links.shown}",
+      s"- parked edges promoted: ${counts.edgesPromoted.shown}",
+      s"- other columns:$columns",
+      "",
+      s"`$from` is now an alias: every read, URL and `[[$from]]` still resolves to `$to`.",
+      "",
+      calibre,
+      "",
+      s"Mirror: the next full `histmersion export` removes `sources/$from.md`."
+    ).mkString("\n")
 
   private def source(shown: Source.Shown): String =
     val found = shown.source

@@ -14,6 +14,7 @@ import com.histmersion.util.identity.{Origin, Readable as Unreads, Record, Refer
 import io.github.iltotore.iron.constraint.any.Pure
 import java.time.{Clock, Instant, LocalDate, ZoneOffset}
 import java.time.temporal.ChronoUnit
+import scala.annotation.tailrec
 
 final case class Source(
     citekey: Citekey,
@@ -217,3 +218,53 @@ object Source:
     def rescan(citekey: Citekey, scan: Option[Body.Text], body: Body)(using WriteTx): Either[Problems, Unit]
     def findings(citekey: Citekey)(using ReadTx): Either[Problems, Vector[Finding]]
     def refind(citekey: Citekey, findings: Vector[Finding])(using WriteTx): Either[Problems, Unit]
+    def collision(citekey: Citekey)(using ReadTx): Either[Problems, Option[Finding.Id]]
+    def unalias(name: Citekey, current: Citekey, at: Time)(using WriteTx): Either[Problems, Unit]
+    def rekey(rename: Rename, at: Time)(using WriteTx): Either[Problems, Rename.Count]
+    def waiting(citekey: Citekey)(using ReadTx): Either[Problems, Vector[Edge.Name]]
+    def promoteAs(name: Edge.Name, citekey: Citekey, at: Time)(using WriteTx): Either[Problems, Rename.Count]
+    def mentioning(needle: Rename.Needle)(using ReadTx): Either[Problems, Vector[Mentioning]]
+    def retext(retext: Rename.Retext, at: Time)(using WriteTx): Either[Problems, Unit]
+    def alias(rename: Rename, at: Time)(using WriteTx): Either[Problems, Unit]
+
+  final case class Mentioning(citekey: Citekey, summary: Option[Summary], notes: Option[Notes])
+
+  trait Referrer:
+    def renamed(rename: Rename, shorts: Set[Citekey], creator: Creator)(using
+        WriteTx
+    ): Either[Problems, Referrer.Renamed]
+
+  object Referrer:
+    type Table = Table.T
+    object Table extends Newtype[String, Pure]
+
+    type Owner = Owner.T
+    object Owner extends Newtype[String, Pure]
+
+    final case class Column(table: Table, rows: Rename.Count)
+
+    final case class Text(owner: Owner, links: Rename.Count)
+
+    final case class Renamed(columns: Vector[Column], texts: Vector[Text]):
+      def links: Rename.Count = Rename.Count.total(texts.map(_.links))
+
+    object Renamed:
+      def none: Renamed = Renamed(columns = Vector.empty, texts = Vector.empty)
+
+    final class Registry(all: Vector[Referrer]):
+      def renamed(rename: Rename, shorts: Set[Citekey], creator: Creator)(using WriteTx): Either[Problems, Renamed] =
+        @tailrec def loop(
+            rest: List[Referrer],
+            columns: Vector[Column],
+            texts: Vector[Text]
+        ): Either[Problems, Renamed] =
+          rest match
+            case Nil            => Right(Renamed(columns = columns, texts = texts))
+            case first :: other =>
+              first.renamed(rename, shorts, creator) match
+                case Left(problems) => Left(problems)
+                case Right(found)   => loop(other, columns ++ found.columns, texts ++ found.texts)
+        loop(all.toList, Vector.empty, Vector.empty)
+
+    object Registry:
+      def none: Registry = Registry(Vector.empty)

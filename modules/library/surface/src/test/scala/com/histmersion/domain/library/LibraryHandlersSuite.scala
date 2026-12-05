@@ -117,6 +117,33 @@ final class LibraryHandlersSuite extends FunSuite:
       Right(WireResolved.Count(0))
     )
 
+  test("a rename needs library.write and answers both citekeys, the source and what moved; a bad new one is usage"):
+    val asked = WireSource.Rename(WireCitekey("zqalpha1991_walls"))
+    val tellKey = WireCitekey("zqalpha1990_tell")
+    assertEquals(
+      outcome(handlers(readers).answer(LibraryOperations.RenameSource, (tellKey, asked), Principal.Local)),
+      Some(Outcome.Refused)
+    )
+    val answered = handlers(writers)
+    assertEquals(
+      outcome(
+        answered
+          .answer(LibraryOperations.RenameSource, (tellKey, WireSource.Rename(WireCitekey("ZQ bad"))), Principal.Local)
+      ),
+      Some(Outcome.Usage)
+    )
+    val renamed = answered.answer(LibraryOperations.RenameSource, (tellKey, asked), Principal.Local)
+    assertEquals(renamed.map(done => (done.oldCitekey, done.newCitekey)), Right((tellKey, asked.newCitekey)))
+    assertEquals(renamed.map(_.source.citekey), Right(asked.newCitekey))
+    assertEquals(renamed.map(_.source.ocrMarkdown), Right(None))
+    assertEquals(renamed.map(_.counts.edgesPromoted), Right(WireSource.Renamed.Rows(0)))
+    assertEquals(
+      answered
+        .answer(LibraryOperations.ShowSource, (tellKey, WireSource.WithBody(false)), Principal.Local)
+        .map(_.source.citekey),
+      Right(asked.newCitekey)
+    )
+
   test("a put needs library.write; a writer's put is answered with the source as stored"):
     val asked = put(WireSource.Title("Tin roads of Zqland"), (Some(WireYear(-1450L)), Some(WireYear(-1200L))))
     val citekey = WireCitekey("zqauthor2019_roads")
