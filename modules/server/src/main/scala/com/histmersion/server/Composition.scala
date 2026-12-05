@@ -8,7 +8,8 @@ import com.histmersion.config.settings.Ui
 import com.histmersion.domain.kernel.paging.Paging
 import com.histmersion.domain.personal.{BookmarkService, MarksControllers, MarksHandlers, NoteService}
 import com.histmersion.operations.grant.Authorizer
-import com.histmersion.operations.registry.Registry
+import com.histmersion.kernel.boundary.text.Show.shown
+import com.histmersion.operations.registry.{Mcp, Registry, Tool}
 import com.histmersion.util.database.Schema
 import com.histmersion.util.jobs.JobService
 import com.histmersion.config.personal.PersonalConfig
@@ -128,6 +129,19 @@ final class Composition(
     registry.rest[InstanceOperations](InstanceOperations, instanceHandlers) ++
       registry.rest[SettingsOperations](SettingsOperations, settingsHandlers) ++
       registry.rest[PersonalOperations](PersonalOperations, marksHandlers)
+
+  def tools: Vector[Tool] =
+    registry.tools[InstanceOperations](InstanceOperations, Tool.Rendering.of(InstanceOperations)) ++
+      registry.tools[SettingsOperations](SettingsOperations, Tool.Rendering.of(SettingsOperations)) ++
+      registry.tools[PersonalOperations](PersonalOperations, Tool.Rendering.of(PersonalOperations))
+
+  def served: Vector[ServerEndpoint[Any, Identity]] =
+    val rest = endpoints
+    rest :+ registry.mcp(
+      tools,
+      rest,
+      Mcp.About(name = info.name.shown, version = info.version.shown, path = Vector("mcp"))
+    )
 
 object Composition:
   def listLimit(graph: Graph[Layers]): Either[Problems, Live[Paging.Size]] =

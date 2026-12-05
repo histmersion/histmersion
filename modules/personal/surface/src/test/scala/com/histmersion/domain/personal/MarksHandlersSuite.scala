@@ -1,5 +1,6 @@
 package com.histmersion.domain.personal
 
+import com.histmersion.api.kernel.operation.Requires
 import com.histmersion.api.kernel.time.Year as WireYear
 import com.histmersion.api.personal.{
   Bookmark as WireBookmark,
@@ -179,6 +180,31 @@ final class MarksHandlersSuite extends FunSuite:
     assertEquals(marks.answer(PersonalOperations.RemoveNote, note.id, person), Right(edited))
     val gone = marks.answer(PersonalOperations.ShowNote, note.id, person)
     assertEquals(gone.left.map(_.toVector.map(_.outcome)), Left(Vector(Outcome.NotFound)))
+
+  test("every operation is refused for the permission its wire declaration requires"):
+    val owner = handlers(everyone, Paging.Size(200))
+    val bookmark = added(owner, beckman, label = None)
+    val note = noted(owner, beckman, WireNote.Text("a note")).fold(problems => fail(problems.toString), identity)
+    val nobody = handlers(
+      new Authorizer.Policy:
+        def permits(principal: Principal): Set[Grant.Name] = Set.empty
+      ,
+      Paging.Size(200)
+    )
+    def refusedFor[I, O](declared: PersonalOperations[I, O] & Requires[?], input: I): Unit =
+      assertEquals(
+        nobody.answer(declared, input, person).left.map(_.toVector),
+        Left(Vector(Grant.Problem.NotPermitted(person, Grant.Name.lift.rewrapped(declared.permission))))
+      )
+    refusedFor(PersonalOperations.Bookmarks, (None, None, None))
+    refusedFor(PersonalOperations.AddBookmark, WireBookmark.New(target = beckman, label = None, title = None))
+    refusedFor(PersonalOperations.EditBookmark, (bookmark.id, WireBookmark.Edit(None)))
+    refusedFor(PersonalOperations.RemoveBookmark, bookmark.id)
+    refusedFor(PersonalOperations.Notes, (None, None, None, None))
+    refusedFor(PersonalOperations.ShowNote, note.id)
+    refusedFor(PersonalOperations.AddNote, WireNote.New(target = beckman, text = WireNote.Text("x"), title = None))
+    refusedFor(PersonalOperations.EditNote, (note.id, WireNote.Edit(WireNote.Text("y"), None)))
+    refusedFor(PersonalOperations.RemoveNote, note.id)
 
   test("a note on a period is refused as the caller's mistake"):
     val marks = handlers(everyone, Paging.Size(200))
