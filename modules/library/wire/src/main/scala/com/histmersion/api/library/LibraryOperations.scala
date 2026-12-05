@@ -65,6 +65,9 @@ object LibraryOperations extends Catalogue[LibraryOperations], Rendered[LibraryO
   case object RenameSource
       extends LibraryOperations[(Citekey, Source.Rename), Source.Renamed]
       with Requires[Permission.LibraryWrite]
+  case object DeleteSource
+      extends LibraryOperations[(Citekey, Source.Delete), Source.Deletion]
+      with Requires[Permission.LibraryWrite]
 
   override def words[I, O](declared: LibraryOperations[I, O]): Vector[Command.Word] = declared match
     case ShowView     => Vector(Command.Word("get"))
@@ -73,6 +76,7 @@ object LibraryOperations extends Catalogue[LibraryOperations], Rendered[LibraryO
     case PatchSource  => Vector(Command.Word("patch"))
     case ResolveEdges => Vector(Command.Word("edges"), Command.Word("resolve"))
     case RenameSource => Vector(Command.Word("rename"))
+    case DeleteSource => Vector(Command.Word("delete"))
     case ShowSource | ExportSource | Citekeys | Aliases | Neighbors | ShowGraph | ShowContradictions =>
       Command.Word.of(operation(declared).id)
 
@@ -90,6 +94,7 @@ object LibraryOperations extends Catalogue[LibraryOperations], Rendered[LibraryO
     val patch: Catalogue.Declared[LibraryOperations, ?, ?] = declare(PatchSource)
     val resolve: Catalogue.Declared[LibraryOperations, ?, ?] = declare(ResolveEdges)
     val rename: Catalogue.Declared[LibraryOperations, ?, ?] = declare(RenameSource)
+    val delete: Catalogue.Declared[LibraryOperations, ?, ?] = declare(DeleteSource)
     Vector(
       view,
       source,
@@ -103,7 +108,8 @@ object LibraryOperations extends Catalogue[LibraryOperations], Rendered[LibraryO
       put,
       patch,
       resolve,
-      rename
+      rename,
+      delete
     )
 
   private given kinds: Codec[String, Edge.Kind, CodecFormat.TextPlain] =
@@ -240,7 +246,7 @@ object LibraryOperations extends Catalogue[LibraryOperations], Rendered[LibraryO
             "change metadata (year, title) use patch_source."
         )
       )
-    case ShowSource | Citekeys | Aliases | ResolveEdges => None
+    case ShowSource | Citekeys | Aliases | ResolveEdges | DeleteSource => None
 
   private def listsForPages: Surfaces =
     Surfaces.Only(
@@ -408,4 +414,23 @@ object LibraryOperations extends Catalogue[LibraryOperations], Rendered[LibraryO
           .in("api" / "sources" / path[Citekey]("citekey") / "rename")
           .in(Operation.json[Source.Rename])
           .out(Operation.json[Source.Renamed])
+      )
+    case DeleteSource =>
+      Operation(
+        id = Operation.Id("delete_source"),
+        summary = Operation.Summary(
+          "delete a source with its findings, edges and chunks: a dry run unless apply is true; refused while " +
+            "another area's rows refer to it"
+        ),
+        surfaces = Surfaces.Only(
+          NonEmptyVector.of(Surface.Rest, Surface.Cli),
+          Rationale(
+            "deleting a source is the person's decision, made after reading the dry run; master offered agents no " +
+              "tool for it"
+          )
+        ),
+        endpoint = Operation.answering.post
+          .in("api" / "sources" / path[Citekey]("citekey") / "delete")
+          .in(Operation.json[Source.Delete])
+          .out(Operation.json[Source.Deletion])
       )
