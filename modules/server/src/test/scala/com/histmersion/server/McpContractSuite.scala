@@ -42,6 +42,16 @@ final class McpContractSuite extends FunSuite:
   test("tools/list differs from master's for the instance, settings and personal tools only where named"):
     assertEquals(differences(master = tools(master), next = tools(listed)).sorted, differs.keys.toVector.sorted)
 
+  test("a tool master offered opens with master's description, up to its first dash"):
+    val before = descriptions(master)
+    val after = descriptions(listed)
+    val common = before.keys.filter(after.contains).toVector.sorted
+    assertEquals(common, Vector("bookmarks", "notes"))
+    common.foreach { name =>
+      val opening = before(name).takeWhile(_ != '—')
+      assert(after(name).startsWith(opening), s"$name: ${after(name)}")
+    }
+
 object McpContractSuite:
   final case class Inputs(properties: Vector[String], required: Vector[String])
 
@@ -60,6 +70,14 @@ object McpContractSuite:
         )
       }
     }
+
+  def descriptions(document: Json): Map[String, String] =
+    at(document, "result", "tools")
+      .flatMap(_.asArray)
+      .toVector
+      .flatten
+      .flatMap(tool => at(tool, "name").flatMap(_.asString).zip(at(tool, "description").flatMap(_.asString)))
+      .toMap
 
   def differences(master: Vector[(String, Inputs)], next: Vector[(String, Inputs)]): Vector[String] =
     val before = master.toMap

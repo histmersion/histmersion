@@ -114,6 +114,15 @@ final class ListenerSuite extends FunSuite:
     assert(listing.contains(""""words":["ui","config"],"""), listing)
     assert(!listing.contains(""""words":["commands"]"""), listing)
 
+  test("a reader is listed the commands its permissions allow, and no other"):
+    val found = answers(Vector("commands"), trusted = Vector(loopback), trustedAs = TestComposition.reader)
+    assertEquals(found.map(_._1), Vector(200))
+    val listing = found(0)._2
+    assert(listing.contains(""""words":["config","get"],"""), listing)
+    assert(listing.contains(""""permission":"settings.read""""), listing)
+    assert(!listing.contains(""""words":["config","set"],"""), listing)
+    assert(!listing.contains(""""permission":"settings.write""""), listing)
+
   test("About answers the build, the health, the job counts and the configuration file over HTTP"):
     val found = answers(Vector("about"), trusted = Vector(loopback))
     assertEquals(found.map(_._1), Vector(200))

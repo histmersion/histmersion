@@ -40,6 +40,16 @@ object InstanceOperations extends Catalogue[InstanceOperations], Rendered[Instan
     case Config                                        => Vector(Command.Word("ui"), Command.Word("config"))
     case Version | Health | Session | About | Commands => Command.Word.of(operation(declared).id)
 
+  override def guidance[I, O](declared: InstanceOperations[I, O]): Option[Operation.Guidance] = declared match
+    case Health =>
+      Some(
+        Operation.Guidance(
+          "Liveness check for the Histmersion MCP server: whether the server and its database answer, and the " +
+            "schema version."
+        )
+      )
+    case Version | Session | About | Config | Commands => None
+
   def operation[I, O](declared: InstanceOperations[I, O]): Operation[I, O] = declared match
     case Version =>
       Operation(

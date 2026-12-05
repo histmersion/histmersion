@@ -3,6 +3,7 @@ package com.histmersion.operations.registry
 import com.histmersion.api.kernel.operation.{Catalogue, Operation, Rationale, Surface, Surfaces}
 import com.histmersion.api.kernel.problem.Problem as WireProblem
 import com.histmersion.domain.kernel.principal.Principal
+import com.histmersion.operations.grant.{Authorizer, Grant}
 import com.histmersion.domain.kernel.problem.{Problem, Problems}
 import com.histmersion.util.nonempty.NonEmptyVector
 import io.circe.Json
@@ -40,6 +41,8 @@ final class ToolSuite extends FunSuite:
     authentication = new Authentication:
       def principal(request: ServerRequest): Either[Problems, Principal] = Right(Principal.Anonymous)
     ,
+    authorizer = Authorizer(new Authorizer.Policy:
+      def permits(principal: Principal): Set[Grant.Name] = Set(Grant.InstanceRead.name)),
     answers = new Answers:
       def wire(problem: Problem): WireProblem =
         WireProblem(WireProblem.Group("probe"), WireProblem.Case("probe"), WireProblem.Text("a probe"))
@@ -62,6 +65,18 @@ final class ToolSuite extends FunSuite:
 
   test("the tools are the operations that offer MCP, named by their ids"):
     assertEquals(registry.tools[Probe](catalogue, Tool.Rendering.json).map(_.name), Vector(Operation.Id("mcp_only")))
+
+  test("a tool is described by its catalogue's guidance, else by its summary"):
+    assertEquals(tool.description, "offered to MCP only")
+    val guided = new Catalogue[Probe]:
+      def operations: Vector[Catalogue.Declared[Probe, ?, ?]] = catalogue.operations
+      def operation[I, O](declared: Probe[I, O]): Operation[I, O] = catalogue.operation(declared)
+      override def guidance[I, O](declared: Probe[I, O]): Option[Operation.Guidance] =
+        Some(Operation.Guidance("READ ONLY: a probe, at length"))
+    assertEquals(
+      registry.tools[Probe](guided, Tool.Rendering.json).map(_.description),
+      Vector("READ ONLY: a probe, at length")
+    )
 
   test("a tool's input lists the captures and query parameters, required unless optional"):
     val input = tool.input
