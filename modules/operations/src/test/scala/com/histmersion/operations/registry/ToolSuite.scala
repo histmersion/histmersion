@@ -1,6 +1,6 @@
 package com.histmersion.operations.registry
 
-import com.histmersion.api.kernel.operation.{Catalogue, Operation, Rationale, Surface, Surfaces}
+import com.histmersion.api.kernel.operation.{Asked, Catalogue, Operation, Rationale, Surface, Surfaces}
 import com.histmersion.api.kernel.problem.Problem as WireProblem
 import com.histmersion.domain.kernel.principal.Principal
 import com.histmersion.operations.grant.{Authorizer, Grant}
@@ -98,6 +98,8 @@ final class ToolSuite extends FunSuite:
         assertEquals(forwarded.request.queryParameters.toSeq, Seq("limit" -> "5"))
         assertEquals(forwarded.request.header("Authorization"), Some("Bearer k"))
         assertEquals(forwarded.body, None)
+        assertEquals(forwarded.asked, Asked(Vector("a1"), Vector("limit" -> "5"), None))
+        assertEquals(forwarded.asked.input(catalogue.operation(Probe.McpOnly)), Some(()))
       case Left(refused) => fail(refused.toString)
 
   test("a call without a capture is refused before it reaches the operation"):

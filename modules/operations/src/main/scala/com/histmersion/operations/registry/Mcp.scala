@@ -71,7 +71,7 @@ final class Mcp(
       .handleSecured[ServerRequest] { (arguments, request) =>
         val result = tool.request(request, arguments) match
           case Left(refused)    => refused
-          case Right(forwarded) => tool.answer(inProcess.answer(forwarded.request, forwarded.body))
+          case Right(forwarded) => tool.answer(forwarded, inProcess.answer(forwarded.request, forwarded.body))
         result match
           case Tool.Result.Answered(text) => ToolResult.text(text)
           case Tool.Result.Refused(text)  => ToolResult.error(text)
