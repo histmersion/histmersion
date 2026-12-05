@@ -3,7 +3,7 @@ package com.histmersion.plugins.fetchers
 import com.histmersion.plugin.api.{Plugin, Registry, SourceFetcher}
 import com.histmersion.plugin.testkit.{HttpMode, PluginHarness}
 import com.histmersion.util.http.{Method, Response, Status, Url}
-import com.histmersion.util.plugins.PluginSet
+import com.histmersion.util.plugins.{CopyLimit, PluginSet}
 import com.histmersion.util.storage.Content
 import java.time.{Clock, Duration, Instant, ZoneOffset}
 import munit.FunSuite
@@ -17,7 +17,8 @@ final class FetcherPluginsKitSuite extends FunSuite:
       clock = Clock.fixed(Instant.parse("2026-12-05T12:00:00Z"), ZoneOffset.UTC),
       budget = Duration.ofSeconds(5L),
       loader = getClass.getClassLoader,
-      host = host
+      host = host,
+      largest = CopyLimit(1048576L)
     )
 
   private val acquire = PluginHarness.Host("histmersion.acquire.arxiv.url = \"https://arxiv.org\"")
@@ -41,9 +42,10 @@ final class FetcherPluginsKitSuite extends FunSuite:
     val seen = PluginHarness.run(arxiv, PluginHarness.Block(""), HttpMode.Stub(stubs), site(acquire)) { harness =>
       (
         harness.fetch(Registry.Id("arxiv"), preprint(SourceFetcher.Work.Arxiv("2101.00001"))).map {
-          case SourceFetcher.Fetched.Found(file)             => (file.source, file.url, file.extension)
-          case missed @ SourceFetcher.Fetched.Miss(_, _)     => fail(missed.toString)
-          case refused @ SourceFetcher.Fetched.Refused(_, _) => fail(refused.toString)
+          case SourceFetcher.Fetched.Found(file)              => (file.source, file.url, file.extension)
+          case missed @ SourceFetcher.Fetched.Miss(_, _)      => fail(missed.toString)
+          case refused @ SourceFetcher.Fetched.Refused(_, _)  => fail(refused.toString)
+          case elsewhere @ SourceFetcher.Fetched.Elsewhere(_) => fail(elsewhere.toString)
         },
         harness.fetch(Registry.Id("arxiv"), bare),
         harness.requests

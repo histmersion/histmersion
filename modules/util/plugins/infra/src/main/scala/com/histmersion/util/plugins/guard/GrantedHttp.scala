@@ -28,7 +28,7 @@ final class GrantedHttp(grants: Grants, keyring: Keyring, outbound: Outbound) ex
 object GrantedHttp:
   private def ungranted: Plugin.Failure = Plugin.Failure.Broken(Plugin.Failure.Breakage.Ungranted)
 
-  private def hopLimit: Int = 5
+  private[guard] def hopLimit: Int = 5
 
   private def hop(request: Request, next: Url): Request =
     val sameHost = next.host.isDefined && next.host == request.url.host
@@ -68,7 +68,7 @@ object GrantedHttp:
           Status.Family.ServerError =>
         Left(failure(answer))
 
-  private def failure(answer: Response): Plugin.Failure =
+  private[guard] def failure(answer: Response): Plugin.Failure =
     if answer.status == Status(404) || answer.status == Status(410) then Plugin.Failure.NotFound
     else if answer.status == Status(429) || answer.status == Status(503) then
       Plugin.Failure.RateLimited(answer.retryAfter.map(Plugin.Failure.Seconds.lift.rewrapped(_)))

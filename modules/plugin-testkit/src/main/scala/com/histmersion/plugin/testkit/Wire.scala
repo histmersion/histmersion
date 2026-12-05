@@ -10,9 +10,12 @@ import java.util.concurrent.atomic.AtomicReference
 final private[testkit] class Wire private (
     answer: Request => Either[Problems, Response],
     seen: AtomicReference[Vector[PluginHarness.Request]],
-    trouble: AtomicReference[Vector[Problems]]
+    trouble: AtomicReference[Vector[Problems]],
+    network: Option[Http]
 ):
-  def outbound: Http = Http.scripted(request => sent(request))
+  def outbound: Http = network match
+    case Some(real) => Http.scripted(request => sent(request), host => real.addresses(host))
+    case None       => Http.scripted(request => sent(request))
 
   def requests: Vector[PluginHarness.Request] = seen.get()
 
@@ -24,7 +27,7 @@ final private[testkit] class Wire private (
     answer(request)
 
 object Wire:
-  def live(outbound: Http): Wire = Wire(outbound.send, fresh, fresh)
+  def live(outbound: Http): Wire = Wire(outbound.send, fresh, fresh, Some(outbound))
 
   def recording(outbound: Http, recordings: Recordings): Wire =
     val trouble = fresh[Problems]
@@ -38,7 +41,8 @@ object Wire:
         answer
       ,
       fresh,
-      trouble
+      trouble,
+      Some(outbound)
     )
 
   def replaying(entries: Vector[Recordings.Entry]): Wire =
@@ -57,11 +61,12 @@ object Wire:
           replayed(matching(times.getOrElse(asking, 0).min(matching.size - 1)))
       ,
       fresh,
-      trouble
+      trouble,
+      None
     )
 
   def stubbed(answers: Map[Url, Response]): Wire =
-    Wire(request => Right(answers.getOrElse(request.url, notFound)), fresh, fresh)
+    Wire(request => Right(answers.getOrElse(request.url, notFound)), fresh, fresh, None)
 
   private def fresh[A]: AtomicReference[Vector[A]] = AtomicReference(Vector.empty[A])
 

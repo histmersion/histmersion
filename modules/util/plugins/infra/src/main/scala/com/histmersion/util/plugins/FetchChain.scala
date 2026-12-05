@@ -1,10 +1,10 @@
 package com.histmersion.util.plugins
 
-import com.histmersion.plugin.api.{Log, SourceFetcher}
-import com.histmersion.util.plugins.guard.{Guarded, PluginLog}
+import com.histmersion.plugin.api.{Log, Plugin, SourceFetcher}
+import com.histmersion.util.plugins.guard.{Guarded, HostDownload, PluginLog}
 import scala.annotation.tailrec
 
-final class FetchChain(guarded: Guarded, sink: PluginLog.Sink):
+final class FetchChain(guarded: Guarded, sink: PluginLog.Sink, download: HostDownload^):
   def fetch(
       order: FetchOrder[SourceFetcher],
       work: SourceFetcher.Work,
@@ -32,11 +32,16 @@ final class FetchChain(guarded: Guarded, sink: PluginLog.Sink):
                         Log.Line("takes copies without the rights holder's leave: acquire.allow-unauthorised is on")
                       )
                     case SourceFetcher.Access.Open | SourceFetcher.Access.Subscription => ()
-                  guarded.fetch(step, work, FetchContext(log)) match
+                  guarded.fetch(step, work, FetchContext(log)).map(download.settled(_, log)) match
                     case Left(problems) => next(later, noted(FetchOutcome.Said.Failed(problems)))
                     case Right(SourceFetcher.Fetched.Found(file)) => FetchOutcome.Found(step.id, file, answers)
                     case Right(SourceFetcher.Fetched.Miss(absence, failure)) =>
                       next(later, noted(FetchOutcome.Said.Missed(absence, failure)))
                     case Right(SourceFetcher.Fetched.Refused(refusal, failure)) =>
                       next(later, noted(FetchOutcome.Said.Refused(refusal, failure)))
+                    case Right(SourceFetcher.Fetched.Elsewhere(_)) =>
+                      next(
+                        later,
+                        noted(FetchOutcome.Said.Missed(SourceFetcher.Absence.NotHeld, Plugin.Failure.NotFound))
+                      )
     next(order.steps.toList, Vector.empty)
