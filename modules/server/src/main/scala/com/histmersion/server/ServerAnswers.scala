@@ -8,6 +8,7 @@ import com.histmersion.domain.library.sources.{Passages, Source}
 import com.histmersion.domain.personal.{Bookmark, Note, Personal, ReadMark, Target}
 import com.histmersion.operations.grant.Grant
 import com.histmersion.operations.registry.{Answers, Undecodable}
+import com.histmersion.util.database.DatabaseProblem
 import com.histmersion.util.runtime.Graph
 import com.histmersion.util.settings.{Access, Restarter, Setting, Write}
 
@@ -35,16 +36,22 @@ final class ServerAnswers extends Answers:
         WireProblem.Case("Closed"),
         WireProblem.Text("the server is stopping and takes no new settings")
       )
-    case owner: Personal.Problem           => ServerAnswers.owner(owner)
-    case target: Target.Problem            => ServerAnswers.target(target)
-    case missing: Bookmark.Problem         => ServerAnswers.bookmark(missing)
-    case note: Note.Problem                => ServerAnswers.note(note)
-    case mark: ReadMark.Problem            => ServerAnswers.reading(mark)
-    case period: Period.Problem            => ServerAnswers.period(period)
-    case source: Source.Problem            => ServerAnswers.source(source)
-    case found: Passages.Problem           => ServerAnswers.passages(found)
-    case asked: LibraryControllers.Problem => ServerAnswers.library(asked)
-    case _                                 =>
+    case owner: Personal.Problem                   => ServerAnswers.owner(owner)
+    case target: Target.Problem                    => ServerAnswers.target(target)
+    case missing: Bookmark.Problem                 => ServerAnswers.bookmark(missing)
+    case note: Note.Problem                        => ServerAnswers.note(note)
+    case mark: ReadMark.Problem                    => ServerAnswers.reading(mark)
+    case period: Period.Problem                    => ServerAnswers.period(period)
+    case source: Source.Problem                    => ServerAnswers.source(source)
+    case found: Passages.Problem                   => ServerAnswers.passages(found)
+    case asked: LibraryControllers.Problem         => ServerAnswers.library(asked)
+    case DatabaseProblem.Unreadable(table, column) =>
+      ServerAnswers.entry(
+        WireProblem.Group("database"),
+        WireProblem.Case("Unreadable"),
+        Sentence.unreadable(table, column)
+      )
+    case _ =>
       ServerAnswers.entry(
         WireProblem.Group("server"),
         WireProblem.Case("Unclassified"),
