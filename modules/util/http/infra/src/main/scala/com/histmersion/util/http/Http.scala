@@ -43,6 +43,7 @@ object Http:
         .method(wire(request.method), uri)
         .headers(headers*)
         .readTimeout(seconds(client.readTimeout))
+        .followRedirects(false)
         .response(asByteArrayAlways)
       val answer = request.body.fold(prepared)(content => prepared.body(Array.from(content.toBytes))).send(backend)
       Response(

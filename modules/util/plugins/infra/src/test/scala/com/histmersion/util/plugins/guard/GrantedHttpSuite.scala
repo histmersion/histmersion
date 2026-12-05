@@ -18,6 +18,11 @@ final class GrantedHttpSuite extends FunSuite:
     Vector.empty
   )
   private val plugin = Plugin.Info.Id("zq-granted")
+  private val ok = Response(Status(200), Vector.empty, Content.utf8("zq body"))
+  private val credential = Http.Header(
+    Http.Header.Name("Authorization"),
+    Http.Header.Value.Hidden(Credential(Credential.Setting("api-key")))
+  )
 
   private def keyring: Keyring =
     val settled = Keyring(plugin)
@@ -115,3 +120,79 @@ final class GrantedHttpSuite extends FunSuite:
       GrantedHttp(grants, keyring, outbound).get(Http.Url("https://api.zq.example/"), Vector.empty),
       Left(Plugin.Failure.Unreachable)
     )
+
+  private def routed(answers: Map[Url, Response]): (GrantedHttp, AtomicReference[Vector[Request]]) =
+    val sent = AtomicReference(Vector.empty[Request])
+    val outbound = Outbound.scripted { request =>
+      val _ = sent.updateAndGet(_ :+ request)
+      Right(answers.getOrElse(request.url, Response(Status(404), Vector.empty, Content.utf8(""))))
+    }
+    (GrantedHttp(grants, keyring, outbound), sent)
+
+  private def moved(status: Status, location: Header.Value): Response =
+    Response(status, Vector(Header(Header.Name("Location"), location)), Content.utf8(""))
+
+  test("a redirect inside the grants is followed, a relative one too, each hop judged by the grants again"):
+    val (http, sent) = routed(
+      Map(
+        Url("https://api.zq.example/a") -> moved(Status(302), Header.Value("https://eu.mirror.zq.example/b")),
+        Url("https://eu.mirror.zq.example/b") -> moved(Status(301), Header.Value("/c?x=1")),
+        Url("https://eu.mirror.zq.example/c?x=1") -> ok
+      )
+    )
+    assertEquals(
+      http.get(Http.Url("https://api.zq.example/a"), Vector.empty).map(_.status),
+      Right(Http.Answer.Status(200))
+    )
+    assertEquals(
+      sent.get().map(_.url),
+      Vector(
+        Url("https://api.zq.example/a"),
+        Url("https://eu.mirror.zq.example/b"),
+        Url("https://eu.mirror.zq.example/c?x=1")
+      )
+    )
+
+  test("a redirect to a host outside the grants is refused as Ungranted and never sent"):
+    val (http, sent) =
+      routed(Map(Url("https://api.zq.example/a") -> moved(Status(307), Header.Value("https://evil.example/steal"))))
+    assertEquals(
+      http.get(Http.Url("https://api.zq.example/a"), Vector.empty),
+      Left(Plugin.Failure.Broken(Plugin.Failure.Breakage.Ungranted))
+    )
+    assertEquals(sent.get().map(_.url), Vector(Url("https://api.zq.example/a")))
+
+  test("a redirect to another scheme than http or https is not followed"):
+    val (http, sent) =
+      routed(Map(Url("https://api.zq.example/a") -> moved(Status(302), Header.Value("file:///etc/passwd"))))
+    assertEquals(http.get(Http.Url("https://api.zq.example/a"), Vector.empty), Left(Plugin.Failure.Unreachable))
+    assertEquals(sent.get().size, 1)
+
+  test("a credential follows a redirect on the same host and is dropped on a hop to another granted host"):
+    val (http, sent) = routed(
+      Map(
+        Url("https://api.zq.example/a") -> moved(Status(302), Header.Value("https://api.zq.example/b")),
+        Url("https://api.zq.example/b") -> moved(Status(302), Header.Value("https://eu.mirror.zq.example/c")),
+        Url("https://eu.mirror.zq.example/c") -> ok
+      )
+    )
+    assertEquals(
+      http.get(Http.Url("https://api.zq.example/a"), Vector(credential)).map(_.status),
+      Right(Http.Answer.Status(200))
+    )
+    assertEquals(sent.get().map(_.hidden.size), Vector(1, 1, 0))
+
+  test("more than five redirects in a row are Unreachable"):
+    val (http, sent) = routed(
+      Map(
+        Url("https://api.zq.example/0") -> moved(Status(302), Header.Value("/1")),
+        Url("https://api.zq.example/1") -> moved(Status(302), Header.Value("/2")),
+        Url("https://api.zq.example/2") -> moved(Status(302), Header.Value("/3")),
+        Url("https://api.zq.example/3") -> moved(Status(302), Header.Value("/4")),
+        Url("https://api.zq.example/4") -> moved(Status(302), Header.Value("/5")),
+        Url("https://api.zq.example/5") -> moved(Status(302), Header.Value("/6")),
+        Url("https://api.zq.example/6") -> ok
+      )
+    )
+    assertEquals(http.get(Http.Url("https://api.zq.example/0"), Vector.empty), Left(Plugin.Failure.Unreachable))
+    assertEquals(sent.get().size, 6)

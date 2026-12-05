@@ -13,6 +13,16 @@ object Url extends Newtype[String, Pure]:
     def host: Option[Host] =
       try Option(URI(unwrap(url)).getHost).map(found => Host.lowered(found))
       catch case _: URISyntaxException => None
+
+    def resolved(location: Header.Value): Option[Url] =
+      try
+        val target = URI(unwrap(url)).resolve(location.text.trim)
+        Option(target.getScheme)
+          .map(_.toLowerCase(Locale.ROOT))
+          .filter(scheme => scheme == "http" || scheme == "https")
+          .flatMap(_ => Option(target.getHost))
+          .map(_ => carry(target.toString))
+      catch case _: (URISyntaxException | IllegalArgumentException) => None
   private[http] def of(text: String): Url = carry(text)
 
   type Host = Host.T
