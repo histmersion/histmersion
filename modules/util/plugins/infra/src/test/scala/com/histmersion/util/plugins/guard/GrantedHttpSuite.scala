@@ -25,6 +25,7 @@ final class GrantedHttpSuite extends FunSuite:
       PluginSet(
         Vector.empty,
         Vector.empty,
+        Vector.empty,
         Map(PluginSet.Held(plugin, Credential.Setting("api-key")) -> Secret(SecretVault.Revealed("zq-key"))),
         Vector.empty
       )
