@@ -42,7 +42,12 @@ final class SettingsHandlersSuite extends FunSuite:
 
   private val state = SettingsService.State(
     Page.Header(
-      Page.File(Some(Page.File.Path("/home/a/histmersion.conf")), Page.File.Presence.Exists, Page.File.Version("ab")),
+      Page.File(
+        Some(Page.File.Path("/home/a/histmersion.conf")),
+        Page.File.Presence.Exists,
+        Page.File.Version("ab"),
+        Vector(Page.File.Unknown.Undeclared(Setting.Key("histmersion.ui.titel")))
+      ),
       Page.Setup.Due,
       Page.Restart.Manual
     ),
@@ -106,7 +111,7 @@ final class SettingsHandlersSuite extends FunSuite:
         Some(WirePage.Path("/home/a/histmersion.conf")),
         WirePage.Exists(true),
         WirePage.Version("ab"),
-        Vector.empty,
+        Vector(WirePage.Problem("histmersion.ui.titel is no setting: it is ignored")),
         WirePage.Restartable(false),
         WirePage.SetupDue(true)
       )

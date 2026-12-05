@@ -131,8 +131,43 @@ final class LayersSuite extends FunSuite:
         Page.File(
           Some(ReferenceConf.read[Page.File.Path]("/home/a/histmersion.conf")),
           Page.File.Presence.Exists,
-          ReferenceConf.read[Page.File.Version]("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
+          ReferenceConf.read[Page.File.Version]("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"),
+          Vector.empty
         )
+      )
+    )
+
+  private def unknown(user: String): Vector[Page.File.Unknown] = layers(Some(user), Map.empty).file.unknown
+
+  private def key(text: String): Setting.Key = ReferenceConf.read[Setting.Key](text)
+
+  test("a key of the user file that is no setting is named, under the root or outside it"):
+    assertEquals(
+      unknown("histmersion.ui.titel = Mine\nhistmersion.ui.title = Mine\nport = 8100"),
+      Vector(Page.File.Unknown.Undeclared(key("histmersion.ui.titel")), Page.File.Unknown.OutsideRoot(key("port")))
+    )
+
+  test("a block no setting is under is named once, with its leaves"):
+    assertEquals(
+      unknown("histmersion.search { limit = 5, depth = 2 }\nhistmersion.ui {}"),
+      Vector(
+        Page.File.Unknown.Undeclared(key("histmersion.search.depth")),
+        Page.File.Unknown.Undeclared(key("histmersion.search.limit"))
+      )
+    )
+
+  test("an open block's keys, a setting's own block and an empty block on the way to settings are no unknown keys"):
+    assertEquals(
+      unknown("histmersion.plugins.hello { greeting = hi }\nhistmersion.server {}\nhistmersion {}"),
+      Vector()
+    )
+
+  test("an unknown key reads as a sentence that names it"):
+    assertEquals(
+      unknown("histmersion.ui.titel = Mine\nport = 8100").map(_.sentence),
+      Vector(
+        Page.Sentence("histmersion.ui.titel is no setting: it is ignored"),
+        Page.Sentence("port is no setting: it is ignored (settings go under histmersion { … })")
       )
     )
 

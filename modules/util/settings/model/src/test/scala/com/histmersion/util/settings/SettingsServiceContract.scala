@@ -34,7 +34,12 @@ abstract class SettingsServiceContract extends FunSuite:
   private val title = read(setting(Setting.Key("histmersion.ui.title"), Setting.Section("ui")))
 
   private val header = Page.Header(
-    Page.File(Some(Page.File.Path("/home/a/histmersion.conf")), Page.File.Presence.Exists, Page.File.Version("ab")),
+    Page.File(
+      Some(Page.File.Path("/home/a/histmersion.conf")),
+      Page.File.Presence.Exists,
+      Page.File.Version("ab"),
+      Vector.empty
+    ),
     Page.Setup.Done,
     Page.Restart.Manual
   )

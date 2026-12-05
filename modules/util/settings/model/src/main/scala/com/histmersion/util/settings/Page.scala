@@ -14,9 +14,28 @@ object Page:
 
   final case class Header(file: File, setup: Setup, restart: Restart) derives CanEqual
 
-  final case class File(path: Option[File.Path], presence: File.Presence, version: File.Version) derives CanEqual
+  final case class File(
+      path: Option[File.Path],
+      presence: File.Presence,
+      version: File.Version,
+      unknown: Vector[File.Unknown]
+  ) derives CanEqual
 
   object File:
+    enum Unknown derives CanEqual:
+      case Undeclared(key: Setting.Key)
+      case OutsideRoot(key: Setting.Key)
+
+      def sentence: Sentence = this match
+        case Undeclared(key)  => Sentence.lift.carried(key).followedBy(" is no setting: it is ignored")
+        case OutsideRoot(key) =>
+          Sentence.lift.carried(key).followedBy(" is no setting: it is ignored (settings go under histmersion { … })")
+
+    object Unknown:
+      def of(key: Setting.Key): Unknown = key.under(Setting.Key("histmersion")) match
+        case Setting.Placement.Inside  => Undeclared(key)
+        case Setting.Placement.Outside => OutsideRoot(key)
+
     type Path = Path.T
     object Path extends Newtype[String, Pure]
 
@@ -36,7 +55,12 @@ object Page:
     enum Presence derives CanEqual:
       case Exists, Missing
 
-    def absent: File = File(None, Presence.Missing, Version.missing)
+    def absent: File = File(None, Presence.Missing, Version.missing, Vector.empty)
+
+  type Sentence = Sentence.T
+  object Sentence extends Newtype[String, Pure]:
+    extension (sentence: Sentence)
+      private[settings] def followedBy(rest: String): Sentence = carry(unwrap(sentence) + rest)
 
   enum Setup derives CanEqual:
     case Due, Done

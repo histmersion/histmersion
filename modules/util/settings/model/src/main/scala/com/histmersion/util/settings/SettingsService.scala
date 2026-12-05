@@ -56,7 +56,8 @@ object SettingsService:
         val written = Page.File(
           path = file.path,
           presence = Page.File.Presence.Exists,
-          version = if changed.isEmpty then file.version else Page.File.Text.lift.carried(file.version).version
+          version = if changed.isEmpty then file.version else Page.File.Text.lift.carried(file.version).version,
+          unknown = file.unknown
         )
         val header = Page.Header(
           written,

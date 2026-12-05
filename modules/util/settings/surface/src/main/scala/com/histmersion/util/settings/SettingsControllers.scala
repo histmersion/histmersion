@@ -75,7 +75,7 @@ object SettingsControllers:
           fields = section.readings.map(field)
         )
       },
-      problems = Vector.empty,
+      problems = file.unknown.map(unknown => WirePage.Problem.lift.carried(unknown.sentence)),
       restartable = page.header.restart match
         case Page.Restart.Restartable => WirePage.Restartable(true)
         case Page.Restart.Manual      => WirePage.Restartable(false)

@@ -90,24 +90,43 @@ object Layers:
     try
       val defaults = ConfigFactory.parseString(reference)
       val written = user.text.fold(ConfigFactory.empty)(ConfigFactory.parseString)
-      overridden(ReferenceConf.of(reference).catalogue, environment).map { overrides =>
+      val catalogue = ReferenceConf.of(reference).catalogue
+      overridden(catalogue, environment).map { overrides =>
         val resolved = overrides.withFallback(written).withFallback(defaults).resolve(ConfigResolveOptions.noSystem)
         Layers(
           user = written,
           environment = overrides,
           resolved = resolved,
-          file = described(user),
+          file = described(user, unknown(written.root, prefix = None, catalogue)),
           origin = Origin(reference, user.path, environment)
         )
       }
     catch case refused: ConfigException => Left(unreadable(refused))
 
-  private def described(user: UserFile): Page.File =
+  private def described(user: UserFile, unknown: Vector[Setting.Key]): Page.File =
     Page.File(
       path = user.path.map(ReferenceConf.read[Page.File.Path]),
       presence = user.text.fold(Page.File.Presence.Missing)(_ => Page.File.Presence.Exists),
-      version = user.text.fold(Page.File.Version.missing)(text => ReferenceConf.read[Page.File.Text](text).version)
+      version = user.text.fold(Page.File.Version.missing)(text => ReferenceConf.read[Page.File.Text](text).version),
+      unknown = unknown.map(Page.File.Unknown.of)
     )
+
+  private def unknown(block: ConfigObject, prefix: Option[String], catalogue: Catalogue): Vector[Setting.Key] =
+    block.keySet.asScala.toVector.sorted.flatMap { name =>
+      val path = prefix.fold(ConfigUtil.joinPath(name))(outer => outer + "." + ConfigUtil.joinPath(name))
+      val key = ReferenceConf.read[Setting.Key](path)
+      block.get(name) match
+        case _ if declared(key, catalogue)           => Vector.empty
+        case nested: ConfigObject if !nested.isEmpty => unknown(nested, Some(path), catalogue)
+        case _ if leadsToSettings(key, catalogue)    => Vector.empty
+        case _                                       => Vector(key)
+    }
+
+  private def declared(key: Setting.Key, catalogue: Catalogue): Boolean =
+    catalogue.setting(key).isDefined || Catalogue.openBlocks.exists(open => key.under(open) == Setting.Placement.Inside)
+
+  private def leadsToSettings(key: Setting.Key, catalogue: Catalogue): Boolean =
+    (catalogue.settings.map(_.key) ++ Catalogue.openBlocks).exists(_.under(key) == Setting.Placement.Inside)
 
   private def overridden(catalogue: Catalogue, environment: Map[String, String]): Either[Setting.Problem, Config] =
     catalogue.settings.foldLeft[Either[Setting.Problem, Config]](Right(ConfigFactory.empty)) { (layer, setting) =>
