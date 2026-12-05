@@ -153,6 +153,20 @@ takes it when it is built.
   `archive.org` and `*.archive.org`: a download is redirected to a storage host (`dnNNN.eu.archive.org`), a hop the
   guard judges by those grants. The suites replay real answers recorded from arXiv and archive.org
   (`src/test/recordings`, with `ATTRIBUTION.txt`; e-mail addresses in text answers redacted), the redirect among them.
+- As built (M4 P2, pmc): `upstreams-europepmc` (`EuropePmc.hit`: `<acquire.europepmc.url>/search` by DOI, the result
+  with the work's DOI read into a `Hit`: its PMCID and its free `OA`/`F` PDF links), `upstreams-pmc` (`PmcDataset`:
+  the bucket's listing gives the latest metadata version, the record (`Record`) its licence and its PDF and XML copies
+  as S3 keys inside the article's folder with their MD5; `download` refuses a copy whose MD5 differs as
+  `Broken(Garbled)`), `upstreams-jats` (`Jats.article`: master's prolog check). The `pmc` plugin registers two
+  fetchers, both open access: `pmc` answers the dataset's PDF (with the record's licence), else Europe PMC's free PDF
+  links as `Elsewhere` (the host downloads them; master tried those links first), else `Miss(NotHeld)`; `pmc-text`
+  answers the dataset's JATS XML when it is a JATS article. A work's own PMCID serves when Europe PMC names none or the
+  work has no DOI. Its grants are fixed: `www.ebi.ac.uk` and `pmc-oa-opendata.s3.amazonaws.com`. Its requests carry
+  the server's `http.user-agent`; `acquire.public-user-agent` is read by nothing. Without an SPI `memo`, the two
+  fetchers each search and read the record once per chain run. The suites replay real answers recorded from Europe
+  PMC and the dataset (a CC BY PLoS ONE correction, PMC6936844).
+- As built (M4 P2, HTTP/1.1): util.http's client speaks HTTP/1.1; the JDK's HTTP/2 fails against Europe PMC (`EOF
+  reached while reading`), and on a cleartext URL it asked to upgrade to h2c.
 - As built (M4 P1, the testkit; `plugin-testkit`): `PluginHarness.run(plugin, block, mode, site)(use)` loads a plugin
   from the test's class path and registers it through the real host (`Guarded`, `PluginsConfig` over the block and the
   jar's defaults, the manifest's grants), lends the harness to `use` and answers its result: `status`, `notes`, `log`
