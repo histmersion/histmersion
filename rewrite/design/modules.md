@@ -57,7 +57,7 @@ expressed.
 |---|---|---|
 | `util.database` | — (domain-kernel only) | — (Flyway history) |
 | `util.runtime` (threads, workers, brackets, the hot component graph), `util.storage`, `util.process`, `util.http`, `util.log`, `util.identity`, `util.jobs`, `util.settings` | other `util.*` lower in this list, except that `util.storage` sees only `util.runtime` (the CLI reads files through it and never reaches `util.database`) | identity: `instance`, `uid_aliases`, `tombstones`, `alias_tombstones`; jobs: `jobs`; log: `log_*` |
-| `util.plugins` (the host) | `util.http`, `util.storage`, `util.process`, `util.settings`, `util.log` | — |
+| `util.plugins` (the host) | `util.runtime` (the guard's time budget), `util.http`, `util.storage`, `util.process`, `util.settings`, `util.log` | — |
 | `util.data` (backup, bundle, merge, checks, mirror, maintenance) | every `util.*` | `merges`, `merge_*` |
 | `util.ocr`, `util.basemap` | `util.*` | — |
 | `automation` | `util.*` | `agent_*`, `approvals`, `manager_*`, `plan_*`, `goals`, `goal_*`, `queue_items` (tasks, log) |
@@ -119,7 +119,7 @@ one listed (`dependencies.md`); a known alternative on any class path is E-ALTER
 | project | depends on | never sees |
 |---|---|---|
 | `plugin-api` | `newtype` (its own `Pure` newtypes), the Scala library | every area, the kernel's problems, JSON, the database |
-| `plugin-host` (= `util.plugins` model + infra) | plugin-api, `util.http`, `util.storage`, `util.process`, `util.settings` | domains |
+| `plugin-host` (= `util.plugins` model + infra) | plugin-api, `util.runtime`, `util.http`, `util.storage`, `util.process`, `util.settings` | domains |
 | `upstreams-<service>` (openalex, crossref, archiveorg, core, pmc, europepmc, wikidata, jats, landing, dating, media, unpaywall) | plugin-api, sttp core | the host, every area |
 | `plugins-<kind>` (fetchers, events, media, gazetteers, ai-http, ai-cli, calibre, vaults) | plugin-api, their upstreams | the host, every area |
 | `plugin-testkit` | plugin-host | areas |

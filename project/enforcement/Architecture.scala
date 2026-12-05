@@ -110,7 +110,7 @@ object Architecture {
     ),
     Area(
       "util.plugins",
-      Seq("util.http", "util.storage", "util.process", "util.settings", "util.log"),
+      Seq("util.runtime", "util.http", "util.storage", "util.process", "util.settings", "util.log"),
       full :+ Config,
       Seq.empty
     ),
