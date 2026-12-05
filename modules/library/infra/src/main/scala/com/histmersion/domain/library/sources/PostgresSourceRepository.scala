@@ -29,6 +29,15 @@ final class PostgresSourceRepository extends Source.Repository:
             .map(_.headOption.flatten.fold(Body.empty)(Body.whole))
       }
 
+  def citekeys(using ReadTx): Either[Problems, Vector[Citekey]] =
+    sql"""SELECT citekey FROM sources ORDER BY citekey COLLATE "C"""".query[Citekey].rows
+
+  def aliases(using ReadTx): Either[Problems, Vector[Source.Alias]] =
+    sql"""SELECT alias, citekey FROM source_aliases ORDER BY alias COLLATE "C""""
+      .query[(Citekey, Citekey)]
+      .rows
+      .map(_.map((former, current) => Source.Alias(former = former, current = current)))
+
   def renamed(former: Citekey)(using ReadTx): Either[Problems, Option[Citekey]] =
     sql"SELECT citekey FROM source_aliases WHERE alias = $former ORDER BY created_at DESC, citekey LIMIT 1"
       .query[Citekey]

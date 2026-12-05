@@ -7,7 +7,7 @@ import com.histmersion.domain.library.Citekey
 import com.histmersion.kernel.Newtype
 import com.histmersion.util.identity.{Origin, Record}
 import io.github.iltotore.iron.constraint.any.Pure
-import java.time.{Instant, LocalDate}
+import java.time.{Clock, Instant, LocalDate, ZoneOffset}
 
 object Samples:
   object Moment extends Newtype[Instant, Pure]:
@@ -17,6 +17,18 @@ object Samples:
     def of(text: String): T = carry(LocalDate.parse(text))
 
   def origin: Id[Origin] = Id.v7[Origin](Instant.parse("2026-12-05T09:00:00Z"), Id.Random(high = 1L, low = 2L))
+
+  def site: SourceService.Site = SourceService.Site(
+    clock = Clock.fixed(Instant.parse("2026-12-05T10:00:00Z"), ZoneOffset.UTC),
+    passages = Passages.Limits(
+      shown = Passages.Count(10),
+      maxShown = Passages.Count(50),
+      context = Body.Length(600),
+      maxContext = Body.Length(3000),
+      maxMatches = Passages.Count(10000),
+      time = Passages.Millis(2000L)
+    )
+  )
 
   def lateBronze: Option[Period] = Period.from(start = Year(-1450L), end = Year(-1200L)).toOption
 

@@ -14,7 +14,9 @@ final class PostgresSourceServiceSuite extends SourceServiceContract:
       TestDatabase.opened(settings, application) { database =>
         val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
         val _ = database.transactor.write(Right(SourceSeed.written(seeded))).getOrElse(fail("the seed was refused"))
-        use(SourceService(transactor = database.transactor, repository = PostgresSourceRepository()))
+        use(
+          SourceService(transactor = database.transactor, repository = PostgresSourceRepository(), site = Samples.site)
+        )
       }
     }
 
@@ -33,9 +35,8 @@ final class PostgresSourceServiceSuite extends SourceServiceContract:
         )
         assertEquals(seeded, Right(2))
         assertEquals(
-          SourceService(transactor = database.transactor, repository = PostgresSourceRepository()).body(
-            Samples.bare.citekey
-          ),
+          SourceService(transactor = database.transactor, repository = PostgresSourceRepository(), site = Samples.site)
+            .body(Samples.bare.citekey),
           Right(Body.whole(scan))
         )
       }

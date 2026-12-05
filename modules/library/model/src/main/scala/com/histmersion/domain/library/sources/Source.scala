@@ -96,7 +96,11 @@ object Source:
     def outcome: Outcome = this match
       case Missing(_) => Outcome.NotFound
 
+  final case class Alias(former: Citekey, current: Citekey)
+
   trait Repository:
     def find(citekey: Citekey)(using ReadTx): Either[Problems, Option[Source]]
     def renamed(former: Citekey)(using ReadTx): Either[Problems, Option[Citekey]]
     def body(citekey: Citekey)(using ReadTx): Either[Problems, Body]
+    def citekeys(using ReadTx): Either[Problems, Vector[Citekey]]
+    def aliases(using ReadTx): Either[Problems, Vector[Alias]]

@@ -34,6 +34,19 @@ final class BodySuite extends FunSuite:
     )
     assertEquals(body.under(Body.Heading("the harb")), Body.empty)
 
+  test("a slice reads the text from an offset in UTF-16 units, as master's offsets count, and says what is left"):
+    val slice = body.text.sliced(from = Body.Offset(8), size = Body.Length(4))
+    assertEquals(slice.text, Body.Text("𐎀\n\n"))
+    assertEquals((slice.from, slice.next), (Body.Offset(8), Body.Offset(12)))
+    assertEquals(slice.more, Some(Body.Length(19)))
+    assertEquals(body.text.length, Body.Length(31))
+
+  test("a slice past the end is empty; a negative offset starts at the beginning; the last slice has no more"):
+    assertEquals(body.text.sliced(from = Body.Offset(99), size = Body.Length(5)).text, Body.Text(""))
+    assertEquals(body.text.sliced(from = Body.Offset(-3), size = Body.Length(7)).text, Body.Text("Ḫattuša"))
+    val last = body.text.sliced(from = Body.Offset(25), size = Body.Length(2147483647))
+    assertEquals((last.text, last.next, last.more), (Body.Text("Notes."), Body.Offset(31), None))
+
   test("a stored scan is one chunk; an empty one is no body"):
     assertEquals(Body.whole(Body.Text("# Scan")).chunks.map(_.heading), Vector(None))
     assertEquals(Body.whole(Body.Text("")), Body.empty)
