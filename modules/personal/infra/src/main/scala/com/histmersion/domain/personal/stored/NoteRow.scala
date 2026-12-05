@@ -3,6 +3,7 @@ package com.histmersion.domain.personal.stored
 import com.augustnagro.magnum.{sql, DbCodec, Frag}
 import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.domain.kernel.geo.{Latitude, Longitude}
+import com.histmersion.domain.kernel.principal.User
 import com.histmersion.domain.kernel.time.Year
 import com.histmersion.domain.personal.{Note, Personal, Target}
 import com.histmersion.kernel.boundary.db.NewtypeDb.given
@@ -11,7 +12,8 @@ import com.histmersion.util.identity.{Origin, Record}
 
 final case class NoteRow(
     id: Id[Note],
-    owner: Personal.Owner,
+    owner: String,
+    person: Option[Id[User]],
     kind: String,
     key: Option[Target.Key],
     uid: Option[Id[Record]],
@@ -42,11 +44,12 @@ final case class NoteRow(
 
   def note: Either[Malformed, Note] =
     for
+      mine <- StoredOwner(owner, person).owner
       target <- columns.target
       by <- StoredCreator.read(creator).toRight(Malformed.UnreadableCreator)
     yield Note(
       id = id,
-      owner = owner,
+      owner = mine,
       target = target,
       body = body,
       shown = shown,
@@ -58,6 +61,6 @@ final case class NoteRow(
 
 object NoteRow:
   def selected: Frag =
-    sql"""SELECT id, user_id, target_kind, target_id, target_uid, target_label, lat, lon, period_start, period_end,
+    sql"""SELECT id, ${StoredOwner.columns}, target_kind, target_id, target_uid, target_label, lat, lon, period_start, period_end,
                  body, origin, created_at, updated_at, deleted_at, creator::text
             FROM notes"""

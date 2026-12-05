@@ -2,6 +2,7 @@ package com.histmersion.domain.personal
 
 import com.histmersion.domain.kernel.creator.Creator
 import com.histmersion.domain.kernel.entity.Id
+import com.histmersion.domain.kernel.principal.User
 import com.histmersion.domain.kernel.geo.{Latitude, LatLon, Longitude}
 import com.histmersion.domain.kernel.paging.Paging
 import com.histmersion.domain.kernel.problem.Problems
@@ -49,8 +50,9 @@ abstract class NoteServiceContract extends FunSuite:
 
   private def all: NoteService.Asked = asked(None, None, Words.everything, Paging.Size(1000))
 
-  private val me = Personal.Owner("local")
-  private val someoneElse = Personal.Owner("guest")
+  private val me = Personal.Owner.Local
+  private val someoneElse =
+    Personal.Owner.Person(Id.v7[User](Instant.parse("2026-12-04T08:00:00Z"), Id.Random(high = 3L, low = 4L)))
   private val cli = Creator.Manual(Creator.Part.Known(Creator.Surface.Cli))
 
   private def troyArticle: Target = Target.Item(Target.Kind.Article, Target.Key("troy"), None)

@@ -3,7 +3,7 @@ package com.histmersion.domain.personal
 import com.augustnagro.magnum.sql
 import com.histmersion.domain.kernel.database.{ReadTx, WriteTx}
 import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.domain.personal.stored.{Malformed, ReadMarkRow, StoredTarget}
+import com.histmersion.domain.personal.stored.{Malformed, ReadMarkRow, StoredOwner, StoredTarget}
 import com.histmersion.kernel.boundary.db.NewtypeDb.given
 import com.histmersion.util.database.{DatabaseProblem, Schema}
 import com.histmersion.util.database.Sql.rows
@@ -11,23 +11,25 @@ import com.histmersion.util.nonempty.NonEmptyVector
 
 final class PostgresReadMarkRepository extends ReadMark.Repository:
   def marks(owner: Personal.Owner)(using ReadTx): Either[Problems, Vector[ReadMark]] =
-    sql"${ReadMarkRow.selected} WHERE user_id = $owner ORDER BY updated_at DESC, id DESC"
+    sql"${ReadMarkRow.selected} WHERE ${StoredOwner.is(owner)} ORDER BY updated_at DESC, id DESC"
       .query[ReadMarkRow]
       .rows
       .flatMap(decoded)
 
   def find(owner: Personal.Owner, item: Target.Item)(using ReadTx): Either[Problems, Option[ReadMark]] =
+    val mine = StoredOwner.is(owner)
     sql"""${ReadMarkRow.selected}
-           WHERE user_id = $owner AND target_kind = ${StoredTarget.item(item.kind).wire} AND target_id = ${item.key}"""
+           WHERE $mine AND target_kind = ${StoredTarget.item(item.kind).wire} AND target_id = ${item.key}"""
       .query[ReadMarkRow]
       .rows
       .flatMap(decoded)
       .map(_.headOption)
 
   def write(mark: ReadMark)(using WriteTx): Either[Problems, ReadMark] =
+    val owner = StoredOwner.value(mark.owner)
     sql"""INSERT INTO read_marks (id, user_id, target_kind, target_id, target_uid, target_label, read_at, opened_at,
                                   origin, created_at, updated_at)
-          VALUES (${mark.id}, ${mark.owner}, ${StoredTarget.item(mark.item.kind).wire}, ${mark.item.key},
+          VALUES (${mark.id}, $owner, ${StoredTarget.item(mark.item.kind).wire}, ${mark.item.key},
                   ${mark.item.uid}, ${mark.shown}, ${mark.read}, ${mark.opened}, ${mark.origin}, ${mark.created},
                   ${mark.updated})
           ON CONFLICT (user_id, target_kind, target_id) DO UPDATE

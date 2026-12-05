@@ -71,7 +71,7 @@ final class PersonalTablesSuite extends FunSuite:
             sql"${ReadMarkRow.selected}".query[ReadMarkRow].rows.map(_.map(_.readMark))
           )
         )
-        val owner = Personal.Owner("local")
+        val owner = Personal.Owner.Local
         val web = Creator.Manual(Creator.Part.Known(Creator.Surface.Web))
         assertEquals(
           read,
