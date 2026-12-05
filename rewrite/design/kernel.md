@@ -204,7 +204,14 @@ own, `boundary-http` (M4). `EntityLawSuite`, `SecretSuite` and the capture canar
 of words as strings, collections required and empty as empty, unknown fields skipped; E-SCHEMA refuses a second one); a
 wire record imports `WireConfig.given` and `derives KindlingsJsonValueCodec, KindlingsSchema`. `Outcome` on the wire
 (`api.kernel.problem`) is written as its case's name, and `OutcomeWireSuite` proves the schema enumerates exactly the
-strings the codec writes. `Html` is a case class with a private constructor, built by `html"…"` (literal parts are
+strings the codec writes. **As built (M4 W1, owner decision 2026-12-05):** a write input (`Source.Put`, `Source.Patch`
+and its parts) is decoded strictly: its records live in files of their own (`api.library.sources.Put`, `Patch`, exported
+from `object Source`) that import only `WireConfig.Strict.given` — the same settings and schema, with unknown fields
+refused and `withSkipNestedOptionValues`, so a field that `null` may clear is `Option[Option[A]]` (absent `None`, `null`
+`Some(None)`, a value `Some(Some(a))`) and no code meets a Java null (E-NULL). Kindlings derives a codec for `A | Null`
+but no schema for it. The codec's refusal names only the key; the parse boundary (`Undecodable`, through
+`boundary-json`'s `Undeclared`, which walks the body against the input's schema) turns it into master's sentence:
+`unknown key 'k' (one of: …)`, the path of a nested object first, and where a misplaced key belongs. `Html` is a case class with a private constructor, built by `html"…"` (literal parts are
 markup, a spliced `String` is escaped, a spliced `Html` goes in as it is), `++`, `Html.empty` and `Html.joined`;
 `HtmlLawSuite` proves that spliced text never opens a tag, an attribute value or a character reference and reads back
 unchanged. `Wording[P]` is the trait E-TEXTBRANCH watches. The first client copy is `api.kernel.time.Year`

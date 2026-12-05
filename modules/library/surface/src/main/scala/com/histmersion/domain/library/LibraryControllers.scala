@@ -149,10 +149,16 @@ object LibraryControllers:
   enum Problem extends KernelProblem derives CanEqual:
     case Malformed(newtype: Newtype.Name)
     case HalfPeriod
+    case NotClearable(field: Problem.Required)
 
     def outcome: Outcome = this match
-      case Malformed(_) => Outcome.Usage
-      case HalfPeriod   => Outcome.Usage
+      case Malformed(_)    => Outcome.Usage
+      case HalfPeriod      => Outcome.Usage
+      case NotClearable(_) => Outcome.Usage
+
+  object Problem:
+    enum Required derives CanEqual:
+      case Title, Authors, Status
 
   private def refused[T](refusal: Refusal[T]): Problems = NonEmptyVector.one(Problem.Malformed(refusal.newtype))
 
