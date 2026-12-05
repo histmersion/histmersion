@@ -48,6 +48,7 @@ import com.histmersion.util.storage.{Content, Files, Key, Location}
 import com.histmersion.util.nonempty.NonEmptyVector
 import com.histmersion.util.runtime.{Graph, Live}
 import com.histmersion.util.ocr.ConverterSupervisor
+import com.histmersion.util.plugins.PluginSet
 import com.histmersion.domain.library.acquisition.{CoreQuota, UpstreamQuotaService}
 import com.histmersion.plugin.api.UpstreamBudget
 import com.histmersion.util.settings.{Access, Reload, Restarter, Roles, SettingsFile}
@@ -63,7 +64,8 @@ final case class TestComposition(
     keyed: TestComposition.Keyed = TestComposition.Keyed(Vector.empty, None),
     mcpLimits: Mcp.Limits = TestComposition.mcpLimits,
     ingestItems: Ingest.Queue.Items = TestComposition.noItems,
-    articles: ArticleService = ArticleService.InMemory(AtomicReference(ResearchState.empty))
+    articles: ArticleService = ArticleService.InMemory(AtomicReference(ResearchState.empty)),
+    plugins: Live[PluginSet] = Live.fixed(PluginSet.empty)
 ):
   val library: AtomicReference[LibraryState] = AtomicReference(LibraryState.empty)
 
@@ -286,6 +288,7 @@ final case class TestComposition(
       ),
       restarter = Restarter.manual,
       converterSupervisor = supervisor,
+      plugins = plugins,
       upstreamQuotas =
         UpstreamQuotaService.InMemory(AtomicReference(Option.empty[CoreQuota.State]), TestComposition.clock),
       upstreamBudgets = UpstreamBudget.Lender.withheld

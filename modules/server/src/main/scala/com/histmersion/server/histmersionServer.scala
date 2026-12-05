@@ -252,7 +252,7 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                 case Left(problems) =>
                   Logger.root.error(s"the hot settings could not be built: ${problems.toString}")
                   ServerExit.Failed
-                case Right((listLimit, noteLength, mcpLimits, _, coreLimits)) =>
+                case Right((listLimit, noteLength, mcpLimits, plugins, coreLimits)) =>
                   GazetteerMounts.of(
                     environment,
                     System.getProperty("user.home"),
@@ -441,6 +441,7 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                         doiResolver = shown.doiResolver,
                         reloading = Reloading(graph, settings, reload.drain),
                         restarter = stop,
+                        plugins = plugins,
                         upstreamQuotas = quotas,
                         upstreamBudgets = budgets,
                         converterSupervisor = supervisor,
