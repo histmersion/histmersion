@@ -17,21 +17,35 @@ final case class HistoricalPeriod(
 
 object HistoricalPeriod:
   type Id = Id.T
-  object Id extends Newtype[String, Pure]
+  object Id extends Newtype[String, Pure]:
+    private[periods] def lifted(raw: String): Id = carry(raw)
 
   type Label = Label.T
-  object Label extends Newtype[String, Pure]
+  object Label extends Newtype[String, Pure]:
+    private[periods] def lifted(raw: String): Label = carry(raw)
 
   type Authority = Authority.T
-  object Authority extends Newtype[String, Pure]
+  object Authority extends Newtype[String, Pure]:
+    private[periods] def lifted(raw: String): Authority = carry(raw)
 
   type Region = Region.T
-  object Region extends Newtype[String, Pure]
+  object Region extends Newtype[String, Pure]:
+    private[periods] def lifted(raw: String): Region = carry(raw)
+
+  type Malformed = Malformed.T
+  object Malformed extends Newtype[String, Pure]:
+    private[periods] def lifted(raw: String): Malformed = carry(raw)
 
   enum Problem extends KernelProblem derives CanEqual:
     case Missing(id: Id)
     case Orphaned(id: Id, parent: Id)
+    case UnknownSource
+    case UnreadableJson(detail: Malformed)
+    case UnknownPreset(region: PresetRegion.Wire)
 
     def outcome: Outcome = this match
-      case Missing(_)     => Outcome.NotFound
-      case Orphaned(_, _) => Outcome.Usage
+      case Missing(_)        => Outcome.NotFound
+      case Orphaned(_, _)    => Outcome.Usage
+      case UnknownSource     => Outcome.Usage
+      case UnreadableJson(_) => Outcome.Usage
+      case UnknownPreset(_)  => Outcome.Usage

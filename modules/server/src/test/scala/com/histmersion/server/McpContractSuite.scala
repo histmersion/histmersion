@@ -113,5 +113,7 @@ object McpContractSuite:
     "bookmarks: argument q only on next" -> "the REST query parameter's name, q, is the argument's",
     "notes: argument query only on master" -> "the REST query parameter's name, q, is the argument's",
     "notes: argument q only on next" -> "the REST query parameter's name, q, is the argument's",
-    "notes: argument item only on master" -> "the REST query parameter id is the item's key (master's item); beware: master's id was one note's, now the tool note"
+    "notes: argument item only on master" -> "the REST query parameter id is the item's key (master's item); beware: master's id was one note's, now the tool note",
+    "periods: only next offers it" -> "the catalogue's search: master exposed it through the web page only, next as an operation",
+    "period: only next offers it" -> "one period by id: master's periods tool with id, now the operation of its own (GET /api/periods/{id})"
   )

@@ -106,7 +106,8 @@ enum PresetRegion(val wire: PresetRegion.Wire, val label: PresetRegion.Label, va
 
 object PresetRegion:
   type Wire = Wire.T
-  object Wire extends Newtype[String, Pure]
+  object Wire extends Newtype[String, Pure]:
+    private[periods] def lifted(raw: String): Wire = carry(raw)
 
   type Label = Label.T
   object Label extends Newtype[String, Pure]

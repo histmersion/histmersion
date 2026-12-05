@@ -15,4 +15,5 @@ object SkippedPeriod:
     case NoSpan, EndsBeforeStart, OutOfRange, ImplausibleSpan
 
   type Detail = Detail.T
-  object Detail extends Newtype[String, Pure]
+  object Detail extends Newtype[String, Pure]:
+    private[periods] def lifted(raw: String): Detail = carry(raw)
