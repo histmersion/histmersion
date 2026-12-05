@@ -2,6 +2,7 @@ package com.histmersion.web.shell
 
 import com.histmersion.api.kernel.operation.Permission
 import com.histmersion.api.kernel.problem.Error
+import com.histmersion.api.kernel.style.Class
 import com.histmersion.api.settings.instance.{Health, Info, InstanceOperations, Session}
 import com.histmersion.kernel.boundary.dom.DomValue
 import com.histmersion.web.kernel.entitlement.{Allowed, Entitlements}
@@ -9,7 +10,6 @@ import com.histmersion.web.kernel.markup.Classes
 import com.histmersion.web.kernel.request.{Fetcher, Loaded, PageBuild, Request}
 import org.scalajs.dom.window
 import com.histmersion.web.kernel.route.Router
-import com.histmersion.web.kernel.style.Class
 import com.raquo.laminar.api.L.*
 
 final class Shell(router: Router[Route], transport: Fetcher, build: PageBuild):

@@ -6,9 +6,18 @@ import sbt.Keys.*
 object Stylesheet {
   val ruleId: String = "E-STYLESHEET"
   val path: String = "modules/web-kernel/src/main/css/style.css"
-  val webPackage: String = "com.histmersion.web.kernel.style"
   val wirePackage: String = "com.histmersion.api.kernel.style"
-  val users: Seq[String] = Seq("modules/web-kernel", "modules/web")
+  val generatingParts: Set[String] = Set("wire-kernel", "wire-kernel-js")
+
+  def referencingParts(parts: Seq[Part]): Seq[String] = {
+    @scala.annotation.tailrec
+    def closure(seeing: Set[String]): Set[String] = {
+      val grown = seeing ++ parts.filter(_.dependsOn.exists(seeing.contains)).map(_.id)
+      if grown == seeing then seeing else closure(grown)
+    }
+    val seeing = closure(generatingParts)
+    parts.map(_.id).filter(id => seeing.contains(id) && id != WebAssets.webProject)
+  }
 
   final case class Parsed(classes: Seq[String], tokens: Seq[String], referencedTokens: Set[String])
 
@@ -74,17 +83,6 @@ object Stylesheet {
     ) ++ cases).mkString("", "\n", "\n")
   }
 
-  def unused(parsed: Parsed, scala: Seq[String]): Seq[String] = {
-    val words = scala.flatMap(_.split("[^A-Za-z0-9_]+")).toSet
-    val classes = parsed.classes
-      .filterNot(name => words.contains(caseName(name)))
-      .map(name => s"the class .$name is used by no page source")
-    val tokens = parsed.tokens
-      .filterNot(name => parsed.referencedTokens.contains(name) || words.contains(caseName(name)))
-      .map(name => s"the token --$name is used by no rule and no page source")
-    classes ++ tokens
-  }
-
   def unreferenced(parsed: Parsed, uses: Set[StyleUses.Use]): Seq[String] = {
     val classes = parsed.classes
       .filterNot(name => uses.contains(StyleUses.Use("Class", caseName(name))))
@@ -115,14 +113,7 @@ object Stylesheet {
   }
 
   def problems(root: File): Seq[String] =
-    read(root).toSeq.flatMap { parsed =>
-      val sources = users
-        .map(root / _)
-        .flatMap(directory => (directory ** "*.scala").get())
-        .filterNot(_.getAbsolutePath.contains(s"${java.io.File.separator}target${java.io.File.separator}"))
-        .map(IO.read(_))
-      collisions(parsed.classes) ++ collisions(parsed.tokens) ++ undefined(parsed) ++ unused(parsed, sources)
-    }
+    read(root).toSeq.flatMap(parsed => collisions(parsed.classes) ++ collisions(parsed.tokens) ++ undefined(parsed))
 
   def generator(packageName: String): Seq[Setting[?]] = Seq(
     Compile / sourceGenerators += Def.task {
@@ -147,14 +138,20 @@ object Stylesheet {
         found.map(problem => s"[$ruleId] $problem in $path (rewrite/design/web.md $section)").mkString("\n")
       )
 
-  val referenceUsers: Seq[String] = Seq("web-kernel")
+  private val referencedClasses: Def.Initialize[Task[Seq[File]]] = Def.taskDyn {
+    val users = referencingParts(Architecture.parts)
+    Def.task {
+      val _ = users.map(id => LocalProject(id) / Compile / compile).join.value
+      users.map(id => LocalProject(id) / Compile / classDirectory).join.value
+    }
+  }
 
   val checked: Seq[Setting[?]] = Seq(
     check := Def.uncached(refuse(problems((ThisBuild / baseDirectory).value), "§4")),
     Compile / compile := Def.uncached {
       val analysis = (Compile / compile).dependsOn(check).value
       val own = (Compile / classDirectory).value
-      val users = referenceUsers.map(id => LocalProject(id) / Compile / classDirectory).join.value
+      val users = referencedClasses.value
       val root = (ThisBuild / baseDirectory).value
       read(root).foreach(parsed => refuse(unreferenced(parsed, StyleUses.referenced(own +: users)), "§7"))
       analysis

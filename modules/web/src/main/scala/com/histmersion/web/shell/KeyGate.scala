@@ -2,9 +2,9 @@ package com.histmersion.web.shell
 
 import com.histmersion.api.kernel.ApiKey
 import com.histmersion.api.kernel.problem.{Error, Problem}
+import com.histmersion.api.kernel.style.Class
 import com.histmersion.web.kernel.markup.Classes
 import com.histmersion.web.kernel.request.Fetcher
-import com.histmersion.web.kernel.style.Class
 import com.raquo.laminar.api.L.*
 import org.scalajs.dom.window
 

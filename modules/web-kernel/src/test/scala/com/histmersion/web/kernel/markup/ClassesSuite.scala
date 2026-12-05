@@ -1,6 +1,6 @@
 package com.histmersion.web.kernel.markup
 
-import com.histmersion.web.kernel.style.Class
+import com.histmersion.api.kernel.style.Class
 import com.raquo.laminar.api.L.{div, render, Var}
 import munit.FunSuite
 import org.scalajs.dom.document
