@@ -6,16 +6,20 @@ import com.histmersion.api.kernel.operation.{
   Operation,
   Permission,
   Rationale,
+  Rendered,
   Requires,
   Surface,
   Surfaces
 }
+import com.histmersion.api.kernel.Markdown
 import com.histmersion.util.nonempty.NonEmptyVector
 import sttp.tapir.stringToPath
 
 sealed trait InstanceOperations[I, O]
 
-object InstanceOperations extends Catalogue[InstanceOperations]:
+object InstanceOperations extends Catalogue[InstanceOperations], Rendered[InstanceOperations]:
+  def markdown[I, O](declared: InstanceOperations[I, O], answer: O): Markdown = InstanceMarkdown.of(declared, answer)
+
   case object Version extends InstanceOperations[Unit, Info] with Requires[Permission.InstanceRead]
   case object Health extends InstanceOperations[Unit, Health] with Requires[Permission.InstanceRead]
   case object Session extends InstanceOperations[Unit, Session] with Requires[Permission.InstanceRead]
