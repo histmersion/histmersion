@@ -90,6 +90,39 @@ a reload or `stop()` by construction, and the shutdown test of §1 stays as its 
 - Outgoing HTTP only through `util.http` (one sttp backend with the proxy settings of #105, user agent, quotas, the
   record/replay hook of the testkit); `java.net` sockets and HTTP clients nowhere else (E-NET).
 
+### 4.1 Process time limits (design, lane 2, 2026-12-05)
+
+Today `ProcessSession.run` (util.process infra) reads the tool's output with `readAllBytes` and then `waitFor()`: a
+tool that hangs, or that never closes its output, holds the caller's thread for ever. Master bounded every run
+(the converter's, `calibredb`'s, the vault tools') with a time limit and a kill. The design:
+
+- **What a caller states.** `run(arguments, limits)` with `Run.Limits(time: Run.Time, output: ByteCount)` from the
+  caller's own settings (each tool's `…-timeout-seconds` key, as on master; no default in code, E-CONST). The model
+  part owns `Run.Limits` and the outcomes; nothing else changes for `Scripted` sessions, which answer as scripted.
+- **Who waits, on which thread.** The session reads the output on a fork and waits for the exit on the caller's
+  thread. `Processes.session` opens its own `Scope.supervised` (util.runtime; util.process already sees it) around
+  the work, so the reader fork is lent with the session and cannot outlive its bracket (§2: the session is a
+  capability). `run` forks the reader (`readNBytes(output + 1)`, so an output over the limit is known without reading
+  it all), then `process.waitFor(time)` — the JDK's own timed wait, no sleep (E-SLEEP) and no clock read (E-GLOBAL).
+- **What a limit does** (ADR 0021's order: ask, then force). Past `time`: `destroy()` (SIGTERM), a grace of
+  `Run.Grace` (a setting, `process.kill-grace-seconds`) for the tool to exit, then `destroyForcibly()`; the reader
+  then meets end of stream and is joined, so the output read so far is reported with the refusal (ADR 0022: output is
+  read to its end before an exit is reported; a child holding the pipe open is not waited for beyond the grace). An
+  output over `output` kills the tool the same way. A closed session (`close`, a supervised scope ending on an
+  interrupt) kills what is still live, as today.
+- **The outcomes** (`ProcessProblem`): `TimedOut(tool, time, partial)` → `Unavailable` (the tool did not answer in
+  time; a retry may), `OutputTooLarge(tool, output)` → `Fault` (the caller's limit is wrong for the tool, or the
+  tool misbehaves); `NotStarted` and `Failed` stay. `partial` is the output read before the kill, kept for the
+  diagnostics a caller logs (never put on the wire as such).
+- **Why not the alternatives.** Redirecting the output to a temporary file and waiting without a reader (one thread,
+  no fork) needs a `java.io.File` for `ProcessBuilder.redirectOutput` in util.process, which E-FS refuses outside
+  util.storage, and a store lending a redirect target is a wider API than one fork. Ox's `timeout` interrupts the
+  waiting thread but neither kills the tool nor drains its output.
+- **Proof.** A launching-session suite (gated like the other process suites): `sleep` past a 200 ms limit answers
+  `TimedOut` within limit + grace and leaves no live process; `yes | head -c` over the output limit answers
+  `OutputTooLarge`; a tool that exits within its limit reports all its output; a tool ignoring SIGTERM
+  (`trap '' TERM`) is killed after the grace. A unit suite over `Scripted` keeps the outcome mapping.
+
 ## 5. The structured log (ADR 0018-structured-log)
 
 One writer, typed events (`RequestAnswered`, `ProviderCalled`, `Written`, `ProblemRaised`, `ToolCalled`, …), a
