@@ -3,6 +3,7 @@ package com.histmersion.domain.library.sources
 import com.histmersion.domain.kernel.creator.Creator
 import com.histmersion.domain.kernel.database.{ReadTx, WriteTx}
 import com.histmersion.domain.library.citations.Edge
+import com.histmersion.domain.library.findings.Finding
 import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.domain.kernel.paging.Paging
 import com.histmersion.domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
@@ -207,3 +208,5 @@ object Source:
     def insert(source: Source)(using WriteTx): Either[Problems, Source]
     def rewrite(source: Source, stored: Time)(using WriteTx): Either[Problems, Source]
     def rescan(citekey: Citekey, scan: Option[Body.Text], body: Body)(using WriteTx): Either[Problems, Unit]
+    def findings(citekey: Citekey)(using ReadTx): Either[Problems, Vector[Finding]]
+    def refind(citekey: Citekey, findings: Vector[Finding])(using WriteTx): Either[Problems, Unit]

@@ -139,6 +139,8 @@ docs the cut-over commit updates. The first candidates, all from planned items t
 | every request is authenticated through the registry; the local CLI and MCP use a token file; reads are gated | all | G69–G71, G74 | needed |
 | no GET writes: bundle export, event links and searches become explicit actions | REST, CLI | #133 (E43) | needed |
 | `put_source`/`patch_source` take the source or the patch as the argument `body` (master: `source`, `patch`); `strict` and `createdBy` are absent until W4 and M9 | MCP | the registry's MCP projection carries a JSON body as `body` (M1) | open: rename per operation, or keep `body` and update the skills |
+| a patch that adds or removes findings rewrites only the findings it writes: a finding it keeps keeps its `updated_at` (master rewrote every finding of the source, touching each); a finding a put or patch keeps by id keeps its uid, creator and creation time, as master's | REST, MCP | the store writes what changed | proposed (lane 1) |
+| a finding's `confidence` or `significance` outside its words is refused by the decoder with its own sentence (master: "high \| medium \| low \| contested — another word is refused") | REST, MCP | the wire enum is the vocabulary (G115) | proposed (lane 1) |
 | `ifUpdatedAt` is compared as an instant (any ISO spelling of the stored time passes); master compared its own six-digit text. A stale write answers 409 `source`/`Stale` | REST, MCP | compare-and-set on `updated_at` (persistence §4) | proposed |
 | CLI commands rendered from server descriptors; Calibre commands become the collection's operations | CLI | #135 (E36) | needed |
 | problem answers carry the new areas' problem cases | REST, MCP, CLI `--json` | G60 | needed |

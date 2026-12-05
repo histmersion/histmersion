@@ -5,6 +5,7 @@ import com.histmersion.api.kernel.operation.Requires
 import com.histmersion.api.kernel.time.Year as WireYear
 import com.histmersion.api.library.{Citekey as WireCitekey, LibraryOperations}
 import com.histmersion.api.library.citations.{Edge as WireEdge, Graph as WireGraph, Neighbor as WireNeighbor}
+import com.histmersion.api.library.findings.Finding as WireFinding
 import com.histmersion.api.library.sources.{
   Alias as WireAlias,
   Passages as WirePassages,
@@ -62,7 +63,23 @@ final class LibraryHandlersSuite extends FunSuite:
       citedByCount = None,
       influentialCitations = None,
       provenance = None,
-      calibreId = None
+      calibreId = None,
+      findings = Some(
+        Vector(
+          WireFinding.Input(
+            claim = WireFinding.Claim("Tin went by road."),
+            region = None,
+            lon = Some(WireFinding.Degrees(30.5)),
+            lat = Some(WireFinding.Degrees(40.25)),
+            periodStart = None,
+            periodEnd = None,
+            periodName = None,
+            tags = None,
+            confidence = Some(WireFinding.Confidence.Low),
+            significance = None
+          )
+        )
+      )
     )
 
   test("a put needs library.write; a writer's put is answered with the source as stored"):
@@ -78,6 +95,19 @@ final class LibraryHandlersSuite extends FunSuite:
     assertEquals(written.map(_.source.periodStart), Right(Some(WireYear(-1450L))))
     assertEquals(written.map(_.source.tags), Right(Vector(WireSource.Tag("roads"))))
     assertEquals(written.map(_.source.ocrMarkdown), Right(Some(WireSource.Scan("# Zqroads\n\nTin went by road."))))
+    assertEquals(
+      written.map(_.findings.map(found => (found.claim, found.lat, found.lon, found.confidence))),
+      Right(
+        Vector(
+          (
+            WireFinding.Claim("Tin went by road."),
+            Some(WireFinding.Degrees(40.25)),
+            Some(WireFinding.Degrees(30.5)),
+            Some(WireFinding.Confidence.Low)
+          )
+        )
+      )
+    )
 
   test("a put's period needs both ends in order; its citekey must be one"):
     def answered(citekey: WireCitekey, period: (Option[WireYear], Option[WireYear])) =
@@ -117,6 +147,7 @@ final class LibraryHandlersSuite extends FunSuite:
       regions = None,
       period = None,
       tags = Some(WireSource.Patch.Tags(add = Some(Vector(WireSource.Tag("walls"))), remove = None, replace = None)),
+      findings = None,
       ifUpdatedAt = None
     )
     val written = patched(tags)
@@ -153,6 +184,7 @@ final class LibraryHandlersSuite extends FunSuite:
             regions = None,
             period = None,
             tags = None,
+            findings = None,
             ifUpdatedAt = None
           )
         ),

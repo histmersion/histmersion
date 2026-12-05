@@ -2,6 +2,7 @@ package com.histmersion.api.library.sources
 
 import com.histmersion.api.kernel.WireConfig.Strict.given
 import com.histmersion.api.kernel.time.Year
+import com.histmersion.api.library.findings.Finding
 import com.histmersion.api.library.sources.Source.*
 import com.histmersion.kernel.boundary.json.NewtypeJson.given
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
@@ -17,6 +18,7 @@ final case class Patch(
     regions: Option[Vector[Region]],
     period: Option[Patch.Span],
     tags: Option[Patch.Tags],
+    findings: Option[Patch.Findings],
     ifUpdatedAt: Option[At]
 ) derives KindlingsJsonValueCodec,
       KindlingsSchema
@@ -46,4 +48,11 @@ object Patch:
 
   final case class Tags(add: Option[Vector[Tag]], remove: Option[Vector[Tag]], replace: Option[Vector[Tag]])
       derives KindlingsJsonValueCodec,
+        KindlingsSchema
+
+  final case class Findings(
+      add: Option[Vector[Finding.Input]],
+      remove: Option[Vector[Finding.Id]],
+      replace: Option[Vector[Finding.Input]]
+  ) derives KindlingsJsonValueCodec,
         KindlingsSchema

@@ -4,6 +4,7 @@ import com.histmersion.domain.kernel.creator.Creator
 import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.domain.kernel.time.{Period, Year}
 import com.histmersion.domain.library.Citekey
+import com.histmersion.domain.library.findings.Finding
 import com.histmersion.util.identity.{Origin, Record}
 import hearth.kindlings.optics.syntax.*
 
@@ -24,7 +25,8 @@ final case class Put(
     citedBy: Option[Source.Count],
     influential: Option[Source.Count],
     provenance: Option[Source.Provenance],
-    calibre: Option[Source.CalibreId]
+    calibre: Option[Source.CalibreId],
+    findings: Vector[Finding.Input]
 ):
   def over(existing: Source, at: Source.Time): Source =
     existing

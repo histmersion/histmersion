@@ -52,6 +52,7 @@ final class PatchSuite extends FunSuite:
     regions = None,
     period = None,
     tags = None,
+    findings = None,
     expected = None
   )
 
@@ -64,6 +65,7 @@ final class PatchSuite extends FunSuite:
     regions = None,
     period = None,
     tags = None,
+    findings = None,
     expected = None
   )
 
@@ -84,6 +86,7 @@ final class PatchSuite extends FunSuite:
       regions = None,
       period = None,
       tags = None,
+      findings = None,
       expected = Some(stored)
     )
     assertEquals(asked.applied(tell, Set.empty, now).map(_.summary), Right(Some(Source.Summary("Walls, again."))))
@@ -99,6 +102,7 @@ final class PatchSuite extends FunSuite:
       regions = None,
       period = None,
       tags = None,
+      findings = None,
       expected = Some(earlier)
     )
     assertEquals(
@@ -234,6 +238,7 @@ final class PatchSuite extends FunSuite:
       regions = Some(Vector(Source.Region("Zqcove"))),
       period = span,
       tags = None,
+      findings = None,
       expected = None
     )
     val patched = asked.applied(tell, Set.empty, now)

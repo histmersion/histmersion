@@ -117,7 +117,7 @@ final class McpSuite extends FunSuite:
       ),
       TestComposition.owner
     )
-    val keys = "(one of: metadata, summary, body, notes, topics, regions, period, tags, ifUpdatedAt)"
+    val keys = "(one of: metadata, summary, body, notes, topics, regions, period, tags, findings, ifUpdatedAt)"
     assert(found(0)._2.contains(s"unknown key 'status' $keys"), found(0)._2)
     assert(found(0)._2.contains("'status' belongs under 'metadata' (metadata.status)"), found(0)._2)
     assert(found(1)._2.contains("metadata: unknown key 'stauts' (one of: title, authors, "), found(1)._2)
