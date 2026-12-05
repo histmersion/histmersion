@@ -48,8 +48,11 @@ object PersonalOperations extends Catalogue[PersonalOperations]:
         surfaces = Surfaces.All,
         endpoint = Operation.answering.get
           .in("api" / "bookmarks")
-          .in(query[Option[Target.Kind]]("kind"))
-          .in(query[Option[Bookmark.Words]]("q").description("words its name, its label or its key holds"))
+          .in(
+            query[Option[Target.Kind]]("kind")
+              .description("only these: source, article, event, place, picture, goal, view, point, period")
+          )
+          .in(query[Option[Bookmark.Words]]("q").description("words its name, its label or its text holds"))
           .in(query[Option[Bookmark.Limit]]("limit").description("how many (default 200, at most 1000)"))
           .out(Operation.json[Vector[Bookmark]](using listed, listedShape))
       )

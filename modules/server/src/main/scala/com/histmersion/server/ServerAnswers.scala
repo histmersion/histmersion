@@ -2,6 +2,8 @@ package com.histmersion.server
 
 import com.histmersion.api.kernel.problem.Problem as WireProblem
 import com.histmersion.domain.kernel.problem.Problem
+import com.histmersion.domain.kernel.time.Period
+import com.histmersion.domain.personal.{Bookmark, Personal, Target}
 import com.histmersion.operations.grant.Grant
 import com.histmersion.operations.registry.{Answers, Undecodable}
 import com.histmersion.util.settings.{Access, Setting, Write}
@@ -14,11 +16,15 @@ final class ServerAnswers extends Answers:
         WireProblem.Case("NotPermitted"),
         WireProblem.Text("the request is not permitted to do this")
       )
-    case Undecodable(_, failure)  => ServerAnswers.undecodable(failure)
-    case access: Access.Problem   => ServerAnswers.access(access)
-    case setting: Setting.Problem => ServerAnswers.setting(setting)
-    case write: Write.Problem     => ServerAnswers.write(write)
-    case _                        =>
+    case Undecodable(_, failure)   => ServerAnswers.undecodable(failure)
+    case access: Access.Problem    => ServerAnswers.access(access)
+    case setting: Setting.Problem  => ServerAnswers.setting(setting)
+    case write: Write.Problem      => ServerAnswers.write(write)
+    case owner: Personal.Problem   => ServerAnswers.owner(owner)
+    case target: Target.Problem    => ServerAnswers.target(target)
+    case missing: Bookmark.Problem => ServerAnswers.bookmark(missing)
+    case period: Period.Problem    => ServerAnswers.period(period)
+    case _                         =>
       ServerAnswers.entry(
         WireProblem.Group("server"),
         WireProblem.Case("Unclassified"),
@@ -110,6 +116,48 @@ object ServerAnswers:
           WireProblem.Case("NotReadBack"),
           WireProblem.Text("the edited file does not read back as the change asked")
         )
+
+  private def owner(problem: Personal.Problem): WireProblem = problem match
+    case Personal.Problem.Anonymous =>
+      entry(
+        WireProblem.Group("personal"),
+        WireProblem.Case("Anonymous"),
+        WireProblem.Text("bookmarks, notes and read marks are a person's: an anonymous request has none")
+      )
+
+  private def target(problem: Target.Problem): WireProblem =
+    val group = WireProblem.Group("target")
+    problem match
+      case Target.Problem.MissingKey =>
+        entry(group, WireProblem.Case("MissingKey"), WireProblem.Text("an item is marked by its key: id is missing"))
+      case Target.Problem.MissingPoint =>
+        entry(
+          group,
+          WireProblem.Case("MissingPoint"),
+          WireProblem.Text("a place on the map needs both lat and lon")
+        )
+      case Target.Problem.MissingPeriod =>
+        entry(group, WireProblem.Case("MissingPeriod"), WireProblem.Text("a period needs both from and to"))
+      case Target.Problem.EmptyView =>
+        entry(
+          group,
+          WireProblem.Case("EmptyView"),
+          WireProblem.Text("a map view needs its state, a place or a period")
+        )
+      case Target.Problem.OutOfRange(_) =>
+        entry(group, WireProblem.Case("OutOfRange"), WireProblem.Text("a value of the target is out of its range"))
+
+  private def bookmark(problem: Bookmark.Problem): WireProblem = problem match
+    case Bookmark.Problem.Missing(_) =>
+      entry(WireProblem.Group("bookmark"), WireProblem.Case("Missing"), WireProblem.Text("no bookmark has this id"))
+
+  private def period(problem: Period.Problem): WireProblem = problem match
+    case Period.Problem.EndsBeforeStart(_, _) =>
+      entry(
+        WireProblem.Group("period"),
+        WireProblem.Case("EndsBeforeStart"),
+        WireProblem.Text("the period ends before it starts")
+      )
 
   private def setting(problem: Setting.Problem): WireProblem =
     val group = WireProblem.Group("settings")

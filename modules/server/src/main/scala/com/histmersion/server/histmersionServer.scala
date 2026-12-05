@@ -2,9 +2,14 @@ package com.histmersion.server
 
 import com.histmersion.api.settings.instance.Info
 import com.histmersion.config.database.DatabaseConfig
+import com.histmersion.config.personal.PersonalConfig
 import com.histmersion.config.settings.{AccessConfig, LayeredSettings, Layers, ReferenceConf}
+import com.histmersion.domain.personal.{BookmarkService, PostgresBookmarkRepository, Referables}
 import com.histmersion.kernel.boundary.config.NewtypeConfig.given
 import com.histmersion.util.database.{Database, Instance}
+import com.histmersion.util.identity.{Ids, OriginService, PostgresOriginRepository}
+import java.security.SecureRandom
+import java.time.Clock
 import com.histmersion.util.runtime.Scope
 import com.histmersion.util.storage.{Files, Key, Location, Root}
 import hearth.kindlings.sconfigderivation.ConfigReader
@@ -42,18 +47,36 @@ import sttp.tapir.server.netty.sync.NettySyncServer
       layers <- Layers.of(reference, userFile, environment).left.map(_.toString)
       database <- DatabaseConfig.settings(layers.resolved).left.map(_.toString)
       access <- AccessConfig.access(layers.resolved).left.map(_.toString)
+      personal <- PersonalConfig.settings(layers.resolved).left.map(_.toString)
     yield
       val catalogue = ReferenceConf.of(reference).catalogue
+      val clock = Clock.systemUTC()
       Database.open(database, Instance.Holder("histmersion-server")) { opened =>
         opened.holding {
-          opened.migrate() match
-            case Left(problems) => Logger.root.error(s"the database could not be migrated: ${problems.toString}")
-            case Right(schema)  =>
+          opened
+            .migrate()
+            .flatMap(schema =>
+              OriginService(opened.transactor, PostgresOriginRepository()).here().map(origin => (schema, origin))
+            ) match
+            case Left(problems) =>
+              Logger.root.error(s"the database could not be migrated or names no origin: ${problems.toString}")
+            case Right((schema, origin)) =>
               val composition = Composition(
                 settings = LayeredSettings(layers, catalogue, StoredSettingsFile(root)),
                 access = access,
                 info = Info(Info.Name("Histmersion"), Info.Version("next")),
-                schema = schema
+                schema = schema,
+                bookmarks = BookmarkService(
+                  transactor = opened.transactor,
+                  repository = PostgresBookmarkRepository(),
+                  site = BookmarkService.Site(
+                    clock = clock,
+                    ids = Ids(clock, SecureRandom()),
+                    origin = origin.id,
+                    referables = Referables.none
+                  )
+                ),
+                listLimit = personal.listLimit
               )
               val hosts = layers.resolved.getStringList("histmersion.server.host").asScala.toList
               val port = layers.resolved.getInt("histmersion.server.port")

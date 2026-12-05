@@ -33,7 +33,7 @@ final class OpenApiContractSuite extends FunSuite:
     try readFromString(String(stream.readAllBytes(), "UTF-8"))(using JsonCodec.jsonValueCodec)
     finally stream.close()
 
-  test("the instance and settings operations differ from master's only where listed"):
+  test("the instance, settings and bookmark operations differ from master's only where listed"):
     val found = OpenApiComparison(master = master, next = document).differences(compared)
     assertEquals(found.sorted, (intended ++ notYet).sorted)
 
@@ -46,9 +46,30 @@ object OpenApiContractSuite:
     val description = text.traverseOutputs { case body: EndpointIO.Body[?, ?] => body.info.description.toVector }
     statusCode(StatusCode.BadRequest).and(Operation.json[Error].description(description.mkString(", ")))
 
-  def compared: Vector[String] = Vector("/api/version", "/api/health", "/api/settings", "/api/session")
+  def compared: Vector[String] =
+    Vector("/api/version", "/api/health", "/api/settings", "/api/session", "/api/bookmarks", "/api/bookmarks/{id}")
 
-  def intended: Vector[String] = errorOutcome ++ session ++ statedFields ++ enumerations
+  def intended: Vector[String] = errorOutcome ++ session ++ statedFields ++ enumerations ++ bookmarks
+
+  def bookmarks: Vector[String] = Vector(
+    """/api/bookmarks.get.parameters[0].schema: only master has type = ["string","null"]""",
+    """/api/bookmarks.get.parameters[0].schema: only next has anyOf = [{"$ref":"#/components/schemas/Kind1"},""" +
+      """{"type":"null"}]""",
+    "/api/bookmarks.get.responses.400.description: master Invalid value for: query parameter limit, " +
+      "next Invalid value for: query parameter kind, Invalid value for: query parameter limit",
+    "/api/bookmarks/{id}.delete.parameters[0].schema: only next has format = uuid",
+    """/api/bookmarks/{id}.delete.responses: only next has 400 = {"description":"Invalid value for: path """ +
+      """parameter id","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}""",
+    "/api/bookmarks/{id}.patch.parameters[0].schema: only next has format = uuid",
+    "/api/bookmarks/{id}.patch.responses.400.description: master Invalid value for: body, " +
+      "next Invalid value for: path parameter id, Invalid value for: body",
+    "schema Bookmark.properties.createdAt: only next has format = date-time",
+    "schema Bookmark.properties.id: only next has format = uuid",
+    "schema Bookmark.properties.updatedAt: only next has format = date-time",
+    "schema Bookmark.required: only next lists createdAt, updatedAt",
+    """schema Target.properties.kind: master states {"type":"string","enum":["source","article","event",""" +
+      """"place","picture","goal","view","point","period"]}, next refers to Kind1"""
+  )
 
   def notYet: Vector[String] = problemData ++ nonEmptyProblems
 

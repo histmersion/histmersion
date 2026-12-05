@@ -1,6 +1,9 @@
 package com.histmersion.server
 
+import com.histmersion.api.personal.PersonalOperations
 import com.histmersion.api.settings.SettingsOperations
+import com.histmersion.domain.kernel.paging.Paging
+import com.histmersion.domain.personal.{BookmarkService, MarksControllers, MarksHandlers}
 import com.histmersion.api.settings.instance.{Info, InstanceOperations}
 import com.histmersion.operations.grant.Authorizer
 import com.histmersion.operations.registry.Registry
@@ -20,7 +23,14 @@ import sttp.tapir.AnyEndpoint
 import sttp.tapir.server.ServerEndpoint
 import sttp.tapir.server.netty.sync.NettySyncServerOptions
 
-final class Composition(val settings: SettingsSource, val access: Access, val info: Info, val schema: Schema.Version):
+final class Composition(
+    val settings: SettingsSource,
+    val access: Access,
+    val info: Info,
+    val schema: Schema.Version,
+    val bookmarks: BookmarkService,
+    val listLimit: Paging.Size
+):
   lazy val policy: ServerPolicy = DI.wire[ServerPolicy]
   lazy val authorizer: Authorizer = DI.wire[Authorizer]
   lazy val authentication: ServerAuthentication = DI.wire[ServerAuthentication]
@@ -31,14 +41,18 @@ final class Composition(val settings: SettingsSource, val access: Access, val in
   lazy val settingsHandlers: SettingsHandlers = DI.wire[SettingsHandlers]
   lazy val instanceControllers: InstanceControllers = DI.wire[InstanceControllers]
   lazy val instanceHandlers: InstanceHandlers = DI.wire[InstanceHandlers]
+  lazy val marksControllers: MarksControllers = DI.wire[MarksControllers]
+  lazy val marksHandlers: MarksHandlers = DI.wire[MarksHandlers]
 
   def options: NettySyncServerOptions =
     NettySyncServerOptions.customiseInterceptors.decodeFailureHandler(registry.decodeFailures).options
 
   def documented: Vector[AnyEndpoint] =
     registry.documented[InstanceOperations](InstanceOperations) ++
-      registry.documented[SettingsOperations](SettingsOperations)
+      registry.documented[SettingsOperations](SettingsOperations) ++
+      registry.documented[PersonalOperations](PersonalOperations)
 
   def endpoints: Vector[ServerEndpoint[Any, Identity]] =
     registry.rest[InstanceOperations](InstanceOperations, instanceHandlers) ++
-      registry.rest[SettingsOperations](SettingsOperations, settingsHandlers)
+      registry.rest[SettingsOperations](SettingsOperations, settingsHandlers) ++
+      registry.rest[PersonalOperations](PersonalOperations, marksHandlers)
