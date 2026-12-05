@@ -66,6 +66,7 @@ object PartExtras {
     case "util-identity-infra" => TestDatabase.settings ++ TestDatabase.sharedWith("util-database-infra")
     case "personal-infra"      => TestDatabase.settings ++ TestDatabase.sharedWith("util-database-infra")
     case "library-infra"       => TestDatabase.settings ++ TestDatabase.sharedWith("util-database-infra")
+    case "catalogue-infra"     => TestDatabase.settings ++ TestDatabase.sharedWith("util-database-infra")
     case "server"              =>
       NativeImage.settings("histmersion-server", "com.histmersion.server.histmersionServer") ++
         Libraries.apispecSchemes ++ WebAssets.server ++ TestDatabase.settings ++
