@@ -11,7 +11,7 @@ import com.histmersion.api.settings.SettingsOperations
 import com.histmersion.api.settings.instance.{About, Info, InstanceOperations, UiConfig}
 import com.histmersion.config.settings.Ui
 import com.histmersion.domain.kernel.paging.Paging
-import com.histmersion.domain.personal.{BookmarkService, MarksControllers, MarksHandlers, NoteService}
+import com.histmersion.domain.personal.{BookmarkService, MarksControllers, MarksHandlers, NoteService, ReadingService}
 import com.histmersion.operations.grant.Authorizer
 import com.histmersion.kernel.boundary.text.Show.shown
 import com.histmersion.operations.registry.{Mcp, Registry, Tool}
@@ -54,6 +54,7 @@ final class Composition(
     val sessions: SessionKey,
     val bookmarks: BookmarkService,
     val notes: NoteService,
+    val reading: ReadingService,
     val listLimit: Live[Paging.Size],
     val mcpLimits: Live[Mcp.Limits],
     val reloading: Reloading^,

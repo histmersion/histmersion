@@ -19,6 +19,9 @@ import com.histmersion.domain.personal.{
   NoteService,
   PostgresBookmarkRepository,
   PostgresNoteRepository,
+  PostgresReadMarkRepository,
+  Readables,
+  ReadingService,
   Referables
 }
 import com.histmersion.kernel.boundary.config.NewtypeConfig.given
@@ -157,6 +160,17 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                           ids = Ids(clock, SecureRandom()),
                           origin = origin.id,
                           referables = Referables.none
+                        )
+                      ),
+                      reading = ReadingService(
+                        transactor = opened.transactor,
+                        repository = PostgresReadMarkRepository(),
+                        site = ReadingService.Site(
+                          clock = clock,
+                          ids = Ids(clock, SecureRandom()),
+                          origin = origin.id,
+                          referables = Referables.none,
+                          readables = Readables.none
                         )
                       ),
                       listLimit = listLimit,
