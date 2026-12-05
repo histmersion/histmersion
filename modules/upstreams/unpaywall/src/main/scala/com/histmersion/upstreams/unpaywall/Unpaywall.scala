@@ -8,13 +8,15 @@ import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 
 final class Unpaywall(base: Unpaywall.Base, contact: Unpaywall.Contact, http: Http):
-  def locations(doi: SourceFetcher.Work.Doi): Either[Plugin.Failure, Vector[Unpaywall.Location]] =
-    http
-      .get(
-        Http.Url.of(s"${base.root}/${Unpaywall.path(doi.plain)}?email=${Unpaywall.encoded(contact.plain)}"),
-        Vector.empty
-      )
-      .flatMap(answer => Unpaywall.read(answer.body))
+  def locations(
+      doi: SourceFetcher.Work.Doi,
+      memo: SourceFetcher.Memo
+  ): Either[Plugin.Failure, Vector[Unpaywall.Location]] =
+    record(doi, memo).flatMap(answer => Unpaywall.read(answer.body))
+
+  def record(doi: SourceFetcher.Work.Doi, memo: SourceFetcher.Memo): Either[Plugin.Failure, Http.Answer] =
+    val url = Http.Url.of(s"${base.root}/${Unpaywall.path(doi.plain)}?email=${Unpaywall.encoded(contact.plain)}")
+    memo(url)(http.get(url, Vector.empty))
 
 object Unpaywall:
   type Base = Base.T

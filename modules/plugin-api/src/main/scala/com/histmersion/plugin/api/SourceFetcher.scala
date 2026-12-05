@@ -68,10 +68,29 @@ object SourceFetcher:
   trait Context extends SharedCapability:
     def log: Log
 
+    def registered: Set[Plugin.Info.Id]
+
+    def memo: Memo
+
+    def pages: Pages
+
     /** The host's upstream budgets, shared across fetches and candidate searches. A missing budget refuses every
       * reservation. The plugin asks the lender for its upstream before making metered requests.
       */
     def budgets: UpstreamBudget.Lender
+
+  trait Memo extends SharedCapability:
+    def apply(url: Http.Url)(load: => Either[Plugin.Failure, Http.Answer]): Either[Plugin.Failure, Http.Answer]
+
+  final case class Page(url: Http.Url, answer: Http.Answer)
+
+  trait Pages extends SharedCapability:
+    def read(url: Http.Url): Either[Plugin.Failure, Page]
+
+  object Pages:
+    def withheld: Pages = new Pages:
+      def read(url: Http.Url): Either[Plugin.Failure, Page] =
+        Left(Plugin.Failure.Broken(Plugin.Failure.Breakage.Ungranted))
 
   /** A fetch's answer. `Miss` says the copy is not to be had here, `Refused` that it is but may not be taken; both
     * carry the failure behind them, which the host reports and the chain weighs when no fetcher finds the work.
@@ -95,7 +114,17 @@ object SourceFetcher:
   /** Where the host may download a copy, `source` and `licence` as in [[File]]; a copy whose `extension` is `pdf` and
     * whose bytes are not a PDF is no copy.
     */
-  final case class Copy(source: File.Source, url: File.Url, extension: File.Extension, licence: Option[File.Licence])
+  final case class Copy(
+      source: File.Source,
+      url: File.Url,
+      extension: File.Extension,
+      licence: Option[File.Licence],
+      md5: Option[Copy.Md5] = None
+  )
+
+  object Copy:
+    type Md5 = Md5.T
+    object Md5 extends Plugin.Value[String]
 
   enum Absence derives CanEqual:
     case NoIdentifier, NotHeld, Unanswered, RateLimited, Unconfigured

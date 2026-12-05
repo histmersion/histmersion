@@ -24,6 +24,23 @@ final class PluginHarnessSuite extends FunSuite:
   private val entry = Url("https://zq.example/entry")
   private val opened = Response(Status(200), Vector.empty, Content.utf8("ok"))
 
+  test("a chain shares memoized replies and failures; the next run starts a fresh memo"):
+    val bare = SourceFetcher.Work(None, None, None, None, None, None, None, Vector.empty, None)
+    val url = Url("https://zq.example/memo/")
+    Vector(Map(url -> opened), Map.empty[Url, Response]).foreach { replies =>
+      val seen = PluginHarness.run(kit, PluginHarness.Block(""), HttpMode.Stub(replies), site) { harness =>
+        val order = Vector(Registry.Id("probe-memo-first"), Registry.Id("probe-memo-second"))
+        val _ = harness.acquire(order, bare)
+        val first = harness.requests
+        val _ = harness.acquire(order, bare)
+        (first, harness.requests)
+      }
+      assertEquals(
+        seen,
+        Right((Vector(PluginHarness.Request(Method.Get, url)), Vector.fill(2)(PluginHarness.Request(Method.Get, url))))
+      )
+    }
+
   test("a plugin registers with its settings over its defaults; its log lines, vaults and requests are shown"):
     val seen = PluginHarness.run(kit, PluginHarness.Block("loud = true"), HttpMode.Stub(Map(entry -> opened)), site) {
       harness =>
