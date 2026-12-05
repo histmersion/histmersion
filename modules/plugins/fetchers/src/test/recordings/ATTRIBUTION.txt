@@ -21,6 +21,13 @@ pmc-found/004.body, pmc-text-found/004.body
   PMC Article Datasets (pmc-oa-opendata). Licensed CC BY 4.0,
   https://creativecommons.org/licenses/by/4.0/ ; kept unmodified.
 
+openalex-found/002.body
+  The same article's PDF as PLOS serves it (byte for byte pmc-found/004.body). Licensed CC BY 4.0,
+  https://creativecommons.org/licenses/by/4.0/ ; kept unmodified.
+
+openalex-found/001.body
+  OpenAlex's record of that article's open-access locations (CC0 metadata); no personal data.
+
 pmc-found/001-003, pmc-text-found/001-003, pmc-missing/001.body
   Europe PMC's search answers and the PMC Article Datasets' listing and metadata record for that
   article; no personal data.
