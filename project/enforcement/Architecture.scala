@@ -610,6 +610,13 @@ object Architecture {
 
   private val pluginAllowed = Seq(L.scala, L.iron)
 
+  private val upstreamJson = Seq(L.jsoniter, L.jsonAst)
+
+  private val upstreamJsonKinds: Set[String] = Set("fetchers", "events", "media", "gazetteers")
+
+  private def pluginLibraries(kind: String): Seq[Library] =
+    if upstreamJsonKinds.contains(kind) then L.sttpClient +: upstreamJson else Seq(L.sttpClient)
+
   val plugins: Seq[Part] =
     Seq(
       single(
@@ -627,8 +634,8 @@ object Architecture {
         Upstream,
         Seq(s"com.histmersion.upstreams.$service"),
         Seq("plugin-api"),
-        Seq(L.sttpClient),
-        pluginAllowed :+ L.sttpClient,
+        L.sttpClient +: upstreamJson,
+        (pluginAllowed :+ L.sttpClient) ++ upstreamJson,
         captureChecked = false,
         directory = Some(s"modules/upstreams/$service")
       )
@@ -638,8 +645,8 @@ object Architecture {
         Plugin,
         Seq(s"com.histmersion.plugins.${kind.replace("-", "")}"),
         "plugin-api" +: upstreams.map(u => s"upstreams-$u"),
-        Seq(L.sttpClient),
-        pluginAllowed :+ L.sttpClient,
+        pluginLibraries(kind),
+        pluginAllowed ++ pluginLibraries(kind),
         captureChecked = false,
         directory = Some(s"modules/plugins/$kind")
       )
