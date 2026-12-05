@@ -76,6 +76,7 @@ trait Newtype[A, C](using RuntimeConstraint[A, C]):
 | `boundary-config` | Kindlings' sconfig `ConfigReader[N.T]` (`kindlings-sconfig-derivation`, the type the config parts derive) through `parse`, the refusal naming the key |
 | `boundary-faults` | `Faults`: a `NonFatal` exception becomes the `Problem` `Fault`, the only place outside text enters a problem (§4); JVM |
 | `boundary-cli` | scallop `ValueConverter[N.T]` (`Pure`: the CLI only carries values) |
+| `boundary-http` | the one place a `Secret` becomes an outgoing request's header (sttp's `Header`), as the request leaves `util.http`; the only edge to it is `util-http-infra`'s; JVM |
 | `boundary-dom` | reading and writing a newtype to a DOM attribute, a CSS custom property or an input's value (JS). As built (M0): `DomValue[T]` lifted from the base's `DomText[A]` through `parse`, with `writeAttribute`/`readAttribute`, `writeProperty`/`readProperty`, `writeInput`/`readInput`; an absent attribute or property is `None`, unreadable text a `Refusal` naming the newtype; its suites run on jsdom |
 | `boundary-text` | `Show[N.T]` for rendering into Markdown, HTML text and log lines |
 
@@ -172,8 +173,8 @@ built only by `Id.v7(at, random)`, whose bit layout is `kernel-verified`'s `Uuid
 7 and the RFC variant and to keep the millisecond and the random bits (the masks are constants E-CONST admits only in a
 verified part); `IdSource` is the port the composition implements (`util.identity`, M1). `Revision[E]` counts from
 `Revision.first`. `Secret[A]` is in `newtype` (`com.histmersion.kernel`), so `Secret.Use`'s constructor is
-`private[kernel]` and only a boundary can mint it; `util.http`'s request signing will reveal through a boundary of its
-own (M1). `EntityLawSuite`, `SecretSuite` and the capture canary `SecretLeaks`, now on the real type.
+`private[kernel]` and only a boundary can mint it; `util.http`'s request signing reveals through a boundary of its
+own, `boundary-http` (M4). `EntityLawSuite`, `SecretSuite` and the capture canary `SecretLeaks`, now on the real type.
 
 ## 6. Layers and conversions
 

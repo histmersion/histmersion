@@ -223,7 +223,8 @@ object Architecture {
       part(
         Infra,
         Seq(area.modelRoot),
-        Seq(model.id, "boundary-db", "boundary-json", "boundary-faults") ++ mechanisms,
+        Seq(model.id, "boundary-db", "boundary-json", "boundary-faults") ++
+          (if area.name == "util.http" then Seq("boundary-http") else Seq.empty) ++ mechanisms,
         infraLibraries ++ area.infraLibraries,
         infraAllowed ++ area.infraLibraries,
         Seq(s"${area.modelRoot}.stored")
@@ -449,6 +450,14 @@ object Architecture {
           Seq("newtype", "domain-kernel"),
           Seq.empty,
           Seq(L.scala, L.iron, L.optics)
+        ),
+        single(
+          "boundary-http",
+          Boundary,
+          Seq("com.histmersion.kernel.boundary.http"),
+          Seq("newtype"),
+          Seq(L.iron, L.sttpClient),
+          Seq(L.scala, L.iron, L.sttpClient)
         ),
         single(
           "boundary-cli",
