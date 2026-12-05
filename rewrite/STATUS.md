@@ -182,6 +182,24 @@ Results in `spikes/`, sources on the branch `m0-spikes` (`spikes/<name>/`). What
   nothing unread. An item read is matched by its key or, renamed since, by its uid; the unread are ordered by folded
   title, then key.
 
+## Decided on 2026-12-05 (coordinator, the owner may veto; recorded by M2 lane 1)
+
+- **Lane 1 writes the config watcher and the hot graph's nodes** (`util.runtime`, the watcher over `util.storage`, the
+  composition's nodes); lane 2's `POST /api/config/reload` and restart call `Graph.reload` through what lane 1 exposes.
+- **Lane 1 writes the personal wire half** on lane 2's template (a sealed-trait catalogue with typed `declare`s, both
+  `endpoints` and `documented` in the composition, a `ServerAnswers` case per problem enum). The lists' default page
+  size (master's literal 200) becomes a setting, `histmersion.personal.list-limit`, in `SettingsContractSuite.added`
+  and `migration.md` §6; `personal` gets a config part for it (#269, the edge first).
+- **The owner of a personal mark comes from the `Principal`**: `Personal.Owner` is `Local` or `Person(Id[User])`
+  (`Anonymous` refused, outcome Refused), stored in `user_id` as `'local'` or the user's id; any other text is a
+  malformed row (`user_id` column). A mark's `Creator` is `Manual` with an unrecorded surface until the registry hands
+  the handlers the surface a request came by (lane 2's MCP and CLI projections).
+- Lane 1 (M2), the owner may veto: the personal operations are one catalogue, `api.personal.PersonalOperations`, and
+  one controller and handler pair, `MarksControllers` and `MarksHandlers` (E-PREFIX refuses `Personal…` beside
+  `Personal`); writes are offered on REST and the CLI, reads everywhere (master's MCP had the read tools only); a
+  closed vocabulary in a query parameter is read by its JSON wire word (`Operation.word`), a mismatch answered as
+  Usage; wire ids are UUIDs and wire times instants (`boundary-json` gained their codecs).
+
 ## Next
 
 1. The owner decides D1–D25 (`README.md`).
