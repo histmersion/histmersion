@@ -23,6 +23,10 @@ object InstanceOperations extends Catalogue[InstanceOperations]:
     val commands: Catalogue.Declared[InstanceOperations, ?, ?] = declare(Commands)
     Vector(version, health, session, about, config, commands)
 
+  override def words[I, O](declared: InstanceOperations[I, O]): Vector[Command.Word] = declared match
+    case Config                                        => Vector(Command.Word("ui"), Command.Word("config"))
+    case Version | Health | Session | About | Commands => Command.Word.of(operation(declared).id)
+
   def operation[I, O](declared: InstanceOperations[I, O]): Operation[I, O] = declared match
     case Version =>
       Operation(

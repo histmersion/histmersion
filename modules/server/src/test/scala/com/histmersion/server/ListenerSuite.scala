@@ -109,7 +109,9 @@ final class ListenerSuite extends FunSuite:
     assertEquals(found.map(_._1), Vector(200))
     val listing = found(0)._2
     assert(listing.contains(""""words":["version"]"""), listing)
-    assert(listing.contains(""""words":["settings","write"],"""), listing)
+    assert(listing.contains(""""words":["config","set"],"""), listing)
+    assert(listing.contains(""""words":["bookmarks","rm"],"""), listing)
+    assert(listing.contains(""""words":["ui","config"],"""), listing)
     assert(!listing.contains(""""words":["commands"]"""), listing)
 
   test("About answers the build, the health, the job counts and the configuration file over HTTP"):

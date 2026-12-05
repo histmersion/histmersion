@@ -2,7 +2,7 @@ package com.histmersion.api.personal
 
 import com.github.plokhotnyuk.jsoniter_scala.core.JsonValueCodec
 import com.histmersion.api.kernel.WireConfig.given
-import com.histmersion.api.kernel.operation.{Catalogue, Operation, Rationale, Surface, Surfaces}
+import com.histmersion.api.kernel.operation.{Catalogue, Command, Operation, Rationale, Surface, Surfaces}
 import com.histmersion.kernel.boundary.json.NewtypeJson.given
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema
@@ -28,6 +28,17 @@ object PersonalOperations extends Catalogue[PersonalOperations]:
   case object AddNote extends PersonalOperations[Note.New, Note]
   case object EditNote extends PersonalOperations[(Note.Id, Note.Edit), Note]
   case object RemoveNote extends PersonalOperations[Note.Id, Note]
+
+  override def words[I, O](declared: PersonalOperations[I, O]): Vector[Command.Word] = declared match
+    case Bookmarks      => Vector(Command.Word("bookmarks"), Command.Word("list"))
+    case AddBookmark    => Vector(Command.Word("bookmarks"), Command.Word("add"))
+    case EditBookmark   => Vector(Command.Word("bookmarks"), Command.Word("edit"))
+    case RemoveBookmark => Vector(Command.Word("bookmarks"), Command.Word("rm"))
+    case Notes          => Vector(Command.Word("notes"), Command.Word("list"))
+    case ShowNote       => Vector(Command.Word("notes"), Command.Word("show"))
+    case AddNote        => Vector(Command.Word("notes"), Command.Word("add"))
+    case EditNote       => Vector(Command.Word("notes"), Command.Word("edit"))
+    case RemoveNote     => Vector(Command.Word("notes"), Command.Word("rm"))
 
   def operations: Vector[Catalogue.Declared[PersonalOperations, ?, ?]] =
     val bookmarks: Catalogue.Declared[PersonalOperations, ?, ?] = declare(Bookmarks)

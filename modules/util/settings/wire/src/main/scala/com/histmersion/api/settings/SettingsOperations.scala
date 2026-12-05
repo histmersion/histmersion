@@ -1,6 +1,6 @@
 package com.histmersion.api.settings
 
-import com.histmersion.api.kernel.operation.{Catalogue, Operation, Surfaces}
+import com.histmersion.api.kernel.operation.{Catalogue, Command, Operation, Surfaces}
 import com.histmersion.kernel.boundary.json.NewtypeJson.given
 import sttp.tapir.{query, stringToPath}
 
@@ -11,6 +11,12 @@ object SettingsOperations extends Catalogue[SettingsOperations]:
   case object Save extends SettingsOperations[Write, Written]
   case object Reload extends SettingsOperations[Unit, Written.ReloadReport]
   case object RestartServer extends SettingsOperations[Unit, Restart]
+
+  override def words[I, O](declared: SettingsOperations[I, O]): Vector[Command.Word] = declared match
+    case Read          => Vector(Command.Word("config"), Command.Word("get"))
+    case Save          => Vector(Command.Word("config"), Command.Word("set"))
+    case Reload        => Vector(Command.Word("config"), Command.Word("reload"))
+    case RestartServer => Vector(Command.Word("config"), Command.Word("restart"))
 
   def operations: Vector[Catalogue.Declared[SettingsOperations, ?, ?]] =
     val read: Catalogue.Declared[SettingsOperations, ?, ?] = declare(Read)
