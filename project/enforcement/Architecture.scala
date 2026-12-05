@@ -329,6 +329,9 @@ object Architecture {
     case Target.JS  => jsId(id)
   }
 
+  def testEdges(part: Part): Seq[String] =
+    if part.id == "plugin-testkit" then Seq("plugin-fixtures-testkit-probe") else Seq.empty
+
   def providedEdges(part: Part): Seq[String] =
     (if part.libraries.contains(L.chimney) then Seq(chimneyIron) else Seq.empty) ++
       (if derivesCodecsOrSchemas(part) then Seq(onPlatform(nonEmptyDerivation, part.platform)) else Seq.empty)
@@ -643,10 +646,11 @@ object Architecture {
         "plugin-testkit",
         PluginTestkit,
         Seq("com.histmersion.plugin.testkit"),
-        Seq("plugin-api", "util-plugins-infra"),
-        Seq.empty,
-        infraAllowed ++ Seq(L.sttpClient),
-        captureChecked = false
+        Seq("plugin-api", "util-plugins-infra", "util-plugins-config"),
+        Seq(L.jsonDerivation),
+        infraAllowed ++ configLibraries ++ Seq(L.sttpClient),
+        captureChecked = false,
+        scopes = Seq("com.histmersion.plugin.testkit.recorded")
       ),
       single(
         "plugin-resolver",
@@ -657,7 +661,7 @@ object Architecture {
         Seq(L.scala, L.coursierInterface),
         captureChecked = false
       )
-    ) ++ Seq("hello", "hello-ai", "hello-lib", "hello-deps").map { fixture =>
+    ) ++ Seq("hello", "hello-ai", "hello-lib", "hello-deps", "testkit-probe").map { fixture =>
       single(
         s"plugin-fixtures-$fixture",
         PluginFixture,
