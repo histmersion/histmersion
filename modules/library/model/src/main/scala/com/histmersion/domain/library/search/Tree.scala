@@ -232,20 +232,19 @@ object Tree:
   private def ordered(one: BigInt, other: BigInt): (BigInt, BigInt) =
     if one <= other then (one, other) else (other, one)
 
-  private def covers(span: Place.Span, asOf: Option[BigInt]): Boolean = (span.bounded, asOf) match
-    case (Some(period), Some(year)) => period.start.signed <= year && year <= period.end.signed
-    case (None, _) | (_, None)      => true
+  private def covers(bounds: Place.Bounds, asOf: Option[BigInt]): Boolean = (bounds.closed, asOf) match
+    case (Some((start, end)), Some(year)) => start.signed <= year && year <= end.signed
+    case (None, _) | (_, None)            => true
 
   final private case class Drawn(buckets: Vector[Bucket], drawn: Set[Place.Id])
 
   final private case class Regions(gazetteer: Place.Gazetteer, asOf: Option[BigInt]):
     private val byId: Map[Place.Id, Place.Node] = gazetteer.nodes.map(node => node.id -> node).toMap
 
-    private def live(id: Place.Id): Boolean = byId.get(id).exists(node => covers(node.span, asOf))
+    private def live(id: Place.Id): Boolean = byId.get(id).exists(node => covers(node.bounds, asOf))
 
-    private val edges: Vector[Place.Relation] = gazetteer.relations.filter(relation =>
-      covers(relation.span, asOf) && live(relation.child) && live(relation.parent)
-    )
+    private val edges: Vector[Place.Link] =
+      gazetteer.links.filter(link => covers(link.bounds, asOf) && live(link.child) && live(link.parent))
 
     private val kidsOf: Map[Place.Id, Vector[Place.Id]] =
       edges.groupMap(_.parent)(_.child).view.mapValues(_.distinct).toMap
@@ -287,7 +286,7 @@ object Tree:
                 .getOrElse(id, Vector.empty)
                 .filterNot(seen.contains)
                 .flatMap(byId.get)
-                .filter(parent => covers(parent.span, asOf))
+                .filter(parent => covers(parent.bounds, asOf))
                 .map(_.label)
                 .distinct
               val bucket = Bucket(
@@ -301,12 +300,12 @@ object Tree:
               loop(tail, done :+ bucket, below.drawn)
         loop(candidates.sorted(using ordering).toList, Vector.empty, drawn)
 
-      val rootIds = root.filter(id => byId.get(id).exists(node => covers(node.span, asOf))) match
+      val rootIds = root.filter(id => byId.get(id).exists(node => covers(node.bounds, asOf))) match
         case Some(id) => Vector(id)
         case None     =>
           gazetteer.nodes
             .filter(node =>
-              covers(node.span, asOf) && parents.getOrElse(node.id, Vector.empty).isEmpty &&
+              covers(node.bounds, asOf) && parents.getOrElse(node.id, Vector.empty).isEmpty &&
                 node.rooting == Place.Rooting.Eligible
             )
             .map(_.id)

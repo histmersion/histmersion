@@ -54,20 +54,30 @@ object Place:
     private[places] def meets(period: Period): Boolean =
       start.forall(first => !first.follows(period.end)) && end.forall(last => !period.start.follows(last))
 
-    def bounded: Option[Period] = for
-      first <- start
-      last <- end
-      period <- Period.from(start = first.min(last), end = first.max(last)).toOption
-    yield period
-
   object Span:
     def open: Span = Span(start = None, end = None)
+
+  type Moment = Moment.T
+  object Moment extends Newtype[Long, Pure]:
+    extension (moment: Moment) def signed: BigInt = BigInt(unwrap(moment))
+
+  final case class Bounds(start: Option[Moment], end: Option[Moment]):
+    def closed: Option[(Moment, Moment)] = for
+      first <- start
+      last <- end
+    yield if first <= last then (first, last) else (last, first)
+
+  object Bounds:
+    def open: Bounds = Bounds(start = None, end = None)
+
+    def of(span: Span): Bounds =
+      Bounds(start = span.start.map(Moment.lift.carried(_)), end = span.end.map(Moment.lift.carried(_)))
 
   final case class Node(
       id: Id,
       label: Label,
       kind: Kind,
-      span: Span,
+      bounds: Bounds,
       standing: Standing,
       withdrawal: Withdrawal
   ):
@@ -75,10 +85,12 @@ object Place:
       if kind.rooting && withdrawal == Withdrawal.Current && !label.uncertain then Rooting.Eligible
       else Rooting.Ineligible
 
-  final case class Gazetteer(nodes: Vector[Node], relations: Vector[Relation])
+  final case class Link(child: Id, parent: Id, bounds: Bounds)
+
+  final case class Gazetteer(nodes: Vector[Node], links: Vector[Link])
 
   object Gazetteer:
-    def empty: Gazetteer = Gazetteer(nodes = Vector.empty, relations = Vector.empty)
+    def empty: Gazetteer = Gazetteer(nodes = Vector.empty, links = Vector.empty)
 
   final case class Scope(reaches: Map[Id, Scope.Reach]):
     def within(asked: Id): Option[Vector[Id]] = reaches.get(asked).map(_.within)

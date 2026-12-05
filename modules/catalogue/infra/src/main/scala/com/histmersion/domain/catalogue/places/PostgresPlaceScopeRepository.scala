@@ -4,7 +4,7 @@ import com.augustnagro.magnum.{sql, Frag}
 import com.histmersion.domain.catalogue.places.stored.NodeRow
 import com.histmersion.domain.kernel.database.ReadTx
 import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.domain.kernel.time.{Period, Year}
+import com.histmersion.domain.kernel.time.Period
 import com.histmersion.kernel.boundary.db.NewtypeDb.given
 import com.histmersion.kernel.boundary.db.PeriodDb.given
 import com.histmersion.kernel.boundary.db.TextArrayDb.given
@@ -87,12 +87,12 @@ final class PostgresPlaceScopeRepository extends Place.Scope.Repository:
                           WHERE r.kind = 'part_of'
                             AND r.child_id IN (SELECT id FROM up) AND r.parent_id IN (SELECT id FROM up)
                           ORDER BY r.child_id, r.parent_id"""
-        .query[(Place.Id, Place.Id, Option[Year], Option[Year])]
+        .query[(Place.Id, Place.Id, Option[Place.Moment], Option[Place.Moment])]
         .rows
     yield Place.Gazetteer(
       nodes = nodes.map(_.node),
-      relations = relations.map((child, parent, start, end) =>
-        Place.Relation(child = child, parent = parent, span = Place.Span(start = start, end = end))
+      links = relations.map((child, parent, start, end) =>
+        Place.Link(child = child, parent = parent, bounds = Place.Bounds(start = start, end = end))
       )
     )
 

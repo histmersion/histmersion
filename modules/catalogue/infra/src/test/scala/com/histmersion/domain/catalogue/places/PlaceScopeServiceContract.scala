@@ -67,7 +67,7 @@ abstract class PlaceScopeServiceContract extends FunSuite:
                 id = byblos,
                 label = Place.Label("Byblos"),
                 kind = Place.Kind.region,
-                span = ironAge,
+                bounds = Place.Bounds.of(ironAge),
                 standing = Place.Standing.Settled,
                 withdrawal = Place.Withdrawal.Current
               ),
@@ -75,7 +75,7 @@ abstract class PlaceScopeServiceContract extends FunSuite:
                 id = canaan,
                 label = Place.Label("Canaan"),
                 kind = Place.Kind.polity,
-                span = lateBronze,
+                bounds = Place.Bounds.of(lateBronze),
                 standing = Place.Standing.Contested,
                 withdrawal = Place.Withdrawal.Current
               ),
@@ -83,7 +83,7 @@ abstract class PlaceScopeServiceContract extends FunSuite:
                 id = levant,
                 label = Place.Label("Levant"),
                 kind = Place.Kind.region,
-                span = always,
+                bounds = Place.Bounds.open,
                 standing = Place.Standing.Settled,
                 withdrawal = Place.Withdrawal.Current
               ),
@@ -91,16 +91,16 @@ abstract class PlaceScopeServiceContract extends FunSuite:
                 id = ugarit,
                 label = Place.Label("Ugarit"),
                 kind = Place.Kind("settlement"),
-                span = always,
+                bounds = Place.Bounds.open,
                 standing = Place.Standing.Settled,
                 withdrawal = Place.Withdrawal.Current
               )
             ),
-            relations = Vector(
-              relation(child = byblos, parent = canaan, span = ironAge),
-              relation(child = canaan, parent = levant, span = always),
-              relation(child = levant, parent = byblos, span = ironAge),
-              relation(child = ugarit, parent = canaan, span = lateBronze)
+            links = Vector(
+              Place.Link(child = byblos, parent = canaan, bounds = Place.Bounds.of(ironAge)),
+              Place.Link(child = canaan, parent = levant, bounds = Place.Bounds.open),
+              Place.Link(child = levant, parent = byblos, bounds = Place.Bounds.of(ironAge)),
+              Place.Link(child = ugarit, parent = canaan, bounds = Place.Bounds.of(lateBronze))
             )
           )
         )
@@ -133,7 +133,7 @@ abstract class PlaceScopeServiceContract extends FunSuite:
           id = levant,
           label = label,
           kind = kind,
-          span = always,
+          bounds = Place.Bounds.open,
           standing = Place.Standing.Settled,
           withdrawal = withdrawal
         )
@@ -151,10 +151,17 @@ abstract class PlaceScopeServiceContract extends FunSuite:
     assertEquals(rooting(Place.Label("Levant?"), Place.Kind.region, current), Place.Rooting.Ineligible)
     assertEquals(rooting(Place.Label("Withdrawn: Levant"), Place.Kind.region, current), Place.Rooting.Ineligible)
 
-  test("a span bounds a period only when both its ends are known"):
-    assertEquals(lateBronze.bounded.map(period => (period.start, period.end)), Some((Year(-1550L), Year(-1200L))))
-    assertEquals(ironAge.bounded, None)
-    assertEquals(always.bounded, None)
+  test("bounds close only when both ends are known, ordered; a year 0 is a bound like any other"):
+    assertEquals(
+      Place.Bounds.of(lateBronze).closed,
+      Some((Place.Moment(-1550L), Place.Moment(-1200L)))
+    )
+    assertEquals(
+      Place.Bounds(start = Some(Place.Moment(0L)), end = Some(Place.Moment(-30L))).closed,
+      Some((Place.Moment(-30L), Place.Moment(0L)))
+    )
+    assertEquals(Place.Bounds.of(ironAge).closed, None)
+    assertEquals(Place.Bounds.open.closed, None)
 
   test("a whole name calls the place it names, ignoring case, one whose label it is first, then by id"):
     withService(catalogue) { places =>

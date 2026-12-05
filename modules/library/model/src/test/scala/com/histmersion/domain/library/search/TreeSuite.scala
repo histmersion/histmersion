@@ -7,14 +7,14 @@ import com.histmersion.domain.library.sources.Source
 import munit.FunSuite
 
 final class TreeSuite extends FunSuite:
-  private inline def span(inline start: Long, inline end: Long): Place.Span =
-    Place.Span(start = Some(Year(start)), end = Some(Year(end)))
+  private inline def span(inline start: Long, inline end: Long): Place.Bounds =
+    Place.Bounds(start = Some(Place.Moment(start)), end = Some(Place.Moment(end)))
 
   private inline def node(
       inline id: String,
       inline label: String,
       kind: Place.Kind,
-      period: Place.Span = Place.Span.open,
+      period: Place.Bounds = Place.Bounds.open,
       standing: Place.Standing = Place.Standing.Settled,
       withdrawal: Place.Withdrawal = Place.Withdrawal.Current
   ): Place.Node =
@@ -22,7 +22,7 @@ final class TreeSuite extends FunSuite:
       id = Place.Id(id),
       label = Place.Label(label),
       kind = kind,
-      span = period,
+      bounds = period,
       standing = standing,
       withdrawal = withdrawal
     )
@@ -41,9 +41,9 @@ final class TreeSuite extends FunSuite:
   private inline def part(
       inline child: String,
       inline parent: String,
-      period: Place.Span = Place.Span.open
-  ): Place.Relation =
-    Place.Relation(child = Place.Id(child), parent = Place.Id(parent), span = period)
+      period: Place.Bounds = Place.Bounds.open
+  ): Place.Link =
+    Place.Link(child = Place.Id(child), parent = Place.Id(parent), bounds = period)
 
   private val relations = Vector(
     part("anatolia", "asia"),
@@ -56,7 +56,7 @@ final class TreeSuite extends FunSuite:
   )
 
   val gazetteer: Place.Gazetteer =
-    Place.Gazetteer(nodes = Vector(asia, anatolia, nearEast, hatti, phrygia, mitanni, hattusa), relations = relations)
+    Place.Gazetteer(nodes = Vector(asia, anatolia, nearEast, hatti, phrygia, mitanni, hattusa), links = relations)
 
   val title: Source.Title = Source.Title("A title")
 
@@ -204,14 +204,14 @@ final class TreeSuite extends FunSuite:
   test("a cycle is cut, not walked; a gazetteer with no root still reports its units"):
     val cyclic = Place.Gazetteer(
       nodes = gazetteer.nodes,
-      relations = relations :+ part("anatolia", "hatti", span(-1650L, -1180L))
+      links = relations :+ part("anatolia", "hatti", span(-1650L, -1180L))
     )
     val tree = Tree.regionTree(Vector(dig), cyclic, Some(BigInt(-1400)), shape(3), root = None)
     assertEquals(path(tree, "asia", "anatolia", "hatti").map(_.count), Some(Histogram.Count(1)))
     assertEquals(path(tree, "asia", "anatolia", "hatti", "anatolia"), None)
     val rootless = Place.Gazetteer(
       nodes = gazetteer.nodes,
-      relations = relations :+ part("asia", "hatti", span(-1650L, -1180L))
+      links = relations :+ part("asia", "hatti", span(-1650L, -1180L))
     )
     assertEquals(
       Tree.regionTree(Vector(dig), rootless, Some(BigInt(-1400)), shape(3), root = None).map(key),
@@ -248,7 +248,7 @@ final class TreeSuite extends FunSuite:
       Tree
         .regionTree(
           Vector(row(Citekey("xx"), -1400L, -1400L, Place.Id("loose"))),
-          Place.Gazetteer(nodes = Vector(loose), relations = Vector.empty),
+          Place.Gazetteer(nodes = Vector(loose), links = Vector.empty),
           Some(BigInt(-1400)),
           shape(2),
           root = None
@@ -261,7 +261,7 @@ final class TreeSuite extends FunSuite:
     val river = node("river", "Asopos (river)", Place.Kind("feature"))
     val tree = Tree.regionTree(
       Vector(row(Citekey("s1"), -1500L, -1400L, Place.Id("river"))),
-      Place.Gazetteer(nodes = Vector(asia, river), relations = Vector(part("river", "asia"))),
+      Place.Gazetteer(nodes = Vector(asia, river), links = Vector(part("river", "asia"))),
       None,
       shape(2),
       root = None
@@ -278,7 +278,7 @@ final class TreeSuite extends FunSuite:
       ),
       Place.Gazetteer(
         nodes = Vector(asia, europe, anatolia),
-        relations = Vector(part("anatolia", "asia"), part("anatolia", "europe"))
+        links = Vector(part("anatolia", "asia"), part("anatolia", "europe"))
       ),
       None,
       shape(2),

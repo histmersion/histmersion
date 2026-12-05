@@ -83,9 +83,12 @@ object PlaceScopeService:
       Right(
         Place.Gazetteer(
           nodes = reached.toVector.sorted.flatMap(catalogue.places.get).map(place => node(catalogue, place)),
-          relations = catalogue.relations
+          links = catalogue.relations
             .filter(relation => reached.contains(relation.child) && reached.contains(relation.parent))
             .sortBy(relation => (relation.child, relation.parent))
+            .map(relation =>
+              Place.Link(child = relation.child, parent = relation.parent, bounds = Place.Bounds.of(relation.span))
+            )
         )
       )
 
@@ -94,7 +97,7 @@ object PlaceScopeService:
         id = place.id,
         label = place.label,
         kind = catalogue.kinds.getOrElse(place.id, Place.Kind.region),
-        span = catalogue.spans.getOrElse(place.id, Place.Span.open),
+        bounds = Place.Bounds.of(catalogue.spans.getOrElse(place.id, Place.Span.open)),
         standing = if catalogue.contested.contains(place.id) then Place.Standing.Contested else Place.Standing.Settled,
         withdrawal =
           if catalogue.withdrawn.contains(place.id) then Place.Withdrawal.Withdrawn else Place.Withdrawal.Current

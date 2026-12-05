@@ -144,13 +144,13 @@ final class SearchControllers(search: SearchService, limits: Search.Limits, time
         )
       case Tree.Heading.Unlocated     => WireHistogram.Node.unlocated(count = count, samples = samples)
       case Tree.Heading.Region(place) =>
-        val period = place.span.bounded
+        val period = place.bounds.closed
         WireHistogram.Node(
           label = WireHistogram.Node.Label.lift.carried(place.label),
           key = WireHistogram.Node.Key.lift.carried(place.id),
           kind = WireHistogram.Node.Kind.region,
-          start = period.map(span => WireYear.lift.carried(span.start)),
-          end = period.map(span => WireYear.lift.carried(span.end)),
+          start = period.map((start, _) => WireYear.lift.carried(start)),
+          end = period.map((_, end) => WireYear.lift.carried(end)),
           placeId = Some(WireHistogram.Node.PlaceId.lift.carried(place.id)),
           count = count,
           overlap = overlap,

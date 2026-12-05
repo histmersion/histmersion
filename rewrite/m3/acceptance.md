@@ -191,3 +191,26 @@ source_aliases source_chunks findings finding_places places place_aliases place_
 No `sourceKind` differed on these pages (a source without a DOI or a book provenance that has a cover would be `unknown`
 on next until media's covers, M7). Steady-state timings were alike (the slowest next request 0.53 s, words over the
 chunks, master 0.29 s). The copy was dropped afterwards, with the scratch folders and the fetched answers.
+
+## 8. Read equivalence on the copy: facets, the histogram and the tree (2026-12-05, lane 2)
+
+The same backup restored as `histmersion_searchcheck_test` with §6's tables (`place_names` reduced the same way, to the
+256,569 names of the places `finding_places` references; the disk held 20 GB, too little for the whole 7.2 GB table
+with its indexes and a margin: the measurement of `named` and `called` over the whole table is still owed). Master: the
+installed native binary, isolated as in §6. Next: `m3-aggregate` on the JVM (its server class path, isolated the same
+way). One server at a time.
+
+| requests | equal | the rest |
+|---|---:|---|
+| 17 `GET /api/facets` (every field; prefixes; words, a place id, a tag, a span, an author as the filter; `limit` 100 and 200; `field=nonsense`) | 16 | `field=nonsense`: master's status, next's text (§6) |
+| 30 `GET /api/aggregate` (the default strip; `unit=findings` and `starts`; the whole `ui.time` span by sources and by findings; `size`; a tag, a place id, words; `by=region` plain, with `asOf`/`depth=3`/`samples=5`, rooted at `anatolia` and `levant`, by tag, by findings, with words and `samples`, sorted by title and by year, over the whole span; `time,region` and `region,time` with depths and units; `by=time` with `depth`/`samples`; a place word; `by=nonsense`) | 28 | `by=nonsense`: master's status, next's text; `place=anatolia&from=-2000&to=0`: next refuses the year 0 (§6's search line), master drew it |
+| 7 MCP: master's `search` with `groupBy` beside next's `histogram` with `by` (master's defaults `depth` 1, `samples` 0 given) | 5 (the Markdown) | `time,region` and `region,time` over the window: master's MCP cuts the answer at `histmersion.mcp.result-max-chars` (312,957 and 267,887 characters); the first 1,651 and 2,445 lines are equal. #338 brings the cut: then they are equal |
+| 3 MCP `histogram` (the default strip, `unit=findings` over the whole span, a tag) | 3 | — |
+| 3 MCP `facets` | 0 | the heading names the field asked on master (`### tags (20)`), `### values (20)` on next until the renderer sees the input (#335); the lists are equal |
+
+**The bug the copy found:** every region tree failed on next ("a value stored in a computed value cannot be read"):
+the gazetteer read a place's and a relation's period as kernel `Year`s, which refuse the year 0 a stored period may
+end in. The catalogue's gazetteer now carries `Place.Bounds` of `Place.Moment`s (a signed year as stored, 0 allowed),
+as master's `SignedYear`; `PlaceScopeServiceContract` checks bounds over 0. Steady state after the fix: the slowest
+next request 1.97 s (`by=time,region` over 500 years, master 2.26 s), the places facet 1.55 s (master 1.60 s). The
+copy was dropped afterwards, with the scratch folders.

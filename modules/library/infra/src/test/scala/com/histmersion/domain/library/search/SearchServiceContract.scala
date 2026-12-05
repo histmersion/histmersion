@@ -415,7 +415,7 @@ abstract class SearchServiceContract extends FunSuite:
         id = id,
         label = label,
         kind = Place.Kind.region,
-        span = Place.Span.open,
+        bounds = Place.Bounds.open,
         standing = standing,
         withdrawal = Place.Withdrawal.Current
       )
