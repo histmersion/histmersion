@@ -54,6 +54,15 @@ final class MigratorSuite extends FunSuite:
           ),
           Right(Vector((true, false)))
         )
+        assertEquals(
+          database.transactor.read(
+            sql"""SELECT count(*) FROM pg_db_role_setting s JOIN pg_roles r ON r.oid = s.setrole
+                  WHERE r.rolname = 'histmersion_query' AND s.setdatabase = 0
+                    AND 'default_transaction_read_only=on' = ANY (s.setconfig)
+                    AND 'search_path=public' = ANY (s.setconfig)""".query[Long].rows
+          ),
+          Right(Vector(1L))
+        )
         assertEquals(database.migrate(), Right(Schema.Version("116")))
       }
     }
