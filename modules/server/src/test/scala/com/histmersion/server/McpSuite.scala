@@ -101,6 +101,22 @@ final class McpSuite extends FunSuite:
     val found = called(Vector(call(tool = "note", arguments = """{"id":"nothing"}""")), TestComposition.owner)
     assert(found(0)._2.contains(""""isError":true"""), found(0)._2)
 
+  test("a write refuses an unknown key, naming it, the keys it takes and where a misplaced one belongs"):
+    val found = called(
+      Vector(
+        call(tool = "patch_source", arguments = """{"citekey":"zq","body":{"summary":"s","status":"current"}}"""),
+        call(tool = "patch_source", arguments = """{"citekey":"zq","body":{"metadata":{"stauts":"current"}}}"""),
+        call(tool = "put_source", arguments = """{"citekey":"zq","body":{"title":"T","nope":1}}""")
+      ),
+      TestComposition.owner
+    )
+    val keys = "(one of: metadata, summary, notes, topics, regions, period, tags, ifUpdatedAt)"
+    assert(found(0)._2.contains(s"unknown key 'status' $keys"), found(0)._2)
+    assert(found(0)._2.contains("'status' belongs under 'metadata' (metadata.status)"), found(0)._2)
+    assert(found(1)._2.contains("metadata: unknown key 'stauts' (one of: title, authors, "), found(1)._2)
+    assert(found(2)._2.contains("unknown key 'nope' (one of: title, authors, doi, "), found(2)._2)
+    assert(found.forall(_._2.contains(""""isError":true""")), found.toString)
+
   test("a missing capture is named; a query argument reaches the operation"):
     val found = called(
       Vector(call(tool = "note", arguments = "{}"), call(tool = "bookmarks", arguments = """{"limit":"1"}""")),

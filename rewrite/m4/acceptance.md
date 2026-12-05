@@ -12,6 +12,13 @@ is in flight, and what is missing and why.
 Not yet in W1: findings, edges and the body (`findings`, `edges`, `body` are not read: W2 with the chunker), `strict`
 (W4), `createdBy`/`via` (M9). Until W2 a put keeps a source's stored findings and edges, where master replaced them.
 
+The owner's decision 2 (2026-12-05) as built: a put or patch refuses an unknown key with master's sentence
+(`unknown key 'nope' (one of: …)`, the nested object's path first, `'status' belongs under 'metadata'
+(metadata.status)`), and a JSON `null` on `year`, `venue`, `doi`, `provenance` or `calibreId` clears it as `clear`
+does; `null` on `title`, `authors` or `status` is refused with master's sentence (`../design/kernel.md`, the wire kernel's as-built note).
+Tests: `WritesSuite` 3 (library-wire), `UndeclaredSuite` 5 (boundary-json), `LibraryHandlersSuite` +1, `McpSuite` +1
+(the three sentences through MCP and the REST decoder).
+
 ## 2. End to end (2026-12-05)
 
 `m4-source-write` on the JVM (`server/Runtime/fullClasspathAsJars`, `env -i`, scratch home and config folder) over an

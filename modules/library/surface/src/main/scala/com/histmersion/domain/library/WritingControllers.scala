@@ -83,22 +83,32 @@ object WritingControllers:
 
   def domain(asked: WireSource.Patch): Either[Problems, Patch] =
     val edit = asked.metadata
+    val nulled = Vector(
+      cleared(edit.flatMap(_.year), Patch.Field.Year),
+      cleared(edit.flatMap(_.venue), Patch.Field.Venue),
+      cleared(edit.flatMap(_.doi), Patch.Field.Doi),
+      cleared(edit.flatMap(_.provenance), Patch.Field.Provenance),
+      cleared(edit.flatMap(_.calibreId), Patch.Field.Calibre)
+    ).flatten
     for
-      published <- year(edit.flatMap(_.year))
+      title <- required(edit.flatMap(_.title), LibraryControllers.Problem.Required.Title)
+      authors <- required(edit.flatMap(_.authors), LibraryControllers.Problem.Required.Authors)
+      kept <- required(edit.flatMap(_.status), LibraryControllers.Problem.Required.Status)
+      published <- year(edit.flatMap(_.year).flatten)
       period <- asked.period.fold[Either[Problems, Option[Period]]](Right(None))(written =>
         span(Some(written.start), Some(written.end))
       )
     yield Patch(
       metadata = Patch.Metadata(
-        title = edit.flatMap(_.title).map(Source.Title.lift.carried(_)),
-        authors = edit.flatMap(_.authors).map(_.map(Source.Author.lift.carried(_))),
+        title = title.map(Source.Title.lift.carried(_)),
+        authors = authors.map(_.map(Source.Author.lift.carried(_))),
         year = published,
-        venue = edit.flatMap(_.venue).map(Source.Venue.lift.carried(_)),
-        doi = edit.flatMap(_.doi).map(Source.Doi.lift.carried(_)),
-        status = edit.flatMap(_.status).map(status),
-        provenance = edit.flatMap(_.provenance).map(Source.Provenance.lift.carried(_)),
-        calibre = edit.flatMap(_.calibreId).map(Source.CalibreId.lift.carried(_)),
-        clear = edit.flatMap(_.clear).getOrElse(Vector.empty).map(field).toSet
+        venue = edit.flatMap(_.venue).flatten.map(Source.Venue.lift.carried(_)),
+        doi = edit.flatMap(_.doi).flatten.map(Source.Doi.lift.carried(_)),
+        status = kept.map(status),
+        provenance = edit.flatMap(_.provenance).flatten.map(Source.Provenance.lift.carried(_)),
+        calibre = edit.flatMap(_.calibreId).flatten.map(Source.CalibreId.lift.carried(_)),
+        clear = (edit.flatMap(_.clear).getOrElse(Vector.empty).map(field) ++ nulled).toSet
       ),
       summary = asked.summary.map(Source.Summary.lift.carried(_)),
       notes = asked.notes.map(Source.Notes.lift.carried(_)),
@@ -114,6 +124,17 @@ object WritingControllers:
       ),
       expected = asked.ifUpdatedAt.map(Source.Time.lift.carried(_))
     )
+
+  private def required[W](
+      asked: Option[Option[W]],
+      field: LibraryControllers.Problem.Required
+  ): Either[Problems, Option[W]] = asked match
+    case Some(None) => Left(NonEmptyVector.one(LibraryControllers.Problem.NotClearable(field)))
+    case _          => Right(asked.flatten)
+
+  private def cleared[W](asked: Option[Option[W]], field: Patch.Field): Option[Patch.Field] = asked match
+    case Some(None) => Some(field)
+    case _          => None
 
   private def field(wire: WireSource.Patch.Field): Patch.Field = wire match
     case WireSource.Patch.Field.Year       => Patch.Field.Year

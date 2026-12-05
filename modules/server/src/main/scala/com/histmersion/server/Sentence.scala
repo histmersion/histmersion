@@ -2,6 +2,7 @@ package com.histmersion.server
 
 import com.histmersion.api.kernel.problem.Problem as WireProblem
 import com.histmersion.kernel.Newtype
+import com.histmersion.kernel.boundary.json.Undeclared
 import com.histmersion.operations.registry.Undecodable
 import com.histmersion.util.database.Schema
 import io.github.iltotore.iron.constraint.any.Pure
@@ -20,7 +21,20 @@ object Sentence extends Newtype[String, Pure]:
       case Undecodable.Failure.Below(sent, least)    => s"$named ${text(sent)} is below ${text(least)}"
       case Undecodable.Failure.Above(sent, greatest) => s"$named ${text(sent)} is above ${text(greatest)}"
       case Undecodable.Failure.Malformed(sent, rule) => s"'${text(sent)}' is not a $named: ${text(rule)}"
+      case Undecodable.Failure.Stray(keys)           => s"the json data at $named cannot be read — ${stray(keys)}"
     WireProblem.Text.lift.carried(carry(said))
+
+  private def stray(found: Undeclared): String =
+    val where = if found.at.isEmpty then "" else found.at.map(text).mkString("", ".", ": ")
+    val declared = found.declared.map(text).mkString(", ")
+    val said = found.keys.flatMap { key =>
+      val named = text(key.name)
+      s"unknown key '$named' (one of: $declared)" +: key.belongs.toVector.map { path =>
+        val under = path.map(text).mkString(".")
+        s"'$named' belongs under '$under' ($under.$named)"
+      }
+    }
+    where + said.mkString("; ")
 
   def unreadable(table: Schema.Table, column: Schema.Column): WireProblem.Text =
     WireProblem.Text.lift.carried(

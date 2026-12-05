@@ -73,6 +73,7 @@ object ServerAnswers:
       case Undecodable.Failure.Below(_, _)     => WireProblem.Case("OutOfRange")
       case Undecodable.Failure.Above(_, _)     => WireProblem.Case("OutOfRange")
       case Undecodable.Failure.Malformed(_, _) => WireProblem.Case("Malformed")
+      case Undecodable.Failure.Stray(_)        => WireProblem.Case("Unparsable")
     entry(WireProblem.Group("request"), problemCase, Sentence.undecodable(input, failure))
 
   private def access(problem: Access.Problem): WireProblem =
@@ -239,6 +240,25 @@ object ServerAnswers:
         WireProblem.Group("library"),
         WireProblem.Case("HalfPeriod"),
         WireProblem.Text("a period needs both its start and its end, or neither")
+      )
+    case LibraryControllers.Problem.NotClearable(field) =>
+      entry(WireProblem.Group("library"), WireProblem.Case("NotClearable"), notClearable(field))
+
+  private def notClearable(field: LibraryControllers.Problem.Required): WireProblem.Text = field match
+    case LibraryControllers.Problem.Required.Title =>
+      WireProblem.Text(
+        "the json data at body cannot be read — metadata: metadata.title cannot be cleared — null is accepted " +
+          "only on year, venue, doi, provenance, calibreId; omit a field to leave it alone"
+      )
+    case LibraryControllers.Problem.Required.Authors =>
+      WireProblem.Text(
+        "the json data at body cannot be read — metadata: metadata.authors cannot be cleared — null is accepted " +
+          "only on year, venue, doi, provenance, calibreId; omit a field to leave it alone"
+      )
+    case LibraryControllers.Problem.Required.Status =>
+      WireProblem.Text(
+        "the json data at body cannot be read — metadata: metadata.status cannot be cleared — null is accepted " +
+          "only on year, venue, doi, provenance, calibreId; omit a field to leave it alone"
       )
 
   private def patched(problem: Patch.Problem): WireProblem =
