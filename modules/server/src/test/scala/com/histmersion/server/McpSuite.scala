@@ -72,7 +72,8 @@ final class McpSuite extends FunSuite:
         "passages",
         "neighbors",
         "graph",
-        "contradictions"
+        "contradictions",
+        "search"
       )
     )
 

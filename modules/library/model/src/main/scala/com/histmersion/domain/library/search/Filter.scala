@@ -36,6 +36,8 @@ final case class Filter(
 object Filter:
   type Words = Words.T
   object Words extends Newtype[String, Pure]:
+    def trimmed(asked: Words): Option[Words] = Some(unwrap(asked).trim).filter(_.nonEmpty).map(carry)
+
     extension (words: Words)
       def terms: Terms =
         Terms.carried(
@@ -60,19 +62,51 @@ object Filter:
         !isEmpty && texts.exists(text => Folded.of(terms).found(Vector(text))(one => Vector(Folded.text(one))).nonEmpty)
 
   type TitlePart = TitlePart.T
-  object TitlePart extends Newtype[String, Pure]
+  object TitlePart extends Newtype[String, Pure]:
+    def trimmed(asked: TitlePart): Option[TitlePart] = Some(unwrap(asked).trim).filter(_.nonEmpty).map(carry)
 
   type Tag = Tag.T
-  object Tag extends Newtype[String, Pure]
+  object Tag extends Newtype[String, Pure]:
+    def listed(asked: Tag): Vector[Tag] = pieces(unwrap(asked)).map(carry)
 
   type AuthorPart = AuthorPart.T
-  object AuthorPart extends Newtype[String, Pure]
+  object AuthorPart extends Newtype[String, Pure]:
+    def listed(asked: AuthorPart): Vector[AuthorPart] = pieces(unwrap(asked)).map(carry)
 
   type PlaceWord = PlaceWord.T
-  object PlaceWord extends Newtype[String, Pure]
+  object PlaceWord extends Newtype[String, Pure]:
+    def listed(asked: PlaceWord): Vector[PlaceWord] = pieces(unwrap(asked)).map(carry)
 
   type Topic = Topic.T
-  object Topic extends Newtype[String, Pure]
+  object Topic extends Newtype[String, Pure]:
+    def listed(asked: Topic): Vector[Topic] = pieces(unwrap(asked)).map(carry)
+
+  type StatusWord = StatusWord.T
+  object StatusWord extends Newtype[String, Pure]:
+    def listed(asked: StatusWord): Vector[StatusWord] = pieces(unwrap(asked)).map(carry)
+
+    def status(word: StatusWord): Option[Source.Status] = unwrap(word).toLowerCase(Locale.ROOT) match
+      case "foundational" => Some(Source.Status.Foundational)
+      case "current"      => Some(Source.Status.Current)
+      case "contested"    => Some(Source.Status.Contested)
+      case "superseded"   => Some(Source.Status.Superseded)
+      case "debunked"     => Some(Source.Status.Debunked)
+      case "retracted"    => Some(Source.Status.Retracted)
+      case "unassessed"   => Some(Source.Status.Unassessed)
+      case _              => None
+
+  type SortWord = SortWord.T
+  object SortWord extends Newtype[String, Pure]:
+    def sort(word: SortWord): Option[Sort] = unwrap(word).trim.toLowerCase(Locale.ROOT).replace("_", "") match
+      case "relevance" | "rank"              => Some(Sort.Relevance)
+      case "cited" | "citations"             => Some(Sort.Cited)
+      case "period" | "periodstart" | "time" => Some(Sort.PeriodStart)
+      case "year" | "newest"                 => Some(Sort.Newest)
+      case "oldest"                          => Some(Sort.Oldest)
+      case "title"                           => Some(Sort.Title)
+      case _                                 => None
+
+  private def pieces(asked: String): Vector[String] = asked.split(",").toVector.map(_.trim).filter(_.nonEmpty)
 
   final case class Bounds(lower: Option[Year], upper: Option[Year]):
     private[library] def bounded: Boolean = lower.isDefined || upper.isDefined

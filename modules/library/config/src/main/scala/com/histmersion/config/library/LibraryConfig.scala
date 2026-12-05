@@ -1,13 +1,23 @@
 package com.histmersion.config.library
 
+import com.histmersion.domain.kernel.paging.Paging
 import com.histmersion.domain.library.citations.Cited
+import com.histmersion.domain.library.search.Search
 import com.histmersion.domain.library.sources.{Body, Passages as Found}
 import com.histmersion.kernel.boundary.config.NewtypeConfig.given
 import hearth.kindlings.sconfigderivation.{ConfigDecodingError, ConfigReader}
 import org.ekrich.config.Config
 
-final case class LibraryConfig(passages: LibraryConfig.Passages, graph: LibraryConfig.Graph, fullTextChars: Body.Length)
-    derives ConfigReader:
+final case class LibraryConfig(
+    passages: LibraryConfig.Passages,
+    graph: LibraryConfig.Graph,
+    fullTextChars: Body.Length,
+    search: Paging.Size,
+    maxPage: Paging.Size,
+    snippetChars: Search.SnippetChars
+) derives ConfigReader:
+  def searching: Search.Limits = Search.Limits(page = search, most = maxPage, snippet = snippetChars)
+
   def limits: Found.Limits =
     Found.Limits(
       shown = passages.limit,

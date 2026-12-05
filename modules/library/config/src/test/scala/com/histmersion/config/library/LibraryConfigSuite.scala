@@ -1,6 +1,8 @@
 package com.histmersion.config.library
 
+import com.histmersion.domain.kernel.paging.Paging
 import com.histmersion.domain.library.citations.Cited
+import com.histmersion.domain.library.search.Search
 import com.histmersion.domain.library.sources.{Body, Passages}
 import munit.FunSuite
 import org.ekrich.config.ConfigFactory
@@ -9,6 +11,8 @@ final class LibraryConfigSuite extends FunSuite:
   private val written =
     """histmersion { limits {
       |  search = 20
+      |  max-page = 500
+      |  snippet-chars = 240
       |  passages { limit = 10, max-limit = 50, context = 600, max-context = 3000, max-matches = 10000,
       |    regex-timeout-ms = 2000 }
       |  graph { depth = 2, max-depth = 4 }
@@ -40,6 +44,16 @@ final class LibraryConfigSuite extends FunSuite:
     assertEquals(
       LibraryConfig.settings(ConfigFactory.parseString(written)).map(_.graph),
       Right(LibraryConfig.Graph(depth = Cited.Graph.Depth(2), maxDepth = Cited.Graph.Depth(4)))
+    )
+
+  test("histmersion.limits.search, max-page and snippet-chars read as the search's page, cap and snippet length"):
+    assertEquals(
+      LibraryConfig.settings(ConfigFactory.parseString(written)).map(_.searching),
+      Right(Search.Limits(page = Paging.Size(20), most = Paging.Size(500), snippet = Search.SnippetChars(240)))
+    )
+    assertEquals(
+      LibraryConfig.settings(ConfigFactory.parseString(written)).map(_.searching.snippet.words),
+      Right(Search.SnippetWords(40))
     )
 
   test("a block without the graph's keys is refused under them"):

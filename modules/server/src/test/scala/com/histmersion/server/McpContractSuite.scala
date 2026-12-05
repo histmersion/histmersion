@@ -50,7 +50,7 @@ final class McpContractSuite extends FunSuite:
     val common = before.keys.filter(after.contains).toVector.sorted
     assertEquals(
       common,
-      Vector("bookmarks", "contradictions", "get_source", "graph", "neighbors", "notes", "passages")
+      Vector("bookmarks", "contradictions", "get_source", "graph", "neighbors", "notes", "passages", "search")
     )
     common.filterNot(reworded.contains).foreach { name =>
       val opening = before(name).takeWhile(_ != '—')
@@ -122,9 +122,25 @@ object McpContractSuite:
     "passages: q required only on next" -> "the REST query parameter's name, q, is the argument's",
     "passages: query required only on master" -> "the REST query parameter's name, q, is the argument's",
     "neighbors: argument kinds only on master" -> "the REST query parameter's name, kind (repeated), is the argument's",
-    "neighbors: argument kind only on next" -> "the REST query parameter's name, kind (repeated), is the argument's"
+    "neighbors: argument kind only on next" -> "the REST query parameter's name, kind (repeated), is the argument's",
+    "search: argument query only on master" -> "the REST query parameter's name, q, is the argument's",
+    "search: argument q only on next" -> "the REST query parameter's name, q, is the argument's",
+    "search: argument tags only on master" -> "the REST query parameter's name, tag (repeated), is the argument's",
+    "search: argument tag only on next" -> "the REST query parameter's name, tag (repeated), is the argument's",
+    "search: argument authors only on master" -> "the REST query parameter's name, author (repeated), is the argument's",
+    "search: argument author only on next" -> "the REST query parameter's name, author (repeated), is the argument's",
+    "search: argument places only on master" -> "the REST query parameter's name, place (repeated), is the argument's",
+    "search: argument place only on next" -> "the REST query parameter's name, place (repeated), is the argument's",
+    "search: argument topics only on master" -> "the REST query parameter's name, topic (repeated), is the argument's",
+    "search: argument topic only on next" -> "the REST query parameter's name, topic (repeated), is the argument's",
+    "search: argument groupBy only on master" -> "grouping by time or region is the aggregate's tree: S7",
+    "search: argument depth only on master" -> "grouping by time or region is the aggregate's tree: S7",
+    "search: argument asOf only on master" -> "grouping by time or region is the aggregate's tree: S7",
+    "search: argument samples only on master" -> "grouping by time or region is the aggregate's tree: S7",
+    "search: argument verbose only on master" -> "the brief listing reads the input asked: the renderer's input (#335)"
   )
 
   def reworded: Map[String, String] = Map(
-    "neighbors" -> "master's description named two sections, Sources and Topics, its answer never had"
+    "neighbors" -> "master's description named two sections, Sources and Topics, its answer never had",
+    "search" -> "the arguments are the REST query parameters (q, tag, author, place, topic), named as such"
   )

@@ -8,6 +8,9 @@ import com.histmersion.domain.kernel.paging.Paging
 import com.histmersion.domain.library.LibraryState
 import com.histmersion.domain.library.citations.{Articles, CitationService, Cited}
 import com.histmersion.domain.library.findings.FindingService
+import com.histmersion.domain.catalogue.CatalogueState
+import com.histmersion.domain.catalogue.places.PlaceScopeService
+import com.histmersion.domain.library.search.{Search, SearchService}
 import com.histmersion.domain.library.sources.{ArticleMentions, Body, Passages, SourceService}
 import com.histmersion.domain.personal.{
   Bookmark,
@@ -53,6 +56,14 @@ final case class TestComposition(
     )
     serving(
       sources = sources,
+      search = SearchService.InMemory(
+        state = library,
+        placed = AtomicReference(Vector.empty),
+        site = SearchService.Site(
+          places = PlaceScopeService.InMemory(AtomicReference(CatalogueState.empty)),
+          snippet = TestComposition.searching.snippet.words
+        )
+      ),
       findings = FindingService.InMemory(library, sources),
       citations = CitationService.InMemory(
         library,
@@ -65,7 +76,12 @@ final case class TestComposition(
       )
     )
 
-  def serving(sources: SourceService, findings: FindingService, citations: CitationService): Composition^ =
+  def serving(
+      sources: SourceService,
+      search: SearchService,
+      findings: FindingService,
+      citations: CitationService
+  ): Composition^ =
     val layers = Layers
       .of(reference, Layers.UserFile.none, Map.empty)
       .fold(problem => throw AssertionError(problem.toString), identity)
@@ -129,6 +145,8 @@ final case class TestComposition(
       sources = sources,
       findings = findings,
       citations = citations,
+      search = search,
+      searching = TestComposition.searching,
       reloading = Reloading(Graph[Layers, Http^{}](layers, TestComposition.clock), settings, Reload.Drain(0L))(using
         TestComposition.offline
       ),
@@ -151,6 +169,9 @@ object TestComposition:
   def offline: Http = Http.scripted(request => Left(NonEmptyVector.one(HttpProblem.Malformed(request.url))))
 
   def mcpLimits: Mcp.Limits = Mcp.Limits(Mcp.ResultMaxChars(100000), Mcp.ArgumentsMaxChars(67108864))
+
+  def searching: Search.Limits =
+    Search.Limits(page = Paging.Size(20), most = Paging.Size(500), snippet = Search.SnippetChars(240))
 
   def owner: Roles.Name = Roles.Name("owner")
   def reader: Roles.Name = Roles.Name("reader")

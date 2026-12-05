@@ -16,7 +16,11 @@ object LibraryOracleReplay:
       Some(
         Call(
           tool = tool,
-          arguments = arguments.replace("\"query\":", "\"q\":").replace("\"kinds\":", "\"kind\":")
+          arguments = arguments
+            .replace("\"query\":", "\"q\":")
+            .replace("\"kinds\":", "\"kind\":")
+            .replace("\"tags\":", "\"tag\":")
+            .replace("\"places\":", "\"place\":")
         )
       )
     case _ => None
@@ -49,7 +53,7 @@ object LibraryOracleReplay:
     "a tool's Markdown is rendered from the answer alone, which does not name the citekey asked (migration.md §6)"
 
   def counted: Map[String, Int] =
-    Map("same" -> 39, "without" -> 2, "status" -> 5, "reworded" -> 6, "refused" -> 3, "not yet" -> 123)
+    Map("same" -> 83, "without" -> 2, "status" -> 5, "reworded" -> 6, "refused" -> 3, "not yet" -> 79)
 
   def path(step: String): Option[String] = step match
     case "neighbors after resolve"      => Some("/api/neighbors/zqalpha1990_tell")
@@ -81,9 +85,22 @@ object LibraryOracleReplay:
 
   def deferred: Set[String] = Set("formatting", "illustration")
 
+  private def search(step: String): Expected = step match
+    case sources if sources.startsWith("GET /api/sources")                           => Expected.Same
+    case quick if quick.startsWith("GET /api/search")                                => Expected.Same
+    case grouped if grouped.startsWith("tool search") && grouped.contains("groupBy") =>
+      Expected.NotYet("search grouped by time or region: the aggregate's tree, S7")
+    case brief if brief.startsWith("tool search") && brief.contains("verbose") =>
+      Expected.NotYet("the brief listing reads the input asked: the renderer's input (#335)")
+    case tool if tool.startsWith("tool search")                                         => Expected.Same
+    case query if query.startsWith("POST /api/query") || query.startsWith("tool query") =>
+      Expected.NotYet("the read-only query and the schema: S8")
+    case schema if schema.startsWith("GET /api/schema") => Expected.NotYet("the read-only query and the schema: S8")
+    case _ => Expected.NotYet("facets, findings, the histogram and aggregate: S7")
+
   def expected(file: String, step: String): Expected =
     (file, path(step)) match
-      case ("search", _) => Expected.NotYet("search and its aggregates: lane 2, S5–S7")
+      case ("search", _) => search(step)
       case (_, None)     => call(step).fold(Expected.NotYet("the writes and the checks: M4"))(tool)
       case (_, Some(source)) if source.startsWith("/api/sources/")   => sourceRead(source)
       case (_, Some(resolve)) if resolve.startsWith("/api/resolve/") =>

@@ -4,6 +4,8 @@ import com.histmersion.config.library.LibraryConfig
 import com.histmersion.config.settings.Layers
 import com.histmersion.domain.library.citations.{Articles, CitationService, Edge, PostgresEdgeRepository}
 import com.histmersion.domain.library.findings.{FindingService, PostgresFindingRepository}
+import com.histmersion.domain.catalogue.places.{PlaceScopeService, PostgresPlaceScopeRepository}
+import com.histmersion.domain.library.search.{PostgresSearchRepository, SearchService}
 import com.histmersion.domain.library.oracle.LibraryOracle
 import com.histmersion.domain.library.oracle.LibraryOracle.{Planned, Snapshot}
 import com.histmersion.domain.library.Citekey
@@ -118,8 +120,16 @@ final class LibraryOracleReplaySuite extends FunSuite:
           repository = PostgresFindingRepository(),
           sources = sources
         )
+        val search = SearchService(
+          transactor = database.transactor,
+          repository = PostgresSearchRepository(),
+          site = SearchService.Site(
+            places = PlaceScopeService(transactor = database.transactor, repository = PostgresPlaceScopeRepository()),
+            snippet = library.searching.snippet.words
+          )
+        )
         val composition = TestComposition(bundled, Vector(loopback), TestComposition.owner)
-          .serving(sources = sources, findings = findings, citations = citations)
+          .serving(sources = sources, search = search, findings = findings, citations = citations)
         Scope.supervised {
           val binding = summon[Scope].lending(
             NettySyncServer(composition.options)

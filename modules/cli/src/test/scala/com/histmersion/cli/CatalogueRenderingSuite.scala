@@ -3,6 +3,7 @@ package com.histmersion.cli
 import com.histmersion.api.kernel.Markdown
 import com.histmersion.api.kernel.operation.Command
 import com.histmersion.api.library.LibraryOperations
+import com.histmersion.api.library.search.SearchOperations
 import com.histmersion.api.personal.PersonalOperations
 import com.histmersion.api.settings.SettingsOperations
 import com.histmersion.api.settings.instance.InstanceOperations
@@ -120,6 +121,24 @@ final class CatalogueRenderingSuite extends FunSuite:
         )
       ),
       Some("- `zqalpha1990_tell`\n- `zqbeta2001_cove`")
+    )
+
+  test("a search answer renders as master's listing: each source, why it matched, its matched findings"):
+    val answer =
+      """{"total":3,"offset":0,"next":1,"hits":[{"source":{"citekey":"zqalpha1990_tell","title":"The Walls",""" +
+        """"year":1990,"status":"current","topics":[],"regions":["Zq_land"],"periodStart":-1700,"periodEnd":-1100,""" +
+        """"summary":"A study.","snippet":"the **walls**\nfell","matchedHeading":"Zqtell","doi":null,"authors":[]},""" +
+        """"matched":[{"id":"zqalpha1990_tell#0","claim":"walls rose","regionName":"Zqtell","lon":34.6,"lat":40.0,""" +
+        """"periodStart":-1520,"periodEnd":-1480,"periodName":null,"tags":[],"why":["period","place: Zqland"],""" +
+        """"places":["Zqtell"]}],"why":["title matches 'walls'"]}]}"""
+    assertEquals(
+      shown(rendering.markdown(plain(SearchOperations.command(SearchOperations.Sources)), 200, answer)),
+      Some(
+        "### 1 of 3 source(s)\n\n- **zqalpha1990_tell** — The Walls\n  _1990 · current · Zq land · 1700 BCE–1100 BCE_" +
+          "\n  why: title matches 'walls'\n  > _Zqtell_ — the **walls** fell\n  A study.\n  matches:" +
+          "\n    - walls rose  \n      _Zqtell (40.0, 34.6) · 1520 BCE–1480 BCE · period, place: Zqland_" +
+          "\n\n_showing 1–1 of 3 — next: offset=1 — full set: limit=3_"
+      )
     )
 
   test("a refusal, an unreadable answer and an unknown command are not rendered"):

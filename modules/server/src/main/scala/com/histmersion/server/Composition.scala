@@ -8,7 +8,9 @@ import sttp.tapir.model.ServerRequest
 import sttp.tapir.server.interceptor.{RequestInterceptor, RequestResult}
 import sttp.tapir.server.interceptor.RequestInterceptor.RequestResultTransform
 import com.histmersion.api.personal.PersonalOperations
-import com.histmersion.domain.library.{LibraryControllers, LibraryHandlers}
+import com.histmersion.domain.library.{LibraryControllers, LibraryHandlers, SearchControllers, SearchHandlers}
+import com.histmersion.api.library.search.SearchOperations
+import com.histmersion.domain.library.search.{Search, SearchService}
 import com.histmersion.domain.library.citations.CitationService
 import com.histmersion.domain.library.findings.FindingService
 import com.histmersion.domain.library.sources.SourceService
@@ -73,6 +75,8 @@ final class Composition(
     val sources: SourceService,
     val findings: FindingService,
     val citations: CitationService,
+    val search: SearchService,
+    val searching: Search.Limits,
     val reloading: Reloading^,
     val restarter: Restarter
 ):
@@ -135,11 +139,12 @@ final class Composition(
     registry.commands[InstanceOperations](InstanceOperations) ++
       registry.commands[SettingsOperations](SettingsOperations) ++
       registry.commands[PersonalOperations](PersonalOperations) ++
-      registry.commands[LibraryOperations](LibraryOperations)
+      registry.commands[LibraryOperations](LibraryOperations) ++
+      registry.commands[SearchOperations](SearchOperations)
   )
   lazy val requirements: Operation.Requirements = Operation.Requirements(
     InstanceOperations.requirements ++ SettingsOperations.requirements ++ PersonalOperations.requirements ++
-      LibraryOperations.requirements
+      LibraryOperations.requirements ++ SearchOperations.requirements
   )
   lazy val settingsService: SettingsService^{reloading} = SettingsService(settings, reloading, restarter)
   lazy val settingsControllers: SettingsControllers^{reloading} = SettingsControllers(settingsService, answers)
@@ -150,6 +155,8 @@ final class Composition(
   lazy val marksHandlers: MarksHandlers = DI.wire[MarksHandlers]
   lazy val libraryControllers: LibraryControllers = DI.wire[LibraryControllers]
   lazy val libraryHandlers: LibraryHandlers = DI.wire[LibraryHandlers]
+  lazy val searchControllers: SearchControllers = DI.wire[SearchControllers]
+  lazy val searchHandlers: SearchHandlers = DI.wire[SearchHandlers]
 
   def options: NettySyncServerOptions =
     NettySyncServerOptions.customiseInterceptors
@@ -161,19 +168,22 @@ final class Composition(
     registry.documented[InstanceOperations](InstanceOperations) ++
       registry.documented[SettingsOperations](SettingsOperations) ++
       registry.documented[PersonalOperations](PersonalOperations) ++
-      registry.documented[LibraryOperations](LibraryOperations)
+      registry.documented[LibraryOperations](LibraryOperations) ++
+      registry.documented[SearchOperations](SearchOperations)
 
   def endpoints: Vector[ServerEndpoint[Any, Identity]] =
     registry.rest[InstanceOperations](InstanceOperations, instanceHandlers) ++
       registry.rest[SettingsOperations](SettingsOperations, settingsHandlers) ++
       registry.rest[PersonalOperations](PersonalOperations, marksHandlers) ++
-      registry.rest[LibraryOperations](LibraryOperations, libraryHandlers)
+      registry.rest[LibraryOperations](LibraryOperations, libraryHandlers) ++
+      registry.rest[SearchOperations](SearchOperations, searchHandlers)
 
   def tools: Vector[Tool] =
     registry.tools[InstanceOperations](InstanceOperations, Tool.Rendering.of(InstanceOperations)) ++
       registry.tools[SettingsOperations](SettingsOperations, Tool.Rendering.of(SettingsOperations)) ++
       registry.tools[PersonalOperations](PersonalOperations, Tool.Rendering.of(PersonalOperations)) ++
-      registry.tools[LibraryOperations](LibraryOperations, Tool.Rendering.of(LibraryOperations))
+      registry.tools[LibraryOperations](LibraryOperations, Tool.Rendering.of(LibraryOperations)) ++
+      registry.tools[SearchOperations](SearchOperations, Tool.Rendering.of(SearchOperations))
 
   def served: Vector[ServerEndpoint[Any, Identity]] =
     val rest = endpoints

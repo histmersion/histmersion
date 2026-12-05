@@ -16,7 +16,9 @@ import com.histmersion.config.settings.{
   Ui
 }
 import com.histmersion.domain.library.citations.{Articles, CitationService, PostgresEdgeRepository}
+import com.histmersion.domain.catalogue.places.{PlaceScopeService, PostgresPlaceScopeRepository}
 import com.histmersion.domain.library.findings.{FindingService, PostgresFindingRepository}
+import com.histmersion.domain.library.search.{PostgresSearchRepository, SearchService}
 import com.histmersion.domain.library.sources.{ArticleMentions, PostgresSourceRepository, SourceService}
 import com.histmersion.domain.personal.{
   BookmarkService,
@@ -209,6 +211,18 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                         repository = PostgresFindingRepository(),
                         sources = sources
                       ),
+                      search = SearchService(
+                        transactor = opened.transactor,
+                        repository = PostgresSearchRepository(),
+                        site = SearchService.Site(
+                          places = PlaceScopeService(
+                            transactor = opened.transactor,
+                            repository = PostgresPlaceScopeRepository()
+                          ),
+                          snippet = library.searching.snippet.words
+                        )
+                      ),
+                      searching = library.searching,
                       citations = CitationService(
                         transactor = opened.transactor,
                         repository = PostgresEdgeRepository(),
