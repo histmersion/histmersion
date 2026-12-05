@@ -39,6 +39,11 @@ object Finding:
   object Id extends Newtype[String, Pure]:
     private[findings] def at(citekey: Citekey, ordinal: Int): Id = carry(s"$citekey#$ordinal")
 
+    extension (id: Id)
+      def renamed(from: Citekey, to: Citekey): Option[Id] =
+        val prefix = s"$from#"
+        Option.when(unwrap(id).startsWith(prefix))(carry(s"$to#${unwrap(id).drop(prefix.length)}"))
+
   final case class Input(
       claim: Claim,
       region: Option[Region],
