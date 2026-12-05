@@ -46,6 +46,7 @@ final class PatchSuite extends FunSuite:
   private def nothing: Patch = Patch(
     metadata = Patch.Metadata.unchanged,
     summary = None,
+    body = None,
     notes = None,
     topics = None,
     regions = None,
@@ -57,6 +58,7 @@ final class PatchSuite extends FunSuite:
   private def metadata(edit: Patch.Metadata): Patch = Patch(
     metadata = edit,
     summary = None,
+    body = None,
     notes = None,
     topics = None,
     regions = None,
@@ -76,6 +78,7 @@ final class PatchSuite extends FunSuite:
     val asked = Patch(
       metadata = Patch.Metadata.unchanged,
       summary = Some(Source.Summary("Walls, again.")),
+      body = None,
       notes = None,
       topics = None,
       regions = None,
@@ -90,6 +93,7 @@ final class PatchSuite extends FunSuite:
     val asked = Patch(
       metadata = Patch.Metadata.unchanged,
       summary = None,
+      body = None,
       notes = None,
       topics = None,
       regions = None,
@@ -224,6 +228,7 @@ final class PatchSuite extends FunSuite:
     val asked = Patch(
       metadata = Patch.Metadata.unchanged,
       summary = Some(Source.Summary("New.")),
+      body = None,
       notes = Some(Source.Notes("Newer.")),
       topics = Some(Vector.empty),
       regions = Some(Vector(Source.Region("Zqcove"))),

@@ -206,3 +206,4 @@ object Source:
     def outgoing(citekey: Citekey)(using ReadTx): Either[Problems, Set[Edge.Kind]]
     def insert(source: Source)(using WriteTx): Either[Problems, Source]
     def rewrite(source: Source, stored: Time)(using WriteTx): Either[Problems, Source]
+    def rescan(citekey: Citekey, scan: Option[Body.Text], body: Body)(using WriteTx): Either[Problems, Unit]

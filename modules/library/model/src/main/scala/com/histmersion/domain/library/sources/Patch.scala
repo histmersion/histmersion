@@ -10,6 +10,7 @@ import hearth.kindlings.optics.syntax.*
 final case class Patch(
     metadata: Patch.Metadata,
     summary: Option[Source.Summary],
+    body: Option[Body.Text],
     notes: Option[Source.Notes],
     topics: Option[Vector[Source.Topic]],
     regions: Option[Vector[Source.Region]],

@@ -92,6 +92,7 @@ final class LibraryOracleReplaySuite extends FunSuite:
             clock = TestComposition.clock,
             passages = library.limits,
             fullText = library.fullTextChars,
+            chunk = library.chunkChars,
             mentions = ArticleMentions.Known(
               Map(
                 Citekey("zqalpha1990_tell") -> Vector(
