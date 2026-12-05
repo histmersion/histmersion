@@ -283,6 +283,12 @@ Results in `spikes/`, sources on the branch `m0-spikes` (`spikes/<name>/`). What
   `boundary-json` and `boundary-db` do — no newtype of the kernel or the library gains a public accessor. The library's
   infra part sees it (the note's fields are chosen there, `yamlWriters` in the architecture table); research's and the
   mirror's stores join that list when they come.
+## Decided on 2026-12-05 (M4 lane 2; the owner)
+
+- **Upstreams read JSON through the Kindlings AST** (owner-approved 2026-12-05): the upstream parts and the plugins
+  that read upstream answers (fetchers, events, media, gazetteers) may use jsoniter-scala core and
+  `kindlings-jsoniter-json`, the AST only, with no derivation (`design/modules.md` §5). The other plugins keep scala,
+  iron and sttp client core.
 
 ## Next
 
