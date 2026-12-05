@@ -93,9 +93,15 @@ takes it when it is built.
   `histmersion.plugins`, `server.PluginBoot.node`): the graph lends the build the server's `Http` as a context parameter
   (`runtime.md` §1), the first build registers everything, and a reload rebuilds only the plugins its changed keys name
   (`PluginsConfig.rebuild`: every key under `histmersion.plugins.<id>` → `Rebuild.Only(ids)`; the order, the whole block
-  or any other key → `Everything`), carrying the others from the previous set. Not yet: the first-party settings paths
-  (`histmersion.acquire.*`, `histmersion.events.<catalogue>.*`) as the plugins' keys, which come with the first-party
-  plugins (P2); a plugin set's release (the SPI has no close).
+  or any other key → `Everything`), carrying the others from the previous set. Not yet: a plugin set's release (the
+  SPI has no close).
+- As built (M4 P2, first-party settings): `config.plugins.FirstPartySettings` is master's table of the host paths a
+  first-party plugin reads (the fetchers: `histmersion.acquire`; `oa-landing` also
+  `histmersion.plugins.oa-unpaywall.contact-email`). Its block reads them under their own keys without the
+  `histmersion.` prefix (`acquire.arxiv.url`), below its defaults and the user's block, and they are never unknown
+  keys. The plugins node declares them as its keys (`PluginsConfig.keys`), and a change under one rebuilds only the
+  plugins that read it (with those a `histmersion.plugins.<id>` key names); a change of a parent of them, or of any
+  other key, rebuilds every plugin. The events', media's and AI providers' paths join the table with their plugins.
 - As built (M4 P1, the testkit; `plugin-testkit`): `PluginHarness.run(plugin, block, mode, site)(use)` loads a plugin
   from the test's class path and registers it through the real host (`Guarded`, `PluginsConfig` over the block and the
   jar's defaults, the manifest's grants), lends the harness to `use` and answers its result: `status`, `notes`, `log`
