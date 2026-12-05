@@ -149,6 +149,8 @@ object Architecture {
 
   val infraMechanisms: Seq[String] = Seq("util.database", "util.storage", "util.process", "util.http", "util.plugins")
 
+  val yamlWriters: Seq[String] = Seq("library")
+
   private val modelLibraries = Seq(L.iron, L.optics, L.parser)
   private val modelAllowed = Seq(L.scala, L.iron, L.ox, L.optics, L.parser)
   private val wireLibraries =
@@ -223,7 +225,8 @@ object Architecture {
       part(
         Infra,
         Seq(area.modelRoot),
-        Seq(model.id, "boundary-db", "boundary-json", "boundary-faults") ++ mechanisms,
+        Seq(model.id, "boundary-db", "boundary-json", "boundary-faults") ++ mechanisms ++
+          (if yamlWriters.contains(area.name) then Seq("boundary-yaml") else Seq.empty),
         infraLibraries ++ area.infraLibraries,
         infraAllowed ++ area.infraLibraries,
         Seq(s"${area.modelRoot}.stored")
@@ -466,6 +469,14 @@ object Architecture {
           Seq(L.flexmark),
           wireAllowed :+ L.flexmark
         ),
+        single(
+          "boundary-yaml",
+          Boundary,
+          Seq("com.histmersion.kernel.boundary.yaml"),
+          Seq("newtype"),
+          Seq(L.iron, L.snakeyaml),
+          Seq(L.scala, L.iron, L.snakeyaml)
+        ),
         jvmToJs(
           single(
             "boundary-dom",
@@ -535,7 +546,7 @@ object Architecture {
       L.sconfig,
       L.configDerivation,
       L.chimney
-    ) ++ wireLibraries ++ Seq(L.tapirServer, L.chimp, L.scribe, L.di, L.flexmark)
+    ) ++ wireLibraries ++ Seq(L.tapirServer, L.chimp, L.scribe, L.di, L.flexmark, L.snakeyaml)
 
   val clients: Seq[Part] = Seq(
     single(

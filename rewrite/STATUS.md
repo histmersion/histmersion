@@ -249,6 +249,24 @@ Results in `spikes/`, sources on the branch `m0-spikes` (`spikes/<name>/`). What
   and `wire-kernel`): flexmark with its tables extension, as master's pages render it, the result always through
   `Html.sanitised`. It is flexmark's only part (`design/modules.md` §5); every JVM surface part sees it, so a feature
   renders its own page, and the server sees it through them. The part lands unused, before the `/source` page (S9).
+- **D21's spike, pulled forward into M3: (b), snakeyaml mapped by hand, until Kindlings writes the notes.** On the
+  newest backup (`m3/acceptance.md` §5) master exported all 1,350 source notes. A record of the note's front matter
+  (master's fields, `Option`s and lists), derived with `kindlings-yaml-derivation` 0.4.1 over scala-yaml 0.3.x, read
+  1,345 of them to the values snakeyaml reads; the other five: four whose scalars hold a backslash (`85\%`, `\n`,
+  `$$240\le …$$`), which scala-yaml reads doubled, and one whose venue master wrote as a `!!binary` (snakeyaml's
+  choice for a string with a non-printable character), which scala-yaml reads as its base64 text. Written back, none
+  of the 1,350 equals master's bytes: the fields come out in no declared order (a case class is written as a map), a
+  `None` as `!!null` where snakeyaml writes `null`, a block list indented under its key with a space after the colon,
+  and a string that reads as a number unquoted (`calibre_id: 2712`, which reads back as a number). So the note's front
+  matter is written and read with snakeyaml (2.7, master's), by hand; the decision returns to (a) when a Kindlings
+  release writes the notes byte for byte. The upstream issues (field order and nulls in kindlings-yaml; backslashes in
+  scala-yaml's scalars) are drafted in lane 1's handoff.
+- **YAML is written in `boundary-yaml`** (`com.histmersion.kernel.boundary.yaml`, JVM, over `newtype`; the coordinator's
+  decision): writing a note's front matter is serialisation to an external format, so it is a boundary, and snakeyaml
+  is that part's one library (`design/modules.md` §5). It reaches a newtype's raw value through its lift, as
+  `boundary-json` and `boundary-db` do — no newtype of the kernel or the library gains a public accessor. The library's
+  infra part sees it (the note's fields are chosen there, `yamlWriters` in the architecture table); research's and the
+  mirror's stores join that list when they come.
 
 ## Next
 
