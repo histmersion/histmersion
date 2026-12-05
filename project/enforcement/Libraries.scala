@@ -201,6 +201,11 @@ object Libraries {
     ),
     Seq(Allowed("com.vladsch.flexmark", "flexmark.*"), Allowed("org.jetbrains", "annotations"))
   )
+  val snakeyaml: Library = Library(
+    "snakeyaml",
+    Seq("org.yaml" % "snakeyaml" % Versions.snakeyaml),
+    Seq(Allowed("org.yaml", "snakeyaml"))
+  )
   val di: Library = kubuszok("kindlings-di")
   val openApiForTests: Library = Library(
     "tapir-openapi-docs + kindlings-tapir-openapi-jsoniter (test)",
