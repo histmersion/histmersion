@@ -135,6 +135,41 @@ final class LibraryHandlersSuite extends FunSuite:
       Some(Outcome.Conflict)
     )
 
+  test("a patch's null clears a field that may be absent; on a required field it is refused"):
+    def patched(edit: WireSource.Patch.Metadata) =
+      handlers(writers).answer(
+        LibraryOperations.PatchSource,
+        (
+          WireCitekey("zqalpha1990_tell"),
+          WireSource.Patch(
+            metadata = Some(edit),
+            summary = None,
+            notes = None,
+            topics = None,
+            regions = None,
+            period = None,
+            tags = None,
+            ifUpdatedAt = None
+          )
+        ),
+        Principal.Local
+      )
+    val untouched = WireSource.Patch.Metadata(
+      title = None,
+      authors = None,
+      year = None,
+      venue = None,
+      doi = None,
+      status = None,
+      provenance = None,
+      calibreId = None,
+      clear = None
+    )
+    val written = patched(untouched.modify(_.year).setTo(Some(None)).modify(_.doi).setTo(Some(None)))
+    assertEquals(written.map(shown => (shown.source.year, shown.source.doi)), Right((None, None)))
+    assertEquals(outcome(patched(untouched.modify(_.title).setTo(Some(None)))), Some(Outcome.Usage))
+    assertEquals(outcome(patched(untouched.modify(_.status).setTo(Some(None)))), Some(Outcome.Usage))
+
   private def handlers(policy: Authorizer.Policy): LibraryHandlers =
     val state = AtomicReference(
       LibraryState(
