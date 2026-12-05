@@ -1,23 +1,27 @@
 package com.histmersion.operations.registry
 
 import chimp.server.{
-  tool as declared,
   McpServer,
   NoStructuredOutput,
   OriginCheck,
   SecuredServerContext,
   ServerTool,
-  ToolResult
+  Tool as Declared,
+  ToolResult,
+  ToolSchema
 }
 import chimp.server.transport.SecuredServerHttpTransport
 import com.histmersion.api.kernel.operation.Operation
 import com.histmersion.api.kernel.problem.Error
 import com.histmersion.domain.kernel.principal.Principal
 import com.histmersion.domain.kernel.problem.{Outcome, Problem as KernelProblem}
+import com.histmersion.kernel.Newtype
 import com.histmersion.util.nonempty.NonEmptyVector
 import com.histmersion.kernel.boundary.text.Show.shown
 import com.histmersion.operations.grant.Authorizer
-import io.circe.Json
+import io.circe.{Decoder, DecodingFailure, Json}
+import io.github.iltotore.iron.constraint.any.Pure
+import scala.math.max
 import sttp.model.StatusCode
 import sttp.shared.Identity
 import sttp.tapir.model.ServerRequest
@@ -30,7 +34,8 @@ final class Mcp(
     authorizer: Authorizer,
     answers: Answers,
     inProcess: InProcess,
-    decodeFailures: DecodeFailureHandler[Identity]
+    decodeFailures: DecodeFailureHandler[Identity],
+    limits: () => Mcp.Limits
 ):
   def endpoint(tools: Vector[Tool], about: Mcp.About): ServerEndpoint[Any, Identity] =
     Operation.answering.post
@@ -65,20 +70,60 @@ final class Mcp(
   private def served(
       tool: Tool
   ): ServerTool[Json, NoStructuredOutput, Identity, SecuredServerContext[Identity, ServerRequest]] =
-    declared(tool.name.shown)
-      .description(tool.description)
-      .inputJson(tool.input)
-      .handleSecured[ServerRequest] { (arguments, request) =>
-        val result = tool.request(request, arguments) match
-          case Left(refused)    => refused
-          case Right(forwarded) => tool.answer(forwarded, inProcess.answer(forwarded.request, forwarded.body))
-        result match
-          case Tool.Result.Answered(text) => ToolResult.text(text)
-          case Tool.Result.Refused(text)  => ToolResult.error(text)
-      }
+    Declared[Json, NoStructuredOutput](
+      name = tool.name.shown,
+      description = Some(tool.description),
+      inputSchema = ToolSchema.Raw(tool.input),
+      inputDecoder = Mcp.bounded(limits),
+      outputSchema = None,
+      annotations = None
+    ).handleSecured[ServerRequest] { (arguments, request) =>
+      val result = tool.request(request, arguments) match
+        case Left(refused)    => refused
+        case Right(forwarded) => tool.answer(forwarded, inProcess.answer(forwarded.request, forwarded.body))
+      val most = limits().result
+      result match
+        case Tool.Result.Answered(text) => ToolResult.text(most.cut(text))
+        case Tool.Result.Refused(text)  => ToolResult.error(most.cut(text))
+    }
 
 object Mcp:
   final case class About(name: String, version: String, path: Vector[String])
+
+  final case class Limits(result: ResultMaxChars, arguments: ArgumentsMaxChars)
+
+  type ResultMaxChars = ResultMaxChars.T
+  object ResultMaxChars extends Newtype[Int, Pure]:
+    extension (most: ResultMaxChars)
+      def cut(text: String): String =
+        val limit = unwrap(most)
+        if limit <= 0 || text.length <= limit then text
+        else
+          val room = max(1, limit - trailerRoom - readOn.length)
+          val line = text.lastIndexOf('\n', room)
+          val at = if line >= room / 2 then line else room
+          s"${text.substring(0, at).stripTrailing}\n\n_…cut at ${at.toString} of ${text.length.toString} characters — ${readOn}_"
+
+    private def trailerRoom: Int = 160
+
+    private def readOn: String =
+      "ask for less: the tool's own paging (offset, chars, limit, before) or a narrower filter"
+
+  type ArgumentsMaxChars = ArgumentsMaxChars.T
+  object ArgumentsMaxChars extends Newtype[Int, Pure]:
+    extension (most: ArgumentsMaxChars)
+      def refusal(arguments: Json): Option[String] =
+        val limit = unwrap(most)
+        val chars = arguments.noSpaces.length
+        Option.when(limit > 0 && chars > limit)(
+          s"the arguments hold ${chars.toString} characters, more than the server takes"
+        )
+
+  private def bounded(limits: () => Limits): Decoder[Json] = Decoder.instance { cursor =>
+    limits().arguments
+      .refusal(cursor.value)
+      .fold(Right(cursor.value))(refusal => Left(DecodingFailure(refusal, cursor.history)))
+  }
 
   final private case class Caller(request: ServerRequest, principal: Principal)
 

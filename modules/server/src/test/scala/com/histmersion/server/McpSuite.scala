@@ -1,5 +1,6 @@
 package com.histmersion.server
 
+import com.histmersion.operations.registry.Mcp
 import com.histmersion.util.runtime.Scope
 import com.histmersion.util.settings.{Access, Roles}
 import munit.FunSuite
@@ -19,8 +20,12 @@ final class McpSuite extends FunSuite:
 
   private def loopback: Access.Network = Access.Written("127.0.0.0/8").network.getOrElse(fail("no network"))
 
-  private def called(messages: Vector[String], trustedAs: Roles.Name): Vector[(Int, String)] =
-    val composition = TestComposition(reference, Vector(loopback), trustedAs).composition
+  private def called(
+      messages: Vector[String],
+      trustedAs: Roles.Name,
+      limits: Mcp.Limits = TestComposition.mcpLimits
+  ): Vector[(Int, String)] =
+    val composition = TestComposition(reference, Vector(loopback), trustedAs, mcpLimits = limits).composition
     Scope.supervised {
       val server = NettySyncServer(composition.options).host("127.0.0.1").port(0)
       val binding = summon[Scope].lending(server.addEndpoints(composition.served.toList).start())
@@ -101,3 +106,20 @@ final class McpSuite extends FunSuite:
     assert(found(0)._2.contains("the argument id is missing"), found(0)._2)
     assert(found(0)._2.contains(""""isError":true"""), found(0)._2)
     assert(!found(1)._2.contains(""""isError":true"""), found(1)._2)
+
+  test("an answer longer than the result cap is cut, and says how to read on"):
+    val capped = Mcp.Limits(Mcp.ResultMaxChars(40), TestComposition.mcpLimits.arguments)
+    val found = called(Vector(call(tool = "settings", arguments = "{}")), TestComposition.owner, capped)
+    assertEquals(found(0)._1, 200, found(0)._2)
+    assert(found(0)._2.contains(""""text":"#\n\n_…cut at 1 of """), found(0)._2)
+    assert(found(0)._2.contains("characters — ask for less: the tool's own paging"), found(0)._2)
+
+  test("arguments longer than the arguments cap are refused before the tool runs"):
+    val capped = Mcp.Limits(TestComposition.mcpLimits.result, Mcp.ArgumentsMaxChars(10))
+    val found = called(
+      Vector(call(tool = "bookmarks", arguments = """{"limit":"1000000"}""")),
+      TestComposition.owner,
+      capped
+    )
+    assert(found(0)._2.contains("the arguments hold 19 characters, more than the server takes"), found(0)._2)
+    assert(found(0)._2.contains("Invalid arguments"), found(0)._2)

@@ -34,9 +34,11 @@ final class Registry(authentication: Authentication, authorizer: Authorizer, ans
   def mcp(
       tools: Vector[Tool],
       rest: Vector[ServerEndpoint[Any, Identity]],
-      about: Mcp.About
+      about: Mcp.About,
+      limits: () => Mcp.Limits
   ): ServerEndpoint[Any, Identity] =
-    Mcp(authentication, authorizer, answers, InProcess(rest, decodeFailures), decodeFailures).endpoint(tools, about)
+    Mcp(authentication, authorizer, answers, InProcess(rest, decodeFailures), decodeFailures, limits)
+      .endpoint(tools, about)
 
   def decodeFailures: DecodeFailureHandler[Identity] = DecodeFailureHandler.pure[Identity] { context =>
     DefaultDecodeFailureHandler.respond(context).map { (_, headers) =>

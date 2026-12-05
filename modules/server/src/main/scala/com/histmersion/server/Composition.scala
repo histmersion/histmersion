@@ -18,7 +18,7 @@ import com.histmersion.operations.registry.{Mcp, Registry, Tool}
 import com.histmersion.util.database.Schema
 import com.histmersion.util.jobs.JobService
 import com.histmersion.config.personal.PersonalConfig
-import com.histmersion.config.settings.Layers
+import com.histmersion.config.settings.{Layers, McpConfig}
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.util.nonempty.NonEmptyVector
 import com.histmersion.util.runtime.{Graph, Hot, Live, Plan}
@@ -54,6 +54,7 @@ final class Composition(
     val bookmarks: BookmarkService,
     val notes: NoteService,
     val listLimit: Live[Paging.Size],
+    val mcpLimits: Live[Mcp.Limits],
     val reloading: Reloading,
     val restarter: Restarter
 ):
@@ -154,7 +155,8 @@ final class Composition(
     rest :+ registry.mcp(
       tools,
       rest,
-      Mcp.About(name = info.name.shown, version = info.version.shown, path = Vector("mcp"))
+      Mcp.About(name = info.name.shown, version = info.version.shown, path = Vector("mcp")),
+      () => mcpLimits.current
     )
 
 object Composition:
@@ -177,5 +179,21 @@ object Composition:
             .map(_.listLimit)
             .left
             .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.personal.list-limit"))))
+      )(using Hot.Release.nothing)
+      .map(hot => Live.of(graph, hot))
+
+  def mcpLimits(graph: Graph[Layers]): Either[Problems, Live[Mcp.Limits]] =
+    graph
+      .node[Mcp.Limits](Plan.Name("mcp.limits"), Vector.empty, Vector(Plan.Key("histmersion.mcp")))(building =>
+        McpConfig
+          .settings(building.config.resolved)
+          .map(read =>
+            Mcp.Limits(
+              result = Mcp.ResultMaxChars.lift.rewrapped(read.resultMaxChars),
+              arguments = Mcp.ArgumentsMaxChars.lift.rewrapped(read.argumentsMaxChars)
+            )
+          )
+          .left
+          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.mcp"))))
       )(using Hot.Release.nothing)
       .map(hot => Live.of(graph, hot))

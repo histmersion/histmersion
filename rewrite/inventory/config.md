@@ -25,7 +25,7 @@ concerns (the hot graph, ADR 0040); some keys need a restart (`restartable`).
 | - [ ] merge | 32 | auto-merge, new-at-most, minhash-size, finding-near-at-least, finding-within-km |
 | - [ ] limits | 17 | max-page, search, findings, snippet-chars, chunk-chars, reindex-chars |
 | - [ ] ui | 40 | tiles, tiles-max-zoom, tiles-tone, base-map-source, marker-radius, viewport-debounce-ms, page-size |
-| - [ ] mcp | 2 | result-max-chars, arguments-max-chars |
+| - [x] mcp | 2 | result-max-chars, arguments-max-chars |
 | - [ ] query | 5 | user, password, timeout-ms, max-rows, max-cell-chars |
 | - [ ] lint | 2 | max-items, suggestions |
 | - [ ] media | 116 | user-agent, timeout-seconds, request-interval-ms, max-retries, per-collection keys |

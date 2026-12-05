@@ -7,6 +7,7 @@ import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.domain.kernel.paging.Paging
 import com.histmersion.domain.personal.{Bookmark, BookmarkService, Note, NoteService, Referables}
 import com.histmersion.kernel.Secret
+import com.histmersion.operations.registry.Mcp
 import com.histmersion.util.database.Schema
 import com.histmersion.util.identity.{Ids, Origin}
 import com.histmersion.util.jobs.{Job, JobService}
@@ -20,7 +21,8 @@ final case class TestComposition(
     reference: String,
     trusted: Vector[Access.Network],
     trustedAs: Roles.Name,
-    keyed: TestComposition.Keyed = TestComposition.Keyed(Vector.empty, None)
+    keyed: TestComposition.Keyed = TestComposition.Keyed(Vector.empty, None),
+    mcpLimits: Mcp.Limits = TestComposition.mcpLimits
 ):
   def composition: Composition =
     val layers = Layers
@@ -71,6 +73,7 @@ final case class TestComposition(
         )
       ),
       listLimit = Live.fixed(Paging.Size(200)),
+      mcpLimits = Live.fixed(mcpLimits),
       reloading = Reloading(Graph(layers, TestComposition.clock), settings, Reload.Drain(0L)),
       restarter = Restarter.manual
     )
@@ -87,6 +90,8 @@ final case class TestComposition(
 
 object TestComposition:
   final case class Keyed(networks: Vector[Access.Network], key: Option[Secret[Access.Written]])
+
+  def mcpLimits: Mcp.Limits = Mcp.Limits(Mcp.ResultMaxChars(100000), Mcp.ArgumentsMaxChars(67108864))
 
   def owner: Roles.Name = Roles.Name("owner")
   def reader: Roles.Name = Roles.Name("reader")
