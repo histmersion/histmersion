@@ -2,6 +2,7 @@ package com.histmersion.cli
 
 import com.histmersion.api.kernel.Markdown
 import com.histmersion.api.kernel.operation.Command
+import com.histmersion.api.library.LibraryOperations
 import com.histmersion.api.settings.SettingsOperations
 import com.histmersion.api.settings.instance.InstanceOperations
 import com.histmersion.kernel.boundary.cli.NewtypeCli.spelled
@@ -38,10 +39,13 @@ final class CatalogueRenderingSuite extends FunSuite:
         rendering.markdown(
           InstanceOperations.command(InstanceOperations.Session),
           200,
-          """{"principal":"local","permissions":["instance.read","settings.write"]}"""
+          """{"principal":"local","permissions":["instance.read","settings.write"],""" +
+            """"operations":["version","settings_write"]}"""
         )
       ),
-      Some("acting as: local\npermissions: instance.read, settings.write")
+      Some(
+        "acting as: local\npermissions: instance.read, settings.write\noperations: version, settings_write"
+      )
     )
 
   test("a settings answer renders its report"):
@@ -60,6 +64,22 @@ final class CatalogueRenderingSuite extends FunSuite:
       )
     )
 
+  test("a library answer renders as master's: get prints the view's text, citekeys a list"):
+    assertEquals(
+      shown(rendering.markdown(LibraryOperations.command(LibraryOperations.ShowView), 200, "# The Walls\n\n_1990_")),
+      Some("# The Walls\n\n_1990_")
+    )
+    assertEquals(
+      shown(
+        rendering.markdown(
+          LibraryOperations.command(LibraryOperations.Citekeys),
+          200,
+          """["zqalpha1990_tell","zqbeta2001_cove"]"""
+        )
+      ),
+      Some("- `zqalpha1990_tell`\n- `zqbeta2001_cove`")
+    )
+
   test("a refusal, an unreadable answer and an unknown command are not rendered"):
     val version = InstanceOperations.command(InstanceOperations.Version)
     assertEquals(rendering.markdown(version, 200, "not json"), None)
@@ -67,5 +87,13 @@ final class CatalogueRenderingSuite extends FunSuite:
       rendering.markdown(version, 403, """{"outcome":"Refused","problems":[{"group":"g","case":"c","text":"t"}]}"""),
       None
     )
-    val unnamed = Command(Vector.empty, version.summary, version.method, version.path, version.parameters, version.body)
+    val unnamed = Command(
+      words = Vector.empty,
+      summary = version.summary,
+      permission = version.permission,
+      method = version.method,
+      path = version.path,
+      parameters = version.parameters,
+      body = version.body
+    )
     assertEquals(rendering.markdown(unnamed, 200, """{"name":"Histmersion","version":"next"}"""), None)

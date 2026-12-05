@@ -20,6 +20,12 @@ final class ShowLawSuite extends FunSuite:
       Folio.parse(raw).toOption.forall(_.shown == raw.toString)
     })
 
+  test("a double shows alike on the JVM and in the browser: a whole one keeps its .0"):
+    assertEquals(40.0.shown, "40.0")
+    assertEquals((-3.0).shown, "-3.0")
+    assertEquals(34.6.shown, "34.6")
+    assertEquals(0.5.shown, "0.5")
+
   test("a literal newtype shows as its literal"):
     assertEquals(Caption("Lion Gate").shown, "Lion Gate")
     assertEquals(Folio(12L).shown, "12")

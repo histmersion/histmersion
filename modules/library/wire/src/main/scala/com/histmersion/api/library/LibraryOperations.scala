@@ -1,0 +1,263 @@
+package com.histmersion.api.library
+
+import com.github.plokhotnyuk.jsoniter_scala.core.JsonValueCodec
+import com.histmersion.api.kernel.WireConfig.given
+import com.histmersion.api.kernel.Markdown
+import com.histmersion.api.kernel.operation.{
+  Catalogue,
+  Command,
+  Operation,
+  Permission,
+  Rationale,
+  Rendered,
+  Requires,
+  Surface,
+  Surfaces
+}
+import com.histmersion.util.nonempty.NonEmptyVector
+import com.histmersion.api.kernel.time.Year
+import com.histmersion.api.library.citations.{Contradictions, Edge, Graph, Neighbor}
+import com.histmersion.api.library.sources.{Alias, Passages, Source, View}
+import com.histmersion.kernel.boundary.json.NewtypeJson.given
+import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
+import hearth.kindlings.tapirschemaderivation.KindlingsSchema
+import sttp.tapir.{path, query, stringBodyUtf8AnyFormat, stringToPath, Codec, CodecFormat, EndpointIO}
+
+sealed trait LibraryOperations[I, O]
+
+object LibraryOperations extends Catalogue[LibraryOperations], Rendered[LibraryOperations]:
+  def markdown[I, O](declared: LibraryOperations[I, O], answer: O): Markdown = LibraryMarkdown.of(declared, answer)
+
+  case object ShowView
+      extends LibraryOperations[
+        (Citekey, View.FullText, Option[View.Section], Option[View.Heading], Option[View.Offset], Option[View.Length]),
+        Markdown
+      ]
+      with Requires[Permission.LibraryRead]
+  case object ShowSource
+      extends LibraryOperations[(Citekey, Source.WithBody), Source.Shown]
+      with Requires[Permission.LibraryRead]
+  case object ShowPassages
+      extends LibraryOperations[
+        (Citekey, Passages.Query, Passages.Regex, Option[Passages.Count], Option[Passages.Units]),
+        Passages
+      ]
+      with Requires[Permission.LibraryRead]
+  case object Citekeys extends LibraryOperations[Unit, Vector[Citekey]] with Requires[Permission.LibraryRead]
+  case object Aliases extends LibraryOperations[Unit, Vector[Alias]] with Requires[Permission.LibraryRead]
+  case object Neighbors
+      extends LibraryOperations[(Citekey, List[Edge.Kind]), Vector[Neighbor]]
+      with Requires[Permission.LibraryRead]
+  case object ShowGraph
+      extends LibraryOperations[(Citekey, Option[Graph.Depth]), Graph]
+      with Requires[Permission.LibraryRead]
+  case object ShowContradictions
+      extends LibraryOperations[(Option[Citekey], Option[Year]), Contradictions]
+      with Requires[Permission.LibraryRead]
+
+  override def words[I, O](declared: LibraryOperations[I, O]): Vector[Command.Word] = declared match
+    case ShowView     => Vector(Command.Word("get"))
+    case ShowPassages => Vector(Command.Word("passages"))
+    case ShowSource | Citekeys | Aliases | Neighbors | ShowGraph | ShowContradictions =>
+      Command.Word.of(operation(declared).id)
+
+  def operations: Vector[Catalogue.Declared[LibraryOperations, ?, ?]] =
+    val view: Catalogue.Declared[LibraryOperations, ?, ?] = declare(ShowView)
+    val source: Catalogue.Declared[LibraryOperations, ?, ?] = declare(ShowSource)
+    val passages: Catalogue.Declared[LibraryOperations, ?, ?] = declare(ShowPassages)
+    val citekeys: Catalogue.Declared[LibraryOperations, ?, ?] = declare(Citekeys)
+    val aliases: Catalogue.Declared[LibraryOperations, ?, ?] = declare(Aliases)
+    val neighbors: Catalogue.Declared[LibraryOperations, ?, ?] = declare(Neighbors)
+    val graph: Catalogue.Declared[LibraryOperations, ?, ?] = declare(ShowGraph)
+    val contradictions: Catalogue.Declared[LibraryOperations, ?, ?] = declare(ShowContradictions)
+    Vector(view, source, passages, citekeys, aliases, neighbors, graph, contradictions)
+
+  private given kinds: Codec[String, Edge.Kind, CodecFormat.TextPlain] =
+    Operation.word(Edge.Kind.values.toSeq)
+
+  private given sections: Codec[String, View.Section, CodecFormat.TextPlain] =
+    Operation.word(View.Section.values.toSeq)
+
+  private def text: EndpointIO.Body[String, Markdown] =
+    stringBodyUtf8AnyFormat(summon[Codec[String, Markdown, CodecFormat.TextPlain]])
+
+  private def citekeysListed: JsonValueCodec[Vector[Citekey]] = summon[KindlingsJsonValueCodec[Vector[Citekey]]]
+
+  private def citekeysShape: KindlingsSchema[Vector[Citekey]] = summon[KindlingsSchema[Vector[Citekey]]]
+
+  private def aliasesListed: JsonValueCodec[Vector[Alias]] = summon[KindlingsJsonValueCodec[Vector[Alias]]]
+
+  private def aliasesShape: KindlingsSchema[Vector[Alias]] = summon[KindlingsSchema[Vector[Alias]]]
+
+  private def neighborsListed: JsonValueCodec[Vector[Neighbor]] = summon[KindlingsJsonValueCodec[Vector[Neighbor]]]
+
+  private def neighborsShape: KindlingsSchema[Vector[Neighbor]] = summon[KindlingsSchema[Vector[Neighbor]]]
+
+  override def guidance[I, O](declared: LibraryOperations[I, O]): Option[Operation.Guidance] = declared match
+    case ShowPassages =>
+      Some(
+        Operation.Guidance(
+          "Find a word, phrase or quotation inside ONE source's full text — `grep` over its body. Returns the " +
+            "passages around each match (the match in **bold**), each with its `offset` into the body and the " +
+            "heading it sits under, then how many more there are. `q` is matched LITERALLY (no stemming), " +
+            "case-insensitive, accents optional (`Hattusa` finds `Ḫattuša`), curly quotes and dashes as plain " +
+            "ones; its words may span a line break. `regex: true` makes it a Java regex (`^`/`$` per line). " +
+            "`limit` passages (default 10, max 50), `context` characters around each match (default 600, max " +
+            "3000). Use it to check what a source says about a term."
+        )
+      )
+    case Neighbors =>
+      Some(
+        Operation.Guidance(
+          "Typed edges to/from a source: references, challenges, refutes, updates, superseded_by and the rest. " +
+            "The output lists the sources it cites and is cited by (with their status), the articles, and the " +
+            "names not in the corpus yet. `kind` (repeatable) filters by edge kind. An empty result is not " +
+            "evidence of agreement — disagreement edges are extremely sparse in the corpus. Use `contradictions` " +
+            "for a focused disagreement view, not this."
+        )
+      )
+    case ShowGraph =>
+      Some(
+        Operation.Guidance(
+          "Source dependency GRAPH: BFS traversal of the citation/relationship network around a source, " +
+            "returning a D3-ready node+link structure. Each node carries citekey, title, year, status and BFS depth. Links " +
+            "carry the edge kind. Use `depth` to control how far to walk (0–4, default 2). Edge kinds include: " +
+            "references, challenges, refutes, updates, superseded_by, supersedes, confirms, cites, " +
+            "foundational_for, compilation_of, review_of, verifies."
+        )
+      )
+    case ShowContradictions =>
+      Some(
+        Operation.Guidance(
+          "Disagreement edges and contested statuses in the corpus. With a `citekey`: its challenges/refutes/" +
+            "updates/superseded_by edges in both directions, with the other side's year and status. Without: " +
+            "corpus-wide — every source that has such an edge OR whose status is contested|superseded|debunked|" +
+            "retracted. `since` filters on the challenging source's publication year. An empty result is not " +
+            "evidence of agreement — disagreement edges are extremely sparse."
+        )
+      )
+    case ShowView =>
+      Some(
+        Operation.Guidance(
+          "Fetch one source by citekey. `section` selects what to return: summary (abstract), findings, " +
+            "notes (the agent's article about this source), toc (table of contents: headings with byte " +
+            "offsets into the body), body (the full converted text, sliceable), or all. Default returns " +
+            "summary + findings + notes. `heading` returns only the body chunks under one heading " +
+            "(case-insensitive prefix match). `offset`/`chars` slice the body: chars characters starting " +
+            "at offset (0-based), with a trailing '…N more chars — pass offset=M' when truncated. " +
+            "`fullText: true` is a shorthand for section=body without offset — capped at the configured " +
+            "limit (default 60 000 chars). Bodies are large (mean 450 KB, max 5.7 MB) — to find a word or " +
+            "a quotation inside one source use `passages`; otherwise prefer `search` snippets or a " +
+            "`section`/`heading` slice over the full body. " +
+            "Use after `search` to read what a source says — not to discover sources."
+        )
+      )
+    case ShowSource | Citekeys | Aliases => None
+
+  private def listsForPages: Surfaces =
+    Surfaces.Only(
+      NonEmptyVector.of(Surface.Rest, Surface.Cli),
+      Rationale("the whole list serves pages and scripts; an agent finds a source with search, as on master")
+    )
+
+  def operation[I, O](declared: LibraryOperations[I, O]): Operation[I, O] = declared match
+    case ShowView =>
+      Operation(
+        id = Operation.Id("get_source"),
+        summary = Operation.Summary("one source as Markdown: its record, one section, or a slice of its body"),
+        surfaces = Surfaces.All,
+        endpoint = Operation.answering.get
+          .in("api" / "sources" / path[Citekey]("citekey") / "view")
+          .in(
+            query[View.FullText]("fullText")
+              .default(View.FullText(false))
+              .description("true adds the stored scan, or with offset or chars a slice of the body")
+          )
+          .in(query[Option[View.Section]]("section"))
+          .in(query[Option[View.Heading]]("heading").description("only the body under headings with this prefix"))
+          .in(query[Option[View.Offset]]("offset").description("where the body slice starts"))
+          .in(query[Option[View.Length]]("chars").description("how much of the body (default and cap from config)"))
+          .out(text)
+      )
+    case ShowSource =>
+      Operation(
+        id = Operation.Id("source"),
+        summary = Operation.Summary("one source with its findings, by citekey or a former citekey"),
+        surfaces = Surfaces.Only(
+          NonEmptyVector.of(Surface.Rest, Surface.Cli),
+          Rationale("the record as JSON serves pages and scripts; an agent reads a source with get_source")
+        ),
+        endpoint = Operation.answering.get
+          .in("api" / "sources" / path[Citekey]("citekey"))
+          .in(
+            query[Source.WithBody]("body")
+              .default(Source.WithBody(true))
+              .description("false leaves the stored scan (ocrMarkdown) out")
+          )
+          .out(Operation.json[Source.Shown])
+      )
+    case ShowPassages =>
+      Operation(
+        id = Operation.Id("passages"),
+        summary = Operation.Summary("find text inside one source's body: the passages around each match"),
+        surfaces = Surfaces.All,
+        endpoint = Operation.answering.get
+          .in("api" / "sources" / path[Citekey]("citekey") / "passages")
+          .in(
+            query[Passages.Query]("q")
+              .description("the text to find (literal, case- and accent-insensitive), or a regex with regex=true")
+          )
+          .in(query[Passages.Regex]("regex").default(Passages.Regex(false)))
+          .in(query[Option[Passages.Count]]("limit").description("passages shown (default and cap from config)"))
+          .in(query[Option[Passages.Units]]("context").description("characters of context around a match"))
+          .out(Operation.json[Passages])
+      )
+    case Citekeys =>
+      Operation(
+        id = Operation.Id("citekeys"),
+        summary = Operation.Summary("every source's citekey, in byte order"),
+        surfaces = listsForPages,
+        endpoint = Operation.answering.get
+          .in("api" / "citekeys")
+          .out(Operation.json[Vector[Citekey]](using citekeysListed, citekeysShape))
+      )
+    case Aliases =>
+      Operation(
+        id = Operation.Id("source_aliases"),
+        summary = Operation.Summary("the former citekeys and the sources they name now"),
+        surfaces = listsForPages,
+        endpoint = Operation.answering.get
+          .in("api" / "source-aliases")
+          .out(Operation.json[Vector[Alias]](using aliasesListed, aliasesShape))
+      )
+    case Neighbors =>
+      Operation(
+        id = Operation.Id("neighbors"),
+        summary = Operation.Summary("the sources, articles and names a source cites or is cited by"),
+        surfaces = Surfaces.All,
+        endpoint = Operation.answering.get
+          .in("api" / "neighbors" / path[Citekey]("citekey"))
+          .in(query[List[Edge.Kind]]("kind"))
+          .out(Operation.json[Vector[Neighbor]](using neighborsListed, neighborsShape))
+      )
+    case ShowGraph =>
+      Operation(
+        id = Operation.Id("graph"),
+        summary = Operation.Summary("the sources around one, as nodes and links, to a depth"),
+        surfaces = Surfaces.All,
+        endpoint = Operation.answering.get
+          .in("api" / "graph" / path[Citekey]("citekey"))
+          .in(query[Option[Graph.Depth]]("depth"))
+          .out(Operation.json[Graph])
+      )
+    case ShowContradictions =>
+      Operation(
+        id = Operation.Id("contradictions"),
+        summary = Operation.Summary("the disagreeing edges, and the disputed sources no such edge touches"),
+        surfaces = Surfaces.All,
+        endpoint = Operation.answering.get
+          .in("api" / "contradictions")
+          .in(query[Option[Citekey]]("citekey"))
+          .in(query[Option[Year]]("since"))
+          .out(Operation.json[Contradictions])
+      )

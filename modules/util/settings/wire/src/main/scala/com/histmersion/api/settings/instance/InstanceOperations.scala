@@ -40,6 +40,16 @@ object InstanceOperations extends Catalogue[InstanceOperations], Rendered[Instan
     case Config                                        => Vector(Command.Word("ui"), Command.Word("config"))
     case Version | Health | Session | About | Commands => Command.Word.of(operation(declared).id)
 
+  override def guidance[I, O](declared: InstanceOperations[I, O]): Option[Operation.Guidance] = declared match
+    case Health =>
+      Some(
+        Operation.Guidance(
+          "Liveness check for the Histmersion MCP server: whether the server and its database answer, and the " +
+            "schema version."
+        )
+      )
+    case Version | Session | About | Config | Commands => None
+
   def operation[I, O](declared: InstanceOperations[I, O]): Operation[I, O] = declared match
     case Version =>
       Operation(
@@ -73,7 +83,13 @@ object InstanceOperations extends Catalogue[InstanceOperations], Rendered[Instan
       Operation(
         id = Operation.Id("config"),
         summary = Operation.Summary("what the web page is drawn with: tiles, limits, delays, the time range, the map"),
-        surfaces = Surfaces.All,
+        surfaces = Surfaces.Only(
+          NonEmptyVector.of(Surface.Rest, Surface.Cli),
+          Rationale(
+            "the page's drawing values are no agent's concern, and master's MCP tool config is the settings, " +
+              "which the tools settings, settings_write, config_reload and server_restart are"
+          )
+        ),
         endpoint = Operation.answering.get.in("api" / "config").out(Operation.json[UiConfig])
       )
     case Commands =>

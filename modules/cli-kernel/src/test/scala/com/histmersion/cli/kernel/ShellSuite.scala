@@ -12,7 +12,8 @@ final class ShellSuite extends FunSuite:
     def problem(text: String): Unit = problems += text
 
   private def listing: String =
-    """{"commands":[{"words":["version"],"summary":"the server's name and version","method":"GET",""" +
+    """{"commands":[{"words":["version"],"summary":"the server's name and version",""" +
+      """"permission":"instance.read","method":"GET",""" +
       """"path":[{"role":"fixed","text":"api"},{"role":"fixed","text":"version"}],"parameters":[],""" +
       """"body":"none"}]}"""
 
@@ -26,26 +27,39 @@ final class ShellSuite extends FunSuite:
   private def ran(
       transport: Transport,
       arguments: Vector[String],
-      environment: Map[String, String]
+      reach: Shell.Reach
   ): (Exit, Vector[String], Vector[String]) =
     val recorded = Recorded()
-    val exit = Shell(transport, environment, Shell.Rendering.raw).run(arguments)(using recorded)
+    val exit = Shell(transport, reach, Shell.Rendering.raw).run(arguments)(using recorded)
     (exit, recorded.lines.toVector, recorded.problems.toVector)
+
+  private def nowhere: Shell.Reach = Shell.Reach(server = None, key = None)
 
   private def answering: Transport = server(Transport.Answer(200, """{"name":"Histmersion","version":"next"}"""))
 
   test("a command the server lists is sent and its answer printed"):
     assertEquals(
-      ran(answering, Vector("--server", "http://127.0.0.1:1", "version"), Map.empty),
+      ran(answering, Vector("--server", "http://127.0.0.1:1", "version"), nowhere),
       (Exit.Done, Vector("""{"name":"Histmersion","version":"next"}"""), Vector.empty)
     )
 
-  test("the server is named by the environment when no option names it"):
-    val (exit, _, _) = ran(answering, Vector("version"), Map("HISTMERSION_SERVER_URL" -> "http://127.0.0.1:1"))
+  test("the server is named by the settings when no option names it"):
+    val (exit, _, _) = ran(answering, Vector("version"), Shell.Reach(server = Some("http://127.0.0.1:1"), key = None))
     assertEquals(exit, Exit.Done)
 
+  test("the settings' key goes with every request"):
+    val keys = ArrayBuffer.empty[Option[String]]
+    val keyed = Transport.scripted { request =>
+      keys += request.key
+      request.url.toString match
+        case "http://127.0.0.1:1/api/commands" => Right(Transport.Answer(200, listing))
+        case _                                 => Right(Transport.Answer(200, "{}"))
+    }
+    val (exit, _, _) = ran(keyed, Vector("version"), Shell.Reach(server = Some("http://127.0.0.1:1"), key = Some("k")))
+    assertEquals((exit, keys.toVector), (Exit.Done, Vector(Some("k"), Some("k"))))
+
   test("without a command the listed commands are shown"):
-    val (exit, lines, _) = ran(answering, Vector("--server", "http://127.0.0.1:1"), Map.empty)
+    val (exit, lines, _) = ran(answering, Vector("--server", "http://127.0.0.1:1"), nowhere)
     assertEquals((exit, lines), (Exit.Done, Vector("version\n    the server's name and version")))
 
   test("a refusal exits with its outcome's code and says its problems"):
@@ -56,19 +70,19 @@ final class ShellSuite extends FunSuite:
       )
     )
     assertEquals(
-      ran(refused, Vector("--server", "http://127.0.0.1:1", "version"), Map.empty),
+      ran(refused, Vector("--server", "http://127.0.0.1:1", "version"), nowhere),
       (Exit.Refused, Vector.empty, Vector("not permitted"))
     )
 
   test("an unknown command and a missing server are usage mistakes"):
-    assertEquals(ran(answering, Vector("--server", "http://127.0.0.1:1", "nothing"), Map.empty)._1, Exit.Usage)
-    assertEquals(ran(answering, Vector("version"), Map.empty)._1, Exit.Usage)
+    assertEquals(ran(answering, Vector("--server", "http://127.0.0.1:1", "nothing"), nowhere)._1, Exit.Usage)
+    assertEquals(ran(answering, Vector("version"), nowhere)._1, Exit.Usage)
 
   test("an unreachable server exits 3"):
     val down = Transport.scripted(request => Left(Transport.Unreachable(request.url, "refused")))
-    assertEquals(ran(down, Vector("--server", "http://127.0.0.1:1", "version"), Map.empty)._1, Exit.Unreachable)
+    assertEquals(ran(down, Vector("--server", "http://127.0.0.1:1", "version"), nowhere)._1, Exit.Unreachable)
 
   test("the self-check says hello without a server"):
-    val (exit, lines, _) = ran(answering, Vector("--self-check"), Map.empty)
+    val (exit, lines, _) = ran(answering, Vector("--self-check"), nowhere)
     assertEquals(exit, Exit.Done)
     assert(lines.exists(_.startsWith("hello from the capture-checked native CLI")), lines.toString)
