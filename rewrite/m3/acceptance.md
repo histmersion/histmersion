@@ -8,7 +8,8 @@ is in flight, and what is missing and why.
 | slice | state | evidence |
 |---|---|---|
 | S1 sources read model | in flight (this branch) | `library-model`: `Citekey` (master's rule), `Source` with `Source.Status` and `Source.Problem.Missing`, `Source.Repository`, `SourceService.get` (a former citekey reads the source under its current one) with `Implementation` and `InMemory` over `LibraryState`; `library-infra`: `SourceRow`, `PostgresSourceRepository`, `SourceTables.check`. `SourceServiceContract` on both twins (3 each), `SourceTablesSuite` (a good row read, one row per refusal counted with its reason); `library-infra` gets the test database (enforcement-only PR first) |
-| S0, S2–S9 | not started | `plan.md` §3 |
+| S0 the oracle fixture | in flight (stacked on S1) | `scripts/dev/library-oracle-fixture.sh` with its master patch (`plan.md` §2, as built) wrote `fixture-crafted.sql` and `fixture-resolved.sql` (master `4bbd94b98`, 24 tables whose rows differ from a fresh migrate: sources, findings, finding_places, edges, unresolved_edges, source_chunks, places and their names/footprints/relations, articles and links, assets and links, attestations, events, datings, goals and links, queue items, jobs, the log, map changes, the instance; loaded with `session_replication_role = replica`, so no trigger fires), `names.tsv` and master's `sources.txt`, `citations.txt`, `search.txt` into `library-infra`'s test resources. `LibraryOracleSuite` (library-infra): both fixtures load into next's migrated schema and their 5 sources read through `SourceTables.check` with none refused; the answer files' steps are planned — citations: 13 replayed on `crafted`, 1 write, 8 replayed on `resolved`; sources: 44 replayed on `resolved`, the rest writes or reads after them (M4); search: all replayed on `resolved`; all three files `notYet` |
+| S2–S9 | not started | `plan.md` §3 |
 
 ## 2. The data check on the restored copy
 
