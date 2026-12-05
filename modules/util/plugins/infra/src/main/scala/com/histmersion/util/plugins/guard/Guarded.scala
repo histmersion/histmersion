@@ -51,6 +51,26 @@ final class Guarded(limit: Duration, clock: Clock, journal: ProviderCalled.Journ
   private def described(service: Plugin): Either[Problems, Plugin.Info] =
     call(Guarded.unidentified).guarded(ProviderCalled.Operation.describe)(Right(service.info))
 
+  def completed(
+      fetcher: Staged.Contribution[SourceFetcher],
+      work: SourceFetcher.Work,
+      context: SourceFetcher.Context,
+      download: HostDownload^
+  ): Either[Problems, SourceFetcher.Fetched] =
+    fetch(fetcher, work, context).flatMap {
+      case SourceFetcher.Fetched.AfterCopies(copies, fallback) =>
+        download.fetch(copies, context.log) match
+          case found @ SourceFetcher.Fetched.Found(_) => Right(found)
+          case _                                      =>
+            call(fetcher.plugin)
+              .guarded(ProviderCalled.Operation.fetch)(Right(Guarded.checked(fallback.fetch(context), context)))
+              .map {
+                case SourceFetcher.Fetched.AfterCopies(_, _) => Guarded.nestedFallback
+                case answer                                  => download.settled(answer, context.log)
+              }
+      case answer => Right(download.settled(answer, context.log))
+    }
+
   private def call(plugin: Plugin.Info.Id): PluginCall = PluginCall(plugin, limit, clock, journal)
 
 object Guarded:
@@ -69,10 +89,17 @@ object Guarded:
           SourceFetcher.Absence.NotHeld,
           Plugin.Failure.Broken(Plugin.Failure.Breakage.Garbled)
         )
-      case SourceFetcher.Fetched.Found(file)              => SourceFetcher.Fetched.Found(file)
-      case SourceFetcher.Fetched.Miss(absence, failure)   => SourceFetcher.Fetched.Miss(absence, failure)
-      case SourceFetcher.Fetched.Refused(refusal, reason) => SourceFetcher.Fetched.Refused(refusal, reason)
-      case SourceFetcher.Fetched.Elsewhere(copies)        => SourceFetcher.Fetched.Elsewhere(copies)
+      case SourceFetcher.Fetched.Found(file)               => SourceFetcher.Fetched.Found(file)
+      case SourceFetcher.Fetched.Miss(absence, failure)    => SourceFetcher.Fetched.Miss(absence, failure)
+      case SourceFetcher.Fetched.Refused(refusal, reason)  => SourceFetcher.Fetched.Refused(refusal, reason)
+      case SourceFetcher.Fetched.Elsewhere(copies)         => SourceFetcher.Fetched.Elsewhere(copies)
+      case after @ SourceFetcher.Fetched.AfterCopies(_, _) => after
+
+  private[guard] def nestedFallback: SourceFetcher.Fetched =
+    SourceFetcher.Fetched.Miss(
+      SourceFetcher.Absence.Unanswered,
+      Plugin.Failure.Broken(Plugin.Failure.Breakage.Internal)
+    )
 
   private[guard] def pdf(bytes: IArray[Byte]): Boolean =
     bytes.length > PdfProbe && String(bytes.iterator.take(PdfProbe).toArray, StandardCharsets.ISO_8859_1)

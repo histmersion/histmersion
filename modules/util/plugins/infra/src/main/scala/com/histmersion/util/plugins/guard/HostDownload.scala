@@ -12,6 +12,7 @@ final class HostDownload(outbound: Outbound, largest: CopyLimit):
     case found @ SourceFetcher.Fetched.Found(_)        => found
     case missed @ SourceFetcher.Fetched.Miss(_, _)     => missed
     case refused @ SourceFetcher.Fetched.Refused(_, _) => refused
+    case SourceFetcher.Fetched.AfterCopies(_, _)       => Guarded.nestedFallback
 
   def fetch(copies: Vector[SourceFetcher.Copy], log: Log): SourceFetcher.Fetched =
     @tailrec def next(rest: List[SourceFetcher.Copy], last: SourceFetcher.Fetched): SourceFetcher.Fetched =
@@ -21,7 +22,7 @@ final class HostDownload(outbound: Outbound, largest: CopyLimit):
           one(copy, log) match
             case found @ SourceFetcher.Fetched.Found(_) => found
             case missed @ (SourceFetcher.Fetched.Miss(_, _) | SourceFetcher.Fetched.Refused(_, _) |
-                SourceFetcher.Fetched.Elsewhere(_)) =>
+                SourceFetcher.Fetched.Elsewhere(_) | SourceFetcher.Fetched.AfterCopies(_, _)) =>
               next(later, missed)
     next(copies.toList, SourceFetcher.Fetched.Miss(SourceFetcher.Absence.NotHeld, Plugin.Failure.NotFound))
 
@@ -92,9 +93,9 @@ object HostDownload:
     SourceFetcher.Fetched.Miss(SourceFetcher.Absence.NotHeld, Plugin.Failure.Broken(Plugin.Failure.Breakage.Garbled))
 
   private def answer(failure: Plugin.Failure): SourceFetcher.Fetched = failure match
-    case Plugin.Failure.NotFound       => SourceFetcher.Fetched.Miss(SourceFetcher.Absence.NotHeld, failure)
-    case Plugin.Failure.RateLimited(_) => SourceFetcher.Fetched.Miss(SourceFetcher.Absence.RateLimited, failure)
-    case Plugin.Failure.Unreachable    => SourceFetcher.Fetched.Miss(SourceFetcher.Absence.Unanswered, failure)
-    case Plugin.Failure.Refused(_)     => SourceFetcher.Fetched.Refused(SourceFetcher.Refusal.BotChallenge, failure)
-    case Plugin.Failure.Invalid(_)     => SourceFetcher.Fetched.Miss(SourceFetcher.Absence.Unconfigured, failure)
-    case Plugin.Failure.Broken(_)      => SourceFetcher.Fetched.Miss(SourceFetcher.Absence.NotHeld, failure)
+    case Plugin.Failure.NotFound          => SourceFetcher.Fetched.Miss(SourceFetcher.Absence.NotHeld, failure)
+    case Plugin.Failure.RateLimited(_, _) => SourceFetcher.Fetched.Miss(SourceFetcher.Absence.RateLimited, failure)
+    case Plugin.Failure.Unreachable       => SourceFetcher.Fetched.Miss(SourceFetcher.Absence.Unanswered, failure)
+    case Plugin.Failure.Refused(_)        => SourceFetcher.Fetched.Refused(SourceFetcher.Refusal.BotChallenge, failure)
+    case Plugin.Failure.Invalid(_)        => SourceFetcher.Fetched.Miss(SourceFetcher.Absence.Unconfigured, failure)
+    case Plugin.Failure.Broken(_)         => SourceFetcher.Fetched.Miss(SourceFetcher.Absence.NotHeld, failure)

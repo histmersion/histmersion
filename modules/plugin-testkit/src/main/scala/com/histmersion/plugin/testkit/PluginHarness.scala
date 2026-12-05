@@ -56,7 +56,7 @@ final class PluginHarness private (
     set.fetchers.find(_.id == fetcher) match
       case Some(contribution) =>
         val log = PluginLog(contribution.plugin, PluginHarness.sink(lines))
-        guarded.fetch(contribution, work, FetchContext(log, budgets)).map(download.settled(_, log))
+        guarded.completed(contribution, work, FetchContext(log, budgets), download)
       case None => Left(NonEmptyVector.one(TestkitProblem.NoFetcher(fetcher)))
 
 object PluginHarness:
