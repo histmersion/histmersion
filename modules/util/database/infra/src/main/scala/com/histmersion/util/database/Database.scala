@@ -16,7 +16,15 @@ import javax.sql.DataSource
 import scala.util.Using
 import scala.util.control.NonFatal
 
-final class Database private (pool: HikariDataSource, session: HikariDataSource, gate: WriteGate, key: Instance.Key):
+final class Database private (
+    pool: HikariDataSource,
+    session: HikariDataSource,
+    gate: WriteGate,
+    settings: DatabaseSettings,
+    application: Instance.Holder
+):
+  private val key: Instance.Key = settings.instance
+
   val transactor: Transactor = PostgresTransactor(pool, Some(gate))
 
   def quiesce[A](patience: Duration)(work: Transactor => A): Either[Problems, A] =
@@ -25,6 +33,8 @@ final class Database private (pool: HikariDataSource, session: HikariDataSource,
   def migrate(): Either[Problems, Schema.Version] = Migrator.migrate(pool)
 
   private[database] def dataSource: DataSource = pool
+
+  def queryAccess[A](use: QueryAccess => A): A = QueryAccess.opened(pool, settings, application)(use)
 
   def holding[A](work: Database.Held ?=> A): Either[Problems, A] =
     val held = Database.Held(session, key)
@@ -48,7 +58,16 @@ object Database:
     pooled(settings.poolSize).flatMap { pool =>
       try
         pooled(DatabaseSettings.PoolSize(1)).map { session =>
-          try use(Database(pool = pool, session = session, gate = WriteGate(), key = settings.instance))
+          try
+            use(
+              Database(
+                pool = pool,
+                session = session,
+                gate = WriteGate(),
+                settings = settings,
+                application = application
+              )
+            )
           finally session.close()
         }
       finally pool.close()
