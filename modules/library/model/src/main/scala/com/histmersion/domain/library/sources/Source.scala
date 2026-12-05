@@ -120,6 +120,8 @@ object Source:
     enum Rank derives CanEqual:
       case Exact, Former, Prefix
 
+    def canonical(links: Vector[Link]): Map[Citekey, Citekey] = chosen(links.filterNot(_.rank == Rank.Prefix))
+
     def chosen(links: Vector[Link]): Map[Citekey, Citekey] =
       links
         .groupBy(_.name)
@@ -204,7 +206,12 @@ object Source:
     def citekeys(using ReadTx): Either[Problems, Vector[Citekey]]
     def aliases(using ReadTx): Either[Problems, Vector[Alias]]
     def linked(names: Set[Citekey])(using ReadTx): Either[Problems, Vector[Link]]
-    def outgoing(citekey: Citekey)(using ReadTx): Either[Problems, Set[Edge.Kind]]
+    def formers(citekey: Citekey)(using ReadTx): Either[Problems, Set[Citekey]]
+    def wired(citekey: Citekey)(using ReadTx): Either[Problems, Edge.Wired]
+    def rewire(citekey: Citekey, wired: Edge.Wired, stamp: Time)(using WriteTx): Either[Problems, Unit]
+    def promote(citekey: Citekey, at: Time)(using WriteTx): Either[Problems, Unit]
+    def parked(using ReadTx): Either[Problems, Vector[Edge.Unresolved]]
+    def resolve(moved: Vector[Edge.Moved], at: Time)(using WriteTx): Either[Problems, Unit]
     def insert(source: Source)(using WriteTx): Either[Problems, Source]
     def rewrite(source: Source, stored: Time)(using WriteTx): Either[Problems, Source]
     def rescan(citekey: Citekey, scan: Option[Body.Text], body: Body)(using WriteTx): Either[Problems, Unit]

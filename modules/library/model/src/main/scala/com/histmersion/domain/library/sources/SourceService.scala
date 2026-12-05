@@ -7,6 +7,7 @@ import com.histmersion.domain.kernel.grant.Granted
 import com.histmersion.domain.kernel.paging.Paging
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.domain.library.{Citekey, LibraryState}
+import com.histmersion.domain.library.citations.Edge
 import com.histmersion.domain.library.findings.Finding
 import com.histmersion.kernel.Words
 import com.histmersion.util.identity.{Origin, Record}
@@ -31,6 +32,8 @@ trait SourceService:
   def known(citekeys: Set[Citekey], uids: Set[Id[Record]]): Either[Problems, Source.Known]
   def put(citekey: Citekey, put: Put, creator: Creator)(using Granted.LibraryWrite): Either[Problems, Source]
   def patch(citekey: Citekey, patch: Patch, creator: Creator)(using Granted.LibraryWrite): Either[Problems, Source]
+  def edges(citekey: Citekey): Either[Problems, Edge.Wired]
+  def resolve(creator: Creator)(using Granted.LibraryWrite): Either[Problems, Edge.Count]
 
 object SourceService:
   final case class Site(
@@ -52,6 +55,21 @@ object SourceService:
     ): Vector[Finding] =
       val made = Finding.Made(creator = creator, at = Finding.Time.lift.carried(Source.Time.of(clock)), origin = origin)
       replaced.settled(citekey, stored, made, replaced.unstored(stored).map(_ => ids.next[Record]()))
+
+    def wired(
+        from: Citekey,
+        outgoing: Vector[Edge.Outgoing],
+        links: Vector[Source.Link],
+        creator: Creator,
+        at: Source.Time
+    ): Edge.Wired =
+      Edge.Wired.settled(
+        from = from,
+        outgoing = outgoing,
+        known = Source.Link.canonical(links),
+        creator = creator,
+        at = Edge.Time.lift.carried(at)
+      )
 
     def made(creator: Creator): Put.Made =
       Put.Made(
@@ -117,12 +135,16 @@ object SourceService:
       val made = site.made(creator)
       transactor.write(
         for
-          written <- located(citekey).flatMap {
-            case Some(current) => repository.rewrite(put.over(current, made.at), current.updated)
-            case None          => repository.insert(put.fresh(citekey, made))
-          }
+          current <- located(citekey)
+          key = current.fold(citekey)(_.citekey)
+          formers <- repository.formers(key)
+          outgoing <- put.outgoing(key, formers)
+          written <- current match
+            case Some(stored) => repository.rewrite(put.over(stored, made.at), stored.updated)
+            case None         => repository.insert(put.fresh(citekey, made))
           _ <- repository.rescan(written.citekey, put.body, site.cut(put.body))
           _ <- refound(written.citekey, Finding.Replaced.all(written.citekey, put.findings), creator)
+          _ <- rewired(written, outgoing, creator)
         yield written
       )
 
@@ -133,9 +155,9 @@ object SourceService:
       transactor.write(
         for
           current <- found(citekey)
-          outgoing <- repository.outgoing(current.citekey)
-          patched <- patch.applied(current, outgoing, at)
-          written <- repository.rewrite(patched, current.updated)
+          stored <- repository.wired(current.citekey)
+          patched <- patch.written(current, stored.outgoing, citekey, at)
+          written <- repository.rewrite(patched.source, current.updated)
           _ <- patch.body.fold[Either[Problems, Unit]](Right(()))(scan =>
             repository.rescan(written.citekey, Some(scan), site.cut(Some(scan)))
           )
@@ -144,8 +166,35 @@ object SourceService:
               .findings(written.citekey)
               .flatMap(stored => refound(written.citekey, asked.applied(written.citekey, stored), creator))
           )
+          _ <- rewired(written, patched.outgoing, creator)
         yield written
       )
+
+    def edges(citekey: Citekey): Either[Problems, Edge.Wired] =
+      transactor.read(found(citekey).flatMap(source => repository.wired(source.citekey)))
+
+    def resolve(creator: Creator)(using Granted.LibraryWrite): Either[Problems, Edge.Count] =
+      val at = Source.Time.of(site.clock)
+      transactor.write(
+        for
+          parked <- repository.parked
+          targets = parked.flatMap(_.to.target).toSet
+          links <- if targets.isEmpty then Right(Vector.empty) else repository.linked(targets)
+          moved = Edge.Unresolved.moved(parked, Source.Link.chosen(links), creator, Edge.Time.lift.carried(at))
+          _ <- repository.resolve(moved, at)
+        yield Edge.Count.of(moved)
+      )
+
+    private def rewired(written: Source, outgoing: Vector[Edge.Outgoing], creator: Creator)(using
+        WriteTx
+    ): Either[Problems, Unit] =
+      val names = outgoing.flatMap(_.to.citekey).toSet
+      for
+        links <- if names.isEmpty then Right(Vector.empty) else repository.linked(names)
+        wired = site.wired(written.citekey, outgoing, links, creator, written.updated)
+        _ <- repository.rewire(written.citekey, wired, written.updated)
+        _ <- repository.promote(written.citekey, written.updated)
+      yield ()
 
     private def refound(citekey: Citekey, replaced: Finding.Replaced, creator: Creator)(using
         WriteTx
@@ -207,18 +256,7 @@ object SourceService:
       Right(state.get().sources.keys.toVector.sorted)
 
     def linked(names: Set[Citekey]): Either[Problems, Map[Citekey, Citekey]] =
-      val library = state.get()
-      val links = names.toVector.flatMap { name =>
-        library.sources.keys.toVector.collect {
-          case citekey if citekey == name =>
-            Source.Link(name = name, citekey = citekey, rank = Source.Link.Rank.Exact)
-          case citekey if citekey.continues(name) =>
-            Source.Link(name = name, citekey = citekey, rank = Source.Link.Rank.Prefix)
-        } ++ library.renamed
-          .get(name)
-          .map(current => Source.Link(name = name, citekey = current, rank = Source.Link.Rank.Former))
-      }
-      Right(Source.Link.chosen(links))
+      Right(Source.Link.chosen(links(state.get(), names)))
 
     def aliases: Either[Problems, Vector[Source.Alias]] =
       Right(
@@ -259,20 +297,110 @@ object SourceService:
     def put(citekey: Citekey, put: Put, creator: Creator)(using Granted.LibraryWrite): Either[Problems, Source] =
       val made = site.made(creator)
       val library = state.get()
-      val written = located(library, citekey).fold(put.fresh(citekey, made))(current => put.over(current, made.at))
-      Right(refound(rescanned(stored(written), put.body), Finding.Replaced.all(written.citekey, put.findings), creator))
+      val current = located(library, citekey)
+      val key = current.fold(citekey)(_.citekey)
+      put
+        .outgoing(key, library.renamed.collect { case (former, now) if now == key => former }.toSet)
+        .map { outgoing =>
+          val written = current.fold(put.fresh(citekey, made))(existing => put.over(existing, made.at))
+          val scanned = rescanned(stored(written), put.body)
+          rewired(refound(scanned, Finding.Replaced.all(written.citekey, put.findings), creator), outgoing, creator)
+        }
 
     def patch(citekey: Citekey, patch: Patch, creator: Creator)(using Granted.LibraryWrite): Either[Problems, Source] =
       val library = state.get()
       for
         current <- found(library, citekey)
-        outgoing = (library.edges.filter(_.from == current.citekey).map(_.kind) ++
-          library.unresolved.filter(_.from == current.citekey).map(_.kind)).toSet
-        patched <- patch.applied(current, outgoing, Source.Time.of(site.clock))
-        scanned = patch.body.fold(stored(patched))(scan => rescanned(stored(patched), Some(scan)))
-      yield patch.findings.fold(scanned)(asked =>
-        refound(scanned, asked.applied(scanned.citekey, findingsOf(state.get(), scanned.citekey)), creator)
+        patched <- patch.written(
+          current,
+          wiredOf(library, current.citekey).outgoing,
+          citekey,
+          Source.Time.of(site.clock)
+        )
+        scanned = patch.body.fold(stored(patched.source))(scan => rescanned(stored(patched.source), Some(scan)))
+        claimed = patch.findings.fold(scanned)(asked =>
+          refound(scanned, asked.applied(scanned.citekey, findingsOf(state.get(), scanned.citekey)), creator)
+        )
+      yield rewired(claimed, patched.outgoing, creator)
+
+    def edges(citekey: Citekey): Either[Problems, Edge.Wired] =
+      val library = state.get()
+      found(library, citekey).map(source => wiredOf(library, source.citekey))
+
+    def resolve(creator: Creator)(using Granted.LibraryWrite): Either[Problems, Edge.Count] =
+      val library = state.get()
+      val at = Source.Time.of(site.clock)
+      val targets = library.unresolved.flatMap(_.to.target).toSet
+      val chosen = Source.Link.chosen(links(library, targets))
+      val moved = Edge.Unresolved.moved(library.unresolved, chosen, creator, Edge.Time.lift.carried(at))
+      val gone = moved.map(_.parked).toSet
+      val _ = state.updateAndGet((now: LibraryState) =>
+        now
+          .modify(_.unresolved)
+          .using(_.filterNot(gone))
+          .modify(_.edges)
+          .using(edges => joined(edges, moved.map(_.resolved)))
+          .modify(_.sources)
+          .using(touched(_, moved.map(_.resolved.from).toSet, at))
       )
+      Right(Edge.Count.of(moved))
+
+    private def touched(sources: Map[Citekey, Source], citing: Set[Citekey], at: Source.Time): Map[Citekey, Source] =
+      sources.map((citekey, source) =>
+        citekey -> (if citing.contains(citekey) then source.modify(_.updated).setTo(at) else source)
+      )
+
+    private def wiredOf(library: LibraryState, citekey: Citekey): Edge.Wired =
+      Edge.Wired(
+        resolved = library.edges.filter(_.from == citekey),
+        parked = library.unresolved.filter(_.from == citekey)
+      )
+
+    private def joined(edges: Vector[Edge], added: Vector[Edge]): Vector[Edge] =
+      val held = edges.map(edge => (edge.from, edge.to, edge.kind)).toSet
+      edges ++ added
+        .filterNot(edge => held.contains((edge.from, edge.to, edge.kind)))
+        .distinctBy(edge => (edge.from, edge.to, edge.kind))
+
+    private def rewired(source: Source, outgoing: Vector[Edge.Outgoing], creator: Creator): Source =
+      val library = state.get()
+      val known = links(library, outgoing.flatMap(_.to.citekey).toSet)
+      val wired = site.wired(source.citekey, outgoing, known, creator, source.updated)
+      val itself = Edge.Name.of(source.citekey)
+      val waiting = library.unresolved.filter(edge => edge.to == itself && edge.from != source.citekey)
+      val promoted = waiting.map(edge =>
+        Edge(
+          from = edge.from,
+          to = source.citekey,
+          kind = edge.kind,
+          creator = edge.creator,
+          created = Some(Edge.Time.lift.carried(source.updated))
+        )
+      )
+      val _ = state.updateAndGet((now: LibraryState) =>
+        now
+          .modify(_.edges)
+          .using(edges => joined(edges.filterNot(_.from == source.citekey) ++ wired.resolved, promoted))
+          .modify(_.unresolved)
+          .using(parked =>
+            parked.filterNot(edge => edge.from == source.citekey || waiting.contains(edge)) ++ wired.parked
+          )
+          .modify(_.sources)
+          .using(touched(_, waiting.map(_.from).toSet, source.updated))
+      )
+      source
+
+    private def links(library: LibraryState, names: Set[Citekey]): Vector[Source.Link] =
+      names.toVector.flatMap { name =>
+        library.sources.keys.toVector.collect {
+          case citekey if citekey == name =>
+            Source.Link(name = name, citekey = citekey, rank = Source.Link.Rank.Exact)
+          case citekey if citekey.continues(name) =>
+            Source.Link(name = name, citekey = citekey, rank = Source.Link.Rank.Prefix)
+        } ++ library.renamed
+          .get(name)
+          .map(current => Source.Link(name = name, citekey = current, rank = Source.Link.Rank.Former))
+      }
 
     private def findingsOf(library: LibraryState, citekey: Citekey): Vector[Finding] =
       library.findings.filter(_.citekey == citekey)

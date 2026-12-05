@@ -4,6 +4,7 @@ import com.histmersion.api.kernel.problem.Problem as WireProblem
 import com.histmersion.domain.kernel.problem.Problem
 import com.histmersion.domain.kernel.time.Period
 import com.histmersion.domain.library.LibraryControllers
+import com.histmersion.domain.library.citations.Edge
 import com.histmersion.domain.library.sources.{Passages, Patch, Source}
 import com.histmersion.domain.personal.{Bookmark, Note, Personal, ReadMark, Target}
 import com.histmersion.operations.grant.Grant
@@ -44,6 +45,7 @@ final class ServerAnswers extends Answers:
     case period: Period.Problem                    => ServerAnswers.period(period)
     case source: Source.Problem                    => ServerAnswers.source(source)
     case patched: Patch.Problem                    => ServerAnswers.patched(patched)
+    case linked: Edge.Problem                      => ServerAnswers.edge(linked)
     case found: Passages.Problem                   => ServerAnswers.passages(found)
     case asked: LibraryControllers.Problem         => ServerAnswers.library(asked)
     case DatabaseProblem.Unreadable(table, column) =>
@@ -284,6 +286,25 @@ object ServerAnswers:
         )
       case Patch.Problem.CalibreNotNumeric(_) =>
         entry(group, WireProblem.Case("CalibreNotNumeric"), WireProblem.Text("a Calibre id is a number"))
+
+  private def edge(problem: Edge.Problem): WireProblem =
+    val group = WireProblem.Group("source")
+    problem match
+      case Edge.Problem.StoredOn(_, _, _, _) =>
+        entry(
+          group,
+          WireProblem.Case("StoredOn"),
+          WireProblem.Text(
+            "an edge whose src names another source is stored on that source, not here: patch that source to " +
+              "record it"
+          )
+        )
+      case Edge.Problem.ToItself(_) =>
+        entry(
+          group,
+          WireProblem.Case("ToItself"),
+          WireProblem.Text("an edge leads from a source to another one: its dst names this source")
+        )
 
   private def note(problem: Note.Problem): WireProblem =
     val group = WireProblem.Group("note")

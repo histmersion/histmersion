@@ -7,7 +7,8 @@ import com.histmersion.domain.kernel.paging.Paging
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.domain.library.Citekey
 import com.histmersion.domain.library.citations.Edge
-import com.histmersion.domain.library.citations.stored.KindWord
+import com.histmersion.domain.library.citations.stored.{EdgeRow, KindWord}
+import com.histmersion.util.database.Schema
 import com.histmersion.domain.library.findings.Finding
 import com.histmersion.domain.library.findings.stored.FindingRow
 import com.histmersion.domain.library.sources.stored.SourceRow
@@ -104,12 +105,68 @@ final class PostgresSourceRepository extends Source.Repository:
         .flatMap(found => SourceRow.decoded(found.map(_.source)))
     yield Source.Known(sources = found, renamed = renamed.toMap)
 
-  def outgoing(citekey: Citekey)(using ReadTx): Either[Problems, Set[Edge.Kind]] =
-    sql"""SELECT kind FROM edges WHERE src = $citekey
-          UNION SELECT kind FROM unresolved_edges WHERE src = $citekey"""
-      .query[KindWord]
+  def formers(citekey: Citekey)(using ReadTx): Either[Problems, Set[Citekey]] =
+    sql"SELECT alias FROM source_aliases WHERE citekey = $citekey".query[Citekey].rows.map(_.toSet)
+
+  def wired(citekey: Citekey)(using ReadTx): Either[Problems, Edge.Wired] =
+    for
+      resolved <- sql"""SELECT src, dst, kind, creator::text, created_at FROM edges WHERE src = $citekey
+                        ORDER BY kind, dst COLLATE "C""""
+        .query[EdgeRow]
+        .rows
+        .flatMap(found => EdgeRow.decoded(Schema.Table("edges"), found.map(_.edge)))
+      parked <- sql"""SELECT src, dst, kind, creator::text, NULL::timestamptz FROM unresolved_edges WHERE src = $citekey
+                      ORDER BY kind, dst COLLATE "C""""
+        .query[EdgeRow]
+        .rows
+        .flatMap(found => EdgeRow.decoded(Schema.Table("unresolved_edges"), found.map(_.parked)))
+    yield Edge.Wired(resolved = resolved, parked = parked)
+
+  def rewire(citekey: Citekey, wired: Edge.Wired, stamp: Source.Time)(using WriteTx): Either[Problems, Unit] =
+    val _ = sql"DELETE FROM edges WHERE src = $citekey".update.written
+    val _ = sql"DELETE FROM unresolved_edges WHERE src = $citekey".update.written
+    val _ = wired.resolved.map(edge => sql"""INSERT INTO edges (src, dst, kind, creator, created_at)
+            VALUES (${edge.from}, ${edge.to}, ${KindWord.of(edge.kind)},
+                    ${StoredCreator.written(edge.creator)}::jsonb, ${edge.created})
+            ON CONFLICT DO NOTHING""".update.written)
+    val _ = wired.parked.map(edge => sql"""INSERT INTO unresolved_edges (src, dst, kind, creator)
+            VALUES (${edge.from}, ${edge.to}, ${KindWord.of(edge.kind)}, ${StoredCreator.written(edge.creator)}::jsonb)
+            ON CONFLICT DO NOTHING""".update.written)
+    Right(restamp(Vector(citekey), stamp))
+
+  def promote(citekey: Citekey, at: Source.Time)(using WriteTx): Either[Problems, Unit] =
+    val created = Edge.Time.lift.carried(at)
+    sql"SELECT DISTINCT src FROM unresolved_edges WHERE dst = $citekey".query[Citekey].rows.map { citing =>
+      val _ = sql"""INSERT INTO edges (src, dst, kind, creator, created_at)
+                    SELECT src, dst, kind, creator, $created FROM unresolved_edges WHERE dst = $citekey
+                    ON CONFLICT DO NOTHING""".update.written
+      val _ = sql"DELETE FROM unresolved_edges WHERE dst = $citekey".update.written
+      restamp(citing, at)
+    }
+
+  private def restamp(citekeys: Vector[Citekey], at: Source.Time)(using WriteTx): Unit =
+    val _ = sql"""UPDATE sources SET updated_at = $at
+                  WHERE citekey = ANY($citekeys::text[]) AND updated_at IS DISTINCT FROM $at""".update.written
+
+  def parked(using ReadTx): Either[Problems, Vector[Edge.Unresolved]] =
+    sql"""SELECT src, dst, kind, creator::text, NULL::timestamptz FROM unresolved_edges
+          ORDER BY src COLLATE "C", kind, dst COLLATE "C""""
+      .query[EdgeRow]
       .rows
-      .map(_.flatMap(_.kind).toSet)
+      .flatMap(found => EdgeRow.decoded(Schema.Table("unresolved_edges"), found.map(_.parked)))
+
+  def resolve(moved: Vector[Edge.Moved], at: Source.Time)(using WriteTx): Either[Problems, Unit] =
+    val _ = moved.map { move =>
+      val edge = move.resolved
+      val parked = move.parked
+      val _ = sql"""INSERT INTO edges (src, dst, kind, creator, created_at)
+                    VALUES (${edge.from}, ${edge.to}, ${KindWord.of(edge.kind)},
+                            ${StoredCreator.written(edge.creator)}::jsonb, ${edge.created})
+                    ON CONFLICT DO NOTHING""".update.written
+      sql"""DELETE FROM unresolved_edges
+             WHERE src = ${parked.from} AND dst = ${parked.to} AND kind = ${KindWord.of(parked.kind)}""".update.written
+    }
+    Right(restamp(moved.map(_.resolved.from).distinct, at))
 
   def insert(source: Source)(using WriteTx): Either[Problems, Source] =
     one(

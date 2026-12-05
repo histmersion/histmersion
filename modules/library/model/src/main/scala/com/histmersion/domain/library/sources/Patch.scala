@@ -18,8 +18,24 @@ final case class Patch(
     period: Option[Period],
     tags: Option[Patch.Tags],
     findings: Option[Patch.Findings],
+    edges: Option[Patch.Edges],
     expected: Option[Source.Time]
 ):
+  def written(
+      existing: Source,
+      stored: Vector[Edge.Outgoing],
+      named: Citekey,
+      at: Source.Time
+  ): Either[Problems, Patch.Written] =
+    for
+      _ <- Patch.unchanged(existing, expected)
+      _ <- metadata.consistent
+      outgoing <- edges.fold[Either[Problems, Vector[Edge.Outgoing]]](Right(stored))(
+        _.applied(existing.citekey, named, stored)
+      )
+      source <- applied(existing, outgoing.map(_.kind).toSet, at)
+    yield Patch.Written(source, outgoing)
+
   def applied(existing: Source, outgoing: Set[Edge.Kind], at: Source.Time): Either[Problems, Source] =
     for
       _ <- Patch.unchanged(existing, expected)
@@ -129,6 +145,23 @@ object Patch:
         case None =>
           val kept = current.filterNot(finding => removed.contains(finding.id))
           Finding.Replaced(kept = kept, written = Finding.Numbered.added(citekey, kept.map(_.id).toSet, add))
+
+  final case class Edges(add: Vector[Edge.Input], remove: Vector[Edge.Input]):
+    def applied(
+        citekey: Citekey,
+        named: Citekey,
+        stored: Vector[Edge.Outgoing]
+    ): Either[Problems, Vector[Edge.Outgoing]] =
+      val accepted = Set(citekey, named).map(Edge.Name.of)
+      for
+        removed <- Edge.Input.outgoing(accepted = accepted, inputs = remove, part = Edge.Part.Removed)
+        wanted <- Edge.Input.outgoing(accepted = accepted, inputs = add, part = Edge.Part.Added)
+        added <- Edge.Outgoing.distinct(citekey, Set(Edge.Name.of(citekey)), wanted)
+      yield
+        val gone = removed.toSet
+        (stored.filterNot(gone) ++ added.filterNot(gone)).distinct
+
+  final case class Written(source: Source, outgoing: Vector[Edge.Outgoing])
 
   enum Problem extends KernelProblem derives CanEqual:
     case Stale(citekey: Citekey, expected: Source.Time)
