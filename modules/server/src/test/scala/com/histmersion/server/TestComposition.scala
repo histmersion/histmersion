@@ -8,6 +8,7 @@ import com.histmersion.domain.kernel.paging.Paging
 import com.histmersion.domain.library.LibraryState
 import com.histmersion.domain.library.citations.{Articles, CitationService, Cited}
 import com.histmersion.domain.library.findings.FindingService
+import com.histmersion.domain.library.notes.stored.NoteYaml
 import com.histmersion.domain.library.sources.{ArticleMentions, Body, Passages, SourceService}
 import com.histmersion.domain.personal.{
   Bookmark,
@@ -129,6 +130,7 @@ final case class TestComposition(
       sources = sources,
       findings = findings,
       citations = citations,
+      sourceNotes = NoteYaml(),
       reloading = Reloading(Graph[Layers, Http^{}](layers, TestComposition.clock), settings, Reload.Drain(0L))(using
         TestComposition.offline
       ),

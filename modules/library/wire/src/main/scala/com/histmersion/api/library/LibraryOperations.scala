@@ -43,6 +43,7 @@ object LibraryOperations extends Catalogue[LibraryOperations], Rendered[LibraryO
         Passages
       ]
       with Requires[Permission.LibraryRead]
+  case object ExportSource extends LibraryOperations[Citekey, Markdown] with Requires[Permission.LibraryRead]
   case object Citekeys extends LibraryOperations[Unit, Vector[Citekey]] with Requires[Permission.LibraryRead]
   case object Aliases extends LibraryOperations[Unit, Vector[Alias]] with Requires[Permission.LibraryRead]
   case object Neighbors
@@ -58,19 +59,20 @@ object LibraryOperations extends Catalogue[LibraryOperations], Rendered[LibraryO
   override def words[I, O](declared: LibraryOperations[I, O]): Vector[Command.Word] = declared match
     case ShowView     => Vector(Command.Word("get"))
     case ShowPassages => Vector(Command.Word("passages"))
-    case ShowSource | Citekeys | Aliases | Neighbors | ShowGraph | ShowContradictions =>
+    case ShowSource | ExportSource | Citekeys | Aliases | Neighbors | ShowGraph | ShowContradictions =>
       Command.Word.of(operation(declared).id)
 
   def operations: Vector[Catalogue.Declared[LibraryOperations, ?, ?]] =
     val view: Catalogue.Declared[LibraryOperations, ?, ?] = declare(ShowView)
     val source: Catalogue.Declared[LibraryOperations, ?, ?] = declare(ShowSource)
     val passages: Catalogue.Declared[LibraryOperations, ?, ?] = declare(ShowPassages)
+    val exported: Catalogue.Declared[LibraryOperations, ?, ?] = declare(ExportSource)
     val citekeys: Catalogue.Declared[LibraryOperations, ?, ?] = declare(Citekeys)
     val aliases: Catalogue.Declared[LibraryOperations, ?, ?] = declare(Aliases)
     val neighbors: Catalogue.Declared[LibraryOperations, ?, ?] = declare(Neighbors)
     val graph: Catalogue.Declared[LibraryOperations, ?, ?] = declare(ShowGraph)
     val contradictions: Catalogue.Declared[LibraryOperations, ?, ?] = declare(ShowContradictions)
-    Vector(view, source, passages, citekeys, aliases, neighbors, graph, contradictions)
+    Vector(view, source, passages, exported, citekeys, aliases, neighbors, graph, contradictions)
 
   private given kinds: Codec[String, Edge.Kind, CodecFormat.TextPlain] =
     Operation.word(Edge.Kind.values.toSeq)
@@ -152,6 +154,16 @@ object LibraryOperations extends Catalogue[LibraryOperations], Rendered[LibraryO
             "Use after `search` to read what a source says — not to discover sources."
         )
       )
+    case ExportSource =>
+      Some(
+        Operation.Guidance(
+          "Render a source as the Markdown note it would be on disk: YAML frontmatter (citekey, doi, " +
+            "title, authors, year, venue, status, topics, regions, tags, period_start/period_end, " +
+            "summary, findings) plus the notes body. This is the git-friendly mirror of the database " +
+            "and it round-trips back in through seed. To add or correct findings/tags/edges/notes on a source " +
+            "that already exists, use patch_source; never re-upload the whole source."
+        )
+      )
     case ShowSource | Citekeys | Aliases => None
 
   private def listsForPages: Surfaces =
@@ -211,6 +223,18 @@ object LibraryOperations extends Catalogue[LibraryOperations], Rendered[LibraryO
           .in(query[Option[Passages.Count]]("limit").description("passages shown (default and cap from config)"))
           .in(query[Option[Passages.Units]]("context").description("characters of context around a match"))
           .out(Operation.json[Passages])
+      )
+    case ExportSource =>
+      Operation(
+        id = Operation.Id("export_source"),
+        summary = Operation.Summary("one source as its Markdown note: YAML front matter and the notes"),
+        surfaces = Surfaces.Only(
+          NonEmptyVector.of(Surface.Rest, Surface.Mcp),
+          Rationale("the CLI writes every note into a folder with export, the Markdown mirror (M8), as on master")
+        ),
+        endpoint = Operation.answering.get
+          .in("api" / "sources" / path[Citekey]("citekey") / "export")
+          .out(text)
       )
     case Citekeys =>
       Operation(

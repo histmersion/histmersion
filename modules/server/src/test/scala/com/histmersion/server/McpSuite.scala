@@ -70,6 +70,7 @@ final class McpSuite extends FunSuite:
         "note",
         "get_source",
         "passages",
+        "export_source",
         "neighbors",
         "graph",
         "contradictions"

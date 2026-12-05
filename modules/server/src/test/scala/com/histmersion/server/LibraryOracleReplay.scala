@@ -38,18 +38,17 @@ object LibraryOracleReplay:
     case "contradictions" => Expected.Reworded(unnamed("### "), renderedFromAnswer)
     case "get_source" if call.arguments.contains("zqnone") =>
       Expected.Refused("a refusal's text is next's problem (migration.md §6)")
-    case "get_source"    => Expected.Same
-    case "export_source" => Expected.NotYet(noteYaml)
+    case "get_source"                                         => Expected.Same
+    case "export_source" if call.arguments.contains("zqnone") =>
+      Expected.Refused("a refusal's text is next's problem (migration.md §6)")
+    case "export_source" => Expected.Same
     case _               => Expected.NotYet("the writes and the checks: M4")
-
-  private def noteYaml: String =
-    "a source's export is its note's YAML front matter, written by the library D21 chooses: its spike is M4's"
 
   private def renderedFromAnswer: String =
     "a tool's Markdown is rendered from the answer alone, which does not name the citekey asked (migration.md §6)"
 
   def counted: Map[String, Int] =
-    Map("same" -> 39, "without" -> 2, "status" -> 5, "reworded" -> 6, "refused" -> 3, "not yet" -> 123)
+    Map("same" -> 41, "without" -> 2, "status" -> 5, "reworded" -> 6, "refused" -> 4, "not yet" -> 120)
 
   def path(step: String): Option[String] = step match
     case "neighbors after resolve"      => Some("/api/neighbors/zqalpha1990_tell")
@@ -70,7 +69,7 @@ object LibraryOracleReplay:
       case passages if passages.startsWith("/passages") => Expected.Same
       case "/articles"              => Expected.NotYet("the articles that cite a source: research, M5")
       case "/lint"                  => Expected.NotYet("a source's lint: the checks, M4")
-      case "/export"                => Expected.NotYet(noteYaml)
+      case "/export"                => Expected.Same
       case "/view?section=nonsense" =>
         Expected.SameStatus("a refusal's body is next's problem: outcome, group, case, text (migration.md §6)")
       case view if view.startsWith("/view") => Expected.Same
