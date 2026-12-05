@@ -18,7 +18,8 @@ final class RecordingsSuite extends FunSuite:
     environment = Map.empty,
     clock = Clock.fixed(Instant.parse("2026-12-05T12:00:00Z"), ZoneOffset.UTC),
     budget = Duration.ofSeconds(5L),
-    loader = getClass.getClassLoader
+    loader = getClass.getClassLoader,
+    host = PluginHarness.Host.none
   )
 
   private def upstream: Http = Http.scripted(request =>
