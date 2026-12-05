@@ -64,3 +64,18 @@ Run.Interrupted 27, Run.Draining 21, Run.Halted 4, Unclassified.Unclassified 1; 
 
 Not checked, and why: `log_events`, `log_counts`, `log_writes` (util.log is not on `next` yet) and `merges`,
 `merge_*` (util.data, M-later); each gets its row here when its stored shapes exist.
+
+## 4. Lane 2: the operations runtime and the three shells (2026-12-05)
+
+The lane-2 items of the M1 row, on `next` 9f7025209 and the chain #292 → #294 → #296 → #297 above it.
+
+| item | evidence | state |
+|---|---|---|
+| operations runtime: registry, REST projection, decode failures | `operations` (`Registry`, `Undecodable`, `Answers`): `RegistrySuite`, `UndecodableSuite`, `AnswersSuite` | met for REST |
+| authentication (G69–G71) | `ServerAuthentication`: the connection's address, `Forwarded`/`X-Forwarded-*`, Host and Origin checks and the bearer key through `Access`, the trusted network's role (`people.roles.*`) through `ServerPolicy`; `ListenerSuite` over HTTP | met for the owner on a trusted network and the bearer key; run tokens, personal access tokens, session cookie + CSRF and the local token file wait for their milestones (`design/features.md` §5) |
+| `Granted`, permissions | `Grant`/`Authorizer` mint `Granted[P]`; every handler lends its grant; the wire declares each operation's permission (`Requires[P]`, #294) and `SettingsHandlersSuite` holds every settings handler to its declaration and the names to `Grant.all` | met for instance and settings; the personal catalogue's declarations are lane 1's (M2); the generated operation → permission table and the full G70 matrix come with the larger catalogues |
+| `/api/session` | `InstanceOperations.Session`: principal and permissions; the web page derives its entitlements from it | met |
+| server shell: version, health, about, config, settings, restart, reload | `InstanceOperations` and `SettingsOperations` served over the registry; `OpenApiContractSuite` compares the twelve paths with master's document: every difference is `intended` (recorded in `migration.md` §6) or `notYet` | met, with `notYet` 15: `Problem.data` (2), About's master-only parts (8: acquireRecheck, agentLease, counts, lastBackup, lastBackupAgeSeconds, plugins, storage, upstreams) and UiConfig's (5: agentsEnabled, baseMapSource, buildId, mapLanguage, plugins); each arrives with the area that owns it (backups, plugins, agents, library, basemap) |
+| CLI shell from descriptors | `GET /api/commands` → `cli-kernel` `Invocation`/`Shell`, master's words (#291), exit codes from outcomes; answers printed as the catalogue's Markdown, `--json` the JSON (#297); the native CLI ran `version`, `health`, `session`, `config get`, `config reload`, `bookmarks list` against the native server | met; not yet: `cli.server-url` and `cli.token-file` from the user's files (E-FS keeps file reads in util.storage; an owner decision), job following |
+| web shell: routing, request type, entitlements, CSS generation | #292 (E-RAWREQ, E-STYLE, E-HTML, E-STYLESHEET with canaries) and #294: `Request`/`Loaded`/`Fetcher`, `Entitlements`/`Allowed[P]`, `Addressed`/`Router` with every inventory place and section, `style.Class`/`Token` generated from `style.css`; the server answers the page on each path with a CSP and the assets under `/web/`, in the JVM and the native binary | met; not yet: the session cookie with CSRF (G106), the build-id reload, the hash state, `HtmlSink`, budgets; the page was checked over HTTP and by unit suites, not in a browser |
+| MCP | no MCP surface on `next` yet (Chimp is on the class path, the registry has no MCP projection) | missing: the registry's MCP projection, and Markdown answers for it from the same `Rendered` catalogues |
