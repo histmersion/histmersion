@@ -399,7 +399,7 @@ object Architecture {
           "wire-kernel",
           Kernel,
           Seq("com.histmersion.api.kernel"),
-          Seq("newtype", "nonempty", "boundary-json"),
+          Seq("newtype", "nonempty", "boundary-json", "boundary-text"),
           wireLibraries,
           wireAllowed,
           scopes = Seq("com.histmersion.api.kernel")
