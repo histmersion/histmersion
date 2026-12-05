@@ -18,7 +18,7 @@ import com.histmersion.config.settings.{
 import com.histmersion.domain.library.citations.{Articles, CitationService, PostgresEdgeRepository}
 import com.histmersion.domain.library.findings.{FindingService, PostgresFindingRepository}
 import com.histmersion.domain.library.notes.stored.NoteYaml
-import com.histmersion.domain.library.sources.{ArticleMentions, PostgresSourceRepository, SourceService}
+import com.histmersion.domain.library.sources.{ArticleMentions, PostgresSourceRepository, Source, SourceService}
 import com.histmersion.domain.personal.{
   BookmarkService,
   NoteService,
@@ -119,7 +119,8 @@ import sttp.tapir.server.netty.sync.NettySyncServer
             mentions = ArticleMentions.none,
             ids = Ids(clock, SecureRandom()),
             origin = origin
-          )
+          ),
+          referrers = Source.Referrer.Registry.none
         )
         opened
           .migrate()

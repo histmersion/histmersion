@@ -1,6 +1,7 @@
 package com.histmersion.domain.library.sources
 
 import com.histmersion.domain.kernel.creator.Creator
+import com.histmersion.domain.kernel.database.Transactor
 import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.domain.kernel.time.{Period, Year}
 import com.histmersion.domain.library.{Citekey, LibraryState}
@@ -35,6 +36,14 @@ object Samples:
     ids = Ids(Clock.fixed(Instant.parse("2026-12-05T10:00:00Z"), ZoneOffset.UTC), SplittableRandom(7L)),
     origin = origin
   )
+
+  def stored(transactor: Transactor): SourceService =
+    SourceService(
+      transactor = transactor,
+      repository = PostgresSourceRepository(),
+      site = site,
+      referrers = Source.Referrer.Registry.none
+    )
 
   def mentions: Vector[ArticleMentions.Mention] =
     Vector(

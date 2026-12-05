@@ -676,3 +676,120 @@ abstract class SourceServiceContract extends FunSuite:
       )
       assertEquals(sources.resolve(manual)(using writer), Right(Edge.Count(0)))
     }
+
+  private def walls: Citekey = Citekey("zqauthor2020_walls")
+
+  private def citing: Put =
+    written
+      .modify(_.notes)
+      .setTo(
+        Some(
+          Source.Notes("See [[zqauthor2019_roads]], [[ zqauthor2019 #Ports|the roads]] and ![[zqauthor2019_roads]].")
+        )
+      )
+      .modify(_.summary)
+      .setTo(Some(Source.Summary("On [[zqauthor2019_roads]].")))
+      .modify(_.findings)
+      .setTo(Vector.empty)
+      .modify(_.edges)
+      .setTo(Vector(input(Edge.Name("zqauthor2019_roads"), Edge.Kind.Cites, None)))
+
+  private def renamed(sources: SourceService)(move: (Citekey, Citekey)): Either[Problems, Rename.Done] =
+    sources.rename(citekey = move._1, to = move._2, creator = manual)(using writer)
+
+  test("a rename moves the source, its findings and edges to the new citekey; the old one names it from then on"):
+    withService(library) { sources =>
+      val _ = sources.put(roads, written, manual)(using writer)
+      val _ = sources.put(sea, citing, manual)(using writer)
+      val done = renamed(sources)(roads -> walls)
+      assertEquals(done.map(_.source.citekey), Right(walls))
+      assertEquals(done.map(_.from), Right(roads))
+      assertEquals(done.map(_.findings), Right(Rename.Count(2)))
+      assertEquals(done.map(_.source.updated), Right(now))
+      assertEquals(
+        sources.findings(walls).map(_.map(_.id)),
+        Right(Vector(Finding.Id("zqauthor2020_walls#0"), Finding.Id("zqauthor2020_walls#1")))
+      )
+      assertEquals(sources.get(roads).map(_.citekey), Right(walls))
+      assertEquals(sources.current(roads), Right(Some(walls)))
+      assertEquals(resolvedOf(sources, sea), Right(Set(walls -> Edge.Kind.Cites)))
+      assertEquals(sources.citekeys.map(keys => (keys.contains(roads), keys.contains(walls))), Right((false, true)))
+      assertEquals(
+        sources.aliases.map(_.filter(_.current == walls)),
+        Right(Vector(Source.Alias(former = roads, current = walls)))
+      )
+    }
+
+  test("a rename rewrites the [[links]] to the old citekey and its short forms in every source's text, embeds kept"):
+    withService(library) { sources =>
+      val _ = sources.put(roads, written, manual)(using writer)
+      val _ = sources.put(sea, citing, manual)(using writer)
+      val done = renamed(sources)(roads -> walls)
+      assertEquals(done.map(_.retexted.map(_.citekey)), Right(Vector(sea)))
+      assertEquals(done.map(_.links), Right(Rename.Count(3)))
+      assertEquals(
+        sources.get(sea).map(source => (source.notes, source.summary, source.updated)),
+        Right(
+          (
+            Some(
+              Source.Notes(
+                "See [[zqauthor2020_walls]], [[ zqauthor2020_walls #Ports|the roads]] and ![[zqauthor2019_roads]]."
+              )
+            ),
+            Some(Source.Summary("On [[zqauthor2020_walls]].")),
+            now
+          )
+        )
+      )
+    }
+
+  test("a rename by a former citekey renames the source it names; back to a former citekey drops that alias"):
+    withService(library) { sources =>
+      assertEquals(renamed(sources)(Citekey("zqalpha1989_walls") -> walls).map(_.from), Right(Samples.tell.citekey))
+      assertEquals(renamed(sources)(walls -> Samples.tell.citekey).map(_.source.citekey), Right(Samples.tell.citekey))
+      assertEquals(
+        sources.aliases.map(_.map(alias => alias.former -> alias.current).toSet),
+        Right(Set(Citekey("zqalpha1989_walls") -> Samples.tell.citekey, walls -> Samples.tell.citekey))
+      )
+    }
+
+  test("a rename to a taken citekey, to another source's former one, to itself or of no source is refused"):
+    withService(library) { sources =>
+      val _ = sources.put(roads, written, manual)(using writer)
+      assertEquals(
+        renamed(sources)(roads -> Samples.bare.citekey).left.map(_.toVector),
+        Left(Vector[Problem](Rename.Problem.Taken(Samples.bare.citekey)))
+      )
+      assertEquals(
+        renamed(sources)(roads -> Citekey("zqalpha1989_walls")).left.map(_.toVector),
+        Left(Vector[Problem](Rename.Problem.Aliased(Citekey("zqalpha1989_walls"), Samples.tell.citekey)))
+      )
+      assertEquals(
+        renamed(sources)(roads -> roads).left.map(_.toVector),
+        Left(Vector[Problem](Rename.Problem.Same(roads)))
+      )
+      assertEquals(
+        renamed(sources)(Citekey("zqnobody1900_y") -> walls).left.map(_.toVector),
+        Left(Vector[Problem](Source.Problem.Missing(Citekey("zqnobody1900_y"))))
+      )
+      assertEquals(sources.get(roads).map(_.citekey), Right(roads))
+    }
+
+  test("a rename promotes the parked edges whose name is the new citekey or reaches it as a short form"):
+    withService(library) { sources =>
+      val waiting = written
+        .modify(_.findings)
+        .setTo(Vector.empty)
+        .modify(_.edges)
+        .setTo(
+          Vector(
+            input(Edge.Name("zqauthor2020"), Edge.Kind.Cites, None),
+            input(Edge.Name("zqauthor2020_walls"), Edge.Kind.Updates, None)
+          )
+        )
+      val _ = sources.put(sea, waiting, manual)(using writer)
+      val _ = sources.put(roads, written, manual)(using writer)
+      assertEquals(renamed(sources)(roads -> walls).map(_.promoted), Right(Rename.Count(2)))
+      assertEquals(resolvedOf(sources, sea), Right(Set(walls -> Edge.Kind.Cites, walls -> Edge.Kind.Updates)))
+      assertEquals(parkedOf(sources, sea), Right(Set.empty))
+    }

@@ -3,6 +3,7 @@ package com.histmersion.domain.library.sources
 import com.histmersion.domain.library.Citekey
 import com.histmersion.domain.library.findings.Finding
 import com.histmersion.util.nonempty.NonEmptyVector
+import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
 
 final class RenameSuite extends FunSuite:
@@ -40,3 +41,40 @@ final class RenameSuite extends FunSuite:
     assertEquals(rename.finding(Finding.Id("zqalpha1990_tell#3")), Some(Finding.Id("zqalpha1991_walls#3")))
     assertEquals(rename.finding(Finding.Id("zqalpha1990_tellx#3")), None)
     assertEquals(rename.shortForms, Vector(Citekey("zqalpha1990")))
+
+  test("a text's links to the old citekey or a short form move, labels and anchors kept; embeds and others do not"):
+    val rename = Rename.of(from = tell, to = walls).toOption.getOrElse(fail("the rename was refused"))
+    val text = Rename.Text(
+      "[[zqalpha1990_tell]], [[ ZqAlpha1990 #Walls|the walls]], ![[zqalpha1990_tell]], [[zqalpha1990_tellx]] " +
+        "and a bare zqalpha1990_tell"
+    )
+    val moved = text.retargeted(rename.target(Set(Citekey("zqalpha1990"))))
+    assertEquals(moved.links, Rename.Count(2))
+    assertEquals(
+      moved.text,
+      Rename.Text(
+        "[[zqalpha1991_walls]], [[ zqalpha1991_walls #Walls|the walls]], ![[zqalpha1990_tell]], " +
+          "[[zqalpha1990_tellx]] and a bare zqalpha1990_tell"
+      )
+    )
+    assertEquals(text.retargeted(rename.target(Set.empty)).links, Rename.Count(1))
+
+  test("a source's text is rewritten only where a link moved, with the count of links it moved"):
+    val rename = Rename.of(from = tell, to = walls).toOption.getOrElse(fail("the rename was refused"))
+    val mentioning = Source.Mentioning(
+      citekey = Citekey("zqbeta2001_cove"),
+      summary = Some(Source.Summary("On [[zqalpha1990_tell]].")),
+      notes = Some(Source.Notes("Nothing linked."))
+    )
+    assertEquals(
+      Rename.Retext.of(rename, Set.empty)(mentioning),
+      Some(
+        Rename.Retext(
+          citekey = Citekey("zqbeta2001_cove"),
+          summary = Some(Source.Summary("On [[zqalpha1991_walls]].")),
+          notes = Some(Source.Notes("Nothing linked."))
+        ) -> Rename.Count(1)
+      )
+    )
+    assertEquals(Rename.Retext.of(rename, Set.empty)(mentioning.modify(_.summary).setTo(None)), None)
+    assertEquals(Rename.Needle.of(tell), Rename.Needle("zqalpha1990"))
