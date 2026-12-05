@@ -258,6 +258,17 @@ Results in `spikes/`, sources on the branch `m0-spikes` (`spikes/<name>/`). What
   `kindlings-jsoniter-json`, the AST only, with no derivation (`design/modules.md` §5). The other plugins keep scala,
   iron and sttp client core.
 
+## Implemented on the M4 lane (2026-12-05; uncommitted)
+
+- Host CORE budgeting: pure quota decisions, the shared acquisition service and its Postgres/in-memory contract,
+  settings-derived hot limits, the server's lender and chain constructor. Existing `upstream_quota` schema retained.
+  In-memory contracts and server lender tests pass; Postgres execution is blocked by sbt's global staging permission.
+- SPI generation 5: hidden bearer headers and retained retry/rate headers on throttled failures. The HTTP guard and
+  testkit suites pass; existing fetcher recordings replay offline.
+- `upstreams-core`: metered DOI lookup and output downloads, tested with stubs and a sanitized keyless response.
+  The oa-core plugin preserves master's ordinary-copy-first order with one guarded fallback after failed host copies.
+  The fetcher and fallback tests pass; see ADR 0044 and lane 2's handoff.
+
 ## Next
 
 1. The owner decides D1–D25 (`README.md`).

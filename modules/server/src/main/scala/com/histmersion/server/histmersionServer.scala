@@ -52,7 +52,8 @@ import com.histmersion.util.database.{Database, Instance}
 import com.histmersion.util.http.{Http, Request, Url}
 import com.histmersion.util.identity.{Ids, OriginService, PostgresOriginRepository}
 import com.histmersion.util.jobs.{JobService, PostgresJobRepository}
-import com.histmersion.util.runtime.{Graph, Scope}
+import com.histmersion.domain.library.acquisition.{PostgresUpstreamQuotaRepository, UpstreamQuotaService}
+import com.histmersion.util.runtime.{Graph, Scope, Serial}
 import com.histmersion.util.settings.{Page, Reload, Setting}
 import com.histmersion.util.storage.{Files, Key, Location, Root, Watcher}
 import com.histmersion.operations.grant.Grant
@@ -166,12 +167,13 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                     listLimit <- Composition.listLimit(graph)
                     mcpLimits <- Composition.mcpLimits(graph)
                     plugins <- PluginBoot(loader, pluginHost, environment, clock).node(graph)
-                  yield (listLimit, mcpLimits, plugins)
+                    coreLimits <- CoreBudgetBoot.limits(graph)
+                  yield (listLimit, mcpLimits, plugins, coreLimits)
                 hot match
                   case Left(problems) =>
                     Logger.root.error(s"the hot settings could not be built: ${problems.toString}")
                     ServerExit.Failed
-                  case Right((listLimit, mcpLimits, _)) =>
+                  case Right((listLimit, mcpLimits, _, coreLimits)) =>
                     GazetteerMounts.of(
                       environment,
                       System.getProperty("user.home"),
@@ -183,6 +185,8 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                         Logger.root.error(s"the gazetteer's folders cannot be mounted: ${problems.toString}")
                         ServerExit.Failed
                       case Right(gazetteerFiles) => {
+                        val quotas = UpstreamQuotaService(opened.transactor, PostgresUpstreamQuotaRepository(), clock)
+                        val budgets = CoreBudget.Lender(quotas, coreLimits, clock, Serial.Pause.waiting)
                         val settings = LayeredSettings(layers, catalogue, stored)
                         val underService =
                           environment.get("XPC_SERVICE_NAME").exists(_.contains("histmersion")) ||
@@ -284,7 +288,9 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                           listLimit = listLimit,
                           mcpLimits = mcpLimits,
                           reloading = Reloading(graph, settings, reload.drain),
-                          restarter = stop
+                          restarter = stop,
+                          upstreamQuotas = quotas,
+                          upstreamBudgets = budgets
                         )
                         val hosts = layers.resolved.getStringList("histmersion.server.host").asScala.toList
                         val port = layers.resolved.getInt("histmersion.server.port")

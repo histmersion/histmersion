@@ -1,0 +1,47 @@
+package com.histmersion.domain.library.acquisition
+
+import com.augustnagro.magnum.sql
+import com.histmersion.domain.kernel.database.{ReadTx, WriteTx}
+import com.histmersion.domain.kernel.problem.Problems
+import com.histmersion.domain.library.acquisition.stored.QuotaRow
+import com.histmersion.kernel.boundary.db.NewtypeDb.given
+import com.histmersion.util.database.{DatabaseProblem, Schema}
+import com.histmersion.util.database.Sql.{rows, written}
+import com.histmersion.util.nonempty.NonEmptyVector
+
+final class PostgresUpstreamQuotaRepository extends UpstreamQuotaService.Repository:
+  def load()(using ReadTx): Either[Problems, Option[CoreQuota.State]] =
+    sql"""SELECT day, lookup_tokens::bigint, search_tokens::bigint, blocked_until, blocked_why,
+                 rate_limit::bigint, rate_remaining::bigint, observed_at
+          FROM upstream_quota WHERE upstream = ${CoreQuota.upstream}"""
+      .query[QuotaRow]
+      .rows
+      .map(_.headOption.map(_.state))
+
+  def locked(now: CoreQuota.Time)(using WriteTx): Either[Problems, CoreQuota.State] =
+    val fresh = CoreQuota.State.fresh(now)
+    val _ = sql"""INSERT INTO upstream_quota (upstream, day, lookup_tokens, search_tokens, updated_at)
+          VALUES (${CoreQuota.upstream}, ${fresh.day}, ${fresh.lookupTokens}, ${fresh.searchTokens}, $now)
+          ON CONFLICT (upstream) DO NOTHING""".update.written
+    sql"""SELECT day, lookup_tokens::bigint, search_tokens::bigint, blocked_until, blocked_why,
+                 rate_limit::bigint, rate_remaining::bigint, observed_at
+          FROM upstream_quota WHERE upstream = ${CoreQuota.upstream} FOR UPDATE"""
+      .query[QuotaRow]
+      .rows
+      .flatMap(_.headOption.map(_.state).toRight(missing))
+
+  def save(state: CoreQuota.State)(using WriteTx): Either[Problems, CoreQuota.State] =
+    sql"""UPDATE upstream_quota SET day = ${state.day}, lookup_tokens = ${state.lookupTokens},
+          search_tokens = ${state.searchTokens}, blocked_until = ${state.block.map(_.until)},
+          blocked_why = ${state.block.map(_.why)}, rate_limit = ${state.window.flatMap(_.limit)},
+          rate_remaining = ${state.window.flatMap(_.remaining)}, observed_at = ${state.window.map(
+        _.at
+      )}, updated_at = now()
+          WHERE upstream = ${CoreQuota.upstream} RETURNING upstream"""
+      .query[CoreQuota.Upstream]
+      .rows
+      .flatMap(_.headOption.toRight(missing).map(_ => state))
+
+  private def missing: Problems = NonEmptyVector.one(
+    DatabaseProblem.Unreadable(table = Schema.Table("upstream_quota"), column = Schema.Column("upstream"))
+  )
