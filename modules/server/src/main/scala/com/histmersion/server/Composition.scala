@@ -2,11 +2,15 @@ package com.histmersion.server
 
 import com.histmersion.api.kernel.BuildId
 import com.histmersion.api.kernel.operation.{Command, Operation}
+import com.histmersion.api.library.LibraryOperations
 import sttp.model.Header
 import sttp.tapir.model.ServerRequest
 import sttp.tapir.server.interceptor.{RequestInterceptor, RequestResult}
 import sttp.tapir.server.interceptor.RequestInterceptor.RequestResultTransform
 import com.histmersion.api.personal.PersonalOperations
+import com.histmersion.domain.library.{LibraryControllers, LibraryHandlers}
+import com.histmersion.domain.library.citations.CitationService
+import com.histmersion.domain.library.sources.SourceService
 import com.histmersion.api.settings.SettingsOperations
 import com.histmersion.api.settings.instance.{About, Info, InstanceOperations, UiConfig}
 import com.histmersion.config.settings.Ui
@@ -65,6 +69,8 @@ final class Composition(
     val listLimit: Live[Paging.Size],
     val noteLength: Live[Note.Length],
     val mcpLimits: Live[Mcp.Limits],
+    val sources: SourceService,
+    val citations: CitationService,
     val reloading: Reloading^,
     val restarter: Restarter
 ):
@@ -126,7 +132,8 @@ final class Composition(
   lazy val listing: Command.Listing = Command.Listing(
     registry.commands[InstanceOperations](InstanceOperations) ++
       registry.commands[SettingsOperations](SettingsOperations) ++
-      registry.commands[PersonalOperations](PersonalOperations)
+      registry.commands[PersonalOperations](PersonalOperations) ++
+      registry.commands[LibraryOperations](LibraryOperations)
   )
   lazy val requirements: Operation.Requirements = Operation.Requirements(
     InstanceOperations.requirements ++ SettingsOperations.requirements ++ PersonalOperations.requirements
@@ -138,6 +145,8 @@ final class Composition(
   lazy val instanceHandlers: InstanceHandlers = DI.wire[InstanceHandlers]
   lazy val marksControllers: MarksControllers = DI.wire[MarksControllers]
   lazy val marksHandlers: MarksHandlers = DI.wire[MarksHandlers]
+  lazy val libraryControllers: LibraryControllers = DI.wire[LibraryControllers]
+  lazy val libraryHandlers: LibraryHandlers = DI.wire[LibraryHandlers]
 
   def options: NettySyncServerOptions =
     NettySyncServerOptions.customiseInterceptors
@@ -148,12 +157,14 @@ final class Composition(
   def documented: Vector[AnyEndpoint] =
     registry.documented[InstanceOperations](InstanceOperations) ++
       registry.documented[SettingsOperations](SettingsOperations) ++
-      registry.documented[PersonalOperations](PersonalOperations)
+      registry.documented[PersonalOperations](PersonalOperations) ++
+      registry.documented[LibraryOperations](LibraryOperations)
 
   def endpoints: Vector[ServerEndpoint[Any, Identity]] =
     registry.rest[InstanceOperations](InstanceOperations, instanceHandlers) ++
       registry.rest[SettingsOperations](SettingsOperations, settingsHandlers) ++
-      registry.rest[PersonalOperations](PersonalOperations, marksHandlers)
+      registry.rest[PersonalOperations](PersonalOperations, marksHandlers) ++
+      registry.rest[LibraryOperations](LibraryOperations, libraryHandlers)
 
   def tools: Vector[Tool] =
     registry.tools[InstanceOperations](InstanceOperations, Tool.Rendering.of(InstanceOperations)) ++
