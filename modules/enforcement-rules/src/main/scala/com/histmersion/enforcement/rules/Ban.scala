@@ -207,6 +207,35 @@ object Ban:
       entryPointsExempt = false
     ),
     Ban(
+      Rule.ClassText,
+      List(
+        "com.raquo.laminar.defs.complex.ComplexHtmlKeys.cls",
+        "com.raquo.laminar.defs.complex.ComplexHtmlKeys.className",
+        "com.raquo.laminar.defs.complex.ComplexSvgKeys.cls",
+        "com.raquo.laminar.defs.complex.ComplexSvgKeys.className",
+        "com.raquo.laminar.api.L.cls",
+        "com.raquo.laminar.api.L.className",
+        "com.raquo.laminar.api.Laminar.cls",
+        "com.raquo.laminar.api.Laminar.className"
+      ),
+      Nil,
+      "writes the class attribute from text: name the classes of style.css through web-kernel's Classes",
+      placement => placement.inArea("web-kernel"),
+      entryPointsExempt = false
+    ),
+    Ban(
+      Rule.ClassText,
+      for
+        generated <- List("com.histmersion.web.kernel.style", "com.histmersion.api.kernel.style")
+        vocabulary <- List("Class", "Token")
+        method <- List("fromOrdinal", "valueOf")
+      yield s"$generated.$vocabulary.$method",
+      Nil,
+      "reaches a name of style.css from a number or text: name the case itself",
+      nowhere,
+      entryPointsExempt = false
+    ),
+    Ban(
       Rule.Assume,
       List(
         "io.github.iltotore.iron.assume",
