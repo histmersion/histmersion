@@ -366,6 +366,16 @@ final class RulesSuite extends munit.FunSuite:
     )
     admits(infra, file(header + "type Title = Title.T\nobject Title:\n  opaque type T = Int\n"))
 
+  test("E-ALIAS: an export of another package's type is refused with advice to import it, never to export it"):
+    val sources = Map(
+      "src/main/scala/R.scala" -> "package com.histmersion.domain.library.citations\n\nobject Reference:\n  enum Kind:\n    case Source\n",
+      "src/main/scala/A.scala" -> (header + "import com.histmersion.domain.library.citations.Reference\n\nobject Target:\n  export Reference.Kind\n")
+    )
+    refuses(Rule.Alias, infra, sources)
+    val said = probe.errors(infra, sources).mkString("\n")
+    assert(said.contains("re-exports com.histmersion.domain.library.citations.Reference.Kind"), said)
+    assert(!said.contains("with export"), said)
+
   test("E-VERIFIED: Predef's require in a verified part"):
     val source =
       "package com.histmersion.domain.library.verified\n\nobject Bounds:\n  private def check(x: Int): Int =\n    require(x > 0)\n    x\n  def one(): Int = check(1)\n"
