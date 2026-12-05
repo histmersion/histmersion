@@ -29,8 +29,14 @@ final case class Access(
         else if request.change == Access.Change.Writes &&
           !request.origin.forall(origin => origin.loopbackOrigin || origins.exists(_.sameName(origin)))
         then Left(Access.Problem.ForeignOrigin)
+        else if request.change == Access.Change.Writes && request.session == Access.Session.Stale then
+          Left(Access.Problem.StaleSession)
+        else if request.change == Access.Change.Writes && request.session == Access.Session.Unproven then
+          Left(Access.Problem.ForgedRequest)
         else if keyed then Right(Access.Admission.Keyed)
         else if request.bearer.isDefined then Left(Access.Problem.WrongKey)
+        else if request.session == Access.Session.Proven || request.session == Access.Session.Unproven then
+          Right(Access.Admission.Sessioned)
         else if client == Access.Standing.Trusted then Right(Access.Admission.Trusted)
         else Left(Access.Problem.KeyRequired)
 
@@ -59,7 +65,8 @@ object Access:
       host: Option[Written],
       origin: Option[Written],
       bearer: Option[Written],
-      change: Change
+      change: Change,
+      session: Session
   )
 
   private enum Standing derives CanEqual:
@@ -68,11 +75,15 @@ object Access:
   enum Change derives CanEqual:
     case Reads, Writes
 
+  enum Session derives CanEqual:
+    case Absent, Stale, Unproven, Proven
+
   enum Admission derives CanEqual:
-    case Trusted, Keyed
+    case Trusted, Keyed, Sessioned
 
   enum Problem extends KernelProblem derives CanEqual:
-    case RefusedNetwork, UndeclaredProxy, UnknownHost, ForeignOrigin, KeyRequired, WrongKey
+    case RefusedNetwork, UndeclaredProxy, UnknownHost, ForeignOrigin, KeyRequired, WrongKey, StaleSession,
+      ForgedRequest
 
     def outcome: Outcome = Outcome.Refused
 

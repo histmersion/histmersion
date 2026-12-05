@@ -23,6 +23,15 @@ object Operation:
   type Summary = Summary.T
   object Summary extends Newtype[String, Pure]
 
+  type Guidance = Guidance.T
+  object Guidance extends Newtype[String, Pure]
+
+  final case class Requirement(id: Id, permission: Permission.Name)
+
+  final case class Requirements(all: Vector[Requirement]):
+    def callable(held: Set[Permission.Name]): Vector[Id] =
+      all.filter(requirement => held.contains(requirement.permission)).map(_.id)
+
   def answering: PublicEndpoint[Unit, (StatusCode, Error), Unit, Any] =
     anonymous.errorOut(statusCode.and(json[Error]))
 

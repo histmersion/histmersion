@@ -1,11 +1,25 @@
 package com.histmersion.server
 
+import com.histmersion.api.kernel.{BuildId, SessionToken}
 import sttp.model.{Header, HeaderNames, StatusCode}
 import sttp.shared.Identity
 import sttp.tapir.server.ServerEndpoint
-import sttp.tapir.{byteArrayBody, endpoint, header, htmlBodyUtf8, paths, statusCode, stringToPath, PublicEndpoint}
+import sttp.tapir.{
+  byteArrayBody,
+  endpoint,
+  extractFromRequest,
+  header,
+  headers,
+  htmlBodyUtf8,
+  paths,
+  statusCode,
+  stringToPath,
+  PublicEndpoint
+}
 
-final class WebPage(index: String, loader: ClassLoader):
+final class WebPage(index: String, loader: ClassLoader, build: BuildId, authentication: ServerAuthentication):
+  private val filled: String = index.replace(WebPage.buildToken, BuildId.written(build))
+
   def endpoints: List[ServerEndpoint[Any, Identity]] =
     List(
       page(endpoint.get.in("")),
@@ -25,9 +39,20 @@ final class WebPage(index: String, loader: ClassLoader):
 
   private def page[I](route: PublicEndpoint[I, Unit, Unit, Any]): ServerEndpoint[Any, Identity] =
     route
+      .in(extractFromRequest(request => request))
       .out(header(Header(WebPage.policyHeader, WebPage.policy)))
+      .out(header(Header(HeaderNames.CacheControl, "no-store")))
+      .out(headers)
       .out(htmlBodyUtf8)
-      .serverLogicSuccess[Identity](_ => index)
+      .serverLogicSuccess[Identity] { (_, request) =>
+        authentication.opening(request) match
+          case Some(opened) =>
+            (
+              List(Header(HeaderNames.SetCookie, opened.setCookie)),
+              filled.replace(WebPage.sessionMark, SessionToken.written(opened.issued.token))
+            )
+          case None => (Nil, filled.replace(WebPage.sessionMark, ""))
+      }
 
   private def asset(name: String): Option[(String, Array[Byte])] =
     Option(loader.getResourceAsStream(name)).map { stream =>
@@ -38,6 +63,9 @@ final class WebPage(index: String, loader: ClassLoader):
 object WebPage:
   def served: String = "web"
   def indexResource: String = "web/index.html"
+  def buildResource: String = "web/build-id.txt"
+  def buildToken: String = "{{build}}"
+  def sessionMark: String = "{{session}}"
   def policyHeader: String = "Content-Security-Policy"
   def policy: String = "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
 
