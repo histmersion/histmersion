@@ -11,7 +11,8 @@ final case class DatabaseSettings(
     password: Secret[DatabaseSettings.Password],
     poolSize: DatabaseSettings.PoolSize,
     instance: Instance.Key,
-    lockCheck: DatabaseSettings.LockCheck
+    lockCheck: DatabaseSettings.LockCheck,
+    query: DatabaseSettings.Query
 )
 
 object DatabaseSettings:
@@ -28,6 +29,8 @@ object DatabaseSettings:
 
   type PoolSize = PoolSize.T
   object PoolSize extends Newtype[Int, Positive]
+
+  final case class Query(login: Login, password: Secret[Password], limits: Statement.Limits)
 
   type LockCheck = LockCheck.T
   object LockCheck extends Newtype[Int, Positive]:

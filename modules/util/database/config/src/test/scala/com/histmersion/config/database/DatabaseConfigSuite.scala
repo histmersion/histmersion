@@ -1,6 +1,6 @@
 package com.histmersion.config.database
 
-import com.histmersion.util.database.{DatabaseSettings, Instance}
+import com.histmersion.util.database.{DatabaseSettings, Instance, Statement}
 import hearth.kindlings.sconfigderivation.ConfigDecodingError
 import java.time.Duration
 import munit.FunSuite
@@ -19,6 +19,13 @@ final class DatabaseConfigSuite extends FunSuite:
        |    instance-lock-space = 1213420621
        |    instance-lock-server = 1
        |  }
+       |  query {
+       |    user = "histmersion_query"
+       |    password = "histmersion_query"
+       |    timeout-ms = 10000
+       |    max-rows = 500
+       |    max-cell-chars = 2000
+       |  }
        |}""".stripMargin
 
   private def read(text: String): Either[ConfigDecodingError, DatabaseSettings] =
@@ -34,6 +41,17 @@ final class DatabaseConfigSuite extends FunSuite:
         assertEquals(settings.lockCheck, DatabaseSettings.LockCheck(30))
         assertEquals(settings.lockCheck.every, Duration.ofSeconds(30))
         assertEquals(settings.password.toString, "Secret(hidden)")
+      case Left(refused) => fail(refused.getMessage)
+
+  test("histmersion.query reads into the read-only role's login and the statement's limits"):
+    read(block("8")) match
+      case Right(settings) =>
+        assertEquals(settings.query.login, DatabaseSettings.Login("histmersion_query"))
+        assertEquals(settings.query.password.toString, "Secret(hidden)")
+        assertEquals(
+          settings.query.limits,
+          Statement.Limits(Statement.Timeout(10000), Statement.Rows(500), Statement.CellChars(2000))
+        )
       case Left(refused) => fail(refused.getMessage)
 
   test("a pool of no connections is refused under its key"):
