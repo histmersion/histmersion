@@ -19,6 +19,34 @@ Maven repository, plugins never shade. What changes is the authority a plugin ge
   collection, AI provider (HTTP), AI runtime (command line, SPI-9: `ai-claude-code`, `ai-codex`, `ai-opencode`, G40),
   secret vault, and reserved for after the cut-over: OCR provider (#107), notification sink (#95).
 
+### Collection prerequisite (M4, SPI generation 7)
+
+`SourceCollection` is a separate extension point, registered through `Context.sourceCollections` with the fixed
+`source-collections` manifest grant. Its `Options` are data: title, description and the declared read/write
+capabilities. Queries, item metadata, format lists and changes use SPI values; the plugin returns the original or
+cover bytes through the existing SPI file shape. Items carry opaque collection ids and formats, rather than file
+paths the host could open. A collection resolves its own id on every read through its granted files/processes.
+
+The host stages collections with the other contributions. A failed registration or credential resolution withdraws
+them; a targeted generation rebuild carries only the contributions of retained plugins, and disabling a collection's
+plugin removes it from the new generation. `Guarded.collection` lends a `CollectionCall`; every operation runs inside
+`PluginCall.guarded` and records `collection.<operation>`. Write operations check the advertised capability inside
+the same guarded call before invoking the writer. Non-positive search limits are refused as invalid. The testkit's
+`collection(id)` exposes this host wrapper, and reports `NoCollection` for an absent registration.
+
+The fixture collection is crafted in memory. It verifies reads, all four write operations, read-only refusals, plugin
+exceptions/linkage failures and disabled registrations. Host tests cover withholding the registry, staged rollback,
+credential withdrawal and targeted reloads. This prerequisite does not provide the Calibre implementation, batch
+sync/audit operations, or a library ingest caller.
+
+Calibre is blocked pending a separate enforcement prerequisite: `plugins-calibre` currently has only the Scala,
+Iron and sttp library allowance and no upstream dependency. Its machine JSON and sqlite JSON replies need the
+Kindlings JSON AST already used by the other first-party parsers. Add jsoniter core and `kindlings-jsoniter-json`
+(AST only, no derivation) to that part in an enforcement-only change before implementing the parser; do not introduce
+a replacement JSON parser to avoid that change. The port will also need explicit bounded host launchers for the fixed
+`calibredb`/`sqlite3` tools (both server and testkit currently withhold all process bounds), and crafted on-disk fixture
+tests for reads, fallback and write-back. No personal Calibre library is a test fixture.
+
 ## 2. Authority: a plugin gets only what it declares (G120, E35)
 
 - **Manifest grants** in `META-INF/histmersion/plugin.conf`: HTTP hosts, file roots (by config key), tools it runs, the
