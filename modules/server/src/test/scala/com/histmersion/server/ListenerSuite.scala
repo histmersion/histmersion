@@ -250,6 +250,44 @@ final class ListenerSuite extends FunSuite:
     assert(found(0)._2.contains(""""text":"compare with Korfmann","title":"troy""""), found(0)._2)
     assert(found(2)._2.startsWith("""{"outcome":"Conflict","problems":[{"group":"note","case":"Changed""""))
 
+  test("a source is marked read and listed over HTTP; a place is unreadable, a period no item"):
+    val composition = TestComposition(reference, Vector(loopback)).composition
+    val found = Scope.supervised {
+      val server = NettySyncServer(composition.options).host("127.0.0.1").port(0)
+      val binding = summon[Scope].lending(server.addEndpoints(composition.endpoints.toList).start())
+      val backend = DefaultSyncBackend()
+      try
+        val read = basicRequest
+          .put(uri"http://127.0.0.1:${binding.port}/api/reading")
+          .body("""{"kind":"source","id":"beckman2003","read":true,"title":"Hittite Diplomatic Texts"}""")
+          .send(backend)
+        val listed = basicRequest.get(uri"http://127.0.0.1:${binding.port}/api/reading?show=read").send(backend)
+        val unread = basicRequest.get(uri"http://127.0.0.1:${binding.port}/api/reading/unread").send(backend)
+        val place = basicRequest
+          .post(uri"http://127.0.0.1:${binding.port}/api/reading/opened")
+          .body("""{"kind":"place","id":"troy"}""")
+          .send(backend)
+        val period = basicRequest
+          .post(uri"http://127.0.0.1:${binding.port}/api/reading/opened")
+          .body("""{"kind":"period","id":"lba"}""")
+          .send(backend)
+        Vector(read, listed, unread, place, period).map(answer =>
+          (answer.code.code, answer.body.fold(identity, identity))
+        )
+      finally backend.close()
+    }
+    assertEquals(found.map(_._1), Vector(200, 200, 200, 400, 400), found.toString)
+    assert(
+      found(0)._2.startsWith(
+        """{"kind":"source","id":"beckman2003","title":"Hittite Diplomatic Texts","read":true,"readAt":"""
+      ),
+      found(0)._2
+    )
+    assertEquals(found(1)._2, s"[${found(0)._2}]")
+    assertEquals(found(2)._2, """{"rows":[],"total":0,"offset":0}""")
+    assert(found(3)._2.startsWith("""{"outcome":"Usage","problems":[{"group":"reading","case":"Unreadable""""))
+    assert(found(4)._2.contains(""""case":"NotAnItem""""), found(4)._2)
+
   test("a request whose input does not decode is answered as the caller's mistake, as an Error"):
     val composition = TestComposition(reference, Vector(loopback), TestComposition.owner).composition
     val probe = Operation.answering.get.in("api" / "probe").in(query[Int]("limit")).handleSuccess(_ => ())
