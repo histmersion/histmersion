@@ -8,60 +8,50 @@ import com.histmersion.util.nonempty.NonEmptyVector
 import com.histmersion.util.storage.Content
 import java.net.InetAddress
 import java.util.concurrent.TimeUnit
+import javax.net.ssl.{SSLContext, SSLSocketFactory}
 import scala.concurrent.duration.FiniteDuration
-import sttp.client4.{
-  asByteArrayAlways,
-  asInputStreamAlways,
-  basicRequest,
-  BackendOptions,
-  DefaultSyncBackend,
-  Request as WireRequest,
-  SyncBackend
-}
-import sttp.model.{Header as WireHeader, Method as WireMethod, StatusCode, Uri}
+import sttp.client4.{asByteArrayAlways, basicRequest, BackendOptions, DefaultSyncBackend, SyncBackend}
+import sttp.model.{Header as WireHeader, Method as WireMethod, Uri}
 
 sealed trait Http extends Io:
   def send(request: Request): Either[Problems, Response]
-  def download(request: Request, largest: Response.Largest): Either[Problems, Response]
+  def download(request: Request, at: Address, largest: Response.Largest): Either[Problems, Response]
   def addresses(host: Url.Host): Either[Problems, Vector[Address]]
 
 object Http:
-  def open[A](client: Client)(work: Http^ ?=> A): A =
+  def open[A](client: Client)(work: Http^ ?=> A): A = open(client, SSLContext.getDefault.getSocketFactory)(work)
+
+  private[http] def open[A](client: Client, tls: SSLSocketFactory)(work: Http^ ?=> A): A =
     val backend = DefaultSyncBackend(BackendOptions.connectionTimeout(seconds(client.connectTimeout)))
-    try work(using Sending(backend, client))
+    try work(using Sending(backend, client, Pinned(client, tls)))
     finally backend.close()
 
   def scripted(answer: Request -> Either[Problems, Response]): Http =
-    Scripted(answer, _ => Right(Vector(Address.of(IArray[Byte](93, -72, -40, 34)))))
+    Scripted(answer, _ => Right(Vector(Address.of(IArray[Byte](93, -72, -40, 34)))), (request, _, _) => answer(request))
 
   def scripted(
       answer: Request -> Either[Problems, Response],
       resolve: Url.Host -> Either[Problems, Vector[Address]]
-  ): Http = Scripted(answer, resolve)
+  ): Http = Scripted(answer, resolve, (request, _, _) => answer(request))
+
+  def scripted(
+      answer: Request -> Either[Problems, Response],
+      resolve: Url.Host -> Either[Problems, Vector[Address]],
+      download: (Request, Address, Response.Largest) -> Either[Problems, Response]
+  ): Http = Scripted(answer, resolve, download)
 
   private def seconds(count: Client.Seconds): FiniteDuration = FiniteDuration(count.count, TimeUnit.SECONDS)
 
-  final private class Sending(backend: SyncBackend, client: Client) extends Http:
+  final private class Sending(backend: SyncBackend, client: Client, pinned: Pinned) extends Http:
     def send(request: Request): Either[Problems, Response] =
-      reaching(request)(uri =>
-        val answer = prepared(request, uri).response(asByteArrayAlways).send(backend)
-        Right(answered(answer.code, answer.headers, IArray.unsafeFromArray(answer.body)))
-      )
-
-    def download(request: Request, largest: Response.Largest): Either[Problems, Response] =
-      reaching(request)(uri =>
-        val answer = prepared(request, uri).response(asInputStreamAlways(largest.read)).send(backend)
-        answer.body
-          .map(bytes => answered(answer.code, answer.headers, bytes))
-          .toRight(NonEmptyVector.one(HttpProblem.Oversized(request.url)))
-      )
-
-    private def reaching(request: Request)(exchange: Uri => Either[Problems, Response]): Either[Problems, Response] =
       Uri.parse(request.url.text).toOption.filter(absolute) match
         case None      => Left(NonEmptyVector.one(HttpProblem.Malformed(request.url)))
         case Some(uri) =>
-          try exchange(uri)
+          try Right(sent(request, uri))
           catch case Faults.Caught(fault) => Left(NonEmptyVector.one(HttpProblem.Unreachable(request.url, fault)))
+
+    def download(request: Request, at: Address, largest: Response.Largest): Either[Problems, Response] =
+      pinned.exchange(request, at, largest)
 
     def addresses(host: Url.Host): Either[Problems, Vector[Address]] =
       try
@@ -78,22 +68,21 @@ object Http:
     private def absolute(uri: Uri): Boolean =
       uri.scheme.exists(scheme => scheme == "http" || scheme == "https") && uri.host.exists(_.nonEmpty)
 
-    private def prepared(request: Request, uri: Uri): WireRequest[Either[String, String]] =
+    private def sent(request: Request, uri: Uri): Response =
       val headers = (Header(Header.Name("User-Agent"), Header.Value.of(client.agent.text)) +: request.headers)
         .map(header => WireHeader(header.name.text, header.value.text)) ++
         request.hidden.map(hidden => SecretHeader.revealed(hidden.name, hidden.value))
-      val bare = basicRequest
+      val prepared = basicRequest
         .method(wire(request.method), uri)
         .headers(headers*)
         .readTimeout(seconds(client.readTimeout))
         .followRedirects(false)
-      request.body.fold(bare)(content => bare.body(Array.from(content.toBytes)))
-
-    private def answered(code: StatusCode, headers: Seq[WireHeader], body: IArray[Byte]): Response =
+        .response(asByteArrayAlways)
+      val answer = request.body.fold(prepared)(content => prepared.body(Array.from(content.toBytes))).send(backend)
       Response(
-        Status.of(code.code),
-        headers.map(header => Header(Header.Name.of(header.name), Header.Value.of(header.value))).toVector,
-        Content.of(body)
+        Status.of(answer.code.code),
+        answer.headers.map(header => Header(Header.Name.of(header.name), Header.Value.of(header.value))).toVector,
+        Content.of(IArray.unsafeFromArray(answer.body))
       )
 
     private def wire(method: Method): WireMethod = method match
@@ -106,12 +95,13 @@ object Http:
 
   final private class Scripted(
       answer: Request -> Either[Problems, Response],
-      resolve: Url.Host -> Either[Problems, Vector[Address]]
+      resolve: Url.Host -> Either[Problems, Vector[Address]],
+      fetched: (Request, Address, Response.Largest) -> Either[Problems, Response]
   ) extends Http:
     def send(request: Request): Either[Problems, Response] = answer(request)
 
-    def download(request: Request, largest: Response.Largest): Either[Problems, Response] =
-      answer(request).flatMap(response =>
+    def download(request: Request, at: Address, largest: Response.Largest): Either[Problems, Response] =
+      fetched(request, at, largest).flatMap(response =>
         if largest.admits(response.body.size) then Right(response)
         else Left(NonEmptyVector.one(HttpProblem.Oversized(request.url)))
       )
