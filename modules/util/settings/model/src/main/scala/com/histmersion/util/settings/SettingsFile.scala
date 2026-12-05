@@ -3,12 +3,14 @@ package com.histmersion.util.settings
 import com.histmersion.domain.kernel.problem.Problems
 import java.util.concurrent.atomic.AtomicReference
 
-trait SettingsFile:
-  def read: Either[Problems, Option[Page.File.Text]]
-  def included(file: Setting.Lock.File): Either[Problems, Option[Page.File.Text]]
+trait SettingsFile extends SettingsFile.Reading:
   def replace(text: Page.File.Text): Either[Problems, Option[Write.Backup]]
 
 object SettingsFile:
+  trait Reading:
+    def read: Either[Problems, Option[Page.File.Text]]
+    def included(file: Setting.Lock.File): Either[Problems, Option[Page.File.Text]]
+
   final class InMemory(
       written: AtomicReference[Option[Page.File.Text]],
       includes: Map[Setting.Lock.File, Page.File.Text]

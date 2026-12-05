@@ -13,6 +13,7 @@ import sttp.tapir.{EndpointInput, EndpointIO}
 final case class Command(
     words: Vector[Command.Word],
     summary: Operation.Summary,
+    permission: Permission.Name,
     method: Command.Method,
     path: Vector[Command.Segment],
     parameters: Vector[Command.Parameter],
@@ -21,7 +22,9 @@ final case class Command(
       KindlingsSchema
 
 object Command:
-  final case class Listing(commands: Vector[Command]) derives KindlingsJsonValueCodec, KindlingsSchema
+  final case class Listing(commands: Vector[Command]) derives KindlingsJsonValueCodec, KindlingsSchema:
+    def permitted(permissions: Set[Permission.Name]): Listing =
+      Listing(commands.filter(command => permissions.contains(command.permission)))
 
   type Word = Word.T
   object Word extends Newtype[String, Pure]:
@@ -78,11 +81,12 @@ object Command:
     @named("none") case Empty
     @named("json") case Json
 
-  def of[I, O](operation: Operation[I, O], words: Vector[Word]): Command =
+  def of[I, O](operation: Operation[I, O], words: Vector[Word], permission: Permission.Name): Command =
     val inputs = basics(operation.endpoint.input)
     Command(
       words = words,
       summary = operation.summary,
+      permission = permission,
       method = operation.endpoint.method.fold(Method.Get)(Command.method),
       path = inputs.collect {
         case EndpointInput.FixedPath(text, _, _)   => Segment(Segment.Role.Fixed, Segment.Text.of(text))
