@@ -49,7 +49,7 @@ object PluginCall:
 
     def outcome: Outcome = this match
       case Failed(_, Plugin.Failure.Unreachable)        => Outcome.Unreachable
-      case Failed(_, Plugin.Failure.RateLimited(_))     => Outcome.Unavailable
+      case Failed(_, Plugin.Failure.RateLimited(_, _))  => Outcome.Unavailable
       case Failed(_, Plugin.Failure.Refused(_))         => Outcome.Refused
       case Failed(_, Plugin.Failure.NotFound)           => Outcome.NotFound
       case Failed(_, Plugin.Failure.Invalid(_))         => Outcome.Usage
