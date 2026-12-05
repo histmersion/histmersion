@@ -2,7 +2,19 @@ package com.histmersion.api.library
 
 import com.github.plokhotnyuk.jsoniter_scala.core.JsonValueCodec
 import com.histmersion.api.kernel.WireConfig.given
-import com.histmersion.api.kernel.operation.{Catalogue, Command, Operation, Permission, Requires, Surfaces}
+import com.histmersion.api.kernel.Markdown
+import com.histmersion.api.kernel.operation.{
+  Catalogue,
+  Command,
+  Operation,
+  Permission,
+  Rationale,
+  Rendered,
+  Requires,
+  Surface,
+  Surfaces
+}
+import com.histmersion.util.nonempty.NonEmptyVector
 import com.histmersion.api.kernel.time.Year
 import com.histmersion.api.library.citations.{Contradictions, Edge, Graph, Neighbor}
 import com.histmersion.api.library.sources.{Alias, Passages, Source}
@@ -13,7 +25,9 @@ import sttp.tapir.{path, query, stringToPath, Codec, CodecFormat}
 
 sealed trait LibraryOperations[I, O]
 
-object LibraryOperations extends Catalogue[LibraryOperations]:
+object LibraryOperations extends Catalogue[LibraryOperations], Rendered[LibraryOperations]:
+  def markdown[I, O](declared: LibraryOperations[I, O], answer: O): Markdown = LibraryMarkdown.of(declared, answer)
+
   case object ShowSource
       extends LibraryOperations[(Citekey, Source.WithBody), Source.Shown]
       with Requires[Permission.LibraryRead]
@@ -65,6 +79,65 @@ object LibraryOperations extends Catalogue[LibraryOperations]:
 
   private def neighborsShape: KindlingsSchema[Vector[Neighbor]] = summon[KindlingsSchema[Vector[Neighbor]]]
 
+  override def guidance[I, O](declared: LibraryOperations[I, O]): Option[Operation.Guidance] = declared match
+    case ShowPassages =>
+      Some(
+        Operation.Guidance(
+          "Find a word, phrase or quotation inside ONE source's full text — `grep` over its body. Returns the " +
+            "passages around each match (the match in **bold**), each with its `offset` into the body and the " +
+            "heading it sits under, then how many more there are. `q` is matched LITERALLY (no stemming), " +
+            "case-insensitive, accents optional (`Hattusa` finds `Ḫattuša`), curly quotes and dashes as plain " +
+            "ones; its words may span a line break. `regex: true` makes it a Java regex (`^`/`$` per line). " +
+            "`limit` passages (default 10, max 50), `context` characters around each match (default 600, max " +
+            "3000). Use it to check what a source says about a term."
+        )
+      )
+    case Neighbors =>
+      Some(
+        Operation.Guidance(
+          "Typed edges to/from a source: references, challenges, refutes, updates, superseded_by and the rest. " +
+            "The output lists the sources it cites and is cited by (with their status), the articles, and the " +
+            "names not in the corpus yet. `kind` (repeatable) filters by edge kind. An empty result is not " +
+            "evidence of agreement — disagreement edges are extremely sparse in the corpus. Use `contradictions` " +
+            "for a focused disagreement view, not this."
+        )
+      )
+    case ShowGraph =>
+      Some(
+        Operation.Guidance(
+          "Source dependency GRAPH: BFS traversal of the citation/relationship network around a source, " +
+            "returning a D3-ready node+link structure. Each node carries citekey, title, year, status and BFS depth. Links " +
+            "carry the edge kind. Use `depth` to control how far to walk (0–4, default 2). Edge kinds include: " +
+            "references, challenges, refutes, updates, superseded_by, supersedes, confirms, cites, " +
+            "foundational_for, compilation_of, review_of, verifies."
+        )
+      )
+    case ShowContradictions =>
+      Some(
+        Operation.Guidance(
+          "Disagreement edges and contested statuses in the corpus. With a `citekey`: its challenges/refutes/" +
+            "updates/superseded_by edges in both directions, with the other side's year and status. Without: " +
+            "corpus-wide — every source that has such an edge OR whose status is contested|superseded|debunked|" +
+            "retracted. `since` filters on the challenging source's publication year. An empty result is not " +
+            "evidence of agreement — disagreement edges are extremely sparse."
+        )
+      )
+    case ShowSource =>
+      Some(
+        Operation.Guidance(
+          "Fetch one source by citekey (a former citekey works too): its title, authors, year, venue, status, " +
+            "period, topics, regions, tags, summary, notes and findings. To find a word or a quotation inside " +
+            "it use `passages`. Use after a search to read what a source says — not to discover sources."
+        )
+      )
+    case Citekeys | Aliases => None
+
+  private def listsForPages: Surfaces =
+    Surfaces.Only(
+      NonEmptyVector.of(Surface.Rest, Surface.Cli),
+      Rationale("the whole list serves pages and scripts; an agent finds a source with search, as on master")
+    )
+
   def operation[I, O](declared: LibraryOperations[I, O]): Operation[I, O] = declared match
     case ShowSource =>
       Operation(
@@ -100,7 +173,7 @@ object LibraryOperations extends Catalogue[LibraryOperations]:
       Operation(
         id = Operation.Id("citekeys"),
         summary = Operation.Summary("every source's citekey, in byte order"),
-        surfaces = Surfaces.All,
+        surfaces = listsForPages,
         endpoint = Operation.answering.get
           .in("api" / "citekeys")
           .out(Operation.json[Vector[Citekey]](using citekeysListed, citekeysShape))
@@ -109,7 +182,7 @@ object LibraryOperations extends Catalogue[LibraryOperations]:
       Operation(
         id = Operation.Id("source_aliases"),
         summary = Operation.Summary("the former citekeys and the sources they name now"),
-        surfaces = Surfaces.All,
+        surfaces = listsForPages,
         endpoint = Operation.answering.get
           .in("api" / "source-aliases")
           .out(Operation.json[Vector[Alias]](using aliasesListed, aliasesShape))

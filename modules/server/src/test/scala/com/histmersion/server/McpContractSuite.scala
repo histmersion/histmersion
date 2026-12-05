@@ -41,15 +41,18 @@ final class McpContractSuite extends FunSuite:
     try readFromString(String(stream.readAllBytes(), "UTF-8"))(using JsonCodec.jsonValueCodec)
     finally stream.close()
 
-  test("tools/list differs from master's for the instance, settings and personal tools only where named"):
+  test("tools/list differs from master's for the instance, settings, personal and library tools only where named"):
     assertEquals(differences(master = tools(master), next = tools(listed)).sorted, differs.keys.toVector.sorted)
 
-  test("a tool master offered opens with master's description, up to its first dash"):
+  test("a tool master offered opens with master's description, up to its first dash, unless named as reworded"):
     val before = descriptions(master)
     val after = descriptions(listed)
     val common = before.keys.filter(after.contains).toVector.sorted
-    assertEquals(common, Vector("bookmarks", "notes"))
-    common.foreach { name =>
+    assertEquals(
+      common,
+      Vector("bookmarks", "contradictions", "get_source", "graph", "neighbors", "notes", "passages")
+    )
+    common.filterNot(reworded.contains).foreach { name =>
       val opening = before(name).takeWhile(_ != '—')
       assert(after(name).startsWith(opening), s"$name: ${after(name)}")
     }
@@ -113,5 +116,22 @@ object McpContractSuite:
     "bookmarks: argument q only on next" -> "the REST query parameter's name, q, is the argument's",
     "notes: argument query only on master" -> "the REST query parameter's name, q, is the argument's",
     "notes: argument q only on next" -> "the REST query parameter's name, q, is the argument's",
-    "notes: argument item only on master" -> "the REST query parameter id is the item's key (master's item); beware: master's id was one note's, now the tool note"
+    "notes: argument item only on master" -> "the REST query parameter id is the item's key (master's item); beware: master's id was one note's, now the tool note",
+    "passages: argument query only on master" -> "the REST query parameter's name, q, is the argument's",
+    "passages: argument q only on next" -> "the REST query parameter's name, q, is the argument's",
+    "passages: q required only on next" -> "the REST query parameter's name, q, is the argument's",
+    "passages: query required only on master" -> "the REST query parameter's name, q, is the argument's",
+    "neighbors: argument kinds only on master" -> "the REST query parameter's name, kind (repeated), is the argument's",
+    "neighbors: argument kind only on next" -> "the REST query parameter's name, kind (repeated), is the argument's",
+    "get_source: argument body only on next" -> "the source's JSON operation: body=false leaves the stored scan out",
+    "get_source: argument fullText only on master" -> "master's get_source was the view: it arrives with S2's view",
+    "get_source: argument section only on master" -> "master's get_source was the view: it arrives with S2's view",
+    "get_source: argument heading only on master" -> "master's get_source was the view: it arrives with S2's view",
+    "get_source: argument offset only on master" -> "master's get_source was the view: it arrives with S2's view",
+    "get_source: argument chars only on master" -> "master's get_source was the view: it arrives with S2's view"
+  )
+
+  def reworded: Map[String, String] = Map(
+    "neighbors" -> "master's description named two sections, Sources and Topics, its answer never had",
+    "get_source" -> "the view's sections arrive with S2's view; until then the source with its findings"
   )

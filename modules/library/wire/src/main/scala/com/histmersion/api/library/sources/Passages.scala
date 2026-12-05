@@ -7,6 +7,7 @@ import com.histmersion.kernel.boundary.json.NewtypeJson.given
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema
 import io.github.iltotore.iron.constraint.any.Pure
+import scala.annotation.tailrec
 
 final case class Passages(
     citekey: Citekey,
@@ -31,10 +32,21 @@ object Passages:
   object Capped extends Newtype[Boolean, Pure]
 
   type Count = Count.T
-  object Count extends Newtype[Int, Pure]
+  object Count extends Newtype[Int, Pure]:
+    def beyond(total: Count, shown: Vector[Hit]): Option[Count] =
+      Option.when(unwrap(total) > shown.size)(carry(unwrap(total) - shown.size))
 
   type Units = Units.T
-  object Units extends Newtype[Int, Pure]
+  object Units extends Newtype[Int, Pure]:
+    private[library] def marked(text: String, spans: Vector[Span]): String =
+      @tailrec def loop(rest: List[Span], at: Int, done: Vector[String]): String = rest match
+        case span :: tail =>
+          val from = unwrap(span.start).max(at).min(text.length)
+          val to = unwrap(span.end).max(from).min(text.length)
+          val bold = if to > from then s"**${text.substring(from, to)}**" else ""
+          loop(tail, to, done :+ text.substring(at, from) :+ bold)
+        case Nil => (done :+ text.substring(at)).mkString
+      loop(spans.sortBy(span => unwrap(span.start)).toList, 0, Vector.empty)
 
   type Heading = Heading.T
   object Heading extends Newtype[String, Pure]

@@ -24,6 +24,8 @@ final case class OracleAnswer(names: Map[String, String]):
       }
       .mkString("\n")
 
+  def tool(answer: String): String = normalised(answer)
+
   private def json(text: String): String =
     Try(readFromString(text)(using JsonCodec.jsonValueCodec)).toOption match
       case Some(parsed) => normalised(OracleAnswer.laidOut(OracleAnswer.sorted(parsed)))

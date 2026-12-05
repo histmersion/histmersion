@@ -3,6 +3,7 @@ package com.histmersion.api.kernel.creator
 import com.histmersion.api.kernel.WireConfig.given
 import com.histmersion.kernel.Newtype
 import com.histmersion.kernel.boundary.json.NewtypeJson.given
+import com.histmersion.kernel.boundary.text.Show.shown
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.jsoniterderivation.annotations.named
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema
@@ -19,6 +20,37 @@ final case class Creation(
       KindlingsSchema
 
 object Creation:
+  extension (creation: Creation)
+    def line(at: Option[String]): String =
+      (Vector("Created", s"by ${creation.who}") ++ creation.surface.map(surface => s"via ${surface.wording}") ++
+        at.map(moment => s"at $moment")).mkString(" ")
+
+    def who: String = creation.kind match
+      case Kind.Manual       => "a person"
+      case Kind.Unattributed => "an unnamed caller"
+      case Kind.Unknown      => "someone not recorded"
+      case Kind.Automated    =>
+        val agent = creation.agent.fold("an automated caller")(_.wording)
+        val workflow = creation.workflow.fold("")(workflow => s" in workflow ${workflow.shown}")
+        val plugin = creation.plugin.fold("")(plugin => s" of ${plugin.shown}")
+        agent + workflow + plugin
+
+  extension (surface: Surface)
+    def wording: String = surface match
+      case Surface.Web      => "the web page"
+      case Surface.Cli      => "the command line"
+      case Surface.Rest     => "the REST API"
+      case Surface.Mcp      => "the MCP"
+      case Surface.Internal => "the server itself"
+
+  extension (agent: Agent)
+    def wording: String = (agent.kind, agent.definition, agent.provider, agent.model) match
+      case (Agent.Runner.Code, _, _, _)                       => "code"
+      case (_, Some(definition), Some(provider), Some(model)) =>
+        s"the agent ${definition.shown} (${provider.shown} ${model.shown})"
+      case (_, Some(definition), _, _) => s"a model of the agent ${definition.shown}"
+      case _                           => "a model"
+
   enum Kind derives CanEqual, KindlingsJsonValueCodec, KindlingsSchema:
     @named("manual") case Manual
     @named("automated") case Automated
