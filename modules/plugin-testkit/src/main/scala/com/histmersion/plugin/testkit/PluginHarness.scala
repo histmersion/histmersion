@@ -6,7 +6,16 @@ import com.histmersion.kernel.{Newtype, Secret}
 import com.histmersion.plugin.api.{Plugin, Registry, SecretVault, SourceFetcher, UpstreamBudget}
 import com.histmersion.util.http.{Http, Method, Url}
 import com.histmersion.util.nonempty.NonEmptyVector
-import com.histmersion.util.plugins.{CopyLimit, FetchContext, PluginHost, PluginSet, ProviderCalled}
+import com.histmersion.util.plugins.{
+  CopyLimit,
+  FetchChain,
+  FetchContext,
+  FetchOrder,
+  FetchOutcome,
+  PluginHost,
+  PluginSet,
+  ProviderCalled
+}
 import com.histmersion.util.plugins.guard.{Guarded, HostDownload, PluginLog}
 import com.histmersion.util.process.Processes
 import io.github.iltotore.iron.constraint.any.Pure
@@ -56,8 +65,21 @@ final class PluginHarness private (
     set.fetchers.find(_.id == fetcher) match
       case Some(contribution) =>
         val log = PluginLog(contribution.plugin, PluginHarness.sink(lines))
-        guarded.completed(contribution, work, FetchContext(log, budgets), download)
+        guarded.completed(
+          contribution,
+          work,
+          FetchContext(log, budgets, set.registered.toSet, pages = download),
+          download
+        )
       case None => Left(NonEmptyVector.one(TestkitProblem.NoFetcher(fetcher)))
+
+  def acquire(order: Vector[Registry.Id], work: SourceFetcher.Work): FetchOutcome =
+    FetchChain(guarded, PluginHarness.sink(lines), download, budgets, set.registered.toSet).fetch(
+      FetchOrder.of(set.fetchers, order),
+      work,
+      FetchOrder.Path.LegalOnly,
+      FetchOrder.Unauthorised.Withheld
+    )
 
 object PluginHarness:
   /** Loads `plugin` with `settings`, lends the harness to `use` and answers what it returned. `Left` when the plugin is
@@ -97,6 +119,8 @@ object PluginHarness:
     */
   type Host = Host.T
   object Host extends Newtype[String, Pure]:
+    def of(text: String): Host = carry(text)
+
     def none: Host = Host("")
     extension (host: Host) private[PluginHarness] def text: String = unwrap(host)
 

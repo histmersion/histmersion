@@ -9,13 +9,34 @@ final class TestkitProbePlugin extends Plugin:
   def register(settings: Settings, context: Plugin.Context): Either[Plugin.Failure, Unit] =
     for
       loud <- settings.flag(Settings.Key("loud"))
+      read <- settings.text(Settings.Key("memo-url"))
+      memoUrl <- read.toRight(Plugin.Failure.Invalid(Plugin.Failure.Field("memo-url")))
       _ = context.log.info(if loud.contains(Settings.Flag(true)) then Log.Line("LOUD") else Log.Line("quiet"))
       _ <- context.secretVaults.add(Registry.Id("probe"), TestkitProbePlugin.Fetching(context.http))
       _ <- context.sourceFetchers.add(Registry.Id("probe-fetcher"), TestkitProbePlugin.Copies(context.http))
       _ <- context.sourceFetchers.add(Registry.Id("probe-budget"), TestkitProbePlugin.Metered(context.http))
+      _ <- context.sourceFetchers.add(
+        Registry.Id("probe-memo-first"),
+        TestkitProbePlugin.Memoized(Http.Url.of(memoUrl.plain), context.http)
+      )
+      _ <- context.sourceFetchers.add(
+        Registry.Id("probe-memo-second"),
+        TestkitProbePlugin.Memoized(Http.Url.of(memoUrl.plain), context.http)
+      )
     yield ()
 
 object TestkitProbePlugin:
+  final class Memoized(base: Http.Url, http: Http) extends SourceFetcher:
+    def access: SourceFetcher.Access = SourceFetcher.Access.Open
+
+    def fetch(work: SourceFetcher.Work, context: SourceFetcher.Context): SourceFetcher.Fetched =
+      if !context.registered.contains(Plugin.Info.Id("testkit-probe")) then
+        SourceFetcher.Fetched.Miss(SourceFetcher.Absence.Unconfigured, Plugin.Failure.NotFound)
+      else
+        val url = Http.Url.of(s"${base.plain}/${work.doi.fold("")(_.plain)}")
+        val answer = context.memo(url)(http.get(url, Vector.empty))
+        SourceFetcher.Fetched.Miss(SourceFetcher.Absence.NotHeld, answer.fold(identity, _ => Plugin.Failure.NotFound))
+
   final class Metered(http: Http) extends SourceFetcher:
     def access: SourceFetcher.Access = SourceFetcher.Access.Open
 

@@ -31,7 +31,7 @@ object OpenAlexPlugin:
       work.doi match
         case None      => Downloads.noIdentifier(Plugin.Failure.Field("doi"))
         case Some(doi) =>
-          openAlex.locations(doi) match
+          openAlex.locations(doi, context.memo) match
             case Left(failure)    => Downloads.failed(failure)
             case Right(locations) =>
               Downloads.elsewhere(

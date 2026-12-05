@@ -59,7 +59,7 @@ object GrantedHttp:
     }
     looked.collectFirst { case Left(failure) => failure }.toLeft(looked.collect { case Right(hidden) => hidden })
 
-  private def judged(answer: Response): Either[Plugin.Failure, Http.Answer] =
+  private[guard] def judged(answer: Response): Either[Plugin.Failure, Http.Answer] =
     answer.status.family match
       case Status.Family.Success =>
         Right(

@@ -35,7 +35,7 @@ object UnpaywallPlugin:
             Plugin.Failure.Invalid(Plugin.Failure.Field("contact-email"))
           )
         case (Some(doi), Some(asked)) =>
-          asked.locations(doi) match
+          asked.locations(doi, context.memo) match
             case Left(failure)    => Downloads.failed(failure)
             case Right(locations) =>
               Downloads.elsewhere(

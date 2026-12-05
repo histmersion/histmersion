@@ -25,7 +25,7 @@ import com.histmersion.util.nonempty.NonEmptyVector
 import com.histmersion.util.runtime.{Graph, Hot, Live, Plan}
 import com.histmersion.domain.library.acquisition.UpstreamQuotaService
 import com.histmersion.plugin.api.UpstreamBudget
-import com.histmersion.util.plugins.FetchChain
+import com.histmersion.util.plugins.{FetchChain, PluginSet}
 import com.histmersion.util.plugins.guard.{Guarded, HostDownload, PluginLog}
 import com.histmersion.util.settings.Setting
 import com.histmersion.util.settings.instance.{InstanceControllers, InstanceHandlers}
@@ -68,9 +68,10 @@ final class Composition(
   def fetchChain(
       guarded: Guarded,
       sink: PluginLog.Sink,
-      download: HostDownload^
+      download: HostDownload^,
+      plugins: PluginSet
   ): FetchChain^{download, upstreamBudgets} =
-    FetchChain(guarded, sink, download, upstreamBudgets)
+    FetchChain(guarded, sink, download, upstreamBudgets, plugins.registered.toSet)
 
   lazy val page: UiConfig = UiConfig(
     tiles = UiConfig.Tiles.lift.rewrapped(ui.tiles),
