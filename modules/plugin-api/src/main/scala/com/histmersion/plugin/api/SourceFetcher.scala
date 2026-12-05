@@ -87,6 +87,10 @@ object SourceFetcher:
       * `Miss(NotHeld, NotFound)`.
       */
     case Elsewhere(copies: Vector[Copy])
+    case AfterCopies(copies: Vector[Copy], fallback: Fallback)
+
+  trait Fallback:
+    def fetch(context: Context): Fetched
 
   /** Where the host may download a copy, `source` and `licence` as in [[File]]; a copy whose `extension` is `pdf` and
     * whose bytes are not a PDF is no copy.
