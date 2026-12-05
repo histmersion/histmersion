@@ -23,7 +23,8 @@ final class AccessSuite extends FunSuite:
       host: Option[Access.Written],
       origin: Option[Access.Written],
       bearer: Option[Access.Written],
-      change: Access.Change
+      change: Access.Change,
+      session: Access.Session = Access.Session.Absent
   ): Either[Access.Problem, Access.Admission] =
     access.admit(
       Access.Request(
@@ -32,7 +33,8 @@ final class AccessSuite extends FunSuite:
         host = host,
         origin = origin,
         bearer = bearer,
-        change = change
+        change = change,
+        session = session
       )
     )
 
@@ -44,7 +46,8 @@ final class AccessSuite extends FunSuite:
         host = None,
         origin = None,
         bearer = None,
-        change = Access.Change.Reads
+        change = Access.Change.Reads,
+        session = Access.Session.Absent
       )
     )
 
@@ -186,4 +189,52 @@ final class AccessSuite extends FunSuite:
         change = Access.Change.Writes
       ),
       Right(Access.Admission.Trusted)
+    )
+
+  private def sessioned(
+      remote: Access.Written,
+      change: Access.Change,
+      session: Access.Session,
+      bearer: Option[Access.Written] = None
+  ): Either[Access.Problem, Access.Admission] =
+    asked(remote, host = None, origin = None, bearer = bearer, change = change, session = session)
+
+  test("a session lets a network that needs the key in, a refused network stays refused"):
+    val tailnet = Access.Written("100.101.102.103")
+    assertEquals(
+      sessioned(tailnet, Access.Change.Reads, Access.Session.Unproven),
+      Right(Access.Admission.Sessioned)
+    )
+    assertEquals(
+      sessioned(tailnet, Access.Change.Writes, Access.Session.Proven),
+      Right(Access.Admission.Sessioned)
+    )
+    assertEquals(
+      sessioned(Access.Written("8.8.8.8"), Access.Change.Reads, Access.Session.Proven),
+      Left(Access.Problem.RefusedNetwork)
+    )
+
+  test("a change carrying a session needs its token, even from a trusted network"):
+    val local = Access.Written("127.0.0.1")
+    assertEquals(
+      sessioned(local, Access.Change.Writes, Access.Session.Unproven),
+      Left(Access.Problem.ForgedRequest)
+    )
+    assertEquals(
+      sessioned(local, Access.Change.Writes, Access.Session.Unproven, bearer = Some(Access.Written("sesame"))),
+      Left(Access.Problem.ForgedRequest)
+    )
+    assertEquals(
+      sessioned(local, Access.Change.Writes, Access.Session.Stale),
+      Left(Access.Problem.StaleSession)
+    )
+
+  test("a stale session is no credential: a read falls back to the network's standing"):
+    assertEquals(
+      sessioned(Access.Written("127.0.0.1"), Access.Change.Reads, Access.Session.Stale),
+      Right(Access.Admission.Trusted)
+    )
+    assertEquals(
+      sessioned(Access.Written("100.101.102.103"), Access.Change.Reads, Access.Session.Stale),
+      Left(Access.Problem.KeyRequired)
     )

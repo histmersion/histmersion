@@ -1,6 +1,6 @@
 package com.histmersion.web.kernel.request
 
-import com.histmersion.api.kernel.operation.{Catalogue, Operation, Permission, Requires}
+import com.histmersion.api.kernel.operation.{Answer, Catalogue, Operation, Permission, Requires}
 import com.histmersion.web.kernel.entitlement.Allowed
 import com.raquo.laminar.api.L.{EventBus, EventStream, Signal}
 
@@ -38,9 +38,9 @@ object Request:
           transport.send(call).map {
             case Fetcher.Answer.Unreachable            => Loaded.Unreachable(None)
             case Fetcher.Answer.Answered(status, body) =>
-              Encoding.decoded(operation, status, body) match
-                case Encoding.Decoded.Answered(value) => Loaded.Ready(value)
-                case Encoding.Decoded.Refused(error)  => Loaded.Failed(error)
-                case Encoding.Decoded.Garbled         => Loaded.Garbled
+              Answer.of(operation, status, body) match
+                case Answer.Answered(value) => Loaded.Ready(value)
+                case Answer.Refused(error)  => Loaded.Failed(error)
+                case Answer.Garbled         => Loaded.Garbled
           }
         )
