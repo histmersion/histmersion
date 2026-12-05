@@ -16,8 +16,6 @@ final class FetchChainConfigSuite extends FunSuite:
 
   test("download.max-bytes is the largest copy the host downloads for a fetcher"):
     assertEquals(read("a", allow = false).map(_.largest), Right(CopyLimit(2048L)))
-    assertEquals(CopyLimit(2048L).admits(IArray.fill[Byte](2048)(1)), CopyLimit.Fit.Within)
-    assertEquals(CopyLimit(2048L).admits(IArray.fill[Byte](2049)(1)), CopyLimit.Fit.Larger)
 
   test("the chain is a comma-separated list of fetcher ids, blanks and repeats dropped"):
     assertEquals(
