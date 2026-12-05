@@ -93,9 +93,6 @@ object InstanceControllers:
         case Page.File.Presence.Missing => About.ConfigFile.Loaded(literal = false)
       ,
       unknownKeys = file.unknown
-        .map {
-          case Page.File.Unknown.Undeclared(key)  => key
-          case Page.File.Unknown.OutsideRoot(key) => key
-        }
+        .map { case Page.File.Unknown.OutsideRoot(key) => key }
         .transformInto[Vector[Field.Key]]
     )

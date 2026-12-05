@@ -105,6 +105,21 @@ final class LayersSuite extends FunSuite:
     assertEquals(found.resolved.hasPath("histmersion.unknown"), false)
     assertEquals(found.resolved.hasPath("java.version"), false)
 
+  test("a setting with no default is declared by its variable alone, and set only by the file or the variable"):
+    val text = "histmersion {\n  db {\n    url = ${?HISTMERSION_DB_URL}\n  }\n}\n"
+    val setting = ReferenceConf.of(text).catalogue.settings.find(_.key == key("histmersion.db.url"))
+    assertEquals(setting.map(_.default), Some(None))
+    assertEquals(setting.flatMap(_.variable), Some(ReferenceConf.read[Setting.Variable]("HISTMERSION_DB_URL")))
+    def url(user: Option[String], environment: Map[String, String]): Option[String] =
+      Layers
+        .of(text, Layers.UserFile(path = None, text = user), environment)
+        .toOption
+        .filter(_.resolved.hasPath("histmersion.db.url"))
+        .map(_.resolved.getString("histmersion.db.url"))
+    assertEquals(url(None, Map.empty), None)
+    assertEquals(url(Some("histmersion.db.url = \"jdbc:a\""), Map.empty), Some("jdbc:a"))
+    assertEquals(url(Some("histmersion.db.url = \"jdbc:a\""), Map("HISTMERSION_DB_URL" -> "jdbc:b")), Some("jdbc:b"))
+
   test("an unreadable user file is refused with the line it fails on"):
     val unreadable = Layers.UserFile(path = None, text = Some("histmersion {\n  ui {\n    title = \n"))
     assertEquals(Layers.of(reference, unreadable, Map.empty).left.map(_.outcome.toString), Left("Usage"))
@@ -112,6 +127,7 @@ final class LayersSuite extends FunSuite:
       case Left(Setting.Problem.Unreadable(at)) => at
       case Left(Setting.Problem.Mistyped(_, _)) => fail("a file was refused for a variable")
       case Left(Setting.Problem.Malformed(_))   => fail("a file was refused for a malformed setting")
+      case Left(Setting.Problem.Undeclared(_))  => fail("a file was refused for an unknown key")
       case Right(_)                             => fail("an unreadable file was read")
     assert(line.isDefined)
 
@@ -139,22 +155,33 @@ final class LayersSuite extends FunSuite:
 
   private def unknown(user: String): Vector[Page.File.Unknown] = layers(Some(user), Map.empty).file.unknown
 
+  private def undeclared(user: String): Either[Setting.Problem, Layers] =
+    Layers.of(reference, Layers.UserFile(path = None, text = Some(user)), Map.empty)
+
   private def key(text: String): Setting.Key = ReferenceConf.read[Setting.Key](text)
 
-  test("a key of the user file that is no setting is named, under the root or outside it"):
+  test("a key of the user file that is no setting under the root refuses the file, naming it"):
+    undeclared("histmersion.ui.titel = Mine\nhistmersion.ui.title = Mine\nport = 8100") match
+      case Left(Setting.Problem.Undeclared(keys)) => assertEquals(keys.toVector, Vector(key("histmersion.ui.titel")))
+      case other                                  => fail(other.toString)
+
+  test("a misnamed database block refuses the file: nothing falls back to a default database"):
+    undeclared("histmersion.database { url = \"jdbc:postgresql://127.0.0.1:1/x_test\" }") match
+      case Left(Setting.Problem.Undeclared(keys)) =>
+        assertEquals(keys.toVector, Vector(key("histmersion.database.url")))
+      case other => fail(other.toString)
+
+  test("a key outside the root is named and ignored"):
     assertEquals(
-      unknown("histmersion.ui.titel = Mine\nhistmersion.ui.title = Mine\nport = 8100"),
-      Vector(Page.File.Unknown.Undeclared(key("histmersion.ui.titel")), Page.File.Unknown.OutsideRoot(key("port")))
+      unknown("histmersion.ui.title = Mine\nport = 8100"),
+      Vector(Page.File.Unknown.OutsideRoot(key("port")))
     )
 
-  test("a block no setting is under is named once, with its leaves"):
-    assertEquals(
-      unknown("histmersion.search { limit = 5, depth = 2 }\nhistmersion.ui {}"),
-      Vector(
-        Page.File.Unknown.Undeclared(key("histmersion.search.depth")),
-        Page.File.Unknown.Undeclared(key("histmersion.search.limit"))
-      )
-    )
+  test("a block no setting is under is refused with every leaf"):
+    undeclared("histmersion.search { limit = 5, depth = 2 }\nhistmersion.ui {}") match
+      case Left(Setting.Problem.Undeclared(keys)) =>
+        assertEquals(keys.toVector, Vector(key("histmersion.search.depth"), key("histmersion.search.limit")))
+      case other => fail(other.toString)
 
   test("an open block's keys, a setting's own block and an empty block on the way to settings are no unknown keys"):
     assertEquals(
@@ -164,11 +191,22 @@ final class LayersSuite extends FunSuite:
 
   test("an unknown key reads as a sentence that names it"):
     assertEquals(
-      unknown("histmersion.ui.titel = Mine\nport = 8100").map(_.sentence),
-      Vector(
-        Page.Sentence("histmersion.ui.titel is no setting: it is ignored"),
-        Page.Sentence("port is no setting: it is ignored (settings go under histmersion { … })")
+      unknown("port = 8100").map(_.sentence),
+      Vector(Page.Sentence("port is no setting: it is ignored (settings go under histmersion { … })"))
+    )
+    val refused = undeclared("histmersion.search { limit = 5, depth = 2 }").left.map(_.sentence)
+    assertEquals(
+      refused.left.toOption,
+      Some(
+        Page.Sentence(
+          "histmersion.search.depth, histmersion.search.limit are no settings: " +
+            "the settings are not read with keys they do not know"
+        )
       )
+    )
+    assertEquals(
+      undeclared("histmersion.ui.titel = Mine").left.map(_.sentence).left.toOption,
+      Some(Page.Sentence("histmersion.ui.titel is no setting: the settings are not read with a key they do not know"))
     )
 
   test("the first-run setup is due until it is completed or the user file sets a setting"):
@@ -183,13 +221,13 @@ final class LayersSuite extends FunSuite:
   test("the keys a reread changes are the resolved leaves that differ, a key the file adds or drops among them"):
     val before = layers(Some("histmersion.ui.title = Mine"), Map("HISTMERSION_PORT" -> "9000"))
     val after = before
-      .withUserText("histmersion.ui.title = Mine\nhistmersion.server.port = 8100\nhistmersion.extra.key = 1")
+      .withUserText("histmersion.ui.title = Mine\nhistmersion.server.port = 8100\nhistmersion.config.watch = true")
       .fold(problem => fail(problem.toString), identity)
-    assertEquals(before.changed(after), Vector(ReferenceConf.read[Setting.Key]("histmersion.extra.key")))
+    assertEquals(before.changed(after), Vector(ReferenceConf.read[Setting.Key]("histmersion.config.watch")))
     val dropped = after.withUserText("").fold(problem => fail(problem.toString), identity)
     assertEquals(
       after.changed(dropped),
-      Vector("histmersion.extra.key", "histmersion.ui.title").map(ReferenceConf.read[Setting.Key])
+      Vector("histmersion.config.watch", "histmersion.ui.title").map(ReferenceConf.read[Setting.Key])
     )
     assertEquals(dropped.changed(dropped), Vector.empty)
 
@@ -267,15 +305,21 @@ final class LayersSuite extends FunSuite:
     assertEquals(reading(found, "histmersion.ui.title").effective, value("\"A\""))
 
   test("keeping running values holds the restart-only keys where they run, set or unset, and takes the rest"):
-    val running = layers(Some("histmersion.ui.title = Mine"), Map.empty)
-    val after = running
-      .withUserText("histmersion.ui.title = Theirs\nhistmersion.server.port = 8100\nhistmersion.extra.key = 1")
+    val running = Layers
+      .of(
+        reference + "histmersion.db.url = ${?HISTMERSION_DB_URL}\n",
+        Layers.UserFile(path = None, text = Some("histmersion.ui.title = Mine")),
+        Map.empty
+      )
       .fold(problem => fail(problem.toString), identity)
-    val kept = after.keeping(running, Vector("histmersion.server.port", "histmersion.extra.key").map(key))
+    val after = running
+      .withUserText("histmersion.ui.title = Theirs\nhistmersion.server.port = 8100\nhistmersion.db.url = \"jdbc:x\"")
+      .fold(problem => fail(problem.toString), identity)
+    val kept = after.keeping(running, Vector("histmersion.server.port", "histmersion.db.url").map(key))
     assertEquals(
       running.changed(kept),
       Vector(ReferenceConf.read[Setting.Key]("histmersion.ui.title"))
     )
     assertEquals(kept.resolved.getInt("histmersion.server.port"), 8000)
-    assertEquals(kept.resolved.hasPath("histmersion.extra.key"), false)
+    assertEquals(kept.resolved.hasPath("histmersion.db.url"), false)
     assertEquals(kept.file, after.file)
