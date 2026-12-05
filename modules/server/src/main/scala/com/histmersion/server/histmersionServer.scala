@@ -55,11 +55,10 @@ import sttp.tapir.server.netty.sync.NettySyncServer
     val clock = Clock.systemUTC()
     val started = for
       root <- ConfigReader[Root].from(ConfigValueFactory.fromAnyRef(configDirectory)).left.map(_.toString)
-      files <- Files.mount(Location.UserConfig, root).left.map(_.toString)
-      userText = Option
-        .when(files.exists(Key("histmersion.conf")))(files.read(Key("histmersion.conf")))
-        .flatMap(_.toOption)
-      userFile = Layers.UserFile(path = Some(s"$configDirectory/histmersion.conf"), text = userText.map(_.text))
+      stored = StoredSettingsFile(root)
+      written <- stored.read.left.map(_.toString)
+      included <- LayeredSettings.included(written, stored).left.map(_.toString)
+      userFile = Layers.UserFile.of(Some(s"$configDirectory/histmersion.conf"), written, included)
       layers <- Layers.of(reference, userFile, environment).left.map(_.toString)
       database <- DatabaseConfig.settings(layers.resolved).left.map(_.toString)
       access <- AccessConfig.access(layers.resolved).left.map(_.toString)
@@ -88,7 +87,7 @@ import sttp.tapir.server.netty.sync.NettySyncServer
             Logger.root.error(s"the database could not be migrated or names no origin: ${problems.toString}")
             ServerExit.Failed
           case Right((schema, origin)) =>
-            val settings = LayeredSettings(layers, catalogue, StoredSettingsFile(root))
+            val settings = LayeredSettings(layers, catalogue, stored)
             val underService =
               environment.get("XPC_SERVICE_NAME").exists(_.contains("histmersion")) ||
                 environment.contains("INVOCATION_ID")

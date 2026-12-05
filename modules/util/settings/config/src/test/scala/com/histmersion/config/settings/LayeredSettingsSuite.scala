@@ -46,6 +46,40 @@ final class LayeredSettingsSuite extends FunSuite:
     assertEquals(title(settings), Some(ReferenceConf.read[Setting.Value]("\"Histmersion\"")))
     assertEquals(settings.file.presence, Page.File.Presence.Missing)
 
+  test("the included files are gathered through the settings file, nested ones too, a missing one skipped"):
+    val file = SettingsFile.InMemory(
+      AtomicReference(None),
+      Map(
+        Setting.Lock.File("a.conf") -> ReferenceConf.read[Page.File.Text]("include \"b.conf\"\ninclude \"gone.conf\""),
+        Setting.Lock.File("b.conf") -> ReferenceConf.read[Page.File.Text]("histmersion.server.port = 8300")
+      )
+    )
+    val written = Some(ReferenceConf.read[Page.File.Text]("include \"a.conf\""))
+    assertEquals(
+      LayeredSettings.included(written, file).map(_.keySet),
+      Right(Set(Setting.Lock.File("a.conf"), Setting.Lock.File("b.conf")))
+    )
+
+  test("a reread reads the included files again: a value changed in one appears, locked as included"):
+    val catalogue = ReferenceConf.of(reference).catalogue
+    val layers = Layers
+      .of(reference, user = Layers.UserFile(path = None, text = None), environment = Map.empty)
+      .fold(problem => fail(problem.toString), identity)
+    val file = SettingsFile.InMemory(
+      AtomicReference(Some(ReferenceConf.read[Page.File.Text]("include \"ui.conf\""))),
+      Map(Setting.Lock.File("ui.conf") -> ReferenceConf.read[Page.File.Text]("histmersion.ui.title = Included"))
+    )
+    val settings = LayeredSettings(layers, catalogue, file)
+    val reread = settings.reread().fold(problems => fail(problems.toString), identity)
+    assertEquals(title(settings), Some(ReferenceConf.read[Setting.Value]("\"Included\"")))
+    assertEquals(
+      reread
+        .readings(catalogue)
+        .find(_.setting.key == ReferenceConf.read[Setting.Key]("histmersion.ui.title"))
+        .flatMap(_.lock),
+      Some(Setting.Lock.Included(Setting.Lock.File("ui.conf")))
+    )
+
   private def reference: String =
     """histmersion {
       |  server {

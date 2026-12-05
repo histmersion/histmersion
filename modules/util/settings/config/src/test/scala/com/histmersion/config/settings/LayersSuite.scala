@@ -196,12 +196,12 @@ final class LayersSuite extends FunSuite:
   test("a reread takes the file as it is now, or its absence, over the same reference and environment"):
     val before = layers(None, Map("HISTMERSION_PORT" -> "9000"))
     val reread = before
-      .reread(Some(ReferenceConf.read[Page.File.Text]("histmersion.ui.title = Mine")))
+      .reread(Some(ReferenceConf.read[Page.File.Text]("histmersion.ui.title = Mine")), Map.empty)
       .fold(problem => fail(problem.toString), identity)
     assertEquals(reading(reread, "histmersion.ui.title").effective, Some(Setting.Value("\"Mine\"")))
     assertEquals(reading(reread, "histmersion.server.port").effective, Some(Setting.Value("9000")))
     assertEquals(reread.file.presence, Page.File.Presence.Exists)
-    val gone = reread.reread(None).fold(problem => fail(problem.toString), identity)
+    val gone = reread.reread(None, Map.empty).fold(problem => fail(problem.toString), identity)
     assertEquals(gone.file.presence, Page.File.Presence.Missing)
     assertEquals(reread.changed(gone), Vector(ReferenceConf.read[Setting.Key]("histmersion.ui.title")))
 
@@ -213,6 +213,58 @@ final class LayersSuite extends FunSuite:
       (Some(Setting.Lock.Substituted), None, Setting.Source.File, value("\"Histmersion\""))
     )
     assertEquals(reading(found, "histmersion.server.port").lock, None)
+
+  test("a setting an included file writes is locked as included, its value applied; the file's own are not"):
+    val found = Layers
+      .of(
+        reference,
+        Layers.UserFile(
+          path = None,
+          text = Some("include \"ports.conf\"\nhistmersion.ui.title = Mine"),
+          included = Map(Setting.Lock.File("ports.conf") -> "histmersion.server.port = 8100")
+        ),
+        Map.empty
+      )
+      .fold(problem => fail(problem.toString), identity)
+    val port = reading(found, "histmersion.server.port")
+    assertEquals(
+      (port.lock, port.inFile, port.source, port.effective),
+      (Some(Setting.Lock.Included(Setting.Lock.File("ports.conf"))), None, Setting.Source.File, value("8100"))
+    )
+    assertEquals(reading(found, "histmersion.ui.title").lock, None)
+
+  test("an include the file names but nobody supplied is empty, as HOCON's missing include"):
+    val found = layers(Some("include \"gone.conf\"\nhistmersion.ui.title = Mine"), Map.empty)
+    assertEquals(reading(found, "histmersion.ui.title").effective, value("\"Mine\""))
+    assertEquals(reading(found, "histmersion.server.port").lock, None)
+
+  test("includes names the files a text includes, each once"):
+    val text = "include \"a.conf\"\ninclude \"b.conf\"\ninclude \"a.conf\"\nhistmersion.ui.title = x"
+    assertEquals(
+      Layers.includes(ReferenceConf.read[Page.File.Text](text)),
+      Right(Vector(Setting.Lock.File("a.conf"), Setting.Lock.File("b.conf")))
+    )
+
+  test("files that include each other are read once each, without looping"):
+    val found = Layers
+      .of(
+        reference,
+        Layers.UserFile(
+          path = None,
+          text = Some("include \"a.conf\""),
+          included = Map(
+            Setting.Lock.File("a.conf") -> "include \"b.conf\"\nhistmersion.ui.title = A",
+            Setting.Lock.File("b.conf") -> "include \"a.conf\"\nhistmersion.server.port = 8200"
+          )
+        ),
+        Map.empty
+      )
+      .fold(problem => fail(problem.toString), identity)
+    assertEquals(
+      reading(found, "histmersion.server.port").lock,
+      Some(Setting.Lock.Included(Setting.Lock.File("b.conf")))
+    )
+    assertEquals(reading(found, "histmersion.ui.title").effective, value("\"A\""))
 
   test("keeping running values holds the restart-only keys where they run, set or unset, and takes the rest"):
     val running = layers(Some("histmersion.ui.title = Mine"), Map.empty)

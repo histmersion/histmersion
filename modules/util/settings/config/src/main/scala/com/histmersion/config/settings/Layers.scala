@@ -7,8 +7,11 @@ import org.ekrich.config.{
   Config,
   ConfigException,
   ConfigFactory,
+  ConfigIncludeContext,
+  ConfigIncluder,
   ConfigObject,
   ConfigOrigin,
+  ConfigParseOptions,
   ConfigRenderOptions,
   ConfigResolveOptions,
   ConfigUtil,
@@ -17,6 +20,7 @@ import org.ekrich.config.{
 }
 import java.lang.{Boolean as Flag, Double as Real, Long as Whole}
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicReference
 import scala.annotation.tailrec
 import scala.jdk.CollectionConverters.*
 
@@ -28,15 +32,17 @@ final class Layers private (
     origin: Layers.Origin
 ):
   def withUserText(text: String): Either[Setting.Problem, Layers] =
-    Layers.of(origin.reference, Layers.UserFile(path = origin.path, text = Some(text)), origin.variables)
-
-  def reread(written: Option[Page.File.Text]): Either[Setting.Problem, Layers] =
     Layers.of(
       origin.reference,
-      Layers
-        .UserFile(path = origin.path, text = written.map(text => Layers.text(ConfigWriter[Page.File.Text].to(text)))),
+      Layers.UserFile(path = origin.path, text = Some(text), included = origin.included),
       origin.variables
     )
+
+  def reread(
+      written: Option[Page.File.Text],
+      included: Map[Setting.Lock.File, Page.File.Text]
+  ): Either[Setting.Problem, Layers] =
+    Layers.of(origin.reference, Layers.UserFile.of(origin.path, written, included), origin.variables)
 
   def keeping(running: Layers, keys: Vector[Setting.Key]): Layers =
     @tailrec def kept(paths: List[String], config: Config): Config = paths match
@@ -70,7 +76,7 @@ final class Layers private (
   def readings(catalogue: Catalogue): Vector[Setting.Reading] =
     (catalogue.settings ++ opened(catalogue)).map { setting =>
       val path = Layers.path(setting.key)
-      val written = Layers.written(user, path)
+      val written = Layers.written(user, path, origin.included.keySet)
       val inFile = written.toOption.flatten
       val lock = written.left.toOption
       val source =
@@ -93,12 +99,60 @@ final class Layers private (
     }
 
 object Layers:
-  final case class UserFile(path: Option[String], text: Option[String])
+  final case class UserFile(
+      path: Option[String],
+      text: Option[String],
+      included: Map[Setting.Lock.File, String] = Map.empty
+  )
 
   object UserFile:
     def none: UserFile = UserFile(path = None, text = None)
 
-  final private case class Origin(reference: String, path: Option[String], variables: Map[String, String])
+    def of(
+        path: Option[String],
+        written: Option[Page.File.Text],
+        included: Map[Setting.Lock.File, Page.File.Text]
+    ): UserFile =
+      UserFile(path = path, text = written.map(raw), included = included.map((file, text) => file -> raw(text)))
+
+  final private case class Origin(
+      reference: String,
+      path: Option[String],
+      variables: Map[String, String],
+      included: Map[Setting.Lock.File, String]
+  )
+
+  def includes(text: Page.File.Text): Either[Setting.Problem, Vector[Setting.Lock.File]] =
+    val asked = AtomicReference(Vector.empty[Setting.Lock.File])
+    try
+      Right(ConfigFactory.parseString(raw(text), parsing(userFileName, Includer(Map.empty, Vector.empty, asked))))
+        .map(_ => asked.get.distinct)
+    catch case refused: ConfigException => Left(unreadable(refused))
+
+  final private class Includer(
+      texts: Map[Setting.Lock.File, String],
+      chain: Vector[Setting.Lock.File],
+      asked: AtomicReference[Vector[Setting.Lock.File]]
+  ) extends ConfigIncluder:
+    def withFallback(fallback: ConfigIncluder): ConfigIncluder = this
+    def include(context: ConfigIncludeContext, what: String): ConfigObject = included(what)
+
+    private def included(name: String): ConfigObject =
+      val file = ReferenceConf.read[Setting.Lock.File](name)
+      asked.updateAndGet(_ :+ file)
+      texts
+        .get(file)
+        .filterNot(_ => chain.contains(file))
+        .fold(ConfigFactory.empty.root)(text =>
+          ConfigFactory.parseString(text, parsing(name, Includer(texts, chain :+ file, asked))).root
+        )
+
+  private def userFileName = "histmersion.conf"
+
+  private def parsing(description: String, includer: Includer): ConfigParseOptions =
+    ConfigParseOptions.defaults.setOriginDescription(description).setIncluder(includer)
+
+  private def raw(text: Page.File.Text): String = Layers.text(ConfigWriter[Page.File.Text].to(text))
 
   private def leaves(config: Config, path: String): Vector[String] =
     val found =
@@ -120,7 +174,9 @@ object Layers:
   ): Either[Setting.Problem, Layers] =
     try
       val defaults = ConfigFactory.parseString(reference)
-      val written = user.text.fold(ConfigFactory.empty)(ConfigFactory.parseString)
+      val includer = Includer(user.included, Vector.empty, AtomicReference(Vector.empty))
+      val written =
+        user.text.fold(ConfigFactory.empty)(text => ConfigFactory.parseString(text, parsing(userFileName, includer)))
       val catalogue = ReferenceConf.of(reference).catalogue
       overridden(catalogue, environment).map { overrides =>
         val resolved = overrides.withFallback(written).withFallback(defaults).resolve(ConfigResolveOptions.noSystem)
@@ -129,7 +185,7 @@ object Layers:
           environment = overrides,
           resolved = resolved,
           file = described(user, unknown(written.root, prefix = None, catalogue)),
-          origin = Origin(reference, user.path, environment)
+          origin = Origin(reference, user.path, environment, user.included)
         )
       }
     catch case refused: ConfigException => Left(unreadable(refused))
@@ -191,9 +247,22 @@ object Layers:
       .when(config.hasPath(path))(config.getValue(path).unwrapped)
       .collect { case text: String => ReferenceConf.read[Setting.Text](text) }
 
-  private def written(user: Config, path: String): Either[Setting.Lock, Option[Setting.Value]] =
-    try Right(rendered(user, path))
+  private def written(
+      user: Config,
+      path: String,
+      included: Set[Setting.Lock.File]
+  ): Either[Setting.Lock, Option[Setting.Value]] =
+    try
+      Option
+        .when(user.hasPath(path))(user.getValue(path).origin.description)
+        .flatMap(description => included.find(file => from(description, file)))
+        .map(Setting.Lock.Included(_))
+        .toLeft(rendered(user, path))
     catch case _: ConfigException.NotResolved => Left(Setting.Lock.Substituted)
+
+  private def from(description: String, file: Setting.Lock.File): Boolean =
+    val name = text(ConfigWriter[Setting.Lock.File].to(file))
+    description == name || description.startsWith(name + ":")
 
   private[settings] def rendered(config: Config, path: String): Option[Setting.Value] =
     Option

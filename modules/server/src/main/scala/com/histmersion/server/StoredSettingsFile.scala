@@ -2,7 +2,7 @@ package com.histmersion.server
 
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.kernel.boundary.json.NewtypeJson.given
-import com.histmersion.util.settings.{Page, SettingsFile, Write}
+import com.histmersion.util.settings.{Page, Setting, SettingsFile, Write}
 import com.histmersion.util.storage.{Content, Files, Key, Location, Root}
 import sttp.tapir.{Codec, CodecFormat, DecodeResult}
 
@@ -12,6 +12,15 @@ final class StoredSettingsFile(root: Root) extends SettingsFile:
       if !files.exists(StoredSettingsFile.file) then Right(None)
       else files.read(StoredSettingsFile.file).map(content => StoredSettingsFile.text(content.text))
     }
+
+  def included(file: Setting.Lock.File): Either[Problems, Option[Page.File.Text]] =
+    Key.lift.parsed(file) match
+      case Left(_)    => Right(None)
+      case Right(key) =>
+        Files.mount(Location.UserConfig, root).flatMap { files =>
+          if !files.exists(key) then Right(None)
+          else files.read(key).map(content => StoredSettingsFile.text(content.text))
+        }
 
   def replace(text: Page.File.Text): Either[Problems, Option[Write.Backup]] =
     Files.mount(Location.UserConfig, root).flatMap { files =>

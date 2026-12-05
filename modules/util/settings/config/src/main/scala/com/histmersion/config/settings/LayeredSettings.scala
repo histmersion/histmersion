@@ -7,6 +7,7 @@ import com.histmersion.util.settings.{Catalogue, Page, Setting, SettingsFile, Se
 import hearth.kindlings.sconfigderivation.ConfigWriter
 import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.locks.ReentrantLock
+import scala.annotation.tailrec
 
 final class LayeredSettings(initial: Layers, val catalogue: Catalogue, stored: SettingsFile) extends SettingsSource:
   private val current = AtomicReference(initial)
@@ -21,7 +22,8 @@ final class LayeredSettings(initial: Layers, val catalogue: Catalogue, stored: S
     try
       for
         text <- stored.read
-        next <- current.get.reread(text).left.map(NonEmptyVector.one)
+        included <- LayeredSettings.included(text, stored)
+        next <- current.get.reread(text, included).left.map(NonEmptyVector.one)
       yield
         current.set(next)
         next
@@ -73,4 +75,27 @@ final class LayeredSettings(initial: Layers, val catalogue: Catalogue, stored: S
     )
 
 object LayeredSettings:
+  def included(
+      written: Option[Page.File.Text],
+      stored: SettingsFile
+  ): Either[Problems, Map[Setting.Lock.File, Page.File.Text]] =
+    @tailrec def gathered(
+        pending: List[Setting.Lock.File],
+        seen: Set[Setting.Lock.File],
+        found: Map[Setting.Lock.File, Page.File.Text]
+    ): Either[Problems, Map[Setting.Lock.File, Page.File.Text]] = pending match
+      case Nil                                 => Right(found)
+      case file :: rest if seen.contains(file) => gathered(rest, seen, found)
+      case file :: rest                        =>
+        stored.included(file) match
+          case Left(problems)    => Left(problems)
+          case Right(None)       => gathered(rest, seen + file, found)
+          case Right(Some(text)) =>
+            Layers.includes(text) match
+              case Left(problem) => Left(NonEmptyVector.one(problem))
+              case Right(names)  => gathered(rest ++ names, seen + file, found + (file -> text))
+    written.fold(Right(Vector.empty))(Layers.includes(_).left.map(NonEmptyVector.one)) match
+      case Left(problems) => Left(problems)
+      case Right(names)   => gathered(names.toList, Set.empty, Map.empty)
+
   private def raw(text: Page.File.Text): String = ConfigWriter[Page.File.Text].to(text).unwrapped.toString
