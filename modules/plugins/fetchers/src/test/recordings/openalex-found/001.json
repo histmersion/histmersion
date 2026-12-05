@@ -1,0 +1,1 @@
+{"verb":"GET","url":"https://api.openalex.org/works/doi:10.1371/journal.pone.0227504?select=open_access,best_oa_location,locations","status":200,"headers":[{"name":"content-type","value":"application/json"}]}
