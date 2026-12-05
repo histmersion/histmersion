@@ -127,6 +127,32 @@ final class ListenerSuite extends FunSuite:
     assert(found._2.contains(""""created":true"""), found._2)
     assert(found._3.contains(""""value":"8001""""), found._3)
 
+  test("a bookmark is added, listed and removed over HTTP; removed twice, it is not found"):
+    val composition = TestComposition(reference, Vector(loopback), TestComposition.owner).composition
+    val found = Scope.supervised {
+      val server = NettySyncServer(composition.options).host("127.0.0.1").port(0)
+      val binding = summon[Scope].lending(server.addEndpoints(composition.endpoints.toList).start())
+      val backend = DefaultSyncBackend()
+      try
+        val added = basicRequest
+          .post(uri"http://127.0.0.1:${binding.port}/api/bookmarks")
+          .body("""{"target":{"kind":"source","id":"beckman2003"},"label":"Hittite"}""")
+          .send(backend)
+        val body = added.body.fold(identity, identity)
+        val id = body.drop(body.indexOf("\"id\":\"") + 6).takeWhile(_ != '"')
+        val listed = basicRequest.get(uri"http://127.0.0.1:${binding.port}/api/bookmarks?kind=source").send(backend)
+        val removed = basicRequest.delete(uri"http://127.0.0.1:${binding.port}/api/bookmarks/$id").send(backend)
+        val again = basicRequest.delete(uri"http://127.0.0.1:${binding.port}/api/bookmarks/$id").send(backend)
+        Vector(added, listed, removed, again).map(answer => (answer.code.code, answer.body.fold(identity, identity)))
+      finally backend.close()
+    }
+    assertEquals(found.map(_._1), Vector(200, 200, 200, 404), found.toString)
+    assert(found(0)._2.contains(""""target":{"kind":"source","id":"beckman2003""""), found(0)._2)
+    assert(found(0)._2.contains(""""title":"beckman2003","label":"Hittite""""), found(0)._2)
+    assertEquals(found(1)._2, s"[${found(0)._2}]")
+    assertEquals(found(2)._2, found(0)._2)
+    assert(found(3)._2.startsWith("""{"outcome":"NotFound","problems":[{"group":"bookmark","case":"Missing""""))
+
   test("a request whose input does not decode is answered as the caller's mistake, as an Error"):
     val composition = TestComposition(reference, Vector(loopback), TestComposition.owner).composition
     val probe = Operation.answering.get.in("api" / "probe").in(query[Int]("limit")).handleSuccess(_ => ())

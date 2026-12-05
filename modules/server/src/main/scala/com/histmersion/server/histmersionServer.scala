@@ -2,10 +2,12 @@ package com.histmersion.server
 
 import com.histmersion.api.settings.instance.{About, Info}
 import com.histmersion.config.database.DatabaseConfig
+import com.histmersion.config.personal.PersonalConfig
 import com.histmersion.config.settings.{AccessConfig, LayeredSettings, Layers, ReferenceConf, RolesConfig, Ui}
+import com.histmersion.domain.personal.{BookmarkService, PostgresBookmarkRepository, Referables}
 import com.histmersion.kernel.boundary.config.NewtypeConfig.given
 import com.histmersion.util.database.{Database, Instance}
-import com.histmersion.util.identity.Ids
+import com.histmersion.util.identity.{Ids, OriginService, PostgresOriginRepository}
 import com.histmersion.util.jobs.{JobService, PostgresJobRepository}
 import com.histmersion.util.runtime.Scope
 import com.histmersion.util.storage.{Files, Key, Location, Root}
@@ -53,14 +55,19 @@ import sttp.tapir.server.netty.sync.NettySyncServer
         .from(layers.resolved.getValue("histmersion.server.source-url"))
         .left
         .map(_.toString)
+      personal <- PersonalConfig.settings(layers.resolved).left.map(_.toString)
     yield Database.open(database, Instance.Holder("histmersion-server")) { opened =>
       opened.holding {
-        opened.migrate() match
+        val clock = Clock.systemUTC()
+        opened
+          .migrate()
+          .flatMap(schema =>
+            OriginService(opened.transactor, PostgresOriginRepository()).here().map(origin => (schema, origin))
+          ) match
           case Left(problems) =>
-            Logger.root.error(s"the database could not be migrated: ${problems.toString}")
+            Logger.root.error(s"the database could not be migrated or names no origin: ${problems.toString}")
             ServerExit.Failed
-          case Right(schema) =>
-            val clock = Clock.systemUTC()
+          case Right((schema, origin)) =>
             val composition = Composition(
               settings = LayeredSettings(layers, catalogue, StoredSettingsFile(root)),
               access = access,
@@ -76,7 +83,18 @@ import sttp.tapir.server.netty.sync.NettySyncServer
               ),
               schema = schema,
               jobs = JobService(opened.transactor, PostgresJobRepository(), clock, Ids(clock, SecureRandom())),
-              ui = ui
+              ui = ui,
+              bookmarks = BookmarkService(
+                transactor = opened.transactor,
+                repository = PostgresBookmarkRepository(),
+                site = BookmarkService.Site(
+                  clock = clock,
+                  ids = Ids(clock, SecureRandom()),
+                  origin = origin.id,
+                  referables = Referables.none
+                )
+              ),
+              listLimit = personal.listLimit
             )
             val hosts = layers.resolved.getStringList("histmersion.server.host").asScala.toList
             val port = layers.resolved.getInt("histmersion.server.port")

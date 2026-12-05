@@ -1,9 +1,12 @@
 package com.histmersion.server
 
 import com.histmersion.api.kernel.operation.Command
+import com.histmersion.api.personal.PersonalOperations
 import com.histmersion.api.settings.SettingsOperations
 import com.histmersion.api.settings.instance.{About, Info, InstanceOperations, UiConfig}
 import com.histmersion.config.settings.Ui
+import com.histmersion.domain.kernel.paging.Paging
+import com.histmersion.domain.personal.{BookmarkService, MarksControllers, MarksHandlers}
 import com.histmersion.operations.grant.Authorizer
 import com.histmersion.operations.registry.Registry
 import com.histmersion.util.database.Schema
@@ -33,7 +36,9 @@ final class Composition(
     val build: About.Build,
     val schema: Schema.Version,
     val jobs: JobService,
-    val ui: Ui
+    val ui: Ui,
+    val bookmarks: BookmarkService,
+    val listLimit: Paging.Size
 ):
   lazy val page: UiConfig = UiConfig(
     tiles = UiConfig.Tiles.lift.rewrapped(ui.tiles),
@@ -91,21 +96,26 @@ final class Composition(
   lazy val registry: Registry = DI.wire[Registry]
   lazy val listing: Command.Listing = Command.Listing(
     registry.commands[InstanceOperations](InstanceOperations) ++
-      registry.commands[SettingsOperations](SettingsOperations)
+      registry.commands[SettingsOperations](SettingsOperations) ++
+      registry.commands[PersonalOperations](PersonalOperations)
   )
   lazy val settingsService: SettingsService = SettingsService(settings, Page.Restart.Manual)
   lazy val settingsControllers: SettingsControllers = DI.wire[SettingsControllers]
   lazy val settingsHandlers: SettingsHandlers = DI.wire[SettingsHandlers]
   lazy val instanceControllers: InstanceControllers = DI.wire[InstanceControllers]
   lazy val instanceHandlers: InstanceHandlers = DI.wire[InstanceHandlers]
+  lazy val marksControllers: MarksControllers = DI.wire[MarksControllers]
+  lazy val marksHandlers: MarksHandlers = DI.wire[MarksHandlers]
 
   def options: NettySyncServerOptions =
     NettySyncServerOptions.customiseInterceptors.decodeFailureHandler(registry.decodeFailures).options
 
   def documented: Vector[AnyEndpoint] =
     registry.documented[InstanceOperations](InstanceOperations) ++
-      registry.documented[SettingsOperations](SettingsOperations)
+      registry.documented[SettingsOperations](SettingsOperations) ++
+      registry.documented[PersonalOperations](PersonalOperations)
 
   def endpoints: Vector[ServerEndpoint[Any, Identity]] =
     registry.rest[InstanceOperations](InstanceOperations, instanceHandlers) ++
-      registry.rest[SettingsOperations](SettingsOperations, settingsHandlers)
+      registry.rest[SettingsOperations](SettingsOperations, settingsHandlers) ++
+      registry.rest[PersonalOperations](PersonalOperations, marksHandlers)
