@@ -193,6 +193,20 @@ abstract class SearchServiceContract extends FunSuite:
       )
     }
 
+  test("a matched finding names every place it is placed at once, in label order"):
+    val twice = Vector(
+      Search.Placed(finding = walls, places = Vector(SearchServiceContract.zqtell, SearchServiceContract.zqland)),
+      Search.Placed(finding = harbour, places = Vector.empty)
+    )
+    withService(library, twice) { search =>
+      assertEquals(
+        search
+          .sources(asked(places = Vector(Filter.PlaceWord("zq_tell"))), page)
+          .map(_.hits.flatMap(_.matched.map(matched => (matched.finding.id, matched.places)))),
+        Right(Vector(walls.id -> Vector(Place.Label("Zqland"), Place.Label("Zqtell"))))
+      )
+    }
+
   test("a span meets a source's period or a finding's; a box holds a finding's point, across the date line"):
     withService(library, placed) { search =>
       val span = search.sources(

@@ -46,10 +46,6 @@ object Search:
     case Named(ids: Vector[Place.Id])
 
   final case class Scope(places: Map[Filter.PlaceWord, Reach]):
-    private[library] def within(word: Filter.PlaceWord): Option[Vector[Place.Id]] = places.get(word).collect {
-      case Reach.Within(_, ids) => ids
-    }
-
     private[library] def labelOf(word: Filter.PlaceWord): Place.Label = places.get(word) match
       case Some(Reach.Within(label, _)) => label
       case Some(Reach.Named(_)) | None  => Place.Label.lift.carried(word)
@@ -84,6 +80,13 @@ object Search:
     ): Either[Problems, Paging.Paged[Row]]
     def findings(citekeys: Vector[Citekey])(using ReadTx): Either[Problems, Vector[Placed]]
 
+  def relevant(wanted: Filter, placed: Vector[Placed], scope: Scope): Vector[Placed] =
+    val asked = askedOf(wanted)
+    if !asked.findingCriteria then Vector.empty
+    else
+      val reach = reachOf(scope)
+      placed.filter(one => findingWhy(asked, one, reach, scope).nonEmpty)
+
   def found(
       wanted: Filter,
       rows: Paging.Paged[Row],
@@ -92,20 +95,9 @@ object Search:
       scope: Scope,
       page: Paging
   ): Found =
-    val normal = Filter.normalised(wanted)
-    val asked = Filter(
-      words = wanted.words,
-      title = wanted.title,
-      tags = wanted.tags,
-      authors = wanted.authors,
-      places = wanted.places,
-      topics = wanted.topics,
-      statuses = wanted.statuses,
-      years = normal.years,
-      span = normal.span,
-      box = wanted.box,
-      sort = normal.sort
-    )
+    val asked = askedOf(wanted)
+    val reach = reachOf(scope)
+    val ranked = labelled.zipWithIndex.map((place, rank) => place.id -> (rank, place.label)).toMap
     val bySource = placed.groupBy(_.finding.citekey)
     Found(
       hits = rows.items.map { row =>
@@ -117,8 +109,10 @@ object Search:
             else
               bySource
                 .getOrElse(row.source.citekey, Vector.empty)
-                .map(one => matched(asked, one, labelled, scope))
-                .filter(_.why.nonEmpty)
+                .flatMap { one =>
+                  val why = findingWhy(asked, one, reach, scope)
+                  Option.when(why.nonEmpty)(Match(finding = one.finding, places = labels(one, ranked), why = why))
+                }
           ,
           why = why(asked, row)
         )
@@ -127,11 +121,26 @@ object Search:
       from = page.from
     )
 
-  private def matched(asked: Filter, placed: Placed, labelled: Vector[Place], scope: Scope): Match =
-    Match(
-      finding = placed.finding,
-      places = labelled.filter(place => placed.places.contains(place.id)).map(_.label),
-      why = findingWhy(asked, placed, scope)
+  private def labels(placed: Placed, ranked: Map[Place.Id, (Int, Place.Label)]): Vector[Place.Label] =
+    placed.places.distinct.flatMap(ranked.get).sortBy((rank, _) => rank).map((_, label) => label)
+
+  private def reachOf(scope: Scope): Map[Filter.PlaceWord, Set[Place.Id]] =
+    scope.places.collect { case (word, Reach.Within(_, ids)) => word -> ids.toSet }
+
+  private def askedOf(wanted: Filter): Filter =
+    val normal = Filter.normalised(wanted)
+    Filter(
+      words = wanted.words,
+      title = wanted.title,
+      tags = wanted.tags,
+      authors = wanted.authors,
+      places = wanted.places,
+      topics = wanted.topics,
+      statuses = wanted.statuses,
+      years = normal.years,
+      span = normal.span,
+      box = wanted.box,
+      sort = normal.sort
     )
 
   private def same[A, B](one: A, other: B)(using Newtype.Lift[A, String, ?], Newtype.Lift[B, String, ?]): Boolean =
@@ -162,13 +171,18 @@ object Search:
       source.year.filter(year => asked.years.bounded && asked.years.admits(Some(year))).map(Why.Published(_)) ++
       source.period.filter(asked.span.meets).map(Why.InPeriod(_))
 
-  def findingWhy(asked: Filter, placed: Placed, scope: Scope): Vector[Match.Why] =
+  private def findingWhy(
+      asked: Filter,
+      placed: Placed,
+      reach: Map[Filter.PlaceWord, Set[Place.Id]],
+      scope: Scope
+  ): Vector[Match.Why] =
     val finding = placed.finding
     Option.when(finding.period.exists(asked.span.meets))(Match.Why.InPeriod).toVector ++
       Option.when(asked.box.exists(box => finding.point.exists(box.holds)))(Match.Why.InBox).toVector ++
       asked.places
         .filter(word =>
-          scope.within(word).exists(ids => placed.places.exists(ids.contains)) ||
+          reach.get(word).exists(ids => placed.places.exists(ids.contains)) ||
             holding(finding.region.toVector, word).isDefined
         )
         .map(word => Match.Why.AtPlace(scope.labelOf(word))) ++

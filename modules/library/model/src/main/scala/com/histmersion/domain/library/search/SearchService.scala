@@ -56,8 +56,9 @@ object SearchService:
           if normal.findingCriteria && rows.items.nonEmpty then
             transactor.read(repository.findings(rows.items.map(_.source.citekey)))
           else Right(Vector.empty)
-        labelled <- site.places.labelled(placed.flatMap(_.places).distinct)
-      yield Search.found(wanted = asked, rows = rows, placed = placed, labelled = labelled, scope = scope, page = page)
+        shown = Search.relevant(wanted = asked, placed = placed, scope = scope)
+        labelled <- site.places.labelled(shown.flatMap(_.places).distinct)
+      yield Search.found(wanted = asked, rows = rows, placed = shown, labelled = labelled, scope = scope, page = page)
 
   final class InMemory(state: AtomicReference[LibraryState], placed: AtomicReference[Vector[Search.Placed]], site: Site)
       extends SearchService:
@@ -72,9 +73,14 @@ object SearchService:
           .filter(row => selects(normal, scope, row, library, links))
           .sorted(using order(normal.sort))
         rows = page.of(chosen)
-        found = links.filter(link => rows.items.exists(_.source.citekey == link.finding.citekey))
-        labelled <- site.places.labelled(found.flatMap(_.places).distinct)
-      yield Search.found(wanted = asked, rows = rows, placed = found, labelled = labelled, scope = scope, page = page)
+        listed = rows.items.map(_.source.citekey).toSet
+        shown = Search.relevant(
+          wanted = asked,
+          placed = links.filter(link => listed.contains(link.finding.citekey)),
+          scope = scope
+        )
+        labelled <- site.places.labelled(shown.flatMap(_.places).distinct)
+      yield Search.found(wanted = asked, rows = rows, placed = shown, labelled = labelled, scope = scope, page = page)
 
     private def text(library: LibraryState, source: Source, filter: Filter): Search.Text =
       val chunks = library.bodies
