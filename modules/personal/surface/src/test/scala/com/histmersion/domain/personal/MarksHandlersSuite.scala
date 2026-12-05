@@ -318,6 +318,29 @@ final class MarksHandlersSuite extends FunSuite:
       Right(Vector((WireTarget.Key("bryce2005_kingdom"), WireTarget.Title("The Kingdom of the Hittites"))))
     )
 
+  test("every reading operation is refused for the permission its wire declaration requires"):
+    val nobody = new Authorizer.Policy:
+      def permits(principal: Principal): Set[Grant.Name] = Set.empty
+    val marks = handlers(nobody, Paging.Size(200))
+    def refusedFor[I, O](declared: PersonalOperations[I, O] & Requires[?], input: I): Unit =
+      assertEquals(
+        marks.answer(declared, input, person).left.map(_.toVector),
+        Left(Vector(Grant.Problem.NotPermitted(person, Grant.Name.lift.rewrapped(declared.permission))))
+      )
+    val set = WireReadMark.Set(
+      kind = WireTarget.Kind.Source,
+      id = WireTarget.Key("beckman2003"),
+      read = WireReadMark.Read(true),
+      title = None
+    )
+    refusedFor(PersonalOperations.Reading, (None, None, None))
+    refusedFor(PersonalOperations.MarkRead, set)
+    refusedFor(
+      PersonalOperations.MarkOpened,
+      WireReadOpened(kind = WireTarget.Kind.Source, id = WireTarget.Key("beckman2003"), title = None)
+    )
+    refusedFor(PersonalOperations.Unread, (None, None, None))
+
   test("only sources and articles are read; a period is no item"):
     val marks = handlers(everyone, Paging.Size(200))
     val place = WireReadOpened(kind = WireTarget.Kind.Place, id = WireTarget.Key("troy"), title = None)
