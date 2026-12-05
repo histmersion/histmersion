@@ -775,6 +775,58 @@ abstract class SourceServiceContract extends FunSuite:
       assertEquals(sources.get(roads).map(_.citekey), Right(roads))
     }
 
+  private def deleted(sources: SourceService, citekey: Citekey, mode: Deletion.Mode): Either[Problems, Deletion] =
+    sources.delete(citekey = citekey, mode = mode, creator = manual)(using writer)
+
+  private def counted(deletion: Either[Problems, Deletion]): Either[Problems, Map[Deletion.Part, Deletion.Rows]] =
+    deletion.map(
+      _.report.counts
+        .filter(count => Set(Deletion.Part.Findings, Deletion.Part.EdgesIn, Deletion.Part.Aliases).contains(count.part))
+        .map(count => count.part -> count.rows)
+        .toMap
+    )
+
+  test("a dry run of a delete, by a former citekey too, reports what would go and removes nothing"):
+    withService(library) { sources =>
+      val _ = sources.put(roads, written, manual)(using writer)
+      val _ = sources.put(sea, citing, manual)(using writer)
+      val _ = renamed(sources)(roads -> walls)
+      val dry = deleted(sources, roads, Deletion.Mode.DryRun)
+      assertEquals(dry.map(_.source.citekey), Right(walls))
+      assertEquals(dry.map(_.aliases), Right(Vector(roads)))
+      assertEquals(dry.map(_.edgesIn.map(edge => (edge.from, edge.kind))), Right(Vector(sea -> Edge.Kind.Cites)))
+      assertEquals(
+        counted(dry),
+        Right(
+          Map(
+            Deletion.Part.Findings -> Deletion.Rows(2),
+            Deletion.Part.EdgesIn -> Deletion.Rows(1),
+            Deletion.Part.Aliases -> Deletion.Rows(1)
+          )
+        )
+      )
+      assertEquals(dry.map(_.report.blockers), Right(Vector.empty))
+      assertEquals(sources.get(walls).map(_.citekey), Right(walls))
+    }
+
+  test("a delete removes the source with its findings and aliases; the edges to it are parked under its citekey"):
+    withService(library) { sources =>
+      val _ = sources.put(roads, written, manual)(using writer)
+      val _ = sources.put(sea, citing, manual)(using writer)
+      assertEquals(deleted(sources, roads, Deletion.Mode.Apply).map(_.source.citekey), Right(roads))
+      assertEquals(
+        sources.get(roads).left.map(_.toVector),
+        Left(Vector[Problem](Source.Problem.Missing(roads)))
+      )
+      assertEquals(resolvedOf(sources, sea), Right(Set.empty))
+      assertEquals(parkedOf(sources, sea), Right(Set(Edge.Name.of(roads) -> Edge.Kind.Cites)))
+      assertEquals(sources.get(sea).map(_.updated), Right(now))
+      assertEquals(
+        deleted(sources, roads, Deletion.Mode.DryRun).left.map(_.toVector),
+        Left(Vector[Problem](Source.Problem.Missing(roads)))
+      )
+    }
+
   test("a rename promotes the parked edges whose name is the new citekey or reaches it as a short form"):
     withService(library) { sources =>
       val waiting = written
