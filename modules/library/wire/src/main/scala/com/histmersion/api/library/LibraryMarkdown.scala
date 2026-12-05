@@ -28,6 +28,7 @@ object LibraryMarkdown:
     case LibraryOperations.ResolveEdges       => Markdown.lines(Vector(resolved(answer)))
     case LibraryOperations.RenameSource       => Markdown.lines(Vector(renamed(answer)))
     case LibraryOperations.DeleteSource       => Markdown.lines(Vector(deleted(answer)))
+    case LibraryOperations.ImportSource       => Markdown.lines(imported(answer))
 
   private def deleted(done: Source.Deletion): String =
     val applied = done.applied == Source.Deletion.Applied(true)
@@ -278,6 +279,13 @@ object LibraryMarkdown:
   private def aliases(found: Vector[Alias]): Vector[String] =
     if found.isEmpty then Vector("_No former citekeys._")
     else found.map(alias => s"- `${alias.alias.shown}` → `${alias.citekey.shown}`")
+
+  private def imported(done: Source.Imported): Vector[String] =
+    Vector(
+      s"imported ${done.imported.shown}, skipped ${done.skipped.size} (newer in DB), failed ${done.failed.size}, " +
+        s"edges unified ${done.edgesResolved.shown}"
+    ) ++ done.skipped.take(10).map(citekey => s"  ~ ${citekey.shown}") ++
+      done.failed.take(10).map(failure => s"  ! ${failure.shown}")
 
   private def resolved(moved: Resolved): String =
     s"Resolved ${moved.resolved.shown} unresolved edge(s) to stored sources."

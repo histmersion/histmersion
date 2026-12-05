@@ -46,3 +46,5 @@ final class LibraryHandlers(controllers: LibraryControllers, writing: WritingCon
         authorizer.lend(Grant.LibraryWrite, principal)(writing.rename(input._1, input._2)).flatten
       case LibraryOperations.DeleteSource =>
         authorizer.lend(Grant.LibraryWrite, principal)(writing.delete(input._1, input._2)).flatten
+      case LibraryOperations.ImportSource =>
+        authorizer.lend(Grant.LibraryWrite, principal)(writing.imported(input)).flatten
