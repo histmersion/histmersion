@@ -20,6 +20,7 @@ object ProviderCalled:
     def describe: Operation = Operation("info")
     def register: Operation = Operation("register")
     def resolve: Operation = Operation("resolve")
+    def fetch: Operation = Operation("fetch")
 
   trait Journal:
     def called(call: ProviderCalled): Unit
