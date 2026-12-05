@@ -7,6 +7,8 @@ object LibraryCheck {
 
   private val ownModules = Allowed("com.histmersion", ".*")
 
+  private val databaseOrganisations: Set[String] = Set("org.postgresql", "com.zaxxer", "org.flywaydb")
+
   def resolved(report: UpdateReport): Seq[ModuleID] =
     report.configurations
       .filter(c => checkedConfigurations(c.configuration.name))
@@ -29,6 +31,10 @@ object LibraryCheck {
       ownModules +: (part.allowed ++ inherited(part) ++ Seq(Libraries.scala, Libraries.tests)).flatMap(_.allowed)
     modules.flatMap { module =>
       Alternatives.refusal(module) match {
+        case None if Architecture.databaseFree.contains(part.id) && databaseOrganisations(module.organization) =>
+          Some(
+            s"[E-LIB] ${part.id} resolves ${module.organization}:${module.name}: the CLI never reaches the database (rewrite/design/modules.md §5)"
+          )
         case Some(alternative) =>
           Some(
             s"[E-ALTERNATIVE] ${part.id} resolves ${module.organization}:${module.name}: use ${alternative.insteadUse} (rewrite/design/dependencies.md §4)"
