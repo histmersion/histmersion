@@ -212,6 +212,8 @@ their current policy. Stainless still compiles the same unchanged source text wi
 | `util-storage-infra` | fresh arrays passed to `String` and `Files.write`: `Found: Array[Byte]^{any.rd}; Required: Array[Byte]^{}`; content constructors require `IArray[Byte]` but receive `IArray[Byte]^{any}` |
 | `util-process-infra` | `Scope.fork` result: `Capability fresh.rd outlives its scope`, followed by the same `Content` IArray mismatch |
 | `util-http-infra` | sttp request body: `Found: Array[Byte]^{any.rd}; Required: Array[Byte]^{}`; response conversion has the same `Content` IArray mismatch |
+| `util-http-model` | `Address` over `IArray[Byte]`: `IArray.map`, `take`, `slice` and constructors return `IArray[...]^{any}` where a capture-free `IArray` is required; its tests build addresses from fresh `IArray`s |
+| `util-plugins-infra` | `Guarded` and `HostDownload` pass `bytes.iterator.toArray` (`Array[Byte]^{any.rd}`) to `String` and `MessageDigest.digest`, which require `Array[Byte]^{}` |
 | `server` | Java crypto/Base64 operations require capture-free arrays but receive tracked `Material.bytes`; `SecureRandom.nextBytes` rejects `bytes.rd`; returning `Material(bytes)` retains `bytes`; asset handling through `Option.flatMap` reports `fresh.rd outlives its scope` |
 
 Magnum and Kindlings compatibility canaries compile with capture checking alone and require their specific

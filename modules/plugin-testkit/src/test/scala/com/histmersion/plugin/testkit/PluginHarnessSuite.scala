@@ -3,7 +3,7 @@ package com.histmersion.plugin.testkit
 import com.histmersion.plugin.api.{Plugin, Registry, SecretVault, SourceFetcher}
 import com.histmersion.util.http.{Method, Response, Status, Url}
 import com.histmersion.util.nonempty.NonEmptyVector
-import com.histmersion.util.plugins.PluginSet
+import com.histmersion.util.plugins.{CopyLimit, PluginSet}
 import com.histmersion.util.plugins.guard.PluginLog
 import com.histmersion.util.storage.Content
 import java.time.{Clock, Duration, Instant, ZoneOffset}
@@ -16,7 +16,8 @@ final class PluginHarnessSuite extends FunSuite:
     clock = Clock.fixed(Instant.parse("2026-12-05T12:00:00Z"), ZoneOffset.UTC),
     budget = Duration.ofSeconds(5L),
     loader = getClass.getClassLoader,
-    host = PluginHarness.Host.none
+    host = PluginHarness.Host.none,
+    largest = CopyLimit(1048576L)
   )
   private val entry = Url("https://zq.example/entry")
   private val opened = Response(Status(200), Vector.empty, Content.utf8("ok"))

@@ -6,6 +6,7 @@ import com.histmersion.kernel.boundary.faults.Faults
 import com.histmersion.kernel.boundary.http.SecretHeader
 import com.histmersion.util.nonempty.NonEmptyVector
 import com.histmersion.util.storage.Content
+import java.net.InetAddress
 import java.util.concurrent.TimeUnit
 import scala.concurrent.duration.FiniteDuration
 import sttp.client4.{asByteArrayAlways, basicRequest, BackendOptions, DefaultSyncBackend, SyncBackend}
@@ -13,6 +14,7 @@ import sttp.model.{Header as WireHeader, Method as WireMethod, Uri}
 
 sealed trait Http extends Io:
   def send(request: Request): Either[Problems, Response]
+  def addresses(host: Url.Host): Either[Problems, Vector[Address]]
 
 object Http:
   def open[A](client: Client)(work: Http^ ?=> A): A =
@@ -20,7 +22,13 @@ object Http:
     try work(using Sending(backend, client))
     finally backend.close()
 
-  def scripted(answer: Request -> Either[Problems, Response]): Http = Scripted(answer)
+  def scripted(answer: Request -> Either[Problems, Response]): Http =
+    Scripted(answer, _ => Right(Vector(Address.of(IArray[Byte](93, -72, -40, 34)))))
+
+  def scripted(
+      answer: Request -> Either[Problems, Response],
+      resolve: Url.Host -> Either[Problems, Vector[Address]]
+  ): Http = Scripted(answer, resolve)
 
   private def seconds(count: Client.Seconds): FiniteDuration = FiniteDuration(count.count, TimeUnit.SECONDS)
 
@@ -31,6 +39,18 @@ object Http:
         case Some(uri) =>
           try Right(sent(request, uri))
           catch case Faults.Caught(fault) => Left(NonEmptyVector.one(HttpProblem.Unreachable(request.url, fault)))
+
+    def addresses(host: Url.Host): Either[Problems, Vector[Address]] =
+      try
+        Right(
+          InetAddress
+            .getAllByName(host.name)
+            .toVector
+            .map(found => Address.of(IArray.unsafeFromArray(found.getAddress)))
+        )
+      catch
+        case Faults.Caught(fault) =>
+          Left(NonEmptyVector.one(HttpProblem.Unresolved(host, fault)))
 
     private def absolute(uri: Uri): Boolean =
       uri.scheme.exists(scheme => scheme == "http" || scheme == "https") && uri.host.exists(_.nonEmpty)
@@ -60,5 +80,9 @@ object Http:
       case Method.Patch  => WireMethod.PATCH
       case Method.Delete => WireMethod.DELETE
 
-  final private class Scripted(answer: Request -> Either[Problems, Response]) extends Http:
+  final private class Scripted(
+      answer: Request -> Either[Problems, Response],
+      resolve: Url.Host -> Either[Problems, Vector[Address]]
+  ) extends Http:
     def send(request: Request): Either[Problems, Response] = answer(request)
+    def addresses(host: Url.Host): Either[Problems, Vector[Address]] = resolve(host)
