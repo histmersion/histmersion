@@ -50,7 +50,7 @@ final class McpContractSuite extends FunSuite:
     val common = before.keys.filter(after.contains).toVector.sorted
     assertEquals(
       common,
-      Vector("bookmarks", "contradictions", "get_source", "graph", "neighbors", "notes", "passages")
+      Vector("bookmarks", "contradictions", "export_source", "get_source", "graph", "neighbors", "notes", "passages")
     )
     common.filterNot(reworded.contains).foreach { name =>
       val opening = before(name).takeWhile(_ != '—')

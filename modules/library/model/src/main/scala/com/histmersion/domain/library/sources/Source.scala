@@ -69,7 +69,8 @@ object Source:
   object Summary extends Newtype[String, Pure]
 
   type Notes = Notes.T
-  object Notes extends Newtype[String, Pure]
+  object Notes extends Newtype[String, Pure]:
+    extension (notes: Notes) def trimmed: Option[Notes] = Some(unwrap(notes).trim).filter(_.nonEmpty).map(carry)
 
   type Provenance = Provenance.T
   object Provenance extends Newtype[String, Pure]

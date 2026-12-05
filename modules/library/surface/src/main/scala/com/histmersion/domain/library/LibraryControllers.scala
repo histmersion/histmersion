@@ -23,12 +23,26 @@ import com.histmersion.domain.kernel.time.Year
 import com.histmersion.api.library.findings.Finding as WireFinding
 import com.histmersion.domain.library.citations.{CitationService, Cited, Contradiction, Edge, Neighbor}
 import com.histmersion.domain.library.findings.{Finding, FindingService}
+import com.histmersion.domain.library.notes.SourceNote
 import com.histmersion.domain.library.sources.{ArticleMentions, Body, Passages, Source, SourceService, View}
 import com.histmersion.kernel.{Newtype, Refusal}
 import com.histmersion.util.nonempty.NonEmptyVector
 
-final class LibraryControllers(sources: SourceService, findings: FindingService, citations: CitationService):
+final class LibraryControllers(
+    sources: SourceService,
+    findings: FindingService,
+    citations: CitationService,
+    notes: SourceNote.Format
+):
   import LibraryControllers.*
+
+  def exported(citekey: WireCitekey): Either[Problems, Markdown] =
+    for
+      asked <- parsed(citekey)
+      found <- sources.get(asked)
+      listed <- findings.ofSource(found.citekey)
+      linked <- citations.neighbors(found.citekey, Set(Edge.Kind.SupersededBy))
+    yield Markdown.lift.carried(notes.written(SourceNote.of(found, listed, linked)))
 
   def source(citekey: WireCitekey, body: WireSource.WithBody): Either[Problems, WireSource.Shown] =
     for

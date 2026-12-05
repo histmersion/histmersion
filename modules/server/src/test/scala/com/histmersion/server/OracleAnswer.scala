@@ -22,7 +22,7 @@ final case class OracleAnswer(names: Map[String, String]):
           case Some(found) => s"${OracleAnswer.text(found.group(1))} ${json(OracleAnswer.text(found.group(2)))}"
           case None        => normalised(line)
       }
-      .mkString("\n")
+      .mkString("", "\n", if body.endsWith("\n") then "\n" else "")
 
   def tool(answer: String): String = normalised(answer)
 
@@ -50,12 +50,13 @@ object OracleAnswer:
 
   def blocks(file: String): Vector[Block] =
     file
+      .stripSuffix("\n")
       .split("\n(?=== )")
       .toVector
       .filter(_.startsWith("== "))
       .map { block =>
         val (heading, answer) = block.span(_ != '\n')
-        Block(heading.drop(3), answer.drop(1).stripSuffix("\n"))
+        Block(heading.drop(3), answer.drop(1))
       }
 
   def without(answer: String, keys: Set[String]): String =
