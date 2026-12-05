@@ -86,5 +86,5 @@ same copy. Bodies compared byte for byte:
 
 On the older copy (`histmersion-20261204T204939Z.dump`, before the year-0 fix) the unread pages that hold one of its two
 year-0 sources answered 500 (`DatabaseProblem.Unreadable(sources, period)`, which the server's answers render as
-`Unclassified`): the refusal §2 records, gone on the current copy. That a stored-data problem has no words of its own on
-the wire is open (lane 2's `ServerAnswers`). Both copies were dropped afterwards, with master's scratch folders.
+`Unclassified`): the refusal §2 records, gone on the current copy. A stored value the server cannot read is now answered
+in words of its own (`database`/`Unreadable`, naming the table and column; a fault, 500). Both copies were dropped afterwards, with master's scratch folders.
