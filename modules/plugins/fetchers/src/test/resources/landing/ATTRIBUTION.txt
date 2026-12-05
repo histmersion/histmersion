@@ -1,0 +1,1 @@
+Crafted synthetic fixtures for Histmersion tests; no live responses or personal data.
