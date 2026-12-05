@@ -1,7 +1,5 @@
 package com.histmersion.kernel
 
-import java.util.Locale
-
 final class Words private (asked: Vector[String]):
   def found[A](all: Vector[A])(texts: A -> Vector[Words.Text]): Vector[A] =
     if asked.isEmpty then all
@@ -21,7 +19,7 @@ object Words:
 
   def text[T](value: T)(using lift: Newtype.Lift[T, String, ?]): Text = folded(lift.raw(value))
 
-  private def folded(raw: String): String = raw.toLowerCase(Locale.ROOT)
+  private def folded(raw: String): String = raw.map(character => Character.toLowerCase(character))
 
   private def within(asked: Vector[String], texts: Vector[Text]): Boolean =
     asked.forall(word => texts.exists(_.contains(word)))
