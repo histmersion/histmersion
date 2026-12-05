@@ -70,10 +70,11 @@ object PartExtras {
       NativeImage.settings("histmersion-server", "com.histmersion.server.histmersionServer") ++
         Libraries.apispecSchemes ++ WebAssets.server ++ TestDatabase.settings ++
         TestDatabase.sharedWith("util-database-infra") ++ TestDatabase.sharedWith("library-infra")
-    case "web-kernel"                  => Stylesheet.generator
-    case WebAssets.webProject          => WebAssets.page
-    case "cli"                         => NativeImage.settings("histmersion", "com.histmersion.cli.histmersionCli")
-    case Verification.libraryProjectId => Verification.librarySettings
+    case "web-kernel"                     => Stylesheet.generator(Stylesheet.webPackage)
+    case "wire-kernel" | "wire-kernel-js" => Stylesheet.generator(Stylesheet.wirePackage)
+    case WebAssets.webProject             => WebAssets.page
+    case "cli"                            => NativeImage.settings("histmersion", "com.histmersion.cli.histmersionCli")
+    case Verification.libraryProjectId    => Verification.librarySettings
     case _ if part.kind == PartKind.Verified => Verification.verifiedSettings(lowerVerifiedParts(part))
     case HistmersionBuild.rulesProject       =>
       Seq(

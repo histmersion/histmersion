@@ -92,7 +92,7 @@ Long lists are virtualised (#102), the map's points are tiled and drawn on a can
   window exists yet: M10 builds it with the first window), offline states, budgets (no browser harness in the build
   yet: M10, with the browser tests at live density).
 
-## 7. The server-rendered pages' classes (proposal, lane 1, 2026-12-05; needs the owner)
+## 7. The server-rendered pages' classes (lane 1, 2026-12-05; the owner allowed step 4 the same day)
 
 ### 7.1 The gap
 
@@ -157,7 +157,8 @@ that need no decision can land first, as enforcement-only pull requests that pas
    classes until step 4, so E-CLASSTEXT covers `web` and `web-kernel` first and the surfaces with step 4);
 3. the reference-based "used" alongside the word match (both must hold: stricter than either).
 
-The owner's step: 4. `Stylesheet.users` replaced by the referenced cases over every part that sees `wire-kernel`,
+The owner's step (allowed on 2026-12-05: "Allow it"; it lands as its own pull request, which fails
+`integrity-base-rules` by design and is landed as an owner-approved exception): 4. `Stylesheet.users` replaced by the referenced cases over every part that sees `wire-kernel`,
 E-CLASSTEXT extended to the surfaces, `web-kernel`'s copy of the generated enums removed, master's page rules copied
 into `style.css`, `SourcePage` writing `Class` values (`PagesOracleSuite` and §6 of `../m3/acceptance.md` re-run: the
 bytes stay master's).
