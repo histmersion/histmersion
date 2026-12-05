@@ -1,5 +1,6 @@
 package com.histmersion.config.library
 
+import com.histmersion.domain.library.checks.Check
 import com.histmersion.domain.library.citations.Cited
 import com.histmersion.domain.library.sources.{Body, Passages as Found, Source}
 import com.histmersion.kernel.boundary.config.NewtypeConfig.given
@@ -10,7 +11,8 @@ final case class LibraryConfig(
     passages: LibraryConfig.Passages,
     graph: LibraryConfig.Graph,
     fullTextChars: Body.Length,
-    chunkChars: Body.Length
+    chunkChars: Body.Length,
+    reindexChars: Check.Budget
 ) derives ConfigReader:
   def limits: Found.Limits =
     Found.Limits(
@@ -44,8 +46,17 @@ object LibraryConfig:
 
   final case class Page(histmersion: Shown) derives ConfigReader
 
+  final case class Lint(suggestions: Check.Suggestions) derives ConfigReader
+
+  final case class Checked(lint: Lint) derives ConfigReader
+
+  final case class Checks(histmersion: Checked) derives ConfigReader
+
   def settings(root: Config): Either[ConfigDecodingError, LibraryConfig] =
     ConfigReader[Root].from(root.root).map(_.histmersion.limits)
+
+  def checks(root: Config): Either[ConfigDecodingError, Lint] =
+    ConfigReader[Checks].from(root.root).map(_.histmersion.lint)
 
   def pages(root: Config): Either[ConfigDecodingError, Pages] =
     ConfigReader[Page].from(root.root).map(_.histmersion.ui)
