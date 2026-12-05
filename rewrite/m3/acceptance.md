@@ -104,3 +104,36 @@ added: the binary (57 MiB) started isolated (scratch `HOME`, config folder and d
 - `GET …/view?section=all&offset=10&chars=40` and MCP `get_source` with `section=toc`: master's text.
 
 The database was dropped afterwards.
+
+## 5. Read equivalence on the copy: the view, the source's JSON and the citations (2026-12-05)
+
+The copy: `histmersion-20261205T025146Z.dump` (still the newest `histmersion backups` lists) restored by
+`scripts/dev/data-check.sh <dump> 55473 instance sources source_aliases source_chunks findings edges unresolved_edges
+articles uid_aliases tombstones` (`HISTMERSION_PG_BIN` = the install's `pg/bin`): 1,350 sources, 137,577 chunks, 2,041
+edges, 1,383 articles. Master: the installed native binary, isolated as §3 ran it, port 18474. Next: the native binary
+of `m3-view` (cd721a89f), isolated (scratch `HOME`, config folder and data, `env -i`), port 18475; neither migrated
+anything. For every citekey `/api/citekeys` lists, the same 13 GETs to both: the view (no argument; `section=` toc,
+summary, findings, notes, body, all; `fullText=true`; `offset=1000&chars=2000`), `GET /api/sources/{citekey}?body=false`,
+`/api/neighbors/{citekey}`, `/api/graph/{citekey}`, `/api/contradictions?citekey=`; and once `/api/contradictions`,
+`/api/citekeys`, `/api/source-aliases`. 17,553 requests each, every status 200 on both; bodies compared byte for byte:
+
+| request (1,350 each unless named) | equal | the rest |
+|---|---:|---|
+| `citekeys`, `source-aliases` (1 each) | 1, 1 | — |
+| view `section=` toc, summary, findings, notes | 1,350 each | — |
+| `graph` | 1,350 | — |
+| `contradictions?citekey=` | 1,350 | — |
+| view (no argument), `section=all`, `offset=1000&chars=2000` | 1,344 each | 6: a finding's creation time, master to the second, next with its microseconds (fixed, below) |
+| view `section=body`, `fullText=true` | 278, 233 | 1,072 and 1,117: only the figure links (`assets/…` as stored, where master made them absolute under `public-url`; `migration.md` §6, media M7) |
+| the source's JSON | 0 | 1,350: master's `formatting` and `illustration` (`migration.md` §6: checks M4, media M7); with those two left out, the findings' `createdAt` (the creation time, fixed below) is the only other difference |
+| `neighbors` | 1,203 | 145: an edge's creation time (fixed below); 2: a neighbor naming an article (`unresolved` until research's `Articles`, M5; `migration.md` §6) |
+| `contradictions` (1) | 0 | the same 412 rows; the 20 disputed sources no disagreeing edge touches in another order (master's query had no `ORDER BY`; next orders them by citekey; `migration.md` §6) |
+
+The bug the copy found: master's SQL rendered a finding's and an edge's creation time to the second
+(`to_char(created_at …, 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`), next answered the stored microseconds. Fixed on
+`m3-creation-seconds`: `Finding.Time.toTheSecond` and `Edge.Time.toTheSecond` (the fraction dropped, as `to_char` did),
+applied where the controller puts a creation on the wire, so both twins answer alike (`CreationTimeSuite` 2,
+`LibraryHandlersSuite`'s neighbors case). With the fix, every difference above is a `migration.md` §6 line.
+
+The same copy served D21's spike (`../STATUS.md`): master exported every source's note
+(`GET /api/sources/{citekey}/export`, 1,350 notes). The copy was dropped afterwards, with both servers' scratch folders.

@@ -240,7 +240,7 @@ object LibraryControllers:
       confidence = finding.confidence.map(wire),
       significance = finding.significance.map(wire),
       creator = wire(finding.creator),
-      createdAt = finding.created.map(WireFinding.At.lift.carried(_))
+      createdAt = finding.created.map(created => WireFinding.At.lift.carried(created.toTheSecond))
     )
 
   private def wire(confidence: Finding.Confidence): WireFinding.Confidence = confidence match
@@ -270,7 +270,7 @@ object LibraryControllers:
       status = status,
       target = target,
       creator = Some(wire(neighbor.creator)),
-      createdAt = neighbor.created.map(WireNeighbor.At.lift.carried(_))
+      createdAt = neighbor.created.map(created => WireNeighbor.At.lift.carried(created.toTheSecond))
     )
 
   def wire(graph: Cited.Graph): WireGraph =
