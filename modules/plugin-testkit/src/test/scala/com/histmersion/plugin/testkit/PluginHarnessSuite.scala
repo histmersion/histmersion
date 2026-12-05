@@ -1,12 +1,14 @@
 package com.histmersion.plugin.testkit
 
-import com.histmersion.plugin.api.{Plugin, Registry, SecretVault, SourceFetcher}
+import com.histmersion.plugin.api.{Http, Plugin, Registry, SecretVault, SourceFetcher, UpstreamBudget}
 import com.histmersion.util.http.{Method, Response, Status, Url}
 import com.histmersion.util.nonempty.NonEmptyVector
 import com.histmersion.util.plugins.{CopyLimit, PluginSet}
 import com.histmersion.util.plugins.guard.PluginLog
 import com.histmersion.util.storage.Content
 import java.time.{Clock, Duration, Instant, ZoneOffset}
+import java.util.concurrent.atomic.AtomicReference
+import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
 
 final class PluginHarnessSuite extends FunSuite:
@@ -124,3 +126,62 @@ final class PluginHarnessSuite extends FunSuite:
       PluginHarness.run(kit, PluginHarness.Block("enabled = false"), HttpMode.offline, site)(_.status),
       Right(PluginSet.Status.Disabled)
     )
+
+  test("a host budget is shared across fetches; refusals send nothing and every sent call is observed"):
+    val purposes = AtomicReference(Vector.empty[UpstreamBudget.Purpose])
+    val replies = AtomicReference(Vector.empty[Either[Plugin.Failure, Http.Answer.Status]])
+    val allowance = new UpstreamBudget:
+      def take(purpose: UpstreamBudget.Purpose): Either[Plugin.Failure, Unit] =
+        val taken = purposes.updateAndGet(_ :+ purpose)
+        if taken.size <= 2 then Right(()) else Left(Plugin.Failure.RateLimited(None))
+
+      def observe(answer: Either[Plugin.Failure, Http.Answer]): Unit =
+        val _ = replies.updateAndGet(_ :+ answer.map(_.status))
+    val lender = new UpstreamBudget.Lender:
+      def budget(upstream: UpstreamBudget.Upstream): UpstreamBudget = allowance
+    val budgeted = site.modify(_.budgets).setTo(lender)
+    val bare = SourceFetcher.Work(None, None, None, None, None, None, None, Vector.empty, None)
+    val seen = PluginHarness.run(kit, PluginHarness.Block(""), HttpMode.Stub(Map(entry -> opened)), budgeted) {
+      harness =>
+        val answers = Vector.fill(3)(harness.fetch(Registry.Id("probe-budget"), bare))
+        (answers.last, harness.requests.size)
+    }
+    assertEquals(
+      seen,
+      Right((Right(SourceFetcher.Fetched.Miss(SourceFetcher.Absence.RateLimited, Plugin.Failure.RateLimited(None))), 2))
+    )
+    assertEquals(purposes.get(), Vector.fill(3)(UpstreamBudget.Purpose.Lookup))
+    assertEquals(replies.get(), Vector.fill(2)(Right(Http.Answer.Status(200))))
+
+  test("a missing host budget is withheld; a throttled request is reported to a supplied budget"):
+    val bare = SourceFetcher.Work(None, None, None, None, None, None, None, Vector.empty, None)
+    val missing = PluginHarness.run(kit, PluginHarness.Block(""), HttpMode.offline, site) { harness =>
+      (harness.fetch(Registry.Id("probe-budget"), bare), harness.requests)
+    }
+    assertEquals(
+      missing,
+      Right(
+        (
+          Right(
+            SourceFetcher.Fetched
+              .Miss(SourceFetcher.Absence.RateLimited, Plugin.Failure.Broken(Plugin.Failure.Breakage.Ungranted))
+          ),
+          Vector.empty
+        )
+      )
+    )
+    val observed = AtomicReference(Vector.empty[Either[Plugin.Failure, Http.Answer.Status]])
+    val allowance = new UpstreamBudget:
+      def take(purpose: UpstreamBudget.Purpose): Either[Plugin.Failure, Unit] = Right(())
+      def observe(answer: Either[Plugin.Failure, Http.Answer]): Unit =
+        val _ = observed.updateAndGet(_ :+ answer.map(_.status))
+    val lender = new UpstreamBudget.Lender:
+      def budget(upstream: UpstreamBudget.Upstream): UpstreamBudget = allowance
+    val budgeted = site.modify(_.budgets).setTo(lender)
+    val limited = Response(Status(429), Vector.empty, Content.utf8("slow down"))
+    val answered =
+      PluginHarness.run(kit, PluginHarness.Block(""), HttpMode.Stub(Map(entry -> limited)), budgeted) { harness =>
+        harness.fetch(Registry.Id("probe-budget"), bare)
+      }
+    assert(answered.isRight)
+    assertEquals(observed.get(), Vector(Left(Plugin.Failure.RateLimited(None))))

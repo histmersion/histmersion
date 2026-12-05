@@ -1,5 +1,7 @@
 package com.histmersion.plugin.api
 
+import scala.caps.SharedCapability
+
 /** One way of getting a copy of a work: the host's acquisition chain asks its fetchers in the order of
   * `histmersion.acquire.chain`, stopping at the first that answers [[SourceFetcher.Fetched.Found]], each call through
   * the host's guard and within its time budget. A fetcher answers its absences and refusals as values and never throws
@@ -62,9 +64,14 @@ object SourceFetcher:
     type Year = Year.T
     object Year extends Plugin.Value[Int]
 
-  /** What the host lends one fetch: its log, with the fetcher's id on every line. */
-  trait Context:
+  /** What the host lends one fetch: its log, with the fetcher's id on every line, and its shared upstream budgets. */
+  trait Context extends SharedCapability:
     def log: Log
+
+    /** The host's upstream budgets, shared across fetches and candidate searches. A missing budget refuses every
+      * reservation. The plugin asks the lender for its upstream before making metered requests.
+      */
+    def budgets: UpstreamBudget.Lender
 
   /** A fetch's answer. `Miss` says the copy is not to be had here, `Refused` that it is but may not be taken; both
     * carry the failure behind them, which the host reports and the chain weighs when no fetcher finds the work.

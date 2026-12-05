@@ -43,7 +43,7 @@ object Plugin:
   type Spi = Spi.T
   object Spi extends Value[Int]:
     /** The generation this `plugin-api` defines; a change to its public surface moves it. */
-    def current: Spi = Spi(3)
+    def current: Spi = Spi(4)
 
   /** What the host lends a plugin while it registers, attenuated to the plugin's manifest grants: `http` reaches only
     * the hosts the manifest names, `files` only its roots, `processes` only its tools, and a registry the manifest does
