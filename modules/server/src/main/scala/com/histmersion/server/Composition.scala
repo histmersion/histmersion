@@ -62,6 +62,7 @@ final class Composition(
     val mcpLimits: Live[Mcp.Limits],
     val reloading: Reloading^,
     val restarter: Restarter,
+    val plugins: Live[PluginSet],
     val upstreamQuotas: UpstreamQuotaService,
     val upstreamBudgets: UpstreamBudget.Lender
 ):
@@ -69,9 +70,9 @@ final class Composition(
       guarded: Guarded,
       sink: PluginLog.Sink,
       download: HostDownload^,
-      plugins: PluginSet
+      generation: PluginSet
   ): FetchChain^{download, upstreamBudgets} =
-    FetchChain(guarded, sink, download, upstreamBudgets, plugins.registered.toSet)
+    FetchChain(guarded, sink, download, upstreamBudgets, generation.registered.toSet)
 
   lazy val page: UiConfig = UiConfig(
     tiles = UiConfig.Tiles.lift.rewrapped(ui.tiles),

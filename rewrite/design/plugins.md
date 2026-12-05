@@ -109,8 +109,15 @@ takes it when it is built.
   `Miss(Unanswered)`, refused → `Refused(BotChallenge)`, invalid → `Miss(Unconfigured)`). Its grants name
   `arxiv.org` and `export.arxiv.org`, so `acquire.arxiv.url` pointed at a mirror is refused as ungranted until the
   grants follow the setting. Its suite runs it through the testkit (`FetcherPluginsKitSuite`, stubbed answers);
-  `PluginHarness.Site.host` gives a first-party plugin the server's own settings. Not yet: the server's run-time class
-  path (a run-time edge from `server` to the plugin parts), the other six fetchers and their upstreams.
+  `PluginHarness.Site.host` gives a first-party plugin the server's own settings. The later P2 slices below add the
+  other six plugins and their upstreams.
+- As built (M4 P2, the server's runtime edge): every first-party plugin part is on the server's runtime class path,
+  through the architecture's `runtime->compile` edges, without exposing its classes to server compilation. The
+  existing `PluginBoot` discovers them through the guard's ServiceLoader path, registers their manifests and
+  defaults, and rebuilds them through the hot graph. `Composition.plugins` retains that live set; callers supply one
+  generation to `Composition.fetchChain`, which lends that generation's registered ids and the composition's shared
+  upstream budgets. The server integration suite registers all seven first-party plugins and their eight fetchers,
+  downloads a scripted arXiv PDF through the guarded chain, and disables that plugin through a settings reload.
 - As built (M4 P2, recording mode): a first-party plugin's tests read no environment (E-GLOBAL), so the build writes
   `HISTMERSION_PLUGIN_HTTP` and `HISTMERSION_PLUGIN_LIVE`, and nothing else, into the test resource
   `histmersion/plugin-http.tsv` of every `plugins-<kind>` part (`project/enforcement/PluginRecordings.scala`, as

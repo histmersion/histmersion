@@ -127,7 +127,7 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                   case Left(problems) =>
                     Logger.root.error(s"the hot settings could not be built: ${problems.toString}")
                     ServerExit.Failed
-                  case Right((listLimit, mcpLimits, _, coreLimits)) =>
+                  case Right((listLimit, mcpLimits, plugins, coreLimits)) =>
                     val quotas = UpstreamQuotaService(opened.transactor, PostgresUpstreamQuotaRepository(), clock)
                     val budgets = CoreBudget.Lender(quotas, coreLimits, clock, Serial.Pause.waiting)
                     val settings = LayeredSettings(layers, catalogue, stored)
@@ -178,6 +178,7 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                       mcpLimits = mcpLimits,
                       reloading = Reloading(graph, settings, reload.drain),
                       restarter = stop,
+                      plugins = plugins,
                       upstreamQuotas = quotas,
                       upstreamBudgets = budgets
                     )
