@@ -96,7 +96,10 @@ object Wire:
     Header.Name("retry-after"),
     Header.Name("link"),
     Header.Name("last-modified"),
-    Header.Name("etag")
+    Header.Name("etag"),
+    Header.Name("x-ratelimit-limit"),
+    Header.Name("x-ratelimit-remaining"),
+    Header.Name("x-ratelimit-retry-after")
   )
 
   private def recorded(request: Request, answer: Either[Problems, Response]): (Exchange, Content) =

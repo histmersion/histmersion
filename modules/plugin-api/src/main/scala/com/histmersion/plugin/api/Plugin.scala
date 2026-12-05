@@ -43,7 +43,7 @@ object Plugin:
   type Spi = Spi.T
   object Spi extends Value[Int]:
     /** The generation this `plugin-api` defines; a change to its public surface moves it. */
-    def current: Spi = Spi(4)
+    def current: Spi = Spi(5)
 
   /** What the host lends a plugin while it registers, attenuated to the plugin's manifest grants: `http` reaches only
     * the hosts the manifest names, `files` only its roots, `processes` only its tools, and a registry the manifest does
@@ -66,7 +66,10 @@ object Plugin:
     case Unreachable
 
     /** The upstream asked to slow down; `retryAfter` is what it said, in seconds, when it said anything. */
-    case RateLimited(retryAfter: Option[Failure.Seconds])
+    case RateLimited(
+        retryAfter: Option[Failure.Seconds],
+        headers: Map[Http.Header.Name, Http.Header.Value.Text] = Map.empty
+    )
 
     /** A copy or an answer exists but may not be taken: a bot challenge, a lending-only item, a licence. */
     case Refused(reason: Failure.Reason)
