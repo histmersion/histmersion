@@ -36,6 +36,34 @@ object Canary {
       directory
     }
 
+  val pluginScanTarget: String = "plugin-fixtures-hello"
+
+  def pluginScanFixture(part: String): Option[File] =
+    Option.when(is(PluginScan.ruleId) && part == pluginScanTarget) {
+      val directory = java.nio.file.Files.createTempDirectory("histmersion-canary-pluginscan")
+      val owner = "com/histmersion/fixtures/hello/Canary"
+      val bytes = new java.io.ByteArrayOutputStream()
+      val out = new java.io.DataOutputStream(bytes)
+      out.writeInt(0xcafebabe)
+      out.writeShort(0)
+      out.writeShort(65)
+      out.writeShort(5)
+      out.writeByte(1)
+      out.writeUTF(owner)
+      out.writeByte(7)
+      out.writeShort(1)
+      out.writeByte(1)
+      out.writeUTF("java/io/File")
+      out.writeByte(7)
+      out.writeShort(3)
+      Seq(0x21, 2, 4, 0, 0, 0, 0).foreach(out.writeShort)
+      out.flush()
+      val file = directory.resolve(s"$owner.class")
+      java.nio.file.Files.createDirectories(file.getParent)
+      java.nio.file.Files.write(file, bytes.toByteArray)
+      directory.toFile
+    }
+
   def extraMigrations(): Seq[(String, java.nio.file.Path)] =
     if is("E-MIG") then {
       val directory = java.nio.file.Files.createTempDirectory("histmersion-canary")

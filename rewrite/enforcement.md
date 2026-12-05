@@ -220,6 +220,7 @@ Ids `E-…` are the compiler plugin's or the build's error ids. "Current check" 
 | An unknown key that disables a protection is an error | B7 | M-TYPE (protection settings are read by a strict reader) + M-ARCH suite | build | — |
 | Plugins see only plugin-api | AGENTS.md | M-GRAPH + M-LIB | compile | — |
 | One guard around every plugin call | G119 | M-RULES E-PLUGINCALL | compile | — |
+| A plugin reaches the world only through its Context | `design/plugins.md` §2, G120, E35 | M-CHECK E-PLUGINSCAN (after `compile` of every first-party plugin, upstream and plugin fixture, `project/enforcement/PluginScan.scala` reads the constant pools of its class files and fails on a class or member that reaches files, sockets, an HTTP client or an sttp backend, processes, reflection, a class loader, threads, `Unsafe` or the JDK's internals, the environment or `java.sql`; a build canary adds a class file naming `java.io.File` to `plugin-fixtures-hello`). The host runs the same scan at `plugin add` and relink pre-flight (M4 P1, with the testkit) | build | — |
 | A plugin gets only what it declares | G120 | M-CHECK bytecode allow-list scan of every first-party plugin jar in `test`; the same scan in the testkit | build | — |
 | The SPI version tied to the SPI surface | G99 | M-CHECK (generated surface compared with the stored one for the declared version) | build | SpiSurfaceSuite |
 | Native metadata generated or verified | G122 | M-CHECK (generated list vs class path and resources; `--self-check` in CI) | build | NativeMetadataSuite |
