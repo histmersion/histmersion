@@ -1,6 +1,7 @@
 package com.histmersion.cli.kernel
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString, JsonValueCodec}
+import com.histmersion.api.kernel.Markdown
 import com.histmersion.api.kernel.operation.Command
 import com.histmersion.api.kernel.problem.Error
 import com.histmersion.kernel.boundary.cli.NewtypeCli.spelled
@@ -9,7 +10,7 @@ import scala.annotation.tailrec
 import scala.util.control.NonFatal
 import sttp.model.Uri
 
-final class Shell(transport: Transport, environment: Map[String, String]):
+final class Shell(transport: Transport, environment: Map[String, String], rendering: Shell.Rendering):
   def run(arguments: Vector[String])(using console: Console): Exit =
     val options = Shell.Options.of(arguments)
     if options.selfCheck == Shell.Asked.Yes then Shell.selfCheck
@@ -26,7 +27,7 @@ final class Shell(transport: Transport, environment: Map[String, String]):
             case Right(server) => Session(server, options).run
 
   final private class Session(server: Uri, options: Shell.Options)(using console: Console):
-    private val key = environment.get("HISTMERSION_API_KEY")
+    private val key = environment.get("HISTMERSION_TOKEN")
 
     def run: Exit =
       transport.send(
@@ -60,7 +61,10 @@ final class Shell(transport: Transport, environment: Map[String, String]):
           ) match
             case Left(unreachable)                                                  => Shell.unreachable(unreachable)
             case Right(answer) if answer.succeeded == Transport.Answer.Kind.Success =>
-              console.line(answer.body)
+              val rendered =
+                if options.json == Shell.Asked.Yes then None
+                else rendering.markdown(invocation.command, answer.status, answer.body)
+              console.line(rendered.fold(answer.body)(_.spelled))
               Exit.Done
             case Right(answer) => failed(answer)
 
@@ -77,6 +81,12 @@ final class Shell(transport: Transport, environment: Map[String, String]):
 object Shell:
   enum Asked derives CanEqual:
     case Yes, No
+
+  trait Rendering:
+    def markdown(command: Command, status: Int, body: String): Option[Markdown]
+
+  object Rendering:
+    def raw: Rendering = (_, _, _) => None
 
   final case class Options(server: Option[String], json: Asked, help: Asked, selfCheck: Asked, rest: Vector[String])
 

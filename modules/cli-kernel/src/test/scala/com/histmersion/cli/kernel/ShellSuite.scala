@@ -29,7 +29,7 @@ final class ShellSuite extends FunSuite:
       environment: Map[String, String]
   ): (Exit, Vector[String], Vector[String]) =
     val recorded = Recorded()
-    val exit = Shell(transport, environment).run(arguments)(using recorded)
+    val exit = Shell(transport, environment, Shell.Rendering.raw).run(arguments)(using recorded)
     (exit, recorded.lines.toVector, recorded.problems.toVector)
 
   private def answering: Transport = server(Transport.Answer(200, """{"name":"Histmersion","version":"next"}"""))
