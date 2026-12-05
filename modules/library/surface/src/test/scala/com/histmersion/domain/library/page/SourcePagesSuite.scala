@@ -26,7 +26,7 @@ final class SourcePagesSuite extends FunSuite:
         renamed = Map(Citekey("zqalpha1989_tell") -> tell.citekey),
         bodies = Map.empty,
         scans = Map(
-          tell.citekey -> Body.Text("# The walls of Zqtell\n\nThe walls fell.\n\n![](/Users/zq/md/figures/a%20b.png)")
+          tell.citekey -> Body.Text("# The walls of Zqtell\n\nThe walls fell.\n\n![](/home/zq/md/figures/a%20b.png)")
         ),
         edges = Vector(
           Edge(from = cove.citekey, to = tell.citekey, kind = Edge.Kind.Refutes, creator = by, created = None)
