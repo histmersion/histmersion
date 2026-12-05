@@ -13,7 +13,7 @@ final class ProbeConfiguration(listed: Vector[Plugin.Info.Id], blocks: Map[Plugi
     Right(ProbeConfiguration.Probe(blocks.getOrElse(plugin.id, ProbeConfiguration.Written.off)))
 
   def grants(plugin: Plugin.Info, loader: ClassLoader): Either[Problems, Grants] =
-    Right(Grants(Vector(Url.Host("api.zq.example"))))
+    Right(Grants(Vector(Url.Host("api.zq.example")), Vector.empty, Vector.empty, Vector(Grants.Extension.SecretVaults)))
 
 object ProbeConfiguration:
   final case class Written(

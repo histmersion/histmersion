@@ -2,7 +2,7 @@ package com.histmersion.config.plugins
 
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.kernel.boundary.config.NewtypeConfig.given
-import com.histmersion.plugin.api.Plugin
+import com.histmersion.plugin.api.{Files, Plugin, Processes}
 import com.histmersion.util.nonempty.NonEmptyVector
 import com.histmersion.util.http.Url
 import com.histmersion.util.plugins.{Grants, PluginSet}
@@ -43,8 +43,14 @@ final class PluginsConfig private (root: Config, environment: Map[String, String
     val unreadable = NonEmptyVector.one(PluginSet.Problem.UnreadableGrants(plugin.id))
     try
       val declared = PluginsConfig.manifest(loader, id)
-      if !declared.hasPath("hosts") then Right(Grants.none)
-      else ConfigReader[Vector[Url.Host]].from(declared.getValue("hosts")).map(Grants(_)).left.map(_ => unreadable)
+      val read =
+        for
+          hosts <- PluginsConfig.listed[Url.Host](declared, "hosts")
+          roots <- PluginsConfig.listed[Files.Root](declared, "roots")
+          tools <- PluginsConfig.listed[Processes.Tool](declared, "tools")
+          extensions <- PluginsConfig.listed[Grants.Extension](declared, "registries")
+        yield Grants(hosts, roots, tools, extensions)
+      read.toRight(unreadable)
     catch case _: ConfigException => Left(unreadable)
 
   private def variables: Config =
@@ -63,6 +69,9 @@ object PluginsConfig:
     val borrowed = variables.root.keySet.asScala.toVector.filterNot(name => defaults.root.containsKey(name))
     val whole = defaults.withFallback(variables).resolve(ConfigResolveOptions.noSystem)
     borrowed.foldLeft(whole)((kept, name) => kept.withoutPath(ConfigUtil.joinPath(name)))
+
+  private def listed[A](declared: Config, key: String)(using reader: ConfigReader[Vector[A]]): Option[Vector[A]] =
+    if !declared.hasPath(key) then Some(Vector.empty) else reader.from(declared.getValue(key)).toOption
 
   private def defaults(loader: ClassLoader, id: String): Config =
     resource(loader, s"META-INF/histmersion/plugins/$id.conf")

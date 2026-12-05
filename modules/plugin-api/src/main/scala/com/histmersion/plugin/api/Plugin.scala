@@ -46,11 +46,14 @@ object Plugin:
     def current: Spi = Spi(1)
 
   /** What the host lends a plugin while it registers, attenuated to the plugin's manifest grants: `http` reaches only
-    * the hosts the manifest names, and a registry the host does not offer answers `Broken(Ungranted)`.
+    * the hosts the manifest names, `files` only its roots, `processes` only its tools, and a registry the manifest does
+    * not name answers every addition with `Broken(Ungranted)`.
     */
   trait Context extends SharedCapability:
     def log: Log
     def http: Http
+    def files: Files
+    def processes: Processes
     def secretVaults: Registry[SecretVault]
 
   /** Why a plugin gives no answer. The host turns each case into its area's problem: a plugin never throws to say it,

@@ -1,12 +1,35 @@
 package com.histmersion.util.plugins
 
+import com.histmersion.kernel.Newtype
+import com.histmersion.plugin.api.{Files, Processes}
 import com.histmersion.util.http.Url
+import io.github.iltotore.iron.constraint.any.Pure
 
-final case class Grants(hosts: Vector[Url.Host]):
+final case class Grants(
+    hosts: Vector[Url.Host],
+    roots: Vector[Files.Root],
+    tools: Vector[Processes.Tool],
+    extensions: Vector[Grants.Extension]
+):
   def reaches(url: Url): Url.Coverage =
     url.host match
       case Some(host) if hosts.exists(host.within(_) == Url.Coverage.Within) => Url.Coverage.Within
       case Some(_) | None                                                    => Url.Coverage.Outside
 
+  def opens(root: Files.Root): Grants.Lent = lent(roots.contains(root))
+
+  def runs(tool: Processes.Tool): Grants.Lent = lent(tools.contains(tool))
+
+  def admits(extension: Grants.Extension): Grants.Lent = lent(extensions.contains(extension))
+
+  private def lent(granted: Boolean): Grants.Lent = if granted then Grants.Lent.Granted else Grants.Lent.Withheld
+
 object Grants:
-  def none: Grants = Grants(Vector.empty)
+  def none: Grants = Grants(Vector.empty, Vector.empty, Vector.empty, Vector.empty)
+
+  type Extension = Extension.T
+  object Extension extends Newtype[String, Pure]:
+    val SecretVaults: Extension = Extension("secret-vaults")
+
+  enum Lent derives CanEqual:
+    case Granted, Withheld

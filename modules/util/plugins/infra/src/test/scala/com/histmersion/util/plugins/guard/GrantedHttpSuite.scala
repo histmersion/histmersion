@@ -11,7 +11,12 @@ import java.util.concurrent.atomic.AtomicReference
 import munit.FunSuite
 
 final class GrantedHttpSuite extends FunSuite:
-  private val grants = Grants(Vector(Url.Host("api.zq.example"), Url.Host("*.mirror.zq.example")))
+  private val grants = Grants(
+    Vector(Url.Host("api.zq.example"), Url.Host("*.mirror.zq.example")),
+    Vector.empty,
+    Vector.empty,
+    Vector.empty
+  )
   private val plugin = Plugin.Info.Id("zq-granted")
 
   private def keyring: Keyring =

@@ -4,6 +4,7 @@ import com.histmersion.domain.kernel.problem.{Fault, Problem as KernelProblem}
 import com.histmersion.kernel.Secret
 import com.histmersion.plugin.api.{Credential, Log, Plugin, Registry, SecretVault, Settings}
 import com.histmersion.util.http.Http as Outbound
+import com.histmersion.util.process.Processes as Launcher
 import com.histmersion.util.nonempty.NonEmptyVector
 import com.histmersion.util.runtime.Graph
 import com.histmersion.util.plugins.guard.{Guarded, PluginCall}
@@ -23,7 +24,8 @@ final class PluginHostSuite extends FunSuite:
   private def host(journal: ProviderCalled.Journal): (Guarded, PluginHost^) =
     val guarded = Guarded(Duration.ofSeconds(5L), clock, journal)
     val offline = Outbound.scripted(_ => Left(NonEmptyVector.one(Graph.Problem.Closed)))
-    (guarded, PluginHost(guarded, _ => silent, offline))
+    val idle = Launcher.scripted((_, _) => Left(NonEmptyVector.one(Graph.Problem.Closed)))
+    (guarded, PluginHost(guarded, _ => silent, offline, idle))
 
   private def keyedWith(vault: Registry.Id): ProbeConfiguration.Written =
     ProbeConfiguration.Written.on(

@@ -1,5 +1,11 @@
 package com.histmersion.util.plugins
 
-import com.histmersion.plugin.api.{Http, Log, Plugin, Registry, SecretVault}
+import com.histmersion.plugin.api.{Files, Http, Log, Plugin, Processes, Registry, SecretVault}
 
-final case class PluginContext(log: Log, http: Http, secretVaults: Registry[SecretVault]) extends Plugin.Context
+final case class PluginContext(
+    log: Log,
+    http: Http,
+    files: Files,
+    processes: Processes,
+    secretVaults: Registry[SecretVault]
+) extends Plugin.Context

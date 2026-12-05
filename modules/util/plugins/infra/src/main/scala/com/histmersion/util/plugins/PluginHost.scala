@@ -5,10 +5,11 @@ import com.histmersion.kernel.Secret
 import com.histmersion.plugin.api.{Credential, Log, Plugin, SecretVault, Settings}
 import com.histmersion.util.nonempty.NonEmptyVector
 import com.histmersion.util.http.Http as Outbound
-import com.histmersion.util.plugins.guard.{GrantedHttp, Guarded}
+import com.histmersion.util.plugins.guard.{GrantedFiles, GrantedHttp, GrantedProcesses, Guarded}
+import com.histmersion.util.process.Processes as Launcher
 import scala.annotation.tailrec
 
-final class PluginHost(guarded: Guarded, logs: Plugin.Info.Id => Log, outbound: Outbound):
+final class PluginHost(guarded: Guarded, logs: Plugin.Info.Id => Log, outbound: Outbound, launcher: Launcher):
   def generation(
       discovered: Guarded.Discovered,
       configuration: PluginSet.Configuration,
@@ -59,7 +60,15 @@ final class PluginHost(guarded: Guarded, logs: Plugin.Info.Id => Log, outbound: 
     val outcome =
       for
         granted <- grants
-        context = PluginContext(logs(found.info.id), GrantedHttp(granted, keyring, outbound), vaults)
+        context = PluginContext(
+          logs(found.info.id),
+          GrantedHttp(granted, keyring, outbound),
+          GrantedFiles(granted, block.settings),
+          GrantedProcesses(granted, launcher),
+          granted.admits(Grants.Extension.SecretVaults) match
+            case Grants.Lent.Granted  => vaults
+            case Grants.Lent.Withheld => Withheld[SecretVault]()
+        )
         _ <- guarded.register(found, block.settings, context)
         asked <- block.asked
       yield asked

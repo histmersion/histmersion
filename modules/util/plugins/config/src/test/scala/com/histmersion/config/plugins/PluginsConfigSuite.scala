@@ -1,6 +1,6 @@
 package com.histmersion.config.plugins
 
-import com.histmersion.plugin.api.{Credential, Plugin, Registry, SecretVault, Settings}
+import com.histmersion.plugin.api.{Credential, Files, Plugin, Processes, Registry, SecretVault, Settings}
 import com.histmersion.util.nonempty.NonEmptyVector
 import com.histmersion.util.http.Url
 import com.histmersion.util.plugins.{Grants, PluginSet}
@@ -95,7 +95,14 @@ final class PluginsConfigSuite extends FunSuite:
   test("the grants are the jar's manifest, never the user's settings; a manifest of another shape is a problem"):
     assertEquals(
       configured("histmersion.plugins.zq-probe.hosts = [\"evil.example\"]").grants(probe, loader),
-      Right(Grants(Vector(Url.Host("api.zq.example"), Url.Host("*.mirror.zq.example"))))
+      Right(
+        Grants(
+          Vector(Url.Host("api.zq.example"), Url.Host("*.mirror.zq.example")),
+          Vector(Files.Root("library-path")),
+          Vector(Processes.Tool("zqdb")),
+          Vector(Grants.Extension.SecretVaults)
+        )
+      )
     )
     assertEquals(
       configured("").grants(bare, loader),

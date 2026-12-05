@@ -33,14 +33,21 @@ Maven repository, plugins never shade. What changes is the authority a plugin ge
 - First-party plugins pass the same scan: Calibre and the vaults use `ctx.files` and `ctx.processes`, not the JDK.
 - As built (M4 P1): the manifest is one file per plugin, `META-INF/histmersion/grants/<id>.conf` (a jar may hold
   several plugins, as `plugins-fetchers` does), read by `PluginsConfig.grants`; the user's settings never widen it.
-  Hosts so far (`hosts = ["api.example.org", "*.example.org"]`); file roots, tools and registries come with their
-  Context members. `guard.GrantedHttp` is the Context's `http`: a host outside the grants is refused as
+  It lists `hosts` (`["api.example.org", "*.example.org"]`), `roots` (settings keys whose values are directories),
+  `tools` (program names) and `registries` (the host's extension points: `secret-vaults` so far); each is empty when
+  absent. `guard.GrantedFiles` is the Context's `files`: a root outside the grants is `Broken(Ungranted)`, an unset
+  one `Invalid` naming its key; the directory is read from the plugin's settings at each call and mounted through
+  util.storage (`Location.PluginRoot`), a path is util.storage's `Key` (relative, no `..`), else `Invalid("path")`.
+  `guard.GrantedProcesses` is `processes`: a tool outside the grants is `Ungranted` and never starts; the tool name is
+  util.process's `Tool` of the same name, run under the host's bounds (no bounds: `Ungranted`; overrun or not
+  started: `Unreachable`; too much output: `Broken(Garbled)`). A registry the manifest does not name is `Withheld`:
+  every addition answers `Broken(Ungranted)`. `guard.GrantedHttp` is the Context's `http`: a host outside the grants is refused as
   `Broken(Ungranted)` without sending; 2xx is the answer (header names lowered), 404/410 `NotFound`, 429/503
   `RateLimited` with `Retry-After`, 401/402/403 `Refused`, anything else `Unreachable`. A `Hidden` header (a
   credential) is looked up in the plugin's `Keyring`, which the host settles from the generation once its credentials
   are resolved, and leaves as util.http's `Header.Hidden` (a `Secret`); only `boundary-http`'s `SecretHeader` reveals
   it, into the sttp header, as the request is sent (`kernel.md` §5). A credential the plugin's settings did not ask
-  for (or that has not resolved) is `Invalid` naming it, and nothing is sent. `Plugin.Context` and `Http` extend `SharedCapability`: the host lends its capture-checked `util.http`
+  for (or that has not resolved) is `Invalid` naming it, and nothing is sent. `Plugin.Context`, `Http`, `Files` and `Processes` extend `SharedCapability`: the host lends its capture-checked `util.http`
   capability through them, which capture checking refuses for a plain trait; a plugin is not capture-checked, so
   keeping `context.http` past the server's `Http.open` block is not caught (the server opens it for its whole run).
 
