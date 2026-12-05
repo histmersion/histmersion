@@ -102,6 +102,15 @@ takes it when it is built.
   keys. The plugins node declares them as its keys (`PluginsConfig.keys`), and a change under one rebuilds only the
   plugins that read it (with those a `histmersion.plugins.<id>` key names); a change of a parent of them, or of any
   other key, rebuilds every plugin. The events', media's and AI providers' paths join the table with their plugins.
+- As built (M4 P2, the first fetcher): `plugins-fetchers` holds `arxiv` (`ArxivPlugin`: the fetcher `arxiv`, open
+  access, `<acquire.arxiv.url>/pdf/<id>`; no arXiv id is `Miss(NoIdentifier)`; without the host's URL the plugin does
+  not register) and `Downloads`, the fetchers' shared GET of a copy and the mapping of the SPI's failures to a fetch's
+  answer (not found → `Miss(NotHeld)`, rate-limited → `Miss(RateLimited)`, unreachable or broken →
+  `Miss(Unanswered)`, refused → `Refused(BotChallenge)`, invalid → `Miss(Unconfigured)`). Its grants name
+  `arxiv.org` and `export.arxiv.org`, so `acquire.arxiv.url` pointed at a mirror is refused as ungranted until the
+  grants follow the setting. Its suite runs it through the testkit (`FetcherPluginsKitSuite`, stubbed answers);
+  `PluginHarness.Site.host` gives a first-party plugin the server's own settings. Not yet: the server's run-time class
+  path (a run-time edge from `server` to the plugin parts), the other six fetchers and their upstreams.
 - As built (M4 P1, the testkit; `plugin-testkit`): `PluginHarness.run(plugin, block, mode, site)(use)` loads a plugin
   from the test's class path and registers it through the real host (`Guarded`, `PluginsConfig` over the block and the
   jar's defaults, the manifest's grants), lends the harness to `use` and answers its result: `status`, `notes`, `log`
