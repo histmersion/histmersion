@@ -84,6 +84,18 @@ object ServerAnswers:
         entry(group, WireProblem.Case("KeyRequired"), WireProblem.Text("requests from this network need the API key"))
       case Access.Problem.WrongKey =>
         entry(group, WireProblem.Case("WrongKey"), WireProblem.Text("the API key is not this server's"))
+      case Access.Problem.StaleSession =>
+        entry(
+          group,
+          WireProblem.Case("StaleSession"),
+          WireProblem.Text("the page's session is from before the server restarted: reload the page")
+        )
+      case Access.Problem.ForgedRequest =>
+        entry(
+          group,
+          WireProblem.Case("ForgedRequest"),
+          WireProblem.Text("a change carrying the page's session must carry its token too")
+        )
 
   private def write(problem: Write.Problem): WireProblem =
     val group = WireProblem.Group("settings")

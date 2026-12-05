@@ -2,6 +2,7 @@ package com.histmersion.cli.kernel
 
 import com.histmersion.api.kernel.operation.Command
 import com.histmersion.api.kernel.operation.Operation
+import com.histmersion.api.kernel.operation.Permission
 import munit.FunSuite
 import sttp.client4.UriContext
 
@@ -12,6 +13,7 @@ final class InvocationSuite extends FunSuite:
   private def edit: Command = Command(
     words = Vector(Command.Word("notes"), Command.Word("edit")),
     summary = Operation.Summary("edit a note"),
+    permission = Permission.Name("personal.write"),
     method = Command.Method.Patch,
     path = Vector(
       segment(Command.Segment.Role.Fixed, Command.Segment.Text("api")),
@@ -31,6 +33,7 @@ final class InvocationSuite extends FunSuite:
   private def notes: Command = Command(
     words = Vector(Command.Word("notes")),
     summary = Operation.Summary("the notes"),
+    permission = Permission.Name("personal.read"),
     method = Command.Method.Get,
     path = Vector(
       segment(Command.Segment.Role.Fixed, Command.Segment.Text("api")),

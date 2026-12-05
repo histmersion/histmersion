@@ -8,7 +8,8 @@ import sttp.tapir.{query, stringToPath}
 sealed trait SettingsOperations[I, O]
 
 object SettingsOperations extends Catalogue[SettingsOperations], Rendered[SettingsOperations]:
-  def markdown[I, O](declared: SettingsOperations[I, O], answer: O): Markdown = SettingsMarkdown.of(declared, answer)
+  def markdown[I, O](declared: SettingsOperations[I, O], asked: I, answer: O): Markdown =
+    SettingsMarkdown.of(declared, answer)
 
   case object Read extends SettingsOperations[Option[Field.Key], Page] with Requires[Permission.SettingsRead]
   case object Save extends SettingsOperations[Write, Written] with Requires[Permission.SettingsWrite]
