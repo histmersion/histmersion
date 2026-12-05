@@ -1,0 +1,44 @@
+package com.histmersion.api.kernel.problem
+
+import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
+import com.histmersion.util.nonempty.NonEmptyVector
+import hearth.kindlings.tapirschemaderivation.KindlingsSchema
+import munit.FunSuite
+import scala.util.Try
+import sttp.tapir.{Schema, SchemaType, Validator}
+
+final class ErrorWireSuite extends FunSuite:
+  private def taken: Problem =
+    Problem(group = Problem.Group("library"), `case` = Problem.Case("Taken"), text = Problem.Text("taken"))
+
+  private def missing: Problem =
+    Problem(group = Problem.Group("library"), `case` = Problem.Case("Missing"), text = Problem.Text("missing"))
+
+  private def written: String =
+    """{"outcome":"Conflict","problems":[{"group":"library","case":"Taken","text":"taken"},""" +
+      """{"group":"library","case":"Missing","text":"missing"}]}"""
+
+  private def minSizes(validator: Validator[?]): List[Int] = validator match
+    case Validator.MinSize(size)      => List(size)
+    case Validator.All(validators)    => validators.toList.flatMap(minSizes)
+    case Validator.Mapped(wrapped, _) => minSizes(wrapped)
+    case _                            => Nil
+
+  private def problemsSchema: Schema[?] = summon[KindlingsSchema[Error]].schema.schemaType match
+    case SchemaType.SProduct(fields) =>
+      fields.find(_.name.name == "problems").map(_.schema).getOrElse(fail("no problems field"))
+    case _ => fail("the error's schema is not a product")
+
+  test("the problems are written as a list, in order, and read back"):
+    val error = Error(Outcome.Conflict, NonEmptyVector.of(taken, missing))
+    assertEquals(writeToString(error), written)
+    assertEquals(readFromString[Error](written), error)
+
+  test("an error without problems is refused"):
+    assert(Try(readFromString[Error]("""{"outcome":"Fault","problems":[]}""")).isFailure)
+
+  test("the schema says a required array with at least one problem (minItems 1), as the reader does"):
+    val problems = problemsSchema
+    assert(!problems.isOptional, problems.show)
+    assert(problems.schemaType.isInstanceOf[SchemaType.SArray[?, ?]], problems.show)
+    assertEquals(minSizes(problems.validator), List(1))

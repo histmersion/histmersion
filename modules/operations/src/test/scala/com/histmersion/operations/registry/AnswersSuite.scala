@@ -43,4 +43,4 @@ final class AnswersSuite extends FunSuite:
     val (status, error) = answers.error(NonEmptyVector.of(Probe.Taken, Probe.Missing))
     assertEquals(status, StatusCode.Conflict)
     assertEquals(error.outcome, WireOutcome.Conflict)
-    assertEquals(error.problems.map(_.`case`), Vector(WireProblem.Case("Taken"), WireProblem.Case("Missing")))
+    assertEquals(error.problems.toVector.map(_.`case`), Vector(WireProblem.Case("Taken"), WireProblem.Case("Missing")))

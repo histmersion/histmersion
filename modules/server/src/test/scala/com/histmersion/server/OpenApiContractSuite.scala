@@ -50,7 +50,7 @@ object OpenApiContractSuite:
 
   def intended: Vector[String] = errorOutcome ++ session ++ statedFields ++ enumerations
 
-  def notYet: Vector[String] = problemData ++ nonEmptyProblems
+  def notYet: Vector[String] = problemData
 
   def errorOutcome: Vector[String] = Vector(
     "schema Error.required: only next lists outcome",
@@ -84,5 +84,3 @@ object OpenApiContractSuite:
     "schema Problem.required: only master lists data",
     "schema Problem.properties: only master has data = {}"
   )
-
-  def nonEmptyProblems: Vector[String] = Vector("schema Error.properties.problems: only master has minItems = 1")

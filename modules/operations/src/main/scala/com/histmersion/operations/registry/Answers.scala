@@ -9,7 +9,7 @@ trait Answers:
 
   final def error(problems: Problems): (StatusCode, Error) =
     val outcome = Answers.outcome(problems)
-    (Answers.status(outcome), Error(Answers.wire(outcome), problems.toVector.map(wire)))
+    (Answers.status(outcome), Error(Answers.wire(outcome), problems.map(wire)))
 
 object Answers:
   private def bySeverity: Vector[Outcome] = Vector(
