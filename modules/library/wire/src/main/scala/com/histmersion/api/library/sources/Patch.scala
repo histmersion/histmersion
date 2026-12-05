@@ -11,6 +11,7 @@ import hearth.kindlings.tapirschemaderivation.KindlingsSchema
 final case class Patch(
     metadata: Option[Patch.Metadata],
     summary: Option[Summary],
+    body: Option[Scan],
     notes: Option[Notes],
     topics: Option[Vector[Topic]],
     regions: Option[Vector[Region]],

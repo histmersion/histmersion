@@ -20,6 +20,7 @@ final case class Put(
     periodStart: Option[Year],
     periodEnd: Option[Year],
     summary: Option[Summary],
+    body: Option[Scan],
     notes: Option[Notes],
     citedByCount: Option[Count],
     influentialCitations: Option[Count],

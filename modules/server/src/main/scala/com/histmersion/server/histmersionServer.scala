@@ -115,6 +115,7 @@ import sttp.tapir.server.netty.sync.NettySyncServer
             clock = clock,
             passages = library.limits,
             fullText = library.fullTextChars,
+            chunk = library.chunkChars,
             mentions = ArticleMentions.none,
             ids = Ids(clock, SecureRandom()),
             origin = origin

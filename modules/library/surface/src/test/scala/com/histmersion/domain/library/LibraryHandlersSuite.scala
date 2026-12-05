@@ -57,6 +57,7 @@ final class LibraryHandlersSuite extends FunSuite:
       periodStart = period._1,
       periodEnd = period._2,
       summary = None,
+      body = Some(WireSource.Scan("# Zqroads\n\nTin went by road.")),
       notes = None,
       citedByCount = None,
       influentialCitations = None,
@@ -76,6 +77,7 @@ final class LibraryHandlersSuite extends FunSuite:
     assertEquals(written.map(_.source.status), Right(WireSource.Status.Unassessed))
     assertEquals(written.map(_.source.periodStart), Right(Some(WireYear(-1450L))))
     assertEquals(written.map(_.source.tags), Right(Vector(WireSource.Tag("roads"))))
+    assertEquals(written.map(_.source.ocrMarkdown), Right(Some(WireSource.Scan("# Zqroads\n\nTin went by road."))))
 
   test("a put's period needs both ends in order; its citekey must be one"):
     def answered(citekey: WireCitekey, period: (Option[WireYear], Option[WireYear])) =
@@ -109,6 +111,7 @@ final class LibraryHandlersSuite extends FunSuite:
         )
       ),
       summary = Some(WireSource.Summary("Walls, again.")),
+      body = None,
       notes = None,
       topics = None,
       regions = None,
@@ -144,6 +147,7 @@ final class LibraryHandlersSuite extends FunSuite:
           WireSource.Patch(
             metadata = Some(edit),
             summary = None,
+            body = None,
             notes = None,
             topics = None,
             regions = None,
@@ -203,6 +207,7 @@ final class LibraryHandlersSuite extends FunSuite:
         clock = clock,
         passages = limits,
         fullText = Body.Length(12),
+        chunk = Body.Length(4000),
         mentions = ArticleMentions.Known(
           Map(
             tell.citekey -> Vector(

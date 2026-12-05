@@ -19,6 +19,7 @@ final case class Put(
     tags: Vector[Source.Tag],
     period: Option[Period],
     summary: Option[Source.Summary],
+    body: Option[Body.Text],
     notes: Option[Source.Notes],
     citedBy: Option[Source.Count],
     influential: Option[Source.Count],
