@@ -15,6 +15,9 @@ object Place:
   type Label = Label.T
   object Label extends Newtype[String, Pure]
 
+  type Name = Name.T
+  object Name extends Newtype[String, Pure]
+
   enum Provenance derives CanEqual:
     case Curated, Imported
 
@@ -36,3 +39,5 @@ object Place:
 
     trait Repository:
       def scopeOf(asked: Vector[Id], period: Option[Period])(using ReadTx): Either[Problems, Scope]
+      def named(parts: Vector[Name])(using ReadTx): Either[Problems, Map[Name, Vector[Id]]]
+      def labelled(ids: Vector[Id])(using ReadTx): Either[Problems, Vector[Place]]

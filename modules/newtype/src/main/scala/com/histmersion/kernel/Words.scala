@@ -17,6 +17,9 @@ object Words:
   def of[Q](query: Q)(using lift: Newtype.Lift[Q, String, ?]): Words =
     Words(folded(lift.raw(query)).split("\\s+").toVector.filter(_.nonEmpty))
 
+  def whole[Q](query: Q)(using lift: Newtype.Lift[Q, String, ?]): Words =
+    Words(Vector(folded(lift.raw(query))).filter(_.nonEmpty))
+
   def text[T](value: T)(using lift: Newtype.Lift[T, String, ?]): Text = folded(lift.raw(value))
 
   private def folded(raw: String): String = raw.map(character => Character.toLowerCase(character))

@@ -42,8 +42,38 @@ abstract class PlaceScopeServiceContract extends FunSuite:
       relation(child = levant, parent = byblos, span = ironAge),
       relation(child = imported, parent = levant, span = always),
       relation(child = belowImported, parent = imported, span = always)
+    ),
+    names = Map(
+      levant -> Vector(Place.Name("Levant"), Place.Name("Eastern Mediterranean coast")),
+      ugarit -> Vector(Place.Name("Ugarit"), Place.Name("Ras Shamra")),
+      byblos -> Vector(Place.Name("Byblos"), Place.Name("Gebal")),
+      canaan -> Vector(Place.Name("Canaan"))
     )
   )
+
+  test("a name part finds every place with a name holding it, ignoring case, and a wildcard is literal"):
+    withService(catalogue) { places =>
+      assertEquals(
+        places.named(Vector(Place.Name("RAS"), Place.Name("a"), Place.Name("50%"), Place.Name("ras"))),
+        Right(
+          Map(
+            Place.Name("RAS") -> Vector(ugarit),
+            Place.Name("ras") -> Vector(ugarit),
+            Place.Name("a") -> Vector(byblos, canaan, levant, ugarit),
+            Place.Name("50%") -> Vector.empty
+          )
+        )
+      )
+      assertEquals(places.named(Vector.empty), Right(Map.empty))
+    }
+
+  test("places are labelled in label order, unknown ids left out"):
+    withService(catalogue) { places =>
+      assertEquals(
+        places.labelled(Vector(ugarit, levant, Place.Id("zq-none"), byblos, ugarit)).map(_.map(_.label)),
+        Right(Vector(Place.Label("Byblos"), Place.Label("Levant"), Place.Label("Ugarit")))
+      )
+    }
 
   private def bronzeAgeCollapse: Period =
     Period.from(start = Year(-1250L), end = Year(-1150L)).getOrElse(fail("a period that ends after it starts"))

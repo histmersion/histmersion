@@ -12,7 +12,11 @@ object PlaceSeed:
   def written(catalogue: CatalogueState)(using WriteTx): Int =
     catalogue.places.values.toVector.map(inserted).sum +
       catalogue.renamed.toVector.map((former, current) => alias(former = former, current = current)).sum +
-      catalogue.relations.map(related).sum
+      catalogue.relations.map(related).sum +
+      catalogue.names.toVector.flatMap((place, names) => names.map(name => named(place, name))).sum
+
+  private def named(place: Place.Id, name: Place.Name)(using WriteTx): Int =
+    sql"INSERT INTO place_names (place_id, name) VALUES ($place, $name)".update.written
 
   private def inserted(place: Place)(using WriteTx): Int =
     val importSource = place.provenance match

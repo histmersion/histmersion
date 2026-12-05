@@ -20,6 +20,31 @@ final class PostgresPlaceScopeRepository extends Place.Scope.Repository:
         .toLeft(Place.Scope(reaches.collect { case Right(reach) => reach }.toMap))
     }
 
+  def named(parts: Vector[Place.Name])(using ReadTx): Either[Problems, Map[Place.Name, Vector[Place.Id]]] =
+    sql"""SELECT a.part, coalesce(array_agg(DISTINCT n.place_id ORDER BY n.place_id) FILTER (WHERE n.place_id IS NOT NULL), '{}')
+          FROM unnest($parts::text[]) AS a(part)
+          LEFT JOIN place_names n
+            ON n.name ILIKE '%' || replace(replace(replace(a.part, '#', '##'), '%', '#%'), '_', '#_') || '%' ESCAPE '#'
+          GROUP BY a.part"""
+      .query[(Place.Name, Vector[Place.Id])]
+      .rows
+      .map(_.toMap)
+
+  def labelled(ids: Vector[Place.Id])(using ReadTx): Either[Problems, Vector[Place]] =
+    sql"""SELECT id, label, coalesce(import_source IN ('wikidata', 'geonames', 'tgn'), false)
+          FROM places WHERE id = ANY($ids::text[]) ORDER BY label, id"""
+      .query[(Place.Id, Place.Label, Boolean)]
+      .rows
+      .map(
+        _.map((id, label, imported) =>
+          Place(
+            id = id,
+            label = label,
+            provenance = if imported then Place.Provenance.Imported else Place.Provenance.Curated
+          )
+        )
+      )
+
   private def targets(
       asked: Vector[Place.Id]
   )(using ReadTx): Either[Problems, Vector[(Place.Id, Place.Id, Place.Label)]] =
