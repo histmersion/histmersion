@@ -1,8 +1,5 @@
 package com.histmersion.plugin.api
 
-import com.histmersion.kernel.Newtype
-import io.github.iltotore.iron.constraint.any.Pure
-
 /** The host's HTTP client as a plugin sees it, limited to the hosts of the plugin's manifest grants. Every request goes
   * out under the host's outbound policy (its User-Agent, its timeouts, `Retry-After` honoured); a request to a host the
   * manifest does not name is refused as `Broken(Ungranted)` without being sent. Calls block the calling thread.
@@ -15,13 +12,13 @@ trait Http:
 
 object Http:
   type Url = Url.T
-  object Url extends Newtype[String, Pure]
+  object Url extends Plugin.Value[String]
 
   final case class Header(name: Header.Name, value: Header.Value)
 
   object Header:
     type Name = Name.T
-    object Name extends Newtype[String, Pure]
+    object Name extends Plugin.Value[String]
 
     enum Value derives CanEqual:
       case Plain(text: Value.Text)
@@ -31,14 +28,14 @@ object Http:
 
     object Value:
       type Text = Text.T
-      object Text extends Newtype[String, Pure]
+      object Text extends Plugin.Value[String]
 
   /** A 2xx answer as it came; its header names are in lower case, with the first value of each. */
   final case class Answer(status: Answer.Status, headers: Map[Header.Name, Header.Value.Text], body: Answer.Body)
 
   object Answer:
     type Status = Status.T
-    object Status extends Newtype[Int, Pure]
+    object Status extends Plugin.Value[Int]
 
     type Body = Body.T
-    object Body extends Newtype[IArray[Byte], Pure]
+    object Body extends Plugin.Value[IArray[Byte]]

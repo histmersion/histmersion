@@ -17,6 +17,15 @@ trait Plugin:
   def register(settings: Settings, context: Plugin.Context): Either[Plugin.Failure, Unit]
 
 object Plugin:
+  /** The companion of every value of the SPI. A value is never judged here: the host checks what a plugin hands it,
+    * when it reads it, and answers `Invalid` naming the field. `of` wraps what a plugin computed at run time (a literal
+    * can be written as `Name("literal")` too); `plain` hands the value back to the plugin's own code.
+    */
+  trait Value[A] extends Newtype[A, Pure]:
+    final def of(raw: A): T = carry(raw)
+
+    extension (value: T) final def plain: A = unwrap(value)
+
   /** A plugin's name and generation. The id names its settings block (`histmersion.plugins.<id>`) and stands for it in
     * logs and reports, `[a-z0-9][a-z0-9-]*`; the host refuses a plugin built against another SPI generation than its
     * own.
@@ -25,13 +34,13 @@ object Plugin:
 
   object Info:
     type Id = Id.T
-    object Id extends Newtype[String, Pure]
+    object Id extends Value[String]
 
     type Version = Version.T
-    object Version extends Newtype[String, Pure]
+    object Version extends Value[String]
 
   type Spi = Spi.T
-  object Spi extends Newtype[Int, Pure]:
+  object Spi extends Value[Int]:
     /** The generation this `plugin-api` defines; a change to its public surface moves it. */
     def current: Spi = Spi(1)
 
@@ -68,13 +77,13 @@ object Plugin:
 
   object Failure:
     type Seconds = Seconds.T
-    object Seconds extends Newtype[Long, Pure]
+    object Seconds extends Value[Long]
 
     type Reason = Reason.T
-    object Reason extends Newtype[String, Pure]
+    object Reason extends Value[String]
 
     type Field = Field.T
-    object Field extends Newtype[String, Pure]
+    object Field extends Value[String]
 
     enum Breakage derives CanEqual:
       /** The upstream answered in a shape the plugin cannot read. */

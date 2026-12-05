@@ -1,8 +1,5 @@
 package com.histmersion.plugin.api
 
-import com.histmersion.kernel.Newtype
-import io.github.iltotore.iron.constraint.any.Pure
-
 /** A secret backend, registered under the name a reference starts with: `<name>:<reference>` in any setting the host
   * reads as a credential is answered by the vault registered as `name`. The host asks a vault once every plugin of the
   * generation has registered, before the generation is used, and keeps the answer only in memory.
@@ -13,7 +10,7 @@ trait SecretVault:
 object SecretVault:
   /** What follows the vault's name and the colon, as the user wrote it. */
   type Reference = Reference.T
-  object Reference extends Newtype[String, Pure]
+  object Reference extends Plugin.Value[String]
 
   type Revealed = Revealed.T
-  object Revealed extends Newtype[String, Pure]
+  object Revealed extends Plugin.Value[String]
