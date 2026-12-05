@@ -77,7 +77,7 @@ final class LayeredSettings(initial: Layers, val catalogue: Catalogue, stored: S
 object LayeredSettings:
   def included(
       written: Option[Page.File.Text],
-      stored: SettingsFile
+      stored: SettingsFile.Reading
   ): Either[Problems, Map[Setting.Lock.File, Page.File.Text]] =
     @tailrec def gathered(
         pending: List[Setting.Lock.File],
