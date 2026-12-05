@@ -24,7 +24,8 @@ final class InstanceControllers(
 ):
   def version: Info = info
 
-  def commands: Command.Listing = listing
+  def commands(using grant: Granted.InstanceRead): Command.Listing =
+    listing.permitted(authorizer.permissions(grant.principal))
 
   def health: Health =
     Health(

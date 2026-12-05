@@ -1,5 +1,6 @@
 package com.histmersion.api.settings.instance
 
+import com.histmersion.api.kernel.BuildId
 import com.histmersion.api.kernel.WireConfig.given
 import com.histmersion.api.kernel.time.Year
 import com.histmersion.kernel.Newtype
@@ -31,7 +32,8 @@ final case class UiConfig(
     tilesTone: UiConfig.Tone,
     docsUrl: UiConfig.Docs,
     mapStart: UiConfig.MapStart,
-    setupDue: UiConfig.SetupDue
+    setupDue: UiConfig.SetupDue,
+    buildId: BuildId
 ) derives KindlingsJsonValueCodec,
       KindlingsSchema
 

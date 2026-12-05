@@ -1,5 +1,6 @@
 package com.histmersion.server
 
+import com.histmersion.api.kernel.BuildId
 import com.histmersion.api.settings.instance.{About, Info}
 import com.histmersion.config.settings.{LayeredSettings, Layers, ReferenceConf, Ui}
 import com.histmersion.domain.kernel.entity.Id
@@ -51,6 +52,7 @@ final case class TestComposition(reference: String, trusted: Vector[Access.Netwo
         Ids(TestComposition.clock, Random(5))
       ),
       ui = bundledUi,
+      webBuild = TestComposition.build,
       bookmarks = BookmarkService.InMemory(AtomicReference(Map.empty[Id[Bookmark], Bookmark]), TestComposition.site),
       notes = NoteService.InMemory(
         AtomicReference(Map.empty[Id[Note], Note]),
@@ -79,6 +81,8 @@ final case class TestComposition(reference: String, trusted: Vector[Access.Netwo
 object TestComposition:
   def owner: Roles.Name = Roles.Name("owner")
   def reader: Roles.Name = Roles.Name("reader")
+
+  def build: BuildId = BuildId("0123456789abcdef0123456789abcdef")
 
   def roles: Map[Roles.Name, Vector[Roles.Permission]] = Map(
     owner -> Vector(Roles.Permission.every),

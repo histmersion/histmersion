@@ -1,6 +1,6 @@
 package com.histmersion.web.kernel.request
 
-import com.histmersion.api.kernel.operation.{Catalogue, Command, Operation, Permission, Requires, Surfaces}
+import com.histmersion.api.kernel.operation.{Answer, Catalogue, Command, Operation, Permission, Requires, Surfaces}
 import com.histmersion.api.kernel.problem.{Error, Outcome, Problem}
 import com.histmersion.util.nonempty.NonEmptyVector
 import com.histmersion.web.kernel.entitlement.{Allowed, Entitlements}
@@ -53,17 +53,17 @@ final class RequestSuite extends FunSuite:
 
   test("a success is decoded by the operation's output, a refusal by its error output, anything else is garbled"):
     val look = Probes.operation(Probes.Look)
-    assertEquals(Encoding.decoded(look, 200, "seen"), Encoding.Decoded.Answered("seen"))
+    assertEquals(Answer.of(look, 200, "seen"), Answer.Answered("seen"))
     assertEquals(
-      Encoding.decoded(look, 403, refusal),
-      Encoding.Decoded.Refused(
+      Answer.of(look, 403, refusal),
+      Answer.Refused(
         Error(
           Outcome.Refused,
           NonEmptyVector.one(Problem(Problem.Group("grant"), Problem.Case("NotPermitted"), Problem.Text("not yours")))
         )
       )
     )
-    assertEquals(Encoding.decoded(look, 500, "<html>"), Encoding.Decoded.Garbled)
+    assertEquals(Answer.of(look, 500, "<html>"), Answer.Garbled)
 
   test("a step after a settled state keeps what it showed while loading or unreachable"):
     assertEquals(Loaded.Loading(None).after(Loaded.Ready("old")), Loaded.Loading(Some("old")))

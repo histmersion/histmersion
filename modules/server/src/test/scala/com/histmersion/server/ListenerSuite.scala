@@ -1,5 +1,6 @@
 package com.histmersion.server
 
+import com.histmersion.api.kernel.BuildId
 import com.histmersion.api.kernel.operation.Operation
 import com.histmersion.util.runtime.Scope
 import com.histmersion.util.settings.{Access, Roles}
@@ -114,6 +115,15 @@ final class ListenerSuite extends FunSuite:
     assert(listing.contains(""""words":["ui","config"],"""), listing)
     assert(!listing.contains(""""words":["commands"]"""), listing)
 
+  test("a reader is listed the commands its permissions allow, and no other"):
+    val found = answers(Vector("commands"), trusted = Vector(loopback), trustedAs = TestComposition.reader)
+    assertEquals(found.map(_._1), Vector(200))
+    val listing = found(0)._2
+    assert(listing.contains(""""words":["config","get"],"""), listing)
+    assert(listing.contains(""""permission":"settings.read""""), listing)
+    assert(!listing.contains(""""words":["config","set"],"""), listing)
+    assert(!listing.contains(""""permission":"settings.write""""), listing)
+
   test("About answers the build, the health, the job counts and the configuration file over HTTP"):
     val found = answers(Vector("about"), trusted = Vector(loopback))
     assertEquals(found.map(_._1), Vector(200))
@@ -137,7 +147,21 @@ final class ListenerSuite extends FunSuite:
     assert(body.contains(""""time":{"min":-12000,"max":2026,"defaultFrom":-3500,"defaultTo":-500}"""), body)
     assert(body.contains(""""keyRequired":false"""), body)
     assert(body.contains(""""mapStart":{"mode":"last","lat":37.0,"lon":30.0,"zoom":5.0,"label":"Anatolia"}"""), body)
-    assert(body.endsWith(""""setupDue":true}"""), body)
+    assert(body.endsWith(""""setupDue":true,"buildId":"0123456789abcdef0123456789abcdef"}"""), body)
+
+  test("every answer names the server's web build, so an open page of another build asks to reload"):
+    val composition = TestComposition(reference, Vector(loopback), TestComposition.owner).composition
+    val found = Scope.supervised {
+      val server = NettySyncServer(composition.options).host("127.0.0.1").port(0)
+      val binding = summon[Scope].lending(server.addEndpoints(composition.endpoints.toList).start())
+      val backend = DefaultSyncBackend()
+      try
+        Vector("version", "nothing").map(path =>
+          basicRequest.get(uri"http://127.0.0.1:${binding.port}/api/$path").send(backend).header(BuildId.header)
+        )
+      finally backend.close()
+    }
+    assertEquals(found, Vector.fill(2)(Some("0123456789abcdef0123456789abcdef")))
 
   test("a settings write over HTTP changes the file and the page reads it back"):
     val composition = TestComposition(reference, Vector(loopback), TestComposition.owner).composition

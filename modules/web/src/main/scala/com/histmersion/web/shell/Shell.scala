@@ -5,12 +5,13 @@ import com.histmersion.api.kernel.problem.Error
 import com.histmersion.api.settings.instance.{Health, Info, InstanceOperations, Session}
 import com.histmersion.kernel.boundary.dom.DomValue
 import com.histmersion.web.kernel.entitlement.{Allowed, Entitlements}
-import com.histmersion.web.kernel.request.{Fetcher, Loaded, Request}
+import com.histmersion.web.kernel.request.{Fetcher, Loaded, PageBuild, Request}
+import org.scalajs.dom.window
 import com.histmersion.web.kernel.route.Router
 import com.histmersion.web.kernel.style.Class
 import com.raquo.laminar.api.L.*
 
-final class Shell(router: Router[Route], transport: Fetcher):
+final class Shell(router: Router[Route], transport: Fetcher, build: PageBuild):
   private val session: Request[Unit, Session] =
     Request.bootstrap(InstanceOperations, InstanceOperations.Session, transport)
   private val version: Request[Unit, Info] =
@@ -25,6 +26,7 @@ final class Shell(router: Router[Route], transport: Fetcher):
     div(
       cls(Class.Shell.name),
       session.state --> sessionSeen.writer,
+      updated,
       bar,
       navigation,
       mainTag(cls(Class.ShellMain.name), child <-- router.current.map(page)),
@@ -32,6 +34,15 @@ final class Shell(router: Router[Route], transport: Fetcher):
         session.run(())
         version.run(())
       )
+    )
+
+  private def updated: HtmlElement =
+    div(
+      cls(Class.BuildUpdated.name),
+      cls(Class.IsOn.name) <-- build.updated,
+      role := "alert",
+      span("Histmersion was updated — reload to use the new version."),
+      button(cls(Class.Btn.name), "Reload", onClick --> (_ => window.location.reload()))
     )
 
   private def bar: HtmlElement =
