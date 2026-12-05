@@ -172,6 +172,23 @@
         }
       },
       {
+        "name": "export_source",
+        "description": "Render a source as the Markdown note it would be on disk: YAML frontmatter (citekey, doi, title, authors, year, venue, status, topics, regions, tags, period_start/period_end, summary, findings) plus the notes body. This is the git-friendly mirror of the database and it round-trips back in through seed. To add or correct findings/tags/edges/notes on a source that already exists, use patch_source; never re-upload the whole source.",
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "title": "ExportSourceInput",
+          "type": "object",
+          "required": [
+            "citekey"
+          ],
+          "properties": {
+            "citekey": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      {
         "name": "neighbors",
         "description": "Typed edges to/from a source: references, challenges, refutes, updates, superseded_by. The output has two sections: **Sources** (edges where the target resolves to a real source, with its status) and **Topics** (unresolved `references` targets collapsed to a list of article slugs). Use `kinds` to filter by edge kind. An empty result is not evidence of agreement — disagreement edges are extremely sparse in the corpus. Use `contradictions` for a focused disagreement view, not this.",
         "inputSchema": {

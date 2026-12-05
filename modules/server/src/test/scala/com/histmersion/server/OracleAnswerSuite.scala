@@ -48,6 +48,7 @@ final class OracleAnswerSuite extends FunSuite:
 
   test("a text answer is normalised line by line"):
     assertEquals(answer.of(200, "took · 12 ms\nplain"), "200 took · N ms\nplain")
+    assertEquals(answer.of(200, "---\nnote\n"), "200 ---\nnote\n")
 
   test("an answer file splits into its steps, each with its answer"):
     assertEquals(
@@ -55,5 +56,14 @@ final class OracleAnswerSuite extends FunSuite:
       Vector(
         OracleAnswer.Block(name = "GET /a", answer = "200 [\n]"),
         OracleAnswer.Block(name = "tool b {}", answer = "no such source")
+      )
+    )
+
+  test("an answer that ends with a new line keeps it: the step's own line break separates it from the next"):
+    assertEquals(
+      OracleAnswer.blocks("== tool a {}\n---\nnote\n\n== tool b {}\nnote\n\n"),
+      Vector(
+        OracleAnswer.Block(name = "tool a {}", answer = "---\nnote\n"),
+        OracleAnswer.Block(name = "tool b {}", answer = "note\n")
       )
     )

@@ -24,6 +24,8 @@ final class LibraryHandlers(controllers: LibraryControllers, authorizer: Authori
             controllers.passages(input._1, input._2, input._3, input._4, input._5)
           )
           .flatten
+      case LibraryOperations.ExportSource =>
+        authorizer.lend(Grant.LibraryRead, principal)(controllers.exported(input)).flatten
       case LibraryOperations.Citekeys =>
         authorizer.lend(Grant.LibraryRead, principal)(controllers.citekeys).flatten
       case LibraryOperations.Aliases =>

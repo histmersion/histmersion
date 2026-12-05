@@ -19,6 +19,7 @@ import com.histmersion.domain.kernel.problem.{Outcome, Problems}
 import com.histmersion.domain.kernel.time.Year
 import com.histmersion.domain.library.citations.{Articles, CitationService, Cited, Edge}
 import com.histmersion.domain.library.findings.FindingService
+import com.histmersion.domain.library.notes.SourceNote
 import com.histmersion.domain.library.sources.{ArticleMentions, Body, Passages, Source, SourceService}
 import com.histmersion.kernel.Newtype
 import com.histmersion.operations.grant.{Authorizer, Grant}
@@ -94,7 +95,8 @@ final class LibraryHandlersSuite extends FunSuite:
             depth = Cited.Graph.Depth(2),
             deepest = Cited.Graph.Depth(4)
           )
-        )
+        ),
+        notes = Listing
       ),
       Authorizer(policy)
     )
@@ -261,6 +263,7 @@ final class LibraryHandlersSuite extends FunSuite:
       LibraryOperations.ShowPassages,
       (tellKey, WirePassages.Query("walls"), WirePassages.Regex(false), None, None)
     )
+    refusedFor(LibraryOperations.ExportSource, tellKey)
     refusedFor(LibraryOperations.Citekeys, ())
     refusedFor(LibraryOperations.Aliases, ())
     refusedFor(LibraryOperations.Neighbors, (tellKey, Nil))
@@ -317,6 +320,19 @@ final class LibraryHandlersSuite extends FunSuite:
       Some(Outcome.Usage)
     )
 
+  test("a former citekey exports the current source's note, as the format writes it; a missing source is not found"):
+    val answering = handlers(readers)
+    assertEquals(
+      answering
+        .answer(LibraryOperations.ExportSource, WireCitekey("zqalpha1989_tell"), Principal.Local)
+        .map(_.shown),
+      Right("zqalpha1990_tell, superseded by none")
+    )
+    assertEquals(
+      outcome(answering.answer(LibraryOperations.ExportSource, WireCitekey("zqnone2000_gone"), Principal.Local)),
+      Some(Outcome.NotFound)
+    )
+
   test("a principal without library.read is refused every library read"):
     assertEquals(
       outcome(handlers(nobody).answer(LibraryOperations.Citekeys, (), Principal.Local)),
@@ -324,6 +340,13 @@ final class LibraryHandlersSuite extends FunSuite:
     )
 
 object LibraryHandlersSuite:
+  object Listing extends SourceNote.Format:
+    def written(note: SourceNote): SourceNote.Text =
+      val superseding = note.supersededBy.fold("none")(_.shown)
+      SourceNote.Text.lift.carried(Line.of(s"${note.source.citekey.shown}, superseded by $superseding"))
+
+  object Line extends Newtype[String, Pure]:
+    def of(text: String): T = carry(text)
   object Moment extends Newtype[Instant, Pure]:
     def at(text: String): T = carry(Instant.parse(text))
 

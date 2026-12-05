@@ -15,6 +15,7 @@ import com.histmersion.config.settings.{
 }
 import com.histmersion.domain.library.citations.{Articles, CitationService, PostgresEdgeRepository}
 import com.histmersion.domain.library.findings.{FindingService, PostgresFindingRepository}
+import com.histmersion.domain.library.notes.stored.NoteYaml
 import com.histmersion.domain.library.sources.{ArticleMentions, PostgresSourceRepository, SourceService}
 import com.histmersion.domain.personal.{
   BookmarkService,
@@ -200,6 +201,7 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                   deepest = library.graph.maxDepth
                 )
               ),
+              sourceNotes = NoteYaml(),
               reloading = Reloading(graph, settings, reload.drain),
               restarter = stop
             )

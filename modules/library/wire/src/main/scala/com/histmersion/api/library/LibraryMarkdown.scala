@@ -15,6 +15,7 @@ object LibraryMarkdown:
 
   def of[I, O](declared: LibraryOperations[I, O], answer: O): Markdown = declared match
     case LibraryOperations.ShowView           => answer
+    case LibraryOperations.ExportSource       => answer
     case LibraryOperations.ShowSource         => Markdown.lines(Vector(source(answer)))
     case LibraryOperations.ShowPassages       => Markdown.lines(Vector(passages(answer)))
     case LibraryOperations.Citekeys           => Markdown.lines(citekeys(answer))
