@@ -54,3 +54,13 @@ extensions the live database has (`tiger`, `topology`, `fuzzystrmatch`).
 |---|---:|---|
 | `sources` (1,350 rows; current 1,131, foundational 128, contested 48, unassessed 41, debunked 2; no period starting before −5,000,000, none ending in year 0) | 1,350 | none |
 | `source_aliases` | 78 of 78 resolve to their source | none |
+
+**Findings, on the same backup** (`histmersion-20261205T025146Z.dump`, still the newest; restored with
+`scripts/dev/data-check.sh <dump> 55473 sources findings finding_places instance`, read with `FindingTables.check`
+(fetch size 500) and `FindingService.ofSource` for every citekey `SourceService.citekeys` lists; the copy was dropped
+afterwards):
+
+| table | read | refused |
+|---|---:|---|
+| `findings` (16,221 rows; confidence high 12,716, medium 3,037, low 275, contested 193, none absent; significance absent on every row; 5,369 without a point, 9,881 without a period; none names a source the table lacks) | 16,221 by `FindingTables.check`; 16,221 through `ofSource` over the 1,350 sources | none (the 11 findings ending in year 0 were corrected in the live data before this backup) |
+| `finding_places` (1,753,827 rows) | restored, not read: the links are S7b's and S6a's (`Placement`) | — |
