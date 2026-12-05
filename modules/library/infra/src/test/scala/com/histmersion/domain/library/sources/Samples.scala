@@ -47,6 +47,15 @@ object Samples:
     origin = origin
   )
 
+  def tellBody: Body = Body(
+    Vector(
+      Body.Chunk(Body.Chunk.Ord(0), Some(Body.Heading("Zqtell > The walls")), Body.Text("The walls of Ḫattuša 𐎀.")),
+      Body.Chunk(Body.Chunk.Ord(1), Some(Body.Heading("Zqtell > The harbour")), Body.Text("Tin came by sea.")),
+      Body.Chunk(Body.Chunk.Ord(2), Some(Body.Heading("Zqtell > The walls")), Body.Text("They fell twice.")),
+      Body.Chunk(Body.Chunk.Ord(3), None, Body.Text("Zqauthor 1950."))
+    )
+  )
+
   def bare: Source = Source(
     citekey = Citekey("zqnone2000_x"),
     uid = Id.v7[Record](Instant.parse("2026-12-05T09:00:02Z"), Id.Random(high = 5L, low = 6L)),
