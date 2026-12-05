@@ -1,6 +1,7 @@
 package com.histmersion.kernel.boundary.db
 
 import com.histmersion.kernel.{Newtype, Secret}
+import java.sql.Connection
 import java.util.Properties
 
 object JdbcSource:
@@ -21,3 +22,23 @@ object JdbcSource:
     val _ = properties.setProperty("dataSource.ApplicationName", applicationText.raw(application))
     val _ = properties.setProperty("dataSource.tcpKeepAlive", "true")
     properties
+
+  def loginWithPassword[L, P](connection: Connection, login: L, password: Secret[P])(using
+      loginText: Newtype.Lift[L, String, ?],
+      passwordText: Newtype.Lift[P, String, ?]
+  ): Unit =
+    val formatted = connection.prepareStatement("SELECT format('ALTER ROLE %I LOGIN PASSWORD %L', ?, ?)")
+    val statement =
+      try
+        formatted.setString(1, loginText.raw(login))
+        formatted.setString(2, passwordText.raw(password.reveal(using Secret.Use())))
+        val answer = formatted.executeQuery()
+        try
+          val _ = answer.next()
+          answer.getString(1)
+        finally answer.close()
+      finally formatted.close()
+    val altering = connection.createStatement()
+    try
+      val _ = altering.execute(statement)
+    finally altering.close()
