@@ -51,5 +51,11 @@ final class DocumentSuite extends FunSuite:
     val empty = Document.note[Text, Body](Text("﻿---\n---\n\n"))
     assertEquals(empty.map(note => (note.front.get[Label](Key("title")), note.body)), Some((None, None)))
 
+  test("a text with control characters, which the writer dumps as binary, is read back as the text written"):
+    val venue = Label("\u0098The \u009cjournal")
+    val written = Mapping(Vector(Field.of(Key("venue"), venue))).note[Text, Body, Pure](None)
+    assert(Text.written(written).contains("!!binary"), Text.written(written))
+    assertEquals(Document.note[Text, Body](written).flatMap(_.front.get[Label](Key("venue"))), Some(venue))
+
   test("a YAML tag naming a Java class is refused, not constructed"):
     assertEquals(Document.note[Text, Body](Text("---\nx: !!java.io.File [\"/\"]\n---\n")), None)
