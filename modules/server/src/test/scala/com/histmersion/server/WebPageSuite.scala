@@ -1,0 +1,69 @@
+package com.histmersion.server
+
+import com.histmersion.util.runtime.Scope
+import munit.FunSuite
+import sttp.client4.{basicRequest, DefaultSyncBackend, UriContext}
+import sttp.model.HeaderNames
+import sttp.tapir.server.netty.sync.NettySyncServer
+
+final class WebPageSuite extends FunSuite:
+  private def served(paths: Vector[String]): Vector[(String, Int, Option[String], Option[String])] =
+    val page = WebPage("<html>the page</html>", classOf[WebPage].getClassLoader)
+    Scope.supervised {
+      val binding =
+        summon[Scope].lending(NettySyncServer().host("127.0.0.1").port(0).addEndpoints(page.endpoints).start())
+      val backend = DefaultSyncBackend()
+      try
+        paths.map { path =>
+          val answer = basicRequest.get(uri"http://127.0.0.1:${binding.port}".withWholePath(path)).send(backend)
+          (
+            path,
+            answer.code.code,
+            answer.header(HeaderNames.ContentType),
+            answer.header(WebPage.policyHeader)
+          )
+        }
+      finally backend.close()
+    }
+
+  test("every page's path answers the page with its policy; the assets answer with their types; nothing else does"):
+    val html = Some("text/html; charset=UTF-8")
+    val policy = Some(WebPage.policy)
+    assertEquals(
+      served(Vector("/", "/explore", "/setup", "/library/doi", "/research/goals", "/settings/about")),
+      Vector("/", "/explore", "/setup", "/library/doi", "/research/goals", "/settings/about").map(path =>
+        (path, 200, html, policy)
+      )
+    )
+    assertEquals(
+      served(Vector("/web/main.js", "/web/style.css")).map((path, code, kind, _) => (path, code, kind)),
+      Vector(
+        ("/web/main.js", 200, Some("text/javascript; charset=utf-8")),
+        ("/web/style.css", 200, Some("text/css; charset=utf-8"))
+      )
+    )
+    assertEquals(
+      served(Vector("/nowhere", "/web/nope.js", "/api/version")).map((path, code, _, _) => (path, code)),
+      Vector(("/nowhere", 404), ("/web/nope.js", 404), ("/api/version", 404))
+    )
+
+  test("an asset path names a resource under web/, and never climbs out of it"):
+    assertEquals(WebPage.resource(List("main.js")), Some("web/main.js"))
+    assertEquals(WebPage.resource(List("styles", "readable.json")), Some("web/styles/readable.json"))
+    assertEquals(WebPage.resource(List("..", "reference.conf")), None)
+    assertEquals(WebPage.resource(List("styles", ".", "a.json")), None)
+    assertEquals(WebPage.resource(List("c:", "a.js")), None)
+    assertEquals(WebPage.resource(List("a\\b.js")), None)
+    assertEquals(WebPage.resource(Nil), None)
+
+  test("an asset is served with the type its extension names"):
+    assertEquals(WebPage.contentType("web/main.js"), "text/javascript; charset=utf-8")
+    assertEquals(WebPage.contentType("web/style.css"), "text/css; charset=utf-8")
+    assertEquals(WebPage.contentType("web/fonts/a.woff2"), "font/woff2")
+    assertEquals(WebPage.contentType("web/LICENSE"), "application/octet-stream")
+
+  test("the page, its script and its stylesheet are on the server's class path"):
+    val loader = classOf[WebPage].getClassLoader
+    Vector(WebPage.indexResource, "web/main.js", "web/style.css").foreach(name =>
+      assert(Option(loader.getResource(name)).isDefined, s"$name is missing")
+    )

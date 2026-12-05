@@ -8,6 +8,7 @@ import com.histmersion.api.settings.{
   Write as WireWrite,
   Written as WireWritten
 }
+import com.histmersion.api.kernel.operation.{Permission, Requires}
 import com.histmersion.api.kernel.problem.Problem as WireProblem
 import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.domain.kernel.principal.{Principal, User}
@@ -308,6 +309,20 @@ final class SettingsHandlersSuite extends FunSuite:
         Vector.empty
       )
     )
+
+  test("every operation is refused for the permission its wire declaration requires"):
+    def refusedFor[I, O](declared: SettingsOperations[I, O] & Requires[?], input: I): Unit =
+      assertEquals(
+        handlers.answer(declared, input, Principal.Anonymous).left.map(_.toVector),
+        Left(Vector(Grant.Problem.NotPermitted(Principal.Anonymous, Grant.Name.lift.rewrapped(declared.permission))))
+      )
+    refusedFor(SettingsOperations.Read, None)
+    refusedFor(SettingsOperations.Save, change(Vector(Change(Field.Key("histmersion.server.port"), None))))
+    refusedFor(SettingsOperations.Reload, ())
+    refusedFor(SettingsOperations.RestartServer, ())
+
+  test("the wire's permissions are the grants' names"):
+    assertEquals(Grant.all.map(grant => Permission.Name.lift.rewrapped(grant.name)), Permission.Named.all)
 
   test("a principal without settings.read is refused"):
     val refused = handlers.answer(SettingsOperations.Read, None, Principal.Anonymous)

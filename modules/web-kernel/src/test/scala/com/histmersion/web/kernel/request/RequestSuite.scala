@@ -1,0 +1,103 @@
+package com.histmersion.web.kernel.request
+
+import com.histmersion.api.kernel.operation.{Catalogue, Command, Operation, Permission, Requires, Surfaces}
+import com.histmersion.api.kernel.problem.{Error, Outcome, Problem}
+import com.histmersion.util.nonempty.NonEmptyVector
+import com.histmersion.web.kernel.entitlement.{Allowed, Entitlements}
+import com.raquo.laminar.api.L.{EventBus, Owner}
+import munit.FunSuite
+import sttp.tapir.{path, query, stringBody, stringToPath}
+
+final class RequestSuite extends FunSuite:
+  sealed trait Probes[I, O]
+
+  object Probes extends Catalogue[Probes]:
+    case object Echo extends Probes[(String, Option[String], String), String] with Requires[Permission.PersonalWrite]
+    case object Look extends Probes[Unit, String] with Requires[Permission.InstanceRead]
+
+    def operations: Vector[Catalogue.Declared[Probes, ?, ?]] =
+      val echo: Catalogue.Declared[Probes, ?, ?] = declare(Echo)
+      val look: Catalogue.Declared[Probes, ?, ?] = declare(Look)
+      Vector(echo, look)
+
+    def operation[I, O](declared: Probes[I, O]): Operation[I, O] = declared match
+      case Echo =>
+        Operation(
+          id = Operation.Id("echo"),
+          summary = Operation.Summary("echoes"),
+          surfaces = Surfaces.All,
+          endpoint = Operation.answering.post
+            .in("api" / "echo" / path[String]("name"))
+            .in(query[Option[String]]("note"))
+            .in(stringBody)
+            .out(stringBody)
+        )
+      case Look =>
+        Operation(
+          id = Operation.Id("look"),
+          summary = Operation.Summary("looks"),
+          surfaces = Surfaces.All,
+          endpoint = Operation.answering.get.in("api" / "look").out(stringBody)
+        )
+
+  private val refusal =
+    """{"outcome":"Refused","problems":[{"group":"grant","case":"NotPermitted","text":"not yours"}]}"""
+
+  test("an input becomes its method, path, query and body, each part escaped"):
+    val call = Encoding.call(Probes.operation(Probes.Echo), ("a b/ç", Some("x&y"), "body"))
+    assertEquals(
+      call.map(found => (found.method, found.path, found.body)),
+      Some((Command.Method.Post, "/api/echo/a%20b%2F%C3%A7?note=x%26y", Some("body")))
+    )
+    assertEquals(Encoding.call(Probes.operation(Probes.Echo), ("n", None, "")).map(_.path), Some("/api/echo/n"))
+
+  test("a success is decoded by the operation's output, a refusal by its error output, anything else is garbled"):
+    val look = Probes.operation(Probes.Look)
+    assertEquals(Encoding.decoded(look, 200, "seen"), Encoding.Decoded.Answered("seen"))
+    assertEquals(
+      Encoding.decoded(look, 403, refusal),
+      Encoding.Decoded.Refused(
+        Error(
+          Outcome.Refused,
+          NonEmptyVector.one(Problem(Problem.Group("grant"), Problem.Case("NotPermitted"), Problem.Text("not yours")))
+        )
+      )
+    )
+    assertEquals(Encoding.decoded(look, 500, "<html>"), Encoding.Decoded.Garbled)
+
+  test("a step after a settled state keeps what it showed while loading or unreachable"):
+    assertEquals(Loaded.Loading(None).after(Loaded.Ready("old")), Loaded.Loading(Some("old")))
+    assertEquals(Loaded.Unreachable(None).after(Loaded.Loading(Some("old"))), Loaded.Unreachable(Some("old")))
+    assertEquals(Loaded.Ready("new").after(Loaded.Ready("old")), Loaded.Ready("new"))
+    assertEquals((Loaded.Garbled: Loaded[String]).after(Loaded.Ready("old")).shown, None)
+
+  test("a request needs the permission its operation requires, and only the session grants it"):
+    val reader = Entitlements.of(Vector(Permission.Name("instance.read")))
+    assert(reader.allowed[Permission.InstanceRead].isDefined)
+    assertEquals(reader.allowed[Permission.PersonalWrite], None)
+    assertEquals(reader.names, Vector(Permission.Name("instance.read")))
+    assert(
+      compileErrors("Request.of(Probes, Probes.Echo, Fetcher.scripted(_ => Fetcher.Answer.Unreachable))").nonEmpty
+    )
+
+  test("the newest request wins; an unreachable server and a refusal are states"):
+    val answers = new EventBus[Fetcher.Answer]
+    val transport = new Fetcher:
+      def send(call: Call) = answers.events.take(1)
+    given Allowed[Permission.InstanceRead] =
+      Entitlements.of(Vector(Permission.Name("instance.read"))).allowed[Permission.InstanceRead].get
+    val request = Request.of(Probes, Probes.Look, transport)
+    val owner = new Owner {}
+    val seen = Vector.newBuilder[Loaded[String]]
+    val watching = request.state.foreach(seen += _)(using owner)
+    request.run(())
+    answers.emit(Fetcher.Answer.Answered(200, "first"))
+    request.run(())
+    answers.emit(Fetcher.Answer.Unreachable)
+    request.run(())
+    answers.emit(Fetcher.Answer.Answered(403, refusal))
+    watching.kill()
+    assertEquals(
+      seen.result().map(_.shown),
+      Vector(None, None, Some("first"), Some("first"), Some("first"), Some("first"), None)
+    )

@@ -44,3 +44,25 @@ generator's check (replacing today's `StyleLintSuite` and `CssTokensSuite`).
 Hover and typing update the panel they change within 100 ms on the live corpus's densities; the budgets
 (`budgets-*.mjs`) run in CI on every PR against a restored test corpus, and a budget over its limit fails the job.
 Long lists are virtualised (#102), the map's points are tiled and drawn on a canvas.
+
+## 6. As built (M1, the shell)
+
+- `web-kernel` `request`: `Request.of(catalogue, operation, transport)(using Allowed[P])` interprets the operation's
+  Tapir endpoint itself (`Encoding`: path, query, body in; body, status, empty out; the error output decoded into
+  the wire `Error`), so the page needs no sttp client; `Loaded` is `Idle | Loading | Ready | Failed(Error) | Garbled
+  | Unreachable`, the last shown value kept while loading or unreachable; newest wins through `flatMapSwitch`.
+  `Fetcher.browser` is the one `fetch` (E-RAWREQ), same-origin credentials; `Fetcher.scripted` for tests.
+  `Request.bootstrap` asks the instance reads (`/api/session`, `/api/version`) before any entitlement exists.
+- Entitlements: the wire declares each operation's permission (`Requires[P]` on the catalogue's case,
+  `api.kernel.operation.Permission` with the grants' names; a surface test holds each handler to its declaration);
+  `Entitlements.of(session.permissions).allowed[P]` is the only source of `Allowed[P]`. The instance and settings
+  catalogues declare theirs; the personal catalogue's operations need theirs before the page can call them.
+- Routing: `route.Addressed[R]` (one path function per type), `route.Router` over the History API. The page's
+  `shell.Route`: Explore, Library, Research and Settings with their sections, Setup; every page has a real path, and
+  the server answers `index.html` for each (`server/WebPage`, with a `Content-Security-Policy` of `'self'`), the
+  assets under `/web/` from the class path.
+- CSS: `modules/web-kernel/src/main/css/style.css` is the stylesheet; the build generates `style.Class` and
+  `style.Token` from it and fails on an unused or undefined name (E-STYLESHEET); the server serves it and the linked
+  page (`main.js`, `fullLinkJS`).
+- Not yet: the session cookie with CSRF (G106; the server authenticates by address and bearer key today), the build
+  id check (ADR 0015), the hash state (`WindowKey`), `HtmlSink` and the sanitiser, offline states, budgets.

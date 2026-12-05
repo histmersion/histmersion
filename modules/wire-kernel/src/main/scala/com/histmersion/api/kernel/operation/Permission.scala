@@ -1,0 +1,28 @@
+package com.histmersion.api.kernel.operation
+
+import com.histmersion.kernel.Newtype
+import io.github.iltotore.iron.constraint.any.Pure
+
+sealed trait Permission
+
+object Permission:
+  sealed trait InstanceRead extends Permission
+  sealed trait SettingsRead extends Permission
+  sealed trait SettingsWrite extends Permission
+  sealed trait PersonalRead extends Permission
+  sealed trait PersonalWrite extends Permission
+
+  type Name = Name.T
+  object Name extends Newtype[String, Pure]
+
+  final case class Named[P <: Permission](name: Name)
+
+  object Named:
+    given instanceRead: Named[InstanceRead] = Named(Name("instance.read"))
+    given settingsRead: Named[SettingsRead] = Named(Name("settings.read"))
+    given settingsWrite: Named[SettingsWrite] = Named(Name("settings.write"))
+    given personalRead: Named[PersonalRead] = Named(Name("personal.read"))
+    given personalWrite: Named[PersonalWrite] = Named(Name("personal.write"))
+
+    def all: Vector[Name] =
+      Vector(instanceRead, settingsRead, settingsWrite, personalRead, personalWrite).map(_.name)

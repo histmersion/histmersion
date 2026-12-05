@@ -40,6 +40,11 @@ import sttp.tapir.server.netty.sync.NettySyncServer
   val reference =
     try String(stream.readAllBytes(), "UTF-8")
     finally stream.close()
+  val indexStream = loader.getResourceAsStream(WebPage.indexResource)
+  val index =
+    try String(indexStream.readAllBytes(), "UTF-8")
+    finally indexStream.close()
+  val page = WebPage(index, loader)
 
   def selfCheck(): Unit =
     val catalogue = ReferenceConf.of(reference).catalogue
@@ -174,7 +179,7 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                 )
                   .host(hosts.headOption.getOrElse("127.0.0.1"))
                   .port(port)
-                  .addEndpoints(composition.endpoints.toList)
+                  .addEndpoints(composition.endpoints.toList ++ page.endpoints)
                   .start()
               )
               val asked = stop.awaited()

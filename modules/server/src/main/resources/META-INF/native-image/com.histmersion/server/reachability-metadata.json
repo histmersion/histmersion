@@ -2736,6 +2736,15 @@
       "glob": "reference.conf"
     },
     {
+      "glob": "web/index.html"
+    },
+    {
+      "glob": "web/main.js"
+    },
+    {
+      "glob": "web/style.css"
+    },
+    {
       "module": "jdk.jfr",
       "glob": "jdk/jfr/internal/types/metadata.bin"
     },

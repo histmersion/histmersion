@@ -1,18 +1,27 @@
 package com.histmersion.api.settings.instance
 
-import com.histmersion.api.kernel.operation.{Catalogue, Command, Operation, Rationale, Surface, Surfaces}
+import com.histmersion.api.kernel.operation.{
+  Catalogue,
+  Command,
+  Operation,
+  Permission,
+  Rationale,
+  Requires,
+  Surface,
+  Surfaces
+}
 import com.histmersion.util.nonempty.NonEmptyVector
 import sttp.tapir.stringToPath
 
 sealed trait InstanceOperations[I, O]
 
 object InstanceOperations extends Catalogue[InstanceOperations]:
-  case object Version extends InstanceOperations[Unit, Info]
-  case object Health extends InstanceOperations[Unit, Health]
-  case object Session extends InstanceOperations[Unit, Session]
-  case object About extends InstanceOperations[Unit, About]
-  case object Config extends InstanceOperations[Unit, UiConfig]
-  case object Commands extends InstanceOperations[Unit, Command.Listing]
+  case object Version extends InstanceOperations[Unit, Info] with Requires[Permission.InstanceRead]
+  case object Health extends InstanceOperations[Unit, Health] with Requires[Permission.InstanceRead]
+  case object Session extends InstanceOperations[Unit, Session] with Requires[Permission.InstanceRead]
+  case object About extends InstanceOperations[Unit, About] with Requires[Permission.InstanceRead]
+  case object Config extends InstanceOperations[Unit, UiConfig] with Requires[Permission.InstanceRead]
+  case object Commands extends InstanceOperations[Unit, Command.Listing] with Requires[Permission.InstanceRead]
 
   def operations: Vector[Catalogue.Declared[InstanceOperations, ?, ?]] =
     val version: Catalogue.Declared[InstanceOperations, ?, ?] = declare(Version)

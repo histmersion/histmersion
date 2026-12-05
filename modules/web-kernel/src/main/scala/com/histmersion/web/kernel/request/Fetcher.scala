@@ -1,0 +1,46 @@
+package com.histmersion.web.kernel.request
+
+import com.histmersion.api.kernel.operation.Command
+import com.raquo.laminar.api.L.EventStream
+import org.scalajs.dom.{fetch, Headers, HttpMethod, RequestCredentials, RequestInit, Response}
+import scala.scalajs.js.Promise
+
+trait Fetcher:
+  def send(call: Call): EventStream[Fetcher.Answer]
+
+object Fetcher:
+  enum Answer derives CanEqual:
+    case Answered(status: Int, body: String)
+    case Unreachable
+
+  def browser: Fetcher = Browser
+
+  def scripted(answer: Call -> Answer): Fetcher = Scripted(answer)
+
+  private object Browser extends Fetcher:
+    def send(call: Call): EventStream[Answer] =
+      val headers = new Headers()
+      headers.append("Accept", "application/json")
+      val init = new RequestInit {}
+      init.method = method(call.method)
+      init.credentials = RequestCredentials.`same-origin`
+      call.body.foreach { text =>
+        headers.append("Content-Type", "application/json")
+        init.body = text
+      }
+      init.headers = headers
+      val answered: Promise[Answer] =
+        fetch(call.path, init).`then`[Answer]((response: Response) =>
+          response.text().`then`[Answer]((text: String) => Answer.Answered(response.status, text))
+        )
+      EventStream.fromJsPromise(answered).recover { case _ => Some(Answer.Unreachable) }
+
+  private def method(method: Command.Method): HttpMethod = method match
+    case Command.Method.Get    => HttpMethod.GET
+    case Command.Method.Post   => HttpMethod.POST
+    case Command.Method.Put    => HttpMethod.PUT
+    case Command.Method.Patch  => HttpMethod.PATCH
+    case Command.Method.Delete => HttpMethod.DELETE
+
+  final private class Scripted(answer: Call -> Answer) extends Fetcher:
+    def send(call: Call): EventStream[Answer] = EventStream.fromValue(answer(call))

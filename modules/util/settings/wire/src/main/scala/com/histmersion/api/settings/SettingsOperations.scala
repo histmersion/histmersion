@@ -1,16 +1,16 @@
 package com.histmersion.api.settings
 
-import com.histmersion.api.kernel.operation.{Catalogue, Command, Operation, Surfaces}
+import com.histmersion.api.kernel.operation.{Catalogue, Command, Operation, Permission, Requires, Surfaces}
 import com.histmersion.kernel.boundary.json.NewtypeJson.given
 import sttp.tapir.{query, stringToPath}
 
 sealed trait SettingsOperations[I, O]
 
 object SettingsOperations extends Catalogue[SettingsOperations]:
-  case object Read extends SettingsOperations[Option[Field.Key], Page]
-  case object Save extends SettingsOperations[Write, Written]
-  case object Reload extends SettingsOperations[Unit, Written.ReloadReport]
-  case object RestartServer extends SettingsOperations[Unit, Restart]
+  case object Read extends SettingsOperations[Option[Field.Key], Page] with Requires[Permission.SettingsRead]
+  case object Save extends SettingsOperations[Write, Written] with Requires[Permission.SettingsWrite]
+  case object Reload extends SettingsOperations[Unit, Written.ReloadReport] with Requires[Permission.SettingsWrite]
+  case object RestartServer extends SettingsOperations[Unit, Restart] with Requires[Permission.SettingsWrite]
 
   override def words[I, O](declared: SettingsOperations[I, O]): Vector[Command.Word] = declared match
     case Read          => Vector(Command.Word("config"), Command.Word("get"))

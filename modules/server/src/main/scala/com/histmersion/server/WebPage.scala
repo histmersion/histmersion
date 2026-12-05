@@ -1,0 +1,59 @@
+package com.histmersion.server
+
+import sttp.model.{Header, HeaderNames, StatusCode}
+import sttp.shared.Identity
+import sttp.tapir.server.ServerEndpoint
+import sttp.tapir.{byteArrayBody, endpoint, header, htmlBodyUtf8, paths, statusCode, stringToPath, PublicEndpoint}
+
+final class WebPage(index: String, loader: ClassLoader):
+  def endpoints: List[ServerEndpoint[Any, Identity]] =
+    List(
+      page(endpoint.get.in("")),
+      page(endpoint.get.in("explore")),
+      page(endpoint.get.in("setup")),
+      page(endpoint.get.in("library").in(paths)),
+      page(endpoint.get.in("research").in(paths)),
+      page(endpoint.get.in("settings").in(paths)),
+      endpoint.get
+        .in(WebPage.served)
+        .in(paths)
+        .errorOut(statusCode(StatusCode.NotFound))
+        .out(header[String](HeaderNames.ContentType))
+        .out(byteArrayBody)
+        .serverLogic[Identity](segments => WebPage.resource(segments).flatMap(asset).toRight(()))
+    )
+
+  private def page[I](route: PublicEndpoint[I, Unit, Unit, Any]): ServerEndpoint[Any, Identity] =
+    route
+      .out(header(Header(WebPage.policyHeader, WebPage.policy)))
+      .out(htmlBodyUtf8)
+      .serverLogicSuccess[Identity](_ => index)
+
+  private def asset(name: String): Option[(String, Array[Byte])] =
+    Option(loader.getResourceAsStream(name)).map { stream =>
+      try (WebPage.contentType(name), stream.readAllBytes())
+      finally stream.close()
+    }
+
+object WebPage:
+  def served: String = "web"
+  def indexResource: String = "web/index.html"
+  def policyHeader: String = "Content-Security-Policy"
+  def policy: String = "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+
+  def resource(segments: List[String]): Option[String] =
+    Option.when(
+      segments.nonEmpty && segments.forall(segment =>
+        segment.nonEmpty && segment != "." && segment != ".." && !segment.exists(char => char == '\\' || char == ':')
+      )
+    )((served +: segments).mkString("/"))
+
+  def contentType(name: String): String = name.substring(name.lastIndexOf('.') + 1) match
+    case "js"    => "text/javascript; charset=utf-8"
+    case "css"   => "text/css; charset=utf-8"
+    case "html"  => "text/html; charset=utf-8"
+    case "json"  => "application/json"
+    case "svg"   => "image/svg+xml"
+    case "png"   => "image/png"
+    case "woff2" => "font/woff2"
+    case _       => "application/octet-stream"
