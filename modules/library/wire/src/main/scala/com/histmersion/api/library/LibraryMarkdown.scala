@@ -5,13 +5,16 @@ import com.histmersion.api.kernel.Markdown
 import com.histmersion.api.kernel.time.Year
 import com.histmersion.api.library.citations.{Contradictions, Edge, Graph, Neighbor}
 import com.histmersion.api.library.findings.Finding
-import com.histmersion.api.library.sources.{Alias, Passages, Source}
+import com.histmersion.api.library.sources.{Alias, Passages, Source, View}
 import com.histmersion.kernel.boundary.text.Show.shown
 import java.nio.charset.StandardCharsets
 import java.util.Locale
 
 object LibraryMarkdown:
+  def view(page: View): Markdown = Markdown.lines(Vector(viewed(page)))
+
   def of[I, O](declared: LibraryOperations[I, O], answer: O): Markdown = declared match
+    case LibraryOperations.ShowView           => answer
     case LibraryOperations.ShowSource         => Markdown.lines(Vector(source(answer)))
     case LibraryOperations.ShowPassages       => Markdown.lines(Vector(passages(answer)))
     case LibraryOperations.Citekeys           => Markdown.lines(citekeys(answer))
@@ -48,15 +51,57 @@ object LibraryMarkdown:
     header + topics + regions + tags + doi + provenance + uid + created + summary + notes + findings
 
   private def finding(found: Finding): String =
+    claimed(found, Vector(found.creator.line(found.createdAt.map(_.shown))))
+
+  private def claimed(found: Finding, credit: Vector[String]): String =
     val where = place(found)
-    val tail = Vector(
+    val tail = (Vector(
       if where.nonEmpty then s"@ $where" else "",
       Year.span(start = found.periodStart, end = found.periodEnd),
       found.confidence.fold("")(confidence => s"(${word(confidence)})"),
-      found.significance.fold("")(significance => s"[${word(significance)}]"),
-      found.creator.line(found.createdAt.map(_.shown))
-    ).filter(_.nonEmpty).mkString(" · ")
+      found.significance.fold("")(significance => s"[${word(significance)}]")
+    ) ++ credit).filter(_.nonEmpty).mkString(" · ")
     s"- ${found.claim.shown}${if tail.nonEmpty then s"  \n  _${tail}_" else ""}"
+
+  private def viewed(page: View): String = page match
+    case View.Whole(shown, tail, mentions) => source(shown) + tailed(tail) + mentioned(mentions)
+    case View.Summary(found)               =>
+      val meta =
+        Vector(chips(found.authors.map(_.shown), "author"), Year.span(start = found.periodStart, end = found.periodEnd))
+          .filter(_.nonEmpty)
+          .mkString(" · ")
+      s"# ${found.title.shown}\n\n_${meta}_${found.summary.fold("")(text => s"\n\n${text.shown.trim}")}"
+    case View.Findings(found) =>
+      if found.isEmpty then "_(no findings)_"
+      else s"## Findings (${found.size.toString})\n${found.map(claimed(_, Vector.empty)).mkString("\n")}"
+    case View.Notes(notes) =>
+      notes.map(_.shown.trim).filter(_.nonEmpty).fold("_(no notes)_")(text => s"## Notes\n\n$text")
+    case View.Contents(entries) =>
+      if entries.isEmpty then "_(no headings in body)_"
+      else
+        val items =
+          entries.map(entry => s"- **${entry.heading.shown}** — ord ${entry.ord.shown}, ${entry.chars.shown} chars")
+        s"### Table of Contents (${entries.size.toString} heading(s))\n\n${items.mkString("\n")}"
+    case View.Excerpt(slice) => sliced(slice)
+
+  private def tailed(tail: View.Tail): String = tail match
+    case View.Tail.Bare             => ""
+    case View.Tail.Scan(Some(text)) => s"\n\n---\n\n${text.shown}"
+    case View.Tail.Scan(None)       => "\n\n_(no full text stored)_"
+    case View.Tail.Sliced(slice)    => s"\n\n---\n\n${sliced(slice)}"
+
+  private def sliced(slice: View.Slice): String =
+    slice.more.fold(slice.text.shown)(more =>
+      s"${slice.text.shown}\n\n_…${more.shown} more chars — pass offset=${slice.next.shown}_"
+    )
+
+  private def mentioned(mentions: Vector[View.Mention]): String =
+    if mentions.isEmpty then ""
+    else
+      val items = mentions.map(mention =>
+        s"- [${mention.title.fold(mention.slug.shown)(_.shown)}](/article/${mention.slug.shown})"
+      )
+      s"\n\n## Mentioned in articles (${mentions.size.toString})\n${items.mkString("\n")}"
 
   private def place(found: Finding): String = (found.lat, found.lon) match
     case (Some(lat), Some(lon)) => s"${found.regionName.fold("")(_.shown + " ")}(${lat.shown}, ${lon.shown})"

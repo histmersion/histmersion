@@ -9,14 +9,21 @@ import com.histmersion.api.library.citations.{
   Graph as WireGraph,
   Neighbor as WireNeighbor
 }
-import com.histmersion.api.library.sources.{Alias as WireAlias, Passages as WirePassages, Source as WireSource}
+import com.histmersion.api.kernel.Markdown
+import com.histmersion.api.library.LibraryMarkdown
+import com.histmersion.api.library.sources.{
+  Alias as WireAlias,
+  Passages as WirePassages,
+  Source as WireSource,
+  View as WireView
+}
 import com.histmersion.domain.kernel.creator.Creator
 import com.histmersion.domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
 import com.histmersion.domain.kernel.time.Year
 import com.histmersion.api.library.findings.Finding as WireFinding
 import com.histmersion.domain.library.citations.{CitationService, Cited, Contradiction, Edge, Neighbor}
 import com.histmersion.domain.library.findings.{Finding, FindingService}
-import com.histmersion.domain.library.sources.{Body, Passages, Source, SourceService}
+import com.histmersion.domain.library.sources.{ArticleMentions, Body, Passages, Source, SourceService, View}
 import com.histmersion.kernel.{Newtype, Refusal}
 import com.histmersion.util.nonempty.NonEmptyVector
 
@@ -30,6 +37,55 @@ final class LibraryControllers(sources: SourceService, findings: FindingService,
       listed <- findings.ofSource(found.citekey)
       scan <- if body == WireSource.WithBody(true) then sources.scan(found.citekey) else Right(None)
     yield WireSource.Shown(source = wire(found, scan), findings = listed.map(wire))
+
+  def view(
+      citekey: WireCitekey,
+      scope: WireView.FullText,
+      section: Option[WireView.Section],
+      heading: Option[WireView.Heading],
+      offset: Option[WireView.Offset],
+      chars: Option[WireView.Length]
+  ): Either[Problems, Markdown] =
+    val read = Body.Asked(
+      heading = heading.map(Body.Heading.lift.carried(_)),
+      from = offset.map(Body.Offset.lift.carried(_)),
+      size = chars.map(Body.Length.lift.carried(_))
+    )
+    val asked = View.Asked(
+      section = section.map(wire),
+      scope = if scope == WireView.FullText(true) then View.Scope.FullText else View.Scope.Record,
+      read = read
+    )
+    for
+      citekey <- parsed(citekey)
+      found <- sources.get(citekey)
+      page <- page(found, View.planned(asked), read)
+    yield LibraryMarkdown.view(page)
+
+  private def page(found: Source, part: View.Part, read: Body.Asked): Either[Problems, WireView] = part match
+    case View.Part.Whole(tail) =>
+      for
+        listed <- findings.ofSource(found.citekey)
+        end <- ending(found, tail, read)
+        mentions <- sources.mentions(found.citekey)
+      yield WireView.Whole(
+        shown = WireSource.Shown(source = wire(found, None), findings = listed.map(wire)),
+        tail = end,
+        mentions = mentions.map(wire)
+      )
+    case View.Part.Summary  => Right(WireView.Summary(wire(found, None)))
+    case View.Part.Findings => findings.ofSource(found.citekey).map(listed => WireView.Findings(listed.map(wire)))
+    case View.Part.Notes    => Right(WireView.Notes(found.notes.map(WireSource.Notes.lift.carried(_))))
+    case View.Part.Toc      => sources.body(found.citekey).map(body => WireView.Contents(body.toc.map(wire)))
+    case View.Part.Text     => sources.read(found.citekey, read).map(slice => WireView.Excerpt(wire(slice)))
+
+  private def ending(found: Source, tail: View.Tail, read: Body.Asked): Either[Problems, WireView.Tail] = tail match
+    case View.Tail.Bare => Right(WireView.Tail.Bare)
+    case View.Tail.Scan =>
+      sources
+        .scan(found.citekey)
+        .map(scan => WireView.Tail.Scan(scan.map(text => WireView.Text.lift.carried(text.cleaned(found.title)))))
+    case View.Tail.Sliced => sources.read(found.citekey, read).map(slice => WireView.Tail.Sliced(wire(slice)))
 
   def passages(
       citekey: WireCitekey,
@@ -86,6 +142,34 @@ object LibraryControllers:
 
   private def parsed(citekey: WireCitekey): Either[Problems, Citekey] =
     Citekey.lift.parsed(citekey).left.map(refused)
+
+  private def wire(section: WireView.Section): View.Section = section match
+    case WireView.Section.Summary  => View.Section.Summary
+    case WireView.Section.Findings => View.Section.Findings
+    case WireView.Section.Notes    => View.Section.Notes
+    case WireView.Section.Toc      => View.Section.Toc
+    case WireView.Section.Body     => View.Section.Body
+    case WireView.Section.All      => View.Section.All
+
+  def wire(slice: Body.Slice): WireView.Slice =
+    WireView.Slice(
+      text = WireView.Text.lift.carried(slice.text),
+      next = WireView.Offset.lift.carried(slice.next),
+      more = slice.more.map(WireView.Length.lift.carried(_))
+    )
+
+  def wire(entry: Body.Entry): WireView.Entry =
+    WireView.Entry(
+      heading = WireView.Heading.lift.carried(entry.heading),
+      ord = WireView.Count.lift.carried(entry.first),
+      chars = WireView.Count.lift.carried(entry.chars)
+    )
+
+  def wire(mention: ArticleMentions.Mention): WireView.Mention =
+    WireView.Mention(
+      slug = WireView.Slug.lift.carried(mention.slug),
+      title = mention.title.map(WireView.Title.lift.carried(_))
+    )
 
   def wire(found: Passages): WirePassages =
     WirePassages(

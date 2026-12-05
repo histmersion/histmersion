@@ -27,8 +27,18 @@ object Samples:
       maxContext = Body.Length(3000),
       maxMatches = Passages.Count(10000),
       time = Passages.Millis(2000L)
-    )
+    ),
+    fullText = Body.Length(40),
+    mentions = ArticleMentions.Known(Map(tell.citekey -> mentions))
   )
+
+  def mentions: Vector[ArticleMentions.Mention] =
+    Vector(
+      ArticleMentions.Mention(
+        slug = ArticleMentions.Slug("zq_article"),
+        title = Some(ArticleMentions.Title("Zq walls"))
+      )
+    )
 
   def only(source: Source): LibraryState = LibraryState(
     sources = Map(source.citekey -> source),

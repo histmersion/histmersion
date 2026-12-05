@@ -50,3 +50,25 @@ final class BodySuite extends FunSuite:
   test("a stored scan is one chunk; an empty one is no body"):
     assertEquals(Body.whole(Body.Text("# Scan")).chunks.map(_.heading), Vector(None))
     assertEquals(Body.whole(Body.Text("")), Body.empty)
+
+  test("a read slices the part under a heading, or the whole text, from an offset, at most the cap by default"):
+    val cap = Body.Length(4)
+    val walls = body.read(Body.Asked(Some(Body.Heading("zqtell > the w")), None, None), cap)
+    assertEquals((walls.text, walls.more), (Body.Text("Ḫatt"), Some(Body.Length(13))))
+    val asked = body.read(Body.Asked(None, Some(Body.Offset(12)), Some(Body.Length(4))), Body.Length(1))
+    assertEquals((asked.text, asked.next), (Body.Text("Tin."), Body.Offset(16)))
+    val unasked = body.read(Body.Asked(None, Some(Body.Offset(-2)), Some(Body.Length(0))), cap)
+    assertEquals(unasked.text, Body.Text("Ḫatt"))
+
+  test("a scan shown drops the boilerplate headings and the one repeating the title, and folds a picture's text"):
+    val scan = Body.Text(
+      "# The Walls of Zqtell!\n## Research Article\n# Zqtell\n#\nText.\n" +
+        "**--- Start of picture text ---**<br>\nA\n\nB\nC\n**--- End of picture text ---**<br>\nAfter."
+    )
+    assertEquals(
+      scan.cleaned(Source.Title("The walls of  Zqtell")),
+      Body.Text(
+        "# Zqtell\n#\nText.\n" +
+          """<details class="figtext"><summary>figure text</summary><div>A<br>B C</div></details>""" + "\nAfter."
+      )
+    )

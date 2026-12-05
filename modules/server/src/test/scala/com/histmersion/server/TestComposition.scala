@@ -8,7 +8,7 @@ import com.histmersion.domain.kernel.paging.Paging
 import com.histmersion.domain.library.LibraryState
 import com.histmersion.domain.library.citations.{Articles, CitationService, Cited}
 import com.histmersion.domain.library.findings.FindingService
-import com.histmersion.domain.library.sources.{Body, Passages, SourceService}
+import com.histmersion.domain.library.sources.{ArticleMentions, Body, Passages, SourceService}
 import com.histmersion.domain.personal.{
   Bookmark,
   BookmarkService,
@@ -42,7 +42,15 @@ final case class TestComposition(
   val library: AtomicReference[LibraryState] = AtomicReference(LibraryState.empty)
 
   def composition: Composition^ =
-    val sources = SourceService.InMemory(library, SourceService.Site(TestComposition.clock, TestComposition.passages))
+    val sources = SourceService.InMemory(
+      library,
+      SourceService.Site(
+        clock = TestComposition.clock,
+        passages = TestComposition.passages,
+        fullText = Body.Length(60000),
+        mentions = ArticleMentions.none
+      )
+    )
     serving(
       sources = sources,
       findings = FindingService.InMemory(library, sources),
