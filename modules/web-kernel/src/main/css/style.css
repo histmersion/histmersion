@@ -144,3 +144,21 @@ body {
 .status--waiting {
   color: var(--status-waiting);
 }
+
+.build-updated {
+  display: none;
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 10;
+  align-items: center;
+  gap: var(--gap-inline);
+  padding: var(--gap-inline) var(--bar-px);
+  background: var(--surface-raised);
+  border-bottom: 2px solid var(--status-waiting);
+}
+
+.build-updated.is-on {
+  display: flex;
+}

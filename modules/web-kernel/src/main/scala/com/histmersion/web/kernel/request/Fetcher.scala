@@ -1,5 +1,6 @@
 package com.histmersion.web.kernel.request
 
+import com.histmersion.api.kernel.{BuildId, SessionToken}
 import com.histmersion.api.kernel.operation.Command
 import com.raquo.laminar.api.L.EventStream
 import org.scalajs.dom.{fetch, Headers, HttpMethod, RequestCredentials, RequestInit, Response}
@@ -13,14 +14,19 @@ object Fetcher:
     case Answered(status: Int, body: String)
     case Unreachable
 
-  def browser: Fetcher = Browser
+  def browser(build: PageBuild, session: Option[SessionToken]): Fetcher = Browser(build, session)
 
   def scripted(answer: Call -> Answer): Fetcher = Scripted(answer)
 
-  private object Browser extends Fetcher:
+  def proving(call: Call, session: Option[SessionToken]): Vector[(String, String)] =
+    if call.method == Command.Method.Get then Vector.empty
+    else session.toVector.map(token => SessionToken.header -> SessionToken.written(token))
+
+  final private class Browser(build: PageBuild, session: Option[SessionToken]) extends Fetcher:
     def send(call: Call): EventStream[Answer] =
       val headers = new Headers()
       headers.append("Accept", "application/json")
+      proving(call, session).foreach((name, value) => headers.append(name, value))
       val init = new RequestInit {}
       init.method = method(call.method)
       init.credentials = RequestCredentials.`same-origin`
@@ -30,9 +36,10 @@ object Fetcher:
       }
       init.headers = headers
       val answered: Promise[Answer] =
-        fetch(call.path, init).`then`[Answer]((response: Response) =>
+        fetch(call.path, init).`then`[Answer] { (response: Response) =>
+          build.answered(Option(response.headers.get(BuildId.header)).flatMap(BuildId.read))
           response.text().`then`[Answer]((text: String) => Answer.Answered(response.status, text))
-        )
+        }
       EventStream.fromJsPromise(answered).recover { case _ => Some(Answer.Unreachable) }
 
   private def method(method: Command.Method): HttpMethod = method match
