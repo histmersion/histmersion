@@ -27,7 +27,7 @@ import sttp.tapir.server.netty.sync.NettySyncServer
       s"hello from the capture-checked native server: reference.conf read, ${catalogue.settings.size.toString} settings"
     )
 
-  def serve(): Unit =
+  def serve(): ServerExit =
     val environment = System.getenv().asScala.toMap
     val configDirectory = environment
       .get("HISTMERSION_CONFIG_DIR")
@@ -47,8 +47,10 @@ import sttp.tapir.server.netty.sync.NettySyncServer
     yield Database.open(database, Instance.Holder("histmersion-server")) { opened =>
       opened.holding {
         opened.migrate() match
-          case Left(problems) => Logger.root.error(s"the database could not be migrated: ${problems.toString}")
-          case Right(schema)  =>
+          case Left(problems) =>
+            Logger.root.error(s"the database could not be migrated: ${problems.toString}")
+            ServerExit.Failed
+          case Right(schema) =>
             val composition = Composition(
               settings = LayeredSettings(layers, catalogue, StoredSettingsFile(root)),
               access = access,
@@ -76,14 +78,27 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                 .addEndpoints(composition.endpoints.toList)
                 .startAndWait()
             }
+            ServerExit.Stopped
       }
     } match
-      case Left(problems)        => Logger.root.error(s"the database could not be opened: ${problems.toString}")
-      case Right(Left(problems)) => Logger.root.error(s"another server holds the database: ${problems.toString}")
-      case Right(Right(()))      => ()
-    started.left.foreach(problem => Logger.root.error(s"the settings could not be read: $problem"))
+      case Left(problems) =>
+        Logger.root.error(s"the database could not be opened: ${problems.toString}")
+        ServerExit.Failed
+      case Right(Left(problems)) =>
+        Logger.root.error(s"another server holds the database: ${problems.toString}")
+        ServerExit.Failed
+      case Right(Right(exit)) => exit
+    started.left.map { problem =>
+      Logger.root.error(s"the settings could not be read: $problem")
+      ServerExit.Failed
+    }.merge
 
-  arguments match
-    case Seq("--self-check") => selfCheck()
-    case Seq()               => serve()
-    case _                   => Logger.root.error(s"unknown arguments: ${arguments.mkString(" ")}; only --self-check")
+  val exit = arguments match
+    case Seq("--self-check") =>
+      selfCheck()
+      ServerExit.Stopped
+    case Seq() => serve()
+    case _     =>
+      Logger.root.error(s"unknown arguments: ${arguments.mkString(" ")}; only --self-check")
+      ServerExit.Usage
+  if exit != ServerExit.Stopped then System.exit(exit.code)
