@@ -85,6 +85,18 @@ object Stylesheet {
     classes ++ tokens
   }
 
+  def unreferenced(parsed: Parsed, uses: Set[StyleUses.Use]): Seq[String] = {
+    val classes = parsed.classes
+      .filterNot(name => uses.contains(StyleUses.Use("Class", caseName(name))))
+      .map(name => s"the class .$name is referenced by no compiled page code (Class.${caseName(name)})")
+    val tokens = parsed.tokens
+      .filterNot(name =>
+        parsed.referencedTokens.contains(name) || uses.contains(StyleUses.Use("Token", caseName(name)))
+      )
+      .map(name => s"the token --$name is used by no rule and referenced by no compiled page code")
+    classes ++ tokens
+  }
+
   def undefined(parsed: Parsed): Seq[String] =
     (parsed.referencedTokens -- parsed.tokens).toSeq.sorted.map(name => s"var(--$name) names no token")
 
@@ -129,16 +141,23 @@ object Stylesheet {
 
   val check = taskKey[Unit](s"$ruleId: every class and token of style.css is used, defined once and named once")
 
+  private def refuse(found: Seq[String], section: String): Unit =
+    if found.nonEmpty then
+      throw new MessageOnlyException(
+        found.map(problem => s"[$ruleId] $problem in $path (rewrite/design/web.md $section)").mkString("\n")
+      )
+
+  val referenceUsers: Seq[String] = Seq("web-kernel")
+
   val checked: Seq[Setting[?]] = Seq(
-    check := Def.uncached {
-      val found = problems((ThisBuild / baseDirectory).value)
-      if found.nonEmpty then
-        throw new MessageOnlyException(
-          found
-            .map(problem => s"[$ruleId] $problem in $path (rewrite/design/web.md §4)")
-            .mkString("\n")
-        )
-    },
-    Compile / compile := (Compile / compile).dependsOn(check).value
+    check := Def.uncached(refuse(problems((ThisBuild / baseDirectory).value), "§4")),
+    Compile / compile := Def.uncached {
+      val analysis = (Compile / compile).dependsOn(check).value
+      val own = (Compile / classDirectory).value
+      val users = referenceUsers.map(id => LocalProject(id) / Compile / classDirectory).join.value
+      val root = (ThisBuild / baseDirectory).value
+      read(root).foreach(parsed => refuse(unreferenced(parsed, StyleUses.referenced(own +: users)), "§7"))
+      analysis
+    }
   )
 }
