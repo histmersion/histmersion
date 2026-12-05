@@ -2,6 +2,7 @@ package com.histmersion.cli
 
 import com.histmersion.api.kernel.Markdown
 import com.histmersion.api.kernel.operation.Command
+import com.histmersion.api.library.LibraryOperations
 import com.histmersion.api.settings.SettingsOperations
 import com.histmersion.api.settings.instance.InstanceOperations
 import com.histmersion.kernel.boundary.cli.NewtypeCli.spelled
@@ -61,6 +62,22 @@ final class CatalogueRenderingSuite extends FunSuite:
         "reloaded: generation 3, published true\napplied: histmersion.personal.list-limit\nrestart for: nothing\n" +
           "rebuilt: personal.list-limit"
       )
+    )
+
+  test("a library answer renders as master's: get prints the view's text, citekeys a list"):
+    assertEquals(
+      shown(rendering.markdown(LibraryOperations.command(LibraryOperations.ShowView), 200, "# The Walls\n\n_1990_")),
+      Some("# The Walls\n\n_1990_")
+    )
+    assertEquals(
+      shown(
+        rendering.markdown(
+          LibraryOperations.command(LibraryOperations.Citekeys),
+          200,
+          """["zqalpha1990_tell","zqbeta2001_cove"]"""
+        )
+      ),
+      Some("- `zqalpha1990_tell`\n- `zqbeta2001_cove`")
     )
 
   test("a refusal, an unreadable answer and an unknown command are not rendered"):
