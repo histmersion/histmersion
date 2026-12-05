@@ -3,6 +3,7 @@ package com.histmersion.util.http
 import com.histmersion.kernel.Newtype
 import com.histmersion.util.storage.Content
 import io.github.iltotore.iron.constraint.any.Pure
+import java.io.InputStream
 
 final case class Response(status: Status, headers: Vector[Header], body: Content):
   def header(name: Header.Name): Option[Header.Value] =
@@ -20,3 +21,12 @@ object Response:
   type Wait = Wait.T
   object Wait extends Newtype[Long, Pure]:
     private[Response] def of(seconds: Long): Wait = carry(seconds)
+
+  type Largest = Largest.T
+  object Largest extends Newtype[Long, Pure]:
+    extension (largest: Largest)
+      private[http] def admits(size: Long): Boolean = size <= unwrap(largest)
+
+      private[http] def read(stream: InputStream): Option[IArray[Byte]] =
+        val bytes = stream.readNBytes((unwrap(largest).max(0L).min(Int.MaxValue.toLong - 1L) + 1L).toInt)
+        Option.when(admits(bytes.length.toLong))(IArray.unsafeFromArray(bytes))
