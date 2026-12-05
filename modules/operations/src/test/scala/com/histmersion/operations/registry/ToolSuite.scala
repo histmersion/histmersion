@@ -100,5 +100,17 @@ final class ToolSuite extends FunSuite:
         assertEquals(forwarded.body, None)
       case Left(refused) => fail(refused.toString)
 
+  test("an array argument is the query parameter repeated, one value each"):
+    val arguments = Json.obj(
+      "id" -> Json.fromString("a1"),
+      "q" -> Json.arr(Json.fromString("walls"), Json.fromString("gate")),
+      "limit" -> Json.fromInt(5)
+    )
+    tool.request(original, arguments) match
+      case Right(forwarded) =>
+        assertEquals(forwarded.request.queryParameters.getMulti("q"), Some(Seq("walls", "gate")))
+        assertEquals(forwarded.request.queryParameters.getMulti("limit"), Some(Seq("5")))
+      case Left(refused) => fail(refused.toString)
+
   test("a call without a capture is refused before it reaches the operation"):
     assertEquals(tool.request(original, Json.obj()), Left(Tool.Result.Refused("the argument id is missing")))

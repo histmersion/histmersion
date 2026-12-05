@@ -10,6 +10,8 @@ import com.histmersion.domain.library.sources.{PostgresSourceRepository, SourceS
 import com.histmersion.util.database.{Instance, TestDatabase}
 import com.histmersion.util.runtime.Scope
 import com.histmersion.util.settings.Access
+import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
+import hearth.kindlings.jsoniterjson.codec.JsonCodec
 import java.nio.charset.StandardCharsets.UTF_8
 import java.util.Locale
 import munit.FunSuite
@@ -43,6 +45,28 @@ final class LibraryOracleReplaySuite extends FunSuite:
   private def get(backend: SyncBackend, port: Int, path: String): String =
     val answer = basicRequest.get(Uri.unsafeParse(s"http://127.0.0.1:$port$path")).send(backend)
     answers.of(answer.code.code, answer.body.merge)
+
+  private def called(backend: SyncBackend, port: Int, call: LibraryOracleReplay.Call): (Boolean, String) =
+    val request =
+      s"""{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"${call.tool}","arguments":${call.arguments}}}"""
+    val body = basicRequest
+      .post(Uri.unsafeParse(s"http://127.0.0.1:$port/mcp"))
+      .header("Content-Type", "application/json")
+      .body(request)
+      .send(backend)
+      .body
+      .merge
+    val result = readFromString(body)(using JsonCodec.jsonValueCodec).asObject.flatMap(_("result")).flatMap(_.asObject)
+    val refused = result.flatMap(_("isError")).flatMap(_.asBoolean).contains(true)
+    val text = result
+      .flatMap(_("content"))
+      .flatMap(_.asArray)
+      .flatMap(_.headOption)
+      .flatMap(_.asObject)
+      .flatMap(_("text"))
+      .flatMap(_.asString)
+      .getOrElse(body)
+    (refused, answers.tool(text))
 
   private def replay(snapshot: Snapshot): Vector[String] =
     val suite = s"replay${snapshot.toString.toLowerCase(Locale.ROOT)}"
@@ -86,15 +110,29 @@ final class LibraryOracleReplaySuite extends FunSuite:
             NettySyncServer(composition.options)
               .host("127.0.0.1")
               .port(0)
-              .addEndpoints(composition.endpoints.toList)
+              .addEndpoints(composition.served.toList)
               .start()
           )
           val client = DefaultSyncBackend()
           try
             replayed(snapshot).flatMap { (file, block) =>
               LibraryOracleReplay.expected(file, block.name) match
-                case LibraryOracleReplay.Expected.NotYet(_) => None
-                case expected                               =>
+                case LibraryOracleReplay.Expected.NotYet(_)                     => None
+                case expected if LibraryOracleReplay.call(block.name).isDefined =>
+                  val call = LibraryOracleReplay.call(block.name).getOrElse(fail(s"no call for ${block.name}"))
+                  val (refused, actual) = called(client, binding.port, call)
+                  val wanted = expected match
+                    case LibraryOracleReplay.Expected.Reworded(adjusted, _) => Some(adjusted(block.answer))
+                    case LibraryOracleReplay.Expected.Refused(_)            => None
+                    case _                                                  => Some(block.answer)
+                  wanted match
+                    case Some(text) if refused || actual != text =>
+                      Some(s"$file: ${block.name}\n--- master\n$text\n--- next${
+                          if refused then " (refused)" else ""
+                        }\n$actual")
+                    case None if !refused => Some(s"$file: ${block.name}: master refused, next answered\n$actual")
+                    case _                => None
+                case expected =>
                   val path = LibraryOracleReplay.path(block.name).getOrElse(fail(s"no request for ${block.name}"))
                   val actual = get(client, binding.port, path)
                   expected match
@@ -123,9 +161,11 @@ final class LibraryOracleReplaySuite extends FunSuite:
       .flatMap(replayed)
       .map((file, block) => LibraryOracleReplay.expected(file, block.name))
       .groupMapReduce {
-        case LibraryOracleReplay.Expected.Same          => "same"
-        case LibraryOracleReplay.Expected.Without(_, _) => "without"
-        case LibraryOracleReplay.Expected.SameStatus(_) => "status"
-        case LibraryOracleReplay.Expected.NotYet(_)     => "not yet"
+        case LibraryOracleReplay.Expected.Same           => "same"
+        case LibraryOracleReplay.Expected.Without(_, _)  => "without"
+        case LibraryOracleReplay.Expected.SameStatus(_)  => "status"
+        case LibraryOracleReplay.Expected.NotYet(_)      => "not yet"
+        case LibraryOracleReplay.Expected.Reworded(_, _) => "reworded"
+        case LibraryOracleReplay.Expected.Refused(_)     => "refused"
       }(_ => 1)(_ + _)
     assertEquals(counted, LibraryOracleReplay.counted)

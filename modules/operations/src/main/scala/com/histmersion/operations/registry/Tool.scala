@@ -38,9 +38,9 @@ final class Tool private (
             case Command.Segment.Role.Fixed   => segment.text.shown
             case Command.Segment.Role.Capture => Tool.argument(arguments, segment.text.shown).getOrElse("")
         }
-        val query = QueryParams.fromSeq(
+        val query = QueryParams.fromMultiSeq(
           command.parameters.flatMap(parameter =>
-            Tool.argument(arguments, parameter.name.shown).map(value => parameter.name.shown -> value)
+            Tool.arguments(arguments, parameter.name.shown).map(values => parameter.name.shown -> values)
           )
         )
         val body = command.body match
@@ -96,6 +96,17 @@ object Tool:
 
   private def argument(arguments: Json, name: String): Option[String] =
     arguments.hcursor.downField(name).focus.filterNot(_.isNull).map(value => value.asString.getOrElse(value.noSpaces))
+
+  private def arguments(arguments: Json, name: String): Option[Seq[String]] =
+    arguments.hcursor
+      .downField(name)
+      .focus
+      .filterNot(_.isNull)
+      .map(value =>
+        value.asArray.fold(Seq(value.asString.getOrElse(value.noSpaces)))(
+          _.map(item => item.asString.getOrElse(item.noSpaces))
+        )
+      )
 
   private def schema[I, O](operation: Operation[I, O]): Json =
     val fields = basics(operation.endpoint.input).collect {
