@@ -26,6 +26,15 @@ final class HttpSuite extends FunSuite:
           exchange.getResponseBody.write(reply)
           exchange.close()
       )
+      started.createContext(
+        "/upgrade",
+        exchange =>
+          val asked = Option(exchange.getRequestHeaders.getFirst("Upgrade")).getOrElse("none")
+          val reply = s"${exchange.getProtocol} $asked".getBytes("UTF-8")
+          exchange.sendResponseHeaders(200, reply.length.toLong)
+          exchange.getResponseBody.write(reply)
+          exchange.close()
+      )
       started.start()
       Url.of(s"http://127.0.0.1:${started.getAddress.getPort.toString}")
     ,
@@ -49,6 +58,10 @@ final class HttpSuite extends FunSuite:
     )
     assertEquals(answer.map(_.body.text), Right("GET histmersion-test zq-secret "))
     assert(!key.toString.contains("zq-secret"))
+
+  server.test("requests speak HTTP/1.1 and never ask to upgrade to HTTP/2"): base =>
+    val answer = Http.open(client)(summon[Http].send(Request.get(Url.of(s"$base/upgrade"))))
+    assertEquals(answer.map(_.body.text), Right("HTTP/1.1 none"))
 
   server.test("an error status is an answer, not a problem"): base =>
     val answer = Http.open(client)(summon[Http].send(Request.get(Url.of(s"$base/missing"))))
