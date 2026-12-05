@@ -2,6 +2,7 @@ package com.histmersion.kernel.boundary.yaml
 
 import com.histmersion.kernel.Newtype
 import io.github.iltotore.iron.constraint.any.Pure
+import java.nio.charset.StandardCharsets
 import java.util.{List as JavaList, Map as JavaMap}
 import org.yaml.snakeyaml.{LoaderOptions, Yaml as Snake}
 import org.yaml.snakeyaml.constructor.SafeConstructor
@@ -67,6 +68,7 @@ object Document:
       case written: String          => Some(written).filter(_.nonEmpty)
       case number: java.lang.Number => Some(number.toString)
       case truth: java.lang.Boolean => Some(truth.toString)
+      case binary: Array[Byte]      => Some(String(binary, StandardCharsets.UTF_8)).filter(_.nonEmpty)
       case _                        => None
 
   given long: From[Long] = value =>
