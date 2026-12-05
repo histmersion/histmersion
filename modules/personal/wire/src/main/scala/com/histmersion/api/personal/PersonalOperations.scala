@@ -56,15 +56,16 @@ object PersonalOperations extends Catalogue[PersonalOperations], Rendered[Person
       with Requires[Permission.PersonalRead]
 
   override def words[I, O](declared: PersonalOperations[I, O]): Vector[Command.Word] = declared match
-    case Bookmarks      => Vector(Command.Word("bookmarks"), Command.Word("list"))
-    case AddBookmark    => Vector(Command.Word("bookmarks"), Command.Word("add"))
-    case EditBookmark   => Vector(Command.Word("bookmarks"), Command.Word("edit"))
-    case RemoveBookmark => Vector(Command.Word("bookmarks"), Command.Word("rm"))
-    case Notes          => Vector(Command.Word("notes"), Command.Word("list"))
-    case ShowNote       => Vector(Command.Word("notes"), Command.Word("show"))
-    case AddNote        => Vector(Command.Word("notes"), Command.Word("add"))
-    case EditNote       => Vector(Command.Word("notes"), Command.Word("edit"))
-    case RemoveNote     => Vector(Command.Word("notes"), Command.Word("rm"))
+    case Bookmarks                                => Vector(Command.Word("bookmarks"), Command.Word("list"))
+    case AddBookmark                              => Vector(Command.Word("bookmarks"), Command.Word("add"))
+    case EditBookmark                             => Vector(Command.Word("bookmarks"), Command.Word("edit"))
+    case RemoveBookmark                           => Vector(Command.Word("bookmarks"), Command.Word("rm"))
+    case Notes                                    => Vector(Command.Word("notes"), Command.Word("list"))
+    case ShowNote                                 => Vector(Command.Word("notes"), Command.Word("show"))
+    case AddNote                                  => Vector(Command.Word("notes"), Command.Word("add"))
+    case EditNote                                 => Vector(Command.Word("notes"), Command.Word("edit"))
+    case RemoveNote                               => Vector(Command.Word("notes"), Command.Word("rm"))
+    case Reading | MarkRead | MarkOpened | Unread => Command.Word.of(operation(declared).id)
 
   override def guidance[I, O](declared: PersonalOperations[I, O]): Option[Operation.Guidance] = declared match
     case Bookmarks =>
