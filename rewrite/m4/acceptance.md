@@ -1,0 +1,26 @@
+# M4 acceptance (started 2026-12-05, lane 1)
+
+The M4 row of `../roadmap.md`, slice by slice as `plan.md` splits it: the evidence that a slice holds on `next`, what
+is in flight, and what is missing and why.
+
+## 1. Slices
+
+| slice | state | evidence |
+|---|---|---|
+| W1 put and patch | in flight (`m4-source-write`, stacked on the M4 plan and S9) | `library-model`: `Put` (every field it carries replaces the stored one, absent ones cleared, the status unassessed when none is given; uid, creator, origin, date added, sha-256 and licence kept), `Patch` (the stored time asked for, a field cleared and set at once, a Calibre id that is no number, superseded without a `superseded_by` edge stored or parked; tags added, removed or replaced), `SourceService.put`/`patch` on both twins, taking `Granted.LibraryWrite`; `library-infra`: `insert`, `rewrite` (a compare-and-set on `updated_at`: a concurrent change is `Stale`), `outgoing`; `library-wire`: `Source.Put`, `Source.Patch` with `Metadata`, `Field`, `Span`, `Tags`; operations `put_source` (PUT) and `patch_source` (PATCH `/api/sources/{citekey}`) on REST, MCP and CLI (`put`, `patch`), permission `library.write`. Tests: `PutSuite` 3, `PatchSuite` 11, `SourceServiceContract` +5 on both twins (InMemory 21, Postgres 22), `LibraryHandlersSuite` +3, `McpSuite`, `McpContractSuite` (master's `put_source`/`patch_source` added to the excerpt, every difference named, `../migration.md` §6) |
+
+Not yet in W1: findings, edges and the body (`findings`, `edges`, `body` are not read: W2 with the chunker), `strict`
+(W4), `createdBy`/`via` (M9). Until W2 a put keeps a source's stored findings and edges, where master replaced them.
+
+## 2. End to end (2026-12-05)
+
+`m4-source-write` on the JVM (`server/Runtime/fullClasspathAsJars`, `env -i`, scratch home and config folder) over an
+empty scratch database `histmersion_l1w1_test` on the test cluster (Flyway applied the chain): `PUT
+/api/sources/zqauthor2019_roads` created the source (200, the record and no findings); `PATCH` with `clear: ["doi"]`,
+a status and a tag added answered the patched record, and `source_identifiers` lost the DOI (the trigger); a patch with
+an old `ifUpdatedAt` answered 409 `source`/`Stale`; one with the stored time 200; superseded without the edge 400
+`source`/`SupersededUnlinked`; an unknown citekey 404; MCP `tools/call patch_source` with `{citekey, body}` answered
+the source's Markdown; `/api/commands` lists `put` and `patch` under `library.write`; `/api/session` holds
+`library.write`. The database was dropped afterwards.
+
+Write equivalence on a copy (`plan.md` §4) has not run yet: it needs W2 for puts that carry findings.
