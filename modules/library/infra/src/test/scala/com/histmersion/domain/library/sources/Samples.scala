@@ -3,7 +3,7 @@ package com.histmersion.domain.library.sources
 import com.histmersion.domain.kernel.creator.Creator
 import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.domain.kernel.time.{Period, Year}
-import com.histmersion.domain.library.Citekey
+import com.histmersion.domain.library.{Citekey, LibraryState}
 import com.histmersion.kernel.Newtype
 import com.histmersion.util.identity.{Origin, Record}
 import io.github.iltotore.iron.constraint.any.Pure
@@ -28,6 +28,14 @@ object Samples:
       maxMatches = Passages.Count(10000),
       time = Passages.Millis(2000L)
     )
+  )
+
+  def only(source: Source): LibraryState = LibraryState(
+    sources = Map(source.citekey -> source),
+    renamed = Map.empty,
+    bodies = Map.empty,
+    edges = Vector.empty,
+    unresolved = Vector.empty
   )
 
   def lateBronze: Option[Period] = Period.from(start = Year(-1450L), end = Year(-1200L)).toOption
@@ -66,6 +74,33 @@ object Samples:
       Body.Chunk(Body.Chunk.Ord(2), Some(Body.Heading("Zqtell > The walls")), Body.Text("They fell twice.")),
       Body.Chunk(Body.Chunk.Ord(3), None, Body.Text("Zqauthor 1950."))
     )
+  )
+
+  def cove: Source = Source(
+    citekey = Citekey("zqbeta2001_cove"),
+    uid = Id.v7[Record](Instant.parse("2026-12-05T09:00:03Z"), Id.Random(high = 7L, low = 8L)),
+    title = Source.Title("The Harbour at Zqcove"),
+    authors = Vector(Source.Author("Zqwriter, Bo")),
+    doi = None,
+    year = Some(Year(2001L)),
+    venue = None,
+    status = Source.Status.Current,
+    topics = Vector.empty,
+    regions = Vector.empty,
+    tags = Vector.empty,
+    period = None,
+    citedBy = None,
+    influential = None,
+    summary = None,
+    notes = None,
+    provenance = None,
+    calibre = None,
+    sha256 = None,
+    licence = None,
+    added = Source.Added.lift.carried(Day.of("2026-12-03")),
+    updated = Source.Time.lift.carried(Moment.at("2026-12-03T08:00:00Z")),
+    creator = Creator.Unknown(job = None),
+    origin = origin
   )
 
   def bare: Source = Source(
