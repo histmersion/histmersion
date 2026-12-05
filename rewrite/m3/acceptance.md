@@ -41,3 +41,13 @@ No status outside the seven words was found (master read an unknown one as `unas
 Expected data check on the next backup: 1,344 of 1,344 `sources` rows read. Until a copy shows it, `SourceService.get`
 answers a refused row as unreadable (`DatabaseProblem.Unreadable(sources, period)`), so S2's read equivalence names
 any that remain.
+
+**Re-run on `histmersion-20261205T025146Z.dump`** (after #283 and the live year-0 fix), restored the same way and read
+with `SourceTables.check` (fetch size 500), `SourceService.aliases` with every alias through `SourceService.get`, and
+`SourceService.citekeys`; the copy was dropped afterwards. The schema differs from a fresh migrate only by the
+extensions the live database has (`tiger`, `topology`, `fuzzystrmatch`).
+
+| table | read | refused |
+|---|---:|---|
+| `sources` (1,350 rows; current 1,131, foundational 128, contested 48, unassessed 41, debunked 2; no period starting before −5,000,000, none ending in year 0) | 1,350 | none |
+| `source_aliases` | 78 of 78 resolve to their source | none |
