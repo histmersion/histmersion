@@ -12,7 +12,7 @@ import com.histmersion.domain.library.citations.{
   Neighbor,
   PostgresEdgeRepository
 }
-import com.histmersion.domain.library.sources.{Body, Passages, PostgresSourceRepository, Samples, SourceService}
+import com.histmersion.domain.library.sources.{Body, Passages, Samples}
 import com.histmersion.domain.library.sources.stored.SourceTables
 import com.histmersion.util.database.{Instance, Sql, TestDatabase}
 import java.util.Locale
@@ -42,7 +42,7 @@ final class LibraryOracleSuite extends FunSuite:
         val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
         TestDatabase.scripted("oraclebody", LibraryOracle.resource(fixtureFile(Snapshot.Resolved)))
         val sources =
-          SourceService(transactor = database.transactor, repository = PostgresSourceRepository(), site = Samples.site)
+          Samples.stored(database.transactor)
         assertEquals(
           sources.body(Citekey("zqalpha1990_tell")).map(_.toc),
           Right(
@@ -62,7 +62,7 @@ final class LibraryOracleSuite extends FunSuite:
         val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
         TestDatabase.scripted("oraclereads", LibraryOracle.resource(fixtureFile(Snapshot.Resolved)))
         val sources =
-          SourceService(transactor = database.transactor, repository = PostgresSourceRepository(), site = Samples.site)
+          Samples.stored(database.transactor)
         val alpha = Citekey("zqalpha1990_tell")
         val slice = sources.body(alpha).map(_.text.sliced(from = Body.Offset(20), size = Body.Length(60)))
         assertEquals(
@@ -144,7 +144,7 @@ final class LibraryOracleSuite extends FunSuite:
         val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
         TestDatabase.scripted("oraclecitations", LibraryOracle.resource(fixtureFile(Snapshot.Crafted)))
         val sources =
-          SourceService(transactor = database.transactor, repository = PostgresSourceRepository(), site = Samples.site)
+          Samples.stored(database.transactor)
         val citations = CitationService(
           transactor = database.transactor,
           repository = PostgresEdgeRepository(),

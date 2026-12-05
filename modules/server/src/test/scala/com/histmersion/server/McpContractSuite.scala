@@ -143,7 +143,10 @@ object McpContractSuite:
     "patch_source: argument body only on next" -> body,
     "patch_source: body required only on next" -> body,
     "patch_source: argument strict only on master" -> strict,
-    "patch_source: argument createdBy only on master" -> attribution
+    "patch_source: argument createdBy only on master" -> attribution,
+    "rename_source: only next offers it" ->
+      ("master's tool took citekey, newCitekey and createdBy; the snapshot holds the tools ported in M1-M3 only, and " +
+        "next's takes citekey and the JSON body {newCitekey}, as put_source and patch_source do (migration.md §6)")
   )
 
   private def body: String =

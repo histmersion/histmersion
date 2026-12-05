@@ -12,7 +12,7 @@ import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.domain.kernel.time.{Period, Year}
 import com.histmersion.domain.library.citations.Edge
 import com.histmersion.domain.library.findings.Finding
-import com.histmersion.domain.library.sources.{Body, Patch, Put, Source, SourceService}
+import com.histmersion.domain.library.sources.{Body, Patch, Put, Rename, Source, SourceService}
 import com.histmersion.kernel.Refusal
 import com.histmersion.util.nonempty.NonEmptyVector
 
@@ -42,8 +42,39 @@ final class WritingControllers(sources: SourceService, reads: LibraryControllers
   def resolve(using Granted.LibraryWrite): Either[Problems, WireResolved] =
     sources.resolve(manual).map(moved => WireResolved(WireResolved.Count.lift.carried(moved)))
 
+  def rename(citekey: WireCitekey, asked: WireSource.Rename)(using
+      Granted.LibraryWrite
+  ): Either[Problems, WireSource.Renamed] =
+    for
+      key <- parsed(citekey)
+      to <- parsed(asked.newCitekey)
+      done <- sources.rename(citekey = key, to = to, creator = manual)
+      shown <- reads.source(WireCitekey.lift.carried(done.source.citekey), WireSource.WithBody(false))
+    yield WireSource.Renamed(
+      oldCitekey = WireCitekey.lift.carried(done.from),
+      newCitekey = WireCitekey.lift.carried(done.source.citekey),
+      source = shown.source,
+      counts = counted(done),
+      calibreId = done.source.calibre.map(WireSource.CalibreId.lift.carried(_))
+    )
+
 object WritingControllers:
   private def manual: Creator = Creator.Manual(Creator.Part.Unrecorded)
+
+  private def counted(done: Rename.Done): WireSource.Renamed.Counts =
+    WireSource.Renamed.Counts(
+      findings = WireSource.Renamed.Rows.lift.carried(done.findings),
+      articles = done.referred.texts.map(text => WireSource.Renamed.Article.lift.carried(text.owner)),
+      sources = done.retexted.map(retext => WireCitekey.lift.carried(retext.citekey)),
+      links = WireSource.Renamed.Rows.lift.carried(done.links + done.referred.links),
+      columns = done.referred.columns.map(column =>
+        WireSource.Renamed.Column(
+          table = WireSource.Renamed.Table.lift.carried(column.table),
+          rows = WireSource.Renamed.Rows.lift.carried(column.rows)
+        )
+      ),
+      edgesPromoted = WireSource.Renamed.Rows.lift.carried(done.promoted)
+    )
 
   private def refused[T](refusal: Refusal[T]): Problems =
     NonEmptyVector.one(LibraryControllers.Problem.Malformed(refusal.newtype))

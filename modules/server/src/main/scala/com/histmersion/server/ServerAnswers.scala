@@ -5,7 +5,7 @@ import com.histmersion.domain.kernel.problem.Problem
 import com.histmersion.domain.kernel.time.Period
 import com.histmersion.domain.library.LibraryControllers
 import com.histmersion.domain.library.citations.Edge
-import com.histmersion.domain.library.sources.{Passages, Patch, Source}
+import com.histmersion.domain.library.sources.{Passages, Patch, Rename, Source}
 import com.histmersion.domain.personal.{Bookmark, Note, Personal, ReadMark, Target}
 import com.histmersion.operations.grant.Grant
 import com.histmersion.operations.registry.{Answers, Undecodable}
@@ -46,6 +46,7 @@ final class ServerAnswers extends Answers:
     case source: Source.Problem                    => ServerAnswers.source(source)
     case patched: Patch.Problem                    => ServerAnswers.patched(patched)
     case linked: Edge.Problem                      => ServerAnswers.edge(linked)
+    case renamed: Rename.Problem                   => ServerAnswers.renamed(renamed)
     case found: Passages.Problem                   => ServerAnswers.passages(found)
     case asked: LibraryControllers.Problem         => ServerAnswers.library(asked)
     case DatabaseProblem.Unreadable(table, column) =>
@@ -286,6 +287,36 @@ object ServerAnswers:
         )
       case Patch.Problem.CalibreNotNumeric(_) =>
         entry(group, WireProblem.Case("CalibreNotNumeric"), WireProblem.Text("a Calibre id is a number"))
+
+  private def renamed(problem: Rename.Problem): WireProblem =
+    val group = WireProblem.Group("source")
+    problem match
+      case Rename.Problem.Same(_) =>
+        entry(group, WireProblem.Case("Same"), WireProblem.Text("the source already has this citekey"))
+      case Rename.Problem.NotLinkShaped(_) =>
+        entry(
+          group,
+          WireProblem.Case("NotLinkShaped"),
+          WireProblem.Text(
+            "the new citekey is a valid citekey but not a link-shaped one: a [[link]] to it would resolve to an " +
+              "article. Use lower-case letters, digits and '_' with a four-digit year or an underscore " +
+              "(e.g. page1959_history)"
+          )
+        )
+      case Rename.Problem.Taken(_) =>
+        entry(group, WireProblem.Case("Taken"), WireProblem.Text("another source has the new citekey"))
+      case Rename.Problem.Aliased(_, _) =>
+        entry(
+          group,
+          WireProblem.Case("Aliased"),
+          WireProblem.Text("the new citekey is a former citekey of another source, and still names it")
+        )
+      case Rename.Problem.Collides(_, _) =>
+        entry(
+          group,
+          WireProblem.Case("Collides"),
+          WireProblem.Text("findings are already stored under the new citekey")
+        )
 
   private def edge(problem: Edge.Problem): WireProblem =
     val group = WireProblem.Group("source")
