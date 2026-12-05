@@ -1,8 +1,19 @@
 package com.histmersion.api.personal
 
 import com.github.plokhotnyuk.jsoniter_scala.core.JsonValueCodec
+import com.histmersion.api.kernel.Markdown
 import com.histmersion.api.kernel.WireConfig.given
-import com.histmersion.api.kernel.operation.{Catalogue, Command, Operation, Rationale, Surface, Surfaces}
+import com.histmersion.api.kernel.operation.{
+  Catalogue,
+  Command,
+  Operation,
+  Permission,
+  Rationale,
+  Rendered,
+  Requires,
+  Surface,
+  Surfaces
+}
 import com.histmersion.kernel.boundary.json.NewtypeJson.given
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema
@@ -11,23 +22,29 @@ import sttp.tapir.{path, query, stringToPath, Codec, CodecFormat}
 
 sealed trait PersonalOperations[I, O]
 
-object PersonalOperations extends Catalogue[PersonalOperations]:
+object PersonalOperations extends Catalogue[PersonalOperations], Rendered[PersonalOperations]:
+  def markdown[I, O](declared: PersonalOperations[I, O], answer: O): Markdown = PersonalMarkdown.of(declared, answer)
+
   case object Bookmarks
       extends PersonalOperations[(Option[Target.Kind], Option[Bookmark.Words], Option[Bookmark.Limit]), Vector[
         Bookmark
       ]]
-  case object AddBookmark extends PersonalOperations[Bookmark.New, Bookmark]
-  case object EditBookmark extends PersonalOperations[(Bookmark.Id, Bookmark.Edit), Bookmark]
-  case object RemoveBookmark extends PersonalOperations[Bookmark.Id, Bookmark]
+      with Requires[Permission.PersonalRead]
+  case object AddBookmark extends PersonalOperations[Bookmark.New, Bookmark] with Requires[Permission.PersonalWrite]
+  case object EditBookmark
+      extends PersonalOperations[(Bookmark.Id, Bookmark.Edit), Bookmark]
+      with Requires[Permission.PersonalWrite]
+  case object RemoveBookmark extends PersonalOperations[Bookmark.Id, Bookmark] with Requires[Permission.PersonalWrite]
   case object Notes
       extends PersonalOperations[
         (Option[Target.Kind], Option[Target.Key], Option[Note.Words], Option[Note.Limit]),
         Vector[Note]
       ]
-  case object ShowNote extends PersonalOperations[Note.Id, Note]
-  case object AddNote extends PersonalOperations[Note.New, Note]
-  case object EditNote extends PersonalOperations[(Note.Id, Note.Edit), Note]
-  case object RemoveNote extends PersonalOperations[Note.Id, Note]
+      with Requires[Permission.PersonalRead]
+  case object ShowNote extends PersonalOperations[Note.Id, Note] with Requires[Permission.PersonalRead]
+  case object AddNote extends PersonalOperations[Note.New, Note] with Requires[Permission.PersonalWrite]
+  case object EditNote extends PersonalOperations[(Note.Id, Note.Edit), Note] with Requires[Permission.PersonalWrite]
+  case object RemoveNote extends PersonalOperations[Note.Id, Note] with Requires[Permission.PersonalWrite]
 
   override def words[I, O](declared: PersonalOperations[I, O]): Vector[Command.Word] = declared match
     case Bookmarks      => Vector(Command.Word("bookmarks"), Command.Word("list"))
