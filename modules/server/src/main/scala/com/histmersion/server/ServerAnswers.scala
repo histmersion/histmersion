@@ -5,6 +5,7 @@ import com.histmersion.domain.kernel.problem.Problem
 import com.histmersion.domain.kernel.time.Period
 import com.histmersion.domain.library.LibraryControllers
 import com.histmersion.domain.library.citations.Edge
+import com.histmersion.domain.library.notes.SourceNote
 import com.histmersion.domain.library.sources.{Deletion, Passages, Patch, Rename, Source}
 import com.histmersion.domain.personal.{Bookmark, Note, Personal, ReadMark, Target}
 import com.histmersion.operations.grant.Grant
@@ -44,6 +45,7 @@ final class ServerAnswers extends Answers:
     case mark: ReadMark.Problem                    => ServerAnswers.reading(mark)
     case period: Period.Problem                    => ServerAnswers.period(period)
     case source: Source.Problem                    => ServerAnswers.source(source)
+    case noted: SourceNote.Problem                 => ServerAnswers.note(noted)
     case patched: Patch.Problem                    => ServerAnswers.patched(patched)
     case linked: Edge.Problem                      => ServerAnswers.edge(linked)
     case renamed: Rename.Problem                   => ServerAnswers.renamed(renamed)
@@ -211,6 +213,30 @@ object ServerAnswers:
   private def source(problem: Source.Problem): WireProblem = problem match
     case Source.Problem.Missing(_) =>
       entry(WireProblem.Group("source"), WireProblem.Case("Missing"), WireProblem.Text("no source has this citekey"))
+    case Source.Problem.Renamed(_, _) =>
+      entry(
+        WireProblem.Group("source"),
+        WireProblem.Case("Renamed"),
+        WireProblem.Text("the citekey is an old one of a renamed source — write to its current citekey instead")
+      )
+
+  private def note(problem: SourceNote.Problem): WireProblem =
+    val group = WireProblem.Group("note")
+    problem match
+      case SourceNote.Problem.Unframed =>
+        entry(group, WireProblem.Case("Unframed"), WireProblem.Text("no YAML frontmatter in the note"))
+      case SourceNote.Problem.Unnamed =>
+        entry(
+          group,
+          WireProblem.Case("Unnamed"),
+          WireProblem.Text("note has no citekey (none in the frontmatter, none supplied)")
+        )
+      case SourceNote.Problem.Malformed(_) =>
+        entry(
+          group,
+          WireProblem.Case("Malformed"),
+          WireProblem.Text("the note names a citekey, a year or a coordinate the library cannot hold")
+        )
 
   private def deleted(problem: Deletion.Problem): WireProblem = problem match
     case Deletion.Problem.Referenced(_, _, _) =>

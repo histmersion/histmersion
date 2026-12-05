@@ -133,6 +133,7 @@ object Body:
     private[sources] def of(raw: String): Text = carry(raw)
 
     extension (text: Text)
+      def written: Option[Text] = Some(unwrap(text).filterNot(_ == '\u0000')).filter(_.nonEmpty).map(carry)
       def chars: Chars = Chars.counted(unwrap(text))
       def length: Length = Length.of(unwrap(text).length)
       private[sources] def isEmpty: Boolean = unwrap(text).isEmpty

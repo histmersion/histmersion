@@ -54,7 +54,7 @@ object Source:
   ) derives KindlingsJsonValueCodec,
         KindlingsSchema
 
-  export com.histmersion.api.library.sources.{Delete, Deletion, Patch, Put, Rename, Renamed}
+  export com.histmersion.api.library.sources.{Delete, Deletion, Import, Imported, Patch, Put, Rename, Renamed}
 
   type Count = Count.T
   object Count extends Newtype[Int, Pure]

@@ -78,6 +78,65 @@ final class NoteYamlSuite extends FunSuite:
     )
     assertEquals(SourceNote.of(Samples.tell, Vector.empty, neighbors.take(2)).supersededBy, None)
 
+  test("a written note is read back: every field, the findings, superseded_by and the body"):
+    val noted =
+      SourceNote(Samples.tell, Vector(walls), Some(Edge.Name("zqgamma1975_kings")), Some(Source.Notes("Notes.")))
+    val read = NoteYaml().read(NoteYaml().written(noted))
+    assertEquals(read.flatMap(_.citekey), Some(SourceNote.Read.Name("zqalpha1990_tell")))
+    assertEquals(read.map(_.title), Some(Some(Samples.tell.title)))
+    assertEquals(read.map(_.authors), Some(Samples.tell.authors))
+    assertEquals(read.map(_.doi), Some(Samples.tell.doi))
+    assertEquals(read.flatMap(_.year), Some(SourceNote.Read.Number(1990L)))
+    assertEquals(read.map(_.venue), Some(Samples.tell.venue))
+    assertEquals(read.map(_.provenance), Some(Samples.tell.provenance))
+    assertEquals(read.map(_.calibre), Some(None))
+    assertEquals(read.map(_.status), Some(Some(Source.Status.Contested)))
+    assertEquals(read.map(_.supersededBy), Some(Some(Edge.Name("zqgamma1975_kings"))))
+    assertEquals(
+      read.map(read => (read.topics, read.regions, read.tags)),
+      Some((Samples.tell.topics, Samples.tell.regions, Samples.tell.tags))
+    )
+    assertEquals(
+      read.map(_.period),
+      Some(
+        SourceNote.Read.Span(start = Some(SourceNote.Read.Number(-1450L)), end = Some(SourceNote.Read.Number(-1200L)))
+      )
+    )
+    assertEquals(read.map(read => (read.citedBy, read.influential)), Some((Samples.tell.citedBy, None)))
+    assertEquals(read.map(_.summary), Some(Samples.tell.summary))
+    assertEquals(read.map(_.body), Some(Some(Source.Notes("Notes."))))
+    assertEquals(
+      read.map(_.findings),
+      Some(
+        Vector(
+          SourceNote.Read.Noted(
+            claim = Some(walls.claim),
+            region = walls.region,
+            latitude = Some(SourceNote.Read.Degrees(40.0)),
+            longitude = Some(SourceNote.Read.Degrees(34.6)),
+            period = SourceNote.Read.Span(
+              start = Some(SourceNote.Read.Number(-1450L)),
+              end = Some(SourceNote.Read.Number(-1200L))
+            ),
+            periodName = walls.periodName,
+            tags = walls.tags,
+            confidence = Some(Finding.Confidence.High),
+            significance = Some(Finding.Significance.PrimaryTopic)
+          )
+        )
+      )
+    )
+
+  test("a status, confidence or significance is read in any case; an unknown word is none; no front matter, no note"):
+    val read = NoteYaml().read(
+      SourceNote.Text("---\nstatus: Current\nfindings:\n- confidence: LOW\n  significance: aside\n---\n")
+    )
+    assertEquals(read.map(_.status), Some(Some(Source.Status.Current)))
+    assertEquals(read.map(_.findings.map(_.confidence)), Some(Vector(Some(Finding.Confidence.Low))))
+    assertEquals(read.map(_.findings.map(_.significance)), Some(Vector(None)))
+    assertEquals(NoteYaml().read(SourceNote.Text("---\nstatus: lost\n---\n")).map(_.status), Some(None))
+    assertEquals(NoteYaml().read(SourceNote.Text("no front matter")), None)
+
 object NoteYamlSuite:
   type Written = Written.T
   object Written extends Newtype[String, Pure]:
