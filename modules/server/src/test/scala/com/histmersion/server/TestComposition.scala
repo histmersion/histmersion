@@ -49,7 +49,9 @@ final case class TestComposition(
         clock = TestComposition.clock,
         passages = TestComposition.passages,
         fullText = Body.Length(60000),
-        mentions = ArticleMentions.none
+        mentions = ArticleMentions.none,
+        ids = Ids(TestComposition.clock, Random(7)),
+        origin = TestComposition.origin
       )
     )
     serving(

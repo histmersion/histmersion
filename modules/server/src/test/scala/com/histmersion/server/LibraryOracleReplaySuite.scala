@@ -14,7 +14,8 @@ import com.histmersion.util.settings.Access
 import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
 import hearth.kindlings.jsoniterjson.codec.JsonCodec
 import java.nio.charset.StandardCharsets.UTF_8
-import java.util.Locale
+import com.histmersion.util.identity.Ids
+import java.util.{Locale, Random}
 import munit.FunSuite
 import scala.concurrent.duration.Duration
 import sttp.client4.{basicRequest, DefaultSyncBackend, SyncBackend}
@@ -100,7 +101,9 @@ final class LibraryOracleReplaySuite extends FunSuite:
                   )
                 )
               )
-            )
+            ),
+            ids = Ids(TestComposition.clock, Random(7)),
+            origin = TestComposition.origin
           )
         )
         val citations = CitationService(

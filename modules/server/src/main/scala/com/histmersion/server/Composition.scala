@@ -8,7 +8,7 @@ import sttp.tapir.model.ServerRequest
 import sttp.tapir.server.interceptor.{RequestInterceptor, RequestResult}
 import sttp.tapir.server.interceptor.RequestInterceptor.RequestResultTransform
 import com.histmersion.api.personal.PersonalOperations
-import com.histmersion.domain.library.{LibraryControllers, LibraryHandlers}
+import com.histmersion.domain.library.{LibraryControllers, LibraryHandlers, WritingControllers}
 import com.histmersion.domain.library.citations.CitationService
 import com.histmersion.domain.library.findings.FindingService
 import com.histmersion.domain.library.notes.SourceNote
@@ -154,6 +154,7 @@ final class Composition(
   lazy val marksControllers: MarksControllers = DI.wire[MarksControllers]
   lazy val marksHandlers: MarksHandlers = DI.wire[MarksHandlers]
   lazy val libraryControllers: LibraryControllers = DI.wire[LibraryControllers]
+  lazy val writingControllers: WritingControllers = DI.wire[WritingControllers]
   lazy val libraryHandlers: LibraryHandlers = DI.wire[LibraryHandlers]
   lazy val sourcePages: SourcePages = SourcePages(
     sources = sources,

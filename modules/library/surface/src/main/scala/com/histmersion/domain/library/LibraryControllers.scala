@@ -148,9 +148,11 @@ final class LibraryControllers(
 object LibraryControllers:
   enum Problem extends KernelProblem derives CanEqual:
     case Malformed(newtype: Newtype.Name)
+    case HalfPeriod
 
     def outcome: Outcome = this match
       case Malformed(_) => Outcome.Usage
+      case HalfPeriod   => Outcome.Usage
 
   private def refused[T](refusal: Refusal[T]): Problems = NonEmptyVector.one(Problem.Malformed(refusal.newtype))
 

@@ -3,6 +3,7 @@ package com.histmersion.domain.library.sources
 import com.histmersion.domain.kernel.creator.Creator
 import com.histmersion.domain.kernel.database.{ReadTx, Transactor}
 import com.histmersion.domain.kernel.entity.{Id, IdSource}
+import com.histmersion.domain.kernel.grant.Granted
 import com.histmersion.domain.kernel.paging.Paging
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.domain.library.{Citekey, LibraryState}
@@ -26,8 +27,8 @@ trait SourceService:
   def linked(names: Set[Citekey]): Either[Problems, Map[Citekey, Citekey]]
   def unread(read: Source.Read, page: Paging): Either[Problems, Paging.Paged[Source]]
   def known(citekeys: Set[Citekey], uids: Set[Id[Record]]): Either[Problems, Source.Known]
-  def put(citekey: Citekey, put: Put, creator: Creator): Either[Problems, Source]
-  def patch(citekey: Citekey, patch: Patch): Either[Problems, Source]
+  def put(citekey: Citekey, put: Put, creator: Creator)(using Granted.LibraryWrite): Either[Problems, Source]
+  def patch(citekey: Citekey, patch: Patch)(using Granted.LibraryWrite): Either[Problems, Source]
 
 object SourceService:
   final case class Site(
@@ -95,7 +96,7 @@ object SourceService:
       if citekeys.isEmpty && uids.isEmpty then Right(Source.Known(Vector.empty, Map.empty))
       else transactor.read(repository.known(citekeys, uids))
 
-    def put(citekey: Citekey, put: Put, creator: Creator): Either[Problems, Source] =
+    def put(citekey: Citekey, put: Put, creator: Creator)(using Granted.LibraryWrite): Either[Problems, Source] =
       val made = site.made(creator)
       transactor.write(
         located(citekey).flatMap {
@@ -104,7 +105,7 @@ object SourceService:
         }
       )
 
-    def patch(citekey: Citekey, patch: Patch): Either[Problems, Source] =
+    def patch(citekey: Citekey, patch: Patch)(using Granted.LibraryWrite): Either[Problems, Source] =
       val at = Source.Time.of(site.clock)
       transactor.write(
         for
@@ -213,13 +214,13 @@ object SourceService:
         )
       )
 
-    def put(citekey: Citekey, put: Put, creator: Creator): Either[Problems, Source] =
+    def put(citekey: Citekey, put: Put, creator: Creator)(using Granted.LibraryWrite): Either[Problems, Source] =
       val made = site.made(creator)
       val library = state.get()
       val written = located(library, citekey).fold(put.fresh(citekey, made))(current => put.over(current, made.at))
       Right(stored(written))
 
-    def patch(citekey: Citekey, patch: Patch): Either[Problems, Source] =
+    def patch(citekey: Citekey, patch: Patch)(using Granted.LibraryWrite): Either[Problems, Source] =
       val library = state.get()
       for
         current <- found(library, citekey)

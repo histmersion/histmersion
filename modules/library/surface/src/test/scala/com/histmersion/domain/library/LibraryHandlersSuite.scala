@@ -23,9 +23,11 @@ import com.histmersion.domain.library.notes.SourceNote
 import com.histmersion.domain.library.sources.{ArticleMentions, Body, Passages, Source, SourceService}
 import com.histmersion.kernel.Newtype
 import com.histmersion.operations.grant.{Authorizer, Grant}
-import com.histmersion.util.identity.{Origin, Record}
+import com.histmersion.util.identity.{Ids, Origin, Record}
+import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 import java.time.{Clock, Instant, LocalDate, ZoneOffset}
+import java.util.Random
 import java.util.concurrent.atomic.AtomicReference
 import munit.FunSuite
 
@@ -37,6 +39,101 @@ final class LibraryHandlersSuite extends FunSuite:
 
   private val nobody = new Authorizer.Policy:
     def permits(principal: Principal): Set[Grant.Name] = Set.empty
+
+  private val writers = new Authorizer.Policy:
+    def permits(principal: Principal): Set[Grant.Name] = Set(Grant.LibraryRead.name, Grant.LibraryWrite.name)
+
+  private def put(title: WireSource.Title, period: (Option[WireYear], Option[WireYear])): WireSource.Put =
+    WireSource.Put(
+      title = title,
+      authors = None,
+      doi = Some(WireSource.Doi("10.5555/zq.open")),
+      year = Some(WireYear(2019L)),
+      venue = None,
+      status = None,
+      topics = None,
+      regions = None,
+      tags = Some(Vector(WireSource.Tag("roads"))),
+      periodStart = period._1,
+      periodEnd = period._2,
+      summary = None,
+      notes = None,
+      citedByCount = None,
+      influentialCitations = None,
+      provenance = None,
+      calibreId = None
+    )
+
+  test("a put needs library.write; a writer's put is answered with the source as stored"):
+    val asked = put(WireSource.Title("Tin roads of Zqland"), (Some(WireYear(-1450L)), Some(WireYear(-1200L))))
+    val citekey = WireCitekey("zqauthor2019_roads")
+    assertEquals(
+      outcome(handlers(readers).answer(LibraryOperations.PutSource, (citekey, asked), Principal.Local)),
+      Some(Outcome.Refused)
+    )
+    val written = handlers(writers).answer(LibraryOperations.PutSource, (citekey, asked), Principal.Local)
+    assertEquals(written.map(_.source.title), Right(WireSource.Title("Tin roads of Zqland")))
+    assertEquals(written.map(_.source.status), Right(WireSource.Status.Unassessed))
+    assertEquals(written.map(_.source.periodStart), Right(Some(WireYear(-1450L))))
+    assertEquals(written.map(_.source.tags), Right(Vector(WireSource.Tag("roads"))))
+
+  test("a put's period needs both ends in order; its citekey must be one"):
+    def answered(citekey: WireCitekey, period: (Option[WireYear], Option[WireYear])) =
+      outcome(
+        handlers(writers)
+          .answer(LibraryOperations.PutSource, (citekey, put(WireSource.Title("x"), period)), Principal.Local)
+      )
+    assertEquals(answered(WireCitekey("zqx2000_x"), (Some(WireYear(-1200L)), None)), Some(Outcome.Usage))
+    assertEquals(
+      answered(WireCitekey("zqx2000_x"), (Some(WireYear(-1200L)), Some(WireYear(-1450L)))),
+      Some(Outcome.Usage)
+    )
+    assertEquals(answered(WireCitekey("zqx2000_x"), (Some(WireYear(0L)), Some(WireYear(5L)))), Some(Outcome.Usage))
+    assertEquals(answered(WireCitekey("ZQ bad"), (None, None)), Some(Outcome.Usage))
+
+  test("a patch by a former citekey changes the named parts; a stale ifUpdatedAt is a conflict"):
+    def patched(edit: WireSource.Patch) =
+      handlers(writers).answer(LibraryOperations.PatchSource, (WireCitekey("zqalpha1989_tell"), edit), Principal.Local)
+    val tags = WireSource.Patch(
+      metadata = Some(
+        WireSource.Patch.Metadata(
+          title = None,
+          authors = None,
+          year = None,
+          venue = None,
+          doi = None,
+          status = None,
+          provenance = None,
+          calibreId = None,
+          clear = Some(Vector(WireSource.Patch.Field.Doi))
+        )
+      ),
+      summary = Some(WireSource.Summary("Walls, again.")),
+      notes = None,
+      topics = None,
+      regions = None,
+      period = None,
+      tags = Some(WireSource.Patch.Tags(add = Some(Vector(WireSource.Tag("walls"))), remove = None, replace = None)),
+      ifUpdatedAt = None
+    )
+    val written = patched(tags)
+    assertEquals(written.map(_.source.citekey), Right(WireCitekey("zqalpha1990_tell")))
+    assertEquals(written.map(_.source.doi), Right(None))
+    assertEquals(written.map(_.source.summary), Right(Some(WireSource.Summary("Walls, again."))))
+    assertEquals(written.map(_.source.tags.contains(WireSource.Tag("walls"))), Right(true))
+    assertEquals(
+      outcome(
+        handlers(writers).answer(
+          LibraryOperations.PatchSource,
+          (
+            WireCitekey("zqalpha1990_tell"),
+            tags.modify(_.ifUpdatedAt).setTo(Some(WireSource.At.lift.carried(Moment.at("2026-11-01T00:00:00Z"))))
+          ),
+          Principal.Local
+        )
+      ),
+      Some(Outcome.Conflict)
+    )
 
   private def handlers(policy: Authorizer.Policy): LibraryHandlers =
     val state = AtomicReference(
@@ -80,26 +177,26 @@ final class LibraryHandlersSuite extends FunSuite:
               )
             )
           )
-        )
+        ),
+        ids = Ids(clock, Random(7)),
+        origin = origin
       )
     )
-    LibraryHandlers(
-      LibraryControllers(
-        sources = sources,
-        findings = FindingService.InMemory(state, sources),
-        citations = CitationService.InMemory(
-          state,
-          CitationService.Site(
-            sources = sources,
-            articles = Articles.none,
-            depth = Cited.Graph.Depth(2),
-            deepest = Cited.Graph.Depth(4)
-          )
-        ),
-        notes = Listing
+    val reads = LibraryControllers(
+      sources = sources,
+      findings = FindingService.InMemory(state, sources),
+      citations = CitationService.InMemory(
+        state,
+        CitationService.Site(
+          sources = sources,
+          articles = Articles.none,
+          depth = Cited.Graph.Depth(2),
+          deepest = Cited.Graph.Depth(4)
+        )
       ),
-      Authorizer(policy)
+      notes = Listing
     )
+    LibraryHandlers(reads, WritingControllers(sources, reads), Authorizer(policy))
 
   private def outcome(answer: Either[Problems, ?]): Option[Outcome] = answer.left.toOption.map(_.head.outcome)
 

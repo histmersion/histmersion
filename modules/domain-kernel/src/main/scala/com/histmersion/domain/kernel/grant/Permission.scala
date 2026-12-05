@@ -9,3 +9,4 @@ object Permission:
   sealed trait PersonalRead extends Permission
   sealed trait PersonalWrite extends Permission
   sealed trait LibraryRead extends Permission
+  sealed trait LibraryWrite extends Permission

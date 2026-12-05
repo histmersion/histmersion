@@ -55,10 +55,18 @@ object LibraryOperations extends Catalogue[LibraryOperations], Rendered[LibraryO
   case object ShowContradictions
       extends LibraryOperations[(Option[Citekey], Option[Year]), Contradictions]
       with Requires[Permission.LibraryRead]
+  case object PutSource
+      extends LibraryOperations[(Citekey, Source.Put), Source.Shown]
+      with Requires[Permission.LibraryWrite]
+  case object PatchSource
+      extends LibraryOperations[(Citekey, Source.Patch), Source.Shown]
+      with Requires[Permission.LibraryWrite]
 
   override def words[I, O](declared: LibraryOperations[I, O]): Vector[Command.Word] = declared match
     case ShowView     => Vector(Command.Word("get"))
     case ShowPassages => Vector(Command.Word("passages"))
+    case PutSource    => Vector(Command.Word("put"))
+    case PatchSource  => Vector(Command.Word("patch"))
     case ShowSource | ExportSource | Citekeys | Aliases | Neighbors | ShowGraph | ShowContradictions =>
       Command.Word.of(operation(declared).id)
 
@@ -72,7 +80,9 @@ object LibraryOperations extends Catalogue[LibraryOperations], Rendered[LibraryO
     val neighbors: Catalogue.Declared[LibraryOperations, ?, ?] = declare(Neighbors)
     val graph: Catalogue.Declared[LibraryOperations, ?, ?] = declare(ShowGraph)
     val contradictions: Catalogue.Declared[LibraryOperations, ?, ?] = declare(ShowContradictions)
-    Vector(view, source, passages, exported, citekeys, aliases, neighbors, graph, contradictions)
+    val put: Catalogue.Declared[LibraryOperations, ?, ?] = declare(PutSource)
+    val patch: Catalogue.Declared[LibraryOperations, ?, ?] = declare(PatchSource)
+    Vector(view, source, passages, exported, citekeys, aliases, neighbors, graph, contradictions, put, patch)
 
   private given kinds: Codec[String, Edge.Kind, CodecFormat.TextPlain] =
     Operation.word(Edge.Kind.values.toSeq)
@@ -162,6 +172,37 @@ object LibraryOperations extends Catalogue[LibraryOperations], Rendered[LibraryO
             "summary, findings) plus the notes body. This is the git-friendly mirror of the database " +
             "and it round-trips back in through seed. To add or correct findings/tags/edges/notes on a source " +
             "that already exists, use patch_source; never re-upload the whole source."
+        )
+      )
+    case PutSource =>
+      Some(
+        Operation.Guidance(
+          "Create or REPLACE an entire source (metadata, summary, body, notes, topics, regions, tags, " +
+            "period, findings, edges) under one citekey. Idempotent, and destructive: anything you omit " +
+            "is erased and every finding is renumbered from #0. Edges are FROM this source, each " +
+            "{dst,kind} (a src naming another source, or a self-edge, is refused). An unknown key is " +
+            "refused, naming it. Use it only to CREATE a source or to " +
+            "deliberately re-import one. To add or correct findings/tags/edges/notes on a source that already " +
+            "exists, use patch_source; never re-upload the whole source."
+        )
+      )
+    case PatchSource =>
+      Some(
+        Operation.Guidance(
+          "Selectively enrich an existing source: send ONLY the parts you are changing; everything else " +
+            "is left exactly as it is. Parts: metadata{title,authors,year,venue,doi,status,provenance," +
+            "calibreId} (null CLEARS year/venue/doi/provenance/calibreId), summary, " +
+            "body, notes (your compiled article about the source), topics, regions, period{start,end} " +
+            "(signed years, BCE negative), tags{add,remove,replace}, findings{add,remove(ids),replace}, " +
+            "edges{add,remove} — edges FROM this source, each {dst,kind}: to record a --refutes--> b, " +
+            "patch a (a src naming another source is refused). Findings keep stable ids '<citekey>#<n>', so one " +
+            "can be removed or re-added individually. Pass ifUpdatedAt with the updatedAt you last read to be " +
+            "told — instead of silently clobbering — when someone else changed the source meanwhile. An " +
+            "unknown or misplaced key (e.g. status outside metadata) is refused, naming it and where it " +
+            "belongs. The answer lists formatting problems in the summary and notes; `strict: true` " +
+            "refuses a patch whose summary or notes have a formatting error. To add or correct " +
+            "findings/tags/edges/notes on a source that already exists, use patch_source; never re-upload the " +
+            "whole source."
         )
       )
     case ShowSource | Citekeys | Aliases => None
@@ -284,4 +325,24 @@ object LibraryOperations extends Catalogue[LibraryOperations], Rendered[LibraryO
           .in(query[Option[Citekey]]("citekey"))
           .in(query[Option[Year]]("since"))
           .out(Operation.json[Contradictions])
+      )
+    case PutSource =>
+      Operation(
+        id = Operation.Id("put_source"),
+        summary = Operation.Summary("create a source, or replace the whole of one, under a citekey"),
+        surfaces = Surfaces.All,
+        endpoint = Operation.answering.put
+          .in("api" / "sources" / path[Citekey]("citekey"))
+          .in(Operation.json[Source.Put])
+          .out(Operation.json[Source.Shown])
+      )
+    case PatchSource =>
+      Operation(
+        id = Operation.Id("patch_source"),
+        summary = Operation.Summary("change only the named parts of a source"),
+        surfaces = Surfaces.All,
+        endpoint = Operation.answering.patch
+          .in("api" / "sources" / path[Citekey]("citekey"))
+          .in(Operation.json[Source.Patch])
+          .out(Operation.json[Source.Shown])
       )

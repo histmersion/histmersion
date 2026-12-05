@@ -29,9 +29,11 @@ import com.histmersion.domain.personal.{
 }
 import com.histmersion.kernel.boundary.config.NewtypeConfig.given
 import com.histmersion.util.database.{Database, Instance}
+import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.util.http.Http
 import com.histmersion.util.identity.{
   Ids,
+  Origin,
   OriginService,
   PostgresOriginRepository,
   PostgresRecordRepository,
@@ -106,14 +108,16 @@ import sttp.tapir.server.netty.sync.NettySyncServer
       shown <- LibraryConfig.pages(layers.resolved).left.map(_.toString)
     yield Database.open(database, Instance.Holder("histmersion-server")) { opened =>
       opened.holding {
-        val sources = SourceService(
+        def sourcesOf(origin: Id[Origin]): SourceService = SourceService(
           transactor = opened.transactor,
           repository = PostgresSourceRepository(),
           site = SourceService.Site(
             clock = clock,
             passages = library.limits,
             fullText = library.fullTextChars,
-            mentions = ArticleMentions.none
+            mentions = ArticleMentions.none,
+            ids = Ids(clock, SecureRandom()),
+            origin = origin
           )
         )
         opened
@@ -122,16 +126,17 @@ import sttp.tapir.server.netty.sync.NettySyncServer
             OriginService(opened.transactor, PostgresOriginRepository()).here().map(origin => (schema, origin))
           )
           .flatMap((schema, origin) =>
+            val sources = sourcesOf(origin.id)
             PersonalOwners
               .of(sources, RecordService(opened.transactor, PostgresRecordRepository()))
-              .map(owners => (schema, origin, owners))
+              .map(owners => (schema, origin, owners, sources))
           ) match
           case Left(problems) =>
             Logger.root.error(
               s"the database could not be migrated, names no origin, or an item kind has two owners: ${problems.toString}"
             )
             ServerExit.Failed
-          case Right((schema, origin, owners)) =>
+          case Right((schema, origin, owners, sources)) =>
             val held = summon[Database.Held]
             Scope.supervised {
               Http.open(client) {
