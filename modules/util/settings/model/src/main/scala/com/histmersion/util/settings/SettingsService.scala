@@ -9,25 +9,41 @@ import scala.annotation.tailrec
 trait SettingsService:
   def page(within: Option[Setting.Key])(using Granted.SettingsRead): Either[Problems, Page]
   def write(write: Write)(using Granted.SettingsWrite): Either[Problems, Write.Written]
+  def reload()(using Granted.SettingsWrite): Reload.Report
+  def restart()(using Granted.SettingsWrite): Either[Problems, Restarter.Asked]
 
 object SettingsService:
-  def apply(source: SettingsSource, restart: Page.Restart): SettingsService = Implementation(source, restart)
+  def apply(source: SettingsSource, reloader: Reloader, restarter: Restarter): SettingsService =
+    Implementation(source = source, reloader = reloader, restarter = restarter)
 
   final case class State(header: Page.Header, catalogue: Catalogue, readings: Vector[Setting.Reading]) derives CanEqual
 
-  final private class Implementation(source: SettingsSource, restart: Page.Restart) extends SettingsService:
+  final private class Implementation(source: SettingsSource, reloader: Reloader, restarter: Restarter)
+      extends SettingsService:
     def page(within: Option[Setting.Key])(using Granted.SettingsRead): Either[Problems, Page] =
       source.readings.map(readings =>
-        Page.of(Page.Header(source.file, source.setup, restart), source.catalogue, readings, within)
+        Page.of(Page.Header(source.file, source.setup, restarter.restartable), source.catalogue, readings, within)
       )
 
     def write(write: Write)(using Granted.SettingsWrite): Either[Problems, Write.Written] =
-      write.checked(source.catalogue).flatMap(notes => source.write(write, notes, restart))
+      write.checked(source.catalogue).flatMap(notes => source.write(write, notes, restarter.restartable))
+
+    def reload()(using Granted.SettingsWrite): Reload.Report = reloader.reload()
+
+    def restart()(using Granted.SettingsWrite): Either[Problems, Restarter.Asked] = restarter.restart()
 
   final class InMemory(state: AtomicReference[State]) extends SettingsService:
     def page(within: Option[Setting.Key])(using Granted.SettingsRead): Either[Problems, Page] =
       val current = state.get
       Right(Page.of(current.header, current.catalogue, current.readings, within))
+
+    def reload()(using Granted.SettingsWrite): Reload.Report =
+      Reloader.unchanged(Reload.Generation(0L), state.get.header.file).reload()
+
+    def restart()(using Granted.SettingsWrite): Either[Problems, Restarter.Asked] =
+      state.get.header.restart match
+        case Page.Restart.Restartable => Right(Restarter.Asked.Restarting)
+        case Page.Restart.Manual      => Restarter.manual.restart()
 
     def write(write: Write)(using Granted.SettingsWrite): Either[Problems, Write.Written] =
       @tailrec def attempt(): Either[Problems, Write.Written] =

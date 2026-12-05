@@ -9,11 +9,15 @@ sealed trait SettingsOperations[I, O]
 object SettingsOperations extends Catalogue[SettingsOperations]:
   case object Read extends SettingsOperations[Option[Field.Key], Page]
   case object Save extends SettingsOperations[Write, Written]
+  case object Reload extends SettingsOperations[Unit, Written.ReloadReport]
+  case object RestartServer extends SettingsOperations[Unit, Restart]
 
   def operations: Vector[Catalogue.Declared[SettingsOperations, ?, ?]] =
     val read: Catalogue.Declared[SettingsOperations, ?, ?] = declare(Read)
     val save: Catalogue.Declared[SettingsOperations, ?, ?] = declare(Save)
-    Vector(read, save)
+    val reload: Catalogue.Declared[SettingsOperations, ?, ?] = declare(Reload)
+    val restart: Catalogue.Declared[SettingsOperations, ?, ?] = declare(RestartServer)
+    Vector(read, save, reload, restart)
 
   def operation[I, O](declared: SettingsOperations[I, O]): Operation[I, O] = declared match
     case Read =>
@@ -35,4 +39,27 @@ object SettingsOperations extends Catalogue[SettingsOperations]:
           .in("api" / "settings")
           .in(Operation.json[Write])
           .out(Operation.json[Written])
+      )
+    case Reload =>
+      Operation(
+        id = Operation.Id("config_reload"),
+        summary = Operation.Summary(
+          "read the settings file again and switch the running server to it in place; settings only a restart " +
+            "applies are listed and keep their running values"
+        ),
+        surfaces = Surfaces.All,
+        endpoint = Operation.answering.post
+          .in("api" / "config" / "reload")
+          .out(Operation.json[Written.ReloadReport])
+      )
+    case RestartServer =>
+      Operation(
+        id = Operation.Id("server_restart"),
+        summary = Operation.Summary(
+          "restart a server that runs under its service, for the settings only a restart applies"
+        ),
+        surfaces = Surfaces.All,
+        endpoint = Operation.answering.post
+          .in("api" / "server" / "restart")
+          .out(Operation.json[Restart])
       )

@@ -54,6 +54,8 @@ object OpenApiContractSuite:
       "/api/session",
       "/api/about",
       "/api/config",
+      "/api/config/reload",
+      "/api/server/restart",
       "/api/bookmarks",
       "/api/bookmarks/{id}",
       "/api/notes",

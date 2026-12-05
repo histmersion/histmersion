@@ -16,6 +16,17 @@ final class LayeredSettings(initial: Layers, val catalogue: Catalogue, stored: S
   def setup: Page.Setup = current.get.setup
   def readings: Either[Problems, Vector[Setting.Reading]] = Right(current.get.readings(catalogue))
 
+  def reread(): Either[Problems, Layers] =
+    writing.lock()
+    try
+      for
+        text <- stored.read
+        next <- current.get.reread(text).left.map(NonEmptyVector.one)
+      yield
+        current.set(next)
+        next
+    finally writing.unlock()
+
   def write(write: Write, notes: Vector[Write.Note], restart: Page.Restart): Either[Problems, Write.Written] =
     writing.lock()
     try

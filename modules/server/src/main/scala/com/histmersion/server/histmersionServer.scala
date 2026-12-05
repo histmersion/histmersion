@@ -23,7 +23,7 @@ import com.histmersion.util.database.{Database, Instance}
 import com.histmersion.util.identity.{Ids, OriginService, PostgresOriginRepository}
 import com.histmersion.util.jobs.{JobService, PostgresJobRepository}
 import com.histmersion.util.runtime.{Graph, Scope}
-import com.histmersion.util.settings.Reload
+import com.histmersion.util.settings.{Page, Reload}
 import com.histmersion.util.storage.{Files, Key, Location, Root, Watcher}
 import hearth.kindlings.sconfigderivation.ConfigReader
 import java.security.SecureRandom
@@ -71,6 +71,10 @@ import sttp.tapir.server.netty.sync.NettySyncServer
         .left
         .map(_.toString)
       reload <- ReloadConfig.settings(layers.resolved).left.map(_.toString)
+      restartCode <- ConfigReader[ServerExit.Code]
+        .from(layers.resolved.getValue("histmersion.server.restart-exit-code"))
+        .left
+        .map(_.toString)
       graph = Graph(layers, clock)
       listLimit <- Composition.listLimit(graph).left.map(_.toString)
     yield Database.open(database, Instance.Holder("histmersion-server")) { opened =>
@@ -84,8 +88,14 @@ import sttp.tapir.server.netty.sync.NettySyncServer
             Logger.root.error(s"the database could not be migrated or names no origin: ${problems.toString}")
             ServerExit.Failed
           case Right((schema, origin)) =>
+            val settings = LayeredSettings(layers, catalogue, StoredSettingsFile(root))
+            val underService =
+              environment.get("XPC_SERVICE_NAME").exists(_.contains("histmersion")) ||
+                environment.contains("INVOCATION_ID")
+            val stop =
+              ServerStop(if underService then Page.Restart.Restartable else Page.Restart.Manual, restartCode)
             val composition = Composition(
-              settings = LayeredSettings(layers, catalogue, StoredSettingsFile(root)),
+              settings = settings,
               access = access,
               roles = roles,
               info = Info(Info.Name("Histmersion"), Info.Version("next")),
@@ -121,7 +131,8 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                 )
               ),
               listLimit = listLimit,
-              reloading = Reloading(graph, StoredSettingsFile(root), reload.drain)
+              reloading = Reloading(graph, settings, reload.drain),
+              restarter = stop
             )
             val hosts = layers.resolved.getStringList("histmersion.server.host").asScala.toList
             val port = layers.resolved.getInt("histmersion.server.port")
@@ -142,25 +153,36 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                       Logger.root.error(s"the settings file cannot be watched: ${problems.toString}")
                     case Right(watched) =>
                       Watcher(watched, Key("histmersion.conf")).watch(debounce.period) { () =>
-                        composition.reloading.reload() match
-                          case Left(problems) =>
+                        val reloaded = composition.reloading.reload()
+                        reloaded.result match
+                          case Reload.Result.Refused(problems) =>
                             Logger.root.error(s"the changed settings were not applied: ${problems.toString}")
-                          case Right(reloaded) =>
+                          case Reload.Result.Unchanged =>
+                            Logger.root.info(
+                              s"the settings file changed; nothing applies in place, " +
+                                s"restart for ${reloaded.changes.restartOnly.mkString(", ")}"
+                            )
+                          case Reload.Result.Published(rebuilt, _, _) =>
                             Logger.root.info(
                               s"the settings were reloaded: generation ${reloaded.generation.toString}, " +
-                                s"rebuilt ${reloaded.rebuilt.mkString(", ")}"
+                                s"rebuilt ${rebuilt.mkString(", ")}"
                             )
                       }
-              NettySyncServer(
-                composition.options,
-                NettyConfig.default.eventLoopConfig(NettyConfig.EventLoopConfig.nio)
+              val binding = summon[Scope].lending(
+                NettySyncServer(
+                  composition.options,
+                  NettyConfig.default.eventLoopConfig(NettyConfig.EventLoopConfig.nio)
+                )
+                  .host(hosts.headOption.getOrElse("127.0.0.1"))
+                  .port(port)
+                  .addEndpoints(composition.endpoints.toList)
+                  .start()
               )
-                .host(hosts.headOption.getOrElse("127.0.0.1"))
-                .port(port)
-                .addEndpoints(composition.endpoints.toList)
-                .startAndWait()
+              val asked = stop.awaited()
+              Logger.root.info(s"restarting: exit ${asked.code.toString}, for the service to start the server again")
+              binding.stop()
+              asked
             }
-            ServerExit.Stopped
       }
     } match
       case Left(problems) =>

@@ -17,6 +17,7 @@ import org.ekrich.config.{
 }
 import java.lang.{Boolean as Flag, Double as Real, Long as Whole}
 import java.util.Locale
+import scala.annotation.tailrec
 import scala.jdk.CollectionConverters.*
 
 final class Layers private (
@@ -36,6 +37,14 @@ final class Layers private (
         .UserFile(path = origin.path, text = written.map(text => Layers.text(ConfigWriter[Page.File.Text].to(text)))),
       origin.variables
     )
+
+  def keeping(running: Layers, keys: Vector[Setting.Key]): Layers =
+    @tailrec def kept(paths: List[String], config: Config): Config = paths match
+      case Nil                                            => config
+      case path :: rest if running.resolved.hasPath(path) =>
+        kept(rest, config.withValue(path, running.resolved.getValue(path)))
+      case path :: rest => kept(rest, config.withoutPath(path))
+    new Layers(user, environment, kept(keys.map(Layers.path).toList, resolved), file, origin)
 
   def changed(after: Layers): Vector[Setting.Key] =
     (Layers.leaves(resolved, Layers.root) ++ Layers.leaves(after.resolved, Layers.root)).distinct.sorted

@@ -8,9 +8,13 @@ import com.histmersion.api.settings.{
   Write as WireWrite,
   Written as WireWritten
 }
+import com.histmersion.api.kernel.problem.Problem as WireProblem
 import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.domain.kernel.principal.{Principal, User}
+import com.histmersion.domain.kernel.problem.{Problem as KernelProblem, Problems}
 import com.histmersion.operations.grant.{Authorizer, Grant}
+import com.histmersion.operations.registry.Answers
+import com.histmersion.util.nonempty.NonEmptyVector
 import java.time.Instant
 import java.util.concurrent.atomic.AtomicReference
 import munit.FunSuite
@@ -75,8 +79,29 @@ final class SettingsHandlersSuite extends FunSuite:
       case Principal.Person(_) | Principal.Local => Set(Grant.SettingsRead.name)
       case Principal.Anonymous                   => Set.empty
 
+  private def worded: Answers = new Answers:
+    def wire(problem: KernelProblem): WireProblem = problem match
+      case Write.Problem.NothingToChange =>
+        WireProblem(
+          WireProblem.Group("settings"),
+          WireProblem.Case("NothingToChange"),
+          WireProblem.Text("NothingToChange")
+        )
+      case _ => WireProblem(WireProblem.Group("server"), WireProblem.Case("Other"), WireProblem.Text("other"))
+
+  private def source(state: SettingsService.State): SettingsSource = new SettingsSource:
+    def catalogue: Catalogue = state.catalogue
+    def file: Page.File = state.header.file
+    def setup: Page.Setup = state.header.setup
+    def readings: Either[Problems, Vector[Setting.Reading]] = Right(state.readings)
+    def write(write: Write, notes: Vector[Write.Note], restart: Page.Restart): Either[Problems, Write.Written] =
+      Left(NonEmptyVector.one(Write.Problem.NothingToChange))
+
   private val handlers =
-    SettingsHandlers(SettingsControllers(SettingsService.InMemory(AtomicReference(state))), Authorizer(readers))
+    SettingsHandlers(
+      SettingsControllers(SettingsService.InMemory(AtomicReference(state)), worded),
+      Authorizer(readers)
+    )
 
   test("a reader gets every field in master's shape, the restart as its sentence"):
     val page = handlers.answer(SettingsOperations.Read, None, owner).fold(problems => fail(problems.toString), identity)
@@ -136,7 +161,10 @@ final class SettingsHandlersSuite extends FunSuite:
     def permits(principal: Principal): Set[Grant.Name] = Set(Grant.SettingsRead.name, Grant.SettingsWrite.name)
 
   private def writing: SettingsHandlers =
-    SettingsHandlers(SettingsControllers(SettingsService.InMemory(AtomicReference(state))), Authorizer(writers))
+    SettingsHandlers(
+      SettingsControllers(SettingsService.InMemory(AtomicReference(state)), worded),
+      Authorizer(writers)
+    )
 
   private def change(changes: Vector[Change]): WireWrite =
     WireWrite(
@@ -158,7 +186,7 @@ final class SettingsHandlersSuite extends FunSuite:
         Vector.empty,
         None,
         WireWritten.Created(false),
-        None
+        Some(unchanged)
       )
     )
     assertEquals(
@@ -179,6 +207,104 @@ final class SettingsHandlersSuite extends FunSuite:
         .left
         .map(_.toVector),
       Left(Vector(Grant.Problem.NotPermitted(owner, Grant.SettingsWrite.name)))
+    )
+
+  private def unchanged: WireWritten.ReloadReport =
+    WireWritten.ReloadReport(
+      published = WireWritten.ReloadReport.Published(false),
+      generation = WireWritten.ReloadReport.Generation(0L),
+      applied = Vector.empty,
+      restartOnly = Vector.empty,
+      rebuilt = Vector.empty,
+      plugins = Vector.empty,
+      draining = Vector.empty,
+      errors = Vector.empty,
+      warnings = Vector.empty,
+      file = Some(WireWritten.File("/home/a/histmersion.conf"))
+    )
+
+  test("a write that asks for no reload answers no report"):
+    val written = writing
+      .answer(
+        SettingsOperations.Save,
+        WireWrite(
+          Vector(Change(Field.Key("histmersion.server.port"), None)),
+          version = None,
+          literalConsent = WireWrite.LiteralConsent(false),
+          reload = WireWrite.Reload(false)
+        ),
+        owner
+      )
+      .fold(problems => fail(problems.toString), identity)
+    assertEquals(written.reload, None)
+
+  test("a reload answers master's report; a reader may not reload"):
+    assertEquals(writing.answer(SettingsOperations.Reload, (), owner), Right(unchanged))
+    assertEquals(
+      handlers.answer(SettingsOperations.Reload, (), owner).left.map(_.toVector),
+      Left(Vector(Grant.Problem.NotPermitted(owner, Grant.SettingsWrite.name)))
+    )
+
+  test("a server under no service refuses a restart as unavailable"):
+    assertEquals(
+      writing.answer(SettingsOperations.RestartServer, (), owner).left.map(_.toVector),
+      Left(Vector(Restarter.Problem.NoService))
+    )
+
+  test("a published reload lists what it rebuilt and words its notes; a refused one words its problems"):
+    def reloaded(result: Reload.Result): WireWritten.ReloadReport =
+      val reloader = new Reloader:
+        def reload(): Reload.Report =
+          Reload.Report(
+            Reload.Generation(3L),
+            Page.File.absent,
+            Reload.Changes(
+              applied = Vector(Setting.Key("histmersion.personal.list-limit")),
+              restartOnly = Vector(Setting.Key("histmersion.server.port"))
+            ),
+            result
+          )
+      SettingsHandlers(
+        SettingsControllers(SettingsService(source(state), reloader, Restarter.manual), worded),
+        Authorizer(writers)
+      )
+        .answer(SettingsOperations.Reload, (), owner)
+        .fold(problems => fail(problems.toString), identity)
+    val published = reloaded(
+      Reload.Result.Published(
+        rebuilt = Vector(Reload.Part("personal.list-limit")),
+        draining = Vector(Reload.Part("database.pool")),
+        notes = Vector(Write.Problem.NothingToChange)
+      )
+    )
+    assertEquals(
+      (published.published, published.generation, published.applied, published.restartOnly, published.file),
+      (
+        WireWritten.ReloadReport.Published(true),
+        WireWritten.ReloadReport.Generation(3L),
+        Vector(Field.Key("histmersion.personal.list-limit")),
+        Vector(Field.Key("histmersion.server.port")),
+        None
+      )
+    )
+    assertEquals(
+      (published.rebuilt, published.draining, published.warnings, published.errors),
+      (
+        Vector(WireWritten.ReloadReport.Part("personal.list-limit")),
+        Vector(WireWritten.ReloadReport.Part("database.pool")),
+        Vector(WireWritten.ReloadReport.Line("NothingToChange")),
+        Vector.empty
+      )
+    )
+    val refused = reloaded(Reload.Result.Refused(NonEmptyVector.one(Write.Problem.NothingToChange)))
+    assertEquals(
+      (refused.published, refused.rebuilt, refused.errors, refused.warnings),
+      (
+        WireWritten.ReloadReport.Published(false),
+        Vector.empty,
+        Vector(WireWritten.ReloadReport.Line("NothingToChange")),
+        Vector.empty
+      )
     )
 
   test("a principal without settings.read is refused"):

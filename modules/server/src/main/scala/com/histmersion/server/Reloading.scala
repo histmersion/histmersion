@@ -1,24 +1,38 @@
 package com.histmersion.server
 
-import com.histmersion.config.settings.Layers
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.util.nonempty.NonEmptyVector
+import com.histmersion.config.settings.{LayeredSettings, Layers}
 import com.histmersion.util.runtime.{Graph, Plan}
-import com.histmersion.util.settings.{Reload, SettingsFile}
+import com.histmersion.util.settings.{Page, Reload, Reloader}
+import java.util.concurrent.locks.ReentrantLock
 
-trait Reloading:
-  def reload(): Either[Problems, Graph.Reload]
+final class Reloading(graph: Graph[Layers], settings: LayeredSettings, drain: Reload.Drain) extends Reloader:
+  private val reloading = ReentrantLock()
 
-object Reloading:
-  def apply(graph: Graph[Layers], file: SettingsFile, drain: Reload.Drain): Reloading =
-    Implementation(graph = graph, file = file, drain = drain)
+  def reload(): Reload.Report =
+    reloading.lock()
+    try
+      val running = graph.pinned(graph.config)
+      settings.reread() match
+        case Left(problems) =>
+          unpublished(settings.file, Reload.Changes(Vector.empty, Vector.empty), Reload.Result.Refused(problems))
+        case Right(after) =>
+          val changes = Reload.Changes.of(settings.catalogue, running.changed(after))
+          if changes.applied.isEmpty then unpublished(after.file, changes, Reload.Result.Unchanged)
+          else
+            graph.reload(
+              after.keeping(running, changes.restartOnly),
+              changes.applied.map(key => Plan.Key.lift.carried(key)).toSet,
+              drain.period
+            ) match
+              case Left(problems)  => unpublished(after.file, changes, Reload.Result.Refused(problems))
+              case Right(reloaded) =>
+                Reload.Report(
+                  Reload.Generation.of(reloaded.generation),
+                  after.file,
+                  changes,
+                  Reload.Result.of(reloaded)
+                )
+    finally reloading.unlock()
 
-  final private class Implementation(graph: Graph[Layers], file: SettingsFile, drain: Reload.Drain) extends Reloading:
-    def reload(): Either[Problems, Graph.Reload] =
-      val before = graph.pinned(graph.config)
-      for
-        written <- file.read
-        after <- before.reread(written).left.map(NonEmptyVector.one(_))
-        changed = before.changed(after).map(key => Plan.Key.lift.carried(key)).toSet
-        reloaded <- graph.reload(after, changed, drain.period)
-      yield reloaded
+  private def unpublished(file: Page.File, changes: Reload.Changes, result: Reload.Result): Reload.Report =
+    Reload.Report(Reload.Generation.of(graph.generation), file, changes, result)

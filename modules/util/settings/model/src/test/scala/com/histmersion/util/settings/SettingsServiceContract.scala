@@ -129,6 +129,30 @@ abstract class SettingsServiceContract extends FunSuite:
       Left(NonEmptyVector.one(Write.Problem.LiteralWithheld(pluginKey.key)))
     )
 
+  test("a server that runs under no service cannot restart itself, and its page says so"):
+    assertEquals(writing(service(state).restart()), Left(NonEmptyVector.one(Restarter.Problem.NoService)))
+    assertEquals(reading(service(state).page(None)).map(_.header.restart), Right(Page.Restart.Manual))
+
+  test("a server under its service restarts when asked, and its page offers it"):
+    val restartable = SettingsService.State(
+      Page.Header(header.file, header.setup, Page.Restart.Restartable),
+      state.catalogue,
+      state.readings
+    )
+    assertEquals(writing(service(restartable).restart()), Right(Restarter.Asked.Restarting))
+    assertEquals(reading(service(restartable).page(None)).map(_.header.restart), Right(Page.Restart.Restartable))
+
+  test("a reload with nothing changed publishes nothing and names the file"):
+    assertEquals(
+      writing(service(state).reload()),
+      Reload.Report(
+        Reload.Generation(0L),
+        header.file,
+        Reload.Changes(Vector.empty, Vector.empty),
+        Reload.Result.Unchanged
+      )
+    )
+
   test("a prefix keeps the settings under it, whole segments only"):
     assertEquals(
       reading(service(state).page(Some(Setting.Key("histmersion.server")))).map(_.sections.flatMap(_.readings)),

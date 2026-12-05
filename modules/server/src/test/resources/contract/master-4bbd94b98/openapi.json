@@ -5,6 +5,60 @@
     "version": "contract"
   },
   "paths": {
+    "/api/config/reload": {
+      "post": {
+        "operationId": "postApiConfigReload",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReloadReport"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/server/restart": {
+      "post": {
+        "operationId": "postApiServerRestart",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Restart"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/notes": {
       "get": {
         "operationId": "getApiNotes",
@@ -680,6 +734,22 @@
   },
   "components": {
     "schemas": {
+      "Restart": {
+        "title": "Restart",
+        "type": "object",
+        "required": [
+          "accepted",
+          "notice"
+        ],
+        "properties": {
+          "accepted": {
+            "type": "boolean"
+          },
+          "notice": {
+            "type": "string"
+          }
+        }
+      },
       "Note": {
         "title": "Note",
         "type": "object",

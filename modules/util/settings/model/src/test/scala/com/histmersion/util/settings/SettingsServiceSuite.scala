@@ -14,5 +14,11 @@ final class SettingsServiceSuite extends SettingsServiceContract:
         def write(write: Write, notes: Vector[Write.Note], restart: Page.Restart): Either[Problems, Write.Written] =
           Left(NonEmptyVector.one(Write.Problem.NotReadBack(write.edits.head.key)))
       ,
-      state.header.restart
+      Reloader.unchanged(Reload.Generation(0L), state.header.file),
+      state.header.restart match
+        case Page.Restart.Restartable =>
+          new Restarter:
+            def restartable: Page.Restart = Page.Restart.Restartable
+            def restart(): Either[Problems, Restarter.Asked] = Right(Restarter.Asked.Restarting)
+        case Page.Restart.Manual => Restarter.manual
     )

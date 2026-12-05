@@ -12,3 +12,6 @@ final class SettingsHandlers(controllers: SettingsControllers, authorizer: Autho
     operation match
       case SettingsOperations.Read => authorizer.lend(Grant.SettingsRead, principal)(controllers.page(input)).flatten
       case SettingsOperations.Save => authorizer.lend(Grant.SettingsWrite, principal)(controllers.write(input)).flatten
+      case SettingsOperations.Reload => authorizer.lend(Grant.SettingsWrite, principal)(controllers.reload()).flatten
+      case SettingsOperations.RestartServer =>
+        authorizer.lend(Grant.SettingsWrite, principal)(controllers.restart()).flatten

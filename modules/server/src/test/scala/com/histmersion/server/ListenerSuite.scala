@@ -40,6 +40,38 @@ final class ListenerSuite extends FunSuite:
       finally backend.close()
     }
 
+  private def posted(
+      paths: Vector[String],
+      trusted: Vector[Access.Network],
+      trustedAs: Roles.Name
+  ): Vector[(Int, String)] =
+    val endpoints = TestComposition(reference, trusted, trustedAs).composition.endpoints.toList
+    Scope.supervised {
+      val binding = summon[Scope].lending(NettySyncServer().host("127.0.0.1").port(0).addEndpoints(endpoints).start())
+      val backend = DefaultSyncBackend()
+      try
+        paths.map { path =>
+          val segments = path.split('/').toSeq
+          val answer = basicRequest.post(uri"http://127.0.0.1:${binding.port}/api/$segments").send(backend)
+          (answer.code.code, answer.body.fold(identity, identity))
+        }
+      finally backend.close()
+    }
+
+  test(
+    "a reload over HTTP answers master's report; a restart under no service is unavailable; a reader may do neither"
+  ):
+    val found = posted(Vector("config/reload", "server/restart"), Vector(loopback), TestComposition.owner)
+    assertEquals(found.map(_._1), Vector(200, 503))
+    assertEquals(
+      found(0)._2,
+      """{"published":false,"generation":0,"applied":[],"restartOnly":[],"rebuilt":[],"plugins":[],"draining":[],""" +
+        """"errors":[],"warnings":[],"file":null}"""
+    )
+    assert(found(1)._2.contains(""""case":"NoService""""), found(1)._2)
+    val refused = posted(Vector("config/reload", "server/restart"), Vector(loopback), TestComposition.reader)
+    assertEquals(refused.map(_._1), Vector(403, 403))
+
   test("the instance and settings operations answer over HTTP to the loopback"):
     val found = answers(Vector("version", "health", "session", "settings"), trusted = Vector(loopback))
     assertEquals(found.map(_._1), Vector(200, 200, 200, 200))

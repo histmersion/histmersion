@@ -1,12 +1,20 @@
 package com.histmersion.util.settings
 
-import com.histmersion.api.settings.{Change, Field, Page as WirePage, Write as WireWrite, Written as WireWritten}
+import com.histmersion.api.settings.{
+  Change,
+  Field,
+  Page as WirePage,
+  Restart as WireRestart,
+  Write as WireWrite,
+  Written as WireWritten
+}
 import com.histmersion.domain.kernel.grant.Granted
-import com.histmersion.domain.kernel.problem.Problems
+import com.histmersion.domain.kernel.problem.{Problem as KernelProblem, Problems}
+import com.histmersion.operations.registry.Answers
 import com.histmersion.util.nonempty.NonEmptyVector
 import io.scalaland.chimney.dsl.*
 
-final class SettingsControllers(settings: SettingsService):
+final class SettingsControllers(settings: SettingsService, answers: Answers):
   def page(prefix: Option[Field.Key])(using Granted.SettingsRead): Either[Problems, WirePage] =
     settings.page(prefix.map(_.transformInto[Setting.Key])).map(SettingsControllers.wire)
 
@@ -25,14 +33,78 @@ final class SettingsControllers(settings: SettingsService):
           )
         )
       )
-      .map(SettingsControllers.written)
+      .map { written =>
+        val reloaded =
+          Option.when(request.reload == WireWrite.Reload(true) && written.changed.nonEmpty)(settings.reload())
+        SettingsControllers.written(written, reloaded.map(report))
+      }
+
+  def reload()(using Granted.SettingsWrite): Either[Problems, WireWritten.ReloadReport] =
+    Right(report(settings.reload()))
+
+  def restart()(using Granted.SettingsWrite): Either[Problems, WireRestart] =
+    settings
+      .restart()
+      .map { case Restarter.Asked.Restarting =>
+        WireRestart(
+          accepted = WireRestart.Accepted(true),
+          notice = WireRestart.Notice(
+            "The server is restarting. It is back in a few seconds; this page reconnects by itself."
+          )
+        )
+      }
+
+  private def report(report: Reload.Report): WireWritten.ReloadReport =
+    val unchanged = WireWritten.ReloadReport(
+      published = WireWritten.ReloadReport.Published(false),
+      generation = report.generation.transformInto[WireWritten.ReloadReport.Generation],
+      applied = report.changes.applied.transformInto[Vector[Field.Key]],
+      restartOnly = report.changes.restartOnly.transformInto[Vector[Field.Key]],
+      rebuilt = Vector.empty,
+      plugins = Vector.empty,
+      draining = Vector.empty,
+      errors = Vector.empty,
+      warnings = Vector.empty,
+      file = report.file.path.map(path => WireWritten.File.lift.carried(path))
+    )
+    report.result match
+      case Reload.Result.Unchanged         => unchanged
+      case Reload.Result.Refused(problems) =>
+        WireWritten.ReloadReport(
+          published = unchanged.published,
+          generation = unchanged.generation,
+          applied = unchanged.applied,
+          restartOnly = unchanged.restartOnly,
+          rebuilt = Vector.empty,
+          plugins = Vector.empty,
+          draining = Vector.empty,
+          errors = problems.toVector.map(line),
+          warnings = Vector.empty,
+          file = unchanged.file
+        )
+      case Reload.Result.Published(rebuilt, draining, notes) =>
+        WireWritten.ReloadReport(
+          published = WireWritten.ReloadReport.Published(true),
+          generation = unchanged.generation,
+          applied = unchanged.applied,
+          restartOnly = unchanged.restartOnly,
+          rebuilt = rebuilt.transformInto[Vector[WireWritten.ReloadReport.Part]],
+          plugins = Vector.empty,
+          draining = draining.transformInto[Vector[WireWritten.ReloadReport.Part]],
+          errors = Vector.empty,
+          warnings = notes.map(line),
+          file = unchanged.file
+        )
+
+  private def line(problem: KernelProblem): WireWritten.ReloadReport.Line =
+    WireWritten.ReloadReport.Line.lift.carried(answers.wire(problem).text)
 
 object SettingsControllers:
   private def edit(change: Change): Write.Edit =
     val key = change.key.transformInto[Setting.Key]
     change.value.fold(Write.Edit.Unset(key))(value => Write.Edit.Set(key, Write.Typed.lift.carried(value)))
 
-  def written(written: Write.Written): WireWritten =
+  def written(written: Write.Written, reloaded: Option[WireWritten.ReloadReport]): WireWritten =
     WireWritten(
       file = written.file.path.fold(WireWritten.File("histmersion.conf"))(WireWritten.File.lift.carried(_)),
       changed = written.changed.transformInto[Vector[Field.Key]],
@@ -47,7 +119,7 @@ object SettingsControllers:
         WireWritten.RestartNote(restarted.key.transformInto[Field.Key], sentence(restarted.reason))
       ),
       warnings = written.notes.map(warning),
-      reload = None,
+      reload = reloaded,
       restartable = written.restart match
         case Page.Restart.Restartable => WirePage.Restartable(true)
         case Page.Restart.Manual      => WirePage.Restartable(false)

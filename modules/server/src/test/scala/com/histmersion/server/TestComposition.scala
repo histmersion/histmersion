@@ -9,7 +9,7 @@ import com.histmersion.util.database.Schema
 import com.histmersion.util.identity.{Ids, Origin}
 import com.histmersion.util.jobs.{Job, JobService}
 import com.histmersion.util.runtime.{Graph, Live}
-import com.histmersion.util.settings.{Access, Reload, Roles, SettingsFile}
+import com.histmersion.util.settings.{Access, Reload, Restarter, Roles, SettingsFile}
 import java.time.{Clock, Instant, ZoneOffset}
 import java.util.Random
 import java.util.concurrent.atomic.AtomicReference
@@ -20,8 +20,9 @@ final case class TestComposition(reference: String, trusted: Vector[Access.Netwo
       .of(reference, Layers.UserFile.none, Map.empty)
       .fold(problem => throw AssertionError(problem.toString), identity)
     val file = SettingsFile.InMemory(AtomicReference(None))
+    val settings = LayeredSettings(layers, ReferenceConf.of(reference).catalogue, file)
     Composition(
-      settings = LayeredSettings(layers, ReferenceConf.of(reference).catalogue, file),
+      settings = settings,
       access = Access(
         trusted = trusted,
         authenticated = Vector.empty,
@@ -61,7 +62,8 @@ final case class TestComposition(reference: String, trusted: Vector[Access.Netwo
         )
       ),
       listLimit = Live.fixed(Paging.Size(200)),
-      reloading = Reloading(Graph(layers, TestComposition.clock), file, Reload.Drain(0L))
+      reloading = Reloading(Graph(layers, TestComposition.clock), settings, Reload.Drain(0L)),
+      restarter = Restarter.manual
     )
 
   def bundledUi: Ui =

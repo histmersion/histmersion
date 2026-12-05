@@ -20,7 +20,7 @@ import com.histmersion.util.settings.Setting
 import com.histmersion.util.settings.instance.{InstanceControllers, InstanceHandlers}
 import com.histmersion.util.settings.{
   Access,
-  Page,
+  Restarter,
   Roles,
   SettingsControllers,
   SettingsHandlers,
@@ -46,7 +46,8 @@ final class Composition(
     val bookmarks: BookmarkService,
     val notes: NoteService,
     val listLimit: Live[Paging.Size],
-    val reloading: Reloading
+    val reloading: Reloading,
+    val restarter: Restarter
 ):
   lazy val page: UiConfig = UiConfig(
     tiles = UiConfig.Tiles.lift.rewrapped(ui.tiles),
@@ -107,7 +108,7 @@ final class Composition(
       registry.commands[SettingsOperations](SettingsOperations) ++
       registry.commands[PersonalOperations](PersonalOperations)
   )
-  lazy val settingsService: SettingsService = SettingsService(settings, Page.Restart.Manual)
+  lazy val settingsService: SettingsService = SettingsService(settings, reloading, restarter)
   lazy val settingsControllers: SettingsControllers = DI.wire[SettingsControllers]
   lazy val settingsHandlers: SettingsHandlers = DI.wire[SettingsHandlers]
   lazy val instanceControllers: InstanceControllers = DI.wire[InstanceControllers]

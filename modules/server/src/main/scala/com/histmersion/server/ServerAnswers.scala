@@ -6,7 +6,8 @@ import com.histmersion.domain.kernel.time.Period
 import com.histmersion.domain.personal.{Bookmark, Note, Personal, Target}
 import com.histmersion.operations.grant.Grant
 import com.histmersion.operations.registry.{Answers, Undecodable}
-import com.histmersion.util.settings.{Access, Setting, Write}
+import com.histmersion.util.runtime.Graph
+import com.histmersion.util.settings.{Access, Restarter, Setting, Write}
 
 final class ServerAnswers extends Answers:
   def wire(problem: Problem): WireProblem = problem match
@@ -20,12 +21,24 @@ final class ServerAnswers extends Answers:
     case access: Access.Problem      => ServerAnswers.access(access)
     case setting: Setting.Problem    => ServerAnswers.setting(setting)
     case write: Write.Problem        => ServerAnswers.write(write)
-    case owner: Personal.Problem     => ServerAnswers.owner(owner)
-    case target: Target.Problem      => ServerAnswers.target(target)
-    case missing: Bookmark.Problem   => ServerAnswers.bookmark(missing)
-    case note: Note.Problem          => ServerAnswers.note(note)
-    case period: Period.Problem      => ServerAnswers.period(period)
-    case _                           =>
+    case Restarter.Problem.NoService =>
+      ServerAnswers.entry(
+        WireProblem.Group("settings"),
+        WireProblem.Case("NoService"),
+        WireProblem.Text("this server runs under no service that would start it again; restart it by hand")
+      )
+    case Graph.Problem.Closed =>
+      ServerAnswers.entry(
+        WireProblem.Group("server"),
+        WireProblem.Case("Closed"),
+        WireProblem.Text("the server is stopping and takes no new settings")
+      )
+    case owner: Personal.Problem   => ServerAnswers.owner(owner)
+    case target: Target.Problem    => ServerAnswers.target(target)
+    case missing: Bookmark.Problem => ServerAnswers.bookmark(missing)
+    case note: Note.Problem        => ServerAnswers.note(note)
+    case period: Period.Problem    => ServerAnswers.period(period)
+    case _                         =>
       ServerAnswers.entry(
         WireProblem.Group("server"),
         WireProblem.Case("Unclassified"),

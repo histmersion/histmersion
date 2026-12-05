@@ -204,3 +204,17 @@ final class LayersSuite extends FunSuite:
     val gone = reread.reread(None).fold(problem => fail(problem.toString), identity)
     assertEquals(gone.file.presence, Page.File.Presence.Missing)
     assertEquals(reread.changed(gone), Vector(ReferenceConf.read[Setting.Key]("histmersion.ui.title")))
+
+  test("keeping running values holds the restart-only keys where they run, set or unset, and takes the rest"):
+    val running = layers(Some("histmersion.ui.title = Mine"), Map.empty)
+    val after = running
+      .withUserText("histmersion.ui.title = Theirs\nhistmersion.server.port = 8100\nhistmersion.extra.key = 1")
+      .fold(problem => fail(problem.toString), identity)
+    val kept = after.keeping(running, Vector("histmersion.server.port", "histmersion.extra.key").map(key))
+    assertEquals(
+      running.changed(kept),
+      Vector(ReferenceConf.read[Setting.Key]("histmersion.ui.title"))
+    )
+    assertEquals(kept.resolved.getInt("histmersion.server.port"), 8000)
+    assertEquals(kept.resolved.hasPath("histmersion.extra.key"), false)
+    assertEquals(kept.file, after.file)
