@@ -7,6 +7,7 @@ import com.histmersion.domain.library.Citekey
 import com.histmersion.domain.library.citations.Edge
 import com.histmersion.util.identity.{Origin, Record}
 import com.histmersion.util.nonempty.NonEmptyVector
+import hearth.kindlings.optics.syntax.*
 import java.time.{Clock, Instant, ZoneOffset}
 import munit.FunSuite
 
@@ -53,6 +54,7 @@ final class PatchSuite extends FunSuite:
     period = None,
     tags = None,
     findings = None,
+    edges = None,
     expected = None
   )
 
@@ -66,6 +68,7 @@ final class PatchSuite extends FunSuite:
     period = None,
     tags = None,
     findings = None,
+    edges = None,
     expected = None
   )
 
@@ -87,6 +90,7 @@ final class PatchSuite extends FunSuite:
       period = None,
       tags = None,
       findings = None,
+      edges = None,
       expected = Some(stored)
     )
     assertEquals(asked.applied(tell, Set.empty, now).map(_.summary), Right(Some(Source.Summary("Walls, again."))))
@@ -103,6 +107,7 @@ final class PatchSuite extends FunSuite:
       period = None,
       tags = None,
       findings = None,
+      edges = None,
       expected = Some(earlier)
     )
     assertEquals(
@@ -227,6 +232,54 @@ final class PatchSuite extends FunSuite:
       Left(Patch.Problem.SupersededUnlinked(tell.citekey))
     )
 
+  private def linked: Vector[Edge.Outgoing] = Vector(
+    Edge.Outgoing(Edge.Name("zqbeta2001_cove"), Edge.Kind.References),
+    Edge.Outgoing(Edge.Name("zqgamma1975_kings"), Edge.Kind.SupersededBy)
+  )
+
+  private def edged(add: Vector[Edge.Input], remove: Vector[Edge.Input]): Patch =
+    superseded.modify(_.edges).setTo(Some(Patch.Edges(add = add, remove = remove)))
+
+  test("a patch's edges remove and add outgoing ones; superseded is checked against the edges it leaves"):
+    val removed = Edge.Input(to = Edge.Name("zqgamma1975_kings"), kind = Edge.Kind.SupersededBy, from = None)
+    val added = Edge.Input(to = Edge.Name("zq_article"), kind = Edge.Kind.Cites, from = None)
+    assertEquals(
+      nothing.written(tell, linked, tell.citekey, now).map(_.outgoing),
+      Right(linked)
+    )
+    assertEquals(
+      edged(add = Vector(added), remove = Vector.empty).written(tell, linked, tell.citekey, now).map(_.outgoing),
+      Right(linked :+ Edge.Outgoing(Edge.Name("zq_article"), Edge.Kind.Cites))
+    )
+    assertEquals(
+      edged(add = Vector(added), remove = Vector(removed)).written(tell, linked, tell.citekey, now).left.map(_.head),
+      Left(Patch.Problem.SupersededUnlinked(tell.citekey))
+    )
+
+  test("a patch's edge may name as src the citekey the patch was asked under; another src or a self-edge is refused"):
+    val walls = Citekey("zqalpha1989_walls")
+    val named = Edge.Input(to = Edge.Name("zq_article"), kind = Edge.Kind.Cites, from = Some(Edge.Name.of(walls)))
+    assertEquals(
+      edged(add = Vector(named), remove = Vector.empty).written(tell, linked, walls, now).map(_.outgoing.size),
+      Right(3)
+    )
+    assertEquals(
+      edged(add = Vector(named), remove = Vector.empty).written(tell, linked, tell.citekey, now).left.map(_.head),
+      Left(
+        Edge.Problem.StoredOn(
+          from = Edge.Name.of(walls),
+          to = Edge.Name("zq_article"),
+          kind = Edge.Kind.Cites,
+          part = Edge.Part.Added
+        )
+      )
+    )
+    val itself = Edge.Input(to = Edge.Name.of(tell.citekey), kind = Edge.Kind.Cites, from = None)
+    assertEquals(
+      edged(add = Vector(itself), remove = Vector.empty).written(tell, linked, tell.citekey, now).left.map(_.head),
+      Left(Edge.Problem.ToItself(tell.citekey))
+    )
+
   test("the text fields and lists replace what they name; the period too"):
     val span = Period.from(start = Year(-3000L), end = Year(-2000L)).toOption
     val asked = Patch(
@@ -239,6 +292,7 @@ final class PatchSuite extends FunSuite:
       period = span,
       tags = None,
       findings = None,
+      edges = None,
       expected = None
     )
     val patched = asked.applied(tell, Set.empty, now)

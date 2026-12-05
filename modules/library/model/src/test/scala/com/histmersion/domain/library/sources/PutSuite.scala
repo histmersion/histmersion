@@ -4,7 +4,9 @@ import com.histmersion.domain.kernel.creator.Creator
 import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.domain.kernel.time.Year
 import com.histmersion.domain.library.Citekey
+import com.histmersion.domain.library.citations.Edge
 import com.histmersion.util.identity.{Origin, Record}
+import hearth.kindlings.optics.syntax.*
 import java.time.{Clock, Instant, ZoneOffset}
 import munit.FunSuite
 
@@ -37,7 +39,8 @@ final class PutSuite extends FunSuite:
     influential = None,
     provenance = None,
     calibre = None,
-    findings = Vector.empty
+    findings = Vector.empty,
+    edges = Vector.empty
   )
 
   test("a new source is unassessed, stamped with what made it"):
@@ -68,7 +71,8 @@ final class PutSuite extends FunSuite:
       influential = Some(Source.Count(1)),
       provenance = Some(Source.Provenance("oa")),
       calibre = Some(Source.CalibreId("7")),
-      findings = Vector.empty
+      findings = Vector.empty,
+      edges = Vector.empty
     ).fresh(Citekey("zqalpha1990_tell"), made)
     val later = Source.Time.of(clock("2026-12-06T10:00:00Z"))
     val again = bare.over(first, later)
@@ -101,7 +105,47 @@ final class PutSuite extends FunSuite:
       influential = None,
       provenance = None,
       calibre = None,
-      findings = Vector.empty
+      findings = Vector.empty,
+      edges = Vector.empty
     ).fresh(Citekey("zqalpha1990_tell"), made)
     assertEquals(blank.doi, None)
     assertEquals(blank.venue, None)
+
+  test("a put's edges lead from the source, under its citekey or a former one; another src or a self-edge is refused"):
+    val tell = Citekey("zqalpha1990_tell")
+    val walls = Citekey("zqalpha1989_walls")
+    def edged(inputs: Edge.Input*): Put = bare.modify(_.edges).setTo(inputs.toVector)
+    val cove = Edge.Input(to = Edge.Name("zqbeta2001_cove"), kind = Edge.Kind.References, from = None)
+    val former = Edge.Input(to = Edge.Name("zq_article"), kind = Edge.Kind.Cites, from = Some(Edge.Name.of(walls)))
+    assertEquals(
+      edged(cove, former, cove).outgoing(tell, Set(walls)),
+      Right(
+        Vector(
+          Edge.Outgoing(Edge.Name("zqbeta2001_cove"), Edge.Kind.References),
+          Edge.Outgoing(Edge.Name("zq_article"), Edge.Kind.Cites)
+        )
+      )
+    )
+    val other = Edge.Input(
+      to = Edge.Name("zqbeta2001_cove"),
+      kind = Edge.Kind.References,
+      from = Some(Edge.Name("zqgamma1975_kings"))
+    )
+    assertEquals(
+      edged(other).outgoing(tell, Set(walls)).left.map(_.toVector),
+      Left(
+        Vector(
+          Edge.Problem.StoredOn(
+            from = Edge.Name("zqgamma1975_kings"),
+            to = Edge.Name("zqbeta2001_cove"),
+            kind = Edge.Kind.References,
+            part = Edge.Part.Written
+          )
+        )
+      )
+    )
+    val itself = Edge.Input(to = Edge.Name.of(walls), kind = Edge.Kind.Updates, from = None)
+    assertEquals(
+      edged(cove, itself).outgoing(tell, Set(walls)).left.map(_.toVector),
+      Left(Vector(Edge.Problem.ToItself(tell)))
+    )

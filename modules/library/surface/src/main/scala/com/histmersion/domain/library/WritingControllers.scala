@@ -2,6 +2,7 @@ package com.histmersion.domain.library
 
 import com.histmersion.api.kernel.time.Year as WireYear
 import com.histmersion.api.library.Citekey as WireCitekey
+import com.histmersion.api.library.citations.{Edge as WireEdge, Resolved as WireResolved}
 import com.histmersion.api.library.findings.Finding as WireFinding
 import com.histmersion.api.library.sources.Source as WireSource
 import com.histmersion.domain.kernel.creator.Creator
@@ -9,6 +10,7 @@ import com.histmersion.domain.kernel.geo.{Latitude, LatLon, Longitude}
 import com.histmersion.domain.kernel.grant.Granted
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.domain.kernel.time.{Period, Year}
+import com.histmersion.domain.library.citations.Edge
 import com.histmersion.domain.library.findings.Finding
 import com.histmersion.domain.library.sources.{Body, Patch, Put, Source, SourceService}
 import com.histmersion.kernel.Refusal
@@ -36,6 +38,9 @@ final class WritingControllers(sources: SourceService, reads: LibraryControllers
       written <- sources.patch(key, patch, manual)
       shown <- reads.source(WireCitekey.lift.carried(written.citekey), WireSource.WithBody(true))
     yield shown
+
+  def resolve(using Granted.LibraryWrite): Either[Problems, WireResolved] =
+    sources.resolve(manual).map(moved => WireResolved(WireResolved.Count.lift.carried(moved)))
 
 object WritingControllers:
   private def manual: Creator = Creator.Manual(Creator.Part.Unrecorded)
@@ -84,7 +89,8 @@ object WritingControllers:
       influential = asked.influentialCitations.map(Source.Count.lift.carried(_)),
       provenance = asked.provenance.map(Source.Provenance.lift.carried(_)),
       calibre = asked.calibreId.map(Source.CalibreId.lift.carried(_)),
-      findings = found
+      findings = found,
+      edges = asked.edges.getOrElse(Vector.empty).map(edge)
     )
 
   def domain(asked: WireSource.Patch): Either[Problems, Patch] =
@@ -140,7 +146,20 @@ object WritingControllers:
           replace = replacing
         )
       ),
+      edges = asked.edges.map(asking =>
+        Patch.Edges(
+          add = asking.add.getOrElse(Vector.empty).map(edge),
+          remove = asking.remove.getOrElse(Vector.empty).map(edge)
+        )
+      ),
       expected = asked.ifUpdatedAt.map(Source.Time.lift.carried(_))
+    )
+
+  private def edge(asked: WireEdge.Input): Edge.Input =
+    Edge.Input(
+      to = Edge.Name.lift.carried(asked.dst).trimmed,
+      kind = LibraryControllers.kind(asked.kind),
+      from = asked.src.flatMap(Edge.Name.lift.carried(_).present)
     )
 
   private def findings(asked: Vector[WireFinding.Input]): Either[Problems, Vector[Finding.Input]] =

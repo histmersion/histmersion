@@ -16,7 +16,7 @@ import com.histmersion.api.kernel.operation.{
 }
 import com.histmersion.util.nonempty.NonEmptyVector
 import com.histmersion.api.kernel.time.Year
-import com.histmersion.api.library.citations.{Contradictions, Edge, Graph, Neighbor}
+import com.histmersion.api.library.citations.{Contradictions, Edge, Graph, Neighbor, Resolved}
 import com.histmersion.api.library.sources.{Alias, Passages, Source, View}
 import com.histmersion.kernel.boundary.json.NewtypeJson.given
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
@@ -61,12 +61,14 @@ object LibraryOperations extends Catalogue[LibraryOperations], Rendered[LibraryO
   case object PatchSource
       extends LibraryOperations[(Citekey, Source.Patch), Source.Shown]
       with Requires[Permission.LibraryWrite]
+  case object ResolveEdges extends LibraryOperations[Unit, Resolved] with Requires[Permission.LibraryWrite]
 
   override def words[I, O](declared: LibraryOperations[I, O]): Vector[Command.Word] = declared match
     case ShowView     => Vector(Command.Word("get"))
     case ShowPassages => Vector(Command.Word("passages"))
     case PutSource    => Vector(Command.Word("put"))
     case PatchSource  => Vector(Command.Word("patch"))
+    case ResolveEdges => Vector(Command.Word("edges"), Command.Word("resolve"))
     case ShowSource | ExportSource | Citekeys | Aliases | Neighbors | ShowGraph | ShowContradictions =>
       Command.Word.of(operation(declared).id)
 
@@ -82,7 +84,8 @@ object LibraryOperations extends Catalogue[LibraryOperations], Rendered[LibraryO
     val contradictions: Catalogue.Declared[LibraryOperations, ?, ?] = declare(ShowContradictions)
     val put: Catalogue.Declared[LibraryOperations, ?, ?] = declare(PutSource)
     val patch: Catalogue.Declared[LibraryOperations, ?, ?] = declare(PatchSource)
-    Vector(view, source, passages, exported, citekeys, aliases, neighbors, graph, contradictions, put, patch)
+    val resolve: Catalogue.Declared[LibraryOperations, ?, ?] = declare(ResolveEdges)
+    Vector(view, source, passages, exported, citekeys, aliases, neighbors, graph, contradictions, put, patch, resolve)
 
   private given kinds: Codec[String, Edge.Kind, CodecFormat.TextPlain] =
     Operation.word(Edge.Kind.values.toSeq)
@@ -205,7 +208,7 @@ object LibraryOperations extends Catalogue[LibraryOperations], Rendered[LibraryO
             "whole source."
         )
       )
-    case ShowSource | Citekeys | Aliases => None
+    case ShowSource | Citekeys | Aliases | ResolveEdges => None
 
   private def listsForPages: Surfaces =
     Surfaces.Only(
@@ -345,4 +348,22 @@ object LibraryOperations extends Catalogue[LibraryOperations], Rendered[LibraryO
           .in("api" / "sources" / path[Citekey]("citekey"))
           .in(Operation.json[Source.Patch])
           .out(Operation.json[Source.Shown])
+      )
+    case ResolveEdges =>
+      Operation(
+        id = Operation.Id("resolve_edges"),
+        summary = Operation.Summary(
+          "promote the unresolved edges whose target now names one stored source, exactly, as a former citekey " +
+            "or as the one citekey it begins"
+        ),
+        surfaces = Surfaces.Only(
+          NonEmptyVector.of(Surface.Rest, Surface.Cli),
+          Rationale(
+            "a put or patch resolves the edges it writes; this sweep follows a batch of writes, and master offered " +
+              "agents no tool for it"
+          )
+        ),
+        endpoint = Operation.answering.post
+          .in("api" / "edges" / "resolve")
+          .out(Operation.json[Resolved])
       )

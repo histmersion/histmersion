@@ -4,7 +4,12 @@ import com.histmersion.api.kernel.creator.Creation
 import com.histmersion.api.kernel.operation.Requires
 import com.histmersion.api.kernel.time.Year as WireYear
 import com.histmersion.api.library.{Citekey as WireCitekey, LibraryOperations}
-import com.histmersion.api.library.citations.{Edge as WireEdge, Graph as WireGraph, Neighbor as WireNeighbor}
+import com.histmersion.api.library.citations.{
+  Edge as WireEdge,
+  Graph as WireGraph,
+  Neighbor as WireNeighbor,
+  Resolved as WireResolved
+}
 import com.histmersion.api.library.findings.Finding as WireFinding
 import com.histmersion.api.library.sources.{
   Alias as WireAlias,
@@ -79,7 +84,37 @@ final class LibraryHandlersSuite extends FunSuite:
             significance = None
           )
         )
-      )
+      ),
+      edges = None
+    )
+
+  test("a put's edges are trimmed, a blank src is none, a former citekey leads to its source; another src is refused"):
+    val citekey = WireCitekey("zqauthor2019_roads")
+    def edged(src: Option[WireCitekey]): WireSource.Put =
+      put(WireSource.Title("Tin roads of Zqland"), (None, None))
+        .modify(_.edges)
+        .setTo(
+          Some(Vector(WireEdge.Input(dst = WireCitekey(" zqalpha1989_tell "), kind = WireEdge.Kind.Refutes, src = src)))
+        )
+    val answered = handlers(writers)
+    assertEquals(
+      outcome(
+        answered.answer(LibraryOperations.PutSource, (citekey, edged(Some(WireCitekey("zqx_other")))), Principal.Local)
+      ),
+      Some(Outcome.Usage)
+    )
+    val written =
+      answered.answer(LibraryOperations.PutSource, (citekey, edged(Some(WireCitekey(" ")))), Principal.Local)
+    assertEquals(written.map(_.source.citekey), Right(citekey))
+    assertEquals(
+      answered
+        .answer(LibraryOperations.Neighbors, (citekey, List.empty), Principal.Local)
+        .map(_.map(neighbor => (neighbor.direction, neighbor.kind, neighbor.citekey))),
+      Right(Vector((WireEdge.Direction.Out, WireEdge.Kind.Refutes, WireEdge.Name("zqalpha1990_tell"))))
+    )
+    assertEquals(
+      answered.answer(LibraryOperations.ResolveEdges, (), Principal.Local).map(_.resolved),
+      Right(WireResolved.Count(0))
     )
 
   test("a put needs library.write; a writer's put is answered with the source as stored"):
@@ -148,6 +183,7 @@ final class LibraryHandlersSuite extends FunSuite:
       period = None,
       tags = Some(WireSource.Patch.Tags(add = Some(Vector(WireSource.Tag("walls"))), remove = None, replace = None)),
       findings = None,
+      edges = None,
       ifUpdatedAt = None
     )
     val written = patched(tags)
@@ -185,6 +221,7 @@ final class LibraryHandlersSuite extends FunSuite:
             period = None,
             tags = None,
             findings = None,
+            edges = None,
             ifUpdatedAt = None
           )
         ),

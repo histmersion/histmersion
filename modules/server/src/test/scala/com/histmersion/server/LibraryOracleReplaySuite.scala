@@ -44,6 +44,22 @@ final class LibraryOracleReplaySuite extends FunSuite:
       }
     }
 
+  private def written(snapshot: Snapshot): Vector[(String, OracleAnswer.Block)] =
+    if snapshot.ordinal != Snapshot.Crafted.ordinal then Vector.empty
+    else
+      LibraryOracle.files.flatMap { file =>
+        val blocks = OracleAnswer.blocks(LibraryOracle.resource(s"$file.txt"))
+        LibraryOracle.planned(file).zip(blocks).collect {
+          case ((step, Planned.Written), block) if LibraryOracleReplay.posted(step.name).isDefined =>
+            assertEquals(block.name, step.name)
+            (file, block)
+        }
+      }
+
+  private def post(backend: SyncBackend, port: Int, path: String): String =
+    val answer = basicRequest.post(Uri.unsafeParse(s"http://127.0.0.1:$port$path")).send(backend)
+    answers.of(answer.code.code, answer.body.merge)
+
   private def get(backend: SyncBackend, port: Int, path: String): String =
     val answer = basicRequest.get(Uri.unsafeParse(s"http://127.0.0.1:$port$path")).send(backend)
     answers.of(answer.code.code, answer.body.merge)
@@ -164,6 +180,12 @@ final class LibraryOracleReplaySuite extends FunSuite:
                     case LibraryOracleReplay.Expected.SameStatus(_) if actual.take(4) != block.answer.take(4) =>
                       Some(s"$file: ${block.name}: master answered ${block.answer.take(3)}, next ${actual.take(3)}")
                     case _ => None
+            } ++ written(snapshot).flatMap { (file, block) =>
+              val path = LibraryOracleReplay.posted(block.name).getOrElse(fail(s"no request for ${block.name}"))
+              val actual = post(client, binding.port, path)
+              Option.when(actual != block.answer)(
+                s"$file: ${block.name} (written)\n--- master\n${block.answer}\n--- next\n$actual"
+              )
             }
           finally client.close()
         }
@@ -174,6 +196,12 @@ final class LibraryOracleReplaySuite extends FunSuite:
     test(s"master's answers on the ${snapshot.toString.toLowerCase(Locale.ROOT)} fixture are next's, over HTTP"):
       assertEquals(replay(snapshot).mkString("\n\n"), "")
   }
+
+  test("the writes replayed as written are the edges' resolve, on the crafted fixture"):
+    assertEquals(
+      written(Snapshot.Crafted).map((file, block) => s"$file: ${block.name}"),
+      Vector("citations: edges resolve")
+    )
 
   test("every replayed step is served alike, answered with master's status for a recorded reason, or not yet"):
     val counted = Snapshot.values.toVector

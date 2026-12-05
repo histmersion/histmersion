@@ -50,6 +50,10 @@ object LibraryOracleReplay:
   def counted: Map[String, Int] =
     Map("same" -> 41, "without" -> 2, "status" -> 5, "reworded" -> 6, "refused" -> 4, "not yet" -> 120)
 
+  def posted(step: String): Option[String] = step match
+    case "edges resolve" => Some("/api/edges/resolve")
+    case _               => None
+
   def path(step: String): Option[String] = step match
     case "neighbors after resolve"      => Some("/api/neighbors/zqalpha1990_tell")
     case get if get.startsWith("GET /") => Some(get.stripPrefix("GET "))

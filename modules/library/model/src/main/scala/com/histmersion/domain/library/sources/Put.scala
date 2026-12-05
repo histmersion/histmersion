@@ -2,6 +2,8 @@ package com.histmersion.domain.library.sources
 
 import com.histmersion.domain.kernel.creator.Creator
 import com.histmersion.domain.kernel.entity.Id
+import com.histmersion.domain.kernel.problem.Problems
+import com.histmersion.domain.library.citations.Edge
 import com.histmersion.domain.kernel.time.{Period, Year}
 import com.histmersion.domain.library.Citekey
 import com.histmersion.domain.library.findings.Finding
@@ -26,8 +28,15 @@ final case class Put(
     influential: Option[Source.Count],
     provenance: Option[Source.Provenance],
     calibre: Option[Source.CalibreId],
-    findings: Vector[Finding.Input]
+    findings: Vector[Finding.Input],
+    edges: Vector[Edge.Input]
 ):
+  def outgoing(citekey: Citekey, formers: Set[Citekey]): Either[Problems, Vector[Edge.Outgoing]] =
+    val itself = (formers + citekey).map(Edge.Name.of)
+    Edge.Input
+      .outgoing(accepted = itself, inputs = edges, part = Edge.Part.Written)
+      .flatMap(wanted => Edge.Outgoing.distinct(citekey, itself, wanted))
+
   def over(existing: Source, at: Source.Time): Source =
     existing
       .modify(_.title)
