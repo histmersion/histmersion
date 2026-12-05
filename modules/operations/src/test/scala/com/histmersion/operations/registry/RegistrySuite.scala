@@ -1,6 +1,7 @@
 package com.histmersion.operations.registry
 
-import com.histmersion.api.kernel.operation.{Catalogue, Command, Operation, Rationale, Surface, Surfaces}
+import com.histmersion.api.kernel.operation.{Catalogue, Command, Operation, Permission, Rationale, Surface, Surfaces}
+import com.histmersion.operations.grant.{Authorizer, Grant}
 import com.histmersion.api.kernel.problem.Problem as WireProblem
 import com.histmersion.domain.kernel.principal.Principal
 import com.histmersion.domain.kernel.problem.{Problem, Problems}
@@ -40,6 +41,8 @@ final class RegistrySuite extends FunSuite:
     authentication = new Authentication:
       def principal(request: ServerRequest): Either[Problems, Principal] = Right(Principal.Anonymous)
     ,
+    authorizer = Authorizer(new Authorizer.Policy:
+      def permits(principal: Principal): Set[Grant.Name] = Set(Grant.InstanceRead.name)),
     answers = new Answers:
       def wire(problem: Problem): WireProblem =
         WireProblem(WireProblem.Group("probe"), WireProblem.Case("probe"), WireProblem.Text("a probe"))
@@ -53,6 +56,20 @@ final class RegistrySuite extends FunSuite:
     val offered = registry.commands[Probe](catalogue)
     assertEquals(offered.map(_.words), Vector(Vector(Command.Word("everywhere"))))
     assertEquals(offered.map(_.method), Vector(Command.Method.Get))
+    assertEquals(offered.map(_.permission), Vector(Permission.Name("instance.read")))
+
+  test("a caller is offered the tools whose permission it holds, and no other"):
+    val tools = registry.tools[Probe](catalogue, Tool.Rendering.json)
+    val reader = Authorizer(new Authorizer.Policy:
+      def permits(principal: Principal): Set[Grant.Name] = Set(Grant.InstanceRead.name))
+    val writer = Authorizer(new Authorizer.Policy:
+      def permits(principal: Principal): Set[Grant.Name] = Set(Grant.SettingsWrite.name))
+    assertEquals(
+      tools.map(_.permission),
+      Vector(Permission.Name("instance.read"), Permission.Name("settings.write"))
+    )
+    assertEquals(Mcp.permitted(tools, reader, Principal.Anonymous).map(_.name), Vector(Operation.Id("everywhere")))
+    assertEquals(Mcp.permitted(tools, writer, Principal.Anonymous).map(_.name), Vector(Operation.Id("mcp_only")))
 
   test("the documented endpoints are the REST operations as declared, without the server's own inputs"):
     val documented = registry.documented[Probe](catalogue)

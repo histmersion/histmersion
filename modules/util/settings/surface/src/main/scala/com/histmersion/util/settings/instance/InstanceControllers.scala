@@ -1,6 +1,6 @@
 package com.histmersion.util.settings.instance
 
-import com.histmersion.api.kernel.operation.Command
+import com.histmersion.api.kernel.operation.{Command, Operation}
 import com.histmersion.api.settings.Field
 import com.histmersion.api.settings.instance.{About, Health, Info, Session, UiConfig}
 import com.histmersion.domain.kernel.grant.Granted
@@ -20,11 +20,13 @@ final class InstanceControllers(
     jobs: JobService,
     settings: SettingsSource,
     ui: UiConfig,
-    listing: Command.Listing
+    listing: Command.Listing,
+    requirements: Operation.Requirements
 ):
   def version: Info = info
 
-  def commands: Command.Listing = listing
+  def commands(using grant: Granted.InstanceRead): Command.Listing =
+    listing.permitted(authorizer.permissions(grant.principal))
 
   def health: Health =
     Health(
@@ -38,7 +40,8 @@ final class InstanceControllers(
   def session(using grant: Granted.InstanceRead): Session =
     Session(
       principal = InstanceControllers.principal(grant.principal),
-      permissions = authorizer.permitted(grant.principal).map(_.name.transformInto[Session.Name])
+      permissions = authorizer.permitted(grant.principal).map(_.name.transformInto[Session.Name]),
+      operations = requirements.callable(authorizer.permissions(grant.principal))
     )
 
   def about: About =

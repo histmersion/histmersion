@@ -6,7 +6,7 @@ import com.histmersion.domain.kernel.entity.{Id, IdSource}
 import com.histmersion.domain.kernel.paging.Paging
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.kernel.Words
-import com.histmersion.util.identity.Origin
+import com.histmersion.util.identity.{Origin, Referables}
 import com.histmersion.util.nonempty.NonEmptyVector
 import java.time.Clock
 import java.util.concurrent.atomic.AtomicReference
@@ -37,8 +37,8 @@ object BookmarkService:
       asked: Asked,
       site: Site
   ): Either[Problems, Vector[Listed[Bookmark]]] =
-    site.referables
-      .listed(bookmarks.filter(bookmark => asked.shape.forall(_ == Target.shape(bookmark.target))))(
+    Listed
+      .of(site.referables, bookmarks.filter(bookmark => asked.shape.forall(_ == Target.shape(bookmark.target))))(
         target = _.target,
         stored = _.shown
       )
@@ -49,8 +49,8 @@ object BookmarkService:
 
   private def made(owner: Personal.Owner, added: Added, creator: Creator, site: Site): Either[Problems, Bookmark] =
     val at = Personal.Time.of(site.clock)
-    site.referables
-      .resolvedTarget(added.target)
+    Target
+      .resolved(added.target, site.referables)
       .map(target =>
         Bookmark(
           id = site.ids.next[Bookmark](),

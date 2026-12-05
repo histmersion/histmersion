@@ -111,7 +111,8 @@ Results in `spikes/`, sources on the branch `m0-spikes` (`spikes/<name>/`). What
   `domain.kernel.problem` (every layer matches on them); E-PROBLEM's second clause refuses building either outside a
   kernel package.
 - **`boundary-dom`'s JS tests run on jsdom** (`scalajs-env-jsdom-nodejs`, the Scala.js environment for a DOM), with
-  `jsdom` installed by npm in CI and in the dev setup.
+  `jsdom` installed by npm in CI and in the dev setup. So do the JS tests of every part that uses Laminar
+  (`web-kernel`, `web`; lane 2, 2026-12-05): the sink and the router reach the DOM.
 
 ## Decided on 2026-12-04 (M1 lane 2; coordinator, the owner may veto)
 
@@ -204,6 +205,43 @@ Results in `spikes/`, sources on the branch `m0-spikes` (`spikes/<name>/`). What
   `Personal`); writes are offered on REST and the CLI, reads everywhere (master's MCP had the read tools only); a
   closed vocabulary in a query parameter is read by its JSON wire word (`Operation.word`), a mismatch answered as
   Usage; wire ids are UUIDs and wire times instants (`boundary-json` gained their codecs).
+
+## Decided on 2026-12-05 (M1 lane 2; coordinator, the owner may veto)
+
+- **The CLI reads files through `util.storage` and its settings through `util-settings-config`** (#299, #300): the
+  edges cli → `util-storage-infra` and cli → `util-settings-config` are accepted; `util.storage` no longer sees
+  `util.database`, and E-LIB refuses a JDBC driver, pool or Flyway on the CLI's class path.
+- **An MCP tool's input schema is composed from its parts' derived schemas** (`operations.registry.Tool`): each path
+  capture, query parameter and body keeps the schema Kindlings derived for it, and the tool's input object only lists
+  them; no tapir `Schema` is built by hand, so E-SCHEMA holds as written.
+- **`GET /api/config` is not an MCP tool** (its `Surfaces.Only` rationale): the page's drawing values are no agent's
+  concern, and master's `config` tool is the settings tools.
+- **What a caller is offered follows its permissions**: every operation a catalogue declares `Requires` a permission
+  (`Catalogue.declare` takes nothing else), each command and tool carries it, and `tools/list` and
+  `GET /api/commands` list only the operations whose permission the caller holds; a call of a tool not listed is
+  answered `Unknown tool`, the REST handler's own refusal stays behind it.
+- **The web session is built now, for the owner alone** (G106): a page opened by a request the server admits (a trusted
+  network, or the API key) sets an HttpOnly, SameSite=Strict session cookie (Secure when served over https, directly or
+  through a declared proxy) naming `Principal.Local`, the one principal until accounts; the page carries the session's
+  token (an HMAC of the cookie, synchroniser pattern, in a `<meta>` of the page served with `no-store`) and sends it as
+  `X-Histmersion-Csrf` on every change. A change carrying the cookie without the token is refused (`ForgedRequest`),
+  with a cookie of an earlier run refused as `StaleSession` (the signing secret lives as long as the process); a read
+  with such a cookie falls back to the network's standing. A session lets a network that needs the key in; a refused
+  network stays refused. Accounts extend the cookie with a `Person`. `GET /api/session` lists the operation ids the
+  caller may call, from the same permission table as `tools/list` and `GET /api/commands`.
+
+## Decided on 2026-12-05 (coordinator on #179, the owner may veto; recorded by M3 lane 1)
+
+- **The item ports live in `util.identity`**, which both personal and every domain already see: `Reference` (an item's
+  kind, key and uid), `Reference.Kind` (the closed vocabulary of item kinds: source, article, event, place, picture,
+  goal — the identity area's, as master's `AliasKinds` was), `Readable`/`Readables` (what is unread) and
+  `Referable`/`Referables` (how a kept item is resolved and described). Personal consumes them; a domain implements them
+  in its model part (`Source.Readable`, `Source.Referable` in library-model) and the composition registers them
+  (`server/PersonalOwners`). No new edge, no canary change. `Referable.Recorded` joins an owner's live records and
+  former keys (`Referable.Owner`) with the identity's merges and deletions (`RecordService.fates` over `uid_aliases`
+  and `tombstones`), so every domain describes a renamed, merged or deleted item the same way.
+- Personal's `Target.Kind` is gone: personal names `Reference.Kind` (an `export` of the enum is refused by E-ALIAS;
+  the newtypes `Target.Key` and `Target.Label` are exported from `Reference`).
 
 ## Next
 
