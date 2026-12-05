@@ -22,10 +22,11 @@ final class CommandSuite extends FunSuite:
 
   test("the request a command sends is read from the operation's endpoint"):
     assertEquals(
-      Command.of(edit, Vector(Command.Word("notes"), Command.Word("edit"))),
+      Command.of(edit, Vector(Command.Word("notes"), Command.Word("edit")), Permission.Name("personal.write")),
       Command(
         words = Vector(Command.Word("notes"), Command.Word("edit")),
         summary = Operation.Summary("edit a note"),
+        permission = Permission.Name("personal.write"),
         method = Command.Method.Patch,
         path = Vector(
           Command.Segment(Command.Segment.Role.Fixed, Command.Segment.Text("api")),
@@ -44,8 +45,22 @@ final class CommandSuite extends FunSuite:
     )
 
   test("a listing reads back as it was written"):
-    val listing = Command.Listing(Vector(Command.of(edit, Command.Word.of(Operation.Id("note_edit")))))
+    val listing = Command.Listing(
+      Vector(Command.of(edit, Command.Word.of(Operation.Id("note_edit")), Permission.Name("personal.write")))
+    )
     val written = writeToString(listing)
     assertEquals(readFromString[Command.Listing](written), listing)
     assert(written.contains(""""method":"PATCH""""), written)
     assert(written.contains(""""role":"capture""""), written)
+    assert(written.contains(""""permission":"personal.write""""), written)
+
+  test("a listing keeps the commands whose permission is held, in their order"):
+    val write = Command.of(edit, Command.Word.of(Operation.Id("note_edit")), Permission.Name("personal.write"))
+    val read = Command.of(edit, Command.Word.of(Operation.Id("notes")), Permission.Name("personal.read"))
+    val listing = Command.Listing(Vector(write, read))
+    assertEquals(listing.permitted(Set(Permission.Name("personal.read"))), Command.Listing(Vector(read)))
+    assertEquals(
+      listing.permitted(Set(Permission.Name("personal.read"), Permission.Name("personal.write"))),
+      listing
+    )
+    assertEquals(listing.permitted(Set.empty), Command.Listing(Vector.empty))

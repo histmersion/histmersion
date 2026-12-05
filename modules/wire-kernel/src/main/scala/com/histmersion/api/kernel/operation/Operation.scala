@@ -23,6 +23,9 @@ object Operation:
   type Summary = Summary.T
   object Summary extends Newtype[String, Pure]
 
+  type Guidance = Guidance.T
+  object Guidance extends Newtype[String, Pure]
+
   def answering: PublicEndpoint[Unit, (StatusCode, Error), Unit, Any] =
     anonymous.errorOut(statusCode.and(json[Error]))
 
