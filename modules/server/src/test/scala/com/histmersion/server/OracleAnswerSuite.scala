@@ -46,6 +46,14 @@ final class OracleAnswerSuite extends FunSuite:
       "200 {\n  \"a\" : 1\n}"
     )
 
+  test("a schema listing without some tables is laid out again without them"):
+    assertEquals(
+      OracleAnswer.withoutTables(Set("log_events"))(
+        answer.of(200, """{"tables":[{"name":"log_events"},{"name":"sources"}]}""")
+      ),
+      "200 {\n  \"tables\" : [\n    {\n      \"name\" : \"sources\"\n    }\n  ]\n}"
+    )
+
   test("a text answer is normalised line by line"):
     assertEquals(answer.of(200, "took · 12 ms\nplain"), "200 took · N ms\nplain")
 

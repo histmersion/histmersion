@@ -68,11 +68,23 @@ object OpenApiContractSuite:
       "/api/source-aliases",
       "/api/neighbors/{citekey}",
       "/api/graph/{citekey}",
-      "/api/contradictions"
+      "/api/contradictions",
+      "/api/query",
+      "/api/schema/tables"
     )
 
   def intended: Vector[String] =
-    errorOutcome ++ session ++ statedFields ++ enumerations ++ titles ++ bookmarks ++ notes ++ reading ++ library
+    errorOutcome ++ session ++ statedFields ++ enumerations ++ titles ++ bookmarks ++ notes ++ reading ++ library ++
+      query
+
+  def query: Vector[String] =
+    Vector(
+      retitled(master = "QueryRequest", next = "Asked"),
+      retitled(master = "QueryResult", next = "Query"),
+      retitled(master = "SchemaColumn", next = "Field1"),
+      retitled(master = "SchemaTable", next = "Table"),
+      retitled(master = "SchemaTables", next = "Tables")
+    )
 
   private def edgeKinds: String =
     """["references","challenges","refutes","updates","superseded_by","supersedes","confirms","cites",""" +

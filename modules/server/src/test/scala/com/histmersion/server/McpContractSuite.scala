@@ -61,6 +61,8 @@ final class McpContractSuite extends FunSuite:
         "neighbors",
         "notes",
         "passages",
+        "query",
+        "schema",
         "search"
       )
     )
@@ -109,6 +111,9 @@ object McpContractSuite:
         is.required.filterNot(was.required.contains).map(p => s"$name: $p required only on next")
     }
     onlyMaster ++ onlyNext ++ both
+
+  private def statementBody: String =
+    "the tool's argument is POST /api/query's JSON body, {\"sql\": …}, as every JSON body is the argument body"
 
   private def grouping: String =
     "grouping by time or region is the histogram tool's by, depth, asOf and samples: one operation per endpoint"
@@ -200,6 +205,10 @@ object McpContractSuite:
     "geo_when: argument periodStart only on master" -> "a deprecated alias of from, dropped",
     "geo_when: argument periodEnd only on master" -> "a deprecated alias of to, dropped",
     "geo_when: argument title only on next" -> "master's REST feed read title too; the tool takes the feed's parameters",
+    "query: argument sql only on master" -> statementBody,
+    "query: sql required only on master" -> statementBody,
+    "query: argument body only on next" -> statementBody,
+    "query: body required only on next" -> statementBody,
     "geo_when: argument sort only on next" ->
       "the feed's parameters are search's; the findings come earliest first whatever the sort, as on master's REST"
   )

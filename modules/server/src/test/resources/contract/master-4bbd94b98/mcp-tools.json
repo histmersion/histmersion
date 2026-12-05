@@ -535,6 +535,28 @@
             "region": { "type": "string" }
           }
         }
+      },
+      {
+        "name": "query",
+        "description": "Run ONE read-only SQL statement against the Histmersion Postgres/PostGIS store and get columns + rows back as a Markdown table. Use it for the questions `search`/`facets`/`histogram` cannot express — cross-tabulations, counts by two dimensions, set differences. The statement runs in a READ ONLY transaction with a statement timeout and a row cap, so INSERT/UPDATE/DELETE/CREATE/DROP are refused by Postgres itself; SELECT only. Deep time is an int8range of SIGNED years (BCE negative) — read the inclusive upper bound as `upper(period) - 1`. Geometry is PostGIS; use ST_X/ST_Y/ST_AsText. Tables: acquire_attempts(id, citekey); agent_allowances(target, limits, reserve_pct, updated_at); agent_autopilot(id); agent_leases(name); agent_managers(id, kind, created_at); agent_messages(created_at); agent_role_chains(role, models, updated_at); agent_role_fallthrough(role, fallthrough, updated_at); agent_state(key, value, updated_at); agent_steps(name, kind, status); alias_tombstones(alias, source_uid, origin, deleted_at); approvals(id, kind, citekey, status, created_at); article_aliases(slug, created_at); article_critique_reasons(slug, src, dst); article_links(src_slug, target_kind, target); article_versions(id, slug, created_at); articles(slug, title, kind, tags, period, regions, created_at); assessments(citekey); asset_links(id, citekey, created_at); assets(citekey, name, kind, geom, period, created_at); attestations(id, citekey, created_at); bookmarks(id, label, created_at); candidate_watches(kind, created_at); corrections(id, status, created_at); edges(src, dst, kind, created_at); event_aliases(created_at); event_catalogue(label, kind); event_datings(citekey); event_edges(kind, citekey); event_import_parts(done_at); event_link_candidates(citekey, status); event_link_checks(event_id, checked_at); event_participants(citekey); events(id, label, kind, geom, citekey, created_at); finding_places(finding_id, place_id); findings(id, citekey, claim, region_name, geom, period, tags, created_at); findings_flat(id, citekey, claim, region_name, tags); gazetteer_sources(kind, title, period); goal_aliases(created_at); goal_focus(slug); goal_links(kind, created_at); goal_schedules(kind, created_at); goals(slug, title, status, tags, regions, period, created_at); instance(id, label, created_at); jobs(id, kind, citekey, status, created_at); land(id, geom); log_counts(minute, tbl, op, n); log_events(id, label, kind); log_writes(id, label); manager_events(id, kind, text); manager_hint_uses(hint_id, run_id); manager_hints(id, text, created_at); manager_items(id, kind, status, created_at); map_changes(id); media_checks(provider, target_type, target_id, checked_at, found, qid); media_links(created_at); merge_decisions(issue_id, decision, merge_id, decided_at); merge_ledger(kind); merge_sessions(bundle, resolutions, updated_at); merges(id); notes(id, created_at); periods(id, label, period, created_at); place_aliases(created_at); place_descriptions(text); place_footprints(id, geom, period, citekey); place_links(place_id, scheme, external_id, relation, import_source, import_ref); place_names(name, period); place_overrides(kind, period, created_at); place_relations(kind, period); place_removals(id, label); place_types(period, citekey); places(id, label, kind, geom, period, created_at); plan_pools(pool, held, floors, refusal, refusal_until, plan_type); plan_quota_readings(kind); plan_quota_refreshes(id); queue_items(id, list, text, topic, status, created_at, done_at); read_marks(id, created_at); retraction_watch(doi); review_ledgers(slug, created_at); seed_versions(name); site_undated_build(id); site_undated_cells(z, gx, gy, site_type, n, sx); source_aliases(citekey, created_at); source_candidates(id, doi, title, year); source_chunks(citekey, ord); source_identifiers(source_uid, scheme, value); sources(citekey, doi, title, year, status, topics, regions, tags, period); tombstones(kind); ui_seen(board, seen_at); uid_aliases(kind, created_at); unresolved_edges(src, dst, kind); upstream_quota(upstream, day, lookup_tokens, search_tokens, blocked_until, blocked_why).",
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "title": "QueryInput",
+          "type": "object",
+          "required": ["sql"],
+          "properties": {
+            "sql": { "description": "One read-only SQL statement (Postgres refuses writes)", "type": "string" }
+          }
+        }
+      },
+      {
+        "name": "schema",
+        "description": "List the tables, columns and types that `query` can read (from the live information_schema). Use to check column names before writing SQL — not for searching the corpus.",
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "title": "SchemaInput",
+          "type": "object"
+        }
       }
     ]
   }

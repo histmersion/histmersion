@@ -19,6 +19,7 @@ object Statement extends Newtype[String, Pure]:
   type Word = Word.T
   object Word extends Newtype[String, Pure]:
     private[database] def of(text: String): Word = carry(text)
+    private[database] def text(word: Word): String = unwrap(word)
 
   type Timeout = Timeout.T
   object Timeout extends Newtype[Int, Positive]:
@@ -47,13 +48,32 @@ object Statement extends Newtype[String, Pure]:
 
   final case class Result(columns: Vector[Column], rows: Vector[Vector[Option[Cell]]], completeness: Completeness)
 
+  trait Reader:
+    def run(statement: Statement): Either[Problems, Result]
+    def relations(): Either[Problems, Vector[Schema.Relation]]
+
+  type Sentence = Sentence.T
+  object Sentence extends Newtype[String, Pure]:
+    private[database] def of(text: String): Sentence = carry(text)
+    private[database] def flattened(sentence: Sentence): Sentence = carry(unwrap(sentence).replace('\n', ' '))
+
   enum Problem extends KernelProblem derives CanEqual:
     case Empty
     case Several(count: Int)
     case Controls(word: Word)
     case Failed(fault: Fault)
 
-    def outcome: Outcome = Outcome.Usage
+    def outcome: Outcome = this match
+      case Several(_)                      => Outcome.Refused
+      case Empty | Controls(_) | Failed(_) => Outcome.Usage
+
+    def sentence: Sentence = this match
+      case Empty      => Sentence.of("sql is required")
+      case Several(_) => Sentence.of("a query runs exactly one statement: drop the ';'-separated batch and ask again")
+      case Controls(word) =>
+        Sentence.of(s"unknown query statement '${Word.text(word)}' (one of: SELECT, WITH)")
+      case Failed(fault) =>
+        Sentence.flattened(fault.detail.fold(Sentence.lift.carried(fault.failure))(Sentence.lift.carried(_)))
 
   def single(asked: Asked): Either[Problems, Statement] =
     val text = Asked.text(asked)

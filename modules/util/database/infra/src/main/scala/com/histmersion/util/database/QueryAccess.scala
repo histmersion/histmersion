@@ -11,8 +11,11 @@ import com.histmersion.util.nonempty.NonEmptyVector
 import com.zaxxer.hikari.{HikariConfig, HikariDataSource}
 import javax.sql.DataSource
 
-final class QueryAccess private (source: DataSource, val role: QueryAccess.Role, limits: Statement.Limits):
+final class QueryAccess private (source: DataSource, val role: QueryAccess.Role, limits: Statement.Limits)
+    extends Statement.Reader:
   val statements: ReadOnlyStatements = ReadOnlyStatements(source, limits)
+
+  def run(statement: Statement): Either[Problems, Statement.Result] = statements.run(statement)
 
   def relations(): Either[Problems, Vector[Schema.Relation]] =
     PostgresTransactor(source, None)

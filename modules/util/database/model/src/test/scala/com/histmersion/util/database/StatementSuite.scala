@@ -1,6 +1,6 @@
 package com.histmersion.util.database
 
-import com.histmersion.domain.kernel.problem.Problem
+import com.histmersion.domain.kernel.problem.{Fault, Outcome, Problem}
 import munit.FunSuite
 
 final class StatementSuite extends FunSuite:
@@ -37,3 +37,31 @@ final class StatementSuite extends FunSuite:
     assertEquals(judged("/* hi */ Begin"), Left(Vector(Statement.Problem.Controls(Statement.Word("BEGIN")))))
     assertEquals(judged("DO $$ BEGIN END $$"), Left(Vector(Statement.Problem.Controls(Statement.Word("DO")))))
     assert(judged("WITH settings AS (SELECT 1) SELECT * FROM settings").isRight)
+
+  test("each refusal says what to do as master said it; a batch is refused, the rest are a usage"):
+    assertEquals(Statement.Problem.Empty.sentence, Statement.Sentence("sql is required"))
+    assertEquals(
+      Statement.Problem.Several(2).sentence,
+      Statement.Sentence("a query runs exactly one statement: drop the ';'-separated batch and ask again")
+    )
+    assertEquals(
+      Statement.Problem.Controls(Statement.Word("SET")).sentence,
+      Statement.Sentence("unknown query statement 'SET' (one of: SELECT, WITH)")
+    )
+    assertEquals(
+      Statement.Problem
+        .Failed(
+          Fault(
+            Fault.Failure("org.postgresql.util.PSQLException"),
+            Some(Fault.Detail("ERROR: relation \"nowhere\" does not exist\n  Position: 22"))
+          )
+        )
+        .sentence,
+      Statement.Sentence("ERROR: relation \"nowhere\" does not exist   Position: 22")
+    )
+    assertEquals(
+      Statement.Problem.Failed(Fault(Fault.Failure("java.sql.SQLException"), None)).sentence,
+      Statement.Sentence("java.sql.SQLException")
+    )
+    assertEquals(Statement.Problem.Several(2).outcome, Outcome.Refused)
+    assertEquals(Statement.Problem.Empty.outcome, Outcome.Usage)

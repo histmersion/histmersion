@@ -11,6 +11,7 @@ import com.histmersion.domain.library.findings.FindingService
 import com.histmersion.domain.catalogue.CatalogueState
 import com.histmersion.domain.catalogue.places.PlaceScopeService
 import com.histmersion.domain.kernel.time.Year
+import com.histmersion.domain.library.query.QueryService
 import com.histmersion.domain.library.search.{Histogram, Search, SearchService}
 import com.histmersion.domain.library.sources.{ArticleMentions, Body, Passages, SourceService}
 import com.histmersion.domain.personal.{
@@ -81,7 +82,8 @@ final case class TestComposition(
       sources: SourceService,
       search: SearchService,
       findings: FindingService,
-      citations: CitationService
+      citations: CitationService,
+      query: QueryService = TestComposition.query
   ): Composition^ =
     val layers = Layers
       .of(reference, Layers.UserFile.none, Map.empty)
@@ -149,6 +151,7 @@ final case class TestComposition(
       search = search,
       searching = TestComposition.searching,
       timeline = TestComposition.timeline,
+      query = query,
       reloading = Reloading(Graph[Layers, Http^{}](layers, TestComposition.clock), settings, Reload.Drain(0L))(using
         TestComposition.offline
       ),
@@ -171,6 +174,8 @@ object TestComposition:
   def offline: Http = Http.scripted(request => Left(NonEmptyVector.one(HttpProblem.Malformed(request.url))))
 
   def mcpLimits: Mcp.Limits = Mcp.Limits(Mcp.ResultMaxChars(100000), Mcp.ArgumentsMaxChars(67108864))
+
+  def query: QueryService = QueryService.InMemory(Vector.empty, Map.empty, clock)
 
   def searching: Search.Limits =
     Search.Limits(

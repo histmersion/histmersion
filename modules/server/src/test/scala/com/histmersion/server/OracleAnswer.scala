@@ -65,6 +65,19 @@ object OracleAnswer:
         status + laidOut(Json.Obj(JsonObject(fields.fields.filterNot((key, _) => keys.contains(key)))))
       case _ => answer
 
+  def withoutTables(names: Set[String]): String -> String = answer =>
+    val (status, body) = answer.splitAt(4)
+    def unlisted(table: Json): Boolean =
+      table.asObject.flatMap(_("name")).flatMap(_.asString).exists(names.contains)
+    Try(readFromString(body)(using JsonCodec.jsonValueCodec)).toOption match
+      case Some(Json.Obj(fields)) =>
+        val kept = fields.fields.map {
+          case ("tables", Json.Arr(tables)) => "tables" -> Json.Arr(tables.filterNot(unlisted))
+          case other                        => other
+        }
+        status + laidOut(Json.Obj(JsonObject(kept)))
+      case _ => answer
+
   def names(table: String): Map[String, String] =
     table.linesIterator
       .map(_.split("\t", 2).toList)

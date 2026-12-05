@@ -11,7 +11,26 @@ object LibraryOracleReplay:
 
   final case class Call(tool: String, arguments: String)
 
+  final case class Post(path: String, body: String)
+
+  def posted(step: String): Option[Post] =
+    Option.when(step.startsWith("POST /api/query "))(
+      Post(path = "/api/query", body = statement(step.stripPrefix("POST /api/query ")))
+    )
+
+  private def statement(sql: String): String =
+    s"""{"sql":"${sql.replace("\\", "\\\\").replace("\"", "\\\"")}"}"""
+
   def call(step: String): Option[Call] = step.split(" ", 3).toVector match
+    case Vector("tool", "query") =>
+      Some(
+        Call(
+          tool = "query",
+          arguments = s"""{"body":${statement("SELECT citekey FROM sources ORDER BY citekey LIMIT 2")}}"""
+        )
+      )
+    case Vector("tool", "query", "refused") =>
+      Some(Call(tool = "query", arguments = s"""{"body":${statement("DROP TABLE sources")}}"""))
     case Vector("tool", "search", arguments) if arguments.contains("\"groupBy\":") =>
       Some(Call(tool = "histogram", arguments = grouped(arguments)))
     case Vector("tool", tool, arguments) if arguments.startsWith("{") =>
@@ -64,7 +83,9 @@ object LibraryOracleReplay:
     "a tool's Markdown is rendered from the answer alone, which does not name the citekey asked (migration.md §6)"
 
   def counted: Map[String, Int] =
-    Map("same" -> 129, "without" -> 2, "status" -> 9, "reworded" -> 6, "refused" -> 6, "not yet" -> 26)
+    Map("same" -> 133, "without" -> 2, "status" -> 16, "reworded" -> 7, "refused" -> 7, "not yet" -> 13)
+
+  private def unlisted: Set[String] = Set("log_counts", "log_events", "log_writes")
 
   def path(step: String): Option[String] = step match
     case "neighbors after resolve"      => Some("/api/neighbors/zqalpha1990_tell")
@@ -121,11 +142,29 @@ object LibraryOracleReplay:
     case grouped if grouped.startsWith("tool search") && grouped.contains("groupBy") => Expected.Same
     case brief if brief.startsWith("tool search") && brief.contains("verbose")       =>
       Expected.NotYet("the brief listing reads the input asked: the renderer's input (#335)")
-    case tool if tool.startsWith("tool search")                                         => Expected.Same
-    case query if query.startsWith("POST /api/query") || query.startsWith("tool query") =>
-      Expected.NotYet("the read-only query and the schema: S8")
-    case schema if schema.startsWith("GET /api/schema") => Expected.NotYet("the read-only query and the schema: S8")
+    case tool if tool.startsWith("tool search") => Expected.Same
+    case "tool query refused"                   =>
+      Expected.Refused(
+        "a refusal's text is next's problem, and master's appended the schema listing: the tool schema has it " +
+          "(migration.md §6)"
+      )
+    case "tool query"                                                                => Expected.Same
+    case query if answeredStatements.contains(query.stripPrefix("POST /api/query ")) => Expected.Same
+    case query if query.startsWith("POST /api/query ")                               =>
+      Expected.SameStatus("a refusal's body is next's problem: outcome, group, case, text (migration.md §6)")
+    case schema if schema.startsWith("GET /api/schema") =>
+      Expected.Reworded(
+        OracleAnswer.withoutTables(unlisted),
+        "the query role may not read the write log (log_counts, log_events, log_writes), and information_schema " +
+          "lists only what it may read; master listed them as the application's role (migration.md §6)"
+      )
     case _ => Expected.NotYet("facets, findings, the histogram and aggregate: S7")
+
+  private def answeredStatements: Set[String] = Set(
+    "SELECT citekey, year, status FROM sources ORDER BY citekey",
+    "SELECT count(*) AS n, status FROM sources GROUP BY status ORDER BY status",
+    "SELECT id, claim FROM findings ORDER BY id LIMIT 3"
+  )
 
   def expected(file: String, step: String): Expected =
     (file, path(step)) match

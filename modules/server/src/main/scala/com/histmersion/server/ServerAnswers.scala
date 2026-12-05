@@ -9,7 +9,7 @@ import com.histmersion.domain.library.sources.{Passages, Source}
 import com.histmersion.domain.personal.{Bookmark, Note, Personal, ReadMark, Target}
 import com.histmersion.operations.grant.Grant
 import com.histmersion.operations.registry.{Answers, Undecodable}
-import com.histmersion.util.database.DatabaseProblem
+import com.histmersion.util.database.{DatabaseProblem, Statement}
 import com.histmersion.util.runtime.Graph
 import com.histmersion.util.settings.{Access, Restarter, Setting, Write}
 
@@ -60,7 +60,8 @@ final class ServerAnswers extends Answers:
         WireProblem.Case("Unreadable"),
         Sentence.unreadable(table, column)
       )
-    case _ =>
+    case statement: Statement.Problem => ServerAnswers.statement(statement)
+    case _                            =>
       ServerAnswers.entry(
         WireProblem.Group("server"),
         WireProblem.Case("Unclassified"),
@@ -234,6 +235,14 @@ object ServerAnswers:
             "the pattern ran longer over the source than the setting histmersion.limits.passages.regex-timeout-ms allows"
           )
         )
+
+  private def statement(problem: Statement.Problem): WireProblem =
+    val problemCase = problem match
+      case Statement.Problem.Empty       => WireProblem.Case("Empty")
+      case Statement.Problem.Several(_)  => WireProblem.Case("Several")
+      case Statement.Problem.Controls(_) => WireProblem.Case("Controls")
+      case Statement.Problem.Failed(_)   => WireProblem.Case("Failed")
+    entry(WireProblem.Group("query"), problemCase, WireProblem.Text.lift.carried(problem.sentence))
 
   private def library(problem: LibraryControllers.Problem): WireProblem = problem match
     case LibraryControllers.Problem.Malformed(_) =>

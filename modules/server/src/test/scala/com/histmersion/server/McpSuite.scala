@@ -76,7 +76,9 @@ final class McpSuite extends FunSuite:
         "search",
         "geo_when",
         "facets",
-        "histogram"
+        "histogram",
+        "query",
+        "schema"
       )
     )
 
