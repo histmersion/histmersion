@@ -16,7 +16,12 @@
     "direct-style-scala@virtuslab-scala-skill": true,
     "hearth@kubuszok": true,
     "kindlings@kubuszok": true,
-    "sbt-kubuszok@kubuszok": true
+    "sbt-kubuszok@kubuszok": true,
+    "sbt@kubuszok": true,
+    "metals@kubuszok": true
+  },
+  "env": {
+    "METALS_VERSION": "2.0.0-RC1"
   },
   "permissions": {
     "deny": [
