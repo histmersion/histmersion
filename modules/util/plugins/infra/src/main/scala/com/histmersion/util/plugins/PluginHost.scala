@@ -1,0 +1,177 @@
+package com.histmersion.util.plugins
+
+import com.histmersion.domain.kernel.problem.{Problem as KernelProblem, Problems}
+import com.histmersion.kernel.Secret
+import com.histmersion.plugin.api.{Credential, Log, Plugin, SecretVault, Settings}
+import com.histmersion.util.nonempty.NonEmptyVector
+import com.histmersion.util.plugins.guard.Guarded
+import scala.annotation.tailrec
+
+final class PluginHost(guarded: Guarded, logs: Plugin.Info.Id => Log):
+  def generation(
+      discovered: Guarded.Discovered,
+      configuration: PluginSet.Configuration,
+      previous: PluginSet,
+      rebuild: PluginHost.Rebuild
+  ): PluginSet =
+    val ordered = configuration.order
+    val lineup = Lineup.of(discovered.found.map(_.info), ordered.getOrElse(Vector.empty), Plugin.Spi.current)
+    val admitted = lineup.admitted.flatMap(info => discovered.found.find(_.info == info))
+    val notes = discovered.problems ++ ordered.left.toOption.toVector.flatMap(_.toVector) ++ lineup.problems
+    val refused = lineup.problems.collect(PluginHost.refusedEntry(discovered))
+    val registered =
+      admit(admitted.toList, discovered.loader, configuration, previous, rebuild, PluginHost.Progress.start)
+    resolved(registered, refused, notes)
+
+  @tailrec private def admit(
+      waiting: List[Guarded.Found],
+      loader: ClassLoader,
+      configuration: PluginSet.Configuration,
+      previous: PluginSet,
+      rebuild: PluginHost.Rebuild,
+      progress: PluginHost.Progress
+  ): PluginHost.Progress =
+    waiting match
+      case Nil            => progress
+      case found :: later =>
+        val advanced = configuration.block(found.info, loader) match
+          case Left(problems) => progress.entered(found.info, PluginSet.Status.Failed(problems))
+          case Right(block)   =>
+            val noted = progress.noted(block.unknown.map(PluginSet.Problem.UnknownSetting(found.info.id, _)))
+            block.enabled match
+              case Left(problems) => noted.entered(found.info, PluginSet.Status.Failed(problems))
+              case Right(false)   => noted.entered(found.info, PluginSet.Status.Disabled)
+              case Right(true) if rebuild.keeps(found.info.id, previous) => noted.carried(found.info, previous)
+              case Right(true)                                           => registered(found, block, noted)
+        admit(later, loader, configuration, previous, rebuild, advanced)
+
+  private def registered(
+      found: Guarded.Found,
+      block: PluginSet.Block,
+      progress: PluginHost.Progress
+  ): PluginHost.Progress =
+    val vaults = Staged.over[SecretVault](found.info.id, progress.vaults)
+    val context = PluginContext(logs(found.info.id), PluginContext.ungranted, vaults)
+    val outcome =
+      for
+        _ <- guarded.register(found, block.settings, context)
+        asked <- block.asked
+      yield asked
+    outcome match
+      case Left(problems) => progress.entered(found.info, PluginSet.Status.Failed(problems))
+      case Right(asked)   => progress.added(found.info, vaults.staged, asked)
+
+  private def resolved(
+      progress: PluginHost.Progress,
+      refused: Vector[PluginSet.Entry],
+      notes: Vector[KernelProblem]
+  ): PluginSet =
+    val outcomes = progress.asked.map((plugin, asked) => plugin -> credentials(plugin, asked, progress.vaults))
+    val failed = outcomes.collect { case (plugin, Left(problems)) => plugin -> problems }.toMap
+    val held = outcomes.collect { case (_, Right(found)) => found }.foldLeft(progress.credentials)(_ ++ _)
+    PluginSet(
+      plugins = (progress.entries ++ refused).map(entry =>
+        failed
+          .get(entry.info.id)
+          .fold(entry)(problems => PluginSet.Entry(entry.info, PluginSet.Status.Failed(problems)))
+      ),
+      vaults = progress.vaults.filterNot(contribution => failed.contains(contribution.plugin)),
+      credentials = held.filterNot((key, _) => failed.contains(key.plugin)),
+      notes = notes ++ progress.notes
+    )
+
+  private def credentials(
+      plugin: Plugin.Info.Id,
+      asked: Map[Credential.Setting, PluginSet.Reference],
+      vaults: Vector[Staged.Contribution[SecretVault]]
+  ): Either[Problems, Map[PluginSet.Held, Secret[SecretVault.Revealed]]] =
+    val answers = asked.toVector.map((setting, reference) =>
+      PluginSet.Held(plugin, setting) -> revealed(plugin, setting, reference, vaults)
+    )
+    NonEmptyVector.from(answers.flatMap(_._2.left.toOption.toVector.flatMap(_.toVector))) match
+      case Some(problems) => Left(problems)
+      case None           => Right(answers.collect { case (held, Right(secret)) => held -> secret }.toMap)
+
+  private def revealed(
+      plugin: Plugin.Info.Id,
+      setting: Credential.Setting,
+      reference: PluginSet.Reference,
+      vaults: Vector[Staged.Contribution[SecretVault]]
+  ): Either[Problems, Secret[SecretVault.Revealed]] =
+    reference match
+      case PluginSet.Reference.Revealed(secret)     => Right(secret)
+      case PluginSet.Reference.Vault(name, inVault) =>
+        vaults.find(_.id == name) match
+          case Some(vault) => guarded.resolve(vault, inVault).map(Secret(_))
+          case None        =>
+            Left(NonEmptyVector.one(PluginSet.Problem.NoVault(plugin, Settings.Key.lift.rewrapped(setting), name)))
+
+object PluginHost:
+  enum Rebuild:
+    case Everything
+    case Only(plugins: Set[Plugin.Info.Id])
+
+    def keeps(plugin: Plugin.Info.Id, previous: PluginSet): Boolean = this match
+      case Everything    => false
+      case Only(plugins) => !plugins.contains(plugin) && previous.status(plugin).isDefined
+
+  private def refusedEntry(discovered: Guarded.Discovered): PartialFunction[PluginSet.Problem, PluginSet.Entry] =
+    Function.unlift(problem => refusal(problem).flatMap(plugin => entry(discovered, plugin, problem)))
+
+  private def refusal(problem: PluginSet.Problem): Option[Plugin.Info.Id] = problem match
+    case PluginSet.Problem.Duplicate(plugin)      => Some(plugin)
+    case PluginSet.Problem.OtherSpi(plugin, _, _) => Some(plugin)
+    case PluginSet.Problem.Misnamed(plugin)       => Some(plugin)
+    case PluginSet.Problem.Reserved(plugin)       => Some(plugin)
+    case PluginSet.Problem.Unloadable(_) | PluginSet.Problem.NotInstalled(_) | PluginSet.Problem.UnknownSetting(_, _) |
+        PluginSet.Problem.Unreadable(_, _) | PluginSet.Problem.NoReference(_, _) | PluginSet.Problem.Unset(_, _, _) |
+        PluginSet.Problem.NoVault(_, _, _) | PluginSet.Problem.UnreadableOrder |
+        PluginSet.Problem.UnreadableDefaults(_) =>
+      None
+
+  private def entry(
+      discovered: Guarded.Discovered,
+      plugin: Plugin.Info.Id,
+      problem: PluginSet.Problem
+  ): Option[PluginSet.Entry] =
+    discovered.found
+      .find(_.info.id == plugin)
+      .map(found => PluginSet.Entry(found.info, PluginSet.Status.Failed(NonEmptyVector.one(problem))))
+
+  final private case class Progress(
+      entries: Vector[PluginSet.Entry],
+      vaults: Vector[Staged.Contribution[SecretVault]],
+      asked: Vector[(Plugin.Info.Id, Map[Credential.Setting, PluginSet.Reference])],
+      credentials: Map[PluginSet.Held, Secret[SecretVault.Revealed]],
+      notes: Vector[KernelProblem]
+  ):
+    def entered(info: Plugin.Info, status: PluginSet.Status): Progress =
+      Progress(entries :+ PluginSet.Entry(info, status), vaults, asked, credentials, notes)
+
+    def noted(more: Vector[KernelProblem]): Progress = Progress(entries, vaults, asked, credentials, notes ++ more)
+
+    def added(
+        info: Plugin.Info,
+        contributed: Vector[Staged.Contribution[SecretVault]],
+        references: Map[Credential.Setting, PluginSet.Reference]
+    ): Progress =
+      Progress(
+        entries :+ PluginSet.Entry(info, PluginSet.Status.Registered),
+        vaults ++ contributed,
+        asked :+ (info.id -> references),
+        credentials,
+        notes
+      )
+
+    def carried(info: Plugin.Info, previous: PluginSet): Progress =
+      val taken = vaults.map(_.id).toSet
+      Progress(
+        entries :+ PluginSet.Entry(info, previous.status(info.id).getOrElse(PluginSet.Status.Disabled)),
+        vaults ++ previous.vaults.filter(vault => vault.plugin == info.id && !taken.contains(vault.id)),
+        asked,
+        credentials ++ previous.credentials.filter((held, _) => held.plugin == info.id),
+        notes
+      )
+
+  private object Progress:
+    def start: Progress = Progress(Vector.empty, Vector.empty, Vector.empty, Map.empty, Vector.empty)

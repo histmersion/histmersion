@@ -1,0 +1,148 @@
+package com.histmersion.util.plugins
+
+import com.histmersion.domain.kernel.problem.{Fault, Problem as KernelProblem}
+import com.histmersion.kernel.Secret
+import com.histmersion.plugin.api.{Credential, Log, Plugin, Registry, SecretVault, Settings}
+import com.histmersion.util.nonempty.NonEmptyVector
+import com.histmersion.util.plugins.guard.{Guarded, PluginCall}
+import java.time.{Clock, Duration, Instant, ZoneOffset}
+import munit.FunSuite
+
+final class PluginHostSuite extends FunSuite:
+  private val clock = Clock.fixed(Instant.parse("2026-12-05T12:00:00Z"), ZoneOffset.UTC)
+  private val vaultPlugin = Plugin.Info.Id("zq-vault-plugin")
+  private val keyed = Plugin.Info.Id("zq-keyed")
+  private val throws = Plugin.Info.Id("zq-throws")
+
+  private def silent: Log = new Log:
+    def info(line: Log.Line): Unit = ()
+    def warn(line: Log.Line): Unit = ()
+
+  private def host(journal: ProviderCalled.Journal): (Guarded, PluginHost) =
+    val guarded = Guarded(Duration.ofSeconds(5L), clock, journal)
+    (guarded, PluginHost(guarded, _ => silent))
+
+  private def keyedWith(vault: Registry.Id): ProbeConfiguration.Written =
+    ProbeConfiguration.Written.on(
+      Settings.Key("api-key") -> PluginSet.Reference.Revealed(Secret(SecretVault.Revealed("zq-literal"))),
+      Settings.Key("vault-key") -> PluginSet.Reference.Vault(vault, SecretVault.Reference("entry"))
+    )
+
+  private def everything(keyedBlock: ProbeConfiguration.Written): ProbeConfiguration =
+    ProbeConfiguration(
+      Vector.empty,
+      Map(
+        vaultPlugin -> ProbeConfiguration.Written.on(),
+        keyed -> keyedBlock,
+        throws -> ProbeConfiguration.Written.on()
+      )
+    )
+
+  private def holds(set: PluginSet, setting: Credential.Setting, expected: SecretVault.Revealed): Boolean =
+    set.credential(keyed, setting).exists(_.verifies(expected)(_ == _))
+
+  test("discovery finds every provider and reports the one that cannot load"):
+    val (guarded, _) = host(ProviderCalled.Journal.none)
+    val discovered = guarded.discover(getClass.getClassLoader)
+    assertEquals(discovered.found.map(_.info.id), Vector(vaultPlugin, keyed, throws))
+    assertEquals(
+      discovered.problems.collect { case PluginSet.Problem.Unloadable(Fault(failure, _)) => failure },
+      Vector(Fault.Failure("java.util.ServiceConfigurationError"))
+    )
+
+  test("enabled plugins register in order; a credential resolves from a literal and through a vault"):
+    val (guarded, plugins) = host(ProviderCalled.Journal.none)
+    val set = plugins.generation(
+      guarded.discover(getClass.getClassLoader),
+      everything(keyedWith(Registry.Id("zq-vault"))),
+      PluginSet.empty,
+      PluginHost.Rebuild.Everything
+    )
+    assertEquals(set.registered, Vector(keyed, vaultPlugin))
+    assertEquals(set.vaults.map(vault => vault.plugin -> vault.id), Vector(vaultPlugin -> Registry.Id("zq-vault")))
+    assert(holds(set, Credential.Setting("api-key"), SecretVault.Revealed("zq-literal")))
+    assert(holds(set, Credential.Setting("vault-key"), SecretVault.Revealed("zq-from-vault")))
+    assertEquals(
+      set.status(throws).map(statusOutcome),
+      Some(Vector("Threw"))
+    )
+
+  test("a credential naming no registered vault fails its plugin; a disabled plugin is not called"):
+    val journal = ProviderCalled.Journal.Kept()
+    val (guarded, plugins) = host(journal)
+    val configuration = ProbeConfiguration(
+      Vector.empty,
+      Map(vaultPlugin -> ProbeConfiguration.Written.off, keyed -> keyedWith(Registry.Id("zq-nowhere")))
+    )
+    val set = plugins.generation(
+      guarded.discover(getClass.getClassLoader),
+      configuration,
+      PluginSet.empty,
+      PluginHost.Rebuild.Everything
+    )
+    assertEquals(set.status(vaultPlugin), Some(PluginSet.Status.Disabled))
+    assertEquals(
+      set.status(keyed),
+      Some(
+        PluginSet.Status.Failed(
+          NonEmptyVector.one(PluginSet.Problem.NoVault(keyed, Settings.Key("vault-key"), Registry.Id("zq-nowhere")))
+        )
+      )
+    )
+    assertEquals(set.credential(keyed, Credential.Setting("api-key")).isDefined, false)
+    assertEquals(
+      journal.all.filter(_.operation == ProviderCalled.Operation.register).map(_.plugin),
+      Vector(keyed)
+    )
+
+  test("a rebuild of one plugin carries the others, their contributions and credentials, without calling them"):
+    val journal = ProviderCalled.Journal.Kept()
+    val (guarded, plugins) = host(journal)
+    val discovered = guarded.discover(getClass.getClassLoader)
+    val first = plugins.generation(
+      discovered,
+      everything(keyedWith(Registry.Id("zq-vault"))),
+      PluginSet.empty,
+      PluginHost.Rebuild.Everything
+    )
+    val before = journal.all.size
+    val second = plugins.generation(
+      discovered,
+      everything(keyedWith(Registry.Id("zq-vault"))),
+      first,
+      PluginHost.Rebuild.Only(Set(keyed))
+    )
+    assertEquals(
+      journal.all.drop(before).filter(_.operation == ProviderCalled.Operation.register).map(_.plugin),
+      Vector(keyed)
+    )
+    assertEquals(second.registered, Vector(keyed, vaultPlugin))
+    assertEquals(second.vaults.map(_.id), Vector(Registry.Id("zq-vault")))
+    assert(holds(second, Credential.Setting("vault-key"), SecretVault.Revealed("zq-from-vault")))
+
+  test("unknown settings are noted, and the order's plugins register first"):
+    val (guarded, plugins) = host(ProviderCalled.Journal.none)
+    val configuration = ProbeConfiguration(
+      Vector(vaultPlugin),
+      Map(
+        vaultPlugin -> ProbeConfiguration.Written(
+          on = true,
+          references = Map.empty,
+          unknown = Vector(Settings.Key("brust"))
+        ),
+        keyed -> keyedWith(Registry.Id("zq-vault"))
+      )
+    )
+    val set = plugins.generation(
+      guarded.discover(getClass.getClassLoader),
+      configuration,
+      PluginSet.empty,
+      PluginHost.Rebuild.Everything
+    )
+    assertEquals(set.plugins.map(_.info.id), Vector(vaultPlugin, keyed, throws))
+    assert(set.notes.contains[KernelProblem](PluginSet.Problem.UnknownSetting(vaultPlugin, Settings.Key("brust"))))
+
+  private def statusOutcome(status: PluginSet.Status): Vector[String] = status match
+    case PluginSet.Status.Failed(problems) =>
+      problems.toVector.collect { case PluginCall.Problem.Threw(_, _) => "Threw" }
+    case PluginSet.Status.Registered | PluginSet.Status.Disabled => Vector.empty

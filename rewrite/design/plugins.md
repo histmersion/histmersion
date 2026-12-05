@@ -52,6 +52,18 @@ takes it when it is built.
 
 - Discovery, config, registration, generations of the plugin set rebuilt by the hot graph on a settings change (only
   the plugins a key concerns), the fetch chain (order, legal gate, quotas, ADR 0038), first-party settings paths.
+- As built (M4 P1): `util.plugins.guard.Guarded` is the one place the host calls a plugin (discovery through
+  `ServiceLoader`, `info`, `register`, a vault's `resolve`), each through `PluginCall`. `Lineup` (model) admits the
+  discovered plugins (a duplicated id, another SPI generation, an id not `[a-z0-9][a-z0-9-]*`, the reserved `order` are
+  refused) in `histmersion.plugins.order`'s order, the rest by id. `PluginsConfig` (config part) reads each plugin's
+  block, the user's `histmersion.plugins.<id>` over the jar's `META-INF/histmersion/plugins/<id>.conf` (resolved
+  against the environment), notes keys the defaults do not name, and is the plugin's `Settings` (typed lookups;
+  plugin-api never sees sconfig). A plugin registers into staged registries (`Staged`: an id taken earlier in the
+  generation is refused); its additions count only when `register` answers `Right`. The credentials it asked for are
+  references (`env:NAME`, `value:<literal>`, `<vault>:<reference>`), resolved once every plugin has registered, so a
+  vault may come later in the order; a reference that does not resolve fails its plugin and withdraws its
+  contributions. `PluginHost.generation(…, Rebuild.Only(ids))` re-registers only the plugins a settings change
+  concerns and carries the others (status, contributions, credentials) without calling them.
 - The legacy `oa-index` mapping (#10) and the legacy installer flags (#9) are not carried.
 - Plugin operations (from #135 and the design review): a plugin may contribute **operations** to the registry
   (`features.md` §4) — they get authorisation, the session descriptor, MCP and CLI for free. The web shows plugin

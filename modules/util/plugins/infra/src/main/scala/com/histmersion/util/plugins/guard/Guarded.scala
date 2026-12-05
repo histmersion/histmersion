@@ -1,0 +1,48 @@
+package com.histmersion.util.plugins.guard
+
+import com.histmersion.domain.kernel.problem.{Problem as KernelProblem, Problems}
+import com.histmersion.kernel.boundary.faults.Faults
+import com.histmersion.plugin.api.{Plugin, SecretVault, Settings}
+import com.histmersion.util.plugins.{PluginSet, ProviderCalled, Staged}
+import java.time.{Clock, Duration}
+import java.util.ServiceLoader
+import scala.annotation.tailrec
+
+final class Guarded(limit: Duration, clock: Clock, journal: ProviderCalled.Journal):
+  def discover(loader: ClassLoader): Guarded.Discovered =
+    val providers = ServiceLoader.load(classOf[Plugin], loader).iterator
+    @tailrec def next(found: Vector[Guarded.Found], problems: Vector[KernelProblem]): Guarded.Discovered =
+      val step =
+        try Right(Option.when(providers.hasNext)(providers.next()))
+        catch
+          case Faults.Caught(fault)   => Left(PluginSet.Problem.Unloadable(fault))
+          case Faults.Unlinked(fault) => Left(PluginSet.Problem.Unloadable(fault))
+      step match
+        case Left(problem)        => next(found, problems :+ problem)
+        case Right(None)          => Guarded.Discovered(loader, found, problems)
+        case Right(Some(service)) =>
+          described(service) match
+            case Right(info)    => next(found :+ Guarded.Found(service, info), problems)
+            case Left(refusals) => next(found, problems ++ refusals.toVector)
+    next(Vector.empty, Vector.empty)
+
+  def register(found: Guarded.Found, settings: Settings, context: Plugin.Context): Either[Problems, Unit] =
+    call(found.info.id).guarded(ProviderCalled.Operation.register)(found.plugin.register(settings, context))
+
+  def resolve(
+      vault: Staged.Contribution[SecretVault],
+      reference: SecretVault.Reference
+  ): Either[Problems, SecretVault.Revealed] =
+    call(vault.plugin).guarded(ProviderCalled.Operation.resolve)(vault.value.resolve(reference))
+
+  private def described(service: Plugin): Either[Problems, Plugin.Info] =
+    call(Guarded.unidentified).guarded(ProviderCalled.Operation.describe)(Right(service.info))
+
+  private def call(plugin: Plugin.Info.Id): PluginCall = PluginCall(plugin, limit, clock, journal)
+
+object Guarded:
+  final case class Found(plugin: Plugin, info: Plugin.Info)
+
+  final case class Discovered(loader: ClassLoader, found: Vector[Found], problems: Vector[KernelProblem])
+
+  private def unidentified: Plugin.Info.Id = Plugin.Info.Id("unidentified")

@@ -1,0 +1,114 @@
+package com.histmersion.config.plugins
+
+import com.histmersion.plugin.api.{Credential, Plugin, Registry, SecretVault, Settings}
+import com.histmersion.util.nonempty.NonEmptyVector
+import com.histmersion.util.plugins.PluginSet
+import munit.FunSuite
+import org.ekrich.config.ConfigFactory
+
+final class PluginsConfigSuite extends FunSuite:
+  private val loader: ClassLoader = getClass.getClassLoader
+  private val probe = Plugin.Info(Plugin.Info.Id("zq-probe"), Plugin.Info.Version("1.0.0"), Plugin.Spi.current)
+  private val bare = Plugin.Info(Plugin.Info.Id("zq-bare"), Plugin.Info.Version("1.0.0"), Plugin.Spi.current)
+
+  private def configured(user: String, environment: Map[String, String] = Map.empty): PluginsConfig =
+    PluginsConfig.of(ConfigFactory.parseString(user), environment)
+
+  private def block(user: String, environment: Map[String, String] = Map.empty): PluginBlock =
+    configured(user, environment).block(probe, loader).fold(problems => fail(problems.toString), identity)
+
+  test("the order is read as plugin ids; a value of another kind is a problem"):
+    assertEquals(
+      configured("histmersion.plugins.order = [zq-b, zq-a]").order,
+      Right(Vector(Plugin.Info.Id("zq-b"), Plugin.Info.Id("zq-a")))
+    )
+    assertEquals(configured("").order, Right(Vector.empty))
+    assertEquals(
+      configured("histmersion.plugins.order { a = 1 }").order,
+      Left(NonEmptyVector.one(PluginSet.Problem.UnreadableOrder))
+    )
+
+  test("the user's block wins over the plugin's defaults, which read the environment"):
+    val read = block(
+      "histmersion.plugins.zq-probe { per-host = 5 }",
+      Map("ZQ_PROBE_ENDPOINT" -> "https://zq.example/env")
+    )
+    assertEquals(read.enabled, Right(true))
+    assertEquals(read.number(Settings.Key("per-host")), Right(Some(Settings.Number(5L))))
+    assertEquals(read.text(Settings.Key("endpoint")), Right(Some(Settings.Text("https://zq.example/env"))))
+    assertEquals(read.texts(Settings.Key("names")), Right(Vector(Settings.Text("one"), Settings.Text("two"))))
+    assertEquals(read.number(Settings.Key("limits.burst")), Right(Some(Settings.Number(3L))))
+    assertEquals(read.flag(Settings.Key("absent")), Right(None))
+    assertEquals(read.texts(Settings.Key("absent")), Right(Vector.empty))
+    assertEquals(read.text(Settings.Key("api-key")), Right(None))
+
+  test("a value of the wrong kind is Invalid naming its key; a key the defaults do not name is unknown"):
+    val read = block("histmersion.plugins.zq-probe { per-host = many, perhost = 3, limits.brust = 1 }")
+    assertEquals(
+      read.number(Settings.Key("per-host")),
+      Left(Plugin.Failure.Invalid(Plugin.Failure.Field("per-host")))
+    )
+    assertEquals(read.unknown, Vector(Settings.Key("limits.brust"), Settings.Key("perhost")))
+
+  test("a plugin without defaults or a user block is disabled; enabled of another kind is a problem"):
+    val plain = configured("").block(bare, loader).fold(problems => fail(problems.toString), identity)
+    assertEquals(plain.enabled, Right(false))
+    val mistyped =
+      configured("histmersion.plugins.zq-bare.enabled = sometimes")
+        .block(bare, loader)
+        .fold(problems => fail(problems.toString), identity)
+    assertEquals(
+      mistyped.enabled,
+      Left(NonEmptyVector.one(PluginSet.Problem.Unreadable(Plugin.Info.Id("zq-bare"), Settings.Key("enabled"))))
+    )
+
+  test("the credentials a plugin asks for are references: the environment, a literal, or a vault"):
+    val read = block(
+      """histmersion.plugins.zq-probe {
+        |  api-key = "env:ZQ_PROBE_KEY"
+        |  plain-key = "value:zq-literal"
+        |  vault-key = "zq-vault:entry/one"
+        |}""".stripMargin,
+      Map("ZQ_PROBE_KEY" -> "zq-secret")
+    )
+    assertEquals(read.asked.map(_.isEmpty), Right(true))
+    assertEquals(
+      read.credential(Settings.Key("api-key")),
+      Right(Some(Credential(Credential.Setting("api-key"))))
+    )
+    val _ = read.credential(Settings.Key("plain-key"))
+    val _ = read.credential(Settings.Key("vault-key"))
+    assertEquals(read.credential(Settings.Key("absent")), Right(None))
+    val asked = read.asked.fold(problems => fail(problems.toString), identity)
+    assertEquals(
+      asked.keySet,
+      Set(Credential.Setting("api-key"), Credential.Setting("plain-key"), Credential.Setting("vault-key"))
+    )
+    assertEquals(
+      asked.get(Credential.Setting("vault-key")),
+      Some(PluginSet.Reference.Vault(Registry.Id("zq-vault"), SecretVault.Reference("entry/one")))
+    )
+    assert(holds(asked.get(Credential.Setting("plain-key")), SecretVault.Revealed("zq-literal")))
+    assert(holds(asked.get(Credential.Setting("api-key")), SecretVault.Revealed("zq-secret")))
+
+  test("an unset variable and a value that is no reference are problems naming the key"):
+    val read = block(
+      """histmersion.plugins.zq-probe { api-key = "env:ZQ_UNSET", plain-key = "just-a-key" }"""
+    )
+    val _ = read.credential(Settings.Key("api-key"))
+    val _ = read.credential(Settings.Key("plain-key"))
+    assertEquals(
+      read.asked.left.map(_.toVector),
+      Left(
+        Vector(
+          PluginSet.Problem.Unset(Plugin.Info.Id("zq-probe"), Settings.Key("api-key"), PluginSet.Variable("ZQ_UNSET")),
+          PluginSet.Problem.NoReference(Plugin.Info.Id("zq-probe"), Settings.Key("plain-key"))
+        )
+      )
+    )
+
+  private def holds(reference: Option[PluginSet.Reference], expected: SecretVault.Revealed): Boolean =
+    reference.exists {
+      case PluginSet.Reference.Revealed(secret) => secret.verifies(expected)(_ == _)
+      case PluginSet.Reference.Vault(_, _)      => false
+    }

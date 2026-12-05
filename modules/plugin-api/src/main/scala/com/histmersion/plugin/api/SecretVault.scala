@@ -4,8 +4,8 @@ import com.histmersion.kernel.Newtype
 import io.github.iltotore.iron.constraint.any.Pure
 
 /** A secret backend, registered under the name a reference starts with: `<name>:<reference>` in any setting the host
-  * reads as a credential is answered by the vault registered as `name`. The host asks a vault while it resolves a
-  * generation's credentials, before the plugins that use them register, and keeps the answer only in memory.
+  * reads as a credential is answered by the vault registered as `name`. The host asks a vault once every plugin of the
+  * generation has registered, before the generation is used, and keeps the answer only in memory.
   */
 trait SecretVault:
   def resolve(reference: SecretVault.Reference): Either[Plugin.Failure, SecretVault.Revealed]

@@ -21,7 +21,7 @@ object Plugin:
     * logs and reports, `[a-z0-9][a-z0-9-]*`; the host refuses a plugin built against another SPI generation than its
     * own.
     */
-  final case class Info(id: Info.Id, version: Info.Version, spi: Spi)
+  final case class Info(id: Info.Id, version: Info.Version, spi: Spi) derives CanEqual
 
   object Info:
     type Id = Id.T

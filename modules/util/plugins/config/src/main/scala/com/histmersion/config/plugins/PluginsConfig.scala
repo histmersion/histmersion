@@ -1,0 +1,65 @@
+package com.histmersion.config.plugins
+
+import com.histmersion.domain.kernel.problem.Problems
+import com.histmersion.kernel.boundary.config.NewtypeConfig.given
+import com.histmersion.plugin.api.Plugin
+import com.histmersion.util.nonempty.NonEmptyVector
+import com.histmersion.util.plugins.PluginSet
+import hearth.kindlings.sconfigderivation.{ConfigReader, ConfigWriter}
+import org.ekrich.config.{Config, ConfigException, ConfigFactory, ConfigResolveOptions, ConfigUtil}
+import java.util.HashMap
+import scala.jdk.CollectionConverters.*
+
+final class PluginsConfig private (root: Config, environment: Map[String, String]) extends PluginSet.Configuration:
+  def order: Either[Problems, Vector[Plugin.Info.Id]] =
+    val path = ConfigUtil.joinPath("histmersion", "plugins", "order")
+    if !root.hasPath(path) then Right(Vector.empty)
+    else
+      ConfigReader[Vector[Plugin.Info.Id]]
+        .from(root.getValue(path))
+        .left
+        .map(_ => NonEmptyVector.one(PluginSet.Problem.UnreadableOrder))
+
+  def block(plugin: Plugin.Info, loader: ClassLoader): Either[Problems, PluginBlock] =
+    val id = ConfigWriter[Plugin.Info.Id].to(plugin.id).unwrapped.toString
+    val unreadable = NonEmptyVector.one(PluginSet.Problem.UnreadableDefaults(plugin.id))
+    try
+      val defaults = PluginsConfig.resolved(defaults = PluginsConfig.defaults(loader, id), variables = variables)
+      val path = ConfigUtil.joinPath("histmersion", "plugins", id)
+      val user = if root.hasPath(path) then root.getConfig(path) else ConfigFactory.empty
+      Right(
+        PluginBlock(
+          plugin.id,
+          user.withFallback(defaults),
+          PluginsConfig.unknown(user = user, defaults = defaults),
+          environment
+        )
+      )
+    catch case _: ConfigException => Left(unreadable)
+
+  private def variables: Config =
+    val named = HashMap[String, Object]()
+    environment.foreach((name, value) =>
+      if PluginsConfig.variable.matches(name) then { val _ = named.put(name, value) }
+    )
+    ConfigFactory.parseMap(named)
+
+object PluginsConfig:
+  def of(root: Config, environment: Map[String, String]): PluginsConfig = PluginsConfig(root, environment)
+
+  private def variable = "[A-Za-z_][A-Za-z0-9_]*".r
+
+  private def resolved(defaults: Config, variables: Config): Config =
+    val borrowed = variables.root.keySet.asScala.toVector.filterNot(name => defaults.root.containsKey(name))
+    val whole = defaults.withFallback(variables).resolve(ConfigResolveOptions.noSystem)
+    borrowed.foldLeft(whole)((kept, name) => kept.withoutPath(ConfigUtil.joinPath(name)))
+
+  private def defaults(loader: ClassLoader, id: String): Config =
+    Option(loader.getResourceAsStream(s"META-INF/histmersion/plugins/$id.conf")).fold(ConfigFactory.empty) { stream =>
+      try ConfigFactory.parseString(String(stream.readAllBytes(), "UTF-8"))
+      finally stream.close()
+    }
+
+  private def unknown(user: Config, defaults: Config): Vector[String] =
+    val keys: Vector[String] = user.entrySet.asScala.toVector.map(entry => String.valueOf(entry.getKey))
+    keys.filter(key => key != "enabled" && !defaults.hasPathOrNull(key)).sorted
