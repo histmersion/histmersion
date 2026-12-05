@@ -2,7 +2,7 @@ package com.histmersion.util.plugins.guard
 
 import com.histmersion.domain.kernel.problem.{Problem as KernelProblem, Problems}
 import com.histmersion.kernel.boundary.faults.Faults
-import com.histmersion.plugin.api.{Log, Plugin, SecretVault, Settings, SourceFetcher}
+import com.histmersion.plugin.api.{Log, Plugin, SecretVault, Settings, SourceCollection, SourceFetcher}
 import com.histmersion.util.plugins.{PluginSet, ProviderCalled, Staged}
 import java.nio.charset.StandardCharsets
 import java.time.{Clock, Duration}
@@ -47,6 +47,9 @@ final class Guarded(limit: Duration, clock: Clock, journal: ProviderCalled.Journ
     call(fetcher.plugin).guarded(ProviderCalled.Operation.fetch)(
       Right(Guarded.checked(fetcher.value.fetch(work, context), context))
     )
+
+  def collection(contribution: Staged.Contribution[SourceCollection]): CollectionCall =
+    CollectionCall(contribution, call(contribution.plugin))
 
   private def described(service: Plugin): Either[Problems, Plugin.Info] =
     call(Guarded.unidentified).guarded(ProviderCalled.Operation.describe)(Right(service.info))

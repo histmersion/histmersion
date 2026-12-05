@@ -2,7 +2,7 @@ package com.histmersion.util.plugins
 
 import com.histmersion.domain.kernel.problem.{Fault, Outcome, Problem as KernelProblem, Problems}
 import com.histmersion.kernel.{Newtype, Secret}
-import com.histmersion.plugin.api.{Credential, Plugin, Registry, SecretVault, Settings, SourceFetcher}
+import com.histmersion.plugin.api.{Credential, Plugin, Registry, SecretVault, Settings, SourceCollection, SourceFetcher}
 import io.github.iltotore.iron.constraint.any.Pure
 
 final case class PluginSet(
@@ -10,7 +10,8 @@ final case class PluginSet(
     vaults: Vector[Staged.Contribution[SecretVault]],
     fetchers: Vector[Staged.Contribution[SourceFetcher]],
     credentials: Map[PluginSet.Held, Secret[SecretVault.Revealed]],
-    notes: Vector[KernelProblem]
+    notes: Vector[KernelProblem],
+    collections: Vector[Staged.Contribution[SourceCollection]] = Vector.empty
 ):
   def status(plugin: Plugin.Info.Id): Option[PluginSet.Status] = plugins.find(_.info.id == plugin).map(_.status)
 

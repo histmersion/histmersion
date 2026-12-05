@@ -16,7 +16,7 @@ import com.histmersion.util.plugins.{
   PluginSet,
   ProviderCalled
 }
-import com.histmersion.util.plugins.guard.{Guarded, HostDownload, PluginLog}
+import com.histmersion.util.plugins.guard.{CollectionCall, Guarded, HostDownload, PluginLog}
 import com.histmersion.util.process.Processes
 import io.github.iltotore.iron.constraint.any.Pure
 import java.time.{Clock, Duration}
@@ -72,6 +72,11 @@ final class PluginHarness private (
           download
         )
       case None => Left(NonEmptyVector.one(TestkitProblem.NoFetcher(fetcher)))
+
+  def collection(id: Registry.Id): Either[Problems, CollectionCall] =
+    set.collections.find(_.id == id) match
+      case Some(contribution) => Right(guarded.collection(contribution))
+      case None               => Left(NonEmptyVector.one(TestkitProblem.NoCollection(id)))
 
   def acquire(order: Vector[Registry.Id], work: SourceFetcher.Work): FetchOutcome =
     FetchChain(guarded, PluginHarness.sink(lines), download, budgets, set.registered.toSet).fetch(

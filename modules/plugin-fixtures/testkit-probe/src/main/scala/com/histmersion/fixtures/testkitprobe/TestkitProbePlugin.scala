@@ -9,6 +9,7 @@ final class TestkitProbePlugin extends Plugin:
   def register(settings: Settings, context: Plugin.Context): Either[Plugin.Failure, Unit] =
     for
       loud <- settings.flag(Settings.Key("loud"))
+      write <- settings.flag(Settings.Key("write-back"))
       read <- settings.text(Settings.Key("memo-url"))
       memoUrl <- read.toRight(Plugin.Failure.Invalid(Plugin.Failure.Field("memo-url")))
       _ = context.log.info(if loud.contains(Settings.Flag(true)) then Log.Line("LOUD") else Log.Line("quiet"))
@@ -22,6 +23,10 @@ final class TestkitProbePlugin extends Plugin:
       _ <- context.sourceFetchers.add(
         Registry.Id("probe-memo-second"),
         TestkitProbePlugin.Memoized(Http.Url.of(memoUrl.plain), context.http)
+      )
+      _ <- context.sourceCollections.add(
+        Registry.Id("probe-collection"),
+        CollectionProbe(write.contains(Settings.Flag(true)))
       )
     yield ()
 

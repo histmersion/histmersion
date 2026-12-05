@@ -46,6 +46,51 @@ final class PluginHostSuite extends FunSuite:
   private def holds(set: PluginSet, setting: Credential.Setting, expected: SecretVault.Revealed): Boolean =
     set.credential(keyed, setting).exists(_.verifies(expected)(_ == _))
 
+  test("an ungranted collection registry refuses registration and discards earlier contributions"):
+    val (guarded, plugins) = host(ProviderCalled.Journal.none)
+    val set = plugins.generation(
+      guarded.discover(getClass.getClassLoader),
+      ProbeConfiguration(
+        Vector.empty,
+        Map(vaultPlugin -> ProbeConfiguration.Written.on()),
+        Vector(Grants.Extension.SecretVaults, Grants.Extension.SourceFetchers)
+      ),
+      PluginSet.empty,
+      PluginSet.Rebuild.Everything
+    )
+    assertEquals(set.collections, Vector.empty)
+    assertEquals(set.vaults, Vector.empty)
+    assertEquals(set.fetchers, Vector.empty)
+    assertEquals(
+      set.status(vaultPlugin),
+      Some(
+        PluginSet.Status.Failed(
+          NonEmptyVector.one(
+            PluginCall.Problem.Failed(vaultPlugin, Plugin.Failure.Broken(Plugin.Failure.Breakage.Ungranted))
+          )
+        )
+      )
+    )
+
+  test("a targeted reload disables a collection without changing the frozen earlier generation"):
+    val (guarded, plugins) = host(ProviderCalled.Journal.none)
+    val discovered = guarded.discover(getClass.getClassLoader)
+    val first = plugins.generation(
+      discovered,
+      ProbeConfiguration(Vector.empty, Map(vaultPlugin -> ProbeConfiguration.Written.on())),
+      PluginSet.empty,
+      PluginSet.Rebuild.Everything
+    )
+    val second = plugins.generation(
+      discovered,
+      ProbeConfiguration(Vector.empty, Map.empty),
+      first,
+      PluginSet.Rebuild.Only(Set(vaultPlugin))
+    )
+    assertEquals(first.collections.map(_.id), Vector(Registry.Id("zq-collection")))
+    assertEquals(second.collections, Vector.empty)
+    assertEquals(second.status(vaultPlugin), Some(PluginSet.Status.Disabled))
+
   test("discovery finds every provider and reports the one that cannot load"):
     val (guarded, _) = host(ProviderCalled.Journal.none)
     val discovered = guarded.discover(getClass.getClassLoader)
@@ -64,6 +109,7 @@ final class PluginHostSuite extends FunSuite:
       PluginSet.Rebuild.Everything
     )
     assertEquals(set.registered, Vector(keyed, vaultPlugin))
+    assertEquals(set.collections.map(_.id), Vector(Registry.Id("zq-keyed-collection"), Registry.Id("zq-collection")))
     assertEquals(set.vaults.map(vault => vault.plugin -> vault.id), Vector(vaultPlugin -> Registry.Id("zq-vault")))
     assert(holds(set, Credential.Setting("api-key"), SecretVault.Revealed("zq-literal")))
     assert(holds(set, Credential.Setting("vault-key"), SecretVault.Revealed("zq-from-vault")))
@@ -95,6 +141,7 @@ final class PluginHostSuite extends FunSuite:
       )
     )
     assertEquals(set.credential(keyed, Credential.Setting("api-key")).isDefined, false)
+    assertEquals(set.collections, Vector.empty)
     assertEquals(
       journal.all.filter(_.operation == ProviderCalled.Operation.register).map(_.plugin),
       Vector(keyed)
@@ -122,6 +169,8 @@ final class PluginHostSuite extends FunSuite:
       Vector(keyed)
     )
     assertEquals(second.registered, Vector(keyed, vaultPlugin))
+    assertEquals(second.collections.map(_.id), Vector(Registry.Id("zq-keyed-collection"), Registry.Id("zq-collection")))
+    assert(second.collections.lastOption.exists(contribution => first.collections.contains(contribution)))
     assertEquals(second.vaults.map(_.id), Vector(Registry.Id("zq-vault")))
     assertEquals(second.fetchers.map(_.id), Vector(Registry.Id("zq-fetcher")))
     assertEquals(

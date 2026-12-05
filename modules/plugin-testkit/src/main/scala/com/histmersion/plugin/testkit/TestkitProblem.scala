@@ -32,6 +32,8 @@ enum TestkitProblem extends Problem derives CanEqual:
   /** The plugin registered no source fetcher of this id. */
   case NoFetcher(fetcher: Registry.Id)
 
+  case NoCollection(collection: Registry.Id)
+
   /** `HISTMERSION_PLUGIN_HTTP` names no mode: `live`, `record` or `replay`. */
   case UnknownMode
 
@@ -39,7 +41,7 @@ enum TestkitProblem extends Problem derives CanEqual:
   case NothingRecorded(directory: Root)
 
   def outcome: Outcome = this match
-    case Missing(_) | NoVault(_) | NoFetcher(_) | NothingRecorded(_) => Outcome.NotFound
-    case Unparsed(_) | UnknownMode                                   => Outcome.Usage
-    case Unrecorded(_) | Unreadable(_)                               => Outcome.Fault
-    case Unanswered(_)                                               => Outcome.Unreachable
+    case Missing(_) | NoVault(_) | NoFetcher(_) | NoCollection(_) | NothingRecorded(_) => Outcome.NotFound
+    case Unparsed(_) | UnknownMode                                                     => Outcome.Usage
+    case Unrecorded(_) | Unreadable(_)                                                 => Outcome.Fault
+    case Unanswered(_)                                                                 => Outcome.Unreachable

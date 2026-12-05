@@ -2,7 +2,16 @@ package com.histmersion.util.plugins
 
 import com.histmersion.domain.kernel.problem.{Problem as KernelProblem, Problems}
 import com.histmersion.kernel.Secret
-import com.histmersion.plugin.api.{Credential, Log, Plugin, Registry, SecretVault, Settings, SourceFetcher}
+import com.histmersion.plugin.api.{
+  Credential,
+  Log,
+  Plugin,
+  Registry,
+  SecretVault,
+  Settings,
+  SourceCollection,
+  SourceFetcher
+}
 import com.histmersion.util.nonempty.NonEmptyVector
 import com.histmersion.util.http.Http as Outbound
 import com.histmersion.util.plugins.guard.{GrantedFiles, GrantedHttp, GrantedProcesses, Guarded}
@@ -59,6 +68,7 @@ final class PluginHost(guarded: Guarded, logs: Plugin.Info.Id => Log, outbound: 
   ): PluginHost.Progress =
     val vaults = Staged.over[SecretVault](found.info.id, progress.vaults)
     val fetchers = Staged.over[SourceFetcher](found.info.id, progress.fetchers)
+    val collections = Staged.over[SourceCollection](found.info.id, progress.collections)
     val keyring = Keyring(found.info.id)
     val outcome =
       for
@@ -69,14 +79,16 @@ final class PluginHost(guarded: Guarded, logs: Plugin.Info.Id => Log, outbound: 
           GrantedFiles(granted, block.settings),
           GrantedProcesses(granted, launcher),
           PluginHost.lent(granted, Grants.Extension.SecretVaults, vaults),
-          PluginHost.lent(granted, Grants.Extension.SourceFetchers, fetchers)
+          PluginHost.lent(granted, Grants.Extension.SourceFetchers, fetchers),
+          PluginHost.lent(granted, Grants.Extension.SourceCollections, collections)
         )
         _ <- guarded.register(found, block.settings, context)
         asked <- block.asked
       yield asked
     outcome match
       case Left(problems) => progress.entered(found.info, PluginSet.Status.Failed(problems))
-      case Right(asked) => progress.added(found.info, PluginHost.Added(vaults.staged, fetchers.staged), asked, keyring)
+      case Right(asked)   =>
+        progress.added(found.info, PluginHost.Added(vaults.staged, fetchers.staged, collections.staged), asked, keyring)
 
   private def resolved(
       progress: PluginHost.Progress,
@@ -95,6 +107,7 @@ final class PluginHost(guarded: Guarded, logs: Plugin.Info.Id => Log, outbound: 
       vaults = progress.vaults.filterNot(contribution => failed.contains(contribution.plugin)),
       fetchers = progress.fetchers.filterNot(contribution => failed.contains(contribution.plugin)),
       credentials = held.filterNot((key, _) => failed.contains(key.plugin)),
+      collections = progress.collections.filterNot(contribution => failed.contains(contribution.plugin)),
       notes = notes ++ progress.notes
     )
 
@@ -155,7 +168,8 @@ object PluginHost:
 
   final private case class Added(
       vaults: Vector[Staged.Contribution[SecretVault]],
-      fetchers: Vector[Staged.Contribution[SourceFetcher]]
+      fetchers: Vector[Staged.Contribution[SourceFetcher]],
+      collections: Vector[Staged.Contribution[SourceCollection]]
   )
 
   final private case class Progress(
@@ -165,10 +179,20 @@ object PluginHost:
       asked: Vector[(Plugin.Info.Id, Map[Credential.Setting, PluginSet.Reference])],
       credentials: Map[PluginSet.Held, Secret[SecretVault.Revealed]],
       notes: Vector[KernelProblem],
-      keyrings: Vector[Keyring]
+      keyrings: Vector[Keyring],
+      collections: Vector[Staged.Contribution[SourceCollection]]
   ):
     def entered(info: Plugin.Info, status: PluginSet.Status): Progress =
-      Progress(entries :+ PluginSet.Entry(info, status), vaults, fetchers, asked, credentials, notes, keyrings)
+      Progress(
+        entries :+ PluginSet.Entry(info, status),
+        vaults,
+        fetchers,
+        asked,
+        credentials,
+        notes,
+        keyrings,
+        collections
+      )
 
     def added(
         info: Plugin.Info,
@@ -183,7 +207,8 @@ object PluginHost:
         asked :+ (info.id -> references),
         credentials,
         notes,
-        keyrings :+ keyring
+        keyrings :+ keyring,
+        collections ++ contributed.collections
       )
 
     def carried(info: Plugin.Info, previous: PluginSet): Progress =
@@ -194,12 +219,22 @@ object PluginHost:
         asked,
         credentials ++ previous.credentials.filter((held, _) => held.plugin == info.id),
         notes,
-        keyrings
+        keyrings,
+        collections ++ Progress.kept(info, previous = previous.collections, current = collections)
       )
 
   private object Progress:
     def start: Progress =
-      Progress(Vector.empty, Vector.empty, Vector.empty, Vector.empty, Map.empty, Vector.empty, Vector.empty)
+      Progress(
+        Vector.empty,
+        Vector.empty,
+        Vector.empty,
+        Vector.empty,
+        Map.empty,
+        Vector.empty,
+        Vector.empty,
+        Vector.empty
+      )
 
     def kept[A](
         info: Plugin.Info,
