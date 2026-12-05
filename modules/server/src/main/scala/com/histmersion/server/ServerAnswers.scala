@@ -14,11 +14,11 @@ final class ServerAnswers extends Answers:
         WireProblem.Case("NotPermitted"),
         WireProblem.Text("the request is not permitted to do this")
       )
-    case Undecodable(_, failure)  => ServerAnswers.undecodable(failure)
-    case access: Access.Problem   => ServerAnswers.access(access)
-    case setting: Setting.Problem => ServerAnswers.setting(setting)
-    case write: Write.Problem     => ServerAnswers.write(write)
-    case _                        =>
+    case Undecodable(input, failure) => ServerAnswers.undecodable(input, failure)
+    case access: Access.Problem      => ServerAnswers.access(access)
+    case setting: Setting.Problem    => ServerAnswers.setting(setting)
+    case write: Write.Problem        => ServerAnswers.write(write)
+    case _                           =>
       ServerAnswers.entry(
         WireProblem.Group("server"),
         WireProblem.Case("Unclassified"),
@@ -29,23 +29,17 @@ object ServerAnswers:
   private def entry(group: WireProblem.Group, problemCase: WireProblem.Case, text: WireProblem.Text): WireProblem =
     WireProblem(group, problemCase, text)
 
-  private def undecodable(failure: Undecodable.Failure): WireProblem =
-    val group = WireProblem.Group("request")
-    failure match
-      case Undecodable.Failure.Missing =>
-        entry(
-          group,
-          WireProblem.Case("Missing"),
-          WireProblem.Text("a part of the request the operation needs is missing")
-        )
-      case Undecodable.Failure.Repeated =>
-        entry(group, WireProblem.Case("Repeated"), WireProblem.Text("a part of the request given once is repeated"))
-      case Undecodable.Failure.Mismatched =>
-        entry(group, WireProblem.Case("Mismatched"), WireProblem.Text("a part of the request is not what it should be"))
-      case Undecodable.Failure.Unreadable =>
-        entry(group, WireProblem.Case("Unreadable"), WireProblem.Text("a part of the request cannot be read"))
-      case Undecodable.Failure.Invalid =>
-        entry(group, WireProblem.Case("Invalid"), WireProblem.Text("a part of the request has a value out of bounds"))
+  private def undecodable(input: Undecodable.Input, failure: Undecodable.Failure): WireProblem =
+    val problemCase = failure match
+      case Undecodable.Failure.Missing         => WireProblem.Case("Missing")
+      case Undecodable.Failure.Repeated(_)     => WireProblem.Case("Repeated")
+      case Undecodable.Failure.Unknown(_, _)   => WireProblem.Case("Unknown")
+      case Undecodable.Failure.Unreadable(_)   => WireProblem.Case("Unreadable")
+      case Undecodable.Failure.Unparsable(_)   => WireProblem.Case("Unparsable")
+      case Undecodable.Failure.Below(_, _)     => WireProblem.Case("OutOfRange")
+      case Undecodable.Failure.Above(_, _)     => WireProblem.Case("OutOfRange")
+      case Undecodable.Failure.Malformed(_, _) => WireProblem.Case("Malformed")
+    entry(WireProblem.Group("request"), problemCase, Sentence.undecodable(input, failure))
 
   private def access(problem: Access.Problem): WireProblem =
     val group = WireProblem.Group("access")

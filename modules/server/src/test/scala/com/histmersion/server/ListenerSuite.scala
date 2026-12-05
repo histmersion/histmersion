@@ -144,7 +144,7 @@ final class ListenerSuite extends FunSuite:
       (
         400,
         """{"outcome":"Usage","problems":[{"group":"request","case":"Unreadable",""" +
-          """"text":"a part of the request cannot be read"}]}"""
+          """"text":"'many' is not a limit"}]}"""
       )
     )
 

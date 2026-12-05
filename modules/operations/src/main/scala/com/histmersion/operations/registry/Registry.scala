@@ -27,7 +27,7 @@ final class Registry(authentication: Authentication, answers: Answers):
 
   def decodeFailures: DecodeFailureHandler[Identity] = DecodeFailureHandler.pure[Identity] { context =>
     DefaultDecodeFailureHandler.respond(context).map { (_, headers) =>
-      val (status, error) = answers.error(Undecodable.of(context.failingInput, context.failure))
+      val (status, error) = answers.error(Undecodable.of(context))
       ValuedEndpointOutput(statusCode.and(sttp.tapir.headers).and(Operation.json[Error]), (status, headers, error))
     }
   }
