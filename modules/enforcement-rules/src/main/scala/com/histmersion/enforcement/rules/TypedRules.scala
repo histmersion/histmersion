@@ -8,7 +8,7 @@ import dotty.tools.dotc.core.Decorators.toTypeName
 import dotty.tools.dotc.core.Flags
 import dotty.tools.dotc.core.StdNames.nme
 import dotty.tools.dotc.core.Symbols.*
-import dotty.tools.dotc.core.Types.Type
+import dotty.tools.dotc.core.Types.{AnnotatedType, Type}
 import dotty.tools.dotc.report
 import dotty.tools.dotc.util.SrcPos
 
@@ -80,12 +80,7 @@ final class TypedRules(placement: Placement, testSources: Boolean, entryPoint: B
 
   def check(tree: Tree)(using Context): Unit = traverser.traverse(tree)
 
-  private var inlined: Int = 0
-  private var foreignInlined: Int = 0
   private var enclosingPackage: String = ""
-
-  private def isForeign(call: Tree)(using Context): Boolean =
-    call.symbol.exists && !Names.qualified(call.symbol).startsWith("com.histmersion.")
 
   private object traverser extends TreeTraverser:
     private var synthetic: Int = 0
@@ -97,23 +92,16 @@ final class TypedRules(placement: Placement, testSources: Boolean, entryPoint: B
         case _ => false
       if enteredSynthetic then synthetic += 1
       try
-        if synthetic == 0 then inspect(tree)
+        if synthetic == 0 && WrittenCode(tree) then inspect(tree)
         tree match
           case PackageDef(pid, statements) =>
             val outer = enclosingPackage
             enclosingPackage = Names.qualified(pid.symbol)
             try statements.foreach(traverse)
             finally enclosingPackage = outer
-          case _: Import           => ()
-          case Inlined(call, _, _) =>
-            val foreign = isForeign(call)
-            inlined += 1
-            if foreign then foreignInlined += 1
-            try traverseChildren(tree)
-            finally
-              inlined -= 1
-              if foreign then foreignInlined -= 1
-          case _ => traverseChildren(tree)
+          case _: Import        => ()
+          case inlined: Inlined => WrittenCode.traverseInline(inlined)(traverse)
+          case _                => traverseChildren(tree)
       finally if enteredSynthetic then synthetic -= 1
 
   private def inspect(tree: Tree)(using Context): Unit =
@@ -125,6 +113,7 @@ final class TypedRules(placement: Placement, testSources: Boolean, entryPoint: B
         selectors.foreach(selector => reference(s"$base.${selector.name.toString}", selector.srcPos))
       case Annotated(_, annotation) =>
         annotationRule(Names.qualified(annotation.tpe.typeSymbol), annotation.srcPos)
+      case typeTree: TypeTree     => typeAnnotations(typeTree.tpe)
       case Literal(constant)      => literal(constant, tree.srcPos)
       case Match(selector, cases) =>
         wildcard(selector, cases)
@@ -141,7 +130,7 @@ final class TypedRules(placement: Placement, testSources: Boolean, entryPoint: B
       val name = Names.qualified(symbol)
       reference(name, tree.srcPos)
       tree match
-        case Select(qualifier, _) if inlined == 0 && writtenQualified(qualifier, tree) =>
+        case Select(qualifier, _) if writtenQualified(qualifier, tree) =>
           error(Rule.Fqn, s"$name is written fully qualified: import it", tree.srcPos)
         case _ => ()
       if symbol.name.toString == "copy" && symbol.owner.is(Flags.CaseClass) && ours(symbol.owner) then
@@ -216,9 +205,18 @@ final class TypedRules(placement: Placement, testSources: Boolean, entryPoint: B
         position
       )
 
+  private def typeAnnotations(tpe: Type)(using Context): Unit = tpe match
+    case AnnotatedType(parent, annotation) =>
+      val tree = annotation.tree
+      val span = tree.span
+      if WrittenCode(tree) && span.exists && tree.source.textContent.slice(span.start, span.end).startsWith("@") then
+        annotationRule(Names.qualified(annotation.symbol), annotation.tree.srcPos)
+      typeAnnotations(parent)
+    case _ => ()
+
   private def literal(constant: Constant, position: SrcPos)(using Context): Unit =
     val tag = constant.tag
-    if tag == Constants.NullTag then kernel.nullLiteral(position, insideInline = inlined > 0)
+    if tag == Constants.NullTag then kernel.nullLiteral(position)
     if tag == Constants.StringTag then
       val text = constant.stringValue
       if (text == "user.home" || text == "user.dir") && !entryPoint then
@@ -237,7 +235,7 @@ final class TypedRules(placement: Placement, testSources: Boolean, entryPoint: B
         error(Rule.Const, s"$number is a constant in code: a port, limit or size belongs in reference.conf", position)
 
   private def constantsBanned: Boolean =
-    !testSources && !placement.isPart("config", "verified") && foreignInlined == 0
+    !testSources && !placement.isPart("config", "verified")
 
   private def call(apply: Apply)(using Context): Unit =
     ArgumentRules.check(apply)

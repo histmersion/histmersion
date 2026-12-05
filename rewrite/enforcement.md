@@ -10,6 +10,13 @@ shrink the list).
 
 ## 1. What is not allowed anywhere in the build
 
+Rules judge code written in our source files, never the implementation a macro or inline expansion supplies.
+Macros need unsafe constructs and suppressions to implement safe APIs; their generated `@unchecked`, casts, nulls
+and other implementation details are not violations by the caller. This boundary is independent of the producer's
+package: it applies to library expansions and our own macros and inline methods alike. Written definitions, call
+sites and arguments remain checked, including arguments substituted into expansions. It is not a suppression or a
+site exception: it defines whose code the rules judge. The typed rules covered are listed in §3.
+
 - No suppression: `@nowarn`, `@SuppressWarnings`, `@unchecked`, `@uncheckedVariance`, `-Wconf` entries that silence or
   demote, `scalafix:off`, `scalafmt: off`, `// format: off`, a `@tolerated`-like annotation, `import
   scala.language.unsafeNulls`, anything from the `caps.unsafe` module (it "explicitly escapes capture checking", as
@@ -65,6 +72,20 @@ needs. Mechanical rewrites stay Scalafix rules in `tools/refactor` when they are
   operation by `Operation`).
 - Its own tests: unit tests per rule over small sources (positive and negative), plus the canaries (M-CANARY) that
   prove each rule is wired into the real build.
+- Every typed-tree rule checks written code only (§1). An `Inlined` with a call marks generated implementation;
+  an empty-call `Inlined` returns to the caller's argument context. Expansion positions and trees from another
+  source are not written code of the compilation unit. Argument bindings are checked in the caller's context.
+  The boundary covers E-SUPPRESS (annotations and unsafe references), E-PKG, E-ONETYPE, E-HELPER, E-MAIN,
+  E-PRIMITIVE, E-CLIENT, E-DERIVE, E-COPY, E-FOLD, E-CANEQUAL, E-EMPTY, E-DEFAULT, E-GLOBAL, E-WILDCARD,
+  E-SERVICE, E-ASSUME, E-CONST, E-THREAD, E-CLOSEABLE, E-MUTABLE, E-FS, E-PROC, E-NET, E-REFLECT, E-OUT,
+  E-SLEEP, E-CIRCE, E-VERIFIED, E-INIT, E-ARG, E-PREFIX, E-FQN, E-ALIAS, E-CAPABILITY-MEMBER, E-IO, E-PURE,
+  E-SMART, E-PROBLEM, E-NONEMPTY, E-VOCAB, E-TEXTBRANCH, E-EXTERNAL, E-SCHEMA, E-NULL, E-TX, E-CATCH,
+  E-RAWREQ, E-STYLE and E-HTML. E-COMMENT, E-DOC and E-SUPPRESS's formatter/linter switches already scan only
+  the original source text. There is no separate ban on `asInstanceOf`; this boundary adds none.
+  `enforcement-rules/test` tests written refusals against macro and inline output, and
+  `enforcement-canaries/testOnly *` runs every canary. `admitted/MacroExpansion` includes an enum with a wire
+  value and a derived type class whose expansion emits `@unchecked`, `@nowarn` and null; the handwritten
+  `compile/E-SUPPRESS` sources still fail with E-SUPPRESS.
 
 ## 4. Compiler flags (M-FLAGS)
 
@@ -210,7 +231,7 @@ Ids `E-…` are the compiler plugin's or the build's error ids. "Current check" 
 |---|---|---|---|---|
 | No globals: environment, properties, clock, default locale, working directory | rule 12, G15 | M-RULES E-GLOBAL (`System.getenv`, `sys.env`, `sys.props`, `System.getProperty`, `user.home`/`user.dir`, `currentTimeMillis`, `.now()`, `Clock.system*`, `toLowerCase`/`toUpperCase`/`format` without a `Locale`) outside the entry points | compile | Global |
 | No side effects in object initialisers | AGENTS.md | M-RULES E-INIT (a `val` in a top-level object whose right side is not a literal, a pure constructor call or a function) + `-Wsafe-init` | compile | — |
-| No constants in code: ports, URLs, limits | AGENTS.md | M-RULES E-CONST (an integer literal > 1024 or a URL literal outside the config parts, the verified parts — whose bounds are proved constants — and tests; a literal a library's inline method or macro brings into the expansion is the library's, not ours: canary `admitted/LibraryExpansion`) | compile | the reference.conf grep test |
+| No constants in code: ports, URLs, limits | AGENTS.md | M-RULES E-CONST (a written integer literal > 1024 or URL literal outside the config parts, the verified parts — whose bounds are proved constants — and tests; every macro or inline expansion is excluded by §1, regardless of its producer: canaries `admitted/LibraryExpansion` and `admitted/MacroExpansion`) | compile | the reference.conf grep test |
 | Threads only in `util.runtime`; resources lent in brackets; mutable state confined | G80–G82 | M-RULES E-THREAD (also: `ox.` named outside `util.runtime`), E-CLOSEABLE (a public method returning `AutoCloseable` outside `util.runtime`), E-MUTABLE (`var` outside a method body, `@volatile`, `synchronized`) + M-CAPTURE (§5.8) | compile | — |
 | No I/O in domain code | AGENTS.md "core: no side effects", owner 2026-12-04 | M-GRAPH (model parts do not see infra) + M-RULES E-IO (a parameter, field or `using` clause of an `Io` capability type in a model or surface part) + E-PURE (a function-typed parameter of a model part's public method written with the impure `=>` instead of `->` or `->{…}`) + M-CAPTURE | compile | — |
 | Files only through `util.storage`; processes only through `util.process`; HTTP only through `util.http` | G23, G39, rule 10 | M-RULES E-FS, E-PROC, E-NET by reference to the JDK types, per area/part (the tool projects, which run the canaries and the architecture tests, may read files and start processes) | compile | FileSystem, Process |

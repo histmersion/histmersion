@@ -19,7 +19,9 @@ final class RulesPhase(placement: Placement) extends PluginPhase:
     tree
 
   private def declaresMain(tree: Tree)(using Context): Boolean =
-    tree.existsSubTree {
-      case defDef: DefDef => defDef.symbol.annotations.exists(a => Names.qualified(a.symbol) == "scala.main")
-      case _              => false
-    }
+    WrittenCode
+      .find(tree) {
+        case defDef: DefDef => defDef.symbol.annotations.exists(a => Names.qualified(a.symbol) == "scala.main")
+        case _              => false
+      }
+      .isDefined

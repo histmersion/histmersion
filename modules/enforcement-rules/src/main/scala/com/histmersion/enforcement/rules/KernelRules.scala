@@ -54,8 +54,8 @@ final class KernelRules(placement: Placement, testSources: Boolean):
     if nnNames.contains(name) && !nullsAllowed then
       error(Rule.Null, "`.nn` handles a Java null: only a boundary or a util infra part meets one", position)
 
-  def nullLiteral(position: SrcPos, insideInline: Boolean)(using Context): Unit =
-    if !insideInline && !nullsAllowed && !testSources then
+  def nullLiteral(position: SrcPos)(using Context): Unit =
+    if !nullsAllowed && !testSources then
       error(
         Rule.Null,
         "a null literal: absence is an Option; only a boundary or a util infra part meets a null",
@@ -168,9 +168,8 @@ final class KernelRules(placement: Placement, testSources: Boolean):
 
   def branch(condition: Tree)(using Context): Unit =
     if !testSources then
-      condition
-        .filterSubTrees(tree => tree.symbol.exists && producesText(tree.symbol))
-        .headOption
+      WrittenCode
+        .find(condition)(tree => tree.symbol.exists && producesText(tree.symbol))
         .foreach { text =>
           error(
             Rule.TextBranch,

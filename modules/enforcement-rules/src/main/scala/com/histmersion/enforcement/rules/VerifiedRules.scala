@@ -33,9 +33,11 @@ final class VerifiedRules:
 
   final private class Walker(scope: Scope) extends TreeTraverser:
     def traverse(tree: Tree)(using Context): Unit = tree match
-      case defDef: DefDef if defDef.symbol.isAnonymousFunction            => traverseChildren(tree)
-      case defDef: DefDef if defDef.symbol.is(Flags.Synthetic)            => ()
-      case defDef: DefDef                                                 => function(defDef, scope)
+      case inlined: Inlined                                    => WrittenCode.traverseInline(inlined)(traverse)
+      case _ if !WrittenCode(tree)                             => traverseChildren(tree)
+      case defDef: DefDef if defDef.symbol.isAnonymousFunction => traverseChildren(tree)
+      case defDef: DefDef if defDef.symbol.is(Flags.Synthetic) => ()
+      case defDef: DefDef                                      => function(defDef, scope)
       case definition: MemberDef if definition.symbol.is(Flags.Synthetic) => ()
       case apply: Apply if named(apply.fun) == ensuring                   =>
         error(

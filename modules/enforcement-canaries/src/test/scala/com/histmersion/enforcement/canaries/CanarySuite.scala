@@ -66,6 +66,7 @@ final class CanarySuite extends FunSuite:
   private val admittedCases =
     Set(
       "LibraryExpansion",
+      "MacroExpansion",
       "NewtypeFromLiteral",
       "TransactionInUtilDatabase",
       "GrantMintedByOperations",
