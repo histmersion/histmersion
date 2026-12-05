@@ -133,7 +133,7 @@ final class Composition(
   def tools: Vector[Tool] =
     registry.tools[InstanceOperations](InstanceOperations, Tool.Rendering.of(InstanceOperations)) ++
       registry.tools[SettingsOperations](SettingsOperations, Tool.Rendering.of(SettingsOperations)) ++
-      registry.tools[PersonalOperations](PersonalOperations, Tool.Rendering.json)
+      registry.tools[PersonalOperations](PersonalOperations, Tool.Rendering.of(PersonalOperations))
 
   def served: Vector[ServerEndpoint[Any, Identity]] =
     val rest = endpoints
