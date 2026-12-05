@@ -2736,6 +2736,9 @@
       "glob": "reference.conf"
     },
     {
+      "glob": "web/build-id.txt"
+    },
+    {
       "glob": "web/index.html"
     },
     {

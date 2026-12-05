@@ -1,0 +1,121 @@
+package com.histmersion.domain.library.sources.stored
+
+import com.augustnagro.magnum.{sql, DbCodec, Frag}
+import com.histmersion.domain.kernel.entity.Id
+import com.histmersion.domain.kernel.problem.{Problem, Problems}
+import com.histmersion.domain.kernel.time.{Period, Year}
+import com.histmersion.domain.library.Citekey
+import com.histmersion.domain.library.sources.Source
+import com.histmersion.domain.library.sources.stored.SourceRow.Malformed
+import com.histmersion.util.database.{DatabaseProblem, Schema}
+import com.histmersion.util.nonempty.NonEmptyVector
+import com.histmersion.kernel.Newtype
+import com.histmersion.kernel.boundary.db.NewtypeDb.given
+import com.histmersion.kernel.boundary.db.PeriodDb
+import com.histmersion.kernel.boundary.db.TextArrayDb.given
+import com.histmersion.util.database.stored.StoredCreator
+import com.histmersion.util.identity.{Origin, Record}
+import io.github.iltotore.iron.constraint.any.Pure
+
+final case class SourceRow(
+    key: SourceRow.Key,
+    uid: Id[Record],
+    title: Source.Title,
+    authors: Vector[Source.Author],
+    doi: Option[Source.Doi],
+    year: Option[SourceRow.Published],
+    venue: Option[Source.Venue],
+    status: String,
+    topics: Vector[Source.Topic],
+    regions: Vector[Source.Region],
+    tags: Vector[Source.Tag],
+    period: Option[String],
+    citedBy: Option[Source.Count],
+    influential: Option[Source.Count],
+    summary: Option[Source.Summary],
+    notes: Option[Source.Notes],
+    provenance: Option[Source.Provenance],
+    calibre: Option[Source.CalibreId],
+    sha256: Option[Source.Sha256],
+    licence: Option[Source.Licence],
+    added: Source.Added,
+    updated: Source.Time,
+    creator: String,
+    origin: Id[Origin]
+) derives DbCodec:
+  def source: Either[Malformed, Source] =
+    for
+      citekey <- Citekey.lift.parsed(key).left.map(_ => Malformed.BadCitekey)
+      published <- year.fold[Either[Malformed, Option[Year]]](Right(None))(written =>
+        Year.lift.parsed(written).map(Some(_)).left.map(_ => Malformed.BadYear)
+      )
+      standing <- SourceRow.status(status).toRight(Malformed.UnknownStatus)
+      span <- period.fold[Either[Malformed, Option[Period]]](Right(None))(text =>
+        PeriodDb.period(text).map(Some(_)).toRight(Malformed.BadPeriod)
+      )
+      by <- StoredCreator.read(creator).toRight(Malformed.UnreadableCreator)
+    yield Source(
+      citekey = citekey,
+      uid = uid,
+      title = title,
+      authors = authors,
+      doi = doi,
+      year = published,
+      venue = venue,
+      status = standing,
+      topics = topics,
+      regions = regions,
+      tags = tags,
+      period = span,
+      citedBy = citedBy,
+      influential = influential,
+      summary = summary,
+      notes = notes,
+      provenance = provenance,
+      calibre = calibre,
+      sha256 = sha256,
+      licence = licence,
+      added = added,
+      updated = updated,
+      creator = by,
+      origin = origin
+    )
+
+object SourceRow:
+  type Key = Key.T
+  object Key extends Newtype[String, Pure]
+
+  type Published = Published.T
+  object Published extends Newtype[Long, Pure]
+
+  def status(word: String): Option[Source.Status] = word match
+    case "foundational" => Some(Source.Status.Foundational)
+    case "current"      => Some(Source.Status.Current)
+    case "contested"    => Some(Source.Status.Contested)
+    case "superseded"   => Some(Source.Status.Superseded)
+    case "debunked"     => Some(Source.Status.Debunked)
+    case "retracted"    => Some(Source.Status.Retracted)
+    case "unassessed"   => Some(Source.Status.Unassessed)
+    case _              => None
+
+  enum Malformed derives CanEqual:
+    case BadCitekey, UnknownStatus, BadYear, BadPeriod, UnreadableCreator
+
+    def column: Schema.Column = this match
+      case BadCitekey        => Schema.Column("citekey")
+      case UnknownStatus     => Schema.Column("status")
+      case BadYear           => Schema.Column("year")
+      case BadPeriod         => Schema.Column("period")
+      case UnreadableCreator => Schema.Column("creator")
+
+  def decoded(read: Vector[Either[Malformed, Source]]): Either[Problems, Vector[Source]] =
+    val unreadable: Vector[Problem] = read.collect { case Left(malformed) =>
+      DatabaseProblem.Unreadable(table = Schema.Table("sources"), column = malformed.column)
+    }
+    NonEmptyVector.from(unreadable).toLeft(read.collect { case Right(model) => model })
+
+  def selected: Frag =
+    sql"""SELECT citekey, uid, title, authors, doi, year, venue, status, topics, regions, tags, period::text,
+                 cited_by_count, influential_citations, summary, notes, source, calibre_id, sha256, license,
+                 added_date, updated_at, creator::text, origin
+            FROM sources"""

@@ -1,0 +1,39 @@
+package com.histmersion.domain.library.sources
+
+import munit.FunSuite
+
+final class BodySuite extends FunSuite:
+  private def body = Body(
+    Vector(
+      Body.Chunk(Body.Chunk.Ord(0), Some(Body.Heading("Zqtell > The walls")), Body.Text("Ḫattuša 𐎀")),
+      Body.Chunk(Body.Chunk.Ord(1), Some(Body.Heading("Zqtell > The harbour")), Body.Text("Tin.")),
+      Body.Chunk(Body.Chunk.Ord(2), Some(Body.Heading("Zqtell > The walls")), Body.Text("Fell.")),
+      Body.Chunk(Body.Chunk.Ord(3), None, Body.Text("Notes."))
+    )
+  )
+
+  test("the text is the chunks in order, a blank line between them"):
+    assertEquals(body.text, Body.Text("Ḫattuša 𐎀\n\nTin.\n\nFell.\n\nNotes."))
+
+  test("the contents list each heading once, at its first chunk, with the characters under it"):
+    assertEquals(
+      body.toc,
+      Vector(
+        Body.Entry(Body.Heading("Zqtell > The walls"), Body.Chunk.Ord(0), Body.Chars(14)),
+        Body.Entry(Body.Heading("Zqtell > The harbour"), Body.Chunk.Ord(1), Body.Chars(4))
+      )
+    )
+
+  test("a character outside the basic plane counts once, as Postgres's length counts it"):
+    assertEquals(Body.Text("𐎀").chars, Body.Chars(1))
+
+  test("the part under a heading takes the chunks whose heading starts with it, ignoring case and spaces around it"):
+    assertEquals(
+      body.under(Body.Heading("  zqtell > THE WALLS ")).chunks.map(_.ord),
+      Vector(Body.Chunk.Ord(0), Body.Chunk.Ord(2))
+    )
+    assertEquals(body.under(Body.Heading("the harb")), Body.empty)
+
+  test("a stored scan is one chunk; an empty one is no body"):
+    assertEquals(Body.whole(Body.Text("# Scan")).chunks.map(_.heading), Vector(None))
+    assertEquals(Body.whole(Body.Text("")), Body.empty)
