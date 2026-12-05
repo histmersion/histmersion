@@ -26,6 +26,7 @@ abstract class CitationServiceContract extends FunSuite:
     sources = Map(tell -> Samples.tell, cove -> Samples.cove, bare -> Samples.bare),
     renamed = Map(Citekey("zqalpha1989_walls") -> tell),
     bodies = Map.empty,
+    scans = Map.empty,
     edges = Vector(
       Edge(from = cove, to = tell, kind = Edge.Kind.Refutes, creator = by, created = at),
       Edge(from = tell, to = cove, kind = Edge.Kind.References, creator = by, created = at),

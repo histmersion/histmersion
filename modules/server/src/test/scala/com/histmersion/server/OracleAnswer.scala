@@ -56,6 +56,13 @@ object OracleAnswer:
         Block(heading.drop(3), answer.drop(1).stripSuffix("\n"))
       }
 
+  def without(answer: String, keys: Set[String]): String =
+    val (status, body) = answer.splitAt(4)
+    Try(readFromString(body)(using JsonCodec.jsonValueCodec)).toOption match
+      case Some(Json.Obj(fields)) =>
+        status + laidOut(Json.Obj(JsonObject(fields.fields.filterNot((key, _) => keys.contains(key)))))
+      case _ => answer
+
   def names(table: String): Map[String, String] =
     table.linesIterator
       .map(_.split("\t", 2).toList)

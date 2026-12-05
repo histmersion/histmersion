@@ -5,7 +5,7 @@ import com.histmersion.api.kernel.WireConfig.given
 import com.histmersion.api.kernel.operation.{Catalogue, Command, Operation, Permission, Requires, Surfaces}
 import com.histmersion.api.kernel.time.Year
 import com.histmersion.api.library.citations.{Contradictions, Edge, Graph, Neighbor}
-import com.histmersion.api.library.sources.{Alias, Passages}
+import com.histmersion.api.library.sources.{Alias, Passages, Source}
 import com.histmersion.kernel.boundary.json.NewtypeJson.given
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema
@@ -14,6 +14,9 @@ import sttp.tapir.{path, query, stringToPath, Codec, CodecFormat}
 sealed trait LibraryOperations[I, O]
 
 object LibraryOperations extends Catalogue[LibraryOperations]:
+  case object ShowSource
+      extends LibraryOperations[(Citekey, Source.WithBody), Source.Shown]
+      with Requires[Permission.LibraryRead]
   case object ShowPassages
       extends LibraryOperations[
         (Citekey, Passages.Query, Passages.Regex, Option[Passages.Count], Option[Passages.Units]),
@@ -33,17 +36,19 @@ object LibraryOperations extends Catalogue[LibraryOperations]:
       with Requires[Permission.LibraryRead]
 
   override def words[I, O](declared: LibraryOperations[I, O]): Vector[Command.Word] = declared match
+    case ShowSource                                                      => Vector(Command.Word("get"))
     case ShowPassages                                                    => Vector(Command.Word("passages"))
     case Citekeys | Aliases | Neighbors | ShowGraph | ShowContradictions => Command.Word.of(operation(declared).id)
 
   def operations: Vector[Catalogue.Declared[LibraryOperations, ?, ?]] =
+    val source: Catalogue.Declared[LibraryOperations, ?, ?] = declare(ShowSource)
     val passages: Catalogue.Declared[LibraryOperations, ?, ?] = declare(ShowPassages)
     val citekeys: Catalogue.Declared[LibraryOperations, ?, ?] = declare(Citekeys)
     val aliases: Catalogue.Declared[LibraryOperations, ?, ?] = declare(Aliases)
     val neighbors: Catalogue.Declared[LibraryOperations, ?, ?] = declare(Neighbors)
     val graph: Catalogue.Declared[LibraryOperations, ?, ?] = declare(ShowGraph)
     val contradictions: Catalogue.Declared[LibraryOperations, ?, ?] = declare(ShowContradictions)
-    Vector(passages, citekeys, aliases, neighbors, graph, contradictions)
+    Vector(source, passages, citekeys, aliases, neighbors, graph, contradictions)
 
   private given kinds: Codec[String, Edge.Kind, CodecFormat.TextPlain] =
     Operation.word(Edge.Kind.values.toSeq)
@@ -61,6 +66,20 @@ object LibraryOperations extends Catalogue[LibraryOperations]:
   private def neighborsShape: KindlingsSchema[Vector[Neighbor]] = summon[KindlingsSchema[Vector[Neighbor]]]
 
   def operation[I, O](declared: LibraryOperations[I, O]): Operation[I, O] = declared match
+    case ShowSource =>
+      Operation(
+        id = Operation.Id("get_source"),
+        summary = Operation.Summary("one source with its findings, by citekey or a former citekey"),
+        surfaces = Surfaces.All,
+        endpoint = Operation.answering.get
+          .in("api" / "sources" / path[Citekey]("citekey"))
+          .in(
+            query[Source.WithBody]("body")
+              .default(Source.WithBody(true))
+              .description("false leaves the stored scan (ocrMarkdown) out")
+          )
+          .out(Operation.json[Source.Shown])
+      )
     case ShowPassages =>
       Operation(
         id = Operation.Id("passages"),

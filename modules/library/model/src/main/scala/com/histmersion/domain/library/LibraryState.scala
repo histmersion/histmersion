@@ -8,6 +8,7 @@ final case class LibraryState(
     sources: Map[Citekey, Source],
     renamed: Map[Citekey, Citekey],
     bodies: Map[Citekey, Body],
+    scans: Map[Citekey, Body.Text],
     edges: Vector[Edge],
     unresolved: Vector[Edge.Unresolved],
     findings: Vector[Finding]
@@ -19,6 +20,7 @@ object LibraryState:
       sources = Map.empty,
       renamed = Map.empty,
       bodies = Map.empty,
+      scans = Map.empty,
       edges = Vector.empty,
       unresolved = Vector.empty,
       findings = Vector.empty

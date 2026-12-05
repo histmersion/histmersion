@@ -34,6 +34,7 @@ object Samples:
     sources = Map(source.citekey -> source),
     renamed = Map.empty,
     bodies = Map.empty,
+    scans = Map.empty,
     edges = Vector.empty,
     unresolved = Vector.empty,
     findings = Vector.empty
@@ -67,6 +68,8 @@ object Samples:
     creator = Creator.Manual(Creator.Part.Known(Creator.Surface.Cli)),
     origin = origin
   )
+
+  def tellScan: Body.Text = Body.Text("# Zqtell\n\n## The walls\n\nThe walls of Ḫattuša 𐎀.\n")
 
   def tellBody: Body = Body(
     Vector(
