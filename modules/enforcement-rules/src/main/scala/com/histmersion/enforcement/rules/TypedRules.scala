@@ -82,6 +82,7 @@ final class TypedRules(placement: Placement, testSources: Boolean, entryPoint: B
 
   private var inlined: Int = 0
   private var foreignInlined: Int = 0
+  private var enclosingPackage: String = ""
 
   private def isForeign(call: Tree)(using Context): Boolean =
     call.symbol.exists && !Names.qualified(call.symbol).startsWith("com.histmersion.")
@@ -98,9 +99,13 @@ final class TypedRules(placement: Placement, testSources: Boolean, entryPoint: B
       try
         if synthetic == 0 then inspect(tree)
         tree match
-          case PackageDef(_, statements) => statements.foreach(traverse)
-          case _: Import                 => ()
-          case Inlined(call, _, _)       =>
+          case PackageDef(pid, statements) =>
+            val outer = enclosingPackage
+            enclosingPackage = Names.qualified(pid.symbol)
+            try statements.foreach(traverse)
+            finally enclosingPackage = outer
+          case _: Import           => ()
+          case Inlined(call, _, _) =>
             val foreign = isForeign(call)
             inlined += 1
             if foreign then foreignInlined += 1
@@ -149,6 +154,21 @@ final class TypedRules(placement: Placement, testSources: Boolean, entryPoint: B
         error(Rule.Derive, s"$name is requested outside a derives clause: write `derives` on the type", tree.srcPos)
       if symbol.name.toString == "synchronized" then
         error(Rule.Mutable, "synchronized shares mutable state: keep state immutable or in util.runtime", tree.srcPos)
+      if callsIntoPlugin(symbol) && !pluginCallsAllowed then
+        error(
+          Rule.PluginCall,
+          s"$name calls into a plugin outside the guard: make the call inside util.plugins.guard.PluginCall.guarded",
+          tree.srcPos
+        )
+
+  private def callsIntoPlugin(symbol: Symbol)(using Context): Boolean =
+    val owner = symbol.owner
+    symbol.is(Flags.Method) && !symbol.isConstructor && !anyMembers.contains(symbol.name.toString) &&
+    owner.isClass && owner.is(Flags.Trait) && Names.qualified(owner).startsWith(TypedRules.pluginApi)
+
+  private def pluginCallsAllowed: Boolean =
+    placement.isPart("plugin-api", "plugin", "upstream", "plugin-fixture") ||
+      enclosingPackage == TypedRules.pluginGuard || enclosingPackage.startsWith(TypedRules.pluginGuard + ".")
 
   private def writtenQualified(qualifier: Tree, tree: Tree)(using Context): Boolean =
     val owner = qualifier.symbol
@@ -552,6 +572,8 @@ final class TypedRules(placement: Placement, testSources: Boolean, entryPoint: B
 object TypedRules:
   private val hexColour = """#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})""".r
   private val functionColour = """(?i)(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(.*\)""".r
+  private val pluginApi = "com.histmersion.plugin.api."
+  private val pluginGuard = "com.histmersion.util.plugins.guard"
 
   def colour(text: String): Boolean =
     val trimmed = text.trim

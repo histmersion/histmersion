@@ -64,7 +64,13 @@ final class CanarySuite extends FunSuite:
   )
   private val admittedRoot = root.resolve("admitted")
   private val admittedCases =
-    Set("LibraryExpansion", "NewtypeFromLiteral", "TransactionInUtilDatabase", "GrantMintedByOperations")
+    Set(
+      "LibraryExpansion",
+      "NewtypeFromLiteral",
+      "TransactionInUtilDatabase",
+      "GrantMintedByOperations",
+      "PluginCalledInsideGuard"
+    )
 
   private lazy val captureSupport: Path =
     val output = Files.createTempDirectory("canary-capture-support")
