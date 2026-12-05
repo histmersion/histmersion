@@ -2,13 +2,20 @@ package com.histmersion.util.plugins.guard
 
 import com.histmersion.domain.kernel.problem.{Fault, Outcome}
 import com.histmersion.plugin.api.Plugin
+import com.histmersion.util.plugins.ProviderCalled
+import java.time.{Clock, Duration, Instant, ZoneOffset}
+import java.util.concurrent.{CountDownLatch, TimeUnit}
 import munit.FunSuite
 
 final class PluginCallSuite extends FunSuite:
-  private val call = PluginCall(Plugin.Info.Id("zq-plugin"))
+  private val limit = Duration.ofMillis(200L)
+  private val clock = Clock.fixed(Instant.parse("2026-12-05T12:00:00Z"), ZoneOffset.UTC)
 
   private def judged[A](answer: => Either[Plugin.Failure, A]): Either[Vector[PluginCall.Problem], A] =
-    call.guarded(answer).left.map(_.toVector.collect { case problem: PluginCall.Problem => problem })
+    PluginCall(Plugin.Info.Id("zq-plugin"), limit, clock, ProviderCalled.Journal.none)
+      .guarded(ProviderCalled.Operation.register)(answer)
+      .left
+      .map(_.toVector.collect { case problem: PluginCall.Problem => problem })
 
   test("an answer passes through; a failure the plugin chose is named with its plugin and outcome"):
     assertEquals(judged(Right("found")), Right("found"))
@@ -64,4 +71,38 @@ final class PluginCallSuite extends FunSuite:
     assertEquals(
       judged(Right(Option.empty[String].orNull)),
       Left(Vector(PluginCall.Problem.Unanswered(Plugin.Info.Id("zq-plugin"))))
+    )
+
+  test("a call past its time budget is abandoned, interrupted and answered as unavailable"):
+    val never = CountDownLatch(1)
+    val interrupted = CountDownLatch(1)
+    val answer = judged[String] {
+      try
+        never.await()
+        Right("late")
+      catch
+        case _: InterruptedException =>
+          interrupted.countDown()
+          Right("interrupted")
+    }
+    assertEquals(answer, Left(Vector(PluginCall.Problem.Overran(Plugin.Info.Id("zq-plugin"), limit))))
+    assertEquals(answer.left.map(_.map(_.outcome)), Left(Vector(Outcome.Unavailable)))
+    assert(interrupted.await(10, TimeUnit.SECONDS), "the overrunning call was not interrupted")
+
+  test("every call is recorded as a ProviderCalled with its operation and outcome"):
+    val journal = ProviderCalled.Journal.Kept()
+    val call = PluginCall(Plugin.Info.Id("zq-plugin"), limit, clock, journal)
+    val _ = call.guarded(ProviderCalled.Operation.describe)(Right("described"))
+    val _ = call.guarded(ProviderCalled.Operation.register)(Left(Plugin.Failure.Unreachable))
+    assertEquals(
+      journal.all,
+      Vector(
+        ProviderCalled(Plugin.Info.Id("zq-plugin"), ProviderCalled.Operation.describe, Duration.ZERO, None),
+        ProviderCalled(
+          Plugin.Info.Id("zq-plugin"),
+          ProviderCalled.Operation.register,
+          Duration.ZERO,
+          Some(Outcome.Unreachable)
+        )
+      )
     )

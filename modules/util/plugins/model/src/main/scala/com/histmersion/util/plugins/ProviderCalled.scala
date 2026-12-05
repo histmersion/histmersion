@@ -1,0 +1,33 @@
+package com.histmersion.util.plugins
+
+import com.histmersion.domain.kernel.problem.Outcome
+import com.histmersion.kernel.Newtype
+import com.histmersion.plugin.api.Plugin
+import io.github.iltotore.iron.constraint.any.Pure
+import java.time.Duration
+import java.util.concurrent.atomic.AtomicReference
+
+final case class ProviderCalled(
+    plugin: Plugin.Info.Id,
+    operation: ProviderCalled.Operation,
+    took: Duration,
+    outcome: Option[Outcome]
+) derives CanEqual
+
+object ProviderCalled:
+  type Operation = Operation.T
+  object Operation extends Newtype[String, Pure]:
+    def describe: Operation = Operation("info")
+    def register: Operation = Operation("register")
+    def resolve: Operation = Operation("resolve")
+
+  trait Journal:
+    def called(call: ProviderCalled): Unit
+
+  object Journal:
+    def none: Journal = _ => ()
+
+    final class Kept extends Journal:
+      private val calls = AtomicReference(Vector.empty[ProviderCalled])
+      def called(call: ProviderCalled): Unit = { val _ = calls.updateAndGet(_ :+ call) }
+      def all: Vector[ProviderCalled] = calls.get()

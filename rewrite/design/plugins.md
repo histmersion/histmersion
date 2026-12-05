@@ -39,6 +39,15 @@ Every call into a plugin goes through `PluginCall.guarded`: it contains `Linkage
 event, and answers `Either[PluginFailure, A]`. Nothing else in the host may invoke a plugin type's method (E-PLUGINCALL:
 the enforcement plugin refuses a call on a `com.histmersion.plugin` type outside `util.plugins.guard`).
 
+As built (M4 P1): the time budget is util.runtime's `Budget`: the call runs on a virtual thread named after the plugin,
+the caller waits at most the budget, and an overrun interrupts that thread and is answered at once
+(`PluginCall.Problem.Overran`, outcome `Unavailable`) without waiting for the plugin to stop. The abandoned thread is
+deliberately outside any structured scope: a plugin that ignores the interrupt keeps only its own thread, never the
+caller. A plugin's exception or linkage error is thrown back to the caller's thread and contained there; a fatal error
+on the plugin's thread answers `Unanswered`. Each call records a `ProviderCalled` (plugin, operation, time taken,
+outcome) through the `ProviderCalled.Journal` the composition gives; the structured log's writer (`runtime.md` §5)
+takes it when it is built.
+
 ## 4. The host
 
 - Discovery, config, registration, generations of the plugin set rebuilt by the hot graph on a settings change (only
