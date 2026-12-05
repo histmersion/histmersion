@@ -172,3 +172,19 @@ fix, steady state (second pass): next 2.6 s for the 68 requests, master 13.2 s; 
 be measured (S7's run, with the map feed, restores it whole).
 
 The copy was dropped afterwards, with both servers' scratch folders and the fetched answers.
+
+## 7. Read equivalence on the copy: the findings feed (2026-12-05, lane 2)
+
+The same backup restored again as `histmersion_searchcheck_test` with the tables the feed reads (`instance sources
+source_aliases source_chunks findings finding_places places place_aliases place_relations`, all whole; the feed reads no
+`place_names`: a place word matches a finding's region), the two native binaries isolated as in §6 (next's of
+`m3-search` 1188c1b0e), one at a time.
+
+| requests | equal | the rest |
+|---|---:|---|
+| 30 `GET /api/findings` (no filter, which is the first 500 of 16,221; pages to offset 16,150; `limit=100000`; closed and half-open spans; place ids — curated with descendants, a cliopatria polity, an alias —; `region`; a place word; `place` with `region`; one and two tags, tags on the source only; a box and one across the antimeridian; words; an author; topic and status; years with a tag; a title part; a sort; one combination) and 8 `GET /api/findings/page` (pages, a place id, a tag, a span, an offset past the end) | 38 | — |
+| 8 MCP `geo_when` calls (master's argument names on master — `periodStart` among them —, the REST names on next) | 7 (the Markdown) | 1: `place=anatolia`, 500 of 2,503 findings, 186,160 characters: master's MCP cuts an answer at `histmersion.mcp.result-max-chars` (100,000) at a line with a trailer (`_…cut at 99488 of 186160 characters — ask for less…_`); next's MCP projection does not apply the setting yet. The first 385 lines are equal |
+
+No `sourceKind` differed on these pages (a source without a DOI or a book provenance that has a cover would be `unknown`
+on next until media's covers, M7). Steady-state timings were alike (the slowest next request 0.53 s, words over the
+chunks, master 0.29 s). The copy was dropped afterwards, with the scratch folders and the fetched answers.
