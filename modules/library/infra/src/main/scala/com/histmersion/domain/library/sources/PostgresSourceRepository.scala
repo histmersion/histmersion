@@ -8,6 +8,8 @@ import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.domain.library.Citekey
 import com.histmersion.domain.library.citations.Edge
 import com.histmersion.domain.library.citations.stored.KindWord
+import com.histmersion.domain.library.findings.Finding
+import com.histmersion.domain.library.findings.stored.FindingRow
 import com.histmersion.domain.library.sources.stored.SourceRow
 import com.histmersion.kernel.boundary.db.NewtypeDb.given
 import com.histmersion.kernel.boundary.db.PeriodDb.given
@@ -143,6 +145,32 @@ final class PostgresSourceRepository extends Source.Repository:
     val _ = body.chunks.map(chunk => sql"""INSERT INTO source_chunks (citekey, ord, heading, body)
             VALUES ($citekey, ${chunk.ord}, ${chunk.heading}, ${chunk.text})""".update.written)
     if scanned == 1 then Right(()) else Left(NonEmptyVector.one(Source.Problem.Missing(citekey)))
+
+  def findings(citekey: Citekey)(using ReadTx): Either[Problems, Vector[Finding]] =
+    sql"""${FindingRow.selected} WHERE citekey = $citekey ORDER BY id COLLATE "C""""
+      .query[FindingRow]
+      .rows
+      .flatMap(found => FindingRow.decoded(found.map(_.finding)))
+
+  def refind(citekey: Citekey, findings: Vector[Finding])(using WriteTx): Either[Problems, Unit] =
+    val kept = findings.map(_.id)
+    val _ = sql"DELETE FROM findings WHERE citekey = $citekey AND NOT (id = ANY($kept::text[]))".update.written
+    val _ = findings.map { finding =>
+      val latitude = finding.point.map(_.latitude)
+      val longitude = finding.point.map(_.longitude)
+      sql"""INSERT INTO findings (id, uid, citekey, claim, region_name, geom, period, period_name, tags, confidence,
+                                  significance, creator, created_at, updated_at, origin)
+            VALUES (${finding.id}, ${finding.uid}, ${finding.citekey}, ${finding.claim}, ${finding.region},
+                    ST_SetSRID(ST_MakePoint($longitude::float8, $latitude::float8), 4326), ${finding.period},
+                    ${finding.periodName}, ${finding.tags}, ${finding.confidence.map(FindingRow.word)},
+                    ${finding.significance.map(FindingRow.word)}, ${StoredCreator.written(finding.creator)}::jsonb,
+                    ${finding.created}, ${finding.updated}, ${finding.origin})
+            ON CONFLICT (id) DO UPDATE SET citekey = EXCLUDED.citekey, claim = EXCLUDED.claim,
+              region_name = EXCLUDED.region_name, geom = EXCLUDED.geom, period = EXCLUDED.period,
+              period_name = EXCLUDED.period_name, tags = EXCLUDED.tags, confidence = EXCLUDED.confidence,
+              significance = EXCLUDED.significance, updated_at = EXCLUDED.updated_at""".update.written
+    }
+    Right(())
 
   private def one(source: Source, count: Int): Either[Problems, Source] =
     if count == 1 then Right(source) else Left(NonEmptyVector.one(Source.Problem.Missing(source.citekey)))

@@ -30,6 +30,11 @@ final case class Finding(
       KindlingsSchema
 
 object Finding:
+  export com.histmersion.api.library.findings.Input
+
+  type Id = Id.T
+  object Id extends Newtype[String, Pure]
+
   type Uid = Uid.T
   object Uid extends Newtype[UUID, Pure]
 

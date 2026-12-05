@@ -4,6 +4,7 @@ import com.histmersion.domain.kernel.problem.{Outcome, Problem as KernelProblem,
 import com.histmersion.domain.kernel.time.{Period, Year}
 import com.histmersion.domain.library.Citekey
 import com.histmersion.domain.library.citations.Edge
+import com.histmersion.domain.library.findings.Finding
 import com.histmersion.util.nonempty.NonEmptyVector
 import hearth.kindlings.optics.syntax.*
 
@@ -16,6 +17,7 @@ final case class Patch(
     regions: Option[Vector[Source.Region]],
     period: Option[Period],
     tags: Option[Patch.Tags],
+    findings: Option[Patch.Findings],
     expected: Option[Source.Time]
 ):
   def applied(existing: Source, outgoing: Set[Edge.Kind], at: Source.Time): Either[Problems, Source] =
@@ -109,6 +111,24 @@ object Patch:
     def applied(current: Vector[Source.Tag]): Vector[Source.Tag] =
       val removed = remove.toSet
       (replace.getOrElse(current).filterNot(removed) ++ add.filterNot(removed)).distinct
+
+  final case class Findings(
+      add: Vector[Finding.Input],
+      remove: Vector[Finding.Id],
+      replace: Option[Vector[Finding.Input]]
+  ):
+    def applied(citekey: Citekey, current: Vector[Finding]): Finding.Replaced =
+      val removed = remove.toSet
+      replace match
+        case Some(inputs) =>
+          val kept = Finding.Numbered.of(citekey, inputs).filterNot(numbered => removed.contains(numbered.id))
+          Finding.Replaced(
+            kept = Vector.empty,
+            written = kept ++ Finding.Numbered.added(citekey, kept.map(_.id).toSet, add)
+          )
+        case None =>
+          val kept = current.filterNot(finding => removed.contains(finding.id))
+          Finding.Replaced(kept = kept, written = Finding.Numbered.added(citekey, kept.map(_.id).toSet, add))
 
   enum Problem extends KernelProblem derives CanEqual:
     case Stale(citekey: Citekey, expected: Source.Time)

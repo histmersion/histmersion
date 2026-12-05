@@ -82,6 +82,18 @@ object FindingRow:
     case "contested" => Some(Finding.Confidence.Contested)
     case _           => None
 
+  def word(confidence: Finding.Confidence): String = confidence match
+    case Finding.Confidence.High      => "high"
+    case Finding.Confidence.Medium    => "medium"
+    case Finding.Confidence.Low       => "low"
+    case Finding.Confidence.Contested => "contested"
+
+  def word(significance: Finding.Significance): String = significance match
+    case Finding.Significance.Mention      => "mention"
+    case Finding.Significance.Discussion   => "discussion"
+    case Finding.Significance.Analysis     => "analysis"
+    case Finding.Significance.PrimaryTopic => "primary_topic"
+
   def significance(word: String): Option[Finding.Significance] = word match
     case "mention"       => Some(Finding.Significance.Mention)
     case "discussion"    => Some(Finding.Significance.Discussion)

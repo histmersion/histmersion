@@ -2,6 +2,7 @@ package com.histmersion.api.library.sources
 
 import com.histmersion.api.kernel.WireConfig.Strict.given
 import com.histmersion.api.kernel.time.Year
+import com.histmersion.api.library.findings.Finding
 import com.histmersion.api.library.sources.Source.*
 import com.histmersion.kernel.boundary.json.NewtypeJson.given
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
@@ -25,6 +26,7 @@ final case class Put(
     citedByCount: Option[Count],
     influentialCitations: Option[Count],
     provenance: Option[Provenance],
-    calibreId: Option[CalibreId]
+    calibreId: Option[CalibreId],
+    findings: Option[Vector[Finding.Input]]
 ) derives KindlingsJsonValueCodec,
       KindlingsSchema

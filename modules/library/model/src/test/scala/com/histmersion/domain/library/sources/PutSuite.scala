@@ -36,7 +36,8 @@ final class PutSuite extends FunSuite:
     citedBy = None,
     influential = None,
     provenance = None,
-    calibre = None
+    calibre = None,
+    findings = Vector.empty
   )
 
   test("a new source is unassessed, stamped with what made it"):
@@ -66,7 +67,8 @@ final class PutSuite extends FunSuite:
       citedBy = Some(Source.Count(3)),
       influential = Some(Source.Count(1)),
       provenance = Some(Source.Provenance("oa")),
-      calibre = Some(Source.CalibreId("7"))
+      calibre = Some(Source.CalibreId("7")),
+      findings = Vector.empty
     ).fresh(Citekey("zqalpha1990_tell"), made)
     val later = Source.Time.of(clock("2026-12-06T10:00:00Z"))
     val again = bare.over(first, later)
@@ -98,7 +100,8 @@ final class PutSuite extends FunSuite:
       citedBy = None,
       influential = None,
       provenance = None,
-      calibre = None
+      calibre = None,
+      findings = Vector.empty
     ).fresh(Citekey("zqalpha1990_tell"), made)
     assertEquals(blank.doi, None)
     assertEquals(blank.venue, None)
