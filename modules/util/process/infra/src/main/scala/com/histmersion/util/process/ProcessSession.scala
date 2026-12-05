@@ -4,7 +4,9 @@ import com.histmersion.domain.kernel.capability.Io
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.kernel.boundary.faults.Faults
 import com.histmersion.util.nonempty.NonEmptyVector
+import com.histmersion.util.runtime.Scope
 import com.histmersion.util.storage.Content
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 import scala.jdk.CollectionConverters.*
 
@@ -13,15 +15,20 @@ sealed trait ProcessSession extends Io:
   def run(arguments: Vector[Argument]): Either[Problems, Ran]
 
 object ProcessSession:
-  final private[process] class Launching(val tool: Tool) extends ProcessSession:
+  final private[process] class Launching(val tool: Tool, bounds: Option[Run.Limits]) extends ProcessSession:
     private val live = AtomicReference(List.empty[Process])
 
     def run(arguments: Vector[Argument]): Either[Problems, Ran] =
+      for
+        limits <- bounds.toRight(NonEmptyVector.one(ProcessProblem.Unbounded(tool)))
+        ran <- launched(arguments, limits)
+      yield ran
+
+    private def launched(arguments: Vector[Argument], limits: Run.Limits): Either[Problems, Ran] =
       started(arguments).flatMap { process =>
         try
           process.getOutputStream.close()
-          val output = process.getInputStream.readAllBytes()
-          Right(Ran(ExitCode.of(process.waitFor()), Content.of(IArray.unsafeFromArray(output))))
+          ProcessSession.bounded(tool, process, limits)
         catch case Faults.Caught(fault) => Left(NonEmptyVector.one(ProcessProblem.Failed(tool, fault)))
         finally
           val _ = live.updateAndGet(_.filterNot(_ eq process))
@@ -38,6 +45,29 @@ object ProcessSession:
     private[process] def close(): Unit = live.getAndSet(Nil).foreach { process =>
       val _ = process.destroyForcibly()
     }
+
+  private def bounded(tool: Tool, process: Process, limits: Run.Limits): Either[Problems, Ran] =
+    Scope.supervised {
+      val reading = Scope.fork(read(process, limits))
+      val finished = process.waitFor(limits.time.period.toNanos, TimeUnit.NANOSECONDS)
+      if !finished then stop(process, limits.grace)
+      val output = reading.join()
+      if limits.output.exceededBy(output.length) then
+        Left(NonEmptyVector.one(ProcessProblem.OutputTooLarge(tool, limits.output)))
+      else if !finished then Left(NonEmptyVector.one(ProcessProblem.TimedOut(tool, limits.time)))
+      else Right(Ran(ExitCode.of(process.exitValue()), Content.of(IArray.unsafeFromArray(output))))
+    }
+
+  private def read(process: Process, limits: Run.Limits): Array[Byte] =
+    val output = process.getInputStream.readNBytes(limits.output.bytes + 1)
+    if limits.output.exceededBy(output.length) then stop(process, limits.grace)
+    output
+
+  private def stop(process: Process, grace: Run.Grace): Unit =
+    process.destroy()
+    if !process.waitFor(grace.period.toNanos, TimeUnit.NANOSECONDS) then
+      val _ = process.destroyForcibly()
+      val _ = process.waitFor()
 
   final private[process] class Scripted(val tool: Tool, answer: (Tool, Vector[Argument]) -> Either[Problems, Ran])
       extends ProcessSession:

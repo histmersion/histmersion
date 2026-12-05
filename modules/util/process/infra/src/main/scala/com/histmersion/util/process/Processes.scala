@@ -7,13 +7,13 @@ sealed trait Processes extends Io:
   def session[A](tool: Tool)(work: ProcessSession^ ?=> A): A
 
 object Processes:
-  def launching: Processes = Launching
+  def launching(limits: Map[Tool, Run.Limits]): Processes = Launching(limits)
 
   def scripted(answer: (Tool, Vector[Argument]) -> Either[Problems, Ran]): Processes = Scripted(answer)
 
-  private object Launching extends Processes:
+  final private class Launching(limits: Map[Tool, Run.Limits]) extends Processes:
     def session[A](tool: Tool)(work: ProcessSession^ ?=> A): A =
-      val session = ProcessSession.Launching(tool)
+      val session = ProcessSession.Launching(tool, limits.get(tool))
       try work(using session)
       finally session.close()
 
