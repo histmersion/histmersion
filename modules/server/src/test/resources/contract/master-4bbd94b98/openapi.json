@@ -978,10 +978,823 @@
           }
         }
       }
+    },
+    "/api/sources/{citekey}/passages": {
+      "get": {
+        "operationId": "getApiSourcesCitekeyPassages",
+        "parameters": [
+          {
+            "name": "citekey",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "the text to find (literal, case- and accent-insensitive), or a regex with regex=true",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "regex",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "passages shown (default and cap from config)",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "context",
+            "in": "query",
+            "description": "characters of context around a match",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassageResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid value for: query parameter q, Invalid value for: query parameter regex, Invalid value for: query parameter limit, Invalid value for: query parameter context",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/citekeys": {
+      "get": {
+        "operationId": "getApiCitekeys",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/source-aliases": {
+      "get": {
+        "operationId": "getApiSource-aliases",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Alias"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/neighbors/{citekey}": {
+      "get": {
+        "operationId": "getApiNeighborsCitekey",
+        "parameters": [
+          {
+            "name": "citekey",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NeighborRow"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/graph/{citekey}": {
+      "get": {
+        "operationId": "getApiGraphCitekey",
+        "parameters": [
+          {
+            "name": "citekey",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "depth",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Graph"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid value for: query parameter depth",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/contradictions": {
+      "get": {
+        "operationId": "getApiContradictions",
+        "parameters": [
+          {
+            "name": "citekey",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "since",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContradictionsResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid value for: query parameter since",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "Alias": {
+        "title": "Alias",
+        "type": "object",
+        "required": [
+          "alias",
+          "citekey"
+        ],
+        "properties": {
+          "alias": {
+            "type": "string"
+          },
+          "citekey": {
+            "type": "string"
+          }
+        }
+      },
+      "Agent": {
+        "title": "Agent",
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "definition": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "provider": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "ContradictionRow": {
+        "title": "ContradictionRow",
+        "type": "object",
+        "required": [
+          "citekey",
+          "title",
+          "status"
+        ],
+        "properties": {
+          "citekey": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "year": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "foundational",
+              "current",
+              "contested",
+              "superseded",
+              "debunked",
+              "retracted",
+              "unassessed"
+            ]
+          },
+          "direction": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "references",
+              "challenges",
+              "refutes",
+              "updates",
+              "superseded_by",
+              "supersedes",
+              "confirms",
+              "cites",
+              "foundational_for",
+              "compilation_of",
+              "review_of",
+              "verifies"
+            ]
+          },
+          "otherCitekey": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "otherTitle": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "otherYear": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "otherStatus": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "foundational",
+              "current",
+              "contested",
+              "superseded",
+              "debunked",
+              "retracted",
+              "unassessed"
+            ]
+          }
+        }
+      },
+      "ContradictionsResult": {
+        "title": "ContradictionsResult",
+        "type": "object",
+        "required": [
+          "rows",
+          "total"
+        ],
+        "properties": {
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContradictionRow"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "Creation": {
+        "title": "Creation",
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "surface": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "plugin": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workflow": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "agent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Agent"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "job": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "Graph": {
+        "title": "Graph",
+        "type": "object",
+        "required": [
+          "root",
+          "depth",
+          "nodes",
+          "links"
+        ],
+        "properties": {
+          "root": {
+            "type": "string"
+          },
+          "depth": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "nodes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GraphNode"
+            }
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GraphLink"
+            }
+          }
+        }
+      },
+      "GraphLink": {
+        "title": "GraphLink",
+        "type": "object",
+        "required": [
+          "source",
+          "target",
+          "kind"
+        ],
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "references",
+              "challenges",
+              "refutes",
+              "updates",
+              "superseded_by",
+              "supersedes",
+              "confirms",
+              "cites",
+              "foundational_for",
+              "compilation_of",
+              "review_of",
+              "verifies"
+            ]
+          }
+        }
+      },
+      "GraphNode": {
+        "title": "GraphNode",
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "year": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "status": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "foundational",
+              "current",
+              "contested",
+              "superseded",
+              "debunked",
+              "retracted",
+              "unassessed"
+            ]
+          },
+          "depth": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "MatchSpan": {
+        "title": "MatchSpan",
+        "type": "object",
+        "required": [
+          "start",
+          "end"
+        ],
+        "properties": {
+          "start": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "end": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "NeighborRow": {
+        "title": "NeighborRow",
+        "type": "object",
+        "required": [
+          "direction",
+          "kind",
+          "citekey"
+        ],
+        "properties": {
+          "direction": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "references",
+              "challenges",
+              "refutes",
+              "updates",
+              "superseded_by",
+              "supersedes",
+              "confirms",
+              "cites",
+              "foundational_for",
+              "compilation_of",
+              "review_of",
+              "verifies"
+            ]
+          },
+          "citekey": {
+            "type": "string"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "foundational",
+              "current",
+              "contested",
+              "superseded",
+              "debunked",
+              "retracted",
+              "unassessed"
+            ]
+          },
+          "target": {
+            "type": "string",
+            "enum": [
+              "source",
+              "article",
+              "unresolved"
+            ]
+          },
+          "creator": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Creation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "PassageHit": {
+        "title": "PassageHit",
+        "type": "object",
+        "required": [
+          "offset",
+          "text",
+          "matches"
+        ],
+        "properties": {
+          "offset": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "heading": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "matches": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MatchSpan"
+            }
+          }
+        }
+      },
+      "PassageResult": {
+        "title": "PassageResult",
+        "type": "object",
+        "required": [
+          "citekey",
+          "query",
+          "regex",
+          "matches",
+          "capped",
+          "total",
+          "passages",
+          "bodyChars"
+        ],
+        "properties": {
+          "citekey": {
+            "type": "string"
+          },
+          "query": {
+            "type": "string"
+          },
+          "regex": {
+            "type": "boolean"
+          },
+          "matches": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "capped": {
+            "type": "boolean"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "passages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PassageHit"
+            }
+          },
+          "bodyChars": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "Restart": {
         "title": "Restart",
         "type": "object",
