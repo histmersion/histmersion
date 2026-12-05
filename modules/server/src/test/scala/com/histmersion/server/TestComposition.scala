@@ -37,12 +37,26 @@ final case class TestComposition(
   val library: AtomicReference[LibraryState] = AtomicReference(LibraryState.empty)
 
   def composition: Composition =
+    val sources = SourceService.InMemory(library, SourceService.Site(TestComposition.clock, TestComposition.passages))
+    serving(
+      sources,
+      CitationService.InMemory(
+        library,
+        CitationService.Site(
+          sources = sources,
+          articles = Articles.none,
+          depth = Cited.Graph.Depth(2),
+          deepest = Cited.Graph.Depth(4)
+        )
+      )
+    )
+
+  def serving(sources: SourceService, citations: CitationService): Composition =
     val layers = Layers
       .of(reference, Layers.UserFile.none, Map.empty)
       .fold(problem => throw AssertionError(problem.toString), identity)
     val file = SettingsFile.InMemory(AtomicReference(None))
     val settings = LayeredSettings(layers, ReferenceConf.of(reference).catalogue, file)
-    val sources = SourceService.InMemory(library, SourceService.Site(TestComposition.clock, TestComposition.passages))
     Composition(
       settings = settings,
       access = Access(
@@ -98,15 +112,7 @@ final case class TestComposition(
       listLimit = Live.fixed(Paging.Size(200)),
       noteLength = Live.fixed(Note.Length(50000)),
       sources = sources,
-      citations = CitationService.InMemory(
-        library,
-        CitationService.Site(
-          sources = sources,
-          articles = Articles.none,
-          depth = Cited.Graph.Depth(2),
-          deepest = Cited.Graph.Depth(4)
-        )
-      ),
+      citations = citations,
       reloading = Reloading(Graph(layers, TestComposition.clock), settings, Reload.Drain(0L)),
       restarter = Restarter.manual
     )
