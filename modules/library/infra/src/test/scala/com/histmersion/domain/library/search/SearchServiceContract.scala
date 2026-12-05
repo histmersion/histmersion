@@ -381,6 +381,50 @@ abstract class SearchServiceContract extends FunSuite:
       )
     }
 
+  private def timeline(most: Int): Histogram.Limits =
+    Histogram.Limits(
+      window = Histogram.Window(earliest = Year(-12000L), latest = Year(2026L), from = Year(-3500L), to = Year(-500L)),
+      most = Histogram.Count.of(most),
+      depth = Histogram.Depth(2)
+    )
+
+  private def bars(
+      search: SearchService,
+      unit: Histogram.Unit,
+      filter: Filter = Filter.everything,
+      most: Int = 2000
+  ): Either[?, Vector[(Histogram.Edge, Histogram.Count)]] =
+    search
+      .histogram(
+        Histogram.Asked(
+          unit = unit,
+          filter = filter.spanning(Filter.Bounds(lower = Some(Year(-1600L)), upper = Some(Year(-1201L)))),
+          width = Some(Histogram.Width(100L))
+        ),
+        timeline(most)
+      )
+      .map(_.bins.map(bin => bin.start -> bin.count))
+
+  private def counts(numbers: Int*): Vector[(Histogram.Edge, Histogram.Count)] =
+    Vector(Histogram.Edge(-1600L), Histogram.Edge(-1500L), Histogram.Edge(-1400L), Histogram.Edge(-1300L))
+      .zip(numbers.map(Histogram.Count.of))
+
+  test("a histogram counts the sources whose period, or a matching finding's, overlaps each bucket"):
+    withService(library, placed) { search =>
+      assertEquals(bars(search, Histogram.Unit.Sources), Right(counts(0, 1, 1, 2)))
+      assertEquals(bars(search, Histogram.Unit.Findings), Right(counts(1, 1, 0, 1)))
+      assertEquals(bars(search, Histogram.Unit.Starts), Right(counts(0, 1, 0, 1)))
+      assertEquals(
+        bars(search, Histogram.Unit.Sources, filter = asked(tags = Vector(Filter.Tag("zq-claim")))),
+        Right(counts(0, 1, 1, 1))
+      )
+    }
+
+  test("a window needing more buckets than the setting allows is refused"):
+    withService(library, placed) { search =>
+      assert(bars(search, Histogram.Unit.Sources, most = 3).isLeft)
+    }
+
 object SearchServiceContract:
   def zqland: Place.Id = Place.Id("zq_land")
   def zqtell: Place.Id = Place.Id("zq_tell")

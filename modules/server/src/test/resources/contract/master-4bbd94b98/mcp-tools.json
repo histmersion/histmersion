@@ -504,6 +504,37 @@
             }
           }
         }
+      },
+      {
+        "name": "histogram",
+        "description": "When is the evidence? Counts of sources (or findings) per adaptive time bucket across a deep-time window. Takes the SAME filters as `search`: `query`, `tags` (ALL required), `authors`/`places` (any of), `topics`, `status`, `yearFrom`/`yearTo`, `from`/`to` (signed years, BCE negative), bbox. `unit` is `sources` (default) or `findings`. `region` is a deprecated alias for a `places` entry; `periodStart`/`periodEnd` are deprecated aliases for `from`/`to`. Returns a Markdown table with bar chart. Use when you need to see the temporal shape of the evidence — not when individual sources or findings are needed.",
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "title": "HistogramInput",
+          "type": "object",
+          "properties": {
+            "query": { "description": "Full text (websearch syntax: bare words AND-ed, \"phrase\", -exclude, or), evaluated within one ~4 000-char chunk", "type": "string" },
+            "tags": { "description": "ALL required — every tag must be present on the source or one of its findings", "type": "array", "items": { "type": "string" } },
+            "authors": { "description": "ANY matches — a case-insensitive substring of an author's name", "type": "array", "items": { "type": "string" } },
+            "places": { "description": "ANY matches — a place id from `places` matches by geometry and hierarchy, a name matches text", "type": "array", "items": { "type": "string" } },
+            "topics": { "description": "ALL required — every topic must be present on the source", "type": "array", "items": { "type": "string" } },
+            "status": { "description": "ANY matches — foundational|current|contested|superseded|debunked|retracted|unassessed", "type": "array", "items": { "type": "string" } },
+            "yearFrom": { "description": "Earliest publication year (inclusive)", "type": "integer", "format": "int64" },
+            "yearTo": { "description": "Latest publication year (inclusive)", "type": "integer", "format": "int64" },
+            "from": { "description": "Deep-time start, a signed year (BCE negative: 1200 BCE is -1200)", "type": "integer", "format": "int64" },
+            "to": { "description": "Deep-time end, a signed year (BCE negative)", "type": "integer", "format": "int64" },
+            "minLon": { "description": "Bounding box: west longitude (a west above the east crosses the antimeridian)", "type": "number", "format": "double" },
+            "minLat": { "description": "Bounding box: south latitude", "type": "number", "format": "double" },
+            "maxLon": { "description": "Bounding box: east longitude", "type": "number", "format": "double" },
+            "maxLat": { "description": "Bounding box: north latitude", "type": "number", "format": "double" },
+            "sort": { "description": "Ordering: relevance|cited|period|year|oldest|title", "type": "string" },
+            "limit": { "description": "Results per page (default: the configured page size, at most 500)", "type": "integer", "format": "int32" },
+            "unit": { "description": "What to count: sources (default) | findings", "type": "string" },
+            "periodStart": { "type": "integer", "format": "int64" },
+            "periodEnd": { "type": "integer", "format": "int64" },
+            "region": { "type": "string" }
+          }
+        }
       }
     ]
   }

@@ -3,7 +3,12 @@ package com.histmersion.domain.library
 import com.histmersion.api.kernel.time.Year as WireYear
 import com.histmersion.api.library.Citekey as WireCitekey
 import com.histmersion.api.library.findings.Finding as WireFinding
-import com.histmersion.api.library.search.{Facet as WireFacet, Search as Wire, Spot as WireSpot}
+import com.histmersion.api.library.search.{
+  Facet as WireFacet,
+  Histogram as WireHistogram,
+  Search as Wire,
+  Spot as WireSpot
+}
 import com.histmersion.domain.catalogue.places.Place
 import com.histmersion.api.library.sources.Source as WireSource
 import com.histmersion.domain.kernel.geo.{Latitude, Longitude}
@@ -11,12 +16,12 @@ import com.histmersion.domain.kernel.paging.Paging
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.domain.kernel.time.Year
 import com.histmersion.domain.library.findings.Finding
-import com.histmersion.domain.library.search.{Facet, Filter, Search, SearchService, Spot}
+import com.histmersion.domain.library.search.{Facet, Filter, Histogram, Search, SearchService, Spot}
 import com.histmersion.domain.library.sources.Source
 import com.histmersion.kernel.{Newtype, Refusal}
 import com.histmersion.util.nonempty.NonEmptyVector
 
-final class SearchControllers(search: SearchService, limits: Search.Limits):
+final class SearchControllers(search: SearchService, limits: Search.Limits, timeline: Histogram.Limits):
   import SearchControllers.*
 
   def sources(asked: Wire.Asked): Either[Problems, Wire.Found] =
@@ -67,6 +72,47 @@ final class SearchControllers(search: SearchService, limits: Search.Limits):
         )
       )
     yield found.map(facet)
+
+  def histogram(asked: WireHistogram.Asked): Either[Problems, WireHistogram] =
+    for
+      _ <- Histogram.AxisWord
+        .axis(asked.by.map(Histogram.AxisWord.lift.carried(_)))
+        .toRight(refused(Histogram.AxisWord.typeName))
+      unit <- Histogram.UnitWord
+        .unit(asked.unit.map(Histogram.UnitWord.lift.carried(_)))
+        .toRight(refused(Histogram.UnitWord.typeName))
+      _ <- Either.cond(
+        asked.depth.isEmpty && asked.samples.isEmpty && asked.asOf.isEmpty,
+        (),
+        refused(Histogram.AxisWord.typeName)
+      )
+      filter <- parsed(asked.filter)
+      found <- search.histogram(
+        Histogram.Asked(unit = unit, filter = filter, width = asked.size.map(Histogram.Width.lift.carried(_))),
+        timeline
+      )
+    yield WireHistogram(
+      from = WireYear.lift.carried(found.from),
+      to = WireYear.lift.carried(found.to),
+      bucket = WireHistogram.Width.lift.carried(found.width),
+      buckets = found.bins.map(bin =>
+        WireHistogram.Bucket(
+          start = WireYear.lift.carried(bin.start),
+          end = WireYear.lift.carried(bin.end),
+          count = WireHistogram.Count.lift.carried(bin.count)
+        )
+      ),
+      by = WireHistogram.Axis.time,
+      unit = found.unit match
+        case Histogram.Unit.Sources  => WireHistogram.Unit("sources")
+        case Histogram.Unit.Findings => WireHistogram.Unit("findings")
+        case Histogram.Unit.Starts   => WireHistogram.Unit("starts")
+      ,
+      total = WireHistogram.Count(0),
+      depth = WireHistogram.Depth.lift.carried(timeline.depth),
+      asOf = None,
+      tree = Vector.empty
+    )
 
   def quick(words: Option[Wire.Words], limit: Option[Wire.Count]): Either[Problems, Vector[Wire.Listed]] =
     val filter = Filter(

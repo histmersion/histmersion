@@ -2,7 +2,8 @@ package com.histmersion.config.library
 
 import com.histmersion.domain.kernel.paging.Paging
 import com.histmersion.domain.library.citations.Cited
-import com.histmersion.domain.library.search.Search
+import com.histmersion.domain.kernel.time.Year
+import com.histmersion.domain.library.search.{Histogram, Search}
 import com.histmersion.domain.library.sources.{Body, Passages}
 import munit.FunSuite
 import org.ekrich.config.ConfigFactory
@@ -93,3 +94,27 @@ final class LibraryConfigSuite extends FunSuite:
     ) match
       case Left(refused) => assert(refused.getMessage.contains("graph"), refused.getMessage)
       case Right(read)   => fail(read.toString)
+
+  test("histmersion.ui's time span, max-buckets and tree-depth read as the histogram's limits"):
+    val ui =
+      """histmersion { ui {
+        |  time { min = -12000, max = 2026, default-from = -3500, default-to = -500 }
+        |  max-buckets = 2000
+        |  tree-depth = 2
+        |} }""".stripMargin
+    assertEquals(
+      LibraryConfig.timeline(ConfigFactory.parseString(ui)),
+      Right(
+        Histogram.Limits(
+          window = Histogram.Window(
+            earliest = Year(-12000L),
+            latest = Year(2026L),
+            from = Year(-3500L),
+            to = Year(-500L)
+          ),
+          most = Histogram.Count(2000),
+          depth = Histogram.Depth(2)
+        )
+      )
+    )
+    assert(LibraryConfig.timeline(ConfigFactory.parseString("histmersion { ui { time { min = 0 } } }")).isLeft)

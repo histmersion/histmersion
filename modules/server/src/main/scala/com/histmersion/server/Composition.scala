@@ -10,7 +10,7 @@ import sttp.tapir.server.interceptor.RequestInterceptor.RequestResultTransform
 import com.histmersion.api.personal.PersonalOperations
 import com.histmersion.domain.library.{LibraryControllers, LibraryHandlers, SearchControllers, SearchHandlers}
 import com.histmersion.api.library.search.SearchOperations
-import com.histmersion.domain.library.search.{Search, SearchService}
+import com.histmersion.domain.library.search.{Histogram, Search, SearchService}
 import com.histmersion.domain.library.citations.CitationService
 import com.histmersion.domain.library.findings.FindingService
 import com.histmersion.domain.library.sources.SourceService
@@ -77,6 +77,7 @@ final class Composition(
     val citations: CitationService,
     val search: SearchService,
     val searching: Search.Limits,
+    val timeline: Histogram.Limits,
     val reloading: Reloading^,
     val restarter: Restarter
 ):

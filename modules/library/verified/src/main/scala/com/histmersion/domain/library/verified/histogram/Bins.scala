@@ -19,6 +19,16 @@ object Bins:
     ))
   )
 
+  def spanning(from: BigInt, to: BigInt, width: BigInt): Bins = {
+    val positive = if width < 1 then BigInt(1) else width
+    if from <= to then new Bins(lowest = from, highest = to, width = positive)
+    else new Bins(lowest = to, highest = from, width = positive)
+  }.ensuring(result =>
+    result.width == (if width < 1 then BigInt(1) else width) &&
+      (result.lowest == from || result.lowest == to) &&
+      (result.highest == from || result.highest == to)
+  )
+
   def widthFor(span: BigInt): BigInt = {
     val distance = if span < 0 then -span else span
     if distance >= 20_000 then BigInt(5_000)

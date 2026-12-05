@@ -10,7 +10,8 @@ import com.histmersion.domain.library.citations.{Articles, CitationService, Cite
 import com.histmersion.domain.library.findings.FindingService
 import com.histmersion.domain.catalogue.CatalogueState
 import com.histmersion.domain.catalogue.places.PlaceScopeService
-import com.histmersion.domain.library.search.{Search, SearchService}
+import com.histmersion.domain.kernel.time.Year
+import com.histmersion.domain.library.search.{Histogram, Search, SearchService}
 import com.histmersion.domain.library.sources.{ArticleMentions, Body, Passages, SourceService}
 import com.histmersion.domain.personal.{
   Bookmark,
@@ -147,6 +148,7 @@ final case class TestComposition(
       citations = citations,
       search = search,
       searching = TestComposition.searching,
+      timeline = TestComposition.timeline,
       reloading = Reloading(Graph[Layers, Http^{}](layers, TestComposition.clock), settings, Reload.Drain(0L))(using
         TestComposition.offline
       ),
@@ -176,6 +178,13 @@ object TestComposition:
       most = Paging.Size(500),
       snippet = Search.SnippetChars(240),
       points = Search.Points(4000)
+    )
+
+  def timeline: Histogram.Limits =
+    Histogram.Limits(
+      window = Histogram.Window(earliest = Year(-12000L), latest = Year(2026L), from = Year(-3500L), to = Year(-500L)),
+      most = Histogram.Count(2000),
+      depth = Histogram.Depth(2)
     )
 
   def owner: Roles.Name = Roles.Name("owner")

@@ -33,6 +33,23 @@ final case class Filter(
   private[library] def findingCriteria: Boolean =
     span.bounded || box.isDefined || places.nonEmpty || tags.nonEmpty
 
+  private[library] def placeCriteria: Boolean = box.isDefined || places.nonEmpty || tags.nonEmpty
+
+  private[library] def spanning(bounds: Filter.Bounds): Filter =
+    Filter(
+      words = words,
+      title = title,
+      tags = tags,
+      authors = authors,
+      places = places,
+      topics = topics,
+      statuses = statuses,
+      years = years,
+      span = bounds,
+      box = box,
+      sort = sort
+    )
+
   private[library] def sourceOnly: Filter =
     Filter(
       words = words,

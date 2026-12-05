@@ -109,6 +109,12 @@ final class SearchSqlSuite extends FunSuite:
         scope,
         Vector(Place(id = Place.Id("zq_tell"), label = Place.Label("Zqtell"), provenance = Place.Provenance.Curated))
       )
+    ) ++ Histogram.Unit.values.toVector.map(unit =>
+      s"periods ${unit.toString}" -> PostgresSearchRepository.spanned(
+        unit,
+        normal.spanning(Filter.Bounds(lower = Some(Year(-1700L)), upper = Some(Year(-1100L)))),
+        scope
+      )
     ) ++ normal.words.toVector.map(words =>
       "snippets" -> PostgresSearchRepository.snippets(
         words,

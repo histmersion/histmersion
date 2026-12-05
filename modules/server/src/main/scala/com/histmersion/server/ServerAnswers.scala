@@ -4,6 +4,7 @@ import com.histmersion.api.kernel.problem.Problem as WireProblem
 import com.histmersion.domain.kernel.problem.Problem
 import com.histmersion.domain.kernel.time.Period
 import com.histmersion.domain.library.LibraryControllers
+import com.histmersion.domain.library.search.Histogram
 import com.histmersion.domain.library.sources.{Passages, Source}
 import com.histmersion.domain.personal.{Bookmark, Note, Personal, ReadMark, Target}
 import com.histmersion.operations.grant.Grant
@@ -36,15 +37,23 @@ final class ServerAnswers extends Answers:
         WireProblem.Case("Closed"),
         WireProblem.Text("the server is stopping and takes no new settings")
       )
-    case owner: Personal.Problem                   => ServerAnswers.owner(owner)
-    case target: Target.Problem                    => ServerAnswers.target(target)
-    case missing: Bookmark.Problem                 => ServerAnswers.bookmark(missing)
-    case note: Note.Problem                        => ServerAnswers.note(note)
-    case mark: ReadMark.Problem                    => ServerAnswers.reading(mark)
-    case period: Period.Problem                    => ServerAnswers.period(period)
-    case source: Source.Problem                    => ServerAnswers.source(source)
-    case found: Passages.Problem                   => ServerAnswers.passages(found)
-    case asked: LibraryControllers.Problem         => ServerAnswers.library(asked)
+    case owner: Personal.Problem                => ServerAnswers.owner(owner)
+    case target: Target.Problem                 => ServerAnswers.target(target)
+    case missing: Bookmark.Problem              => ServerAnswers.bookmark(missing)
+    case note: Note.Problem                     => ServerAnswers.note(note)
+    case mark: ReadMark.Problem                 => ServerAnswers.reading(mark)
+    case period: Period.Problem                 => ServerAnswers.period(period)
+    case source: Source.Problem                 => ServerAnswers.source(source)
+    case found: Passages.Problem                => ServerAnswers.passages(found)
+    case asked: LibraryControllers.Problem      => ServerAnswers.library(asked)
+    case Histogram.Refusal.TooManyBins(_, _, _) =>
+      ServerAnswers.entry(
+        WireProblem.Group("library"),
+        WireProblem.Case("TooManyBins"),
+        WireProblem.Text(
+          "that window needs more time buckets than histmersion.ui.max-buckets allows: narrow from and to, or ask for a larger size"
+        )
+      )
     case DatabaseProblem.Unreadable(table, column) =>
       ServerAnswers.entry(
         WireProblem.Group("database"),

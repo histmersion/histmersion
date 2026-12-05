@@ -5,6 +5,7 @@ import com.histmersion.domain.catalogue.places.Place
 import com.histmersion.domain.kernel.database.ReadTx
 import com.histmersion.domain.kernel.paging.Paging
 import com.histmersion.domain.kernel.problem.Problems
+import com.histmersion.domain.kernel.time.Year
 import com.histmersion.domain.library.Citekey
 import com.histmersion.domain.library.findings.Finding
 import com.histmersion.domain.library.findings.stored.FindingRow
@@ -121,7 +122,30 @@ final class PostgresSearchRepository extends Search.Repository:
       .rows
       .map(_.map((value, count) => Facet.Counted(value = value, count = count)))
 
+  def periods(unit: Histogram.Unit, filter: Filter, scope: Search.Scope)(using
+      ReadTx
+  ): Either[Problems, Vector[Histogram.Span]] =
+    spanned(unit, filter, scope)
+      .query[(Option[Year], Option[Year])]
+      .rows
+      .map(_.map((start, end) => Histogram.Span(start = start, end = end)))
+
 object PostgresSearchRepository:
+  def spanned(unit: Histogram.Unit, filter: Filter, scope: Search.Scope): Frag = unit match
+    case Histogram.Unit.Findings =>
+      sql"""SELECT lower(f.period), upper(f.period) - 1 FROM findings f JOIN sources s ON s.citekey = f.citekey
+             WHERE ${where(filter.sourceOnly, scope)} AND ${findingWhere(filter, scope)}"""
+    case Histogram.Unit.Sources | Histogram.Unit.Starts =>
+      val gate = if filter.placeCriteria then sql" AND fp.matched > 0" else sql""
+      sql"""SELECT coalesce(lower(s.period), fp.first), coalesce(upper(s.period) - 1, fp.last)
+            FROM sources s LEFT JOIN LATERAL (
+              SELECT min(lower(f.period)) AS first, max(upper(f.period) - 1) AS last, count(*) AS matched,
+                     count(*) FILTER (WHERE f.period && ${window(filter.span)}) AS within
+                FROM findings f
+               WHERE f.citekey = s.citekey AND ${findingWhere(filter.spanning(Filter.Bounds.open), scope)}) fp ON true
+            WHERE ${where(filter.sourceOnly, scope)}$gate
+              AND (s.period && ${window(filter.span)} OR fp.within > 0)"""
+
   private def valued(field: Facet.Field, labels: Vector[Place]): Frag = field match
     case Facet.Field.Tags =>
       sql"""SELECT c.citekey, x FROM chosen c, unnest(c.tags) x

@@ -57,6 +57,7 @@ final class McpContractSuite extends FunSuite:
         "geo_when",
         "get_source",
         "graph",
+        "histogram",
         "neighbors",
         "notes",
         "passages",
@@ -172,6 +173,27 @@ object McpContractSuite:
     "facets: argument sort only on next" -> "the tool takes the REST filter whole, as master's /api/facets did",
     "facets: argument offset only on next" -> "the tool takes the REST filter whole, as master's /api/facets did",
     "facets: argument title only on next" -> "the tool takes the REST filter whole, as master's /api/facets did",
+    "histogram: argument query only on master" -> "the REST query parameter's name, q, is the argument's",
+    "histogram: argument q only on next" -> "the REST query parameter's name, q, is the argument's",
+    "histogram: argument tags only on master" -> "the REST query parameter's name, tag (repeated), is the argument's",
+    "histogram: argument tag only on next" -> "the REST query parameter's name, tag (repeated), is the argument's",
+    "histogram: argument authors only on master" ->
+      "the REST query parameter's name, author (repeated), is the argument's",
+    "histogram: argument author only on next" -> "the REST query parameter's name, author (repeated), is the argument's",
+    "histogram: argument places only on master" -> "the REST query parameter's name, place (repeated), is the argument's",
+    "histogram: argument place only on next" -> "the REST query parameter's name, place (repeated), is the argument's",
+    "histogram: argument topics only on master" -> "the REST query parameter's name, topic (repeated), is the argument's",
+    "histogram: argument topic only on next" -> "the REST query parameter's name, topic (repeated), is the argument's",
+    "histogram: argument periodStart only on master" -> "a deprecated alias of from, dropped",
+    "histogram: argument periodEnd only on master" -> "a deprecated alias of to, dropped",
+    "histogram: argument region only on master" -> "a deprecated alias of a place entry, dropped",
+    "histogram: argument offset only on next" -> "the tool takes master's /api/aggregate parameters whole",
+    "histogram: argument title only on next" -> "the tool takes master's /api/aggregate parameters whole",
+    "histogram: argument by only on next" -> "the tool takes master's /api/aggregate parameters whole",
+    "histogram: argument depth only on next" -> "the tool takes master's /api/aggregate parameters whole",
+    "histogram: argument asOf only on next" -> "the tool takes master's /api/aggregate parameters whole",
+    "histogram: argument samples only on next" -> "the tool takes master's /api/aggregate parameters whole",
+    "histogram: argument size only on next" -> "the tool takes master's /api/aggregate parameters whole",
     "geo_when: argument periodStart only on master" -> "a deprecated alias of from, dropped",
     "geo_when: argument periodEnd only on master" -> "a deprecated alias of to, dropped",
     "geo_when: argument title only on next" -> "master's REST feed read title too; the tool takes the feed's parameters",
@@ -182,5 +204,6 @@ object McpContractSuite:
   def reworded: Map[String, String] = Map(
     "neighbors" -> "master's description named two sections, Sources and Topics, its answer never had",
     "search" -> "the arguments are the REST query parameters (q, tag, author, place, topic), named as such",
-    "geo_when" -> "the arguments are the REST query parameters, named as such; region is one more place, not deprecated"
+    "geo_when" -> "the arguments are the REST query parameters, named as such; region is one more place, not deprecated",
+    "histogram" -> "the arguments are /api/aggregate's query parameters (q, tag, author, place, topic), named as such"
   )

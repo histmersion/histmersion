@@ -9,15 +9,38 @@ import com.histmersion.domain.library.{Citekey, LibraryState}
 import com.histmersion.domain.library.findings.Finding
 import com.histmersion.domain.library.sources.{Body, Source}
 import com.histmersion.kernel.{Newtype, Words}
+import com.histmersion.util.nonempty.NonEmptyVector
 import java.util.concurrent.atomic.AtomicReference
 
 trait SearchService:
   def sources(asked: Filter, page: Paging): Either[Problems, Search.Found]
   def spots(asked: Filter, page: Paging): Either[Problems, Paging.Paged[Spot]]
   def facets(asked: Facet.Asked): Either[Problems, Vector[Facet]]
+  def histogram(asked: Histogram.Asked, limits: Histogram.Limits): Either[Problems, Histogram]
 
 object SearchService:
   final case class Site(places: PlaceScopeService, snippet: Search.SnippetWords)
+
+  private def histogrammed(asked: Histogram.Asked, limits: Histogram.Limits, places: PlaceScopeService)(
+      spans: (Filter, Search.Scope) => Either[Problems, Vector[Histogram.Span]]
+  ): Either[Problems, Histogram] =
+    val (from, to) = Histogram.window(asked.filter.span, limits)
+    val width = Histogram.Width.chosen(asked.width).getOrElse(Histogram.Width.fitting(from = from, to = to))
+    val normal = Filter.normalised(asked.filter.spanning(Filter.Bounds(lower = Some(from), upper = Some(to))))
+    for
+      bins <- Histogram
+        .bins(from = from, to = to, width = width, limits = limits)
+        .left
+        .map(refusal => NonEmptyVector.one(refusal))
+      scope <- scoped(places, normal, Naming.ByName)
+      found <- spans(normal, scope)
+    yield Histogram(
+      from = from,
+      to = to,
+      width = width,
+      bins = Histogram.counted(found, bins, asked.unit),
+      unit = asked.unit
+    )
 
   private def gazetteered(
       places: PlaceScopeService,
@@ -110,6 +133,11 @@ object SearchService:
         facets <- gazetteered(site.places, asked.field, counted)
       yield facets
 
+    def histogram(asked: Histogram.Asked, limits: Histogram.Limits): Either[Problems, Histogram] =
+      histogrammed(asked, limits, site.places)((normal, scope) =>
+        transactor.read(repository.periods(asked.unit, normal, scope))
+      )
+
   final class InMemory(state: AtomicReference[LibraryState], placed: AtomicReference[Vector[Search.Placed]], site: Site)
       extends SearchService:
     def sources(asked: Filter, page: Paging): Either[Problems, Search.Found] =
@@ -180,6 +208,46 @@ object SearchService:
         counted = Facet.counted(values, asked.prefix.flatMap(Facet.Prefix.trimmed), asked.size)
         facets <- gazetteered(site.places, asked.field, counted)
       yield facets
+
+    def histogram(asked: Histogram.Asked, limits: Histogram.Limits): Either[Problems, Histogram] =
+      histogrammed(asked, limits, site.places) { (normal, scope) =>
+        val library = state.get()
+        val links = placed.get().map(link => link.finding.id -> link.places).toMap
+        val reach = scope.places.collect { case (word, Search.Reach.Within(_, ids)) => word -> ids.toSet }
+        val narrowed = normal.sourceOnly
+        val placeOnly = normal.spanning(Filter.Bounds.open)
+        val sources = library.sources.values.toVector.filter(source =>
+          selects(narrowed, scope, Search.Row(source, text(library, source, narrowed)), library, Vector.empty)
+        )
+        def matching(source: Source, filter: Filter): Vector[Finding] =
+          library.findings
+            .filter(_.citekey == source.citekey)
+            .filter(finding =>
+              spotted(
+                filter,
+                reach,
+                Spot(finding = finding, source = source),
+                links.getOrElse(finding.id, Vector.empty)
+              )
+            )
+        Right(asked.unit match
+          case Histogram.Unit.Findings =>
+            sources
+              .flatMap(source => matching(source, normal))
+              .map(finding => Histogram.Span(start = finding.period.map(_.start), end = finding.period.map(_.end)))
+          case Histogram.Unit.Sources | Histogram.Unit.Starts =>
+            sources.flatMap { source =>
+              val matched = matching(source, placeOnly)
+              val periods = matched.flatMap(_.period)
+              val inWindow = source.period.exists(normal.span.meets) || periods.exists(normal.span.meets)
+              Option.when((!normal.placeCriteria || matched.nonEmpty) && inWindow)(
+                Histogram.Span(
+                  start = source.period.map(_.start).orElse(periods.map(_.start).minOption),
+                  end = source.period.map(_.end).orElse(periods.map(_.end).maxOption)
+                )
+              )
+            })
+      }
 
     private def valuesOf(
         field: Facet.Field,

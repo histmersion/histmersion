@@ -91,6 +91,9 @@ object Search:
     def findings(citekeys: Vector[Citekey])(using ReadTx): Either[Problems, Vector[Placed]]
     def spots(filter: Filter, scope: Scope, page: Paging)(using ReadTx): Either[Problems, Paging.Paged[Spot]]
     def linked(filter: Filter, scope: Scope)(using ReadTx): Either[Problems, Vector[Place.Id]]
+    def periods(unit: Histogram.Unit, filter: Filter, scope: Scope)(using
+        ReadTx
+    ): Either[Problems, Vector[Histogram.Span]]
     def facets(asked: Facet.Asked, scope: Scope, labels: Vector[Place])(using
         ReadTx
     ): Either[Problems, Vector[Facet.Counted]]

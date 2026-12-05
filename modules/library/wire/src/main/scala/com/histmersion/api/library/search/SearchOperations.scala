@@ -31,11 +31,13 @@ object SearchOperations extends Catalogue[SearchOperations], Rendered[SearchOper
       SearchMarkdown.spots(
         Spot.Page.of(total = Search.Count.counted(answer.size), hits = answer, offset = Search.Count.counted(0))
       )
-    case Spots  => SearchMarkdown.spots(answer)
-    case Labels => SearchMarkdown.facets(answer)
+    case Spots    => SearchMarkdown.spots(answer)
+    case Labels   => SearchMarkdown.facets(answer)
+    case Timeline => Histogram.markdown(answer)
 
   case object Sources extends SearchOperations[Search.Asked, Search.Found] with Requires[Permission.LibraryRead]
   case object Labels extends SearchOperations[Facet.Asked, Vector[Facet]] with Requires[Permission.LibraryRead]
+  case object Timeline extends SearchOperations[Histogram.Asked, Histogram] with Requires[Permission.LibraryRead]
   case object Quick
       extends SearchOperations[(Option[Search.Words], Option[Search.Count]), Vector[Search.Listed]]
       with Requires[Permission.LibraryRead]
@@ -48,7 +50,19 @@ object SearchOperations extends Catalogue[SearchOperations], Rendered[SearchOper
     val feed: Catalogue.Declared[SearchOperations, ?, ?] = declare(Feed)
     val spots: Catalogue.Declared[SearchOperations, ?, ?] = declare(Spots)
     val labels: Catalogue.Declared[SearchOperations, ?, ?] = declare(Labels)
-    Vector(sources, quick, feed, spots, labels)
+    val timeline: Catalogue.Declared[SearchOperations, ?, ?] = declare(Timeline)
+    Vector(sources, quick, feed, spots, labels, timeline)
+
+  private def binned: EndpointInput[Histogram.Asked] =
+    query[Option[Histogram.Axis]]("by")
+      .description("time (the bars); time,region, region and region,time nest a tree: not yet")
+      .and(query[Option[Histogram.Unit]]("unit").description("sources (default), findings or starts"))
+      .and(asked)
+      .and(query[Option[Histogram.Depth]]("depth").description("The tree's depth: not yet"))
+      .and(query[Option[Year]]("asOf").description("The year the region tree reads the gazetteer at: not yet"))
+      .and(query[Option[Histogram.Samples]]("samples").description("Sources named under a tree's leaf: not yet"))
+      .and(query[Option[Histogram.Width]]("size").description("Years per bucket (default: adaptive to the window)"))
+      .mapTo[Histogram.Asked]
 
   private def facetsCodec: JsonValueCodec[Vector[Facet]] = summon[KindlingsJsonValueCodec[Vector[Facet]]]
 
@@ -164,6 +178,17 @@ object SearchOperations extends Catalogue[SearchOperations], Rendered[SearchOper
             "prefix matching for autocompletion; the other parameters are the same filter as `search`."
         )
       )
+    case Timeline =>
+      Some(
+        Operation.Guidance(
+          "When is the evidence? Counts of sources (or findings) per adaptive time bucket across a " +
+            "deep-time window. Takes the SAME filters as `search`: `q`, `tag` (ALL required), " +
+            "`author`/`place` (any of), `topic`, `status`, `yearFrom`/`yearTo`, `from`/`to` " +
+            "(signed years, BCE negative), bbox. `unit` is `sources` (default), `findings` or `starts`. " +
+            "Returns a Markdown table with bar chart. Use when you need to see the temporal shape of the " +
+            "evidence — not when individual sources or findings are needed."
+        )
+      )
     case Quick | Feed => None
 
   def operation[I, O](declared: SearchOperations[I, O]): Operation[I, O] = declared match
@@ -217,4 +242,11 @@ object SearchOperations extends Catalogue[SearchOperations], Rendered[SearchOper
           .in("api" / "facets")
           .in(faceted)
           .out(Operation.json[Vector[Facet]](using facetsCodec, facetsShape))
+      )
+    case Timeline =>
+      Operation(
+        id = Operation.Id("histogram"),
+        summary = Operation.Summary("how many of the filter's sources or findings each time bucket of a window holds"),
+        surfaces = Surfaces.All,
+        endpoint = Operation.answering.get.in("api" / "aggregate").in(binned).out(Operation.json[Histogram])
       )

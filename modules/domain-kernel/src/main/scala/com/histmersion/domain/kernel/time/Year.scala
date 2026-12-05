@@ -8,3 +8,4 @@ object Year extends Newtype[Long, Historical]:
   extension (year: Year)
     def isBeforeCommonEra: Boolean = unwrap(year) < 0L
     def follows(other: Year): Boolean = unwrap(year) > unwrap(other)
+    def signed: BigInt = BigInt(unwrap(year))

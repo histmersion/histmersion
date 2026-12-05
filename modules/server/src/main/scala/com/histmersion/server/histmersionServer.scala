@@ -104,6 +104,7 @@ import sttp.tapir.server.netty.sync.NettySyncServer
       client <- HttpConfig.settings(layers.resolved).left.map(_.toString)
       pluginHost <- PluginHostConfig.settings(layers.resolved).left.map(_.toString)
       library <- LibraryConfig.settings(layers.resolved).left.map(_.toString)
+      timeline <- LibraryConfig.timeline(layers.resolved).left.map(_.toString)
     yield Database.open(database, Instance.Holder("histmersion-server")) { opened =>
       opened.holding {
         val sources = SourceService(
@@ -223,6 +224,7 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                         )
                       ),
                       searching = library.searching,
+                      timeline = timeline,
                       citations = CitationService(
                         transactor = opened.transactor,
                         repository = PostgresEdgeRepository(),

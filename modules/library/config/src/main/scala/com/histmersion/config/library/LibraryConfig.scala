@@ -2,7 +2,8 @@ package com.histmersion.config.library
 
 import com.histmersion.domain.kernel.paging.Paging
 import com.histmersion.domain.library.citations.Cited
-import com.histmersion.domain.library.search.Search
+import com.histmersion.domain.kernel.time.Year
+import com.histmersion.domain.library.search.{Histogram, Search}
 import com.histmersion.domain.library.sources.{Body, Passages as Found}
 import com.histmersion.kernel.boundary.config.NewtypeConfig.given
 import hearth.kindlings.sconfigderivation.{ConfigDecodingError, ConfigReader}
@@ -48,3 +49,28 @@ object LibraryConfig:
 
   def settings(root: Config): Either[ConfigDecodingError, LibraryConfig] =
     ConfigReader[Root].from(root.root).map(_.histmersion.limits)
+
+  final case class Time(min: Year, max: Year, defaultFrom: Year, defaultTo: Year) derives ConfigReader
+
+  final case class Ui(time: Time, maxBuckets: Histogram.Count, treeDepth: Histogram.Depth) derives ConfigReader
+
+  final case class UiBlock(ui: Ui) derives ConfigReader
+
+  final case class UiRoot(histmersion: UiBlock) derives ConfigReader
+
+  def timeline(root: Config): Either[ConfigDecodingError, Histogram.Limits] =
+    ConfigReader[UiRoot]
+      .from(root.root)
+      .map(_.histmersion.ui)
+      .map(ui =>
+        Histogram.Limits(
+          window = Histogram.Window(
+            earliest = ui.time.min,
+            latest = ui.time.max,
+            from = ui.time.defaultFrom,
+            to = ui.time.defaultTo
+          ),
+          most = ui.maxBuckets,
+          depth = ui.treeDepth
+        )
+      )
