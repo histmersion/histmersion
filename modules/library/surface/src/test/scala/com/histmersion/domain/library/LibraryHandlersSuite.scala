@@ -144,6 +144,53 @@ final class LibraryHandlersSuite extends FunSuite:
       Right(asked.newCitekey)
     )
 
+  test("a delete by a former citekey is a dry run unless applied; applied, the source is gone and its readers 404"):
+    val former = WireCitekey("zqalpha1989_tell")
+    val tellKey = WireCitekey("zqalpha1990_tell")
+    val dryRun = WireSource.Delete(None)
+    assertEquals(
+      outcome(handlers(readers).answer(LibraryOperations.DeleteSource, (tellKey, dryRun), Principal.Local)),
+      Some(Outcome.Refused)
+    )
+    val answered = handlers(writers)
+    val previewed = answered.answer(LibraryOperations.DeleteSource, (former, dryRun), Principal.Local)
+    assertEquals(previewed.map(_.citekey), Right(tellKey))
+    assertEquals(previewed.map(_.applied), Right(WireSource.Deletion.Applied(false)))
+    assertEquals(previewed.map(_.aliases), Right(Vector(former)))
+    assertEquals(
+      previewed.map(_.edgesIn),
+      Right(
+        Vector(
+          WireSource.Deletion.Citing(src = WireCitekey("zqbeta2001_cove"), dst = tellKey, kind = WireEdge.Kind.Refutes)
+        )
+      )
+    )
+    assertEquals(
+      previewed.map(_.counts.map(count => count.part -> count.rows)),
+      Right(
+        Vector(
+          WireSource.Deletion.Part.ParkedOut -> WireSource.Deletion.Rows(1),
+          WireSource.Deletion.Part.EdgesIn -> WireSource.Deletion.Rows(1),
+          WireSource.Deletion.Part.Chunks -> WireSource.Deletion.Rows(1),
+          WireSource.Deletion.Part.Aliases -> WireSource.Deletion.Rows(1)
+        )
+      )
+    )
+    assertEquals(
+      answered.answer(LibraryOperations.ShowSource, (tellKey, WireSource.WithBody(false)), Principal.Local).isRight,
+      true
+    )
+    val applied = answered.answer(
+      LibraryOperations.DeleteSource,
+      (tellKey, WireSource.Delete(Some(WireSource.Delete.Apply(true)))),
+      Principal.Local
+    )
+    assertEquals(applied.map(_.applied), Right(WireSource.Deletion.Applied(true)))
+    assertEquals(
+      outcome(answered.answer(LibraryOperations.ShowSource, (tellKey, WireSource.WithBody(false)), Principal.Local)),
+      Some(Outcome.NotFound)
+    )
+
   test("a put needs library.write; a writer's put is answered with the source as stored"):
     val asked = put(WireSource.Title("Tin roads of Zqland"), (Some(WireYear(-1450L)), Some(WireYear(-1200L))))
     val citekey = WireCitekey("zqauthor2019_roads")

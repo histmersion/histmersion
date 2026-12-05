@@ -5,7 +5,7 @@ import com.histmersion.domain.kernel.problem.Problem
 import com.histmersion.domain.kernel.time.Period
 import com.histmersion.domain.library.LibraryControllers
 import com.histmersion.domain.library.citations.Edge
-import com.histmersion.domain.library.sources.{Passages, Patch, Rename, Source}
+import com.histmersion.domain.library.sources.{Deletion, Passages, Patch, Rename, Source}
 import com.histmersion.domain.personal.{Bookmark, Note, Personal, ReadMark, Target}
 import com.histmersion.operations.grant.Grant
 import com.histmersion.operations.registry.{Answers, Undecodable}
@@ -47,6 +47,7 @@ final class ServerAnswers extends Answers:
     case patched: Patch.Problem                    => ServerAnswers.patched(patched)
     case linked: Edge.Problem                      => ServerAnswers.edge(linked)
     case renamed: Rename.Problem                   => ServerAnswers.renamed(renamed)
+    case deletion: Deletion.Problem                => ServerAnswers.deleted(deletion)
     case found: Passages.Problem                   => ServerAnswers.passages(found)
     case asked: LibraryControllers.Problem         => ServerAnswers.library(asked)
     case DatabaseProblem.Unreadable(table, column) =>
@@ -210,6 +211,16 @@ object ServerAnswers:
   private def source(problem: Source.Problem): WireProblem = problem match
     case Source.Problem.Missing(_) =>
       entry(WireProblem.Group("source"), WireProblem.Case("Missing"), WireProblem.Text("no source has this citekey"))
+
+  private def deleted(problem: Deletion.Problem): WireProblem = problem match
+    case Deletion.Problem.Referenced(_, _, _) =>
+      entry(
+        WireProblem.Group("source"),
+        WireProblem.Case("Referenced"),
+        WireProblem.Text(
+          "the source is referred to by another area's rows — remove those references first (there is no override)"
+        )
+      )
 
   private def passages(problem: Passages.Problem): WireProblem =
     val group = WireProblem.Group("passages")
