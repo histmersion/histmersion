@@ -120,16 +120,9 @@ object McpContractSuite:
     "passages: q required only on next" -> "the REST query parameter's name, q, is the argument's",
     "passages: query required only on master" -> "the REST query parameter's name, q, is the argument's",
     "neighbors: argument kinds only on master" -> "the REST query parameter's name, kind (repeated), is the argument's",
-    "neighbors: argument kind only on next" -> "the REST query parameter's name, kind (repeated), is the argument's",
-    "get_source: argument body only on next" -> "the source's JSON operation: body=false leaves the stored scan out",
-    "get_source: argument fullText only on master" -> "master's get_source was the view: it arrives with S2's view",
-    "get_source: argument section only on master" -> "master's get_source was the view: it arrives with S2's view",
-    "get_source: argument heading only on master" -> "master's get_source was the view: it arrives with S2's view",
-    "get_source: argument offset only on master" -> "master's get_source was the view: it arrives with S2's view",
-    "get_source: argument chars only on master" -> "master's get_source was the view: it arrives with S2's view"
+    "neighbors: argument kind only on next" -> "the REST query parameter's name, kind (repeated), is the argument's"
   )
 
   def reworded: Map[String, String] = Map(
-    "neighbors" -> "master's description named two sections, Sources and Topics, its answer never had",
-    "get_source" -> "the view's sections arrive with S2's view; until then the source with its findings"
+    "neighbors" -> "master's description named two sections, Sources and Topics, its answer never had"
   )

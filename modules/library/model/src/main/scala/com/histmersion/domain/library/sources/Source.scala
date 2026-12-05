@@ -41,7 +41,8 @@ final case class Source(
 
 object Source:
   type Title = Title.T
-  object Title extends Newtype[String, Pure]
+  object Title extends Newtype[String, Pure]:
+    extension (title: Title) private[sources] def plain: String = unwrap(title)
 
   type Author = Author.T
   object Author extends Newtype[String, Pure]

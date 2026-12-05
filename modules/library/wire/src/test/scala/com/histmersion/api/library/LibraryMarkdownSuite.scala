@@ -2,7 +2,7 @@ package com.histmersion.api.library
 
 import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
 import com.histmersion.api.library.citations.{Contradictions, Graph, Neighbor}
-import com.histmersion.api.library.sources.{Passages, Source}
+import com.histmersion.api.library.sources.{Passages, Source, View}
 import com.histmersion.kernel.boundary.text.Show.shown
 import munit.FunSuite
 
@@ -115,6 +115,56 @@ final class LibraryMarkdownSuite extends FunSuite:
         "## Findings (1)\n- the walls were raised  \n  _@ Zqtell (40.0, 34.6) · 1520 BCE–1480 BCE · (high) · " +
         "Created by an unnamed caller via the REST API at 2026-01-02T03:04:05Z_"
     )
+
+  private def shown: Source.Shown = readFromString[Source.Shown](detail(topics = "[]", regions = "[]"))
+
+  private def view(page: View): String = LibraryMarkdown.view(page).shown
+
+  test("the view's record ends with the body as asked and the articles that mention the source"):
+    val record = view(View.Whole(shown, View.Tail.Bare, Vector.empty))
+    val sliced = View.Slice(View.Text("walls"), next = View.Offset(9), more = Some(View.Length(5)))
+    assertEquals(
+      view(
+        View.Whole(
+          shown,
+          View.Tail.Sliced(sliced),
+          Vector(
+            View.Mention(View.Slug("zq_article"), Some(View.Title("Zq walls"))),
+            View.Mention(View.Slug("zq_draft"), None)
+          )
+        )
+      ),
+      record + "\n\n---\n\nwalls\n\n_…5 more chars — pass offset=9_\n\n## Mentioned in articles (2)\n" +
+        "- [Zq walls](/article/zq_article)\n- [zq_draft](/article/zq_draft)"
+    )
+    assertEquals(
+      view(View.Whole(shown, View.Tail.Scan(Some(View.Text("# Zqtell"))), Vector.empty)),
+      record + "\n\n---\n\n# Zqtell"
+    )
+    assertEquals(view(View.Whole(shown, View.Tail.Scan(None), Vector.empty)), record + "\n\n_(no full text stored)_")
+
+  test("the view's sections: the summary, the findings without their creation, the notes, the contents, a slice"):
+    assertEquals(
+      view(View.Summary(shown.source)),
+      "# The Walls of Zqtell\n\n_[Zqauthor, Ann](/#author=Zqauthor%2C%20Ann) · 1700 BCE–1100 BCE_\n\nA study."
+    )
+    assertEquals(
+      view(View.Findings(shown.findings)),
+      "## Findings (1)\n- the walls were raised  \n  _@ Zqtell (40.0, 34.6) · 1520 BCE–1480 BCE · (high)_"
+    )
+    assertEquals(view(View.Findings(Vector.empty)), "_(no findings)_")
+    assertEquals(view(View.Notes(shown.source.notes)), "## Notes\n\nNotes.")
+    assertEquals(view(View.Notes(None)), "_(no notes)_")
+    assertEquals(
+      view(
+        View.Contents(
+          Vector(View.Entry(View.Heading("Zqtell > The walls"), ord = View.Count(0), chars = View.Count(165)))
+        )
+      ),
+      "### Table of Contents (1 heading(s))\n\n- **Zqtell > The walls** — ord 0, 165 chars"
+    )
+    assertEquals(view(View.Contents(Vector.empty)), "_(no headings in body)_")
+    assertEquals(view(View.Excerpt(View.Slice(View.Text("fell."), View.Offset(40), None))), "fell.")
 
   test("a chip's link encodes its value as master's URLEncoder did; its label shows underscores as spaces"):
     val shown = source(detail(topics = """["Ḫattuša, 2"]""", regions = """["zq_land","a[b]"]"""))

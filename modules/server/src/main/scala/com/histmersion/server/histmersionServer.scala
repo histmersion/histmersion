@@ -15,7 +15,7 @@ import com.histmersion.config.settings.{
 }
 import com.histmersion.domain.library.citations.{Articles, CitationService, PostgresEdgeRepository}
 import com.histmersion.domain.library.findings.{FindingService, PostgresFindingRepository}
-import com.histmersion.domain.library.sources.{PostgresSourceRepository, SourceService}
+import com.histmersion.domain.library.sources.{ArticleMentions, PostgresSourceRepository, SourceService}
 import com.histmersion.domain.personal.{
   BookmarkService,
   NoteService,
@@ -104,7 +104,12 @@ import sttp.tapir.server.netty.sync.NettySyncServer
         val sources = SourceService(
           transactor = opened.transactor,
           repository = PostgresSourceRepository(),
-          site = SourceService.Site(clock = clock, passages = library.limits)
+          site = SourceService.Site(
+            clock = clock,
+            passages = library.limits,
+            fullText = library.fullTextChars,
+            mentions = ArticleMentions.none
+          )
         )
         opened
           .migrate()

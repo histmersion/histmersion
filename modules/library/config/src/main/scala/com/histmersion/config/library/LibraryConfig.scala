@@ -6,7 +6,8 @@ import com.histmersion.kernel.boundary.config.NewtypeConfig.given
 import hearth.kindlings.sconfigderivation.{ConfigDecodingError, ConfigReader}
 import org.ekrich.config.Config
 
-final case class LibraryConfig(passages: LibraryConfig.Passages, graph: LibraryConfig.Graph) derives ConfigReader:
+final case class LibraryConfig(passages: LibraryConfig.Passages, graph: LibraryConfig.Graph, fullTextChars: Body.Length)
+    derives ConfigReader:
   def limits: Found.Limits =
     Found.Limits(
       shown = passages.limit,
