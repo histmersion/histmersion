@@ -15,6 +15,15 @@ final class PagingSuite extends FunSuite:
       Paging.Paged(Vector("d", "e"), Paging.Total(5))
     )
 
+  test("an asked size is kept from 1 to 1000; more is 1000, none or less than 1 the default"):
+    val default = Paging.Size(200)
+    assertEquals(Paging.Asked.size(Some(Paging.Asked(7)), default), Paging.Size(7))
+    assertEquals(Paging.Asked.size(Some(Paging.Asked(1000)), default), Paging.Size(1000))
+    assertEquals(Paging.Asked.size(Some(Paging.Asked(5000)), default), Paging.Size(1000))
+    assertEquals(Paging.Asked.size(Some(Paging.Asked(0)), default), default)
+    assertEquals(Paging.Asked.size(Some(Paging.Asked(-3)), default), default)
+    assertEquals(Paging.Asked.size(None, default), default)
+
   test("a page past the last row is empty and still counts every row"):
     assertEquals(
       Paging(size = Paging.Size(2), from = Paging.Offset(9)).of(rows),

@@ -6,3 +6,5 @@ object Permission:
   sealed trait InstanceRead extends Permission
   sealed trait SettingsRead extends Permission
   sealed trait SettingsWrite extends Permission
+  sealed trait PersonalRead extends Permission
+  sealed trait PersonalWrite extends Permission

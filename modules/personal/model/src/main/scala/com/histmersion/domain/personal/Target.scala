@@ -1,8 +1,10 @@
 package com.histmersion.domain.personal
 
 import com.histmersion.domain.kernel.entity.Id
-import com.histmersion.domain.kernel.geo.LatLon
-import com.histmersion.domain.kernel.time.Period
+import com.histmersion.domain.kernel.geo.{Latitude, LatLon, Longitude}
+import com.histmersion.domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
+import com.histmersion.domain.kernel.time.{Period, Year}
+import com.histmersion.util.nonempty.NonEmptyVector
 import com.histmersion.kernel.Newtype
 import com.histmersion.util.identity.Record
 import io.github.iltotore.iron.constraint.any.Pure
@@ -31,6 +33,45 @@ object Target:
     case Point(_, _, _)   => Shape.Point
     case View(_, _, _, _) => Shape.View
     case Span(_)          => Shape.Span
+
+  final case class Parts(
+      shape: Shape,
+      key: Option[Key],
+      latitude: Option[Latitude],
+      longitude: Option[Longitude],
+      zoom: Option[Zoom],
+      start: Option[Year],
+      end: Option[Year],
+      state: Option[State]
+  )
+
+  def of(parts: Parts): Either[Problems, Target] =
+    val at = parts.latitude.zip(parts.longitude).map((latitude, longitude) => LatLon(latitude, longitude))
+    val halfPoint = parts.latitude.isDefined != parts.longitude.isDefined
+    spanned(parts).flatMap { period =>
+      parts.shape match
+        case Shape.Item(kind) => parts.key.map(Item(kind, _, None)).toRight(refused(Problem.MissingKey))
+        case Shape.Point      =>
+          at.map(Point(_, parts.zoom, period)).toRight(refused(Problem.MissingPoint))
+        case Shape.View =>
+          if halfPoint then Left(refused(Problem.MissingPoint))
+          else if parts.state.isEmpty && at.isEmpty then Left(refused(Problem.EmptyView))
+          else Right(View(parts.state, at, parts.zoom, period))
+        case Shape.Span => period.map(Span(_)).toRight(refused(Problem.MissingPeriod))
+    }
+
+  private def spanned(parts: Parts): Either[Problems, Option[Period]] = (parts.start, parts.end) match
+    case (Some(start), Some(end)) => Period.from(start = start, end = end).map(Some(_))
+    case (None, None)             => Right(None)
+    case _                        => Left(refused(Problem.MissingPeriod))
+
+  private def refused(problem: Problem): Problems = NonEmptyVector.one(problem)
+
+  enum Problem extends KernelProblem derives CanEqual:
+    case MissingKey, MissingPoint, MissingPeriod, EmptyView
+    case OutOfRange(newtype: Newtype.Name)
+
+    def outcome: Outcome = Outcome.Usage
 
   type Key = Key.T
   object Key extends Newtype[String, Pure]

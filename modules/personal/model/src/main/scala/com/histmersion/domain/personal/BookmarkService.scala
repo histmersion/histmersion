@@ -15,7 +15,7 @@ trait BookmarkService:
   def list(owner: Personal.Owner, asked: BookmarkService.Asked): Either[Problems, Vector[Listed[Bookmark]]]
   def add(owner: Personal.Owner, added: BookmarkService.Added, creator: Creator): Either[Problems, Bookmark]
   def relabel(owner: Personal.Owner, bookmark: Id[Bookmark], label: Option[Bookmark.Label]): Either[Problems, Bookmark]
-  def remove(owner: Personal.Owner, bookmark: Id[Bookmark]): Either[Problems, Unit]
+  def remove(owner: Personal.Owner, bookmark: Id[Bookmark]): Either[Problems, Bookmark]
 
 object BookmarkService:
   final case class Added(target: Target, label: Option[Bookmark.Label], shown: Option[Target.Label])
@@ -103,13 +103,13 @@ object BookmarkService:
           .flatMap(current => repository.relabel(current.relabelled(label, at)))
       )
 
-    def remove(owner: Personal.Owner, bookmark: Id[Bookmark]): Either[Problems, Unit] =
+    def remove(owner: Personal.Owner, bookmark: Id[Bookmark]): Either[Problems, Bookmark] =
       val at = Personal.Time.of(site.clock)
       transactor.write(
         repository
           .find(owner, bookmark)
           .flatMap(found => present(bookmark, found))
-          .flatMap(current => repository.remove(current, at))
+          .flatMap(current => repository.remove(current, at).map(_ => current))
       )
 
   final class InMemory(state: AtomicReference[Map[Id[Bookmark], Bookmark]], site: Site) extends BookmarkService:
@@ -140,11 +140,11 @@ object BookmarkService:
       )
       present(bookmark, owned(before, owner, bookmark)).map(_.relabelled(label, at))
 
-    def remove(owner: Personal.Owner, bookmark: Id[Bookmark]): Either[Problems, Unit] =
+    def remove(owner: Personal.Owner, bookmark: Id[Bookmark]): Either[Problems, Bookmark] =
       val before = state.getAndUpdate(bookmarks =>
         owned(bookmarks, owner, bookmark).fold(bookmarks)(_ => bookmarks.removed(bookmark))
       )
-      present(bookmark, owned(before, owner, bookmark)).map(_ => ())
+      present(bookmark, owned(before, owner, bookmark))
 
     private def owned(
         bookmarks: Map[Id[Bookmark], Bookmark],

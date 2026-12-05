@@ -1,0 +1,175 @@
+package com.histmersion.domain.personal
+
+import com.histmersion.api.kernel.time.Year as WireYear
+import com.histmersion.api.personal.{Bookmark as WireBookmark, Target as WireTarget}
+import com.histmersion.domain.kernel.creator.Creator
+import com.histmersion.domain.kernel.entity.Id
+import com.histmersion.domain.kernel.geo.{Latitude, Longitude}
+import com.histmersion.domain.kernel.grant.Granted
+import com.histmersion.domain.kernel.paging.Paging
+import com.histmersion.domain.kernel.problem.Problems
+import com.histmersion.domain.kernel.time.Year
+import com.histmersion.kernel.{Newtype, Refusal, Words}
+import com.histmersion.util.nonempty.NonEmptyVector
+
+final class MarksControllers(bookmarks: BookmarkService, listLimit: Paging.Size):
+  import MarksControllers.*
+
+  def bookmarks(
+      kind: Option[WireTarget.Kind],
+      words: Option[WireBookmark.Words],
+      limit: Option[WireBookmark.Limit]
+  )(using granted: Granted.PersonalRead): Either[Problems, Vector[WireBookmark]] =
+    val asked = BookmarkService.Asked(
+      shape = kind.map(shape),
+      words = words.fold(Words.everything)(Words.of(_)),
+      size = Paging.Asked.size(limit.map(Paging.Asked.lift.carried(_)), listLimit)
+    )
+    Personal.Owner
+      .of(granted.principal)
+      .flatMap(owner => bookmarks.list(owner, asked))
+      .map(_.map(listed => wire(listed.record, listed.shown.target, listed.shown.title)))
+
+  def addBookmark(request: WireBookmark.New)(using granted: Granted.PersonalWrite): Either[Problems, WireBookmark] =
+    for
+      owner <- Personal.Owner.of(granted.principal)
+      target <- target(request.target)
+      added = BookmarkService.Added(
+        target = target,
+        label = request.label.map(Bookmark.Label.lift.carried(_)),
+        shown = request.title.map(Target.Label.lift.carried(_))
+      )
+      bookmark <- bookmarks.add(owner, added, manual)
+    yield wire(bookmark, bookmark.target, bookmark.shown)
+
+  def editBookmark(id: WireBookmark.Id, edit: WireBookmark.Edit)(using
+      granted: Granted.PersonalWrite
+  ): Either[Problems, WireBookmark] =
+    Personal.Owner
+      .of(granted.principal)
+      .flatMap(owner =>
+        bookmarks.relabel(owner, Id.lift[Bookmark].carried(id), edit.label.map(Bookmark.Label.lift.carried(_)))
+      )
+      .map(bookmark => wire(bookmark, bookmark.target, bookmark.shown))
+
+  def removeBookmark(id: WireBookmark.Id)(using granted: Granted.PersonalWrite): Either[Problems, WireBookmark] =
+    Personal.Owner
+      .of(granted.principal)
+      .flatMap(owner => bookmarks.remove(owner, Id.lift[Bookmark].carried(id)))
+      .map(bookmark => wire(bookmark, bookmark.target, bookmark.shown))
+
+object MarksControllers:
+  private def manual: Creator = Creator.Manual(Creator.Part.Unrecorded)
+
+  def shape(kind: WireTarget.Kind): Target.Shape = kind match
+    case WireTarget.Kind.Source  => Target.Shape.Item(Target.Kind.Source)
+    case WireTarget.Kind.Article => Target.Shape.Item(Target.Kind.Article)
+    case WireTarget.Kind.Event   => Target.Shape.Item(Target.Kind.Event)
+    case WireTarget.Kind.Place   => Target.Shape.Item(Target.Kind.Place)
+    case WireTarget.Kind.Picture => Target.Shape.Item(Target.Kind.Picture)
+    case WireTarget.Kind.Goal    => Target.Shape.Item(Target.Kind.Goal)
+    case WireTarget.Kind.View    => Target.Shape.View
+    case WireTarget.Kind.Point   => Target.Shape.Point
+    case WireTarget.Kind.Period  => Target.Shape.Span
+
+  private def kind(kind: Target.Kind): WireTarget.Kind = kind match
+    case Target.Kind.Source  => WireTarget.Kind.Source
+    case Target.Kind.Article => WireTarget.Kind.Article
+    case Target.Kind.Event   => WireTarget.Kind.Event
+    case Target.Kind.Place   => WireTarget.Kind.Place
+    case Target.Kind.Picture => WireTarget.Kind.Picture
+    case Target.Kind.Goal    => WireTarget.Kind.Goal
+
+  def target(wire: WireTarget): Either[Problems, Target] =
+    for
+      latitude <- parsed[Latitude, WireTarget.Latitude, Double](wire.lat)
+      longitude <- parsed[Longitude, WireTarget.Longitude, Double](wire.lon)
+      zoom <- parsed[Target.Zoom, WireTarget.Zoom, Double](wire.zoom)
+      start <- parsed[Year, WireYear, Long](wire.from)
+      end <- parsed[Year, WireYear, Long](wire.to)
+      target <- Target.of(
+        Target.Parts(
+          shape = shape(wire.kind),
+          key = wire.id.map(Target.Key.lift.carried(_)),
+          latitude = latitude,
+          longitude = longitude,
+          zoom = zoom,
+          start = start,
+          end = end,
+          state = wire.view.map(Target.State.lift.carried(_))
+        )
+      )
+    yield target
+
+  private def parsed[T, F, A](value: Option[F])(using
+      domain: Newtype.Lift[T, A, ?],
+      outside: Newtype.Lift[F, A, ?]
+  ): Either[Problems, Option[T]] =
+    value match
+      case None       => Right(None)
+      case Some(read) => domain.parsed(read).map(Some(_)).left.map(refused)
+
+  private def refused[T](refusal: Refusal[T]): Problems =
+    NonEmptyVector.one(Target.Problem.OutOfRange(refusal.newtype))
+
+  def wire(bookmark: Bookmark, shownTarget: Target, title: Option[Target.Label]): WireBookmark =
+    WireBookmark(
+      id = WireBookmark.Id.lift.carried(bookmark.id),
+      target = wired(shownTarget),
+      title = title.fold(untitled(shownTarget))(WireTarget.Title.lift.carried(_)),
+      label = bookmark.label.map(WireBookmark.Label.lift.carried(_)),
+      createdAt = WireBookmark.At.lift.carried(bookmark.created),
+      updatedAt = WireBookmark.At.lift.carried(bookmark.updated)
+    )
+
+  private def untitled(target: Target): WireTarget.Title = target match
+    case Target.Item(_, key, _)  => WireTarget.Title.lift.carried(key)
+    case Target.Point(_, _, _)   => WireTarget.Title("A place on the map")
+    case Target.View(_, _, _, _) => WireTarget.Title("A map view")
+    case Target.Span(_)          => WireTarget.Title("A period")
+
+  def wired(target: Target): WireTarget = target match
+    case Target.Item(itemKind, key, _) =>
+      WireTarget(
+        kind = kind(itemKind),
+        id = Some(WireTarget.Key.lift.carried(key)),
+        lat = None,
+        lon = None,
+        zoom = None,
+        from = None,
+        to = None,
+        view = None
+      )
+    case Target.Point(at, zoom, period) =>
+      WireTarget(
+        kind = WireTarget.Kind.Point,
+        id = None,
+        lat = Some(WireTarget.Latitude.lift.carried(at.latitude)),
+        lon = Some(WireTarget.Longitude.lift.carried(at.longitude)),
+        zoom = zoom.map(WireTarget.Zoom.lift.carried(_)),
+        from = period.map(spanned => WireYear.lift.carried(spanned.start)),
+        to = period.map(spanned => WireYear.lift.carried(spanned.end)),
+        view = None
+      )
+    case Target.View(state, at, zoom, period) =>
+      WireTarget(
+        kind = WireTarget.Kind.View,
+        id = None,
+        lat = at.map(place => WireTarget.Latitude.lift.carried(place.latitude)),
+        lon = at.map(place => WireTarget.Longitude.lift.carried(place.longitude)),
+        zoom = zoom.map(WireTarget.Zoom.lift.carried(_)),
+        from = period.map(spanned => WireYear.lift.carried(spanned.start)),
+        to = period.map(spanned => WireYear.lift.carried(spanned.end)),
+        view = state.map(WireTarget.State.lift.carried(_))
+      )
+    case Target.Span(period) =>
+      WireTarget(
+        kind = WireTarget.Kind.Period,
+        id = None,
+        lat = None,
+        lon = None,
+        zoom = None,
+        from = Some(WireYear.lift.carried(period.start)),
+        to = Some(WireYear.lift.carried(period.end)),
+        view = None
+      )
