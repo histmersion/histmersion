@@ -73,7 +73,13 @@ object InstanceOperations extends Catalogue[InstanceOperations], Rendered[Instan
       Operation(
         id = Operation.Id("config"),
         summary = Operation.Summary("what the web page is drawn with: tiles, limits, delays, the time range, the map"),
-        surfaces = Surfaces.All,
+        surfaces = Surfaces.Only(
+          NonEmptyVector.of(Surface.Rest, Surface.Cli),
+          Rationale(
+            "the page's drawing values are no agent's concern, and master's MCP tool config is the settings, " +
+              "which the tools settings, settings_write, config_reload and server_restart are"
+          )
+        ),
         endpoint = Operation.answering.get.in("api" / "config").out(Operation.json[UiConfig])
       )
     case Commands =>

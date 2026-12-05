@@ -25,6 +25,18 @@ final class Registry(authentication: Authentication, answers: Answers):
       case Catalogue.Declared(declared) if Registry.offers(catalogue, declared, Surface.Cli) =>
         catalogue.command(declared)
 
+  def tools[Op[_, _]](catalogue: Catalogue[Op], rendering: Tool.Rendering[Op]): Vector[Tool] =
+    catalogue.operations.collect:
+      case Catalogue.Declared(declared) if Registry.offers(catalogue, declared, Surface.Mcp) =>
+        Tool.of(catalogue, declared, rendering)
+
+  def mcp(
+      tools: Vector[Tool],
+      rest: Vector[ServerEndpoint[Any, Identity]],
+      about: Mcp.About
+  ): ServerEndpoint[Any, Identity] =
+    Mcp(authentication, answers, InProcess(rest, decodeFailures)).endpoint(tools, about)
+
   def decodeFailures: DecodeFailureHandler[Identity] = DecodeFailureHandler.pure[Identity] { context =>
     DefaultDecodeFailureHandler.respond(context).map { (_, headers) =>
       val (status, error) = answers.error(Undecodable.of(context))

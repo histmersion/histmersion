@@ -1,0 +1,99 @@
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "result": {
+    "tools": [
+      {
+        "name": "ping",
+        "description": "Liveness check for the Histmersion MCP server",
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "title": "PingInput",
+          "type": "object"
+        }
+      },
+      {
+        "name": "config",
+        "description": "The server's own settings, kept in its settings file (never in the database). `get` shows settings (`key` one, or `prefix` a block such as `acquire`): what the file says, what applies and from where, the default and what the setting does — a credential only as set or not and how it is referred to. `set` (`key`, `value` as a person would type it) and `unset` (`key`) change the file in place, keeping its comments, order, includes and anything written by hand, check the change first (a refused change says why in plain words), keep the old file as .bak and reload the server. A credential is written as a reference — env:NAME or <vault>:<entry> — and `value:` only with `literalConsent`. `reload` reads the file again and switches the running server to it in place; `restart` restarts a server that runs under its service, for the settings only a restart applies (the listening host/port, the bundled runtime, pool sizes). The settings that decide what agents may fetch (acquire.allow-unauthorised, acquire.agents-may-use-unauthorised) are a person's: this tool refuses to change them.",
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "title": "ConfigInput",
+          "type": "object",
+          "required": [
+            "action"
+          ],
+          "properties": {
+            "action": {
+              "description": "get | set | unset | reload | restart",
+              "type": "string"
+            },
+            "key": {
+              "description": "the setting, e.g. backups.keep (get, set, unset)",
+              "type": "string"
+            },
+            "value": {
+              "description": "set: the value as a person types it — text, a number, true/false, a list [a, b]",
+              "type": "string"
+            },
+            "prefix": {
+              "description": "get: the settings under this block, e.g. acquire",
+              "type": "string"
+            },
+            "literalConsent": {
+              "description": "set: a credential may be written as value:… (the key itself in the file)",
+              "type": "boolean"
+            }
+          }
+        }
+      },
+      {
+        "name": "bookmarks",
+        "description": "READ ONLY: the person's own bookmarks, newest first — the sources, articles, events, places, pictures and goals they marked, places on the map, saved views of Explore (filters, map position, span) and periods. `kind` narrows to one (source | article | event | place | picture | goal | view | point | period); `query` = words the bookmark's name or the item's title holds; `limit` (default 200). Use to learn what the person cares about. You cannot add, change or remove a bookmark: only the person does, in the web UI or the CLI.",
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "title": "BookmarksInput",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string"
+            },
+            "query": {
+              "type": "string"
+            },
+            "limit": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        }
+      },
+      {
+        "name": "notes",
+        "description": "READ ONLY: the person's own notes (Markdown), last changed first, each with what it was left on — a source, article, event, place, picture, goal, or a point on the map. `id` = one note in full; `kind` and `item` (a citekey, slug or id) = the notes left on one item; `query` = words in the note or the item's title; `limit` (default 200). Read them as the person's own thoughts, not as sources: never cite a note as evidence. You cannot add, change or remove a note: only the person does, in the web UI or the CLI.",
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "title": "NotesInput",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string"
+            },
+            "item": {
+              "type": "string"
+            },
+            "query": {
+              "type": "string"
+            },
+            "limit": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        }
+      }
+    ]
+  }
+}
