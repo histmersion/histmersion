@@ -8,16 +8,18 @@ import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 
 final class OpenAlex(base: OpenAlex.Base, contact: Option[OpenAlex.Contact], http: Http):
-  def locations(doi: SourceFetcher.Work.Doi): Either[Plugin.Failure, Vector[OpenAlex.Location]] =
+  def locations(
+      doi: SourceFetcher.Work.Doi,
+      memo: SourceFetcher.Memo
+  ): Either[Plugin.Failure, Vector[OpenAlex.Location]] =
+    record(doi, memo).flatMap(answer => OpenAlex.read(answer.body))
+
+  def record(doi: SourceFetcher.Work.Doi, memo: SourceFetcher.Memo): Either[Plugin.Failure, Http.Answer] =
     val polite = contact.fold("")(address => s"&mailto=${OpenAlex.encoded(address.plain)}")
-    http
-      .get(
-        Http.Url.of(
-          s"${base.root}/works/doi:${OpenAlex.path(doi.plain)}?select=open_access,best_oa_location,locations$polite"
-        ),
-        Vector.empty
-      )
-      .flatMap(answer => OpenAlex.read(answer.body))
+    val url = Http.Url.of(
+      s"${base.root}/works/doi:${OpenAlex.path(doi.plain)}?select=open_access,best_oa_location,locations$polite"
+    )
+    memo(url)(http.get(url, Vector.empty))
 
 object OpenAlex:
   type Base = Base.T

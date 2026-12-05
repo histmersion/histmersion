@@ -1,12 +1,24 @@
 package com.histmersion.util.plugins.guard
 
-import com.histmersion.plugin.api.{Log, Plugin, SourceFetcher}
+import com.histmersion.plugin.api.{Http, Log, Plugin, SourceFetcher}
 import com.histmersion.domain.kernel.problem.Problem
 import com.histmersion.util.http.{Address, Http as Outbound, HttpProblem, Request, Response, Status, Url}
 import com.histmersion.util.plugins.CopyLimit
 import scala.annotation.tailrec
+import java.security.{MessageDigest, NoSuchAlgorithmException}
+import java.util.HexFormat
 
-final class HostDownload(outbound: Outbound, largest: CopyLimit):
+final class HostDownload(outbound: Outbound, largest: CopyLimit) extends SourceFetcher.Pages:
+  def read(url: Http.Url): Either[Plugin.Failure, SourceFetcher.Page] =
+    followed(Url.lift.rewrapped(url), 0).left
+      .map {
+        case HostDownload.Stop.Oversized       => Plugin.Failure.Broken(Plugin.Failure.Breakage.Garbled)
+        case HostDownload.Stop.Failed(failure) => failure
+      }
+      .flatMap { (resolved, response) =>
+        GrantedHttp.judged(response).map(answer => SourceFetcher.Page(Http.Url.lift.rewrapped(resolved), answer))
+      }
+
   def settled(fetched: SourceFetcher.Fetched, log: Log): SourceFetcher.Fetched = fetched match
     case SourceFetcher.Fetched.Elsewhere(copies)       => fetch(copies, log)
     case found @ SourceFetcher.Fetched.Found(_)        => found
@@ -34,10 +46,16 @@ final class HostDownload(outbound: Outbound, largest: CopyLimit):
       case Left(HostDownload.Stop.Failed(failure)) =>
         log.info(Log.Line.of(s"the host could not download ${copy.url.plain}: no copy"))
         HostDownload.answer(failure)
-      case Right(response) =>
+      case Right((_, response)) =>
         val bytes = response.body.toBytes
         if copy.extension.plain.equalsIgnoreCase("pdf") && !Guarded.pdf(bytes) then
           log.info(Log.Line.of(s"${copy.url.plain} is named a PDF and is none: no copy"))
+          HostDownload.garbled
+        else if !copy.md5.forall(expected =>
+            HostDownload.md5(bytes).contains(expected.plain.toLowerCase(java.util.Locale.ROOT))
+          )
+        then
+          log.info(Log.Line.of(s"${copy.url.plain} does not match its record's MD5: no copy"))
           HostDownload.garbled
         else
           SourceFetcher.Fetched.Found(
@@ -50,7 +68,7 @@ final class HostDownload(outbound: Outbound, largest: CopyLimit):
             )
           )
 
-  @tailrec private def followed(url: Url, hops: Int): Either[HostDownload.Stop, Response] =
+  @tailrec private def followed(url: Url, hops: Int): Either[HostDownload.Stop, (Url, Response)] =
     admitted(url) match
       case Left(refused) => Left(HostDownload.Stop.Failed(refused))
       case Right(at)     =>
@@ -63,7 +81,7 @@ final class HostDownload(outbound: Outbound, largest: CopyLimit):
                 Left(HostDownload.Stop.Failed(Plugin.Failure.Unreachable))
               case Some(location) => followed(location, hops + 1)
               case None           =>
-                if answer.status.family == Status.Family.Success then Right(answer)
+                if answer.status.family == Status.Family.Success then Right((url, answer))
                 else Left(HostDownload.Stop.Failed(GrantedHttp.failure(answer)))
 
   private def oversized(problem: Problem): Boolean = problem match
@@ -83,6 +101,10 @@ final class HostDownload(outbound: Outbound, largest: CopyLimit):
   private def public(address: Address): Boolean = address.reach == Address.Reach.Public
 
 object HostDownload:
+  private def md5(bytes: IArray[Byte]): Option[String] =
+    try Some(HexFormat.of().formatHex(MessageDigest.getInstance("MD5").digest(bytes.iterator.toArray)))
+    catch case _: NoSuchAlgorithmException => None
+
   private enum Stop:
     case Oversized
     case Failed(failure: Plugin.Failure)

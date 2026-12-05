@@ -12,10 +12,19 @@ final class TestkitProbePlugin extends Plugin:
       entry <- TestkitProbePlugin.url(settings, Settings.Key("entry-url"))
       other <- TestkitProbePlugin.url(settings, Settings.Key("other-url"))
       pdf <- TestkitProbePlugin.url(settings, Settings.Key("pdf-url"))
+      memoUrl <- TestkitProbePlugin.url(settings, Settings.Key("memo-url"))
       _ = context.log.info(if loud.contains(Settings.Flag(literal = true)) then Log.Line("LOUD") else Log.Line("quiet"))
       _ <- context.secretVaults.add(Registry.Id("probe"), TestkitProbePlugin.Fetching(entry, other, context.http))
       _ <- context.sourceFetchers.add(Registry.Id("probe-fetcher"), TestkitProbePlugin.Copies(pdf, context.http))
       _ <- context.sourceFetchers.add(Registry.Id("probe-budget"), TestkitProbePlugin.Metered(entry, context.http))
+      _ <- context.sourceFetchers.add(
+        Registry.Id("probe-memo-first"),
+        TestkitProbePlugin.Memoized(memoUrl, context.http)
+      )
+      _ <- context.sourceFetchers.add(
+        Registry.Id("probe-memo-second"),
+        TestkitProbePlugin.Memoized(memoUrl, context.http)
+      )
     yield ()
 
 object TestkitProbePlugin:
@@ -24,6 +33,17 @@ object TestkitProbePlugin:
       .text(key)
       .flatMap(_.toRight(Plugin.Failure.Invalid(Plugin.Failure.Field("url"))))
       .map(text => Http.Url.of(text.plain))
+
+  final class Memoized(base: Http.Url, http: Http) extends SourceFetcher:
+    def access: SourceFetcher.Access = SourceFetcher.Access.Open
+
+    def fetch(work: SourceFetcher.Work, context: SourceFetcher.Context): SourceFetcher.Fetched =
+      if !context.registered.contains(Plugin.Info.Id("testkit-probe")) then
+        SourceFetcher.Fetched.Miss(SourceFetcher.Absence.Unconfigured, Plugin.Failure.NotFound)
+      else
+        val url = Http.Url.of(s"${base.plain}/${work.doi.fold("")(_.plain)}")
+        val answer = context.memo(url)(http.get(url, Vector.empty))
+        SourceFetcher.Fetched.Miss(SourceFetcher.Absence.NotHeld, answer.fold(identity, _ => Plugin.Failure.NotFound))
 
   final class Metered(entry: Http.Url, http: Http) extends SourceFetcher:
     def access: SourceFetcher.Access = SourceFetcher.Access.Open
