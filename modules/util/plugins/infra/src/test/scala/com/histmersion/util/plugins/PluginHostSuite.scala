@@ -1,6 +1,6 @@
 package com.histmersion.util.plugins
 
-import com.histmersion.domain.kernel.problem.{Fault, Problem as KernelProblem}
+import com.histmersion.domain.kernel.problem.Fault
 import com.histmersion.kernel.Secret
 import com.histmersion.plugin.api.{Credential, Log, Plugin, Registry, SecretVault, Settings, SourceFetcher}
 import com.histmersion.util.http.Http as Outbound
@@ -136,7 +136,7 @@ final class PluginHostSuite extends FunSuite:
     )
     assert(holds(second, Credential.Setting("vault-key"), SecretVault.Revealed("zq-from-vault")))
 
-  test("unknown settings are noted, and the order's plugins register first"):
+  test("an unknown key in a plugin's block refuses the plugin, naming it; the order's plugins register first"):
     val (guarded, plugins) = host(ProviderCalled.Journal.none)
     val configuration = ProbeConfiguration(
       Vector(vaultPlugin),
@@ -156,7 +156,14 @@ final class PluginHostSuite extends FunSuite:
       PluginSet.Rebuild.Everything
     )
     assertEquals(set.plugins.map(_.info.id), Vector(vaultPlugin, keyed, throws))
-    assert(set.notes.contains[KernelProblem](PluginSet.Problem.UnknownSetting(vaultPlugin, Settings.Key("brust"))))
+    assertEquals(
+      set.status(vaultPlugin),
+      Some(
+        PluginSet.Status.Failed(
+          NonEmptyVector.one(PluginSet.Problem.UnknownSetting(vaultPlugin, Settings.Key("brust")))
+        )
+      )
+    )
 
   private def statusOutcome(status: PluginSet.Status): Vector[String] = status match
     case PluginSet.Status.Failed(problems) =>

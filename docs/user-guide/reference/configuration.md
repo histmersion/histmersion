@@ -31,9 +31,13 @@ beats the file even for a key the file sets — so a setting in the LaunchAgent'
 file. Only the environment can move the file (nothing inside it does). The file is read at startup
 and again on `histmersion config reload` (below): no restart after editing. A missing file is fine; a
 file that does not parse, or a value of the wrong type, stops the server (exit 3) with the file and the
-key in the log (and makes a reload change nothing); a key that is no
-setting (a typo such as `agents.step.max-token`) is logged as a warning and ignored. `histmersion about`
-(and the web UI's About window) says which file the running server read and lists ignored keys;
+key in the log (and makes a reload change nothing). So does a key under `histmersion { … }` that is no
+setting (a typo such as `agents.step.max-token`, or a block named `database` instead of `db`): the log names
+it, and the server does not start until it is corrected, so a typo never leaves a setting at its default
+unnoticed. The same holds for a plugin's block: a key its plugin does not know leaves that plugin off, failed,
+with the key named. A key outside `histmersion { … }` is logged as a warning and ignored. There is no
+default database: the server does not start until `db.url` is set (in the file or `HISTMERSION_DB_URL`).
+`histmersion about` (and the web UI's About window) says which file the running server read and lists ignored keys;
 `histmersion config path` prints the location on this machine and checks the file. The CLI reads the
 same file (`cli.server-url`, `cli.calibre.*`). The installers write a commented template, with no
 settings, when there is no file, and never touch an existing one.
@@ -182,7 +186,7 @@ The settings of backups and portable bundles are listed with them, in
 | `server.shutdown-grace-seconds` | `HISTMERSION_SHUTDOWN_GRACE` | `10` | on stop, how long open connections may stay before they are closed — an idle keep-alive connection counts as open; `0` closes them at once (the test suites do) |
 | `server.restart-exit-code` | `HISTMERSION_RESTART_EXIT_CODE` | `75` | the exit code a restart asked for in Settings (or `histmersion config restart`) ends the server with; its LaunchAgent or systemd unit starts it again on a non-zero exit. Offered only under such a service |
 | `server.source-url` | `HISTMERSION_SOURCE_URL` | `https://github.com/histmersion/histmersion` | the repository of the program's source code; the About window and `histmersion about` link it at the commit the server was built from. If you run a changed version for other people, point it at the repository that holds your changes — the licence asks you to offer them that source ([Legal notice](../legal.md)) |
-| `db.url` | `HISTMERSION_DB_URL` | `jdbc:postgresql://localhost:5432/histmersion` | JDBC URL. The bundle replaces host and port with its own Postgres (`127.0.0.1:<runtime.pg-port>`) and keeps the database name |
+| `db.url` | `HISTMERSION_DB_URL` | *(none: required)* | JDBC URL of the database the server uses, e.g. `jdbc:postgresql://127.0.0.1:5433/histmersion`. There is no default: without it (or with a blank one) the server does not start, so it never opens a database it was not told to use. The bundle replaces host and port with its own Postgres (`127.0.0.1:<runtime.pg-port>`) and keeps the database name |
 | `db.user` | `HISTMERSION_DB_USER` | `histmersion` | |
 | `db.password` | `HISTMERSION_DB_PASS` | `histmersion` | |
 | `converter.url` | `HISTMERSION_CONVERTER_URL` | `http://localhost:8100` | OCR sidecar. The bundle points it at its own converter (`127.0.0.1:<runtime.converter-port>`) |

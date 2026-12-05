@@ -21,6 +21,8 @@ final class SettingsContractSuite extends FunSuite:
     "histmersion.plugin-host.call-seconds"
   )
 
+  private val withoutDefault: List[String] = List("histmersion.db.url")
+
   private val catalogue: Catalogue =
     Catalogue(bundled.settings.filterNot(setting => added.contains(text(setting.key))), bundled.docs)
 
@@ -52,7 +54,7 @@ final class SettingsContractSuite extends FunSuite:
         field.getString("section"),
         field.getString("kind"),
         field.getString("doc"),
-        optional(field, "default"),
+        optional(field, "default").filterNot(_ => withoutDefault.contains(field.getString("key"))),
         optional(field, "envVar"),
         optional(field, "restart"),
         Option.unless(field.getIsNull("credential"))(field.getString("credential.rule"))
@@ -100,6 +102,14 @@ final class SettingsContractSuite extends FunSuite:
       assert(setting.variable.isDefined, text(setting.key))
       assert(setting.default.isDefined, text(setting.key))
     }
+
+  test("the defaults the new app drops are exactly those migration.md §6 lists: settings.json has one, the app none"):
+    val dropped = sections
+      .flatMap(_.getConfigList("fields").asScala.toList)
+      .filter(field => !field.getIsNull("default"))
+      .map(_.getString("key"))
+      .filter(key => bundled.settings.find(setting => text(setting.key) == key).exists(_.default.isEmpty))
+    assertEquals(dropped, withoutDefault)
 
   test("settings.json: each setting's kind, documentation, default, variable and credential rule"):
     catalogue.settings.toList.zip(expected).foreach { (setting, wanted) =>
