@@ -98,6 +98,15 @@ object SourceRow:
     case "unassessed"   => Some(Source.Status.Unassessed)
     case _              => None
 
+  def word(status: Source.Status): String = status match
+    case Source.Status.Foundational => "foundational"
+    case Source.Status.Current      => "current"
+    case Source.Status.Contested    => "contested"
+    case Source.Status.Superseded   => "superseded"
+    case Source.Status.Debunked     => "debunked"
+    case Source.Status.Retracted    => "retracted"
+    case Source.Status.Unassessed   => "unassessed"
+
   enum Malformed derives CanEqual:
     case BadCitekey, UnknownStatus, BadYear, BadPeriod, UnreadableCreator
 

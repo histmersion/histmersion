@@ -1,7 +1,8 @@
 package com.histmersion.domain.library.sources
 
 import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.database.ReadTx
+import com.histmersion.domain.kernel.database.{ReadTx, WriteTx}
+import com.histmersion.domain.library.citations.Edge
 import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.domain.kernel.paging.Paging
 import com.histmersion.domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
@@ -10,7 +11,8 @@ import com.histmersion.domain.library.Citekey
 import com.histmersion.kernel.Newtype
 import com.histmersion.util.identity.{Origin, Readable as Unreads, Record, Referable as References, Reference}
 import io.github.iltotore.iron.constraint.any.Pure
-import java.time.{Instant, LocalDate}
+import java.time.{Clock, Instant, LocalDate, ZoneOffset}
+import java.time.temporal.ChronoUnit
 
 final case class Source(
     citekey: Citekey,
@@ -52,8 +54,11 @@ object Source:
     type Resolver = Resolver.T
     object Resolver extends Newtype[String, Pure]
 
+    extension (doi: Doi) def present: Option[Doi] = Option.when(unwrap(doi).trim.nonEmpty)(doi)
+
   type Venue = Venue.T
-  object Venue extends Newtype[String, Pure]
+  object Venue extends Newtype[String, Pure]:
+    extension (venue: Venue) def present: Option[Venue] = Option.when(unwrap(venue).trim.nonEmpty)(venue)
 
   type Topic = Topic.T
   object Topic extends Newtype[String, Pure]
@@ -78,7 +83,10 @@ object Source:
   object Provenance extends Newtype[String, Pure]
 
   type CalibreId = CalibreId.T
-  object CalibreId extends Newtype[String, Pure]
+  object CalibreId extends Newtype[String, Pure]:
+    extension (calibre: CalibreId)
+      def numeric: Option[CalibreId] =
+        Some(unwrap(calibre).trim).filter(text => text.nonEmpty && text.forall(_.isDigit)).map(carry)
 
   type Sha256 = Sha256.T
   object Sha256 extends Newtype[String, Pure]
@@ -87,10 +95,12 @@ object Source:
   object Licence extends Newtype[String, Pure]
 
   type Added = Added.T
-  object Added extends Newtype[LocalDate, Pure]
+  object Added extends Newtype[LocalDate, Pure]:
+    def of(clock: Clock): Added = carry(LocalDate.ofInstant(clock.instant(), ZoneOffset.UTC))
 
   type Time = Time.T
-  object Time extends Newtype[Instant, Pure]
+  object Time extends Newtype[Instant, Pure]:
+    def of(clock: Clock): Time = carry(clock.instant().truncatedTo(ChronoUnit.MICROS))
 
   enum Status derives CanEqual:
     case Foundational, Current, Contested, Superseded, Debunked, Retracted, Unassessed
@@ -193,3 +203,6 @@ object Source:
     def citekeys(using ReadTx): Either[Problems, Vector[Citekey]]
     def aliases(using ReadTx): Either[Problems, Vector[Alias]]
     def linked(names: Set[Citekey])(using ReadTx): Either[Problems, Vector[Link]]
+    def outgoing(citekey: Citekey)(using ReadTx): Either[Problems, Set[Edge.Kind]]
+    def insert(source: Source)(using WriteTx): Either[Problems, Source]
+    def rewrite(source: Source, stored: Time)(using WriteTx): Either[Problems, Source]
