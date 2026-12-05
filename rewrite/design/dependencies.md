@@ -63,7 +63,7 @@ already part of the build.
 | sconfig | configuration parsing | Kindlings derives its readers |
 | Laminar, scala-js-dom, MapLibre | the web page | no Kindlings module |
 | scribe (+ scribe-slf4j2, the SLF4J 2 provider in the server, so Flyway's, HikariCP's and netty's logs reach scribe) | diagnostic logging | no Kindlings module |
-| flexmark | Markdown parsing | `kindlings-parser` is LALR(1)/LL(1); CommonMark is not a context-free grammar it is meant for |
+| flexmark (+ `flexmark-ext-tables`, in `boundary-markdown` only; the coordinator, 2026-12-05) | Markdown parsing and its HTML, always through `Html.sanitised` | `kindlings-parser` is LALR(1)/LL(1); CommonMark is not a context-free grammar it is meant for |
 | scallop | command-line parsing | no Kindlings module |
 | coursier interface | plugin dependency resolution | no Kindlings module |
 | munit, scalacheck | test frameworks | Kindlings derives generators and diffs for them |
