@@ -2,7 +2,7 @@ package com.histmersion.domain.library.verified.search
 
 import stainless.annotation.ghost
 import stainless.collection.{Cons, List}
-import stainless.lang.{Option, Some}
+import stainless.lang.{None, Option, Some}
 import stainless.lang.StaticChecks.*
 
 final case class Bounds(lower: Option[Moment], upper: Option[Moment]):
@@ -10,6 +10,42 @@ final case class Bounds(lower: Option[Moment], upper: Option[Moment]):
     Bounds.sameBound(bound = lower, other = other.lower) && Bounds.sameBound(bound = upper, other = other.upper)
 
 object Bounds:
+  def open: Bounds = {
+    Bounds(lower = None[Moment](), upper = None[Moment]())
+  }.ensuring(result => unconstrained(result) && isNormal(result))
+
+  def from(lower: Moment): Bounds = {
+    Bounds(lower = Some(lower), upper = None[Moment]())
+  }.ensuring(result => isNormal(result) && hasLower(result) && !hasUpper(result))
+
+  def until(upper: Moment): Bounds = {
+    Bounds(lower = None[Moment](), upper = Some(upper))
+  }.ensuring(result => isNormal(result) && !hasLower(result) && hasUpper(result))
+
+  def between(lower: Moment, upper: Moment): Bounds = {
+    Bounds(lower = Some(lower), upper = Some(upper))
+  }.ensuring(result => hasLower(result) && hasUpper(result) && isNormal(result) == (lower.year <= upper.year))
+
+  def hasLower(bounds: Bounds): Boolean = {
+    bounds.lower.isDefined
+  }.ensuring(result => result == bounds.lower.isDefined)
+
+  def hasUpper(bounds: Bounds): Boolean = {
+    bounds.upper.isDefined
+  }.ensuring(result => result == bounds.upper.isDefined)
+
+  def lowerOr(bounds: Bounds, otherwise: Moment): Moment = {
+    bounds.lower match
+      case Some(moment) => moment
+      case _            => otherwise
+  }.ensuring(result => hasLower(bounds) || result.year == otherwise.year)
+
+  def upperOr(bounds: Bounds, otherwise: Moment): Moment = {
+    bounds.upper match
+      case Some(moment) => moment
+      case _            => otherwise
+  }.ensuring(result => hasUpper(bounds) || result.year == otherwise.year)
+
   def normalised(bounds: Bounds): Bounds = {
     if inverted(bounds) then Bounds(lower = bounds.upper, upper = bounds.lower) else bounds
   }.ensuring(result =>

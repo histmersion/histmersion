@@ -8,6 +8,18 @@ final case class Tokens(items: List[Token]):
   private[search] def sameAs(other: Tokens): Boolean = Tokens.sameItems(items = items, others = other.items)
 
 object Tokens:
+  def none: Tokens = {
+    Tokens(Nil[Token]())
+  }.ensuring(result => result.items.isEmpty && isNormal(result))
+
+  def adding(tokens: Tokens, token: Token): Tokens = {
+    Tokens(Cons(token, tokens.items))
+  }.ensuring(result => result.items.contains(token) && result.items.size == tokens.items.size + 1)
+
+  def holds(tokens: Tokens, token: Token): Boolean = {
+    tokens.items.contains(token)
+  }.ensuring(result => result == tokens.items.contains(token))
+
   def normalised(tokens: Tokens): Tokens = {
     assert(!ascending(tokens.items) || kept(tokens.items))
     Tokens(distinctAscending(tokens.items))

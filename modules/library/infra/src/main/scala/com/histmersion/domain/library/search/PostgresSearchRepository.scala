@@ -1,0 +1,209 @@
+package com.histmersion.domain.library.search
+
+import com.augustnagro.magnum.{sql, Frag}
+import com.histmersion.domain.catalogue.places.Place
+import com.histmersion.domain.kernel.database.ReadTx
+import com.histmersion.domain.kernel.paging.Paging
+import com.histmersion.domain.kernel.problem.Problems
+import com.histmersion.domain.library.Citekey
+import com.histmersion.domain.library.findings.Finding
+import com.histmersion.domain.library.findings.stored.FindingRow
+import com.histmersion.domain.library.sources.Source
+import com.histmersion.domain.library.sources.stored.SourceRow
+import com.histmersion.kernel.Newtype
+import com.histmersion.kernel.boundary.db.NewtypeDb.given
+import com.histmersion.kernel.boundary.db.TextArrayDb.given
+import com.histmersion.util.database.Sql.rows
+import io.github.iltotore.iron.constraint.any.Pure
+
+final class PostgresSearchRepository extends Search.Repository:
+  import PostgresSearchRepository.*
+
+  def sources(filter: Filter, scope: Search.Scope, page: Paging, words: Search.SnippetWords)(using
+      ReadTx
+  ): Either[Problems, Paging.Paged[Search.Row]] =
+    for
+      keyed <- listed(filter, scope, page).query[(Citekey, Boolean)].rows
+      total <- counted(filter, scope).query[Paging.Total].rows
+      keys = keyed.map((citekey, _) => citekey)
+      found <-
+        if keys.isEmpty then Right(Vector.empty)
+        else
+          sql"${SourceRow.selected} WHERE citekey = ANY($keys::text[])"
+            .query[SourceRow]
+            .rows
+            .flatMap(read => SourceRow.decoded(read.map(_.source)))
+      hits = keyed.collect { case (citekey, true) => citekey }
+      shown <- filter.words match
+        case Some(asked) if hits.nonEmpty =>
+          snippets(asked, words, hits).query[(Citekey, Option[Search.Heading], Search.Snippet)].rows
+        case Some(_) | None => Right(Vector.empty)
+    yield
+      val sources = found.map(source => source.citekey -> source).toMap
+      val texts = shown.map((citekey, heading, snippet) => citekey -> (heading, snippet)).toMap
+      Paging.Paged(
+        items = keyed.flatMap((citekey, hit) =>
+          sources
+            .get(citekey)
+            .map(source =>
+              Search.Row(
+                source = source,
+                text =
+                  if !hit then Search.Text.Unmatched
+                  else
+                    texts
+                      .get(citekey)
+                      .fold(Search.Text.Matched(snippet = None, heading = None))((heading, snippet) =>
+                        Search.Text.Matched(snippet = Some(snippet), heading = heading)
+                      )
+              )
+            )
+        ),
+        total = total.headOption.getOrElse(Paging.Total(0))
+      )
+
+  def findings(citekeys: Vector[Citekey])(using ReadTx): Either[Problems, Vector[Search.Placed]] =
+    for
+      read <- sql"${FindingRow.selected} WHERE citekey = ANY($citekeys::text[]) ORDER BY citekey, id"
+        .query[FindingRow]
+        .rows
+        .flatMap(rows => FindingRow.decoded(rows.map(_.finding)))
+      ids = read.map(_.id)
+      links <- sql"""SELECT finding_id, place_id FROM finding_places WHERE finding_id = ANY($ids::text[])
+                     ORDER BY finding_id, place_id"""
+        .query[(Finding.Id, Place.Id)]
+        .rows
+    yield
+      val placed = links.groupMap((finding, _) => finding)((_, place) => place)
+      read.map(finding => Search.Placed(finding = finding, places = placed.getOrElse(finding.id, Vector.empty)))
+
+object PostgresSearchRepository:
+  type StatusWord = StatusWord.T
+  object StatusWord extends Newtype[String, Pure]
+
+  def word(status: Source.Status): StatusWord = status match
+    case Source.Status.Foundational => StatusWord("foundational")
+    case Source.Status.Current      => StatusWord("current")
+    case Source.Status.Contested    => StatusWord("contested")
+    case Source.Status.Superseded   => StatusWord("superseded")
+    case Source.Status.Debunked     => StatusWord("debunked")
+    case Source.Status.Retracted    => StatusWord("retracted")
+    case Source.Status.Unassessed   => StatusWord("unassessed")
+
+  private def query(words: Filter.Words): Frag = sql"websearch_to_tsquery('english', $words)"
+
+  private def like(part: Frag): Frag =
+    sql"('%' || replace(replace(replace($part, '#', '##'), '%', '#%'), '_', '#_') || '%')"
+
+  private def all(parts: Vector[Frag]): Frag = parts.reduceLeftOption((one, other) => sql"$one AND $other") match
+    case Some(joined) => joined
+    case None         => sql"TRUE"
+
+  private def any(parts: Vector[Frag]): Frag = parts.reduceLeftOption((one, other) => sql"$one OR $other") match
+    case Some(joined) => sql"($joined)"
+    case None         => sql"TRUE"
+
+  private def placedAt(ids: Vector[Place.Id]): Frag =
+    sql"""s.citekey IN (SELECT f.citekey FROM findings f JOIN finding_places fp ON fp.finding_id = f.id
+                        WHERE fp.place_id = ANY($ids::text[]))"""
+
+  private def namedAs(word: Filter.PlaceWord): Frag =
+    val pattern = like(sql"$word")
+    sql"""(EXISTS (SELECT 1 FROM unnest(s.regions) x WHERE x ILIKE $pattern ESCAPE '#')
+           OR EXISTS (SELECT 1 FROM findings f WHERE f.citekey = s.citekey AND f.region_name ILIKE $pattern ESCAPE '#'))"""
+
+  private def place(word: Filter.PlaceWord, scope: Search.Scope): Frag = scope.places.get(word) match
+    case Some(Search.Reach.Within(_, ids)) => placedAt(ids)
+    case Some(Search.Reach.Named(ids))     => sql"(${namedAs(word)} OR ${placedAt(ids)})"
+    case None                              => namedAs(word)
+
+  private def window(bounds: Filter.Bounds): Frag =
+    sql"int8range(${bounds.lower}::bigint, ${bounds.upper}::bigint, '[]')"
+
+  private def envelope(box: Filter.Box): Frag =
+    if box.crossesAntimeridian then sql"""(f.geom && ST_MakeEnvelope(${box.west}, ${box.south}, 180, ${box.north}, 4326)
+             OR f.geom && ST_MakeEnvelope(-180, ${box.south}, ${box.east}, ${box.north}, 4326))"""
+    else sql"f.geom && ST_MakeEnvelope(${box.west}, ${box.south}, ${box.east}, ${box.north}, 4326)"
+
+  def where(filter: Filter, scope: Search.Scope): Frag =
+    val statuses = filter.statuses.map(word)
+    all(
+      filter.words.toVector.map(words => sql"""(s.tsv @@ ${query(words)} OR EXISTS (SELECT 1 FROM source_chunks c
+                                                 WHERE c.citekey = s.citekey AND c.tsv @@ ${query(words)}))""") ++
+        filter.tags.map(tag => sql"""(EXISTS (SELECT 1 FROM unnest(s.tags) x WHERE lower(x) = lower($tag))
+                                      OR EXISTS (SELECT 1 FROM findings f, unnest(f.tags) x
+                                                 WHERE f.citekey = s.citekey AND lower(x) = lower($tag)))""") ++
+        Option
+          .when(filter.authors.nonEmpty)(
+            any(
+              filter.authors.map(author =>
+                sql"EXISTS (SELECT 1 FROM unnest(s.authors) x WHERE x ILIKE ${like(sql"$author")} ESCAPE '#')"
+              )
+            )
+          )
+          .toVector ++
+        Option.when(filter.places.nonEmpty)(any(filter.places.map(word => place(word, scope)))).toVector ++
+        filter.topics.map(topic => sql"EXISTS (SELECT 1 FROM unnest(s.topics) x WHERE lower(x) = lower($topic))") ++
+        Option.when(statuses.nonEmpty)(sql"s.status = ANY($statuses::text[])").toVector ++
+        filter.years.lower.map(lower => sql"(s.year IS NOT NULL AND s.year >= $lower::bigint)").toVector ++
+        filter.years.upper.map(upper => sql"(s.year IS NOT NULL AND s.year <= $upper::bigint)").toVector ++
+        Option
+          .when(filter.span.bounded)(sql"""(s.period && ${window(filter.span)}
+                 OR EXISTS (SELECT 1 FROM findings f WHERE f.citekey = s.citekey AND f.period && ${window(
+              filter.span
+            )}))""")
+          .toVector ++
+        filter.box
+          .map(box => sql"""EXISTS (SELECT 1 FROM findings f
+                                    WHERE f.citekey = s.citekey AND f.geom IS NOT NULL AND ${envelope(box)})""")
+          .toVector ++
+        filter.title.map(part => sql"s.title ILIKE ${like(sql"$part")} ESCAPE '#'").toVector
+    )
+
+  private def chunks(words: Filter.Words): Frag =
+    sql"""WITH matched AS MATERIALIZED (
+            SELECT citekey, ord, heading, ts_rank_cd(tsv, ${query(words)}) AS rank FROM source_chunks
+             WHERE tsv @@ ${query(words)}),
+          best_chunks AS (
+            SELECT DISTINCT ON (citekey) citekey, rank FROM matched
+             ORDER BY citekey,
+                      CASE WHEN heading ~* 'references|bibliography|notes|index|acknowledg' THEN rank * 0.001
+                           ELSE rank END DESC,
+                      ord)"""
+
+  def ordered(filter: Filter): Frag = (filter.sort, filter.words) match
+    case (Filter.Sort.Relevance, Some(words)) =>
+      sql"""ORDER BY (ts_rank_cd(s.tsv, ${query(words)}) + coalesce(bc.rank, 0)) DESC,
+                     s.cited_by_count DESC NULLS LAST, s.citekey"""
+    case (Filter.Sort.Relevance | Filter.Sort.Cited, _) => sql"ORDER BY s.cited_by_count DESC NULLS LAST, s.citekey"
+    case (Filter.Sort.PeriodStart, _)                   => sql"ORDER BY lower(s.period) ASC NULLS LAST, s.citekey"
+    case (Filter.Sort.Newest, _)                        => sql"ORDER BY s.year DESC NULLS LAST, s.citekey"
+    case (Filter.Sort.Oldest, _)                        => sql"ORDER BY s.year ASC NULLS LAST, s.citekey"
+    case (Filter.Sort.Title, _)                         => sql"ORDER BY lower(s.title) ASC, s.citekey"
+
+  def listed(filter: Filter, scope: Search.Scope, page: Paging): Frag = filter.words match
+    case Some(words) =>
+      sql"""${chunks(words)}
+            SELECT s.citekey, bc.citekey IS NOT NULL FROM sources s LEFT JOIN best_chunks bc ON bc.citekey = s.citekey
+             WHERE ${where(filter, scope)} ${ordered(filter)} LIMIT ${page.size} OFFSET ${page.from}"""
+    case None =>
+      sql"""SELECT s.citekey, FALSE FROM sources s
+             WHERE ${where(filter, scope)} ${ordered(filter)} LIMIT ${page.size} OFFSET ${page.from}"""
+
+  def counted(filter: Filter, scope: Search.Scope): Frag =
+    sql"SELECT count(*)::int FROM sources s WHERE ${where(filter, scope)}"
+
+  def snippets(words: Filter.Words, most: Search.SnippetWords, citekeys: Vector[Citekey]): Frag =
+    sql"""SELECT sc.citekey, sc.heading,
+                 ts_headline('english', sc.body, ${query(words)},
+                   format('MaxFragments=1, MaxWords=%s, MinWords=%s, StartSel=**, StopSel=**, HighlightAll=false',
+                          greatest(2, $most::int), greatest(1, least(8, greatest(2, $most::int) - 1))))
+            FROM source_chunks sc
+            JOIN (SELECT DISTINCT ON (citekey) citekey, ord FROM source_chunks
+                   WHERE citekey = ANY($citekeys::text[]) AND tsv @@ ${query(words)}
+                   ORDER BY citekey,
+                            CASE WHEN heading ~* 'references|bibliography|notes|index|acknowledg'
+                                 THEN ts_rank_cd(tsv, ${query(words)}) * 0.001
+                                 ELSE ts_rank_cd(tsv, ${query(words)}) END DESC,
+                            ord) best
+              ON best.citekey = sc.citekey AND best.ord = sc.ord"""

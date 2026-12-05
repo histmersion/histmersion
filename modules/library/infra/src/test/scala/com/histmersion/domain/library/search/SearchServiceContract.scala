@@ -1,0 +1,261 @@
+package com.histmersion.domain.library.search
+
+import com.histmersion.domain.catalogue.CatalogueState
+import com.histmersion.domain.catalogue.places.{Place, PlaceScopeService}
+import com.histmersion.domain.kernel.creator.Creator
+import com.histmersion.domain.kernel.entity.Id
+import com.histmersion.domain.kernel.geo.{Latitude, LatLon, Longitude}
+import com.histmersion.domain.kernel.paging.Paging
+import com.histmersion.domain.kernel.time.{Period, Year}
+import com.histmersion.domain.library.{Citekey, LibraryState}
+import com.histmersion.domain.library.findings.Finding
+import com.histmersion.domain.library.sources.{Samples, Source}
+import com.histmersion.util.identity.Record
+import java.time.Instant
+import java.util.concurrent.atomic.AtomicReference
+import munit.FunSuite
+
+abstract class SearchServiceContract extends FunSuite:
+  protected def withService[A](seeded: LibraryState, placed: Vector[Search.Placed])(use: SearchService => A): A
+
+  protected def site: SearchService.Site =
+    SearchService.Site(
+      places = PlaceScopeService.InMemory(AtomicReference(SearchServiceContract.catalogue)),
+      snippet = Search.SnippetWords(30)
+    )
+
+  private def tell = Samples.tell.citekey
+  private def cove = Samples.cove.citekey
+  private def bare = Samples.bare.citekey
+
+  private def walls: Finding = Finding(
+    id = Finding.Id("zqalpha1990_tell#0"),
+    uid = Id.v7[Record](Instant.parse("2026-12-05T09:10:00Z"), Id.Random(high = 21L, low = 22L)),
+    citekey = tell,
+    claim = Finding.Claim("The walls of Zqtell were raised."),
+    region = Some(Finding.Region("Zqtell")),
+    point = Some(LatLon(Latitude(40.0), Longitude(34.6))),
+    period = Period.from(start = Year(-1520L), end = Year(-1480L)).toOption,
+    periodName = None,
+    tags = Vector(Finding.Tag("zq-claim")),
+    confidence = None,
+    significance = None,
+    creator = Creator.Unknown(job = None),
+    created = None,
+    updated = Finding.Time.lift.carried(Samples.Moment.at("2026-12-03T10:00:00Z")),
+    origin = Samples.origin
+  )
+
+  private def harbour: Finding = Finding(
+    id = Finding.Id("zqbeta2001_cove#0"),
+    uid = Id.v7[Record](Instant.parse("2026-12-05T09:12:00Z"), Id.Random(high = 23L, low = 24L)),
+    citekey = cove,
+    claim = Finding.Claim("A harbour across the date line."),
+    region = Some(Finding.Region("Zqcove")),
+    point = Some(LatLon(Latitude(-12.5), Longitude(-170.25))),
+    period = Period.from(start = Year(-1300L), end = Year(-1250L)).toOption,
+    periodName = None,
+    tags = Vector(Finding.Tag("ZQ-Port")),
+    confidence = None,
+    significance = None,
+    creator = Creator.Unknown(job = None),
+    created = None,
+    updated = Finding.Time.lift.carried(Samples.Moment.at("2026-12-03T11:00:00Z")),
+    origin = Samples.origin
+  )
+
+  protected def library: LibraryState = LibraryState(
+    sources = Map(tell -> Samples.tell, cove -> Samples.cove, bare -> Samples.bare),
+    renamed = Map.empty,
+    bodies = Map(tell -> Samples.tellBody),
+    scans = Map.empty,
+    edges = Vector.empty,
+    unresolved = Vector.empty,
+    findings = Vector(walls, harbour)
+  )
+
+  protected def placed: Vector[Search.Placed] =
+    Vector(
+      Search.Placed(finding = walls, places = Vector(SearchServiceContract.zqtell)),
+      Search.Placed(finding = harbour, places = Vector.empty)
+    )
+
+  private def page: Paging = Paging.first(Paging.Size(20))
+
+  private def asked(
+      words: Option[Filter.Words] = None,
+      title: Option[Filter.TitlePart] = None,
+      tags: Vector[Filter.Tag] = Vector.empty,
+      authors: Vector[Filter.AuthorPart] = Vector.empty,
+      places: Vector[Filter.PlaceWord] = Vector.empty,
+      statuses: Vector[Source.Status] = Vector.empty,
+      years: Filter.Bounds = Filter.Bounds.open,
+      span: Filter.Bounds = Filter.Bounds.open,
+      box: Option[Filter.Box] = None,
+      sort: Filter.Sort = Filter.Sort.Relevance
+  ): Filter =
+    Filter(
+      words = words,
+      title = title,
+      tags = tags,
+      authors = authors,
+      places = places,
+      topics = Vector.empty,
+      statuses = statuses,
+      years = years,
+      span = span,
+      box = box,
+      sort = sort
+    )
+
+  private def listed(found: Either[?, Search.Found]): Either[?, Vector[(Citekey, Vector[Search.Why])]] =
+    found.map(_.hits.map(hit => hit.source.citekey -> hit.why))
+
+  test("everything is listed by citations, most first, those without last, then by citekey; a page and its total"):
+    withService(library, placed) { search =>
+      assertEquals(
+        search.sources(Filter.everything, page).map(found => (found.hits.map(_.source.citekey), found.total)),
+        Right((Vector(tell, cove, bare), Paging.Total(3)))
+      )
+      assertEquals(
+        search
+          .sources(Filter.everything, Paging(size = Paging.Size(1), from = Paging.Offset(1)))
+          .map(found => (found.hits.map(_.source.citekey), found.total, found.from)),
+        Right((Vector(cove), Paging.Total(3), Paging.Offset(1)))
+      )
+    }
+
+  test("a tag on the source or on one of its findings selects it, ignoring case, and says why"):
+    withService(library, placed) { search =>
+      val found = search.sources(asked(tags = Vector(Filter.Tag("ZQ-TRADE"))), page)
+      assertEquals(listed(found), Right(Vector(tell -> Vector(Search.Why.Tagged(Filter.Tag("ZQ-TRADE"))))))
+      val port = search.sources(asked(tags = Vector(Filter.Tag("zq-port"))), page)
+      assertEquals(listed(port), Right(Vector(cove -> Vector.empty)))
+      assertEquals(
+        port.map(_.hits.flatMap(_.matched.map(matched => (matched.finding.id, matched.why)))),
+        Right(Vector(harbour.id -> Vector(Search.Match.Why.Tagged(Filter.Tag("zq-port")))))
+      )
+    }
+
+  test("any author part, a status, the publication years and the title part narrow the list"):
+    withService(library, placed) { search =>
+      assertEquals(
+        listed(search.sources(asked(authors = Vector(Filter.AuthorPart("zqwriter"))), page)),
+        Right(
+          Vector(
+            tell -> Vector(Search.Why.Authored(Source.Author("Zqwriter, Bo"))),
+            cove -> Vector(Search.Why.Authored(Source.Author("Zqwriter, Bo")))
+          )
+        )
+      )
+      assertEquals(
+        listed(search.sources(asked(statuses = Vector(Source.Status.Unassessed)), page)),
+        Right(Vector(bare -> Vector(Search.Why.HasStatus(Source.Status.Unassessed))))
+      )
+      assertEquals(
+        listed(
+          search.sources(asked(years = Filter.Bounds(lower = Some(Year(2005L)), upper = Some(Year(1995L)))), page)
+        ),
+        Right(Vector(cove -> Vector(Search.Why.Published(Year(2001L)))))
+      )
+      assertEquals(
+        listed(search.sources(asked(title = Some(Filter.TitlePart("HARBOUR at"))), page)),
+        Right(Vector(cove -> Vector.empty))
+      )
+    }
+
+  test("the sorts order the list, ties and gaps by citekey"):
+    withService(library, placed) { search =>
+      def sorted(sort: Filter.Sort) = search.sources(asked(sort = sort), page).map(_.hits.map(_.source.citekey))
+      assertEquals(sorted(Filter.Sort.Newest), Right(Vector(cove, tell, bare)))
+      assertEquals(sorted(Filter.Sort.Oldest), Right(Vector(tell, cove, bare)))
+      assertEquals(sorted(Filter.Sort.Title), Right(Vector(cove, tell, bare)))
+      assertEquals(sorted(Filter.Sort.PeriodStart), Right(Vector(tell, cove, bare)))
+    }
+
+  test("a place id reaches the findings placed within it; a word that is no place matches regions by name"):
+    withService(library, placed) { search =>
+      val land = search.sources(asked(places = Vector(Filter.PlaceWord("zq_land"))), page)
+      assertEquals(listed(land), Right(Vector(tell -> Vector.empty)))
+      assertEquals(
+        land.map(_.hits.flatMap(_.matched.map(matched => (matched.places, matched.why)))),
+        Right(Vector(Vector(Place.Label("Zqtell")) -> Vector(Search.Match.Why.AtPlace(Place.Label("Zqland")))))
+      )
+      assertEquals(
+        listed(search.sources(asked(places = Vector(Filter.PlaceWord("anatol"))), page)),
+        Right(Vector(tell -> Vector(Search.Why.InRegion(Source.Region("Anatolia")))))
+      )
+      assertEquals(
+        search
+          .sources(asked(places = Vector(Filter.PlaceWord("zqcove"))), page)
+          .map(_.hits.map(hit => hit.source.citekey -> hit.matched.flatMap(_.why))),
+        Right(Vector(cove -> Vector(Search.Match.Why.AtPlace(Place.Label("zqcove")))))
+      )
+    }
+
+  test("a span meets a source's period or a finding's; a box holds a finding's point, across the date line"):
+    withService(library, placed) { search =>
+      val span = search.sources(
+        asked(span = Filter.Bounds(lower = Some(Year(-1290L)), upper = Some(Year(-1500L)))),
+        page
+      )
+      assertEquals(
+        span.map(_.hits.map(hit => hit.source.citekey -> hit.matched.map(_.why))),
+        Right(
+          Vector(
+            tell -> Vector(Vector(Search.Match.Why.InPeriod)),
+            cove -> Vector(Vector(Search.Match.Why.InPeriod))
+          )
+        )
+      )
+      assertEquals(
+        span.map(_.hits.headOption.map(_.why)),
+        Right(Some(Vector(Search.Why.InPeriod(Samples.lateBronze.getOrElse(fail("no late bronze age"))))))
+      )
+      val across = Filter.Box(
+        west = Longitude(170.0),
+        south = Latitude(-25.0),
+        east = Longitude(-170.0),
+        north = Latitude(-10.0)
+      )
+      assertEquals(
+        search
+          .sources(asked(box = Some(across)), page)
+          .map(_.hits.map(hit => hit.source.citekey -> hit.matched.map(_.why))),
+        Right(Vector(cove -> Vector(Vector(Search.Match.Why.InBox))))
+      )
+    }
+
+  test("words in the title or the summary, or in one part of the body, say where they matched"):
+    withService(library, placed) { search =>
+      assertEquals(
+        listed(search.sources(asked(words = Some(Filter.Words("harbour")), sort = Filter.Sort.Cited), page)),
+        Right(
+          Vector(
+            tell -> Vector(
+              Search.Why.SummaryMatches(Filter.Words("harbour")),
+              Search.Why.TextMatches(Filter.Words("harbour"))
+            ),
+            cove -> Vector(Search.Why.TitleMatches(Filter.Words("harbour")))
+          )
+        )
+      )
+      assertEquals(
+        listed(search.sources(asked(words = Some(Filter.Words("tin")), sort = Filter.Sort.Cited), page)),
+        Right(Vector(tell -> Vector(Search.Why.TextMatches(Filter.Words("tin")))))
+      )
+    }
+
+object SearchServiceContract:
+  def zqland: Place.Id = Place.Id("zq_land")
+  def zqtell: Place.Id = Place.Id("zq_tell")
+
+  def catalogue: CatalogueState = CatalogueState(
+    places = Map(
+      zqland -> Place(id = zqland, label = Place.Label("Zqland"), provenance = Place.Provenance.Curated),
+      zqtell -> Place(id = zqtell, label = Place.Label("Zqtell"), provenance = Place.Provenance.Curated)
+    ),
+    renamed = Map.empty,
+    relations = Vector(Place.Relation(child = zqtell, parent = zqland, span = Place.Span(start = None, end = None))),
+    names = Map(zqland -> Vector(Place.Name("Zqland")), zqtell -> Vector(Place.Name("Zqtell")))
+  )

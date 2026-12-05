@@ -1,7 +1,7 @@
 package com.histmersion.domain.library.verified.search
 
 import stainless.collection.{Cons, List, Nil}
-import stainless.lang.{Option, Some}
+import stainless.lang.{None, Option, Some}
 import stainless.lang.StaticChecks.*
 
 final case class Filter(
@@ -25,6 +25,35 @@ final case class Filter(
       Sort.same(sort = sort, other = other.sort)
 
 object Filter:
+  def of(
+      worded: Boolean,
+      tags: Tokens,
+      authors: Tokens,
+      places: Tokens,
+      topics: Tokens,
+      statuses: Tokens,
+      years: Bounds,
+      span: Bounds,
+      sort: Sort
+  ): Filter = {
+    Filter(
+      words = if worded then Some(Token(BigInt(0))) else None[Token](),
+      title = None[Token](),
+      tags = tags,
+      authors = authors,
+      places = places,
+      topics = topics,
+      statuses = statuses,
+      years = years,
+      span = span,
+      box = None[Token](),
+      sort = sort
+    )
+  }.ensuring(result =>
+    result.words.isDefined == worded && result.title.isEmpty && result.box.isEmpty &&
+      Sort.same(sort = result.sort, other = sort)
+  )
+
   def normalised(filter: Filter): Filter = {
     Filter(
       words = filter.words,
