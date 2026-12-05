@@ -8,11 +8,31 @@ is missing and why. "CI" is the `next` workflow.
 
 | criterion | evidence | state |
 |---|---|---|
-| the personal lines of every inventory | §2 | in flight |
+| the personal lines of every inventory | §3 | in flight |
 | contract suites on both twins | `BookmarkServiceContract`, `NoteServiceContract`, `ReadingServiceContract`, `SeenServiceContract` (personal-infra), each run on the `InMemory` service and on Postgres (`Postgres…ServiceSuite`, test cluster) | met for the services (#254, #264) and the instance's origin (`OriginServiceContract`, util-identity-infra); the bookmarks' handlers over `InMemory` (`MarksHandlersSuite`, personal-surface) and over HTTP (`ListenerSuite`, server) |
-| read equivalence for the personal operations | the live copy of `../m1/acceptance.md` §2 holds `bookmarks`, `notes`, `read_marks`, `ui_seen`; the comparison runs once the operations are served | in flight: the bookmarks and notes are served; their `openapi.json` paths are compared with master's (`OpenApiContractSuite.bookmarks`, `.notes`). On the live backup of 2026-12-04 (personal tables restored by `scripts/dev/data-check.sh`): 0 bookmarks, 0 notes, 3 read marks; the server on it answers `[]` for both lists, Flyway applying nothing. Missing: the read marks (reading not served yet) and a side-by-side run of master's server on the same copy |
+| read equivalence for the personal operations | the live copy of `../m1/acceptance.md` §2 holds `bookmarks`, `notes`, `read_marks`, `ui_seen`; the comparison runs once the operations are served | in flight: the bookmarks and notes are served; their `openapi.json` paths are compared with master's (`OpenApiContractSuite.bookmarks`, `.notes`). On the live backup of 2026-12-04 (personal tables restored by `scripts/dev/data-check.sh`): 0 bookmarks, 0 notes, 3 read marks; the server on it answers `[]` for both lists, Flyway applying nothing. Side by side (§2): met for every personal read on today's data except the unread page, which waits for the sources' and articles' `Readable` (M3, M5) |
 
-## 2. The inventory lines
+## 2. Read equivalence, side by side (2026-12-05)
+
+The copy: the live backup `histmersion-20261204T204939Z.dump` restored by `scripts/dev/data-check.sh <dump> 55473
+bookmarks notes read_marks ui_seen instance sources articles` (`HISTMERSION_PG_BIN` = the install's `pg/bin`) into
+`histmersion_datacheck_test`: history 109–116, 0 bookmarks, 0 notes, 3 read marks (all opened, none read: one source,
+two articles), 1,344 sources, 1,371 articles. Master's server: the installed native binary, run with `HOME`, the data,
+cache, init-data and backup directories in a scratch folder, an empty `HISTMERSION_CONFIG`, `HISTMERSION_RUNTIME=false`,
+agents off, port 18474 (Flyway "up to date"); stopped, then next's (`sbt server/run` at c0313aec4 + the note tidying,
+an empty `HISTMERSION_CONFIG_DIR`, port 18475; Flyway "up to date"). The same GETs to both, bodies compared byte for byte:
+
+| request | status | body |
+|---|---|---|
+| `/api/bookmarks`, `/api/notes` | 200, 200 | equal (`[]`) |
+| `/api/reading`, `?show=opened`, `?show=all`, `?kind=article&show=opened` | 200 each | equal, titles and times included (`[]` for read; the three opened marks, latest first) |
+| `/api/reading/unread?limit=3`, `?kind=article&limit=3` | 200, 200 | differ: master lists the unread sources (total 1,344) and articles (1,371); next answers an empty page until the sources' `Readable` (M3) and the articles' (M5) are registered |
+| `/api/reading?show=bogus` | 400, 400 | differ as §6 records for every `Error` (`outcome` for `code`, no `data`); next's problem is the registry's generic `request.Mismatched` where master named the field `show` and its words: open for lane 2's decode answers |
+| `/api/reading?kind=view` | 400, 400 | differ: master `Invalid.Unknown` (an item kind), next `target.NotAnItem` (§6, the reading line) |
+
+Both copies were dropped afterwards, with the scratch data folder master's server wrote.
+
+## 3. The inventory lines
 
 | line | model and store | wire and surface | composition (REST) | MCP, CLI | web |
 |---|---|---|---|---|---|
