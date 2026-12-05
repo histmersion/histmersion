@@ -1,5 +1,6 @@
 package com.histmersion.web.kernel.request
 
+import com.histmersion.api.kernel.ApiKey
 import com.histmersion.api.kernel.operation.{Answer, Catalogue, Command, Operation, Permission, Requires, Surfaces}
 import com.histmersion.api.kernel.problem.{Error, Outcome, Problem}
 import com.histmersion.util.nonempty.NonEmptyVector
@@ -84,6 +85,7 @@ final class RequestSuite extends FunSuite:
     val answers = new EventBus[Fetcher.Answer]
     val transport = new Fetcher:
       def send(call: Call) = answers.events.take(1)
+      def open(key: ApiKey) = answers.events.take(1)
     given Allowed[Permission.InstanceRead] =
       Entitlements.of(Vector(Permission.Name("instance.read"))).allowed[Permission.InstanceRead].get
     val request = Request.of(Probes, Probes.Look, transport)
