@@ -46,6 +46,14 @@ object PersonalOperations extends Catalogue[PersonalOperations], Rendered[Person
   case object AddNote extends PersonalOperations[Note.New, Note] with Requires[Permission.PersonalWrite]
   case object EditNote extends PersonalOperations[(Note.Id, Note.Edit), Note] with Requires[Permission.PersonalWrite]
   case object RemoveNote extends PersonalOperations[Note.Id, Note] with Requires[Permission.PersonalWrite]
+  case object Reading
+      extends PersonalOperations[(Option[Target.Kind], Option[ReadMark.Show], Option[ReadMark.Limit]), Vector[ReadMark]]
+      with Requires[Permission.PersonalRead]
+  case object MarkRead extends PersonalOperations[ReadMark.Set, ReadMark] with Requires[Permission.PersonalWrite]
+  case object MarkOpened extends PersonalOperations[ReadOpened, ReadMark] with Requires[Permission.PersonalWrite]
+  case object Unread
+      extends PersonalOperations[(Option[Target.Kind], Option[ReadMark.Limit], Option[UnreadPage.Offset]), UnreadPage]
+      with Requires[Permission.PersonalRead]
 
   override def words[I, O](declared: PersonalOperations[I, O]): Vector[Command.Word] = declared match
     case Bookmarks      => Vector(Command.Word("bookmarks"), Command.Word("list"))
@@ -100,7 +108,12 @@ object PersonalOperations extends Catalogue[PersonalOperations], Rendered[Person
     val addNote: Catalogue.Declared[PersonalOperations, ?, ?] = declare(AddNote)
     val editNote: Catalogue.Declared[PersonalOperations, ?, ?] = declare(EditNote)
     val removeNote: Catalogue.Declared[PersonalOperations, ?, ?] = declare(RemoveNote)
-    Vector(bookmarks, addBookmark, editBookmark, removeBookmark, notes, showNote, addNote, editNote, removeNote)
+    val reading: Catalogue.Declared[PersonalOperations, ?, ?] = declare(Reading)
+    val markRead: Catalogue.Declared[PersonalOperations, ?, ?] = declare(MarkRead)
+    val markOpened: Catalogue.Declared[PersonalOperations, ?, ?] = declare(MarkOpened)
+    val unread: Catalogue.Declared[PersonalOperations, ?, ?] = declare(Unread)
+    Vector(bookmarks, addBookmark, editBookmark, removeBookmark, notes, showNote, addNote, editNote, removeNote) ++
+      Vector(reading, markRead, markOpened, unread)
 
   private given kinds: Codec[String, Target.Kind, CodecFormat.TextPlain] =
     Operation.word(Target.Kind.values.toSeq)
@@ -116,6 +129,13 @@ object PersonalOperations extends Catalogue[PersonalOperations], Rendered[Person
   private def wordsHeld: String = "words its name, its label or its text holds"
 
   private def howMany: String = "how many (default 200, at most 1000)"
+
+  private given shows: Codec[String, ReadMark.Show, CodecFormat.TextPlain] =
+    Operation.word(ReadMark.Show.values.toSeq)
+
+  private def marksListed: JsonValueCodec[Vector[ReadMark]] = summon[KindlingsJsonValueCodec[Vector[ReadMark]]]
+
+  private def marksShape: KindlingsSchema[Vector[ReadMark]] = summon[KindlingsSchema[Vector[ReadMark]]]
 
   private def notesListed: JsonValueCodec[Vector[Note]] = summon[KindlingsJsonValueCodec[Vector[Note]]]
 
@@ -219,4 +239,48 @@ object PersonalOperations extends Catalogue[PersonalOperations], Rendered[Person
         endpoint = Operation.answering.delete
           .in("api" / "notes" / path[Note.Id]("id"))
           .out(Operation.json[Note])
+      )
+    case Reading =>
+      Operation(
+        id = Operation.Id("reading"),
+        summary = Operation.Summary("what the person has read or opened, the latest first"),
+        surfaces = Surfaces.All,
+        endpoint = Operation.answering.get
+          .in("api" / "reading")
+          .in(kindQuery)
+          .in(query[Option[ReadMark.Show]]("show").description("read (default), opened or all"))
+          .in(query[Option[ReadMark.Limit]]("limit").description(howMany))
+          .out(Operation.json[Vector[ReadMark]](using marksListed, marksShape))
+      )
+    case MarkRead =>
+      Operation(
+        id = Operation.Id("reading_set"),
+        summary = Operation.Summary("mark a source or an article read or unread"),
+        surfaces = bySomeone,
+        endpoint = Operation.answering.put
+          .in("api" / "reading")
+          .in(Operation.json[ReadMark.Set])
+          .out(Operation.json[ReadMark])
+      )
+    case MarkOpened =>
+      Operation(
+        id = Operation.Id("reading_opened"),
+        summary = Operation.Summary("record that a source or an article was opened"),
+        surfaces = bySomeone,
+        endpoint = Operation.answering.post
+          .in("api" / "reading" / "opened")
+          .in(Operation.json[ReadOpened])
+          .out(Operation.json[ReadMark])
+      )
+    case Unread =>
+      Operation(
+        id = Operation.Id("reading_unread"),
+        summary = Operation.Summary("the sources or articles the person has not read, by title"),
+        surfaces = Surfaces.All,
+        endpoint = Operation.answering.get
+          .in("api" / "reading" / "unread")
+          .in(kindQuery)
+          .in(query[Option[ReadMark.Limit]]("limit").description(howMany))
+          .in(query[Option[UnreadPage.Offset]]("offset").description("the first row of the page"))
+          .out(Operation.json[UnreadPage])
       )
