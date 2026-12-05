@@ -20,7 +20,8 @@ final class AccessConfigSuite extends FunSuite:
         host = None,
         origin = None,
         bearer = None,
-        change = Access.Change.Reads
+        change = Access.Change.Reads,
+        session = Access.Session.Absent
       )
     )
 

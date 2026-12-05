@@ -5,18 +5,21 @@ import com.histmersion.api.kernel.problem.Error
 import com.histmersion.api.settings.instance.{Health, Info, InstanceOperations, Session}
 import com.histmersion.kernel.boundary.dom.DomValue
 import com.histmersion.web.kernel.entitlement.{Allowed, Entitlements}
-import com.histmersion.web.kernel.request.{Fetcher, Loaded, Request}
+import com.histmersion.web.kernel.request.{Fetcher, Loaded, PageBuild, Request}
+import org.scalajs.dom.window
 import com.histmersion.web.kernel.route.Router
 import com.histmersion.web.kernel.style.Class
 import com.raquo.laminar.api.L.*
 
-final class Shell(router: Router[Route], transport: Fetcher):
+final class Shell(router: Router[Route], transport: Fetcher, build: PageBuild):
   private val session: Request[Unit, Session] =
     Request.bootstrap(InstanceOperations, InstanceOperations.Session, transport)
   private val version: Request[Unit, Info] =
     Request.bootstrap(InstanceOperations, InstanceOperations.Version, transport)
 
   private val sessionSeen: Var[Loaded[Session]] = Var(Loaded.Idle)
+
+  private val gate: KeyGate = KeyGate(transport)
 
   private val entitlements: Signal[Entitlements] =
     sessionSeen.signal.map(_.shown.fold(Entitlements.none)(Shell.entitlements))
@@ -25,13 +28,28 @@ final class Shell(router: Router[Route], transport: Fetcher):
     div(
       cls(Class.Shell.name),
       session.state --> sessionSeen.writer,
+      updated,
       bar,
       navigation,
-      mainTag(cls(Class.ShellMain.name), child <-- router.current.map(page)),
+      mainTag(
+        cls(Class.ShellMain.name),
+        child <-- router.current.combineWith(sessionSeen.signal.map(Shell.locked).distinct).map { (route, locked) =>
+          if locked then gate.element else page(route)
+        }
+      ),
       onMountCallback(_ =>
         session.run(())
         version.run(())
       )
+    )
+
+  private def updated: HtmlElement =
+    div(
+      cls(Class.BuildUpdated.name),
+      cls(Class.IsOn.name) <-- build.updated,
+      role := "alert",
+      span("Histmersion was updated — reload to use the new version."),
+      button(cls(Class.Btn.name), "Reload", onClick --> (_ => window.location.reload()))
     )
 
   private def bar: HtmlElement =
@@ -99,6 +117,10 @@ object Shell:
 
   def entitlements(session: Session): Entitlements =
     Entitlements.of(session.permissions.map(name => Permission.Name.lift.rewrapped(name)))
+
+  def locked(loaded: Loaded[Session]): Boolean = loaded match
+    case Loaded.Failed(error) => KeyGate.needed(error)
+    case Loaded.Ready(_) | Loaded.Loading(_) | Loaded.Idle | Loaded.Unreachable(_) | Loaded.Garbled => false
 
   def principal(session: Session): String = session.principal match
     case Session.Principal.Local     => "this computer's owner"

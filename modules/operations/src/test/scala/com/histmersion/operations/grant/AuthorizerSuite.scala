@@ -1,5 +1,6 @@
 package com.histmersion.operations.grant
 
+import com.histmersion.api.kernel.operation.Permission
 import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.domain.kernel.grant.Granted
 import com.histmersion.domain.kernel.principal.{Principal, User}
@@ -39,6 +40,17 @@ final class AuthorizerSuite extends FunSuite:
   test("the permitted grants are the policy's, in the registry's order"):
     assertEquals(authorizer.permitted(Principal.Anonymous), Vector(Grant.InstanceRead))
     assertEquals(authorizer.permitted(owner), Vector(Grant.InstanceRead, Grant.SettingsRead))
+
+  test("the permitted grants are named as the wire names the operations' permissions"):
+    assertEquals(authorizer.permissions(Principal.Anonymous), Set(Permission.Name("instance.read")))
+    assertEquals(
+      authorizer.permissions(owner),
+      Set(Permission.Name("instance.read"), Permission.Name("settings.read"))
+    )
+    assertEquals(
+      Grant.all.map(grant => Permission.Name.lift.rewrapped(grant.name)),
+      Permission.Named.all
+    )
 
   test("every grant names a distinct permission and mints a case of its own"):
     assertEquals(Grant.all.map(_.name).distinct.length, Grant.all.length)

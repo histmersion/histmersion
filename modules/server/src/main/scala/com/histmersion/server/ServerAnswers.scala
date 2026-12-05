@@ -3,7 +3,9 @@ package com.histmersion.server
 import com.histmersion.api.kernel.problem.Problem as WireProblem
 import com.histmersion.domain.kernel.problem.Problem
 import com.histmersion.domain.kernel.time.Period
-import com.histmersion.domain.personal.{Bookmark, Note, Personal, Target}
+import com.histmersion.domain.library.LibraryControllers
+import com.histmersion.domain.library.sources.{Passages, Source}
+import com.histmersion.domain.personal.{Bookmark, Note, Personal, ReadMark, Target}
 import com.histmersion.operations.grant.Grant
 import com.histmersion.operations.registry.{Answers, Undecodable}
 import com.histmersion.util.runtime.Graph
@@ -33,12 +35,16 @@ final class ServerAnswers extends Answers:
         WireProblem.Case("Closed"),
         WireProblem.Text("the server is stopping and takes no new settings")
       )
-    case owner: Personal.Problem   => ServerAnswers.owner(owner)
-    case target: Target.Problem    => ServerAnswers.target(target)
-    case missing: Bookmark.Problem => ServerAnswers.bookmark(missing)
-    case note: Note.Problem        => ServerAnswers.note(note)
-    case period: Period.Problem    => ServerAnswers.period(period)
-    case _                         =>
+    case owner: Personal.Problem           => ServerAnswers.owner(owner)
+    case target: Target.Problem            => ServerAnswers.target(target)
+    case missing: Bookmark.Problem         => ServerAnswers.bookmark(missing)
+    case note: Note.Problem                => ServerAnswers.note(note)
+    case mark: ReadMark.Problem            => ServerAnswers.reading(mark)
+    case period: Period.Problem            => ServerAnswers.period(period)
+    case source: Source.Problem            => ServerAnswers.source(source)
+    case found: Passages.Problem           => ServerAnswers.passages(found)
+    case asked: LibraryControllers.Problem => ServerAnswers.library(asked)
+    case _                                 =>
       ServerAnswers.entry(
         WireProblem.Group("server"),
         WireProblem.Case("Unclassified"),
@@ -84,6 +90,18 @@ object ServerAnswers:
         entry(group, WireProblem.Case("KeyRequired"), WireProblem.Text("requests from this network need the API key"))
       case Access.Problem.WrongKey =>
         entry(group, WireProblem.Case("WrongKey"), WireProblem.Text("the API key is not this server's"))
+      case Access.Problem.StaleSession =>
+        entry(
+          group,
+          WireProblem.Case("StaleSession"),
+          WireProblem.Text("the page's session is from before the server restarted: reload the page")
+        )
+      case Access.Problem.ForgedRequest =>
+        entry(
+          group,
+          WireProblem.Case("ForgedRequest"),
+          WireProblem.Text("a change carrying the page's session must carry its token too")
+        )
 
   private def write(problem: Write.Problem): WireProblem =
     val group = WireProblem.Group("settings")
@@ -164,12 +182,50 @@ object ServerAnswers:
           WireProblem.Case("EmptyView"),
           WireProblem.Text("a map view needs its state, a place or a period")
         )
+      case Target.Problem.NotAnItem =>
+        entry(
+          group,
+          WireProblem.Case("NotAnItem"),
+          WireProblem.Text("only an item (a source, an article, …) is read; a view, a point or a period is not")
+        )
       case Target.Problem.OutOfRange(_) =>
         entry(group, WireProblem.Case("OutOfRange"), WireProblem.Text("a value of the target is out of its range"))
 
   private def bookmark(problem: Bookmark.Problem): WireProblem = problem match
     case Bookmark.Problem.Missing(_) =>
       entry(WireProblem.Group("bookmark"), WireProblem.Case("Missing"), WireProblem.Text("no bookmark has this id"))
+
+  private def source(problem: Source.Problem): WireProblem = problem match
+    case Source.Problem.Missing(_) =>
+      entry(WireProblem.Group("source"), WireProblem.Case("Missing"), WireProblem.Text("no source has this citekey"))
+
+  private def passages(problem: Passages.Problem): WireProblem =
+    val group = WireProblem.Group("passages")
+    problem match
+      case Passages.Problem.Unasked =>
+        entry(group, WireProblem.Case("Unasked"), WireProblem.Text("say what text to find"))
+      case Passages.Problem.Malformed(_, _, _) =>
+        entry(
+          group,
+          WireProblem.Case("Malformed"),
+          WireProblem.Text("the pattern is not a regular expression the server reads")
+        )
+      case Passages.Problem.Slow(_, _) =>
+        entry(
+          group,
+          WireProblem.Case("Slow"),
+          WireProblem.Text(
+            "the pattern ran longer over the source than the setting histmersion.limits.passages.regex-timeout-ms allows"
+          )
+        )
+
+  private def library(problem: LibraryControllers.Problem): WireProblem = problem match
+    case LibraryControllers.Problem.Malformed(_) =>
+      entry(
+        WireProblem.Group("library"),
+        WireProblem.Case("Malformed"),
+        WireProblem.Text("the request names a citekey or a year the library cannot hold")
+      )
 
   private def note(problem: Note.Problem): WireProblem =
     val group = WireProblem.Group("note")
@@ -188,6 +244,22 @@ object ServerAnswers:
           WireProblem.Case("Unattached"),
           WireProblem.Text("a note is written on an item or a place on the map, never on a view or a period")
         )
+      case Note.Problem.Blank =>
+        entry(group, WireProblem.Case("Blank"), WireProblem.Text("a note needs some text"))
+      case Note.Problem.TooLong(_) =>
+        entry(
+          group,
+          WireProblem.Case("TooLong"),
+          WireProblem.Text("the note is longer than the setting histmersion.personal.note-length allows")
+        )
+
+  private def reading(problem: ReadMark.Problem): WireProblem = problem match
+    case ReadMark.Problem.Unreadable(_) =>
+      entry(
+        WireProblem.Group("reading"),
+        WireProblem.Case("Unreadable"),
+        WireProblem.Text("only sources and articles are marked read")
+      )
 
   private def period(problem: Period.Problem): WireProblem = problem match
     case Period.Problem.EndsBeforeStart(_, _) =>
