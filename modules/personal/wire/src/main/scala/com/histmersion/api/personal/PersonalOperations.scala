@@ -98,6 +98,7 @@ object PersonalOperations extends Catalogue[PersonalOperations], Rendered[Person
         )
       )
     case AddBookmark | EditBookmark | RemoveBookmark | AddNote | EditNote | RemoveNote => None
+    case Reading | MarkRead | MarkOpened | Unread                                      => None
 
   def operations: Vector[Catalogue.Declared[PersonalOperations, ?, ?]] =
     val bookmarks: Catalogue.Declared[PersonalOperations, ?, ?] = declare(Bookmarks)
@@ -146,6 +147,12 @@ object PersonalOperations extends Catalogue[PersonalOperations], Rendered[Person
     Surfaces.Only(
       NonEmptyVector.of(Surface.Rest, Surface.Cli),
       Rationale("a person keeps their own bookmarks; an agent reads them and never changes them")
+    )
+
+  private def forThePerson: Surfaces =
+    Surfaces.Only(
+      NonEmptyVector.of(Surface.Rest, Surface.Cli),
+      Rationale("what a person has read guides their own pages and commands; master offered no agent a reading tool")
     )
 
   def operation[I, O](declared: PersonalOperations[I, O]): Operation[I, O] = declared match
@@ -245,7 +252,7 @@ object PersonalOperations extends Catalogue[PersonalOperations], Rendered[Person
       Operation(
         id = Operation.Id("reading"),
         summary = Operation.Summary("what the person has read or opened, the latest first"),
-        surfaces = Surfaces.All,
+        surfaces = forThePerson,
         endpoint = Operation.answering.get
           .in("api" / "reading")
           .in(kindQuery)
@@ -277,7 +284,7 @@ object PersonalOperations extends Catalogue[PersonalOperations], Rendered[Person
       Operation(
         id = Operation.Id("reading_unread"),
         summary = Operation.Summary("the sources or articles the person has not read, by title"),
-        surfaces = Surfaces.All,
+        surfaces = forThePerson,
         endpoint = Operation.answering.get
           .in("api" / "reading" / "unread")
           .in(kindQuery)
