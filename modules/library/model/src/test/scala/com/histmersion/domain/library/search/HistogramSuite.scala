@@ -7,7 +7,8 @@ final class HistogramSuite extends FunSuite:
   private val limits = Histogram.Limits(
     window = Histogram.Window(earliest = Year(-12000L), latest = Year(2026L), from = Year(-3500L), to = Year(-500L)),
     most = Histogram.Count(2000),
-    depth = Histogram.Depth(2)
+    depth = Histogram.Depth(2),
+    samples = Histogram.Samples(3)
   )
 
   test("an open window is the configured default; a window beyond the span is clamped; reversed bounds are ordered"):
@@ -50,7 +51,12 @@ final class HistogramSuite extends FunSuite:
     )
 
   test("a window needing more bins than allowed is refused with what it needs"):
-    val few = Histogram.Limits(window = limits.window, most = Histogram.Count(3), depth = limits.depth)
+    val few = Histogram.Limits(
+      window = limits.window,
+      most = Histogram.Count(3),
+      depth = limits.depth,
+      samples = limits.samples
+    )
     assertEquals(
       Histogram.bins(from = Year(-25L), to = Year(5L), width = Histogram.Width(10L), limits = few),
       Left(Histogram.Refusal.TooManyBins(needed = BigInt(4), width = Histogram.Width(10L), most = Histogram.Count(3)))
@@ -60,5 +66,24 @@ final class HistogramSuite extends FunSuite:
     assertEquals(Histogram.UnitWord.unit(None), Some(Histogram.Unit.Sources))
     assertEquals(Histogram.UnitWord.unit(Some(Histogram.UnitWord(" Starts "))), Some(Histogram.Unit.Starts))
     assertEquals(Histogram.UnitWord.unit(Some(Histogram.UnitWord("nonsense"))), None)
-    assertEquals(Histogram.AxisWord.axis(Some(Histogram.AxisWord("time"))), Some(Histogram.Axis.Time))
-    assertEquals(Histogram.AxisWord.axis(Some(Histogram.AxisWord("region"))), None)
+    inline def grouping(inline word: String): Option[Histogram.Grouping] =
+      Histogram.AxisWord.grouping(Some(Histogram.AxisWord(word)))
+    assertEquals(Histogram.AxisWord.grouping(None), Some(Histogram.Grouping.Time))
+    assertEquals(grouping(" "), Some(Histogram.Grouping.Time))
+    assertEquals(grouping("time"), Some(Histogram.Grouping.Time))
+    assertEquals(grouping(" Region "), Some(Histogram.Grouping.Region))
+    assertEquals(grouping("time, region"), Some(Histogram.Grouping.TimeRegion))
+    assertEquals(grouping("REGION,TIME"), Some(Histogram.Grouping.RegionTime))
+    assertEquals(grouping("time,time"), None)
+    assertEquals(grouping(","), None)
+    assertEquals(grouping("nonsense"), None)
+
+  test("the tree's depth is the one asked, else the configured one, within 1 to 3; its samples within 0 to 5"):
+    assertEquals(Histogram.Depth.chosen(None, Histogram.Depth(2)), Histogram.Depth(2))
+    assertEquals(Histogram.Depth.chosen(Some(Histogram.Depth(0)), Histogram.Depth(2)), Histogram.Depth(2))
+    assertEquals(Histogram.Depth.chosen(Some(Histogram.Depth(9)), Histogram.Depth(2)), Histogram.Depth(3))
+    assertEquals(Histogram.Depth.chosen(None, Histogram.Depth(-4)), Histogram.Depth(1))
+    assertEquals(Histogram.Samples.chosen(None, Histogram.Samples(3)), Histogram.Samples(3))
+    assertEquals(Histogram.Samples.chosen(Some(Histogram.Samples(0)), Histogram.Samples(3)), Histogram.Samples(0))
+    assertEquals(Histogram.Samples.chosen(Some(Histogram.Samples(8)), Histogram.Samples(3)), Histogram.Samples(5))
+    assertEquals(Histogram.Samples.chosen(Some(Histogram.Samples(-1)), Histogram.Samples(3)), Histogram.Samples(0))

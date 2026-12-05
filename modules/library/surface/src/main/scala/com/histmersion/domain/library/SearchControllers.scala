@@ -16,7 +16,7 @@ import com.histmersion.domain.kernel.paging.Paging
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.domain.kernel.time.Year
 import com.histmersion.domain.library.findings.Finding
-import com.histmersion.domain.library.search.{Facet, Filter, Histogram, Search, SearchService, Spot}
+import com.histmersion.domain.library.search.{Facet, Filter, Histogram, Search, SearchService, Spot, Tree}
 import com.histmersion.domain.library.sources.Source
 import com.histmersion.kernel.{Newtype, Refusal}
 import com.histmersion.util.nonempty.NonEmptyVector
@@ -75,20 +75,23 @@ final class SearchControllers(search: SearchService, limits: Search.Limits, time
 
   def histogram(asked: WireHistogram.Asked): Either[Problems, WireHistogram] =
     for
-      _ <- Histogram.AxisWord
-        .axis(asked.by.map(Histogram.AxisWord.lift.carried(_)))
+      grouping <- Histogram.AxisWord
+        .grouping(asked.by.map(Histogram.AxisWord.lift.carried(_)))
         .toRight(refused(Histogram.AxisWord.typeName))
       unit <- Histogram.UnitWord
         .unit(asked.unit.map(Histogram.UnitWord.lift.carried(_)))
         .toRight(refused(Histogram.UnitWord.typeName))
-      _ <- Either.cond(
-        asked.depth.isEmpty && asked.samples.isEmpty && asked.asOf.isEmpty,
-        (),
-        refused(Histogram.AxisWord.typeName)
-      )
       filter <- parsed(asked.filter)
       found <- search.histogram(
-        Histogram.Asked(unit = unit, filter = filter, width = asked.size.map(Histogram.Width.lift.carried(_))),
+        Histogram.Asked(
+          unit = unit,
+          grouping = grouping,
+          filter = filter,
+          width = asked.size.map(Histogram.Width.lift.carried(_)),
+          depth = asked.depth.map(Histogram.Depth.lift.carried(_)),
+          samples = asked.samples.map(Histogram.Samples.lift.carried(_)),
+          asOf = asked.asOf.map(Histogram.Edge.lift.carried(_))
+        ),
         timeline
       )
     yield WireHistogram(
@@ -102,17 +105,63 @@ final class SearchControllers(search: SearchService, limits: Search.Limits, time
           count = WireHistogram.Count.lift.carried(bin.count)
         )
       ),
-      by = WireHistogram.Axis.time,
+      by = found.grouping match
+        case Histogram.Grouping.Time       => WireHistogram.Axis.time
+        case Histogram.Grouping.Region     => WireHistogram.Axis("region")
+        case Histogram.Grouping.TimeRegion => WireHistogram.Axis("time,region")
+        case Histogram.Grouping.RegionTime => WireHistogram.Axis("region,time")
+      ,
       unit = found.unit match
         case Histogram.Unit.Sources  => WireHistogram.Unit("sources")
         case Histogram.Unit.Findings => WireHistogram.Unit("findings")
         case Histogram.Unit.Starts   => WireHistogram.Unit("starts")
       ,
-      total = WireHistogram.Count(0),
-      depth = WireHistogram.Depth.lift.carried(timeline.depth),
-      asOf = None,
-      tree = Vector.empty
+      total = WireHistogram.Count.lift.carried(found.tree.total),
+      depth = WireHistogram.Depth.lift.carried(found.depth),
+      asOf = found.tree.asOf.map(WireYear.lift.carried(_)),
+      tree = found.tree.buckets.map(node)
     )
+
+  private def node(bucket: Tree.Bucket): WireHistogram.Node =
+    val count = WireHistogram.Count.lift.carried(bucket.count)
+    val samples = bucket.samples.map(sample =>
+      WireHistogram.Node.Sample(
+        citekey = WireCitekey.lift.carried(sample.citekey),
+        title = WireSource.Title.lift.carried(sample.title)
+      )
+    )
+    val children = bucket.children.map(node)
+    val overlap = WireHistogram.Count.lift.carried(bucket.overlap)
+    bucket.heading match
+      case Tree.Heading.Years(start, end) =>
+        WireHistogram.Node.years(
+          start = WireYear.lift.carried(start),
+          end = WireYear.lift.carried(end),
+          count = count,
+          overlap = overlap,
+          children = children,
+          samples = samples
+        )
+      case Tree.Heading.Unlocated     => WireHistogram.Node.unlocated(count = count, samples = samples)
+      case Tree.Heading.Region(place) =>
+        val period = place.span.bounded
+        WireHistogram.Node(
+          label = WireHistogram.Node.Label.lift.carried(place.label),
+          key = WireHistogram.Node.Key.lift.carried(place.id),
+          kind = WireHistogram.Node.Kind.region,
+          start = period.map(span => WireYear.lift.carried(span.start)),
+          end = period.map(span => WireYear.lift.carried(span.end)),
+          placeId = Some(WireHistogram.Node.PlaceId.lift.carried(place.id)),
+          count = count,
+          overlap = overlap,
+          contested = place.standing match
+            case Place.Standing.Contested => WireFacet.Contested.contested
+            case Place.Standing.Settled   => WireFacet.Contested.settled
+          ,
+          alsoUnder = bucket.alsoUnder.map(WireHistogram.Node.Label.lift.carried(_)),
+          children = children,
+          samples = samples
+        )
 
   def quick(words: Option[Wire.Words], limit: Option[Wire.Count]): Either[Problems, Vector[Wire.Listed]] =
     val filter = Filter(

@@ -9,6 +9,7 @@ import com.histmersion.domain.kernel.time.Year
 import com.histmersion.domain.library.Citekey
 import com.histmersion.domain.library.findings.Finding
 import com.histmersion.domain.library.findings.stored.FindingRow
+import com.histmersion.domain.library.search.stored.TreeRow
 import com.histmersion.domain.library.sources.Source
 import com.histmersion.domain.library.sources.stored.SourceRow
 import com.histmersion.kernel.Newtype
@@ -130,7 +131,39 @@ final class PostgresSearchRepository extends Search.Repository:
       .rows
       .map(_.map((start, end) => Histogram.Span(start = start, end = end)))
 
+  def rows(unit: Histogram.Unit, filter: Filter, scope: Search.Scope)(using
+      ReadTx
+  ): Either[Problems, Vector[Tree.Row]] =
+    grown(unit, filter, scope).query[TreeRow].rows.map(_.map(_.row))
+
 object PostgresSearchRepository:
+  def grown(unit: Histogram.Unit, filter: Filter, scope: Search.Scope): Frag = unit match
+    case Histogram.Unit.Findings =>
+      sql"""SELECT f.id, f.citekey, s.title, lower(f.period), upper(f.period) - 1,
+                   ARRAY(SELECT fp.place_id FROM finding_places fp WHERE fp.finding_id = f.id ORDER BY fp.place_id)
+              FROM findings f JOIN sources s ON s.citekey = f.citekey
+             WHERE ${where(filter.sourceOnly, scope)} AND ${findingWhere(filter, scope)} ${ranked(filter)}"""
+    case Histogram.Unit.Sources | Histogram.Unit.Starts =>
+      val gate = if filter.placeCriteria then sql" AND fp.matched > 0" else sql""
+      sql"""SELECT NULL::text, s.citekey, s.title, coalesce(lower(s.period), fp.first),
+                   coalesce(upper(s.period) - 1, fp.last), coalesce(fp.places, '{}'::text[])
+            FROM sources s LEFT JOIN LATERAL (
+              SELECT min(lower(f.period)) AS first, max(upper(f.period) - 1) AS last,
+                     count(DISTINCT f.id) AS matched,
+                     count(DISTINCT f.id) FILTER (WHERE f.period && ${window(filter.span)}) AS within,
+                     array_agg(DISTINCT l.place_id) FILTER (WHERE l.place_id IS NOT NULL) AS places
+                FROM findings f LEFT JOIN finding_places l ON l.finding_id = f.id
+               WHERE f.citekey = s.citekey AND ${findingWhere(filter.spanning(Filter.Bounds.open), scope)}) fp ON true
+            WHERE ${where(filter.sourceOnly, scope)}$gate
+              AND (s.period && ${window(filter.span)} OR fp.within > 0) ${ranked(filter)}"""
+
+  private def ranked(filter: Filter): Frag = (filter.sort, filter.words) match
+    case (Filter.Sort.Relevance, Some(words)) =>
+      sql"""ORDER BY (ts_rank_cd(s.tsv, ${query(words)}) + coalesce((SELECT max(ts_rank_cd(c.tsv, ${query(words)}))
+                        FROM source_chunks c WHERE c.citekey = s.citekey AND c.tsv @@ ${query(words)}), 0)) DESC,
+                     s.cited_by_count DESC NULLS LAST, s.citekey"""
+    case _ => ordered(filter)
+
   def spanned(unit: Histogram.Unit, filter: Filter, scope: Search.Scope): Frag = unit match
     case Histogram.Unit.Findings =>
       sql"""SELECT lower(f.period), upper(f.period) - 1 FROM findings f JOIN sources s ON s.citekey = f.citekey

@@ -5,6 +5,8 @@ import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.domain.kernel.time.{Period, Year}
 import com.histmersion.kernel.Newtype
 import io.github.iltotore.iron.constraint.any.Pure
+import java.util.Locale
+import scala.math.Ordering.Implicits.infixOrderingOps
 
 final case class Place(id: Place.Id, label: Place.Label, provenance: Place.Provenance)
 
@@ -13,16 +15,36 @@ object Place:
   object Id extends Newtype[String, Pure]
 
   type Label = Label.T
-  object Label extends Newtype[String, Pure]
+  object Label extends Newtype[String, Pure]:
+    def caseless: Ordering[Label] = Ordering.by(label => unwrap(label).toLowerCase(Locale.ROOT))
+
+    extension (label: Label)
+      private[places] def uncertain: Boolean =
+        val trimmed = unwrap(label).trim
+        trimmed.startsWith("*") || trimmed.contains("?") || trimmed.toLowerCase(Locale.ROOT).startsWith("withdrawn")
 
   type Name = Name.T
   object Name extends Newtype[String, Pure]
+
+  type Kind = Kind.T
+  object Kind extends Newtype[String, Pure]:
+    def region: Kind = Kind("region")
+    def polity: Kind = Kind("polity")
+    def continent: Kind = Kind("continent")
+
+    extension (kind: Kind) private[places] def rooting: Boolean = kind == region || kind == polity || kind == continent
 
   enum Provenance derives CanEqual:
     case Curated, Imported
 
   enum Standing derives CanEqual:
     case Settled, Contested
+
+  enum Withdrawal derives CanEqual:
+    case Current, Withdrawn
+
+  enum Rooting derives CanEqual:
+    case Eligible, Ineligible
 
   final case class Called(id: Id, standing: Standing)
 
@@ -31,6 +53,32 @@ object Place:
   final case class Span(start: Option[Year], end: Option[Year]):
     private[places] def meets(period: Period): Boolean =
       start.forall(first => !first.follows(period.end)) && end.forall(last => !period.start.follows(last))
+
+    def bounded: Option[Period] = for
+      first <- start
+      last <- end
+      period <- Period.from(start = first.min(last), end = first.max(last)).toOption
+    yield period
+
+  object Span:
+    def open: Span = Span(start = None, end = None)
+
+  final case class Node(
+      id: Id,
+      label: Label,
+      kind: Kind,
+      span: Span,
+      standing: Standing,
+      withdrawal: Withdrawal
+  ):
+    def rooting: Rooting =
+      if kind.rooting && withdrawal == Withdrawal.Current && !label.uncertain then Rooting.Eligible
+      else Rooting.Ineligible
+
+  final case class Gazetteer(nodes: Vector[Node], relations: Vector[Relation])
+
+  object Gazetteer:
+    def empty: Gazetteer = Gazetteer(nodes = Vector.empty, relations = Vector.empty)
 
   final case class Scope(reaches: Map[Id, Scope.Reach]):
     def within(asked: Id): Option[Vector[Id]] = reaches.get(asked).map(_.within)
@@ -47,3 +95,4 @@ object Place:
       def named(parts: Vector[Name])(using ReadTx): Either[Problems, Map[Name, Vector[Id]]]
       def labelled(ids: Vector[Id])(using ReadTx): Either[Problems, Vector[Place]]
       def called(names: Vector[Name])(using ReadTx): Either[Problems, Map[Name, Called]]
+      def gazetteer(ids: Vector[Id])(using ReadTx): Either[Problems, Gazetteer]

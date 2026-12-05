@@ -95,12 +95,13 @@ final class LibraryConfigSuite extends FunSuite:
       case Left(refused) => assert(refused.getMessage.contains("graph"), refused.getMessage)
       case Right(read)   => fail(read.toString)
 
-  test("histmersion.ui's time span, max-buckets and tree-depth read as the histogram's limits"):
+  test("histmersion.ui's time span, max-buckets, tree-depth and tree-samples read as the histogram's limits"):
     val ui =
       """histmersion { ui {
         |  time { min = -12000, max = 2026, default-from = -3500, default-to = -500 }
         |  max-buckets = 2000
         |  tree-depth = 2
+        |  tree-samples = 3
         |} }""".stripMargin
     assertEquals(
       LibraryConfig.timeline(ConfigFactory.parseString(ui)),
@@ -113,7 +114,8 @@ final class LibraryConfigSuite extends FunSuite:
             to = Year(-500L)
           ),
           most = Histogram.Count(2000),
-          depth = Histogram.Depth(2)
+          depth = Histogram.Depth(2),
+          samples = Histogram.Samples(3)
         )
       )
     )

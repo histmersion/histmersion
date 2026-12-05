@@ -184,7 +184,8 @@ object TestComposition:
     Histogram.Limits(
       window = Histogram.Window(earliest = Year(-12000L), latest = Year(2026L), from = Year(-3500L), to = Year(-500L)),
       most = Histogram.Count(2000),
-      depth = Histogram.Depth(2)
+      depth = Histogram.Depth(2),
+      samples = Histogram.Samples(3)
     )
 
   def owner: Roles.Name = Roles.Name("owner")

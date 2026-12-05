@@ -7,7 +7,10 @@ final case class CatalogueState(
     renamed: Map[Place.Id, Place.Id],
     relations: Vector[Place.Relation],
     names: Map[Place.Id, Vector[Place.Name]],
-    contested: Set[Place.Id]
+    contested: Set[Place.Id],
+    kinds: Map[Place.Id, Place.Kind],
+    spans: Map[Place.Id, Place.Span],
+    withdrawn: Set[Place.Id]
 )
 
 object CatalogueState:
@@ -17,5 +20,8 @@ object CatalogueState:
       renamed = Map.empty,
       relations = Vector.empty,
       names = Map.empty,
-      contested = Set.empty
+      contested = Set.empty,
+      kinds = Map.empty,
+      spans = Map.empty,
+      withdrawn = Set.empty
     )

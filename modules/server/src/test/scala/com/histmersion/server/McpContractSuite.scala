@@ -110,6 +110,9 @@ object McpContractSuite:
     }
     onlyMaster ++ onlyNext ++ both
 
+  private def grouping: String =
+    "grouping by time or region is the histogram tool's by, depth, asOf and samples: one operation per endpoint"
+
   def differs: Map[String, String] = Map(
     "ping: only master offers it" -> "liveness is the tool health, the same operation as GET /api/health",
     "config: only master offers it" ->
@@ -145,10 +148,10 @@ object McpContractSuite:
     "search: argument place only on next" -> "the REST query parameter's name, place (repeated), is the argument's",
     "search: argument topics only on master" -> "the REST query parameter's name, topic (repeated), is the argument's",
     "search: argument topic only on next" -> "the REST query parameter's name, topic (repeated), is the argument's",
-    "search: argument groupBy only on master" -> "grouping by time or region is the aggregate's tree: S7",
-    "search: argument depth only on master" -> "grouping by time or region is the aggregate's tree: S7",
-    "search: argument asOf only on master" -> "grouping by time or region is the aggregate's tree: S7",
-    "search: argument samples only on master" -> "grouping by time or region is the aggregate's tree: S7",
+    "search: argument groupBy only on master" -> grouping,
+    "search: argument depth only on master" -> grouping,
+    "search: argument asOf only on master" -> grouping,
+    "search: argument samples only on master" -> grouping,
     "search: argument verbose only on master" -> "the brief listing reads the input asked: the renderer's input (#335)",
     "geo_when: argument query only on master" -> "the REST query parameter's name, q, is the argument's",
     "geo_when: argument q only on next" -> "the REST query parameter's name, q, is the argument's",
@@ -203,7 +206,11 @@ object McpContractSuite:
 
   def reworded: Map[String, String] = Map(
     "neighbors" -> "master's description named two sections, Sources and Topics, its answer never had",
-    "search" -> "the arguments are the REST query parameters (q, tag, author, place, topic), named as such",
+    "search" ->
+      "the arguments are the REST query parameters (q, tag, author, place, topic), named as such; grouping is histogram's",
     "geo_when" -> "the arguments are the REST query parameters, named as such; region is one more place, not deprecated",
-    "histogram" -> "the arguments are /api/aggregate's query parameters (q, tag, author, place, topic), named as such"
+    "histogram" -> (
+      "the arguments are /api/aggregate's query parameters (q, tag, author, place, topic), named as such; it groups " +
+        "by region too, as master's search did"
+    )
   )

@@ -14,7 +14,10 @@ final case class Histogram(
     to: Year,
     width: Histogram.Width,
     bins: Vector[Histogram.Bin],
-    unit: Histogram.Unit
+    unit: Histogram.Unit,
+    grouping: Histogram.Grouping,
+    depth: Histogram.Depth,
+    tree: Tree
 )
 
 object Histogram:
@@ -32,13 +35,31 @@ object Histogram:
 
   type AxisWord = AxisWord.T
   object AxisWord extends Newtype[String, Pure]:
-    def axis(word: Option[AxisWord]): Option[Axis] =
+    def grouping(word: Option[AxisWord]): Option[Grouping] =
       word.map(asked => unwrap(asked).trim.toLowerCase(Locale.ROOT)).filter(_.nonEmpty) match
-        case None | Some("time") => Some(Axis.Time)
-        case Some(_)             => None
+        case None         => Some(Grouping.Time)
+        case Some(phrase) =>
+          phrase.split(",").map(_.trim).filter(_.nonEmpty).toList match
+            case "time" :: Nil             => Some(Grouping.Time)
+            case "region" :: Nil           => Some(Grouping.Region)
+            case "time" :: "region" :: Nil => Some(Grouping.TimeRegion)
+            case "region" :: "time" :: Nil => Some(Grouping.RegionTime)
+            case _                         => None
 
-  enum Axis derives CanEqual:
-    case Time
+  enum Grouping derives CanEqual:
+    case Time, Region, TimeRegion, RegionTime
+
+    private[search] def barred: Boolean = this match
+      case Time | TimeRegion   => true
+      case Region | RegionTime => false
+
+    private[search] def regional: Boolean = this match
+      case Time                             => false
+      case Region | TimeRegion | RegionTime => true
+
+    private[search] def readsOneYear: Boolean = this match
+      case Time | TimeRegion   => false
+      case Region | RegionTime => true
 
   type Width = Width.T
   object Width extends Newtype[Long, Pure]:
@@ -51,6 +72,8 @@ object Histogram:
   type Edge = Edge.T
   object Edge extends Newtype[Long, Pure]:
     private[search] def of(signed: BigInt): Edge = carry(signed.toLong)
+
+    extension (edge: Edge) private[search] def signed: BigInt = BigInt(unwrap(edge))
 
   type Count = Count.T
   object Count extends Newtype[Int, Pure]:
@@ -65,11 +88,31 @@ object Histogram:
   final case class Window(earliest: Year, latest: Year, from: Year, to: Year)
 
   type Depth = Depth.T
-  object Depth extends Newtype[Int, Pure]
+  object Depth extends Newtype[Int, Pure]:
+    def chosen(asked: Option[Depth], configured: Depth): Depth =
+      carry(asked.map(depth => unwrap(depth)).filter(_ > 0).getOrElse(unwrap(configured)).max(1).min(3))
 
-  final case class Limits(window: Window, most: Count, depth: Depth)
+    extension (depth: Depth) private[search] def levels: Int = unwrap(depth).max(1).min(3)
 
-  final case class Asked(unit: Unit, filter: Filter, width: Option[Width])
+  type Samples = Samples.T
+  object Samples extends Newtype[Int, Pure]:
+    def chosen(asked: Option[Samples], configured: Samples): Samples =
+      carry(asked.map(samples => unwrap(samples)).getOrElse(unwrap(configured)).max(0).min(5))
+
+    extension (samples: Samples) private[search] def most: Int = unwrap(samples).max(0)
+
+  final case class Limits(window: Window, most: Count, depth: Depth, samples: Samples)
+
+  final case class Asked(
+      unit: Unit,
+      grouping: Grouping,
+      filter: Filter,
+      width: Option[Width],
+      depth: Option[Depth],
+      samples: Option[Samples],
+      asOf: Option[Edge]
+  ):
+    private[search] def treeless: Boolean = grouping == Grouping.Time && depth.isEmpty && samples.isEmpty
 
   enum Refusal extends Problem derives CanEqual:
     case TooManyBins(needed: BigInt, width: Width, most: Count)
@@ -111,12 +154,12 @@ object Histogram:
   private def overlaps(bins: Bins, index: BigInt, start: BigInt, end: BigInt): Boolean =
     start <= Bins.end(bins, index) && end >= Bins.start(bins, index)
 
-  private def indices(bins: Bins): Vector[BigInt] =
+  private[search] def indices(bins: Bins): Vector[BigInt] =
     @tailrec def loop(index: BigInt, found: Vector[BigInt]): Vector[BigInt] =
       if index >= Bins.count(bins) then found else loop(index + 1, found :+ index)
     loop(BigInt(0), Vector.empty)
 
-  private def bounds(span: Span): Option[(BigInt, BigInt)] = (span.start, span.end) match
+  private[search] def bounds(span: Span): Option[(BigInt, BigInt)] = (span.start, span.end) match
     case (Some(start), Some(end)) =>
       Some(if start <= end then (start.signed, end.signed) else (end.signed, start.signed))
     case (Some(start), None) => Some((start.signed, start.signed))

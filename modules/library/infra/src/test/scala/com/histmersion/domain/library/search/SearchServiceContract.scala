@@ -385,8 +385,108 @@ abstract class SearchServiceContract extends FunSuite:
     Histogram.Limits(
       window = Histogram.Window(earliest = Year(-12000L), latest = Year(2026L), from = Year(-3500L), to = Year(-500L)),
       most = Histogram.Count.of(most),
-      depth = Histogram.Depth(2)
+      depth = Histogram.Depth(2),
+      samples = Histogram.Samples(3)
     )
+
+  private def grown(
+      search: SearchService,
+      grouping: Histogram.Grouping,
+      unit: Histogram.Unit = Histogram.Unit.Sources,
+      filter: Filter = Filter.everything,
+      depth: Option[Histogram.Depth] = None
+  ): Either[?, Histogram] =
+    search.histogram(
+      Histogram.Asked(
+        unit = unit,
+        grouping = grouping,
+        filter = filter.spanning(Filter.Bounds(lower = Some(Year(-1600L)), upper = Some(Year(-1201L)))),
+        width = None,
+        depth = depth,
+        samples = None,
+        asOf = None
+      ),
+      timeline(2000)
+    )
+
+  private def region(id: Place.Id, label: Place.Label, standing: Place.Standing): Tree.Heading =
+    Tree.Heading.Region(
+      Place.Node(
+        id = id,
+        label = label,
+        kind = Place.Kind.region,
+        span = Place.Span.open,
+        standing = standing,
+        withdrawal = Place.Withdrawal.Current
+      )
+    )
+
+  private def leaf(heading: Tree.Heading, samples: Vector[Source]): Tree.Bucket =
+    Tree.Bucket(
+      heading = heading,
+      count = Histogram.Count.of(1),
+      overlap = Histogram.Count.of(0),
+      alsoUnder = Vector.empty,
+      children = Vector.empty,
+      samples = samples.map(source => Tree.Sample(citekey = source.citekey, title = source.title))
+    )
+
+  private def zqland: Tree.Bucket =
+    Tree.Bucket(
+      heading = region(SearchServiceContract.zqland, Place.Label("Zqland"), Place.Standing.Settled),
+      count = Histogram.Count.of(1),
+      overlap = Histogram.Count.of(0),
+      alsoUnder = Vector.empty,
+      children = Vector(
+        leaf(
+          region(SearchServiceContract.zqtell, Place.Label("Zqtell"), Place.Standing.Contested),
+          Vector(Samples.tell)
+        )
+      ),
+      samples = Vector.empty
+    )
+
+  test("by region, a source hangs under the places of its matching findings, read at the window's middle"):
+    withService(library, placed) { search =>
+      val unlocated = leaf(Tree.Heading.Unlocated, Vector(Samples.cove))
+      assertEquals(
+        grown(search, Histogram.Grouping.Region).map(found => (found.bins, found.tree)),
+        Right(
+          (
+            Vector.empty,
+            Tree(
+              buckets = Vector(zqland, unlocated),
+              total = Histogram.Count.of(2),
+              asOf = Some(Histogram.Edge(-1401L))
+            )
+          )
+        )
+      )
+      assertEquals(
+        grown(search, Histogram.Grouping.Region, unit = Histogram.Unit.Findings).map(_.tree.buckets),
+        Right(Vector(zqland, unlocated))
+      )
+    }
+
+  test("one gazetteer place asked roots the tree there; time alone draws no tree unless a depth is asked"):
+    withService(library, placed) { search =>
+      assertEquals(
+        grown(search, Histogram.Grouping.Region, filter = asked(places = Vector(Filter.PlaceWord("zq_land"))))
+          .map(_.tree.buckets),
+        Right(Vector(zqland))
+      )
+      assertEquals(grown(search, Histogram.Grouping.Time).map(_.tree), Right(Tree.empty))
+      val timed = grown(search, Histogram.Grouping.Time, depth = Some(Histogram.Depth(1)))
+      assertEquals(timed.map(found => (found.tree.total, found.tree.asOf)), Right((Histogram.Count.of(2), None)))
+      assertEquals(
+        timed.map(_.tree.buckets.map(_.heading).headOption),
+        Right(Some(Tree.Heading.Years(start = Histogram.Edge(-1450L), end = Histogram.Edge(-1441L))))
+      )
+      assertEquals(
+        grown(search, Histogram.Grouping.TimeRegion).map(found => (found.bins.size, found.tree.asOf)),
+        Right((40, None))
+      )
+    }
 
   private def bars(
       search: SearchService,
@@ -398,8 +498,12 @@ abstract class SearchServiceContract extends FunSuite:
       .histogram(
         Histogram.Asked(
           unit = unit,
+          grouping = Histogram.Grouping.Time,
           filter = filter.spanning(Filter.Bounds(lower = Some(Year(-1600L)), upper = Some(Year(-1201L)))),
-          width = Some(Histogram.Width(100L))
+          width = Some(Histogram.Width(100L)),
+          depth = None,
+          samples = None,
+          asOf = None
         ),
         timeline(most)
       )
@@ -437,5 +541,8 @@ object SearchServiceContract:
     renamed = Map.empty,
     relations = Vector(Place.Relation(child = zqtell, parent = zqland, span = Place.Span(start = None, end = None))),
     names = Map(zqland -> Vector(Place.Name("Zqland")), zqtell -> Vector(Place.Name("Zqtell"))),
-    contested = Set(zqtell)
+    contested = Set(zqtell),
+    kinds = Map.empty,
+    spans = Map.empty,
+    withdrawn = Set.empty
   )

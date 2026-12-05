@@ -52,7 +52,12 @@ object LibraryConfig:
 
   final case class Time(min: Year, max: Year, defaultFrom: Year, defaultTo: Year) derives ConfigReader
 
-  final case class Ui(time: Time, maxBuckets: Histogram.Count, treeDepth: Histogram.Depth) derives ConfigReader
+  final case class Ui(
+      time: Time,
+      maxBuckets: Histogram.Count,
+      treeDepth: Histogram.Depth,
+      treeSamples: Histogram.Samples
+  ) derives ConfigReader
 
   final case class UiBlock(ui: Ui) derives ConfigReader
 
@@ -71,6 +76,7 @@ object LibraryConfig:
             to = ui.time.defaultTo
           ),
           most = ui.maxBuckets,
-          depth = ui.treeDepth
+          depth = ui.treeDepth,
+          samples = ui.treeSamples
         )
       )

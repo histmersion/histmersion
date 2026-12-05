@@ -55,12 +55,23 @@ object SearchOperations extends Catalogue[SearchOperations], Rendered[SearchOper
 
   private def binned: EndpointInput[Histogram.Asked] =
     query[Option[Histogram.Axis]]("by")
-      .description("time (the bars); time,region, region and region,time nest a tree: not yet")
+      .description(
+        "time (the bars) | region | time,region | region,time: a nested tree of counts, by adaptive time " +
+          "buckets and/or the gazetteer from continents down"
+      )
       .and(query[Option[Histogram.Unit]]("unit").description("sources (default), findings or starts"))
       .and(asked)
-      .and(query[Option[Histogram.Depth]]("depth").description("The tree's depth: not yet"))
-      .and(query[Option[Year]]("asOf").description("The year the region tree reads the gazetteer at: not yet"))
-      .and(query[Option[Histogram.Samples]]("samples").description("Sources named under a tree's leaf: not yet"))
+      .and(query[Option[Histogram.Depth]]("depth").description("How deep the tree nests, 1-3 (default: configured)"))
+      .and(
+        query[Option[Year]]("asOf").description(
+          "The signed year the region hierarchy is read at (default: the window's middle; time,region reads " +
+            "each bucket at its own middle)"
+        )
+      )
+      .and(
+        query[Option[Histogram.Samples]]("samples")
+          .description("Sources named under each leaf, 0-5 (default: configured)")
+      )
       .and(query[Option[Histogram.Width]]("size").description("Years per bucket (default: adaptive to the window)"))
       .mapTo[Histogram.Asked]
 
@@ -186,7 +197,15 @@ object SearchOperations extends Catalogue[SearchOperations], Rendered[SearchOper
             "`author`/`place` (any of), `topic`, `status`, `yearFrom`/`yearTo`, `from`/`to` " +
             "(signed years, BCE negative), bbox. `unit` is `sources` (default), `findings` or `starts`. " +
             "Returns a Markdown table with bar chart. Use when you need to see the temporal shape of the " +
-            "evidence — not when individual sources or findings are needed."
+            "evidence — not when individual sources or findings are needed. " +
+            "USE `by` TO SEE **WHEN** AND **WHERE** THE EVIDENCE SITS BEFORE READING SOURCES: " +
+            "by = region | time,region | region,time (or time with a `depth`/`samples`) returns a nested tree " +
+            "of counts instead — adaptive time buckets, and/or the gazetteer from continents down — with a few " +
+            "sample sources under each leaf. `depth` (1-3) is how deep it nests, `asOf` (a signed year) is when " +
+            "the region hierarchy is read at (`time,region` reads each bucket at its own midpoint). Counts are " +
+            "NON-ADDITIVE: a source is counted in every bucket its period overlaps and in every place that " +
+            "covers it, so children never sum to their parent — the tree says how many are double-counted. " +
+            "Narrow `from`/`to` or `place` to one bucket and ask again to drill into it."
         )
       )
     case Quick | Feed => None

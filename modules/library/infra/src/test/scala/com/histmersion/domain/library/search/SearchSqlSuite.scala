@@ -115,6 +115,12 @@ final class SearchSqlSuite extends FunSuite:
         normal.spanning(Filter.Bounds(lower = Some(Year(-1700L)), upper = Some(Year(-1100L)))),
         scope
       )
+    ) ++ Histogram.Unit.values.toVector.map(unit =>
+      s"tree rows ${unit.toString}" -> PostgresSearchRepository.grown(
+        unit,
+        normal.spanning(Filter.Bounds(lower = Some(Year(-1700L)), upper = Some(Year(-1100L)))),
+        scope
+      )
     ) ++ normal.words.toVector.map(words =>
       "snippets" -> PostgresSearchRepository.snippets(
         words,
@@ -155,4 +161,13 @@ final class SearchSqlSuite extends FunSuite:
       text = PostgresSearchRepository.ordered(Filter.normalised(filter)).sqlString
       if !text.trim.endsWith("s.citekey")
     yield s"$name: $text"
+    assertEquals(unordered, Vector.empty)
+
+  test("the tree's rows come in the listing's order, ending with the citekey, whatever the sort"):
+    val unordered = for
+      (name, filter) <- criteria
+      unit <- Histogram.Unit.values.toVector
+      text = PostgresSearchRepository.grown(unit, Filter.normalised(filter), Search.Scope(Map.empty)).sqlString
+      if !text.trim.endsWith("s.citekey")
+    yield s"$name · ${unit.toString}: $text"
     assertEquals(unordered, Vector.empty)

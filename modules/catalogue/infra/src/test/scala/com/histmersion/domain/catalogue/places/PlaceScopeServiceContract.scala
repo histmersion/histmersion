@@ -50,8 +50,111 @@ abstract class PlaceScopeServiceContract extends FunSuite:
       canaan -> Vector(Place.Name("Canaan")),
       belowImported -> Vector(Place.Name("Byblos"))
     ),
-    contested = Set(canaan)
+    contested = Set(canaan),
+    kinds = Map(ugarit -> Place.Kind("settlement"), canaan -> Place.Kind.polity),
+    spans = Map(canaan -> lateBronze, byblos -> ironAge),
+    withdrawn = Set(belowImported)
   )
+
+  test("a gazetteer slice is the places asked with every place they are part of, and the relations among them"):
+    withService(catalogue) { places =>
+      assertEquals(
+        places.gazetteer(Vector(ugarit, Place.Id("zq-none"), ugarit)),
+        Right(
+          Place.Gazetteer(
+            nodes = Vector(
+              Place.Node(
+                id = byblos,
+                label = Place.Label("Byblos"),
+                kind = Place.Kind.region,
+                span = ironAge,
+                standing = Place.Standing.Settled,
+                withdrawal = Place.Withdrawal.Current
+              ),
+              Place.Node(
+                id = canaan,
+                label = Place.Label("Canaan"),
+                kind = Place.Kind.polity,
+                span = lateBronze,
+                standing = Place.Standing.Contested,
+                withdrawal = Place.Withdrawal.Current
+              ),
+              Place.Node(
+                id = levant,
+                label = Place.Label("Levant"),
+                kind = Place.Kind.region,
+                span = always,
+                standing = Place.Standing.Settled,
+                withdrawal = Place.Withdrawal.Current
+              ),
+              Place.Node(
+                id = ugarit,
+                label = Place.Label("Ugarit"),
+                kind = Place.Kind("settlement"),
+                span = always,
+                standing = Place.Standing.Settled,
+                withdrawal = Place.Withdrawal.Current
+              )
+            ),
+            relations = Vector(
+              relation(child = byblos, parent = canaan, span = ironAge),
+              relation(child = canaan, parent = levant, span = always),
+              relation(child = levant, parent = byblos, span = ironAge),
+              relation(child = ugarit, parent = canaan, span = lateBronze)
+            )
+          )
+        )
+      )
+      assertEquals(places.gazetteer(Vector.empty), Right(Place.Gazetteer.empty))
+    }
+
+  test("a withdrawn place is in the slice as withdrawn; a place no one names is not"):
+    withService(catalogue) { places =>
+      assertEquals(
+        places
+          .gazetteer(Vector(belowImported))
+          .map(_.nodes.map(node => node.id -> node.withdrawal)),
+        Right(
+          Vector(
+            belowImported -> Place.Withdrawal.Withdrawn,
+            byblos -> Place.Withdrawal.Current,
+            canaan -> Place.Withdrawal.Current,
+            imported -> Place.Withdrawal.Current,
+            levant -> Place.Withdrawal.Current
+          )
+        )
+      )
+    }
+
+  test("a node roots a tree when it is a region, polity or continent, current, and its label certain"):
+    def rooting(label: Place.Label, kind: Place.Kind, withdrawal: Place.Withdrawal): Place.Rooting =
+      Place
+        .Node(
+          id = levant,
+          label = label,
+          kind = kind,
+          span = always,
+          standing = Place.Standing.Settled,
+          withdrawal = withdrawal
+        )
+        .rooting
+    val current = Place.Withdrawal.Current
+    assertEquals(rooting(Place.Label("Levant"), Place.Kind.region, current), Place.Rooting.Eligible)
+    assertEquals(rooting(Place.Label("Levant"), Place.Kind.continent, current), Place.Rooting.Eligible)
+    assertEquals(rooting(Place.Label("Hatti"), Place.Kind.polity, current), Place.Rooting.Eligible)
+    assertEquals(rooting(Place.Label("Levant"), Place.Kind("site"), current), Place.Rooting.Ineligible)
+    assertEquals(
+      rooting(Place.Label("Levant"), Place.Kind.polity, Place.Withdrawal.Withdrawn),
+      Place.Rooting.Ineligible
+    )
+    assertEquals(rooting(Place.Label(" *Levant"), Place.Kind.region, current), Place.Rooting.Ineligible)
+    assertEquals(rooting(Place.Label("Levant?"), Place.Kind.region, current), Place.Rooting.Ineligible)
+    assertEquals(rooting(Place.Label("Withdrawn: Levant"), Place.Kind.region, current), Place.Rooting.Ineligible)
+
+  test("a span bounds a period only when both its ends are known"):
+    assertEquals(lateBronze.bounded.map(period => (period.start, period.end)), Some((Year(-1550L), Year(-1200L))))
+    assertEquals(ironAge.bounded, None)
+    assertEquals(always.bounded, None)
 
   test("a whole name calls the place it names, ignoring case, one whose label it is first, then by id"):
     withService(catalogue) { places =>

@@ -21,25 +21,56 @@ trait SearchService:
 object SearchService:
   final case class Site(places: PlaceScopeService, snippet: Search.SnippetWords)
 
-  private def histogrammed(asked: Histogram.Asked, limits: Histogram.Limits, places: PlaceScopeService)(
-      spans: (Filter, Search.Scope) => Either[Problems, Vector[Histogram.Span]]
+  private trait Read:
+    def spans(filter: Filter, scope: Search.Scope): Either[Problems, Vector[Histogram.Span]]
+    def rows(unit: Histogram.Unit, filter: Filter, scope: Search.Scope): Either[Problems, Vector[Tree.Row]]
+
+  private def histogrammed(
+      asked: Histogram.Asked,
+      limits: Histogram.Limits,
+      places: PlaceScopeService,
+      read: Read
   ): Either[Problems, Histogram] =
     val (from, to) = Histogram.window(asked.filter.span, limits)
     val width = Histogram.Width.chosen(asked.width).getOrElse(Histogram.Width.fitting(from = from, to = to))
     val normal = Filter.normalised(asked.filter.spanning(Filter.Bounds(lower = Some(from), upper = Some(to))))
+    val shape = Tree.Shape(
+      depth = Histogram.Depth.chosen(asked.depth, limits.depth),
+      samples = Histogram.Samples.chosen(asked.samples, limits.samples)
+    )
     for
       bins <- Histogram
         .bins(from = from, to = to, width = width, limits = limits)
         .left
         .map(refusal => NonEmptyVector.one(refusal))
       scope <- scoped(places, normal, Naming.ByName)
-      found <- spans(normal, scope)
+      found <- if asked.grouping.barred then read.spans(normal, scope) else Right(Vector.empty)
+      tree <-
+        if asked.treeless then Right(Tree.empty)
+        else
+          for
+            rows <- read.rows(asked.unit, normal, scope)
+            gazetteer <-
+              if asked.grouping.regional then places.gazetteer(rows.flatMap(_.places).distinct)
+              else Right(Place.Gazetteer.empty)
+          yield Tree.grown(
+            grouping = asked.grouping,
+            asOf = asked.asOf,
+            window = Tree.Window(from = from, to = to),
+            shape = shape,
+            rows = rows,
+            gazetteer = gazetteer,
+            root = Tree.rooted(normal, scope)
+          )
     yield Histogram(
       from = from,
       to = to,
       width = width,
-      bins = Histogram.counted(found, bins, asked.unit),
-      unit = asked.unit
+      bins = if asked.grouping.barred then Histogram.counted(found, bins, asked.unit) else Vector.empty,
+      unit = asked.unit,
+      grouping = asked.grouping,
+      depth = shape.depth,
+      tree = tree
     )
 
   private def gazetteered(
@@ -134,8 +165,15 @@ object SearchService:
       yield facets
 
     def histogram(asked: Histogram.Asked, limits: Histogram.Limits): Either[Problems, Histogram] =
-      histogrammed(asked, limits, site.places)((normal, scope) =>
-        transactor.read(repository.periods(asked.unit, normal, scope))
+      histogrammed(
+        asked,
+        limits,
+        site.places,
+        new Read:
+          def spans(filter: Filter, scope: Search.Scope): Either[Problems, Vector[Histogram.Span]] =
+            transactor.read(repository.periods(asked.unit, filter, scope))
+          def rows(unit: Histogram.Unit, filter: Filter, scope: Search.Scope): Either[Problems, Vector[Tree.Row]] =
+            transactor.read(repository.rows(unit, filter, scope))
       )
 
   final class InMemory(state: AtomicReference[LibraryState], placed: AtomicReference[Vector[Search.Placed]], site: Site)
@@ -210,44 +248,70 @@ object SearchService:
       yield facets
 
     def histogram(asked: Histogram.Asked, limits: Histogram.Limits): Either[Problems, Histogram] =
-      histogrammed(asked, limits, site.places) { (normal, scope) =>
-        val library = state.get()
-        val links = placed.get().map(link => link.finding.id -> link.places).toMap
-        val reach = scope.places.collect { case (word, Search.Reach.Within(_, ids)) => word -> ids.toSet }
-        val narrowed = normal.sourceOnly
-        val placeOnly = normal.spanning(Filter.Bounds.open)
-        val sources = library.sources.values.toVector.filter(source =>
-          selects(narrowed, scope, Search.Row(source, text(library, source, narrowed)), library, Vector.empty)
-        )
-        def matching(source: Source, filter: Filter): Vector[Finding] =
-          library.findings
-            .filter(_.citekey == source.citekey)
-            .filter(finding =>
-              spotted(
-                filter,
-                reach,
-                Spot(finding = finding, source = source),
-                links.getOrElse(finding.id, Vector.empty)
+      histogrammed(
+        asked,
+        limits,
+        site.places,
+        new Read:
+          def spans(filter: Filter, scope: Search.Scope): Either[Problems, Vector[Histogram.Span]] =
+            Right(treeRows(asked.unit, filter, scope).map(_.span))
+          def rows(unit: Histogram.Unit, filter: Filter, scope: Search.Scope): Either[Problems, Vector[Tree.Row]] =
+            Right(treeRows(unit, filter, scope))
+      )
+
+    private def treeRows(unit: Histogram.Unit, normal: Filter, scope: Search.Scope): Vector[Tree.Row] =
+      val library = state.get()
+      val links = placed.get().map(link => link.finding.id -> link.places).toMap
+      val reach = scope.places.collect { case (word, Search.Reach.Within(_, ids)) => word -> ids.toSet }
+      val narrowed = normal.sourceOnly
+      val placeOnly = normal.spanning(Filter.Bounds.open)
+      val sources = library.sources.values.toVector
+        .map(source => Search.Row(source, text(library, source, narrowed)))
+        .filter(row => selects(narrowed, scope, row, library, Vector.empty))
+        .sorted(using order(normal.sort))
+        .map(_.source)
+      def matching(source: Source, filter: Filter): Vector[Finding] =
+        library.findings
+          .filter(_.citekey == source.citekey)
+          .filter(finding =>
+            spotted(
+              filter,
+              reach,
+              Spot(finding = finding, source = source),
+              links.getOrElse(finding.id, Vector.empty)
+            )
+          )
+      unit match
+        case Histogram.Unit.Findings =>
+          sources.flatMap(source =>
+            matching(source, normal).map(finding =>
+              Tree.Row(
+                key = Tree.Key.OfFinding(finding.id),
+                citekey = source.citekey,
+                title = source.title,
+                span = Histogram.Span(start = finding.period.map(_.start), end = finding.period.map(_.end)),
+                places = links.getOrElse(finding.id, Vector.empty).distinct.sorted
               )
             )
-        Right(asked.unit match
-          case Histogram.Unit.Findings =>
-            sources
-              .flatMap(source => matching(source, normal))
-              .map(finding => Histogram.Span(start = finding.period.map(_.start), end = finding.period.map(_.end)))
-          case Histogram.Unit.Sources | Histogram.Unit.Starts =>
-            sources.flatMap { source =>
-              val matched = matching(source, placeOnly)
-              val periods = matched.flatMap(_.period)
-              val inWindow = source.period.exists(normal.span.meets) || periods.exists(normal.span.meets)
-              Option.when((!normal.placeCriteria || matched.nonEmpty) && inWindow)(
-                Histogram.Span(
+          )
+        case Histogram.Unit.Sources | Histogram.Unit.Starts =>
+          sources.flatMap { source =>
+            val matched = matching(source, placeOnly)
+            val periods = matched.flatMap(_.period)
+            val inWindow = source.period.exists(normal.span.meets) || periods.exists(normal.span.meets)
+            Option.when((!normal.placeCriteria || matched.nonEmpty) && inWindow)(
+              Tree.Row(
+                key = Tree.Key.OfSource(source.citekey),
+                citekey = source.citekey,
+                title = source.title,
+                span = Histogram.Span(
                   start = source.period.map(_.start).orElse(periods.map(_.start).minOption),
                   end = source.period.map(_.end).orElse(periods.map(_.end).maxOption)
-                )
+                ),
+                places = matched.flatMap(finding => links.getOrElse(finding.id, Vector.empty)).distinct.sorted
               )
-            })
-      }
+            )
+          }
 
     private def valuesOf(
         field: Facet.Field,

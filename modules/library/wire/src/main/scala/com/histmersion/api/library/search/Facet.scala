@@ -13,7 +13,7 @@ final case class Facet(value: Facet.Value, count: Facet.Count, id: Option[Facet.
     derives KindlingsJsonValueCodec,
       KindlingsSchema:
   private[search] def line: String =
-    s"- ${value.shown}${contested.mark(value)} (${count.shown})${id.fold("")(place => s" · `${place.shown}`")}"
+    s"- ${value.shown}${contested.mark(value.shown)} (${count.shown})${id.fold("")(place => s" · `${place.shown}`")}"
 
 object Facet:
   final case class Asked(field: Field, prefix: Option[Prefix], filter: Search.Asked)
@@ -33,8 +33,8 @@ object Facet:
     def contested: Contested = Contested(true)
 
     extension (contested: Contested)
-      private[search] def mark(value: Value): String =
-        if unwrap(contested) && !value.shown.toLowerCase(Locale.ROOT).contains("contested") then " (contested)"
+      private[search] def mark(label: String): String =
+        if unwrap(contested) && !label.toLowerCase(Locale.ROOT).contains("contested") then " (contested)"
         else ""
 
   type Field = Field.T

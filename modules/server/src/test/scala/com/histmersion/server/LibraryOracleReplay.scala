@@ -12,6 +12,8 @@ object LibraryOracleReplay:
   final case class Call(tool: String, arguments: String)
 
   def call(step: String): Option[Call] = step.split(" ", 3).toVector match
+    case Vector("tool", "search", arguments) if arguments.contains("\"groupBy\":") =>
+      Some(Call(tool = "histogram", arguments = grouped(arguments)))
     case Vector("tool", tool, arguments) if arguments.startsWith("{") =>
       Some(
         Call(
@@ -25,6 +27,14 @@ object LibraryOracleReplay:
         )
       )
     case _ => None
+
+  private def grouped(arguments: String): String =
+    val defaults =
+      Vector("\"depth\":" -> "\"depth\":1", "\"samples\":" -> "\"samples\":0").collect {
+        case (name, default) if !arguments.contains(name) => default
+      }
+    val renamed = arguments.replace("\"groupBy\":", "\"by\":").stripSuffix("}")
+    (renamed +: defaults).mkString(",") + "}"
 
   private def unnamed(header: String): String -> String = text =>
     text.linesIterator
@@ -54,7 +64,7 @@ object LibraryOracleReplay:
     "a tool's Markdown is rendered from the answer alone, which does not name the citekey asked (migration.md §6)"
 
   def counted: Map[String, Int] =
-    Map("same" -> 118, "without" -> 2, "status" -> 9, "reworded" -> 6, "refused" -> 5, "not yet" -> 38)
+    Map("same" -> 129, "without" -> 2, "status" -> 9, "reworded" -> 6, "refused" -> 6, "not yet" -> 26)
 
   def path(step: String): Option[String] = step match
     case "neighbors after resolve"      => Some("/api/neighbors/zqalpha1990_tell")
@@ -98,10 +108,6 @@ object LibraryOracleReplay:
       Expected.Refused("a refusal's text is next's problem (migration.md §6)")
     case facets if facets.startsWith("tool facets") =>
       Expected.NotYet("a facet list's heading names the field asked: the renderer's input (#335)")
-    case nested
-        if nested.startsWith("GET /api/aggregate") &&
-          Vector("by=region", "by=time,", "depth=", "samples=", "asOf=").exists(nested.contains) =>
-      Expected.NotYet("the aggregate's tree, by time or by region: S7 rest")
     case refused
         if refused.startsWith("GET /api/aggregate") &&
           (refused.contains("nonsense") || refused.endsWith("&size=1")) =>
@@ -109,10 +115,11 @@ object LibraryOracleReplay:
     case bars if bars.startsWith("GET /api/aggregate")                          => Expected.Same
     case unknown if unknown.startsWith("tool histogram {\"unit\":\"nonsense\"") =>
       Expected.Refused("a refusal's text is next's problem (migration.md §6)")
-    case bars if bars.startsWith("tool histogram")                                   => Expected.Same
-    case grouped if grouped.startsWith("tool search") && grouped.contains("groupBy") =>
-      Expected.NotYet("search grouped by time or region: the aggregate's tree, S7")
-    case brief if brief.startsWith("tool search") && brief.contains("verbose") =>
+    case bars if bars.startsWith("tool histogram")                              => Expected.Same
+    case unknown if unknown.startsWith("tool search {\"groupBy\":\"nonsense\"") =>
+      Expected.Refused("a refusal's text is next's problem (migration.md §6)")
+    case grouped if grouped.startsWith("tool search") && grouped.contains("groupBy") => Expected.Same
+    case brief if brief.startsWith("tool search") && brief.contains("verbose")       =>
       Expected.NotYet("the brief listing reads the input asked: the renderer's input (#335)")
     case tool if tool.startsWith("tool search")                                         => Expected.Same
     case query if query.startsWith("POST /api/query") || query.startsWith("tool query") =>

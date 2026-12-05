@@ -13,6 +13,7 @@ trait PlaceScopeService:
   def named(parts: Vector[Place.Name]): Either[Problems, Map[Place.Name, Vector[Place.Id]]]
   def labelled(ids: Vector[Place.Id]): Either[Problems, Vector[Place]]
   def called(names: Vector[Place.Name]): Either[Problems, Map[Place.Name, Place.Called]]
+  def gazetteer(ids: Vector[Place.Id]): Either[Problems, Place.Gazetteer]
 
 object PlaceScopeService:
   def apply(transactor: Transactor, repository: Place.Scope.Repository): PlaceScopeService =
@@ -31,6 +32,9 @@ object PlaceScopeService:
 
     def called(names: Vector[Place.Name]): Either[Problems, Map[Place.Name, Place.Called]] =
       if names.isEmpty then Right(Map.empty) else transactor.read(repository.called(names.distinct))
+
+    def gazetteer(ids: Vector[Place.Id]): Either[Problems, Place.Gazetteer] =
+      if ids.isEmpty then Right(Place.Gazetteer.empty) else transactor.read(repository.gazetteer(ids.distinct))
 
   final class InMemory(state: AtomicReference[CatalogueState]) extends PlaceScopeService:
     def scopeOf(asked: Vector[Place.Id], period: Option[Period]): Either[Problems, Place.Scope] =
@@ -71,6 +75,43 @@ object PlaceScopeService:
             )
         }.toMap
       )
+
+    def gazetteer(ids: Vector[Place.Id]): Either[Problems, Place.Gazetteer] =
+      val catalogue = state.get()
+      val start = ids.distinct.filter(catalogue.places.contains).toSet
+      val reached = ancestors(catalogue, frontier = start, reached = start)
+      Right(
+        Place.Gazetteer(
+          nodes = reached.toVector.sorted.flatMap(catalogue.places.get).map(place => node(catalogue, place)),
+          relations = catalogue.relations
+            .filter(relation => reached.contains(relation.child) && reached.contains(relation.parent))
+            .sortBy(relation => (relation.child, relation.parent))
+        )
+      )
+
+    private def node(catalogue: CatalogueState, place: Place): Place.Node =
+      Place.Node(
+        id = place.id,
+        label = place.label,
+        kind = catalogue.kinds.getOrElse(place.id, Place.Kind.region),
+        span = catalogue.spans.getOrElse(place.id, Place.Span.open),
+        standing = if catalogue.contested.contains(place.id) then Place.Standing.Contested else Place.Standing.Settled,
+        withdrawal =
+          if catalogue.withdrawn.contains(place.id) then Place.Withdrawal.Withdrawn else Place.Withdrawal.Current
+      )
+
+    @tailrec private def ancestors(
+        catalogue: CatalogueState,
+        frontier: Set[Place.Id],
+        reached: Set[Place.Id]
+    ): Set[Place.Id] =
+      val parents = catalogue.relations.iterator
+        .filter(relation => frontier.contains(relation.child))
+        .map(_.parent)
+        .filterNot(reached.contains)
+        .toSet
+      if parents.isEmpty then reached
+      else ancestors(catalogue, frontier = parents, reached = reached ++ parents)
 
     private def reach(catalogue: CatalogueState, asked: Place.Id, period: Option[Period]): Option[Place.Scope.Reach] =
       val target = if catalogue.places.contains(asked) then Some(asked) else catalogue.renamed.get(asked)
