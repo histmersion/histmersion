@@ -14,3 +14,13 @@ archive-org-found/001.body
 
 arxiv-missing/001.body
   arXiv's 404 page; its help-desk e-mail address replaced by words.
+
+pmc-found/004.body, pmc-text-found/004.body
+  Correction: On the trail of Scandinavia's early metallurgy: Provenance, transfer and mixing.
+  PLoS ONE 14(12): e0227504 (2019), doi:10.1371/journal.pone.0227504, PMC6936844, as served by the
+  PMC Article Datasets (pmc-oa-opendata). Licensed CC BY 4.0,
+  https://creativecommons.org/licenses/by/4.0/ ; kept unmodified.
+
+pmc-found/001-003, pmc-text-found/001-003, pmc-missing/001.body
+  Europe PMC's search answers and the PMC Article Datasets' listing and metadata record for that
+  article; no personal data.
