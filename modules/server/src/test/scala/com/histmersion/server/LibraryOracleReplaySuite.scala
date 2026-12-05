@@ -1,36 +1,18 @@
 package com.histmersion.server
 
-import com.histmersion.config.library.LibraryConfig
-import com.histmersion.config.settings.Layers
-import com.histmersion.domain.library.citations.{Articles, CitationService, Edge, PostgresEdgeRepository}
-import com.histmersion.domain.library.findings.{FindingService, PostgresFindingRepository}
 import com.histmersion.domain.library.oracle.LibraryOracle
 import com.histmersion.domain.library.oracle.LibraryOracle.{Planned, Snapshot}
-import com.histmersion.domain.library.Citekey
-import com.histmersion.domain.library.sources.{ArticleMentions, PostgresSourceRepository, SourceService}
 import com.histmersion.util.database.{Instance, TestDatabase}
-import com.histmersion.util.runtime.Scope
-import com.histmersion.util.settings.Access
 import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
 import hearth.kindlings.jsoniterjson.codec.JsonCodec
-import java.nio.charset.StandardCharsets.UTF_8
-import com.histmersion.util.identity.Ids
-import java.util.{Locale, Random}
+import java.util.Locale
 import munit.FunSuite
 import scala.concurrent.duration.Duration
-import sttp.client4.{basicRequest, DefaultSyncBackend, SyncBackend}
+import sttp.client4.{basicRequest, SyncBackend}
 import sttp.model.Uri
-import sttp.tapir.server.netty.sync.NettySyncServer
 
 final class LibraryOracleReplaySuite extends FunSuite:
   override val munitTimeout: Duration = Duration(5, "min")
-
-  private def bundled: String =
-    val stream = getClass.getClassLoader.getResourceAsStream("reference.conf")
-    try String(stream.readAllBytes(), UTF_8)
-    finally stream.close()
-
-  private def loopback: Access.Network = Access.Written("127.0.0.0/8").network.getOrElse(fail("no network"))
 
   private def answers: OracleAnswer = OracleAnswer(OracleAnswer.names(LibraryOracle.resource("names.tsv")))
 
@@ -95,99 +77,44 @@ final class LibraryOracleReplaySuite extends FunSuite:
           suite,
           LibraryOracle.resource(s"fixture-${snapshot.toString.toLowerCase(Locale.ROOT)}.sql")
         )
-        val library = Layers
-          .of(bundled, Layers.UserFile.none, Map.empty)
-          .left
-          .map(_.toString)
-          .flatMap(layers => LibraryConfig.settings(layers.resolved).left.map(_.toString))
-          .fold(problem => fail(problem), identity)
-        val sources = SourceService(
-          transactor = database.transactor,
-          repository = PostgresSourceRepository(),
-          site = SourceService.Site(
-            clock = TestComposition.clock,
-            passages = library.limits,
-            fullText = library.fullTextChars,
-            chunk = library.chunkChars,
-            mentions = ArticleMentions.Known(
-              Map(
-                Citekey("zqalpha1990_tell") -> Vector(
-                  ArticleMentions.Mention(
-                    slug = ArticleMentions.Slug("zq_article"),
-                    title = Some(ArticleMentions.Title("Zq walls"))
-                  )
-                )
-              )
-            ),
-            ids = Ids(TestComposition.clock, Random(7)),
-            origin = TestComposition.origin
-          )
-        )
-        val citations = CitationService(
-          transactor = database.transactor,
-          repository = PostgresEdgeRepository(),
-          site = CitationService.Site(
-            sources = sources,
-            articles = Articles.Known(Map(Edge.Name("zq_article") -> Articles.Title("Zq walls"))),
-            depth = library.graph.depth,
-            deepest = library.graph.maxDepth
-          )
-        )
-        val findings = FindingService(
-          transactor = database.transactor,
-          repository = PostgresFindingRepository(),
-          sources = sources
-        )
-        val composition = TestComposition(bundled, Vector(loopback), TestComposition.owner)
-          .serving(sources = sources, findings = findings, citations = citations)
-        Scope.supervised {
-          val binding = summon[Scope].lending(
-            NettySyncServer(composition.options)
-              .host("127.0.0.1")
-              .port(0)
-              .addEndpoints(composition.served.toList)
-              .start()
-          )
-          val client = DefaultSyncBackend()
-          try
-            replayed(snapshot).flatMap { (file, block) =>
-              LibraryOracleReplay.expected(file, block.name) match
-                case LibraryOracleReplay.Expected.NotYet(_)                     => None
-                case expected if LibraryOracleReplay.call(block.name).isDefined =>
-                  val call = LibraryOracleReplay.call(block.name).getOrElse(fail(s"no call for ${block.name}"))
-                  val (refused, actual) = called(client, binding.port, call)
-                  val wanted = expected match
-                    case LibraryOracleReplay.Expected.Reworded(adjusted, _) => Some(adjusted(block.answer))
-                    case LibraryOracleReplay.Expected.Refused(_)            => None
-                    case _                                                  => Some(block.answer)
-                  wanted match
-                    case Some(text) if refused || actual != text =>
-                      Some(s"$file: ${block.name}\n--- master\n$text\n--- next${
-                          if refused then " (refused)" else ""
-                        }\n$actual")
-                    case None if !refused => Some(s"$file: ${block.name}: master refused, next answered\n$actual")
-                    case _                => None
-                case expected =>
-                  val path = LibraryOracleReplay.path(block.name).getOrElse(fail(s"no request for ${block.name}"))
-                  val actual = get(client, binding.port, path)
-                  expected match
-                    case LibraryOracleReplay.Expected.Same if actual != block.answer =>
-                      Some(s"$file: ${block.name}\n--- master\n${block.answer}\n--- next\n$actual")
-                    case LibraryOracleReplay.Expected.Without(fields, _)
-                        if actual != OracleAnswer.without(block.answer, fields) =>
-                      val trimmed = OracleAnswer.without(block.answer, fields)
-                      Some(s"$file: ${block.name}\n--- master, trimmed\n$trimmed\n--- next\n$actual")
-                    case LibraryOracleReplay.Expected.SameStatus(_) if actual.take(4) != block.answer.take(4) =>
-                      Some(s"$file: ${block.name}: master answered ${block.answer.take(3)}, next ${actual.take(3)}")
-                    case _ => None
-            } ++ written(snapshot).flatMap { (file, block) =>
-              val path = LibraryOracleReplay.posted(block.name).getOrElse(fail(s"no request for ${block.name}"))
-              val actual = post(client, binding.port, path)
-              Option.when(actual != block.answer)(
-                s"$file: ${block.name} (written)\n--- master\n${block.answer}\n--- next\n$actual"
-              )
-            }
-          finally client.close()
+        LibraryOracleServer.served(database) { (client, port) =>
+          replayed(snapshot).flatMap { (file, block) =>
+            LibraryOracleReplay.expected(file, block.name) match
+              case LibraryOracleReplay.Expected.NotYet(_)                     => None
+              case expected if LibraryOracleReplay.call(block.name).isDefined =>
+                val call = LibraryOracleReplay.call(block.name).getOrElse(fail(s"no call for ${block.name}"))
+                val (refused, actual) = called(client, port, call)
+                val wanted = expected match
+                  case LibraryOracleReplay.Expected.Reworded(adjusted, _) => Some(adjusted(block.answer))
+                  case LibraryOracleReplay.Expected.Refused(_)            => None
+                  case _                                                  => Some(block.answer)
+                wanted match
+                  case Some(text) if refused || actual != text =>
+                    Some(s"$file: ${block.name}\n--- master\n$text\n--- next${
+                        if refused then " (refused)" else ""
+                      }\n$actual")
+                  case None if !refused => Some(s"$file: ${block.name}: master refused, next answered\n$actual")
+                  case _                => None
+              case expected =>
+                val path = LibraryOracleReplay.path(block.name).getOrElse(fail(s"no request for ${block.name}"))
+                val actual = get(client, port, path)
+                expected match
+                  case LibraryOracleReplay.Expected.Same if actual != block.answer =>
+                    Some(s"$file: ${block.name}\n--- master\n${block.answer}\n--- next\n$actual")
+                  case LibraryOracleReplay.Expected.Without(fields, _)
+                      if actual != OracleAnswer.without(block.answer, fields) =>
+                    val trimmed = OracleAnswer.without(block.answer, fields)
+                    Some(s"$file: ${block.name}\n--- master, trimmed\n$trimmed\n--- next\n$actual")
+                  case LibraryOracleReplay.Expected.SameStatus(_) if actual.take(4) != block.answer.take(4) =>
+                    Some(s"$file: ${block.name}: master answered ${block.answer.take(3)}, next ${actual.take(3)}")
+                  case _ => None
+          } ++ written(snapshot).flatMap { (file, block) =>
+            val path = LibraryOracleReplay.posted(block.name).getOrElse(fail(s"no request for ${block.name}"))
+            val actual = post(client, port, path)
+            Option.when(actual != block.answer)(
+              s"$file: ${block.name} (written)\n--- master\n${block.answer}\n--- next\n$actual"
+            )
+          }
         }
       }
     }
