@@ -43,4 +43,5 @@ concerns (the hot graph, ADR 0040); some keys need a restart (`restartable`).
 | - [ ] basemap | 53 | dir, bbox, setup-areas, min-free-gb, request-gap-ms, max-request-mb |
 
 The live user config file and the LaunchAgent's environment (ADR 0006) are user data: `../migration.md` §2 carries them
-unchanged, and an unknown key that would switch a protection off is an error, never a warning (B7).
+unchanged, and an unknown key under `histmersion` is an error, never a warning (owner 2026-12-05, beyond B7);
+`db.url` has no default (`../migration.md` §6).

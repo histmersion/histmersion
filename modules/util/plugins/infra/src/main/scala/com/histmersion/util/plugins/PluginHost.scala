@@ -41,12 +41,14 @@ final class PluginHost(guarded: Guarded, logs: Plugin.Info.Id => Log, outbound: 
         val advanced = configuration.block(found.info, loader) match
           case Left(problems) => progress.entered(found.info, PluginSet.Status.Failed(problems))
           case Right(block)   =>
-            val noted = progress.noted(block.unknown.map(PluginSet.Problem.UnknownSetting(found.info.id, _)))
-            block.enabled match
-              case Left(problems) => noted.entered(found.info, PluginSet.Status.Failed(problems))
-              case Right(false)   => noted.entered(found.info, PluginSet.Status.Disabled)
-              case Right(true) if rebuild.keeps(found.info.id, previous) => noted.carried(found.info, previous)
-              case Right(true) => registered(found, block, configuration.grants(found.info, loader), noted)
+            NonEmptyVector.from(block.unknown.map(PluginSet.Problem.UnknownSetting(found.info.id, _))) match
+              case Some(unknown) => progress.entered(found.info, PluginSet.Status.Failed(unknown))
+              case None          =>
+                block.enabled match
+                  case Left(problems) => progress.entered(found.info, PluginSet.Status.Failed(problems))
+                  case Right(false)   => progress.entered(found.info, PluginSet.Status.Disabled)
+                  case Right(true) if rebuild.keeps(found.info.id, previous) => progress.carried(found.info, previous)
+                  case Right(true) => registered(found, block, configuration.grants(found.info, loader), progress)
         admit(later, loader, configuration, previous, rebuild, advanced)
 
   private def registered(
@@ -167,9 +169,6 @@ object PluginHost:
   ):
     def entered(info: Plugin.Info, status: PluginSet.Status): Progress =
       Progress(entries :+ PluginSet.Entry(info, status), vaults, fetchers, asked, credentials, notes, keyrings)
-
-    def noted(more: Vector[KernelProblem]): Progress =
-      Progress(entries, vaults, fetchers, asked, credentials, notes ++ more, keyrings)
 
     def added(
         info: Plugin.Info,
