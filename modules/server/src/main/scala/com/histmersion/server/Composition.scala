@@ -9,6 +9,7 @@ import com.histmersion.util.settings.instance.{InstanceControllers, InstanceHand
 import com.histmersion.util.settings.{
   Access,
   Page,
+  Roles,
   SettingsControllers,
   SettingsHandlers,
   SettingsService,
@@ -20,7 +21,13 @@ import sttp.tapir.AnyEndpoint
 import sttp.tapir.server.ServerEndpoint
 import sttp.tapir.server.netty.sync.NettySyncServerOptions
 
-final class Composition(val settings: SettingsSource, val access: Access, val info: Info, val schema: Schema.Version):
+final class Composition(
+    val settings: SettingsSource,
+    val access: Access,
+    val roles: Roles,
+    val info: Info,
+    val schema: Schema.Version
+):
   lazy val policy: ServerPolicy = DI.wire[ServerPolicy]
   lazy val authorizer: Authorizer = DI.wire[Authorizer]
   lazy val authentication: ServerAuthentication = DI.wire[ServerAuthentication]

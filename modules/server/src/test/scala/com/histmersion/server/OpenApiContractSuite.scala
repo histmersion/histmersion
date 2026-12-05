@@ -18,7 +18,7 @@ final class OpenApiContractSuite extends FunSuite:
   private val reference = "histmersion { server { port = 8000 } }"
 
   private def document: Json =
-    val endpoints = TestComposition(reference, Vector.empty).composition.documented.toList
+    val endpoints = TestComposition(reference, Vector.empty, TestComposition.owner).composition.documented.toList
     val options = OpenAPIDocsOptions.default.copy(
       markOptionsAsNullable = true,
       defaultDecodeFailureOutput = input => OpenAPIDocsOptions.defaultDecodeFailureOutput(input).map(usage)

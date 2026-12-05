@@ -2,7 +2,7 @@ package com.histmersion.server
 
 import com.histmersion.api.settings.instance.Info
 import com.histmersion.config.database.DatabaseConfig
-import com.histmersion.config.settings.{AccessConfig, LayeredSettings, Layers, ReferenceConf}
+import com.histmersion.config.settings.{AccessConfig, LayeredSettings, Layers, ReferenceConf, RolesConfig}
 import com.histmersion.kernel.boundary.config.NewtypeConfig.given
 import com.histmersion.util.database.{Database, Instance}
 import com.histmersion.util.runtime.Scope
@@ -42,44 +42,45 @@ import sttp.tapir.server.netty.sync.NettySyncServer
       layers <- Layers.of(reference, userFile, environment).left.map(_.toString)
       database <- DatabaseConfig.settings(layers.resolved).left.map(_.toString)
       access <- AccessConfig.access(layers.resolved).left.map(_.toString)
-    yield
-      val catalogue = ReferenceConf.of(reference).catalogue
-      Database.open(database, Instance.Holder("histmersion-server")) { opened =>
-        opened.holding {
-          opened.migrate() match
-            case Left(problems) => Logger.root.error(s"the database could not be migrated: ${problems.toString}")
-            case Right(schema)  =>
-              val composition = Composition(
-                settings = LayeredSettings(layers, catalogue, StoredSettingsFile(root)),
-                access = access,
-                info = Info(Info.Name("Histmersion"), Info.Version("next")),
-                schema = schema
+      catalogue = ReferenceConf.of(reference).catalogue
+      roles <- RolesConfig.roles(layers, catalogue, ServerPolicy.known).left.map(_.toString)
+    yield Database.open(database, Instance.Holder("histmersion-server")) { opened =>
+      opened.holding {
+        opened.migrate() match
+          case Left(problems) => Logger.root.error(s"the database could not be migrated: ${problems.toString}")
+          case Right(schema)  =>
+            val composition = Composition(
+              settings = LayeredSettings(layers, catalogue, StoredSettingsFile(root)),
+              access = access,
+              roles = roles,
+              info = Info(Info.Name("Histmersion"), Info.Version("next")),
+              schema = schema
+            )
+            val hosts = layers.resolved.getStringList("histmersion.server.host").asScala.toList
+            val port = layers.resolved.getInt("histmersion.server.port")
+            val held = summon[Database.Held]
+            Logger.root.info(s"Histmersion listening on ${hosts.mkString(", ")}, port ${port.toString}")
+            Scope.supervised {
+              Scope.every(database.lockCheck.every)(
+                held
+                  .check()
+                  .left
+                  .foreach(problems => Logger.root.error(s"the database is no longer held: ${problems.toString}"))
               )
-              val hosts = layers.resolved.getStringList("histmersion.server.host").asScala.toList
-              val port = layers.resolved.getInt("histmersion.server.port")
-              val held = summon[Database.Held]
-              Logger.root.info(s"Histmersion listening on ${hosts.mkString(", ")}, port ${port.toString}")
-              Scope.supervised {
-                Scope.every(database.lockCheck.every)(
-                  held
-                    .check()
-                    .left
-                    .foreach(problems => Logger.root.error(s"the database is no longer held: ${problems.toString}"))
-                )
-                NettySyncServer(
-                  composition.options,
-                  NettyConfig.default.eventLoopConfig(NettyConfig.EventLoopConfig.nio)
-                )
-                  .host(hosts.headOption.getOrElse("127.0.0.1"))
-                  .port(port)
-                  .addEndpoints(composition.endpoints.toList)
-                  .startAndWait()
-              }
-        }
-      } match
-        case Left(problems)        => Logger.root.error(s"the database could not be opened: ${problems.toString}")
-        case Right(Left(problems)) => Logger.root.error(s"another server holds the database: ${problems.toString}")
-        case Right(Right(()))      => ()
+              NettySyncServer(
+                composition.options,
+                NettyConfig.default.eventLoopConfig(NettyConfig.EventLoopConfig.nio)
+              )
+                .host(hosts.headOption.getOrElse("127.0.0.1"))
+                .port(port)
+                .addEndpoints(composition.endpoints.toList)
+                .startAndWait()
+            }
+      }
+    } match
+      case Left(problems)        => Logger.root.error(s"the database could not be opened: ${problems.toString}")
+      case Right(Left(problems)) => Logger.root.error(s"another server holds the database: ${problems.toString}")
+      case Right(Right(()))      => ()
     started.left.foreach(problem => Logger.root.error(s"the settings could not be read: $problem"))
 
   arguments match

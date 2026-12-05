@@ -15,7 +15,8 @@ object Catalogue:
   def openBlocks: Vector[Setting.Key] = Vector(
     Setting.Key("histmersion.agents.providers.claude-code.env"),
     Setting.Key("histmersion.plugins"),
-    Setting.Key("histmersion.media.collections.per-collection")
+    Setting.Key("histmersion.media.collections.per-collection"),
+    Setting.Key("histmersion.people.roles")
   )
 
   def opened(key: Setting.Key): Option[Setting] =

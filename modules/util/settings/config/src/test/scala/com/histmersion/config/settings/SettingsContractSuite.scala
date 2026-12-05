@@ -10,7 +10,10 @@ final class SettingsContractSuite extends FunSuite:
 
   private val added: List[String] = List(
     "histmersion.db.instance-lock-space",
-    "histmersion.db.instance-lock-server"
+    "histmersion.db.instance-lock-server",
+    "histmersion.people.roles.owner",
+    "histmersion.people.roles.reader",
+    "histmersion.people.roles.anonymous"
   )
 
   private val catalogue: Catalogue =

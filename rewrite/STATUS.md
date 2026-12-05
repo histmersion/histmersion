@@ -133,7 +133,12 @@ Results in `spikes/`, sources on the branch `m0-spikes` (`spikes/<name>/`). What
   version, health, session): it is the only util area that sees the database, the operations runtime and Chimney; an
   `instance` area of its own is an Architecture change, the owner's.
 - **Interim policy until roles exist** (`server/ServerPolicy`): `Principal.Local` and a `Person` hold every grant,
-  `Anonymous` only `instance.read`; roles from `people.roles.*` replace it.
+  `Anonymous` only `instance.read`; roles from `people.roles.*` replace it. **Replaced (lane 2, 2026-12-05)**: the
+  policy reads the roles (`util.settings.Roles`, an open block of settings, each a list of permission names or `["*"]`):
+  a trusted or keyed request — `Principal.Local`, and a `Person` until people have roles of their own — holds
+  `auth.trusted-as`'s role, `Anonymous` the `anonymous` role; a missing role or an unknown permission keeps the server
+  from starting. Kindlings' sconfig derivation reads no `Map` with a newtype key (kubuszok/kindlings#416), so the
+  roles are read as the open block's settings, each value through the derived reader.
 - **`Scope.lending`** (util.runtime): how the server lends the scope's Ox to a library that needs one (tapir's netty
   start) without naming `ox.`.
 - **Master's contract files are compared as excerpts.** The `openapi.json` comparison reads the paths it compares and
