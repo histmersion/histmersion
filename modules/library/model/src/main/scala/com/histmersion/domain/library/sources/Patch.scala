@@ -1,0 +1,133 @@
+package com.histmersion.domain.library.sources
+
+import com.histmersion.domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
+import com.histmersion.domain.kernel.time.{Period, Year}
+import com.histmersion.domain.library.Citekey
+import com.histmersion.domain.library.citations.Edge
+import com.histmersion.util.nonempty.NonEmptyVector
+import hearth.kindlings.optics.syntax.*
+
+final case class Patch(
+    metadata: Patch.Metadata,
+    summary: Option[Source.Summary],
+    notes: Option[Source.Notes],
+    topics: Option[Vector[Source.Topic]],
+    regions: Option[Vector[Source.Region]],
+    period: Option[Period],
+    tags: Option[Patch.Tags],
+    expected: Option[Source.Time]
+):
+  def applied(existing: Source, outgoing: Set[Edge.Kind], at: Source.Time): Either[Problems, Source] =
+    for
+      _ <- Patch.unchanged(existing, expected)
+      _ <- metadata.consistent
+      status = metadata.status.getOrElse(existing.status)
+      _ <- Patch.linked(existing.citekey, status, outgoing)
+    yield existing
+      .modify(_.title)
+      .setTo(metadata.title.getOrElse(existing.title))
+      .modify(_.authors)
+      .setTo(metadata.authors.getOrElse(existing.authors))
+      .modify(_.year)
+      .setTo(metadata.kept(Patch.Field.Year, metadata.year.map(Some(_)), existing.year))
+      .modify(_.venue)
+      .setTo(metadata.kept(Patch.Field.Venue, metadata.venue.map(_.present), existing.venue))
+      .modify(_.doi)
+      .setTo(metadata.kept(Patch.Field.Doi, metadata.doi.map(_.present), existing.doi))
+      .modify(_.status)
+      .setTo(status)
+      .modify(_.provenance)
+      .setTo(metadata.kept(Patch.Field.Provenance, metadata.provenance.map(Some(_)), existing.provenance))
+      .modify(_.calibre)
+      .setTo(metadata.kept(Patch.Field.Calibre, metadata.calibre.map(_.numeric), existing.calibre))
+      .modify(_.summary)
+      .setTo(summary.orElse(existing.summary))
+      .modify(_.notes)
+      .setTo(notes.orElse(existing.notes))
+      .modify(_.topics)
+      .setTo(topics.getOrElse(existing.topics))
+      .modify(_.regions)
+      .setTo(regions.getOrElse(existing.regions))
+      .modify(_.tags)
+      .setTo(tags.fold(existing.tags)(_.applied(existing.tags)))
+      .modify(_.period)
+      .setTo(period.orElse(existing.period))
+      .modify(_.updated)
+      .setTo(at)
+
+object Patch:
+  enum Field derives CanEqual:
+    case Year, Venue, Doi, Provenance, Calibre
+
+  final case class Metadata(
+      title: Option[Source.Title],
+      authors: Option[Vector[Source.Author]],
+      year: Option[Year],
+      venue: Option[Source.Venue],
+      doi: Option[Source.Doi],
+      status: Option[Source.Status],
+      provenance: Option[Source.Provenance],
+      calibre: Option[Source.CalibreId],
+      clear: Set[Field]
+  ):
+    def consistent: Either[Problems, Unit] =
+      val both = Field.values.toVector.filter(field => clear.contains(field) && asks(field))
+      NonEmptyVector
+        .from(both)
+        .map(fields => NonEmptyVector.one(Problem.ClearedAndSet(fields)))
+        .toLeft(())
+        .flatMap(_ =>
+          calibre.filter(_.numeric.isEmpty).map(id => NonEmptyVector.one(Problem.CalibreNotNumeric(id))).toLeft(())
+        )
+
+    private def asks(field: Field): Boolean = field match
+      case Field.Year       => year.isDefined
+      case Field.Venue      => venue.isDefined
+      case Field.Doi        => doi.isDefined
+      case Field.Provenance => provenance.isDefined
+      case Field.Calibre    => calibre.isDefined
+
+    private[sources] def kept[A](field: Field, asked: Option[Option[A]], current: Option[A]): Option[A] =
+      if clear.contains(field) then None else asked.getOrElse(current)
+
+  object Metadata:
+    def unchanged: Metadata =
+      Metadata(
+        title = None,
+        authors = None,
+        year = None,
+        venue = None,
+        doi = None,
+        status = None,
+        provenance = None,
+        calibre = None,
+        clear = Set.empty
+      )
+
+  final case class Tags(add: Vector[Source.Tag], remove: Vector[Source.Tag], replace: Option[Vector[Source.Tag]]):
+    def applied(current: Vector[Source.Tag]): Vector[Source.Tag] =
+      val removed = remove.toSet
+      (replace.getOrElse(current).filterNot(removed) ++ add.filterNot(removed)).distinct
+
+  enum Problem extends KernelProblem derives CanEqual:
+    case Stale(citekey: Citekey, expected: Source.Time)
+    case ClearedAndSet(fields: NonEmptyVector[Field])
+    case SupersededUnlinked(citekey: Citekey)
+    case CalibreNotNumeric(calibre: Source.CalibreId)
+
+    def outcome: Outcome = this match
+      case Stale(_, _)           => Outcome.Conflict
+      case ClearedAndSet(_)      => Outcome.Usage
+      case CalibreNotNumeric(_)  => Outcome.Usage
+      case SupersededUnlinked(_) => Outcome.Usage
+
+  private def unchanged(existing: Source, expected: Option[Source.Time]): Either[Problems, Unit] =
+    expected match
+      case Some(time) if time != existing.updated =>
+        Left(NonEmptyVector.one(Problem.Stale(existing.citekey, time)))
+      case _ => Right(())
+
+  private def linked(citekey: Citekey, status: Source.Status, outgoing: Set[Edge.Kind]): Either[Problems, Unit] =
+    if status == Source.Status.Superseded && !outgoing.contains(Edge.Kind.SupersededBy) then
+      Left(NonEmptyVector.one(Problem.SupersededUnlinked(citekey)))
+    else Right(())

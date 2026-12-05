@@ -5,7 +5,8 @@ import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.domain.kernel.time.{Period, Year}
 import com.histmersion.domain.library.{Citekey, LibraryState}
 import com.histmersion.kernel.Newtype
-import com.histmersion.util.identity.{Origin, Record}
+import com.histmersion.util.identity.{Ids, Origin, Record}
+import java.util.SplittableRandom
 import io.github.iltotore.iron.constraint.any.Pure
 import java.time.{Clock, Instant, LocalDate, ZoneOffset}
 
@@ -29,7 +30,9 @@ object Samples:
       time = Passages.Millis(2000L)
     ),
     fullText = Body.Length(40),
-    mentions = ArticleMentions.Known(Map(tell.citekey -> mentions))
+    mentions = ArticleMentions.Known(Map(tell.citekey -> mentions)),
+    ids = Ids(Clock.fixed(Instant.parse("2026-12-05T10:00:00Z"), ZoneOffset.UTC), SplittableRandom(7L)),
+    origin = origin
   )
 
   def mentions: Vector[ArticleMentions.Mention] =

@@ -1,12 +1,14 @@
 package com.histmersion.domain.library.sources
 
+import com.histmersion.domain.kernel.creator.Creator
 import com.histmersion.domain.kernel.database.{ReadTx, Transactor}
-import com.histmersion.domain.kernel.entity.Id
+import com.histmersion.domain.kernel.entity.{Id, IdSource}
 import com.histmersion.domain.kernel.paging.Paging
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.domain.library.{Citekey, LibraryState}
 import com.histmersion.kernel.Words
-import com.histmersion.util.identity.Record
+import com.histmersion.util.identity.{Origin, Record}
+import hearth.kindlings.optics.syntax.*
 import com.histmersion.util.nonempty.NonEmptyVector
 import java.time.Clock
 import java.util.concurrent.atomic.AtomicReference
@@ -24,9 +26,26 @@ trait SourceService:
   def linked(names: Set[Citekey]): Either[Problems, Map[Citekey, Citekey]]
   def unread(read: Source.Read, page: Paging): Either[Problems, Paging.Paged[Source]]
   def known(citekeys: Set[Citekey], uids: Set[Id[Record]]): Either[Problems, Source.Known]
+  def put(citekey: Citekey, put: Put, creator: Creator): Either[Problems, Source]
+  def patch(citekey: Citekey, patch: Patch): Either[Problems, Source]
 
 object SourceService:
-  final case class Site(clock: Clock, passages: Passages.Limits, fullText: Body.Length, mentions: ArticleMentions)
+  final case class Site(
+      clock: Clock,
+      passages: Passages.Limits,
+      fullText: Body.Length,
+      mentions: ArticleMentions,
+      ids: IdSource,
+      origin: Id[Origin]
+  ):
+    def made(creator: Creator): Put.Made =
+      Put.Made(
+        uid = ids.next[Record](),
+        origin = origin,
+        creator = creator,
+        added = Source.Added.of(clock),
+        at = Source.Time.of(clock)
+      )
 
   def apply(transactor: Transactor, repository: Source.Repository, site: Site): SourceService =
     Implementation(transactor = transactor, repository = repository, site = site)
@@ -75,6 +94,26 @@ object SourceService:
     def known(citekeys: Set[Citekey], uids: Set[Id[Record]]): Either[Problems, Source.Known] =
       if citekeys.isEmpty && uids.isEmpty then Right(Source.Known(Vector.empty, Map.empty))
       else transactor.read(repository.known(citekeys, uids))
+
+    def put(citekey: Citekey, put: Put, creator: Creator): Either[Problems, Source] =
+      val made = site.made(creator)
+      transactor.write(
+        located(citekey).flatMap {
+          case Some(current) => repository.rewrite(put.over(current, made.at), current.updated)
+          case None          => repository.insert(put.fresh(citekey, made))
+        }
+      )
+
+    def patch(citekey: Citekey, patch: Patch): Either[Problems, Source] =
+      val at = Source.Time.of(site.clock)
+      transactor.write(
+        for
+          current <- found(citekey)
+          outgoing <- repository.outgoing(current.citekey)
+          patched <- patch.applied(current, outgoing, at)
+          written <- repository.rewrite(patched, current.updated)
+        yield written
+      )
 
     private def found(citekey: Citekey)(using ReadTx): Either[Problems, Source] =
       located(citekey).flatMap(_.toRight(missing(citekey)))
@@ -173,6 +212,27 @@ object SourceService:
           renamed = renamed
         )
       )
+
+    def put(citekey: Citekey, put: Put, creator: Creator): Either[Problems, Source] =
+      val made = site.made(creator)
+      val library = state.get()
+      val written = located(library, citekey).fold(put.fresh(citekey, made))(current => put.over(current, made.at))
+      Right(stored(written))
+
+    def patch(citekey: Citekey, patch: Patch): Either[Problems, Source] =
+      val library = state.get()
+      for
+        current <- found(library, citekey)
+        outgoing = (library.edges.filter(_.from == current.citekey).map(_.kind) ++
+          library.unresolved.filter(_.from == current.citekey).map(_.kind)).toSet
+        patched <- patch.applied(current, outgoing, Source.Time.of(site.clock))
+      yield stored(patched)
+
+    private def stored(source: Source): Source =
+      val _ = state.updateAndGet((library: LibraryState) =>
+        library.modify(_.sources).using(_.updated(source.citekey, source))
+      )
+      source
 
     private def byTitle: Ordering[Source] =
       Ordering.by[Source, (Words.Text, Words.Text)](source => (Words.text(source.title), Words.text(source.citekey)))
