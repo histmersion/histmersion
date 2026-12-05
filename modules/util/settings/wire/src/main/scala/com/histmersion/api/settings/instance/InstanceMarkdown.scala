@@ -33,7 +33,8 @@ object InstanceMarkdown:
       case Session.Principal.Anonymous => "anonymous"
     Vector(
       s"acting as: $principal",
-      s"permissions: ${Markdown.list(session.permissions.map(_.shown), "none")}"
+      s"permissions: ${Markdown.list(session.permissions.map(_.shown), "none")}",
+      s"operations: ${Markdown.list(session.operations.map(_.shown), "none")}"
     )
 
   private def about(about: About): Vector[String] =

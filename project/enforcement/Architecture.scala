@@ -67,7 +67,7 @@ object Architecture {
   val utilAreas: Seq[Area] = Seq(
     Area("util.database", Seq.empty, Seq(Model, Infra, Config), Seq(L.flyway, L.hikari, L.postgres)),
     Area("util.runtime", Seq("util.database"), Seq(Model, Infra), Seq.empty),
-    Area("util.storage", Seq("util.database", "util.runtime"), Seq(Model, Infra, Config), Seq.empty),
+    Area("util.storage", Seq("util.runtime"), Seq(Model, Infra, Config), Seq.empty),
     Area("util.process", Seq("util.database", "util.runtime", "util.storage"), Seq(Model, Infra), Seq.empty),
     Area(
       "util.http",
@@ -244,7 +244,7 @@ object Architecture {
       part(
         Surface,
         Seq(area.modelRoot),
-        Seq(model.id) ++ wire.map(_.id) ++ Seq("operations"),
+        Seq(model.id) ++ wire.map(_.id) ++ Seq("operations", "boundary-markdown"),
         surfaceLibraries,
         modelAllowed ++ wireAllowed ++ surfaceLibraries
       )
@@ -458,6 +458,14 @@ object Architecture {
           Seq(L.iron, L.scallop),
           Seq(L.scala, L.iron, L.scallop)
         ),
+        single(
+          "boundary-markdown",
+          Boundary,
+          Seq("com.histmersion.kernel.boundary.markdown"),
+          Seq("newtype", "wire-kernel"),
+          Seq(L.flexmark),
+          wireAllowed :+ L.flexmark
+        ),
         jvmToJs(
           single(
             "boundary-dom",
@@ -527,7 +535,7 @@ object Architecture {
       L.sconfig,
       L.configDerivation,
       L.chimney
-    ) ++ wireLibraries ++ Seq(L.tapirServer, L.chimp, L.scribe, L.di)
+    ) ++ wireLibraries ++ Seq(L.tapirServer, L.chimp, L.scribe, L.di, L.flexmark)
 
   val clients: Seq[Part] = Seq(
     single(
@@ -543,7 +551,8 @@ object Architecture {
       "cli",
       Client,
       Seq("com.histmersion.cli"),
-      partsOf(Wire, Target.JVM) ++ Seq("cli-kernel", "console", "boundary-cli"),
+      partsOf(Wire, Target.JVM) ++
+        Seq("cli-kernel", "console", "boundary-cli", "util-storage-infra", "util-settings-config"),
       Seq(L.scallop, L.sttpClient),
       wireAllowed ++ Seq(L.scallop, L.sttpClient)
     ),
@@ -563,6 +572,8 @@ object Architecture {
       dependsOn = partsOf(Wire, Target.JS) ++ Seq("web-kernel", "boundary-dom")
     )
   )
+
+  val databaseFree: Seq[String] = Seq("cli")
 
   val upstreamServices: Seq[String] =
     Seq(

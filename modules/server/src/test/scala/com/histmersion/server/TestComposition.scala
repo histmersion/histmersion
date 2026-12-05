@@ -1,12 +1,27 @@
 package com.histmersion.server
 
+import com.histmersion.api.kernel.BuildId
 import com.histmersion.api.settings.instance.{About, Info}
 import com.histmersion.config.settings.{LayeredSettings, Layers, ReferenceConf, Ui}
 import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.domain.kernel.paging.Paging
-import com.histmersion.domain.personal.{Bookmark, BookmarkService, Note, NoteService, Referables}
+import com.histmersion.domain.library.LibraryState
+import com.histmersion.domain.library.citations.{Articles, CitationService, Cited}
+import com.histmersion.domain.library.findings.FindingService
+import com.histmersion.domain.library.sources.{ArticleMentions, Body, Passages, SourceService}
+import com.histmersion.domain.personal.{
+  Bookmark,
+  BookmarkService,
+  Note,
+  NoteService,
+  Personal,
+  ReadingService,
+  ReadMark,
+  Target
+}
+import com.histmersion.kernel.Secret
 import com.histmersion.util.database.Schema
-import com.histmersion.util.identity.{Ids, Origin}
+import com.histmersion.util.identity.{Ids, Origin, Readables, Referables, Reference}
 import com.histmersion.util.jobs.{Job, JobService}
 import com.histmersion.util.runtime.{Graph, Live}
 import com.histmersion.util.settings.{Access, Reload, Restarter, Roles, SettingsFile}
@@ -14,8 +29,39 @@ import java.time.{Clock, Instant, ZoneOffset}
 import java.util.Random
 import java.util.concurrent.atomic.AtomicReference
 
-final case class TestComposition(reference: String, trusted: Vector[Access.Network], trustedAs: Roles.Name):
+final case class TestComposition(
+    reference: String,
+    trusted: Vector[Access.Network],
+    trustedAs: Roles.Name,
+    keyed: TestComposition.Keyed = TestComposition.Keyed(Vector.empty, None)
+):
+  val library: AtomicReference[LibraryState] = AtomicReference(LibraryState.empty)
+
   def composition: Composition =
+    val sources = SourceService.InMemory(
+      library,
+      SourceService.Site(
+        clock = TestComposition.clock,
+        passages = TestComposition.passages,
+        fullText = Body.Length(60000),
+        mentions = ArticleMentions.none
+      )
+    )
+    serving(
+      sources = sources,
+      findings = FindingService.InMemory(library, sources),
+      citations = CitationService.InMemory(
+        library,
+        CitationService.Site(
+          sources = sources,
+          articles = Articles.none,
+          depth = Cited.Graph.Depth(2),
+          deepest = Cited.Graph.Depth(4)
+        )
+      )
+    )
+
+  def serving(sources: SourceService, findings: FindingService, citations: CitationService): Composition =
     val layers = Layers
       .of(reference, Layers.UserFile.none, Map.empty)
       .fold(problem => throw AssertionError(problem.toString), identity)
@@ -25,12 +71,12 @@ final case class TestComposition(reference: String, trusted: Vector[Access.Netwo
       settings = settings,
       access = Access(
         trusted = trusted,
-        authenticated = Vector.empty,
+        authenticated = keyed.networks,
         refused = Vector.empty,
         proxies = Vector.empty,
         hosts = Vector.empty,
         origins = Vector.empty,
-        key = None
+        key = keyed.key
       ),
       roles = Roles
         .of(TestComposition.roles, trustedAs, ServerPolicy.known)
@@ -51,6 +97,8 @@ final case class TestComposition(reference: String, trusted: Vector[Access.Netwo
         Ids(TestComposition.clock, Random(5))
       ),
       ui = bundledUi,
+      webBuild = TestComposition.build,
+      sessions = TestComposition.sessions,
       bookmarks = BookmarkService.InMemory(AtomicReference(Map.empty[Id[Bookmark], Bookmark]), TestComposition.site),
       notes = NoteService.InMemory(
         AtomicReference(Map.empty[Id[Note], Note]),
@@ -61,7 +109,21 @@ final case class TestComposition(reference: String, trusted: Vector[Access.Netwo
           referables = Referables.none
         )
       ),
+      reading = ReadingService.InMemory(
+        AtomicReference(Map.empty[(Personal.Owner, Reference.Kind, Target.Key), ReadMark]),
+        ReadingService.Site(
+          clock = TestComposition.clock,
+          ids = Ids(TestComposition.clock, Random(29)),
+          origin = TestComposition.origin,
+          referables = Referables.none,
+          readables = Readables.none
+        )
+      ),
       listLimit = Live.fixed(Paging.Size(200)),
+      noteLength = Live.fixed(Note.Length(50000)),
+      sources = sources,
+      findings = findings,
+      citations = citations,
       reloading = Reloading(Graph(layers, TestComposition.clock), settings, Reload.Drain(0L)),
       restarter = Restarter.manual
     )
@@ -77,8 +139,15 @@ final case class TestComposition(reference: String, trusted: Vector[Access.Netwo
       .fold(problem => throw AssertionError(problem.toString), identity)
 
 object TestComposition:
+  final case class Keyed(networks: Vector[Access.Network], key: Option[Secret[Access.Written]])
+
   def owner: Roles.Name = Roles.Name("owner")
   def reader: Roles.Name = Roles.Name("reader")
+
+  def build: BuildId = BuildId("0123456789abcdef0123456789abcdef")
+
+  def sessions: SessionKey =
+    SessionKey(SessionKey.Material.of("a test's session secret"), () => SessionKey.Material.of("a nonce"))
 
   def roles: Map[Roles.Name, Vector[Roles.Permission]] = Map(
     owner -> Vector(Roles.Permission.every),
@@ -87,6 +156,16 @@ object TestComposition:
   )
 
   def clock: Clock = Clock.fixed(Instant.parse("2026-12-05T10:15:30Z"), ZoneOffset.UTC)
+
+  def passages: Passages.Limits =
+    Passages.Limits(
+      shown = Passages.Count(10),
+      maxShown = Passages.Count(50),
+      context = Body.Length(600),
+      maxContext = Body.Length(3000),
+      maxMatches = Passages.Count(10000),
+      time = Passages.Millis(2000L)
+    )
 
   def origin: Id[Origin] = Id.v7[Origin](Instant.parse("2026-12-05T10:00:00Z"), Id.Random(high = 1L, low = 2L))
 

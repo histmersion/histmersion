@@ -1,0 +1,12 @@
+{
+  "reflection": [
+    {
+      "type": "org.ekrich.config.impl.AbstractConfigObject[]"
+    }
+  ],
+  "resources": [
+    {
+      "glob": "reference.conf"
+    }
+  ]
+}
