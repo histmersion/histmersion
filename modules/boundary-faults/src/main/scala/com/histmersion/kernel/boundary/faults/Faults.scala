@@ -7,6 +7,11 @@ object Faults:
   object Caught:
     def unapply(failure: Throwable): Option[Fault] = Option.when(NonFatal(failure))(of(failure))
 
+  object Unlinked:
+    def unapply(failure: Throwable): Option[Fault] = failure match
+      case linkage: LinkageError => Some(of(linkage))
+      case _                     => None
+
   def last[A](work: => A)(report: Fault => A): A =
     try work
     catch

@@ -1,0 +1,87 @@
+package com.histmersion.plugin.api
+
+import com.histmersion.kernel.Newtype
+import io.github.iltotore.iron.constraint.any.Pure
+
+/** The one service a plugin jar provides, listed in `META-INF/services/com.histmersion.plugin.api.Plugin`. The class
+  * needs a public constructor without arguments, and constructing it must do nothing: the host builds every plugin it
+  * finds, then calls [[register]] only on the enabled ones, once per generation of the plugin set, on one thread.
+  */
+trait Plugin:
+  def info: Plugin.Info
+
+  /** Adds the plugin's contributions to the context's registries. The registries are staged: a `Left`, or anything the
+    * host's guard catches, discards all this plugin added in this generation, and the plugin is reported as not
+    * registered.
+    */
+  def register(settings: Settings, context: Plugin.Context): Either[Plugin.Failure, Unit]
+
+object Plugin:
+  /** A plugin's name and generation. The id names its settings block (`histmersion.plugins.<id>`) and stands for it in
+    * logs and reports, `[a-z0-9][a-z0-9-]*`; the host refuses a plugin built against another SPI generation than its
+    * own.
+    */
+  final case class Info(id: Info.Id, version: Info.Version, spi: Spi)
+
+  object Info:
+    type Id = Id.T
+    object Id extends Newtype[String, Pure]
+
+    type Version = Version.T
+    object Version extends Newtype[String, Pure]
+
+  type Spi = Spi.T
+  object Spi extends Newtype[Int, Pure]:
+    /** The generation this `plugin-api` defines; a change to its public surface moves it. */
+    def current: Spi = Spi(1)
+
+  /** What the host lends a plugin while it registers, attenuated to the plugin's manifest grants: `http` reaches only
+    * the hosts the manifest names, and a registry the host does not offer answers `Broken(Ungranted)`.
+    */
+  trait Context:
+    def log: Log
+    def http: Http
+    def secretVaults: Registry[SecretVault]
+
+  /** Why a plugin gives no answer. The host turns each case into its area's problem: a plugin never throws to say it,
+    * and an exception, a `null` or a linkage error out of a plugin is the host's guard's to report, not a failure the
+    * plugin chose.
+    */
+  enum Failure derives CanEqual:
+    /** The upstream could not be reached at all: no connection, no answer before the host's time ran out. */
+    case Unreachable
+
+    /** The upstream asked to slow down; `retryAfter` is what it said, in seconds, when it said anything. */
+    case RateLimited(retryAfter: Option[Failure.Seconds])
+
+    /** A copy or an answer exists but may not be taken: a bot challenge, a lending-only item, a licence. */
+    case Refused(reason: Failure.Reason)
+
+    /** The upstream holds nothing for what was asked. */
+    case NotFound
+
+    /** A setting or an argument the plugin was given cannot be used; `field` names it as the plugin's settings do. */
+    case Invalid(field: Failure.Field)
+
+    /** The plugin cannot do its work for a reason of its own; the host logs the plugin as broken. */
+    case Broken(kind: Failure.Breakage)
+
+  object Failure:
+    type Seconds = Seconds.T
+    object Seconds extends Newtype[Long, Pure]
+
+    type Reason = Reason.T
+    object Reason extends Newtype[String, Pure]
+
+    type Field = Field.T
+    object Field extends Newtype[String, Pure]
+
+    enum Breakage derives CanEqual:
+      /** The upstream answered in a shape the plugin cannot read. */
+      case Garbled
+
+      /** The host lent no capability the plugin needs: a registry, a file root, a tool it did not declare. */
+      case Ungranted
+
+      /** Anything else the plugin judges to be its own defect. */
+      case Internal
