@@ -216,9 +216,12 @@ takes it when it is built.
   answers `TestkitProblem.Unrecorded`), `Stub` by URL (404 otherwise); `HttpMode.chosen` picks one from the environment
   the test passes (`HISTMERSION_PLUGIN_HTTP`, a recording present, `HISTMERSION_PLUGIN_LIVE`). Files go through
   util.storage (`Location.Recordings`), the environment and clock come from the test (`PluginHarness.Site`). The
-  testkit's own suites load `plugin-fixtures-testkit-probe`, a fixture on its test class path only. Not yet: the
-  fetcher, catalogue, media, gazetteer and AI runs (they come with their SPI kinds, P2 on), the public-API listing
-  master kept (`TestkitApiSuite`), publishing it to the install's `maven/`.
+  testkit's own suites load `plugin-fixtures-testkit-probe`, a fixture on its test class path only. The fetcher runs
+  arrive with P2 below. Not yet: catalogue, media, gazetteer and AI runs, publishing it to the install's `maven/`.
+- As built (M4 P2, the testkit API listing): `project/enforcement/TestkitApi.scala` reads the public/protected JVM
+  signatures from class files and compares them with `modules/plugin-testkit/api/public-api.txt` after every
+  compile, including a cached one. A mismatch fails E-TESTKITAPI; `plugin-testkit/testkitApiUpdate` compiles and
+  deliberately updates the record. The record's scope and commands are in `modules/plugin-testkit/api/README.md`.
 - As built (M4 P2, first slice: the fetcher kind): plugin-api `SourceFetcher` (`access`, `fetch(work, context)` →
   `Fetched.Found(file) | Miss(absence, failure) | Refused(refusal, failure)`, ADR 0018's typed answers over the SPI's
   own `Plugin.Failure`; `Work` is master's `WorkKey` without `format`; `Context` holds only the log), registered through

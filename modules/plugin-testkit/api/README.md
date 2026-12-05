@@ -1,0 +1,27 @@
+# The testkit's public JVM API
+
+`public-api.txt` records the testkit's public and protected JVM surface. `project/enforcement/TestkitApi.scala`
+reads the compiled class files directly; no class is loaded or reflected on. It records class flags, parents and
+interfaces, nested visibility, constructors, methods and fields, JVM descriptors, generic signatures, declared
+exceptions and constant values. Method bodies, debug data, local and anonymous classes, and private members do not
+enter the record. A public nested class inside a hidden outer class is hidden too.
+
+This is the JVM surface, including compiler-generated public members and Scala package-private definitions that
+compile to public JVM members. It conservatively records these rather than inferring Scala visibility from names.
+It does not replace a Scala source compatibility check or record TASTy-only information such as opaque aliases
+and inline method bodies. Changes in the compiler's generated public surface require deliberate review too.
+
+Every `plugin-testkit/compile` reads the record again, even when compilation is cached. A missing record, addition,
+removal or signature change fails with E-TESTKITAPI and a diff. The same check runs through `test` and any downstream
+compilation of the testkit. Reader regression checks run with compilation; `plugin-testkit/testkitApiTest` also
+runs them explicitly, writing fixtures under `target/`.
+
+After reviewing an intentional API change, run:
+
+```bash
+sbt --client "plugin-testkit/testkitApiUpdate; plugin-testkit/compile; plugin-testkit/test"
+```
+
+`testkitApiUpdate` compiles the current sources with the normal compiler rules and formatting check before
+rewriting the record; it does not require the old record to match. Review and commit the source change and record
+together. `sbt --client "plugin-testkit/testkitApiCheck"` explicitly verifies the record without updating it.
