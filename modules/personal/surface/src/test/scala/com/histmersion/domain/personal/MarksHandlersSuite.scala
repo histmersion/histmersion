@@ -16,6 +16,7 @@ import com.histmersion.util.identity.{Ids, Origin}
 import java.time.{Clock, Instant, ZoneId, ZoneOffset}
 import java.util.Random
 import java.util.concurrent.atomic.{AtomicLong, AtomicReference}
+import com.histmersion.util.runtime.Live
 import munit.FunSuite
 
 final class MarksHandlersSuite extends FunSuite:
@@ -45,7 +46,7 @@ final class MarksHandlersSuite extends FunSuite:
       MarksControllers(
         bookmarks = BookmarkService.InMemory(AtomicReference(Map.empty[Id[Bookmark], Bookmark]), site),
         notes = NoteService.InMemory(AtomicReference(Map.empty[Id[Note], Note]), noteSite),
-        listLimit = limit
+        listLimit = Live.fixed(limit)
       ),
       Authorizer(policy)
     )

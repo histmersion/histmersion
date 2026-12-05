@@ -2,8 +2,15 @@ package com.histmersion.server
 
 import com.histmersion.api.settings.instance.{About, Info}
 import com.histmersion.config.database.DatabaseConfig
-import com.histmersion.config.personal.PersonalConfig
-import com.histmersion.config.settings.{AccessConfig, LayeredSettings, Layers, ReferenceConf, RolesConfig, Ui}
+import com.histmersion.config.settings.{
+  AccessConfig,
+  LayeredSettings,
+  Layers,
+  ReferenceConf,
+  ReloadConfig,
+  RolesConfig,
+  Ui
+}
 import com.histmersion.domain.personal.{
   BookmarkService,
   NoteService,
@@ -15,8 +22,9 @@ import com.histmersion.kernel.boundary.config.NewtypeConfig.given
 import com.histmersion.util.database.{Database, Instance}
 import com.histmersion.util.identity.{Ids, OriginService, PostgresOriginRepository}
 import com.histmersion.util.jobs.{JobService, PostgresJobRepository}
-import com.histmersion.util.runtime.Scope
-import com.histmersion.util.storage.{Files, Key, Location, Root}
+import com.histmersion.util.runtime.{Graph, Scope}
+import com.histmersion.util.settings.Reload
+import com.histmersion.util.storage.{Files, Key, Location, Root, Watcher}
 import hearth.kindlings.sconfigderivation.ConfigReader
 import java.security.SecureRandom
 import java.time.Clock
@@ -44,6 +52,7 @@ import sttp.tapir.server.netty.sync.NettySyncServer
     val configDirectory = environment
       .get("HISTMERSION_CONFIG_DIR")
       .getOrElse(s"${System.getProperty("user.home")}/.config/histmersion")
+    val clock = Clock.systemUTC()
     val started = for
       root <- ConfigReader[Root].from(ConfigValueFactory.fromAnyRef(configDirectory)).left.map(_.toString)
       files <- Files.mount(Location.UserConfig, root).left.map(_.toString)
@@ -61,10 +70,11 @@ import sttp.tapir.server.netty.sync.NettySyncServer
         .from(layers.resolved.getValue("histmersion.server.source-url"))
         .left
         .map(_.toString)
-      personal <- PersonalConfig.settings(layers.resolved).left.map(_.toString)
+      reload <- ReloadConfig.settings(layers.resolved).left.map(_.toString)
+      graph = Graph(layers, clock)
+      listLimit <- Composition.listLimit(graph).left.map(_.toString)
     yield Database.open(database, Instance.Holder("histmersion-server")) { opened =>
       opened.holding {
-        val clock = Clock.systemUTC()
         opened
           .migrate()
           .flatMap(schema =>
@@ -110,7 +120,8 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                   referables = Referables.none
                 )
               ),
-              listLimit = personal.listLimit
+              listLimit = listLimit,
+              reloading = Reloading(graph, StoredSettingsFile(root), reload.drain)
             )
             val hosts = layers.resolved.getStringList("histmersion.server.host").asScala.toList
             val port = layers.resolved.getInt("histmersion.server.port")
@@ -123,6 +134,23 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                   .left
                   .foreach(problems => Logger.root.error(s"the database is no longer held: ${problems.toString}"))
               )
+              reload.watching match
+                case Reload.Watching.Off          => ()
+                case Reload.Watching.On(debounce) =>
+                  Files.mount(Location.UserConfig, root) match
+                    case Left(problems) =>
+                      Logger.root.error(s"the settings file cannot be watched: ${problems.toString}")
+                    case Right(watched) =>
+                      Watcher(watched, Key("histmersion.conf")).watch(debounce.period) { () =>
+                        composition.reloading.reload() match
+                          case Left(problems) =>
+                            Logger.root.error(s"the changed settings were not applied: ${problems.toString}")
+                          case Right(reloaded) =>
+                            Logger.root.info(
+                              s"the settings were reloaded: generation ${reloaded.generation.toString}, " +
+                                s"rebuilt ${reloaded.rebuilt.mkString(", ")}"
+                            )
+                      }
               NettySyncServer(
                 composition.options,
                 NettyConfig.default.eventLoopConfig(NettyConfig.EventLoopConfig.nio)

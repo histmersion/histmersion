@@ -11,6 +11,12 @@ import com.histmersion.operations.grant.Authorizer
 import com.histmersion.operations.registry.Registry
 import com.histmersion.util.database.Schema
 import com.histmersion.util.jobs.JobService
+import com.histmersion.config.personal.PersonalConfig
+import com.histmersion.config.settings.Layers
+import com.histmersion.domain.kernel.problem.Problems
+import com.histmersion.util.nonempty.NonEmptyVector
+import com.histmersion.util.runtime.{Graph, Hot, Live, Plan}
+import com.histmersion.util.settings.Setting
 import com.histmersion.util.settings.instance.{InstanceControllers, InstanceHandlers}
 import com.histmersion.util.settings.{
   Access,
@@ -39,7 +45,8 @@ final class Composition(
     val ui: Ui,
     val bookmarks: BookmarkService,
     val notes: NoteService,
-    val listLimit: Paging.Size
+    val listLimit: Live[Paging.Size],
+    val reloading: Reloading
 ):
   lazy val page: UiConfig = UiConfig(
     tiles = UiConfig.Tiles.lift.rewrapped(ui.tiles),
@@ -120,3 +127,16 @@ final class Composition(
     registry.rest[InstanceOperations](InstanceOperations, instanceHandlers) ++
       registry.rest[SettingsOperations](SettingsOperations, settingsHandlers) ++
       registry.rest[PersonalOperations](PersonalOperations, marksHandlers)
+
+object Composition:
+  def listLimit(graph: Graph[Layers]): Either[Problems, Live[Paging.Size]] =
+    graph
+      .node[Paging.Size](Plan.Name("personal.list-limit"), Vector.empty, Vector(Plan.Key("histmersion.personal")))(
+        building =>
+          PersonalConfig
+            .settings(building.config.resolved)
+            .map(_.listLimit)
+            .left
+            .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.personal.list-limit"))))
+      )(using Hot.Release.nothing)
+      .map(hot => Live.of(graph, hot))

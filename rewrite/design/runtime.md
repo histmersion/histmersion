@@ -32,9 +32,15 @@
   `reload(config, changed, drain)` waits up to `drain` (`config.drain-seconds`) on the graph's injected clock, woken by
   every unpin and polling the busy values, and answers `Graph.Reload` (the generation, the rebuilt nodes, what is
   still draining, the publish hooks' refusals as notes). A node's `Hot.Publish` (master's `onPublish`) runs after the
-  swap, pinned to the new generation, for the nodes the reload rebuilt; a refusal is a note, never a rollback. Still to
-  come: the server's config watcher (`config.watch`, in the server with `util.storage`), and the composition building
-  its nodes from `Graph`.
+  swap, pinned to the new generation, for the nodes the reload rebuilt; a refusal is a note, never a rollback. A node's
+  value is read at use through `Live[A]` (`Live.of(graph, hot)`: pinned to the current generation for that one read;
+  `Live.fixed` in tests). The server's graph is a `Graph[Layers]`; its first node is the personal list limit
+  (`Composition.listLimit`, keys `histmersion.personal`). `server.Reloading.reload()` rereads the user file
+  (`Layers.reread`), takes the resolved leaves that differ as the changed keys (`Layers.changed`) and calls
+  `Graph.reload` with `config.drain-seconds`; `POST /api/config/reload`, the settings write's `reload` flag and the
+  watcher call it. The watcher (`util.storage.Watcher`, `config.watch`, off by default) reads the file every
+  `config.watch-debounce-ms` and reports a change once it has held still for one more period; a file it cannot read
+  is skipped, never read as removed.
 
 ## 2. Structured concurrency under capture checking (owner, 2026-12-04)
 

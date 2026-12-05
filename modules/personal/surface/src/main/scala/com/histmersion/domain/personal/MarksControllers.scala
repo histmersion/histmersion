@@ -11,8 +11,9 @@ import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.domain.kernel.time.Year
 import com.histmersion.kernel.{Newtype, Refusal, Words}
 import com.histmersion.util.nonempty.NonEmptyVector
+import com.histmersion.util.runtime.Live
 
-final class MarksControllers(bookmarks: BookmarkService, notes: NoteService, listLimit: Paging.Size):
+final class MarksControllers(bookmarks: BookmarkService, notes: NoteService, listLimit: Live[Paging.Size]):
   import MarksControllers.*
 
   def notes(
@@ -25,7 +26,7 @@ final class MarksControllers(bookmarks: BookmarkService, notes: NoteService, lis
       shape = kind.map(shape),
       item = item.map(Target.Key.lift.carried(_)),
       words = words.fold(Words.everything)(Words.of(_)),
-      size = Paging.Asked.size(limit.map(Paging.Asked.lift.carried(_)), listLimit)
+      size = Paging.Asked.size(limit.map(Paging.Asked.lift.carried(_)), listLimit.current)
     )
     Personal.Owner
       .of(granted.principal)
@@ -75,7 +76,7 @@ final class MarksControllers(bookmarks: BookmarkService, notes: NoteService, lis
     val asked = BookmarkService.Asked(
       shape = kind.map(shape),
       words = words.fold(Words.everything)(Words.of(_)),
-      size = Paging.Asked.size(limit.map(Paging.Asked.lift.carried(_)), listLimit)
+      size = Paging.Asked.size(limit.map(Paging.Asked.lift.carried(_)), listLimit.current)
     )
     Personal.Owner
       .of(granted.principal)
