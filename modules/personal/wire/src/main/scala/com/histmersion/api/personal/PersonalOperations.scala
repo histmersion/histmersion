@@ -57,6 +57,38 @@ object PersonalOperations extends Catalogue[PersonalOperations], Rendered[Person
     case EditNote       => Vector(Command.Word("notes"), Command.Word("edit"))
     case RemoveNote     => Vector(Command.Word("notes"), Command.Word("rm"))
 
+  override def guidance[I, O](declared: PersonalOperations[I, O]): Option[Operation.Guidance] = declared match
+    case Bookmarks =>
+      Some(
+        Operation.Guidance(
+          "READ ONLY: the person's own bookmarks, newest first — the sources, articles, events, places, pictures " +
+            "and goals they marked, places on the map, saved views of Explore (filters, map position, span) and " +
+            "periods. `kind` narrows to one (source | article | event | place | picture | goal | view | point | " +
+            "period); `q` = words the bookmark's name or the item's title holds; `limit` (default 200). Use to " +
+            "learn what the person cares about. You cannot add, change or remove a bookmark: only the person does, " +
+            "in the web UI or the CLI."
+        )
+      )
+    case Notes =>
+      Some(
+        Operation.Guidance(
+          "READ ONLY: the person's own notes (Markdown), last changed first, each with what it was left on — a " +
+            "source, article, event, place, picture, goal, or a point on the map. `kind` and `id` (a citekey, slug " +
+            "or id) = the notes left on one item; `q` = words in the note or the item's title; `limit` (default " +
+            "200); one note in full is the tool `note`. Read them as the person's own thoughts, not as sources: " +
+            "never cite a note as evidence. You cannot add, change or remove a note: only the person does, in the " +
+            "web UI or the CLI."
+        )
+      )
+    case ShowNote =>
+      Some(
+        Operation.Guidance(
+          "READ ONLY: one of the person's own notes in full, by its `id`, with what it was left on. Read it as " +
+            "the person's own thought, not as a source: never cite a note as evidence."
+        )
+      )
+    case AddBookmark | EditBookmark | RemoveBookmark | AddNote | EditNote | RemoveNote => None
+
   def operations: Vector[Catalogue.Declared[PersonalOperations, ?, ?]] =
     val bookmarks: Catalogue.Declared[PersonalOperations, ?, ?] = declare(Bookmarks)
     val addBookmark: Catalogue.Declared[PersonalOperations, ?, ?] = declare(AddBookmark)

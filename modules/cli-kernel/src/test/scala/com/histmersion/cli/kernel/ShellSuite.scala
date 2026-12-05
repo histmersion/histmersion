@@ -12,7 +12,8 @@ final class ShellSuite extends FunSuite:
     def problem(text: String): Unit = problems += text
 
   private def listing: String =
-    """{"commands":[{"words":["version"],"summary":"the server's name and version","method":"GET",""" +
+    """{"commands":[{"words":["version"],"summary":"the server's name and version",""" +
+      """"permission":"instance.read","method":"GET",""" +
       """"path":[{"role":"fixed","text":"api"},{"role":"fixed","text":"version"}],"parameters":[],""" +
       """"body":"none"}]}"""
 

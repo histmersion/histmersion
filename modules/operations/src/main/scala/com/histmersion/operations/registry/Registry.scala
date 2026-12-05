@@ -3,13 +3,14 @@ package com.histmersion.operations.registry
 import com.histmersion.api.kernel.operation.{Catalogue, Command, Operation, Surface}
 import com.histmersion.api.kernel.problem.Error
 import com.histmersion.domain.kernel.principal.Principal
+import com.histmersion.operations.grant.Authorizer
 import sttp.shared.Identity
 import sttp.tapir.server.ServerEndpoint
 import sttp.tapir.server.interceptor.decodefailure.{DecodeFailureHandler, DefaultDecodeFailureHandler}
 import sttp.tapir.server.model.ValuedEndpointOutput
 import sttp.tapir.{extractFromRequest, statusCode, AnyEndpoint}
 
-final class Registry(authentication: Authentication, answers: Answers):
+final class Registry(authentication: Authentication, authorizer: Authorizer, answers: Answers):
   def rest[Op[_, _]](catalogue: Catalogue[Op], handlers: Handlers[Op]): Vector[ServerEndpoint[Any, Identity]] =
     catalogue.operations.collect:
       case Catalogue.Declared(declared) if Registry.offers(catalogue, declared, Surface.Rest) =>
@@ -35,7 +36,7 @@ final class Registry(authentication: Authentication, answers: Answers):
       rest: Vector[ServerEndpoint[Any, Identity]],
       about: Mcp.About
   ): ServerEndpoint[Any, Identity] =
-    Mcp(authentication, answers, InProcess(rest, decodeFailures)).endpoint(tools, about)
+    Mcp(authentication, authorizer, answers, InProcess(rest, decodeFailures), decodeFailures).endpoint(tools, about)
 
   def decodeFailures: DecodeFailureHandler[Identity] = DecodeFailureHandler.pure[Identity] { context =>
     DefaultDecodeFailureHandler.respond(context).map { (_, headers) =>

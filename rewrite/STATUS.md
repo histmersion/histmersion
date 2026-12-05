@@ -205,6 +205,21 @@ Results in `spikes/`, sources on the branch `m0-spikes` (`spikes/<name>/`). What
   closed vocabulary in a query parameter is read by its JSON wire word (`Operation.word`), a mismatch answered as
   Usage; wire ids are UUIDs and wire times instants (`boundary-json` gained their codecs).
 
+## Decided on 2026-12-05 (M1 lane 2; coordinator, the owner may veto)
+
+- **The CLI reads files through `util.storage` and its settings through `util-settings-config`** (#299, #300): the
+  edges cli → `util-storage-infra` and cli → `util-settings-config` are accepted; `util.storage` no longer sees
+  `util.database`, and E-LIB refuses a JDBC driver, pool or Flyway on the CLI's class path.
+- **An MCP tool's input schema is composed from its parts' derived schemas** (`operations.registry.Tool`): each path
+  capture, query parameter and body keeps the schema Kindlings derived for it, and the tool's input object only lists
+  them; no tapir `Schema` is built by hand, so E-SCHEMA holds as written.
+- **`GET /api/config` is not an MCP tool** (its `Surfaces.Only` rationale): the page's drawing values are no agent's
+  concern, and master's `config` tool is the settings tools.
+- **What a caller is offered follows its permissions**: every operation a catalogue declares `Requires` a permission
+  (`Catalogue.declare` takes nothing else), each command and tool carries it, and `tools/list` and
+  `GET /api/commands` list only the operations whose permission the caller holds; a call of a tool not listed is
+  answered `Unknown tool`, the REST handler's own refusal stays behind it.
+
 ## Next
 
 1. The owner decides D1–D25 (`README.md`).

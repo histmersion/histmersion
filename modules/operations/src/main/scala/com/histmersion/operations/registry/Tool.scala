@@ -1,7 +1,7 @@
 package com.histmersion.operations.registry
 
 import com.histmersion.api.kernel.Markdown
-import com.histmersion.api.kernel.operation.{Answer, Catalogue, Command, Operation, Rendered}
+import com.histmersion.api.kernel.operation.{Answer, Catalogue, Command, Operation, Permission, Rendered, Requires}
 import com.histmersion.kernel.boundary.text.Show.shown
 import io.circe.Json
 import io.circe.syntax.*
@@ -14,10 +14,15 @@ import sttp.tapir.{EndpointInput, EndpointIO, Schema, SchemaType}
 final class Tool private (
     val name: Operation.Id,
     val summary: Operation.Summary,
+    val guidance: Option[Operation.Guidance],
     val command: Command,
     val input: Json,
     answered: (StatusCode, String) => Tool.Result
 ):
+  def permission: Permission.Name = command.permission
+
+  def description: String = guidance.fold(summary.shown)(_.shown)
+
   def answer(reply: InProcess.Reply): Tool.Result =
     reply.body.fold(Tool.Result.Refused(s"the server answered ${reply.status.code.toString} with nothing"))(body =>
       answered(reply.status, body)
@@ -74,11 +79,12 @@ object Tool:
 
   private def bodyField: String = "body"
 
-  def of[Op[_, _], I, O](catalogue: Catalogue[Op], declared: Op[I, O], rendering: Rendering[Op]): Tool =
+  def of[Op[_, _], I, O](catalogue: Catalogue[Op], declared: Op[I, O] & Requires[?], rendering: Rendering[Op]): Tool =
     val operation = catalogue.operation(declared)
     Tool(
       name = operation.id,
       summary = operation.summary,
+      guidance = catalogue.guidance(declared),
       command = catalogue.command(declared),
       input = schema(operation),
       answered = (status, body) =>
