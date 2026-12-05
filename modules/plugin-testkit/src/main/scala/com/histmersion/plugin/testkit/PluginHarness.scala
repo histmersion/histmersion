@@ -88,10 +88,26 @@ object PluginHarness:
   object Block extends Newtype[String, Pure]:
     extension (block: Block) private[PluginHarness] def text: String = unwrap(block)
 
-  /** What the host takes from its server: the environment `env:` references and `${?VAR}` defaults read, the clock of
-    * the guard's budget, the budget of one call into the plugin, and the class loader plugins are discovered in.
+  /** The server's own settings, as `histmersion.conf` holds them (`histmersion.acquire.arxiv.url = "…"`), HOCON. Only a
+    * first-party plugin reads any of them (the host's paths it is given), so a plugin author's test passes
+    * [[Host.none]].
     */
-  final case class Site(environment: Map[String, String], clock: Clock, budget: Duration, loader: ClassLoader)
+  type Host = Host.T
+  object Host extends Newtype[String, Pure]:
+    def none: Host = Host("")
+    extension (host: Host) private[PluginHarness] def text: String = unwrap(host)
+
+  /** What the host takes from its server: the environment `env:` references and `${?VAR}` defaults read, the clock of
+    * the guard's budget, the budget of one call into the plugin, the class loader plugins are discovered in, and the
+    * server's own settings.
+    */
+  final case class Site(
+      environment: Map[String, String],
+      clock: Clock,
+      budget: Duration,
+      loader: ClassLoader,
+      host: Host
+  )
 
   /** A request as it reached the wire. */
   final case class Request(method: Method, url: Url) derives CanEqual
@@ -108,23 +124,21 @@ object PluginHarness:
         (),
         NonEmptyVector.one[Problem](TestkitProblem.Missing(plugin))
       )
-      configuration <- configured(plugin, settings, site.environment)
+      configuration <- configured(plugin, settings, site)
       host = PluginHost(guarded, PluginLog(_, sink(lines)), wire.outbound, Processes.launching(Map.empty))
       set = host.generation(discovered, configuration, PluginSet.empty, PluginSet.Rebuild.Everything)
       answer = use(PluginHarness(plugin, set, lines, wire, guarded))
       _ <- wire.problems.toLeft(())
     yield answer
 
-  private def configured(
-      plugin: Plugin.Info.Id,
-      settings: Block,
-      environment: Map[String, String]
-  ): Either[Problems, PluginsConfig] =
+  private def configured(plugin: Plugin.Info.Id, settings: Block, site: Site): Either[Problems, PluginsConfig] =
     try
       val block = ConfigFactory.parseString(s"enabled = true\n${settings.text}")
       val id = ConfigWriter[Plugin.Info.Id].to(plugin).unwrapped.toString
-      val root = ConfigFactory.empty.withValue(ConfigUtil.joinPath("histmersion", "plugins", id), block.root)
-      Right(PluginsConfig.of(root, environment))
+      val root = ConfigFactory
+        .parseString(site.host.text)
+        .withValue(ConfigUtil.joinPath("histmersion", "plugins", id), block.root)
+      Right(PluginsConfig.of(root, site.environment))
     catch case _: ConfigException => Left(NonEmptyVector.one(TestkitProblem.Unparsed(plugin)))
 
   private def sink(lines: AtomicReference[Vector[LogLine]]): PluginLog.Sink = new PluginLog.Sink:

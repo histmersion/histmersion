@@ -15,7 +15,8 @@ final class PluginHarnessSuite extends FunSuite:
     environment = Map.empty,
     clock = Clock.fixed(Instant.parse("2026-12-05T12:00:00Z"), ZoneOffset.UTC),
     budget = Duration.ofSeconds(5L),
-    loader = getClass.getClassLoader
+    loader = getClass.getClassLoader,
+    host = PluginHarness.Host.none
   )
   private val entry = Url("https://zq.example/entry")
   private val opened = Response(Status(200), Vector.empty, Content.utf8("ok"))
