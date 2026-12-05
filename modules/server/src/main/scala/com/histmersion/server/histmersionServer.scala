@@ -14,6 +14,7 @@ import com.histmersion.config.settings.{
   Ui
 }
 import com.histmersion.domain.library.citations.{Articles, CitationService, PostgresEdgeRepository}
+import com.histmersion.domain.library.findings.{FindingService, PostgresFindingRepository}
 import com.histmersion.domain.library.sources.{PostgresSourceRepository, SourceService}
 import com.histmersion.domain.personal.{
   BookmarkService,
@@ -179,6 +180,11 @@ import sttp.tapir.server.netty.sync.NettySyncServer
               listLimit = listLimit,
               noteLength = noteLength,
               sources = sources,
+              findings = FindingService(
+                transactor = opened.transactor,
+                repository = PostgresFindingRepository(),
+                sources = sources
+              ),
               citations = CitationService(
                 transactor = opened.transactor,
                 repository = PostgresEdgeRepository(),

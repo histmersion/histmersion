@@ -10,6 +10,7 @@ import sttp.tapir.server.interceptor.RequestInterceptor.RequestResultTransform
 import com.histmersion.api.personal.PersonalOperations
 import com.histmersion.domain.library.{LibraryControllers, LibraryHandlers}
 import com.histmersion.domain.library.citations.CitationService
+import com.histmersion.domain.library.findings.FindingService
 import com.histmersion.domain.library.sources.SourceService
 import com.histmersion.api.settings.SettingsOperations
 import com.histmersion.api.settings.instance.{About, Info, InstanceOperations, UiConfig}
@@ -68,6 +69,7 @@ final class Composition(
     val listLimit: Live[Paging.Size],
     val noteLength: Live[Note.Length],
     val sources: SourceService,
+    val findings: FindingService,
     val citations: CitationService,
     val reloading: Reloading,
     val restarter: Restarter

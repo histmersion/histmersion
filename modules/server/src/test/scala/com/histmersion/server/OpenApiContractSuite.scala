@@ -99,20 +99,21 @@ object OpenApiContractSuite:
     val node = "GraphNode (next: Node)"
     val neighbor = "NeighborRow (next: Neighbor)"
     val link = "GraphLink (next: Link)"
+    val edgeKind = "Kind3"
     Vector(
-      """/api/neighbors/{citekey}.get.parameters[1].schema.items: master states {"type":"string"}, next refers to Kind2""",
+      s"""/api/neighbors/{citekey}.get.parameters[1].schema.items: master states {"type":"string"}, next refers to $edgeKind""",
       """/api/neighbors/{citekey}.get.responses: only next has 400 = {"description":"Invalid value for: query """ +
         """parameter kind","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}""",
       referred(schema = "Agent", property = "kind", stated = """{"type":"string"}""", ref = "Runner"),
-      referred(schema = "Creation", property = "kind", stated = """{"type":"string"}""", ref = "Kind3"),
+      referred(schema = "Creation", property = "kind", stated = """{"type":"string"}""", ref = "Kind2"),
       referred(schema = row, property = "status", stated = s"""{"type":"string","enum":$statuses}""", ref = "Status1"),
-      referred(schema = link, property = "kind", stated = s"""{"type":"string","enum":$edgeKinds}""", ref = "Kind2"),
+      referred(schema = link, property = "kind", stated = s"""{"type":"string","enum":$edgeKinds}""", ref = edgeKind),
       referred(schema = neighbor, property = "direction", stated = """{"type":"string"}""", ref = "Direction"),
       referred(
         schema = neighbor,
         property = "kind",
         stated = s"""{"type":"string","enum":$edgeKinds}""",
-        ref = "Kind2"
+        ref = edgeKind
       ),
       referred(
         schema = neighbor,
@@ -134,7 +135,7 @@ object OpenApiContractSuite:
     ) ++
       optionalReferred(schema = "Creation", property = "surface", values = None, ref = "Surface") ++
       optionalReferred(schema = row, property = "direction", values = None, ref = "Direction") ++
-      optionalReferred(schema = row, property = "kind", values = Some(edgeKinds), ref = "Kind2") ++
+      optionalReferred(schema = row, property = "kind", values = Some(edgeKinds), ref = edgeKind) ++
       optionalReferred(schema = row, property = "otherStatus", values = Some(statuses), ref = "Status1") ++
       optionalReferred(schema = node, property = "status", values = Some(statuses), ref = "Status1") ++
       optionalReferred(schema = neighbor, property = "status", values = Some(statuses), ref = "Status1")

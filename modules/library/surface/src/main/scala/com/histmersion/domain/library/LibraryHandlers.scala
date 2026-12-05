@@ -10,6 +10,8 @@ final class LibraryHandlers(controllers: LibraryControllers, authorizer: Authori
     extends Handlers[LibraryOperations]:
   def answer[I, O](operation: LibraryOperations[I, O], input: I, principal: Principal): Either[Problems, O] =
     operation match
+      case LibraryOperations.ShowSource =>
+        authorizer.lend(Grant.LibraryRead, principal)(controllers.source(input._1, input._2)).flatten
       case LibraryOperations.ShowPassages =>
         authorizer
           .lend(Grant.LibraryRead, principal)(

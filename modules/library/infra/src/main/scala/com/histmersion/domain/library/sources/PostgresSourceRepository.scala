@@ -34,6 +34,12 @@ final class PostgresSourceRepository extends Source.Repository:
             .map(_.headOption.flatten.fold(Body.empty)(Body.whole))
       }
 
+  def scan(citekey: Citekey)(using ReadTx): Either[Problems, Option[Body.Text]] =
+    sql"SELECT ocr_markdown FROM sources WHERE citekey = $citekey"
+      .query[Option[Body.Text]]
+      .rows
+      .map(_.headOption.flatten)
+
   def citekeys(using ReadTx): Either[Problems, Vector[Citekey]] =
     sql"""SELECT citekey FROM sources ORDER BY citekey COLLATE "C"""".query[Citekey].rows
 

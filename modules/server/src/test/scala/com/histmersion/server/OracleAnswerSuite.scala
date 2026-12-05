@@ -40,6 +40,12 @@ final class OracleAnswerSuite extends FunSuite:
         |}""".stripMargin
     )
 
+  test("an answer without some top-level fields is laid out again without them"):
+    assertEquals(
+      OracleAnswer.without(answer.of(200, """{"a":1,"b":[],"c":null}"""), Set("b", "c")),
+      "200 {\n  \"a\" : 1\n}"
+    )
+
   test("a text answer is normalised line by line"):
     assertEquals(answer.of(200, "took · 12 ms\nplain"), "200 took · N ms\nplain")
 

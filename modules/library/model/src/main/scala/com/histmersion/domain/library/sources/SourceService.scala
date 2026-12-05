@@ -15,6 +15,7 @@ trait SourceService:
   def get(citekey: Citekey): Either[Problems, Source]
   def current(citekey: Citekey): Either[Problems, Option[Citekey]]
   def body(citekey: Citekey): Either[Problems, Body]
+  def scan(citekey: Citekey): Either[Problems, Option[Body.Text]]
   def passages(citekey: Citekey, asked: Passages.Asked): Either[Problems, Passages]
   def citekeys: Either[Problems, Vector[Citekey]]
   def aliases: Either[Problems, Vector[Source.Alias]]
@@ -39,6 +40,9 @@ object SourceService:
 
     def body(citekey: Citekey): Either[Problems, Body] =
       transactor.read(found(citekey).flatMap(source => repository.body(source.citekey)))
+
+    def scan(citekey: Citekey): Either[Problems, Option[Body.Text]] =
+      transactor.read(found(citekey).flatMap(source => repository.scan(source.citekey)))
 
     def passages(citekey: Citekey, asked: Passages.Asked): Either[Problems, Passages] =
       transactor
@@ -82,6 +86,10 @@ object SourceService:
     def body(citekey: Citekey): Either[Problems, Body] =
       val library = state.get()
       found(library, citekey).map(source => bodyOf(library, source.citekey))
+
+    def scan(citekey: Citekey): Either[Problems, Option[Body.Text]] =
+      val library = state.get()
+      found(library, citekey).map(source => library.scans.get(source.citekey))
 
     def passages(citekey: Citekey, asked: Passages.Asked): Either[Problems, Passages] =
       val library = state.get()
@@ -138,7 +146,7 @@ object SourceService:
       Ordering.by[Source, (Words.Text, Words.Text)](source => (Words.text(source.title), Words.text(source.citekey)))
 
     private def bodyOf(library: LibraryState, citekey: Citekey): Body =
-      library.bodies.getOrElse(citekey, Body.empty)
+      library.bodies.get(citekey).orElse(library.scans.get(citekey).map(Body.whole)).getOrElse(Body.empty)
 
     private def found(library: LibraryState, citekey: Citekey): Either[Problems, Source] =
       located(library, citekey).toRight(missing(citekey))
