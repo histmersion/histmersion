@@ -16,13 +16,35 @@ env:
   COURSIER_MIRRORS: ${{ github.workspace }}/base/.github/coursier-mirrors.properties
 
 jobs:
-  integrity-signatures:
+  subject:
     if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    outputs:
+      base-sha: ${{ steps.subject.outputs.base-sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.ref }}
+          path: base
+          persist-credentials: false
+      - name: the base branch's tip when the run starts, not the event's base.sha, which GitHub does not refresh when the base moves
+        id: subject
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          EVENT_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          base_sha="$(git -C base rev-parse HEAD)"
+          echo "judging $HEAD_SHA against $BASE_REF at $base_sha (the event named $EVENT_BASE_SHA)"
+          echo "base-sha=$base_sha" >> "$GITHUB_OUTPUT"
+
+  integrity-signatures:
+    needs: subject
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
+          ref: ${{ needs.subject.outputs.base-sha }}
           path: base
           persist-credentials: false
       - uses: actions/checkout@v4
@@ -34,18 +56,18 @@ jobs:
       - name: into master, every commit that changes an enforcement path carries the owner's enforcement signature
         run: >-
           base/scripts/enforcement/integrity.sh signatures base head
-          ${{ github.event.pull_request.base.sha }} ${{ github.event.pull_request.head.sha }}
+          ${{ needs.subject.outputs.base-sha }} ${{ github.event.pull_request.head.sha }}
           ${{ github.event.pull_request.base.ref }}
 
   integrity-base-rules:
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    needs: subject
     runs-on: ubuntu-24.04
     env:
       CI: "true"
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
+          ref: ${{ needs.subject.outputs.base-sha }}
           path: base
           persist-credentials: false
       - uses: actions/checkout@v4
@@ -74,17 +96,17 @@ jobs:
       - name: the pull request's code under the base branch's enforcement
         run: >-
           base/scripts/enforcement/integrity.sh base-rules base head
-          ${{ github.event.pull_request.base.sha }} ${{ github.event.pull_request.head.sha }}
+          ${{ needs.subject.outputs.base-sha }} ${{ github.event.pull_request.head.sha }}
 
   integrity-base-canaries:
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    needs: subject
     runs-on: ubuntu-24.04
     env:
       CI: "true"
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
+          ref: ${{ needs.subject.outputs.base-sha }}
           path: base
           persist-credentials: false
       - uses: actions/checkout@v4
@@ -101,4 +123,4 @@ jobs:
       - name: every canary of the base branch still fails under the pull request's enforcement
         run: >-
           base/scripts/enforcement/integrity.sh base-canaries base head
-          ${{ github.event.pull_request.base.sha }} ${{ github.event.pull_request.head.sha }}
+          ${{ needs.subject.outputs.base-sha }} ${{ github.event.pull_request.head.sha }}
