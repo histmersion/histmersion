@@ -134,7 +134,8 @@ final class Composition(
       registry.commands[LibraryOperations](LibraryOperations)
   )
   lazy val requirements: Operation.Requirements = Operation.Requirements(
-    InstanceOperations.requirements ++ SettingsOperations.requirements ++ PersonalOperations.requirements
+    InstanceOperations.requirements ++ SettingsOperations.requirements ++ PersonalOperations.requirements ++
+      LibraryOperations.requirements
   )
   lazy val settingsService: SettingsService = SettingsService(settings, reloading, restarter)
   lazy val settingsControllers: SettingsControllers = DI.wire[SettingsControllers]
