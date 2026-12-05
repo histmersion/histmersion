@@ -1,0 +1,89 @@
+package com.histmersion.operations.registry
+
+import com.histmersion.api.kernel.operation.{Catalogue, Operation, Rationale, Surface, Surfaces}
+import com.histmersion.api.kernel.problem.Problem as WireProblem
+import com.histmersion.domain.kernel.principal.Principal
+import com.histmersion.domain.kernel.problem.{Problem, Problems}
+import com.histmersion.util.nonempty.NonEmptyVector
+import io.circe.Json
+import munit.FunSuite
+import sttp.model.{Method, QueryParams, Uri}
+import sttp.tapir.model.{ConnectionInfo, ServerRequest}
+import sttp.tapir.{path, query, stringToPath, AttributeKey}
+
+final class ToolSuite extends FunSuite:
+  private val catalogue = new Catalogue[Probe]:
+    def operations: Vector[Catalogue.Declared[Probe, ?, ?]] =
+      Vector(declare(Probe.Everywhere), declare(Probe.McpOnly))
+
+    def operation[I, O](declared: Probe[I, O]): Operation[I, O] = declared match
+      case Probe.Everywhere =>
+        Operation(
+          id = Operation.Id("everywhere"),
+          summary = Operation.Summary("offered on every surface"),
+          surfaces = Surfaces.Only(NonEmptyVector.one(Surface.Rest), Rationale("REST only")),
+          endpoint = Operation.answering.get.in("api" / "everywhere")
+        )
+      case Probe.McpOnly =>
+        Operation(
+          id = Operation.Id("mcp_only"),
+          summary = Operation.Summary("offered to MCP only"),
+          surfaces = Surfaces.Only(NonEmptyVector.one(Surface.Mcp), Rationale("a probe")),
+          endpoint = Operation.answering.get
+            .in("api" / "items" / path[String]("id").description("the item"))
+            .in(query[Option[String]]("q").description("words"))
+            .in(query[Int]("limit"))
+            .mapIn(_ => ())(_ => ("", None, 0))
+        )
+
+  private val registry = Registry(
+    authentication = new Authentication:
+      def principal(request: ServerRequest): Either[Problems, Principal] = Right(Principal.Anonymous)
+    ,
+    answers = new Answers:
+      def wire(problem: Problem): WireProblem =
+        WireProblem(WireProblem.Group("probe"), WireProblem.Case("probe"), WireProblem.Text("a probe"))
+  )
+
+  private def tool: Tool = registry.tools[Probe](catalogue, Tool.Rendering.json).head
+
+  private def original: ServerRequest = new ServerRequest:
+    def protocol: String = "HTTP/1.1"
+    def connectionInfo: ConnectionInfo = ConnectionInfo.NoInfo
+    def underlying: Any = ()
+    def pathSegments: List[String] = List("mcp")
+    def queryParameters: QueryParams = QueryParams()
+    def method: Method = Method.POST
+    def uri: Uri = Uri.unsafeParse("http://127.0.0.1:1/mcp")
+    def headers: Seq[sttp.model.Header] = Seq(sttp.model.Header("Authorization", "Bearer k"))
+    def attribute[T](k: AttributeKey[T]): Option[T] = None
+    def attribute[T](k: AttributeKey[T], v: T): ServerRequest = this
+    def withUnderlying(underlying: Any): ServerRequest = this
+
+  test("the tools are the operations that offer MCP, named by their ids"):
+    assertEquals(registry.tools[Probe](catalogue, Tool.Rendering.json).map(_.name), Vector(Operation.Id("mcp_only")))
+
+  test("a tool's input lists the captures and query parameters, required unless optional"):
+    val input = tool.input
+    val properties = input.hcursor.downField("properties").keys.toVector.flatten
+    val required = input.hcursor.downField("required").as[Vector[String]]
+    assertEquals(properties, Vector("id", "q", "limit"))
+    assertEquals(required, Right(Vector("id", "limit")))
+    assertEquals(
+      input.hcursor.downField("properties").downField("id").downField("description").as[String],
+      Right("the item")
+    )
+
+  test("a call is the operation's request: its method, path and query, with the caller's headers"):
+    val arguments = Json.obj("id" -> Json.fromString("a1"), "limit" -> Json.fromInt(5))
+    tool.request(original, arguments) match
+      case Right(forwarded) =>
+        assertEquals(forwarded.request.method, Method.GET)
+        assertEquals(forwarded.request.pathSegments, List("api", "items", "a1"))
+        assertEquals(forwarded.request.queryParameters.toSeq, Seq("limit" -> "5"))
+        assertEquals(forwarded.request.header("Authorization"), Some("Bearer k"))
+        assertEquals(forwarded.body, None)
+      case Left(refused) => fail(refused.toString)
+
+  test("a call without a capture is refused before it reaches the operation"):
+    assertEquals(tool.request(original, Json.obj()), Left(Tool.Result.Refused("the argument id is missing")))

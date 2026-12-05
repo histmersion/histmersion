@@ -179,7 +179,7 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                 )
                   .host(hosts.headOption.getOrElse("127.0.0.1"))
                   .port(port)
-                  .addEndpoints(composition.endpoints.toList ++ page.endpoints)
+                  .addEndpoints(composition.served.toList ++ page.endpoints)
                   .start()
               )
               val asked = stop.awaited()
