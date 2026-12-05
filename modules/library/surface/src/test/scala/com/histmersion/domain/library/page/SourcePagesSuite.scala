@@ -11,7 +11,8 @@ import com.histmersion.domain.library.citations.{Articles, CitationService, Cite
 import com.histmersion.domain.library.findings.FindingService
 import com.histmersion.domain.library.sources.{ArticleMentions, Body, Source, SourceService}
 import com.histmersion.kernel.boundary.markdown.MarkdownHtml
-import com.histmersion.util.identity.Record
+import com.histmersion.util.identity.{Ids, Record}
+import java.util.Random
 import java.time.Instant
 import java.util.concurrent.atomic.AtomicReference
 import munit.FunSuite
@@ -46,7 +47,9 @@ final class SourcePagesSuite extends FunSuite:
         fullText = Body.Length(60000),
         mentions = ArticleMentions.Known(
           Map(tell.citekey -> Vector(ArticleMentions.Mention(ArticleMentions.Slug("zq_essay"), None)))
-        )
+        ),
+        ids = Ids(LibraryHandlersSuite.clock, Random(7)),
+        origin = LibraryHandlersSuite.origin
       )
     )
     SourcePages(

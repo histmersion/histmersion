@@ -4,7 +4,7 @@ import com.histmersion.api.kernel.problem.Problem as WireProblem
 import com.histmersion.domain.kernel.problem.Problem
 import com.histmersion.domain.kernel.time.Period
 import com.histmersion.domain.library.LibraryControllers
-import com.histmersion.domain.library.sources.{Passages, Source}
+import com.histmersion.domain.library.sources.{Passages, Patch, Source}
 import com.histmersion.domain.personal.{Bookmark, Note, Personal, ReadMark, Target}
 import com.histmersion.operations.grant.Grant
 import com.histmersion.operations.registry.{Answers, Undecodable}
@@ -43,6 +43,7 @@ final class ServerAnswers extends Answers:
     case mark: ReadMark.Problem                    => ServerAnswers.reading(mark)
     case period: Period.Problem                    => ServerAnswers.period(period)
     case source: Source.Problem                    => ServerAnswers.source(source)
+    case patched: Patch.Problem                    => ServerAnswers.patched(patched)
     case found: Passages.Problem                   => ServerAnswers.passages(found)
     case asked: LibraryControllers.Problem         => ServerAnswers.library(asked)
     case DatabaseProblem.Unreadable(table, column) =>
@@ -233,6 +234,36 @@ object ServerAnswers:
         WireProblem.Case("Malformed"),
         WireProblem.Text("the request names a citekey or a year the library cannot hold")
       )
+    case LibraryControllers.Problem.HalfPeriod =>
+      entry(
+        WireProblem.Group("library"),
+        WireProblem.Case("HalfPeriod"),
+        WireProblem.Text("a period needs both its start and its end, or neither")
+      )
+
+  private def patched(problem: Patch.Problem): WireProblem =
+    val group = WireProblem.Group("source")
+    problem match
+      case Patch.Problem.Stale(_, _) =>
+        entry(
+          group,
+          WireProblem.Case("Stale"),
+          WireProblem.Text("the source changed since the time ifUpdatedAt names; read it again")
+        )
+      case Patch.Problem.ClearedAndSet(_) =>
+        entry(
+          group,
+          WireProblem.Case("ClearedAndSet"),
+          WireProblem.Text("a metadata field is both given and listed in clear")
+        )
+      case Patch.Problem.SupersededUnlinked(_) =>
+        entry(
+          group,
+          WireProblem.Case("SupersededUnlinked"),
+          WireProblem.Text("a superseded source needs a superseded_by edge to the work that supersedes it")
+        )
+      case Patch.Problem.CalibreNotNumeric(_) =>
+        entry(group, WireProblem.Case("CalibreNotNumeric"), WireProblem.Text("a Calibre id is a number"))
 
   private def note(problem: Note.Problem): WireProblem =
     val group = WireProblem.Group("note")

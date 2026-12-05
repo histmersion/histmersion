@@ -54,6 +54,72 @@ object Source:
   ) derives KindlingsJsonValueCodec,
         KindlingsSchema
 
+  final case class Put(
+      title: Title,
+      authors: Option[Vector[Author]],
+      doi: Option[Doi],
+      year: Option[Year],
+      venue: Option[Venue],
+      status: Option[Status],
+      topics: Option[Vector[Topic]],
+      regions: Option[Vector[Region]],
+      tags: Option[Vector[Tag]],
+      periodStart: Option[Year],
+      periodEnd: Option[Year],
+      summary: Option[Summary],
+      notes: Option[Notes],
+      citedByCount: Option[Count],
+      influentialCitations: Option[Count],
+      provenance: Option[Provenance],
+      calibreId: Option[CalibreId]
+  ) derives KindlingsJsonValueCodec,
+        KindlingsSchema
+
+  final case class Patch(
+      metadata: Option[Patch.Metadata],
+      summary: Option[Summary],
+      notes: Option[Notes],
+      topics: Option[Vector[Topic]],
+      regions: Option[Vector[Region]],
+      period: Option[Patch.Span],
+      tags: Option[Patch.Tags],
+      ifUpdatedAt: Option[At]
+  ) derives KindlingsJsonValueCodec,
+        KindlingsSchema
+
+  object Patch:
+    final case class Metadata(
+        title: Option[Title],
+        authors: Option[Vector[Author]],
+        year: Option[Year],
+        venue: Option[Venue],
+        doi: Option[Doi],
+        status: Option[Status],
+        provenance: Option[Provenance],
+        calibreId: Option[CalibreId],
+        clear: Option[Vector[Field]]
+    ) derives KindlingsJsonValueCodec,
+          KindlingsSchema
+
+    enum Field derives CanEqual, KindlingsJsonValueCodec, KindlingsSchema:
+      @named("year") case Year
+      @named("venue") case Venue
+      @named("doi") case Doi
+      @named("provenance") case Provenance
+      @named("calibreId") case CalibreId
+
+    final case class Span(start: Year, end: Year) derives KindlingsJsonValueCodec, KindlingsSchema
+
+    final case class Tags(add: Option[Vector[Tag]], remove: Option[Vector[Tag]], replace: Option[Vector[Tag]])
+        derives KindlingsJsonValueCodec,
+          KindlingsSchema
+
+  type Count = Count.T
+  object Count extends Newtype[Int, Pure]
+
+  type CalibreId = CalibreId.T
+  object CalibreId extends Newtype[String, Pure]
+
   type WithBody = WithBody.T
   object WithBody extends Newtype[Boolean, Pure]
 
