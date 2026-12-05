@@ -70,17 +70,26 @@ final class Layers private (
   def readings(catalogue: Catalogue): Vector[Setting.Reading] =
     (catalogue.settings ++ opened(catalogue)).map { setting =>
       val path = Layers.path(setting.key)
-      val inFile = Layers.rendered(user, path)
+      val written = Layers.written(user, path)
+      val inFile = written.toOption.flatten
+      val lock = written.left.toOption
       val source =
         if environment.hasPath(path) then Setting.Source.Environment
-        else if inFile.isDefined then Setting.Source.File
+        else if inFile.isDefined || lock.isDefined then Setting.Source.File
         else Setting.Source.Default
       setting.credential match
         case Some(rule) =>
           val disclosure = Layers.text(resolved, path).fold(Setting.Disclosure.unset)(_.disclosed(rule))
-          Setting.Reading(setting, inFile = None, effective = None, source = source, credential = Some(disclosure))
+          Setting.Reading(
+            setting,
+            inFile = None,
+            effective = None,
+            source = source,
+            credential = Some(disclosure),
+            lock = lock
+          )
         case None =>
-          Setting.Reading(setting, inFile, Layers.rendered(resolved, path), source, credential = None)
+          Setting.Reading(setting, inFile, Layers.rendered(resolved, path), source, credential = None, lock = lock)
     }
 
 object Layers:
@@ -181,6 +190,10 @@ object Layers:
     Option
       .when(config.hasPath(path))(config.getValue(path).unwrapped)
       .collect { case text: String => ReferenceConf.read[Setting.Text](text) }
+
+  private def written(user: Config, path: String): Either[Setting.Lock, Option[Setting.Value]] =
+    try Right(rendered(user, path))
+    catch case _: ConfigException.NotResolved => Left(Setting.Lock.Substituted)
 
   private[settings] def rendered(config: Config, path: String): Option[Setting.Value] =
     Option

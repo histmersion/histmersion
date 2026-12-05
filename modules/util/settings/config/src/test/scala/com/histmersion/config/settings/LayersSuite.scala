@@ -205,6 +205,15 @@ final class LayersSuite extends FunSuite:
     assertEquals(gone.file.presence, Page.File.Presence.Missing)
     assertEquals(reread.changed(gone), Vector(ReferenceConf.read[Setting.Key]("histmersion.ui.title")))
 
+  test("a setting the file writes with a substitution is locked, shown from the file, its value resolved"):
+    val found = layers(Some("histmersion.ui.title = ${?HISTMERSION_TITLE}\nhistmersion.server.port = 8100"), Map.empty)
+    val title = reading(found, "histmersion.ui.title")
+    assertEquals(
+      (title.lock, title.inFile, title.source, title.effective),
+      (Some(Setting.Lock.Substituted), None, Setting.Source.File, value("\"Histmersion\""))
+    )
+    assertEquals(reading(found, "histmersion.server.port").lock, None)
+
   test("keeping running values holds the restart-only keys where they run, set or unset, and takes the rest"):
     val running = layers(Some("histmersion.ui.title = Mine"), Map.empty)
     val after = running

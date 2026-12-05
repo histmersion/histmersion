@@ -54,7 +54,14 @@ object InMemorySettingsWriteSuite:
     Page.Header(Page.File.absent, Page.Setup.Due, Page.Restart.Manual),
     Catalogue(Vector(port), Map.empty),
     Vector(
-      Setting.Reading(port, inFile = None, effective = port.default, source = Setting.Source.Default, credential = None)
+      Setting.Reading(
+        port,
+        inFile = None,
+        effective = port.default,
+        source = Setting.Source.Default,
+        credential = None,
+        lock = None
+      )
     )
   )
 

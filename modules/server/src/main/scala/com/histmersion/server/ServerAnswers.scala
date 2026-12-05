@@ -124,6 +124,12 @@ object ServerAnswers:
           WireProblem.Case("Substituted"),
           WireProblem.Text("the setting is written with a substitution or an include; change it in the file by hand")
         )
+      case Write.Problem.Included(_, _) =>
+        entry(
+          group,
+          WireProblem.Case("Included"),
+          WireProblem.Text("the setting is written in a file the settings file includes; change it there by hand")
+        )
       case Write.Problem.NotReadBack(_) =>
         entry(
           group,

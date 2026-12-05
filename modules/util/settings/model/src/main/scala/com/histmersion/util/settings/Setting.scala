@@ -102,8 +102,17 @@ object Setting:
       inFile: Option[Value],
       effective: Option[Value],
       source: Source,
-      credential: Option[Disclosure]
+      credential: Option[Disclosure],
+      lock: Option[Lock]
   ) derives CanEqual
+
+  enum Lock derives CanEqual:
+    case Substituted
+    case Included(file: Lock.File)
+
+  object Lock:
+    type File = File.T
+    object File extends Newtype[String, Pure]
 
   type Line = Line.T
   object Line extends Newtype[Int, Pure]

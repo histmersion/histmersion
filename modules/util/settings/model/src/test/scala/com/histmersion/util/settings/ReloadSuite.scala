@@ -33,7 +33,8 @@ final class ReloadSuite extends FunSuite:
     assertEquals(
       Reload.Changes.of(catalogue, changed),
       Reload.Changes(
-        applied = Vector(Setting.Key("histmersion.personal.list-limit"), Setting.Key("histmersion.plugins.demo.enabled")),
+        applied =
+          Vector(Setting.Key("histmersion.personal.list-limit"), Setting.Key("histmersion.plugins.demo.enabled")),
         restartOnly = Vector(Setting.Key("histmersion.server.port"))
       )
     )

@@ -62,14 +62,16 @@ final class SettingsHandlersSuite extends FunSuite:
         inFile = Some(Setting.Value("9000")),
         effective = Some(Setting.Value("9100")),
         source = Setting.Source.Environment,
-        credential = None
+        credential = None,
+        lock = None
       ),
       Setting.Reading(
         password,
         inFile = None,
         effective = None,
         source = Setting.Source.Default,
-        credential = Some(Setting.Disclosure(Setting.Form.Plain, None))
+        credential = Some(Setting.Disclosure(Setting.Form.Plain, None)),
+        lock = None
       )
     )
   )

@@ -26,7 +26,8 @@ abstract class SettingsServiceContract extends FunSuite:
       inFile = None,
       effective = Some(Setting.Value("x")),
       source = Setting.Source.Default,
-      credential = None
+      credential = None,
+      lock = None
     )
 
   private val host = read(setting(Setting.Key("histmersion.server.host"), Setting.Section("server")))
@@ -127,6 +128,42 @@ abstract class SettingsServiceContract extends FunSuite:
     assertEquals(
       writing(service(guarded).write(Write(literal, expected = None, consent = Write.Consent.Withheld))),
       Left(NonEmptyVector.one(Write.Problem.LiteralWithheld(pluginKey.key)))
+    )
+
+  test("a setting written with a substitution or in an included file is locked: a change to it is refused"):
+    val substituted = Setting.Reading(
+      host.setting,
+      inFile = None,
+      effective = Some(Setting.Value("x")),
+      source = Setting.Source.File,
+      credential = None,
+      lock = Some(Setting.Lock.Substituted)
+    )
+    val included = Setting.Reading(
+      port.setting,
+      inFile = Some(Setting.Value("8100")),
+      effective = Some(Setting.Value("8100")),
+      source = Setting.Source.File,
+      credential = None,
+      lock = Some(Setting.Lock.Included(Setting.Lock.File("ports.conf")))
+    )
+    val locked = SettingsService.State(header, state.catalogue, Vector(substituted, included, title))
+    val edits = NonEmptyVector.of(
+      Write.Edit.Set(host.setting.key, Write.Typed("0.0.0.0")),
+      Write.Edit.Unset(port.setting.key)
+    )
+    assertEquals(
+      writing(service(locked).write(Write(edits, expected = None, consent = Write.Consent.Withheld))),
+      Left(
+        NonEmptyVector.of(
+          Write.Problem.Substituted(host.setting.key),
+          Write.Problem.Included(port.setting.key, Setting.Lock.File("ports.conf"))
+        )
+      )
+    )
+    assertEquals(
+      reading(service(locked).page(None)).map(_.sections.flatMap(_.readings).flatMap(_.lock)),
+      Right(Vector(Setting.Lock.Substituted, Setting.Lock.Included(Setting.Lock.File("ports.conf"))))
     )
 
   test("a server that runs under no service cannot restart itself, and its page says so"):

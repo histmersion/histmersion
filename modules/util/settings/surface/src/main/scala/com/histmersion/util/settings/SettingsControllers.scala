@@ -171,9 +171,15 @@ object SettingsControllers:
       envVar = setting.variable.transformInto[Option[Field.Variable]],
       restart = restart(setting.change),
       credential = setting.credential.zip(reading.credential).map(credential),
-      locked = None,
+      locked = reading.lock.map(locked),
       resolved = None
     )
+
+  private def locked(lock: Setting.Lock): Field.Lock = lock match
+    case Setting.Lock.Substituted =>
+      Field.Lock("written with a substitution in the settings file; change it there by hand")
+    case Setting.Lock.Included(_) =>
+      Field.Lock("written in a file the settings file includes; change it there by hand")
 
   private def kind(kind: Setting.Kind): Field.Kind = kind match
     case Setting.Kind.Text   => Field.Kind.Text

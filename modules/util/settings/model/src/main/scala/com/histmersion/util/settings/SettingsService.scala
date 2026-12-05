@@ -26,7 +26,12 @@ object SettingsService:
       )
 
     def write(write: Write)(using Granted.SettingsWrite): Either[Problems, Write.Written] =
-      write.checked(source.catalogue).flatMap(notes => source.write(write, notes, restarter.restartable))
+      for
+        notes <- write.checked(source.catalogue)
+        readings <- source.readings
+        _ <- write.unlocked(readings)
+        written <- source.write(write, notes, restarter.restartable)
+      yield written
 
     def reload()(using Granted.SettingsWrite): Reload.Report = reloader.reload()
 
@@ -58,6 +63,7 @@ object SettingsService:
       val file = current.header.file
       for
         notes <- write.checked(current.catalogue)
+        _ <- write.unlocked(current.readings)
         _ <- write.expected
           .filter(_ != file.version)
           .map(expected => NonEmptyVector.one(Write.Problem.Changed(expected, file.version)))
@@ -116,7 +122,8 @@ object SettingsService:
             inFile = Some(value),
             effective = if environment then reading.effective else Some(value),
             source = if environment then Setting.Source.Environment else Setting.Source.File,
-            credential = reading.credential
+            credential = reading.credential,
+            lock = reading.lock
           )
         case Write.Edit.Unset(_) =>
           Setting.Reading(
@@ -124,5 +131,6 @@ object SettingsService:
             inFile = None,
             effective = if environment then reading.effective else reading.setting.default,
             source = if environment then Setting.Source.Environment else Setting.Source.Default,
-            credential = reading.credential
+            credential = reading.credential,
+            lock = reading.lock
           )

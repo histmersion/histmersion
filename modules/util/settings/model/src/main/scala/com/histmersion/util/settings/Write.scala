@@ -17,6 +17,15 @@ final case class Write(edits: NonEmptyVector[Write.Edit], expected: Option[Page.
 
   def lastOfEach: Vector[Write.Edit] = edits.toVector.reverse.distinctBy(_.key).reverse
 
+  def unlocked(readings: Vector[Setting.Reading]): Either[Problems, Unit] =
+    val locked = lastOfEach.flatMap(edit =>
+      readings.find(_.setting.key == edit.key).flatMap(_.lock).map {
+        case Setting.Lock.Substituted    => Write.Problem.Substituted(edit.key)
+        case Setting.Lock.Included(file) => Write.Problem.Included(edit.key, file)
+      }
+    )
+    NonEmptyVector.from(locked).toLeft(())
+
 object Write:
   enum Edit derives CanEqual:
     case Set(setting: Setting.Key, value: Typed)
@@ -83,11 +92,12 @@ object Write:
     case LiteralWithheld(key: Setting.Key)
     case Changed(expected: Page.File.Version, found: Page.File.Version)
     case Substituted(key: Setting.Key)
+    case Included(key: Setting.Key, file: Setting.Lock.File)
     case NotReadBack(key: Setting.Key)
 
     def outcome: Outcome = this match
       case NothingToChange | Unknown(_) | WrongKind(_, _) | OnlyFromEnvironment(_, _) | NotAReference(_) |
           LiteralWithheld(_) =>
         Outcome.Usage
-      case Changed(_, _) | Substituted(_) => Outcome.Conflict
-      case NotReadBack(_)                 => Outcome.Fault
+      case Changed(_, _) | Substituted(_) | Included(_, _) => Outcome.Conflict
+      case NotReadBack(_)                                  => Outcome.Fault
