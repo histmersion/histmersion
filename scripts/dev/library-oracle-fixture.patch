@@ -45,7 +45,7 @@ index e913309d2..26fd746be 100644
 +    fixtureDir.foreach { dir =>
 +      fixture("template", "template")
 +      val template = dumpBlocks("template").toMap
-+      List("crafted", "resolved").foreach { name =>
++      List("crafted", "resolved", "referrers").foreach { name =>
 +        val changed = dumpBlocks(name).collect {
 +          case (key, block) if key.isEmpty || !template.get(key).contains(block) => block
 +        }
@@ -67,7 +67,7 @@ index e913309d2..26fd746be 100644
    private def exec(ds: DataSource, statement: Frag): Unit =
      connect(ds)(statement.update.run(): Unit)
 
-@@ -1553,12 +1611,15 @@ class LibraryOracleSuite extends DbSuite:
+@@ -1553,12 +1611,16 @@ class LibraryOracleSuite extends DbSuite:
      val (written, sourcesText, citationsText, searchText, referrersText) =
        withServer("lib") { url =>
          val w = craft(url, ds)
@@ -76,6 +76,7 @@ index e913309d2..26fd746be 100644
 +        fixture("lib", "resolved")
          val s = search(url)
          val so = sources(url)
++        fixture("lib", "referrers")
          (w, so, c, s, referrers(url, ds, () => names(ds)))
        }
      val n = names(ds)

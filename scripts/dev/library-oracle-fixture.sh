@@ -6,7 +6,8 @@ port="${1:-55473}"
 commit=4bbd94b98
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 pg="${HISTMERSION_PG_BIN:-$root/runtime/postgres/.pixi/envs/default/bin}"
-tree="$root/target/oracle-master-$commit"
+tree="${HISTMERSION_ORACLE_TREE:-$root/target/oracle-master-$commit}"
+suite="modules/server/src/test/scala/com/histmersion/server/LibraryOracleSuite.scala"
 resources="$root/modules/library/infra/src/test/resources/oracle/library"
 patch="$root/scripts/dev/library-oracle-fixture.patch"
 
@@ -15,9 +16,8 @@ patch="$root/scripts/dev/library-oracle-fixture.patch"
 if [ ! -d "$tree" ]; then
   git -C "$root" worktree add --detach "$tree" "$commit"
 fi
-if git -C "$tree" apply --check "$patch" 2>/dev/null; then
-  git -C "$tree" apply "$patch"
-fi
+git -C "$tree" checkout -- "$suite"
+git -C "$tree" apply "$patch"
 
 mkdir -p "$resources"
 (
@@ -27,7 +27,7 @@ mkdir -p "$resources"
     sbt -batch "server/testOnly com.histmersion.server.LibraryOracleSuite -- *citations,*"
 )
 
-for answers in sources citations search; do
+for answers in sources citations search written referrers; do
   cp "$tree/modules/server/src/test/resources/oracle/library/$answers.txt" "$resources/$answers.txt"
 done
 echo "written: $resources"
