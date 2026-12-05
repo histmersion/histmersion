@@ -39,8 +39,11 @@ object LibraryOracleReplay:
     case "get_source" if call.arguments.contains("zqnone") =>
       Expected.Refused("a refusal's text is next's problem (migration.md §6)")
     case "get_source"    => Expected.Same
-    case "export_source" => Expected.NotYet("S2: a source's export")
+    case "export_source" => Expected.NotYet(noteYaml)
     case _               => Expected.NotYet("the writes and the checks: M4")
+
+  private def noteYaml: String =
+    "a source's export is its note's YAML front matter, written by the library D21 chooses: its spike is M4's"
 
   private def renderedFromAnswer: String =
     "a tool's Markdown is rendered from the answer alone, which does not name the citekey asked (migration.md §6)"
@@ -67,7 +70,7 @@ object LibraryOracleReplay:
       case passages if passages.startsWith("/passages") => Expected.Same
       case "/articles"              => Expected.NotYet("the articles that cite a source: research, M5")
       case "/lint"                  => Expected.NotYet("a source's lint: the checks, M4")
-      case "/export"                => Expected.NotYet("S2: a source's export")
+      case "/export"                => Expected.NotYet(noteYaml)
       case "/view?section=nonsense" =>
         Expected.SameStatus("a refusal's body is next's problem: outcome, group, case, text (migration.md §6)")
       case view if view.startsWith("/view") => Expected.Same
