@@ -54,6 +54,58 @@ final class FetchChainSuite extends FunSuite:
       Plugin.Failure.Refused(Plugin.Failure.Reason("a challenge page"))
     )
 
+  test("a host copy wins without calling its fallback"):
+    val url = SourceFetcher.File.Url("https://repo.zq.example/copy.pdf")
+    val copy = SourceFetcher.Copy(SourceFetcher.File.Source("probe"), url, SourceFetcher.File.Extension("pdf"), None)
+    val fallback = new SourceFetcher.Fallback:
+      def fetch(context: SourceFetcher.Context): SourceFetcher.Fetched = throw AssertionError("must not resume")
+    val (outcome, _) = run(
+      Vector(step(Registry.Id("open"), ChainProbe.open(SourceFetcher.Fetched.AfterCopies(Vector(copy), fallback)))),
+      FetchOrder.Path.LegalOnly,
+      FetchOrder.Unauthorised.Withheld,
+      Map(
+        Url("https://repo.zq.example/copy.pdf") ->
+          Response(Status(200), Vector.empty, Content.utf8("%PDF-1.4\n" + "p" * 2048))
+      )
+    )
+    assertEquals(foundBy(outcome), Some(Registry.Id("open")))
+
+  test("a fallback runs through the guard; a thrown failure does not stop the next fetcher"):
+    val fallback = new SourceFetcher.Fallback:
+      def fetch(context: SourceFetcher.Context): SourceFetcher.Fetched = throw IllegalStateException("probe")
+    val (outcome, _) = run(
+      Vector(
+        step(Registry.Id("broken"), ChainProbe.open(SourceFetcher.Fetched.AfterCopies(Vector.empty, fallback))),
+        step(Registry.Id("next"), ChainProbe.open(SourceFetcher.Fetched.Found(ChainProbe.pdf)))
+      ),
+      FetchOrder.Path.LegalOnly,
+      FetchOrder.Unauthorised.Withheld
+    )
+    assertEquals(foundBy(outcome), Some(Registry.Id("next")))
+    assert(said(outcome).exists(_.said match
+      case FetchOutcome.Said.Failed(_) => true
+      case _                           => false))
+
+  test("a fallback cannot recursively schedule another fallback"):
+    val calls = AtomicReference(0)
+    val fallback = new SourceFetcher.Fallback:
+      def fetch(context: SourceFetcher.Context): SourceFetcher.Fetched =
+        val _ = calls.updateAndGet(_ + 1)
+        SourceFetcher.Fetched.AfterCopies(Vector.empty, this)
+    val (outcome, _) = run(
+      Vector(step(Registry.Id("open"), ChainProbe.open(SourceFetcher.Fetched.AfterCopies(Vector.empty, fallback)))),
+      FetchOrder.Path.LegalOnly,
+      FetchOrder.Unauthorised.Withheld
+    )
+    assertEquals(calls.get(), 1)
+    assertEquals(
+      said(outcome).map(_.said),
+      Vector(
+        FetchOutcome.Said
+          .Missed(SourceFetcher.Absence.Unanswered, Plugin.Failure.Broken(Plugin.Failure.Breakage.Internal))
+      )
+    )
+
   test("the first fetcher that finds a copy answers, with what the ones before it said; the rest are not asked"):
     val (outcome, _) = run(
       Vector(

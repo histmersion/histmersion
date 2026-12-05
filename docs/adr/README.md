@@ -77,3 +77,4 @@ audited and moved here.
 | [0041](0041-refactor-tooling-quirks.md) | The refactor tools read the project's own SemanticDB and back off where Scala 3 refuses an edit |
 | [0042](0042-agent-hook-refuses-scripted-edits.md) | An agent hook refuses ad-hoc scripted file edits |
 | [0043](0043-base-map-styles.md) | The base map styles: OSM Carto's readable map and a Patterson-style physical map |
+| [0044](0044-host-owned-core-budget.md) | CORE spending is persisted by the host and shared with its callers |
