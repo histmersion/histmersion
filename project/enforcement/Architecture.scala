@@ -330,7 +330,9 @@ object Architecture {
   }
 
   def testEdges(part: Part): Seq[String] =
-    if part.id == "plugin-testkit" then Seq("plugin-fixtures-testkit-probe") else Seq.empty
+    if part.id == "plugin-testkit" then Seq("plugin-fixtures-testkit-probe")
+    else if part.kind == PartKind.Plugin then Seq("plugin-testkit")
+    else Seq.empty
 
   def providedEdges(part: Part): Seq[String] =
     (if part.libraries.contains(L.chimney) then Seq(chimneyIron) else Seq.empty) ++

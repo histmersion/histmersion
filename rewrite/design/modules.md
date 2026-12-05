@@ -121,7 +121,7 @@ one listed (`dependencies.md`); a known alternative on any class path is E-ALTER
 | `plugin-api` | `newtype` (its own `Pure` newtypes), the Scala library | every area, the kernel's problems, JSON, the database |
 | `plugin-host` (= `util.plugins` model + infra) | plugin-api, `util.runtime`, `util.http`, `util.storage`, `util.process`, `util.settings` | domains |
 | `upstreams-<service>` (openalex, crossref, archiveorg, core, pmc, europepmc, wikidata, jats, landing, dating, media, unpaywall) | plugin-api, sttp core | the host, every area |
-| `plugins-<kind>` (fetchers, events, media, gazetteers, ai-http, ai-cli, calibre, vaults) | plugin-api, their upstreams | the host, every area |
+| `plugins-<kind>` (fetchers, events, media, gazetteers, ai-http, ai-cli, calibre, vaults) | plugin-api, their upstreams; `plugin-testkit` on their test class path only (`Architecture.testEdges`), as a plugin author's tests have it | the host, every area |
 | `plugin-testkit` | plugin-host | areas |
 | `plugin-fixtures/*` | plugin-api only; never on the server's class path (`testkit-probe` is on `plugin-testkit`'s test class path only: `Architecture.testEdges`, a `test->compile` edge) | everything else |
 | `plugin-resolver` | console, coursier | everything else |
