@@ -72,6 +72,18 @@ final class ListenerSuite extends FunSuite:
     assertEquals(found._1, 403, found._2)
     assert(found._2.contains(""""outcome":"Refused""""), found._2)
 
+  test("About answers the build, the health, the job counts and the configuration file over HTTP"):
+    val found = answers(Vector("about"), trusted = Vector(loopback))
+    assertEquals(found.map(_._1), Vector(200))
+    assertEquals(
+      found(0)._2,
+      """{"name":"Histmersion","build":{"version":"test","gitCommit":null,"commitDate":null,"dirty":false,""" +
+        """"licence":"AGPL-3.0-or-later","sourceUrl":"https://github.com/histmersion/histmersion"},""" +
+        """"health":{"status":"ok","db":"ok","schemaVersion":"116","converter":null,"warnings":[]},""" +
+        """"jobs":{"queued":0,"running":0,"done":0,"failed":0,"paused":0,"cancelled":0},"problems":[],""" +
+        """"configFile":{"path":null,"loaded":false,"unknownKeys":[]}}"""
+    )
+
   test("a settings write over HTTP changes the file and the page reads it back"):
     val composition = TestComposition(reference, Vector(loopback), TestComposition.owner).composition
     val found = Scope.supervised {

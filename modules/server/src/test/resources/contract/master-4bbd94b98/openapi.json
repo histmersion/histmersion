@@ -143,10 +143,219 @@
           }
         }
       }
+    },
+    "/api/about": {
+      "get": {
+        "operationId": "getApiAbout",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/About"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "About": {
+        "title": "About",
+        "type": "object",
+        "required": [
+          "name",
+          "build",
+          "health",
+          "jobs"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "build": {
+            "$ref": "#/components/schemas/BuildStamp"
+          },
+          "health": {
+            "$ref": "#/components/schemas/Health"
+          },
+          "jobs": {
+            "$ref": "#/components/schemas/JobCounts"
+          },
+          "counts": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CorpusCounts"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lastBackup": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Info1"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lastBackupAgeSeconds": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "configFile": {
+            "$ref": "#/components/schemas/ConfigFileInfo"
+          },
+          "agentLease": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AgentLeaseInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "plugins": {
+            "$ref": "#/components/schemas/PluginsReport"
+          },
+          "storage": {
+            "$ref": "#/components/schemas/Report"
+          },
+          "upstreams": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UpstreamQuota"
+            }
+          },
+          "acquireRecheck": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecheckStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "BuildStamp": {
+        "title": "BuildStamp",
+        "type": "object",
+        "required": [
+          "version"
+        ],
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "gitCommit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "commitDate": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dirty": {
+            "type": "boolean"
+          },
+          "licence": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sourceUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "ConfigFileInfo": {
+        "title": "ConfigFileInfo",
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "loaded": {
+            "type": "boolean"
+          },
+          "unknownKeys": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "JobCounts": {
+        "title": "JobCounts",
+        "type": "object",
+        "properties": {
+          "queued": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "running": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "done": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "failed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "paused": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "cancelled": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "Change": {
         "title": "Change",
         "type": "object",

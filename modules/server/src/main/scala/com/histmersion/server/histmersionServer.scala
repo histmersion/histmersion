@@ -1,13 +1,17 @@
 package com.histmersion.server
 
-import com.histmersion.api.settings.instance.Info
+import com.histmersion.api.settings.instance.{About, Info}
 import com.histmersion.config.database.DatabaseConfig
 import com.histmersion.config.settings.{AccessConfig, LayeredSettings, Layers, ReferenceConf, RolesConfig}
 import com.histmersion.kernel.boundary.config.NewtypeConfig.given
 import com.histmersion.util.database.{Database, Instance}
+import com.histmersion.util.identity.Ids
+import com.histmersion.util.jobs.{JobService, PostgresJobRepository}
 import com.histmersion.util.runtime.Scope
 import com.histmersion.util.storage.{Files, Key, Location, Root}
 import hearth.kindlings.sconfigderivation.ConfigReader
+import java.security.SecureRandom
+import java.time.Clock
 import org.ekrich.config.ConfigValueFactory
 import scala.jdk.CollectionConverters.*
 import scribe.Logger
@@ -44,6 +48,10 @@ import sttp.tapir.server.netty.sync.NettySyncServer
       access <- AccessConfig.access(layers.resolved).left.map(_.toString)
       catalogue = ReferenceConf.of(reference).catalogue
       roles <- RolesConfig.roles(layers, catalogue, ServerPolicy.known).left.map(_.toString)
+      source <- ConfigReader[About.Build.Source]
+        .from(layers.resolved.getValue("histmersion.server.source-url"))
+        .left
+        .map(_.toString)
     yield Database.open(database, Instance.Holder("histmersion-server")) { opened =>
       opened.holding {
         opened.migrate() match
@@ -51,12 +59,22 @@ import sttp.tapir.server.netty.sync.NettySyncServer
             Logger.root.error(s"the database could not be migrated: ${problems.toString}")
             ServerExit.Failed
           case Right(schema) =>
+            val clock = Clock.systemUTC()
             val composition = Composition(
               settings = LayeredSettings(layers, catalogue, StoredSettingsFile(root)),
               access = access,
               roles = roles,
               info = Info(Info.Name("Histmersion"), Info.Version("next")),
-              schema = schema
+              build = About.Build(
+                version = Info.Version("next"),
+                gitCommit = None,
+                commitDate = None,
+                dirty = About.Build.Dirty(false),
+                licence = Some(About.Build.Licence("AGPL-3.0-or-later")),
+                sourceUrl = Some(source)
+              ),
+              schema = schema,
+              jobs = JobService(opened.transactor, PostgresJobRepository(), clock, Ids(clock, SecureRandom()))
             )
             val hosts = layers.resolved.getStringList("histmersion.server.host").asScala.toList
             val port = layers.resolved.getInt("histmersion.server.port")

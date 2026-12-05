@@ -13,3 +13,4 @@ final class InstanceHandlers(controllers: InstanceControllers, authorizer: Autho
       case InstanceOperations.Version => authorizer.lend(Grant.InstanceRead, principal)(controllers.version)
       case InstanceOperations.Health  => authorizer.lend(Grant.InstanceRead, principal)(controllers.health)
       case InstanceOperations.Session => authorizer.lend(Grant.InstanceRead, principal)(controllers.session)
+      case InstanceOperations.About   => authorizer.lend(Grant.InstanceRead, principal)(controllers.about)

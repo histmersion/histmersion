@@ -1,10 +1,11 @@
 package com.histmersion.server
 
 import com.histmersion.api.settings.SettingsOperations
-import com.histmersion.api.settings.instance.{Info, InstanceOperations}
+import com.histmersion.api.settings.instance.{About, Info, InstanceOperations}
 import com.histmersion.operations.grant.Authorizer
 import com.histmersion.operations.registry.Registry
 import com.histmersion.util.database.Schema
+import com.histmersion.util.jobs.JobService
 import com.histmersion.util.settings.instance.{InstanceControllers, InstanceHandlers}
 import com.histmersion.util.settings.{
   Access,
@@ -26,7 +27,9 @@ final class Composition(
     val access: Access,
     val roles: Roles,
     val info: Info,
-    val schema: Schema.Version
+    val build: About.Build,
+    val schema: Schema.Version,
+    val jobs: JobService
 ):
   lazy val policy: ServerPolicy = DI.wire[ServerPolicy]
   lazy val authorizer: Authorizer = DI.wire[Authorizer]

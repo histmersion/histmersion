@@ -46,11 +46,35 @@ object OpenApiContractSuite:
     val description = text.traverseOutputs { case body: EndpointIO.Body[?, ?] => body.info.description.toVector }
     statusCode(StatusCode.BadRequest).and(Operation.json[Error].description(description.mkString(", ")))
 
-  def compared: Vector[String] = Vector("/api/version", "/api/health", "/api/settings", "/api/session")
+  def compared: Vector[String] =
+    Vector("/api/version", "/api/health", "/api/settings", "/api/session", "/api/about")
 
-  def intended: Vector[String] = errorOutcome ++ session ++ statedFields ++ enumerations
+  def intended: Vector[String] = errorOutcome ++ session ++ statedFields ++ enumerations ++ titles
 
-  def notYet: Vector[String] = problemData
+  def notYet: Vector[String] = problemData ++ aboutParts
+
+  def titles: Vector[String] = Vector(
+    "schema BuildStamp (next: Build).title: master BuildStamp, next Build",
+    "schema ConfigFileInfo (next: ConfigFile).title: master ConfigFileInfo, next ConfigFile",
+    "schema JobCounts (next: Jobs).title: master JobCounts, next Jobs"
+  )
+
+  def aboutParts: Vector[String] = Vector(
+    "schema About.properties: only master has acquireRecheck = " +
+      """{"anyOf":[{"$ref":"#/components/schemas/RecheckStatus"},{"type":"null"}]}""",
+    "schema About.properties: only master has agentLease = " +
+      """{"anyOf":[{"$ref":"#/components/schemas/AgentLeaseInfo"},{"type":"null"}]}""",
+    "schema About.properties: only master has counts = " +
+      """{"anyOf":[{"$ref":"#/components/schemas/CorpusCounts"},{"type":"null"}]}""",
+    "schema About.properties: only master has lastBackup = " +
+      """{"anyOf":[{"$ref":"#/components/schemas/Info1"},{"type":"null"}]}""",
+    "schema About.properties: only master has lastBackupAgeSeconds = " +
+      """{"type":["integer","null"],"format":"int64"}""",
+    """schema About.properties: only master has plugins = {"$ref":"#/components/schemas/PluginsReport"}""",
+    """schema About.properties: only master has storage = {"$ref":"#/components/schemas/Report"}""",
+    "schema About.properties: only master has upstreams = " +
+      """{"type":"array","items":{"$ref":"#/components/schemas/UpstreamQuota"}}"""
+  )
 
   def errorOutcome: Vector[String] = Vector(
     "schema Error.required: only next lists outcome",
@@ -68,7 +92,12 @@ object OpenApiContractSuite:
     "schema Field.required: only next lists doc, source",
     "schema Write.required: only next lists literalConsent, reload",
     "schema Written.required: only next lists changed, unchanged, version, created, restart, warnings, restartable",
-    "schema ReloadReport.required: only next lists applied, restartOnly, rebuilt, plugins, draining, errors, warnings"
+    "schema ReloadReport.required: only next lists applied, restartOnly, rebuilt, plugins, draining, errors, warnings",
+    "schema About.required: only next lists problems, configFile",
+    "schema BuildStamp (next: Build).required: only next lists dirty",
+    """schema ConfigFileInfo (next: ConfigFile): only next has required = ["loaded","unknownKeys"]""",
+    "schema JobCounts (next: Jobs): only next has required = " +
+      """["queued","running","done","failed","paused","cancelled"]"""
   )
 
   def enumerations: Vector[String] = Vector(

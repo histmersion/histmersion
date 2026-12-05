@@ -1,9 +1,14 @@
 package com.histmersion.server
 
-import com.histmersion.api.settings.instance.Info
+import com.histmersion.api.settings.instance.{About, Info}
 import com.histmersion.config.settings.{LayeredSettings, Layers, ReferenceConf}
+import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.util.database.Schema
+import com.histmersion.util.identity.Ids
+import com.histmersion.util.jobs.{Job, JobService}
 import com.histmersion.util.settings.{Access, Roles, SettingsFile}
+import java.time.{Clock, Instant, ZoneOffset}
+import java.util.Random
 import java.util.concurrent.atomic.AtomicReference
 
 final case class TestComposition(reference: String, trusted: Vector[Access.Network], trustedAs: Roles.Name):
@@ -29,8 +34,19 @@ final case class TestComposition(reference: String, trusted: Vector[Access.Netwo
         .of(TestComposition.roles, trustedAs, ServerPolicy.known)
         .fold(problems => throw AssertionError(problems.toString), identity),
       info = Info(Info.Name("Histmersion"), Info.Version("test")),
-      schema = Schema.Version("116")
+      build = About.Build(
+        version = Info.Version("test"),
+        gitCommit = None,
+        commitDate = None,
+        dirty = About.Build.Dirty(false),
+        licence = Some(About.Build.Licence("AGPL-3.0-or-later")),
+        sourceUrl = Some(About.Build.Source("https://github.com/histmersion/histmersion"))
+      ),
+      schema = Schema.Version("116"),
+      jobs = JobService.InMemory(AtomicReference(Map.empty[Id[Job], Job]), clock, Ids(clock, Random(5)))
     )
+
+  def clock: Clock = Clock.fixed(Instant.parse("2026-12-05T12:00:00Z"), ZoneOffset.UTC)
 
 object TestComposition:
   def owner: Roles.Name = Roles.Name("owner")
