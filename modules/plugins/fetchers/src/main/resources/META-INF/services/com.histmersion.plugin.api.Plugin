@@ -1,2 +1,3 @@
 com.histmersion.plugins.fetchers.ArxivPlugin
 com.histmersion.plugins.fetchers.ArchiveOrgPlugin
+com.histmersion.plugins.fetchers.PmcPlugin

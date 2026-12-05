@@ -1,0 +1,1 @@
+{"verb":"GET","url":"https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=DOI%3A%2210.9999%2Fzq-histmersion-no-such-work%22&resultType=core&format=json&pageSize=5","status":200,"headers":[{"name":"content-type","value":"application/json;charset=UTF-8"}]}
