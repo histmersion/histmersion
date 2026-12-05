@@ -251,7 +251,7 @@ final class ListenerSuite extends FunSuite:
     assert(found(2)._2.startsWith("""{"outcome":"Conflict","problems":[{"group":"note","case":"Changed""""))
 
   test("a source is marked read and listed over HTTP; a place is unreadable, a period no item"):
-    val composition = TestComposition(reference, Vector(loopback)).composition
+    val composition = TestComposition(reference, Vector(loopback), TestComposition.owner).composition
     val found = Scope.supervised {
       val server = NettySyncServer(composition.options).host("127.0.0.1").port(0)
       val binding = summon[Scope].lending(server.addEndpoints(composition.endpoints.toList).start())
