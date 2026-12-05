@@ -226,6 +226,11 @@ object Source:
     def mentioning(needle: Rename.Needle)(using ReadTx): Either[Problems, Vector[Mentioning]]
     def retext(retext: Rename.Retext, at: Time)(using WriteTx): Either[Problems, Unit]
     def alias(rename: Rename, at: Time)(using WriteTx): Either[Problems, Unit]
+    def counted(citekey: Citekey)(using ReadTx): Either[Problems, Vector[Deletion.Count]]
+    def citing(citekey: Citekey)(using ReadTx): Either[Problems, Vector[Edge]]
+    def remove(citekey: Citekey, citing: Vector[Edge], creator: Creator, at: Time)(using
+        WriteTx
+    ): Either[Problems, Unit]
 
   final case class Mentioning(citekey: Citekey, summary: Option[Summary], notes: Option[Notes])
 
@@ -233,6 +238,8 @@ object Source:
     def renamed(rename: Rename, shorts: Set[Citekey], creator: Creator)(using
         WriteTx
     ): Either[Problems, Referrer.Renamed]
+    def report(source: Source, keys: Vector[Citekey])(using ReadTx): Either[Problems, Deletion.Report]
+    def deleting(source: Source, keys: Vector[Citekey])(using WriteTx): Either[Problems, Unit]
 
   object Referrer:
     type Table = Table.T
@@ -265,6 +272,28 @@ object Source:
                 case Left(problems) => Left(problems)
                 case Right(found)   => loop(other, columns ++ found.columns, texts ++ found.texts)
         loop(all.toList, Vector.empty, Vector.empty)
+
+      def report(own: Deletion.Report, source: Source, keys: Vector[Citekey])(using
+          ReadTx
+      ): Either[Problems, Deletion.Report] =
+        @tailrec def loop(rest: List[Referrer], kept: Deletion.Report): Either[Problems, Deletion.Report] =
+          rest match
+            case Nil            => Right(kept)
+            case first :: other =>
+              first.report(source, keys) match
+                case Left(problems) => Left(problems)
+                case Right(found)   => loop(other, kept.and(found))
+        loop(all.toList, own)
+
+      def deleting(source: Source, keys: Vector[Citekey])(using WriteTx): Either[Problems, Unit] =
+        @tailrec def loop(rest: List[Referrer]): Either[Problems, Unit] =
+          rest match
+            case Nil            => Right(())
+            case first :: other =>
+              first.deleting(source, keys) match
+                case Left(problems) => Left(problems)
+                case Right(())      => loop(other)
+        loop(all.toList)
 
     object Registry:
       def none: Registry = Registry(Vector.empty)
