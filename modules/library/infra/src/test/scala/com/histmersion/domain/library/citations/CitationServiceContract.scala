@@ -142,3 +142,11 @@ abstract class CitationServiceContract extends FunSuite:
         Right(Vector(Contradiction(Cited.of(Samples.tell), None)))
       )
     }
+
+  test("an article's title by its name, from the port; a name no article has is left out"):
+    withService(library) { citations =>
+      assertEquals(
+        citations.articles(Set(Edge.Name("zq_article"), Edge.Name("zqgamma1975"))),
+        Right(Map(Edge.Name("zq_article") -> Articles.Title("Zq walls")))
+      )
+    }

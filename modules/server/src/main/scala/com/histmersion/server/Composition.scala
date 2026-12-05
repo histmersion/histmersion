@@ -12,7 +12,9 @@ import com.histmersion.domain.library.{LibraryControllers, LibraryHandlers}
 import com.histmersion.domain.library.citations.CitationService
 import com.histmersion.domain.library.findings.FindingService
 import com.histmersion.domain.library.notes.SourceNote
-import com.histmersion.domain.library.sources.SourceService
+import com.histmersion.domain.library.page.SourcePages
+import com.histmersion.domain.library.sources.{Source, SourceService}
+import com.histmersion.kernel.boundary.markdown.MarkdownHtml
 import com.histmersion.api.settings.SettingsOperations
 import com.histmersion.api.settings.instance.{About, Info, InstanceOperations, UiConfig}
 import com.histmersion.config.settings.Ui
@@ -75,6 +77,7 @@ final class Composition(
     val findings: FindingService,
     val citations: CitationService,
     val sourceNotes: SourceNote.Format,
+    val doiResolver: Source.Doi.Resolver,
     val reloading: Reloading^,
     val restarter: Restarter
 ):
@@ -152,6 +155,20 @@ final class Composition(
   lazy val marksHandlers: MarksHandlers = DI.wire[MarksHandlers]
   lazy val libraryControllers: LibraryControllers = DI.wire[LibraryControllers]
   lazy val libraryHandlers: LibraryHandlers = DI.wire[LibraryHandlers]
+  lazy val sourcePages: SourcePages = SourcePages(
+    sources = sources,
+    findings = findings,
+    citations = citations,
+    prose = MarkdownHtml.tables,
+    resolver = doiResolver
+  )
+  lazy val pages: ServerPages = ServerPages(
+    sources = sourcePages,
+    authentication = authentication,
+    authorizer = authorizer,
+    answers = answers,
+    build = webBuild
+  )
 
   def options: NettySyncServerOptions =
     NettySyncServerOptions.customiseInterceptors

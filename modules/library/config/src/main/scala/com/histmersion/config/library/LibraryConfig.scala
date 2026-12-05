@@ -1,7 +1,7 @@
 package com.histmersion.config.library
 
 import com.histmersion.domain.library.citations.Cited
-import com.histmersion.domain.library.sources.{Body, Passages as Found}
+import com.histmersion.domain.library.sources.{Body, Passages as Found, Source}
 import com.histmersion.kernel.boundary.config.NewtypeConfig.given
 import hearth.kindlings.sconfigderivation.{ConfigDecodingError, ConfigReader}
 import org.ekrich.config.Config
@@ -34,5 +34,14 @@ object LibraryConfig:
 
   final case class Root(histmersion: Block) derives ConfigReader
 
+  final case class Pages(doiResolver: Source.Doi.Resolver) derives ConfigReader
+
+  final case class Shown(ui: Pages) derives ConfigReader
+
+  final case class Page(histmersion: Shown) derives ConfigReader
+
   def settings(root: Config): Either[ConfigDecodingError, LibraryConfig] =
     ConfigReader[Root].from(root.root).map(_.histmersion.limits)
+
+  def pages(root: Config): Either[ConfigDecodingError, Pages] =
+    ConfigReader[Page].from(root.root).map(_.histmersion.ui)

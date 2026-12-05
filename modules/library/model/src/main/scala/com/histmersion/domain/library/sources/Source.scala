@@ -48,7 +48,9 @@ object Source:
   object Author extends Newtype[String, Pure]
 
   type Doi = Doi.T
-  object Doi extends Newtype[String, Pure]
+  object Doi extends Newtype[String, Pure]:
+    type Resolver = Resolver.T
+    object Resolver extends Newtype[String, Pure]
 
   type Venue = Venue.T
   object Venue extends Newtype[String, Pure]

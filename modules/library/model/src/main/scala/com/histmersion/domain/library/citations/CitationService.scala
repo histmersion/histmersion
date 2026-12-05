@@ -12,6 +12,7 @@ trait CitationService:
   def neighbors(citekey: Citekey, kinds: Set[Edge.Kind]): Either[Problems, Vector[Neighbor]]
   def graph(citekey: Citekey, depth: Option[Cited.Graph.Depth]): Either[Problems, Cited.Graph]
   def contradictions(asked: Contradiction.Asked): Either[Problems, Vector[Contradiction]]
+  def articles(names: Set[Edge.Name]): Either[Problems, Map[Edge.Name, Articles.Title]]
 
 object CitationService:
   final case class Site(
@@ -58,6 +59,9 @@ object CitationService:
         .flatMap(found => transactor.read(repository.neighbors(found, kinds)))
         .flatMap(listed => named(site, listed))
 
+    def articles(names: Set[Edge.Name]): Either[Problems, Map[Edge.Name, Articles.Title]] =
+      site.articles.titles(names)
+
     def graph(citekey: Citekey, depth: Option[Cited.Graph.Depth]): Either[Problems, Cited.Graph] =
       val reach = depth.getOrElse(site.depth).within(site.deepest)
       current(site, citekey).flatMap(root =>
@@ -99,6 +103,9 @@ object CitationService:
                   walk(step = Cited.Graph.Depth.of(step.steps + 1), reach = reach, next, grown, links ++ touching)
 
   final class InMemory(state: AtomicReference[LibraryState], site: Site) extends CitationService:
+    def articles(names: Set[Edge.Name]): Either[Problems, Map[Edge.Name, Articles.Title]] =
+      site.articles.titles(names)
+
     def neighbors(citekey: Citekey, kinds: Set[Edge.Kind]): Either[Problems, Vector[Neighbor]] =
       current(site, citekey).flatMap { found =>
         val library = state.get()
