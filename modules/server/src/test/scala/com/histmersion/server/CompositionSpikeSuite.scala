@@ -17,7 +17,7 @@ final class CompositionSpikeSuite extends FunSuite:
 
   test("wire builds a composition's graph over lent capabilities, inside the block that lends them"):
     val answered =
-      Http.open(client)(Composition(Files.inMemory(Location.Scratch), processes, summon[Http]).shell.round())
+      Http.open(client)(new Composition(Files.inMemory(Location.Scratch), processes, summon[Http]).shell.round())
     assertEquals(answered, Right("ran"))
 
   test("autowire builds the same graph from the capabilities passed to it"):
