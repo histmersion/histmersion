@@ -239,7 +239,7 @@ final class TypedRules(placement: Placement, testSources: Boolean, entryPoint: B
 
   private def classText(apply: Apply)(using Context): Unit =
     val method = apply.fun.symbol
-    if method.exists && TypedRules.classTextChecked(placement) then
+    if method.exists && TypedRules.classTextChecked(placement, testSources) then
       apply.fun match
         case Apply(_, _) | TypeApply(_, _) => ()
         case _                             =>
@@ -624,4 +624,5 @@ object TypedRules:
     "com.raquo.laminar.defs.complex.ComplexSvgKeys.className"
   )
 
-  def classTextChecked(placement: Placement): Boolean = placement.inArea("web") || placement.inArea("web-kernel")
+  def classTextChecked(placement: Placement, testSources: Boolean): Boolean =
+    !testSources || placement.inArea("web") || placement.inArea("web-kernel")

@@ -163,6 +163,19 @@ E-CLASSTEXT extended to the surfaces, `web-kernel`'s copy of the generated enums
 into `style.css`, `SourcePage` writing `Class` values (`PagesOracleSuite` and §6 of `../m3/acceptance.md` re-run: the
 bytes stay master's).
 
+### 7.4 As built (2026-12-05, lane 1)
+
+Step 1 (#343): the generator writes `Class`/`Token` into both kernels. Step 2: `web-kernel`'s `markup.Classes` (`of`,
+`when`, `bound`) is the one place Laminar's class key is named (#344), then E-CLASSTEXT (#345). Step 3 (#346):
+`StyleUses` reads the constant pools of `web`'s and `web-kernel`'s main class files after `web/compile` (a field or
+method reference to a generated case is a use), beside the word match. Step 4 (its own pull request): `web-kernel`'s
+copy is gone; the word match is gone; `web/compile` compiles every part that sees `wire-kernel` (the closure of
+`dependsOn` over the architecture table) and reads their main class files; E-CLASSTEXT covers all main code;
+`Html.classes(Class*)` splices the attribute; `SourcePage` and `ServerPages` write only `Class` cases, the status and
+the confidence through total matches; the hook classes leave the markup (`../migration.md` §6, ten of them where §7.2
+counted five: the chip fields and `claim` have no rule in master's stylesheet either); master's rules for the rest
+are in `style.css` with next's token names.
+
 Rejected: a second stylesheet for the server pages with its own generator (two looks, two token sets, against §4's
 "the only look"); listing `library-surface` in `Stylesheet.users` (the same widening as step 4 with the word match's
 looseness kept, and one more list to extend per area); naming the page classes from the web's sources to make them

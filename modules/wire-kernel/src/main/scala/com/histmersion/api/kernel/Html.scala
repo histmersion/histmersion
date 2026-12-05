@@ -1,5 +1,6 @@
 package com.histmersion.api.kernel
 
+import com.histmersion.api.kernel.style.Class
 import java.lang.StringBuilder
 import java.util.Locale
 import scala.annotation.tailrec
@@ -81,6 +82,8 @@ object Html:
   val empty: Html = new Html("")
 
   def joined(parts: Seq[Html], separator: Html): Html = new Html(parts.map(_.markup).mkString(separator.markup))
+
+  def classes(first: Class, rest: Class*): Html = new Html((first +: rest).map(_.name).mkString(" class=\"", " ", "\""))
 
   def escaped(text: String): String =
     text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&#39;")

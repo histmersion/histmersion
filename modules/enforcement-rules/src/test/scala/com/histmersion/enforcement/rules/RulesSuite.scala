@@ -260,6 +260,13 @@ final class RulesSuite extends munit.FunSuite:
     refusesWith(htmlProbe, page, shown("html\"\"\"<p CLASS = 'lead'>$text</p>\"\"\""))
     admitsWith(htmlProbe, page, shown("html\"\"\"<p data-class=\"lead\">$text</p>\"\"\""))
     admitsWith(htmlProbe, page, shown("html\"<p>$text</p>\""))
+    val surface = Placement("library", "surface", List("com.histmersion.domain.library"))
+    def drawn(path: String): Map[String, String] = Map(
+      path -> ("package com.histmersion.domain.library.page\n\nimport com.histmersion.api.kernel.Html\n" +
+        "import com.histmersion.api.kernel.Html.html\n\nobject A:\n  def shown: Html = html\"\"\"<p class=\"lead\">x</p>\"\"\"\n")
+    )
+    refusesWith(htmlProbe, surface, drawn("src/main/scala/A.scala"))
+    admitsWith(htmlProbe, surface, drawn("src/test/scala/A.scala"))
     val keyProbe = supported(
       Map(
         "Keys.scala" -> ("package com.raquo.laminar.defs.complex\n\nfinal class CompositeKey:\n" +

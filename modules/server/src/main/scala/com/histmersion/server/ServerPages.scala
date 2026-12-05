@@ -2,6 +2,7 @@ package com.histmersion.server
 
 import com.histmersion.api.kernel.{BuildId, Html}
 import com.histmersion.api.kernel.Html.html
+import com.histmersion.api.kernel.style.Class
 import com.histmersion.api.library.Citekey
 import com.histmersion.domain.kernel.problem.{Outcome, Problems}
 import com.histmersion.domain.library.page.{SourcePage, SourcePages}
@@ -64,8 +65,8 @@ object ServerPages:
           html"""<!doctype html><html lang="en"><head><meta charset="utf-8">""",
           html"""<meta name="viewport" content="width=device-width,initial-scale=1"><title>$title · Histmersion</title>""",
           html"""<link rel="stylesheet" href="/web/style.css?v=${BuildId.written(build)}"></head>""" ++
-            html"""<body class="article-page" data-page="source">""",
-          html"""<div class="nav"><a href="/">← Histmersion</a></div>""",
+            html"""<body${Html.classes(Class.ArticlePage)} data-page="source">""",
+          html"""<div${Html.classes(Class.Nav)}><a href="/">← Histmersion</a></div>""",
           html"""<main id="page-content">$body</main>""",
           html"""</body></html>"""
         ),

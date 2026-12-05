@@ -145,7 +145,7 @@ final class SourcePagesSuite extends FunSuite:
     val body = shown(pages.page(WireCitekey("zqalpha1990_tell"), SourcePage.Full.Full, None))
     assert(
       body.endsWith(
-        """<hr><div class="reading src-body"><p>The walls fell.</p>""" + "\n" +
+        """<hr><div class="reading"><p>The walls fell.</p>""" + "\n" +
           """<p><img loading="lazy" src="/source/zqalpha1990_tell/assets/a-b.png" alt="Figure 1" /></p>""" + "\n</div>"
       ),
       body
@@ -160,7 +160,7 @@ final class SourcePagesSuite extends FunSuite:
   test("a search marks the page and keeps the trimmed query in the toggle"):
     val body =
       shown(pages.page(WireCitekey("zqalpha1990_tell"), SourcePage.Full.SummaryOnly, Some(SourcePage.Query(" walls "))))
-    assert(body.startsWith("""<p class="toggle match-nav" data-matches="3">3 matches"""), body)
+    assert(body.startsWith("""<p class="toggle" data-matches="3">3 matches"""), body)
     assert(body.contains("""<h1>The <mark id="hl1">walls</mark> of Zqtell</h1>"""), body)
     assert(body.contains("""href="/source/zqalpha1990_tell?full=true&amp;q=walls">"""), body)
 

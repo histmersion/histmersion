@@ -32,7 +32,18 @@ final class PagesOracleSuite extends FunSuite:
       }
       .toMap
 
-  private def master(name: String): String = sections.getOrElse(name, fail(s"master's oracle has no section $name"))
+  private def master(name: String): String =
+    withoutHooks(sections.getOrElse(name, fail(s"master's oracle has no section $name")))
+
+  private def withoutHooks(text: String): String =
+    text
+      .replaceAll("""class="chip chip-[a-z]+"""", "class=\"chip\"")
+      .replace("<div class=\"claim\">", "<div>")
+      .replace("<span class=\"conf-text\">", "<span>")
+      .replace("class=\"toggle match-nav\"", "class=\"toggle\"")
+      .replace(" class=\"next-match\"", "")
+      .replace("class=\"src-summary reading\"", "class=\"reading\"")
+      .replace("class=\"reading src-body\"", "class=\"reading\"")
 
   private def withoutFormatNotice(text: String): String =
     text.replaceAll("""<details class="format-notice[^"]*">.*?</details>""", "")
@@ -118,11 +129,11 @@ final class PagesOracleSuite extends FunSuite:
     val marked = SourcePage.highlighted(drawn, Some(SourcePage.Query("  Ugarit ")))
     assert(
       marked.markup.startsWith(
-        """<p class="toggle match-nav" data-matches="4">4 matches · <a href="#hl1" class="next-match">"""
+        """<p class="toggle" data-matches="4">4 matches · <a href="#hl1">"""
       ),
       marked.markup
     )
-    assert(marked.markup.contains("""<div class="claim"><mark id="hl2">Ugarit</mark> destroyed"""), marked.markup)
+    assert(marked.markup.contains("""<div><mark id="hl2">Ugarit</mark> destroyed"""), marked.markup)
     assert(
       marked.markup.contains("""data-ck="anon_tablets" href="/source/anon_tablets"><mark id="hl1">"""),
       marked.markup
