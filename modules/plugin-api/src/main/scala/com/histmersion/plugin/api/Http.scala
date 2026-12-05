@@ -27,6 +27,7 @@ object Http:
 
       /** The value of one of the plugin's credentials, filled in by the host as the request leaves. */
       case Hidden(credential: Credential)
+      case Bearer(credential: Credential)
 
     object Value:
       type Text = Text.T

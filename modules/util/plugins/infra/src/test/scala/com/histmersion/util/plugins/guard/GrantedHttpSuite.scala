@@ -95,6 +95,48 @@ final class GrantedHttpSuite extends FunSuite:
     )
     assertEquals(sent.get(), Vector.empty)
 
+  test("a bearer credential stays hidden while the host adds the scheme"):
+    val (http, sent) = answering(Status(200))
+    val bearer = Http.Header(
+      Http.Header.Name("Authorization"),
+      Http.Header.Value.Bearer(Credential(Credential.Setting("api-key")))
+    )
+    assert(http.get(Http.Url("https://api.zq.example/"), Vector(bearer)).isRight)
+    val carried = sent.get().flatMap(_.hidden)
+    assertEquals(carried.map(_.name), Vector(Header.Name("Authorization")))
+    assert(carried.forall(_.value.verifies(Header.Value("Bearer zq-key"))(_ == _)))
+    assertEquals(sent.get().flatMap(_.headers), Vector.empty)
+    assertEquals(carried.map(_.value.toString), Vector("Secret(hidden)"))
+
+  test("a bearer credential is withheld on a cross-host redirect and rejected when not resolved"):
+    val bearer = Http.Header(
+      Http.Header.Name("Authorization"),
+      Http.Header.Value.Bearer(Credential(Credential.Setting("api-key")))
+    )
+    val (http, sent) = routed(
+      Map(
+        Url("https://api.zq.example/a") -> moved(Status(302), Header.Value("https://eu.mirror.zq.example/b")),
+        Url("https://eu.mirror.zq.example/b") -> ok
+      )
+    )
+    assert(http.get(Http.Url("https://api.zq.example/a"), Vector(bearer)).isRight)
+    assertEquals(sent.get().map(_.hidden.size), Vector(1, 0))
+    val (unresolved, none) = answering(Status(200))
+    assert(
+      unresolved
+        .get(
+          Http.Url("https://api.zq.example/"),
+          Vector(
+            Http.Header(
+              Http.Header.Name("Authorization"),
+              Http.Header.Value.Bearer(Credential(Credential.Setting("missing")))
+            )
+          )
+        )
+        .isLeft
+    )
+    assertEquals(none.get(), Vector.empty)
+
   test("an answer that is no success is the failure the SPI names for it"):
     def failed(status: Status, headers: Header*): Either[Plugin.Failure, Http.Answer] =
       answering(status, headers*)._1.get(Http.Url("https://api.zq.example/"), Vector.empty)
@@ -102,7 +144,12 @@ final class GrantedHttpSuite extends FunSuite:
     assertEquals(failed(Status(410)), Left(Plugin.Failure.NotFound))
     assertEquals(
       failed(Status(429), Header(Header.Name("Retry-After"), Header.Value("30"))),
-      Left(Plugin.Failure.RateLimited(Some(Plugin.Failure.Seconds(30L))))
+      Left(
+        Plugin.Failure.RateLimited(
+          Some(Plugin.Failure.Seconds(30L)),
+          Map(Http.Header.Name("retry-after") -> Http.Header.Value.Text("30"))
+        )
+      )
     )
     assertEquals(failed(Status(503)), Left(Plugin.Failure.RateLimited(None)))
     assertEquals(
