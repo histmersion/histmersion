@@ -64,7 +64,8 @@ content into the compile key.
 - **#188** (the owner's issue on the integrity bootstrap).
 - **`git signed-merge`'s fast-forward**: the helper re-signs and cherry-picks every commit, so a merged PR's commits get
   new SHAs and every stacked PR must be rebased and re-run; a fast-forward when the PR is already on top of the base
-  would keep them.
+  would keep them. Superseded on 2026-12-05 by the merge queue (`integrity.md`, "Merging into `next`"): open until the
+  owner creates the integrity app and applies the new `ruleset-next.json`.
 - **Enforcement changes merged before the key exists** (the coordinator's call: the integrity check is not running
   yet), for the owner to review or veto: #199 (M-NATIVE), #200 (the resource-limit canary), #201 (E-TX), #203 (the
   Central mirror), #205 (`boundary-config`'s allow-list), #206 (the rules plugin in the compile key), #207

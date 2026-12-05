@@ -8,7 +8,8 @@ continuously, with the owner's reviews), which is a planning figure and not a co
 ## How agents work in the rewrite
 
 - **Where:** the branch `next` (decision D1), developed in lanes: one git worktree and one branch per lane, a PR into
-  `next` per slice, merged with `git signed-merge` when CI is green (linear, signed history, as today).
+  `next` per slice, enqueued in GitHub's merge queue when CI is green (squash: one GitHub-signed commit per PR, linear;
+  since 2026-12-05, `m0/integrity.md`).
 - **How many:** at most four lanes at once (owner feedback on concurrency and memory); a native build and the full
   DB suites only when free memory allows (owner feedback on heavy jobs).
 - **CI on every PR:** format, compile (which runs the compiler plugin and the library checks), unit and contract

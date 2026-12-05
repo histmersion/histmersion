@@ -73,23 +73,112 @@ over its cases (`deny-enforcement-edits.cases.jsonl`): it refuses edits of the f
 `master` (`ruleset-master.json`, `owner-fingerprints`, `allowed_signers`), of the hooks and of `.claude/settings.json`,
 and allows a lane's edits of rules, canaries, `project/`, `build.sbt`, the architecture tests and the workflows.
 
-## Merging
+## Merging into `next`: the merge queue (decided 2026-12-05)
 
-`git signed-merge` cherry-picks the pull request onto the base and signs the copies with the everyday key, so the
-commits that land are not the ones the checks ran on. Today that is harmless: the checks ran on the pull request's
-commits. With the rulesets of `.github/enforcement/ruleset-next.json` and `ruleset-master.json` active (required
-checks, strict), a push of new SHAs that never ran the checks is refused; a merge then fast-forwards the branch to
-the pull request's head when the head already contains the base (which the strict policy guarantees), keeping the
-checked commits (and, into `master`, the owner's signatures). For `next` that change is to the owner's
-`~/bin/git-signed-merge`, outside this repository.
+Until 2026-12-05 a lane merged with `git signed-merge`, a fast-forward to the exact head CI had checked, and the
+strict required checks made every other open pull request stale at each merge: the lanes blocked each other. `next`
+now merges through GitHub's merge queue (the `merge_queue` rule of `ruleset-next.json`): a lane enqueues a green pull
+request, the queue builds a merge group on the current tip of `next` (and on the entries ahead of it), the required
+checks run on the merge group's commit, and the queue merges it with **squash**: one commit per pull request on
+`next`, signed by GitHub's web-flow key, so `required_signatures` and `required_linear_history` still hold. The
+strict "up to date" policy is off: the queue is what tests each pull request on the current tip ("Managing a merge
+queue", GitHub Docs: the queue ensures the changes "pass all required status checks when applied to the latest version
+of the target branch" and the pull requests ahead of them, and makes "require branches to be up to date"
+unnecessary). The settings:
 
-## A lane's flow for an enforcement change (into `next`)
+| setting | value | why |
+|---|---|---|
+| `merge_method` | `SQUASH` | GitHub signs the squash commit; a rebase would land unsigned copies, which `required_signatures` refuses |
+| `grouping_strategy` | `ALLGREEN` | every entry's own merge group must pass, not only the group's last: each commit on `next` is a checked one |
+| `max_entries_to_build` / `max_entries_to_merge` | 4 / 4 | the two lanes and a few slices each, without a queue of ten parallel 10-minute builds |
+| `min_entries_to_merge` / wait | 1 / 5 min | a lone pull request merges as soon as it is green |
+| `check_response_timeout_minutes` | 90 | `build` and `integrity-base-rules` take about 10 minutes; a check that never reports fails the entry |
 
-1. The lane opens the enforcement-only pull request, rebased on `next`, signed with the everyday key. `format`,
-   `build`, `build-canaries`, `integrity-base-rules` and `integrity-base-canaries` go green; `integrity-signatures`
-   passes with a note (the base is not `master`).
-2. With every check green, the lane merges it itself (`git signed-merge`, or the fast-forward above). No owner step.
-3. Code that needs the change goes in a second pull request, after the first is merged.
+Which commits land: the merge group's commit is the squash of the pull request on the tip; the queue moves `next` to
+it once its checks pass. `master` is unaffected: a batch into it is still one snapshot commit of `next`'s tree, signed
+with the owner's key ("The owner's flow for a batch into `master`"), whatever the shape of `next`'s history.
+
+### How the queue's checks keep the integrity guarantee
+
+The problem. `merge_group` runs a workflow **from the merge group's commit** (its `GITHUB_SHA` and `GITHUB_REF` are the
+merge group's, "Events that trigger workflows", GitHub Docs), that is from the pull request being merged, not from the
+default branch as `pull_request_target` does. A required check is matched by its context name and, optionally, by the
+app that reports it (`required_status_checks[].integration_id`, "Repository rules" REST API; "the status check
+context name that must be present on the commit" and "the optional integration ID that this status check must
+originate from"). Every GitHub Actions job reports as the same app, and a workflow file may ask for
+`statuses: write`; so a pull request that edits a workflow could, in its merge group, add a job named
+`integrity-base-rules` that does nothing, or post a green status of that name with its own token. A reusable workflow
+pinned to `@master` does not help: the caller, which is the pull request's file, decides whether to call it at all.
+
+The design. The integrity checks are bound to a source only the default branch's workflow can speak for:
+
+1. **A GitHub App of the repository's own, `histmersion-integrity`** (permission: commit statuses, read and write;
+   nothing else), whose private key is a secret of the environment `integrity` only, and that environment's deployment
+   branch policy admits the branch `master` alone. A job reaches an environment's secrets only when its ref passes the
+   policy: a merge group's job runs on `gh-readonly-queue/next/…` and a `pull_request` job on `refs/pull/…`, so neither
+   gets the key; `pull_request_target` and `workflow_run` run on the default branch ("Actions pull_request_target and
+   environment branch protections changes", GitHub changelog, 2025-11-07: `GITHUB_REF` is the default branch and
+   environment rules evaluate against it).
+2. **`integrity.yml` runs from `master` in both cases.** For a pull request on `pull_request_target`, as before. For a
+   merge group on `workflow_run` of the `next` workflow (`types: [requested]`): `next.yml` triggers on `merge_group`,
+   and its run starts the default branch's `integrity.yml`, which judges that run's commit
+   (`workflow_run.head_sha`, set by GitHub). The job `subject` resolves what is judged: for a merge group into `next` the
+   base is the newest commit of `next` the merge group contains (`git merge-base origin/next <group>`), so every entry
+   ahead of it in the queue is judged together with it, under `next`'s own enforcement. It accepts only runs of the
+   `merge_group` event, from this repository, on a `gh-readonly-queue/next/…` or `gh-readonly-queue/master/…` branch.
+3. **The three integrity jobs are unchanged** (base checkout, `base/scripts/enforcement/integrity.sh`, the base's
+   enforcement overlaid), and the job `integrity-report` then posts each job's result as the app's commit status on the
+   judged commit: `integrity/signatures`, `integrity/base-rules`, `integrity/base-canaries`. It runs none of the pull
+   request's code; it is the only job with the environment.
+4. **`ruleset-next.json` requires `integrity/base-rules` and `integrity/base-canaries` from that app**
+   (`integration_id`): a status of that name from any other source does not count ("Available rules for rulesets",
+   GitHub Docs: "If the status is set by any other person or integration, merging won't be allowed"). The pull request
+   needs them on its head to enter the queue (posted by its `pull_request_target` run), and the merge group needs them
+   on its commit (posted by the `workflow_run` run).
+
+What a pull request in the queue can still do, and why it does not matter:
+
+- **Edit `next.yml`** (its merge group runs its own copy): it can make `format`, `build` and `build-canaries` lie, as
+  it always could on `pull_request`. Those checks are the lane's fast feedback, not the guarantee:
+  `integrity/base-rules` runs the format check, every suite and the build canaries again under the base's enforcement.
+- **Rename `next.yml`'s workflow, break it, or drop its `merge_group` trigger**: the `workflow_run` never starts, the
+  app posts nothing, and the queue fails the entry after the timeout. Every failure is closed.
+- **Add a workflow named `next`**: it starts `integrity.yml` once more on the same commit, which judges it honestly.
+- **Edit `integrity.yml`**: its copy in the merge group never runs for the queue (no `merge_group` trigger, and with
+  one it would not hold the key); the copy that runs is `master`'s, changed only by the owner's merge.
+- **Run code in a job of its merge group** (its `build.sbt`, its tests): the jobs hold a read-only token and no
+  environment; GitHub-hosted runners are a fresh machine per job, so nothing reaches `integrity-report`'s.
+
+Residual gaps, stated plainly:
+
+- **The trust root is `master`'s `integrity.yml` and the environment's policy.** Anyone who can change either (an
+  administrator; a commit on `master`) can change the guarantee. `master` today has only "Linear signed"; until
+  `ruleset-master.json` is active, a workflow of any same-repository pull request that asks for `contents: write` can
+  create a GitHub-signed commit on `master` through the API. This gap predates the queue (it holds for `pull_request`
+  runs as well) and closes with `ruleset-master.json` at the cut-over.
+- **Before the app exists**, `integrity-report` posts nothing (a warning), the old job-name contexts are what a
+  ruleset can require, and those a merge group's own workflow could fake. Hence the order of the owner steps below:
+  the app and its environment first, the ruleset with the queue last.
+- **Not proven by GitHub's documentation, checked on the first merge:** that the queue's squash commits carry GitHub's
+  signature (the rulesets "Linear signed" and `next: enforcement` require one on `gh-readonly-queue/*` and on `next`);
+  and that `workflow_run` passes the environment's branch policy as `pull_request_target` does. Either failing is a
+  closed failure: the entry is not merged.
+- **`integrity-signatures` is not required on `next`** (unchanged); into `master` the owner's flow is unchanged.
+- **Squash folds a pull request's commits into one**; their messages stay in the squash commit's body
+  (`squash_merge_commit_message: COMMIT_MESSAGES`).
+
+## A lane's flow (into `next`)
+
+1. The lane opens its pull request (an enforcement change on its own), rebased on `next`, signed with the everyday key.
+   `format`, `build`, `build-canaries`, `integrity/base-rules` and `integrity/base-canaries` go green on its head;
+   `integrity/signatures` passes with a note (the base is not `master`).
+2. Green, the lane enqueues it: `gh pr merge <n> --squash --auto --match-head-commit <the head it pushed>` (or "Merge
+   when ready"; with the checks still running, `--auto` enqueues it once they pass). It does not rebase again for
+   the queue and it does not `git signed-merge` into `next`: a direct push to `next` is refused. The queue re-runs the
+   checks on the merge group; a failure there removes the entry, and the lane fixes the pull request and enqueues it
+   again.
+3. Code that needs an enforcement change goes in a second pull request, enqueued after the first is merged (the
+   second's `integrity/base-rules` must see the first on `next`).
 
 ## The owner's flow for a batch into `master`
 
@@ -163,14 +252,46 @@ GPG key, which agents sign with, does not count, and neither does any key that i
    so GitHub shows the token's commits as verified and the ruleset's required signatures accept them.
 5. **The workflow on the default branch**: merge the pull requests into `master` that add
    `.github/workflows/integrity.yml` and make it trigger on pull requests into `master` too (see "Why it never ran").
-6. **The rulesets.** On `next`, once `signed-merge` fast-forwards (see "Merging"):
+6. **The integrity app** (once; see "How the queue's checks keep the integrity guarantee"), in this order:
+   1. Organization `histmersion` → Settings → Developer settings → GitHub Apps → New GitHub App: name
+      `histmersion-integrity`, no webhook (untick Active), repository permissions **Commit statuses: Read and write**
+      only, "Only on this account". Create it; note its **App ID** and **Client ID**; generate a private key (a `.pem`
+      download).
+   2. Install it on `histmersion/histmersion` only.
+   3. The environment, its branch policy before its secret:
+
+      ```bash
+      gh api -X PUT repos/histmersion/histmersion/environments/integrity \
+        --input - <<< '{"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}'
+      gh api -X POST repos/histmersion/histmersion/environments/integrity/deployment-branch-policies \
+        -f name=master -f type=branch
+      gh secret set INTEGRITY_APP_KEY --env integrity --repo histmersion/histmersion < ~/Downloads/histmersion-integrity.*.pem
+      gh variable set INTEGRITY_APP_ID --repo histmersion/histmersion --body <App ID>
+      gh variable set INTEGRITY_APP_CLIENT_ID --repo histmersion/histmersion --body <Client ID>
+      rm ~/Downloads/histmersion-integrity.*.pem
+      ```
+
+      The key is an environment secret, never a repository secret (a repository secret reaches every workflow,
+      the merge group's included).
+   4. Merge the pull request into `master` that brings this `integrity.yml` (the default branch's copy is the one that
+      runs), then check on any open pull request into `next` that `integrity/base-rules` and `integrity/base-canaries`
+      appear as statuses from `histmersion-integrity`.
+7. **The rulesets.** On `next` (replacing the one-time POST of 2026-12-04, ruleset 28794170), squash allowed for
+   the queue and its message kept, then the ruleset with the app's id filled in:
 
    ```bash
-   gh api repos/histmersion/histmersion/rulesets -X POST --input .github/enforcement/ruleset-next.json
+   gh api -X PATCH repos/histmersion/histmersion -F allow_squash_merge=true \
+     -f squash_merge_commit_title=PR_TITLE -f squash_merge_commit_message=COMMIT_MESSAGES
+   jq --argjson app "$(gh variable get INTEGRITY_APP_ID --repo histmersion/histmersion)" \
+     '(.. | objects | select(.integration_id? == "INTEGRITY_APP_ID")).integration_id = $app' \
+     .github/enforcement/ruleset-next.json |
+     gh api -X PUT repos/histmersion/histmersion/rulesets/28794170 --input -
    ```
 
-   Required checks: `format`, `build`, `build-canaries`, `integrity-base-rules`, `integrity-base-canaries`; linear,
-   signed, no deletion, no force push, no bypass actors. On `master`, at the cut-over (its required checks come from
+   Required checks: `format`, `build`, `build-canaries`, and `integrity/base-rules`, `integrity/base-canaries` from the
+   app; the merge queue (squash, all green); linear, signed, no deletion, no force push, no bypass actors. The file names
+   the app's id by the placeholder `"INTEGRITY_APP_ID"`, which the API refuses, so the file cannot be applied without
+   it. On `master`, at the cut-over (its required checks come from
    `next.yml` and `scripts/enforcement/`, which `master` carries only from then on):
 
    ```bash

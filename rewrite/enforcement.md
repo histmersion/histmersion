@@ -491,7 +491,11 @@ and the agent hooks in the research workspace's `.claude/`.
    enforcement change is merged on its own. A PR that changes enforcement paths also runs the base's canaries
    under its own enforcement: every one must still fail, so a rule can be added or tightened, never removed or
    loosened. GitHub reads a `pull_request_target` workflow from the default branch only, so the workflow file is on
-   the default branch too. As built: `m0/integrity.md`.
+   the default branch too. `next` merges through GitHub's merge queue (squash; decided 2026-12-05): the queue's
+   `merge_group` runs would take their workflows from the pull request being merged, so the integrity jobs judge a
+   merge group from the default branch's workflow instead (`workflow_run` of the `next` workflow), and report as a
+   GitHub App whose key only the default branch's runs can reach; the ruleset requires the integrity checks from that
+   app, so no workflow a pull request edits can post them. As built: `m0/integrity.md`.
 3. **A batch into `master` needs the owner's hardware key; a lane never waits for it** (decided 2026-12-05). Into
    `next` and the lane and feature branches, an enforcement change merges on green like any other: points 1 and 2 make
    loosening fail there without a signature. Into `master`, the protected branch (the cut-over and each later
@@ -501,9 +505,11 @@ and the agent hooks in the research workspace's `.claude/`.
    `.github/enforcement/allowed_signers` and accepts only a security key whose `SHA256:` fingerprint the base's
    `owner-fingerprints` lists. The owner's everyday GPG key does not count, so agents cannot promote enforcement into
    `master`. A batch is one snapshot commit of `next`'s tree (`m0/integrity.md`).
-4. **GitHub rulesets:** on `next`, required status checks (format, build, build-canaries, the base-rules and
-   base-canaries integrity jobs), required linear history and signatures, no force push, no deletion, no bypass actors
-   (`.github/enforcement/ruleset-next.json`); on `master`, the same plus the signature job (`ruleset-master.json`);
+4. **GitHub rulesets:** on `next`, the merge queue (squash, every group green), required status checks (format,
+   build, build-canaries, and the base-rules and base-canaries integrity results from the integrity app), required
+   linear history and signatures, no force push, no deletion, no bypass actors
+   (`.github/enforcement/ruleset-next.json`); on `master`, the same checks by job name plus the signature job, no queue
+   (`ruleset-master.json`);
    CODEOWNERS on the enforcement paths.
 5. **Agent hooks** (decided 2026-12-05): `.claude/hooks/deny-enforcement-edits.sh`, a `PreToolUse` hook, refuses
    agent writes to the owner's files — those that take effect only on `master` (`ruleset-master.json`, the key's

@@ -15,16 +15,28 @@
     { "type": "required_linear_history" },
     { "type": "required_signatures" },
     {
+      "type": "merge_queue",
+      "parameters": {
+        "merge_method": "SQUASH",
+        "grouping_strategy": "ALLGREEN",
+        "max_entries_to_build": 4,
+        "min_entries_to_merge": 1,
+        "max_entries_to_merge": 4,
+        "min_entries_to_merge_wait_minutes": 5,
+        "check_response_timeout_minutes": 90
+      }
+    },
+    {
       "type": "required_status_checks",
       "parameters": {
-        "strict_required_status_checks_policy": true,
+        "strict_required_status_checks_policy": false,
         "do_not_enforce_on_create": false,
         "required_status_checks": [
           { "context": "format" },
           { "context": "build" },
           { "context": "build-canaries" },
-          { "context": "integrity-base-rules" },
-          { "context": "integrity-base-canaries" }
+          { "context": "integrity/base-rules", "integration_id": "INTEGRITY_APP_ID" },
+          { "context": "integrity/base-canaries", "integration_id": "INTEGRITY_APP_ID" }
         ]
       }
     }

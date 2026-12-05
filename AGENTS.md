@@ -42,8 +42,11 @@ into `master`: one snapshot commit of `next`'s tree (`rewrite/m0/integrity.md`, 
 
 ## Working in lanes
 
-- One worktree and one branch per lane, a draft pull request into `next` per slice, merged by the lane (signed and
-  linear, `git signed-merge`) when CI is green.
+- One worktree and one branch per lane, a draft pull request into `next` per slice. Once its checks are green on the
+  head, the lane enqueues it: `gh pr merge <n> --squash --auto --match-head-commit <head>` (GitHub's merge queue
+  re-runs the checks on the current tip and squashes it into one GitHub-signed commit). No `git signed-merge` into
+  `next`, no rebase just to catch up with `next`: the queue does that. A pull request the queue drops is fixed and
+  enqueued again (`rewrite/m0/integrity.md`, "Merging into `next`").
 - Signed commits; imperative subject under ~72 characters; the why in the body. Code carries no comments: a
   decision goes in `docs/adr/`, a shortcut in an issue.
 - Kindlings first (`rewrite/design/dependencies.md`): a gap in Kindlings or Hearth is fixed upstream, never worked

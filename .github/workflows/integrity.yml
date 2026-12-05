@@ -3,12 +3,15 @@ name: integrity
 on:
   pull_request_target:
     branches: [next, master]
+  workflow_run:
+    workflows: [next]
+    types: [requested]
 
 permissions:
   contents: read
 
 concurrency:
-  group: integrity-${{ github.event.pull_request.number }}
+  group: integrity-${{ github.event_name }}-${{ github.event.pull_request.number || github.event.workflow_run.head_branch }}
   cancel-in-progress: true
 
 env:
@@ -16,41 +19,96 @@ env:
   COURSIER_MIRRORS: ${{ github.workspace }}/base/.github/coursier-mirrors.properties
 
 jobs:
+  subject:
+    if: >-
+      (github.event_name == 'pull_request_target'
+        && github.event.pull_request.head.repo.full_name == github.repository)
+      || (github.event_name == 'workflow_run'
+        && github.event.workflow_run.event == 'merge_group'
+        && github.event.workflow_run.head_repository.full_name == github.repository
+        && startsWith(github.event.workflow_run.head_branch, 'gh-readonly-queue/'))
+    runs-on: ubuntu-24.04
+    outputs:
+      base-ref: ${{ steps.subject.outputs.base-ref }}
+      base-sha: ${{ steps.subject.outputs.base-sha }}
+      head-sha: ${{ steps.subject.outputs.head-sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.event.workflow_run.head_sha }}
+          path: head
+          fetch-depth: 0
+          persist-credentials: false
+      - name: the commits judged, a pull request's or a merge group's against the newest base commit it contains
+        id: subject
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          QUEUE_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          QUEUE_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          if [ "$EVENT" = pull_request_target ]; then
+            base_ref="$PR_BASE_REF"
+            base_sha="$PR_BASE_SHA"
+            head_sha="$PR_HEAD_SHA"
+          else
+            base_ref="${QUEUE_BRANCH#gh-readonly-queue/}"
+            base_ref="${base_ref%%/*}"
+            case "$base_ref" in
+              next | master) ;;
+              *)
+                echo "::error::the merge group $QUEUE_BRANCH targets '$base_ref', which is neither next nor master"
+                exit 1
+                ;;
+            esac
+            head_sha="$QUEUE_SHA"
+            git -C head fetch -q --no-tags origin "refs/heads/$base_ref"
+            base_sha="$(git -C head merge-base FETCH_HEAD "$head_sha")"
+          fi
+          echo "judging $head_sha against $base_ref at $base_sha"
+          {
+            echo "base-ref=$base_ref"
+            echo "base-sha=$base_sha"
+            echo "head-sha=$head_sha"
+          } >> "$GITHUB_OUTPUT"
+
   integrity-signatures:
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    needs: subject
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
+          ref: ${{ needs.subject.outputs.base-sha }}
           path: base
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ needs.subject.outputs.head-sha }}
           path: head
           fetch-depth: 0
           persist-credentials: false
       - name: into master, every commit that changes an enforcement path carries the owner's enforcement signature
         run: >-
           base/scripts/enforcement/integrity.sh signatures base head
-          ${{ github.event.pull_request.base.sha }} ${{ github.event.pull_request.head.sha }}
-          ${{ github.event.pull_request.base.ref }}
+          ${{ needs.subject.outputs.base-sha }} ${{ needs.subject.outputs.head-sha }}
+          ${{ needs.subject.outputs.base-ref }}
 
   integrity-base-rules:
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    needs: subject
     runs-on: ubuntu-24.04
     env:
       CI: "true"
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
+          ref: ${{ needs.subject.outputs.base-sha }}
           path: base
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ needs.subject.outputs.head-sha }}
           path: head
           fetch-depth: 0
           persist-credentials: false
@@ -74,22 +132,22 @@ jobs:
       - name: the pull request's code under the base branch's enforcement
         run: >-
           base/scripts/enforcement/integrity.sh base-rules base head
-          ${{ github.event.pull_request.base.sha }} ${{ github.event.pull_request.head.sha }}
+          ${{ needs.subject.outputs.base-sha }} ${{ needs.subject.outputs.head-sha }}
 
   integrity-base-canaries:
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    needs: subject
     runs-on: ubuntu-24.04
     env:
       CI: "true"
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
+          ref: ${{ needs.subject.outputs.base-sha }}
           path: base
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ needs.subject.outputs.head-sha }}
           path: head
           fetch-depth: 0
           persist-credentials: false
@@ -101,4 +159,50 @@ jobs:
       - name: every canary of the base branch still fails under the pull request's enforcement
         run: >-
           base/scripts/enforcement/integrity.sh base-canaries base head
-          ${{ github.event.pull_request.base.sha }} ${{ github.event.pull_request.head.sha }}
+          ${{ needs.subject.outputs.base-sha }} ${{ needs.subject.outputs.head-sha }}
+
+  integrity-report:
+    needs: [subject, integrity-signatures, integrity-base-rules, integrity-base-canaries]
+    if: ${{ !cancelled() && needs.subject.result == 'success' }}
+    runs-on: ubuntu-24.04
+    environment: integrity
+    steps:
+      - name: the integrity app is named (repository variables INTEGRITY_APP_ID, INTEGRITY_APP_CLIENT_ID)
+        id: named
+        env:
+          CLIENT_ID: ${{ vars.INTEGRITY_APP_CLIENT_ID }}
+        run: |
+          if [ -n "$CLIENT_ID" ]; then
+            echo "app=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::no integrity app is named yet: the results are not posted as the app's statuses (rewrite/m0/integrity.md, The merge queue)"
+          fi
+      - id: app
+        if: steps.named.outputs.app == 'true'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.INTEGRITY_APP_CLIENT_ID }}
+          private-key: ${{ secrets.INTEGRITY_APP_KEY }}
+          permission-statuses: write
+      - name: each job's result as the integrity app's commit status on the judged commit
+        if: steps.named.outputs.app == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          REPOSITORY: ${{ github.repository }}
+          HEAD_SHA: ${{ needs.subject.outputs.head-sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          SIGNATURES: ${{ needs.integrity-signatures.result }}
+          BASE_RULES: ${{ needs.integrity-base-rules.result }}
+          BASE_CANARIES: ${{ needs.integrity-base-canaries.result }}
+        run: |
+          post() {
+            local context="$1" result="$2" state=failure
+            [ "$result" = success ] && state=success
+            gh api -X POST "repos/$REPOSITORY/statuses/$HEAD_SHA" \
+              -f state="$state" -f context="$context" -f target_url="$RUN_URL" \
+              -f description="the $context job of the integrity workflow: $result" > /dev/null
+            echo "$context: $state ($result) on $HEAD_SHA"
+          }
+          post integrity/signatures "$SIGNATURES"
+          post integrity/base-rules "$BASE_RULES"
+          post integrity/base-canaries "$BASE_CANARIES"
