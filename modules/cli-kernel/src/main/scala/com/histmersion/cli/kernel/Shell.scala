@@ -1,0 +1,131 @@
+package com.histmersion.cli.kernel
+
+import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString, JsonValueCodec}
+import com.histmersion.api.kernel.operation.Command
+import com.histmersion.api.kernel.problem.Error
+import com.histmersion.kernel.boundary.cli.NewtypeCli.spelled
+import com.histmersion.util.console.Console
+import scala.annotation.tailrec
+import scala.util.control.NonFatal
+import sttp.model.Uri
+
+final class Shell(transport: Transport, environment: Map[String, String]):
+  def run(arguments: Vector[String])(using console: Console): Exit =
+    val options = Shell.Options.of(arguments)
+    if options.selfCheck == Shell.Asked.Yes then Shell.selfCheck
+    else
+      options.server.orElse(environment.get("HISTMERSION_SERVER_URL")) match
+        case None =>
+          console.problem("name the server: --server <url> or the environment variable HISTMERSION_SERVER_URL")
+          Exit.Usage
+        case Some(written) =>
+          Uri.parse(written) match
+            case Left(_) =>
+              console.problem(s"'$written' is no URL of a server")
+              Exit.Usage
+            case Right(server) => Session(server, options).run
+
+  final private class Session(server: Uri, options: Shell.Options)(using console: Console):
+    private val key = environment.get("HISTMERSION_API_KEY")
+
+    def run: Exit =
+      transport.send(
+        Transport.Request(method = Command.Method.Get, url = server.addPath("api", "commands"), body = None, key = key)
+      ) match
+        case Left(unreachable)                                                  => Shell.unreachable(unreachable)
+        case Right(answer) if answer.succeeded == Transport.Answer.Kind.Failure => failed(answer)
+        case Right(answer)                                                      =>
+          Shell.decoded[Command.Listing](answer.body) match
+            case None =>
+              console.problem("the server's list of commands cannot be read")
+              Exit.Fault
+            case Some(listing) if options.help == Shell.Asked.Yes || options.rest.isEmpty =>
+              listing.commands.foreach(command => console.line(Shell.usage(command)))
+              Exit.Done
+            case Some(listing) => invoked(listing)
+
+    private def invoked(listing: Command.Listing): Exit =
+      Invocation.of(listing, options.rest) match
+        case Left(problems) =>
+          problems.foreach(problem => console.problem(problem.sentence))
+          Exit.Usage
+        case Right(invocation) =>
+          transport.send(
+            Transport.Request(
+              method = invocation.command.method,
+              url = invocation.url(server),
+              body = invocation.body,
+              key = key
+            )
+          ) match
+            case Left(unreachable)                                                  => Shell.unreachable(unreachable)
+            case Right(answer) if answer.succeeded == Transport.Answer.Kind.Success =>
+              console.line(answer.body)
+              Exit.Done
+            case Right(answer) => failed(answer)
+
+    private def failed(answer: Transport.Answer): Exit =
+      Shell.decoded[Error](answer.body) match
+        case Some(error) =>
+          if options.json == Shell.Asked.Yes then console.line(answer.body)
+          else error.problems.toVector.foreach(problem => console.problem(problem.text.spelled))
+          Exit.of(error.outcome)
+        case None =>
+          console.problem(s"the server answered ${answer.status.toString}: ${answer.body}")
+          Exit.Fault
+
+object Shell:
+  enum Asked derives CanEqual:
+    case Yes, No
+
+  final case class Options(server: Option[String], json: Asked, help: Asked, selfCheck: Asked, rest: Vector[String])
+
+  object Options:
+    def of(arguments: Vector[String]): Options =
+      of(arguments.toList, None, json = Asked.No, help = Asked.No, selfCheck = Asked.No)
+
+    @tailrec def of(
+        arguments: List[String],
+        server: Option[String],
+        json: Asked,
+        help: Asked,
+        selfCheck: Asked
+    ): Options = arguments match
+      case "--server" :: url :: tail => of(tail, Some(url), json = json, help = help, selfCheck = selfCheck)
+      case "--json" :: tail          => of(tail, server, json = Asked.Yes, help = help, selfCheck = selfCheck)
+      case "--help" :: tail          => of(tail, server, json = json, help = Asked.Yes, selfCheck = selfCheck)
+      case "--self-check" :: tail    => of(tail, server, json = json, help = help, selfCheck = Asked.Yes)
+      case rest => Options(server = server, json = json, help = help, selfCheck = selfCheck, rest = rest.toVector)
+
+  def usage(command: Command): String =
+    val captures =
+      command.path.filter(_.role == Command.Segment.Role.Capture).map(segment => s"<${segment.text.spelled}>")
+    val parameters = command.parameters.map { parameter =>
+      val option = s"--${parameter.name.spelled} <value>"
+      parameter.presence match
+        case Command.Parameter.Presence.Required => option
+        case Command.Parameter.Presence.Optional => s"[$option]"
+    }
+    val body = command.body match
+      case Command.Body.Json  => Vector("[--body <json>]")
+      case Command.Body.Empty => Vector.empty
+    val line = (command.words.map(_.spelled) ++ captures ++ parameters ++ body).mkString(" ")
+    s"$line\n    ${command.summary.spelled}"
+
+  def selfCheck(using console: Console): Exit =
+    val listing = Command.Listing(Vector.empty)
+    val readBack = decoded[Command.Listing](writeToString(listing))
+    if readBack.map(_.commands.size).contains(listing.commands.size) then
+      console.line(s"hello from the capture-checked native CLI: ${Exit.values.size.toString} exit codes, the wire read")
+      Exit.Done
+    else
+      console.problem("the CLI cannot read its own wire records")
+      Exit.Fault
+
+  private def unreachable(unreachable: Transport.Unreachable)(using console: Console): Exit =
+    console.problem(s"the server at ${unreachable.url.toString} cannot be reached: ${unreachable.reason}")
+    Exit.Unreachable
+
+  private def decoded[A](text: String)(using codec: JsonValueCodec[A]): Option[A] =
+    try Some(readFromString[A](text))
+    catch case NonFatal(_) => None

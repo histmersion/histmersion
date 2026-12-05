@@ -1,5 +1,6 @@
 package com.histmersion.server
 
+import com.histmersion.api.kernel.operation.Command
 import com.histmersion.api.settings.SettingsOperations
 import com.histmersion.api.settings.instance.{About, Info, InstanceOperations, UiConfig}
 import com.histmersion.config.settings.Ui
@@ -88,6 +89,10 @@ final class Composition(
   lazy val authentication: ServerAuthentication = DI.wire[ServerAuthentication]
   lazy val answers: ServerAnswers = DI.wire[ServerAnswers]
   lazy val registry: Registry = DI.wire[Registry]
+  lazy val listing: Command.Listing = Command.Listing(
+    registry.commands[InstanceOperations](InstanceOperations) ++
+      registry.commands[SettingsOperations](SettingsOperations)
+  )
   lazy val settingsService: SettingsService = SettingsService(settings, Page.Restart.Manual)
   lazy val settingsControllers: SettingsControllers = DI.wire[SettingsControllers]
   lazy val settingsHandlers: SettingsHandlers = DI.wire[SettingsHandlers]

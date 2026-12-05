@@ -1,5 +1,6 @@
 package com.histmersion.util.settings.instance
 
+import com.histmersion.api.kernel.operation.Command
 import com.histmersion.api.settings.Field
 import com.histmersion.api.settings.instance.{About, Health, Info, Session, UiConfig}
 import com.histmersion.domain.kernel.grant.Granted
@@ -18,9 +19,12 @@ final class InstanceControllers(
     authorizer: Authorizer,
     jobs: JobService,
     settings: SettingsSource,
-    ui: UiConfig
+    ui: UiConfig,
+    listing: Command.Listing
 ):
   def version: Info = info
+
+  def commands: Command.Listing = listing
 
   def health: Health =
     Health(

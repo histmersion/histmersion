@@ -1,6 +1,6 @@
 package com.histmersion.operations.registry
 
-import com.histmersion.api.kernel.operation.{Catalogue, Operation, Surface}
+import com.histmersion.api.kernel.operation.{Catalogue, Command, Operation, Surface}
 import com.histmersion.api.kernel.problem.Error
 import com.histmersion.domain.kernel.principal.Principal
 import sttp.shared.Identity
@@ -12,13 +12,18 @@ import sttp.tapir.{extractFromRequest, statusCode, AnyEndpoint}
 final class Registry(authentication: Authentication, answers: Answers):
   def rest[Op[_, _]](catalogue: Catalogue[Op], handlers: Handlers[Op]): Vector[ServerEndpoint[Any, Identity]] =
     catalogue.operations.collect:
-      case Catalogue.Declared(declared) if Registry.offersRest(catalogue, declared) =>
+      case Catalogue.Declared(declared) if Registry.offers(catalogue, declared, Surface.Rest) =>
         served(catalogue, handlers, declared)
 
   def documented[Op[_, _]](catalogue: Catalogue[Op]): Vector[AnyEndpoint] =
     catalogue.operations.collect:
-      case Catalogue.Declared(declared) if Registry.offersRest(catalogue, declared) =>
+      case Catalogue.Declared(declared) if Registry.offers(catalogue, declared, Surface.Rest) =>
         catalogue.operation(declared).endpoint
+
+  def commands[Op[_, _]](catalogue: Catalogue[Op]): Vector[Command] =
+    catalogue.operations.collect:
+      case Catalogue.Declared(declared) if Registry.offers(catalogue, declared, Surface.Cli) =>
+        catalogue.command(declared)
 
   def decodeFailures: DecodeFailureHandler[Identity] = DecodeFailureHandler.pure[Identity] { context =>
     DefaultDecodeFailureHandler.respond(context).map { (_, headers) =>
@@ -42,5 +47,5 @@ final class Registry(authentication: Authentication, answers: Answers):
       )
 
 object Registry:
-  private def offersRest[Op[_, _], I, O](catalogue: Catalogue[Op], declared: Op[I, O]): Boolean =
-    catalogue.operation(declared).surfaces.offered.contains(Surface.Rest)
+  private def offers[Op[_, _], I, O](catalogue: Catalogue[Op], declared: Op[I, O], surface: Surface): Boolean =
+    catalogue.operation(declared).surfaces.offered.contains(surface)

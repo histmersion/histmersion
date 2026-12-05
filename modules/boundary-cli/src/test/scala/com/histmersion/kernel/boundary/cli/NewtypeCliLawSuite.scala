@@ -1,7 +1,7 @@
 package com.histmersion.kernel.boundary.cli
 
 import com.histmersion.kernel.boundary.cli.Arguments.{Label, Limit}
-import com.histmersion.kernel.boundary.cli.NewtypeCli.given
+import com.histmersion.kernel.boundary.cli.NewtypeCli.{spelled, given}
 import munit.FunSuite
 import org.rogach.scallop.{stringConverter, ValueConverter}
 import org.scalacheck.{Arbitrary, Prop, Test}
@@ -17,6 +17,11 @@ final class NewtypeCliLawSuite extends FunSuite:
     val converter = summon[ValueConverter[Label]]
     holds(Prop.forAll(Arbitrary.arbitrary[String]) { raw =>
       converter.parse(arguments(raw)) == Right(Label.parse(raw).toOption)
+    })
+
+  test("a newtype over a string is spelled as its base"):
+    holds(Prop.forAll(Arbitrary.arbitrary[String]) { raw =>
+      Label.parse(raw).toOption.map(_.spelled) == Some(raw)
     })
 
   test("a missing argument stays missing"):

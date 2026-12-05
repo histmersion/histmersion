@@ -72,6 +72,14 @@ final class ListenerSuite extends FunSuite:
     assertEquals(found._1, 403, found._2)
     assert(found._2.contains(""""outcome":"Refused""""), found._2)
 
+  test("the command line's commands are listed over HTTP, the listing itself not among them"):
+    val found = answers(Vector("commands"), trusted = Vector(loopback))
+    assertEquals(found.map(_._1), Vector(200))
+    val listing = found(0)._2
+    assert(listing.contains(""""words":["version"]"""), listing)
+    assert(listing.contains(""""words":["settings","write"],"""), listing)
+    assert(!listing.contains(""""words":["commands"]"""), listing)
+
   test("About answers the build, the health, the job counts and the configuration file over HTTP"):
     val found = answers(Vector("about"), trusted = Vector(loopback))
     assertEquals(found.map(_._1), Vector(200))

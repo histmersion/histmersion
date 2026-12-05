@@ -1,6 +1,7 @@
 package com.histmersion.api.settings.instance
 
-import com.histmersion.api.kernel.operation.{Catalogue, Operation, Surfaces}
+import com.histmersion.api.kernel.operation.{Catalogue, Command, Operation, Rationale, Surface, Surfaces}
+import com.histmersion.util.nonempty.NonEmptyVector
 import sttp.tapir.stringToPath
 
 sealed trait InstanceOperations[I, O]
@@ -11,6 +12,7 @@ object InstanceOperations extends Catalogue[InstanceOperations]:
   case object Session extends InstanceOperations[Unit, Session]
   case object About extends InstanceOperations[Unit, About]
   case object Config extends InstanceOperations[Unit, UiConfig]
+  case object Commands extends InstanceOperations[Unit, Command.Listing]
 
   def operations: Vector[Catalogue.Declared[InstanceOperations, ?, ?]] =
     val version: Catalogue.Declared[InstanceOperations, ?, ?] = declare(Version)
@@ -18,7 +20,8 @@ object InstanceOperations extends Catalogue[InstanceOperations]:
     val session: Catalogue.Declared[InstanceOperations, ?, ?] = declare(Session)
     val about: Catalogue.Declared[InstanceOperations, ?, ?] = declare(About)
     val config: Catalogue.Declared[InstanceOperations, ?, ?] = declare(Config)
-    Vector(version, health, session, about, config)
+    val commands: Catalogue.Declared[InstanceOperations, ?, ?] = declare(Commands)
+    Vector(version, health, session, about, config, commands)
 
   def operation[I, O](declared: InstanceOperations[I, O]): Operation[I, O] = declared match
     case Version =>
@@ -55,4 +58,14 @@ object InstanceOperations extends Catalogue[InstanceOperations]:
         summary = Operation.Summary("what the web page is drawn with: tiles, limits, delays, the time range, the map"),
         surfaces = Surfaces.All,
         endpoint = Operation.answering.get.in("api" / "config").out(Operation.json[UiConfig])
+      )
+    case Commands =>
+      Operation(
+        id = Operation.Id("commands"),
+        summary = Operation.Summary("the commands the command line offers: their words, inputs and requests"),
+        surfaces = Surfaces.Only(
+          NonEmptyVector.one(Surface.Rest),
+          Rationale("the command line builds its commands from this answer; MCP lists its tools itself")
+        ),
+        endpoint = Operation.answering.get.in("api" / "commands").out(Operation.json[Command.Listing])
       )

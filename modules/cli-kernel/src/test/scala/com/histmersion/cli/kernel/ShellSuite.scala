@@ -1,0 +1,74 @@
+package com.histmersion.cli.kernel
+
+import com.histmersion.util.console.Console
+import munit.FunSuite
+import scala.collection.mutable.ArrayBuffer
+
+final class ShellSuite extends FunSuite:
+  final private class Recorded extends Console:
+    val lines: ArrayBuffer[String] = ArrayBuffer.empty
+    val problems: ArrayBuffer[String] = ArrayBuffer.empty
+    def line(text: String): Unit = lines += text
+    def problem(text: String): Unit = problems += text
+
+  private def listing: String =
+    """{"commands":[{"words":["version"],"summary":"the server's name and version","method":"GET",""" +
+      """"path":[{"role":"fixed","text":"api"},{"role":"fixed","text":"version"}],"parameters":[],""" +
+      """"body":"none"}]}"""
+
+  private def server(version: Transport.Answer): Transport = Transport.scripted { request =>
+    request.url.toString match
+      case "http://127.0.0.1:1/api/commands" => Right(Transport.Answer(200, listing))
+      case "http://127.0.0.1:1/api/version"  => Right(version)
+      case other                             => Right(Transport.Answer(404, s"no $other"))
+  }
+
+  private def ran(
+      transport: Transport,
+      arguments: Vector[String],
+      environment: Map[String, String]
+  ): (Exit, Vector[String], Vector[String]) =
+    val recorded = Recorded()
+    val exit = Shell(transport, environment).run(arguments)(using recorded)
+    (exit, recorded.lines.toVector, recorded.problems.toVector)
+
+  private def answering: Transport = server(Transport.Answer(200, """{"name":"Histmersion","version":"next"}"""))
+
+  test("a command the server lists is sent and its answer printed"):
+    assertEquals(
+      ran(answering, Vector("--server", "http://127.0.0.1:1", "version"), Map.empty),
+      (Exit.Done, Vector("""{"name":"Histmersion","version":"next"}"""), Vector.empty)
+    )
+
+  test("the server is named by the environment when no option names it"):
+    val (exit, _, _) = ran(answering, Vector("version"), Map("HISTMERSION_SERVER_URL" -> "http://127.0.0.1:1"))
+    assertEquals(exit, Exit.Done)
+
+  test("without a command the listed commands are shown"):
+    val (exit, lines, _) = ran(answering, Vector("--server", "http://127.0.0.1:1"), Map.empty)
+    assertEquals((exit, lines), (Exit.Done, Vector("version\n    the server's name and version")))
+
+  test("a refusal exits with its outcome's code and says its problems"):
+    val refused = server(
+      Transport.Answer(
+        403,
+        """{"outcome":"Refused","problems":[{"group":"grant","case":"NotPermitted","text":"not permitted"}]}"""
+      )
+    )
+    assertEquals(
+      ran(refused, Vector("--server", "http://127.0.0.1:1", "version"), Map.empty),
+      (Exit.Refused, Vector.empty, Vector("not permitted"))
+    )
+
+  test("an unknown command and a missing server are usage mistakes"):
+    assertEquals(ran(answering, Vector("--server", "http://127.0.0.1:1", "nothing"), Map.empty)._1, Exit.Usage)
+    assertEquals(ran(answering, Vector("version"), Map.empty)._1, Exit.Usage)
+
+  test("an unreachable server exits 3"):
+    val down = Transport.scripted(request => Left(Transport.Unreachable(request.url, "refused")))
+    assertEquals(ran(down, Vector("--server", "http://127.0.0.1:1", "version"), Map.empty)._1, Exit.Unreachable)
+
+  test("the self-check says hello without a server"):
+    val (exit, lines, _) = ran(answering, Vector("--self-check"), Map.empty)
+    assertEquals(exit, Exit.Done)
+    assert(lines.exists(_.startsWith("hello from the capture-checked native CLI")), lines.toString)

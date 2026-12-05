@@ -1,6 +1,6 @@
 package com.histmersion.operations.registry
 
-import com.histmersion.api.kernel.operation.{Catalogue, Operation, Rationale, Surface, Surfaces}
+import com.histmersion.api.kernel.operation.{Catalogue, Command, Operation, Rationale, Surface, Surfaces}
 import com.histmersion.api.kernel.problem.Problem as WireProblem
 import com.histmersion.domain.kernel.principal.Principal
 import com.histmersion.domain.kernel.problem.{Problem, Problems}
@@ -48,6 +48,11 @@ final class RegistrySuite extends FunSuite:
   test("REST serves the operations that offer REST, and no other"):
     val served = registry.rest[Probe](catalogue, handlers).map(_.endpoint.showShort)
     assertEquals(served, Vector("GET /api/everywhere"))
+
+  test("the command line offers the operations that offer it, with the words of their ids"):
+    val offered = registry.commands[Probe](catalogue)
+    assertEquals(offered.map(_.words), Vector(Vector(Command.Word("everywhere"))))
+    assertEquals(offered.map(_.method), Vector(Command.Method.Get))
 
   test("the documented endpoints are the REST operations as declared, without the server's own inputs"):
     val documented = registry.documented[Probe](catalogue)

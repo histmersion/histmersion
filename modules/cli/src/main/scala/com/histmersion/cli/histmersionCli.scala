@@ -1,9 +1,11 @@
 package com.histmersion.cli
 
-import com.histmersion.kernel.Secret
+import com.histmersion.cli.kernel.{Exit, Shell, Transport}
 import com.histmersion.util.console.Console
+import scala.jdk.CollectionConverters.*
 
 @main def histmersionCli(arguments: String*): Unit =
-  val console = Console.standard
-  val token = Secret(arguments.mkString(" ")).map(_.trim)
-  console.line(s"hello from the capture-checked native CLI (${arguments.size.toString} arguments, ${token.toString})")
+  given Console = Console.standard
+  val environment = System.getenv().asScala.toMap
+  val exit = Transport.live(transport => Shell(transport, environment).run(arguments.toVector))
+  if exit != Exit.Done then System.exit(exit.code)
