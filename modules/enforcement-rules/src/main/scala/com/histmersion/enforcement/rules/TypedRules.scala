@@ -209,6 +209,8 @@ final class TypedRules(placement: Placement, testSources: Boolean, entryPoint: B
         )
       if (text.startsWith("http://") || text.startsWith("https://")) && constantsBanned then
         error(Rule.Const, s"the URL $text is a constant in code: it belongs in reference.conf", position)
+      if TypedRules.colour(text) && (placement.inArea("web") || placement.inArea("web-kernel")) then
+        error(Rule.Style, s"the colour $text is a literal in code: name a token of style.css", position)
     else if (tag == Constants.IntTag || tag == Constants.LongTag) && constantsBanned then
       val number = constant.longValue
       if math.abs(number) > 1024 then
@@ -546,3 +548,11 @@ final class TypedRules(placement: Placement, testSources: Boolean, entryPoint: B
           position
         )
       }
+
+object TypedRules:
+  private val hexColour = """#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})""".r
+  private val functionColour = """(?i)(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(.*\)""".r
+
+  def colour(text: String): Boolean =
+    val trimmed = text.trim
+    hexColour.matches(trimmed) || functionColour.matches(trimmed)

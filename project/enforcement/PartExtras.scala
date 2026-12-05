@@ -67,7 +67,9 @@ object PartExtras {
     case "personal-infra"      => TestDatabase.settings ++ TestDatabase.sharedWith("util-database-infra")
     case "server"              =>
       NativeImage.settings("histmersion-server", "com.histmersion.server.histmersionServer") ++
-        Libraries.apispecSchemes
+        Libraries.apispecSchemes ++ WebAssets.server
+    case "web-kernel"                  => Stylesheet.generator
+    case WebAssets.webProject          => WebAssets.page
     case "cli"                         => NativeImage.settings("histmersion", "com.histmersion.cli.histmersionCli")
     case Verification.libraryProjectId => Verification.librarySettings
     case _ if part.kind == PartKind.Verified => Verification.verifiedSettings(lowerVerifiedParts(part))

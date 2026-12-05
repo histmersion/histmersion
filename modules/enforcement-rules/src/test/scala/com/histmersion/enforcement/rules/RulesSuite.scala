@@ -213,6 +213,22 @@ final class RulesSuite extends munit.FunSuite:
     refuses(Rule.Const, infra, file(header + "object A:\n  def home(): String = \"https://example.org\"\n"))
     admits(infra, Map("src/test/scala/A.scala" -> (header + "object A:\n  def port(): Int = 8080\n")))
 
+  test("E-STYLE: a colour literal in the page's code"):
+    val page = Placement("web", "client", List("com.histmersion.web"))
+    val pageHeader = "package com.histmersion.web.shell\n\n"
+    refuses(Rule.Style, page, file(pageHeader + "object A:\n  def shade(): Any = \"#1f2433\"\n"))
+    refuses(Rule.Style, page, file(pageHeader + "object A:\n  def shade(): Any = \"rgba(0, 0, 0, 0.5)\"\n"))
+    admits(page, file(pageHeader + "object A:\n  def label(): Any = \"#1 of 3\"\n"))
+    admits(infra, file(header + "object A:\n  def shade(): Any = \"#1f2433\"\n"))
+
+  test("a colour is a hex triple, quadruple, sextuple or octuple, or a colour function"):
+    assert(TypedRules.colour("#abc"))
+    assert(TypedRules.colour("#AABBCCDD"))
+    assert(TypedRules.colour(" oklch(0.7 0.1 200) "))
+    assert(!TypedRules.colour("#abcde"))
+    assert(!TypedRules.colour("#issue"))
+    assert(!TypedRules.colour("rgb"))
+
   test("E-THREAD: threads outside util.runtime"):
     refuses(Rule.Thread, infra, file(header + "object A:\n  def t(): Unit = new Thread().start()\n"))
     admits(

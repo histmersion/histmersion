@@ -174,6 +174,39 @@ object Ban:
       entryPointsExempt = false
     ),
     Ban(
+      Rule.RawRequest,
+      List("org.scalajs.dom.fetch", "org.scalajs.dom.XMLHttpRequest", "org.scalajs.dom.WebSocket"),
+      List("org.scalajs.dom.ext.Ajax", "org.scalajs.dom.XMLHttpRequest.", "org.scalajs.dom.experimental.Fetch"),
+      "sends a request by hand: every call goes through web-kernel's Request",
+      placement => placement.inArea("web-kernel"),
+      entryPointsExempt = false
+    ),
+    Ban(
+      Rule.Style,
+      List("com.raquo.laminar.keys.StyleProp"),
+      List("com.raquo.laminar.defs.styles.", "com.raquo.laminar.api.Laminar.style"),
+      "styles an element from code: a state is a class, a value from data a CSS custom property",
+      nowhere,
+      entryPointsExempt = false
+    ),
+    Ban(
+      Rule.Markup,
+      List(
+        "org.scalajs.dom.Element.innerHTML",
+        "org.scalajs.dom.Element.innerHTML_=",
+        "org.scalajs.dom.Element.outerHTML",
+        "org.scalajs.dom.Element.outerHTML_=",
+        "org.scalajs.dom.Element.insertAdjacentHTML",
+        "org.scalajs.dom.Document.write",
+        "com.raquo.laminar.defs.props.HtmlProps.htmlProp",
+        "com.raquo.laminar.defs.attrs.HtmlAttrs.htmlAttr"
+      ),
+      List("com.raquo.laminar.api.Laminar.foreign"),
+      "puts markup into the page: markup is an Html value, and it reaches the DOM through web-kernel's sink",
+      placement => placement.inArea("web-kernel"),
+      entryPointsExempt = false
+    ),
+    Ban(
       Rule.Assume,
       List(
         "io.github.iltotore.iron.assume",
