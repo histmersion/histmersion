@@ -43,10 +43,11 @@ final class FetcherPluginsKitSuite extends FunSuite:
     val seen = PluginHarness.run(arxiv, PluginHarness.Block(""), HttpMode.Stub(stubs), site(acquire)) { harness =>
       (
         harness.fetch(Registry.Id("arxiv"), preprint(SourceFetcher.Work.Arxiv("2101.00001"))).map {
-          case SourceFetcher.Fetched.Found(file)              => (file.source, file.url, file.extension)
-          case missed @ SourceFetcher.Fetched.Miss(_, _)      => fail(missed.toString)
-          case refused @ SourceFetcher.Fetched.Refused(_, _)  => fail(refused.toString)
-          case elsewhere @ SourceFetcher.Fetched.Elsewhere(_) => fail(elsewhere.toString)
+          case SourceFetcher.Fetched.Found(file)             => (file.source, file.url, file.extension)
+          case missed @ SourceFetcher.Fetched.Miss(_, _)     => fail(missed.toString)
+          case refused @ SourceFetcher.Fetched.Refused(_, _) => fail(refused.toString)
+          case elsewhere @ (SourceFetcher.Fetched.Elsewhere(_) | SourceFetcher.Fetched.AfterCopies(_, _)) =>
+            fail(elsewhere.toString)
         },
         harness.fetch(Registry.Id("arxiv"), bare),
         harness.requests

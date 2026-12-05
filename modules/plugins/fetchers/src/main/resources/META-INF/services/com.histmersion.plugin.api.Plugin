@@ -3,3 +3,4 @@ com.histmersion.plugins.fetchers.ArchiveOrgPlugin
 com.histmersion.plugins.fetchers.PmcPlugin
 com.histmersion.plugins.fetchers.OpenAlexPlugin
 com.histmersion.plugins.fetchers.UnpaywallPlugin
+com.histmersion.plugins.fetchers.CorePlugin

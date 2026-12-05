@@ -1,7 +1,7 @@
 package com.histmersion.plugins.fetchers
 
 import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.plugin.api.{Plugin, Registry, SourceFetcher}
+import com.histmersion.plugin.api.{Plugin, Registry, SourceFetcher, UpstreamBudget}
 import com.histmersion.plugin.testkit.{HttpMode, PluginHarness}
 import com.histmersion.util.http.Client
 import com.histmersion.util.plugins.CopyLimit
@@ -10,14 +10,18 @@ import java.time.{Clock, Duration, Instant, ZoneOffset}
 import scala.io.Source
 
 final class FetcherKit(loader: ClassLoader):
-  def site(host: PluginHarness.Host): PluginHarness.Site =
+  def site(
+      host: PluginHarness.Host,
+      budgets: UpstreamBudget.Lender = UpstreamBudget.Lender.withheld
+  ): PluginHarness.Site =
     PluginHarness.Site(
       environment = Map.empty,
       clock = Clock.fixed(Instant.parse("2026-12-05T12:00:00Z"), ZoneOffset.UTC),
       budget = Duration.ofSeconds(60L),
       loader = loader,
       host = host,
-      largest = CopyLimit(209715200L)
+      largest = CopyLimit(209715200L),
+      budgets = budgets
     )
 
   def recorded(recording: Root): Either[Problems, HttpMode] =
@@ -50,9 +54,10 @@ object FetcherKit:
 
   def seen(fetched: SourceFetcher.Fetched): Seen = fetched match
     case SourceFetcher.Fetched.Found(file) => Seen.Found(file.source, file.url, file.extension, file.bytes.plain.length)
-    case missed @ SourceFetcher.Fetched.Miss(_, _)      => Seen.Missed(missed)
-    case refused @ SourceFetcher.Fetched.Refused(_, _)  => Seen.Missed(refused)
-    case elsewhere @ SourceFetcher.Fetched.Elsewhere(_) => Seen.Missed(elsewhere)
+    case missed @ SourceFetcher.Fetched.Miss(_, _)     => Seen.Missed(missed)
+    case refused @ SourceFetcher.Fetched.Refused(_, _) => Seen.Missed(refused)
+    case elsewhere @ (SourceFetcher.Fetched.Elsewhere(_) | SourceFetcher.Fetched.AfterCopies(_, _)) =>
+      Seen.Missed(elsewhere)
 
   def work(
       doi: Option[SourceFetcher.Work.Doi] = None,

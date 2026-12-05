@@ -31,3 +31,8 @@ openalex-found/001.body
 pmc-found/001-003, pmc-text-found/001-003, pmc-missing/001.body
   Europe PMC's search answers and the PMC Article Datasets' listing and metadata record for that
   article; no personal data.
+
+core-lookup/001.body
+  Keyless CORE API response recorded 2026-12-05 for doi:10.1371/journal.pone.0227504.
+  Only pagination, downloadUrl and outputs retained; all other fields removed, including
+  names, titles, abstract and affiliations. No personal data or credentials.
