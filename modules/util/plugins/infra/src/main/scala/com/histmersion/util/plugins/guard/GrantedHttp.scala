@@ -40,11 +40,22 @@ object GrantedHttp:
     }
 
   private def signed(headers: Vector[Http.Header], keyring: Keyring): Either[Plugin.Failure, Vector[Header.Hidden]] =
-    val looked = headers.collect { case Http.Header(name, Http.Header.Value.Hidden(credential)) =>
-      keyring
-        .credential(credential.setting)
-        .map(secret => Header.Hidden(Header.Name.lift.rewrapped(name), secret.map(Header.Value.lift.rewrapped(_))))
-        .toRight(Plugin.Failure.Invalid(Plugin.Failure.Field.lift.rewrapped(credential.setting)))
+    val looked = headers.collect {
+      case Http.Header(name, Http.Header.Value.Hidden(credential)) =>
+        keyring
+          .credential(credential.setting)
+          .map(secret => Header.Hidden(Header.Name.lift.rewrapped(name), secret.map(Header.Value.lift.rewrapped(_))))
+          .toRight(Plugin.Failure.Invalid(Plugin.Failure.Field.lift.rewrapped(credential.setting)))
+      case Http.Header(name, Http.Header.Value.Bearer(credential)) =>
+        keyring
+          .credential(credential.setting)
+          .map(secret =>
+            Header.Hidden(
+              Header.Name.lift.rewrapped(name),
+              secret.map(text => Header.Value.bearer(Header.Value.lift.rewrapped(text)))
+            )
+          )
+          .toRight(Plugin.Failure.Invalid(Plugin.Failure.Field.lift.rewrapped(credential.setting)))
     }
     looked.collectFirst { case Left(failure) => failure }.toLeft(looked.collect { case Right(hidden) => hidden })
 
@@ -71,7 +82,23 @@ object GrantedHttp:
   private[guard] def failure(answer: Response): Plugin.Failure =
     if answer.status == Status(404) || answer.status == Status(410) then Plugin.Failure.NotFound
     else if answer.status == Status(429) || answer.status == Status(503) then
-      Plugin.Failure.RateLimited(answer.retryAfter.map(Plugin.Failure.Seconds.lift.rewrapped(_)))
+      Plugin.Failure.RateLimited(
+        answer.retryAfter.map(Plugin.Failure.Seconds.lift.rewrapped(_)),
+        answer.headers
+          .filter(header => GrantedHttp.rateHeaders.exists(_.sameAs(header.name) == Header.Match.Same))
+          .map(header =>
+            Http.Header.Name.lift.rewrapped(header.name.lowered) -> Http.Header.Value.Text.lift.rewrapped(header.value)
+          )
+          .distinctBy(_._1)
+          .toMap
+      )
     else if answer.status == Status(401) || answer.status == Status(402) || answer.status == Status(403) then
       Plugin.Failure.Refused(Plugin.Failure.Reason("the upstream refused the request"))
     else Plugin.Failure.Unreachable
+
+  private def rateHeaders: Vector[Header.Name] = Vector(
+    Header.Name("retry-after"),
+    Header.Name("x-ratelimit-limit"),
+    Header.Name("x-ratelimit-remaining"),
+    Header.Name("x-ratelimit-retry-after")
+  )
