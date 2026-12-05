@@ -86,7 +86,21 @@ jobs:
         run: echo "version=$(sed -n 's/^version *= *//p' base/.scalafmt.conf)" >> "$GITHUB_OUTPUT"
       - uses: coursier/setup-action@v1
         with:
-          apps: scalafmt:${{ steps.scalafmt.outputs.version }}
+          apps: ""
+      - name: scalafmt at that version, tried three times (the mirror sometimes fails to list scalafmt-cli's Scala suffixes)
+        env:
+          SCALAFMT_VERSION: ${{ steps.scalafmt.outputs.version }}
+        run: |
+          bin="$RUNNER_TEMP/scalafmt-bin"
+          for attempt in 1 2 3; do
+            if cs install --install-dir "$bin" --contrib "scalafmt:$SCALAFMT_VERSION"; then
+              echo "$bin" >> "$GITHUB_PATH"
+              exit 0
+            fi
+            echo "attempt $attempt failed"
+            sleep $((attempt * 15))
+          done
+          exit 1
       - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           manifest-path: base/runtime/postgres/pixi.toml
