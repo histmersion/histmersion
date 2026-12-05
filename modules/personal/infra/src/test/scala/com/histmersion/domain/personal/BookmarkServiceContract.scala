@@ -137,7 +137,7 @@ abstract class BookmarkServiceContract extends FunSuite:
   test("a removed bookmark is no longer listed, removed once, and its item can be bookmarked anew"):
     service { bookmarks =>
       val first = bookmarks.add(me, added(hittites), web).getOrElse(fail("added"))
-      assertEquals(bookmarks.remove(me, first.id), Right(()))
+      assertEquals(bookmarks.remove(me, first.id), Right(first))
       assertEquals(records(bookmarks.list(me, all)), Right(Vector.empty))
       assertEquals(refusals(bookmarks.remove(me, first.id)), Vector(Bookmark.Problem.Missing(first.id)))
       assertEquals(refusals(bookmarks.relabel(me, first.id, None)), Vector(Bookmark.Problem.Missing(first.id)))

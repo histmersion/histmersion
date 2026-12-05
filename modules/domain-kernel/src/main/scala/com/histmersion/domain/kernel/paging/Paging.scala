@@ -11,6 +11,11 @@ object Paging:
   object Size extends Newtype[Int, Interval.Closed[1, 1000]]:
     extension (size: Size) def first[A](all: Vector[A]): Vector[A] = all.take(unwrap(size))
 
+  type Asked = Asked.T
+  object Asked extends Newtype[Int, Pure]:
+    def size(asked: Option[Asked], default: Size): Size =
+      asked.fold(default)(limit => Size.lift.parsed(limit).getOrElse(if unwrap(limit) > 0 then Size(1000) else default))
+
   type Offset = Offset.T
   object Offset extends Newtype[Int, Not[Negative]]:
     extension (from: Offset) private[paging] def skipped[A](all: Vector[A]): Vector[A] = all.drop(unwrap(from))
