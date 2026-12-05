@@ -6,8 +6,8 @@ import com.histmersion.kernel.{Newtype, Secret}
 import com.histmersion.plugin.api.{Plugin, Registry, SecretVault, SourceFetcher}
 import com.histmersion.util.http.{Http, Method, Url}
 import com.histmersion.util.nonempty.NonEmptyVector
-import com.histmersion.util.plugins.{FetchContext, PluginHost, PluginSet, ProviderCalled}
-import com.histmersion.util.plugins.guard.{Guarded, PluginLog}
+import com.histmersion.util.plugins.{CopyLimit, FetchContext, PluginHost, PluginSet, ProviderCalled}
+import com.histmersion.util.plugins.guard.{Guarded, HostDownload, PluginLog}
 import com.histmersion.util.process.Processes
 import io.github.iltotore.iron.constraint.any.Pure
 import java.time.{Clock, Duration}
@@ -25,7 +25,8 @@ final class PluginHarness private (
     set: PluginSet,
     lines: AtomicReference[Vector[LogLine]],
     wire: Wire,
-    guarded: Guarded
+    guarded: Guarded,
+    download: HostDownload
 ):
   /** Whether the plugin registered, was disabled by its settings, or failed with the host's problems. */
   def status: PluginSet.Status = set.status(plugin).getOrElse(PluginSet.Status.Disabled)
@@ -53,7 +54,8 @@ final class PluginHarness private (
   def fetch(fetcher: Registry.Id, work: SourceFetcher.Work): Either[Problems, SourceFetcher.Fetched] =
     set.fetchers.find(_.id == fetcher) match
       case Some(contribution) =>
-        guarded.fetch(contribution, work, FetchContext(PluginLog(contribution.plugin, PluginHarness.sink(lines))))
+        val log = PluginLog(contribution.plugin, PluginHarness.sink(lines))
+        guarded.fetch(contribution, work, FetchContext(log)).map(download.settled(_, log))
       case None => Left(NonEmptyVector.one(TestkitProblem.NoFetcher(fetcher)))
 
 object PluginHarness:
@@ -98,15 +100,17 @@ object PluginHarness:
     extension (host: Host) private[PluginHarness] def text: String = unwrap(host)
 
   /** What the host takes from its server: the environment `env:` references and `${?VAR}` defaults read, the clock of
-    * the guard's budget, the budget of one call into the plugin, the class loader plugins are discovered in, and the
-    * server's own settings.
+    * the guard's budget, the budget of one call into the plugin, the class loader plugins are discovered in, the
+    * server's own settings, and the largest copy, in bytes, the host downloads for a fetcher that answers `Elsewhere`
+    * (the server's `histmersion.acquire.download.max-bytes`).
     */
   final case class Site(
       environment: Map[String, String],
       clock: Clock,
       budget: Duration,
       loader: ClassLoader,
-      host: Host
+      host: Host,
+      largest: CopyLimit
   )
 
   /** A request as it reached the wire. */
@@ -127,7 +131,7 @@ object PluginHarness:
       configuration <- configured(plugin, settings, site)
       host = PluginHost(guarded, PluginLog(_, sink(lines)), wire.outbound, Processes.launching(Map.empty))
       set = host.generation(discovered, configuration, PluginSet.empty, PluginSet.Rebuild.Everything)
-      answer = use(PluginHarness(plugin, set, lines, wire, guarded))
+      answer = use(PluginHarness(plugin, set, lines, wire, guarded, HostDownload(wire.outbound, site.largest)))
       _ <- wire.problems.toLeft(())
     yield answer
 

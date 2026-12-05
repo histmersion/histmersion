@@ -74,6 +74,18 @@ object SourceFetcher:
     case Miss(absence: Absence, failure: Plugin.Failure)
     case Refused(refusal: Refusal, failure: Plugin.Failure)
 
+    /** The copy is on the open web, on a host the plugin's grants need not name: the host downloads it itself, trying
+      * `copies` in order and stopping at the first that is a copy, only over https from a public address, within its
+      * size limit, each redirect judged the same way. The plugin never reads those bytes. No copies is a
+      * `Miss(NotHeld, NotFound)`.
+      */
+    case Elsewhere(copies: Vector[Copy])
+
+  /** Where the host may download a copy, `source` and `licence` as in [[File]]; a copy whose `extension` is `pdf` and
+    * whose bytes are not a PDF is no copy.
+    */
+  final case class Copy(source: File.Source, url: File.Url, extension: File.Extension, licence: Option[File.Licence])
+
   enum Absence derives CanEqual:
     case NoIdentifier, NotHeld, Unanswered, RateLimited, Unconfigured
 
