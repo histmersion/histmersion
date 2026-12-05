@@ -179,3 +179,28 @@ final class LayersSuite extends FunSuite:
       .of(s"$reference\nhistmersion.setup.completed = true\n", Layers.UserFile.none, Map.empty)
       .fold(problem => fail(problem.toString), identity)
     assertEquals(completed.setup, Page.Setup.Done)
+
+  test("the keys a reread changes are the resolved leaves that differ, a key the file adds or drops among them"):
+    val before = layers(Some("histmersion.ui.title = Mine"), Map("HISTMERSION_PORT" -> "9000"))
+    val after = before
+      .withUserText("histmersion.ui.title = Mine\nhistmersion.server.port = 8100\nhistmersion.extra.key = 1")
+      .fold(problem => fail(problem.toString), identity)
+    assertEquals(before.changed(after), Vector(ReferenceConf.read[Setting.Key]("histmersion.extra.key")))
+    val dropped = after.withUserText("").fold(problem => fail(problem.toString), identity)
+    assertEquals(
+      after.changed(dropped),
+      Vector("histmersion.extra.key", "histmersion.ui.title").map(ReferenceConf.read[Setting.Key])
+    )
+    assertEquals(dropped.changed(dropped), Vector.empty)
+
+  test("a reread takes the file as it is now, or its absence, over the same reference and environment"):
+    val before = layers(None, Map("HISTMERSION_PORT" -> "9000"))
+    val reread = before
+      .reread(Some(ReferenceConf.read[Page.File.Text]("histmersion.ui.title = Mine")))
+      .fold(problem => fail(problem.toString), identity)
+    assertEquals(reading(reread, "histmersion.ui.title").effective, Some(Setting.Value("\"Mine\"")))
+    assertEquals(reading(reread, "histmersion.server.port").effective, Some(Setting.Value("9000")))
+    assertEquals(reread.file.presence, Page.File.Presence.Exists)
+    val gone = reread.reread(None).fold(problem => fail(problem.toString), identity)
+    assertEquals(gone.file.presence, Page.File.Presence.Missing)
+    assertEquals(reread.changed(gone), Vector(ReferenceConf.read[Setting.Key]("histmersion.ui.title")))

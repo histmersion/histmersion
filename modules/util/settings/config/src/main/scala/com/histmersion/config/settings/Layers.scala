@@ -29,6 +29,19 @@ final class Layers private (
   def withUserText(text: String): Either[Setting.Problem, Layers] =
     Layers.of(origin.reference, Layers.UserFile(path = origin.path, text = Some(text)), origin.variables)
 
+  def reread(written: Option[Page.File.Text]): Either[Setting.Problem, Layers] =
+    Layers.of(
+      origin.reference,
+      Layers
+        .UserFile(path = origin.path, text = written.map(text => Layers.text(ConfigWriter[Page.File.Text].to(text)))),
+      origin.variables
+    )
+
+  def changed(after: Layers): Vector[Setting.Key] =
+    (Layers.leaves(resolved, Layers.root) ++ Layers.leaves(after.resolved, Layers.root)).distinct.sorted
+      .filter(path => Layers.rendered(resolved, path) != Layers.rendered(after.resolved, path))
+      .map(ReferenceConf.read[Setting.Key])
+
   def shadowing(key: Setting.Key, catalogue: Catalogue): Option[Setting.Variable] =
     catalogue.find(key).flatMap(_.variable).filter(_ => environment.hasPath(Layers.path(key)))
 
