@@ -1,6 +1,6 @@
 package com.histmersion.fixtures.testkitprobe
 
-import com.histmersion.plugin.api.{Http, Log, Plugin, Registry, SecretVault, Settings, SourceFetcher}
+import com.histmersion.plugin.api.{Http, Log, Plugin, Registry, SecretVault, Settings, SourceFetcher, UpstreamBudget}
 
 final class TestkitProbePlugin extends Plugin:
   def info: Plugin.Info =
@@ -15,6 +15,7 @@ final class TestkitProbePlugin extends Plugin:
       _ = context.log.info(if loud.contains(Settings.Flag(literal = true)) then Log.Line("LOUD") else Log.Line("quiet"))
       _ <- context.secretVaults.add(Registry.Id("probe"), TestkitProbePlugin.Fetching(entry, other, context.http))
       _ <- context.sourceFetchers.add(Registry.Id("probe-fetcher"), TestkitProbePlugin.Copies(pdf, context.http))
+      _ <- context.sourceFetchers.add(Registry.Id("probe-budget"), TestkitProbePlugin.Metered(entry, context.http))
     yield ()
 
 object TestkitProbePlugin:
@@ -23,6 +24,18 @@ object TestkitProbePlugin:
       .text(key)
       .flatMap(_.toRight(Plugin.Failure.Invalid(Plugin.Failure.Field("url"))))
       .map(text => Http.Url.of(text.plain))
+
+  final class Metered(entry: Http.Url, http: Http) extends SourceFetcher:
+    def access: SourceFetcher.Access = SourceFetcher.Access.Open
+
+    def fetch(work: SourceFetcher.Work, context: SourceFetcher.Context): SourceFetcher.Fetched =
+      val budget = context.budgets.budget(UpstreamBudget.Upstream("core"))
+      budget.take(UpstreamBudget.Purpose.Lookup) match
+        case Left(failure) => SourceFetcher.Fetched.Miss(SourceFetcher.Absence.RateLimited, failure)
+        case Right(_)      =>
+          val answer = http.get(entry, Vector.empty)
+          budget.observe(answer)
+          SourceFetcher.Fetched.Miss(SourceFetcher.Absence.NotHeld, answer.fold(identity, _ => Plugin.Failure.NotFound))
 
   final class Copies(pdf: Http.Url, http: Http) extends SourceFetcher:
     def access: SourceFetcher.Access = SourceFetcher.Access.Open
