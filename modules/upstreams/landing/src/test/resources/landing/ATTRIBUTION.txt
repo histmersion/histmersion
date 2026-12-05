@@ -1,0 +1,1 @@
+All fixtures are crafted synthetic examples for Histmersion tests. No live responses or personal data.
