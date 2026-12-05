@@ -47,16 +47,29 @@ object OpenApiContractSuite:
     statusCode(StatusCode.BadRequest).and(Operation.json[Error].description(description.mkString(", ")))
 
   def compared: Vector[String] =
-    Vector("/api/version", "/api/health", "/api/settings", "/api/session", "/api/about")
+    Vector("/api/version", "/api/health", "/api/settings", "/api/session", "/api/about", "/api/config")
 
   def intended: Vector[String] = errorOutcome ++ session ++ statedFields ++ enumerations ++ titles
 
-  def notYet: Vector[String] = problemData ++ aboutParts
+  def notYet: Vector[String] = problemData ++ aboutParts ++ uiConfigParts
 
   def titles: Vector[String] = Vector(
     "schema BuildStamp (next: Build).title: master BuildStamp, next Build",
     "schema ConfigFileInfo (next: ConfigFile).title: master ConfigFileInfo, next ConfigFile",
-    "schema JobCounts (next: Jobs).title: master JobCounts, next Jobs"
+    "schema JobCounts (next: Jobs).title: master JobCounts, next Jobs",
+    "schema DebounceConfig (next: Debounce).title: master DebounceConfig, next Debounce",
+    "schema EventsUiConfig (next: Events).title: master EventsUiConfig, next Events",
+    "schema MapStartConfig (next: MapStart).title: master MapStartConfig, next MapStart",
+    "schema MapTilesUiConfig (next: MapTiles).title: master MapTilesUiConfig, next MapTiles",
+    "schema TimeConfig (next: Time).title: master TimeConfig, next Time"
+  )
+
+  def uiConfigParts: Vector[String] = Vector(
+    """schema UiConfig.properties: only master has agentsEnabled = {"type":"boolean"}""",
+    """schema UiConfig.properties: only master has baseMapSource = {"type":"string"}""",
+    """schema UiConfig.properties: only master has buildId = {"type":"string"}""",
+    """schema UiConfig.properties: only master has mapLanguage = {"type":"string"}""",
+    """schema UiConfig.properties: only master has plugins = {"$ref":"#/components/schemas/PluginsReport"}"""
   )
 
   def aboutParts: Vector[String] = Vector(
@@ -97,7 +110,11 @@ object OpenApiContractSuite:
     "schema BuildStamp (next: Build).required: only next lists dirty",
     """schema ConfigFileInfo (next: ConfigFile): only next has required = ["loaded","unknownKeys"]""",
     "schema JobCounts (next: Jobs): only next has required = " +
-      """["queued","running","done","failed","paused","cancelled"]"""
+      """["queued","running","done","failed","paused","cancelled"]""",
+    """schema MapStartConfig (next: MapStart): only next has required = ["mode","lat","lon","zoom","label"]""",
+    """schema MapTilesUiConfig (next: MapTiles): only next has required = ["maxZoom","playbackBucketSeconds"]""",
+    "schema UiConfig.required: only next lists mapTiles, countersPollSeconds, jobPollMs, keyRequired, tilesTone, " +
+      "docsUrl, mapStart, setupDue"
   )
 
   def enumerations: Vector[String] = Vector(

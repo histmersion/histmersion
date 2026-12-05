@@ -2,7 +2,7 @@ package com.histmersion.server
 
 import com.histmersion.api.settings.instance.{About, Info}
 import com.histmersion.config.database.DatabaseConfig
-import com.histmersion.config.settings.{AccessConfig, LayeredSettings, Layers, ReferenceConf, RolesConfig}
+import com.histmersion.config.settings.{AccessConfig, LayeredSettings, Layers, ReferenceConf, RolesConfig, Ui}
 import com.histmersion.kernel.boundary.config.NewtypeConfig.given
 import com.histmersion.util.database.{Database, Instance}
 import com.histmersion.util.identity.Ids
@@ -48,6 +48,7 @@ import sttp.tapir.server.netty.sync.NettySyncServer
       access <- AccessConfig.access(layers.resolved).left.map(_.toString)
       catalogue = ReferenceConf.of(reference).catalogue
       roles <- RolesConfig.roles(layers, catalogue, ServerPolicy.known).left.map(_.toString)
+      ui <- Ui.of(layers.resolved).left.map(_.toString)
       source <- ConfigReader[About.Build.Source]
         .from(layers.resolved.getValue("histmersion.server.source-url"))
         .left
@@ -74,7 +75,8 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                 sourceUrl = Some(source)
               ),
               schema = schema,
-              jobs = JobService(opened.transactor, PostgresJobRepository(), clock, Ids(clock, SecureRandom()))
+              jobs = JobService(opened.transactor, PostgresJobRepository(), clock, Ids(clock, SecureRandom())),
+              ui = ui
             )
             val hosts = layers.resolved.getStringList("histmersion.server.host").asScala.toList
             val port = layers.resolved.getInt("histmersion.server.port")

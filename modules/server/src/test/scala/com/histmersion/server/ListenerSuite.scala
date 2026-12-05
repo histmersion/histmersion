@@ -84,6 +84,19 @@ final class ListenerSuite extends FunSuite:
         """"configFile":{"path":null,"loaded":false,"unknownKeys":[]}}"""
     )
 
+  test("the web page's configuration answers the bundled UI settings, no key needed from a trusted network"):
+    val found = answers(Vector("config"), trusted = Vector(loopback))
+    assertEquals(found.map(_._1), Vector(200))
+    val body = found(0)._2
+    assert(
+      body.startsWith("""{"tiles":"https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png","tilesMaxZoom":12,"""),
+      body
+    )
+    assert(body.contains(""""time":{"min":-12000,"max":2026,"defaultFrom":-3500,"defaultTo":-500}"""), body)
+    assert(body.contains(""""keyRequired":false"""), body)
+    assert(body.contains(""""mapStart":{"mode":"last","lat":37.0,"lon":30.0,"zoom":5.0,"label":"Anatolia"}"""), body)
+    assert(body.endsWith(""""setupDue":true}"""), body)
+
   test("a settings write over HTTP changes the file and the page reads it back"):
     val composition = TestComposition(reference, Vector(loopback), TestComposition.owner).composition
     val found = Scope.supervised {

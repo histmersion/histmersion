@@ -1,7 +1,8 @@
 package com.histmersion.server
 
 import com.histmersion.api.settings.SettingsOperations
-import com.histmersion.api.settings.instance.{About, Info, InstanceOperations}
+import com.histmersion.api.settings.instance.{About, Info, InstanceOperations, UiConfig}
+import com.histmersion.config.settings.Ui
 import com.histmersion.operations.grant.Authorizer
 import com.histmersion.operations.registry.Registry
 import com.histmersion.util.database.Schema
@@ -16,6 +17,7 @@ import com.histmersion.util.settings.{
   SettingsService,
   SettingsSource
 }
+import com.histmersion.api.kernel.time.Year
 import hearth.kindlings.di.DI
 import sttp.shared.Identity
 import sttp.tapir.AnyEndpoint
@@ -29,8 +31,58 @@ final class Composition(
     val info: Info,
     val build: About.Build,
     val schema: Schema.Version,
-    val jobs: JobService
+    val jobs: JobService,
+    val ui: Ui
 ):
+  lazy val page: UiConfig = UiConfig(
+    tiles = UiConfig.Tiles.lift.rewrapped(ui.tiles),
+    tilesMaxZoom = UiConfig.Zoom.lift.rewrapped(ui.tilesMaxZoom),
+    markerRadius = UiConfig.Pixels.lift.rewrapped(ui.markerRadius),
+    viewportDebounceMs = UiConfig.Millis.lift.rewrapped(ui.viewportDebounceMs),
+    pageSize = UiConfig.Rows.lift.rewrapped(ui.pageSize),
+    facetSuggestions = UiConfig.Rows.lift.rewrapped(ui.facetSuggestions),
+    treeDepth = UiConfig.Depth.lift.rewrapped(ui.treeDepth),
+    treeSamples = UiConfig.Rows.lift.rewrapped(ui.treeSamples),
+    maxBuckets = UiConfig.Limit.lift.rewrapped(ui.maxBuckets),
+    debounce = UiConfig.Debounce(
+      suggestMs = UiConfig.Millis.lift.rewrapped(ui.debounce.suggestMs),
+      searchMs = UiConfig.Millis.lift.rewrapped(ui.debounce.searchMs),
+      reloadMs = UiConfig.Millis.lift.rewrapped(ui.debounce.reloadMs),
+      previewMs = UiConfig.Millis.lift.rewrapped(ui.debounce.previewMs)
+    ),
+    time = UiConfig.Time(
+      min = Year.lift.rewrapped(ui.time.min),
+      max = Year.lift.rewrapped(ui.time.max),
+      defaultFrom = Year.lift.rewrapped(ui.time.defaultFrom),
+      defaultTo = Year.lift.rewrapped(ui.time.defaultTo)
+    ),
+    narrowMaxWidthPx = UiConfig.Pixels.lift.rewrapped(ui.narrowMaxWidthPx),
+    narrowMaxHeightPx = UiConfig.Pixels.lift.rewrapped(ui.narrowMaxHeightPx),
+    tabletMaxWidthPx = UiConfig.Pixels.lift.rewrapped(ui.tabletMaxWidthPx),
+    events = UiConfig.Events(
+      localFadeSeconds = UiConfig.Interval.lift.rewrapped(ui.events.localFadeSeconds),
+      regionalFadeSeconds = UiConfig.Interval.lift.rewrapped(ui.events.regionalFadeSeconds),
+      mapLimit = UiConfig.Limit.lift.rewrapped(ui.events.mapLimit),
+      outlineToleranceDeg = UiConfig.Degrees.lift.rewrapped(ui.events.outlineToleranceDeg)
+    ),
+    mapTiles = UiConfig.MapTiles(
+      maxZoom = UiConfig.Zoom.lift.rewrapped(ui.mapTiles.maxZoom),
+      playbackBucketSeconds = UiConfig.Interval.lift.rewrapped(ui.mapTiles.playbackBucketSeconds)
+    ),
+    countersPollSeconds = UiConfig.Seconds.lift.rewrapped(ui.countersPollSeconds),
+    jobPollMs = UiConfig.Millis.lift.rewrapped(ui.jobPollMs),
+    keyRequired = UiConfig.KeyRequired(true),
+    tilesTone = UiConfig.Tone.lift.rewrapped(ui.tilesTone),
+    docsUrl = UiConfig.Docs.lift.rewrapped(ui.docsUrl),
+    mapStart = UiConfig.MapStart(
+      mode = UiConfig.MapStart.Mode.lift.rewrapped(ui.mapStart.mode),
+      lat = UiConfig.Degrees.lift.rewrapped(ui.mapStart.lat),
+      lon = UiConfig.Degrees.lift.rewrapped(ui.mapStart.lon),
+      zoom = UiConfig.MapStart.Level.lift.rewrapped(ui.mapStart.zoom),
+      label = UiConfig.MapStart.Label.lift.rewrapped(ui.mapStart.label)
+    ),
+    setupDue = UiConfig.SetupDue(false)
+  )
   lazy val policy: ServerPolicy = DI.wire[ServerPolicy]
   lazy val authorizer: Authorizer = DI.wire[Authorizer]
   lazy val authentication: ServerAuthentication = DI.wire[ServerAuthentication]

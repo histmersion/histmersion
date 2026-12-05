@@ -1,7 +1,7 @@
 package com.histmersion.server
 
 import com.histmersion.api.settings.instance.{About, Info}
-import com.histmersion.config.settings.{LayeredSettings, Layers, ReferenceConf}
+import com.histmersion.config.settings.{LayeredSettings, Layers, ReferenceConf, Ui}
 import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.util.database.Schema
 import com.histmersion.util.identity.Ids
@@ -43,10 +43,21 @@ final case class TestComposition(reference: String, trusted: Vector[Access.Netwo
         sourceUrl = Some(About.Build.Source("https://github.com/histmersion/histmersion"))
       ),
       schema = Schema.Version("116"),
-      jobs = JobService.InMemory(AtomicReference(Map.empty[Id[Job], Job]), clock, Ids(clock, Random(5)))
+      jobs = JobService.InMemory(AtomicReference(Map.empty[Id[Job], Job]), clock, Ids(clock, Random(5))),
+      ui = bundledUi
     )
 
   def clock: Clock = Clock.fixed(Instant.parse("2026-12-05T12:00:00Z"), ZoneOffset.UTC)
+
+  def bundledUi: Ui =
+    val stream = getClass.getClassLoader.getResourceAsStream("reference.conf")
+    val bundled =
+      try String(stream.readAllBytes(), "UTF-8")
+      finally stream.close()
+    Layers
+      .of(bundled, Layers.UserFile.none, Map.empty)
+      .flatMap(layers => Ui.of(layers.resolved))
+      .fold(problem => throw AssertionError(problem.toString), identity)
 
 object TestComposition:
   def owner: Roles.Name = Roles.Name("owner")

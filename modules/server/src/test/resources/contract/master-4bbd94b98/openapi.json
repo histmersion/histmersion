@@ -170,6 +170,33 @@
           }
         }
       }
+    },
+    "/api/config": {
+      "get": {
+        "operationId": "getApiConfig",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UiConfig"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -353,6 +380,248 @@
           "cancelled": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "DebounceConfig": {
+        "title": "DebounceConfig",
+        "type": "object",
+        "required": [
+          "suggestMs",
+          "searchMs",
+          "reloadMs",
+          "previewMs"
+        ],
+        "properties": {
+          "suggestMs": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "searchMs": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reloadMs": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "previewMs": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "EventsUiConfig": {
+        "title": "EventsUiConfig",
+        "type": "object",
+        "required": [
+          "localFadeSeconds",
+          "regionalFadeSeconds",
+          "mapLimit",
+          "outlineToleranceDeg"
+        ],
+        "properties": {
+          "localFadeSeconds": {
+            "type": "number",
+            "format": "double"
+          },
+          "regionalFadeSeconds": {
+            "type": "number",
+            "format": "double"
+          },
+          "mapLimit": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "outlineToleranceDeg": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "MapStartConfig": {
+        "title": "MapStartConfig",
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string"
+          },
+          "lat": {
+            "type": "number",
+            "format": "double"
+          },
+          "lon": {
+            "type": "number",
+            "format": "double"
+          },
+          "zoom": {
+            "type": "number",
+            "format": "double"
+          },
+          "label": {
+            "type": "string"
+          }
+        }
+      },
+      "MapTilesUiConfig": {
+        "title": "MapTilesUiConfig",
+        "type": "object",
+        "properties": {
+          "maxZoom": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "playbackBucketSeconds": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "TimeConfig": {
+        "title": "TimeConfig",
+        "type": "object",
+        "required": [
+          "min",
+          "max",
+          "defaultFrom",
+          "defaultTo"
+        ],
+        "properties": {
+          "min": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "max": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "defaultFrom": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "defaultTo": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "UiConfig": {
+        "title": "UiConfig",
+        "type": "object",
+        "required": [
+          "tiles",
+          "tilesMaxZoom",
+          "markerRadius",
+          "viewportDebounceMs",
+          "pageSize",
+          "facetSuggestions",
+          "treeDepth",
+          "treeSamples",
+          "maxBuckets",
+          "debounce",
+          "time",
+          "narrowMaxWidthPx",
+          "narrowMaxHeightPx",
+          "tabletMaxWidthPx",
+          "events"
+        ],
+        "properties": {
+          "tiles": {
+            "type": "string"
+          },
+          "tilesMaxZoom": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "markerRadius": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "viewportDebounceMs": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "facetSuggestions": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "treeDepth": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "treeSamples": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "maxBuckets": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "debounce": {
+            "$ref": "#/components/schemas/DebounceConfig"
+          },
+          "time": {
+            "$ref": "#/components/schemas/TimeConfig"
+          },
+          "narrowMaxWidthPx": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "narrowMaxHeightPx": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "tabletMaxWidthPx": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "events": {
+            "$ref": "#/components/schemas/EventsUiConfig"
+          },
+          "mapTiles": {
+            "$ref": "#/components/schemas/MapTilesUiConfig"
+          },
+          "countersPollSeconds": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "jobPollMs": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "keyRequired": {
+            "type": "boolean"
+          },
+          "agentsEnabled": {
+            "type": "boolean"
+          },
+          "tilesTone": {
+            "type": "string"
+          },
+          "plugins": {
+            "$ref": "#/components/schemas/PluginsReport"
+          },
+          "docsUrl": {
+            "type": "string"
+          },
+          "baseMapSource": {
+            "type": "string"
+          },
+          "mapLanguage": {
+            "type": "string"
+          },
+          "mapStart": {
+            "$ref": "#/components/schemas/MapStartConfig"
+          },
+          "setupDue": {
+            "type": "boolean"
+          },
+          "buildId": {
+            "type": "string"
           }
         }
       },

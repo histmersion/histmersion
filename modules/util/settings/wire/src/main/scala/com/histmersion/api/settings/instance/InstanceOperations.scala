@@ -10,13 +10,15 @@ object InstanceOperations extends Catalogue[InstanceOperations]:
   case object Health extends InstanceOperations[Unit, Health]
   case object Session extends InstanceOperations[Unit, Session]
   case object About extends InstanceOperations[Unit, About]
+  case object Config extends InstanceOperations[Unit, UiConfig]
 
   def operations: Vector[Catalogue.Declared[InstanceOperations, ?, ?]] =
     val version: Catalogue.Declared[InstanceOperations, ?, ?] = declare(Version)
     val health: Catalogue.Declared[InstanceOperations, ?, ?] = declare(Health)
     val session: Catalogue.Declared[InstanceOperations, ?, ?] = declare(Session)
     val about: Catalogue.Declared[InstanceOperations, ?, ?] = declare(About)
-    Vector(version, health, session, about)
+    val config: Catalogue.Declared[InstanceOperations, ?, ?] = declare(Config)
+    Vector(version, health, session, about, config)
 
   def operation[I, O](declared: InstanceOperations[I, O]): Operation[I, O] = declared match
     case Version =>
@@ -46,4 +48,11 @@ object InstanceOperations extends Catalogue[InstanceOperations]:
         summary = Operation.Summary("the server's build, health, jobs and configuration file, with what went wrong"),
         surfaces = Surfaces.All,
         endpoint = Operation.answering.get.in("api" / "about").out(Operation.json[About])
+      )
+    case Config =>
+      Operation(
+        id = Operation.Id("config"),
+        summary = Operation.Summary("what the web page is drawn with: tiles, limits, delays, the time range, the map"),
+        surfaces = Surfaces.All,
+        endpoint = Operation.answering.get.in("api" / "config").out(Operation.json[UiConfig])
       )

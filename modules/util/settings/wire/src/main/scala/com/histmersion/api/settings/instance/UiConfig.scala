@@ -1,0 +1,118 @@
+package com.histmersion.api.settings.instance
+
+import com.histmersion.api.kernel.WireConfig.given
+import com.histmersion.api.kernel.time.Year
+import com.histmersion.kernel.Newtype
+import com.histmersion.kernel.boundary.json.NewtypeJson.given
+import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
+import hearth.kindlings.tapirschemaderivation.KindlingsSchema
+import io.github.iltotore.iron.constraint.any.Pure
+
+final case class UiConfig(
+    tiles: UiConfig.Tiles,
+    tilesMaxZoom: UiConfig.Zoom,
+    markerRadius: UiConfig.Pixels,
+    viewportDebounceMs: UiConfig.Millis,
+    pageSize: UiConfig.Rows,
+    facetSuggestions: UiConfig.Rows,
+    treeDepth: UiConfig.Depth,
+    treeSamples: UiConfig.Rows,
+    maxBuckets: UiConfig.Limit,
+    debounce: UiConfig.Debounce,
+    time: UiConfig.Time,
+    narrowMaxWidthPx: UiConfig.Pixels,
+    narrowMaxHeightPx: UiConfig.Pixels,
+    tabletMaxWidthPx: UiConfig.Pixels,
+    events: UiConfig.Events,
+    mapTiles: UiConfig.MapTiles,
+    countersPollSeconds: UiConfig.Seconds,
+    jobPollMs: UiConfig.Millis,
+    keyRequired: UiConfig.KeyRequired,
+    tilesTone: UiConfig.Tone,
+    docsUrl: UiConfig.Docs,
+    mapStart: UiConfig.MapStart,
+    setupDue: UiConfig.SetupDue
+) derives KindlingsJsonValueCodec,
+      KindlingsSchema
+
+object UiConfig:
+  final case class Debounce(suggestMs: Millis, searchMs: Millis, reloadMs: Millis, previewMs: Millis)
+      derives KindlingsJsonValueCodec,
+        KindlingsSchema
+
+  final case class Time(min: Year, max: Year, defaultFrom: Year, defaultTo: Year)
+      derives KindlingsJsonValueCodec,
+        KindlingsSchema
+
+  final case class Events(
+      localFadeSeconds: Interval,
+      regionalFadeSeconds: Interval,
+      mapLimit: Limit,
+      outlineToleranceDeg: Degrees
+  ) derives KindlingsJsonValueCodec,
+        KindlingsSchema
+
+  final case class MapTiles(maxZoom: Zoom, playbackBucketSeconds: Interval)
+      derives KindlingsJsonValueCodec,
+        KindlingsSchema
+
+  final case class MapStart(
+      mode: MapStart.Mode,
+      lat: Degrees,
+      lon: Degrees,
+      zoom: MapStart.Level,
+      label: MapStart.Label
+  ) derives KindlingsJsonValueCodec,
+        KindlingsSchema
+
+  object MapStart:
+    type Mode = Mode.T
+    object Mode extends Newtype[String, Pure]
+
+    type Level = Level.T
+    object Level extends Newtype[Double, Pure]
+
+    type Label = Label.T
+    object Label extends Newtype[String, Pure]
+
+  type Tiles = Tiles.T
+  object Tiles extends Newtype[String, Pure]
+
+  type Zoom = Zoom.T
+  object Zoom extends Newtype[Int, Pure]
+
+  type Pixels = Pixels.T
+  object Pixels extends Newtype[Int, Pure]
+
+  type Millis = Millis.T
+  object Millis extends Newtype[Int, Pure]
+
+  type Seconds = Seconds.T
+  object Seconds extends Newtype[Int, Pure]
+
+  type Rows = Rows.T
+  object Rows extends Newtype[Int, Pure]
+
+  type Limit = Limit.T
+  object Limit extends Newtype[Int, Pure]
+
+  type Depth = Depth.T
+  object Depth extends Newtype[Int, Pure]
+
+  type Interval = Interval.T
+  object Interval extends Newtype[Double, Pure]
+
+  type Degrees = Degrees.T
+  object Degrees extends Newtype[Double, Pure]
+
+  type KeyRequired = KeyRequired.T
+  object KeyRequired extends Newtype[Boolean, Pure]
+
+  type Tone = Tone.T
+  object Tone extends Newtype[String, Pure]
+
+  type Docs = Docs.T
+  object Docs extends Newtype[String, Pure]
+
+  type SetupDue = SetupDue.T
+  object SetupDue extends Newtype[Boolean, Pure]
