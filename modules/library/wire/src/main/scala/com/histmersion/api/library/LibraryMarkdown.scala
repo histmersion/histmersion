@@ -3,7 +3,7 @@ package com.histmersion.api.library
 import com.github.plokhotnyuk.jsoniter_scala.core.{writeToString, JsonValueCodec}
 import com.histmersion.api.kernel.Markdown
 import com.histmersion.api.kernel.time.Year
-import com.histmersion.api.library.citations.{Contradictions, Edge, Graph, Neighbor}
+import com.histmersion.api.library.citations.{Contradictions, Edge, Graph, Neighbor, Resolved}
 import com.histmersion.api.library.findings.Finding
 import com.histmersion.api.library.sources.{Alias, Passages, Source, View}
 import com.histmersion.kernel.boundary.text.Show.shown
@@ -25,6 +25,7 @@ object LibraryMarkdown:
     case LibraryOperations.Neighbors          => Markdown.lines(Vector(neighbors(answer)))
     case LibraryOperations.ShowGraph          => Markdown.lines(Vector(graph(answer)))
     case LibraryOperations.ShowContradictions => Markdown.lines(Vector(contradictions(answer)))
+    case LibraryOperations.ResolveEdges       => Markdown.lines(Vector(resolved(answer)))
 
   private def source(shown: Source.Shown): String =
     val found = shown.source
@@ -139,6 +140,9 @@ object LibraryMarkdown:
   private def aliases(found: Vector[Alias]): Vector[String] =
     if found.isEmpty then Vector("_No former citekeys._")
     else found.map(alias => s"- `${alias.alias.shown}` → `${alias.citekey.shown}`")
+
+  private def resolved(moved: Resolved): String =
+    s"Resolved ${moved.resolved.shown} unresolved edge(s) to stored sources."
 
   private def neighbors(found: Vector[Neighbor]): String =
     if found.isEmpty then

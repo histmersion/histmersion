@@ -406,7 +406,7 @@ object LibraryControllers:
     case Edge.Kind.ReviewOf        => WireEdge.Kind.ReviewOf
     case Edge.Kind.Verifies        => WireEdge.Kind.Verifies
 
-  private def kind(wireKind: WireEdge.Kind): Edge.Kind = wireKind match
+  def kind(wireKind: WireEdge.Kind): Edge.Kind = wireKind match
     case WireEdge.Kind.References      => Edge.Kind.References
     case WireEdge.Kind.Challenges      => Edge.Kind.Challenges
     case WireEdge.Kind.Refutes         => Edge.Kind.Refutes

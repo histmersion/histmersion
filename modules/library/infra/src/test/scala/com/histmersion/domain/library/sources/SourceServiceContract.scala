@@ -8,7 +8,7 @@ import com.histmersion.domain.kernel.time.Year
 import com.histmersion.domain.library.citations.Edge
 import com.histmersion.domain.library.findings.Finding
 import com.histmersion.domain.kernel.paging.Paging
-import com.histmersion.domain.kernel.problem.Problem
+import com.histmersion.domain.kernel.problem.{Problem, Problems}
 import com.histmersion.domain.library.{Citekey, LibraryState}
 import com.histmersion.util.identity.{Readable, Record, RecordService, Referable, Reference}
 import hearth.kindlings.optics.syntax.*
@@ -324,7 +324,8 @@ abstract class SourceServiceContract extends FunSuite:
         confidence = None,
         significance = Some(Finding.Significance.Mention)
       )
-    )
+    ),
+    edges = Vector.empty
   )
 
   private def manual: Creator = Creator.Manual(Creator.Part.Unrecorded)
@@ -343,6 +344,7 @@ abstract class SourceServiceContract extends FunSuite:
     period = None,
     tags = None,
     findings = None,
+    edges = None,
     expected = None
   )
 
@@ -480,6 +482,7 @@ abstract class SourceServiceContract extends FunSuite:
         period = None,
         tags = Some(Patch.Tags(add = Vector(Source.Tag("walls")), remove = Vector(Source.Tag("zq-oracle")), None)),
         findings = None,
+        edges = None,
         expected = Some(Samples.tell.updated)
       )
       val patched = sources.patch(Citekey("zqalpha1989_walls"), first, manual)(using writer)
@@ -521,6 +524,7 @@ abstract class SourceServiceContract extends FunSuite:
       period = None,
       tags = None,
       findings = None,
+      edges = None,
       expected = None
     )
     val linked = LibraryState(
@@ -556,4 +560,119 @@ abstract class SourceServiceContract extends FunSuite:
         sources.patch(Samples.tell.citekey, superseded, manual)(using writer).left.map(_.toVector),
         Left(Vector[Problem](Patch.Problem.SupersededUnlinked(Samples.tell.citekey)))
       )
+    }
+
+  private def roads: Citekey = Citekey("zqauthor2019_roads")
+
+  private def sea: Citekey = Citekey("zqlater2024_sea")
+
+  private def input(to: Edge.Name, kind: Edge.Kind, from: Option[Citekey]): Edge.Input =
+    Edge.Input(to = to, kind = kind, from = from.map(Edge.Name.of))
+
+  private def resolvedOf(sources: SourceService, citekey: Citekey): Either[Problems, Set[(Citekey, Edge.Kind)]] =
+    sources.edges(citekey).map(_.resolved.map(edge => edge.to -> edge.kind).toSet)
+
+  private def parkedOf(sources: SourceService, citekey: Citekey): Either[Problems, Set[(Edge.Name, Edge.Kind)]] =
+    sources.edges(citekey).map(_.parked.map(edge => edge.to -> edge.kind).toSet)
+
+  test("a put's edge to a source or a former citekey is stored to the source; one to an unknown name is parked"):
+    withService(library) { sources =>
+      val edged = written
+        .modify(_.edges)
+        .setTo(
+          Vector(
+            input(Edge.Name("zqalpha1989_walls"), Edge.Kind.References, None),
+            input(Edge.Name("zqnone2000_x"), Edge.Kind.Cites, Some(roads)),
+            input(Edge.Name("zqlater2024_sea"), Edge.Kind.Updates, None)
+          )
+        )
+      val stored = sources.put(roads, edged, manual)(using writer)
+      assertEquals(
+        resolvedOf(sources, roads),
+        Right(Set(Samples.tell.citekey -> Edge.Kind.References, Samples.bare.citekey -> Edge.Kind.Cites))
+      )
+      assertEquals(parkedOf(sources, roads), Right(Set(Edge.Name("zqlater2024_sea") -> Edge.Kind.Updates)))
+      assertEquals(sources.edges(roads).map(_.resolved.map(_.creator).distinct), Right(Vector(manual)))
+      assertEquals(sources.get(roads), stored)
+    }
+
+  test("a put of the source a parked edge names promotes it, and the citing source is touched"):
+    withService(library) { sources =>
+      val parked = written.modify(_.edges).setTo(Vector(input(Edge.Name("zqlater2024_sea"), Edge.Kind.Updates, None)))
+      val _ = sources.put(roads, parked, manual)(using writer)
+      val _ = sources.put(sea, written, manual)(using writer)
+      assertEquals(resolvedOf(sources, roads), Right(Set(sea -> Edge.Kind.Updates)))
+      assertEquals(parkedOf(sources, roads), Right(Set.empty))
+      assertEquals(sources.get(roads).map(_.updated), Right(now))
+    }
+
+  test("a put whose edge names another source as src, or leads to the source itself, is refused and writes nothing"):
+    withService(library) { sources =>
+      val other = written.modify(_.edges).setTo(Vector(input(Edge.Name("zqbeta2001_cove"), Edge.Kind.Cites, Some(sea))))
+      assertEquals(
+        sources.put(roads, other, manual)(using writer).left.map(_.toVector),
+        Left(
+          Vector[Problem](
+            Edge.Problem.StoredOn(
+              from = Edge.Name.of(sea),
+              to = Edge.Name("zqbeta2001_cove"),
+              kind = Edge.Kind.Cites,
+              part = Edge.Part.Written
+            )
+          )
+        )
+      )
+      assertEquals(sources.citekeys.map(_.contains(roads)), Right(false))
+      val itself = written.modify(_.edges).setTo(Vector(input(Edge.Name("zqalpha1989_walls"), Edge.Kind.Cites, None)))
+      assertEquals(
+        sources.put(Samples.tell.citekey, itself, manual)(using writer).left.map(_.toVector),
+        Left(Vector[Problem](Edge.Problem.ToItself(Samples.tell.citekey)))
+      )
+    }
+
+  test("a patch's edges are added and removed; a superseded_by edge added with the status lets it be written"):
+    withService(library) { sources =>
+      val _ = sources.put(
+        roads,
+        written.modify(_.edges).setTo(Vector(input(Edge.Name("zqbeta2001_cove"), Edge.Kind.Cites, None))),
+        manual
+      )(using writer)
+      val superseding = unchanged
+        .modify(_.metadata)
+        .setTo(Patch.Metadata.unchanged.modify(_.status).setTo(Some(Source.Status.Superseded)))
+        .modify(_.edges)
+        .setTo(
+          Some(
+            Patch.Edges(
+              add = Vector(input(Edge.Name("zqalpha1990_tell"), Edge.Kind.SupersededBy, Some(roads))),
+              remove = Vector(input(Edge.Name("zqbeta2001_cove"), Edge.Kind.Cites, None))
+            )
+          )
+        )
+      assertEquals(
+        sources.patch(roads, superseding, manual)(using writer).map(_.status),
+        Right(Source.Status.Superseded)
+      )
+      assertEquals(resolvedOf(sources, roads), Right(Set(Samples.tell.citekey -> Edge.Kind.SupersededBy)))
+    }
+
+  test("resolving moves each parked edge whose target names one source, by its short form too, but not to itself"):
+    withService(library) { sources =>
+      val parked = written
+        .modify(_.edges)
+        .setTo(
+          Vector(
+            input(Edge.Name("ZqAlpha1990"), Edge.Kind.Challenges, None),
+            input(Edge.Name("zqauthor2019"), Edge.Kind.Cites, None),
+            input(Edge.Name("zqnobody1900"), Edge.Kind.Cites, None)
+          )
+        )
+      val _ = sources.put(roads, parked, manual)(using writer)
+      assertEquals(sources.resolve(manual)(using writer), Right(Edge.Count(1)))
+      assertEquals(resolvedOf(sources, roads), Right(Set(Samples.tell.citekey -> Edge.Kind.Challenges)))
+      assertEquals(
+        parkedOf(sources, roads),
+        Right(Set(Edge.Name("zqauthor2019") -> Edge.Kind.Cites, Edge.Name("zqnobody1900") -> Edge.Kind.Cites))
+      )
+      assertEquals(sources.resolve(manual)(using writer), Right(Edge.Count(0)))
     }

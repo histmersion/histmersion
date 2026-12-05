@@ -7,6 +7,8 @@ import hearth.kindlings.tapirschemaderivation.KindlingsSchema
 import io.github.iltotore.iron.constraint.any.Pure
 
 object Edge:
+  export com.histmersion.api.library.citations.Input
+
   enum Kind derives CanEqual, KindlingsJsonValueCodec, KindlingsSchema:
     @named("references") case References
     @named("challenges") case Challenges
