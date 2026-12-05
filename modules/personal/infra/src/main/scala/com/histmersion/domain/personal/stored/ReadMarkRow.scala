@@ -2,13 +2,15 @@ package com.histmersion.domain.personal.stored
 
 import com.augustnagro.magnum.{sql, DbCodec, Frag}
 import com.histmersion.domain.kernel.entity.Id
+import com.histmersion.domain.kernel.principal.User
 import com.histmersion.domain.personal.{Personal, ReadMark, Target}
 import com.histmersion.kernel.boundary.db.NewtypeDb.given
 import com.histmersion.util.identity.{Origin, Record}
 
 final case class ReadMarkRow(
     id: Id[ReadMark],
-    owner: Personal.Owner,
+    owner: String,
+    person: Option[Id[User]],
     kind: String,
     key: Target.Key,
     uid: Option[Id[Record]],
@@ -33,23 +35,25 @@ final case class ReadMarkRow(
     )
 
   def readMark: Either[Malformed, ReadMark] =
-    columns.item.map(item =>
-      ReadMark(
-        id = id,
-        owner = owner,
-        item = item,
-        shown = shown,
-        read = read,
-        opened = opened,
-        origin = origin,
-        created = created,
-        updated = updated
+    StoredOwner(owner, person).owner.flatMap(mine =>
+      columns.item.map(item =>
+        ReadMark(
+          id = id,
+          owner = mine,
+          item = item,
+          shown = shown,
+          read = read,
+          opened = opened,
+          origin = origin,
+          created = created,
+          updated = updated
+        )
       )
     )
 
 object ReadMarkRow:
   def columns: Frag =
-    sql"""id, user_id, target_kind, target_id, target_uid, target_label, read_at, opened_at, origin, created_at,
-          updated_at"""
+    sql"""id, ${StoredOwner.columns}, target_kind, target_id, target_uid, target_label, read_at, opened_at, origin,
+          created_at, updated_at"""
 
   def selected: Frag = sql"SELECT $columns FROM read_marks"

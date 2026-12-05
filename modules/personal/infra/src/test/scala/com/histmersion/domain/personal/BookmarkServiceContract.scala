@@ -4,6 +4,7 @@ import com.histmersion.domain.kernel.creator.Creator
 import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.domain.kernel.geo.{Latitude, LatLon, Longitude}
 import com.histmersion.domain.kernel.paging.Paging
+import com.histmersion.domain.kernel.principal.User
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.kernel.Words
 import com.histmersion.domain.kernel.time.{Period, Year}
@@ -49,8 +50,9 @@ abstract class BookmarkServiceContract extends FunSuite:
   private def all: BookmarkService.Asked =
     BookmarkService.Asked(shape = None, words = Words.everything, size = Paging.Size(1000))
 
-  private val me = Personal.Owner("local")
-  private val someoneElse = Personal.Owner("guest")
+  private val me = Personal.Owner.Local
+  private val someoneElse =
+    Personal.Owner.Person(Id.v7[User](Instant.parse("2026-12-04T08:00:00Z"), Id.Random(high = 3L, low = 4L)))
   private val web = Creator.Manual(Creator.Part.Known(Creator.Surface.Web))
 
   private def hittites: Target = Target.Item(Target.Kind.Source, Target.Key("hittite2003"), None)

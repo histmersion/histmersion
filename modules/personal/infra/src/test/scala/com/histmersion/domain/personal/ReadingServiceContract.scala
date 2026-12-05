@@ -1,6 +1,7 @@
 package com.histmersion.domain.personal
 
 import com.histmersion.domain.kernel.entity.Id
+import com.histmersion.domain.kernel.principal.User
 import com.histmersion.domain.kernel.paging.Paging
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.util.identity.{Ids, Origin, Record}
@@ -53,8 +54,9 @@ abstract class ReadingServiceContract extends FunSuite:
       problem
     }
 
-  private val me = Personal.Owner("local")
-  private val someoneElse = Personal.Owner("guest")
+  private val me = Personal.Owner.Local
+  private val someoneElse =
+    Personal.Owner.Person(Id.v7[User](Instant.parse("2026-12-04T08:00:00Z"), Id.Random(high = 3L, low = 4L)))
 
   private def hittites: Target.Item = Target.Item(Target.Kind.Source, Target.Key("hittite2003"), None)
 
