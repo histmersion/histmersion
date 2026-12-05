@@ -6,8 +6,9 @@ import com.histmersion.plugin.api.{Files, Plugin, Processes}
 import com.histmersion.util.nonempty.NonEmptyVector
 import com.histmersion.util.http.Url
 import com.histmersion.util.plugins.{Grants, PluginSet}
+import com.histmersion.util.runtime.Plan
 import hearth.kindlings.sconfigderivation.{ConfigReader, ConfigWriter}
-import org.ekrich.config.{Config, ConfigException, ConfigFactory, ConfigResolveOptions, ConfigUtil}
+import org.ekrich.config.{Config, ConfigException, ConfigFactory, ConfigResolveOptions, ConfigUtil, ConfigValueFactory}
 import java.util.HashMap
 import scala.jdk.CollectionConverters.*
 
@@ -62,6 +63,20 @@ final class PluginsConfig private (root: Config, environment: Map[String, String
 
 object PluginsConfig:
   def of(root: Config, environment: Map[String, String]): PluginsConfig = PluginsConfig(root, environment)
+
+  def rebuild(changed: Set[Plan.Key]): PluginSet.Rebuild =
+    val concerned = changed.toVector.map(plugin)
+    if concerned.nonEmpty && concerned.forall(_.isDefined) then PluginSet.Rebuild.Only(concerned.flatten.toSet)
+    else PluginSet.Rebuild.Everything
+
+  private def plugin(key: Plan.Key): Option[Plugin.Info.Id] =
+    val path = ConfigWriter[Plan.Key].to(key).unwrapped.toString
+    try
+      ConfigUtil.splitPath(path).asScala.toList match
+        case "histmersion" :: "plugins" :: id :: _ if id != "order" =>
+          ConfigReader[Plugin.Info.Id].from(ConfigValueFactory.fromAnyRef(id)).toOption
+        case _ => None
+    catch case _: ConfigException => None
 
   private def variable = "[A-Za-z_][A-Za-z0-9_]*".r
 

@@ -1,24 +1,36 @@
 package com.histmersion.server
 
 import com.histmersion.config.plugins.{PluginHostConfig, PluginsConfig}
+import com.histmersion.config.settings.Layers
+import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.util.http.Http
 import com.histmersion.util.plugins.{PluginHost, PluginSet, ProviderCalled}
 import com.histmersion.util.plugins.guard.{Guarded, PluginLog}
 import com.histmersion.util.process.Processes
+import com.histmersion.util.runtime.{Graph, Hot, Live, Plan}
 import java.time.Clock
 import org.ekrich.config.Config
 import scribe.Logger
 
-final class PluginBoot(loader: ClassLoader, settings: PluginHostConfig, clock: Clock):
-  def generation(resolved: Config, environment: Map[String, String])(using outbound: Http): PluginSet =
+final class PluginBoot(loader: ClassLoader, settings: PluginHostConfig, environment: Map[String, String], clock: Clock):
+  def node(graph: Graph[Layers, Http^{}])(using outbound: Http^): Either[Problems, Live[PluginSet]] =
+    graph
+      .node[PluginSet](PluginBoot.name, Vector.empty, Vector(PluginBoot.key))(building =>
+        lent ?=>
+          Right(
+            generation(
+              building.config.resolved,
+              building.previous.getOrElse(PluginSet.empty),
+              building.previous.fold(PluginSet.Rebuild.Everything)(_ => PluginsConfig.rebuild(building.changed))
+            )(using lent)
+          )
+      )(using Hot.Release.nothing, outbound)
+      .map(hot => Live.of(graph, hot))
+
+  def generation(resolved: Config, previous: PluginSet, rebuild: PluginSet.Rebuild)(using outbound: Http^): PluginSet =
     val guarded = Guarded(settings.callSeconds.period, clock, ProviderCalled.Journal.none)
     val host = PluginHost(guarded, PluginLog(_, PluginBoot.Logged), outbound, Processes.launching(Map.empty))
-    val set = host.generation(
-      guarded.discover(loader),
-      PluginsConfig.of(resolved, environment),
-      PluginSet.empty,
-      PluginHost.Rebuild.Everything
-    )
+    val set = host.generation(guarded.discover(loader), PluginsConfig.of(resolved, environment), previous, rebuild)
     Logger.root.info(s"plugins: ${set.registered.size.toString} registered of ${set.plugins.size.toString} found")
     set.plugins.foreach(entry =>
       entry.status match
@@ -29,6 +41,9 @@ final class PluginBoot(loader: ClassLoader, settings: PluginHostConfig, clock: C
     set
 
 object PluginBoot:
+  def name: Plan.Name = Plan.Name("plugins")
+  def key: Plan.Key = Plan.Key("histmersion.plugins")
+
   object Logged extends PluginLog.Sink:
     def written(level: PluginLog.Level, text: PluginLog.Text): Unit = level match
       case PluginLog.Level.Info => Logger.root.info(s"plugin $text")

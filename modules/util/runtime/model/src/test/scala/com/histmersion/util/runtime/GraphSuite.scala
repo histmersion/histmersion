@@ -6,8 +6,11 @@ import com.histmersion.util.runtime.Plan.{Key, Name}
 import java.time.{Clock, Duration, Instant, ZoneId, ZoneOffset}
 import java.util.concurrent.atomic.AtomicReference
 import munit.FunSuite
+import scala.caps.SharedCapability
 
 final class GraphSuite extends FunSuite:
+  import GraphSuite.Dialler
+
   final private case class Settings(pool: Int, label: String)
 
   final private case class Pool(size: Int, serial: Int)
@@ -29,7 +32,7 @@ final class GraphSuite extends FunSuite:
   ):
     val released = AtomicReference(Vector.empty[String])
     val serials = AtomicReference(0)
-    val graph: Graph[Settings] = Graph(Settings(pool = 4, label = "first"), clock)
+    val graph: Graph[Settings, Graph.Unlent] = Graph(Settings(pool = 4, label = "first"), clock)
     given Hot.Release[Pool]:
       def release(pool: Pool): Unit = { val _ = released.updateAndGet(_ :+ s"pool ${pool.serial}") }
       override def use(pool: Pool): Hot.Use = if busy.get().contains(pool.serial) then Hot.Use.Busy else Hot.Use.Idle
@@ -255,3 +258,41 @@ final class GraphSuite extends FunSuite:
     )
     assertEquals(live.current, Pool(size = 8, serial = 2))
     assertEquals(Live.fixed(Pool(size = 1, serial = 0)).current, Pool(size = 1, serial = 0))
+
+  test("a build sees the value it replaces and the changed keys it declared; a first build sees neither"):
+    val world = World()
+    import world.given
+    val seen = AtomicReference(Vector.empty[(Option[Pool], Set[Key])])
+    val _ = world.graph
+      .node[Pool](Name("pool"), Vector.empty, Vector(Key("histmersion.db")))(building =>
+        val _ = seen.updateAndGet(_ :+ (building.previous -> building.changed))
+        Right(Pool(size = building.config.pool, serial = world.serials.updateAndGet(_ + 1)))
+      )
+      .getOrElse(fail("the pool was refused"))
+    assert(
+      world.reload(Settings(pool = 8, label = "x"), Set(Key("histmersion.db.max"), Key("histmersion.web"))).isRight
+    )
+    assertEquals(
+      seen.get(),
+      Vector(None -> Set.empty[Key], Some(Pool(size = 4, serial = 1)) -> Set(Key("histmersion.db.max")))
+    )
+
+  test("the capability a reload lends reaches the builds as a context parameter"):
+    val dialled = AtomicReference(0)
+    val graph: Graph[Settings, Dialler^{}] = Graph(
+      Settings(pool = 1, label = "first"),
+      Clock.fixed(Instant.parse("2026-12-04T10:00:00Z"), ZoneOffset.UTC)
+    )
+    given Hot.Release[Pool] = Hot.Release.nothing
+    val lent = Dialler(dialled)
+    val pool = graph
+      .node[Pool](Name("pool"), Vector.empty, Vector(Key("histmersion.db")))(building =>
+        dialler ?=> Right(Pool(size = building.config.pool, serial = dialler.dial()))
+      )(using summon[Hot.Release[Pool]], lent)
+      .getOrElse(fail("the pool was refused"))
+    assert(graph.reload(Settings(pool = 2, label = "x"), Set(Key("histmersion.db")), Duration.ZERO)(using lent).isRight)
+    graph.pinned(assertEquals(pool.value, Pool(size = 2, serial = 2)))
+
+object GraphSuite:
+  final private class Dialler(dialled: AtomicReference[Int]) extends SharedCapability:
+    def dial(): Int = dialled.updateAndGet(_ + 1)

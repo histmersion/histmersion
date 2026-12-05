@@ -91,9 +91,11 @@ final class ListenerSuite extends FunSuite:
 
   test("a reader's settings write is refused"):
     val composition = TestComposition(reference, Vector(loopback), TestComposition.reader).composition
+    val options = composition.options
+    val endpoints = composition.endpoints.toList
     val found = Scope.supervised {
-      val server = NettySyncServer(composition.options).host("127.0.0.1").port(0)
-      val binding = summon[Scope].lending(server.addEndpoints(composition.endpoints.toList).start())
+      val server = NettySyncServer(options).host("127.0.0.1").port(0)
+      val binding = summon[Scope].lending(server.addEndpoints(endpoints).start())
       val backend = DefaultSyncBackend()
       try
         val written = basicRequest
@@ -154,9 +156,11 @@ final class ListenerSuite extends FunSuite:
 
   test("every answer names the server's web build, so an open page of another build asks to reload"):
     val composition = TestComposition(reference, Vector(loopback), TestComposition.owner).composition
+    val options = composition.options
+    val endpoints = composition.endpoints.toList
     val found = Scope.supervised {
-      val server = NettySyncServer(composition.options).host("127.0.0.1").port(0)
-      val binding = summon[Scope].lending(server.addEndpoints(composition.endpoints.toList).start())
+      val server = NettySyncServer(options).host("127.0.0.1").port(0)
+      val binding = summon[Scope].lending(server.addEndpoints(endpoints).start())
       val backend = DefaultSyncBackend()
       try
         Vector("version", "nothing").map(path =>
@@ -168,9 +172,11 @@ final class ListenerSuite extends FunSuite:
 
   test("a settings write over HTTP changes the file and the page reads it back"):
     val composition = TestComposition(reference, Vector(loopback), TestComposition.owner).composition
+    val options = composition.options
+    val endpoints = composition.endpoints.toList
     val found = Scope.supervised {
-      val server = NettySyncServer(composition.options).host("127.0.0.1").port(0)
-      val binding = summon[Scope].lending(server.addEndpoints(composition.endpoints.toList).start())
+      val server = NettySyncServer(options).host("127.0.0.1").port(0)
+      val binding = summon[Scope].lending(server.addEndpoints(endpoints).start())
       val backend = DefaultSyncBackend()
       try
         val written = basicRequest
@@ -190,9 +196,11 @@ final class ListenerSuite extends FunSuite:
 
   test("a bookmark is added, listed and removed over HTTP; removed twice, it is not found"):
     val composition = TestComposition(reference, Vector(loopback), TestComposition.owner).composition
+    val options = composition.options
+    val endpoints = composition.endpoints.toList
     val found = Scope.supervised {
-      val server = NettySyncServer(composition.options).host("127.0.0.1").port(0)
-      val binding = summon[Scope].lending(server.addEndpoints(composition.endpoints.toList).start())
+      val server = NettySyncServer(options).host("127.0.0.1").port(0)
+      val binding = summon[Scope].lending(server.addEndpoints(endpoints).start())
       val backend = DefaultSyncBackend()
       try
         val added = basicRequest
@@ -216,9 +224,11 @@ final class ListenerSuite extends FunSuite:
 
   test("a note is added and shown over HTTP; an edit on an older read is a conflict"):
     val composition = TestComposition(reference, Vector(loopback), TestComposition.owner).composition
+    val options = composition.options
+    val endpoints = composition.endpoints.toList
     val found = Scope.supervised {
-      val server = NettySyncServer(composition.options).host("127.0.0.1").port(0)
-      val binding = summon[Scope].lending(server.addEndpoints(composition.endpoints.toList).start())
+      val server = NettySyncServer(options).host("127.0.0.1").port(0)
+      val binding = summon[Scope].lending(server.addEndpoints(endpoints).start())
       val backend = DefaultSyncBackend()
       try
         val added = basicRequest
@@ -243,8 +253,9 @@ final class ListenerSuite extends FunSuite:
   test("a request whose input does not decode is answered as the caller's mistake, as an Error"):
     val composition = TestComposition(reference, Vector(loopback), TestComposition.owner).composition
     val probe = Operation.answering.get.in("api" / "probe").in(query[Int]("limit")).handleSuccess(_ => ())
+    val options = composition.options
     val found = Scope.supervised {
-      val server = NettySyncServer(composition.options).host("127.0.0.1").port(0).addEndpoint(probe)
+      val server = NettySyncServer(options).host("127.0.0.1").port(0).addEndpoint(probe)
       val binding = summon[Scope].lending(server.start())
       val backend = DefaultSyncBackend()
       try

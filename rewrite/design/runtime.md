@@ -26,7 +26,17 @@
   is thrown on). A reader pins the current generation explicitly (`graph.pinned { hot.value }`, a context parameter
   rather than master's thread-local, so work forked inside the pin reads the same generation); a superseded value is
   released when no live generation (pinned or current) reads it. Builds and pinned work are pure functions (E-PURE),
-  as worker loops are: capabilities reach them as context parameters. A superseded value no generation reads is
+  as worker loops are: capabilities reach them as context parameters. As built in M4 (lane 2): a `Graph[C, L]` lends
+  `L` (`Graph.Unlent` for none) to every build: `node(…)(build)(using release, lent: L^)` and
+  `reload(…)(using lent: L^)` take it from their caller and a build is `Hot.Building[C, A] -> L^ ?-> Either[Problems,
+  A]`; the type argument names the capability's class without its capture set (`Graph[Layers, Http^{}]`), so each build
+  receives the capability as its own parameter (a type argument carrying `^` is boxed, and a build using it would
+  capture the caller's root). A build also reads `previous` (the value it replaces; `None` on the first build) and
+  `changed` (the reload's changed keys that overlap its own). The caller that holds the lent capability is itself
+  capturing: the server's `Reloading` holds `Http`, so `SettingsService`, `SettingsControllers`, `SettingsHandlers` and
+  `Registry.rest`'s handlers are `^`-typed, and a pure `Scope.supervised`/`Scope.lending` body reads only values taken
+  out of the composition before it (the server opens `Http` inside its supervised scope). A superseded value no
+  generation reads is
   released only once its `Hot.Release.use` says `Idle` (master's `idle`: a pool with a connection out is `Busy`);
   until then it is draining (`graph.draining`), settled again on every unpin, reload and `draining` call.
   `reload(config, changed, drain)` waits up to `drain` (`config.drain-seconds`) on the graph's injected clock, woken by
@@ -34,7 +44,7 @@
   still draining, the publish hooks' refusals as notes). A node's `Hot.Publish` (master's `onPublish`) runs after the
   swap, pinned to the new generation, for the nodes the reload rebuilt; a refusal is a note, never a rollback. A node's
   value is read at use through `Live[A]` (`Live.of(graph, hot)`: pinned to the current generation for that one read;
-  `Live.fixed` in tests). The server's graph is a `Graph[Layers]`; its first node is the personal list limit
+  `Live.fixed` in tests). The server's graph is a `Graph[Layers, Http^{}]`; its first node is the personal list limit
   (`Composition.listLimit`, keys `histmersion.personal`). `server.Reloading.reload()` rereads the user file
   (`Layers.reread`), takes the resolved leaves that differ as the changed keys (`Layers.changed`) and calls
   `Graph.reload` with `config.drain-seconds`; `POST /api/config/reload`, the settings write's `reload` flag and the

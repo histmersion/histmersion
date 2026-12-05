@@ -1,11 +1,14 @@
 package com.histmersion.server
 
 import com.histmersion.config.settings.{LayeredSettings, Layers}
+import com.histmersion.util.http.Http
 import com.histmersion.util.runtime.{Graph, Plan}
 import com.histmersion.util.settings.{Page, Reload, Reloader}
 import java.util.concurrent.locks.ReentrantLock
 
-final class Reloading(graph: Graph[Layers], settings: LayeredSettings, drain: Reload.Drain) extends Reloader:
+final class Reloading(graph: Graph[Layers, Http^{}], settings: LayeredSettings, drain: Reload.Drain)(using
+    outbound: Http^
+) extends Reloader:
   private val reloading = ReentrantLock()
 
   def reload(): Reload.Report =
@@ -23,7 +26,7 @@ final class Reloading(graph: Graph[Layers], settings: LayeredSettings, drain: Re
               after.keeping(running, changes.restartOnly),
               changes.applied.map(key => Plan.Key.lift.carried(key)).toSet,
               drain.period
-            ) match
+            )(using outbound) match
               case Left(problems)  => unpublished(after.file, changes, Reload.Result.Refused(problems))
               case Right(reloaded) =>
                 Reload.Report(

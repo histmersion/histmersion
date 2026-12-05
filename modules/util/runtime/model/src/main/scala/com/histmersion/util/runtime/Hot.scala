@@ -17,11 +17,17 @@ final class Hot[A] private[runtime] (
   def value(using pinned: Hot.Pinned): A = at(pinned.generation)
 
   private[runtime] def at(generation: Generation.Number): A =
+    held(generation).getOrElse(throw IllegalStateException(s"$name has no value in generation $generation"))
+
+  private[runtime] def held(generation: Generation.Number): Option[A] =
     versions
       .get()
       .filter(version => Generation.Number.atOrBefore(version.generation, generation))
       .lastOption
-      .fold(throw IllegalStateException(s"$name has no value in generation $generation"))(_.value)
+      .map(_.value)
+
+  private[runtime] def concerning(changed: Set[Plan.Key]): Set[Plan.Key] =
+    changed.filter(key => keys.exists(key.overlaps))
 
   private[runtime] def stage(generation: Generation.Number, value: A): Unit =
     val _ = versions.updateAndGet(_ :+ Hot.Version(generation, value))
@@ -95,9 +101,15 @@ object Hot:
 
   final class Pinned private[runtime] (val generation: Generation.Number)
 
-  final class Building[C] private[runtime] (val config: C, generation: Generation.Number, of: Hot[?]):
+  final class Building[C, A] private[runtime] (
+      val config: C,
+      val previous: Option[A],
+      val changed: Set[Plan.Key],
+      generation: Generation.Number,
+      of: Hot[A]
+  ):
     def apply[B](dependency: Hot[B]): B =
       if of.dependencies.contains(dependency.name) then dependency.at(generation)
       else throw IllegalArgumentException(s"${of.name} reads ${dependency.name} without declaring it")
 
-  type Build[C, A] = Building[C] -> Either[Problems, A]
+  type Build[C, L, A] = Building[C, A] -> L^ ?-> Either[Problems, A]

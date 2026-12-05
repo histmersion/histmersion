@@ -26,9 +26,11 @@ final class McpSuite extends FunSuite:
       limits: Mcp.Limits = TestComposition.mcpLimits
   ): Vector[(Int, String)] =
     val composition = TestComposition(reference, Vector(loopback), trustedAs, mcpLimits = limits).composition
+    val options = composition.options
+    val served = composition.served.toList
     Scope.supervised {
-      val server = NettySyncServer(composition.options).host("127.0.0.1").port(0)
-      val binding = summon[Scope].lending(server.addEndpoints(composition.served.toList).start())
+      val server = NettySyncServer(options).host("127.0.0.1").port(0)
+      val binding = summon[Scope].lending(server.addEndpoints(served).start())
       val backend = DefaultSyncBackend()
       try
         messages.map { message =>

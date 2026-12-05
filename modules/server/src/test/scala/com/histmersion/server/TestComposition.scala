@@ -9,6 +9,8 @@ import com.histmersion.domain.personal.{Bookmark, BookmarkService, Note, NoteSer
 import com.histmersion.kernel.Secret
 import com.histmersion.operations.registry.Mcp
 import com.histmersion.util.database.Schema
+import com.histmersion.util.http.{Http, HttpProblem}
+import com.histmersion.util.nonempty.NonEmptyVector
 import com.histmersion.util.identity.{Ids, Origin}
 import com.histmersion.util.jobs.{Job, JobService}
 import com.histmersion.util.runtime.{Graph, Live}
@@ -24,7 +26,7 @@ final case class TestComposition(
     keyed: TestComposition.Keyed = TestComposition.Keyed(Vector.empty, None),
     mcpLimits: Mcp.Limits = TestComposition.mcpLimits
 ):
-  def composition: Composition =
+  def composition: Composition^ =
     val layers = Layers
       .of(reference, Layers.UserFile.none, Map.empty)
       .fold(problem => throw AssertionError(problem.toString), identity)
@@ -74,7 +76,9 @@ final case class TestComposition(
       ),
       listLimit = Live.fixed(Paging.Size(200)),
       mcpLimits = Live.fixed(mcpLimits),
-      reloading = Reloading(Graph(layers, TestComposition.clock), settings, Reload.Drain(0L)),
+      reloading = Reloading(Graph[Layers, Http^{}](layers, TestComposition.clock), settings, Reload.Drain(0L))(using
+        TestComposition.offline
+      ),
       restarter = Restarter.manual
     )
 
@@ -90,6 +94,8 @@ final case class TestComposition(
 
 object TestComposition:
   final case class Keyed(networks: Vector[Access.Network], key: Option[Secret[Access.Written]])
+
+  def offline: Http = Http.scripted(request => Left(NonEmptyVector.one(HttpProblem.Malformed(request.url))))
 
   def mcpLimits: Mcp.Limits = Mcp.Limits(Mcp.ResultMaxChars(100000), Mcp.ArgumentsMaxChars(67108864))
 

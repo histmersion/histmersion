@@ -18,9 +18,11 @@ final class McpContractSuite extends FunSuite:
 
   private def listed: Json =
     val composition = TestComposition(reference, Vector(loopback), TestComposition.owner).composition
+    val options = composition.options
+    val served = composition.served.toList
     val body = Scope.supervised {
-      val server = NettySyncServer(composition.options).host("127.0.0.1").port(0)
-      val binding = summon[Scope].lending(server.addEndpoints(composition.served.toList).start())
+      val server = NettySyncServer(options).host("127.0.0.1").port(0)
+      val binding = summon[Scope].lending(server.addEndpoints(served).start())
       val backend = DefaultSyncBackend()
       try
         basicRequest

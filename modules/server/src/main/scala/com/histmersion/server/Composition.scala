@@ -16,6 +16,7 @@ import com.histmersion.operations.grant.Authorizer
 import com.histmersion.kernel.boundary.text.Show.shown
 import com.histmersion.operations.registry.{Mcp, Registry, Tool}
 import com.histmersion.util.database.Schema
+import com.histmersion.util.http.Http
 import com.histmersion.util.jobs.JobService
 import com.histmersion.config.personal.PersonalConfig
 import com.histmersion.config.settings.{Layers, McpConfig}
@@ -55,7 +56,7 @@ final class Composition(
     val notes: NoteService,
     val listLimit: Live[Paging.Size],
     val mcpLimits: Live[Mcp.Limits],
-    val reloading: Reloading,
+    val reloading: Reloading^,
     val restarter: Restarter
 ):
   lazy val page: UiConfig = UiConfig(
@@ -121,9 +122,9 @@ final class Composition(
   lazy val requirements: Operation.Requirements = Operation.Requirements(
     InstanceOperations.requirements ++ SettingsOperations.requirements ++ PersonalOperations.requirements
   )
-  lazy val settingsService: SettingsService = SettingsService(settings, reloading, restarter)
-  lazy val settingsControllers: SettingsControllers = DI.wire[SettingsControllers]
-  lazy val settingsHandlers: SettingsHandlers = DI.wire[SettingsHandlers]
+  lazy val settingsService: SettingsService^{reloading} = SettingsService(settings, reloading, restarter)
+  lazy val settingsControllers: SettingsControllers^{reloading} = SettingsControllers(settingsService, answers)
+  lazy val settingsHandlers: SettingsHandlers^{reloading} = SettingsHandlers(settingsControllers, authorizer)
   lazy val instanceControllers: InstanceControllers = DI.wire[InstanceControllers]
   lazy val instanceHandlers: InstanceHandlers = DI.wire[InstanceHandlers]
   lazy val marksControllers: MarksControllers = DI.wire[MarksControllers]
@@ -170,7 +171,7 @@ object Composition:
           )
         case failure: RequestResult.Failure => failure)
 
-  def listLimit(graph: Graph[Layers]): Either[Problems, Live[Paging.Size]] =
+  def listLimit(graph: Graph[Layers, Http^{}])(using outbound: Http^): Either[Problems, Live[Paging.Size]] =
     graph
       .node[Paging.Size](Plan.Name("personal.list-limit"), Vector.empty, Vector(Plan.Key("histmersion.personal")))(
         building =>
@@ -179,10 +180,10 @@ object Composition:
             .map(_.listLimit)
             .left
             .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.personal.list-limit"))))
-      )(using Hot.Release.nothing)
+      )(using Hot.Release.nothing, outbound)
       .map(hot => Live.of(graph, hot))
 
-  def mcpLimits(graph: Graph[Layers]): Either[Problems, Live[Mcp.Limits]] =
+  def mcpLimits(graph: Graph[Layers, Http^{}])(using outbound: Http^): Either[Problems, Live[Mcp.Limits]] =
     graph
       .node[Mcp.Limits](Plan.Name("mcp.limits"), Vector.empty, Vector(Plan.Key("histmersion.mcp")))(building =>
         McpConfig
@@ -195,5 +196,5 @@ object Composition:
           )
           .left
           .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.mcp"))))
-      )(using Hot.Release.nothing)
+      )(using Hot.Release.nothing, outbound)
       .map(hot => Live.of(graph, hot))

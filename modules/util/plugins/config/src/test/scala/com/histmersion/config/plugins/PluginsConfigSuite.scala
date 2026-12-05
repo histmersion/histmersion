@@ -4,6 +4,7 @@ import com.histmersion.plugin.api.{Credential, Files, Plugin, Processes, Registr
 import com.histmersion.util.nonempty.NonEmptyVector
 import com.histmersion.util.http.Url
 import com.histmersion.util.plugins.{Grants, PluginSet}
+import com.histmersion.util.runtime.Plan
 import munit.FunSuite
 import org.ekrich.config.ConfigFactory
 
@@ -27,6 +28,23 @@ final class PluginsConfigSuite extends FunSuite:
     assertEquals(
       configured("histmersion.plugins.order { a = 1 }").order,
       Left(NonEmptyVector.one(PluginSet.Problem.UnreadableOrder))
+    )
+
+  test("a change inside plugins' blocks rebuilds only those plugins; the order or anything else rebuilds all"):
+    assertEquals(
+      PluginsConfig.rebuild(Set(Plan.Key("histmersion.plugins.zq-a.endpoint"), Plan.Key("histmersion.plugins.zq-b"))),
+      PluginSet.Rebuild.Only(Set(Plugin.Info.Id("zq-a"), Plugin.Info.Id("zq-b")))
+    )
+    assertEquals(
+      PluginsConfig.rebuild(Set(Plan.Key("histmersion.plugins.zq-a.endpoint"), Plan.Key("histmersion.plugins.order"))),
+      PluginSet.Rebuild.Everything
+    )
+    assertEquals(PluginsConfig.rebuild(Set(Plan.Key("histmersion.plugins"))), PluginSet.Rebuild.Everything)
+    assertEquals(PluginsConfig.rebuild(Set(Plan.Key("histmersion.http.user-agent"))), PluginSet.Rebuild.Everything)
+    assertEquals(PluginsConfig.rebuild(Set.empty), PluginSet.Rebuild.Everything)
+    assertEquals(
+      PluginsConfig.rebuild(Set(Plan.Key("histmersion.plugins.\"zq-c\".key"))),
+      PluginSet.Rebuild.Only(Set(Plugin.Info.Id("zq-c")))
     )
 
   test("the user's block wins over the plugin's defaults, which read the environment"):

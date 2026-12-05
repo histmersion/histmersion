@@ -9,11 +9,11 @@ import java.util.concurrent.locks.ReentrantLock
 import scala.annotation.tailrec
 import scala.util.control.NonFatal
 
-final class Graph[C] private (initial: C, clock: Clock):
+final class Graph[C, L] private (initial: C, clock: Clock):
   import Graph.*
 
   private val state = AtomicReference(State[C](Generation.Number.first, initial, Map.empty, Phase.Open))
-  private val slots = AtomicReference(Vector.empty[Slot[C, ?]])
+  private val slots = AtomicReference(Vector.empty[Slot[C, L, ?]])
   private val changing = ReentrantLock()
   private val configs = AtomicReference(Map(Generation.Number.first -> initial))
   private val settling = ReentrantLock()
@@ -29,7 +29,7 @@ final class Graph[C] private (initial: C, clock: Clock):
       dependencies: Vector[Hot[?]],
       keys: Vector[Plan.Key],
       publish: Hot.Publish[A] = Hot.Publish.nothing[A]
-  )(build: Hot.Build[C, A])(using release: Hot.Release[A]): Either[Problems, Hot[A]] =
+  )(build: Hot.Build[C, L, A])(using release: Hot.Release[A], lent: L^): Either[Problems, Hot[A]] =
     changing.lock()
     try
       val hot = Hot[A](name, dependencies.map(_.name), keys, release, publish)
@@ -39,14 +39,14 @@ final class Graph[C] private (initial: C, clock: Clock):
         _ <- Plan((slots.get() :+ slot).map(_.node)).order
         current = state.get()
         next = Generation.Number.after(current.current)
-        _ <- built(Vector(slot), current.config, next)
+        _ <- built(Vector(slot), Rebuilding(current.config, Set.empty, current.current, next))
       yield
         val _ = slots.updateAndGet(_ :+ slot)
         published(next, current.config)
         hot
     finally changing.unlock()
 
-  def reload(config: C, changed: Set[Plan.Key], drain: Duration): Either[Problems, Reload] =
+  def reload(config: C, changed: Set[Plan.Key], drain: Duration)(using lent: L^): Either[Problems, Reload] =
     changing.lock()
     try
       val all = slots.get()
@@ -54,8 +54,9 @@ final class Graph[C] private (initial: C, clock: Clock):
         _ <- opened
         order <- Plan(all.map(_.node)).plan(changed)
         rebuilt = order.flatMap(name => all.find(_.node.name == name))
-        next = Generation.Number.after(state.get().current)
-        _ <- built(rebuilt, config, next)
+        current = state.get().current
+        next = Generation.Number.after(current)
+        _ <- built(rebuilt, Rebuilding(config, changed, current, next))
       yield
         published(next, config)
         val notes = pinned(rebuilt.flatMap(_.hot.published(next).left.toOption.toVector.flatMap(_.toVector)))
@@ -83,23 +84,25 @@ final class Graph[C] private (initial: C, clock: Clock):
       case Phase.Open   => Right(())
       case Phase.Closed => Left(NonEmptyVector.one(Problem.Closed))
 
-  private def built(order: Vector[Slot[C, ?]], config: C, next: Generation.Number): Either[Problems, Unit] =
+  private def built(order: Vector[Slot[C, L, ?]], rebuilding: Rebuilding[C])(using L^): Either[Problems, Unit] =
     val outcome =
-      try buildAll(order.toList, config, next)
+      try buildAll(order.toList, rebuilding)
       catch
         case NonFatal(failure) =>
-          order.foreach(_.hot.unstage(next))
+          order.foreach(_.hot.unstage(rebuilding.next))
           throw failure
-    if outcome.isLeft then order.foreach(_.hot.unstage(next))
+    if outcome.isLeft then order.foreach(_.hot.unstage(rebuilding.next))
     outcome
 
-  @tailrec private def buildAll(order: List[Slot[C, ?]], config: C, next: Generation.Number): Either[Problems, Unit] =
+  @tailrec private def buildAll(order: List[Slot[C, L, ?]], rebuilding: Rebuilding[C])(using
+      L^
+  ): Either[Problems, Unit] =
     order match
       case Nil          => Right(())
       case slot :: rest =>
-        slot.rebuild(config, next) match
+        slot.rebuild(rebuilding) match
           case Left(problems) => Left(problems)
-          case Right(())      => buildAll(rest, config, next)
+          case Right(())      => buildAll(rest, rebuilding)
 
   private def published(next: Generation.Number, config: C): Unit =
     val _ = configs.updateAndGet(_.updated(next, config))
@@ -141,7 +144,12 @@ final class Graph[C] private (initial: C, clock: Clock):
     val _ = configs.updateAndGet(_.filter((generation, _) => live.contains(generation)))
 
 object Graph:
-  def apply[C](initial: C, clock: Clock): Graph[C] = new Graph(initial, clock)
+  def apply[C, L](initial: C, clock: Clock): Graph[C, L] = new Graph(initial, clock)
+
+  final class Unlent private ()
+
+  object Unlent:
+    given Unlent = Unlent()
 
   private def pollNanos: Long = TimeUnit.MILLISECONDS.toNanos(20L)
 
@@ -168,8 +176,22 @@ object Graph:
   private enum Phase derives CanEqual:
     case Open, Closed
 
-  final private class Slot[C, A](val hot: Hot[A], build: Hot.Build[C, A]):
+  final private case class Rebuilding[C](
+      config: C,
+      changed: Set[Plan.Key],
+      current: Generation.Number,
+      next: Generation.Number
+  )
+
+  final private class Slot[C, L, A](val hot: Hot[A], build: Hot.Build[C, L, A]):
     def node: Plan.Node = Plan.Node(hot.name, hot.dependencies, hot.keys)
 
-    def rebuild(config: C, generation: Generation.Number): Either[Problems, Unit] =
-      build(Hot.Building(config, generation, hot)).map(value => hot.stage(generation, value))
+    def rebuild(rebuilding: Rebuilding[C])(using lent: L^): Either[Problems, Unit] =
+      val building = Hot.Building(
+        config = rebuilding.config,
+        previous = hot.held(rebuilding.current),
+        changed = hot.concerning(rebuilding.changed),
+        generation = rebuilding.next,
+        of = hot
+      )
+      build(building)(using lent).map(value => hot.stage(rebuilding.next, value))

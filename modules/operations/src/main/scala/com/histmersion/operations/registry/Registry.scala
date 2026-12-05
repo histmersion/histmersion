@@ -11,7 +11,7 @@ import sttp.tapir.server.model.ValuedEndpointOutput
 import sttp.tapir.{extractFromRequest, statusCode, AnyEndpoint}
 
 final class Registry(authentication: Authentication, authorizer: Authorizer, answers: Answers):
-  def rest[Op[_, _]](catalogue: Catalogue[Op], handlers: Handlers[Op]): Vector[ServerEndpoint[Any, Identity]] =
+  def rest[Op[_, _]](catalogue: Catalogue[Op], handlers: Handlers[Op]^): Vector[ServerEndpoint[Any, Identity]] =
     catalogue.operations.collect:
       case Catalogue.Declared(declared) if Registry.offers(catalogue, declared, Surface.Rest) =>
         served(catalogue, handlers, declared)
@@ -49,7 +49,7 @@ final class Registry(authentication: Authentication, authorizer: Authorizer, ans
 
   private def served[Op[_, _], I, O](
       catalogue: Catalogue[Op],
-      handlers: Handlers[Op],
+      handlers: Handlers[Op]^,
       declared: Op[I, O]
   ): ServerEndpoint[Any, Identity] =
     catalogue

@@ -13,12 +13,12 @@ trait SettingsService:
   def restart()(using Granted.SettingsWrite): Either[Problems, Restarter.Asked]
 
 object SettingsService:
-  def apply(source: SettingsSource, reloader: Reloader, restarter: Restarter): SettingsService =
+  def apply(source: SettingsSource, reloader: Reloader^, restarter: Restarter): SettingsService^{reloader} =
     Implementation(source = source, reloader = reloader, restarter = restarter)
 
   final case class State(header: Page.Header, catalogue: Catalogue, readings: Vector[Setting.Reading]) derives CanEqual
 
-  final private class Implementation(source: SettingsSource, reloader: Reloader, restarter: Restarter)
+  final private class Implementation(source: SettingsSource, reloader: Reloader^, restarter: Restarter)
       extends SettingsService:
     def page(within: Option[Setting.Key])(using Granted.SettingsRead): Either[Problems, Page] =
       source.readings.map(readings =>

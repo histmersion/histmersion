@@ -14,7 +14,7 @@ final class PluginHost(guarded: Guarded, logs: Plugin.Info.Id => Log, outbound: 
       discovered: Guarded.Discovered,
       configuration: PluginSet.Configuration,
       previous: PluginSet,
-      rebuild: PluginHost.Rebuild
+      rebuild: PluginSet.Rebuild
   ): PluginSet =
     val ordered = configuration.order
     val lineup = Lineup.of(discovered.found.map(_.info), ordered.getOrElse(Vector.empty), Plugin.Spi.current)
@@ -32,7 +32,7 @@ final class PluginHost(guarded: Guarded, logs: Plugin.Info.Id => Log, outbound: 
       loader: ClassLoader,
       configuration: PluginSet.Configuration,
       previous: PluginSet,
-      rebuild: PluginHost.Rebuild,
+      rebuild: PluginSet.Rebuild,
       progress: PluginHost.Progress
   ): PluginHost.Progress =
     waiting match
@@ -122,14 +122,6 @@ final class PluginHost(guarded: Guarded, logs: Plugin.Info.Id => Log, outbound: 
             Left(NonEmptyVector.one(PluginSet.Problem.NoVault(plugin, Settings.Key.lift.rewrapped(setting), name)))
 
 object PluginHost:
-  enum Rebuild:
-    case Everything
-    case Only(plugins: Set[Plugin.Info.Id])
-
-    def keeps(plugin: Plugin.Info.Id, previous: PluginSet): Boolean = this match
-      case Everything    => false
-      case Only(plugins) => !plugins.contains(plugin) && previous.status(plugin).isDefined
-
   private def refusedEntry(discovered: Guarded.Discovered): PartialFunction[PluginSet.Problem, PluginSet.Entry] =
     Function.unlift(problem => refusal(problem).flatMap(plugin => entry(discovered, plugin, problem)))
 

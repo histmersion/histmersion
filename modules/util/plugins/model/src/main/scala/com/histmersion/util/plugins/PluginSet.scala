@@ -31,6 +31,14 @@ object PluginSet:
 
   final case class Held(plugin: Plugin.Info.Id, setting: Credential.Setting) derives CanEqual
 
+  enum Rebuild derives CanEqual:
+    case Everything
+    case Only(plugins: Set[Plugin.Info.Id])
+
+    private[plugins] def keeps(plugin: Plugin.Info.Id, previous: PluginSet): Boolean = this match
+      case Everything    => false
+      case Only(plugins) => !plugins.contains(plugin) && previous.status(plugin).isDefined
+
   enum Reference:
     case Revealed(value: Secret[SecretVault.Revealed])
     case Vault(vault: Registry.Id, reference: SecretVault.Reference)

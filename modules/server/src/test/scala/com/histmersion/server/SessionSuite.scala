@@ -74,10 +74,11 @@ final class SessionSuite extends FunSuite:
     )
     val write =
       """{"changes":[{"key":"histmersion.server.port","value":"8001"}],"literalConsent":false,"reload":false}"""
+    val options = composition.options
+    val endpoints = composition.endpoints.toList ++ page.endpoints
     val seen = Scope.supervised {
-      val server = NettySyncServer(composition.options).host("127.0.0.1").port(0)
-      val binding =
-        summon[Scope].lending(server.addEndpoints(composition.endpoints.toList ++ page.endpoints).start())
+      val server = NettySyncServer(options).host("127.0.0.1").port(0)
+      val binding = summon[Scope].lending(server.addEndpoints(endpoints).start())
       val backend = DefaultSyncBackend()
       val root = uri"http://127.0.0.1:${binding.port}"
       try
@@ -149,10 +150,11 @@ final class SessionSuite extends FunSuite:
     )
     val write =
       """{"changes":[{"key":"histmersion.server.port","value":"8001"}],"literalConsent":false,"reload":false}"""
+    val options = composition.options
+    val endpoints = composition.endpoints.toList ++ page.endpoints
     val seen = Scope.supervised {
-      val server = NettySyncServer(composition.options).host("127.0.0.1").port(0)
-      val binding =
-        summon[Scope].lending(server.addEndpoints(composition.endpoints.toList ++ page.endpoints).start())
+      val server = NettySyncServer(options).host("127.0.0.1").port(0)
+      val binding = summon[Scope].lending(server.addEndpoints(endpoints).start())
       val backend = DefaultSyncBackend()
       val root = uri"http://127.0.0.1:${binding.port}"
       def token(answer: Response[Either[String, String]]): String =

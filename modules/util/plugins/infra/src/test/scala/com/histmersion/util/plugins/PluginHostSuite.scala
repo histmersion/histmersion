@@ -61,7 +61,7 @@ final class PluginHostSuite extends FunSuite:
       guarded.discover(getClass.getClassLoader),
       everything(keyedWith(Registry.Id("zq-vault"))),
       PluginSet.empty,
-      PluginHost.Rebuild.Everything
+      PluginSet.Rebuild.Everything
     )
     assertEquals(set.registered, Vector(keyed, vaultPlugin))
     assertEquals(set.vaults.map(vault => vault.plugin -> vault.id), Vector(vaultPlugin -> Registry.Id("zq-vault")))
@@ -83,7 +83,7 @@ final class PluginHostSuite extends FunSuite:
       guarded.discover(getClass.getClassLoader),
       configuration,
       PluginSet.empty,
-      PluginHost.Rebuild.Everything
+      PluginSet.Rebuild.Everything
     )
     assertEquals(set.status(vaultPlugin), Some(PluginSet.Status.Disabled))
     assertEquals(
@@ -108,14 +108,14 @@ final class PluginHostSuite extends FunSuite:
       discovered,
       everything(keyedWith(Registry.Id("zq-vault"))),
       PluginSet.empty,
-      PluginHost.Rebuild.Everything
+      PluginSet.Rebuild.Everything
     )
     val before = journal.all.size
     val second = plugins.generation(
       discovered,
       everything(keyedWith(Registry.Id("zq-vault"))),
       first,
-      PluginHost.Rebuild.Only(Set(keyed))
+      PluginSet.Rebuild.Only(Set(keyed))
     )
     assertEquals(
       journal.all.drop(before).filter(_.operation == ProviderCalled.Operation.register).map(_.plugin),
@@ -142,7 +142,7 @@ final class PluginHostSuite extends FunSuite:
       guarded.discover(getClass.getClassLoader),
       configuration,
       PluginSet.empty,
-      PluginHost.Rebuild.Everything
+      PluginSet.Rebuild.Everything
     )
     assertEquals(set.plugins.map(_.info.id), Vector(vaultPlugin, keyed, throws))
     assert(set.notes.contains[KernelProblem](PluginSet.Problem.UnknownSetting(vaultPlugin, Settings.Key("brust"))))

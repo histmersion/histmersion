@@ -1,21 +1,59 @@
 package com.histmersion.server
 
 import com.histmersion.config.plugins.PluginHostConfig
-import com.histmersion.util.http.{Http, HttpProblem}
-import com.histmersion.util.nonempty.NonEmptyVector
-import java.time.{Clock, Instant, ZoneOffset}
+import com.histmersion.config.settings.Layers
+import com.histmersion.util.http.Http
+import com.histmersion.util.plugins.PluginSet
+import com.histmersion.util.runtime.{Graph, Plan}
+import java.time.Duration
 import munit.FunSuite
-import org.ekrich.config.ConfigFactory
 
 final class PluginBootSuite extends FunSuite:
+  private val reference =
+    """histmersion {
+      |  plugin-host {
+      |    # The budget of one call.
+      |    call-seconds = 5
+      |  }
+      |  plugins {
+      |    # The order.
+      |    order = []
+      |  }
+      |  personal {
+      |    # How many a list shows.
+      |    list-limit = 200
+      |  }
+      |}
+      |""".stripMargin
+
+  private def layers: Layers =
+    Layers.of(reference, Layers.UserFile.none, Map.empty).fold(problem => fail(problem.toString), identity)
+
+  private def boot: PluginBoot =
+    PluginHostConfig
+      .settings(layers.resolved)
+      .fold(
+        problems => fail(problems.toString),
+        settings => PluginBoot(getClass.getClassLoader, settings, Map.empty, TestComposition.clock)
+      )
+
   test("the server's first plugin generation is built from its settings; none on the class path is no failure"):
-    val clock = Clock.fixed(Instant.parse("2026-12-05T12:00:00Z"), ZoneOffset.UTC)
-    val resolved = ConfigFactory.parseString("histmersion.plugin-host.call-seconds = 5, histmersion.plugins.order = []")
-    val read = PluginHostConfig.settings(resolved)
-    assert(read.isRight, read.toString)
-    read.foreach { settings =>
-      val offline = Http.scripted(request => Left(NonEmptyVector.one(HttpProblem.Malformed(request.url))))
-      val set = PluginBoot(getClass.getClassLoader, settings, clock).generation(resolved, Map.empty)(using offline)
-      assertEquals(set.plugins, Vector.empty)
-      assertEquals(set.notes, Vector.empty)
-    }
+    given Http = TestComposition.offline
+    val set = boot.generation(layers.resolved, PluginSet.empty, PluginSet.Rebuild.Everything)
+    assertEquals(set.plugins, Vector.empty)
+    assertEquals(set.notes, Vector.empty)
+
+  test("the plugin set is a hot node: a change under the plugins' settings rebuilds it, another key does not"):
+    given Http = TestComposition.offline
+    val graph = Graph[Layers, Http^{}](layers, TestComposition.clock)
+    val plugins = boot.node(graph).fold(problems => fail(problems.toString), identity)
+    assertEquals(plugins.current.plugins, Vector.empty)
+    assertEquals(
+      graph.reload(layers, Set(Plan.Key("histmersion.plugins.zq-probe.enabled")), Duration.ZERO).map(_.rebuilt),
+      Right(Vector(PluginBoot.name))
+    )
+    assertEquals(
+      graph.reload(layers, Set(Plan.Key("histmersion.personal.list-limit")), Duration.ZERO).map(_.rebuilt),
+      Right(Vector.empty)
+    )
+    assertEquals(plugins.current.plugins, Vector.empty)

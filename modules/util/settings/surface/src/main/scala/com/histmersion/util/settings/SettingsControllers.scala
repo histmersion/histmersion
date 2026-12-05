@@ -14,7 +14,7 @@ import com.histmersion.operations.registry.Answers
 import com.histmersion.util.nonempty.NonEmptyVector
 import io.scalaland.chimney.dsl.*
 
-final class SettingsControllers(settings: SettingsService, answers: Answers):
+final class SettingsControllers(settings: SettingsService^, answers: Answers):
   def page(prefix: Option[Field.Key])(using Granted.SettingsRead): Either[Problems, WirePage] =
     settings.page(prefix.map(_.transformInto[Setting.Key])).map(SettingsControllers.wire)
 

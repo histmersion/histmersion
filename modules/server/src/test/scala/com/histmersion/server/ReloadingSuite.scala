@@ -4,6 +4,7 @@ import com.histmersion.config.settings.{LayeredSettings, Layers, ReferenceConf}
 import com.histmersion.domain.kernel.grant.Granted
 import com.histmersion.domain.kernel.paging.Paging
 import com.histmersion.domain.kernel.principal.Principal
+import com.histmersion.util.http.Http
 import com.histmersion.util.nonempty.NonEmptyVector
 import com.histmersion.util.runtime.{Graph, Live}
 import com.histmersion.util.settings.{Page, Reload, Restarter, Setting, SettingsFile, SettingsService}
@@ -36,7 +37,7 @@ final class ReloadingSuite extends FunSuite:
       case DecodeResult.Value(found) => found
       case other                     => fail(other.toString)
 
-  final private case class Reloaded(reloading: Reloading, limit: Live[Paging.Size], settings: LayeredSettings):
+  final private case class Reloaded(reloading: Reloading^, limit: Live[Paging.Size], settings: LayeredSettings):
     def shown(key: Setting.Key): Option[Setting.Value] =
       SettingsService(settings, reloading, Restarter.manual)
         .page(Some(key))(using Granted.SettingsRead(Principal.Anonymous))
@@ -46,9 +47,10 @@ final class ReloadingSuite extends FunSuite:
         .headOption
         .flatMap(_.effective)
 
-  private def reloading(file: SettingsFile): Reloaded =
+  private def reloading(file: SettingsFile): Reloaded^ =
     val layers = Layers.of(reference, Layers.UserFile.none, Map.empty).fold(problem => fail(problem.toString), identity)
-    val graph = Graph(layers, TestComposition.clock)
+    given Http = TestComposition.offline
+    val graph = Graph[Layers, Http^{}](layers, TestComposition.clock)
     val limit = Composition.listLimit(graph).fold(problems => fail(problems.toString), identity)
     val settings = LayeredSettings(layers, ReferenceConf.of(reference).catalogue, file)
     Reloaded(Reloading(graph, settings, Reload.Drain(0L)), limit, settings)
