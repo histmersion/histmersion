@@ -177,6 +177,16 @@ takes it when it is built.
   pinned client.
 - As built (M4 P2, HTTP/1.1): util.http's client speaks HTTP/1.1; the JDK's HTTP/2 fails against Europe PMC (`EOF
   reached while reading`), and on a cleartext URL it asked to upgrade to h2c.
+- As built (M4 P2, budget SPI; owner decision): the fetch context lends `budgets.budget(upstream)` (SPI generation 4), an
+  `UpstreamBudget` owned by the host. A plugin reserves `Lookup`, `Search` or `Download` before sending its metered
+  request and reports its `Either[Plugin.Failure, Http.Answer]` exactly once afterwards. A refused reservation sends
+  nothing; a failed request still spends its reservation because the upstream may have received it. Successful
+  replies retain their rate headers; throttled failures retain the HTTP SPI's `Retry-After`. A missing budget is
+  `Broken(Ungranted)`, never unlimited. The context extends `SharedCapability`, as the registration context does, so
+  the capture-checked host can lend it. `FetchChain` takes the host's `UpstreamBudget.Lender`, reused across runs;
+  `PluginHarness.Site.budgets` supplies the same facility in tests. No budget is constructed by a plugin generation
+  or a chain run. CORE's per-minute pace, daily and search token caps, persistence in `upstream_quota`, and sharing
+  with candidate search are host responsibilities: their implementation and the oa-core port follow this SPI slice.
 - As built (M4 P1, the testkit; `plugin-testkit`): `PluginHarness.run(plugin, block, mode, site)(use)` loads a plugin
   from the test's class path and registers it through the real host (`Guarded`, `PluginsConfig` over the block and the
   jar's defaults, the manifest's grants), lends the harness to `use` and answers its result: `status`, `notes`, `log`

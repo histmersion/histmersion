@@ -3,7 +3,7 @@ package com.histmersion.plugin.testkit
 import com.histmersion.config.plugins.PluginsConfig
 import com.histmersion.domain.kernel.problem.{Problem, Problems}
 import com.histmersion.kernel.{Newtype, Secret}
-import com.histmersion.plugin.api.{Plugin, Registry, SecretVault, SourceFetcher}
+import com.histmersion.plugin.api.{Plugin, Registry, SecretVault, SourceFetcher, UpstreamBudget}
 import com.histmersion.util.http.{Http, Method, Url}
 import com.histmersion.util.nonempty.NonEmptyVector
 import com.histmersion.util.plugins.{CopyLimit, FetchContext, PluginHost, PluginSet, ProviderCalled}
@@ -26,7 +26,8 @@ final class PluginHarness private (
     lines: AtomicReference[Vector[LogLine]],
     wire: Wire,
     guarded: Guarded,
-    download: HostDownload
+    download: HostDownload,
+    budgets: UpstreamBudget.Lender
 ):
   /** Whether the plugin registered, was disabled by its settings, or failed with the host's problems. */
   def status: PluginSet.Status = set.status(plugin).getOrElse(PluginSet.Status.Disabled)
@@ -55,7 +56,7 @@ final class PluginHarness private (
     set.fetchers.find(_.id == fetcher) match
       case Some(contribution) =>
         val log = PluginLog(contribution.plugin, PluginHarness.sink(lines))
-        guarded.fetch(contribution, work, FetchContext(log)).map(download.settled(_, log))
+        guarded.fetch(contribution, work, FetchContext(log, budgets)).map(download.settled(_, log))
       case None => Left(NonEmptyVector.one(TestkitProblem.NoFetcher(fetcher)))
 
 object PluginHarness:
@@ -102,7 +103,8 @@ object PluginHarness:
   /** What the host takes from its server: the environment `env:` references and `${?VAR}` defaults read, the clock of
     * the guard's budget, the budget of one call into the plugin, the class loader plugins are discovered in, the
     * server's own settings, and the largest copy, in bytes, the host downloads for a fetcher that answers `Elsewhere`
-    * (the server's `histmersion.acquire.download.max-bytes`).
+    * (the server's `histmersion.acquire.download.max-bytes`), and the upstream budgets it lends fetchers. Tests may
+    * supply controlled budgets; an absent upstream refuses every reservation, as on the host.
     */
   final case class Site(
       environment: Map[String, String],
@@ -110,7 +112,8 @@ object PluginHarness:
       budget: Duration,
       loader: ClassLoader,
       host: Host,
-      largest: CopyLimit
+      largest: CopyLimit,
+      budgets: UpstreamBudget.Lender = UpstreamBudget.Lender.withheld
   )
 
   /** A request as it reached the wire. */
@@ -131,7 +134,9 @@ object PluginHarness:
       configuration <- configured(plugin, settings, site)
       host = PluginHost(guarded, PluginLog(_, sink(lines)), wire.outbound, Processes.launching(Map.empty))
       set = host.generation(discovered, configuration, PluginSet.empty, PluginSet.Rebuild.Everything)
-      answer = use(PluginHarness(plugin, set, lines, wire, guarded, HostDownload(wire.outbound, site.largest)))
+      answer = use(
+        PluginHarness(plugin, set, lines, wire, guarded, HostDownload(wire.outbound, site.largest), site.budgets)
+      )
       _ <- wire.problems.toLeft(())
     yield answer
 
