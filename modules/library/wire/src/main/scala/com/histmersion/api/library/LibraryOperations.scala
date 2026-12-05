@@ -2,7 +2,7 @@ package com.histmersion.api.library
 
 import com.github.plokhotnyuk.jsoniter_scala.core.JsonValueCodec
 import com.histmersion.api.kernel.WireConfig.given
-import com.histmersion.api.kernel.operation.{Catalogue, Command, Operation, Surfaces}
+import com.histmersion.api.kernel.operation.{Catalogue, Command, Operation, Permission, Requires, Surfaces}
 import com.histmersion.api.kernel.time.Year
 import com.histmersion.api.library.citations.{Contradictions, Edge, Graph, Neighbor}
 import com.histmersion.api.library.sources.{Alias, Passages}
@@ -19,11 +19,18 @@ object LibraryOperations extends Catalogue[LibraryOperations]:
         (Citekey, Passages.Query, Passages.Regex, Option[Passages.Count], Option[Passages.Units]),
         Passages
       ]
-  case object Citekeys extends LibraryOperations[Unit, Vector[Citekey]]
-  case object Aliases extends LibraryOperations[Unit, Vector[Alias]]
-  case object Neighbors extends LibraryOperations[(Citekey, List[Edge.Kind]), Vector[Neighbor]]
-  case object ShowGraph extends LibraryOperations[(Citekey, Option[Graph.Depth]), Graph]
-  case object ShowContradictions extends LibraryOperations[(Option[Citekey], Option[Year]), Contradictions]
+      with Requires[Permission.LibraryRead]
+  case object Citekeys extends LibraryOperations[Unit, Vector[Citekey]] with Requires[Permission.LibraryRead]
+  case object Aliases extends LibraryOperations[Unit, Vector[Alias]] with Requires[Permission.LibraryRead]
+  case object Neighbors
+      extends LibraryOperations[(Citekey, List[Edge.Kind]), Vector[Neighbor]]
+      with Requires[Permission.LibraryRead]
+  case object ShowGraph
+      extends LibraryOperations[(Citekey, Option[Graph.Depth]), Graph]
+      with Requires[Permission.LibraryRead]
+  case object ShowContradictions
+      extends LibraryOperations[(Option[Citekey], Option[Year]), Contradictions]
+      with Requires[Permission.LibraryRead]
 
   override def words[I, O](declared: LibraryOperations[I, O]): Vector[Command.Word] = declared match
     case ShowPassages                                                    => Vector(Command.Word("passages"))
