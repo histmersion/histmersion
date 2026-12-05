@@ -76,7 +76,8 @@ final class PluginHarnessSuite extends FunSuite:
       Vector.empty,
       None
     )
-    val answer = Response(Status(200), Vector.empty, Content.utf8("%PDF"))
+    val copy = Content.utf8("%PDF-1.5\n" + "x" * 2048)
+    val answer = Response(Status(200), Vector.empty, copy)
     val seen = PluginHarness.run(kit, PluginHarness.Block(""), HttpMode.Stub(Map(pdf -> answer)), site) { harness =>
       (
         harness.fetch(Registry.Id("probe-fetcher"), preprint).map {
@@ -92,7 +93,7 @@ final class PluginHarnessSuite extends FunSuite:
       seen,
       Right(
         (
-          Right(Content.utf8("%PDF").toBytes.toVector),
+          Right(copy.toBytes.toVector),
           Right(
             SourceFetcher.Fetched.Miss(
               SourceFetcher.Absence.NoIdentifier,

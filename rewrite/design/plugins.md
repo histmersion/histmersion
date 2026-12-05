@@ -114,8 +114,20 @@ takes it when it is built.
   own `Plugin.Failure`; `Work` is master's `WorkKey` without `format`; `Context` holds only the log), registered through
   `Plugin.Context.sourceFetchers` under the grant `source-fetchers`; SPI generation 2. The host stages, carries and
   withdraws fetchers as it does vaults (`PluginSet.fetchers`), calls them through `Guarded.fetch`/`access`, and the
-  testkit runs one (`PluginHarness.fetch`). Not yet: the chain (order, legal gate, quotas, `memo` and `registered` in
-  the context), the upstreams and the first-party fetchers.
+  testkit runs one (`PluginHarness.fetch`).
+- As built (M4 P2, second slice: the chain): `FetchOrder.of(fetchers, chain)` (model) puts the fetchers
+  `histmersion.acquire.chain` names first, in its order, then the other registered ones as registered, and names the
+  ids the chain lists that no plugin registered; `FetchOrder.gate` is the legal gate (open and subscription fetchers
+  always asked; an unauthorised one only when `histmersion.acquire.allow-unauthorised` is on and the fetch is not
+  legal-only). `FetchChain.fetch(order, work, path, allowance)` (infra) asks each in turn through the guard and stops
+  at the first `Found`, answering `FetchOutcome.Found(by, file, before)` or `Missing(answers)`, each answer the
+  fetcher's `Missed`/`Refused`, `Withheld` by the gate, or `Failed` (the guard's problems: a throw, an overrun); an
+  unauthorised fetcher asked is logged at WARN. The guard itself turns a copy named a PDF whose first KiB holds no
+  `%PDF` (or is no longer than that) into `Miss(NotHeld, Broken(Garbled))`, logged, as master's chain did: the check
+  reads the plugin's bytes, so it lives where E-PLUGINCALL allows that. `FetchChainConfig` (config) reads the two
+  settings. Not yet: the quotas (CORE's daily tokens, `upstream_quota`, with A1), `memo` and `registered` in the fetch
+  context (with the `oa-*` fetchers that share a lookup), the upstreams and the first-party fetchers, the chain's
+  caller (A2's ingest by identifier).
 - The legacy `oa-index` mapping (#10) and the legacy installer flags (#9) are not carried.
 - Plugin operations (from #135 and the design review): a plugin may contribute **operations** to the registry
   (`features.md` §4) — they get authorisation, the session descriptor, MCP and CLI for free. The web shows plugin
