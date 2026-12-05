@@ -12,6 +12,7 @@ final class SettingsContractSuite extends FunSuite:
     "histmersion.db.instance-lock-space",
     "histmersion.db.instance-lock-server",
     "histmersion.personal.list-limit",
+    "histmersion.personal.note-length",
     "histmersion.people.roles.owner",
     "histmersion.people.roles.reader",
     "histmersion.people.roles.anonymous"

@@ -24,7 +24,8 @@ final class MarksControllers(
     bookmarks: BookmarkService,
     notes: NoteService,
     reading: ReadingService,
-    listLimit: Live[Paging.Size]
+    listLimit: Live[Paging.Size],
+    noteLength: Live[Note.Length]
 ):
   import MarksControllers.*
 
@@ -114,24 +115,22 @@ final class MarksControllers(
     for
       owner <- Personal.Owner.of(granted.principal)
       target <- target(request.target)
-      added = NoteService.Added(
-        target = target,
-        body = Note.Body.lift.carried(request.text),
-        shown = request.title.map(Target.Label.lift.carried(_))
-      )
+      body <- Note.Written.lift.carried(request.text).tidied(noteLength.current)
+      added = NoteService.Added(target = target, body = body, shown = request.title.map(Target.Label.lift.carried(_)))
       note <- notes.add(owner, added, manual)
     yield wire(note, note.target, note.shown)
 
   def editNote(id: WireNote.Id, edit: WireNote.Edit)(using granted: Granted.PersonalWrite): Either[Problems, WireNote] =
-    val edited = NoteService.Edited(
-      note = Id.lift[Note].carried(id),
-      body = Note.Body.lift.carried(edit.text),
-      read = edit.ifUpdatedAt.map(Personal.Time.lift.carried(_))
-    )
-    Personal.Owner
-      .of(granted.principal)
-      .flatMap(owner => notes.edit(owner, edited))
-      .map(note => wire(note, note.target, note.shown))
+    for
+      owner <- Personal.Owner.of(granted.principal)
+      body <- Note.Written.lift.carried(edit.text).tidied(noteLength.current)
+      edited = NoteService.Edited(
+        note = Id.lift[Note].carried(id),
+        body = body,
+        read = edit.ifUpdatedAt.map(Personal.Time.lift.carried(_))
+      )
+      note <- notes.edit(owner, edited)
+    yield wire(note, note.target, note.shown)
 
   def removeNote(id: WireNote.Id)(using granted: Granted.PersonalWrite): Either[Problems, WireNote] =
     Personal.Owner

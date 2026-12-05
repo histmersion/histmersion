@@ -92,6 +92,7 @@ final case class TestComposition(
         )
       ),
       listLimit = Live.fixed(Paging.Size(200)),
+      noteLength = Live.fixed(Note.Length(50000)),
       reloading = Reloading(Graph(layers, TestComposition.clock), settings, Reload.Drain(0L)),
       restarter = Restarter.manual
     )

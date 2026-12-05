@@ -11,7 +11,14 @@ import com.histmersion.api.settings.SettingsOperations
 import com.histmersion.api.settings.instance.{About, Info, InstanceOperations, UiConfig}
 import com.histmersion.config.settings.Ui
 import com.histmersion.domain.kernel.paging.Paging
-import com.histmersion.domain.personal.{BookmarkService, MarksControllers, MarksHandlers, NoteService, ReadingService}
+import com.histmersion.domain.personal.{
+  BookmarkService,
+  MarksControllers,
+  MarksHandlers,
+  Note,
+  NoteService,
+  ReadingService
+}
 import com.histmersion.operations.grant.Authorizer
 import com.histmersion.kernel.boundary.text.Show.shown
 import com.histmersion.operations.registry.{Mcp, Registry, Tool}
@@ -55,6 +62,7 @@ final class Composition(
     val notes: NoteService,
     val reading: ReadingService,
     val listLimit: Live[Paging.Size],
+    val noteLength: Live[Note.Length],
     val reloading: Reloading,
     val restarter: Restarter
 ):
@@ -170,13 +178,20 @@ object Composition:
         case failure: RequestResult.Failure => failure)
 
   def listLimit(graph: Graph[Layers]): Either[Problems, Live[Paging.Size]] =
+    personal(graph, Plan.Name("personal.list-limit"), Setting.Key("histmersion.personal.list-limit"))(_.listLimit)
+
+  def noteLength(graph: Graph[Layers]): Either[Problems, Live[Note.Length]] =
+    personal(graph, Plan.Name("personal.note-length"), Setting.Key("histmersion.personal.note-length"))(_.noteLength)
+
+  private def personal[A](graph: Graph[Layers], name: Plan.Name, key: Setting.Key)(
+      picked: PersonalConfig -> A
+  ): Either[Problems, Live[A]] =
     graph
-      .node[Paging.Size](Plan.Name("personal.list-limit"), Vector.empty, Vector(Plan.Key("histmersion.personal")))(
-        building =>
-          PersonalConfig
-            .settings(building.config.resolved)
-            .map(_.listLimit)
-            .left
-            .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.personal.list-limit"))))
+      .node[A](name, Vector.empty, Vector(Plan.Key.lift.carried(key)))(building =>
+        PersonalConfig
+          .settings(building.config.resolved)
+          .map(picked)
+          .left
+          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(key)))
       )(using Hot.Release.nothing)
       .map(hot => Live.of(graph, hot))

@@ -88,6 +88,7 @@ import sttp.tapir.server.netty.sync.NettySyncServer
         .map(_.toString)
       graph = Graph(layers, clock)
       listLimit <- Composition.listLimit(graph).left.map(_.toString)
+      noteLength <- Composition.noteLength(graph).left.map(_.toString)
       build <- built.toRight(s"the web page's build id (${WebPage.buildResource}) is missing or no build id")
     yield Database.open(database, Instance.Holder("histmersion-server")) { opened =>
       opened.holding {
@@ -156,6 +157,7 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                 )
               ),
               listLimit = listLimit,
+              noteLength = noteLength,
               reloading = Reloading(graph, settings, reload.drain),
               restarter = stop
             )
