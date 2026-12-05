@@ -67,7 +67,9 @@ final class McpSuite extends FunSuite:
         "server_restart",
         "bookmarks",
         "notes",
-        "note"
+        "note",
+        "periods",
+        "period"
       )
     )
 

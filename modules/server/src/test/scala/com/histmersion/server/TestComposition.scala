@@ -1,8 +1,10 @@
 package com.histmersion.server
 
+import com.histmersion.api.catalogue.periods.PeriodsOperations
 import com.histmersion.api.kernel.BuildId
 import com.histmersion.api.settings.instance.{About, Info}
 import com.histmersion.config.settings.{LayeredSettings, Layers, ReferenceConf, Ui}
+import com.histmersion.domain.catalogue.periods.{HistoricalPeriod, PeriodService, PeriodsSources}
 import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.domain.kernel.paging.Paging
 import com.histmersion.domain.personal.{Bookmark, BookmarkService, Note, NoteService, Referables}
@@ -13,6 +15,7 @@ import com.histmersion.util.http.{Http, HttpProblem}
 import com.histmersion.util.nonempty.NonEmptyVector
 import com.histmersion.util.identity.{Ids, Origin}
 import com.histmersion.util.jobs.{Job, JobService}
+import com.histmersion.util.nonempty.NonEmptyVector
 import com.histmersion.util.runtime.{Graph, Live}
 import com.histmersion.util.settings.{Access, Reload, Restarter, Roles, SettingsFile}
 import java.time.{Clock, Instant, ZoneOffset}
@@ -26,7 +29,16 @@ final case class TestComposition(
     keyed: TestComposition.Keyed = TestComposition.Keyed(Vector.empty, None),
     mcpLimits: Mcp.Limits = TestComposition.mcpLimits
 ):
-  def composition: Composition^ =
+  def composition: Composition^ = composition(
+    PeriodService.InMemory(AtomicReference(PeriodService.State(Vector.empty, Map.empty))),
+    PeriodsSources(
+      seedDocument = () => Right(PeriodsOperations.DatasetBody("""{"authorities":{}}""")),
+      download = _ => Left(NonEmptyVector.one(HistoricalPeriod.Problem.UnknownSource)),
+      collections = Vector.empty
+    )
+  )
+
+  def composition(periods: PeriodService, periodsSources: PeriodsSources): Composition^ =
     val layers = Layers
       .of(reference, Layers.UserFile.none, Map.empty)
       .fold(problem => throw AssertionError(problem.toString), identity)
@@ -74,6 +86,8 @@ final case class TestComposition(
           referables = Referables.none
         )
       ),
+      periods = periods,
+      periodsSources = periodsSources,
       listLimit = Live.fixed(Paging.Size(200)),
       mcpLimits = Live.fixed(mcpLimits),
       reloading = Reloading(Graph[Layers, Http^{}](layers, TestComposition.clock), settings, Reload.Drain(0L))(using

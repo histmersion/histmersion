@@ -1,0 +1,111 @@
+package com.histmersion.domain.catalogue.periods
+
+import com.histmersion.api.catalogue.periods.{HistoricalPeriod as WirePeriod, PeriodsOperations}
+import com.histmersion.api.kernel.time.Year as WireYear
+import com.histmersion.domain.kernel.entity.Id
+import com.histmersion.domain.kernel.principal.{Principal, User}
+import com.histmersion.operations.grant.{Authorizer, Grant}
+import com.histmersion.kernel.boundary.text.Show.shown
+import java.time.Instant
+import java.util.concurrent.atomic.AtomicReference
+import munit.FunSuite
+
+final class PeriodsHandlersSuite extends FunSuite:
+  private val person = Principal.Person(Id.v7[User](Instant.EPOCH, Id.Random(high = 1L, low = 2L)))
+
+  private val everyone = new Authorizer.Policy:
+    def permits(principal: Principal): Set[Grant.Name] =
+      Set(Grant.CatalogueRead.name, Grant.CatalogueWrite.name)
+
+  private val readers = new Authorizer.Policy:
+    def permits(principal: Principal): Set[Grant.Name] = Set(Grant.CatalogueRead.name)
+
+  private def document: PeriodsOperations.DatasetBody = PeriodsOperations.DatasetBody(
+    """{"authorities":{"p0test":{"source":{"title":"Test authority","yearPublished":"2020"},"periods":{"p0testroot":{"label":"All of it","start":{"in":{"year":"-3000"}},"stop":{"in":{"year":"-500"}}},"p0test1":{"label":"Old Kingdom","start":{"in":{"year":"-2700"}},"stop":{"in":{"year":"-2200"}},"spatialCoverageDescription":"Egypt","broader":"p0testroot"}}}},"histmersion":{"presets":{"p0test1":"egypt"},"parents":{"p0test1":"p0testroot"},"version":3}}"""
+  )
+
+  private def handlers(policy: Authorizer.Policy): PeriodsHandlers =
+    val service = PeriodService.InMemory(AtomicReference(PeriodService.State(Vector.empty, Map.empty)))
+    PeriodsHandlers(
+      PeriodsControllers(
+        periods = service,
+        sources = PeriodsSources(
+          seedDocument = () => Right(document),
+          download = _ => Right(document),
+          collections = Vector(PeriodsOperations.Collection("p0test"))
+        )
+      ),
+      Authorizer(policy)
+    )
+
+  test("seed imports the bundled dataset and reports its counts"):
+    val answer = handlers(everyone).answer(PeriodsOperations.Seed, None, person)
+    assert(answer.isRight, answer.toString)
+    val result = answer.toOption.get
+    assertEquals(result.periods.shown, "2")
+    assertEquals(result.presets.shown, "1")
+    assertEquals(result.skippedCount.shown, "0")
+
+  test("search finds the imported period by label and region, and show answers its detail"):
+    val tested = handlers(everyone)
+    assert(tested.answer(PeriodsOperations.Seed, None, person).isRight)
+    val found = tested.answer(
+      PeriodsOperations.Search,
+      (Some(PeriodsOperations.Query("old")), Some(PeriodsOperations.Region("egypt")), None, None),
+      person
+    )
+    assert(found.isRight, found.toString)
+    assertEquals(found.toOption.get.map(_.id.shown), Vector("p0test1"))
+    val shown = tested.answer(PeriodsOperations.Show, WirePeriod.Id("p0test1"), person)
+    assert(shown.isRight, shown.toString)
+    val detail = shown.toOption.get
+    assertEquals(detail.period.id.shown, "p0test1")
+    assertEquals(detail.parent.map(_.id.shown), Some("p0testroot"))
+    assertEquals(detail.period.period.start.shown, "-2701")
+    assertEquals(detail.period.period.end.shown, "-2201")
+
+  test("show of an unknown id is a Missing problem"):
+    val shown = handlers(everyone).answer(PeriodsOperations.Show, WirePeriod.Id("nope"), person)
+    assert(shown.isLeft)
+    assert(shown.left.toOption.get.exists(_.isInstanceOf[HistoricalPeriod.Problem.Missing]))
+
+  test("import upserts a posted dataset under the local dataset"):
+    val answer = handlers(everyone).answer(
+      PeriodsOperations.Import,
+      (Vector.empty, None, document),
+      person
+    )
+    assert(answer.isRight, answer.toString)
+    assertEquals(answer.toOption.get.periods.shown, "2")
+
+  test("fetch refuses an unknown source"):
+    val answer = handlers(everyone).answer(
+      PeriodsOperations.Fetch,
+      (PeriodsOperations.Source("other"), Vector.empty),
+      person
+    )
+    assert(answer.isLeft)
+    assert(
+      answer.left.toOption.get.exists { case HistoricalPeriod.Problem.UnknownSource => true; case _ => false }
+    )
+
+  test("fetch of periodo downloads and imports the configured collections"):
+    val answer = handlers(everyone).answer(
+      PeriodsOperations.Fetch,
+      (PeriodsOperations.Source.Periodo, Vector.empty),
+      person
+    )
+    assert(answer.isRight, answer.toString)
+    assertEquals(answer.toOption.get.periods.shown, "2")
+
+  test("a reader may search but not seed"):
+    val tested = handlers(readers)
+    val found = tested.answer(
+      PeriodsOperations.Search,
+      (Some(PeriodsOperations.Query("kingdom")), None, Some(WireYear(-3000L)), Some(WireYear(-400L))),
+      person
+    )
+    assert(found.isRight, found.toString)
+    val seeded = tested.answer(PeriodsOperations.Seed, None, person)
+    assert(seeded.isLeft)
+    assert(seeded.left.toOption.get.exists(_.isInstanceOf[Grant.Problem.NotPermitted]))
