@@ -26,5 +26,22 @@ object Downloads:
     case Plugin.Failure.Invalid(_)     => SourceFetcher.Fetched.Miss(SourceFetcher.Absence.Unconfigured, failure)
     case Plugin.Failure.Broken(_)      => SourceFetcher.Fetched.Miss(SourceFetcher.Absence.Unanswered, failure)
 
+  def elsewhere(
+      source: SourceFetcher.File.Source,
+      copies: Vector[(SourceFetcher.File.Url, Option[SourceFetcher.File.Licence])]
+  ): SourceFetcher.Fetched =
+    copies.filter((url, _) => document(url)) match
+      case Vector() => SourceFetcher.Fetched.Miss(SourceFetcher.Absence.NotHeld, Plugin.Failure.NotFound)
+      case found    =>
+        SourceFetcher.Fetched.Elsewhere(
+          found.map((url, licence) => SourceFetcher.Copy(source, url, SourceFetcher.File.Extension("pdf"), licence))
+        )
+
+  private def document(url: SourceFetcher.File.Url): Boolean =
+    val path = url.plain.trim.takeWhile(character => character != '?' && character != '#')
+    notDocument.findFirstIn(path).isEmpty && path.matches("(?i)https?://.+")
+
+  private def notDocument = "(?i)\\.(?:jpe?g|png|gif|tiff?|webp|svg|bmp|ico|mp3|mp4|m4a|wav|avi|mov)$".r
+
   def noIdentifier(field: Plugin.Failure.Field): SourceFetcher.Fetched =
     SourceFetcher.Fetched.Miss(SourceFetcher.Absence.NoIdentifier, Plugin.Failure.Invalid(field))

@@ -165,6 +165,16 @@ takes it when it is built.
   the server's `http.user-agent`; `acquire.public-user-agent` is read by nothing. Without an SPI `memo`, the two
   fetchers each search and read the record once per chain run. The suites replay real answers recorded from Europe
   PMC and the dataset (a CC BY PLoS ONE correction, PMC6936844).
+- As built (M4 P2, oa-openalex and oa-unpaywall): `upstreams-openalex` (`OpenAlex.locations`:
+  `<acquire.openalex.url>/works/doi:<doi>`, `select` of the three open-access fields, `mailto` only with a non-blank
+  `acquire.contact-email`; the best location's PDF, the open-access URL, every location's, once each, with its
+  licence) and `upstreams-unpaywall` (`Unpaywall.locations`: `<acquire.unpaywall.url>/<doi>?email=…`; the best
+  location's `url_for_pdf`, then the others'). Plugins `oa-openalex` (fetcher `openalex`) and `oa-unpaywall` (fetcher
+  `unpaywall`, its own `contact-email` over `acquire.contact-email`; with neither it registers, asks nothing, and
+  misses as `Unconfigured`) answer the locations as `Elsewhere` (`Downloads.elsewhere`: images and media dropped, no
+  location a miss); the host downloads them. Grants: `api.openalex.org`, `api.unpaywall.org`. Unpaywall is tested on
+  stubs only (no contact address in a recording); OpenAlex's recording is a real host download from PLOS through the
+  pinned client.
 - As built (M4 P2, HTTP/1.1): util.http's client speaks HTTP/1.1; the JDK's HTTP/2 fails against Europe PMC (`EOF
   reached while reading`), and on a cleartext URL it asked to upgrade to h2c.
 - As built (M4 P1, the testkit; `plugin-testkit`): `PluginHarness.run(plugin, block, mode, site)(use)` loads a plugin
