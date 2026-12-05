@@ -50,7 +50,7 @@ final class LibraryHandlersSuite extends FunSuite:
             to = tell.citekey,
             kind = Edge.Kind.Refutes,
             creator = Creator.Unattributed(Creator.Surface.Rest),
-            created = None
+            created = Some(Edge.Time.lift.carried(Moment.at("2026-12-05T00:33:05.237427Z")))
           )
         ),
         unresolved = Vector(
@@ -162,7 +162,7 @@ final class LibraryHandlersSuite extends FunSuite:
       Right("_(no headings in body)_")
     )
 
-  test("the neighbors list a source citing this one, then a name it cites that no source or article holds"):
+  test("the neighbors list a source citing this one, created to the second, then a name no source or article holds"):
     assertEquals(
       handlers(readers).answer(LibraryOperations.Neighbors, (WireCitekey("zqalpha1990_tell"), Nil), Principal.Local),
       Right(
@@ -175,7 +175,7 @@ final class LibraryHandlersSuite extends FunSuite:
             status = Some(WireSource.Status.Current),
             target = WireNeighbor.Target.Source,
             creator = Some(unattributed),
-            createdAt = None
+            createdAt = Some(WireNeighbor.At.lift.carried(Moment.at("2026-12-05T00:33:05Z")))
           ),
           WireNeighbor(
             direction = WireEdge.Direction.Out,
