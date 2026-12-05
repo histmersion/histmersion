@@ -21,6 +21,7 @@ object LibraryOracleReplay:
             .replace("\"kinds\":", "\"kind\":")
             .replace("\"tags\":", "\"tag\":")
             .replace("\"places\":", "\"place\":")
+            .replace("\"periodStart\":", "\"from\":")
         )
       )
     case _ => None
@@ -53,7 +54,7 @@ object LibraryOracleReplay:
     "a tool's Markdown is rendered from the answer alone, which does not name the citekey asked (migration.md §6)"
 
   def counted: Map[String, Int] =
-    Map("same" -> 83, "without" -> 2, "status" -> 5, "reworded" -> 6, "refused" -> 3, "not yet" -> 79)
+    Map("same" -> 97, "without" -> 2, "status" -> 5, "reworded" -> 6, "refused" -> 3, "not yet" -> 65)
 
   def path(step: String): Option[String] = step match
     case "neighbors after resolve"      => Some("/api/neighbors/zqalpha1990_tell")
@@ -88,6 +89,8 @@ object LibraryOracleReplay:
   private def search(step: String): Expected = step match
     case sources if sources.startsWith("GET /api/sources")                           => Expected.Same
     case quick if quick.startsWith("GET /api/search")                                => Expected.Same
+    case spots if spots.startsWith("GET /api/findings")                              => Expected.Same
+    case geo if geo.startsWith("tool geo_when")                                      => Expected.Same
     case grouped if grouped.startsWith("tool search") && grouped.contains("groupBy") =>
       Expected.NotYet("search grouped by time or region: the aggregate's tree, S7")
     case brief if brief.startsWith("tool search") && brief.contains("verbose") =>

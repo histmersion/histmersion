@@ -13,6 +13,7 @@ import java.util.concurrent.atomic.AtomicReference
 
 trait SearchService:
   def sources(asked: Filter, page: Paging): Either[Problems, Search.Found]
+  def spots(asked: Filter, page: Paging): Either[Problems, Paging.Paged[Spot]]
 
 object SearchService:
   final case class Site(places: PlaceScopeService, snippet: Search.SnippetWords)
@@ -20,7 +21,10 @@ object SearchService:
   def apply(transactor: Transactor, repository: Search.Repository, site: Site): SearchService =
     Implementation(transactor = transactor, repository = repository, site = site)
 
-  private def scoped(places: PlaceScopeService, filter: Filter): Either[Problems, Search.Scope] =
+  private enum Naming derives CanEqual:
+    case ByName, ByRegionOnly
+
+  private def scoped(places: PlaceScopeService, filter: Filter, naming: Naming): Either[Problems, Search.Scope] =
     val period = for
       lower <- filter.span.lower
       upper <- filter.span.upper
@@ -29,7 +33,9 @@ object SearchService:
     for
       reached <- places.scopeOf(filter.places.map(Place.Id.lift.carried(_)), period)
       words = filter.places.filter(word => reached.within(Place.Id.lift.carried(word)).isEmpty)
-      named <- places.named(words.map(Place.Name.lift.carried(_)))
+      named <- naming match
+        case Naming.ByName       => places.named(words.map(Place.Name.lift.carried(_)))
+        case Naming.ByRegionOnly => Right(Map.empty[Place.Name, Vector[Place.Id]])
     yield Search.Scope(
       filter.places.flatMap { word =>
         val id = Place.Id.lift.carried(word)
@@ -50,7 +56,7 @@ object SearchService:
     def sources(asked: Filter, page: Paging): Either[Problems, Search.Found] =
       val normal = Filter.normalised(asked)
       for
-        scope <- scoped(site.places, normal)
+        scope <- scoped(site.places, normal, Naming.ByName)
         rows <- transactor.read(repository.sources(normal, scope, page, site.snippet))
         placed <-
           if normal.findingCriteria && rows.items.nonEmpty then
@@ -60,6 +66,13 @@ object SearchService:
         labelled <- site.places.labelled(shown.flatMap(_.places).distinct)
       yield Search.found(wanted = asked, rows = rows, placed = shown, labelled = labelled, scope = scope, page = page)
 
+    def spots(asked: Filter, page: Paging): Either[Problems, Paging.Paged[Spot]] =
+      val normal = Filter.normalised(asked)
+      for
+        scope <- scoped(site.places, normal, Naming.ByRegionOnly)
+        found <- transactor.read(repository.spots(normal, scope, page))
+      yield found
+
   final class InMemory(state: AtomicReference[LibraryState], placed: AtomicReference[Vector[Search.Placed]], site: Site)
       extends SearchService:
     def sources(asked: Filter, page: Paging): Either[Problems, Search.Found] =
@@ -67,7 +80,7 @@ object SearchService:
       val library = state.get()
       val links = placed.get()
       for
-        scope <- scoped(site.places, normal)
+        scope <- scoped(site.places, normal, Naming.ByName)
         chosen = library.sources.values.toVector
           .map(source => Search.Row(source = source, text = text(library, source, normal)))
           .filter(row => selects(normal, scope, row, library, links))
@@ -81,6 +94,50 @@ object SearchService:
         )
         labelled <- site.places.labelled(shown.flatMap(_.places).distinct)
       yield Search.found(wanted = asked, rows = rows, placed = shown, labelled = labelled, scope = scope, page = page)
+
+    def spots(asked: Filter, page: Paging): Either[Problems, Paging.Paged[Spot]] =
+      val normal = Filter.normalised(asked)
+      val narrowed = normal.sourceOnly
+      val library = state.get()
+      val links = placed.get().map(link => link.finding.id -> link.places).toMap
+      scoped(site.places, normal, Naming.ByRegionOnly).map { scope =>
+        val reach = scope.places.collect { case (word, Search.Reach.Within(_, ids)) => word -> ids.toSet }
+        page.of(
+          library.findings
+            .flatMap(finding =>
+              library.sources
+                .get(finding.citekey)
+                .filter(source =>
+                  selects(narrowed, scope, Search.Row(source, text(library, source, narrowed)), library, Vector.empty)
+                )
+                .map(source => Spot(finding = finding, source = source))
+            )
+            .filter(spot => spotted(normal, reach, spot, links.getOrElse(spot.finding.id, Vector.empty)))
+            .sorted(using spotOrder)
+        )
+      }
+
+    private def spotted(
+        filter: Filter,
+        reach: Map[Filter.PlaceWord, Set[Place.Id]],
+        spot: Spot,
+        at: Vector[Place.Id]
+    ): Boolean =
+      val finding = spot.finding
+      (!filter.span.bounded || finding.period.exists(filter.span.meets)) &&
+      filter.box.forall(box => finding.point.exists(box.holds)) &&
+      filter.tags.forall(tag => finding.tags.exists(same(_, tag)) || spot.source.tags.exists(same(_, tag))) &&
+      (filter.places.isEmpty || filter.places.exists(word =>
+        reach.get(word) match
+          case Some(ids) => at.exists(ids.contains)
+          case None      => contains(finding.region.toVector, word)
+      ))
+
+    private def spotOrder: Ordering[Spot] =
+      Ordering
+        .by[Spot, Option[Year]](_.finding.period.map(_.start))(using last(Ordering[Year]))
+        .orElse(Ordering.by[Spot, Citekey](_.finding.citekey))
+        .orElse(Ordering.by[Spot, Finding.Id](_.finding.id))
 
     private def text(library: LibraryState, source: Source, filter: Filter): Search.Text =
       val chunks = library.bodies

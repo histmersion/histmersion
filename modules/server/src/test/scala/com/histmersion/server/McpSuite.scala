@@ -73,7 +73,8 @@ final class McpSuite extends FunSuite:
         "neighbors",
         "graph",
         "contradictions",
-        "search"
+        "search",
+        "geo_when"
       )
     )
 

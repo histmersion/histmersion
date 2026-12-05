@@ -50,7 +50,17 @@ final class McpContractSuite extends FunSuite:
     val common = before.keys.filter(after.contains).toVector.sorted
     assertEquals(
       common,
-      Vector("bookmarks", "contradictions", "get_source", "graph", "neighbors", "notes", "passages", "search")
+      Vector(
+        "bookmarks",
+        "contradictions",
+        "geo_when",
+        "get_source",
+        "graph",
+        "neighbors",
+        "notes",
+        "passages",
+        "search"
+      )
     )
     common.filterNot(reworded.contains).foreach { name =>
       val opening = before(name).takeWhile(_ != '—')
@@ -137,10 +147,26 @@ object McpContractSuite:
     "search: argument depth only on master" -> "grouping by time or region is the aggregate's tree: S7",
     "search: argument asOf only on master" -> "grouping by time or region is the aggregate's tree: S7",
     "search: argument samples only on master" -> "grouping by time or region is the aggregate's tree: S7",
-    "search: argument verbose only on master" -> "the brief listing reads the input asked: the renderer's input (#335)"
+    "search: argument verbose only on master" -> "the brief listing reads the input asked: the renderer's input (#335)",
+    "geo_when: argument query only on master" -> "the REST query parameter's name, q, is the argument's",
+    "geo_when: argument q only on next" -> "the REST query parameter's name, q, is the argument's",
+    "geo_when: argument tags only on master" -> "the REST query parameter's name, tag (repeated), is the argument's",
+    "geo_when: argument tag only on next" -> "the REST query parameter's name, tag (repeated), is the argument's",
+    "geo_when: argument authors only on master" -> "the REST query parameter's name, author (repeated), is the argument's",
+    "geo_when: argument author only on next" -> "the REST query parameter's name, author (repeated), is the argument's",
+    "geo_when: argument places only on master" -> "the REST query parameter's name, place (repeated), is the argument's",
+    "geo_when: argument place only on next" -> "the REST query parameter's name, place (repeated), is the argument's",
+    "geo_when: argument topics only on master" -> "the REST query parameter's name, topic (repeated), is the argument's",
+    "geo_when: argument topic only on next" -> "the REST query parameter's name, topic (repeated), is the argument's",
+    "geo_when: argument periodStart only on master" -> "a deprecated alias of from, dropped",
+    "geo_when: argument periodEnd only on master" -> "a deprecated alias of to, dropped",
+    "geo_when: argument title only on next" -> "master's REST feed read title too; the tool takes the feed's parameters",
+    "geo_when: argument sort only on next" ->
+      "the feed's parameters are search's; the findings come earliest first whatever the sort, as on master's REST"
   )
 
   def reworded: Map[String, String] = Map(
     "neighbors" -> "master's description named two sections, Sources and Topics, its answer never had",
-    "search" -> "the arguments are the REST query parameters (q, tag, author, place, topic), named as such"
+    "search" -> "the arguments are the REST query parameters (q, tag, author, place, topic), named as such",
+    "geo_when" -> "the arguments are the REST query parameters, named as such; region is one more place, not deprecated"
   )

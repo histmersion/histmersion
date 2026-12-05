@@ -33,6 +33,21 @@ final case class Filter(
   private[library] def findingCriteria: Boolean =
     span.bounded || box.isDefined || places.nonEmpty || tags.nonEmpty
 
+  private[library] def sourceOnly: Filter =
+    Filter(
+      words = words,
+      title = title,
+      tags = Vector.empty,
+      authors = authors,
+      places = Vector.empty,
+      topics = topics,
+      statuses = statuses,
+      years = years,
+      span = Filter.Bounds.open,
+      box = None,
+      sort = sort
+    )
+
 object Filter:
   type Words = Words.T
   object Words extends Newtype[String, Pure]:
@@ -76,6 +91,7 @@ object Filter:
   type PlaceWord = PlaceWord.T
   object PlaceWord extends Newtype[String, Pure]:
     def listed(asked: PlaceWord): Vector[PlaceWord] = pieces(unwrap(asked)).map(carry)
+    def trimmed(asked: PlaceWord): Option[PlaceWord] = Some(unwrap(asked).trim).filter(_.nonEmpty).map(carry)
 
   type Topic = Topic.T
   object Topic extends Newtype[String, Pure]:

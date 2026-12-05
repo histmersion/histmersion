@@ -77,6 +77,35 @@ final class PostgresSearchRepository extends Search.Repository:
       val placed = links.groupMap((finding, _) => finding)((_, place) => place)
       read.map(finding => Search.Placed(finding = finding, places = placed.getOrElse(finding.id, Vector.empty)))
 
+  def spots(filter: Filter, scope: Search.Scope, page: Paging)(using ReadTx): Either[Problems, Paging.Paged[Spot]] =
+    for
+      keys <- spotted(filter, scope, page).query[Finding.Id].rows
+      total <- spotCount(filter, scope).query[Paging.Total].rows
+      found <-
+        if keys.isEmpty then Right(Vector.empty)
+        else
+          sql"${FindingRow.selected} WHERE id = ANY($keys::text[])"
+            .query[FindingRow]
+            .rows
+            .flatMap(rows => FindingRow.decoded(rows.map(_.finding)))
+      citekeys = found.map(_.citekey).distinct
+      sources <-
+        if citekeys.isEmpty then Right(Vector.empty)
+        else
+          sql"${SourceRow.selected} WHERE citekey = ANY($citekeys::text[])"
+            .query[SourceRow]
+            .rows
+            .flatMap(read => SourceRow.decoded(read.map(_.source)))
+    yield
+      val findings = found.map(finding => finding.id -> finding).toMap
+      val bySource = sources.map(source => source.citekey -> source).toMap
+      Paging.Paged(
+        items = keys.flatMap(key =>
+          findings.get(key).flatMap(finding => bySource.get(finding.citekey).map(source => Spot(finding, source)))
+        ),
+        total = total.headOption.getOrElse(Paging.Total(0))
+      )
+
 object PostgresSearchRepository:
   type StatusWord = StatusWord.T
   object StatusWord extends Newtype[String, Pure]
@@ -189,6 +218,29 @@ object PostgresSearchRepository:
     case None =>
       sql"""SELECT s.citekey, FALSE FROM sources s
              WHERE ${where(filter, scope)} ${ordered(filter)} LIMIT ${page.size} OFFSET ${page.from}"""
+
+  private def foundAt(word: Filter.PlaceWord, scope: Search.Scope): Frag = scope.places.get(word) match
+    case Some(Search.Reach.Within(_, ids)) =>
+      sql"f.id IN (SELECT fp.finding_id FROM finding_places fp WHERE fp.place_id = ANY($ids::text[]))"
+    case Some(Search.Reach.Named(_)) | None => sql"f.region_name ILIKE ${like(sql"$word")} ESCAPE '#'"
+
+  def findingWhere(filter: Filter, scope: Search.Scope): Frag =
+    all(
+      filter.tags.map(tag => sql"""(EXISTS (SELECT 1 FROM unnest(f.tags) x WHERE lower(x) = lower($tag))
+                                    OR EXISTS (SELECT 1 FROM unnest(s.tags) x WHERE lower(x) = lower($tag)))""") ++
+        Option.when(filter.places.nonEmpty)(any(filter.places.map(word => foundAt(word, scope)))).toVector ++
+        filter.box.map(box => sql"(f.geom IS NOT NULL AND ${envelope(box)})").toVector ++
+        Option.when(filter.span.bounded)(sql"f.period && ${window(filter.span)}").toVector
+    )
+
+  def spotted(filter: Filter, scope: Search.Scope, page: Paging): Frag =
+    sql"""SELECT f.id FROM findings f JOIN sources s ON s.citekey = f.citekey
+           WHERE ${where(filter.sourceOnly, scope)} AND ${findingWhere(filter, scope)}
+           ORDER BY lower(f.period) NULLS LAST, f.citekey, f.id LIMIT ${page.size} OFFSET ${page.from}"""
+
+  def spotCount(filter: Filter, scope: Search.Scope): Frag =
+    sql"""SELECT count(*)::int FROM findings f JOIN sources s ON s.citekey = f.citekey
+           WHERE ${where(filter.sourceOnly, scope)} AND ${findingWhere(filter, scope)}"""
 
   def counted(filter: Filter, scope: Search.Scope): Frag =
     sql"SELECT count(*)::int FROM sources s WHERE ${where(filter, scope)}"

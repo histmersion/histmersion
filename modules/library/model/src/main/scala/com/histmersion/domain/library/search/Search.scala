@@ -10,6 +10,7 @@ import com.histmersion.domain.library.findings.Finding
 import com.histmersion.domain.library.sources.Source
 import com.histmersion.kernel.{Newtype, Words}
 import io.github.iltotore.iron.constraint.any.Pure
+import io.github.iltotore.iron.constraint.numeric.Positive
 
 object Search:
   type Snippet = Snippet.T
@@ -26,12 +27,21 @@ object Search:
   object SnippetChars extends Newtype[Int, Pure]:
     extension (chars: SnippetChars) def words: SnippetWords = SnippetWords.counted(unwrap(chars))
 
-  final case class Limits(page: Paging.Size, most: Paging.Size, snippet: SnippetChars):
+  type Points = Points.T
+  object Points extends Newtype[Int, Positive]:
+    extension (points: Points)
+      private[search] def capped(size: Paging.Size): Paging.Size =
+        Paging.Size.lift.parsed(points).toOption.fold(size)(Ordering[Paging.Size].min(_, size))
+
+  final case class Limits(page: Paging.Size, most: Paging.Size, snippet: SnippetChars, points: Points):
     def paging(limit: Option[Paging.Asked], from: Option[Paging.Asked]): Paging =
-      Paging(
-        size = Ordering[Paging.Size].min(Paging.Asked.size(limit, page), most),
-        from = from.flatMap(asked => Paging.Offset.lift.parsed(asked).toOption).getOrElse(Paging.Offset(0))
-      )
+      Paging(size = Ordering[Paging.Size].min(Paging.Asked.size(limit, page), most), from = offset(from))
+
+    def feed(limit: Option[Paging.Asked], from: Option[Paging.Asked]): Paging =
+      Paging(size = points.capped(Ordering[Paging.Size].min(Paging.Asked.size(limit, most), most)), from = offset(from))
+
+    private def offset(from: Option[Paging.Asked]): Paging.Offset =
+      from.flatMap(asked => Paging.Offset.lift.parsed(asked).toOption).getOrElse(Paging.Offset(0))
 
   enum Text derives CanEqual:
     case Unmatched
@@ -79,6 +89,7 @@ object Search:
         ReadTx
     ): Either[Problems, Paging.Paged[Row]]
     def findings(citekeys: Vector[Citekey])(using ReadTx): Either[Problems, Vector[Placed]]
+    def spots(filter: Filter, scope: Scope, page: Paging)(using ReadTx): Either[Problems, Paging.Paged[Spot]]
 
   def relevant(wanted: Filter, placed: Vector[Placed], scope: Scope): Vector[Placed] =
     val asked = askedOf(wanted)

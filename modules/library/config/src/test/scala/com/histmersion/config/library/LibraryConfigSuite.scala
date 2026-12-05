@@ -13,6 +13,7 @@ final class LibraryConfigSuite extends FunSuite:
       |  search = 20
       |  max-page = 500
       |  snippet-chars = 240
+      |  findings = 4000
       |  passages { limit = 10, max-limit = 50, context = 600, max-context = 3000, max-matches = 10000,
       |    regex-timeout-ms = 2000 }
       |  graph { depth = 2, max-depth = 4 }
@@ -46,11 +47,41 @@ final class LibraryConfigSuite extends FunSuite:
       Right(LibraryConfig.Graph(depth = Cited.Graph.Depth(2), maxDepth = Cited.Graph.Depth(4)))
     )
 
-  test("histmersion.limits.search, max-page and snippet-chars read as the search's page, cap and snippet length"):
+  test(
+    "histmersion.limits.search, max-page, snippet-chars and findings read as the search's page, cap, snippet length " +
+      "and map points"
+  ):
     assertEquals(
       LibraryConfig.settings(ConfigFactory.parseString(written)).map(_.searching),
-      Right(Search.Limits(page = Paging.Size(20), most = Paging.Size(500), snippet = Search.SnippetChars(240)))
+      Right(
+        Search.Limits(
+          page = Paging.Size(20),
+          most = Paging.Size(500),
+          snippet = Search.SnippetChars(240),
+          points = Search.Points(4000)
+        )
+      )
     )
+
+  test("the map feed's page: the cap when none is asked, the asked size under both caps, the map's points last"):
+    val limits = Search.Limits(
+      page = Paging.Size(20),
+      most = Paging.Size(500),
+      snippet = Search.SnippetChars(240),
+      points = Search.Points(300)
+    )
+    assertEquals(limits.feed(limit = None, from = None), Paging.first(Paging.Size(300)))
+    assertEquals(limits.feed(limit = Some(Paging.Asked(2)), from = Some(Paging.Asked(4))).size, Paging.Size(2))
+    assertEquals(limits.feed(limit = Some(Paging.Asked(400)), from = None).size, Paging.Size(300))
+    assertEquals(limits.feed(limit = Some(Paging.Asked(0)), from = None).size, Paging.Size(300))
+    val roomy = Search.Limits(
+      page = Paging.Size(20),
+      most = Paging.Size(500),
+      snippet = Search.SnippetChars(240),
+      points = Search.Points(4000)
+    )
+    assertEquals(roomy.feed(limit = None, from = None).size, Paging.Size(500))
+    assertEquals(roomy.feed(limit = Some(Paging.Asked(5000)), from = None).size, Paging.Size(500))
     assertEquals(
       LibraryConfig.settings(ConfigFactory.parseString(written)).map(_.searching.snippet.words),
       Right(Search.SnippetWords(40))

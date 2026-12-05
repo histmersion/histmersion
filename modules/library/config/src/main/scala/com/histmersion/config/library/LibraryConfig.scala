@@ -14,9 +14,11 @@ final case class LibraryConfig(
     fullTextChars: Body.Length,
     search: Paging.Size,
     maxPage: Paging.Size,
-    snippetChars: Search.SnippetChars
+    snippetChars: Search.SnippetChars,
+    findings: Search.Points
 ) derives ConfigReader:
-  def searching: Search.Limits = Search.Limits(page = search, most = maxPage, snippet = snippetChars)
+  def searching: Search.Limits =
+    Search.Limits(page = search, most = maxPage, snippet = snippetChars, points = findings)
 
   def limits: Found.Limits =
     Found.Limits(

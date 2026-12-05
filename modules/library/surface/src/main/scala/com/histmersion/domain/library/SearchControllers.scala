@@ -3,13 +3,14 @@ package com.histmersion.domain.library
 import com.histmersion.api.kernel.time.Year as WireYear
 import com.histmersion.api.library.Citekey as WireCitekey
 import com.histmersion.api.library.findings.Finding as WireFinding
-import com.histmersion.api.library.search.Search as Wire
+import com.histmersion.api.library.search.{Search as Wire, Spot as WireSpot}
 import com.histmersion.api.library.sources.Source as WireSource
 import com.histmersion.domain.kernel.geo.{Latitude, Longitude}
 import com.histmersion.domain.kernel.paging.Paging
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.domain.kernel.time.Year
-import com.histmersion.domain.library.search.{Filter, Search, SearchService}
+import com.histmersion.domain.library.findings.Finding
+import com.histmersion.domain.library.search.{Filter, Search, SearchService, Spot}
 import com.histmersion.domain.library.sources.Source
 import com.histmersion.kernel.{Newtype, Refusal}
 import com.histmersion.util.nonempty.NonEmptyVector
@@ -31,6 +32,23 @@ final class SearchControllers(search: SearchService, limits: Search.Limits):
       total = Wire.Count.lift.carried(found.total),
       hits = found.hits.map(wire),
       offset = Wire.Count.lift.carried(found.from)
+    )
+
+  def feed(asked: WireSpot.Asked): Either[Problems, Vector[WireSpot]] =
+    spots(asked).map(_.hits)
+
+  def spots(asked: WireSpot.Asked): Either[Problems, WireSpot.Page] =
+    val page = limits.feed(
+      limit = asked.filter.limit.map(Paging.Asked.lift.carried(_)),
+      from = asked.filter.offset.map(Paging.Asked.lift.carried(_))
+    )
+    for
+      filter <- spotted(asked)
+      found <- search.spots(filter, page)
+    yield WireSpot.Page.of(
+      total = Wire.Count.lift.carried(found.total),
+      hits = found.items.map(spot),
+      offset = Wire.Count.lift.carried(page.from)
     )
 
   def quick(words: Option[Wire.Words], limit: Option[Wire.Count]): Either[Problems, Vector[Wire.Listed]] =
@@ -170,6 +188,66 @@ object SearchControllers:
       why = found.why.map(reason),
       places = found.places.map(Wire.Match.Place.lift.carried(_))
     )
+
+  private def confidence(level: Finding.Confidence): WireFinding.Confidence = level match
+    case Finding.Confidence.High      => WireFinding.Confidence.High
+    case Finding.Confidence.Medium    => WireFinding.Confidence.Medium
+    case Finding.Confidence.Low       => WireFinding.Confidence.Low
+    case Finding.Confidence.Contested => WireFinding.Confidence.Contested
+
+  private def significance(weight: Finding.Significance): WireFinding.Significance = weight match
+    case Finding.Significance.Mention      => WireFinding.Significance.Mention
+    case Finding.Significance.Discussion   => WireFinding.Significance.Discussion
+    case Finding.Significance.Analysis     => WireFinding.Significance.Analysis
+    case Finding.Significance.PrimaryTopic => WireFinding.Significance.PrimaryTopic
+
+  private def spot(found: Spot): WireSpot =
+    val finding = found.finding
+    val source = found.source
+    val doi = source.doi.map(WireSource.Doi.lift.carried(_))
+    WireSpot(
+      citekey = WireCitekey.lift.carried(finding.citekey),
+      title = WireSource.Title.lift.carried(source.title),
+      claim = WireFinding.Claim.lift.carried(finding.claim),
+      regionName = finding.region.map(WireFinding.Region.lift.carried(_)),
+      lon = finding.point.map(point => WireFinding.Degrees.lift.carried(point.longitude)),
+      lat = finding.point.map(point => WireFinding.Degrees.lift.carried(point.latitude)),
+      periodStart = finding.period.map(period => WireYear.lift.carried(period.start)),
+      periodEnd = finding.period.map(period => WireYear.lift.carried(period.end)),
+      confidence = finding.confidence.map(confidence),
+      significance = finding.significance.map(significance),
+      doi = doi,
+      sourceKind = Some(
+        WireSpot.kindOf(
+          doi = doi,
+          venue = source.venue.map(WireSource.Venue.lift.carried(_)),
+          provenance = source.provenance.map(WireSource.Provenance.lift.carried(_)),
+          tags = source.tags.map(WireSource.Tag.lift.carried(_)),
+          topics = source.topics.map(WireSource.Topic.lift.carried(_))
+        )
+      )
+    )
+
+  private def spotted(asked: WireSpot.Asked): Either[Problems, Filter] =
+    parsed(asked.filter).map { filter =>
+      val region = asked.region
+        .map(Filter.PlaceWord.lift.carried(_))
+        .flatMap(Filter.PlaceWord.trimmed)
+        .toVector
+      Filter(
+        words = filter.words,
+        title = filter.title,
+        tags = filter.tags,
+        authors = filter.authors,
+        places = filter.places ++ region,
+        topics = filter.topics,
+        statuses = filter.statuses,
+        years = filter.years,
+        span = filter.span,
+        box = filter.box,
+        sort = filter.sort
+      )
+    }
 
   private def wire(hit: Search.Hit): Wire.Hit =
     Wire.Hit(source = listed(hit.source, hit.text), matched = hit.matched.map(matched), why = hit.why.map(reason))

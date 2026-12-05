@@ -28,12 +28,45 @@ object SearchMarkdown:
         )
       )
 
-  private def header(total: Int, from: Int, shown: Int): String =
-    if from == 0 && shown >= total then s"### ${total.max(shown).toString} source(s)"
-    else s"### ${shown.toString} of ${total.toString} source(s)"
+  def spots(page: Spot.Page): Markdown =
+    val total = page.total.number
+    val from = page.offset.number
+    val shown = page.hits.size
+    if page.hits.isEmpty then
+      val none = "_No findings match that place/time._"
+      Markdown.lines(
+        Vector(
+          if from == 0 then none else s"$none\n\n_offset=${from.toString} is past the end: there are ${total.toString}_"
+        )
+      )
+    else
+      val blocks = page.hits
+        .groupBy(spot => (spot.citekey.shown, spot.title.shown))
+        .toVector
+        .sortBy { case ((citekey, _), _) => citekey }
+        .map { case ((citekey, title), spots) =>
+          s"- **$citekey** — $title\n${spots.map(spotLine).mkString("\n")}"
+        }
+      Markdown.lines(
+        Vector(
+          header(total = total, from = from, shown = shown, noun = "finding(s)") + "\n\n" + blocks.mkString("\n") +
+            footer(total = total, from = from, shown = shown, next = page.next)
+        )
+      )
+
+  private def spotLine(spot: Spot): String =
+    val located = (spot.lat, spot.lon) match
+      case (Some(lat), Some(lon)) => s"${spot.regionName.fold("")(_.shown + " ")}(${lat.shown}, ${lon.shown})"
+      case _                      => spot.regionName.fold("")(_.shown)
+    val where = Vector(located, Year.span(start = spot.periodStart, end = spot.periodEnd)).filter(_.nonEmpty)
+    s"  - ${spot.claim.shown} — _${where.mkString(", ")}_"
+
+  private def header(total: Int, from: Int, shown: Int, noun: String = "source(s)"): String =
+    if from == 0 && shown >= total then s"### ${total.max(shown).toString} $noun"
+    else s"### ${shown.toString} of ${total.toString} $noun"
 
   private def footer(total: Int, from: Int, shown: Int, next: Option[Search.Count]): String =
-    if from == 0 && shown >= total then ""
+    if (from == 0 && shown >= total) || shown == 0 then ""
     else
       val onward = next.fold("")(offset => s" — next: offset=${offset.shown}")
       val whole = if total <= fullSet then s" — full set: limit=${total.toString}" else ""

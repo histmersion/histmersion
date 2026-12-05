@@ -193,6 +193,41 @@ abstract class SearchServiceContract extends FunSuite:
       )
     }
 
+  test("spots: the findings a filter selects, earliest first, a page and its total"):
+    withService(library, placed) { search =>
+      def spotted(filter: Filter, paging: Paging = page) =
+        search.spots(filter, paging).map(found => (found.items.map(_.finding.id), found.total))
+      assertEquals(spotted(Filter.everything), Right((Vector(walls.id, harbour.id), Paging.Total(2))))
+      assertEquals(
+        spotted(Filter.everything, Paging(size = Paging.Size(1), from = Paging.Offset(1))),
+        Right((Vector(harbour.id), Paging.Total(2)))
+      )
+      assertEquals(
+        spotted(asked(span = Filter.Bounds(lower = Some(Year(-1290L)), upper = Some(Year(-1250L))))),
+        Right((Vector(harbour.id), Paging.Total(1)))
+      )
+      assertEquals(
+        spotted(asked(places = Vector(Filter.PlaceWord("zq_land")))),
+        Right((Vector(walls.id), Paging.Total(1)))
+      )
+      assertEquals(
+        spotted(asked(places = Vector(Filter.PlaceWord("zqcove")))),
+        Right((Vector(harbour.id), Paging.Total(1)))
+      )
+      assertEquals(
+        spotted(asked(tags = Vector(Filter.Tag("ZQ-TRADE")))),
+        Right((Vector(walls.id), Paging.Total(1)))
+      )
+      assertEquals(
+        spotted(asked(authors = Vector(Filter.AuthorPart("nobody")))),
+        Right((Vector.empty, Paging.Total(0)))
+      )
+      assertEquals(
+        search.spots(Filter.everything, page).map(_.items.map(_.source.citekey)),
+        Right(Vector(tell, cove))
+      )
+    }
+
   test("a matched finding names every place it is placed at once, in label order"):
     val twice = Vector(
       Search.Placed(finding = walls, places = Vector(SearchServiceContract.zqtell, SearchServiceContract.zqland)),

@@ -27,16 +27,37 @@ object SearchOperations extends Catalogue[SearchOperations], Rendered[SearchOper
   def markdown[I, O](declared: SearchOperations[I, O], answer: O): Markdown = declared match
     case Sources => SearchMarkdown.found(answer)
     case Quick   => SearchMarkdown.listed(answer)
+    case Feed    =>
+      SearchMarkdown.spots(
+        Spot.Page.of(total = Search.Count.counted(answer.size), hits = answer, offset = Search.Count.counted(0))
+      )
+    case Spots => SearchMarkdown.spots(answer)
 
   case object Sources extends SearchOperations[Search.Asked, Search.Found] with Requires[Permission.LibraryRead]
   case object Quick
       extends SearchOperations[(Option[Search.Words], Option[Search.Count]), Vector[Search.Listed]]
       with Requires[Permission.LibraryRead]
+  case object Feed extends SearchOperations[Spot.Asked, Vector[Spot]] with Requires[Permission.LibraryRead]
+  case object Spots extends SearchOperations[Spot.Asked, Spot.Page] with Requires[Permission.LibraryRead]
 
   def operations: Vector[Catalogue.Declared[SearchOperations, ?, ?]] =
     val sources: Catalogue.Declared[SearchOperations, ?, ?] = declare(Sources)
     val quick: Catalogue.Declared[SearchOperations, ?, ?] = declare(Quick)
-    Vector(sources, quick)
+    val feed: Catalogue.Declared[SearchOperations, ?, ?] = declare(Feed)
+    val spots: Catalogue.Declared[SearchOperations, ?, ?] = declare(Spots)
+    Vector(sources, quick, feed, spots)
+
+  private def spotsCodec: JsonValueCodec[Vector[Spot]] = summon[KindlingsJsonValueCodec[Vector[Spot]]]
+
+  private def spotsShape: KindlingsSchema[Vector[Spot]] = summon[KindlingsSchema[Vector[Spot]]]
+
+  private def spotted: EndpointInput[Spot.Asked] =
+    asked
+      .and(
+        query[Option[Search.Place]]("region")
+          .description("A place word or id, added to `place` (the map's region box)")
+      )
+      .mapTo[Spot.Asked]
 
   private def listedCodec: JsonValueCodec[Vector[Search.Listed]] =
     summon[KindlingsJsonValueCodec[Vector[Search.Listed]]]
@@ -108,7 +129,18 @@ object SearchOperations extends Catalogue[SearchOperations], Rendered[SearchOper
             "all three words appear in the same ~4 000-char section of one source."
         )
       )
-    case Quick => None
+    case Spots =>
+      Some(
+        Operation.Guidance(
+          "Findings at a place and/or deep-time range, as Markdown. Takes the SAME filters as `search`: " +
+            "`q` (free text), `tag` (ALL required), `author`/`place` (any of), `topic`, `status`, " +
+            "`yearFrom`/`yearTo` (publication years), `from`/`to` (signed years, BCE negative), the box. " +
+            "`region` is one more `place` entry. A page at a time: `limit`, and `offset` from the footer's " +
+            "`next: offset=N`. Use when you need to see individual findings rather than sources — " +
+            "not when a source list with `search` would suffice."
+        )
+      )
+    case Quick | Feed => None
 
   def operation[I, O](declared: SearchOperations[I, O]): Operation[I, O] = declared match
     case Sources =>
@@ -131,4 +163,24 @@ object SearchOperations extends Catalogue[SearchOperations], Rendered[SearchOper
           .in(query[Option[Search.Words]]("q"))
           .in(query[Option[Search.Count]]("limit"))
           .out(Operation.json[Vector[Search.Listed]](using listedCodec, listedShape))
+      )
+    case Feed =>
+      Operation(
+        id = Operation.Id("findings"),
+        summary = Operation.Summary("the findings a filter selects, as map points, earliest first"),
+        surfaces = Surfaces.Only(
+          NonEmptyVector.one(Surface.Rest),
+          Rationale("the map asks it; an agent and the command line page the same findings with geo_when")
+        ),
+        endpoint = Operation.answering.get
+          .in("api" / "findings")
+          .in(spotted)
+          .out(Operation.json[Vector[Spot]](using spotsCodec, spotsShape))
+      )
+    case Spots =>
+      Operation(
+        id = Operation.Id("geo_when"),
+        summary = Operation.Summary("a page of the findings a filter selects, earliest first, with the total"),
+        surfaces = Surfaces.All,
+        endpoint = Operation.answering.get.in("api" / "findings" / "page").in(spotted).out(Operation.json[Spot.Page])
       )

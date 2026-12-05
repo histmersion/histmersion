@@ -99,7 +99,10 @@ final class SearchSqlSuite extends FunSuite:
     Vector(
       "listed" -> PostgresSearchRepository
         .listed(normal, scope, Paging(size = Paging.Size(20), from = Paging.Offset(40))),
-      "counted" -> PostgresSearchRepository.counted(normal, scope)
+      "counted" -> PostgresSearchRepository.counted(normal, scope),
+      "spotted" -> PostgresSearchRepository
+        .spotted(normal, scope, Paging(size = Paging.Size(20), from = Paging.Offset(40))),
+      "spotCount" -> PostgresSearchRepository.spotCount(normal, scope)
     ) ++ normal.words.toVector.map(words =>
       "snippets" -> PostgresSearchRepository.snippets(
         words,
@@ -122,6 +125,17 @@ final class SearchSqlSuite extends FunSuite:
         assertEquals(refused, Vector.empty)
       }
     }
+
+  test("the findings' order ends with the finding's id, their key"):
+    val unordered = for
+      (name, filter) <- criteria
+      scope <- scopes
+      text = PostgresSearchRepository
+        .spotted(Filter.normalised(filter), scope, Paging(size = Paging.Size(20), from = Paging.Offset(0)))
+        .sqlString
+      if !text.contains("ORDER BY lower(f.period) NULLS LAST, f.citekey, f.id LIMIT")
+    yield s"$name: $text"
+    assertEquals(unordered, Vector.empty)
 
   test("a listing's order ends with the citekey, the sources' key, whatever the sort"):
     val unordered = for

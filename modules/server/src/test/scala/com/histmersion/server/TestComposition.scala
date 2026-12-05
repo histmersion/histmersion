@@ -171,7 +171,12 @@ object TestComposition:
   def mcpLimits: Mcp.Limits = Mcp.Limits(Mcp.ResultMaxChars(100000), Mcp.ArgumentsMaxChars(67108864))
 
   def searching: Search.Limits =
-    Search.Limits(page = Paging.Size(20), most = Paging.Size(500), snippet = Search.SnippetChars(240))
+    Search.Limits(
+      page = Paging.Size(20),
+      most = Paging.Size(500),
+      snippet = Search.SnippetChars(240),
+      points = Search.Points(4000)
+    )
 
   def owner: Roles.Name = Roles.Name("owner")
   def reader: Roles.Name = Roles.Name("reader")
