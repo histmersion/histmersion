@@ -1,7 +1,17 @@
 package com.histmersion.domain.library.oracle
 
 import com.histmersion.domain.library.oracle.LibraryOracle.{Planned, Snapshot}
+import com.histmersion.domain.kernel.time.Year
 import com.histmersion.domain.library.Citekey
+import com.histmersion.domain.library.citations.{
+  Articles,
+  CitationService,
+  Cited,
+  Contradiction,
+  Edge,
+  Neighbor,
+  PostgresEdgeRepository
+}
 import com.histmersion.domain.library.sources.{Body, Passages, PostgresSourceRepository, Samples, SourceService}
 import com.histmersion.domain.library.sources.stored.SourceTables
 import com.histmersion.util.database.{Instance, Sql, TestDatabase}
@@ -125,6 +135,81 @@ final class LibraryOracleSuite extends FunSuite:
           )
         )
         assertEquals(sources.aliases, Right(Vector.empty))
+      }
+    }
+
+  test("alpha's neighbors, graph and contradictions on the crafted fixture are master's answers"):
+    TestDatabase.scratch("oraclecitations") { settings =>
+      TestDatabase.opened(settings, Instance.Holder("library-oracle-suite")) { database =>
+        val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
+        TestDatabase.scripted("oraclecitations", LibraryOracle.resource(fixtureFile(Snapshot.Crafted)))
+        val sources =
+          SourceService(transactor = database.transactor, repository = PostgresSourceRepository(), site = Samples.site)
+        val citations = CitationService(
+          transactor = database.transactor,
+          repository = PostgresEdgeRepository(),
+          site = CitationService.Site(
+            sources = sources,
+            articles = Articles.Known(Map(Edge.Name("zq_article") -> Articles.Title("Zq walls"))),
+            depth = Cited.Graph.Depth(2),
+            deepest = Cited.Graph.Depth(4)
+          )
+        )
+        val alpha = Citekey("zqalpha1990_tell")
+        assertEquals(
+          citations
+            .neighbors(alpha, Set.empty)
+            .map(_.map(neighbor => (neighbor.direction, neighbor.kind, neighbor.other.name, neighbor.other.ordinal))),
+          Right(
+            Vector(
+              (Neighbor.Direction.In, Edge.Kind.Cites, Edge.Name("zqdelta2010_gone"), 0),
+              (Neighbor.Direction.In, Edge.Kind.Refutes, Edge.Name("zqbeta2001_cove"), 0),
+              (Neighbor.Direction.In, Edge.Kind.SupersededBy, Edge.Name("zqgamma1975_kings"), 0),
+              (Neighbor.Direction.Out, Edge.Kind.Challenges, Edge.Name("zqgamma1975"), 2),
+              (Neighbor.Direction.Out, Edge.Kind.References, Edge.Name("zq_article"), 1),
+              (Neighbor.Direction.Out, Edge.Kind.References, Edge.Name("zqbeta2001_cove"), 0)
+            )
+          )
+        )
+        assertEquals(
+          citations
+            .graph(alpha, None)
+            .map(graph => (graph.depth, graph.nodes.map(node => (node.cited.citekey, node.depth)), graph.links.size)),
+          Right(
+            (
+              Cited.Graph.Depth(2),
+              Vector(
+                (alpha, Cited.Graph.Depth(0)),
+                (Citekey("zqbeta2001_cove"), Cited.Graph.Depth(1)),
+                (Citekey("zqdelta2010_gone"), Cited.Graph.Depth(1)),
+                (Citekey("zqgamma1975_kings"), Cited.Graph.Depth(1))
+              ),
+              4
+            )
+          )
+        )
+        def sides(asked: Contradiction.Asked) =
+          citations
+            .contradictions(asked)
+            .map(
+              _.map(row => (row.cited.citekey, row.side.map(side => (side.direction, side.kind, side.other.citekey))))
+            )
+        assertEquals(
+          sides(Contradiction.Asked(about = None, since = None)),
+          Right(
+            Vector(
+              (alpha, Some((Neighbor.Direction.In, Edge.Kind.Refutes, Citekey("zqbeta2001_cove")))),
+              (alpha, Some((Neighbor.Direction.In, Edge.Kind.SupersededBy, Citekey("zqgamma1975_kings")))),
+              (Citekey("zqbeta2001_cove"), Some((Neighbor.Direction.Out, Edge.Kind.Refutes, alpha))),
+              (Citekey("zqgamma1975_kings"), Some((Neighbor.Direction.Out, Edge.Kind.SupersededBy, alpha)))
+            )
+          )
+        )
+        assertEquals(sides(Contradiction.Asked(about = Some(alpha), since = None)).map(_.size), Right(2))
+        assertEquals(
+          sides(Contradiction.Asked(about = None, since = Some(Year(1995L)))),
+          Right(Vector((alpha, Some((Neighbor.Direction.In, Edge.Kind.Refutes, Citekey("zqbeta2001_cove"))))))
+        )
       }
     }
 

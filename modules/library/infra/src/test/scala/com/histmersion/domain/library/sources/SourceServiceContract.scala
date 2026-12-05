@@ -10,7 +10,9 @@ abstract class SourceServiceContract extends FunSuite:
   private val library = LibraryState(
     sources = Map(Samples.tell.citekey -> Samples.tell, Samples.bare.citekey -> Samples.bare),
     renamed = Map(Citekey("zqalpha1989_walls") -> Samples.tell.citekey),
-    bodies = Map(Samples.tell.citekey -> Samples.tellBody)
+    bodies = Map(Samples.tell.citekey -> Samples.tellBody),
+    edges = Vector.empty,
+    unresolved = Vector.empty
   )
 
   test("a source's body is its chunks in order, under its current citekey too"):

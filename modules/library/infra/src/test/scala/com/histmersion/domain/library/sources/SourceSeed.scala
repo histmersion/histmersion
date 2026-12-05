@@ -3,6 +3,8 @@ package com.histmersion.domain.library.sources
 import com.augustnagro.magnum.sql
 import com.histmersion.domain.kernel.database.WriteTx
 import com.histmersion.domain.library.{Citekey, LibraryState}
+import com.histmersion.domain.library.citations.Edge
+import com.histmersion.domain.library.citations.stored.KindWord
 import com.histmersion.kernel.boundary.db.NewtypeDb.given
 import com.histmersion.kernel.boundary.db.PeriodDb.given
 import com.histmersion.kernel.boundary.db.TextArrayDb.given
@@ -13,7 +15,19 @@ object SourceSeed:
   def written(library: LibraryState)(using WriteTx): Int =
     library.sources.values.toVector.map(inserted).sum +
       library.renamed.toVector.map((former, current) => renamed(former = former, current = current)).sum +
-      library.bodies.toVector.flatMap((citekey, body) => body.chunks.map(chunk => chunked(citekey, chunk))).sum
+      library.bodies.toVector.flatMap((citekey, body) => body.chunks.map(chunk => chunked(citekey, chunk))).sum +
+      library.edges.map(edged).sum +
+      library.unresolved.map(parked).sum
+
+  private def edged(edge: Edge)(using WriteTx): Int =
+    sql"""INSERT INTO edges (src, dst, kind, creator, created_at)
+          VALUES (${edge.from}, ${edge.to}, ${KindWord.of(edge.kind)},
+                  ${StoredCreator.written(edge.creator)}::jsonb, ${edge.created})""".update.written
+
+  private def parked(edge: Edge.Unresolved)(using WriteTx): Int =
+    sql"""INSERT INTO unresolved_edges (src, dst, kind, creator)
+          VALUES (${edge.from}, ${edge.to}, ${KindWord.of(edge.kind)},
+                  ${StoredCreator.written(edge.creator)}::jsonb)""".update.written
 
   private def chunked(citekey: Citekey, chunk: Body.Chunk)(using WriteTx): Int =
     sql"""INSERT INTO source_chunks (citekey, ord, heading, body)

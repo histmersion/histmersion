@@ -9,6 +9,7 @@ import java.util.concurrent.atomic.AtomicReference
 
 trait SourceService:
   def get(citekey: Citekey): Either[Problems, Source]
+  def current(citekey: Citekey): Either[Problems, Option[Citekey]]
   def body(citekey: Citekey): Either[Problems, Body]
   def passages(citekey: Citekey, asked: Passages.Asked): Either[Problems, Passages]
   def citekeys: Either[Problems, Vector[Citekey]]
@@ -27,6 +28,9 @@ object SourceService:
     def get(citekey: Citekey): Either[Problems, Source] =
       transactor.read(found(citekey))
 
+    def current(citekey: Citekey): Either[Problems, Option[Citekey]] =
+      transactor.read(located(citekey).map(_.map(_.citekey)))
+
     def body(citekey: Citekey): Either[Problems, Body] =
       transactor.read(found(citekey).flatMap(source => repository.body(source.citekey)))
 
@@ -44,6 +48,9 @@ object SourceService:
       transactor.read(repository.aliases)
 
     private def found(citekey: Citekey)(using ReadTx): Either[Problems, Source] =
+      located(citekey).flatMap(_.toRight(missing(citekey)))
+
+    private def located(citekey: Citekey)(using ReadTx): Either[Problems, Option[Source]] =
       repository
         .find(citekey)
         .flatMap {
@@ -51,11 +58,13 @@ object SourceService:
           case None        =>
             repository.renamed(citekey).flatMap(_.fold(Right(None))(current => repository.find(current)))
         }
-        .flatMap(_.toRight(missing(citekey)))
 
   final class InMemory(state: AtomicReference[LibraryState], site: Site) extends SourceService:
     def get(citekey: Citekey): Either[Problems, Source] =
       found(state.get(), citekey)
+
+    def current(citekey: Citekey): Either[Problems, Option[Citekey]] =
+      Right(located(state.get(), citekey).map(_.citekey))
 
     def body(citekey: Citekey): Either[Problems, Body] =
       val library = state.get()
@@ -90,7 +99,7 @@ object SourceService:
       library.bodies.getOrElse(citekey, Body.empty)
 
     private def found(library: LibraryState, citekey: Citekey): Either[Problems, Source] =
-      library.sources
-        .get(citekey)
-        .orElse(library.renamed.get(citekey).flatMap(library.sources.get))
-        .toRight(missing(citekey))
+      located(library, citekey).toRight(missing(citekey))
+
+    private def located(library: LibraryState, citekey: Citekey): Option[Source] =
+      library.sources.get(citekey).orElse(library.renamed.get(citekey).flatMap(library.sources.get))

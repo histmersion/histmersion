@@ -28,7 +28,7 @@ final class PostgresSourceServiceSuite extends SourceServiceContract:
         val seeded = database.transactor.write(
           Right(
             SourceSeed.written(
-              LibraryState(sources = Map(Samples.bare.citekey -> Samples.bare), renamed = Map.empty, bodies = Map.empty)
+              Samples.only(Samples.bare)
             ) +
               sql"UPDATE sources SET ocr_markdown = $scan WHERE citekey = ${Samples.bare.citekey}".update.written
           )
