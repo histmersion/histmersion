@@ -5,6 +5,9 @@ import com.histmersion.api.settings.instance.{About, Info}
 import com.histmersion.config.settings.{LayeredSettings, Layers, ReferenceConf, Ui}
 import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.domain.kernel.paging.Paging
+import com.histmersion.domain.library.LibraryState
+import com.histmersion.domain.library.citations.{Articles, CitationService, Cited}
+import com.histmersion.domain.library.sources.{Body, Passages, SourceService}
 import com.histmersion.domain.personal.{
   Bookmark,
   BookmarkService,
@@ -37,12 +40,15 @@ final case class TestComposition(
     keyed: TestComposition.Keyed = TestComposition.Keyed(Vector.empty, None),
     mcpLimits: Mcp.Limits = TestComposition.mcpLimits
 ):
+  val library: AtomicReference[LibraryState] = AtomicReference(LibraryState.empty)
+
   def composition: Composition^ =
     val layers = Layers
       .of(reference, Layers.UserFile.none, Map.empty)
       .fold(problem => throw AssertionError(problem.toString), identity)
     val file = SettingsFile.InMemory(AtomicReference(None))
     val settings = LayeredSettings(layers, ReferenceConf.of(reference).catalogue, file)
+    val sources = SourceService.InMemory(library, SourceService.Site(TestComposition.clock, TestComposition.passages))
     Composition(
       settings = settings,
       access = Access(
@@ -98,6 +104,16 @@ final case class TestComposition(
       listLimit = Live.fixed(Paging.Size(200)),
       noteLength = Live.fixed(Note.Length(50000)),
       mcpLimits = Live.fixed(mcpLimits),
+      sources = sources,
+      citations = CitationService.InMemory(
+        library,
+        CitationService.Site(
+          sources = sources,
+          articles = Articles.none,
+          depth = Cited.Graph.Depth(2),
+          deepest = Cited.Graph.Depth(4)
+        )
+      ),
       reloading = Reloading(Graph[Layers, Http^{}](layers, TestComposition.clock), settings, Reload.Drain(0L))(using
         TestComposition.offline
       ),
@@ -136,6 +152,16 @@ object TestComposition:
   )
 
   def clock: Clock = Clock.fixed(Instant.parse("2026-12-05T10:15:30Z"), ZoneOffset.UTC)
+
+  def passages: Passages.Limits =
+    Passages.Limits(
+      shown = Passages.Count(10),
+      maxShown = Passages.Count(50),
+      context = Body.Length(600),
+      maxContext = Body.Length(3000),
+      maxMatches = Passages.Count(10000),
+      time = Passages.Millis(2000L)
+    )
 
   def origin: Id[Origin] = Id.v7[Origin](Instant.parse("2026-12-05T10:00:00Z"), Id.Random(high = 1L, low = 2L))
 
