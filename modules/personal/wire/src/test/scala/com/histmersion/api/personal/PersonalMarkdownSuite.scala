@@ -1,0 +1,77 @@
+package com.histmersion.api.personal
+
+import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
+import com.histmersion.kernel.boundary.text.Show.shown
+import munit.FunSuite
+
+final class PersonalMarkdownSuite extends FunSuite:
+  private def bookmark: Bookmark = readFromString[Bookmark](
+    """{"id":"0190a2b4-0000-7000-8000-000000000001","target":{"kind":"source","id":"beckman2003"},""" +
+      """"title":"Beckman 2003","label":"read first","createdAt":"2026-12-05T10:15:30Z",""" +
+      """"updatedAt":"2026-12-05T10:15:30Z"}"""
+  )
+
+  private def note: Note = readFromString[Note](
+    """{"id":"0190a2b4-0000-7000-8000-000000000002","target":{"kind":"period","from":-1600,"to":-1200},""" +
+      """"text":"\n  collapse and after\nmore","title":"Late Bronze","createdAt":"2026-12-05T10:15:30Z",""" +
+      """"updatedAt":"2026-12-05T11:00:00Z"}"""
+  )
+
+  test("bookmarks list as master's lines: the label, the title, what is marked, when and the id"):
+    assertEquals(
+      PersonalOperations.markdown(PersonalOperations.Bookmarks, Vector(bookmark)).shown,
+      "**Bookmarks** — 1\n\n- **read first** (Beckman 2003) — source `beckman2003` · 2026-12-05 10:15 · " +
+        "id `0190a2b4-0000-7000-8000-000000000001`"
+    )
+    assertEquals(PersonalOperations.markdown(PersonalOperations.Bookmarks, Vector.empty).shown, "_No bookmarks._")
+
+  test("a note shows its target's span, when it was written and changed, and its text"):
+    assertEquals(
+      PersonalOperations.markdown(PersonalOperations.ShowNote, note).shown,
+      "## Note on Late Bronze\n\n_period · -1600–-1200 · written 2026-12-05 10:15, changed 2026-12-05 11:00 · " +
+        "id `0190a2b4-0000-7000-8000-000000000002`_\n\n\n  collapse and after\nmore"
+    )
+
+  test("a listed note is excerpted to its first line"):
+    assert(
+      PersonalOperations.markdown(PersonalOperations.Notes, Vector(note)).shown.endsWith("\n  collapse and after"),
+      PersonalOperations.markdown(PersonalOperations.Notes, Vector(note)).shown
+    )
+
+  private def mark: ReadMark = readFromString[ReadMark](
+    """{"kind":"source","id":"beckman2003","title":"Beckman 2003","read":true,""" +
+      """"readAt":"2026-12-05T10:15:30Z","openedAt":"2026-12-04T09:00:00Z"}"""
+  )
+
+  private def opened: ReadMark = readFromString[ReadMark](
+    """{"kind":"article","id":"hittites","title":"The Hittites","read":false,"openedAt":"2026-12-04T09:00:00Z"}"""
+  )
+
+  test("the reading list shows master's lines: the title, the item, when it was read and opened"):
+    assertEquals(
+      PersonalOperations.markdown(PersonalOperations.Reading, Vector(mark, opened)).shown,
+      "- **Beckman 2003** — source `beckman2003` · read 2026-12-05 10:15 · opened 2026-12-04 09:00\n" +
+        "- **The Hittites** — article `hittites` · not read yet · opened 2026-12-04 09:00"
+    )
+    assertEquals(PersonalOperations.markdown(PersonalOperations.Reading, Vector.empty).shown, "_Nothing marked._")
+    assertEquals(
+      PersonalOperations.markdown(PersonalOperations.MarkRead, mark).shown,
+      "**Beckman 2003** — source `beckman2003` · read 2026-12-05 10:15 · opened 2026-12-04 09:00"
+    )
+
+  test("an unread page names how many it shows of the total, from where, and each row's authors and year"):
+    val page = readFromString[UnreadPage](
+      """{"rows":[{"kind":"source","id":"beckman2003","title":"Beckman 2003","authors":["Gary Beckman"],""" +
+        """"year":2003},{"kind":"source","id":"anon","title":"Anonymous","authors":[]}],"total":12,"offset":4}"""
+    )
+    assertEquals(
+      PersonalOperations.markdown(PersonalOperations.Unread, page).shown,
+      "**Unread** — 2 of 12, after the first 4\n\n" +
+        "- **Beckman 2003** — source `beckman2003` · Gary Beckman · 2003\n" +
+        "- **Anonymous** — source `anon`"
+    )
+    val beyond = readFromString[UnreadPage]("""{"rows":[],"total":12,"offset":0}""")
+    assertEquals(
+      PersonalOperations.markdown(PersonalOperations.Unread, beyond).shown,
+      "_Nothing unread here; 12 in all._"
+    )
