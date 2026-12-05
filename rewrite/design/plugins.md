@@ -31,6 +31,16 @@ Maven repository, plugins never shade. What changes is the authority a plugin ge
   closed world nothing loads code around it. (Not a boundary against a determined attacker in JVM mode; untrusted
   plugins out of process are a later option.)
 - First-party plugins pass the same scan: Calibre and the vaults use `ctx.files` and `ctx.processes`, not the JDK.
+- As built (M4 P1): the manifest is one file per plugin, `META-INF/histmersion/grants/<id>.conf` (a jar may hold
+  several plugins, as `plugins-fetchers` does), read by `PluginsConfig.grants`; the user's settings never widen it.
+  Hosts so far (`hosts = ["api.example.org", "*.example.org"]`); file roots, tools and registries come with their
+  Context members. `guard.GrantedHttp` is the Context's `http`: a host outside the grants is refused as
+  `Broken(Ungranted)` without sending; 2xx is the answer (header names lowered), 404/410 `NotFound`, 429/503
+  `RateLimited` with `Retry-After`, 401/402/403 `Refused`, anything else `Unreachable`. A `Hidden` header (a
+  credential) is refused as `Ungranted` until util.http signs requests through a boundary of its own (`kernel.md` §5),
+  the next step. `Plugin.Context` and `Http` extend `SharedCapability`: the host lends its capture-checked `util.http`
+  capability through them, which capture checking refuses for a plain trait; a plugin is not capture-checked, so
+  keeping `context.http` past the server's `Http.open` block is not caught (the server opens it for its whole run).
 
 ## 3. One guard (G119)
 

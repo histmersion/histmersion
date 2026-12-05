@@ -41,6 +41,7 @@ object PluginSet:
   trait Configuration:
     def order: Either[Problems, Vector[Plugin.Info.Id]]
     def block(plugin: Plugin.Info, loader: ClassLoader): Either[Problems, Block]
+    def grants(plugin: Plugin.Info, loader: ClassLoader): Either[Problems, Grants]
 
   trait Block:
     def enabled: Either[Problems, Boolean]
@@ -62,9 +63,10 @@ object PluginSet:
     case NoVault(plugin: Plugin.Info.Id, key: Settings.Key, vault: Registry.Id)
     case UnreadableOrder
     case UnreadableDefaults(plugin: Plugin.Info.Id)
+    case UnreadableGrants(plugin: Plugin.Info.Id)
 
     def outcome: Outcome = this match
       case Unloadable(_) | Duplicate(_) | OtherSpi(_, _, _) | Misnamed(_) | Reserved(_)  => Outcome.Fault
-      case UnreadableDefaults(_)                                                         => Outcome.Fault
+      case UnreadableDefaults(_) | UnreadableGrants(_)                                   => Outcome.Fault
       case NotInstalled(_) | UnknownSetting(_, _) | Unreadable(_, _) | NoReference(_, _) => Outcome.Usage
       case Unset(_, _, _) | NoVault(_, _, _) | UnreadableOrder                           => Outcome.Usage

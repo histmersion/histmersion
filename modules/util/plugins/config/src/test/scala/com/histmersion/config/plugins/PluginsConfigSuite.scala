@@ -2,7 +2,8 @@ package com.histmersion.config.plugins
 
 import com.histmersion.plugin.api.{Credential, Plugin, Registry, SecretVault, Settings}
 import com.histmersion.util.nonempty.NonEmptyVector
-import com.histmersion.util.plugins.PluginSet
+import com.histmersion.util.http.Url
+import com.histmersion.util.plugins.{Grants, PluginSet}
 import munit.FunSuite
 import org.ekrich.config.ConfigFactory
 
@@ -90,6 +91,18 @@ final class PluginsConfigSuite extends FunSuite:
     )
     assert(holds(asked.get(Credential.Setting("plain-key")), SecretVault.Revealed("zq-literal")))
     assert(holds(asked.get(Credential.Setting("api-key")), SecretVault.Revealed("zq-secret")))
+
+  test("the grants are the jar's manifest, never the user's settings; a manifest of another shape is a problem"):
+    assertEquals(
+      configured("histmersion.plugins.zq-probe.hosts = [\"evil.example\"]").grants(probe, loader),
+      Right(Grants(Vector(Url.Host("api.zq.example"), Url.Host("*.mirror.zq.example"))))
+    )
+    assertEquals(
+      configured("").grants(bare, loader),
+      Left(NonEmptyVector.one(PluginSet.Problem.UnreadableGrants(Plugin.Info.Id("zq-bare"))))
+    )
+    val unlisted = Plugin.Info(Plugin.Info.Id("zq-unlisted"), Plugin.Info.Version("1.0.0"), Plugin.Spi.current)
+    assertEquals(configured("").grants(unlisted, loader), Right(Grants.none))
 
   test("an unset variable and a value that is no reference are problems naming the key"):
     val read = block(

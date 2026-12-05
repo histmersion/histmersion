@@ -1,10 +1,12 @@
 package com.histmersion.plugin.api
 
+import scala.caps.SharedCapability
+
 /** The host's HTTP client as a plugin sees it, limited to the hosts of the plugin's manifest grants. Every request goes
   * out under the host's outbound policy (its User-Agent, its timeouts, `Retry-After` honoured); a request to a host the
   * manifest does not name is refused as `Broken(Ungranted)` without being sent. Calls block the calling thread.
   */
-trait Http:
+trait Http extends SharedCapability:
   /** One GET. A 2xx answer is `Right`; 404 and 410 are `NotFound`, 429 and 503 with `Retry-After` `RateLimited`, a 401,
     * 402 or 403 or a bot challenge `Refused`, anything else and no answer at all `Unreachable`.
     */

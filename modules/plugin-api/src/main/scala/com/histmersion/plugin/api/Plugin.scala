@@ -2,6 +2,7 @@ package com.histmersion.plugin.api
 
 import com.histmersion.kernel.Newtype
 import io.github.iltotore.iron.constraint.any.Pure
+import scala.caps.SharedCapability
 
 /** The one service a plugin jar provides, listed in `META-INF/services/com.histmersion.plugin.api.Plugin`. The class
   * needs a public constructor without arguments, and constructing it must do nothing: the host builds every plugin it
@@ -47,7 +48,7 @@ object Plugin:
   /** What the host lends a plugin while it registers, attenuated to the plugin's manifest grants: `http` reaches only
     * the hosts the manifest names, and a registry the host does not offer answers `Broken(Ungranted)`.
     */
-  trait Context:
+  trait Context extends SharedCapability:
     def log: Log
     def http: Http
     def secretVaults: Registry[SecretVault]

@@ -14,6 +14,7 @@ object Header:
         if unwrap(name).toLowerCase(Locale.ROOT) == unwrap(other).toLowerCase(Locale.ROOT) then Header.Match.Same
         else Header.Match.Different
       private[http] def text: String = unwrap(name)
+      def lowered: Name = carry(unwrap(name).toLowerCase(Locale.ROOT))
     private[http] def of(text: String): Name = carry(text)
 
   type Value = Value.T

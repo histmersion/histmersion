@@ -4,7 +4,8 @@ import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.kernel.boundary.config.NewtypeConfig.given
 import com.histmersion.plugin.api.Plugin
 import com.histmersion.util.nonempty.NonEmptyVector
-import com.histmersion.util.plugins.PluginSet
+import com.histmersion.util.http.Url
+import com.histmersion.util.plugins.{Grants, PluginSet}
 import hearth.kindlings.sconfigderivation.{ConfigReader, ConfigWriter}
 import org.ekrich.config.{Config, ConfigException, ConfigFactory, ConfigResolveOptions, ConfigUtil}
 import java.util.HashMap
@@ -37,6 +38,15 @@ final class PluginsConfig private (root: Config, environment: Map[String, String
       )
     catch case _: ConfigException => Left(unreadable)
 
+  def grants(plugin: Plugin.Info, loader: ClassLoader): Either[Problems, Grants] =
+    val id = ConfigWriter[Plugin.Info.Id].to(plugin.id).unwrapped.toString
+    val unreadable = NonEmptyVector.one(PluginSet.Problem.UnreadableGrants(plugin.id))
+    try
+      val declared = PluginsConfig.manifest(loader, id)
+      if !declared.hasPath("hosts") then Right(Grants.none)
+      else ConfigReader[Vector[Url.Host]].from(declared.getValue("hosts")).map(Grants(_)).left.map(_ => unreadable)
+    catch case _: ConfigException => Left(unreadable)
+
   private def variables: Config =
     val named = HashMap[String, Object]()
     environment.foreach((name, value) =>
@@ -55,7 +65,13 @@ object PluginsConfig:
     borrowed.foldLeft(whole)((kept, name) => kept.withoutPath(ConfigUtil.joinPath(name)))
 
   private def defaults(loader: ClassLoader, id: String): Config =
-    Option(loader.getResourceAsStream(s"META-INF/histmersion/plugins/$id.conf")).fold(ConfigFactory.empty) { stream =>
+    resource(loader, s"META-INF/histmersion/plugins/$id.conf")
+
+  private def manifest(loader: ClassLoader, id: String): Config =
+    resource(loader, s"META-INF/histmersion/grants/$id.conf")
+
+  private def resource(loader: ClassLoader, path: String): Config =
+    Option(loader.getResourceAsStream(path)).fold(ConfigFactory.empty) { stream =>
       try ConfigFactory.parseString(String(stream.readAllBytes(), "UTF-8"))
       finally stream.close()
     }

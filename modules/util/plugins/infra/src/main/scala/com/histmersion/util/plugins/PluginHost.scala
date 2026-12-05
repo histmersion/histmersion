@@ -4,10 +4,11 @@ import com.histmersion.domain.kernel.problem.{Problem as KernelProblem, Problems
 import com.histmersion.kernel.Secret
 import com.histmersion.plugin.api.{Credential, Log, Plugin, SecretVault, Settings}
 import com.histmersion.util.nonempty.NonEmptyVector
-import com.histmersion.util.plugins.guard.Guarded
+import com.histmersion.util.http.Http as Outbound
+import com.histmersion.util.plugins.guard.{GrantedHttp, Guarded}
 import scala.annotation.tailrec
 
-final class PluginHost(guarded: Guarded, logs: Plugin.Info.Id => Log):
+final class PluginHost(guarded: Guarded, logs: Plugin.Info.Id => Log, outbound: Outbound):
   def generation(
       discovered: Guarded.Discovered,
       configuration: PluginSet.Configuration,
@@ -42,18 +43,20 @@ final class PluginHost(guarded: Guarded, logs: Plugin.Info.Id => Log):
               case Left(problems) => noted.entered(found.info, PluginSet.Status.Failed(problems))
               case Right(false)   => noted.entered(found.info, PluginSet.Status.Disabled)
               case Right(true) if rebuild.keeps(found.info.id, previous) => noted.carried(found.info, previous)
-              case Right(true)                                           => registered(found, block, noted)
+              case Right(true) => registered(found, block, configuration.grants(found.info, loader), noted)
         admit(later, loader, configuration, previous, rebuild, advanced)
 
   private def registered(
       found: Guarded.Found,
       block: PluginSet.Block,
+      grants: Either[Problems, Grants],
       progress: PluginHost.Progress
   ): PluginHost.Progress =
     val vaults = Staged.over[SecretVault](found.info.id, progress.vaults)
-    val context = PluginContext(logs(found.info.id), PluginContext.ungranted, vaults)
     val outcome =
       for
+        granted <- grants
+        context = PluginContext(logs(found.info.id), GrantedHttp(granted, outbound), vaults)
         _ <- guarded.register(found, block.settings, context)
         asked <- block.asked
       yield asked
@@ -126,7 +129,7 @@ object PluginHost:
     case PluginSet.Problem.Unloadable(_) | PluginSet.Problem.NotInstalled(_) | PluginSet.Problem.UnknownSetting(_, _) |
         PluginSet.Problem.Unreadable(_, _) | PluginSet.Problem.NoReference(_, _) | PluginSet.Problem.Unset(_, _, _) |
         PluginSet.Problem.NoVault(_, _, _) | PluginSet.Problem.UnreadableOrder |
-        PluginSet.Problem.UnreadableDefaults(_) =>
+        PluginSet.Problem.UnreadableDefaults(_) | PluginSet.Problem.UnreadableGrants(_) =>
       None
 
   private def entry(
