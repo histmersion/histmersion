@@ -99,3 +99,4 @@ object Source:
   trait Repository:
     def find(citekey: Citekey)(using ReadTx): Either[Problems, Option[Source]]
     def renamed(former: Citekey)(using ReadTx): Either[Problems, Option[Citekey]]
+    def body(citekey: Citekey)(using ReadTx): Either[Problems, Body]

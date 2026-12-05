@@ -16,6 +16,19 @@ final class PostgresSourceRepository extends Source.Repository:
       .flatMap(found => SourceRow.decoded(found.map(_.source)))
       .map(_.headOption)
 
+  def body(citekey: Citekey)(using ReadTx): Either[Problems, Body] =
+    sql"SELECT ord, heading, body FROM source_chunks WHERE citekey = $citekey ORDER BY ord"
+      .query[(Body.Chunk.Ord, Option[Body.Heading], Body.Text)]
+      .rows
+      .flatMap { chunks =>
+        if chunks.nonEmpty then Right(Body(chunks.map((ord, heading, text) => Body.Chunk(ord, heading, text))))
+        else
+          sql"SELECT ocr_markdown FROM sources WHERE citekey = $citekey"
+            .query[Option[Body.Text]]
+            .rows
+            .map(_.headOption.flatten.fold(Body.empty)(Body.whole))
+      }
+
   def renamed(former: Citekey)(using ReadTx): Either[Problems, Option[Citekey]] =
     sql"SELECT citekey FROM source_aliases WHERE alias = $former ORDER BY created_at DESC, citekey LIMIT 1"
       .query[Citekey]
