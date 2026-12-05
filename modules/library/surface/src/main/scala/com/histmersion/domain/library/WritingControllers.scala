@@ -2,11 +2,14 @@ package com.histmersion.domain.library
 
 import com.histmersion.api.kernel.time.Year as WireYear
 import com.histmersion.api.library.Citekey as WireCitekey
+import com.histmersion.api.library.findings.Finding as WireFinding
 import com.histmersion.api.library.sources.Source as WireSource
 import com.histmersion.domain.kernel.creator.Creator
+import com.histmersion.domain.kernel.geo.{Latitude, LatLon, Longitude}
 import com.histmersion.domain.kernel.grant.Granted
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.domain.kernel.time.{Period, Year}
+import com.histmersion.domain.library.findings.Finding
 import com.histmersion.domain.library.sources.{Body, Patch, Put, Source, SourceService}
 import com.histmersion.kernel.Refusal
 import com.histmersion.util.nonempty.NonEmptyVector
@@ -30,7 +33,7 @@ final class WritingControllers(sources: SourceService, reads: LibraryControllers
     for
       key <- parsed(citekey)
       patch <- domain(asked)
-      written <- sources.patch(key, patch)
+      written <- sources.patch(key, patch, manual)
       shown <- reads.source(WireCitekey.lift.carried(written.citekey), WireSource.WithBody(true))
     yield shown
 
@@ -62,6 +65,7 @@ object WritingControllers:
     for
       published <- year(asked.year)
       period <- span(asked.periodStart, asked.periodEnd)
+      found <- findings(asked.findings.getOrElse(Vector.empty))
     yield Put(
       title = Source.Title.lift.carried(asked.title),
       authors = asked.authors.getOrElse(Vector.empty).map(Source.Author.lift.carried(_)),
@@ -79,7 +83,8 @@ object WritingControllers:
       citedBy = asked.citedByCount.map(Source.Count.lift.carried(_)),
       influential = asked.influentialCitations.map(Source.Count.lift.carried(_)),
       provenance = asked.provenance.map(Source.Provenance.lift.carried(_)),
-      calibre = asked.calibreId.map(Source.CalibreId.lift.carried(_))
+      calibre = asked.calibreId.map(Source.CalibreId.lift.carried(_)),
+      findings = found
     )
 
   def domain(asked: WireSource.Patch): Either[Problems, Patch] =
@@ -99,6 +104,10 @@ object WritingControllers:
       period <- asked.period.fold[Either[Problems, Option[Period]]](Right(None))(written =>
         span(Some(written.start), Some(written.end))
       )
+      added <- findings(asked.findings.flatMap(_.add).getOrElse(Vector.empty))
+      replacing <- asked.findings
+        .flatMap(_.replace)
+        .fold[Either[Problems, Option[Vector[Finding.Input]]]](Right(None))(inputs => findings(inputs).map(Some(_)))
     yield Patch(
       metadata = Patch.Metadata(
         title = title.map(Source.Title.lift.carried(_)),
@@ -124,8 +133,57 @@ object WritingControllers:
           replace = tags.replace.map(_.map(Source.Tag.lift.carried(_)))
         )
       ),
+      findings = asked.findings.map(asking =>
+        Patch.Findings(
+          add = added,
+          remove = asking.remove.getOrElse(Vector.empty).map(Finding.Id.lift.carried(_)),
+          replace = replacing
+        )
+      ),
       expected = asked.ifUpdatedAt.map(Source.Time.lift.carried(_))
     )
+
+  private def findings(asked: Vector[WireFinding.Input]): Either[Problems, Vector[Finding.Input]] =
+    val (refusals, inputs) = asked.map(finding).partitionMap(identity)
+    NonEmptyVector.from(refusals.flatMap(_.toVector)).toLeft(inputs)
+
+  private def finding(asked: WireFinding.Input): Either[Problems, Finding.Input] =
+    for
+      period <- span(start = asked.periodStart, end = asked.periodEnd)
+      point <- located(latitude = asked.lat, longitude = asked.lon)
+    yield Finding.Input(
+      claim = Finding.Claim.lift.carried(asked.claim),
+      region = asked.region.map(Finding.Region.lift.carried(_)),
+      point = point,
+      period = period,
+      periodName = asked.periodName.map(Finding.PeriodName.lift.carried(_)),
+      tags = asked.tags.getOrElse(Vector.empty).map(Finding.Tag.lift.carried(_)),
+      confidence = asked.confidence.map(confidence),
+      significance = asked.significance.map(significance)
+    )
+
+  private def located(
+      latitude: Option[WireFinding.Degrees],
+      longitude: Option[WireFinding.Degrees]
+  ): Either[Problems, Option[LatLon]] = (latitude, longitude) match
+    case (Some(north), Some(east)) =>
+      for
+        lat <- Latitude.lift.parsed(north).left.map(refused)
+        lon <- Longitude.lift.parsed(east).left.map(refused)
+      yield Some(LatLon(lat, lon))
+    case _ => Right(None)
+
+  private def confidence(wire: WireFinding.Confidence): Finding.Confidence = wire match
+    case WireFinding.Confidence.High      => Finding.Confidence.High
+    case WireFinding.Confidence.Medium    => Finding.Confidence.Medium
+    case WireFinding.Confidence.Low       => Finding.Confidence.Low
+    case WireFinding.Confidence.Contested => Finding.Confidence.Contested
+
+  private def significance(wire: WireFinding.Significance): Finding.Significance = wire match
+    case WireFinding.Significance.Mention      => Finding.Significance.Mention
+    case WireFinding.Significance.Discussion   => Finding.Significance.Discussion
+    case WireFinding.Significance.Analysis     => Finding.Significance.Analysis
+    case WireFinding.Significance.PrimaryTopic => Finding.Significance.PrimaryTopic
 
   private def required[W](
       asked: Option[Option[W]],

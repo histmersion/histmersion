@@ -1,12 +1,13 @@
 package com.histmersion.domain.library.sources
 
 import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.database.{ReadTx, Transactor}
+import com.histmersion.domain.kernel.database.{ReadTx, Transactor, WriteTx}
 import com.histmersion.domain.kernel.entity.{Id, IdSource}
 import com.histmersion.domain.kernel.grant.Granted
 import com.histmersion.domain.kernel.paging.Paging
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.domain.library.{Citekey, LibraryState}
+import com.histmersion.domain.library.findings.Finding
 import com.histmersion.kernel.Words
 import com.histmersion.util.identity.{Origin, Record}
 import hearth.kindlings.optics.syntax.*
@@ -19,6 +20,7 @@ trait SourceService:
   def current(citekey: Citekey): Either[Problems, Option[Citekey]]
   def body(citekey: Citekey): Either[Problems, Body]
   def scan(citekey: Citekey): Either[Problems, Option[Body.Text]]
+  def findings(citekey: Citekey): Either[Problems, Vector[Finding]]
   def read(citekey: Citekey, asked: Body.Asked): Either[Problems, Body.Slice]
   def mentions(citekey: Citekey): Either[Problems, Vector[ArticleMentions.Mention]]
   def passages(citekey: Citekey, asked: Passages.Asked): Either[Problems, Passages]
@@ -28,7 +30,7 @@ trait SourceService:
   def unread(read: Source.Read, page: Paging): Either[Problems, Paging.Paged[Source]]
   def known(citekeys: Set[Citekey], uids: Set[Id[Record]]): Either[Problems, Source.Known]
   def put(citekey: Citekey, put: Put, creator: Creator)(using Granted.LibraryWrite): Either[Problems, Source]
-  def patch(citekey: Citekey, patch: Patch)(using Granted.LibraryWrite): Either[Problems, Source]
+  def patch(citekey: Citekey, patch: Patch, creator: Creator)(using Granted.LibraryWrite): Either[Problems, Source]
 
 object SourceService:
   final case class Site(
@@ -41,6 +43,15 @@ object SourceService:
       origin: Id[Origin]
   ):
     def cut(scan: Option[Body.Text]): Body = scan.fold(Body.empty)(Body.cut(_, chunk))
+
+    def settled(
+        citekey: Citekey,
+        replaced: Finding.Replaced,
+        stored: Vector[Finding],
+        creator: Creator
+    ): Vector[Finding] =
+      val made = Finding.Made(creator = creator, at = Finding.Time.lift.carried(Source.Time.of(clock)), origin = origin)
+      replaced.settled(citekey, stored, made, replaced.unstored(stored).map(_ => ids.next[Record]()))
 
     def made(creator: Creator): Put.Made =
       Put.Made(
@@ -69,6 +80,9 @@ object SourceService:
 
     def scan(citekey: Citekey): Either[Problems, Option[Body.Text]] =
       transactor.read(found(citekey).flatMap(source => repository.scan(source.citekey)))
+
+    def findings(citekey: Citekey): Either[Problems, Vector[Finding]] =
+      transactor.read(found(citekey).flatMap(source => repository.findings(source.citekey)))
 
     def read(citekey: Citekey, asked: Body.Asked): Either[Problems, Body.Slice] =
       body(citekey).map(_.read(asked, site.fullText))
@@ -108,10 +122,13 @@ object SourceService:
             case None          => repository.insert(put.fresh(citekey, made))
           }
           _ <- repository.rescan(written.citekey, put.body, site.cut(put.body))
+          _ <- refound(written.citekey, Finding.Replaced.all(written.citekey, put.findings), creator)
         yield written
       )
 
-    def patch(citekey: Citekey, patch: Patch)(using Granted.LibraryWrite): Either[Problems, Source] =
+    def patch(citekey: Citekey, patch: Patch, creator: Creator)(using
+        Granted.LibraryWrite
+    ): Either[Problems, Source] =
       val at = Source.Time.of(site.clock)
       transactor.write(
         for
@@ -122,8 +139,20 @@ object SourceService:
           _ <- patch.body.fold[Either[Problems, Unit]](Right(()))(scan =>
             repository.rescan(written.citekey, Some(scan), site.cut(Some(scan)))
           )
+          _ <- patch.findings.fold[Either[Problems, Unit]](Right(()))(asked =>
+            repository
+              .findings(written.citekey)
+              .flatMap(stored => refound(written.citekey, asked.applied(written.citekey, stored), creator))
+          )
         yield written
       )
+
+    private def refound(citekey: Citekey, replaced: Finding.Replaced, creator: Creator)(using
+        WriteTx
+    ): Either[Problems, Unit] =
+      repository
+        .findings(citekey)
+        .flatMap(stored => repository.refind(citekey, site.settled(citekey, replaced, stored, creator)))
 
     private def found(citekey: Citekey)(using ReadTx): Either[Problems, Source] =
       located(citekey).flatMap(_.toRight(missing(citekey)))
@@ -151,6 +180,10 @@ object SourceService:
     def scan(citekey: Citekey): Either[Problems, Option[Body.Text]] =
       val library = state.get()
       found(library, citekey).map(source => library.scans.get(source.citekey))
+
+    def findings(citekey: Citekey): Either[Problems, Vector[Finding]] =
+      val library = state.get()
+      found(library, citekey).map(source => findingsOf(library, source.citekey).sortBy(_.id))
 
     def read(citekey: Citekey, asked: Body.Asked): Either[Problems, Body.Slice] =
       body(citekey).map(_.read(asked, site.fullText))
@@ -227,16 +260,29 @@ object SourceService:
       val made = site.made(creator)
       val library = state.get()
       val written = located(library, citekey).fold(put.fresh(citekey, made))(current => put.over(current, made.at))
-      Right(rescanned(stored(written), put.body))
+      Right(refound(rescanned(stored(written), put.body), Finding.Replaced.all(written.citekey, put.findings), creator))
 
-    def patch(citekey: Citekey, patch: Patch)(using Granted.LibraryWrite): Either[Problems, Source] =
+    def patch(citekey: Citekey, patch: Patch, creator: Creator)(using Granted.LibraryWrite): Either[Problems, Source] =
       val library = state.get()
       for
         current <- found(library, citekey)
         outgoing = (library.edges.filter(_.from == current.citekey).map(_.kind) ++
           library.unresolved.filter(_.from == current.citekey).map(_.kind)).toSet
         patched <- patch.applied(current, outgoing, Source.Time.of(site.clock))
-      yield patch.body.fold(stored(patched))(scan => rescanned(stored(patched), Some(scan)))
+        scanned = patch.body.fold(stored(patched))(scan => rescanned(stored(patched), Some(scan)))
+      yield patch.findings.fold(scanned)(asked =>
+        refound(scanned, asked.applied(scanned.citekey, findingsOf(state.get(), scanned.citekey)), creator)
+      )
+
+    private def findingsOf(library: LibraryState, citekey: Citekey): Vector[Finding] =
+      library.findings.filter(_.citekey == citekey)
+
+    private def refound(source: Source, replaced: Finding.Replaced, creator: Creator): Source =
+      val settled = site.settled(source.citekey, replaced, findingsOf(state.get(), source.citekey), creator)
+      val _ = state.updateAndGet((library: LibraryState) =>
+        library.modify(_.findings).using(_.filterNot(_.citekey == source.citekey) ++ settled)
+      )
+      source
 
     private def stored(source: Source): Source =
       val _ = state.updateAndGet((library: LibraryState) =>

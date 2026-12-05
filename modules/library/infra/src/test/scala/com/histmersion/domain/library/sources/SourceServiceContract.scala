@@ -6,6 +6,7 @@ import com.histmersion.domain.kernel.grant.Granted
 import com.histmersion.domain.kernel.principal.Principal
 import com.histmersion.domain.kernel.time.Year
 import com.histmersion.domain.library.citations.Edge
+import com.histmersion.domain.library.findings.Finding
 import com.histmersion.domain.kernel.paging.Paging
 import com.histmersion.domain.kernel.problem.Problem
 import com.histmersion.domain.library.{Citekey, LibraryState}
@@ -301,7 +302,29 @@ abstract class SourceServiceContract extends FunSuite:
     citedBy = Some(Source.Count(120)),
     influential = Some(Source.Count(4)),
     provenance = Some(Source.Provenance("unpaywall")),
-    calibre = Some(Source.CalibreId("77"))
+    calibre = Some(Source.CalibreId("77")),
+    findings = Vector(
+      Finding.Input(
+        claim = Finding.Claim("Tin went by road."),
+        region = Some(Finding.Region("Zqland")),
+        point = None,
+        period = Samples.lateBronze,
+        periodName = None,
+        tags = Vector(Finding.Tag("roads")),
+        confidence = Some(Finding.Confidence.High),
+        significance = None
+      ),
+      Finding.Input(
+        claim = Finding.Claim("And then by sea."),
+        region = None,
+        point = None,
+        period = None,
+        periodName = None,
+        tags = Vector.empty,
+        confidence = None,
+        significance = Some(Finding.Significance.Mention)
+      )
+    )
   )
 
   private def manual: Creator = Creator.Manual(Creator.Part.Unrecorded)
@@ -319,6 +342,7 @@ abstract class SourceServiceContract extends FunSuite:
     regions = None,
     period = None,
     tags = None,
+    findings = None,
     expected = None
   )
 
@@ -352,13 +376,82 @@ abstract class SourceServiceContract extends FunSuite:
       assertEquals(sources.body(Samples.tell.citekey), Right(Body.empty))
     }
 
+  test("a put's findings are numbered from #0 under the source; a later put keeps an id's uid and drops the rest"):
+    withService(library) { sources =>
+      val citekey = Citekey("zqauthor2019_roads")
+      val _ = sources.put(citekey, written, manual)(using writer)
+      val first = sources.findings(citekey)
+      assertEquals(
+        first.map(_.map(finding => (finding.id, finding.claim, finding.confidence, finding.significance))),
+        Right(
+          Vector(
+            (
+              Finding.Id("zqauthor2019_roads#0"),
+              Finding.Claim("Tin went by road."),
+              Some(Finding.Confidence.High),
+              None
+            ),
+            (
+              Finding.Id("zqauthor2019_roads#1"),
+              Finding.Claim("And then by sea."),
+              None,
+              Some(Finding.Significance.Mention)
+            )
+          )
+        )
+      )
+      assertEquals(first.map(_.map(_.period)), Right(Vector(Samples.lateBronze, None)))
+      assertEquals(first.map(_.map(_.creator).distinct), Right(Vector(manual)))
+      assertEquals(first.map(_.map(_.origin).distinct), Right(Vector(Samples.origin)))
+      val _ = sources.put(citekey, written.modify(_.findings).using(_.take(1)), manual)(using writer)
+      val second = sources.findings(citekey)
+      assertEquals(second.map(_.map(_.id)), Right(Vector(Finding.Id("zqauthor2019_roads#0"))))
+      assertEquals(second.map(_.map(_.uid)), first.map(_.take(1).map(_.uid)))
+    }
+
+  test("a patch removes findings by id, adds at the smallest free number, or replaces them all"):
+    withService(library) { sources =>
+      val citekey = Citekey("zqauthor2019_roads")
+      val _ = sources.put(citekey, written, manual)(using writer)
+      val claims = written.findings
+      val removed = unchanged
+        .modify(_.findings)
+        .setTo(
+          Some(
+            Patch.Findings(
+              add = claims.take(1),
+              remove = Vector(Finding.Id("zqauthor2019_roads#0")),
+              replace = None
+            )
+          )
+        )
+      val _ = sources.patch(citekey, removed, manual)(using writer)
+      assertEquals(
+        sources.findings(citekey).map(_.map(finding => finding.id -> finding.claim)),
+        Right(
+          Vector(
+            Finding.Id("zqauthor2019_roads#0") -> Finding.Claim("Tin went by road."),
+            Finding.Id("zqauthor2019_roads#1") -> Finding.Claim("And then by sea.")
+          )
+        )
+      )
+      val replaced = unchanged
+        .modify(_.findings)
+        .setTo(Some(Patch.Findings(add = Vector.empty, remove = Vector.empty, replace = Some(claims.drop(1)))))
+      val _ = sources.patch(citekey, replaced, manual)(using writer)
+      assertEquals(
+        sources.findings(citekey).map(_.map(finding => finding.id -> finding.claim)),
+        Right(Vector(Finding.Id("zqauthor2019_roads#0") -> Finding.Claim("And then by sea.")))
+      )
+    }
+
   test("a patch's body replaces the scan and its chunks; a patch without one keeps them"):
     withService(library) { sources =>
-      val kept = sources.patch(Samples.tell.citekey, unchanged)(using writer)
+      val kept = sources.patch(Samples.tell.citekey, unchanged, manual)(using writer)
       assertEquals(kept.map(_.citekey), Right(Samples.tell.citekey))
       assertEquals(sources.body(Samples.tell.citekey), Right(Samples.tellBody))
       val rescanned = unchanged.modify(_.body).setTo(Some(Body.Text("Only this.")))
-      val _ = sources.patch(Samples.tell.citekey, rescanned)(using writer)
+      val _ = sources.patch(Samples.tell.citekey, rescanned, manual)(using writer)
       assertEquals(sources.scan(Samples.tell.citekey), Right(Some(Body.Text("Only this."))))
       assertEquals(sources.body(Samples.tell.citekey).map(_.text), Right(Body.Text("Only this.")))
     }
@@ -386,14 +479,15 @@ abstract class SourceServiceContract extends FunSuite:
         regions = None,
         period = None,
         tags = Some(Patch.Tags(add = Vector(Source.Tag("walls")), remove = Vector(Source.Tag("zq-oracle")), None)),
+        findings = None,
         expected = Some(Samples.tell.updated)
       )
-      val patched = sources.patch(Citekey("zqalpha1989_walls"), first)(using writer)
+      val patched = sources.patch(Citekey("zqalpha1989_walls"), first, manual)(using writer)
       assertEquals(patched.map(_.summary), Right(Some(Source.Summary("Walls, again."))))
       assertEquals(patched.map(_.tags), Right(Vector(Source.Tag("zq-trade"), Source.Tag("walls"))))
       assertEquals(sources.get(Samples.tell.citekey), patched)
       assertEquals(
-        sources.patch(Samples.tell.citekey, first)(using writer).left.map(_.toVector),
+        sources.patch(Samples.tell.citekey, first, manual)(using writer).left.map(_.toVector),
         Left(Vector[Problem](Patch.Problem.Stale(Samples.tell.citekey, Samples.tell.updated)))
       )
     }
@@ -401,7 +495,7 @@ abstract class SourceServiceContract extends FunSuite:
   test("a patch of a citekey no source has is missing"):
     withService(library) { sources =>
       assertEquals(
-        sources.patch(Citekey("zqnobody1900_y"), unchanged)(using writer).left.map(_.toVector),
+        sources.patch(Citekey("zqnobody1900_y"), unchanged, manual)(using writer).left.map(_.toVector),
         Left(Vector[Problem](Source.Problem.Missing(Citekey("zqnobody1900_y"))))
       )
     }
@@ -426,6 +520,7 @@ abstract class SourceServiceContract extends FunSuite:
       regions = None,
       period = None,
       tags = None,
+      findings = None,
       expected = None
     )
     val linked = LibraryState(
@@ -454,11 +549,11 @@ abstract class SourceServiceContract extends FunSuite:
     )
     withService(linked) { sources =>
       assertEquals(
-        sources.patch(Samples.bare.citekey, superseded)(using writer).map(_.status),
+        sources.patch(Samples.bare.citekey, superseded, manual)(using writer).map(_.status),
         Right(Source.Status.Superseded)
       )
       assertEquals(
-        sources.patch(Samples.tell.citekey, superseded)(using writer).left.map(_.toVector),
+        sources.patch(Samples.tell.citekey, superseded, manual)(using writer).left.map(_.toVector),
         Left(Vector[Problem](Patch.Problem.SupersededUnlinked(Samples.tell.citekey)))
       )
     }
