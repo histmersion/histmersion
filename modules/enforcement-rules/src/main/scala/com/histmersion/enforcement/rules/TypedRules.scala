@@ -171,11 +171,10 @@ final class TypedRules(placement: Placement, testSources: Boolean, entryPoint: B
       if target.exists && target.isClass && target.name.toString == symbol.name.toString &&
         target.owner.enclosingPackageClass.ne(symbol.owner.enclosingPackageClass)
       then
-        error(
-          Rule.Alias,
-          s"type ${symbol.name.toString} aliases ${Names.qualified(target)}: re-export it with export, or import it",
-          typeDef.srcPos
-        )
+        val advice =
+          if symbol.is(Flags.Exported) then s"re-exports ${Names.qualified(target)} from another package: import it"
+          else s"aliases ${Names.qualified(target)} from another package: import it"
+        error(Rule.Alias, s"type ${symbol.name.toString} $advice", typeDef.srcPos)
 
   private def reference(name: String, position: SrcPos)(using Context): Unit =
     if placement.isPart("verified") then
