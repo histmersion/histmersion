@@ -228,15 +228,37 @@ takes it when it is built.
   unauthorised fetcher asked is logged at WARN. The guard itself turns a copy named a PDF whose first KiB holds no
   `%PDF` (or is no longer than that) into `Miss(NotHeld, Broken(Garbled))`, logged, as master's chain did: the check
   reads the plugin's bytes, so it lives where E-PLUGINCALL allows that. `FetchChainConfig` (config) reads the two
-  settings. Not yet: the quotas (CORE's daily tokens, `upstream_quota`, with A1), `memo` and `registered` in the fetch
-  context (with the `oa-*` fetchers that share a lookup), the upstreams and the first-party fetchers, the chain's
-  caller (A2's ingest by identifier).
+  settings. Not yet: the chain's caller (A2's ingest by identifier). The later M4 slices add CORE quotas,
+  the first-party upstreams and fetchers, and the per-run memo and registration view.
 - The legacy `oa-index` mapping (#10) and the legacy installer flags (#9) are not carried.
 - Plugin operations (from #135 and the design review): a plugin may contribute **operations** to the registry
   (`features.md` §4) — they get authorisation, the session descriptor, MCP and CLI for free. The web shows plugin
   contributions only declaratively (a slot, a title, the operation supplying the data, a renderer from a closed set);
   no plugin JavaScript runs in the page.
 
+- As built (M4 P2, landing SPI prerequisite): SPI generation 6 lends `Context.registered`, the successfully
+  registered plugin ids of the whole generation, and `Context.memo`, a typed cache of HTTP replies by URL. The host
+  creates one memo for each chain run, shared by every fetcher and its guarded fallback; successful and failed replies
+  are computed once, with serialized access. A later work or chain run starts fresh. This keeps JSON and unchecked
+  heterogeneous storage out of the SPI. `PluginHarness.acquire` exercises the real chain with those same semantics;
+  its single-fetch helper also starts a fresh memo. `Composition.fetchChain` takes the generation and supplies its
+  registered ids, including registered plugins outside the selected chain.
+- The same prerequisite lends `Context.pages.read`: host-owned page retrieval over the existing bounded, pinned
+  HTTPS/public-address policy, with no plugin headers or credentials and every redirect rechecked. It returns the
+  effective URL so relative citations resolve against the final page. The plugin's own HTTP remains limited to its
+  fixed manifest hosts. `Copy.md5`, when supplied by a repository record, is checked by the host after downloading.
+  These two additions let landing preserve user-defined repository hosts and repository checksums without granting
+  arbitrary-host HTTP to a plugin or downloading a discovered copy inside it.
+- As built (M4 P2, oa-landing): `upstreams-landing` reads OpenAlex/Unpaywall landing candidates, DataCite and DOI handle
+  targets, repository citation metadata, approved open-access publisher OJS galleys, and open Zenodo/Invenio file
+  listings. It merges duplicate candidate signals in order. `oa-landing` registers `landing`, asks an index only while
+  its plugin is registered, shares its HTTP record with the direct index fetcher, and respects `acquire.landing`'s
+  allow/deny hosts, academic words, generators, publisher exception and page budget. Ordinary DOI resolver URLs are
+  resolved by metadata APIs rather than followed blindly; handles are used only for open approved publisher targets.
+  Repository HTML and configured Invenio APIs go through the host page reader; all discovered PDFs are `Elsewhere`.
+  The existing one guarded fallback handles DataCite after the indexed copies fail, within the same page budget.
+  The HTML prefix parsed is bounded by `acquire.landing.max-head-bytes` (default 400000); the response itself remains
+  bounded by `acquire.download.max-bytes`. Tests use synthetic HTML/JSON fixtures, no live recording or personal data.
 ## 5. CLI-side collections (#135, E36)
 
 The server owns every collection operation (`library <name> …` from descriptors). A collection that must run on the
