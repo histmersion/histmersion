@@ -52,7 +52,8 @@ final class LibraryHandlersSuite extends FunSuite:
             kind = Edge.Kind.References,
             creator = Creator.Unattributed(Creator.Surface.Rest)
           )
-        )
+        ),
+        findings = Vector.empty
       )
     )
     val sources = SourceService.InMemory(state, SourceService.Site(clock, limits))

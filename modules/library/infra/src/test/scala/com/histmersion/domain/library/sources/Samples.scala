@@ -35,7 +35,8 @@ object Samples:
     renamed = Map.empty,
     bodies = Map.empty,
     edges = Vector.empty,
-    unresolved = Vector.empty
+    unresolved = Vector.empty,
+    findings = Vector.empty
   )
 
   def lateBronze: Option[Period] = Period.from(start = Year(-1450L), end = Year(-1200L)).toOption

@@ -1,6 +1,7 @@
 package com.histmersion.domain.library
 
 import com.histmersion.domain.library.citations.Edge
+import com.histmersion.domain.library.findings.Finding
 import com.histmersion.domain.library.sources.{Body, Source}
 
 final case class LibraryState(
@@ -8,7 +9,8 @@ final case class LibraryState(
     renamed: Map[Citekey, Citekey],
     bodies: Map[Citekey, Body],
     edges: Vector[Edge],
-    unresolved: Vector[Edge.Unresolved]
+    unresolved: Vector[Edge.Unresolved],
+    findings: Vector[Finding]
 )
 
 object LibraryState:
@@ -18,5 +20,6 @@ object LibraryState:
       renamed = Map.empty,
       bodies = Map.empty,
       edges = Vector.empty,
-      unresolved = Vector.empty
+      unresolved = Vector.empty,
+      findings = Vector.empty
     )

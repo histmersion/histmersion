@@ -34,7 +34,8 @@ abstract class CitationServiceContract extends FunSuite:
     unresolved = Vector(
       Edge.Unresolved(from = tell, to = Edge.Name("zq_article"), kind = Edge.Kind.References, creator = by),
       Edge.Unresolved(from = tell, to = Edge.Name("zqgamma1975"), kind = Edge.Kind.Challenges, creator = by)
-    )
+    ),
+    findings = Vector.empty
   )
 
   private def listed(citekey: Citekey): Neighbor.Other =
