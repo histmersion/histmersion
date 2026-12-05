@@ -338,6 +338,9 @@ object Architecture {
     (if part.libraries.contains(L.chimney) then Seq(chimneyIron) else Seq.empty) ++
       (if derivesCodecsOrSchemas(part) then Seq(onPlatform(nonEmptyDerivation, part.platform)) else Seq.empty)
 
+  def runtimeEdges(part: Part): Seq[String] =
+    if part.id == "server" then plugins.filter(_.kind == Plugin).map(_.id) else Seq.empty
+
   val kernel: Seq[Part] =
     crossBuilt(
       single(

@@ -128,6 +128,12 @@ one listed (`dependencies.md`); a known alternative on any class path is E-ALTER
 | `plugin-fixtures/*` | plugin-api only; never on the server's class path (`testkit-probe` is on `plugin-testkit`'s test class path only: `Architecture.testEdges`, a `test->compile` edge) | everything else |
 | `plugin-resolver` | console, coursier | everything else |
 
+`Architecture.runtimeEdges` adds every first-party `Plugin` part to `server` with `runtime->compile` mappings.
+They and their upstreams are absent from the server's compile class path. No other part gets a runtime edge;
+fixtures and the testkit stay off the server's runtime class path. `LoadCheck` checks the configuration mapping
+as well as each target, so changing a runtime edge to a compile edge fails E-GRAPH. The architecture suite checks
+the runtime targets and the server's transitive compile graph.
+
 ## 7. What this costs and why it is worth it
 
 About 70 sbt projects (6 domains × 4 parts, 13 supporting areas × 2–3, the kernel, the plugins), plus about a
