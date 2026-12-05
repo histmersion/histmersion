@@ -11,6 +11,7 @@ import com.histmersion.kernel.Newtype
 import com.histmersion.util.identity.{Origin, Record}
 import io.github.iltotore.iron.constraint.any.Pure
 import java.time.Instant
+import java.time.temporal.ChronoUnit
 
 final case class Finding(
     id: Finding.Id,
@@ -47,7 +48,8 @@ object Finding:
   object Tag extends Newtype[String, Pure]
 
   type Time = Time.T
-  object Time extends Newtype[Instant, Pure]
+  object Time extends Newtype[Instant, Pure]:
+    extension (time: Time) def toTheSecond: Time = carry(unwrap(time).truncatedTo(ChronoUnit.SECONDS))
 
   enum Confidence derives CanEqual:
     case High, Medium, Low, Contested

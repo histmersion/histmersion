@@ -8,6 +8,7 @@ import com.histmersion.domain.library.Citekey
 import com.histmersion.kernel.Newtype
 import io.github.iltotore.iron.constraint.any.Pure
 import java.time.Instant
+import java.time.temporal.ChronoUnit
 
 final case class Edge(from: Citekey, to: Citekey, kind: Edge.Kind, creator: Creator, created: Option[Edge.Time])
 
@@ -31,7 +32,8 @@ object Edge:
   object Name extends Newtype[String, Pure]
 
   type Time = Time.T
-  object Time extends Newtype[Instant, Pure]
+  object Time extends Newtype[Instant, Pure]:
+    extension (time: Time) def toTheSecond: Time = carry(unwrap(time).truncatedTo(ChronoUnit.SECONDS))
 
   final case class Unresolved(from: Citekey, to: Name, kind: Kind, creator: Creator)
 
