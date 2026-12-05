@@ -8,7 +8,7 @@ import com.histmersion.domain.kernel.paging.Paging
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.kernel.Words
 import com.histmersion.domain.kernel.time.{Period, Year}
-import com.histmersion.util.identity.{Ids, Origin, Record}
+import com.histmersion.util.identity.{Ids, Origin, Record, Referable, Referables, Reference}
 import java.time.{Clock, Instant, ZoneId, ZoneOffset}
 import java.util.Random
 import java.util.concurrent.atomic.{AtomicLong, AtomicReference}
@@ -26,7 +26,7 @@ abstract class NoteServiceContract extends FunSuite:
   private def referring[A](use: (NoteService, Referable.InMemory) => A): A =
     val clock = Ticking(Instant.parse("2026-12-04T10:15:30.123456Z"))
     val origin = Id.v7[Origin](Instant.parse("2026-12-04T10:00:00Z"), Id.Random(high = 1L, low = 2L))
-    val articles = Referable.InMemory(Target.Kind.Article, AtomicReference(Referable.Records.empty))
+    val articles = Referable.InMemory(Reference.Kind.Article, AtomicReference(Referable.Records.empty))
     val referables = Referables.of(Vector(articles)).getOrElse(fail("one owner per kind"))
     withService(
       NoteService.Site(clock = clock, ids = Ids(clock, Random(23)), origin = origin, referables = referables)
@@ -55,7 +55,7 @@ abstract class NoteServiceContract extends FunSuite:
     Personal.Owner.Person(Id.v7[User](Instant.parse("2026-12-04T08:00:00Z"), Id.Random(high = 3L, low = 4L)))
   private val cli = Creator.Manual(Creator.Part.Known(Creator.Surface.Cli))
 
-  private def troyArticle: Target = Target.Item(Target.Kind.Article, Target.Key("troy"), None)
+  private def troyArticle: Target = Target.Item(Reference.Kind.Article, Target.Key("troy"), None)
 
   private def bronzeAge: Period = Period.from(start = Year(-3300L), end = Year(-1200L)).getOrElse(fail("a period"))
 
@@ -96,10 +96,10 @@ abstract class NoteServiceContract extends FunSuite:
         yield (note, listed)
       result match
         case Right((note, listed)) =>
-          assertEquals(note.target, Target.Item(Target.Kind.Article, Target.Key("troy"), Some(uid)))
+          assertEquals(note.target, Target.Item(Reference.Kind.Article, Target.Key("troy"), Some(uid)))
           assertEquals(
             listed.map(_.shown),
-            Vector(Referable.Shown(note.target, None, Referable.State.Deleted(removed)))
+            Vector(Listed.Shown(note.target, None, Referable.State.Deleted(removed)))
           )
         case Left(problems) => fail(problems.toString)
     }

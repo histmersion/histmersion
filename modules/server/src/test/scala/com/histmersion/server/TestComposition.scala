@@ -14,10 +14,8 @@ import com.histmersion.domain.personal.{
   Note,
   NoteService,
   Personal,
-  Readables,
   ReadingService,
   ReadMark,
-  Referables,
   Target
 }
 import com.histmersion.kernel.Secret
@@ -25,7 +23,7 @@ import com.histmersion.operations.registry.Mcp
 import com.histmersion.util.database.Schema
 import com.histmersion.util.http.{Http, HttpProblem}
 import com.histmersion.util.nonempty.NonEmptyVector
-import com.histmersion.util.identity.{Ids, Origin}
+import com.histmersion.util.identity.{Ids, Origin, Readables, Referables, Reference}
 import com.histmersion.util.jobs.{Job, JobService}
 import com.histmersion.util.runtime.{Graph, Live}
 import com.histmersion.util.settings.{Access, Reload, Restarter, Roles, SettingsFile}
@@ -92,7 +90,7 @@ final case class TestComposition(
         )
       ),
       reading = ReadingService.InMemory(
-        AtomicReference(Map.empty[(Personal.Owner, Target.Kind, Target.Key), ReadMark]),
+        AtomicReference(Map.empty[(Personal.Owner, Reference.Kind, Target.Key), ReadMark]),
         ReadingService.Site(
           clock = TestComposition.clock,
           ids = Ids(TestComposition.clock, Random(29)),
