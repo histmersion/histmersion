@@ -71,8 +71,9 @@ object Guarded:
       case SourceFetcher.Fetched.Found(file)              => SourceFetcher.Fetched.Found(file)
       case SourceFetcher.Fetched.Miss(absence, failure)   => SourceFetcher.Fetched.Miss(absence, failure)
       case SourceFetcher.Fetched.Refused(refusal, reason) => SourceFetcher.Fetched.Refused(refusal, reason)
+      case SourceFetcher.Fetched.Elsewhere(copies)        => SourceFetcher.Fetched.Elsewhere(copies)
 
-  private def pdf(bytes: IArray[Byte]): Boolean =
+  private[guard] def pdf(bytes: IArray[Byte]): Boolean =
     bytes.length > PdfProbe && (0 to PdfProbe - 4).exists(index =>
       bytes(index) == '%'.toByte && bytes(index + 1) == 'P'.toByte &&
         bytes(index + 2) == 'D'.toByte && bytes(index + 3) == 'F'.toByte

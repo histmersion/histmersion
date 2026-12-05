@@ -123,6 +123,18 @@ takes it when it is built.
   again (a hop outside them is `Broken(Ungranted)` and never sent), keeps the plugin's credential headers only on a hop
   to the same host, and answers `Unreachable` after five hops. A host download (`Elsewhere`, next) judges each hop by
   the host's policy instead.
+- As built (M4 P2, host downloads; coordinator's option (c), the owner may veto): plugins keep fixed-host grants; a
+  fetcher whose copy is on the open web answers `Fetched.Elsewhere(copies)` (SPI generation 3), each `Copy` a source,
+  URL, extension and licence. The host downloads them itself (`guard.HostDownload`, called by `FetchChain` and the
+  testkit's `fetch` after the guarded call): in order, the first copy wins; only `https`, only a host every address of
+  which is public (`util.http.Address.reach`: loopback, private, link-local, CGNAT, multicast, reserved and
+  documentation ranges, IPv4-mapped and NAT64 by their IPv4 address, are internal), resolved through util.http
+  (`Http.addresses`) before each hop; every redirect judged alike, five at most; no credential; a copy larger than
+  `histmersion.acquire.download.max-bytes` (`CopyLimit`), or named a PDF and none, is `Miss(NotHeld, Garbled)`; a
+  refused URL `Miss(NotHeld, Ungranted)`; the HTTP answers mapped as `Downloads` maps them. The legal gate applies to
+  the fetcher as before. Not yet: the size is judged after the body is read (util.http reads whole bodies), and the
+  check of the addresses precedes the client's own resolution (a DNS answer that changes between the two is not
+  caught); both are util.http's to close with a streaming body and a pinned address.
 - As built (M4 P1, the testkit; `plugin-testkit`): `PluginHarness.run(plugin, block, mode, site)(use)` loads a plugin
   from the test's class path and registers it through the real host (`Guarded`, `PluginsConfig` over the block and the
   jar's defaults, the manifest's grants), lends the harness to `use` and answers its result: `status`, `notes`, `log`

@@ -24,6 +24,16 @@ object ChainProbe:
 
   def pdf: SourceFetcher.File = file(("%PDF-1.5\n" + "x" * 2048).getBytes(StandardCharsets.ISO_8859_1))
 
+  def pdfBytes: IArray[Byte] = IArray.unsafeFromArray(("%PDF-1.5\n" + "x" * 2048).getBytes(StandardCharsets.ISO_8859_1))
+
+  def copy(url: String): SourceFetcher.Copy =
+    SourceFetcher.Copy(
+      SourceFetcher.File.Source("zq"),
+      SourceFetcher.File.Url.of(url),
+      SourceFetcher.File.Extension("pdf"),
+      None
+    )
+
   def notPdf: SourceFetcher.File = file(("<html>" + "x" * 2048).getBytes(StandardCharsets.ISO_8859_1))
 
   private def file(bytes: Array[Byte]): SourceFetcher.File =

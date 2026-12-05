@@ -6,8 +6,10 @@ enum HttpProblem extends Problem derives CanEqual:
   case Malformed(url: Url)
   case Unreachable(url: Url, fault: Fault)
   case TimedOut(url: Url, after: Client.Seconds)
+  case Unresolved(host: Url.Host, fault: Fault)
 
   def outcome: Outcome = this match
     case Malformed(_)      => Outcome.Usage
     case Unreachable(_, _) => Outcome.Unreachable
     case TimedOut(_, _)    => Outcome.Unavailable
+    case Unresolved(_, _)  => Outcome.Unreachable

@@ -16,6 +16,7 @@ final class SettingsContractSuite extends FunSuite:
     "histmersion.personal.list-limit",
     "histmersion.personal.note-length",
     "histmersion.ui.doi-resolver",
+    "histmersion.acquire.download.max-bytes",
     "histmersion.people.roles.owner",
     "histmersion.people.roles.reader",
     "histmersion.people.roles.anonymous",
