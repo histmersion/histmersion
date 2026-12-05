@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-usage="usage: scripts/dev/data-check.sh <backup.dump> [port] [table ...]"
+usage="usage: [HISTMERSION_DATA_CHECK_COPY=<name>_test] scripts/dev/data-check.sh <backup.dump> [port] [table ...]"
 dump="${1:?$usage}"
 port="${2:-55473}"
 shift $(($# < 2 ? $# : 2))
@@ -10,8 +10,12 @@ root="$(cd "$(dirname "$0")/../.." && pwd)"
 pg="${HISTMERSION_PG_BIN:-$root/runtime/postgres/.pixi/envs/default/bin}"
 migrations="$root/modules/util/database/infra/src/main/resources/db/migration"
 out="$root/target/data-check"
-copy=histmersion_datacheck_test
-fresh=histmersion_fresh_test
+copy="${HISTMERSION_DATA_CHECK_COPY:-histmersion_datacheck_test}"
+case "$copy" in
+histmersion_datacheck_test) fresh=histmersion_fresh_test ;;
+*_test) fresh="${copy%_test}_fresh_test" ;;
+*) echo "HISTMERSION_DATA_CHECK_COPY must name a *_test database: $copy" >&2; exit 1 ;;
+esac
 connect=(-h 127.0.0.1 -p "$port" -U histmersion)
 
 [ -f "$dump" ] || { echo "$usage" >&2; exit 1; }
