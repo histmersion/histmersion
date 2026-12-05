@@ -66,7 +66,11 @@ Long lists are virtualised (#102), the map's points are tiled and drawn on a can
   page (`main.js`, `fullLinkJS`).
 - Markup: `markup.HtmlSink(signal).bound` puts an `Html` value into its element (the one `innerHTML` E-HTML allows,
   in `web-kernel`); an `Html` comes only from `html"…"`, which escapes every text it splices. Web-kernel's and the
-  page's suites run on jsdom.
+  page's suites run on jsdom. Markup from elsewhere (rendered Markdown, an upstream's credit line) becomes an `Html`
+  only through `Html.sanitised`, master's allow-list cleaner (wire-kernel, so the server and the page share it): an
+  element or attribute outside the list is shown as text or dropped, an address keeps only the schemes `Href` checks
+  (web and mail links; web images or an inline base64 raster), a new tab always gets `rel="noopener noreferrer"`;
+  `SanitisedPropertySuite` holds it to that over random hostile markup, on the JVM and in JS.
 - The build id (master's ADR 0015): the web build writes `web/build-id.txt` (the first 32 hex digits of the SHA-256 of
   the linked modules and the stylesheet); the server fills it into `index.html`'s addresses (`?v=<id>`), answers it in
   `UiConfig.buildId` and stamps every answer with `X-Histmersion-Build`; the page reads its own id from its script's
@@ -80,4 +84,5 @@ Long lists are virtualised (#102), the map's points are tiled and drawn on a can
   (`StaleSession`). `GET /api/session` lists the operation ids the caller may call.
 - Not yet: a key prompt on the page (a browser on a network that needs the key opens a session only when its page
   request carries the key, e.g. from a proxy), a `Person` in the session (accounts), the hash state (`WindowKey`: no
-  window exists yet), the Markdown sanitiser (no rendered Markdown reaches the page yet), offline states, budgets.
+  window exists yet: M10 builds it with the first window), offline states, budgets (no browser harness in the build
+  yet: M10, with the browser tests at live density).
