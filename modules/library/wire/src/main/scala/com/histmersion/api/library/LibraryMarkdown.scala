@@ -17,6 +17,8 @@ object LibraryMarkdown:
     case LibraryOperations.ShowView           => answer
     case LibraryOperations.ExportSource       => answer
     case LibraryOperations.ShowSource         => Markdown.lines(Vector(source(answer)))
+    case LibraryOperations.PutSource          => Markdown.lines(Vector(source(answer)))
+    case LibraryOperations.PatchSource        => Markdown.lines(Vector(source(answer)))
     case LibraryOperations.ShowPassages       => Markdown.lines(Vector(passages(answer)))
     case LibraryOperations.Citekeys           => Markdown.lines(citekeys(answer))
     case LibraryOperations.Aliases            => Markdown.lines(aliases(answer))

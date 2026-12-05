@@ -73,7 +73,9 @@ final class McpSuite extends FunSuite:
         "export_source",
         "neighbors",
         "graph",
-        "contradictions"
+        "contradictions",
+        "put_source",
+        "patch_source"
       )
     )
 

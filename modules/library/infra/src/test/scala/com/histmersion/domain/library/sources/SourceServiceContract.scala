@@ -2,6 +2,8 @@ package com.histmersion.domain.library.sources
 
 import com.histmersion.domain.kernel.creator.Creator
 import com.histmersion.domain.kernel.entity.Id
+import com.histmersion.domain.kernel.grant.Granted
+import com.histmersion.domain.kernel.principal.Principal
 import com.histmersion.domain.kernel.time.Year
 import com.histmersion.domain.library.citations.Edge
 import com.histmersion.domain.kernel.paging.Paging
@@ -302,6 +304,8 @@ abstract class SourceServiceContract extends FunSuite:
 
   private def manual: Creator = Creator.Manual(Creator.Part.Unrecorded)
 
+  private def writer: Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
+
   private def now: Source.Time = Source.Time.of(Samples.site.clock)
 
   private def unchanged: Patch = Patch(
@@ -318,7 +322,7 @@ abstract class SourceServiceContract extends FunSuite:
   test("a put under a new citekey stores a new source, read back as written"):
     withService(library) { sources =>
       val citekey = Citekey("zqauthor2019_roads")
-      val stored = sources.put(citekey, written, manual)
+      val stored = sources.put(citekey, written, manual)(using writer)
       assertEquals(stored.map(_.status), Right(Source.Status.Current))
       assertEquals(stored.map(_.updated), Right(now))
       assertEquals(stored.map(_.origin), Right(Samples.origin))
@@ -328,7 +332,7 @@ abstract class SourceServiceContract extends FunSuite:
 
   test("a put under a former citekey replaces the current source, keeping its uid, creator and date added"):
     withService(library) { sources =>
-      val replaced = sources.put(Citekey("zqalpha1989_walls"), written, manual)
+      val replaced = sources.put(Citekey("zqalpha1989_walls"), written, manual)(using writer)
       assertEquals(replaced.map(_.citekey), Right(Samples.tell.citekey))
       assertEquals(replaced.map(_.uid), Right(Samples.tell.uid))
       assertEquals(replaced.map(_.creator), Right(Samples.tell.creator))
@@ -350,12 +354,12 @@ abstract class SourceServiceContract extends FunSuite:
         tags = Some(Patch.Tags(add = Vector(Source.Tag("walls")), remove = Vector(Source.Tag("zq-oracle")), None)),
         expected = Some(Samples.tell.updated)
       )
-      val patched = sources.patch(Citekey("zqalpha1989_walls"), first)
+      val patched = sources.patch(Citekey("zqalpha1989_walls"), first)(using writer)
       assertEquals(patched.map(_.summary), Right(Some(Source.Summary("Walls, again."))))
       assertEquals(patched.map(_.tags), Right(Vector(Source.Tag("zq-trade"), Source.Tag("walls"))))
       assertEquals(sources.get(Samples.tell.citekey), patched)
       assertEquals(
-        sources.patch(Samples.tell.citekey, first).left.map(_.toVector),
+        sources.patch(Samples.tell.citekey, first)(using writer).left.map(_.toVector),
         Left(Vector[Problem](Patch.Problem.Stale(Samples.tell.citekey, Samples.tell.updated)))
       )
     }
@@ -363,7 +367,7 @@ abstract class SourceServiceContract extends FunSuite:
   test("a patch of a citekey no source has is missing"):
     withService(library) { sources =>
       assertEquals(
-        sources.patch(Citekey("zqnobody1900_y"), unchanged).left.map(_.toVector),
+        sources.patch(Citekey("zqnobody1900_y"), unchanged)(using writer).left.map(_.toVector),
         Left(Vector[Problem](Source.Problem.Missing(Citekey("zqnobody1900_y"))))
       )
     }
@@ -414,9 +418,12 @@ abstract class SourceServiceContract extends FunSuite:
       findings = Vector.empty
     )
     withService(linked) { sources =>
-      assertEquals(sources.patch(Samples.bare.citekey, superseded).map(_.status), Right(Source.Status.Superseded))
       assertEquals(
-        sources.patch(Samples.tell.citekey, superseded).left.map(_.toVector),
+        sources.patch(Samples.bare.citekey, superseded)(using writer).map(_.status),
+        Right(Source.Status.Superseded)
+      )
+      assertEquals(
+        sources.patch(Samples.tell.citekey, superseded)(using writer).left.map(_.toVector),
         Left(Vector[Problem](Patch.Problem.SupersededUnlinked(Samples.tell.citekey)))
       )
     }
