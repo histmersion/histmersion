@@ -51,9 +51,9 @@ final class HostDownload(outbound: Outbound, largest: CopyLimit):
 
   @tailrec private def followed(url: Url, hops: Int): Either[HostDownload.Stop, Response] =
     admitted(url) match
-      case Some(refused) => Left(HostDownload.Stop.Failed(refused))
-      case None          =>
-        outbound.download(Request.get(url), Response.Largest.lift.rewrapped(largest)) match
+      case Left(refused) => Left(HostDownload.Stop.Failed(refused))
+      case Right(at)     =>
+        outbound.download(Request.get(url), at, Response.Largest.lift.rewrapped(largest)) match
           case Left(problems) if problems.exists(oversized) => Left(HostDownload.Stop.Oversized)
           case Left(_)       => Left(HostDownload.Stop.Failed(Plugin.Failure.Unreachable))
           case Right(answer) =>
@@ -69,15 +69,15 @@ final class HostDownload(outbound: Outbound, largest: CopyLimit):
     case HttpProblem.Oversized(_) => true
     case _                        => false
 
-  private def admitted(url: Url): Option[Plugin.Failure] =
+  private def admitted(url: Url): Either[Plugin.Failure, Address] =
     (url.transport, url.host) match
       case (Some(Url.Transport.Https), Some(host)) =>
         outbound.addresses(host) match
-          case Left(_)                                                            => Some(Plugin.Failure.Unreachable)
-          case Right(addresses) if addresses.forall(public) && addresses.nonEmpty => None
-          case Right(_)                                                           => Some(HostDownload.outsidePolicy)
+          case Left(_)                                                    => Left(Plugin.Failure.Unreachable)
+          case Right(first +: others) if (first +: others).forall(public) => Right(first)
+          case Right(_)                                                   => Left(HostDownload.outsidePolicy)
       case (Some(Url.Transport.Https), None) | (Some(Url.Transport.Http), _) | (None, _) =>
-        Some(HostDownload.outsidePolicy)
+        Left(HostDownload.outsidePolicy)
 
   private def public(address: Address): Boolean = address.reach == Address.Reach.Public
 

@@ -2,7 +2,7 @@ package com.histmersion.plugin.testkit
 
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.plugin.testkit.recorded.Exchange
-import com.histmersion.util.http.{Header, Http, Request, Response, Status, Url}
+import com.histmersion.util.http.{Address, Header, Http, Request, Response, Status, Url}
 import com.histmersion.util.nonempty.NonEmptyVector
 import com.histmersion.util.storage.Content
 import java.util.concurrent.atomic.AtomicReference
@@ -11,11 +11,18 @@ final private[testkit] class Wire private (
     answer: Request => Either[Problems, Response],
     seen: AtomicReference[Vector[PluginHarness.Request]],
     trouble: AtomicReference[Vector[Problems]],
-    network: Option[Http]
+    network: Option[Wire.Network]
 ):
   def outbound: Http = network match
-    case Some(real) => Http.scripted(request => sent(request), host => real.addresses(host))
-    case None       => Http.scripted(request => sent(request))
+    case Some(reach) =>
+      Http.scripted(
+        request => sent(request),
+        host => reach.resolve(host),
+        (request, at, largest) =>
+          val _ = seen.updateAndGet(_ :+ PluginHarness.Request(request.method, request.url))
+          reach.download(request, at, largest)
+      )
+    case None => Http.scripted(request => sent(request))
 
   def requests: Vector[PluginHarness.Request] = seen.get()
 
@@ -27,22 +34,32 @@ final private[testkit] class Wire private (
     answer(request)
 
 object Wire:
-  def live(outbound: Http): Wire = Wire(outbound.send, fresh, fresh, Some(outbound))
+  final private case class Network(
+      resolve: Url.Host => Either[Problems, Vector[Address]],
+      download: (Request, Address, Response.Largest) => Either[Problems, Response]
+  )
+
+  def live(outbound: Http): Wire =
+    Wire(outbound.send, fresh, fresh, Some(Network(outbound.addresses, outbound.download)))
 
   def recording(outbound: Http, recordings: Recordings): Wire =
     val trouble = fresh[Problems]
     val numbers = AtomicReference(Recordings.Number.first)
+    def kept(request: Request, answer: Either[Problems, Response]): Either[Problems, Response] =
+      val (exchange, body) = recorded(request, answer)
+      val number = numbers.getAndUpdate(Recordings.Number.after)
+      recordings.written(number, exchange, body).left.foreach(problems => trouble.updateAndGet(_ :+ problems))
+      answer
     Wire(
-      request =>
-        val answer = outbound.send(request)
-        val (exchange, body) = recorded(request, answer)
-        val number = numbers.getAndUpdate(Recordings.Number.after)
-        recordings.written(number, exchange, body).left.foreach(problems => trouble.updateAndGet(_ :+ problems))
-        answer
-      ,
+      request => kept(request, outbound.send(request)),
       fresh,
       trouble,
-      Some(outbound)
+      Some(
+        Network(
+          outbound.addresses,
+          (request, at, largest) => kept(request, outbound.download(request, at, largest))
+        )
+      )
     )
 
   def replaying(entries: Vector[Recordings.Entry]): Wire =
