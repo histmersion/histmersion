@@ -5,7 +5,7 @@ import com.histmersion.config.settings.Layers
 import com.histmersion.domain.library.Citekey
 import com.histmersion.domain.library.citations.{Articles, CitationService, Edge, PostgresEdgeRepository}
 import com.histmersion.domain.library.findings.{FindingService, PostgresFindingRepository}
-import com.histmersion.domain.library.sources.{ArticleMentions, PostgresSourceRepository, SourceService}
+import com.histmersion.domain.library.sources.{ArticleMentions, PostgresSourceRepository, Source, SourceService}
 import com.histmersion.util.database.Database
 import com.histmersion.util.identity.Ids
 import com.histmersion.util.runtime.Scope
@@ -49,7 +49,8 @@ object LibraryOracleServer:
         ),
         ids = Ids(TestComposition.clock, Random(7)),
         origin = TestComposition.origin
-      )
+      ),
+      referrers = Source.Referrer.Registry.none
     )
     val citations = CitationService(
       transactor = database.transactor,

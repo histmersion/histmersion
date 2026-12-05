@@ -392,7 +392,7 @@ object LibraryControllers:
     case Neighbor.Direction.In  => WireEdge.Direction.In
     case Neighbor.Direction.Out => WireEdge.Direction.Out
 
-  private def wire(kind: Edge.Kind): WireEdge.Kind = kind match
+  def wire(kind: Edge.Kind): WireEdge.Kind = kind match
     case Edge.Kind.References      => WireEdge.Kind.References
     case Edge.Kind.Challenges      => WireEdge.Kind.Challenges
     case Edge.Kind.Refutes         => WireEdge.Kind.Refutes

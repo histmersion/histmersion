@@ -26,6 +26,144 @@ object LibraryMarkdown:
     case LibraryOperations.ShowGraph          => Markdown.lines(Vector(graph(answer)))
     case LibraryOperations.ShowContradictions => Markdown.lines(Vector(contradictions(answer)))
     case LibraryOperations.ResolveEdges       => Markdown.lines(Vector(resolved(answer)))
+    case LibraryOperations.RenameSource       => Markdown.lines(Vector(renamed(answer)))
+    case LibraryOperations.DeleteSource       => Markdown.lines(Vector(deleted(answer)))
+
+  private def deleted(done: Source.Deletion): String =
+    val applied = done.applied == Source.Deletion.Applied(true)
+    val citekey = done.citekey.shown
+    val refused = done.blockers.nonEmpty
+    val head =
+      if applied then s"# Deleted `$citekey`"
+      else if refused then s"# Cannot delete `$citekey`"
+      else s"# Would delete `$citekey` (dry run)"
+    val blockers =
+      if done.blockers.isEmpty then Vector.empty
+      else
+        Vector("", "**Refused — fix these first (there is no override):**", "") ++
+          done.blockers.map(blocker =>
+            s"- ${label(blocker.kind)}: `${blocker.id.shown}`${blocker.title.fold("")(title => s" — ${title.shown}")}"
+          )
+    val counts =
+      if done.counts.isEmpty then
+        Vector("", s"Nothing besides the record itself ${if applied then "removed" else "would go"}.")
+      else
+        Vector("", s"**${if applied then "Removed" else "Would remove"}** (with the record itself):", "") ++
+          done.counts.map(count => s"- ${label(count.part)}: ${count.rows.shown}")
+    val aliases =
+      if done.aliases.isEmpty then Vector.empty
+      else
+        Vector(
+          "",
+          s"Old citekeys that stop resolving: ${done.aliases.map(alias => s"`${alias.shown}`").mkString(", ")}"
+        )
+    val edgesIn =
+      if done.edgesIn.isEmpty then Vector.empty
+      else
+        Vector(
+          "",
+          s"Edges of other sources to it (${if applied then "parked" else "parked, not lost"}: they come back if it " +
+            "is ingested again):",
+          ""
+        ) ++ done.edgesIn.map(edge => s"- `${edge.src.shown}` ${word(edge.kind)} → `${edge.dst.shown}`")
+    val coverage =
+      if done.coverage.isEmpty then Vector.empty
+      else Vector("", s"Coverage reasons dropped from: ${done.coverage.map(slug => s"`${slug.shown}`").mkString(", ")}")
+    val files =
+      if done.files.isEmpty then Vector("", "Stored original: none on the server.")
+      else
+        Vector("", s"Stored original (${if applied then "removed" else "removed after the commit"}):", "") ++
+          done.files.map(file => s"- `${file.shown}`")
+    val failed =
+      if done.filesFailed.isEmpty then Vector.empty
+      else
+        Vector("", "**Could not remove** (logged; remove by hand):", "") ++ done.filesFailed.map(file =>
+          s"- ${file.shown}"
+        )
+    val mentions =
+      if done.mentions.isEmpty then Vector.empty
+      else
+        Vector(
+          "",
+          s"Queue items that mention it (left as they are): ${done.mentions.map(item => s"#${item.shown}").mkString(", ")}"
+        )
+    val calibre = Vector(
+      "",
+      done.calibreId.fold("Calibre: no linked entry.")(id =>
+        s"Calibre: the record links entry ${id.shown} (not checked against the library); it is NOT touched — " +
+          "remove it in Calibre if it is there and should go too."
+      )
+    )
+    val tail =
+      if applied then
+        Vector(
+          "",
+          s"Logged as item #${done.logEntry.fold("?")(_.shown)} of the log queue. A tombstone keeps a bundle merge " +
+            s"from bringing it back. The exported mirror's `sources/$citekey.md` is not removed by " +
+            "`histmersion export` — delete it there by hand."
+        )
+      else if refused then Vector.empty
+      else Vector("", "_Dry run. Re-run with `--apply` to delete._")
+    (Vector(head, "", s"**${done.title.shown}**") ++ blockers ++ counts ++ aliases ++ edgesIn ++ coverage ++ files ++
+      failed ++ mentions ++ calibre ++ tail).mkString("\n")
+
+  private def label(kind: Source.Deletion.Kind): String = kind match
+    case Source.Deletion.Kind.Article          => "cited by article"
+    case Source.Deletion.Kind.Event            => "primary source of event"
+    case Source.Deletion.Kind.EventEdge        => "source of event relation"
+    case Source.Deletion.Kind.EventParticipant => "source of event participant"
+    case Source.Deletion.Kind.Job              => "still being written by job"
+
+  private def label(part: Source.Deletion.Part): String = part match
+    case Source.Deletion.Part.Findings        => "findings"
+    case Source.Deletion.Part.FindingPlaces   => "gazetteer assignments of its findings"
+    case Source.Deletion.Part.EdgesOut        => "edges from it"
+    case Source.Deletion.Part.ParkedOut       => "parked edges from it (to works not in the corpus)"
+    case Source.Deletion.Part.EdgesIn         => "edges from other sources to it — parked, not lost"
+    case Source.Deletion.Part.Chunks          => "full-text chunks"
+    case Source.Deletion.Part.Assets          => "figures"
+    case Source.Deletion.Part.AssetLinks      => "links of its figures"
+    case Source.Deletion.Part.AssetLinksTo    => "links of other figures to it or its findings"
+    case Source.Deletion.Part.Attestations    => "attestations it makes"
+    case Source.Deletion.Part.AttestationsOf  => "other sources' attestations of its findings, edges and datings"
+    case Source.Deletion.Part.Assessments     => "assessment"
+    case Source.Deletion.Part.Aliases         => "old citekeys"
+    case Source.Deletion.Part.Identifiers     => "identifiers (DOI, file digest)"
+    case Source.Deletion.Part.EventDatings    => "event datings it gives"
+    case Source.Deletion.Part.GoalLinks       => "goal links to it"
+    case Source.Deletion.Part.CoverageReasons => "articles' reasons for leaving it out"
+
+  private def renamed(done: Source.Renamed): String =
+    val counts = done.counts
+    def listed(names: Vector[String]): String = if names.isEmpty then "none" else names.map(n => s"`$n`").mkString(", ")
+    val columns =
+      if counts.columns.isEmpty then " none"
+      else counts.columns.map(column => s"\n  - ${column.table.shown}: ${column.rows.shown}").mkString
+    val (from, to) = (done.oldCitekey.shown, done.newCitekey.shown)
+    val calibre = done.calibreId.fold(
+      s"Calibre: not pushed yet. `histmersion calibre push $to` looks for `<cli.calibre.originals-dir>/$to/paper.*` " +
+        s"— rename the `$from` directory there first, or pass `--file`."
+    )(id =>
+      s"Calibre: book ${id.shown} is linked by its id, and Calibre never stores the citekey — nothing to change there."
+    )
+    Vector(
+      s"# Renamed `$from` → `$to`",
+      "",
+      s"**${done.source.title.shown}**${done.source.year.fold("")(year => s" (${year.shown})")}",
+      "",
+      s"- findings renumbered: ${counts.findings.shown}",
+      s"- articles rewritten (a version recorded for each): ${listed(counts.articles.map(_.shown))}",
+      s"- source notes/summaries rewritten: ${listed(counts.sources.map(_.shown))}",
+      s"- `[[links]]` rewritten: ${counts.links.shown}",
+      s"- parked edges promoted: ${counts.edgesPromoted.shown}",
+      s"- other columns:$columns",
+      "",
+      s"`$from` is now an alias: every read, URL and `[[$from]]` still resolves to `$to`.",
+      "",
+      calibre,
+      "",
+      s"Mirror: the next full `histmersion export` removes `sources/$from.md`."
+    ).mkString("\n")
 
   private def source(shown: Source.Shown): String =
     val found = shown.source

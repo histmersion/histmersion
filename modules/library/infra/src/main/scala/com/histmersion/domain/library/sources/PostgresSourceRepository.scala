@@ -1,6 +1,7 @@
 package com.histmersion.domain.library.sources
 
 import com.augustnagro.magnum.sql
+import com.histmersion.domain.kernel.creator.Creator
 import com.histmersion.domain.kernel.database.{ReadTx, WriteTx}
 import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.domain.kernel.paging.Paging
@@ -228,6 +229,114 @@ final class PostgresSourceRepository extends Source.Repository:
               significance = EXCLUDED.significance, updated_at = EXCLUDED.updated_at""".update.written
     }
     Right(())
+
+  def collision(citekey: Citekey)(using ReadTx): Either[Problems, Option[Finding.Id]] =
+    val prefix = Finding.Id.prefix(citekey)
+    sql"""SELECT id FROM findings WHERE left(id, length($prefix)) = $prefix ORDER BY id COLLATE "C" LIMIT 1"""
+      .query[Finding.Id]
+      .rows
+      .map(_.headOption)
+
+  def unalias(name: Citekey, current: Citekey, at: Source.Time)(using WriteTx): Either[Problems, Unit] =
+    val _ = sql"DELETE FROM source_aliases WHERE alias = $name".update.written
+    val _ = sql"""INSERT INTO alias_tombstones (alias, source_uid, deleted_at)
+                  SELECT $name, uid, $at FROM sources WHERE citekey = $current
+                  ON CONFLICT (alias) DO UPDATE SET source_uid = EXCLUDED.source_uid,
+                                                    deleted_at = EXCLUDED.deleted_at""".update.written
+    Right(())
+
+  def rekey(rename: Rename, at: Source.Time)(using WriteTx): Either[Problems, Rename.Count] =
+    val moved = sql"""UPDATE sources SET citekey = ${rename.to}, updated_at = $at
+                      WHERE citekey = ${rename.from}""".update.written
+    val prefix = Finding.Id.prefix(rename.from)
+    val findings = sql"""UPDATE findings SET id = ${rename.to} || substr(id, length($prefix)), updated_at = $at
+                         WHERE citekey = ${rename.to} AND left(id, length($prefix)) = $prefix""".update.written
+    if moved == 1 then Right(Rename.Count.of(findings))
+    else Left(NonEmptyVector.one(Source.Problem.Missing(rename.from)))
+
+  def waiting(citekey: Citekey)(using ReadTx): Either[Problems, Vector[Edge.Name]] =
+    sql"""SELECT DISTINCT dst FROM unresolved_edges
+          WHERE dst = $citekey OR left($citekey, length(dst) + 1) = dst || '_'
+          ORDER BY dst"""
+      .query[Edge.Name]
+      .rows
+
+  def promoteAs(name: Edge.Name, citekey: Citekey, at: Source.Time)(using WriteTx): Either[Problems, Rename.Count] =
+    val created = Edge.Time.lift.carried(at)
+    sql"SELECT DISTINCT src FROM unresolved_edges WHERE dst = $name AND src <> $citekey".query[Citekey].rows.map {
+      citing =>
+        val promoted = sql"""INSERT INTO edges (src, dst, kind, creator, created_at)
+                             SELECT src, $citekey, kind, creator, $created FROM unresolved_edges
+                             WHERE dst = $name AND src <> $citekey
+                             ON CONFLICT DO NOTHING""".update.written
+        val _ = sql"DELETE FROM unresolved_edges WHERE dst = $name AND src <> $citekey".update.written
+        restamp(citing, at)
+        Rename.Count.of(promoted)
+    }
+
+  def mentioning(needle: Rename.Needle)(using ReadTx): Either[Problems, Vector[Source.Mentioning]] =
+    sql"""SELECT citekey, summary, notes FROM sources
+          WHERE strpos(lower(coalesce(notes, '') || ' ' || coalesce(summary, '')), $needle) > 0
+          ORDER BY citekey"""
+      .query[(Citekey, Option[Source.Summary], Option[Source.Notes])]
+      .rows
+      .map(_.map((citekey, summary, notes) => Source.Mentioning(citekey = citekey, summary = summary, notes = notes)))
+
+  def retext(retext: Rename.Retext, at: Source.Time)(using WriteTx): Either[Problems, Unit] =
+    val _ = sql"""UPDATE sources SET summary = ${retext.summary}, notes = ${retext.notes}, updated_at = $at
+                  WHERE citekey = ${retext.citekey}""".update.written
+    Right(())
+
+  def alias(rename: Rename, at: Source.Time)(using WriteTx): Either[Problems, Unit] =
+    val _ = sql"""INSERT INTO source_aliases (alias, citekey, created_at) VALUES (${rename.from}, ${rename.to}, $at)
+                  ON CONFLICT (alias) DO UPDATE SET citekey = EXCLUDED.citekey""".update.written
+    val _ = sql"DELETE FROM alias_tombstones WHERE alias = ${rename.from}".update.written
+    Right(())
+
+  def counted(citekey: Citekey)(using ReadTx): Either[Problems, Vector[Deletion.Count]] =
+    val parts = Vector(
+      Deletion.Part.Findings,
+      Deletion.Part.FindingPlaces,
+      Deletion.Part.EdgesOut,
+      Deletion.Part.ParkedOut,
+      Deletion.Part.EdgesIn,
+      Deletion.Part.Chunks,
+      Deletion.Part.Assessments,
+      Deletion.Part.Aliases,
+      Deletion.Part.Identifiers
+    )
+    sql"""SELECT 0, count(*)::int FROM findings WHERE citekey = $citekey
+          UNION ALL SELECT 1, count(*)::int FROM finding_places p JOIN findings f ON f.id = p.finding_id
+                     WHERE f.citekey = $citekey
+          UNION ALL SELECT 2, count(*)::int FROM edges WHERE src = $citekey
+          UNION ALL SELECT 3, count(*)::int FROM unresolved_edges WHERE src = $citekey
+          UNION ALL SELECT 4, count(*)::int FROM edges WHERE dst = $citekey AND src <> $citekey
+          UNION ALL SELECT 5, count(*)::int FROM source_chunks WHERE citekey = $citekey
+          UNION ALL SELECT 6, count(*)::int FROM assessments WHERE citekey = $citekey
+          UNION ALL SELECT 7, count(*)::int FROM source_aliases WHERE citekey = $citekey
+          UNION ALL SELECT 8, count(*)::int FROM source_identifiers i JOIN sources s ON s.uid = i.source_uid
+                     WHERE s.citekey = $citekey"""
+      .query[(Int, Int)]
+      .rows
+      .map(_.flatMap((index, rows) => parts.lift(index).map(part => Deletion.Count(part, Deletion.Rows.of(rows)))))
+
+  def citing(citekey: Citekey)(using ReadTx): Either[Problems, Vector[Edge]] =
+    sql"""SELECT src, dst, kind, creator::text, created_at FROM edges WHERE dst = $citekey AND src <> $citekey
+          ORDER BY src COLLATE "C", kind"""
+      .query[EdgeRow]
+      .rows
+      .flatMap(found => EdgeRow.decoded(Schema.Table("edges"), found.map(_.edge)))
+
+  def remove(citekey: Citekey, citing: Vector[Edge], creator: Creator, at: Source.Time)(using
+      WriteTx
+  ): Either[Problems, Unit] =
+    val _ = sql"""INSERT INTO unresolved_edges (src, dst, kind, creator)
+                  SELECT src, dst, kind, ${StoredCreator.written(creator)}::jsonb FROM edges
+                  WHERE dst = $citekey AND src <> $citekey
+                  ON CONFLICT DO NOTHING""".update.written
+    val removed = sql"DELETE FROM sources WHERE citekey = $citekey".update.written
+    restamp(citing.map(_.from).distinct, at)
+    if removed == 1 then Right(()) else Left(NonEmptyVector.one(Source.Problem.Missing(citekey)))
 
   private def one(source: Source, count: Int): Either[Problems, Source] =
     if count == 1 then Right(source) else Left(NonEmptyVector.one(Source.Problem.Missing(source.citekey)))

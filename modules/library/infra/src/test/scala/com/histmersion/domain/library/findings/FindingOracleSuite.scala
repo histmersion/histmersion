@@ -5,7 +5,7 @@ import com.histmersion.domain.kernel.geo.{Latitude, LatLon, Longitude}
 import com.histmersion.domain.kernel.time.{Period, Year}
 import com.histmersion.domain.library.Citekey
 import com.histmersion.domain.library.oracle.LibraryOracle
-import com.histmersion.domain.library.sources.{PostgresSourceRepository, Samples, SourceService}
+import com.histmersion.domain.library.sources.Samples
 import com.histmersion.util.database.{Instance, TestDatabase}
 import munit.FunSuite
 
@@ -19,7 +19,7 @@ final class FindingOracleSuite extends FunSuite:
         val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
         TestDatabase.scripted("oraclefindings", LibraryOracle.resource("fixture-resolved.sql"))
         val sources =
-          SourceService(transactor = database.transactor, repository = PostgresSourceRepository(), site = Samples.site)
+          Samples.stored(database.transactor)
         val findings =
           FindingService(transactor = database.transactor, repository = PostgresFindingRepository(), sources = sources)
         val unattributed = Creator.Unattributed(Creator.Surface.Rest)

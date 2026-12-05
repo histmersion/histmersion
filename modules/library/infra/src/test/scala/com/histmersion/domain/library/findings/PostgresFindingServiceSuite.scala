@@ -3,7 +3,7 @@ package com.histmersion.domain.library.findings
 import com.augustnagro.magnum.sql
 import com.histmersion.domain.kernel.database.Transactor
 import com.histmersion.domain.library.LibraryState
-import com.histmersion.domain.library.sources.{PostgresSourceRepository, Samples, SourceSeed, SourceService}
+import com.histmersion.domain.library.sources.{Samples, SourceSeed}
 import com.histmersion.domain.library.findings.stored.{FindingRow, FindingTables}
 import com.histmersion.util.database.{DatabaseProblem, Instance, Schema, Sql, TestDatabase}
 import com.histmersion.util.database.Sql.written
@@ -19,7 +19,7 @@ final class PostgresFindingServiceSuite extends FindingServiceContract:
           .write(Right(SourceSeed.written(seeded) + FindingSeed.written(seeded)))
           .getOrElse(fail("the seed was refused"))
         val sources =
-          SourceService(transactor = database.transactor, repository = PostgresSourceRepository(), site = Samples.site)
+          Samples.stored(database.transactor)
         use(
           FindingService(transactor = database.transactor, repository = PostgresFindingRepository(), sources = sources),
           database.transactor

@@ -12,7 +12,7 @@ import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.domain.kernel.time.{Period, Year}
 import com.histmersion.domain.library.citations.Edge
 import com.histmersion.domain.library.findings.Finding
-import com.histmersion.domain.library.sources.{Body, Patch, Put, Source, SourceService}
+import com.histmersion.domain.library.sources.{Body, Deletion, Patch, Put, Rename, Source, SourceService}
 import com.histmersion.kernel.Refusal
 import com.histmersion.util.nonempty.NonEmptyVector
 
@@ -42,8 +42,107 @@ final class WritingControllers(sources: SourceService, reads: LibraryControllers
   def resolve(using Granted.LibraryWrite): Either[Problems, WireResolved] =
     sources.resolve(manual).map(moved => WireResolved(WireResolved.Count.lift.carried(moved)))
 
+  def rename(citekey: WireCitekey, asked: WireSource.Rename)(using
+      Granted.LibraryWrite
+  ): Either[Problems, WireSource.Renamed] =
+    for
+      key <- parsed(citekey)
+      to <- parsed(asked.newCitekey)
+      done <- sources.rename(citekey = key, to = to, creator = manual)
+      shown <- reads.source(WireCitekey.lift.carried(done.source.citekey), WireSource.WithBody(false))
+    yield WireSource.Renamed(
+      oldCitekey = WireCitekey.lift.carried(done.from),
+      newCitekey = WireCitekey.lift.carried(done.source.citekey),
+      source = shown.source,
+      counts = counted(done),
+      calibreId = done.source.calibre.map(WireSource.CalibreId.lift.carried(_))
+    )
+
+  def delete(citekey: WireCitekey, asked: WireSource.Delete)(using
+      Granted.LibraryWrite
+  ): Either[Problems, WireSource.Deletion] =
+    val mode = if asked.apply.contains(WireSource.Delete.Apply(true)) then Deletion.Mode.Apply else Deletion.Mode.DryRun
+    for
+      key <- parsed(citekey)
+      done <- sources.delete(citekey = key, mode = mode, creator = manual)
+    yield wire(done)
+
 object WritingControllers:
   private def manual: Creator = Creator.Manual(Creator.Part.Unrecorded)
+
+  def wire(done: Deletion): WireSource.Deletion =
+    WireSource.Deletion(
+      citekey = WireCitekey.lift.carried(done.source.citekey),
+      title = WireSource.Title.lift.carried(done.source.title),
+      applied = done.mode match
+        case Deletion.Mode.Apply  => WireSource.Deletion.Applied(true)
+        case Deletion.Mode.DryRun => WireSource.Deletion.Applied(false),
+      blockers = done.report.blockers.map(blocker =>
+        WireSource.Deletion.Blocker(
+          kind = wire(blocker.kind),
+          id = WireSource.Deletion.Id.lift.carried(blocker.id),
+          title = blocker.title.map(WireSource.Deletion.Title.lift.carried(_))
+        )
+      ),
+      counts = done.report.counts.map(count =>
+        WireSource.Deletion.Count(part = wire(count.part), rows = WireSource.Deletion.Rows.lift.carried(count.rows))
+      ),
+      aliases = done.aliases.map(WireCitekey.lift.carried(_)),
+      edgesIn = done.edgesIn.map(edge =>
+        WireSource.Deletion.Citing(
+          src = WireCitekey.lift.carried(edge.from),
+          dst = WireCitekey.lift.carried(edge.to),
+          kind = LibraryControllers.wire(edge.kind)
+        )
+      ),
+      coverage = done.report.coverage.map(WireSource.Deletion.Coverage.lift.carried(_)),
+      files = Vector.empty,
+      filesFailed = Vector.empty,
+      mentions = done.report.mentions.map(WireSource.Deletion.Mention.lift.carried(_)),
+      calibreId = done.source.calibre.map(WireSource.CalibreId.lift.carried(_)),
+      logEntry = None
+    )
+
+  private def wire(kind: Deletion.Kind): WireSource.Deletion.Kind = kind match
+    case Deletion.Kind.Article          => WireSource.Deletion.Kind.Article
+    case Deletion.Kind.Event            => WireSource.Deletion.Kind.Event
+    case Deletion.Kind.EventEdge        => WireSource.Deletion.Kind.EventEdge
+    case Deletion.Kind.EventParticipant => WireSource.Deletion.Kind.EventParticipant
+    case Deletion.Kind.Job              => WireSource.Deletion.Kind.Job
+
+  private def wire(part: Deletion.Part): WireSource.Deletion.Part = part match
+    case Deletion.Part.Findings        => WireSource.Deletion.Part.Findings
+    case Deletion.Part.FindingPlaces   => WireSource.Deletion.Part.FindingPlaces
+    case Deletion.Part.EdgesOut        => WireSource.Deletion.Part.EdgesOut
+    case Deletion.Part.ParkedOut       => WireSource.Deletion.Part.ParkedOut
+    case Deletion.Part.EdgesIn         => WireSource.Deletion.Part.EdgesIn
+    case Deletion.Part.Chunks          => WireSource.Deletion.Part.Chunks
+    case Deletion.Part.Assets          => WireSource.Deletion.Part.Assets
+    case Deletion.Part.AssetLinks      => WireSource.Deletion.Part.AssetLinks
+    case Deletion.Part.AssetLinksTo    => WireSource.Deletion.Part.AssetLinksTo
+    case Deletion.Part.Attestations    => WireSource.Deletion.Part.Attestations
+    case Deletion.Part.AttestationsOf  => WireSource.Deletion.Part.AttestationsOf
+    case Deletion.Part.Assessments     => WireSource.Deletion.Part.Assessments
+    case Deletion.Part.Aliases         => WireSource.Deletion.Part.Aliases
+    case Deletion.Part.Identifiers     => WireSource.Deletion.Part.Identifiers
+    case Deletion.Part.EventDatings    => WireSource.Deletion.Part.EventDatings
+    case Deletion.Part.GoalLinks       => WireSource.Deletion.Part.GoalLinks
+    case Deletion.Part.CoverageReasons => WireSource.Deletion.Part.CoverageReasons
+
+  private def counted(done: Rename.Done): WireSource.Renamed.Counts =
+    WireSource.Renamed.Counts(
+      findings = WireSource.Renamed.Rows.lift.carried(done.findings),
+      articles = done.referred.texts.map(text => WireSource.Renamed.Article.lift.carried(text.owner)),
+      sources = done.retexted.map(retext => WireCitekey.lift.carried(retext.citekey)),
+      links = WireSource.Renamed.Rows.lift.carried(done.links + done.referred.links),
+      columns = done.referred.columns.map(column =>
+        WireSource.Renamed.Column(
+          table = WireSource.Renamed.Table.lift.carried(column.table),
+          rows = WireSource.Renamed.Rows.lift.carried(column.rows)
+        )
+      ),
+      edgesPromoted = WireSource.Renamed.Rows.lift.carried(done.promoted)
+    )
 
   private def refused[T](refusal: Refusal[T]): Problems =
     NonEmptyVector.one(LibraryControllers.Problem.Malformed(refusal.newtype))

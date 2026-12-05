@@ -68,7 +68,8 @@ final class McpSuite extends FunSuite:
         "graph",
         "contradictions",
         "put_source",
-        "patch_source"
+        "patch_source",
+        "rename_source"
       )
     )
 
