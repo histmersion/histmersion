@@ -9,7 +9,7 @@ import com.histmersion.domain.library.LibraryState
 import com.histmersion.domain.library.citations.{Articles, CitationService, Cited}
 import com.histmersion.domain.library.findings.FindingService
 import com.histmersion.domain.library.notes.stored.NoteYaml
-import com.histmersion.domain.library.sources.{ArticleMentions, Body, Passages, SourceService}
+import com.histmersion.domain.library.sources.{ArticleMentions, Body, Passages, Source, SourceService}
 import com.histmersion.domain.personal.{
   Bookmark,
   BookmarkService,
@@ -131,6 +131,7 @@ final case class TestComposition(
       findings = findings,
       citations = citations,
       sourceNotes = NoteYaml(),
+      doiResolver = Source.Doi.Resolver("https://doi.org/"),
       reloading = Reloading(Graph[Layers, Http^{}](layers, TestComposition.clock), settings, Reload.Drain(0L))(using
         TestComposition.offline
       ),

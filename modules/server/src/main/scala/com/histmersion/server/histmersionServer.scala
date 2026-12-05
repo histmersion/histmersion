@@ -103,6 +103,7 @@ import sttp.tapir.server.netty.sync.NettySyncServer
       client <- HttpConfig.settings(layers.resolved).left.map(_.toString)
       pluginHost <- PluginHostConfig.settings(layers.resolved).left.map(_.toString)
       library <- LibraryConfig.settings(layers.resolved).left.map(_.toString)
+      shown <- LibraryConfig.pages(layers.resolved).left.map(_.toString)
     yield Database.open(database, Instance.Holder("histmersion-server")) { opened =>
       opened.holding {
         val sources = SourceService(
@@ -221,6 +222,7 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                         )
                       ),
                       sourceNotes = NoteYaml(),
+                      doiResolver = shown.doiResolver,
                       reloading = Reloading(graph, settings, reload.drain),
                       restarter = stop
                     )
@@ -258,7 +260,8 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                             }
                     val options = composition.options
                     val endpoints =
-                      composition.served.toList ++ WebPage(index, loader, build, composition.authentication).endpoints
+                      composition.served.toList ++ composition.pages.endpoints ++
+                        WebPage(index, loader, build, composition.authentication).endpoints
                     val binding = summon[Scope].lending(
                       NettySyncServer(options, NettyConfig.default.eventLoopConfig(NettyConfig.EventLoopConfig.nio))
                         .host(hosts.headOption.getOrElse("127.0.0.1"))
