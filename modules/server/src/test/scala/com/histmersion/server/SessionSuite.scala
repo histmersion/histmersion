@@ -124,3 +124,68 @@ final class SessionSuite extends FunSuite:
     assertEquals(seen.proven, 200)
     assertEquals(seen.stale._1, 403, seen.stale._2)
     assert(seen.stale._2.contains(""""StaleSession""""), seen.stale._2)
+
+  final private case class Gate(
+      bare: (Option[String], String),
+      wrong: (Int, Option[String]),
+      opened: (Int, Option[String]),
+      resumed: (Option[String], String),
+      session: Int,
+      written: Int
+  )
+
+  test("a page the network needs the key for opens without a session; the key opens one, the page resumes it"):
+    val composition = TestComposition(
+      reference,
+      trusted = Vector.empty,
+      trustedAs = TestComposition.owner,
+      keyed = TestComposition.Keyed(Vector(loopback), Some(Secret(Access.Written("sesame"))))
+    ).composition
+    val page = WebPage(
+      """<meta content="{{session}}">""",
+      getClass.getClassLoader,
+      TestComposition.build,
+      composition.authentication
+    )
+    val write =
+      """{"changes":[{"key":"histmersion.server.port","value":"8001"}],"literalConsent":false,"reload":false}"""
+    val seen = Scope.supervised {
+      val server = NettySyncServer(composition.options).host("127.0.0.1").port(0)
+      val binding =
+        summon[Scope].lending(server.addEndpoints(composition.endpoints.toList ++ page.endpoints).start())
+      val backend = DefaultSyncBackend()
+      val root = uri"http://127.0.0.1:${binding.port}"
+      def token(answer: Response[Either[String, String]]): String =
+        body(answer).stripPrefix("""<meta content="""").stripSuffix("""">""")
+      try
+        val bare = basicRequest.get(root).send(backend)
+        val wrong = basicRequest.post(uri"$root/session").header(HeaderNames.Authorization, "Bearer open").send(backend)
+        val opened =
+          basicRequest.post(uri"$root/session").header(HeaderNames.Authorization, "Bearer sesame").send(backend)
+        val cookie = opened.header(HeaderNames.SetCookie).map(_.takeWhile(_ != ';')).getOrElse("")
+        val resumed = basicRequest.get(root).header(HeaderNames.Cookie, cookie).send(backend)
+        Gate(
+          bare = (bare.header(HeaderNames.SetCookie), token(bare)),
+          wrong = (wrong.code.code, wrong.header(HeaderNames.SetCookie)),
+          opened = (opened.code.code, opened.header(HeaderNames.SetCookie)),
+          resumed = (resumed.header(HeaderNames.SetCookie), token(resumed)),
+          session = basicRequest.get(uri"$root/api/session").header(HeaderNames.Cookie, cookie).send(backend).code.code,
+          written = basicRequest
+            .post(uri"$root/api/settings")
+            .header(HeaderNames.Cookie, cookie)
+            .header(SessionToken.header, token(resumed))
+            .body(write)
+            .send(backend)
+            .code
+            .code
+        )
+      finally backend.close()
+    }
+    assertEquals(seen.bare, (None, ""))
+    assertEquals(seen.wrong, (403, None))
+    assertEquals(seen.opened._1, 204)
+    assert(seen.opened._2.exists(_.endsWith("; Path=/; HttpOnly; SameSite=Strict")), seen.opened._2.toString)
+    assertEquals(seen.resumed._1, None)
+    assert(SessionToken.read(seen.resumed._2).isDefined, seen.resumed._2)
+    assertEquals(seen.session, 200)
+    assertEquals(seen.written, 200)

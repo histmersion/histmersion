@@ -31,10 +31,22 @@ final class ServerAuthentication(access: Access, sessions: SessionKey) extends A
       case Access.Admission.Keyed     => Principal.Local
     }
 
-  def opening(request: ServerRequest): Option[ServerAuthentication.Opened] =
-    admitted(request, Access.Change.Reads, Access.Session.Absent).toOption.map(_ =>
-      ServerAuthentication.Opened(sessions.issue(), secure(request))
-    )
+  def opening(request: ServerRequest): ServerAuthentication.Opening =
+    ServerAuthentication.cookie(request).flatMap(sessions.resumed) match
+      case Some(held) if admitted(request, Access.Change.Reads, Access.Session.Unproven).isRight =>
+        ServerAuthentication.Opening.Resumed(held.token)
+      case _ =>
+        admitted(request, Access.Change.Reads, Access.Session.Absent) match
+          case Right(_) =>
+            ServerAuthentication.Opening.Issued(ServerAuthentication.Opened(sessions.issue(), secure(request)))
+          case Left(_) => ServerAuthentication.Opening.Closed
+
+  def keyed(request: ServerRequest): Either[Problems, ServerAuthentication.Opened] =
+    admitted(request, Access.Change.Writes, Access.Session.Absent).flatMap {
+      case Access.Admission.Keyed => Right(ServerAuthentication.Opened(sessions.issue(), secure(request)))
+      case Access.Admission.Trusted | Access.Admission.Sessioned =>
+        Left(NonEmptyVector.one(Access.Problem.KeyRequired))
+    }
 
   private def admitted(
       request: ServerRequest,
@@ -70,6 +82,11 @@ final class ServerAuthentication(access: Access, sessions: SessionKey) extends A
       ServerAuthentication.forwardedHttps(request)
 
 object ServerAuthentication:
+  enum Opening:
+    case Issued(opened: Opened)
+    case Resumed(token: SessionToken)
+    case Closed
+
   final case class Opened(issued: SessionKey.Issued, secure: Boolean):
     def setCookie: String =
       val attributes = Vector("Path=/", "HttpOnly", "SameSite=Strict") ++ Option.when(secure)("Secure")
