@@ -18,7 +18,8 @@ is in flight, and what is missing and why.
 | S7, part a: a source's findings, model and store (lane 2) | in flight (stacked on #302) | `library-model` `domain.library.findings`: `Finding` (id, uid, citekey, claim, region, the point as a kernel `LatLon`, period, period name, tags, `Finding.Confidence` and `Finding.Significance` — master's words only: an unknown stored word is the column's problem, where master read an unknown confidence as none —, creator, created, updated, origin; the repository port), `FindingService.ofSource` (a former citekey reads the current source's findings; an unknown citekey is `Source.Problem.Missing`) with `Implementation` and `InMemory` over `LibraryState.findings`; `library-infra`: `FindingRow` (the stored words, a point needs both coordinates in range), `PostgresFindingRepository` (by id in byte order, `COLLATE "C"`, where master used the database's collation). `FindingServiceContract` on both twins (3 each), `FindingRowSuite` (2), a stored unknown confidence refused on Postgres, and on S0's resolved fixture alpha's three findings equal master's `GET /api/sources/zqalpha1990_tell` findings (`FindingOracleSuite`). Not yet: the data check of `findings` on a restored copy, the map feed, facets, histogram and aggregate (S7b) |
 | S2/S3 on the wire: passages, citekeys, aliases, neighbors, graph, contradictions | in flight (stacked on #280) | `library-wire` `LibraryOperations` (six operations, master's paths), the records under `api.library.{sources,citations}`, `api.kernel.creator.Creation`; `library-surface` `LibraryControllers`/`LibraryHandlers` under the new grant `library.read`; `library-config` `LibraryConfig` reads `histmersion.limits.passages` and the new `histmersion.limits.graph.{depth,max-depth}`; `Composition` lists, documents and serves the catalogue (Postgres in the main, `InMemory` in `TestComposition`). `LibraryHandlersSuite` (8), `LibraryConfigSuite` (3), `OpenApiContractSuite.library` (the six paths against master's excerpt, 36 lines). Run by hand: the server on a scratch `*_test` database with S0's crafted fixture loaded answered every GET of master's `citations.txt` before the resolve equal to master's (13; the two neighbor lists that name `zq_article` differ only there: `unresolved` until research's `Articles`, M5), and `sources.txt`'s passages, citekeys and aliases lines (7 of 7 answers equal; the 3 refusals equal in status, their bodies the new `Error`). The replay is a `server` suite: `LibraryOracleReplaySuite` loads each S0 fixture into a scratch database, serves the composition over Postgres on port 0 (the shipped `reference.conf`'s limits; research's `Articles` port given master's one article) and replays every GET step planned on that fixture, its answer normalised as master's suite did (`OracleAnswer`: keys sorted, master's layout, uids named from `names.tsv`, times masked). Of the 178 replayed steps, 21 equal master's byte for byte (citations' 13 before the resolve and the one after it; passages 5, citekeys, aliases), 3 refusals equal in status (`LibraryOracleReplay.refused`: a refusal's body is next's problem), 154 not yet, each with its slice (search: lane 2; a source's JSON, view, export, lint, articles, resolve; MCP). Markdown and MCP (`m3-library-markdown`): the catalogue is `Rendered` (`LibraryMarkdown`: master's source, passages, neighbors, graph and contradictions renderings), its five reads are MCP tools, citekeys and aliases REST and CLI only; the replay calls every planned tool step over `/mcp` too: of the 178 steps now 23 equal master's byte for byte (with `graph` and `passages`), 2 without the deferred fields, 4 refusals and 2 refused tool calls equal in status, 6 tool answers equal once master's text drops the citekey asked (`LibraryOracleReplay.Reworded`, migration.md §6), 141 not yet. `LibraryMarkdownSuite` (6), `CreationLineSuite` (2), `YearReckonedSuite` (2), `McpContractSuite` (master's five library tools in its excerpt, each difference named). Not yet: the view, export, the CLI's Markdown for the library |
 | S4 personal's sources | in flight (stacked on S2/S3 on the wire) | The coordinator's decision on #179: the ports move to `util.identity` (no new edge, no canary change; `../STATUS.md`). `util-identity-model`: `Reference` (kind, key, uid; `Reference.Kind` the closed vocabulary of item kinds, as master's `AliasKinds` was the identity area's), `Readable`/`Readables`, `Referable`/`Referables`, `Referable.Owner` and `Referable.Recorded` (an owner's live records and former keys, joined with the identity's merges and deletions), `RecordService` (`fates`: a uid's redirects followed, at most 16 hops, and the tombstones of the asked and the reached) with `Record.Repository`; `util-identity-infra`: `PostgresRecordRepository` (`uid_aliases` by a recursive query, as master's `RecordTable`, and `tombstones`); `boundary-db`: `UuidArrayDb` (a `uuid[]` of a UUID newtype, as `TextArrayDb`). Personal keeps `Target` (its `Key`, `Label` exported from `Reference`; `Target.Kind` is `Reference.Kind` — an export of the enum trips E-ALIAS), `Listed.Shown`, `Listed.of`, `Target.resolved`. Library: `SourceService.unread` (master's `ORDER BY lower(title), citekey`, a page and its total) and `known`, `Source.Readable` and `Source.Referable`; the composition registers both (`PersonalOwners`). Tests: `ReferableSuite` (6: the records in memory and `Recorded` over an owner and `RecordService.InMemory` describe and resolve alike), `ReferablesSuite` (3), `ReadablesSuite` (3), `ListedSuite` (5), `RecordServiceContract` on both twins (2 each), `SourceServiceContract` on both twins (12 each: unread, known, the two ports), `ColumnSuite` (`uuid[]` round trip). The side-by-side run found that a read mark was answered under the key it was made with: a mark's answer and the reading list now show the item's current key and title (`ReadingService.mark` answers a `Listed[ReadMark]`, `MarksControllers.wire` takes it; `ReadingServiceContract` and `MarksHandlersSuite` cover a renamed source). Side by side on the copy (§3): met, the articles' unread page waits for M5 |
-| S5, S6a, S6, S7b, S8, S9 | not started | `plan.md` §3 |
+| S9 the `/source` page | in flight (`m3-source-page`, stacked on `m3-export`) | `boundary-markdown` `MarkdownHtml.tables` (flexmark with master's table options, the result through `Html.sanitised`, every image `loading="lazy"`); `wire-kernel` `Html.marked` (a search's hits wrapped in `<mark id="hlN">` in text only, master's `markText`); `library-surface` `page`: `SourcePage` (master's `Pages.source`, `HtmlRender`'s atoms, `ArticleHtml.toggle`/`matchNav`, the figure links `figures/…` → `/source/{citekey}/assets/…` numbered, a query's terms as master's `Highlight`), `Citation` (cites and cited by), `Linked` (a `[[target]]` as a source — a former citekey too —, an article by research's `Articles` port, else marked unresolved), `SourcePages` (the controller: a former citekey moves, the neighbors' records, the mentions, the scan as `Body.Text.cleaned`); `CitationService.articles` on both twins; `server/ServerPages` (`GET /source/{citekey}?full&fragment&q`: the shell, 301 with the query kept, 404 with master's body, `library.read`, the pages' CSP); `histmersion.ui.doi-resolver` (`LibraryConfig.pages`). Tests: `MarkdownHtmlSuite` (5), `MarkedSuite` (5), `PagesOracleSuite` (13: master's `pages.txt` lines for chips, statuses, confidences, identifiers, readable, dangling, findings, match nav, toggles and the three source pages, byte for byte; the format notice left out of master's text, M4; a significance stands in for master's free word `key_evidence`, which the model's enum has not), `SourcePagesSuite` (5), `ServerPagesSuite` (4), `CitationServiceContract` and `SourceServiceContract` (+1 each on both twins: `articles`, `linked`), `LinkSuite` (3), `LibraryConfigSuite` (+1); the server's metadata gains flexmark's five option enums and its entities table (§6). Read equivalence on the copy: §6. Not yet: the format notice (M4), the article parts (M5), the assets served (M7), the page's script (M10); `migration.md` §6 |
+| S5, S6a, S6, S7b, S8 | lane 2 (see §7) | `plan.md` §3 |
 
 ## 2. The data check on the restored copy
 
@@ -137,3 +138,59 @@ applied where the controller puts a creation on the wire, so both twins answer a
 
 The same copy served D21's spike (`../STATUS.md`): master exported every source's note
 (`GET /api/sources/{citekey}/export`, 1,350 notes). The copy was dropped afterwards, with both servers' scratch folders.
+
+## 6. Read equivalence on the copy: the `/source` page (2026-12-05)
+
+The copy: `histmersion-20261205T025146Z.dump` (still the newest `histmersion backups` lists) restored by
+`scripts/dev/data-check.sh <dump> 55473 instance sources source_aliases findings edges unresolved_edges` (1,350 sources,
+78 aliases, 16,221 findings, 2,041 edges, 12 unresolved; the articles left out, so both servers answer the article parts
+alike — empty — and those parts are M5's). Master: the installed native binary, isolated as §3 ran it, port 18474; its
+answers were recorded to a file and it was stopped (one server holds a database at a time). Next: `m3-source-page`, on
+the JVM under the tracing agent and then its native binary (pinned GraalVM CE 25.5), isolated, port 18475. For every
+citekey `/api/citekeys` lists, three requests: `/source/{citekey}?fragment=true`, `…&full=true`, and
+`…&full=true&q=the walls`; the whole page (shell included) for 20 citekeys; every former citekey with
+`?full=true&q=x y`; one unknown citekey. Bodies compared byte for byte; the remainder classified:
+
+| request (1,350 each unless named) | equal | equal once next's `&#39;` reads `'` | equal once master's formatting notice is left out (and `&#39;` read `'`) |
+|---|---:|---:|---:|
+| the page (fragment) | 692 | 340 | 318 |
+| with the whole text | 692 | 340 | 318 |
+| with the whole text, searched | 692 | 340 | 318 (the marks numbered without the notice's hits) |
+| the page in its shell (20; the `<main>` compared, the shell is `ServerPagesSuite`'s) | 6 | 6 | 8 |
+| a former citekey (78): 301, `Location` with the query, body | 78 | — | — |
+| an unknown citekey: 404, body | 1 | — | — |
+
+Nothing else differs, on the JVM and natively. The copy found one rule master had and next lacked: a `[[name]]` resolves
+to a source by its citekey, else a former citekey, else the one citekey that begins `name_` (`[[baumard2015]]` →
+`baumard2015_affluence`); next now resolves alike (`Source.Link`, `SourceService.linked` on both twins,
+`SourceServiceContract`, `LinkSuite`). The native run also found that flexmark reads its option enums reflectively
+(`BitFieldSet.of`): the agent's five flexmark types and `entities.properties` are in the server's
+`reachability-metadata.json`. The copy was dropped afterwards, master's recorded pages deleted.
+
+## 7. M3 status (2026-12-05, lane 1)
+
+**Lane 1's slices are built and proved on their branches** (the chain #282 … #333 → #334 → #336 → S9's pull request,
+all drafts into `next`, landing in the coordinator's merge passes):
+
+| slice | M3 acceptance line | met by |
+|---|---|---|
+| S1 sources read model | the data check reads every `sources` row | §2: 1,350 of 1,350 on `histmersion-20261205T025146Z.dump`, none refused; 78 of 78 aliases |
+| S0 the oracle fixture | `oracle/library/{sources,citations,search}` replayable without writes | `LibraryOracleSuite`, `LibraryOracleReplaySuite` (every step planned: replayed, a write (M4), a read after writes (M4)) |
+| S2 sources reads (get, view, passages, export, aliases, citekeys) | `oracle/library/sources.txt`; read equivalence | the replay (41 same, 2 without the deferred fields, 5 status, 6 reworded, 4 refused, 120 not yet — search's and M4's); §5 (13 reads × 1,350 sources); the export 1,350 of 1,350 byte for byte |
+| S3 citations | `oracle/library/citations.txt`; read equivalence | the replay (every citations read); §5 (neighbors, graph, contradictions × 1,350) |
+| S4 personal's sources | M2's unread page equal | §3 |
+| S9 the `/source` page | `PagesOracleSuite` for `/source`; read equivalence | `PagesOracleSuite` (13), §6 |
+| page arithmetic, the native image | — | §4 (lane 1's chain natively, no metadata added) |
+
+Every difference left is a `migration.md` §6 line with its owner milestone: the formatting checks (M4: a source's
+`formatting`, the page's notice), research's ports (M5: article mentions, an article neighbor's title, the page's
+article parts, the articles' unread page), media (M7: `illustration`, the figures' absolute links and served assets),
+the web's page script (M10). When #335 lands, `LibraryOperations.markdown` takes the asked input and the six
+`Reworded` tool answers become equal (the rebase the handoff names).
+
+**Lane 2 still owes** (lane 2's handoff): S5 the verified filter (`library-verified` Filter normalisation, proved;
+#319 and the bins #320 are in flight, page arithmetic #318); S6a the place port (#321/#322 in flight); S6 search
+(`Filter → SQL`, `search-sql.txt`, `oracle/library/search.txt`, read equivalence; not started); S7b the map feed,
+facets, histogram and aggregate (not started; the findings' data check is §2's); S8 query and schema (#324/#325 in
+flight; the query's problems on the wire remain). Until those land, `search.txt`'s lines and the search/aggregate rows
+of the replay stay `notYet`, and M3 is not accepted.
