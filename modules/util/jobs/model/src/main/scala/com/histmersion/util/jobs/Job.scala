@@ -32,6 +32,28 @@ object Job:
   object Time extends Newtype[Instant, Pure]:
     private[jobs] def of(clock: Clock): Time = carry(clock.instant().truncatedTo(ChronoUnit.MICROS))
 
+  type Count = Count.T
+  object Count extends Newtype[Int, Pure]:
+    def total(counts: Vector[Count]): Count = carry(counts.map(count => unwrap(count)).sum)
+
+  final case class Counts(queued: Count, running: Count, paused: Count, done: Count, failed: Count, cancelled: Count)
+      derives CanEqual
+
+  object Counts:
+    def none: Counts = of(Vector.empty)
+
+    def of(tallies: Vector[(Stage, Count)]): Counts =
+      def at(stage: Stage): Count =
+        Count.total(tallies.collect { case (tallied, count) if Stage.same(one = tallied, other = stage) => count })
+      Counts(
+        queued = at(Stage.Queued),
+        running = at(Stage.Running),
+        paused = at(Stage.Paused),
+        done = at(Stage.Done),
+        failed = at(Stage.Failed),
+        cancelled = at(Stage.Cancelled)
+      )
+
   enum Problem extends KernelProblem derives CanEqual:
     case Missing(job: Id[Job])
     case Moved(job: Id[Job])
@@ -48,6 +70,7 @@ object Job:
     def locked(job: Id[Job])(using WriteTx): Either[Problems, Option[Job]]
     def transition(moved: Job, from: Stage)(using WriteTx): Either[Problems, Job]
     def progress(noted: Job)(using WriteTx): Either[Problems, Job]
+    def counts(using ReadTx): Either[Problems, Vector[(Stage, Count)]]
 
   def queued(id: Id[Job], kind: Kind, creator: Creator, at: Time): Job =
     Job(id = id, kind = kind, stage = Stage.Queued, progress = None, creator = creator, created = at, updated = at)

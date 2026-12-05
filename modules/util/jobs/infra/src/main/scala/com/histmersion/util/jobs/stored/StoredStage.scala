@@ -12,3 +12,6 @@ enum StoredStage(val stage: Stage):
   case Cancelled extends StoredStage(Stage.Cancelled)
 
   def wire: String = toString.toLowerCase(Locale.ROOT)
+
+object StoredStage:
+  def read(status: String): Option[StoredStage] = values.find(stored => stored.wire == status)

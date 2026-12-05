@@ -32,7 +32,7 @@ final case class JobRow(
     case Some(document) if StoredEntry.entries(document).isDefined => JobRow.Error.Entries
     case Some(_)                                                   => JobRow.Error.Unreadable
 
-  def stage: Option[Stage] = StoredStage.values.find(stored => stored.wire == status).map(_.stage)
+  def stage: Option[Stage] = StoredStage.read(status).map(_.stage)
 
   def recordedCreator: Option[Creator] = StoredCreator.read(creator)
 

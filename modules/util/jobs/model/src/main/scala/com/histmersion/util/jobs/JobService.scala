@@ -14,6 +14,7 @@ trait JobService:
   def find(job: Id[Job]): Either[Problems, Job]
   def transition(job: Id[Job], expected: Stage, to: Stage): Either[Problems, Job]
   def progress(job: Id[Job], note: Job.Progress): Either[Problems, Job]
+  def counts: Either[Problems, Job.Counts]
 
 object JobService:
   def apply(transactor: Transactor, repository: Job.Repository, clock: Clock, ids: IdSource): JobService =
@@ -54,6 +55,8 @@ object JobService:
         yield written
       )
 
+    def counts: Either[Problems, Job.Counts] = transactor.read(repository.counts).map(Job.Counts.of)
+
   final class InMemory(state: AtomicReference[Map[Id[Job], Job]], clock: Clock, ids: IdSource) extends JobService:
     def create(kind: Job.Kind, creator: Creator): Either[Problems, Job] =
       val job = Job.queued(id = ids.next[Job](), kind = kind, creator = creator, at = Job.Time.of(clock))
@@ -69,6 +72,9 @@ object JobService:
     def progress(job: Id[Job], note: Job.Progress): Either[Problems, Job] =
       val at = Job.Time.of(clock)
       changed(job)(_.noted(progress = note, at = at))
+
+    def counts: Either[Problems, Job.Counts] =
+      Right(Job.Counts.of(state.get().values.toVector.map(job => job.stage -> Job.Count(1))))
 
     private def changed(job: Id[Job])(change: Job => Either[Job.Problem, Job]): Either[Problems, Job] =
       val before = state.getAndUpdate(jobs =>

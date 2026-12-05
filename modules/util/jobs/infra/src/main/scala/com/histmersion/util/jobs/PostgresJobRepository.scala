@@ -8,7 +8,7 @@ import com.histmersion.kernel.boundary.db.NewtypeDb.given
 import com.histmersion.util.database.{DatabaseProblem, Schema}
 import com.histmersion.util.database.Sql.{rows, written}
 import com.histmersion.util.database.stored.StoredCreator
-import com.histmersion.util.jobs.stored.{JobRow, StoredStage}
+import com.histmersion.util.jobs.stored.{JobRow, JobTable, StoredStage}
 import com.histmersion.util.jobs.verified.Stage
 import com.histmersion.util.nonempty.NonEmptyVector
 
@@ -42,6 +42,12 @@ final class PostgresJobRepository extends Job.Repository:
       sql"""UPDATE jobs SET progress = ${noted.progress}, updated_at = ${noted.updated}
              WHERE id = ${noted.id}::text AND status = ${wire(noted.stage)}""".update.written
     )
+
+  def counts(using ReadTx): Either[Problems, Vector[(Stage, Job.Count)]] =
+    sql"SELECT status, count(*)::int FROM jobs WHERE kind <> ${JobTable.runs} GROUP BY status"
+      .query[(String, Job.Count)]
+      .rows
+      .map(_.flatMap((status, count) => StoredStage.read(status).map(stored => stored.stage -> count)))
 
   private def counted(job: Job, count: Int): Either[Problems, Job] =
     if count == 1 then Right(job) else Left(NonEmptyVector.one(Job.Problem.Moved(job.id)))

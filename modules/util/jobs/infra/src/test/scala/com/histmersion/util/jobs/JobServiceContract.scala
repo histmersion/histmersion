@@ -147,6 +147,27 @@ abstract class JobServiceContract extends FunSuite:
       assertEquals(jobs.find(job.id), Right(job))
     }
 
+  test("the counts tally the jobs by the stage each is in"):
+    service { jobs =>
+      assertEquals(jobs.counts, Right(Job.Counts.none))
+      val _ = Vector(Stage.Queued, Stage.Queued, Stage.Running, Stage.Paused, Stage.Done, Stage.Done, Stage.Done)
+        .map(stage => walked(jobs, stage))
+      val _ = walked(jobs, Stage.Cancelled)
+      assertEquals(
+        jobs.counts,
+        Right(
+          Job.Counts(
+            queued = Job.Count(2),
+            running = Job.Count(1),
+            paused = Job.Count(1),
+            done = Job.Count(3),
+            failed = Job.Count(0),
+            cancelled = Job.Count(1)
+          )
+        )
+      )
+    }
+
   test("ids are distinct per job"):
     service { jobs =>
       val ids = Vector.fill(5)(created(jobs).id)
