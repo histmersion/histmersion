@@ -39,7 +39,7 @@ jobs:
           path: head
           fetch-depth: 0
           persist-credentials: false
-      - name: the commits judged, a pull request's or a merge group's against the newest base commit it contains
+      - name: the commits judged, a pull request's against its base branch's tip now, a merge group's against the newest base commit it contains
         id: subject
         env:
           EVENT: ${{ github.event_name }}
@@ -51,8 +51,10 @@ jobs:
         run: |
           if [ "$EVENT" = pull_request_target ]; then
             base_ref="$PR_BASE_REF"
-            base_sha="$PR_BASE_SHA"
             head_sha="$PR_HEAD_SHA"
+            git -C head fetch -q --no-tags origin "refs/heads/$base_ref"
+            base_sha="$(git -C head rev-parse FETCH_HEAD)"
+            echo "the event named $PR_BASE_SHA as the base"
           else
             base_ref="${QUEUE_BRANCH#gh-readonly-queue/}"
             base_ref="${base_ref%%/*}"

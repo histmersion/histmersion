@@ -126,6 +126,10 @@ The design. The integrity checks are bound to a source only the default branch's
    base is the newest commit of `next` the merge group contains (`git merge-base origin/next <group>`), so every entry
    ahead of it in the queue is judged together with it, under `next`'s own enforcement. It accepts only runs of the
    `merge_group` event, from this repository, on a `gh-readonly-queue/next/…` or `gh-readonly-queue/master/…` branch.
+   For a pull request the base is its base branch's tip when the run starts, fetched by the job, never the event's
+   `pull_request.base.sha`: GitHub does not refresh that when the base branch moves (#298's reopen at 11:08 on
+   2026-12-05 still carried `7da3e178c`, an hour after `next` had moved to `08fdccf5c`), so base-rules overlaid an
+   enforcement older than the code it judged, and a rerun, which replays the payload, could never recover.
 3. **The three integrity jobs are unchanged** (base checkout, `base/scripts/enforcement/integrity.sh`, the base's
    enforcement overlaid), and the job `integrity-report` then posts each job's result as the app's commit status on the
    judged commit: `integrity/signatures`, `integrity/base-rules`, `integrity/base-canaries`. It runs none of the pull
