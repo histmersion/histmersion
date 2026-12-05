@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ListBucketResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><Name>pmc-oa-opendata</Name><Prefix>metadata/PMC6936844.</Prefix><KeyCount>1</KeyCount><MaxKeys>1000</MaxKeys><IsTruncated>false</IsTruncated><Contents><Key>metadata/PMC6936844.1.json</Key><LastModified>2026-06-26T22:33:52.000Z</LastModified><ETag>&quot;322ea35b6aa41c9b5ffd914e055b5b18&quot;</ETag><ChecksumAlgorithm>CRC32</ChecksumAlgorithm><ChecksumType>FULL_OBJECT</ChecksumType><Size>850</Size><StorageClass>STANDARD</StorageClass></Contents></ListBucketResult>
