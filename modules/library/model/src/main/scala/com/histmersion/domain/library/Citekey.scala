@@ -8,7 +8,17 @@ type Citekey = Citekey.T
 object Citekey extends Newtype[String, Citekey.Rule]:
   type Rule = Match["(?!.*\\.\\.)[a-z][a-z0-9_.-]{1,120}"]
 
+  private val linkShape: Pattern = Pattern.compile("(?=.*(?:_|\\d{4}))[a-z][a-z0-9_]*")
+
   extension (citekey: Citekey)
+    private[library] def linkShaped: Boolean = linkShape.matcher(unwrap(citekey)).matches()
+
+    def shortForms: Vector[Citekey] =
+      val text = unwrap(citekey)
+      text.indices.toVector
+        .filter(index => index > 0 && text.charAt(index) == '_')
+        .flatMap(index => refine(text.take(index)).toOption)
+
     private[library] def continues(name: Citekey): Boolean =
       val pattern = unwrap(name).split("_", -1).map(part => Pattern.quote(part)).mkString(".") + "_.*"
       unwrap(citekey).matches(pattern)
