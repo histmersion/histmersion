@@ -135,7 +135,7 @@ object Architecture {
       full ++ Seq(Config, Verified),
       Seq.empty
     ),
-    Area("personal", utilNames, full, Seq.empty)
+    Area("personal", utilNames, full :+ Config, Seq.empty)
   )
 
   val areas: Seq[Area] = utilAreas.map { area =>
