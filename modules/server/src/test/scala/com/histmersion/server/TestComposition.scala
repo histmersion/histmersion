@@ -4,7 +4,7 @@ import com.histmersion.api.settings.instance.Info
 import com.histmersion.config.settings.{LayeredSettings, Layers, ReferenceConf}
 import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.domain.kernel.paging.Paging
-import com.histmersion.domain.personal.{Bookmark, BookmarkService, Referables}
+import com.histmersion.domain.personal.{Bookmark, BookmarkService, Note, NoteService, Referables}
 import com.histmersion.util.database.Schema
 import com.histmersion.util.identity.{Ids, Origin}
 import com.histmersion.util.settings.{Access, SettingsFile}
@@ -34,6 +34,15 @@ final case class TestComposition(reference: String, trusted: Vector[Access.Netwo
       info = Info(Info.Name("Histmersion"), Info.Version("test")),
       schema = Schema.Version("116"),
       bookmarks = BookmarkService.InMemory(AtomicReference(Map.empty[Id[Bookmark], Bookmark]), TestComposition.site),
+      notes = NoteService.InMemory(
+        AtomicReference(Map.empty[Id[Note], Note]),
+        NoteService.Site(
+          clock = TestComposition.clock,
+          ids = Ids(TestComposition.clock, Random(23)),
+          origin = TestComposition.origin,
+          referables = Referables.none
+        )
+      ),
       listLimit = Paging.Size(200)
     )
 

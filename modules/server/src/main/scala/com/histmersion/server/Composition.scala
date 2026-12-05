@@ -3,7 +3,7 @@ package com.histmersion.server
 import com.histmersion.api.personal.PersonalOperations
 import com.histmersion.api.settings.SettingsOperations
 import com.histmersion.domain.kernel.paging.Paging
-import com.histmersion.domain.personal.{BookmarkService, MarksControllers, MarksHandlers}
+import com.histmersion.domain.personal.{BookmarkService, MarksControllers, MarksHandlers, NoteService}
 import com.histmersion.api.settings.instance.{Info, InstanceOperations}
 import com.histmersion.operations.grant.Authorizer
 import com.histmersion.operations.registry.Registry
@@ -29,6 +29,7 @@ final class Composition(
     val info: Info,
     val schema: Schema.Version,
     val bookmarks: BookmarkService,
+    val notes: NoteService,
     val listLimit: Paging.Size
 ):
   lazy val policy: ServerPolicy = DI.wire[ServerPolicy]

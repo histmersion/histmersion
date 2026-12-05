@@ -4,7 +4,13 @@ import com.histmersion.api.settings.instance.Info
 import com.histmersion.config.database.DatabaseConfig
 import com.histmersion.config.personal.PersonalConfig
 import com.histmersion.config.settings.{AccessConfig, LayeredSettings, Layers, ReferenceConf}
-import com.histmersion.domain.personal.{BookmarkService, PostgresBookmarkRepository, Referables}
+import com.histmersion.domain.personal.{
+  BookmarkService,
+  NoteService,
+  PostgresBookmarkRepository,
+  PostgresNoteRepository,
+  Referables
+}
 import com.histmersion.kernel.boundary.config.NewtypeConfig.given
 import com.histmersion.util.database.{Database, Instance}
 import com.histmersion.util.identity.{Ids, OriginService, PostgresOriginRepository}
@@ -70,6 +76,16 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                   transactor = opened.transactor,
                   repository = PostgresBookmarkRepository(),
                   site = BookmarkService.Site(
+                    clock = clock,
+                    ids = Ids(clock, SecureRandom()),
+                    origin = origin.id,
+                    referables = Referables.none
+                  )
+                ),
+                notes = NoteService(
+                  transactor = opened.transactor,
+                  repository = PostgresNoteRepository(),
+                  site = NoteService.Site(
                     clock = clock,
                     ids = Ids(clock, SecureRandom()),
                     origin = origin.id,

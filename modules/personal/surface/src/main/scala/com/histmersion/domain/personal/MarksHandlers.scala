@@ -19,3 +19,15 @@ final class MarksHandlers(controllers: MarksControllers, authorizer: Authorizer)
         authorizer.lend(Grant.PersonalWrite, principal)(controllers.editBookmark(input._1, input._2)).flatten
       case PersonalOperations.RemoveBookmark =>
         authorizer.lend(Grant.PersonalWrite, principal)(controllers.removeBookmark(input)).flatten
+      case PersonalOperations.Notes =>
+        authorizer
+          .lend(Grant.PersonalRead, principal)(controllers.notes(input._1, input._2, input._3, input._4))
+          .flatten
+      case PersonalOperations.ShowNote =>
+        authorizer.lend(Grant.PersonalRead, principal)(controllers.showNote(input)).flatten
+      case PersonalOperations.AddNote =>
+        authorizer.lend(Grant.PersonalWrite, principal)(controllers.addNote(input)).flatten
+      case PersonalOperations.EditNote =>
+        authorizer.lend(Grant.PersonalWrite, principal)(controllers.editNote(input._1, input._2)).flatten
+      case PersonalOperations.RemoveNote =>
+        authorizer.lend(Grant.PersonalWrite, principal)(controllers.removeNote(input)).flatten
