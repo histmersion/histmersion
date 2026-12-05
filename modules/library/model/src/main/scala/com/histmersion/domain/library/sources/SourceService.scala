@@ -21,6 +21,7 @@ trait SourceService:
   def passages(citekey: Citekey, asked: Passages.Asked): Either[Problems, Passages]
   def citekeys: Either[Problems, Vector[Citekey]]
   def aliases: Either[Problems, Vector[Source.Alias]]
+  def linked(names: Set[Citekey]): Either[Problems, Map[Citekey, Citekey]]
   def unread(read: Source.Read, page: Paging): Either[Problems, Paging.Paged[Source]]
   def known(citekeys: Set[Citekey], uids: Set[Id[Record]]): Either[Problems, Source.Known]
 
@@ -64,6 +65,9 @@ object SourceService:
 
     def aliases: Either[Problems, Vector[Source.Alias]] =
       transactor.read(repository.aliases)
+
+    def linked(names: Set[Citekey]): Either[Problems, Map[Citekey, Citekey]] =
+      if names.isEmpty then Right(Map.empty) else transactor.read(repository.linked(names)).map(Source.Link.chosen)
 
     def unread(read: Source.Read, page: Paging): Either[Problems, Paging.Paged[Source]] =
       transactor.read(repository.unread(read, page))
@@ -119,6 +123,20 @@ object SourceService:
 
     def citekeys: Either[Problems, Vector[Citekey]] =
       Right(state.get().sources.keys.toVector.sorted)
+
+    def linked(names: Set[Citekey]): Either[Problems, Map[Citekey, Citekey]] =
+      val library = state.get()
+      val links = names.toVector.flatMap { name =>
+        library.sources.keys.toVector.collect {
+          case citekey if citekey == name =>
+            Source.Link(name = name, citekey = citekey, rank = Source.Link.Rank.Exact)
+          case citekey if citekey.continues(name) =>
+            Source.Link(name = name, citekey = citekey, rank = Source.Link.Rank.Prefix)
+        } ++ library.renamed
+          .get(name)
+          .map(current => Source.Link(name = name, citekey = current, rank = Source.Link.Rank.Former))
+      }
+      Right(Source.Link.chosen(links))
 
     def aliases: Either[Problems, Vector[Source.Alias]] =
       Right(

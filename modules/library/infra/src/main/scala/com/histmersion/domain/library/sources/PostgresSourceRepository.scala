@@ -49,6 +49,24 @@ final class PostgresSourceRepository extends Source.Repository:
       .rows
       .map(_.map((former, current) => Source.Alias(former = former, current = current)))
 
+  def linked(names: Set[Citekey])(using ReadTx): Either[Problems, Vector[Source.Link]] =
+    val wanted = names.toVector
+    sql"""SELECT t.target, s.citekey, CASE WHEN s.citekey = t.target THEN 0 ELSE 2 END
+          FROM unnest($wanted::text[]) AS t(target)
+          JOIN sources s ON s.citekey = t.target OR s.citekey LIKE t.target || '#_%' ESCAPE '#'
+          UNION ALL
+          SELECT t.target, a.citekey, 1
+          FROM unnest($wanted::text[]) AS t(target)
+          JOIN source_aliases a ON a.alias = t.target"""
+      .query[(Citekey, Citekey, Int)]
+      .rows
+      .map(_.map((name, citekey, rank) => Source.Link(name = name, citekey = citekey, rank = ranked(rank))))
+
+  private def ranked(rank: Int): Source.Link.Rank = rank match
+    case 0 => Source.Link.Rank.Exact
+    case 1 => Source.Link.Rank.Former
+    case _ => Source.Link.Rank.Prefix
+
   def unread(read: Source.Read, page: Paging)(using ReadTx): Either[Problems, Paging.Paged[Source]] =
     val keys = read.citekeys.toVector
     val ids = read.uids.toVector

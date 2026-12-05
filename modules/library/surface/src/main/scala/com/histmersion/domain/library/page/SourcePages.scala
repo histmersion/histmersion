@@ -93,15 +93,14 @@ final class SourcePages(
 
   private def links(texts: Vector[String]): Either[Problems, Linked.Lookup] =
     val targets = Linked.targets(texts)
+    val named = targets.flatMap(target => Citekey.lift.parsed(target).toOption.map(target -> _))
     for
-      listed <- all(targets)(target =>
-        Citekey.lift.parsed(target) match
-          case Left(_)        => Right(None)
-          case Right(citekey) =>
-            sources.get(citekey) match
-              case Right(source)                                       => Right(Some(target -> source))
-              case Left(problems) if problems.toVector.forall(missing) => Right(None)
-              case Left(problems)                                      => Left(problems)
+      linked <- sources.linked(named.map((_, citekey) => citekey).toSet)
+      listed <- all(named.flatMap((target, name) => linked.get(name).map(target -> _)))((target, citekey) =>
+        sources.get(citekey) match
+          case Right(source)                                       => Right(Some(target -> source))
+          case Left(problems) if problems.toVector.forall(missing) => Right(None)
+          case Left(problems)                                      => Left(problems)
       )
       sourced = listed.flatten.toMap
       titled <- citations.articles(targets.filterNot(sourced.contains).map(Edge.Name.lift.carried(_)).toSet)
