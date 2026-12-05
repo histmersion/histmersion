@@ -27,7 +27,7 @@ Composition and clients:
 | project | holds | depends on |
 |---|---|---|
 | `server` | `@main def histmersionServer`, the composition (builds every service, controller and registry; implements none), `server.views` (operations joining domains), `server.instance` (version, health, about, the page's config and counters, restart) | every `*-surface`, `*-infra`, `*-config`, the operations runtime, the HTTP and MCP adapters, the plugin host |
-| `cli` | `@main def histmersionCli`, the command line generated from the operation catalogue, the console adapters | every `*-wire` (JVM), `cli-kernel`, `console`, the boundary instances for scallop — never a model, infra or surface part |
+| `cli` | `@main def histmersionCli`, the command line generated from the operation catalogue, the console adapters | every `*-wire` (JVM), `cli-kernel`, `console`, the boundary instances for scallop; `util-storage-infra` (the files it reads: the user's settings file and the token file, through `Files` as the server reads them) and `util-settings-config` (`reference.conf` and the layers that resolve `cli.*`) — never another model, infra or surface part, never `util.database` |
 | `web` | `@main def histmersionWeb`, the Laminar page | every `*-wire` (JS), `web-kernel` — nothing else |
 
 ## 2. The kernel projects
@@ -39,7 +39,7 @@ Composition and clients:
 | `nonempty-derivation` | a Hearth `IsCollection` provider: Kindlings derives a `NonEmptyVector`'s codec and schema as a list refused when empty (`minItems: 1`); compile time only, a `% Provided` edge of every part that derives codecs or schemas, never in a binary | nonempty, Hearth | JVM + JS |
 | `kernel-verified` | the kernel's decisions proved by Stainless (`verification.md` §3.1): historical and astronomical years, periods, the `int8range` encoding, page arithmetic; its check project `kernel-verified-check` | the Stainless library | JVM |
 | `domain-kernel` | the shared kernel of the domain: `Principal`, `Permission`, `Granted[P]`, `Self`, `Creator`, `Licence`, `Attribution`, `Year`, `Period`, `LatLon`, `Revision`, `Problem` and `Outcome`, `Clock`, `IdSource`, `Transactor` and the transaction capabilities | newtype, nonempty, kernel-verified | JVM |
-| `wire-kernel` | the client copies of the shared values (all `Pure`), `Html` and `html"…"`, `Markdown`, the JSON AST, `Operation` and `Surfaces` (descriptors only), the problem entry and `Outcome` on the wire | newtype, nonempty, jsoniter, Kindlings, tapir core | JVM + JS |
+| `wire-kernel` | the client copies of the shared values (all `Pure`), `Html` and `html"…"`, `Markdown`, the JSON AST, `Operation` and `Surfaces` (descriptors only), the problem entry and `Outcome` on the wire | newtype, nonempty, boundary-json, boundary-text (a renderer's text), jsoniter, Kindlings, tapir core | JVM + JS |
 | `boundary-json`, `boundary-db`, `boundary-config`, `boundary-cli`, `boundary-dom`, `boundary-text`, `boundary-faults` | the lifted instances that translate a newtype to and from the outside (`kernel.md` §2); the only code that can reach a newtype's raw value; `boundary-faults` turns an outside failure into a `Problem` | newtype + their one library (config: sconfig and its Kindlings reader; faults: domain-kernel) | JSON, text: JVM + JS; DOM: JS; others JVM |
 | `operations` | the registry runtime: binds each operation to its handler, projects REST (Tapir), MCP (Chimp) and the CLI descriptor, resolves the principal, grants permissions, maps problems to outcomes | domain-kernel, wire-kernel, tapir server, Chimp | JVM |
 | `console` | the `Console` interface and stream adapters (as today) | — | JVM |
@@ -56,7 +56,7 @@ expressed.
 | area | may see (model parts) | owns tables (`../inventory/database.md`) |
 |---|---|---|
 | `util.database` | — (domain-kernel only) | — (Flyway history) |
-| `util.runtime` (threads, workers, brackets, the hot component graph), `util.storage`, `util.process`, `util.http`, `util.log`, `util.identity`, `util.jobs`, `util.settings` | other `util.*` lower in this list | identity: `instance`, `uid_aliases`, `tombstones`, `alias_tombstones`; jobs: `jobs`; log: `log_*` |
+| `util.runtime` (threads, workers, brackets, the hot component graph), `util.storage`, `util.process`, `util.http`, `util.log`, `util.identity`, `util.jobs`, `util.settings` | other `util.*` lower in this list, except that `util.storage` sees only `util.runtime` (the CLI reads files through it and never reaches `util.database`) | identity: `instance`, `uid_aliases`, `tombstones`, `alias_tombstones`; jobs: `jobs`; log: `log_*` |
 | `util.plugins` (the host) | `util.http`, `util.storage`, `util.process`, `util.settings`, `util.log` | — |
 | `util.data` (backup, bundle, merge, checks, mirror, maintenance) | every `util.*` | `merges`, `merge_*` |
 | `util.ocr`, `util.basemap` | `util.*` | — |
@@ -105,7 +105,7 @@ settings the plugin does not own (a module's description, its resources). A hand
 | wire | the above minus ox + `com.github.plokhotnyuk.jsoniter-scala`, Kindlings and Hearth (`com.kubuszok`, compile-time derivation modules `% Provided`), `com.softwaremill.sttp.tapir` (core and tapir-jsoniter-scala, the JSON body over the derived codecs) |
 | surface | the model and wire sets + `io.scalaland` (chimney), chimney-iron `% Provided` |
 | config | the model set + sconfig and its Kindlings derivation |
-| cli | wire set + scallop (in `boundary-cli` and `cli` only), sttp client |
+| cli | wire set + scallop (in `boundary-cli` and `cli` only), sttp client; what `util-storage-infra` and `util-settings-config` bring (no JDBC driver, pool or Flyway: `util.storage` sees no `util.database`) |
 | web | wire set (JS) + Laminar, scala-js-dom |
 | server | everything above + tapir netty-sync, Chimp, scribe with its SLF4J 2 provider `scribe-slf4j2`, `kindlings-di`; test scope: `tapir-openapi-docs` (without quicklens) and `kindlings-tapir-openapi-jsoniter`, the OpenAPI document compared with master's (sttp-apispec 0.12 evicts Chimp's 0.11, as on master) |
 | every part, test scope | munit, scalacheck, `kindlings-scalacheck-derivation`, `kindlings-diff-derivation`, `kindlings-fast-show-pretty` |
