@@ -1,0 +1,76 @@
+package com.histmersion.server
+
+import com.histmersion.api.kernel.SessionToken
+import com.histmersion.domain.kernel.principal.Principal
+import com.histmersion.kernel.Newtype
+import io.github.iltotore.iron.constraint.any.Pure
+import java.nio.charset.StandardCharsets.UTF_8
+import java.security.{MessageDigest, SecureRandom}
+import java.util.Base64
+import javax.crypto.Mac
+import javax.crypto.spec.SecretKeySpec
+
+final class SessionKey(secret: SessionKey.Material, nonces: SessionKey.Nonces):
+  def issue(): SessionKey.Issued = issued(nonces.next())
+
+  def issued(nonce: SessionKey.Material): SessionKey.Issued =
+    val payload = s"${SessionKey.local}.${nonce.written}"
+    val cookie = SessionKey.Cookie.of(s"$payload.${signed(s"session:$payload")}")
+    SessionKey.Issued(cookie, token(cookie))
+
+  def resumed(cookie: SessionKey.Cookie): Option[SessionKey.Issued] =
+    open(cookie).map(_ => SessionKey.Issued(cookie, token(cookie)))
+
+  def open(cookie: SessionKey.Cookie): Option[Principal] =
+    SessionKey.Cookie.text(cookie).split('.').toVector match
+      case Vector(principal, nonce, signature)
+          if principal == SessionKey.local &&
+            same(offered = signature, expected = signed(s"session:$principal.$nonce")) =>
+        Some(Principal.Local)
+      case _ => None
+
+  def proves(cookie: SessionKey.Cookie, offered: SessionToken): Boolean =
+    same(offered = SessionToken.written(offered), expected = SessionToken.written(token(cookie)))
+
+  private def token(cookie: SessionKey.Cookie): SessionToken =
+    SessionToken.of(signed(s"token:${SessionKey.Cookie.text(cookie)}"))
+
+  private def signed(text: String): String =
+    val mac = Mac.getInstance(SessionKey.algorithm)
+    mac.init(SecretKeySpec(secret.bytes, SessionKey.algorithm))
+    SessionKey.encoder.encodeToString(mac.doFinal(text.getBytes(UTF_8)))
+
+  private def same(offered: String, expected: String): Boolean =
+    MessageDigest.isEqual(offered.getBytes(UTF_8), expected.getBytes(UTF_8))
+
+object SessionKey:
+  private def algorithm: String = "HmacSHA256"
+  private def local: String = "local"
+  private def encoder: Base64.Encoder = Base64.getUrlEncoder.withoutPadding
+
+  def cookieName: String = "histmersion-session"
+
+  def random(source: SecureRandom): SessionKey =
+    SessionKey(Material.drawn(source), () => Material.drawn(source))
+
+  final class Material(private[SessionKey] val bytes: Array[Byte]):
+    private[SessionKey] def written: String = encoder.encodeToString(bytes)
+
+  object Material:
+    def drawn(source: SecureRandom): Material =
+      val bytes = new Array[Byte](32)
+      source.nextBytes(bytes)
+      Material(bytes)
+
+    def of(text: String): Material = Material(text.getBytes(UTF_8))
+
+  trait Nonces:
+    def next(): Material
+
+  type Cookie = Cookie.T
+
+  object Cookie extends Newtype[String, Pure]:
+    def of(text: String): Cookie = carry(text)
+    def text(cookie: Cookie): String = unwrap(cookie)
+
+  final case class Issued(cookie: Cookie, token: SessionToken)

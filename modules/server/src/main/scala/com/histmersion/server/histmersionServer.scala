@@ -1,7 +1,9 @@
 package com.histmersion.server
 
+import com.histmersion.api.kernel.BuildId
 import com.histmersion.api.settings.instance.{About, Info}
 import com.histmersion.config.database.DatabaseConfig
+import com.histmersion.config.library.LibraryConfig
 import com.histmersion.config.settings.{
   AccessConfig,
   LayeredSettings,
@@ -11,11 +13,16 @@ import com.histmersion.config.settings.{
   RolesConfig,
   Ui
 }
+import com.histmersion.domain.library.citations.{Articles, CitationService, PostgresEdgeRepository}
+import com.histmersion.domain.library.sources.{PostgresSourceRepository, SourceService}
 import com.histmersion.domain.personal.{
   BookmarkService,
   NoteService,
   PostgresBookmarkRepository,
   PostgresNoteRepository,
+  PostgresReadMarkRepository,
+  Readables,
+  ReadingService,
   Referables
 }
 import com.histmersion.kernel.boundary.config.NewtypeConfig.given
@@ -44,7 +51,10 @@ import sttp.tapir.server.netty.sync.NettySyncServer
   val index =
     try String(indexStream.readAllBytes(), "UTF-8")
     finally indexStream.close()
-  val page = WebPage(index, loader)
+  val built = Option(loader.getResourceAsStream(WebPage.buildResource)).flatMap { buildStream =>
+    try BuildId.read(String(buildStream.readAllBytes(), "UTF-8").trim)
+    finally buildStream.close()
+  }
 
   def selfCheck(): Unit =
     val catalogue = ReferenceConf.of(reference).catalogue
@@ -81,6 +91,9 @@ import sttp.tapir.server.netty.sync.NettySyncServer
         .map(_.toString)
       graph = Graph(layers, clock)
       listLimit <- Composition.listLimit(graph).left.map(_.toString)
+      noteLength <- Composition.noteLength(graph).left.map(_.toString)
+      build <- built.toRight(s"the web page's build id (${WebPage.buildResource}) is missing or no build id")
+      library <- LibraryConfig.settings(layers.resolved).left.map(_.toString)
     yield Database.open(database, Instance.Holder("histmersion-server")) { opened =>
       opened.holding {
         opened
@@ -98,6 +111,11 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                 environment.contains("INVOCATION_ID")
             val stop =
               ServerStop(if underService then Page.Restart.Restartable else Page.Restart.Manual, restartCode)
+            val sources = SourceService(
+              transactor = opened.transactor,
+              repository = PostgresSourceRepository(),
+              site = SourceService.Site(clock = clock, passages = library.limits)
+            )
             val composition = Composition(
               settings = settings,
               access = access,
@@ -114,6 +132,8 @@ import sttp.tapir.server.netty.sync.NettySyncServer
               schema = schema,
               jobs = JobService(opened.transactor, PostgresJobRepository(), clock, Ids(clock, SecureRandom())),
               ui = ui,
+              webBuild = build,
+              sessions = SessionKey.random(SecureRandom()),
               bookmarks = BookmarkService(
                 transactor = opened.transactor,
                 repository = PostgresBookmarkRepository(),
@@ -134,7 +154,30 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                   referables = Referables.none
                 )
               ),
+              reading = ReadingService(
+                transactor = opened.transactor,
+                repository = PostgresReadMarkRepository(),
+                site = ReadingService.Site(
+                  clock = clock,
+                  ids = Ids(clock, SecureRandom()),
+                  origin = origin.id,
+                  referables = Referables.none,
+                  readables = Readables.none
+                )
+              ),
               listLimit = listLimit,
+              noteLength = noteLength,
+              sources = sources,
+              citations = CitationService(
+                transactor = opened.transactor,
+                repository = PostgresEdgeRepository(),
+                site = CitationService.Site(
+                  sources = sources,
+                  articles = Articles.none,
+                  depth = library.graph.depth,
+                  deepest = library.graph.maxDepth
+                )
+              ),
               reloading = Reloading(graph, settings, reload.drain),
               restarter = stop
             )
@@ -179,7 +222,9 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                 )
                   .host(hosts.headOption.getOrElse("127.0.0.1"))
                   .port(port)
-                  .addEndpoints(composition.endpoints.toList ++ page.endpoints)
+                  .addEndpoints(
+                    composition.served.toList ++ WebPage(index, loader, build, composition.authentication).endpoints
+                  )
                   .start()
               )
               val asked = stop.awaited()

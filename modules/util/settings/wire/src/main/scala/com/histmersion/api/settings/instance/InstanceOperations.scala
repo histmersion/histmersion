@@ -6,16 +6,20 @@ import com.histmersion.api.kernel.operation.{
   Operation,
   Permission,
   Rationale,
+  Rendered,
   Requires,
   Surface,
   Surfaces
 }
+import com.histmersion.api.kernel.Markdown
 import com.histmersion.util.nonempty.NonEmptyVector
 import sttp.tapir.stringToPath
 
 sealed trait InstanceOperations[I, O]
 
-object InstanceOperations extends Catalogue[InstanceOperations]:
+object InstanceOperations extends Catalogue[InstanceOperations], Rendered[InstanceOperations]:
+  def markdown[I, O](declared: InstanceOperations[I, O], answer: O): Markdown = InstanceMarkdown.of(declared, answer)
+
   case object Version extends InstanceOperations[Unit, Info] with Requires[Permission.InstanceRead]
   case object Health extends InstanceOperations[Unit, Health] with Requires[Permission.InstanceRead]
   case object Session extends InstanceOperations[Unit, Session] with Requires[Permission.InstanceRead]
@@ -35,6 +39,16 @@ object InstanceOperations extends Catalogue[InstanceOperations]:
   override def words[I, O](declared: InstanceOperations[I, O]): Vector[Command.Word] = declared match
     case Config                                        => Vector(Command.Word("ui"), Command.Word("config"))
     case Version | Health | Session | About | Commands => Command.Word.of(operation(declared).id)
+
+  override def guidance[I, O](declared: InstanceOperations[I, O]): Option[Operation.Guidance] = declared match
+    case Health =>
+      Some(
+        Operation.Guidance(
+          "Liveness check for the Histmersion MCP server: whether the server and its database answer, and the " +
+            "schema version."
+        )
+      )
+    case Version | Session | About | Config | Commands => None
 
   def operation[I, O](declared: InstanceOperations[I, O]): Operation[I, O] = declared match
     case Version =>
@@ -69,7 +83,13 @@ object InstanceOperations extends Catalogue[InstanceOperations]:
       Operation(
         id = Operation.Id("config"),
         summary = Operation.Summary("what the web page is drawn with: tiles, limits, delays, the time range, the map"),
-        surfaces = Surfaces.All,
+        surfaces = Surfaces.Only(
+          NonEmptyVector.of(Surface.Rest, Surface.Cli),
+          Rationale(
+            "the page's drawing values are no agent's concern, and master's MCP tool config is the settings, " +
+              "which the tools settings, settings_write, config_reload and server_restart are"
+          )
+        ),
         endpoint = Operation.answering.get.in("api" / "config").out(Operation.json[UiConfig])
       )
     case Commands =>
