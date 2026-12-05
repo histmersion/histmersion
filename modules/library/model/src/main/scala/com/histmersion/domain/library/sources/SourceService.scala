@@ -35,6 +35,7 @@ trait SourceService:
   def patch(citekey: Citekey, patch: Patch, creator: Creator)(using Granted.LibraryWrite): Either[Problems, Source]
   def edges(citekey: Citekey): Either[Problems, Edge.Wired]
   def resolve(creator: Creator)(using Granted.LibraryWrite): Either[Problems, Edge.Count]
+  def reindexed(citekey: Citekey)(using Granted.LibraryWrite): Either[Problems, Body]
   def rename(citekey: Citekey, to: Citekey, creator: Creator)(using Granted.LibraryWrite): Either[Problems, Rename.Done]
   def delete(citekey: Citekey, mode: Deletion.Mode, creator: Creator)(using
       Granted.LibraryWrite
@@ -215,6 +216,16 @@ object SourceService:
           moved = Edge.Unresolved.moved(parked, Source.Link.chosen(links), creator, Edge.Time.lift.carried(at))
           _ <- repository.resolve(moved, at)
         yield Edge.Count.of(moved)
+      )
+
+    def reindexed(citekey: Citekey)(using Granted.LibraryWrite): Either[Problems, Body] =
+      transactor.write(
+        for
+          source <- found(citekey)
+          scan <- repository.scan(source.citekey)
+          body = site.cut(scan)
+          _ <- repository.rescan(source.citekey, scan, body)
+        yield body
       )
 
     def rename(citekey: Citekey, to: Citekey, creator: Creator)(using
@@ -459,6 +470,14 @@ object SourceService:
     def edges(citekey: Citekey): Either[Problems, Edge.Wired] =
       val library = state.get()
       found(library, citekey).map(source => wiredOf(library, source.citekey))
+
+    def reindexed(citekey: Citekey)(using Granted.LibraryWrite): Either[Problems, Body] =
+      val library = state.get()
+      found(library, citekey).map { source =>
+        val scan = library.scans.get(source.citekey)
+        val _ = rescanned(source, scan)
+        site.cut(scan)
+      }
 
     def resolve(creator: Creator)(using Granted.LibraryWrite): Either[Problems, Edge.Count] =
       val library = state.get()

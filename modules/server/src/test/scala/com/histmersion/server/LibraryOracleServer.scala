@@ -22,36 +22,25 @@ object LibraryOracleServer:
     try String(stream.readAllBytes(), UTF_8)
     finally stream.close()
 
-  def served[A](database: Database)(use: (SyncBackend, Int) -> A): A =
-    val library = Layers
+  def settings: LibraryConfig =
+    Layers
       .of(bundled, Layers.UserFile.none, Map.empty)
       .left
       .map(_.toString)
       .flatMap(layers => LibraryConfig.settings(layers.resolved).left.map(_.toString))
       .fold(problem => Assertions.fail(problem), identity)
-    val sources = SourceService(
-      transactor = database.transactor,
-      repository = PostgresSourceRepository(),
-      site = SourceService.Site(
-        clock = TestComposition.clock,
-        passages = library.limits,
-        fullText = library.fullTextChars,
-        chunk = library.chunkChars,
-        mentions = ArticleMentions.Known(
-          Map(
-            Citekey("zqalpha1990_tell") -> Vector(
-              ArticleMentions.Mention(
-                slug = ArticleMentions.Slug("zq_article"),
-                title = Some(ArticleMentions.Title("Zq walls"))
-              )
-            )
-          )
-        ),
-        ids = Ids(TestComposition.clock, Random(7)),
-        origin = TestComposition.origin
-      ),
-      referrers = Source.Referrer.Registry.none
-    )
+
+  def checks: LibraryConfig.Lint =
+    Layers
+      .of(bundled, Layers.UserFile.none, Map.empty)
+      .left
+      .map(_.toString)
+      .flatMap(layers => LibraryConfig.checks(layers.resolved).left.map(_.toString))
+      .fold(problem => Assertions.fail(problem), identity)
+
+  def served[A](database: Database)(use: (SyncBackend, Int) -> A): A =
+    val library = settings
+    val sources = stored(database)
     val citations = CitationService(
       transactor = database.transactor,
       repository = PostgresEdgeRepository(),
@@ -82,3 +71,29 @@ object LibraryOracleServer:
       try use(client, binding.port)
       finally client.close()
     }
+
+  def stored(database: Database): SourceService =
+    val library = settings
+    SourceService(
+      transactor = database.transactor,
+      repository = PostgresSourceRepository(),
+      site = SourceService.Site(
+        clock = TestComposition.clock,
+        passages = library.limits,
+        fullText = library.fullTextChars,
+        chunk = library.chunkChars,
+        mentions = ArticleMentions.Known(
+          Map(
+            Citekey("zqalpha1990_tell") -> Vector(
+              ArticleMentions.Mention(
+                slug = ArticleMentions.Slug("zq_article"),
+                title = Some(ArticleMentions.Title("Zq walls"))
+              )
+            )
+          )
+        ),
+        ids = Ids(TestComposition.clock, Random(7)),
+        origin = TestComposition.origin
+      ),
+      referrers = Source.Referrer.Registry.none
+    )
