@@ -3,10 +3,10 @@ package com.histmersion.plugin.testkit
 import com.histmersion.config.plugins.PluginsConfig
 import com.histmersion.domain.kernel.problem.{Problem, Problems}
 import com.histmersion.kernel.{Newtype, Secret}
-import com.histmersion.plugin.api.{Plugin, Registry, SecretVault}
+import com.histmersion.plugin.api.{Plugin, Registry, SecretVault, SourceFetcher}
 import com.histmersion.util.http.{Http, Method, Url}
 import com.histmersion.util.nonempty.NonEmptyVector
-import com.histmersion.util.plugins.{PluginHost, PluginSet, ProviderCalled}
+import com.histmersion.util.plugins.{FetchContext, PluginHost, PluginSet, ProviderCalled}
 import com.histmersion.util.plugins.guard.{Guarded, PluginLog}
 import com.histmersion.util.process.Processes
 import io.github.iltotore.iron.constraint.any.Pure
@@ -46,6 +46,15 @@ final class PluginHarness private (
     set.vaults.find(_.id == vault) match
       case Some(contribution) => guarded.resolve(contribution, reference).map(Secret(_))
       case None               => Left(NonEmptyVector.one(TestkitProblem.NoVault(vault)))
+
+  /** One fetch of `work` by the source fetcher the plugin registered as `fetcher`, through the host's guard as the
+    * server's acquisition chain makes it; its log lines join [[log]].
+    */
+  def fetch(fetcher: Registry.Id, work: SourceFetcher.Work): Either[Problems, SourceFetcher.Fetched] =
+    set.fetchers.find(_.id == fetcher) match
+      case Some(contribution) =>
+        guarded.fetch(contribution, work, FetchContext(PluginLog(contribution.plugin, PluginHarness.sink(lines))))
+      case None => Left(NonEmptyVector.one(TestkitProblem.NoFetcher(fetcher)))
 
 object PluginHarness:
   /** Loads `plugin` with `settings`, lends the harness to `use` and answers what it returned. `Left` when the plugin is

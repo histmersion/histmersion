@@ -2,7 +2,7 @@ package com.histmersion.util.plugins
 
 import com.histmersion.domain.kernel.problem.{Fault, Problem as KernelProblem}
 import com.histmersion.kernel.Secret
-import com.histmersion.plugin.api.{Credential, Log, Plugin, Registry, SecretVault, Settings}
+import com.histmersion.plugin.api.{Credential, Log, Plugin, Registry, SecretVault, Settings, SourceFetcher}
 import com.histmersion.util.http.Http as Outbound
 import com.histmersion.util.process.Processes as Launcher
 import com.histmersion.util.nonempty.NonEmptyVector
@@ -123,6 +123,17 @@ final class PluginHostSuite extends FunSuite:
     )
     assertEquals(second.registered, Vector(keyed, vaultPlugin))
     assertEquals(second.vaults.map(_.id), Vector(Registry.Id("zq-vault")))
+    assertEquals(second.fetchers.map(_.id), Vector(Registry.Id("zq-fetcher")))
+    assertEquals(
+      second.fetchers.headOption.map(fetcher =>
+        guarded.fetch(
+          fetcher,
+          SourceFetcher.Work(None, None, None, None, None, None, None, Vector.empty, None),
+          FetchContext(silent)
+        )
+      ),
+      Some(Right(SourceFetcher.Fetched.Miss(SourceFetcher.Absence.NotHeld, Plugin.Failure.NotFound)))
+    )
     assert(holds(second, Credential.Setting("vault-key"), SecretVault.Revealed("zq-from-vault")))
 
   test("unknown settings are noted, and the order's plugins register first"):
