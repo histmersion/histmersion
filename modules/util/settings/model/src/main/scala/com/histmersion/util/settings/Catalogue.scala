@@ -73,6 +73,7 @@ object Catalogue:
     Setting.Key("histmersion.server.request-timeout-seconds") -> Setting.Restart.RequestTimeout,
     Setting.Key("histmersion.server.shutdown-grace-seconds") -> Setting.Restart.ShutdownGrace,
     Setting.Key("histmersion.runtime") -> Setting.Restart.BundledRuntime,
+    Setting.Key("histmersion.http") -> Setting.Restart.Outbound,
     Setting.Key("histmersion.agents.enabled") -> Setting.Restart.AgentPool,
     Setting.Key("histmersion.agents.max-concurrent-runs") -> Setting.Restart.AgentPoolSize,
     Setting.Key("histmersion.agents.max-llm-calls-in-flight") -> Setting.Restart.LlmCalls,

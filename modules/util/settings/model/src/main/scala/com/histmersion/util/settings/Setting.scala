@@ -51,7 +51,7 @@ object Setting:
 
   enum Restart derives CanEqual:
     case Listener, RequestTimeout, ShutdownGrace, OcrPool, LogQueue, Access, AgentPool, AgentPoolSize, LlmCalls,
-      BundledRuntime
+      BundledRuntime, Outbound
 
   enum Credential derives CanEqual:
     case FromEnvironment, Reference

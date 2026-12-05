@@ -83,6 +83,15 @@ takes it when it is built.
   vault may come later in the order; a reference that does not resolve fails its plugin and withdraws its
   contributions. `PluginHost.generation(…, Rebuild.Only(ids))` re-registers only the plugins a settings change
   concerns and carries the others (status, contributions, credentials) without calling them.
+- As built (M4 P1, the server): the server opens util.http's `Http` once for its whole run (`histmersion.http.*`,
+  set once) and builds the first plugin generation at start (`server.PluginBoot`: the guard's budget is
+  `histmersion.plugin-host.call-seconds`, the plugins' log lines go to the server's log through `guard.PluginLog`,
+  processes run with no tool bounds yet, so every tool is `Ungranted`, and `ProviderCalled` goes to
+  `Journal.none` until the structured log's writer exists). **Not yet: the rebuild on a settings change.** A hot
+  node's build is a pure function (`Hot.Build`, E-PURE) and the plugin host holds the `Http` capability, so the plugin
+  set cannot be a node of today's graph; it needs either capabilities lent to builds as context parameters
+  (`runtime.md` §1 says they reach builds that way, which `Graph.node` does not offer yet) or a reload hook outside
+  the graph. Open question for the coordinator.
 - The legacy `oa-index` mapping (#10) and the legacy installer flags (#9) are not carried.
 - Plugin operations (from #135 and the design review): a plugin may contribute **operations** to the registry
   (`features.md` §4) — they get authorisation, the session descriptor, MCP and CLI for free. The web shows plugin

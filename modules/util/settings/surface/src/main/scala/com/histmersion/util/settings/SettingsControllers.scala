@@ -230,3 +230,4 @@ object SettingsControllers:
     case Setting.Restart.AgentPoolSize  => Field.Restart("the size of the agent pool, started once")
     case Setting.Restart.LlmCalls       => Field.Restart("the LLM-call semaphore, sized once")
     case Setting.Restart.BundledRuntime => Field.Restart("the bundled PostgreSQL and converter are started once")
+    case Setting.Restart.Outbound       => Field.Restart("the outbound HTTP client is opened once")

@@ -14,7 +14,11 @@ final class SettingsContractSuite extends FunSuite:
     "histmersion.personal.list-limit",
     "histmersion.people.roles.owner",
     "histmersion.people.roles.reader",
-    "histmersion.people.roles.anonymous"
+    "histmersion.people.roles.anonymous",
+    "histmersion.http.user-agent",
+    "histmersion.http.connect-timeout-seconds",
+    "histmersion.http.read-timeout-seconds",
+    "histmersion.plugin-host.call-seconds"
   )
 
   private val catalogue: Catalogue =
