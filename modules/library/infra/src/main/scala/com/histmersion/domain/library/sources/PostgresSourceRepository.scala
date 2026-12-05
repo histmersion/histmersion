@@ -1,6 +1,7 @@
 package com.histmersion.domain.library.sources
 
 import com.augustnagro.magnum.sql
+import com.histmersion.domain.kernel.creator.Creator
 import com.histmersion.domain.kernel.database.{ReadTx, WriteTx}
 import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.domain.kernel.paging.Paging
@@ -291,6 +292,51 @@ final class PostgresSourceRepository extends Source.Repository:
                   ON CONFLICT (alias) DO UPDATE SET citekey = EXCLUDED.citekey""".update.written
     val _ = sql"DELETE FROM alias_tombstones WHERE alias = ${rename.from}".update.written
     Right(())
+
+  def counted(citekey: Citekey)(using ReadTx): Either[Problems, Vector[Deletion.Count]] =
+    val parts = Vector(
+      Deletion.Part.Findings,
+      Deletion.Part.FindingPlaces,
+      Deletion.Part.EdgesOut,
+      Deletion.Part.ParkedOut,
+      Deletion.Part.EdgesIn,
+      Deletion.Part.Chunks,
+      Deletion.Part.Assessments,
+      Deletion.Part.Aliases,
+      Deletion.Part.Identifiers
+    )
+    sql"""SELECT 0, count(*)::int FROM findings WHERE citekey = $citekey
+          UNION ALL SELECT 1, count(*)::int FROM finding_places p JOIN findings f ON f.id = p.finding_id
+                     WHERE f.citekey = $citekey
+          UNION ALL SELECT 2, count(*)::int FROM edges WHERE src = $citekey
+          UNION ALL SELECT 3, count(*)::int FROM unresolved_edges WHERE src = $citekey
+          UNION ALL SELECT 4, count(*)::int FROM edges WHERE dst = $citekey AND src <> $citekey
+          UNION ALL SELECT 5, count(*)::int FROM source_chunks WHERE citekey = $citekey
+          UNION ALL SELECT 6, count(*)::int FROM assessments WHERE citekey = $citekey
+          UNION ALL SELECT 7, count(*)::int FROM source_aliases WHERE citekey = $citekey
+          UNION ALL SELECT 8, count(*)::int FROM source_identifiers i JOIN sources s ON s.uid = i.source_uid
+                     WHERE s.citekey = $citekey"""
+      .query[(Int, Int)]
+      .rows
+      .map(_.flatMap((index, rows) => parts.lift(index).map(part => Deletion.Count(part, Deletion.Rows.of(rows)))))
+
+  def citing(citekey: Citekey)(using ReadTx): Either[Problems, Vector[Edge]] =
+    sql"""SELECT src, dst, kind, creator::text, created_at FROM edges WHERE dst = $citekey AND src <> $citekey
+          ORDER BY src COLLATE "C", kind"""
+      .query[EdgeRow]
+      .rows
+      .flatMap(found => EdgeRow.decoded(Schema.Table("edges"), found.map(_.edge)))
+
+  def remove(citekey: Citekey, citing: Vector[Edge], creator: Creator, at: Source.Time)(using
+      WriteTx
+  ): Either[Problems, Unit] =
+    val _ = sql"""INSERT INTO unresolved_edges (src, dst, kind, creator)
+                  SELECT src, dst, kind, ${StoredCreator.written(creator)}::jsonb FROM edges
+                  WHERE dst = $citekey AND src <> $citekey
+                  ON CONFLICT DO NOTHING""".update.written
+    val removed = sql"DELETE FROM sources WHERE citekey = $citekey".update.written
+    restamp(citing.map(_.from).distinct, at)
+    if removed == 1 then Right(()) else Left(NonEmptyVector.one(Source.Problem.Missing(citekey)))
 
   private def one(source: Source, count: Int): Either[Problems, Source] =
     if count == 1 then Right(source) else Left(NonEmptyVector.one(Source.Problem.Missing(source.citekey)))

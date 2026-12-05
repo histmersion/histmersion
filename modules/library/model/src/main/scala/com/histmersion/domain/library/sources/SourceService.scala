@@ -35,6 +35,9 @@ trait SourceService:
   def edges(citekey: Citekey): Either[Problems, Edge.Wired]
   def resolve(creator: Creator)(using Granted.LibraryWrite): Either[Problems, Edge.Count]
   def rename(citekey: Citekey, to: Citekey, creator: Creator)(using Granted.LibraryWrite): Either[Problems, Rename.Done]
+  def delete(citekey: Citekey, mode: Deletion.Mode, creator: Creator)(using
+      Granted.LibraryWrite
+  ): Either[Problems, Deletion]
 
 object SourceService:
   final case class Site(
@@ -234,6 +237,31 @@ object SourceService:
           promoted = promoted,
           referred = referred
         )
+      )
+
+    def delete(citekey: Citekey, mode: Deletion.Mode, creator: Creator)(using
+        Granted.LibraryWrite
+    ): Either[Problems, Deletion] =
+      val at = Source.Time.of(site.clock)
+      transactor.write(
+        for
+          current <- found(citekey)
+          formers <- repository.formers(current.citekey)
+          aliases = formers.toVector.sorted
+          keys = current.citekey +: aliases
+          counted <- repository.counted(current.citekey)
+          citing <- repository.citing(current.citekey)
+          report <- referrers.report(Deletion.Report.counted(counted), current, keys)
+          deletion = Deletion(source = current, mode = mode, aliases = aliases, edgesIn = citing, report = report)
+          _ <- mode match
+            case Deletion.Mode.DryRun => Right(())
+            case Deletion.Mode.Apply  =>
+              for
+                _ <- deletion.refusal.toLeft(())
+                _ <- referrers.deleting(current, keys)
+                _ <- repository.remove(current.citekey, citing, creator, at)
+              yield ()
+        yield deletion
       )
 
     private def shortsOf(rename: Rename)(using ReadTx): Either[Problems, Set[Citekey]] =
@@ -486,6 +514,55 @@ object SourceService:
           promoted = promoted,
           referred = Source.Referrer.Renamed.none
         )
+
+    def delete(citekey: Citekey, mode: Deletion.Mode, creator: Creator)(using
+        Granted.LibraryWrite
+    ): Either[Problems, Deletion] =
+      val library = state.get()
+      val at = Source.Time.of(site.clock)
+      found(library, citekey).flatMap { current =>
+        val key = current.citekey
+        val citing =
+          library.edges.filter(edge => edge.to == key && edge.from != key).sortBy(edge => (edge.from, edge.kind))
+        val counted = Vector(
+          Deletion.Part.Findings -> library.findings.count(_.citekey == key),
+          Deletion.Part.EdgesOut -> library.edges.count(_.from == key),
+          Deletion.Part.ParkedOut -> library.unresolved.count(_.from == key),
+          Deletion.Part.EdgesIn -> citing.size,
+          Deletion.Part.Chunks -> library.bodies.get(key).fold(0)(_.chunks.size),
+          Deletion.Part.Aliases -> library.renamed.count((_, now) => now == key),
+          Deletion.Part.Identifiers -> (current.doi.flatMap(_.present).size + current.sha256.size)
+        ).map((part, rows) => Deletion.Count(part, Deletion.Rows.of(rows)))
+        val deletion = Deletion(
+          source = current,
+          mode = mode,
+          aliases = library.renamed.collect { case (former, now) if now == key => former }.toVector.sorted,
+          edgesIn = citing,
+          report = Deletion.Report.counted(counted)
+        )
+        mode match
+          case Deletion.Mode.DryRun => Right(deletion)
+          case Deletion.Mode.Apply  =>
+            val parked = citing.map(edge => Edge.Unresolved(edge.from, Edge.Name.of(key), edge.kind, creator))
+            val _ = state.updateAndGet((now: LibraryState) =>
+              now
+                .modify(_.sources)
+                .using(sources => touched(sources - key, citing.map(_.from).toSet, at))
+                .modify(_.findings)
+                .using(_.filterNot(_.citekey == key))
+                .modify(_.bodies)
+                .using(_ - key)
+                .modify(_.scans)
+                .using(_ - key)
+                .modify(_.edges)
+                .using(_.filterNot(edge => edge.from == key || edge.to == key))
+                .modify(_.unresolved)
+                .using(kept => kept.filterNot(_.from == key) ++ parked.filterNot(kept.contains))
+                .modify(_.renamed)
+                .using(_.filterNot((_, now) => now == key))
+            )
+            Right(deletion)
+      }
 
     private def rekeyed(library: LibraryState, rename: Rename, at: Source.Time): LibraryState =
       def key(citekey: Citekey): Citekey = if citekey == rename.from then rename.to else citekey
