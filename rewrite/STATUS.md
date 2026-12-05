@@ -111,7 +111,8 @@ Results in `spikes/`, sources on the branch `m0-spikes` (`spikes/<name>/`). What
   `domain.kernel.problem` (every layer matches on them); E-PROBLEM's second clause refuses building either outside a
   kernel package.
 - **`boundary-dom`'s JS tests run on jsdom** (`scalajs-env-jsdom-nodejs`, the Scala.js environment for a DOM), with
-  `jsdom` installed by npm in CI and in the dev setup.
+  `jsdom` installed by npm in CI and in the dev setup. So do the JS tests of every part that uses Laminar
+  (`web-kernel`, `web`; lane 2, 2026-12-05): the sink and the router reach the DOM.
 
 ## Decided on 2026-12-04 (M1 lane 2; coordinator, the owner may veto)
 
