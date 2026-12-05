@@ -37,3 +37,41 @@ final class PersonalMarkdownSuite extends FunSuite:
       PersonalOperations.markdown(PersonalOperations.Notes, Vector(note)).shown.endsWith("\n  collapse and after"),
       PersonalOperations.markdown(PersonalOperations.Notes, Vector(note)).shown
     )
+
+  private def mark: ReadMark = readFromString[ReadMark](
+    """{"kind":"source","id":"beckman2003","title":"Beckman 2003","read":true,""" +
+      """"readAt":"2026-12-05T10:15:30Z","openedAt":"2026-12-04T09:00:00Z"}"""
+  )
+
+  private def opened: ReadMark = readFromString[ReadMark](
+    """{"kind":"article","id":"hittites","title":"The Hittites","read":false,"openedAt":"2026-12-04T09:00:00Z"}"""
+  )
+
+  test("the reading list shows master's lines: the title, the item, when it was read and opened"):
+    assertEquals(
+      PersonalOperations.markdown(PersonalOperations.Reading, Vector(mark, opened)).shown,
+      "- **Beckman 2003** — source `beckman2003` · read 2026-12-05 10:15 · opened 2026-12-04 09:00\n" +
+        "- **The Hittites** — article `hittites` · not read yet · opened 2026-12-04 09:00"
+    )
+    assertEquals(PersonalOperations.markdown(PersonalOperations.Reading, Vector.empty).shown, "_Nothing marked._")
+    assertEquals(
+      PersonalOperations.markdown(PersonalOperations.MarkRead, mark).shown,
+      "**Beckman 2003** — source `beckman2003` · read 2026-12-05 10:15 · opened 2026-12-04 09:00"
+    )
+
+  test("an unread page names how many it shows of the total, from where, and each row's authors and year"):
+    val page = readFromString[UnreadPage](
+      """{"rows":[{"kind":"source","id":"beckman2003","title":"Beckman 2003","authors":["Gary Beckman"],""" +
+        """"year":2003},{"kind":"source","id":"anon","title":"Anonymous","authors":[]}],"total":12,"offset":4}"""
+    )
+    assertEquals(
+      PersonalOperations.markdown(PersonalOperations.Unread, page).shown,
+      "**Unread** — 2 of 12, after the first 4\n\n" +
+        "- **Beckman 2003** — source `beckman2003` · Gary Beckman · 2003\n" +
+        "- **Anonymous** — source `anon`"
+    )
+    val beyond = readFromString[UnreadPage]("""{"rows":[],"total":12,"offset":0}""")
+    assertEquals(
+      PersonalOperations.markdown(PersonalOperations.Unread, beyond).shown,
+      "_Nothing unread here; 12 in all._"
+    )
