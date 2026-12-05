@@ -318,8 +318,19 @@ object Architecture {
 
   val chimneyIron: String = "chimney-iron"
 
+  val nonEmptyDerivation: String = "nonempty-derivation"
+
+  private def derivesCodecsOrSchemas(part: Part): Boolean =
+    part.libraries.contains(L.jsonDerivation) || part.libraries.contains(L.schemaDerivation)
+
+  private def onPlatform(id: String, platform: Target): String = platform match {
+    case Target.JVM => id
+    case Target.JS  => jsId(id)
+  }
+
   def providedEdges(part: Part): Seq[String] =
-    if part.libraries.contains(L.chimney) then Seq(chimneyIron) else Seq.empty
+    (if part.libraries.contains(L.chimney) then Seq(chimneyIron) else Seq.empty) ++
+      (if derivesCodecsOrSchemas(part) then Seq(onPlatform(nonEmptyDerivation, part.platform)) else Seq.empty)
 
   val kernel: Seq[Part] =
     crossBuilt(
@@ -334,6 +345,16 @@ object Architecture {
     ) ++
       crossBuilt(
         single("nonempty", Kernel, Seq("com.histmersion.util.nonempty"), Seq.empty, Seq.empty, Seq(L.scala))
+      ) ++
+      crossBuilt(
+        single(
+          nonEmptyDerivation,
+          Kernel,
+          Seq("com.histmersion.util.nonempty.derivation"),
+          Seq("nonempty"),
+          Seq(L.hearth),
+          Seq(L.scala, L.hearth)
+        )
       ) ++
       Seq(
         single(

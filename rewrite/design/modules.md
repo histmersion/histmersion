@@ -36,6 +36,7 @@ Composition and clients:
 |---|---|---|---|
 | `newtype` | `Newtype[A, C]`: opaque over Iron, no public unwrap (`kernel.md` §1); `Entity`-parameterised newtypes | Iron | JVM + JS |
 | `nonempty` | `NonEmptyVector` | — | JVM + JS |
+| `nonempty-derivation` | a Hearth `IsCollection` provider: Kindlings derives a `NonEmptyVector`'s codec and schema as a list refused when empty (`minItems: 1`); compile time only, a `% Provided` edge of every part that derives codecs or schemas, never in a binary | nonempty, Hearth | JVM + JS |
 | `kernel-verified` | the kernel's decisions proved by Stainless (`verification.md` §3.1): historical and astronomical years, periods, the `int8range` encoding, page arithmetic; its check project `kernel-verified-check` | the Stainless library | JVM |
 | `domain-kernel` | the shared kernel of the domain: `Principal`, `Permission`, `Granted[P]`, `Self`, `Creator`, `Licence`, `Attribution`, `Year`, `Period`, `LatLon`, `Revision`, `Problem` and `Outcome`, `Clock`, `IdSource`, `Transactor` and the transaction capabilities | newtype, nonempty, kernel-verified | JVM |
 | `wire-kernel` | the client copies of the shared values (all `Pure`), `Html` and `html"…"`, `Markdown`, the JSON AST, `Operation` and `Surfaces` (descriptors only), the problem entry and `Outcome` on the wire | newtype, nonempty, jsoniter, Kindlings, tapir core | JVM + JS |

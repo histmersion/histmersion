@@ -45,6 +45,11 @@ object HistmersionBuild extends AutoPlugin {
     }
   }
 
+  private def resourceRoots(part: Part, base: File, configuration: String): Seq[File] = {
+    val origin = part.sharedSources.map(dir => file(dir).getAbsoluteFile).getOrElse(base)
+    Seq(origin / "src" / configuration / "resources")
+  }
+
   private def rulesPluginOption: Def.Initialize[Task[Seq[String]]] = Def.task {
     val jar = fileConverter.value.toPath((LocalProject(rulesProject) / Compile / packageBin).value)
     Seq(s"-Xplugin:$jar", s"-P:histmersion:rules=${Hash.toHex(Hash(jar.toFile))}")
@@ -66,6 +71,8 @@ object HistmersionBuild extends AutoPlugin {
       Compile / unmanagedSourceDirectories := sourceRoots(part, baseDirectory.value, "main") ++
         Canary.extraSourceDirectories(part),
       Test / unmanagedSourceDirectories := sourceRoots(part, baseDirectory.value, "test"),
+      Compile / unmanagedResourceDirectories := resourceRoots(part, baseDirectory.value, "main"),
+      Test / unmanagedResourceDirectories := resourceRoots(part, baseDirectory.value, "test"),
       Compile / unmanagedSources / includeFilter := "*.scala",
       Test / unmanagedSources / includeFilter := "*.scala",
       Compile / scalacOptions := Flags.main(part) ++ pluginOption.value,
