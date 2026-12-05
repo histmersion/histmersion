@@ -33,7 +33,7 @@ final class OpenApiContractSuite extends FunSuite:
     try readFromString(String(stream.readAllBytes(), "UTF-8"))(using JsonCodec.jsonValueCodec)
     finally stream.close()
 
-  test("the instance, settings, bookmark and note operations differ from master's only where listed"):
+  test("the instance, settings, bookmark, note and reading operations differ from master's only where listed"):
     val found = OpenApiComparison(master = master, next = document).differences(compared)
     assertEquals(found.sorted, (intended ++ notYet).sorted)
 
@@ -59,11 +59,48 @@ object OpenApiContractSuite:
       "/api/bookmarks",
       "/api/bookmarks/{id}",
       "/api/notes",
-      "/api/notes/{id}"
+      "/api/notes/{id}",
+      "/api/reading",
+      "/api/reading/opened",
+      "/api/reading/unread"
     )
 
   def intended: Vector[String] =
-    errorOutcome ++ session ++ statedFields ++ enumerations ++ titles ++ bookmarks ++ notes
+    errorOutcome ++ session ++ statedFields ++ enumerations ++ titles ++ bookmarks ++ notes ++ reading
+
+  private def kindStated(schema: String): String =
+    s"""schema $schema.properties.kind: master states {"type":"string","enum":["source","article","event",""" +
+      """"place","picture","goal","view","point","period"]}, next refers to Kind1"""
+
+  private def wordReferred(path: String, index: Int, schema: String): Vector[String] =
+    Vector(
+      s"""$path.get.parameters[$index].schema: only master has type = ["string","null"]""",
+      s"""$path.get.parameters[$index].schema: only next has anyOf = [{"$$ref":"#/components/schemas/$schema"},""" +
+        """{"type":"null"}]"""
+    )
+
+  def reading: Vector[String] =
+    wordReferred(path = "/api/reading", index = 0, schema = "Kind1") ++
+      wordReferred(path = "/api/reading", index = 1, schema = "Show") ++
+      wordReferred(path = "/api/reading/unread", index = 0, schema = "Kind1") ++
+      Vector(
+        "/api/reading.get.responses.400.description: master Invalid value for: query parameter limit, " +
+          "next Invalid value for: query parameter kind, Invalid value for: query parameter show, " +
+          "Invalid value for: query parameter limit",
+        "/api/reading/unread.get.responses.400.description: master Invalid value for: query parameter limit, " +
+          "Invalid value for: query parameter offset, next Invalid value for: query parameter kind, " +
+          "Invalid value for: query parameter limit, Invalid value for: query parameter offset",
+        kindStated("ReadMark"),
+        kindStated("ReadOpened"),
+        kindStated("Set"),
+        kindStated("UnreadRow (next: Row)"),
+        "schema ReadMark.properties.openedAt: only next has format = date-time",
+        "schema ReadMark.properties.readAt: only next has format = date-time",
+        "schema ReadMark.required: only next lists read",
+        "schema UnreadPage.required: only next lists offset",
+        "schema UnreadRow (next: Row).required: only next lists authors",
+        "schema UnreadRow (next: Row).title: master UnreadRow, next Row"
+      )
 
   private def noteById(method: String): Vector[String] =
     Vector(
@@ -124,7 +161,6 @@ object OpenApiContractSuite:
   def uiConfigParts: Vector[String] = Vector(
     """schema UiConfig.properties: only master has agentsEnabled = {"type":"boolean"}""",
     """schema UiConfig.properties: only master has baseMapSource = {"type":"string"}""",
-    """schema UiConfig.properties: only master has buildId = {"type":"string"}""",
     """schema UiConfig.properties: only master has mapLanguage = {"type":"string"}""",
     """schema UiConfig.properties: only master has plugins = {"$ref":"#/components/schemas/PluginsReport"}"""
   )
@@ -171,7 +207,7 @@ object OpenApiContractSuite:
     """schema MapStartConfig (next: MapStart): only next has required = ["mode","lat","lon","zoom","label"]""",
     """schema MapTilesUiConfig (next: MapTiles): only next has required = ["maxZoom","playbackBucketSeconds"]""",
     "schema UiConfig.required: only next lists mapTiles, countersPollSeconds, jobPollMs, keyRequired, tilesTone, " +
-      "docsUrl, mapStart, setupDue"
+      "docsUrl, mapStart, setupDue, buildId"
   )
 
   def enumerations: Vector[String] = Vector(

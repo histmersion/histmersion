@@ -1,12 +1,15 @@
 package com.histmersion.api.settings
 
-import com.histmersion.api.kernel.operation.{Catalogue, Command, Operation, Permission, Requires, Surfaces}
+import com.histmersion.api.kernel.Markdown
+import com.histmersion.api.kernel.operation.{Catalogue, Command, Operation, Permission, Rendered, Requires, Surfaces}
 import com.histmersion.kernel.boundary.json.NewtypeJson.given
 import sttp.tapir.{query, stringToPath}
 
 sealed trait SettingsOperations[I, O]
 
-object SettingsOperations extends Catalogue[SettingsOperations]:
+object SettingsOperations extends Catalogue[SettingsOperations], Rendered[SettingsOperations]:
+  def markdown[I, O](declared: SettingsOperations[I, O], answer: O): Markdown = SettingsMarkdown.of(declared, answer)
+
   case object Read extends SettingsOperations[Option[Field.Key], Page] with Requires[Permission.SettingsRead]
   case object Save extends SettingsOperations[Write, Written] with Requires[Permission.SettingsWrite]
   case object Reload extends SettingsOperations[Unit, Written.ReloadReport] with Requires[Permission.SettingsWrite]
