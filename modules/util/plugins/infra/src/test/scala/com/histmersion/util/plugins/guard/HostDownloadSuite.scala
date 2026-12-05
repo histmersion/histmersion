@@ -57,7 +57,8 @@ final class HostDownloadSuite extends FunSuite:
 
   private def foundAt(fetched: SourceFetcher.Fetched): Option[Option[SourceFetcher.File.Url]] = fetched match
     case SourceFetcher.Fetched.Found(file) => Some(file.url)
-    case SourceFetcher.Fetched.Miss(_, _) | SourceFetcher.Fetched.Refused(_, _) | SourceFetcher.Fetched.Elsewhere(_) =>
+    case SourceFetcher.Fetched.Miss(_, _) | SourceFetcher.Fetched.Refused(_, _) | SourceFetcher.Fetched.Elsewhere(_) |
+        SourceFetcher.Fetched.AfterCopies(_, _) =>
       None
 
   test("a public https copy is downloaded; no copies is a miss"):
