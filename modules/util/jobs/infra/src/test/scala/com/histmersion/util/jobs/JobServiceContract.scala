@@ -1,5 +1,8 @@
 package com.histmersion.util.jobs
 
+import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
+import hearth.kindlings.jsoniterjson.Json
+import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
 import com.histmersion.domain.kernel.creator.Creator
 import com.histmersion.domain.kernel.entity.{Id, IdSource}
 import com.histmersion.domain.kernel.problem.Problems
@@ -200,4 +203,48 @@ abstract class JobServiceContract extends FunSuite:
       assertEquals(done.progress, Some(note))
       assertEquals(jobs.find(done.id), Right(done))
       assert(jobs.progress(done.id, Job.Progress("too late")).isLeft)
+    }
+
+  test("structured failure entries survive a terminal transition on each twin"):
+    service { jobs =>
+      val job = created(jobs)
+      val error = Job.Error(
+        Job.Error.Group("Converter"),
+        Job.Error.Code("Refused"),
+        Job.Error.Data("{\"status\":422,\"detail\":\"bad PDF\"}"),
+        Job.Error.Text("converter refused the PDF")
+      )
+      val failed = jobs
+        .transition(job.id, expected = Stage.Queued, to = Stage.Failed, errors = Vector(error))
+        .getOrElse(fail("failure not recorded"))
+      assertEquals(failed.errors, Vector(error))
+      val read = jobs.find(job.id).getOrElse(fail("no persisted failure")).errors
+      assertEquals(
+        read.map(entry => (entry.group, entry.code, entry.text)),
+        Vector((error.group, error.code, error.text))
+      )
+      def fields(data: Job.Error.Data): Vector[(String, String)] =
+        readFromString[Json](data.toString).asObject.toVector
+          .flatMap(_.fields)
+          .map((key, value) => key -> writeToString(value))
+          .sortBy(_._1)
+      assertEquals(read.map(entry => fields(entry.data)), Vector(fields(error.data)))
+    }
+
+  test("restart recovery fails only queued/running jobs of the selected kind, once, on each twin"):
+    service { jobs =>
+      val queued = created(jobs)
+      val running = walked(jobs, Stage.Running)
+      val done = walked(jobs, Stage.Done)
+      val cancelled = walked(jobs, Stage.Cancelled)
+      val other = jobs.create(Job.Kind("other"), scheduler).getOrElse(fail("no other job"))
+      assertEquals(jobs.interrupted(ocr), Right(Job.Count(2)))
+      Vector(queued, running).foreach { job =>
+        val recovered = jobs.find(job.id).getOrElse(fail("no recovered job"))
+        assert(Stage.same(one = recovered.stage, other = Stage.Failed))
+        assertEquals(recovered.errors, Vector(Job.Error.interrupted))
+        assertEquals(recovered.progress, None)
+      }
+      Vector(done, cancelled, other).foreach(job => assertEquals(jobs.find(job.id), Right(job)))
+      assertEquals(jobs.interrupted(ocr), Right(Job.Count(0)))
     }

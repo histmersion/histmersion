@@ -6,7 +6,6 @@ import com.histmersion.api.library.ingest.IngestOperations
 import com.histmersion.domain.library.ingest.{
   Controllers as IngestControllers,
   Handlers as IngestHandlers,
-  Ingest,
   Originals,
   Upload
 }
@@ -47,7 +46,10 @@ import com.histmersion.config.personal.PersonalConfig
 import com.histmersion.config.settings.{Layers, McpConfig}
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.util.nonempty.NonEmptyVector
-import com.histmersion.util.runtime.{Graph, Hot, Live, Plan}
+import com.histmersion.util.runtime.{Graph, Hot, Live, Plan, Scope}
+import com.histmersion.domain.library.ingest.Worker
+import com.histmersion.config.library.OcrConfig
+import scribe.Logger
 import com.histmersion.util.settings.Setting
 import com.histmersion.util.settings.instance.{InstanceControllers, InstanceHandlers}
 import com.histmersion.util.settings.{
@@ -86,15 +88,27 @@ final class Composition(
     val mcpLimits: Live[Mcp.Limits],
     val sources: SourceService,
     val originals: Originals,
-    val ingestQueue: Ingest.Queue,
+    val ingestQueue: Worker,
     val uploadLimit: Upload.Size,
     val findings: FindingService,
     val citations: CitationService,
     val sourceNotes: SourceNote.Format,
     val doiResolver: Source.Doi.Resolver,
     val reloading: Reloading^,
-    val restarter: Restarter
+    val restarter: Restarter,
+    val ocrParallelism: OcrConfig.Parallelism = OcrConfig.Parallelism(1)
 ) extends SharedCapability:
+  def startOcr()(using Scope): Unit =
+    ingestQueue
+      .recover()
+      .fold(
+        problems => throw IllegalStateException(s"OCR recovery failed: ${problems.toString}"),
+        count => Logger.root.info(s"OCR recovery: $count unfinished job(s) marked failed")
+      )
+    OcrConfig.Parallelism.workers(ocrParallelism).foreach { _ =>
+      val _ = Scope.fork(ingestQueue.run())
+    }
+
   lazy val page: UiConfig = UiConfig(
     tiles = UiConfig.Tiles.lift.rewrapped(ui.tiles),
     tilesMaxZoom = UiConfig.Zoom.lift.rewrapped(ui.tilesMaxZoom),

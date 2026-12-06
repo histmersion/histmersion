@@ -175,6 +175,9 @@ final class IngestSuite extends FunSuite:
         val done = worker.process(job.id)(using writer).getOrElse(fail("no failed job"))
         assert(Stage.same(one = done.stage, other = Stage.Failed))
         assert(done.progress.nonEmpty)
+        assertEquals(done.errors.map(_.group), Vector(Job.Error.Group("Converter")))
+        assertEquals(done.errors.map(_.code), Vector(Job.Error.Code("Refused")))
+        assertEquals(jobs.find(done.id).map(_.errors), Right(done.errors))
         assertEquals(sources.get(key), Right(source))
       }
 

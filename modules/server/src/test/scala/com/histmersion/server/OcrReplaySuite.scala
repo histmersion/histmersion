@@ -7,7 +7,7 @@ import com.histmersion.domain.kernel.grant.Granted
 import com.histmersion.domain.kernel.principal.Principal
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.domain.library.{Citekey, LibraryState}
-import com.histmersion.domain.library.ingest.{Converter, Originals, Worker}
+import com.histmersion.domain.library.ingest.{Converter, Originals}
 import com.histmersion.domain.library.oracle.LibraryOracle
 import com.histmersion.domain.library.sources.{Body, Samples}
 import com.histmersion.kernel.boundary.text.Show.shown
@@ -20,7 +20,6 @@ import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
 import hearth.kindlings.optics.syntax.*
 import java.util.concurrent.atomic.AtomicReference
 import munit.FunSuite
-import scala.compiletime.asMatchable
 import sttp.client4.{basicRequest, DefaultSyncBackend}
 import sttp.model.Uri
 import sttp.tapir.server.netty.sync.NettySyncServer
@@ -46,9 +45,7 @@ final class OcrReplaySuite extends FunSuite:
     val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("no network"))
     val test = TestComposition(LibraryOracleServer.bundled, Vector(loopback), TestComposition.owner)
     val composition = test.converting(converter)
-    val worker = composition.ingestQueue.asMatchable match
-      case worker: Worker => worker
-      case _              => fail("no worker")
+    val worker = composition.ingestQueue
     Scope.supervisedWith(composition) {
       val binding = summon[Scope].lendingWith(composition)(
         NettySyncServer(composition.options).host("127.0.0.1").port(0).addEndpoints(composition.served.toList).start()
