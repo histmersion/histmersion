@@ -32,6 +32,9 @@ trait SourceService:
   def unread(read: Source.Read, page: Paging): Either[Problems, Paging.Paged[Source]]
   def known(citekeys: Set[Citekey], uids: Set[Id[Record]]): Either[Problems, Source.Known]
   def put(citekey: Citekey, put: Put, creator: Creator)(using Granted.LibraryWrite): Either[Problems, Source]
+  def converted(citekey: Citekey, scan: Body.Text, sha256: Source.Sha256, creator: Creator)(using
+      Granted.LibraryWrite
+  ): Either[Problems, Source]
   def imported(asked: Import, creator: Creator)(using Granted.LibraryWrite): Either[Problems, Import.Done]
   def patch(citekey: Citekey, patch: Patch, creator: Creator)(using Granted.LibraryWrite): Either[Problems, Source]
   def edges(citekey: Citekey): Either[Problems, Edge.Wired]
@@ -153,6 +156,28 @@ object SourceService:
 
     def put(citekey: Citekey, put: Put, creator: Creator)(using Granted.LibraryWrite): Either[Problems, Source] =
       transactor.write(located(citekey).flatMap(current => putting(citekey, current, put, creator)))
+
+    def converted(citekey: Citekey, scan: Body.Text, sha256: Source.Sha256, creator: Creator)(using
+        Granted.LibraryWrite
+    ): Either[Problems, Source] =
+      val made = site.made(creator)
+      transactor.write(
+        for
+          current <- located(citekey)
+          source = current
+            .fold(Put.scanned(citekey, scan).fresh(citekey, made))(existing =>
+              existing.modify(_.updated).setTo(made.at)
+            )
+            .modify(_.sha256)
+            .setTo(Some(sha256))
+          written <- current match
+            case Some(existing) => repository.rewrite(source, existing.updated)
+            case None           => repository.insert(source)
+          body = scan.written
+          _ <- repository.rescan(written.citekey, body, site.cut(body))
+          _ <- repository.promote(written.citekey, written.updated)
+        yield written
+      )
 
     def imported(asked: Import, creator: Creator)(using Granted.LibraryWrite): Either[Problems, Import.Done] =
       transactor.write(
@@ -439,6 +464,18 @@ object SourceService:
     def put(citekey: Citekey, put: Put, creator: Creator)(using Granted.LibraryWrite): Either[Problems, Source] =
       val library = state.get()
       putting(library, citekey, located(library, citekey), put, creator)
+
+    def converted(citekey: Citekey, scan: Body.Text, sha256: Source.Sha256, creator: Creator)(using
+        Granted.LibraryWrite
+    ): Either[Problems, Source] =
+      val library = state.get()
+      val made = site.made(creator)
+      val current = located(library, citekey)
+      val source = current
+        .fold(Put.scanned(citekey, scan).fresh(citekey, made))(existing => existing.modify(_.updated).setTo(made.at))
+        .modify(_.sha256)
+        .setTo(Some(sha256))
+      Right(rescanned(stored(source), scan.written))
 
     def imported(asked: Import, creator: Creator)(using Granted.LibraryWrite): Either[Problems, Import.Done] =
       val library = state.get()

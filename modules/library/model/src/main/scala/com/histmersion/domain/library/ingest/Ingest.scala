@@ -6,6 +6,7 @@ import com.histmersion.domain.kernel.grant.Granted
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.domain.library.sources.SourceService
 import com.histmersion.util.jobs.{Job, JobService}
+import com.histmersion.util.storage.Key
 import com.histmersion.util.nonempty.NonEmptyVector
 import java.util.concurrent.atomic.AtomicReference
 import com.histmersion.domain.kernel.problem.{Outcome, Problem as KernelProblem}
@@ -29,22 +30,32 @@ object Ingest:
 
   enum Problem extends KernelProblem derives CanEqual:
     case Empty
+    case NoOriginal(citekey: Citekey)
     case TooLarge(size: Upload.Size, limit: Upload.Size)
     case Duplicate(sha256: Source.Sha256, holder: Citekey)
     case MissingItem(item: Item)
     case WrongItem(item: Item, state: State, wanted: State)
 
     def outcome: Outcome = this match
-      case Empty | TooLarge(_, _)               => Outcome.Usage
-      case Duplicate(_, _) | WrongItem(_, _, _) => Outcome.Conflict
-      case MissingItem(_)                       => Outcome.NotFound
+      case Empty | NoOriginal(_) | TooLarge(_, _) => Outcome.Usage
+      case Duplicate(_, _) | WrongItem(_, _, _)   => Outcome.Conflict
+      case MissingItem(_)                         => Outcome.NotFound
 
   trait Queue extends SharedCapability:
     def enqueue(asked: Ingest, upload: Upload, creator: Creator)(using Granted.LibraryWrite): Either[Problems, Job]
+    def reocr(citekey: Citekey, quality: Converter.Quality, creator: Creator)(using
+        Granted.LibraryWrite
+    ): Either[Problems, Job]
     def pending(job: Id[Job]): Option[Queue.Pending]
+    def take(job: Id[Job]): Option[Queue.Pending]
 
   object Queue:
-    final case class Pending(asked: Ingest, original: Originals.Stored, creator: Creator)
+    final case class Pending(
+        asked: Ingest,
+        original: Originals.Stored,
+        creator: Creator,
+        quality: Converter.Quality = Converter.Quality.Fast
+    )
 
     trait Items:
       def check(item: Ingest.Item): Either[Problems, Unit]
@@ -96,4 +107,30 @@ object Ingest:
           val _ = queued.updateAndGet(_.updated(job.id, Pending(asked, stored, creator)))
           job
 
+      def reocr(citekey: Citekey, quality: Converter.Quality, creator: Creator)(using
+          Granted.LibraryWrite
+      ): Either[Problems, Job] =
+        for
+          source <- sources.get(citekey)
+          sha <- source.sha256.toRight(NonEmptyVector.one(Ingest.Problem.NoOriginal(source.citekey)))
+          download <- originals.read(sha)
+          file <- download.toRight(NonEmptyVector.one(Ingest.Problem.NoOriginal(source.citekey)))
+          key <- Key.lift.parsed(file.name).left.map(_ => NonEmptyVector.one(Originals.Problem.InvalidName(file.name)))
+          job <- jobs.create(
+            kind = Job.Kind("reocr"),
+            creator = creator,
+            context = Job.Context(
+              Some(Job.Context.Citekey.lift.carried(source.citekey)),
+              Some(Job.Context.Sha256.lift.carried(sha)),
+              None
+            )
+          )
+        yield
+          val work =
+            Pending(Ingest(source.citekey, Ingest.Force.Replace, None), Originals.Stored(key, sha), creator, quality)
+          val _ = queued.updateAndGet(_.updated(job.id, work))
+          job
+
       def pending(job: Id[Job]): Option[Pending] = queued.get().get(job)
+
+      def take(job: Id[Job]): Option[Pending] = queued.getAndUpdate(_ - job).get(job)

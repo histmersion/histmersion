@@ -101,9 +101,9 @@ object Job:
     )
 
   extension (job: Job)
-    def moved(expected: Stage, to: Stage, at: Time): Either[Problem, Job] =
+    def moved(expected: Stage, to: Stage, at: Time, note: Option[Progress] = None): Either[Problem, Job] =
       if Stage.swaps(current = job.stage, expected = expected, to = to) then
-        Right(job.modify(_.stage).setTo(to).modify(_.progress).setTo(None).modify(_.updated).setTo(at))
+        Right(job.modify(_.stage).setTo(to).modify(_.progress).setTo(note).modify(_.updated).setTo(at))
       else if Stage.same(one = job.stage, other = expected) then Left(Problem.Disallowed(job.id))
       else Left(Problem.Moved(job.id))
 

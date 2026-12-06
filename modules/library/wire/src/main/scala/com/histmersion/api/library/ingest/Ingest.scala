@@ -38,6 +38,8 @@ object Ingest:
   object Name extends Newtype[String, Pure]:
     private[ingest] def of(text: String): Name = carry(text)
     private[ingest] def text(name: Name): String = unwrap(name)
+  type Quality = Quality.T
+  object Quality extends Newtype[Boolean, Pure]
   type Force = Force.T
   object Force extends Newtype[Boolean, Pure]
   type Item = Item.T

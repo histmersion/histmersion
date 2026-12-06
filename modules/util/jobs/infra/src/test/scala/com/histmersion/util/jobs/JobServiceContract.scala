@@ -189,3 +189,15 @@ abstract class JobServiceContract extends FunSuite:
       assertEquals(ids.distinct.size, 5)
       assert(ids.forall(id => Id.isVersion7(id)))
     }
+
+  test("a terminal transition keeps its final progress note through a read"):
+    service { jobs =>
+      val running = walked(jobs, Stage.Running)
+      val note = Job.Progress("2 page(s)")
+      val done = jobs
+        .transition(running.id, expected = Stage.Running, to = Stage.Done, note = Some(note))
+        .getOrElse(fail("not done"))
+      assertEquals(done.progress, Some(note))
+      assertEquals(jobs.find(done.id), Right(done))
+      assert(jobs.progress(done.id, Job.Progress("too late")).isLeft)
+    }

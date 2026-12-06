@@ -12,7 +12,7 @@ import java.util.concurrent.atomic.AtomicReference
 trait JobService:
   def create(kind: Job.Kind, creator: Creator, context: Job.Context = Job.Context.empty): Either[Problems, Job]
   def find(job: Id[Job]): Either[Problems, Job]
-  def transition(job: Id[Job], expected: Stage, to: Stage): Either[Problems, Job]
+  def transition(job: Id[Job], expected: Stage, to: Stage, note: Option[Job.Progress] = None): Either[Problems, Job]
   def progress(job: Id[Job], note: Job.Progress): Either[Problems, Job]
   def counts: Either[Problems, Job.Counts]
 
@@ -36,12 +36,12 @@ object JobService:
     def find(job: Id[Job]): Either[Problems, Job] =
       transactor.read(repository.find(job)).flatMap(found => present(job, found))
 
-    def transition(job: Id[Job], expected: Stage, to: Stage): Either[Problems, Job] =
+    def transition(job: Id[Job], expected: Stage, to: Stage, note: Option[Job.Progress]): Either[Problems, Job] =
       val at = Job.Time.of(clock)
       transactor.write(
         for
           current <- repository.locked(job).flatMap(found => present(job, found))
-          moved <- current.moved(expected = expected, to = to, at = at).left.map(kept)
+          moved <- current.moved(expected = expected, to = to, at = at, note = note).left.map(kept)
           written <- repository.transition(moved = moved, from = current.stage)
         yield written
       )
@@ -67,9 +67,9 @@ object JobService:
 
     def find(job: Id[Job]): Either[Problems, Job] = present(job, state.get().get(job))
 
-    def transition(job: Id[Job], expected: Stage, to: Stage): Either[Problems, Job] =
+    def transition(job: Id[Job], expected: Stage, to: Stage, note: Option[Job.Progress]): Either[Problems, Job] =
       val at = Job.Time.of(clock)
-      changed(job)(_.moved(expected = expected, to = to, at = at))
+      changed(job)(_.moved(expected = expected, to = to, at = at, note = note))
 
     def progress(job: Id[Job], note: Job.Progress): Either[Problems, Job] =
       val at = Job.Time.of(clock)
