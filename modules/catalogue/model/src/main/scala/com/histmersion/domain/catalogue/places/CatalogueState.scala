@@ -9,7 +9,10 @@ final case class CatalogueState(
     overrides: Vector[Place.Override],
     aliases: Map[Place.Alias.Alias, Place.Id],
     removals: Set[Place.Id],
-    findingCounts: Map[Place.Id, Int]
+    findingCounts: Map[Place.Id, Int],
+    types: Vector[Place.Type],
+    descriptions: Vector[Place.Description],
+    counts: Map[Place.Id, Place.Entry.Counts]
 )
 
 object CatalogueState:
@@ -22,5 +25,8 @@ object CatalogueState:
     overrides = Vector.empty,
     aliases = Map.empty,
     removals = Set.empty,
-    findingCounts = Map.empty
+    findingCounts = Map.empty,
+    types = Vector.empty,
+    descriptions = Vector.empty,
+    counts = Map.empty
   )

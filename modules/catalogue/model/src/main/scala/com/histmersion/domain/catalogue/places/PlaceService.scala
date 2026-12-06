@@ -25,9 +25,32 @@ trait PlaceService:
   def manualNames(id: Option[Place.Id])(using Granted.CatalogueRead): Either[Problems, Vector[ManualName]]
   def overrides(id: Option[Place.Id])(using Granted.CatalogueRead): Either[Problems, Vector[OverrideView]]
   def geo(asked: Place.Geo)(using Granted.CatalogueRead): Either[Problems, PlaceService.GeoJson]
-  def resolveAlias(id: Place.Id): Place.Id
 
 object PlaceService:
+  final case class Site(modernFrom: Year)
+
+  private[places] def placeKey(text: String): String =
+    val withoutAside = text.replaceAll("\\([^)]*\\)", " ")
+    val folded = withoutAside.toLowerCase(Locale.ROOT).map(c => if c.isLetterOrDigit then c else ' ')
+    val spaced = folded.mkString.replaceAll(" {2,}", " ").trim
+    if spaced.startsWith("the ") then spaced.drop(4) else spaced
+
+  private[places] def jsonString(text: String): String =
+    val out = StringBuilder(text.length + 2)
+    val _ = out.append('"')
+    text.foreach {
+      case '"'          => out.append("\\\"")
+      case '\\'         => out.append("\\\\")
+      case '\n'         => out.append("\\n")
+      case '\r'         => out.append("\\r")
+      case '\t'         => out.append("\\t")
+      case '\b'         => out.append("\\b")
+      case '\f'         => out.append("\\f")
+      case c if c < ' ' => out.append(f"\\u${c.toInt}%04x")
+      case c            => out.append(c)
+    }
+    out.append('"').toString
+
   type DepthLimit = DepthLimit.T
   object DepthLimit extends Newtype[Int, Pure]:
     private[places] def lifted(raw: Int): DepthLimit = carry(raw)
@@ -39,70 +62,74 @@ object PlaceService:
     private[places] def rawOf(value: GeoJson.T): String = unwrap(value)
 
   trait Repository:
-    def search(asked: Place.Search)(using ReadTx): Either[Problems, Vector[Place.Hit]]
-    def get(id: Place.Id, asOf: Option[Year])(using ReadTx): Either[Problems, Option[Place.Entry]]
+    def search(asked: Place.Search, modernFrom: Year)(using ReadTx): Either[Problems, Vector[Place.Hit]]
+    def get(id: Place.Id, asOf: Option[Year], modernFrom: Year)(using
+        ReadTx
+    ): Either[Problems, Option[Place.Entry]]
     def counts(id: Place.Id)(using ReadTx): Either[Problems, Place.Entry.Counts]
-    def children(id: Place.Id, asOf: Option[Year])(using ReadTx): Either[Problems, Vector[Place.Summary]]
-    def tree(id: Place.Id, asOf: Option[Year], depth: Option[DepthLimit])(using
+    def children(id: Place.Id, asOf: Option[Year], modernFrom: Year)(using
+        ReadTx
+    ): Either[Problems, Vector[Place.Summary]]
+    def tree(id: Place.Id, asOf: Option[Year], depth: Option[DepthLimit], modernFrom: Year)(using
         ReadTx
     ): Either[Problems, Vector[Place.TreeRow]]
     def footprints(id: Place.Id, asOf: Option[Year])(using ReadTx): Either[Problems, Vector[Place.Footprint]]
     def links(id: Place.Id)(using ReadTx): Either[Problems, Vector[Place.Link]]
     def manualNames(id: Option[Place.Id])(using ReadTx): Either[Problems, Vector[ManualName]]
     def overrides(id: Option[Place.Id])(using ReadTx): Either[Problems, Vector[OverrideView]]
-    def geo(asked: Place.Geo)(using ReadTx): Either[Problems, GeoJson]
+    def geo(asked: Place.Geo, modernFrom: Year)(using ReadTx): Either[Problems, GeoJson]
     def aliasOf(id: Place.Id)(using ReadTx): Option[Place.Id]
 
-  def apply(transactor: Transactor, repository: Repository): PlaceService =
-    Implementation(transactor = transactor, repository = repository)
+  def apply(transactor: Transactor, repository: Repository, site: Site): PlaceService =
+    Implementation(transactor = transactor, repository = repository, site = site)
 
-  final private class Implementation(transactor: Transactor, repository: Repository) extends PlaceService:
+  final private class Implementation(transactor: Transactor, repository: Repository, site: Site) extends PlaceService:
+    private def resolved(id: Place.Id)(using ReadTx): Place.Id = repository.aliasOf(id).getOrElse(id)
+
     def search(asked: Place.Search)(using grant: Granted.CatalogueRead): Either[Problems, Vector[Place.Hit]] =
-      transactor.read(repository.search(asked))
+      transactor.read(repository.search(asked, site.modernFrom))
 
     def get(id: Place.Id, asOf: Option[Year])(using grant: Granted.CatalogueRead): Either[Problems, Place.Entry] =
-      val resolved = resolveAlias(id)
-      transactor.read(repository.get(resolved, asOf)).flatMap {
-        case Some(entry) => Right(entry)
-        case None        => Left(NonEmptyVector.one(Place.Problem.Missing(id)))
+      transactor.read {
+        repository.get(resolved(id), asOf, site.modernFrom).flatMap {
+          case Some(entry) => Right(entry)
+          case None        => Left(NonEmptyVector.one(Place.Problem.Missing(id)))
+        }
       }
 
     def counts(id: Place.Id)(using grant: Granted.CatalogueRead): Either[Problems, Place.Entry.Counts] =
-      transactor.read(repository.counts(resolveAlias(id)))
+      transactor.read(repository.counts(resolved(id)))
 
     def children(id: Place.Id, asOf: Option[Year])(using
         grant: Granted.CatalogueRead
     ): Either[Problems, Vector[Place.Summary]] =
-      transactor.read(repository.children(resolveAlias(id), asOf))
+      transactor.read(repository.children(resolved(id), asOf, site.modernFrom))
 
     def tree(id: Place.Id, asOf: Option[Year], depth: Option[DepthLimit])(using
         grant: Granted.CatalogueRead
     ): Either[Problems, Vector[Place.TreeRow]] =
-      transactor.read(repository.tree(resolveAlias(id), asOf, depth))
+      transactor.read(repository.tree(resolved(id), asOf, depth, site.modernFrom))
 
     def footprints(id: Place.Id, asOf: Option[Year])(using
         grant: Granted.CatalogueRead
     ): Either[Problems, Vector[Place.Footprint]] =
-      transactor.read(repository.footprints(resolveAlias(id), asOf))
+      transactor.read(repository.footprints(resolved(id), asOf))
 
     def links(id: Place.Id)(using grant: Granted.CatalogueRead): Either[Problems, Vector[Place.Link]] =
-      transactor.read(repository.links(resolveAlias(id)))
+      transactor.read(repository.links(resolved(id)))
 
     def manualNames(id: Option[Place.Id])(using
         grant: Granted.CatalogueRead
     ): Either[Problems, Vector[ManualName]] =
-      transactor.read(repository.manualNames(id.map(resolveAlias)))
+      transactor.read(repository.manualNames(id.map(asked => resolved(asked))))
 
     def overrides(id: Option[Place.Id])(using
         grant: Granted.CatalogueRead
     ): Either[Problems, Vector[OverrideView]] =
-      transactor.read(repository.overrides(id.map(resolveAlias)))
+      transactor.read(repository.overrides(id.map(asked => resolved(asked))))
 
     def geo(asked: Place.Geo)(using grant: Granted.CatalogueRead): Either[Problems, GeoJson] =
-      transactor.read(repository.geo(asked))
-
-    def resolveAlias(id: Place.Id): Place.Id =
-      transactor.read(repository.aliasOf(id)).getOrElse(id)
+      transactor.read(repository.geo(asked, site.modernFrom))
 
   final class InMemory(state: AtomicReference[CatalogueState]) extends PlaceService:
     private def current: CatalogueState = state.get()
@@ -147,9 +174,13 @@ object PlaceService:
       )
 
     private def matches(text: String, place: Place, asOf: Option[Year]): Boolean =
-      val folded = text.toLowerCase(Locale.ROOT)
-      labelOf(place).toLowerCase(Locale.ROOT).contains(folded) ||
-      namesOf(place.id, asOf).exists(n => nameOf(n.name).toLowerCase(Locale.ROOT).contains(folded))
+      if text.length < 3 then
+        val key = placeKey(text)
+        placeKey(labelOf(place)) == key || namesOf(place.id, asOf).exists(n => placeKey(nameOf(n.name)) == key)
+      else
+        val folded = text.toLowerCase(Locale.ROOT)
+        labelOf(place).toLowerCase(Locale.ROOT).contains(folded) ||
+        namesOf(place.id, asOf).exists(n => nameOf(n.name).toLowerCase(Locale.ROOT).contains(folded))
 
     def search(asked: Place.Search)(using grant: Granted.CatalogueRead): Either[Problems, Vector[Place.Hit]] =
       val text = asked.text.map(t => Place.Search.Text.rawOf(t).trim).filter(_.nonEmpty)
@@ -178,6 +209,10 @@ object PlaceService:
             text.exists(t =>
               Place.Label.rawOf(h.summary.label).toLowerCase(Locale.ROOT) == t.toLowerCase(Locale.ROOT)
             ) == false,
+            text.exists(t =>
+              Place.Label.rawOf(h.summary.label).toLowerCase(Locale.ROOT).startsWith(t.toLowerCase(Locale.ROOT))
+            ) == false,
+            -Place.Hit.Findings.rawOf(h.findings),
             Place.Label.rawOf(h.summary.label).length,
             Place.Id.rawOf(h.summary.id)
           )
@@ -200,12 +235,12 @@ object PlaceService:
               contested = contestedOf(over),
               footprints = footprintsOf(resolved, asOf),
               links = current.links.filter(_.placeId == resolved),
-              types = Vector.empty,
+              types = current.types.filter(t => t.placeId == resolved && asOf.forall(t.period.contains)),
               counts = None,
               hasBoundary = if place.geometry.isDefined then Place.HasBoundary.Bounded else Place.HasBoundary.Unbounded,
-              descriptions = Vector.empty,
+              descriptions = current.descriptions.filter(d => d.placeId == resolved),
               timeBasis =
-                if place.period.start.isDefined then Place.Entry.TimeBasis.Dated else Place.Entry.TimeBasis.Undated,
+                if place.period.start.isDefined then Place.Entry.TimeBasis.Dated else Place.Entry.TimeBasis.Grouping,
               locationPrecision = Place.Entry.LocationPrecision.Stated,
               siteType = None,
               record = Place.Record.empty,
@@ -303,37 +338,76 @@ object PlaceService:
     def counts(id: Place.Id)(using grant: Granted.CatalogueRead): Either[Problems, Place.Entry.Counts] =
       val resolved = resolveAlias(id)
       Right(
-        Place.Entry.Counts(
-          findings = Place.Hit.Findings.lifted(current.findingCounts.getOrElse(resolved, 0)),
-          events = Place.Entry.Counts.Events.lifted(0),
-          articles = Place.Entry.Counts.Articles.lifted(0),
-          sources = Place.Entry.Counts.Sources.lifted(0)
+        current.counts.getOrElse(
+          resolved,
+          Place.Entry.Counts(
+            findings = Place.Hit.Findings.lifted(current.findingCounts.getOrElse(resolved, 0)),
+            events = Place.Entry.Counts.Events.lifted(0),
+            articles = Place.Entry.Counts.Articles.lifted(0),
+            sources = Place.Entry.Counts.Sources.lifted(0)
+          )
         )
       )
+
+    private def datingText(dating: Place.Summary.Dating): String =
+      dating match
+        case Place.Summary.Dating.Stated  => "stated"
+        case Place.Summary.Dating.EndOnly => "end-only"
+        case Place.Summary.Dating.Unknown => "unknown"
+
+    private def basisOf(place: Place): String =
+      if place.period.start.isEmpty && place.period.end.isEmpty then "findings" else "dated"
+
+    private def yearText(year: Year): String =
+      Place.Geo.RawYear.rawOf(Place.Geo.RawYear.lift.carried(year)).toString
 
     def geo(asked: Place.Geo)(using grant: Granted.CatalogueRead): Either[Problems, GeoJson] =
-      Right(
-        GeoJson.lifted(
-          s"""{"type":"FeatureCollection","features":[${current.places.values.toVector
-              .filter(p => p.geometry.isDefined)
-              .filter(p => asked.kind.forall(k => k == p.kind))
-              .filter(p =>
-                asked.time match
-                  case Place.Geo.Time.Always          => true
-                  case Place.Geo.Time.At(year)        => p.period.contains(year)
-                  case Place.Geo.Time.Within(f, t, _) => p.period.overlaps(Place.Period(Some(f), Some(t)))
-              )
-              .map(p =>
-                s"""{"type":"Feature","geometry":${Place.Geometry
-                    .rawOf(p.geometry.get)},"properties":{"basis":"dated","dating":"${datingOf(
-                    p.period
-                  ).toString.toLowerCase(Locale.ROOT)}","hasBoundary":${p.geometry.isDefined},"id":"${idOf(
-                    p
-                  )}","kind":"${kindOf(p.kind)}","label":"${labelOf(p)}"}}"""
-              )
-              .mkString(",")}]}"""
+      val n = asked.limit.map(l => Place.Geo.Limit.rawOf(l)).getOrElse(Int.MaxValue).max(1)
+      val within = asked.time match
+        case Place.Geo.Time.Always                   => None
+        case Place.Geo.Time.At(_)                    => None
+        case window @ Place.Geo.Time.Within(_, _, _) => Some(window)
+      val candidates = current.places.values.toVector
+        .filter(p => p.geometry.isDefined)
+        .filter(p => asked.kind.forall(k => k == p.kind))
+        .filter(p =>
+          asked.time match
+            case Place.Geo.Time.Always          => true
+            case Place.Geo.Time.At(year)        => p.period.contains(year)
+            case Place.Geo.Time.Within(f, t, _) => p.period.overlaps(Place.Period(Some(f), Some(t)))
         )
-      )
+      val shown =
+        within match
+          case None                                          => candidates
+          case Some(Place.Geo.Time.Within(from, to, latest)) =>
+            val latestOn = Place.Geo.Time.Latest.rawOf(latest)
+            def edge(p: Place): Year =
+              if latestOn then p.period.end.orElse(p.period.start).getOrElse(to)
+              else p.period.start.orElse(p.period.end).getOrElse(from)
+            candidates
+              .groupBy(p => (kindOf(p.kind), placeKey(labelOf(p))))
+              .values
+              .toVector
+              .flatMap { group =>
+                val anchor =
+                  group
+                    .map(edge)
+                    .reduceLeft((a, b) => if latestOn then Ordering[Year].max(a, b) else Ordering[Year].min(a, b))
+                group.filter(p => edge(p) == anchor)
+              }
+      val features = shown.take(n).map { p =>
+        val windowFields = within match
+          case Some(Place.Geo.Time.Within(_, _, _)) =>
+            p.period.start.map(v => s""","periodStart":${yearText(v)}""").getOrElse("") +
+              p.period.end.map(v => s""","periodEnd":${yearText(v)}""").getOrElse("")
+          case None => ""
+        val props =
+          s"""{"id":${jsonString(idOf(p))},"label":${jsonString(labelOf(p))},"kind":${jsonString(kindOf(p.kind))},""" +
+            s""""hasBoundary":${p.geometry.exists(g => Place.Geometry.rawOf(g).contains("\"Polygon\""))},""" +
+            s""""dating":"${datingText(datingOf(p.period))}","basis":"${basisOf(p)}"""" + windowFields + "}"
+        s"""{"type":"Feature","properties":$props,"geometry":${Place.Geometry.rawOf(p.geometry.get)}}"""
+      }
+      Right(GeoJson.lifted(s"""{"type":"FeatureCollection","features":[${features.mkString(",")}]}"""))
 
-    def resolveAlias(id: Place.Id): Place.Id =
+    private def resolveAlias(id: Place.Id): Place.Id =
       current.aliases.getOrElse(Place.Alias.Alias.lifted(Place.Id.rawOf(id)), id)
