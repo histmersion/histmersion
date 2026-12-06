@@ -1,0 +1,191 @@
+package com.histmersion.server
+
+import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
+import com.histmersion.api.library.ingest.Ingest as WireIngest
+import com.histmersion.domain.kernel.entity.Id
+import com.histmersion.domain.kernel.problem.Problems
+import com.histmersion.domain.library.{Citekey, LibraryState}
+import com.histmersion.domain.library.ingest.Ingest
+import com.histmersion.domain.library.oracle.LibraryOracle
+import com.histmersion.domain.library.sources.{Samples, Source}
+import com.histmersion.kernel.boundary.text.Show.shown
+import com.histmersion.util.jobs.Job
+import com.histmersion.util.nonempty.NonEmptyVector
+import com.histmersion.util.runtime.Scope
+import com.histmersion.util.settings.Access
+import hearth.kindlings.jsoniterjson.Json
+import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
+import hearth.kindlings.optics.syntax.*
+import java.util.concurrent.atomic.AtomicBoolean
+import munit.FunSuite
+import sttp.client4.{asByteArrayAlways, basicRequest, DefaultSyncBackend, SyncBackend}
+import sttp.model.{HeaderNames, Uri}
+import sttp.tapir.server.netty.sync.NettySyncServer
+
+final class IngestReplaySuite extends FunSuite:
+  private def fixture(name: String): Array[Byte] =
+    val stream = getClass.getClassLoader.getResourceAsStream(s"ingest/$name.pdf")
+    try stream.readAllBytes()
+    finally stream.close()
+
+  private def served[A](use: (SyncBackend, Int, Composition, TestComposition, AtomicBoolean) -> A): A =
+    val closed = AtomicBoolean(false)
+    val items = new Ingest.Queue.Items:
+      def check(item: Ingest.Item): Either[Problems, Unit] =
+        if item != Ingest.Item(2) then Left(NonEmptyVector.one(Ingest.Problem.MissingItem(item)))
+        else if closed.get() then
+          Left(
+            NonEmptyVector.one(
+              Ingest.Problem.WrongItem(item, state = Ingest.State("done"), wanted = Ingest.State("open"))
+            )
+          )
+        else Right(())
+    val network = Access.Written("127.0.0.0/8").network.getOrElse(fail("no network"))
+    val test = TestComposition(LibraryOracleServer.bundled, Vector(network), TestComposition.owner, ingestItems = items)
+    val composition = test.composition
+    Scope.supervisedWith(composition) {
+      val binding = summon[Scope].lendingWith(composition)(
+        NettySyncServer(composition.options)
+          .host("127.0.0.1")
+          .port(0)
+          .addEndpoints(composition.served.toList)
+          .start()
+      )
+      val client = DefaultSyncBackend()
+      try use(client, binding.port, composition, test, closed)
+      finally client.close()
+    }
+
+  private def upload(client: SyncBackend, port: Int, query: String, bytes: Array[Byte]): (Int, String) =
+    val response = basicRequest
+      .post(Uri.unsafeParse(s"http://127.0.0.1:$port/api/ingest?$query"))
+      .contentType("application/octet-stream")
+      .body(bytes)
+      .send(client)
+    (response.code.code, response.body.merge)
+
+  private def completed(test: TestComposition, accepted: WireIngest.Accepted): Unit =
+    val key = Citekey.lift.parsed(accepted.citekey).getOrElse(fail("no citekey"))
+    val source = Samples.bare
+      .modify(_.citekey)
+      .setTo(key)
+      .modify(_.sha256)
+      .setTo(accepted.sha256.map(Source.Sha256.lift.carried(_)))
+    val _ =
+      test.library.updateAndGet((library: LibraryState) => library.modify(_.sources).using(_.updated(key, source)))
+
+  test("master's upload responses, stored originals and queued job context replay over HTTP"):
+    val blocks =
+      OracleAnswer.blocks(LibraryOracle.resource("ingest.txt")).map(block => block.name -> block.answer).toMap
+    def expected(name: String): String = blocks.getOrElse(name, fail(s"no oracle step $name"))
+    served { (client, port, composition, test, closed) =>
+      def accepted(name: String, query: String, bytes: Array[Byte]): WireIngest.Accepted =
+        val (status, body) = upload(client, port, query, bytes)
+        val oracle = expected(name).split("\njob: ", 2)
+        assertEquals(OracleAnswer(Map.empty).of(status, body), oracle(0))
+        val result = readFromString[WireIngest.Accepted](body)
+        val jobId: Id[Job] = Id.lift[Job].carried(result.jobId)
+        val job = composition.jobs.find(jobId).getOrElse(fail("no recorded job"))
+        val theirs = readFromString[Json](oracle(1).stripPrefix("200 ")).asObject
+          .map(_.fields.toMap)
+          .getOrElse(fail("no oracle job"))
+        assertEquals(theirs.get("kind").flatMap(_.asString), Some(job.kind.shown))
+        assertEquals(theirs.get("citekey").flatMap(_.asString), job.context.citekey.map(_.shown))
+        assertEquals(theirs.get("sha256").flatMap(_.asString), job.context.sha256.map(_.shown))
+        assertEquals(
+          theirs.get("acquireItem").flatMap(_.asNumber).flatMap(_.toInt),
+          job.context.acquireItem.map(_.shown.toInt)
+        )
+        assertEquals(
+          composition.ingestQueue.pending(jobId).map(_.original.sha256),
+          result.sha256.map(Source.Sha256.lift.carried(_))
+        )
+        result
+
+      val bytes = fixture("zq-upload")
+      val first = accepted("upload zqa_upload", "citekey=zqa_upload&filename=zq-upload.pdf", bytes)
+      completed(test, first)
+      assertEquals(upload(client, port, "citekey=zqa_dup&filename=zq-upload.pdf", bytes)._1, 409)
+      val _ =
+        accepted("upload the same bytes as zqa_dup --force", "citekey=zqa_dup&filename=zq-upload.pdf&force=true", bytes)
+      assertEquals(upload(client, port, "citekey=zqa_empty", Array.emptyByteArray)._1, 400)
+      assertEquals(upload(client, port, "citekey=Bad%20Key", bytes)._1, 400)
+      val _ = accepted(
+        "upload zqa_ledger --acquire-item",
+        "citekey=zqa_ledger&filename=ledger.pdf&acquireItem=2",
+        fixture("ledger")
+      )
+      closed.set(true)
+      assertEquals(upload(client, port, "citekey=zqa_ledger2&acquireItem=2", fixture("ledger"))._1, 409)
+      assertEquals(upload(client, port, "citekey=zqa_ledger3&acquireItem=99999", fixture("ledger"))._1, 404)
+
+      val original = basicRequest
+        .get(Uri.unsafeParse(s"http://127.0.0.1:$port/api/sources/zqa_upload/original"))
+        .response(asByteArrayAlways)
+        .send(client)
+      assertEquals(original.body.toVector, bytes.toVector)
+      val sha = first.sha256.map(_.shown.take(16)).getOrElse(fail("no sha256"))
+      val line =
+        s"${original.code.code} ${original.body.length} bytes, sha256 $sha, ${original.header(HeaderNames.ContentDisposition).getOrElse(fail("no disposition"))}"
+      assertEquals(line, expected("original zqa_upload"))
+      val missing = Samples.tell.modify(_.citekey).setTo(Citekey("zqa_nodoi")).modify(_.sha256).setTo(None)
+      val _ = test.library.updateAndGet((library: LibraryState) =>
+        library.modify(_.sources).using(_.updated(missing.citekey, missing))
+      )
+      val absent =
+        basicRequest.get(Uri.unsafeParse(s"http://127.0.0.1:$port/api/sources/zqa_nodoi/original")).send(client)
+      assertEquals(absent.code.code, 404)
+      val renamed = basicRequest
+        .post(Uri.unsafeParse(s"http://127.0.0.1:$port/api/sources/zqa_upload/rename"))
+        .contentType("application/json")
+        .body("""{"newCitekey":"zqa2026_renamed"}""")
+        .send(client)
+      assertEquals(renamed.code.code, 200)
+      val former = basicRequest
+        .get(Uri.unsafeParse(s"http://127.0.0.1:$port/api/sources/zqa_upload/original"))
+        .response(asByteArrayAlways)
+        .send(client)
+      assertEquals(former.body.toVector, bytes.toVector)
+      assertEquals(
+        former.header(HeaderNames.ContentDisposition),
+        Some("""attachment; filename="zqa2026_renamed.pdf"""")
+      )
+      val deletion = Uri.unsafeParse(s"http://127.0.0.1:$port/api/sources/zqa2026_renamed/delete")
+      assertEquals(
+        basicRequest.post(deletion).contentType("application/json").body("""{"apply":false}""").send(client).code.code,
+        200
+      )
+      val hash = first.sha256.map(Source.Sha256.lift.carried(_)).getOrElse(fail("no sha256"))
+      assert(composition.originals.read(hash).exists(_.nonEmpty))
+      assertEquals(
+        basicRequest.post(deletion).contentType("application/json").body("""{"apply":true}""").send(client).code.code,
+        200
+      )
+      assertEquals(composition.originals.read(hash), Right(None))
+
+    }
+
+  test("multipart accepts the file and form fields and refuses repeated parts"):
+    served { (client, port, composition, _, _) =>
+      val boundary = "histmersion-fixture-boundary"
+      def part(name: String, text: String): String =
+        s"--$boundary\r\nContent-Disposition: form-data; name=\"$name\"\r\n\r\n$text\r\n"
+      val body = part("citekey", "zqa_multipart") + part("force", "true") + part("acquireItem", "2") +
+        s"--$boundary\r\nContent-Disposition: form-data; name=\"file\"; filename=\"paper.PDF\"\r\nContent-Type: application/pdf\r\n\r\n%PDF fixture\r\n--$boundary--\r\n"
+      val response = basicRequest
+        .post(Uri.unsafeParse(s"http://127.0.0.1:$port/api/ingest"))
+        .contentType(s"multipart/form-data; boundary=$boundary")
+        .body(body)
+        .send(client)
+      assertEquals(response.code.code, 202)
+      val accepted = readFromString[WireIngest.Accepted](response.body.merge)
+      val jobId: Id[Job] = Id.lift[Job].carried(accepted.jobId)
+      assertEquals(composition.jobs.find(jobId).map(_.context.acquireItem), Right(Some(Job.Context.AcquireItem(2))))
+      val repeated = part("citekey", "zqa_again") + body
+      val refused = basicRequest
+        .post(Uri.unsafeParse(s"http://127.0.0.1:$port/api/ingest"))
+        .contentType(s"multipart/form-data; boundary=$boundary")
+        .body(repeated)
+        .send(client)
+      assertEquals(refused.code.code, 400)
+    }

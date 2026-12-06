@@ -10,7 +10,7 @@ import java.time.Clock
 import java.util.concurrent.atomic.AtomicReference
 
 trait JobService:
-  def create(kind: Job.Kind, creator: Creator): Either[Problems, Job]
+  def create(kind: Job.Kind, creator: Creator, context: Job.Context = Job.Context.empty): Either[Problems, Job]
   def find(job: Id[Job]): Either[Problems, Job]
   def transition(job: Id[Job], expected: Stage, to: Stage): Either[Problems, Job]
   def progress(job: Id[Job], note: Job.Progress): Either[Problems, Job]
@@ -28,8 +28,9 @@ object JobService:
 
   final private class Implementation(transactor: Transactor, repository: Job.Repository, clock: Clock, ids: IdSource)
       extends JobService:
-    def create(kind: Job.Kind, creator: Creator): Either[Problems, Job] =
-      val job = Job.queued(id = ids.next[Job](), kind = kind, creator = creator, at = Job.Time.of(clock))
+    def create(kind: Job.Kind, creator: Creator, context: Job.Context): Either[Problems, Job] =
+      val job =
+        Job.queued(id = ids.next[Job](), kind = kind, creator = creator, at = Job.Time.of(clock), context = context)
       transactor.write(repository.insert(job))
 
     def find(job: Id[Job]): Either[Problems, Job] =
@@ -58,8 +59,9 @@ object JobService:
     def counts: Either[Problems, Job.Counts] = transactor.read(repository.counts).map(Job.Counts.of)
 
   final class InMemory(state: AtomicReference[Map[Id[Job], Job]], clock: Clock, ids: IdSource) extends JobService:
-    def create(kind: Job.Kind, creator: Creator): Either[Problems, Job] =
-      val job = Job.queued(id = ids.next[Job](), kind = kind, creator = creator, at = Job.Time.of(clock))
+    def create(kind: Job.Kind, creator: Creator, context: Job.Context): Either[Problems, Job] =
+      val job =
+        Job.queued(id = ids.next[Job](), kind = kind, creator = creator, at = Job.Time.of(clock), context = context)
       val _ = state.updateAndGet(jobs => jobs.updated(job.id, job))
       Right(job)
 

@@ -18,10 +18,26 @@ final case class Job(
     progress: Option[Job.Progress],
     creator: Creator,
     created: Job.Time,
-    updated: Job.Time
+    updated: Job.Time,
+    context: Job.Context = Job.Context.empty
 )
 
 object Job:
+  final case class Context(
+      citekey: Option[Context.Citekey],
+      sha256: Option[Context.Sha256],
+      acquireItem: Option[Context.AcquireItem]
+  ) derives CanEqual
+
+  object Context:
+    type Citekey = Citekey.T
+    object Citekey extends Newtype[String, Pure]
+    type Sha256 = Sha256.T
+    object Sha256 extends Newtype[String, Pure]
+    type AcquireItem = AcquireItem.T
+    object AcquireItem extends Newtype[Int, Pure]
+    def empty: Context = Context(None, None, None)
+
   type Kind = Kind.T
   object Kind extends Newtype[String, Pure]
 
@@ -72,8 +88,17 @@ object Job:
     def progress(noted: Job)(using WriteTx): Either[Problems, Job]
     def counts(using ReadTx): Either[Problems, Vector[(Stage, Count)]]
 
-  def queued(id: Id[Job], kind: Kind, creator: Creator, at: Time): Job =
-    Job(id = id, kind = kind, stage = Stage.Queued, progress = None, creator = creator, created = at, updated = at)
+  def queued(id: Id[Job], kind: Kind, creator: Creator, at: Time, context: Context = Context.empty): Job =
+    Job(
+      id = id,
+      kind = kind,
+      stage = Stage.Queued,
+      progress = None,
+      creator = creator,
+      created = at,
+      updated = at,
+      context = context
+    )
 
   extension (job: Job)
     def moved(expected: Stage, to: Stage, at: Time): Either[Problem, Job] =
