@@ -33,7 +33,7 @@ final class OpenApiContractSuite extends FunSuite:
     try readFromString(String(stream.readAllBytes(), "UTF-8"))(using JsonCodec.jsonValueCodec)
     finally stream.close()
 
-  test("the instance, settings, bookmark and note operations differ from master's only where listed"):
+  test("the instance, settings, personal and library operations differ from master's only where listed"):
     val found = OpenApiComparison(master = master, next = document).differences(compared)
     assertEquals(found.sorted, (intended ++ notYet).sorted)
 
@@ -59,11 +59,119 @@ object OpenApiContractSuite:
       "/api/bookmarks",
       "/api/bookmarks/{id}",
       "/api/notes",
-      "/api/notes/{id}"
+      "/api/notes/{id}",
+      "/api/reading",
+      "/api/reading/opened",
+      "/api/reading/unread",
+      "/api/sources/{citekey}/passages",
+      "/api/citekeys",
+      "/api/source-aliases",
+      "/api/neighbors/{citekey}",
+      "/api/graph/{citekey}",
+      "/api/contradictions"
     )
 
   def intended: Vector[String] =
-    errorOutcome ++ session ++ statedFields ++ enumerations ++ titles ++ bookmarks ++ notes
+    errorOutcome ++ session ++ statedFields ++ enumerations ++ titles ++ bookmarks ++ notes ++ reading ++ library
+
+  private def edgeKinds: String =
+    """["references","challenges","refutes","updates","superseded_by","supersedes","confirms","cites",""" +
+      """"foundational_for","compilation_of","review_of","verifies"]"""
+
+  private def statuses: String =
+    """["foundational","current","contested","superseded","debunked","retracted","unassessed"]"""
+
+  private def referred(schema: String, property: String, stated: String, ref: String): String =
+    s"schema $schema.properties.$property: master states $stated, next refers to $ref"
+
+  private def optionalReferred(schema: String, property: String, values: Option[String], ref: String): Vector[String] =
+    values.map(listed => s"schema $schema.properties.$property: only master has enum = $listed").toVector ++ Vector(
+      s"""schema $schema.properties.$property: only master has type = ["string","null"]""",
+      s"""schema $schema.properties.$property: only next has anyOf = [{"$$ref":"#/components/schemas/$ref"},""" +
+        """{"type":"null"}]"""
+    )
+
+  private def retitled(master: String, next: String): String =
+    s"schema $master (next: $next).title: master $master, next ${next.stripSuffix("1")}"
+
+  def library: Vector[String] =
+    val row = "ContradictionRow (next: Row1)"
+    val node = "GraphNode (next: Node)"
+    val neighbor = "NeighborRow (next: Neighbor)"
+    val link = "GraphLink (next: Link)"
+    Vector(
+      """/api/neighbors/{citekey}.get.parameters[1].schema.items: master states {"type":"string"}, next refers to Kind2""",
+      """/api/neighbors/{citekey}.get.responses: only next has 400 = {"description":"Invalid value for: query """ +
+        """parameter kind","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}""",
+      referred(schema = "Agent", property = "kind", stated = """{"type":"string"}""", ref = "Runner"),
+      referred(schema = "Creation", property = "kind", stated = """{"type":"string"}""", ref = "Kind3"),
+      referred(schema = row, property = "status", stated = s"""{"type":"string","enum":$statuses}""", ref = "Status1"),
+      referred(schema = link, property = "kind", stated = s"""{"type":"string","enum":$edgeKinds}""", ref = "Kind2"),
+      referred(schema = neighbor, property = "direction", stated = """{"type":"string"}""", ref = "Direction"),
+      referred(
+        schema = neighbor,
+        property = "kind",
+        stated = s"""{"type":"string","enum":$edgeKinds}""",
+        ref = "Kind2"
+      ),
+      referred(
+        schema = neighbor,
+        property = "target",
+        stated = """{"type":"string","enum":["source","article","unresolved"]}""",
+        ref = "Target1"
+      ),
+      s"schema $neighbor.properties.createdAt: only next has format = date-time",
+      s"schema $neighbor.required: only next lists target",
+      s"schema $node.required: only next lists depth",
+      retitled(master = "ContradictionRow", next = "Row1"),
+      retitled(master = "ContradictionsResult", next = "Contradictions"),
+      retitled(master = "GraphLink", next = "Link"),
+      retitled(master = "GraphNode", next = "Node"),
+      retitled(master = "MatchSpan", next = "Span"),
+      retitled(master = "NeighborRow", next = "Neighbor"),
+      retitled(master = "PassageHit", next = "Hit"),
+      retitled(master = "PassageResult", next = "Passages")
+    ) ++
+      optionalReferred(schema = "Creation", property = "surface", values = None, ref = "Surface") ++
+      optionalReferred(schema = row, property = "direction", values = None, ref = "Direction") ++
+      optionalReferred(schema = row, property = "kind", values = Some(edgeKinds), ref = "Kind2") ++
+      optionalReferred(schema = row, property = "otherStatus", values = Some(statuses), ref = "Status1") ++
+      optionalReferred(schema = node, property = "status", values = Some(statuses), ref = "Status1") ++
+      optionalReferred(schema = neighbor, property = "status", values = Some(statuses), ref = "Status1")
+
+  private def kindStated(schema: String): String =
+    s"""schema $schema.properties.kind: master states {"type":"string","enum":["source","article","event",""" +
+      """"place","picture","goal","view","point","period"]}, next refers to Kind1"""
+
+  private def wordReferred(path: String, index: Int, schema: String): Vector[String] =
+    Vector(
+      s"""$path.get.parameters[$index].schema: only master has type = ["string","null"]""",
+      s"""$path.get.parameters[$index].schema: only next has anyOf = [{"$$ref":"#/components/schemas/$schema"},""" +
+        """{"type":"null"}]"""
+    )
+
+  def reading: Vector[String] =
+    wordReferred(path = "/api/reading", index = 0, schema = "Kind1") ++
+      wordReferred(path = "/api/reading", index = 1, schema = "Show") ++
+      wordReferred(path = "/api/reading/unread", index = 0, schema = "Kind1") ++
+      Vector(
+        "/api/reading.get.responses.400.description: master Invalid value for: query parameter limit, " +
+          "next Invalid value for: query parameter kind, Invalid value for: query parameter show, " +
+          "Invalid value for: query parameter limit",
+        "/api/reading/unread.get.responses.400.description: master Invalid value for: query parameter limit, " +
+          "Invalid value for: query parameter offset, next Invalid value for: query parameter kind, " +
+          "Invalid value for: query parameter limit, Invalid value for: query parameter offset",
+        kindStated("ReadMark"),
+        kindStated("ReadOpened"),
+        kindStated("Set"),
+        kindStated("UnreadRow (next: Row)"),
+        "schema ReadMark.properties.openedAt: only next has format = date-time",
+        "schema ReadMark.properties.readAt: only next has format = date-time",
+        "schema ReadMark.required: only next lists read",
+        "schema UnreadPage.required: only next lists offset",
+        "schema UnreadRow (next: Row).required: only next lists authors",
+        "schema UnreadRow (next: Row).title: master UnreadRow, next Row"
+      )
 
   private def noteById(method: String): Vector[String] =
     Vector(

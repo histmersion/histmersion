@@ -1,0 +1,90 @@
+# M3 acceptance (started 2026-12-05, lane 1)
+
+The M3 row of `../roadmap.md`, slice by slice as `plan.md` splits it: the evidence that a slice holds on `next`, what
+is in flight, and what is missing and why.
+
+## 1. Slices
+
+| slice | state | evidence |
+|---|---|---|
+| S1 sources read model | in flight (this branch) | `library-model`: `Citekey` (master's rule), `Source` with `Source.Status` and `Source.Problem.Missing`, `Source.Repository`, `SourceService.get` (a former citekey reads the source under its current one) with `Implementation` and `InMemory` over `LibraryState`; `library-infra`: `SourceRow`, `PostgresSourceRepository`, `SourceTables.check`. `SourceServiceContract` on both twins (3 each), `SourceTablesSuite` (a good row read, one row per refusal counted with its reason); `library-infra` gets the test database (enforcement-only PR first) |
+| S0 the oracle fixture | in flight (stacked on S1) | `scripts/dev/library-oracle-fixture.sh` with its master patch (`plan.md` §2, as built) wrote `fixture-crafted.sql` and `fixture-resolved.sql` (master `4bbd94b98`, 24 tables whose rows differ from a fresh migrate: sources, findings, finding_places, edges, unresolved_edges, source_chunks, places and their names/footprints/relations, articles and links, assets and links, attestations, events, datings, goals and links, queue items, jobs, the log, map changes, the instance; loaded with `session_replication_role = replica`, so no trigger fires), `names.tsv` and master's `sources.txt`, `citations.txt`, `search.txt` into `library-infra`'s test resources. `LibraryOracleSuite` (library-infra): both fixtures load into next's migrated schema and their 5 sources read through `SourceTables.check` with none refused; the answer files' steps are planned — citations: 13 replayed on `crafted`, 1 write, 8 replayed on `resolved`; sources: 44 replayed on `resolved`, the rest writes or reads after them (M4); search: all replayed on `resolved`; all three files `notYet` |
+| S2 sources reads, part a: the body | in flight (stacked on S0) | `library-model`: `Body` (the chunks in order; `text` joined by a blank line, `toc` — each heading once at its first chunk with its characters counted as code points, as Postgres's `length` counts them —, `under` a heading prefix, ignoring case and the spaces around it; a source with no chunks reads its stored scan, `ocr_markdown`, as one chunk), `SourceService.body` (a former citekey reads the current one's), `LibraryState.bodies`; `library-infra`: `PostgresSourceRepository.body` over `source_chunks`. `BodySuite` (5), the contract on both twins (5 each), the scan fallback on Postgres, and on the S0 fixture alpha's contents equal master's `view?section=toc` answer (three headings, ord 0/1/2, 165/52/34 characters). One difference recorded: master matched a heading prefix with SQL `LIKE`, so a `%` or `_` the caller typed was a wildcard; next compares the prefix literally |
+| S2, part b: slices, passages, citekeys, aliases | in flight (stacked on S2a) | `library-model`: `Body.Text.sliced` (from an offset, at most a length, in UTF-16 units as master's `offset`/`chars` count; the slice says where the next one starts and how much is left), `Passages` (master's `PassageFinder` rules: case- and accent-insensitive, master's Latin fold table and the OCR typography, a literal query's words across any white space, a pattern MULTILINE, passages widened to lines or words and merged, the heading of the chunk or the nearest Markdown heading line above; the caller's limit and context clamped by `Passages.Limits`, the settings record; a pattern still running when its time is up is refused, the time read from the service's injected `Clock` every 1,024 characters the matcher reads), `SourceService.passages`, `citekeys` (byte order, as master's `COLLATE "C"`), `aliases`, with `SourceService.Site` (clock, passage limits); `library-infra`: the repository's `citekeys` and `aliases`. `PassagesSuite` (18, master's cases), `BodySuite` (7), the contract on both twins (8 each), and on the S0 fixture: alpha's `offset=20&chars=60` slice, the passages `walls`, `sea peoples` (context 12, limit 1) and `Zq[a-z]+` (pattern), the citekeys and the aliases equal master's answers. The settings record is read from `limits.passages` when the wire lands |
+| S2, the rest | not started | the view's sections (summary, findings, notes, toc and the body rendered as master's Markdown), export, a source's JSON (with its findings: S7), on the wire (after #286 and the M2 composition) |
+| S3 citations, the model and store | in flight (stacked on S2b) | `library-model` `domain.library.citations`: `Edge` (the kinds in their stored words' order, a kind's `stance`; `Edge.Unresolved`, the repository port), `Neighbor` (in before out, by kind, by the other's name; a listed source, an article by its title, or an unresolved name), `Cited` and `Cited.Graph` (depth as asked, else the setting, never past the deepest setting: master's literals 2 and 4 become `CitationService.Site`'s), `Contradiction` (each disagreeing edge from both sides; with no source asked, the disputed sources no such edge touches), `Articles` (the port research implements: an unresolved name that is an article's slug shows the article's title; `Articles.none` until M5), `CitationService` with `Implementation` and `InMemory` (a former citekey reads under the current one, through `SourceService.current`); `library-infra`: `PostgresEdgeRepository` over `edges`, `unresolved_edges` and `sources` (citekeys ordered `COLLATE "C"`, where master used the database's collation). `CitationServiceContract` on both twins (6 each); on S0's crafted fixture alpha's neighbors (six, in master's order and targets, the article's title from a port given master's), its graph (four nodes at master's depths, four links) and the contradictions (all, alpha's, `since=1995`) equal master's answers |
+| S2/S3 on the wire: passages, citekeys, aliases, neighbors, graph, contradictions | in flight (stacked on #280) | `library-wire` `LibraryOperations` (six operations, master's paths), the records under `api.library.{sources,citations}`, `api.kernel.creator.Creation`; `library-surface` `LibraryControllers`/`LibraryHandlers` under the new grant `library.read`; `library-config` `LibraryConfig` reads `histmersion.limits.passages` and the new `histmersion.limits.graph.{depth,max-depth}`; `Composition` lists, documents and serves the catalogue (Postgres in the main, `InMemory` in `TestComposition`). `LibraryHandlersSuite` (8), `LibraryConfigSuite` (3), `OpenApiContractSuite.library` (the six paths against master's excerpt, 36 lines). Run by hand: the server on a scratch `*_test` database with S0's crafted fixture loaded answered every GET of master's `citations.txt` before the resolve equal to master's (13; the two neighbor lists that name `zq_article` differ only there: `unresolved` until research's `Articles`, M5), and `sources.txt`'s passages, citekeys and aliases lines (7 of 7 answers equal; the 3 refusals equal in status, their bodies the new `Error`). Not yet: the HTTP replay as a suite in `server`, Markdown renderings, MCP |
+| S7, part a: a source's findings, model and store (lane 2) | in flight (stacked on #302) | `library-model` `domain.library.findings`: `Finding` (id, uid, citekey, claim, region, the point as a kernel `LatLon`, period, period name, tags, `Finding.Confidence` and `Finding.Significance` — master's words only: an unknown stored word is the column's problem, where master read an unknown confidence as none —, creator, created, updated, origin; the repository port), `FindingService.ofSource` (a former citekey reads the current source's findings; an unknown citekey is `Source.Problem.Missing`) with `Implementation` and `InMemory` over `LibraryState.findings`; `library-infra`: `FindingRow` (the stored words, a point needs both coordinates in range), `PostgresFindingRepository` (by id in byte order, `COLLATE "C"`, where master used the database's collation). `FindingServiceContract` on both twins (3 each), `FindingRowSuite` (2), a stored unknown confidence refused on Postgres, and on S0's resolved fixture alpha's three findings equal master's `GET /api/sources/zqalpha1990_tell` findings (`FindingOracleSuite`). Not yet: the data check of `findings` on a restored copy, the map feed, facets, histogram and aggregate (S7b) |
+| S4 personal's sources | in flight (stacked on S2/S3 on the wire) | The coordinator's decision on #179: the ports move to `util.identity` (no new edge, no canary change; `../STATUS.md`). `util-identity-model`: `Reference` (kind, key, uid; `Reference.Kind` the closed vocabulary of item kinds, as master's `AliasKinds` was the identity area's), `Readable`/`Readables`, `Referable`/`Referables`, `Referable.Owner` and `Referable.Recorded` (an owner's live records and former keys, joined with the identity's merges and deletions), `RecordService` (`fates`: a uid's redirects followed, at most 16 hops, and the tombstones of the asked and the reached) with `Record.Repository`; `util-identity-infra`: `PostgresRecordRepository` (`uid_aliases` by a recursive query, as master's `RecordTable`, and `tombstones`); `boundary-db`: `UuidArrayDb` (a `uuid[]` of a UUID newtype, as `TextArrayDb`). Personal keeps `Target` (its `Key`, `Label` exported from `Reference`; `Target.Kind` is `Reference.Kind` — an export of the enum trips E-ALIAS), `Listed.Shown`, `Listed.of`, `Target.resolved`. Library: `SourceService.unread` (master's `ORDER BY lower(title), citekey`, a page and its total) and `known`, `Source.Readable` and `Source.Referable`; the composition registers both (`PersonalOwners`). Tests: `ReferableSuite` (6: the records in memory and `Recorded` over an owner and `RecordService.InMemory` describe and resolve alike), `ReferablesSuite` (3), `ReadablesSuite` (3), `ListedSuite` (5), `RecordServiceContract` on both twins (2 each), `SourceServiceContract` on both twins (12 each: unread, known, the two ports), `ColumnSuite` (`uuid[]` round trip). The side-by-side run found that a read mark was answered under the key it was made with: a mark's answer and the reading list now show the item's current key and title (`ReadingService.mark` answers a `Listed[ReadMark]`, `MarksControllers.wire` takes it; `ReadingServiceContract` and `MarksHandlersSuite` cover a renamed source). Side by side on the copy (§3): met, the articles' unread page waits for M5 |
+| S5, S6a, S6, S7b, S8, S9 | not started | `plan.md` §3 |
+
+## 2. The data check on the restored copy
+
+The live backup `histmersion-20261204T204939Z.dump` restored by `scripts/dev/data-check.sh <dump> 55473 sources
+source_aliases instance` (history 109–116), read with `SourceTables.check` (fetch size 500) and every alias through
+`SourceService.get`; the copy was dropped afterwards.
+
+| table | read | refused, with the reason |
+|---|---:|---|
+| `sources` (1,344 rows; statuses: current 1,126, foundational 128, contested 48, unassessed 40, debunked 2) | 1,337 | 7 `BadPeriod`: five Pleistocene spans that start before the kernel's earliest year, −1,000,000 (`krotko2026_global` `[-2800000,2027)`, `khajehpanah2026_phylogeography` `[-2600000,0)`, `sanabriaurban2025_pleistocene` `[-2598051,-9050)`, `bird2026_analogy` `[-2580000,-11499)`, `chochishvili2026_genetic` `[-1850000,2)`), and two whose stored upper bound 1 makes the inclusive end year 0, which no historical year is (`narasimhan2019_formation` `[-6400,1)`, `baumard2015_affluence` `[-3000,1)`) |
+| `source_aliases` | 78 of 78 resolve to a source | none |
+
+No status outside the seven words was found (master read an unknown one as `unassessed`; the new model refuses it).
+
+**Decided by the owner, 2026-12-05:**
+
+- The five Pleistocene spans: the kernel's earliest year widens to −5,000,000 (`AstronomicalYear.Earliest` in
+  `kernel-verified`, re-proved: 138 verification conditions valid; `YearSpan` reaches ±6,000,000), PR #283.
+  `PeriodDbSuite` reads `[-2800000,2027)`. Expected on the next copy: these five read.
+- The two spans ending in year 0, and 11 findings like them: the kernel **keeps refusing year 0** (D5 (a)). An end of 0
+  was master's era-boundary shorthand (an int8range upper bound of 1); another agent corrects those 2 sources and 11
+  findings in the live data, so the next backup holds none. If a later copy still holds one, it is refused as
+  `BadPeriod` and listed here, never read as a default.
+
+Expected data check on the next backup: 1,344 of 1,344 `sources` rows read. Until a copy shows it, `SourceService.get`
+answers a refused row as unreadable (`DatabaseProblem.Unreadable(sources, period)`), so S2's read equivalence names
+any that remain.
+
+**Re-run on `histmersion-20261205T025146Z.dump`** (after #283 and the live year-0 fix), restored the same way and read
+with `SourceTables.check` (fetch size 500), `SourceService.aliases` with every alias through `SourceService.get`, and
+`SourceService.citekeys`; the copy was dropped afterwards. The schema differs from a fresh migrate only by the
+extensions the live database has (`tiger`, `topology`, `fuzzystrmatch`).
+
+| table | read | refused |
+|---|---:|---|
+| `sources` (1,350 rows; current 1,131, foundational 128, contested 48, unassessed 41, debunked 2; no period starting before −5,000,000, none ending in year 0) | 1,350 | none |
+| `source_aliases` | 78 of 78 resolve to their source | none |
+
+**Findings, on the same backup** (`histmersion-20261205T025146Z.dump`, still the newest; restored with
+`scripts/dev/data-check.sh <dump> 55473 sources findings finding_places instance`, read with `FindingTables.check`
+(fetch size 500) and `FindingService.ofSource` for every citekey `SourceService.citekeys` lists; the copy was dropped
+afterwards):
+
+| table | read | refused |
+|---|---:|---|
+| `findings` (16,221 rows; confidence high 12,716, medium 3,037, low 275, contested 193, none absent; significance absent on every row; 5,369 without a point, 9,881 without a period; none names a source the table lacks) | 16,221 by `FindingTables.check`; 16,221 through `ofSource` over the 1,350 sources | none (the 11 findings ending in year 0 were corrected in the live data before this backup) |
+| `finding_places` (1,753,827 rows) | restored, not read: the links are S7b's and S6a's (`Placement`) | — |
+
+## 3. S4 side by side (2026-12-05)
+
+The copy: `histmersion-20261205T025146Z.dump` restored by `scripts/dev/data-check.sh <dump> 55473 instance sources
+source_aliases uid_aliases tombstones bookmarks notes read_marks ui_seen articles` (`HISTMERSION_PG_BIN` = the install's
+`pg/bin`): 1,350 sources, 78 aliases, 0 uid aliases, 154 tombstones, 3 read marks (opened, none read), no bookmarks or
+notes. Master: the installed native binary, isolated as M2's §2 ran it (scratch `HOME`, data, init-data and backup
+folders, an empty `HISTMERSION_CONFIG`, `HISTMERSION_RUNTIME=false`, agents and the seed off), port 18474. Through
+master, two sources were marked read: `pradowohlwend2026_blumen` by its citekey and `allen2019_arjuna`, a former
+citekey of `allen2020_arjuna`. Then next's `sbt server/run` (an empty `HISTMERSION_CONFIG_DIR`), port 18475, on the
+same copy. Bodies compared byte for byte:
+
+| request | body |
+|---|---|
+| `/api/reading/unread?limit=3`, without a limit (200), `?limit=1000`, `?limit=1000&offset=1000`, `?limit=5&offset=1340`, `?kind=source&limit=0` | equal (total 1,348: both marks matched, the former citekey's by its uid) |
+| `/api/reading?show=read`, `?show=opened`, `?show=all`, `?kind=source&show=all` | equal after the fix above (before it, next answered the mark made on `allen2019_arjuna` under that key; master under `allen2020_arjuna`) |
+| `PUT /api/reading` `allen2019_arjuna` read | equal in shape: both answer `allen2020_arjuna` with its title (next's `readAt` the later time) |
+| `/api/bookmarks`, `/api/notes` | equal (`[]`) |
+| `/api/reading/unread?kind=article&limit=3` | differ: master lists 1,383 unread articles, next none until research's `Readable` (M5) |
+
+On the older copy (`histmersion-20261204T204939Z.dump`, before the year-0 fix) the unread pages that hold one of its two
+year-0 sources answered 500 (`DatabaseProblem.Unreadable(sources, period)`, which the server's answers render as
+`Unclassified`): the refusal §2 records, gone on the current copy. That a stored-data problem has no words of its own on
+the wire is open (lane 2's `ServerAnswers`). Both copies were dropped afterwards, with master's scratch folders.
