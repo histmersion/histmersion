@@ -206,7 +206,6 @@ their current policy. Stainless still compiles the same unchanged source text wi
 
 | parts | blocker |
 |---|---|
-| `domain-kernel`, `newtype`, `newtype-js`, `util-jobs-verified`, `util-plugins-model`, `util-runtime-model`, `util-settings-model` | application/test collection inference needs explicit field or callback types; runtime validation must reduce its unused vector result to Unit; enable after the follow-up source fixes |
 | `personal-infra`, `util-identity-infra`, `util-jobs-infra` | Magnum `DbCodec` derivation: `Found: (iArrays : Seq[IArray[Int]]); Required: Seq[Array[? <: Int]^{any.rd}]` (DbCodec.scala:729), then `Found: IArray[Int]^{any}; Required: IArray[Int]` (DbCodec.scala:633) |
 | `boundary-db` | `DbCodec.cols` requires a capture-free `IArray[Int]`; the constructed value is `IArray[Int]^{any}`. JDBC `createArrayOf` also rejects `Array[AnyRef]^{elements.rd}` where its fluid argument requires no capture |
 | `wire-kernel`, `wire-kernel-js` | Kindlings decoder output: `Cannot call update method update of _seen since its capture set {_seen} is read-only` (DecoderHandleAsCaseClassRule.scala:465) |

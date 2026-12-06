@@ -11,8 +11,8 @@ final class Hot[A] private[runtime] (
     release: Hot.Release[A],
     publish: Hot.Publish[A]
 ):
-  private val versions = AtomicReference(Vector.empty[Hot.Version[A]])
-  private val retired = AtomicReference(Vector.empty[Hot.Version[A]])
+  private val versions: AtomicReference[Vector[Hot.Version[A]]] = AtomicReference(Vector.empty)
+  private val retired: AtomicReference[Vector[Hot.Version[A]]] = AtomicReference(Vector.empty)
 
   def value(using pinned: Hot.Pinned): A = at(pinned.generation)
 

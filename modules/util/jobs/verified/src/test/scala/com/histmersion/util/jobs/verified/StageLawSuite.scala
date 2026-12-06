@@ -4,7 +4,7 @@ import com.histmersion.util.jobs.verified.Stage.*
 import munit.FunSuite
 
 final class StageLawSuite extends FunSuite:
-  private val stages = Vector[Stage](Queued, Running, Paused, Done, Failed, Cancelled)
+  private val stages: Vector[Stage] = Vector(Queued, Running, Paused, Done, Failed, Cancelled)
 
   private val currentApp = Set[(Stage, Stage)](
     Queued -> Running,

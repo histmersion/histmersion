@@ -28,6 +28,6 @@ object ProviderCalled:
     def none: Journal = _ => ()
 
     final class Kept extends Journal:
-      private val calls = AtomicReference(Vector.empty[ProviderCalled])
+      private val calls: AtomicReference[Vector[ProviderCalled]] = AtomicReference(Vector.empty)
       def called(call: ProviderCalled): Unit = { val _ = calls.updateAndGet(_ :+ call) }
       def all: Vector[ProviderCalled] = calls.get()

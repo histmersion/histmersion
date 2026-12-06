@@ -30,7 +30,7 @@ final class GraphSuite extends FunSuite:
       clock: Clock = Clock.fixed(Instant.parse("2026-12-04T10:00:00Z"), ZoneOffset.UTC),
       val busy: AtomicReference[Set[Int]] = AtomicReference(Set.empty[Int])
   ):
-    val released = AtomicReference(Vector.empty[String])
+    val released: AtomicReference[Vector[String]] = AtomicReference(Vector.empty)
     val serials = AtomicReference(0)
     val graph: Graph[Settings, Graph.Unlent] = Graph(Settings(pool = 4, label = "first"), clock)
     given Hot.Release[Pool]:

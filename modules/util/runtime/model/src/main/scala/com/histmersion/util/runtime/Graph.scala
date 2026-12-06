@@ -13,7 +13,7 @@ final class Graph[C, L] private (initial: C, clock: Clock):
   import Graph.*
 
   private val state = AtomicReference(State[C](Generation.Number.first, initial, Map.empty, Phase.Open))
-  private val slots = AtomicReference(Vector.empty[Slot[C, L, ?]])
+  private val slots: AtomicReference[Vector[Slot[C, L, ?]]] = AtomicReference(Vector.empty)
   private val changing = ReentrantLock()
   private val configs = AtomicReference(Map(Generation.Number.first -> initial))
   private val settling = ReentrantLock()
@@ -36,7 +36,7 @@ final class Graph[C, L] private (initial: C, clock: Clock):
       val slot = Slot(hot, build)
       for
         _ <- opened
-        _ <- Plan((slots.get() :+ slot).map(_.node)).order
+        _ <- Plan((slots.get() :+ slot).map(_.node)).order.map(_ => ())
         current = state.get()
         next = Generation.Number.after(current.current)
         _ <- built(Vector(slot), Rebuilding(current.config, Set.empty, current.current, next))

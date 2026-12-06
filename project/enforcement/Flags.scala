@@ -17,13 +17,6 @@ object SeparationChecking {
   val flag: String = "-language:experimental.separationChecking"
 
   val deferred: Map[String, String] = Map(
-    "domain-kernel" -> "Source requires explicit collection types before separation checking",
-    "newtype" -> "Source requires explicit collection types before separation checking",
-    "newtype-js" -> "Source requires explicit collection types before separation checking",
-    "util-jobs-verified" -> "Source requires explicit collection types before separation checking",
-    "util-plugins-model" -> "Source requires explicit collection types before separation checking",
-    "util-runtime-model" -> "Source requires explicit collection types before separation checking",
-    "util-settings-model" -> "Source requires explicit collection types before separation checking",
     "server" -> "SessionKey Java crypto arrays require empty captures; WebPage fresh.rd asset result escapes",
     "util-http-infra" -> "sttp request array argument and Content IArray reject fresh byte-array captures",
     "util-process-infra" -> "ProcessSession fork result: fresh.rd outlives its scope; Content IArray capture mismatch",

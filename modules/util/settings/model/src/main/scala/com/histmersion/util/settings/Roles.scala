@@ -39,7 +39,7 @@ object Roles:
       known: Set[Permission]
   ): Either[Problems, Roles] =
     val missing = Vector(trustedAs, anonymousRole).distinct.filterNot(written.contains).map(Problem.MissingRole(_))
-    val unknown = written.toVector.sortBy(_._1).flatMap { (role, permissions) =>
+    val unknown = written.toVector.sortBy(_._1).flatMap { (role: Name, permissions: Vector[Permission]) =>
       permissions.filterNot(permission => permission == Permission.every || known.contains(permission)).map {
         permission => Problem.UnknownPermission(role, permission)
       }
@@ -48,7 +48,7 @@ object Roles:
       .from(missing ++ unknown)
       .toLeft(
         Roles(
-          held = written.map((role, permissions) =>
+          held = written.map((role: Name, permissions: Vector[Permission]) =>
             role -> (if permissions.contains(Permission.every) then Holds.Every else Holds.Listed(permissions.toSet))
           ),
           trustedAs = trustedAs

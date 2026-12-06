@@ -4,7 +4,8 @@ import com.histmersion.kernel.Samples.{Citekey, Title}
 import munit.FunSuite
 
 final class WordsSuite extends FunSuite:
-  private val titles = Vector(Title("Hattusa and the Hittites"), Title("Troy VIIa"), Title("The Sea Peoples"))
+  private val titles: Vector[Title] =
+    Vector(Title("Hattusa and the Hittites"), Title("Troy VIIa"), Title("The Sea Peoples"))
 
   private def matching(query: Title): Vector[Title] = Words.of(query).found(titles)(title => Vector(Words.text(title)))
 

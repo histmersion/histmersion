@@ -3,7 +3,7 @@ package com.histmersion.domain.kernel.paging
 import munit.FunSuite
 
 final class PagingSuite extends FunSuite:
-  private val rows = Vector("a", "b", "c", "d", "e")
+  private val rows: Vector[String] = Vector("a", "b", "c", "d", "e")
 
   test("a page holds at most its size from its offset, and counts every row"):
     assertEquals(

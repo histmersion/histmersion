@@ -5,7 +5,7 @@ import java.util.concurrent.atomic.AtomicReference
 import scala.annotation.tailrec
 
 final class Staged[A](plugin: Plugin.Info.Id, taken: Set[Registry.Id]) extends Registry[A]:
-  private val pending = AtomicReference(Vector.empty[Staged.Contribution[A]])
+  private val pending: AtomicReference[Vector[Staged.Contribution[A]]] = AtomicReference(Vector.empty)
 
   @tailrec def add(id: Registry.Id, contribution: A): Either[Plugin.Failure, Unit] =
     val before = pending.get()
