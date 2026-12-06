@@ -1,0 +1,186 @@
+package com.histmersion.domain.library.acquisition
+
+import com.histmersion.domain.kernel.creator.Creator
+import com.histmersion.domain.kernel.database.{ReadTx, WriteTx}
+import com.histmersion.domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
+import com.histmersion.kernel.Newtype
+import com.histmersion.util.nonempty.NonEmptyVector
+import hearth.kindlings.optics.syntax.*
+import io.github.iltotore.iron.constraint.any.Pure
+import java.time.{Clock, Duration, Instant}
+import java.time.temporal.ChronoUnit
+import java.util.Locale
+
+object Worklist:
+  type Id = Id.T
+  object Id extends Newtype[Int, Pure]:
+    private[acquisition] def following(ids: Vector[Id]): Id = carry(
+      ids.map(id => unwrap(id)).maxOption.getOrElse(0) + 1
+    )
+
+  type Text = Text.T
+  object Text extends Newtype[String, Pure]:
+    def identifier(text: Text): Verdict.Identifier =
+      val named = "(?i)(10\\.\\d{4,9}/[^\\s<>]+|arxiv[:/ ]+(?:\\d{4}\\.\\d{4,5}|[a-z-]+/\\d{7}))".r
+      if named.findFirstIn(unwrap(text)).isDefined then Verdict.Identifier.Named else Verdict.Identifier.Missing
+
+    def checked(text: Text): Either[Problems, Text] =
+      Either.cond(unwrap(text).trim.nonEmpty, text, NonEmptyVector.one(Problem.BlankText))
+
+  type Topic = Topic.T
+  object Topic extends Newtype[String, Pure]:
+    def normalized(topic: Topic): Option[Topic] = Option(unwrap(topic).trim).filter(_.nonEmpty).map(carry)
+
+  type Reason = Reason.T
+  object Reason extends Newtype[String, Pure]:
+    def normalized(reason: Reason): Option[Reason] = Option(unwrap(reason).trim).filter(_.nonEmpty).map(carry)
+
+  type Goal = Goal.T
+  object Goal extends Newtype[String, Pure]:
+    def normalized(goal: Goal): Option[Goal] = Option(unwrap(goal).trim).filter(_.nonEmpty).map(carry)
+
+  type Job = Job.T
+  object Job extends Newtype[String, Pure]
+
+  type Time = Time.T
+  object Time extends Newtype[Instant, Pure]:
+    def of(clock: Clock): Time = carry(clock.instant().truncatedTo(ChronoUnit.MICROS))
+
+    private[acquisition] def plus(at: Time, duration: Duration): Time = carry(unwrap(at).plus(duration))
+    private[acquisition] def due(at: Time, now: Time): Boolean = !unwrap(at).isAfter(unwrap(now))
+
+  enum Status(val wire: Status.Wire) derives CanEqual:
+    case Open extends Status(Status.Wire("open"))
+    case Done extends Status(Status.Wire("done"))
+    case Note extends Status(Status.Wire("note"))
+
+  object Status:
+    def parse(word: Wire): Option[Status] = values.find(_.wire == Wire.normalized(word))
+    type Wire = Wire.T
+    object Wire extends Newtype[String, Pure]:
+      private[Status] def normalized(word: Wire): Wire = carry(unwrap(word).trim.toLowerCase(Locale.ROOT))
+
+  enum Actor(val wire: Actor.Wire) derives CanEqual:
+    case Person extends Actor(Actor.Wire("person"))
+    case Agents extends Actor(Actor.Wire("agents"))
+
+  object Actor:
+    def parse(word: Wire): Option[Actor] = values.find(_.wire == word)
+    type Wire = Wire.T
+    object Wire extends Newtype[String, Pure]
+
+  enum Scope derives CanEqual:
+    case Open, All
+
+  enum Field derives CanEqual:
+    case Status, Actor, CandidateState, Who, Kind
+
+  enum Problem extends KernelProblem derives CanEqual:
+    case Unknown(field: Field)
+    case BlankText
+    case Missing(id: Id)
+    case NotOpen(id: Id)
+    case Unavailable
+
+    def outcome: Outcome = this match
+      case Unknown(_)  => Outcome.Usage
+      case BlankText   => Outcome.Usage
+      case Missing(_)  => Outcome.NotFound
+      case NotOpen(_)  => Outcome.Conflict
+      case Unavailable => Outcome.Unavailable
+
+  final case class Item(
+      id: Id,
+      text: Text,
+      topic: Option[Topic],
+      status: Status,
+      reason: Option[Reason],
+      created: Time,
+      done: Option[Time],
+      goal: Option[Goal],
+      createdBy: Option[Job],
+      closedBy: Option[Job],
+      creator: Creator,
+      actor: Option[Actor]
+  ) derives CanEqual
+
+  final case class Added(
+      text: Text,
+      topic: Option[Topic],
+      status: Status,
+      reason: Option[Reason],
+      created: Option[Time],
+      goal: Option[Goal],
+      job: Option[Job],
+      creator: Creator
+  )
+
+  final case class Edit(
+      status: Option[Status],
+      text: Option[Text],
+      topic: Option[Topic],
+      reason: Option[Reason],
+      goal: Option[Goal],
+      closedBy: Option[Job],
+      actor: Option[Actor]
+  )
+
+  trait Repository:
+    def list(scope: Scope)(using ReadTx): Either[Problems, Vector[Item]]
+    def find(id: Id)(using ReadTx): Either[Problems, Option[Item]]
+    def locked(id: Id)(using WriteTx): Either[Problems, Option[Item]]
+    def insert(added: Added, at: Time)(using WriteTx): Either[Problems, Item]
+    def transition(item: Item)(using WriteTx): Either[Problems, Item]
+    def remove(id: Id)(using WriteTx): Either[Problems, Unit]
+
+  def missing(id: Id): Problems = NonEmptyVector.one(Problem.Missing(id))
+
+  def checked(added: Added): Either[Problems, Added] =
+    Text
+      .checked(added.text)
+      .map(_ =>
+        added
+          .modify(_.topic)
+          .setTo(added.topic.flatMap(Topic.normalized))
+          .modify(_.goal)
+          .setTo(added.goal.flatMap(Goal.normalized))
+      )
+
+  def made(id: Id, added: Added, at: Time): Item = Item(
+    id = id,
+    text = added.text,
+    topic = added.topic,
+    status = added.status,
+    reason = added.reason,
+    created = added.created.getOrElse(at),
+    done = Option.when(added.status == Status.Done)(at),
+    goal = added.goal,
+    createdBy = added.job,
+    closedBy = None,
+    creator = added.creator,
+    actor = Some(added.creator match
+      case Creator.Manual(_) | Creator.Unknown(_) | Creator.Unattributed(_) => Actor.Person
+      case Creator.Automated(_, _, _, _)                                    => Actor.Agents)
+  )
+
+  def edited(item: Item, edit: Edit, at: Time): Either[Problems, Item] =
+    edit.text.fold[Either[Problems, Text]](Right(item.text))(Text.checked).map { text =>
+      val status = edit.status.getOrElse(item.status)
+      item
+        .modify(_.text)
+        .setTo(text)
+        .modify(_.status)
+        .setTo(status)
+        .modify(_.topic)
+        .setTo(edit.topic.fold(item.topic)(Topic.normalized))
+        .modify(_.reason)
+        .setTo(edit.reason.fold(item.reason)(Reason.normalized))
+        .modify(_.goal)
+        .setTo(edit.goal.fold(item.goal)(Goal.normalized))
+        .modify(_.done)
+        .setTo(Option.when(status == Status.Done)(item.done.getOrElse(at)))
+        .modify(_.closedBy)
+        .setTo(if status == Status.Done then edit.closedBy.orElse(item.closedBy) else None)
+        .modify(_.actor)
+        .setTo(edit.actor.orElse(item.actor))
+    }
