@@ -2,6 +2,7 @@ package com.histmersion.util.settings
 
 import com.histmersion.domain.kernel.problem.{Outcome, Problem as KernelProblem}
 import com.histmersion.kernel.Newtype
+import com.histmersion.util.nonempty.NonEmptyVector
 import io.github.iltotore.iron.constraint.any.Pure
 
 final case class Setting(
@@ -121,8 +122,23 @@ object Setting:
     case Unreadable(line: Option[Line])
     case Mistyped(variable: Variable, kind: Kind)
     case Malformed(key: Key)
+    case Undeclared(keys: NonEmptyVector[Key])
 
     def outcome: Outcome = this match
       case Unreadable(_)  => Outcome.Usage
       case Mistyped(_, _) => Outcome.Usage
       case Malformed(_)   => Outcome.Usage
+      case Undeclared(_)  => Outcome.Usage
+
+    def sentence: Page.Sentence = this match
+      case Unreadable(_)         => Page.Sentence("the settings file does not parse")
+      case Mistyped(variable, _) => Page.Sentence.lift.carried(variable).followedBy(" is not of its setting's kind")
+      case Malformed(key)        => Page.Sentence.lift.carried(key).followedBy(" does not parse as its setting's kind")
+      case Undeclared(keys)      =>
+        keys
+          .map(key => Page.Sentence.lift.carried(key))
+          .reduceLeft((listed, next) => listed.joined(", ", next))
+          .followedBy(
+            if keys.length == 1 then " is no setting: the settings are not read with a key they do not know"
+            else " are no settings: the settings are not read with keys they do not know"
+          )

@@ -1,9 +1,9 @@
 package com.histmersion.plugin.api
 
 /** The plugin's settings block, `histmersion.plugins.<id>`, as the host read it: the user's settings over the plugin's
-  * defaults (`META-INF/histmersion/plugins/<id>.conf` in its jar). A key the defaults do not name was reported to the
-  * user as unknown before [[Plugin.register]]; a value of the wrong kind answers `Invalid` naming the key. An absent
-  * key, or one set to `null`, is `None`.
+  * defaults (`META-INF/histmersion/plugins/<id>.conf` in its jar). A user's key the defaults do not name keeps the
+  * plugin from registering at all: the host reports it failed, naming the key, and never calls [[Plugin.register]]. A
+  * value of the wrong kind answers `Invalid` naming the key. An absent key, or one set to `null`, is `None`.
   */
 trait Settings:
   def text(key: Settings.Key): Either[Plugin.Failure, Option[Settings.Text]]
