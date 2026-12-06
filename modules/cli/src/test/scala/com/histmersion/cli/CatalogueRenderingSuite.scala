@@ -2,6 +2,7 @@ package com.histmersion.cli
 
 import com.histmersion.api.kernel.Markdown
 import com.histmersion.api.kernel.operation.Command
+import com.histmersion.api.library.LibraryOperations
 import com.histmersion.api.personal.PersonalOperations
 import com.histmersion.api.settings.SettingsOperations
 import com.histmersion.api.settings.instance.InstanceOperations
@@ -101,6 +102,25 @@ final class CatalogueRenderingSuite extends FunSuite:
     assertEquals(rendering.markdown(showNote(Vector.empty), 200, note), None)
     assertEquals(rendering.markdown(showNote(Vector("not-a-uuid")), 200, note), None)
     assertEquals(rendering.markdown(listNotes(Vector("kind" -> "nowhere")), 200, s"[$note]"), None)
+
+  test("a library answer renders as master's: get prints the view's text, citekeys a list"):
+    val view = Invocation(
+      command = LibraryOperations.command(LibraryOperations.ShowView),
+      captures = Vector("zqalpha1990_tell"),
+      query = Vector.empty,
+      body = None
+    )
+    assertEquals(shown(rendering.markdown(view, 200, "# The Walls\n\n_1990_")), Some("# The Walls\n\n_1990_"))
+    assertEquals(
+      shown(
+        rendering.markdown(
+          plain(LibraryOperations.command(LibraryOperations.Citekeys)),
+          200,
+          """["zqalpha1990_tell","zqbeta2001_cove"]"""
+        )
+      ),
+      Some("- `zqalpha1990_tell`\n- `zqbeta2001_cove`")
+    )
 
   test("a refusal, an unreadable answer and an unknown command are not rendered"):
     val version = InstanceOperations.command(InstanceOperations.Version)
