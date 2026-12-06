@@ -1,0 +1,173 @@
+package com.histmersion.domain.library.sources
+
+import com.histmersion.domain.kernel.creator.Creator
+import com.histmersion.domain.kernel.database.ReadTx
+import com.histmersion.domain.kernel.entity.Id
+import com.histmersion.domain.kernel.paging.Paging
+import com.histmersion.domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
+import com.histmersion.domain.kernel.time.{Period, Year}
+import com.histmersion.domain.library.Citekey
+import com.histmersion.kernel.Newtype
+import com.histmersion.util.identity.{Origin, Readable as Unreads, Record, Referable as References, Reference}
+import io.github.iltotore.iron.constraint.any.Pure
+import java.time.{Instant, LocalDate}
+
+final case class Source(
+    citekey: Citekey,
+    uid: Id[Record],
+    title: Source.Title,
+    authors: Vector[Source.Author],
+    doi: Option[Source.Doi],
+    year: Option[Year],
+    venue: Option[Source.Venue],
+    status: Source.Status,
+    topics: Vector[Source.Topic],
+    regions: Vector[Source.Region],
+    tags: Vector[Source.Tag],
+    period: Option[Period],
+    citedBy: Option[Source.Count],
+    influential: Option[Source.Count],
+    summary: Option[Source.Summary],
+    notes: Option[Source.Notes],
+    provenance: Option[Source.Provenance],
+    calibre: Option[Source.CalibreId],
+    sha256: Option[Source.Sha256],
+    licence: Option[Source.Licence],
+    added: Source.Added,
+    updated: Source.Time,
+    creator: Creator,
+    origin: Id[Origin]
+)
+
+object Source:
+  type Title = Title.T
+  object Title extends Newtype[String, Pure]
+
+  type Author = Author.T
+  object Author extends Newtype[String, Pure]
+
+  type Doi = Doi.T
+  object Doi extends Newtype[String, Pure]
+
+  type Venue = Venue.T
+  object Venue extends Newtype[String, Pure]
+
+  type Topic = Topic.T
+  object Topic extends Newtype[String, Pure]
+
+  type Region = Region.T
+  object Region extends Newtype[String, Pure]
+
+  type Tag = Tag.T
+  object Tag extends Newtype[String, Pure]
+
+  type Count = Count.T
+  object Count extends Newtype[Int, Pure]
+
+  type Summary = Summary.T
+  object Summary extends Newtype[String, Pure]
+
+  type Notes = Notes.T
+  object Notes extends Newtype[String, Pure]
+
+  type Provenance = Provenance.T
+  object Provenance extends Newtype[String, Pure]
+
+  type CalibreId = CalibreId.T
+  object CalibreId extends Newtype[String, Pure]
+
+  type Sha256 = Sha256.T
+  object Sha256 extends Newtype[String, Pure]
+
+  type Licence = Licence.T
+  object Licence extends Newtype[String, Pure]
+
+  type Added = Added.T
+  object Added extends Newtype[LocalDate, Pure]
+
+  type Time = Time.T
+  object Time extends Newtype[Instant, Pure]
+
+  enum Status derives CanEqual:
+    case Foundational, Current, Contested, Superseded, Debunked, Retracted, Unassessed
+
+  enum Problem extends KernelProblem derives CanEqual:
+    case Missing(citekey: Citekey)
+
+    def outcome: Outcome = this match
+      case Missing(_) => Outcome.NotFound
+
+  final case class Alias(former: Citekey, current: Citekey)
+
+  final case class Read(citekeys: Set[Citekey], uids: Set[Id[Record]])
+
+  final case class Known(sources: Vector[Source], renamed: Map[Citekey, Citekey])
+
+  final class Readable(sources: SourceService) extends Unreads:
+    def kinds: Set[Reference.Kind] = Set(Reference.Kind.Source)
+
+    def unread(
+        kind: Reference.Kind,
+        read: Set[Reference],
+        page: Paging
+    ): Either[Problems, Paging.Paged[Unreads.Unread]] =
+      val marked = Read(
+        citekeys = read.flatMap(reference => Citekey.lift.parsed(reference.key).toOption),
+        uids = read.flatMap(_.uid)
+      )
+      sources.unread(marked, page).map(paged => Paging.Paged(paged.items.map(Readable.unread), paged.total))
+
+  object Readable:
+    def unread(source: Source): Unreads.Unread =
+      Unreads.Unread(
+        reference = Referable.reference(source),
+        title = Reference.Label.lift.carried(source.title),
+        authors = source.authors.map(Unreads.Author.lift.carried(_)),
+        year = source.year,
+        status = Some(status(source.status)),
+        period = source.period
+      )
+
+    def status(status: Status): Unreads.Status = status match
+      case Status.Foundational => Unreads.Status("foundational")
+      case Status.Current      => Unreads.Status("current")
+      case Status.Contested    => Unreads.Status("contested")
+      case Status.Superseded   => Unreads.Status("superseded")
+      case Status.Debunked     => Unreads.Status("debunked")
+      case Status.Retracted    => Unreads.Status("retracted")
+      case Status.Unassessed   => Unreads.Status("unassessed")
+
+  final class Referable(sources: SourceService) extends References.Owner:
+    def kind: Reference.Kind = Reference.Kind.Source
+
+    def known(keys: Set[Reference.Key], uids: Set[Id[Record]]): Either[Problems, References.Known] =
+      sources
+        .known(keys.flatMap(key => Citekey.lift.parsed(key).toOption), uids)
+        .map(found =>
+          References.Known(
+            live = found.sources
+              .map(source =>
+                Referable.key(source.citekey) -> References.Kept(
+                  uid = Some(source.uid),
+                  title = Reference.Label.lift.carried(source.title)
+                )
+              )
+              .toMap,
+            aliases = found.renamed.map((former, current) => Referable.key(former) -> Referable.key(current))
+          )
+        )
+
+  object Referable:
+    def key(citekey: Citekey): Reference.Key = Reference.Key.lift.carried(citekey)
+
+    def reference(source: Source): Reference = Reference(Reference.Kind.Source, key(source.citekey), Some(source.uid))
+
+  trait Repository:
+    def unread(read: Read, page: Paging)(using ReadTx): Either[Problems, Paging.Paged[Source]]
+    def known(citekeys: Set[Citekey], uids: Set[Id[Record]])(using ReadTx): Either[Problems, Known]
+    def find(citekey: Citekey)(using ReadTx): Either[Problems, Option[Source]]
+    def renamed(former: Citekey)(using ReadTx): Either[Problems, Option[Citekey]]
+    def body(citekey: Citekey)(using ReadTx): Either[Problems, Body]
+    def scan(citekey: Citekey)(using ReadTx): Either[Problems, Option[Body.Text]]
+    def citekeys(using ReadTx): Either[Problems, Vector[Citekey]]
+    def aliases(using ReadTx): Either[Problems, Vector[Alias]]
