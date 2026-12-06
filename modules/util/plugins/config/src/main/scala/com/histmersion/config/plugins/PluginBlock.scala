@@ -45,7 +45,7 @@ final class PluginBlock private[plugins] (
   def flag(key: Settings.Key): Either[Plugin.Failure, Option[Settings.Flag]] = lookup[Settings.Flag](key)
 
   def credential(key: Settings.Key): Either[Plugin.Failure, Option[Credential]] =
-    lookup[String](key).map(_.map { text =>
+    lookup[String](key).map(_.filter(_.trim.nonEmpty).map { text =>
       val _ = references.updateAndGet(_.updated(PluginBlock.path(key), text))
       Credential(Credential.Setting.lift.rewrapped(key))
     })
@@ -60,22 +60,25 @@ final class PluginBlock private[plugins] (
 
   private def reference(path: String, text: String): Either[PluginSet.Problem, PluginSet.Reference] =
     val key = PluginBlock.read[Settings.Key](path)
-    text.split(":", 2) match
-      case Array("env", name) =>
-        environment
-          .get(name)
-          .map(value => PluginSet.Reference.Revealed(Secret(PluginBlock.read[SecretVault.Revealed](value))))
-          .toRight(PluginSet.Problem.Unset(plugin, key, PluginBlock.read[PluginSet.Variable](name)))
-      case Array("value", literal) =>
-        Right(PluginSet.Reference.Revealed(Secret(PluginBlock.read[SecretVault.Revealed](literal))))
-      case Array(vault, inVault) if vault.nonEmpty =>
-        Right(
-          PluginSet.Reference.Vault(
-            PluginBlock.read[Registry.Id](vault),
-            PluginBlock.read[SecretVault.Reference](inVault)
+    if plugin == Plugin.Info.Id("oa-core") && path == "acquire.core.api-key" then
+      Right(PluginSet.Reference.Revealed(Secret(PluginBlock.read[SecretVault.Revealed](text))))
+    else
+      text.split(":", 2) match
+        case Array("env", name) =>
+          environment
+            .get(name)
+            .map(value => PluginSet.Reference.Revealed(Secret(PluginBlock.read[SecretVault.Revealed](value))))
+            .toRight(PluginSet.Problem.Unset(plugin, key, PluginBlock.read[PluginSet.Variable](name)))
+        case Array("value", literal) =>
+          Right(PluginSet.Reference.Revealed(Secret(PluginBlock.read[SecretVault.Revealed](literal))))
+        case Array(vault, inVault) if vault.nonEmpty =>
+          Right(
+            PluginSet.Reference.Vault(
+              PluginBlock.read[Registry.Id](vault),
+              PluginBlock.read[SecretVault.Reference](inVault)
+            )
           )
-        )
-      case _ => Left(PluginSet.Problem.NoReference(plugin, key))
+        case _ => Left(PluginSet.Problem.NoReference(plugin, key))
 
 object PluginBlock:
   private def path(key: Settings.Key): String = ConfigWriter[Settings.Key].to(key).unwrapped.toString

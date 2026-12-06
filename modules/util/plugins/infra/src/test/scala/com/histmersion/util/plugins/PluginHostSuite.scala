@@ -1,8 +1,8 @@
 package com.histmersion.util.plugins
 
-import com.histmersion.domain.kernel.problem.{Fault, Problem as KernelProblem}
+import com.histmersion.domain.kernel.problem.Fault
 import com.histmersion.kernel.Secret
-import com.histmersion.plugin.api.{Credential, Log, Plugin, Registry, SecretVault, Settings}
+import com.histmersion.plugin.api.{Credential, Log, Plugin, Registry, SecretVault, Settings, SourceFetcher}
 import com.histmersion.util.http.Http as Outbound
 import com.histmersion.util.process.Processes as Launcher
 import com.histmersion.util.nonempty.NonEmptyVector
@@ -123,9 +123,20 @@ final class PluginHostSuite extends FunSuite:
     )
     assertEquals(second.registered, Vector(keyed, vaultPlugin))
     assertEquals(second.vaults.map(_.id), Vector(Registry.Id("zq-vault")))
+    assertEquals(second.fetchers.map(_.id), Vector(Registry.Id("zq-fetcher")))
+    assertEquals(
+      second.fetchers.headOption.map(fetcher =>
+        guarded.fetch(
+          fetcher,
+          SourceFetcher.Work(None, None, None, None, None, None, None, Vector.empty, None),
+          FetchContext(silent)
+        )
+      ),
+      Some(Right(SourceFetcher.Fetched.Miss(SourceFetcher.Absence.NotHeld, Plugin.Failure.NotFound)))
+    )
     assert(holds(second, Credential.Setting("vault-key"), SecretVault.Revealed("zq-from-vault")))
 
-  test("unknown settings are noted, and the order's plugins register first"):
+  test("an unknown key in a plugin's block refuses the plugin, naming it; the order's plugins register first"):
     val (guarded, plugins) = host(ProviderCalled.Journal.none)
     val configuration = ProbeConfiguration(
       Vector(vaultPlugin),
@@ -145,7 +156,14 @@ final class PluginHostSuite extends FunSuite:
       PluginSet.Rebuild.Everything
     )
     assertEquals(set.plugins.map(_.info.id), Vector(vaultPlugin, keyed, throws))
-    assert(set.notes.contains[KernelProblem](PluginSet.Problem.UnknownSetting(vaultPlugin, Settings.Key("brust"))))
+    assertEquals(
+      set.status(vaultPlugin),
+      Some(
+        PluginSet.Status.Failed(
+          NonEmptyVector.one(PluginSet.Problem.UnknownSetting(vaultPlugin, Settings.Key("brust")))
+        )
+      )
+    )
 
   private def statusOutcome(status: PluginSet.Status): Vector[String] = status match
     case PluginSet.Status.Failed(problems) =>

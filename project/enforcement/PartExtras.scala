@@ -58,7 +58,18 @@ object PartExtras {
         Test / resourceGenerators += Def.task {
           val out = (Test / resourceManaged).value / "histmersion" / "source-layout.tsv"
           IO.write(out, sourceLayout((ThisBuild / baseDirectory).value))
-          Seq(out)
+          val edges = (Test / resourceManaged).value / "histmersion" / "project-edges.tsv"
+          IO.write(
+            edges,
+            Architecture.parts
+              .flatMap { p =>
+                Seq(Seq(p.id, p.kind.id, "part", p.id).mkString("\t")) ++
+                  p.dependsOn.map(id => Seq(p.id, p.kind.id, "compile", id).mkString("\t")) ++
+                  Architecture.runtimeEdges(p).map(id => Seq(p.id, p.kind.id, "runtime", id).mkString("\t"))
+              }
+              .mkString("", "\n", "\n")
+          )
+          Seq(out, edges)
         }.taskValue
       )
     case "util-database-infra" => TestDatabase.settings ++ MigrationIndex.settings
@@ -105,6 +116,7 @@ object PartExtras {
           Seq(out, rules, inputs)
         }.taskValue
       ) ++ Verification.canarySettings
+    case _ if part.kind == PartKind.Plugin           => PluginScan.settings ++ PluginRecordings.settings
     case _ if PluginScan.scanned.contains(part.kind) => PluginScan.settings
     case _                                           => Seq.empty
   }
