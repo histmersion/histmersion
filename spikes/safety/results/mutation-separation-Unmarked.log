@@ -1,0 +1,10 @@
+$ scala-cli compile --server=false --scala 3.10.2-RC2 --workspace spikes/safety/target/mutation-separation-Unmarked spikes/safety/mutation/Unmarked.scala -O -Werror -O -language:experimental.separationChecking
+-- Error: spikes/safety/mutation/Unmarked.scala:4:14 
+4 |  private var current = 0
+  |              ^^^^^^^
+  |Mutable variable current is defined in a class that does not extend `Stateful` or `Mutable`.
+  |The variable needs to be annotated with `untrackedCaptures` to allow this.
+1 error found
+Compilation failed
+
+exit=1 seconds=1.06

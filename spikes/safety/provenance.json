@@ -1,0 +1,98 @@
+[
+  {
+    "revision": "3fe622755d9d10824f59dc010167de7baff281df",
+    "source": "modules/newtype/src/main/scala/com/histmersion/kernel/Newtype.scala",
+    "copy": "spikes/safety/plugins/kernel/Newtype.scala",
+    "transformation": "Scaladoc removed"
+  },
+  {
+    "revision": "3fe622755d9d10824f59dc010167de7baff281df",
+    "source": "modules/newtype/src/main/scala/com/histmersion/kernel/Refusal.scala",
+    "copy": "spikes/safety/plugins/kernel/Refusal.scala",
+    "transformation": "Scaladoc removed"
+  },
+  {
+    "revision": "3fe622755d9d10824f59dc010167de7baff281df",
+    "source": "modules/newtype/src/main/scala/com/histmersion/kernel/Words.scala",
+    "copy": "spikes/safety/plugins/kernel/Words.scala",
+    "transformation": "Scaladoc removed"
+  },
+  {
+    "revision": "73c1c12efe86988d8920916f1909fdc895e1e9c6",
+    "source": "modules/plugin-api/src/main/scala/com/histmersion/plugin/api/Credential.scala",
+    "copy": "spikes/safety/plugins/api/Credential.scala",
+    "transformation": "Scaladoc removed"
+  },
+  {
+    "revision": "73c1c12efe86988d8920916f1909fdc895e1e9c6",
+    "source": "modules/plugin-api/src/main/scala/com/histmersion/plugin/api/Files.scala",
+    "copy": "spikes/safety/plugins/api/Files.scala",
+    "transformation": "Scaladoc removed"
+  },
+  {
+    "revision": "73c1c12efe86988d8920916f1909fdc895e1e9c6",
+    "source": "modules/plugin-api/src/main/scala/com/histmersion/plugin/api/Http.scala",
+    "copy": "spikes/safety/plugins/api/Http.scala",
+    "transformation": "Scaladoc removed"
+  },
+  {
+    "revision": "73c1c12efe86988d8920916f1909fdc895e1e9c6",
+    "source": "modules/plugin-api/src/main/scala/com/histmersion/plugin/api/Log.scala",
+    "copy": "spikes/safety/plugins/api/Log.scala",
+    "transformation": "Scaladoc removed"
+  },
+  {
+    "revision": "73c1c12efe86988d8920916f1909fdc895e1e9c6",
+    "source": "modules/plugin-api/src/main/scala/com/histmersion/plugin/api/Plugin.scala",
+    "copy": "spikes/safety/plugins/api/Plugin.scala",
+    "transformation": "Scaladoc removed"
+  },
+  {
+    "revision": "73c1c12efe86988d8920916f1909fdc895e1e9c6",
+    "source": "modules/plugin-api/src/main/scala/com/histmersion/plugin/api/Processes.scala",
+    "copy": "spikes/safety/plugins/api/Processes.scala",
+    "transformation": "Scaladoc removed"
+  },
+  {
+    "revision": "73c1c12efe86988d8920916f1909fdc895e1e9c6",
+    "source": "modules/plugin-api/src/main/scala/com/histmersion/plugin/api/Registry.scala",
+    "copy": "spikes/safety/plugins/api/Registry.scala",
+    "transformation": "Scaladoc removed"
+  },
+  {
+    "revision": "73c1c12efe86988d8920916f1909fdc895e1e9c6",
+    "source": "modules/plugin-api/src/main/scala/com/histmersion/plugin/api/SecretVault.scala",
+    "copy": "spikes/safety/plugins/api/SecretVault.scala",
+    "transformation": "Scaladoc removed"
+  },
+  {
+    "revision": "73c1c12efe86988d8920916f1909fdc895e1e9c6",
+    "source": "modules/plugin-api/src/main/scala/com/histmersion/plugin/api/Settings.scala",
+    "copy": "spikes/safety/plugins/api/Settings.scala",
+    "transformation": "Scaladoc removed"
+  },
+  {
+    "revision": "73c1c12efe86988d8920916f1909fdc895e1e9c6",
+    "source": "modules/plugin-api/src/main/scala/com/histmersion/plugin/api/SourceFetcher.scala",
+    "copy": "spikes/safety/plugins/api/SourceFetcher.scala",
+    "transformation": "Scaladoc removed"
+  },
+  {
+    "revision": "73c1c12efe86988d8920916f1909fdc895e1e9c6",
+    "source": "modules/plugins/fetchers/src/main/scala/com/histmersion/plugins/fetchers/ArxivPlugin.scala",
+    "copy": "spikes/safety/plugins/arxiv/ArxivPlugin.scala",
+    "transformation": "Scaladoc removed"
+  },
+  {
+    "revision": "73c1c12efe86988d8920916f1909fdc895e1e9c6",
+    "source": "modules/plugins/fetchers/src/main/scala/com/histmersion/plugins/fetchers/Downloads.scala",
+    "copy": "spikes/safety/plugins/arxiv/Downloads.scala",
+    "transformation": "Scaladoc removed"
+  },
+  {
+    "revision": "851b25874fe35a98a61b908dc6f164686ca8c4a2",
+    "source": "modules/enforcement-rules/src/main/scala/com/histmersion/enforcement/rules/WrittenCode.scala",
+    "copy": "spikes/safety/casts/plugin/WrittenCode.scala",
+    "transformation": "Scaladoc removed"
+  }
+]

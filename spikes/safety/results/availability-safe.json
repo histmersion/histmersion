@@ -1,0 +1,7 @@
+{
+  "name": "availability-safe",
+  "scala": "3.10.2-RC2",
+  "command": "scala-cli compile --server=false --scala 3.10.2-RC2 --workspace spikes/safety/target/availability-safe spikes/safety/availability/Pure.scala -O -Werror -O -language:experimental.safe",
+  "exit": 0,
+  "seconds": 1.06
+}

@@ -1,0 +1,10 @@
+$ scala-cli compile --server=false --scala 3.10.2-RC2 --workspace spikes/safety/target/mutation-capture-AtomicTracked spikes/safety/mutation/AtomicTracked.scala -O -Werror -O -language:experimental.captureChecking
+-- Error: spikes/safety/mutation/AtomicTracked.scala:12:52 
+12 |  def forbidden(state: AtomicTracked): Unit = state.write(1)
+   |                                              ^^^^^^^^^^^
+   |                             Cannot call update method write of state
+   |                             since its capture set {state} is read-only.
+1 error found
+Compilation failed
+
+exit=1 seconds=1.42

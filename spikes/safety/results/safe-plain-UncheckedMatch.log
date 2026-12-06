@@ -1,0 +1,13 @@
+$ scala-cli compile --server=false --scala 3.10.2-RC2 --workspace spikes/safety/target/safe-plain-UncheckedMatch spikes/safety/safe/UncheckedMatch.scala -O -Werror -O -unchecked
+-- [E092] Pattern Match Unchecked Warning: spikes/safety/safe/UncheckedMatch.scala:5:9 
+5 |    case texts: List[String] => Some(texts)
+  |         ^
+  |the type test for List[String] cannot be checked at runtime because its type arguments can't be determined from Matchable
+  |
+  | longer explanation available when compiling with `-explain`
+No warnings can be incurred under -Werror
+1 warning found
+1 error found
+Compilation failed
+
+exit=1 seconds=1.42

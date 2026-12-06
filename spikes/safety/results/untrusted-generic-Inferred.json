@@ -1,0 +1,7 @@
+{
+  "name": "untrusted-generic-Inferred",
+  "scala": "3.10.2-RC2",
+  "command": "scala-cli compile --server=false --scala 3.10.2-RC2 --workspace spikes/safety/target/untrusted-generic-Inferred spikes/safety/safe-consumer/Inferred.scala -O -language:experimental.safe -O -Werror --jar spikes/safety/target/effect.jar",
+  "exit": 0,
+  "seconds": 1.07
+}

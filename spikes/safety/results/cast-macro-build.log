@@ -1,0 +1,3 @@
+$ scala-cli compile --server=false --scala 3.10.2-RC2 --workspace spikes/safety/target/cast-macro-build spikes/safety/casts/macro -d spikes/safety/target/cast-macro.jar
+
+exit=0 seconds=1.43

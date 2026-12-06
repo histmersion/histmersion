@@ -1,0 +1,9 @@
+$ scala-cli compile --server=false --scala 3.10.2-RC2 --workspace spikes/safety/target/ecast-UncheckedMatch spikes/safety/safe/UncheckedMatch.scala -O -unchecked -O -Xplugin:spikes/safety/target/cast-plugin.jar -O -Xplugin-require:safety-cast -O -Werror --jar spikes/safety/target/cast-macro.jar
+-- Error: spikes/safety/safe/UncheckedMatch.scala:5:9 
+5 |    case texts: List[String] => Some(texts)
+  |         ^^^^^^^^^^^^^^^^^^^
+  |[E-CAST] unchecked pattern: its type arguments can't be determined from Matchable
+1 error found
+Compilation failed
+
+exit=1 seconds=1.3

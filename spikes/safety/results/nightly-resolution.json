@@ -1,0 +1,7 @@
+{
+  "name": "nightly-resolution",
+  "scala": "3.nightly",
+  "command": "scala-cli compile --server=false --scala 3.nightly --workspace spikes/safety/target/nightly-resolution spikes/safety/availability/Pure.scala -O -language:experimental.safe -O -language:experimental.separationChecking -O -Werror",
+  "exit": 0,
+  "seconds": 1.97
+}

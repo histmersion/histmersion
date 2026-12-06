@@ -1,0 +1,10 @@
+$ scala-cli compile --server=false --scala 3.10.2-RC2 --workspace spikes/safety/target/mutation-separation-ConsumeByName spikes/safety/mutation/ConsumeByName.scala -O -language:experimental.separationChecking -O -Werror
+-- Error: spikes/safety/mutation/ConsumeByName.scala:8:4 
+8 |    state
+  |    ^^^^^
+  |Separation failure: Illegal access to state.rd, which was passed as a consume parameter to method launch
+  |on line 7 and therefore is no longer available.
+1 error found
+Compilation failed
+
+exit=1 seconds=1.0

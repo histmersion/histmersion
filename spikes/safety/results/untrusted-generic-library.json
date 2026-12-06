@@ -1,0 +1,7 @@
+{
+  "name": "untrusted-generic-library",
+  "scala": "3.10.2-RC2",
+  "command": "scala-cli compile --server=false --scala 3.10.2-RC2 --workspace spikes/safety/target/untrusted-generic-library spikes/safety/safe-library -O -Werror -d spikes/safety/target/effect.jar",
+  "exit": 0,
+  "seconds": 0.92
+}

@@ -1,0 +1,7 @@
+{
+  "name": "library-trusted-safe",
+  "scala": "3.10.2-RC2",
+  "command": "scala-cli compile --server=false --scala 3.10.2-RC2 --workspace spikes/safety/target/library-trusted-safe spikes/safety/libraries/trusted-use -O -source:future -O -deprecation -O -feature -O -unchecked -O -language:strictEquality -O -Werror -O -Wall -O -Wunused:all -O -Wvalue-discard -O -Wnonunit-statement -O -Wimplausible-patterns -O -Wsafe-init -O -Wshadow:all -O -Wtostring-interpolated -O -Wrecurse-with-default -O -Winfer-union -O -Wenum-comment-discard -O -WunstableInlineAccessors -O -Wwrong-arrow -O -Xcheck-macros -O -Wconf:id=E165:e -O -Wconf:id=E235:e -O -language:experimental.safe --dependency com.kubuszok::kindlings-tapir-schema-derivation:0.4.1 --dependency com.kubuszok::kindlings-jsoniter-derivation:0.4.1 --jar spikes/safety/target/library-bridge.jar",
+  "exit": 0,
+  "seconds": 2.22
+}

@@ -1,0 +1,3 @@
+$ scala-cli compile --server=false --scala 3.10.2-RC2 --workspace spikes/safety/target/ecast-Checked spikes/safety/casts/use/Checked.scala -O -unchecked -O -Xplugin:spikes/safety/target/cast-plugin.jar -O -Xplugin-require:safety-cast -O -Werror --jar spikes/safety/target/cast-macro.jar
+
+exit=0 seconds=1.27

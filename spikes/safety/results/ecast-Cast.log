@@ -1,0 +1,9 @@
+$ scala-cli compile --server=false --scala 3.10.2-RC2 --workspace spikes/safety/target/ecast-Cast spikes/safety/safe/Cast.scala -O -unchecked -O -Xplugin:spikes/safety/target/cast-plugin.jar -O -Xplugin-require:safety-cast -O -Werror --jar spikes/safety/target/cast-macro.jar
+-- Error: spikes/safety/safe/Cast.scala:4:51 
+4 |  def cast(value: Any): String = value.asInstanceOf[String]
+  |                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |                                 [E-CAST] written cast or type test
+1 error found
+Compilation failed
+
+exit=1 seconds=0.99

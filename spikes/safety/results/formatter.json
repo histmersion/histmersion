@@ -1,0 +1,7 @@
+{
+  "name": "formatter",
+  "scala": "3.10.2-RC2",
+  "command": "cs launch org.scalameta:scalafmt-cli_2.13:3.11.5 -- --non-interactive --stdout --config .scalafmt.conf spikes/safety/mutation/Ref.scala spikes/safety/mutation/Valid.scala",
+  "exit": 2,
+  "seconds": 0.8
+}

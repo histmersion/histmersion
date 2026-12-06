@@ -1,0 +1,9 @@
+$ scala-cli compile --server=false --scala 3.10.2-RC2 --workspace spikes/safety/target/safe-safe-JavaFile spikes/safety/safe/JavaFile.scala -O -Werror -O -unchecked -O -language:experimental.safe
+-- Error: spikes/safety/safe/JavaFile.scala:6:37 
+6 |  def make(path: String): File = new File(path)
+  |                                     ^^^^
+  |Cannot refer to class File in package java.io from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+1 error found
+Compilation failed
+
+exit=1 seconds=0.93

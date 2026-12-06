@@ -1,0 +1,7 @@
+{
+  "name": "ecast-expanded-werror",
+  "scala": "3.10.2-RC2",
+  "command": "scala-cli compile --server=false --scala 3.10.2-RC2 --workspace spikes/safety/target/ecast-expanded-werror spikes/safety/casts/use/Expanded.scala -O -unchecked -O -Werror -O -Xplugin:spikes/safety/target/cast-plugin.jar -O -Xplugin-require:safety-cast --jar spikes/safety/target/cast-macro.jar",
+  "exit": 1,
+  "seconds": 2.15
+}

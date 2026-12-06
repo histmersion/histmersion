@@ -1,0 +1,7 @@
+{
+  "name": "mutation-separation-Consumed",
+  "scala": "3.10.2-RC2",
+  "command": "scala-cli compile --server=false --scala 3.10.2-RC2 --workspace spikes/safety/target/mutation-separation-Consumed spikes/safety/mutation/Ref.scala spikes/safety/mutation/Consumed.scala -O -Werror -O -language:experimental.separationChecking",
+  "exit": 1,
+  "seconds": 1.06
+}

@@ -1,0 +1,23 @@
+$ scala-cli compile --server=false --scala 3.10.2-RC2 --workspace spikes/safety/target/mutation-separation-Unscoped spikes/safety/mutation/Unscoped.scala -O -language:experimental.separationChecking -O -Werror
+-- [E223] CaptureChecking Error: spikes/safety/mutation/Unscoped.scala:14:23 
+14 |    class Retained(val capability: Scoped^{scoped}) extends Cell
+   |                       ^
+   |Reference `Retained.this.capability` is not included in the allowed capture set {any} of the self type of class Retained.
+   |
+   |where:    any is a root capability classified as Unscoped in the type of class Retained
+-- [E007] Type Mismatch Error: spikes/safety/mutation/Unscoped.scala:15:4 
+15 |    new Retained(scoped)
+   |    ^^^^^^^^^^^^^^^^^^^^
+   |Found:    Retained{val capability: (scoped : safety.unscoped.Scoped)}^{any, scoped}
+   |Required: safety.unscoped.Cell^'s1
+   |
+   |Note that capability `scoped` is not classified as trait Unscoped, therefore it
+   |cannot flow into capture set 's1 of Unscoped elements.
+   |
+   |where:    any is a root capability classified as Unscoped created in method forbidden when constructing instance Retained
+   |
+   | longer explanation available when compiling with `-explain`
+2 errors found
+Compilation failed
+
+exit=1 seconds=1.06

@@ -1,0 +1,14 @@
+$ scala-cli compile --server=false --scala 3.10.2-RC2 --workspace spikes/safety/target/safe-plain-AssumeSafe spikes/safety/safe/AssumeSafe.scala -O -Werror -O -unchecked
+-- Error: spikes/safety/safe/AssumeSafe.scala:5:0 
+5 |@assumeSafe
+  |^^^^^^^^^^^
+  |class assumeSafe is marked @experimental
+  |
+  |Experimental definition may only be used under experimental mode:
+  |  1. in a definition marked as @experimental, or
+  |  2. an experimental feature is imported at the package level, or
+  |  3. compiling with the -experimental compiler flag.
+1 error found
+Compilation failed
+
+exit=1 seconds=0.99

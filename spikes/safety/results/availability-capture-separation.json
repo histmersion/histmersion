@@ -1,0 +1,7 @@
+{
+  "name": "availability-capture-separation",
+  "scala": "3.10.2-RC2",
+  "command": "scala-cli compile --server=false --scala 3.10.2-RC2 --workspace spikes/safety/target/availability-capture-separation spikes/safety/availability/Pure.scala -O -Werror -O -language:experimental.captureChecking -O -language:experimental.separationChecking",
+  "exit": 0,
+  "seconds": 1.13
+}

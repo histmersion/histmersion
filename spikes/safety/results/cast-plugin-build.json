@@ -1,0 +1,7 @@
+{
+  "name": "cast-plugin-build",
+  "scala": "3.10.2-RC2",
+  "command": "scala-cli compile --server=false --scala 3.10.2-RC2 --workspace spikes/safety/target/cast-plugin-build spikes/safety/casts/plugin -O -Werror -O -deprecation --dependency org.scala-lang::scala3-compiler:3.10.2-RC2 -d spikes/safety/target/cast-plugin.jar",
+  "exit": 0,
+  "seconds": 2.01
+}

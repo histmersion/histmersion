@@ -1,0 +1,3 @@
+$ scala-cli compile --server=false --scala 3.10.2-RC2 --workspace spikes/safety/target/availability-capture spikes/safety/availability/Pure.scala -O -Werror -O -language:experimental.captureChecking
+
+exit=0 seconds=1.15

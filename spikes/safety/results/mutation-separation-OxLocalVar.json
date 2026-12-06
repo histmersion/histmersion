@@ -1,0 +1,7 @@
+{
+  "name": "mutation-separation-OxLocalVar",
+  "scala": "3.10.2-RC2",
+  "command": "scala-cli compile --server=false --scala 3.10.2-RC2 --workspace spikes/safety/target/mutation-separation-OxLocalVar spikes/safety/mutation/OxLocalVar.scala -O -language:experimental.separationChecking -O -Werror --dependency com.softwaremill.ox::core:1.0.2",
+  "exit": 0,
+  "seconds": 1.67
+}

@@ -1,0 +1,235 @@
+$ javap -c -p -classpath spikes/safety/target/bytecode.jar 'safety.bytecode.Casts$' safety.bytecode.Row
+Compiled from "Casts.scala"
+public final class safety.bytecode.Casts$ {
+  public static final safety.bytecode.Casts$ MODULE$;
+
+  private safety.bytecode.Casts$();
+    Code:
+         0: aload_0
+         1: invokespecial #14                 // Method java/lang/Object."<init>":()V
+         4: return
+
+  public static {};
+    Code:
+         0: new           #2                  // class safety/bytecode/Casts$
+         3: dup
+         4: invokespecial #17                 // Method "<init>":()V
+         7: putstatic     #19                 // Field MODULE$:Lsafety/bytecode/Casts$;
+        10: return
+
+  private java.lang.Object writeReplace();
+    Code:
+         0: new           #23                 // class scala/runtime/ModuleSerializationProxy
+         3: dup
+         4: ldc           #2                  // class safety/bytecode/Casts$
+         6: invokespecial #26                 // Method scala/runtime/ModuleSerializationProxy."<init>":(Ljava/lang/Class;)V
+         9: areturn
+
+  public java.lang.String written(java.lang.Object);
+    Code:
+         0: aload_1
+         1: checkcast     #31                 // class java/lang/String
+         4: areturn
+
+  public java.lang.String generated(scala.collection.immutable.List<java.lang.String>);
+    Code:
+         0: aload_1
+         1: invokevirtual #40                 // Method scala/collection/immutable/List.head:()Ljava/lang/Object;
+         4: checkcast     #31                 // class java/lang/String
+         7: areturn
+
+  public boolean typeTest(java.lang.Object);
+    Code:
+         0: aload_1
+         1: instanceof    #31                 // class java/lang/String
+         4: ireturn
+
+  public scala.Option<java.lang.String> checked(java.lang.Object);
+    Code:
+         0: aload_1
+         1: astore_2
+         2: aload_2
+         3: instanceof    #31                 // class java/lang/String
+         6: ifeq          26
+         9: aload_2
+        10: checkcast     #31                 // class java/lang/String
+        13: astore_3
+        14: aload_3
+        15: astore        4
+        17: getstatic     #51                 // Field scala/Some$.MODULE$:Lscala/Some$;
+        20: aload         4
+        22: invokevirtual #55                 // Method scala/Some$.apply:(Ljava/lang/Object;)Lscala/Some;
+        25: areturn
+        26: getstatic     #60                 // Field scala/None$.MODULE$:Lscala/None$;
+        29: areturn
+}
+Compiled from "Casts.scala"
+public final class safety.bytecode.Row implements scala.Product, java.io.Serializable {
+  private final java.lang.String name;
+
+  public safety.bytecode.Row(java.lang.String);
+    Code:
+         0: aload_0
+         1: aload_1
+         2: putfield      #16                 // Field name:Ljava/lang/String;
+         5: aload_0
+         6: invokespecial #19                 // Method java/lang/Object."<init>":()V
+         9: return
+
+  public scala.collection.Iterator<java.lang.Object> productIterator();
+    Code:
+         0: aload_0
+         1: invokestatic  #28                 // InterfaceMethod scala/Product.productIterator$:(Lscala/Product;)Lscala/collection/Iterator;
+         4: areturn
+
+  public scala.collection.Iterator<java.lang.String> productElementNames();
+    Code:
+         0: aload_0
+         1: invokestatic  #33                 // InterfaceMethod scala/Product.productElementNames$:(Lscala/Product;)Lscala/collection/Iterator;
+         4: areturn
+
+  public int hashCode();
+    Code:
+         0: getstatic     #41                 // Field scala/util/hashing/MurmurHash3$.MODULE$:Lscala/util/hashing/MurmurHash3$;
+         3: aload_0
+         4: ldc           #42                 // int -245068840
+         6: iconst_1
+         7: invokevirtual #46                 // Method scala/util/hashing/MurmurHash3$.productHash:(Lscala/Product;IZ)I
+        10: ireturn
+
+  public boolean equals(java.lang.Object);
+    Code:
+         0: aload_0
+         1: aload_1
+         2: if_acmpeq     52
+         5: aload_1
+         6: astore_2
+         7: aload_2
+         8: instanceof    #2                  // class safety/bytecode/Row
+        11: ifeq          45
+        14: aload_2
+        15: checkcast     #2                  // class safety/bytecode/Row
+        18: astore_3
+        19: aload_3
+        20: astore        4
+        22: aload_0
+        23: invokevirtual #52                 // Method name:()Ljava/lang/String;
+        26: aload         4
+        28: invokevirtual #52                 // Method name:()Ljava/lang/String;
+        31: invokestatic  #57                 // Method java/util/Objects.equals:(Ljava/lang/Object;Ljava/lang/Object;)Z
+        34: ifeq          41
+        37: iconst_1
+        38: goto          42
+        41: iconst_0
+        42: goto          49
+        45: iconst_0
+        46: goto          49
+        49: ifeq          56
+        52: iconst_1
+        53: goto          57
+        56: iconst_0
+        57: ireturn
+
+  public java.lang.String toString();
+    Code:
+         0: getstatic     #64                 // Field scala/runtime/ScalaRunTime$.MODULE$:Lscala/runtime/ScalaRunTime$;
+         3: aload_0
+         4: invokevirtual #68                 // Method scala/runtime/ScalaRunTime$._toString:(Lscala/Product;)Ljava/lang/String;
+         7: areturn
+
+  public boolean canEqual(java.lang.Object);
+    Code:
+         0: aload_1
+         1: instanceof    #2                  // class safety/bytecode/Row
+         4: ireturn
+
+  public int productArity();
+    Code:
+         0: iconst_1
+         1: ireturn
+
+  public java.lang.String productPrefix();
+    Code:
+         0: ldc           #74                 // String Row
+         2: areturn
+
+  public java.lang.Object productElement(int);
+    Code:
+         0: iload_1
+         1: istore_2
+         2: iconst_0
+         3: iload_2
+         4: if_icmpne     12
+         7: aload_0
+         8: invokevirtual #80                 // Method _1:()Ljava/lang/String;
+        11: areturn
+        12: new           #82                 // class java/lang/IndexOutOfBoundsException
+        15: dup
+        16: iload_1
+        17: invokespecial #85                 // Method java/lang/IndexOutOfBoundsException."<init>":(I)V
+        20: athrow
+
+  public java.lang.String productElementName(int);
+    Code:
+         0: iload_1
+         1: istore_2
+         2: iconst_0
+         3: iload_2
+         4: if_icmpne     10
+         7: ldc           #89                 // String name
+         9: areturn
+        10: new           #82                 // class java/lang/IndexOutOfBoundsException
+        13: dup
+        14: iload_1
+        15: invokespecial #85                 // Method java/lang/IndexOutOfBoundsException."<init>":(I)V
+        18: athrow
+
+  public java.lang.String name();
+    Code:
+         0: aload_0
+         1: getfield      #16                 // Field name:Ljava/lang/String;
+         4: areturn
+
+  public safety.bytecode.Row copy(java.lang.String);
+    Code:
+         0: new           #2                  // class safety/bytecode/Row
+         3: dup
+         4: aload_1
+         5: invokespecial #93                 // Method "<init>":(Ljava/lang/String;)V
+         8: areturn
+
+  public java.lang.String copy$default$1();
+    Code:
+         0: aload_0
+         1: invokevirtual #52                 // Method name:()Ljava/lang/String;
+         4: areturn
+
+  public java.lang.String _1();
+    Code:
+         0: aload_0
+         1: invokevirtual #52                 // Method name:()Ljava/lang/String;
+         4: areturn
+
+  public static safety.bytecode.Row apply(java.lang.String);
+    Code:
+         0: getstatic     #100                // Field safety/bytecode/Row$.MODULE$:Lsafety/bytecode/Row$;
+         3: aload_0
+         4: invokevirtual #102                // Method safety/bytecode/Row$.apply:(Ljava/lang/String;)Lsafety/bytecode/Row;
+         7: areturn
+
+  public static safety.bytecode.Row fromProduct(scala.Product);
+    Code:
+         0: getstatic     #100                // Field safety/bytecode/Row$.MODULE$:Lsafety/bytecode/Row$;
+         3: aload_0
+         4: invokevirtual #106                // Method safety/bytecode/Row$.fromProduct:(Lscala/Product;)Lsafety/bytecode/Row;
+         7: areturn
+
+  public static safety.bytecode.Row unapply(safety.bytecode.Row);
+    Code:
+         0: getstatic     #100                // Field safety/bytecode/Row$.MODULE$:Lsafety/bytecode/Row$;
+         3: aload_0
+         4: invokevirtual #110                // Method safety/bytecode/Row$.unapply:(Lsafety/bytecode/Row;)Lsafety/bytecode/Row;
+         7: areturn
+}
+
+exit=0 seconds=0.15

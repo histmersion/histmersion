@@ -1,0 +1,173 @@
+$ scala-cli compile --server=false --scala 3.10.2-RC2 --workspace spikes/safety/target/plugin-api-safe spikes/safety/plugins/api -O -source:future -O -deprecation -O -feature -O -unchecked -O -language:strictEquality -O -Werror -O -Wall -O -Wunused:all -O -Wvalue-discard -O -Wnonunit-statement -O -Wimplausible-patterns -O -Wsafe-init -O -Wshadow:all -O -Wtostring-interpolated -O -Wrecurse-with-default -O -Winfer-union -O -Wenum-comment-discard -O -WunstableInlineAccessors -O -Wwrong-arrow -O -Xcheck-macros -O -Wconf:id=E165:e -O -Wconf:id=E235:e -O -language:experimental.safe -O -Yexplicit-nulls --dependency com.kubuszok::hearth:0.4.6 --dependency io.github.iltotore::iron:3.4.1 --jar spikes/safety/target/kernel.jar -d spikes/safety/target/api-safe.jar
+-- Error: spikes/safety/plugins/api/Credential.scala:7:9 
+7 |  object Setting extends Plugin.Value[String]
+  |         ^
+  |Cannot refer to given instance derived in object RuntimeConstraint from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/api/Files.scala:14:9 
+14 |  object Root extends Plugin.Value[String]
+   |         ^
+   |Cannot refer to given instance derived in object RuntimeConstraint from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/api/Files.scala:17:9 
+17 |  object Path extends Plugin.Value[String]
+   |         ^
+   |Cannot refer to given instance derived in object RuntimeConstraint from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/api/Files.scala:20:9 
+20 |  object Content extends Plugin.Value[IArray[Byte]]
+   |         ^
+   |Cannot refer to given instance derived in object RuntimeConstraint from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/api/Http.scala:10:9 
+10 |  object Url extends Plugin.Value[String]
+   |         ^
+   |Cannot refer to given instance derived in object RuntimeConstraint from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/api/Http.scala:16:11 
+16 |    object Name extends Plugin.Value[String]
+   |           ^
+   |Cannot refer to given instance derived in object RuntimeConstraint from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/api/Http.scala:25:13 
+25 |      object Text extends Plugin.Value[String]
+   |             ^
+   |Cannot refer to given instance derived in object RuntimeConstraint from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/api/Http.scala:31:11 
+31 |    object Status extends Plugin.Value[Int]
+   |           ^
+   |Cannot refer to given instance derived in object RuntimeConstraint from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/api/Http.scala:34:11 
+34 |    object Body extends Plugin.Value[IArray[Byte]]
+   |           ^
+   |Cannot refer to given instance derived in object RuntimeConstraint from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/api/Log.scala:9:9 
+9 |  object Line extends Plugin.Value[String]
+  |         ^
+  |Cannot refer to given instance derived in object RuntimeConstraint from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/api/Plugin.scala:22:11 
+22 |    object Id extends Value[String]
+   |           ^
+   |Cannot refer to given instance derived in object RuntimeConstraint from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/api/Plugin.scala:25:11 
+25 |    object Version extends Value[String]
+   |           ^
+   |Cannot refer to given instance derived in object RuntimeConstraint from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/api/Plugin.scala:28:9 
+28 |  object Spi extends Value[Int]:
+   |         ^
+   |Cannot refer to given instance derived in object RuntimeConstraint from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/api/Plugin.scala:29:29 
+29 |    def current: Spi = Spi(2)
+   |                             ^
+   |Cannot refer to given instance given_Constraint_A_True in object True from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/api/Plugin.scala:54:11 
+54 |    object Seconds extends Value[Long]
+   |           ^
+   |Cannot refer to given instance derived in object RuntimeConstraint from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/api/Plugin.scala:57:11 
+57 |    object Reason extends Value[String]
+   |           ^
+   |Cannot refer to given instance derived in object RuntimeConstraint from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/api/Plugin.scala:60:11 
+60 |    object Field extends Value[String]
+   |           ^
+   |Cannot refer to given instance derived in object RuntimeConstraint from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/api/Processes.scala:10:9 
+10 |  object Tool extends Plugin.Value[String]
+   |         ^
+   |Cannot refer to given instance derived in object RuntimeConstraint from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/api/Processes.scala:13:9 
+13 |  object Argument extends Plugin.Value[String]
+   |         ^
+   |Cannot refer to given instance derived in object RuntimeConstraint from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/api/Processes.scala:19:11 
+19 |    object Exit extends Plugin.Value[Int]
+   |           ^
+   |Cannot refer to given instance derived in object RuntimeConstraint from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/api/Processes.scala:22:11 
+22 |    object Output extends Plugin.Value[IArray[Byte]]
+   |           ^
+   |Cannot refer to given instance derived in object RuntimeConstraint from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/api/Registry.scala:8:9 
+8 |  object Id extends Plugin.Value[String]
+  |         ^
+  |Cannot refer to given instance derived in object RuntimeConstraint from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/api/SecretVault.scala:8:9 
+8 |  object Reference extends Plugin.Value[String]
+  |         ^
+  |Cannot refer to given instance derived in object RuntimeConstraint from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/api/SecretVault.scala:11:9 
+11 |  object Revealed extends Plugin.Value[String]
+   |         ^
+   |Cannot refer to given instance derived in object RuntimeConstraint from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/api/Settings.scala:12:9 
+12 |  object Key extends Plugin.Value[String]
+   |         ^
+   |Cannot refer to given instance derived in object RuntimeConstraint from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/api/Settings.scala:15:9 
+15 |  object Text extends Plugin.Value[String]
+   |         ^
+   |Cannot refer to given instance derived in object RuntimeConstraint from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/api/Settings.scala:18:9 
+18 |  object Number extends Plugin.Value[Long]
+   |         ^
+   |Cannot refer to given instance derived in object RuntimeConstraint from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/api/Settings.scala:21:9 
+21 |  object Flag extends Plugin.Value[Boolean]
+   |         ^
+   |Cannot refer to given instance derived in object RuntimeConstraint from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/api/SourceFetcher.scala:26:11 
+26 |    object Doi extends Plugin.Value[String]
+   |           ^
+   |Cannot refer to given instance derived in object RuntimeConstraint from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/api/SourceFetcher.scala:29:11 
+29 |    object Arxiv extends Plugin.Value[String]
+   |           ^
+   |Cannot refer to given instance derived in object RuntimeConstraint from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/api/SourceFetcher.scala:32:11 
+32 |    object Pmid extends Plugin.Value[String]
+   |           ^
+   |Cannot refer to given instance derived in object RuntimeConstraint from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/api/SourceFetcher.scala:35:11 
+35 |    object Pmcid extends Plugin.Value[String]
+   |           ^
+   |Cannot refer to given instance derived in object RuntimeConstraint from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/api/SourceFetcher.scala:38:11 
+38 |    object Archive extends Plugin.Value[String]
+   |           ^
+   |Cannot refer to given instance derived in object RuntimeConstraint from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/api/SourceFetcher.scala:41:11 
+41 |    object Isbn extends Plugin.Value[String]
+   |           ^
+   |Cannot refer to given instance derived in object RuntimeConstraint from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/api/SourceFetcher.scala:44:11 
+44 |    object Title extends Plugin.Value[String]
+   |           ^
+   |Cannot refer to given instance derived in object RuntimeConstraint from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/api/SourceFetcher.scala:47:11 
+47 |    object Author extends Plugin.Value[String]
+   |           ^
+   |Cannot refer to given instance derived in object RuntimeConstraint from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/api/SourceFetcher.scala:50:11 
+50 |    object Year extends Plugin.Value[Int]
+   |           ^
+   |Cannot refer to given instance derived in object RuntimeConstraint from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/api/SourceFetcher.scala:76:11 
+76 |    object Source extends Plugin.Value[String]
+   |           ^
+   |Cannot refer to given instance derived in object RuntimeConstraint from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/api/SourceFetcher.scala:79:11 
+79 |    object Url extends Plugin.Value[String]
+   |           ^
+   |Cannot refer to given instance derived in object RuntimeConstraint from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/api/SourceFetcher.scala:82:11 
+82 |    object Bytes extends Plugin.Value[IArray[Byte]]
+   |           ^
+   |Cannot refer to given instance derived in object RuntimeConstraint from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/api/SourceFetcher.scala:85:11 
+85 |    object Extension extends Plugin.Value[String]
+   |           ^
+   |Cannot refer to given instance derived in object RuntimeConstraint from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/api/SourceFetcher.scala:88:11 
+88 |    object Licence extends Plugin.Value[String]
+   |           ^
+   |Cannot refer to given instance derived in object RuntimeConstraint from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+42 errors found
+Compilation failed
+
+exit=1 seconds=1.84

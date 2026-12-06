@@ -1,0 +1,7 @@
+{
+  "name": "nightly-untrusted-inferred",
+  "scala": "3.11.0-RC1-bin-20261205-def595b-NIGHTLY",
+  "command": "scala-cli compile --server=false --scala 3.11.0-RC1-bin-20261205-def595b-NIGHTLY --workspace spikes/safety/target/nightly-untrusted-inferred spikes/safety/safe-consumer/Inferred.scala -O -language:experimental.safe -O -Werror --jar spikes/safety/target/effect.jar",
+  "exit": 0,
+  "seconds": 1.48
+}

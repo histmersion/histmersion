@@ -1,0 +1,24 @@
+$ scala-cli compile --server=false --scala 3.10.2-RC2 --workspace spikes/safety/target/util-runtime-safe modules/util/runtime/model/src/main/scala/com/histmersion/util/runtime/Scope.scala modules/util/runtime/model/src/main/scala/com/histmersion/util/runtime/Fork.scala modules/domain-kernel/src/main/scala/com/histmersion/domain/kernel/database/ReadTx.scala modules/domain-kernel/src/main/scala/com/histmersion/domain/kernel/capability/Tx.scala -O -source:future -O -deprecation -O -feature -O -unchecked -O -language:strictEquality -O -Werror -O -Wall -O -Wunused:all -O -Wvalue-discard -O -Wnonunit-statement -O -Wimplausible-patterns -O -Wsafe-init -O -Wshadow:all -O -Wtostring-interpolated -O -Wrecurse-with-default -O -Winfer-union -O -Wenum-comment-discard -O -WunstableInlineAccessors -O -Wwrong-arrow -O -Xcheck-macros -O -Wconf:id=E165:e -O -Wconf:id=E235:e -O -language:experimental.safe -O -Yexplicit-nulls --dependency com.softwaremill.ox::core:1.0.2
+Warning: setting modules/util/runtime/model/src/main/scala/com/histmersion/util/runtime as the project root directory for this run.
+-- Error: modules/util/runtime/model/src/main/scala/com/histmersion/util/runtime/Scope.scala:13:69 
+13 |  private[runtime] def started[A](body: => A): Fork[A]^{this} = Fork(forked(body)(using ox))
+   |                                                                     ^^^^^^
+   |Cannot refer to method fork in the top-level definitions in package ox from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: modules/util/runtime/model/src/main/scala/com/histmersion/util/runtime/Scope.scala:18:44 
+18 |  def supervised[A](body: Scope ?-> A): A = structured(body(using Scope(summon[Ox])))
+   |                                            ^^^^^^^^^^
+   |Cannot refer to method supervised in the top-level definitions in package ox from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: modules/util/runtime/model/src/main/scala/com/histmersion/util/runtime/Scope.scala:24:18 
+24 |    val waiting = ReentrantLock()
+   |                  ^^^^^^^^^^^^^
+   |Cannot refer to class ReentrantLock in package java.util.concurrent.locks from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: modules/util/runtime/model/src/main/scala/com/histmersion/util/runtime/Scope.scala:30:51 
+30 |      val _ = never.await(period.toNanos, TimeUnit.NANOSECONDS)
+   |                                          ^^^^^^^^^^^^^^^^^^^^
+   |Cannot refer to value NANOSECONDS in object TimeUnit from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+4 errors found
+[hint]  "core is outdated, update to 1.1.2"
+     core 1.0.2 -> com.softwaremill.ox::core:1.1.2
+Compilation failed
+
+exit=1 seconds=1.32

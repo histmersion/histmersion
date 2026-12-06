@@ -1,0 +1,10 @@
+$ scala-cli compile --server=false --scala 3.10.2-RC2 --workspace spikes/safety/target/mutation-capture-BadMethod spikes/safety/mutation/BadMethod.scala -O -Werror -O -language:experimental.captureChecking
+-- Error: spikes/safety/mutation/BadMethod.scala:5:38 
+5 |  def set(value: Int): Unit = current = value
+  |                              ^^^^^^^^^^^^^^^
+  |         Cannot assign to field current of BadMethod.this
+  |         since the access is in method set, which is not an update method.
+1 error found
+Compilation failed
+
+exit=1 seconds=1.22

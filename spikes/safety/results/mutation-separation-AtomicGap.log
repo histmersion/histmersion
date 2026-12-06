@@ -1,0 +1,3 @@
+$ scala-cli compile --server=false --scala 3.10.2-RC2 --workspace spikes/safety/target/mutation-separation-AtomicGap spikes/safety/mutation/AtomicGap.scala -O -Werror -O -language:experimental.separationChecking
+
+exit=0 seconds=1.42

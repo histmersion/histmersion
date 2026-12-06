@@ -1,0 +1,39 @@
+$ scala-cli compile --server=false --scala 3.10.2-RC2 --workspace spikes/safety/target/library-magnum-separation spikes/safety/libraries/magnum.scala -O -source:future -O -deprecation -O -feature -O -unchecked -O -language:strictEquality -O -Werror -O -Wall -O -Wunused:all -O -Wvalue-discard -O -Wnonunit-statement -O -Wimplausible-patterns -O -Wsafe-init -O -Wshadow:all -O -Wtostring-interpolated -O -Wrecurse-with-default -O -Winfer-union -O -Wenum-comment-discard -O -WunstableInlineAccessors -O -Wwrong-arrow -O -Xcheck-macros -O -Wconf:id=E165:e -O -Wconf:id=E235:e -O -language:experimental.separationChecking --dependency com.augustnagro::magnum:2.0.0
+-- [E007] Type Mismatch Error: spikes/safety/libraries/magnum.scala:5:55 
+  5 |final case class Row(name: String, year: Long) derives DbCodec
+    |                                                       ^
+    |Found:    (iArrays : Seq[IArray[Int]])
+    |Required: Seq[Array[? <: Int]^{any.rd}]
+    |
+    |where:    any is a root capability classified as Unscoped created in value cols when checking argument to parameter xss of method concat
+    |---------------------------------------------------------------------------
+    |Inline stack trace
+    |- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+    |This location contains code that was inlined from DbCodec.scala:729
+    |- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+    |This location contains code that was inlined from DbCodec.scala:729
+     ---------------------------------------------------------------------------
+    |
+    | longer explanation available when compiling with `-explain`
+-- [E007] Type Mismatch Error: spikes/safety/libraries/magnum.scala:5:55 
+  5 |final case class Row(name: String, year: Long) derives DbCodec
+    |                                                       ^
+    |Found:    IArray[Int]^{any}
+    |Required: IArray[Int]
+    |
+    |Note that capability `any` cannot flow into capture set {}.
+    |
+    |where:    any is a root capability created in value cols when instantiating method concat's type (using evidence$1: scala.reflect.ClassTag[Int]): IArray[Int]^{fresh}
+    |---------------------------------------------------------------------------
+    |Inline stack trace
+    |- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+    |This location contains code that was inlined from DbCodec.scala:633
+    |- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+    |This location contains code that was inlined from DbCodec.scala:633
+     ---------------------------------------------------------------------------
+    |
+    | longer explanation available when compiling with `-explain`
+2 errors found
+Compilation failed
+
+exit=1 seconds=1.7

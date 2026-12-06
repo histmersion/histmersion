@@ -1,0 +1,7 @@
+{
+  "name": "ecast-optics",
+  "scala": "3.10.2-RC2",
+  "command": "scala-cli compile --server=false --scala 3.10.2-RC2 --workspace spikes/safety/target/ecast-optics spikes/safety/libraries/optics.scala -O -unchecked -O -Xplugin:spikes/safety/target/cast-plugin.jar -O -Xplugin-require:safety-cast -O -Werror --dependency com.kubuszok::kindlings-optics:0.4.1 --jar spikes/safety/target/cast-macro.jar",
+  "exit": 0,
+  "seconds": 3.23
+}

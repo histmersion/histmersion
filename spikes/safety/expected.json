@@ -1,0 +1,714 @@
+{
+  "ImportSafe": {
+    "exit": 0
+  },
+  "ImportSeparation": {
+    "exit": 0
+  },
+  "availability-capture": {
+    "exit": 0
+  },
+  "availability-capture-separation": {
+    "exit": 0
+  },
+  "availability-plain": {
+    "exit": 0
+  },
+  "availability-safe": {
+    "exit": 0
+  },
+  "availability-safe-experimental": {
+    "exit": 0
+  },
+  "availability-separation": {
+    "exit": 0
+  },
+  "availability-separation-experimental": {
+    "exit": 0
+  },
+  "bytecode": {
+    "exit": 0
+  },
+  "bytecode-javap": {
+    "exit": 0
+  },
+  "cast-macro-build": {
+    "exit": 0
+  },
+  "cast-plugin-build": {
+    "exit": 0
+  },
+  "ecast-Cast": {
+    "contains": [
+      "[E-CAST]"
+    ],
+    "exit": 1
+  },
+  "ecast-Checked": {
+    "exit": 0
+  },
+  "ecast-Expanded": {
+    "contains": [
+      "[E092]"
+    ],
+    "excludes": [
+      "[E-CAST]"
+    ],
+    "exit": 0
+  },
+  "ecast-ExpandedCast": {
+    "exit": 0
+  },
+  "ecast-InlineArgument": {
+    "contains": [
+      "[E-CAST]"
+    ],
+    "exit": 1
+  },
+  "ecast-Nested": {
+    "contains": [
+      "[E-CAST]"
+    ],
+    "exit": 1
+  },
+  "ecast-TypeTest": {
+    "contains": [
+      "[E-CAST]"
+    ],
+    "exit": 1
+  },
+  "ecast-UncheckedMatch": {
+    "contains": [
+      "[E-CAST]"
+    ],
+    "exit": 1
+  },
+  "ecast-expanded-werror": {
+    "contains": [
+      "[E092]"
+    ],
+    "excludes": [
+      "[E-CAST]"
+    ],
+    "exit": 1
+  },
+  "ecast-jsoniter": {
+    "exit": 0
+  },
+  "ecast-optics": {
+    "exit": 0
+  },
+  "formatter": {
+    "contains": [
+      "`def` found",
+      "`identifier` expected"
+    ],
+    "exit": 2
+  },
+  "kernel-safe": {
+    "contains": [
+      "Identifier may not contain"
+    ],
+    "exit": 1
+  },
+  "kernel-separation": {
+    "exit": 0
+  },
+  "library-iron-capture": {
+    "exit": 0
+  },
+  "library-iron-safe": {
+    "contains": [
+      "Cannot refer to"
+    ],
+    "exit": 1
+  },
+  "library-iron-separation": {
+    "exit": 0
+  },
+  "library-iron-separation-nulls": {
+    "exit": 0
+  },
+  "library-jsoniter-capture": {
+    "exit": 0
+  },
+  "library-jsoniter-safe": {
+    "contains": [
+      "Cannot refer to"
+    ],
+    "exit": 1
+  },
+  "library-jsoniter-separation": {
+    "exit": 0
+  },
+  "library-jsoniter-separation-nulls": {
+    "contains": [
+      "Found:    Null"
+    ],
+    "exit": 1
+  },
+  "library-magnum-capture": {
+    "exit": 0
+  },
+  "library-magnum-safe": {
+    "contains": [
+      "Cannot refer to"
+    ],
+    "exit": 1
+  },
+  "library-magnum-separation": {
+    "contains": [
+      "Found:    (iArrays"
+    ],
+    "exit": 1
+  },
+  "library-magnum-separation-nulls": {
+    "contains": [
+      "Found:    (iArrays"
+    ],
+    "exit": 1
+  },
+  "library-optics-capture": {
+    "exit": 0
+  },
+  "library-optics-safe": {
+    "contains": [
+      "Cannot refer to"
+    ],
+    "exit": 1
+  },
+  "library-optics-separation": {
+    "exit": 0
+  },
+  "library-optics-separation-nulls": {
+    "exit": 0
+  },
+  "library-ox-capture": {
+    "exit": 0
+  },
+  "library-ox-safe": {
+    "contains": [
+      "Cannot refer to"
+    ],
+    "exit": 1
+  },
+  "library-ox-separation": {
+    "exit": 0
+  },
+  "library-ox-separation-nulls": {
+    "exit": 0
+  },
+  "library-schema-capture": {
+    "exit": 0
+  },
+  "library-schema-safe": {
+    "contains": [
+      "Cannot refer to"
+    ],
+    "exit": 1
+  },
+  "library-schema-separation": {
+    "exit": 0
+  },
+  "library-schema-separation-nulls": {
+    "exit": 0
+  },
+  "library-sconfig-capture": {
+    "exit": 0
+  },
+  "library-sconfig-safe": {
+    "contains": [
+      "Cannot refer to"
+    ],
+    "exit": 1
+  },
+  "library-sconfig-separation": {
+    "exit": 0
+  },
+  "library-sconfig-separation-nulls": {
+    "exit": 0
+  },
+  "library-sttp-capture": {
+    "exit": 0
+  },
+  "library-sttp-safe": {
+    "contains": [
+      "Cannot refer to"
+    ],
+    "exit": 1
+  },
+  "library-sttp-separation": {
+    "exit": 0
+  },
+  "library-sttp-separation-nulls": {
+    "exit": 0
+  },
+  "library-tapir-capture": {
+    "exit": 0
+  },
+  "library-tapir-safe": {
+    "contains": [
+      "Cannot refer to"
+    ],
+    "exit": 1
+  },
+  "library-tapir-separation": {
+    "exit": 0
+  },
+  "library-tapir-separation-nulls": {
+    "exit": 0
+  },
+  "library-trusted-bridge": {
+    "exit": 0
+  },
+  "library-trusted-safe": {
+    "exit": 0
+  },
+  "library-trusted-safe-separation": {
+    "exit": 0
+  },
+  "mutation-capture-Aliased": {
+    "exit": 0
+  },
+  "mutation-capture-ArrayAlias": {
+    "exit": 0
+  },
+  "mutation-capture-AtomicGap": {
+    "exit": 0
+  },
+  "mutation-capture-AtomicTracked": {
+    "exit": 1
+  },
+  "mutation-capture-BadMethod": {
+    "contains": [
+      "not an update method"
+    ],
+    "exit": 1
+  },
+  "mutation-capture-Consumed": {
+    "exit": 0
+  },
+  "mutation-capture-ReadOnly": {
+    "exit": 1
+  },
+  "mutation-capture-Unmarked": {
+    "exit": 0
+  },
+  "mutation-capture-Unscoped": {
+    "contains": [
+      "not classified as trait Unscoped"
+    ],
+    "exit": 1
+  },
+  "mutation-capture-Valid": {
+    "exit": 0
+  },
+  "mutation-safe-Aliased": {
+    "exit": 0
+  },
+  "mutation-safe-ArrayAlias": {
+    "exit": 0
+  },
+  "mutation-safe-AtomicGap": {
+    "exit": 0
+  },
+  "mutation-safe-AtomicTracked": {
+    "exit": 1
+  },
+  "mutation-safe-BadMethod": {
+    "contains": [
+      "not an update method"
+    ],
+    "exit": 1
+  },
+  "mutation-safe-Consumed": {
+    "exit": 0
+  },
+  "mutation-safe-ReadOnly": {
+    "exit": 1
+  },
+  "mutation-safe-Unmarked": {
+    "contains": [
+      "Mutable variable current"
+    ],
+    "exit": 1
+  },
+  "mutation-safe-Valid": {
+    "exit": 0
+  },
+  "mutation-safe-separation-OxLocalVar": {
+    "contains": [
+      "Cannot refer to"
+    ],
+    "exit": 1
+  },
+  "mutation-separation-Aliased": {
+    "contains": [
+      "Separation failure:"
+    ],
+    "exit": 1
+  },
+  "mutation-separation-ArrayAlias": {
+    "contains": [
+      "Separation failure:"
+    ],
+    "exit": 1
+  },
+  "mutation-separation-AtomicGap": {
+    "exit": 0
+  },
+  "mutation-separation-AtomicHidden": {
+    "exit": 0
+  },
+  "mutation-separation-AtomicTracked": {
+    "exit": 1
+  },
+  "mutation-separation-BadMethod": {
+    "contains": [
+      "not an update method"
+    ],
+    "exit": 1
+  },
+  "mutation-separation-ConsumeByName": {
+    "contains": [
+      "Separation failure:"
+    ],
+    "exit": 1
+  },
+  "mutation-separation-ConsumeFork": {
+    "contains": [
+      "Separation failure:"
+    ],
+    "exit": 1
+  },
+  "mutation-separation-Consumed": {
+    "contains": [
+      "Separation failure:"
+    ],
+    "exit": 1
+  },
+  "mutation-separation-OxLocalVar": {
+    "exit": 0
+  },
+  "mutation-separation-ReadOnly": {
+    "exit": 1
+  },
+  "mutation-separation-Shared": {
+    "exit": 0
+  },
+  "mutation-separation-Unmarked": {
+    "contains": [
+      "Mutable variable current"
+    ],
+    "exit": 1
+  },
+  "mutation-separation-Unscoped": {
+    "contains": [
+      "not classified as trait Unscoped"
+    ],
+    "exit": 1
+  },
+  "mutation-separation-Valid": {
+    "exit": 0
+  },
+  "nightly-alias": {
+    "exit": 0
+  },
+  "nightly-generic-explicit": {
+    "contains": [
+      "Cannot refer to class AtomicReference"
+    ],
+    "exit": 1
+  },
+  "nightly-inferred": {
+    "exit": 0
+  },
+  "nightly-jsoniter": {
+    "contains": [
+      "Cannot refer to"
+    ],
+    "exit": 1
+  },
+  "nightly-magnum": {
+    "contains": [
+      "Found:    (iArrays"
+    ],
+    "exit": 1
+  },
+  "nightly-null": {
+    "exit": 0
+  },
+  "nightly-resolution": {
+    "exit": 0
+  },
+  "nightly-untrusted-explicit": {
+    "contains": [
+      "Cannot refer to class Effect"
+    ],
+    "exit": 1
+  },
+  "nightly-untrusted-inferred": {
+    "exit": 0
+  },
+  "plugin-api-assumed": {
+    "exit": 0
+  },
+  "plugin-api-assumed-capture-noninline": {
+    "exit": 0
+  },
+  "plugin-api-capture": {
+    "contains": [
+      "Found:    (value : Value.this.T)"
+    ],
+    "exit": 1
+  },
+  "plugin-api-capture-noninline": {
+    "exit": 0
+  },
+  "plugin-api-capturing-registry": {
+    "exit": 0
+  },
+  "plugin-api-plain": {
+    "exit": 0
+  },
+  "plugin-api-safe": {
+    "contains": [
+      "Cannot refer to"
+    ],
+    "exit": 1
+  },
+  "plugin-arxiv-capture-plain-api": {
+    "exit": 0
+  },
+  "plugin-arxiv-capturing-registry-plain": {
+    "exit": 0
+  },
+  "plugin-arxiv-capturing-registry-safe": {
+    "exit": 0
+  },
+  "plugin-arxiv-capturing-registry-safe-separation": {
+    "exit": 0
+  },
+  "plugin-arxiv-safe-assumed-api": {
+    "contains": [
+      "@experimental"
+    ],
+    "exit": 1
+  },
+  "plugin-arxiv-safe-assumed-experimental": {
+    "exit": 0
+  },
+  "plugin-arxiv-safe-assumed-noninline": {
+    "contains": [
+      "Note that capability `any`"
+    ],
+    "exit": 1
+  },
+  "plugin-arxiv-safe-plain-api": {
+    "contains": [
+      "Cannot refer to"
+    ],
+    "exit": 1
+  },
+  "plugin-arxiv-tracked-safe": {
+    "contains": [
+      "Note that capability `any`"
+    ],
+    "exit": 1
+  },
+  "plugin-kernel-capture": {
+    "exit": 0
+  },
+  "plugin-kernel-noninline": {
+    "exit": 0
+  },
+  "safe-extra-GenericConstructor": {
+    "contains": [
+      "Cannot refer to"
+    ],
+    "exit": 1
+  },
+  "safe-extra-InferredConstructor": {
+    "exit": 0
+  },
+  "safe-extra-JavaFile": {
+    "contains": [
+      "Cannot refer to"
+    ],
+    "exit": 1
+  },
+  "safe-extra-Socket": {
+    "contains": [
+      "Cannot refer to"
+    ],
+    "exit": 1
+  },
+  "safe-nulls": {
+    "contains": [
+      "Found:    Null"
+    ],
+    "exit": 1
+  },
+  "safe-plain-AssumeSafe": {
+    "contains": [
+      "@experimental"
+    ],
+    "exit": 1
+  },
+  "safe-plain-Cast": {
+    "exit": 0
+  },
+  "safe-plain-CheckedMatch": {
+    "exit": 0
+  },
+  "safe-plain-Console": {
+    "exit": 0
+  },
+  "safe-plain-Environment": {
+    "exit": 0
+  },
+  "safe-plain-GenericConstructor": {
+    "exit": 0
+  },
+  "safe-plain-InferredConstructor": {
+    "exit": 0
+  },
+  "safe-plain-JavaFile": {
+    "exit": 0
+  },
+  "safe-plain-Null": {
+    "exit": 0
+  },
+  "safe-plain-Reflection": {
+    "exit": 0
+  },
+  "safe-plain-Socket": {
+    "exit": 0
+  },
+  "safe-plain-TypeTest": {
+    "exit": 0
+  },
+  "safe-plain-UncheckedMatch": {
+    "contains": [
+      "No warnings can be incurred under -Werror"
+    ],
+    "exit": 1
+  },
+  "safe-plain-UntrustedParameter": {
+    "exit": 0
+  },
+  "safe-safe-AssumeSafe": {
+    "contains": [
+      "@assumeSafe cannot be used in safe mode"
+    ],
+    "exit": 1
+  },
+  "safe-safe-Cast": {
+    "contains": [
+      "Cannot use asInstanceOf in safe mode"
+    ],
+    "exit": 1
+  },
+  "safe-safe-CheckedMatch": {
+    "exit": 0
+  },
+  "safe-safe-Console": {
+    "contains": [
+      "Cannot refer to"
+    ],
+    "exit": 1
+  },
+  "safe-safe-Environment": {
+    "contains": [
+      "Cannot refer to"
+    ],
+    "exit": 1
+  },
+  "safe-safe-GenericConstructor": {
+    "contains": [
+      "Cannot refer to"
+    ],
+    "exit": 1
+  },
+  "safe-safe-InferredConstructor": {
+    "exit": 0
+  },
+  "safe-safe-JavaFile": {
+    "contains": [
+      "Cannot refer to"
+    ],
+    "exit": 1
+  },
+  "safe-safe-Null": {
+    "exit": 0
+  },
+  "safe-safe-Reflection": {
+    "contains": [
+      "Cannot refer to"
+    ],
+    "exit": 1
+  },
+  "safe-safe-Socket": {
+    "contains": [
+      "Cannot refer to"
+    ],
+    "exit": 1
+  },
+  "safe-safe-TypeTest": {
+    "exit": 0
+  },
+  "safe-safe-UncheckedMatch": {
+    "contains": [
+      "No warnings can be incurred under -Werror"
+    ],
+    "exit": 1
+  },
+  "safe-safe-UntrustedParameter": {
+    "exit": 0
+  },
+  "safe-separation": {
+    "contains": [
+      "Separation failure:"
+    ],
+    "exit": 1
+  },
+  "safe-unchecked-without-werror": {
+    "contains": [
+      "[E092]"
+    ],
+    "exit": 0
+  },
+  "untrusted-generic-Explicit": {
+    "contains": [
+      "Cannot refer to class Effect"
+    ],
+    "exit": 1
+  },
+  "untrusted-generic-Inferred": {
+    "exit": 0
+  },
+  "untrusted-generic-library": {
+    "exit": 0
+  },
+  "util-runtime-capture": {
+    "exit": 0
+  },
+  "util-runtime-safe": {
+    "contains": [
+      "Cannot refer to"
+    ],
+    "exit": 1
+  },
+  "util-runtime-separation": {
+    "exit": 0
+  },
+  "web-safe": {
+    "contains": [
+      "Cannot refer to"
+    ],
+    "exit": 1
+  },
+  "web-separation": {
+    "exit": 0
+  }
+}

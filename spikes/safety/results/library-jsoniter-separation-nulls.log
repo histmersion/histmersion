@@ -1,0 +1,122 @@
+$ scala-cli compile --server=false --scala 3.10.2-RC2 --workspace spikes/safety/target/library-jsoniter-separation-nulls spikes/safety/libraries/jsoniter.scala -O -source:future -O -deprecation -O -feature -O -unchecked -O -language:strictEquality -O -Werror -O -Wall -O -Wunused:all -O -Wvalue-discard -O -Wnonunit-statement -O -Wimplausible-patterns -O -Wsafe-init -O -Wshadow:all -O -Wtostring-interpolated -O -Wrecurse-with-default -O -Winfer-union -O -Wenum-comment-discard -O -WunstableInlineAccessors -O -Wwrong-arrow -O -Xcheck-macros -O -Wconf:id=E165:e -O -Wconf:id=E235:e -O -language:experimental.separationChecking -O -Yexplicit-nulls --dependency com.github.plokhotnyuk.jsoniter-scala::jsoniter-scala-core:2.43.0 --dependency com.kubuszok::kindlings-jsoniter-derivation:0.4.1
+-- Error: spikes/safety/libraries/jsoniter.scala:6:55 
+ 6 |final case class Row(name: String, year: Long) derives KindlingsJsonValueCodec
+   |                                                       ^
+   |Malformed tree was found while expanding macro with -Xcheck-macros.
+   |The tree does not conform to the compiler's tree invariants.
+   |
+   |Macro was:
+   |scala.quoted.runtime.Expr.splice[hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec[safety.library.jsoniterprobe.Row @scala.caps.internal.inferred]](((contextual$1: scala.quoted.Quotes) ?=> KindlingsJsonValueCodecCompanionCompat_this.inline$CodecMacros$i1(hearth.kindlings.jsoniterderivation.internal.compiletime).deriveKindlingsCodecImpl[safety.library.jsoniterprobe.Row @scala.caps.internal.inferred](scala.quoted.runtime.Expr.quote[hearth.kindlings.jsoniterderivation.JsoniterConfig](hearth.kindlings.jsoniterderivation.JsoniterConfig.default).apply(using contextual$1))(scala.quoted.Type.of[safety.library.jsoniterprobe.Row @scala.caps.internal.inferred](contextual$1), contextual$1)))
+   |
+   |The macro returned:
+   |{
+   |  def encode_Row$macro$1(row @inferred$macro$1: safety.library.jsoniterprobe.Row @scala.caps.internal.inferred, jsonwriter$macro$1: com.github.plokhotnyuk.jsoniter_scala.core.JsonWriter, jsoniterconfig$macro$1: hearth.kindlings.jsoniterderivation.JsoniterConfig): scala.Unit = {
+   |    val row @inferred$macro$2: safety.library.jsoniterprobe.Row @scala.caps.internal.inferred = row @inferred$macro$1
+   |    (row @inferred$macro$2: safety.library.jsoniterprobe.Row @scala.caps.internal.inferred @scala.unchecked) match {
+   |      case _ =>
+   |        ()
+   |    }
+   |    val jsonwriter$macro$2: com.github.plokhotnyuk.jsoniter_scala.core.JsonWriter = jsonwriter$macro$1
+   |    (jsonwriter$macro$2: com.github.plokhotnyuk.jsoniter_scala.core.JsonWriter @scala.unchecked) match {
+   |      case _ =>
+   |        ()
+   |    }
+   |    val jsoniterconfig$macro$2: hearth.kindlings.jsoniterderivation.JsoniterConfig = jsoniterconfig$macro$1
+   |    (jsoniterconfig$macro$2: hearth.kindlings.jsoniterderivation.JsoniterConfig @scala.unchecked) match {
+   |      case _ =>
+   |        ()
+   |    }
+   |    jsonwriter$macro$2.writeObjectStart()
+   |    jsonwriter$macro$2.writeNonEscapedAsciiKey("name")
+   |    jsonwriter$macro$2.writeVal(row @inferred$macro$2.name.asInstanceOf[java.lang.String])
+   |    jsonwriter$macro$2.writeNonEscapedAsciiKey("year")
+   |    jsonwriter$macro$2.writeVal(row @inferred$macro$2.year.asInstanceOf[scala.Long])
+   |    jsonwriter$macro$2.writeObjectEnd()
+   |  }
+   |  def decode_Row$macro$1(jsonreader$macro$1: com.github.plokhotnyuk.jsoniter_scala.core.JsonReader, jsoniterconfig$macro$3: hearth.kindlings.jsoniterderivation.JsoniterConfig): safety.library.jsoniterprobe.Row @scala.caps.internal.inferred = {
+   |    val jsonreader$macro$2: com.github.plokhotnyuk.jsoniter_scala.core.JsonReader = jsonreader$macro$1
+   |    (jsonreader$macro$2: com.github.plokhotnyuk.jsoniter_scala.core.JsonReader @scala.unchecked) match {
+   |      case _ =>
+   |        ()
+   |    }
+   |    val jsoniterconfig$macro$4: hearth.kindlings.jsoniterderivation.JsoniterConfig = jsoniterconfig$macro$3
+   |    (jsoniterconfig$macro$4: hearth.kindlings.jsoniterderivation.JsoniterConfig @scala.unchecked) match {
+   |      case _ =>
+   |        ()
+   |    }
+   |    var _name$macro$1: scala.Predef.String = null.asInstanceOf[scala.Predef.String]
+   |    var _name_present$macro$1: scala.Boolean = false
+   |    var _year$macro$1: scala.Long = 0L.asInstanceOf[scala.Long]
+   |    var _year_present$macro$1: scala.Boolean = false
+   |    var _l$macro$1: scala.Int = -1
+   |    if (jsonreader$macro$2.isNextToken('{'.toByte).unary_!) jsonreader$macro$2.decodeError("expected \'{\'") else ()
+   |    if (jsonreader$macro$2.isNextToken('}'.toByte).unary_!) {
+   |      jsonreader$macro$2.rollbackToken()
+   |      while (_l$macro$1.<(0).||(jsonreader$macro$2.isNextToken(','.toByte))) {
+   |        _l$macro$1 = jsonreader$macro$2.readKeyAsCharBuf()
+   |        if (jsonreader$macro$2.isCharBufEqualsTo(_l$macro$1, "name")) {
+   |          _name_present$macro$1 = true
+   |          _name$macro$1 = jsonreader$macro$2.readString(null).asInstanceOf[scala.Predef.String]
+   |        } else if (jsonreader$macro$2.isCharBufEqualsTo(_l$macro$1, "year")) {
+   |          _year_present$macro$1 = true
+   |          _year$macro$1 = jsonreader$macro$2.readLong().asInstanceOf[scala.Long]
+   |        } else jsonreader$macro$2.skip()
+   |      }
+   |      if (jsonreader$macro$2.isCurrentToken('}'.toByte).unary_!) jsonreader$macro$2.objectEndOrCommaError() else ()
+   |    } else ()
+   |    if (_name_present$macro$1.unary_!) _name$macro$1 = hearth.kindlings.jsoniterderivation.internal.runtime.JsoniterDerivationUtils.missingRequiredField[scala.Predef.String](jsonreader$macro$2, "name") else ()
+   |    if (_year_present$macro$1.unary_!) _year$macro$1 = hearth.kindlings.jsoniterderivation.internal.runtime.JsoniterDerivationUtils.missingRequiredField[scala.Long](jsonreader$macro$2, "year") else ()
+   |    new safety.library.jsoniterprobe.Row @scala.caps.internal.inferred(_name$macro$1, _year$macro$1)
+   |  }
+   |  hearth.kindlings.jsoniterderivation.internal.runtime.JsoniterDerivationFactories.lazyCodecInstance[safety.library.jsoniterprobe.Row @scala.caps.internal.inferred](null.asInstanceOf[safety.library.jsoniterprobe.Row @scala.caps.internal.inferred], ((in: com.github.plokhotnyuk.jsoniter_scala.core.JsonReader, default: safety.library.jsoniterprobe.Row @scala.caps.internal.inferred) => {
+   |    (default: safety.library.jsoniterprobe.Row @scala.caps.internal.inferred @scala.annotation.internal.RuntimeChecked) match {
+   |      case _ =>
+   |        ()
+   |    }
+   |    if (false) throw new scala.NotImplementedError() else ()
+   |    if (default.asInstanceOf[java.lang.Object].ne(null).&&(hearth.kindlings.jsoniterderivation.internal.runtime.JsoniterDerivationUtils.isNullArgument(in))) default else decode_Row$macro$1(in, hearth.kindlings.jsoniterderivation.JsoniterConfig.default)
+   |  }), ((x: safety.library.jsoniterprobe.Row @scala.caps.internal.inferred, out: com.github.plokhotnyuk.jsoniter_scala.core.JsonWriter) => if (false) throw new scala.NotImplementedError() else encode_Row$macro$1(x, out, hearth.kindlings.jsoniterderivation.JsoniterConfig.default)))
+   |}
+   |
+   |Error:
+   |assertion failed: Type Mismatch (while checking adapt):
+   |Position: jsoniter-derivation/src/main/scala/hearth/kindlings/jsoniterderivation/internal/compiletime/rules/DecoderHandleAsCaseClassRule.scala:45:58
+   |Found:    Null
+   |Required: String
+   |I tried to show that
+   |  Null
+   |conforms to
+   |  String
+   |but none of the attempts shown below succeeded:
+   |
+   |  ==> Null  <:  String  = false
+   |
+   |The tests were made under the empty constraint
+   |tree = null Literal
+   |
+   |stacktrace available when compiling with `-Ydebug`
+   |----------------------------------------------------------------------------
+   |Inline stack trace
+   |- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+   |This location contains code that was inlined from KindlingsJsonValueCodecCompanionCompat.scala:8
+    ----------------------------------------------------------------------------
+-- [E007] Type Mismatch Error: spikes/safety/libraries/jsoniter.scala:6:55 
+ 6 |final case class Row(name: String, year: Long) derives KindlingsJsonValueCodec
+   |                                                       ^
+   |                                                       Found:    Null
+   |                                                       Required: String
+   |----------------------------------------------------------------------------
+   |Inline stack trace
+   |- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+   |This location contains code that was inlined from DecoderHandleAsCaseClassRule.scala:45
+   |- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+   |This location contains code that was inlined from DecoderHandleAsCaseClassRule.scala:45
+    ----------------------------------------------------------------------------
+   |
+   | longer explanation available when compiling with `-explain`
+2 errors found
+[hint]  "jsoniter-scala-core is outdated, update to 2.45.0"
+     jsoniter-scala-core 2.43.0 -> com.github.plokhotnyuk.jsoniter-scala::jsoniter-scala-core:2.45.0
+Compilation failed
+
+exit=1 seconds=2.13

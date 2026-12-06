@@ -1,0 +1,9 @@
+$ scala-cli compile --server=false --scala 3.10.2-RC2 --workspace spikes/safety/target/safe-safe-Cast spikes/safety/safe/Cast.scala -O -Werror -O -unchecked -O -language:experimental.safe
+-- Error: spikes/safety/safe/Cast.scala:4:51 
+4 |  def cast(value: Any): String = value.asInstanceOf[String]
+  |                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |                                 Cannot use asInstanceOf in safe mode
+1 error found
+Compilation failed
+
+exit=1 seconds=0.95

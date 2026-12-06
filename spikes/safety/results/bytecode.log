@@ -1,0 +1,3 @@
+$ scala-cli compile --server=false --scala 3.10.2-RC2 --workspace spikes/safety/target/bytecode spikes/safety/bytecode/Casts.scala -O -Werror -d spikes/safety/target/bytecode.jar
+
+exit=0 seconds=1.55

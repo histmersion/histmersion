@@ -1,0 +1,13 @@
+$ scala-cli compile --server=false --scala 3.10.2-RC2 --workspace spikes/safety/target/ecast-InlineArgument spikes/safety/casts/use/InlineArgument.scala -O -unchecked -O -Xplugin:spikes/safety/target/cast-plugin.jar -O -Xplugin-require:safety-cast -O -Werror --jar spikes/safety/target/cast-macro.jar
+-- Error: spikes/safety/casts/use/InlineArgument.scala:6:68 
+6 |  def written(value: Any): String = Macro.forward(value.asInstanceOf[String])
+  |                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |                                        [E-CAST] written cast or type test
+-- Error: spikes/safety/casts/use/InlineArgument.scala:6:68 
+6 |  def written(value: Any): String = Macro.forward(value.asInstanceOf[String])
+  |                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |                                        [E-CAST] written cast or type test
+2 errors found
+Compilation failed
+
+exit=1 seconds=1.17

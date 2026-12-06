@@ -1,0 +1,7 @@
+{
+  "name": "safe-plain-InferredConstructor",
+  "scala": "3.10.2-RC2",
+  "command": "scala-cli compile --server=false --scala 3.10.2-RC2 --workspace spikes/safety/target/safe-plain-InferredConstructor spikes/safety/safe/InferredConstructor.scala -O -Werror -O -unchecked",
+  "exit": 0,
+  "seconds": 1.13
+}

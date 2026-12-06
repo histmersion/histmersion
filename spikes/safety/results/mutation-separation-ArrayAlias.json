@@ -1,0 +1,7 @@
+{
+  "name": "mutation-separation-ArrayAlias",
+  "scala": "3.10.2-RC2",
+  "command": "scala-cli compile --server=false --scala 3.10.2-RC2 --workspace spikes/safety/target/mutation-separation-ArrayAlias spikes/safety/mutation/ArrayAlias.scala -O -Werror -O -language:experimental.separationChecking",
+  "exit": 1,
+  "seconds": 1.2
+}

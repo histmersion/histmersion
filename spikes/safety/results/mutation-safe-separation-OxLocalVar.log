@@ -1,0 +1,15 @@
+$ scala-cli compile --server=false --scala 3.10.2-RC2 --workspace spikes/safety/target/mutation-safe-separation-OxLocalVar spikes/safety/mutation/OxLocalVar.scala -O -language:experimental.safe -O -language:experimental.separationChecking -O -Werror --dependency com.softwaremill.ox::core:1.0.2
+-- Error: spikes/safety/mutation/OxLocalVar.scala:6:22 
+6 |  def unsafe(): Int = supervised:
+  |                      ^^^^^^^^^^
+  |Cannot refer to method supervised in the top-level definitions in package ox from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/mutation/OxLocalVar.scala:8:16 
+8 |    val child = fork { state += 1 }
+  |                ^^^^
+  |Cannot refer to method fork in the top-level definitions in package ox from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+2 errors found
+[hint]  "core is outdated, update to 1.1.2"
+     core 1.0.2 -> com.softwaremill.ox::core:1.1.2
+Compilation failed
+
+exit=1 seconds=1.03

@@ -1,0 +1,7 @@
+{
+  "name": "nightly-generic-explicit",
+  "scala": "3.11.0-RC1-bin-20261205-def595b-NIGHTLY",
+  "command": "scala-cli compile --server=false --scala 3.11.0-RC1-bin-20261205-def595b-NIGHTLY --workspace spikes/safety/target/nightly-generic-explicit spikes/safety/safe/GenericConstructor.scala -O -language:experimental.safe -O -Werror",
+  "exit": 1,
+  "seconds": 1.34
+}

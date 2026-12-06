@@ -1,0 +1,7 @@
+{
+  "name": "ecast-Cast",
+  "scala": "3.10.2-RC2",
+  "command": "scala-cli compile --server=false --scala 3.10.2-RC2 --workspace spikes/safety/target/ecast-Cast spikes/safety/safe/Cast.scala -O -unchecked -O -Xplugin:spikes/safety/target/cast-plugin.jar -O -Xplugin-require:safety-cast -O -Werror --jar spikes/safety/target/cast-macro.jar",
+  "exit": 1,
+  "seconds": 0.99
+}

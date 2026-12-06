@@ -1,0 +1,7 @@
+{
+  "name": "nightly-null",
+  "scala": "3.11.0-RC1-bin-20261205-def595b-NIGHTLY",
+  "command": "scala-cli compile --server=false --scala 3.11.0-RC1-bin-20261205-def595b-NIGHTLY --workspace spikes/safety/target/nightly-null spikes/safety/safe/Null.scala -O -language:experimental.safe -O -Werror",
+  "exit": 0,
+  "seconds": 1.46
+}

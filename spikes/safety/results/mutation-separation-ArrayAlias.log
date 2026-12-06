@@ -1,0 +1,23 @@
+$ scala-cli compile --server=false --scala 3.10.2-RC2 --workspace spikes/safety/target/mutation-separation-ArrayAlias spikes/safety/mutation/ArrayAlias.scala -O -Werror -O -language:experimental.separationChecking
+-- Error: spikes/safety/mutation/ArrayAlias.scala:7:10 
+7 |    write(array, array)
+  |          ^^^^^
+  |Separation failure: argument of type  (array : Array[Int]^)
+  |to method write: (input: Array[Int]^, output: Array[Int]^): Unit
+  |corresponds to capture-polymorphic formal parameter input of type  Array[Int]^²
+  |and hides capabilities  {any, any²}.
+  |Some of these overlap with the captures of the second argument with type  (array : Array[Int]^).
+  |
+  |  Hidden set of current argument        : {any, any²}
+  |  Hidden footprint of current argument  : {}
+  |  Capture set of second argument        : {array}
+  |  Footprint set of second argument      : {array}
+  |  The two sets overlap at               : {`any` of value array}
+  |
+  |where:    ^ and any refer to a root capability classified as Unscoped in the type of value array
+  |          ^²        refers to a root capability classified as Unscoped created in method forbidden when checking argument to parameter input of method write
+  |          any²      is a root capability classified as Unscoped created in value array when instantiating method apply's type (x: Int, xs: Seq[Int]): Array[Int]^{fresh}
+1 error found
+Compilation failed
+
+exit=1 seconds=1.2

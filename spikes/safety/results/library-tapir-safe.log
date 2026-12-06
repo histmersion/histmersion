@@ -1,0 +1,43 @@
+$ scala-cli compile --server=false --scala 3.10.2-RC2 --workspace spikes/safety/target/library-tapir-safe spikes/safety/libraries/tapir.scala -O -source:future -O -deprecation -O -feature -O -unchecked -O -language:strictEquality -O -Werror -O -Wall -O -Wunused:all -O -Wvalue-discard -O -Wnonunit-statement -O -Wimplausible-patterns -O -Wsafe-init -O -Wshadow:all -O -Wtostring-interpolated -O -Wrecurse-with-default -O -Winfer-union -O -Wenum-comment-discard -O -WunstableInlineAccessors -O -Wwrong-arrow -O -Xcheck-macros -O -Wconf:id=E165:e -O -Wconf:id=E235:e -O -language:experimental.safe --dependency com.softwaremill.sttp.tapir::tapir-core:1.14.1
+-- Error: spikes/safety/libraries/tapir.scala:7:4 
+7 |    endpoint.get.in("sources" / path[String]("name")).errorOut(stringBody).out(stringBody)
+  |    ^^^^^^^^
+  |Cannot refer to value endpoint in trait Tapir from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/libraries/tapir.scala:7:20 
+7 |    endpoint.get.in("sources" / path[String]("name")).errorOut(stringBody).out(stringBody)
+  |                    ^
+  |Cannot refer to method stringToPath in trait Tapir from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/libraries/tapir.scala:7:32 
+7 |    endpoint.get.in("sources" / path[String]("name")).errorOut(stringBody).out(stringBody)
+  |                                ^^^^
+  |Cannot refer to method path in trait Tapir from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/libraries/tapir.scala:7:52 
+7 |    endpoint.get.in("sources" / path[String]("name")).errorOut(stringBody).out(stringBody)
+  |                                                    ^
+  |Cannot refer to value string in object Codec from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/libraries/tapir.scala:7:53 
+7 |    endpoint.get.in("sources" / path[String]("name")).errorOut(stringBody).out(stringBody)
+  |                                                     ^
+  |Cannot refer to method concatUnitLeft in trait LowPriorityTupleConcat4 from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/libraries/tapir.scala:7:63 
+7 |    endpoint.get.in("sources" / path[String]("name")).errorOut(stringBody).out(stringBody)
+  |                                                               ^^^^^^^^^^
+  |Cannot refer to method stringBody in trait Tapir from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/libraries/tapir.scala:7:74 
+7 |    endpoint.get.in("sources" / path[String]("name")).errorOut(stringBody).out(stringBody)
+  |                                                                          ^
+  |Cannot refer to method concatUnitLeft in trait LowPriorityTupleConcat4 from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/libraries/tapir.scala:7:79 
+7 |    endpoint.get.in("sources" / path[String]("name")).errorOut(stringBody).out(stringBody)
+  |                                                                               ^^^^^^^^^^
+  |Cannot refer to method stringBody in trait Tapir from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/libraries/tapir.scala:7:90 
+7 |    endpoint.get.in("sources" / path[String]("name")).errorOut(stringBody).out(stringBody)
+  |                                                                                          ^
+  |Cannot refer to method concatUnitLeft in trait LowPriorityTupleConcat4 from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+9 errors found
+[hint]  "tapir-core is outdated, update to 1.14.2"
+     tapir-core 1.14.1 -> com.softwaremill.sttp.tapir::tapir-core:1.14.2
+Compilation failed
+
+exit=1 seconds=1.29

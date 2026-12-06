@@ -1,0 +1,269 @@
+$ scala-cli compile --server=false --scala 3.10.2-RC2 --workspace spikes/safety/target/plugin-arxiv-safe-plain-api spikes/safety/plugins/arxiv -O -source:future -O -deprecation -O -feature -O -unchecked -O -language:strictEquality -O -Werror -O -Wall -O -Wunused:all -O -Wvalue-discard -O -Wnonunit-statement -O -Wimplausible-patterns -O -Wsafe-init -O -Wshadow:all -O -Wtostring-interpolated -O -Wrecurse-with-default -O -Winfer-union -O -Wenum-comment-discard -O -WunstableInlineAccessors -O -Wwrong-arrow -O -Xcheck-macros -O -Wconf:id=E165:e -O -Wconf:id=E235:e -O -language:experimental.safe -O -Yexplicit-nulls --dependency com.kubuszok::hearth:0.4.6 --dependency io.github.iltotore::iron:3.4.1 --jar spikes/safety/target/kernel.jar:spikes/safety/target/api-plain.jar
+-- Error: spikes/safety/plugins/arxiv/ArxivPlugin.scala:6:12 
+6 |  def info: Plugin.Info = Plugin.Info(Plugin.Info.Id("arxiv"), Plugin.Info.Version("0.1.0"), Plugin.Spi.current)
+  |            ^^^^^^
+  |Cannot refer to object Plugin in package com.histmersion.plugin.api from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/arxiv/ArxivPlugin.scala:6:26 
+6 |  def info: Plugin.Info = Plugin.Info(Plugin.Info.Id("arxiv"), Plugin.Info.Version("0.1.0"), Plugin.Spi.current)
+  |                          ^^^^^^^^^^^
+  |Cannot refer to method apply in object Info from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/arxiv/ArxivPlugin.scala:6:50 
+6 |  def info: Plugin.Info = Plugin.Info(Plugin.Info.Id("arxiv"), Plugin.Info.Version("0.1.0"), Plugin.Spi.current)
+  |                                      ^^^^^^^^^^^^^^
+  |Cannot refer to object Id in object Info from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/arxiv/ArxivPlugin.scala:6:61 
+6 |  def info: Plugin.Info = Plugin.Info(Plugin.Info.Id("arxiv"), Plugin.Info.Version("0.1.0"), Plugin.Spi.current)
+  |                                                             ^
+  |Cannot refer to given instance given_Constraint_A_True in object True from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/arxiv/ArxivPlugin.scala:6:75 
+6 |  def info: Plugin.Info = Plugin.Info(Plugin.Info.Id("arxiv"), Plugin.Info.Version("0.1.0"), Plugin.Spi.current)
+  |                                                               ^^^^^^^^^^^^^^^^^^^
+  |Cannot refer to object Version in object Info from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/arxiv/ArxivPlugin.scala:6:91 
+6 |  def info: Plugin.Info = Plugin.Info(Plugin.Info.Id("arxiv"), Plugin.Info.Version("0.1.0"), Plugin.Spi.current)
+  |                                                                                           ^
+  |Cannot refer to given instance given_Constraint_A_True in object True from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/arxiv/ArxivPlugin.scala:6:104 
+6 |  def info: Plugin.Info = Plugin.Info(Plugin.Info.Id("arxiv"), Plugin.Info.Version("0.1.0"), Plugin.Spi.current)
+  |                                                                                             ^^^^^^^^^^^^^^^^^^
+  |Cannot refer to method current in object Spi from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/arxiv/ArxivPlugin.scala:8:44 
+8 |  def register(settings: Settings, context: Plugin.Context): Either[Plugin.Failure, Unit] =
+  |                                            ^^^^^^
+  |Cannot refer to object Plugin in package com.histmersion.plugin.api from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/arxiv/ArxivPlugin.scala:8:68 
+8 |  def register(settings: Settings, context: Plugin.Context): Either[Plugin.Failure, Unit] =
+  |                                                                    ^^^^^^
+  |Cannot refer to object Plugin in package com.histmersion.plugin.api from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/arxiv/ArxivPlugin.scala:11:27 
+11 |      base <- read.toRight(Plugin.Failure.Invalid(Plugin.Failure.Field("acquire.arxiv.url")))
+   |                           ^^^^^^^^^^^^^^^^^^^^^^
+   |Cannot refer to method apply in object Invalid from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/arxiv/ArxivPlugin.scala:11:65 
+11 |      base <- read.toRight(Plugin.Failure.Invalid(Plugin.Failure.Field("acquire.arxiv.url")))
+   |                                                  ^^^^^^^^^^^^^^^^^^^^
+   |Cannot refer to object Field in object Failure from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/arxiv/ArxivPlugin.scala:11:91 
+11 |      base <- read.toRight(Plugin.Failure.Invalid(Plugin.Failure.Field("acquire.arxiv.url")))
+   |                                                                                           ^
+   |Cannot refer to given instance given_Constraint_A_True in object True from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/arxiv/ArxivPlugin.scala:12:47 
+12 |      _ <- context.sourceFetchers.add(Registry.Id("arxiv"), ArxivPlugin.Preprints(base, Downloads(context.http)))
+   |                                      ^^^^^^^^^^^
+   |Cannot refer to object Id in object Registry from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/arxiv/ArxivPlugin.scala:12:58 
+12 |      _ <- context.sourceFetchers.add(Registry.Id("arxiv"), ArxivPlugin.Preprints(base, Downloads(context.http)))
+   |                                                          ^
+   |Cannot refer to given instance given_Constraint_A_True in object True from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/arxiv/ArxivPlugin.scala:16:22 
+16 |  private def urlKey: Settings.Key = Settings.Key("acquire.arxiv.url")
+   |                      ^^^^^^^^
+   |Cannot refer to object Settings in package com.histmersion.plugin.api from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/arxiv/ArxivPlugin.scala:16:46 
+16 |  private def urlKey: Settings.Key = Settings.Key("acquire.arxiv.url")
+   |                                     ^^^^^^^^^^^^
+   |Cannot refer to object Key in object Settings from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/arxiv/ArxivPlugin.scala:16:70 
+16 |  private def urlKey: Settings.Key = Settings.Key("acquire.arxiv.url")
+   |                                                                      ^
+   |Cannot refer to given instance given_Constraint_A_True in object True from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/arxiv/ArxivPlugin.scala:18:30 
+18 |  final class Preprints(base: Settings.Text, downloads: Downloads) extends SourceFetcher:
+   |                              ^^^^^^^^
+   |Cannot refer to object Settings in package com.histmersion.plugin.api from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/arxiv/ArxivPlugin.scala:19:16 
+19 |    def access: SourceFetcher.Access = SourceFetcher.Access.Open
+   |                ^^^^^^^^^^^^^
+   |Cannot refer to object SourceFetcher in package com.histmersion.plugin.api from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/arxiv/ArxivPlugin.scala:19:60 
+19 |    def access: SourceFetcher.Access = SourceFetcher.Access.Open
+   |                                       ^^^^^^^^^^^^^^^^^^^^^^^^^
+   |Cannot refer to value Open in object Access from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/arxiv/ArxivPlugin.scala:21:20 
+21 |    def fetch(work: SourceFetcher.Work, context: SourceFetcher.Context): SourceFetcher.Fetched =
+   |                    ^^^^^^^^^^^^^
+   |Cannot refer to object SourceFetcher in package com.histmersion.plugin.api from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/arxiv/ArxivPlugin.scala:21:49 
+21 |    def fetch(work: SourceFetcher.Work, context: SourceFetcher.Context): SourceFetcher.Fetched =
+   |                                                 ^^^^^^^^^^^^^
+   |Cannot refer to object SourceFetcher in package com.histmersion.plugin.api from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/arxiv/ArxivPlugin.scala:21:73 
+21 |    def fetch(work: SourceFetcher.Work, context: SourceFetcher.Context): SourceFetcher.Fetched =
+   |                                                                         ^^^^^^^^^^^^^
+   |Cannot refer to object SourceFetcher in package com.histmersion.plugin.api from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/arxiv/ArxivPlugin.scala:23:63 
+23 |        case None     => Downloads.noIdentifier(Plugin.Failure.Field("arxiv"))
+   |                                                ^^^^^^^^^^^^^^^^^^^^
+   |Cannot refer to object Field in object Failure from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/arxiv/ArxivPlugin.scala:23:77 
+23 |        case None     => Downloads.noIdentifier(Plugin.Failure.Field("arxiv"))
+   |                                                                             ^
+   |Cannot refer to given instance given_Constraint_A_True in object True from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/arxiv/ArxivPlugin.scala:26:31 
+26 |            SourceFetcher.File.Source("arxiv"),
+   |            ^^^^^^^^^^^^^^^^^^^^^^^^^
+   |Cannot refer to object Source in object File from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/arxiv/ArxivPlugin.scala:26:46 
+26 |            SourceFetcher.File.Source("arxiv"),
+   |                                              ^
+   |Cannot refer to given instance given_Constraint_A_True in object True from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/arxiv/ArxivPlugin.scala:27:17 
+27 |            Http.Url.of(s"${base.plain.stripSuffix("/")}/pdf/${id.plain}")
+   |            ^^^^^^^^
+   |Cannot refer to object Url in object Http from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/arxiv/ArxivPlugin.scala:27:28 
+27 |            Http.Url.of(s"${base.plain.stripSuffix("/")}/pdf/${id.plain}")
+   |                            ^
+   |Cannot refer to object Text in object Settings from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/arxiv/ArxivPlugin.scala:27:63 
+27 |            Http.Url.of(s"${base.plain.stripSuffix("/")}/pdf/${id.plain}")
+   |                                                               ^
+   |Cannot refer to object Arxiv in object Work from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/arxiv/Downloads.scala:6:32 
+6 |  def pdf(source: SourceFetcher.File.Source, url: Http.Url): SourceFetcher.Fetched =
+  |                  ^^^^^^^^^^^^^^^^^^
+  |Cannot refer to object File in object SourceFetcher from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/arxiv/Downloads.scala:6:50 
+6 |  def pdf(source: SourceFetcher.File.Source, url: Http.Url): SourceFetcher.Fetched =
+  |                                                  ^^^^
+  |Cannot refer to object Http in package com.histmersion.plugin.api from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/arxiv/Downloads.scala:6:61 
+6 |  def pdf(source: SourceFetcher.File.Source, url: Http.Url): SourceFetcher.Fetched =
+  |                                                             ^^^^^^^^^^^^^
+  |Cannot refer to object SourceFetcher in package com.histmersion.plugin.api from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/arxiv/Downloads.scala:9:8 
+9 |        SourceFetcher.Fetched.Found(
+  |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |Cannot refer to method apply in object Found from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/arxiv/Downloads.scala:10:10 
+10 |          SourceFetcher.File(
+   |          ^^^^^^^^^^^^^^^^^^
+   |Cannot refer to method apply in object File from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/arxiv/Downloads.scala:12:36 
+12 |            Some(SourceFetcher.File.Url.of(url.plain)),
+   |                 ^^^^^^^^^^^^^^^^^^^^^^
+   |Cannot refer to object Url in object File from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/arxiv/Downloads.scala:12:43 
+12 |            Some(SourceFetcher.File.Url.of(url.plain)),
+   |                                           ^
+   |Cannot refer to object Url in object Http from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/arxiv/Downloads.scala:13:31 
+13 |            SourceFetcher.File.Bytes.of(answer.body.plain),
+   |            ^^^^^^^^^^^^^^^^^^^^^^^^
+   |Cannot refer to object Bytes in object File from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/arxiv/Downloads.scala:13:40 
+13 |            SourceFetcher.File.Bytes.of(answer.body.plain),
+   |                                        ^
+   |Cannot refer to object Body in object Answer from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/arxiv/Downloads.scala:14:31 
+14 |            SourceFetcher.File.Extension("pdf"),
+   |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |Cannot refer to object Extension in object File from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/arxiv/Downloads.scala:14:47 
+14 |            SourceFetcher.File.Extension("pdf"),
+   |                                               ^
+   |Cannot refer to given instance given_Constraint_A_True in object True from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/arxiv/Downloads.scala:21:22 
+21 |  def failed(failure: Plugin.Failure): SourceFetcher.Fetched = failure match
+   |                      ^^^^^^
+   |Cannot refer to object Plugin in package com.histmersion.plugin.api from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/arxiv/Downloads.scala:21:39 
+21 |  def failed(failure: Plugin.Failure): SourceFetcher.Fetched = failure match
+   |                                       ^^^^^^^^^^^^^
+   |Cannot refer to object SourceFetcher in package com.histmersion.plugin.api from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/arxiv/Downloads.scala:22:24 
+22 |    case Plugin.Failure.NotFound       => SourceFetcher.Fetched.Miss(SourceFetcher.Absence.NotHeld, failure)
+   |         ^^^^^^^^^^^^^^^^^^^^^^^
+   |Cannot refer to value NotFound in object Failure from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/arxiv/Downloads.scala:22:42 
+22 |    case Plugin.Failure.NotFound       => SourceFetcher.Fetched.Miss(SourceFetcher.Absence.NotHeld, failure)
+   |                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |Cannot refer to method apply in object Miss from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/arxiv/Downloads.scala:22:91 
+22 |    case Plugin.Failure.NotFound       => SourceFetcher.Fetched.Miss(SourceFetcher.Absence.NotHeld, failure)
+   |                                                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |Cannot refer to value NotHeld in object Absence from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/arxiv/Downloads.scala:23:9 
+23 |    case Plugin.Failure.RateLimited(_) => SourceFetcher.Fetched.Miss(SourceFetcher.Absence.RateLimited, failure)
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |Cannot refer to method unapply in object RateLimited from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/arxiv/Downloads.scala:23:42 
+23 |    case Plugin.Failure.RateLimited(_) => SourceFetcher.Fetched.Miss(SourceFetcher.Absence.RateLimited, failure)
+   |                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |Cannot refer to method apply in object Miss from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/arxiv/Downloads.scala:23:91 
+23 |    case Plugin.Failure.RateLimited(_) => SourceFetcher.Fetched.Miss(SourceFetcher.Absence.RateLimited, failure)
+   |                                                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |Cannot refer to value RateLimited in object Absence from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/arxiv/Downloads.scala:24:24 
+24 |    case Plugin.Failure.Unreachable    => SourceFetcher.Fetched.Miss(SourceFetcher.Absence.Unanswered, failure)
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |Cannot refer to value Unreachable in object Failure from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/arxiv/Downloads.scala:24:42 
+24 |    case Plugin.Failure.Unreachable    => SourceFetcher.Fetched.Miss(SourceFetcher.Absence.Unanswered, failure)
+   |                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |Cannot refer to method apply in object Miss from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/arxiv/Downloads.scala:24:91 
+24 |    case Plugin.Failure.Unreachable    => SourceFetcher.Fetched.Miss(SourceFetcher.Absence.Unanswered, failure)
+   |                                                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |Cannot refer to value Unanswered in object Absence from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/arxiv/Downloads.scala:25:9 
+25 |    case Plugin.Failure.Refused(_)     => SourceFetcher.Fetched.Refused(SourceFetcher.Refusal.BotChallenge, failure)
+   |         ^^^^^^^^^^^^^^^^^^^^^^
+   |Cannot refer to method unapply in object Refused from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/arxiv/Downloads.scala:25:42 
+25 |    case Plugin.Failure.Refused(_)     => SourceFetcher.Fetched.Refused(SourceFetcher.Refusal.BotChallenge, failure)
+   |                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |Cannot refer to method apply in object Refused from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/arxiv/Downloads.scala:25:94 
+25 |    case Plugin.Failure.Refused(_)     => SourceFetcher.Fetched.Refused(SourceFetcher.Refusal.BotChallenge, failure)
+   |                                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |Cannot refer to value BotChallenge in object Refusal from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/arxiv/Downloads.scala:26:9 
+26 |    case Plugin.Failure.Invalid(_)     => SourceFetcher.Fetched.Miss(SourceFetcher.Absence.Unconfigured, failure)
+   |         ^^^^^^^^^^^^^^^^^^^^^^
+   |Cannot refer to method unapply in object Invalid from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/arxiv/Downloads.scala:26:42 
+26 |    case Plugin.Failure.Invalid(_)     => SourceFetcher.Fetched.Miss(SourceFetcher.Absence.Unconfigured, failure)
+   |                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |Cannot refer to method apply in object Miss from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/arxiv/Downloads.scala:26:91 
+26 |    case Plugin.Failure.Invalid(_)     => SourceFetcher.Fetched.Miss(SourceFetcher.Absence.Unconfigured, failure)
+   |                                                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |Cannot refer to value Unconfigured in object Absence from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/arxiv/Downloads.scala:27:9 
+27 |    case Plugin.Failure.Broken(_)      => SourceFetcher.Fetched.Miss(SourceFetcher.Absence.Unanswered, failure)
+   |         ^^^^^^^^^^^^^^^^^^^^^
+   |Cannot refer to method unapply in object Broken from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/arxiv/Downloads.scala:27:42 
+27 |    case Plugin.Failure.Broken(_)      => SourceFetcher.Fetched.Miss(SourceFetcher.Absence.Unanswered, failure)
+   |                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |Cannot refer to method apply in object Miss from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/arxiv/Downloads.scala:27:91 
+27 |    case Plugin.Failure.Broken(_)      => SourceFetcher.Fetched.Miss(SourceFetcher.Absence.Unanswered, failure)
+   |                                                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |Cannot refer to value Unanswered in object Absence from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/arxiv/Downloads.scala:29:33 
+29 |  def noIdentifier(field: Plugin.Failure.Field): SourceFetcher.Fetched =
+   |                          ^^^^^^^^^^^^^^
+   |Cannot refer to object Failure in object Plugin from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/arxiv/Downloads.scala:29:49 
+29 |  def noIdentifier(field: Plugin.Failure.Field): SourceFetcher.Fetched =
+   |                                                 ^^^^^^^^^^^^^
+   |Cannot refer to object SourceFetcher in package com.histmersion.plugin.api from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/arxiv/Downloads.scala:30:4 
+30 |    SourceFetcher.Fetched.Miss(SourceFetcher.Absence.NoIdentifier, Plugin.Failure.Invalid(field))
+   |    ^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |Cannot refer to method apply in object Miss from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/arxiv/Downloads.scala:30:53 
+30 |    SourceFetcher.Fetched.Miss(SourceFetcher.Absence.NoIdentifier, Plugin.Failure.Invalid(field))
+   |                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |Cannot refer to value NoIdentifier in object Absence from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+-- Error: spikes/safety/plugins/arxiv/Downloads.scala:30:67 
+30 |    SourceFetcher.Fetched.Miss(SourceFetcher.Absence.NoIdentifier, Plugin.Failure.Invalid(field))
+   |                                                                   ^^^^^^^^^^^^^^^^^^^^^^
+   |Cannot refer to method apply in object Invalid from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+66 errors found
+Compilation failed
+
+exit=1 seconds=1.38

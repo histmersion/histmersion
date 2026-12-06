@@ -1,0 +1,761 @@
+$ scala-cli compile --server=false --scala 3.10.2-RC2 --workspace spikes/safety/target/plugin-arxiv-safe-assumed-api spikes/safety/plugins/arxiv-of -O -source:future -O -deprecation -O -feature -O -unchecked -O -language:strictEquality -O -Werror -O -Wall -O -Wunused:all -O -Wvalue-discard -O -Wnonunit-statement -O -Wimplausible-patterns -O -Wsafe-init -O -Wshadow:all -O -Wtostring-interpolated -O -Wrecurse-with-default -O -Winfer-union -O -Wenum-comment-discard -O -WunstableInlineAccessors -O -Wwrong-arrow -O -Xcheck-macros -O -Wconf:id=E165:e -O -Wconf:id=E235:e -O -language:experimental.safe -O -Yexplicit-nulls --dependency com.kubuszok::hearth:0.4.6 --dependency io.github.iltotore::iron:3.4.1 --jar spikes/safety/target/kernel.jar:spikes/safety/target/api-assumed.jar
+-- Error: spikes/safety/plugins/arxiv-of/ArxivPlugin.scala:5:32 
+5 |final class ArxivPlugin extends Plugin:
+  |                                ^^^^^^
+  |         trait Plugin is marked @experimental: Added by -experimental
+  |
+  |         Experimental definition may only be used under experimental mode:
+  |           1. in a definition marked as @experimental, or
+  |           2. an experimental feature is imported at the package level, or
+  |           3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/ArxivPlugin.scala:6:12 
+6 |  def info: Plugin.Info = Plugin.Info(Plugin.Info.Id.of("arxiv"), Plugin.Info.Version.of("0.1.0"), Plugin.Spi.current)
+  |            ^^^^^^
+  |         object Plugin is marked @experimental: Added by -experimental
+  |
+  |         Experimental definition may only be used under experimental mode:
+  |           1. in a definition marked as @experimental, or
+  |           2. an experimental feature is imported at the package level, or
+  |           3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/ArxivPlugin.scala:6:26 
+6 |  def info: Plugin.Info = Plugin.Info(Plugin.Info.Id.of("arxiv"), Plugin.Info.Version.of("0.1.0"), Plugin.Spi.current)
+  |                          ^^^^^^
+  |         object Plugin is marked @experimental: Added by -experimental
+  |
+  |         Experimental definition may only be used under experimental mode:
+  |           1. in a definition marked as @experimental, or
+  |           2. an experimental feature is imported at the package level, or
+  |           3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/ArxivPlugin.scala:6:38 
+6 |  def info: Plugin.Info = Plugin.Info(Plugin.Info.Id.of("arxiv"), Plugin.Info.Version.of("0.1.0"), Plugin.Spi.current)
+  |                                      ^^^^^^
+  |         object Plugin is marked @experimental: Added by -experimental
+  |
+  |         Experimental definition may only be used under experimental mode:
+  |           1. in a definition marked as @experimental, or
+  |           2. an experimental feature is imported at the package level, or
+  |           3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/ArxivPlugin.scala:6:66 
+6 |  def info: Plugin.Info = Plugin.Info(Plugin.Info.Id.of("arxiv"), Plugin.Info.Version.of("0.1.0"), Plugin.Spi.current)
+  |                                                                  ^^^^^^
+  |         object Plugin is marked @experimental: Added by -experimental
+  |
+  |         Experimental definition may only be used under experimental mode:
+  |           1. in a definition marked as @experimental, or
+  |           2. an experimental feature is imported at the package level, or
+  |           3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/ArxivPlugin.scala:6:99 
+6 |  def info: Plugin.Info = Plugin.Info(Plugin.Info.Id.of("arxiv"), Plugin.Info.Version.of("0.1.0"), Plugin.Spi.current)
+  |                                                                                                   ^^^^^^
+  |         object Plugin is marked @experimental: Added by -experimental
+  |
+  |         Experimental definition may only be used under experimental mode:
+  |           1. in a definition marked as @experimental, or
+  |           2. an experimental feature is imported at the package level, or
+  |           3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/ArxivPlugin.scala:8:25 
+8 |  def register(settings: Settings, context: Plugin.Context): Either[Plugin.Failure, Unit] =
+  |                         ^^^^^^^^
+  |         trait Settings is marked @experimental: Added by -experimental
+  |
+  |         Experimental definition may only be used under experimental mode:
+  |           1. in a definition marked as @experimental, or
+  |           2. an experimental feature is imported at the package level, or
+  |           3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/ArxivPlugin.scala:8:44 
+8 |  def register(settings: Settings, context: Plugin.Context): Either[Plugin.Failure, Unit] =
+  |                                            ^^^^^^
+  |         object Plugin is marked @experimental: Added by -experimental
+  |
+  |         Experimental definition may only be used under experimental mode:
+  |           1. in a definition marked as @experimental, or
+  |           2. an experimental feature is imported at the package level, or
+  |           3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/ArxivPlugin.scala:8:75 
+8 |  def register(settings: Settings, context: Plugin.Context): Either[Plugin.Failure, Unit] =
+  |                                                                    ^^^^^^^^^^^^^^
+  |         object Plugin is marked @experimental: Added by -experimental
+  |
+  |         Experimental definition may only be used under experimental mode:
+  |           1. in a definition marked as @experimental, or
+  |           2. an experimental feature is imported at the package level, or
+  |           3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/ArxivPlugin.scala:10:23 
+10 |      read <- settings.text(ArxivPlugin.urlKey)
+   |              ^^^^^^^^^^^^^
+   |       trait Settings is marked @experimental: Added by -experimental
+   |
+   |       Experimental definition may only be used under experimental mode:
+   |         1. in a definition marked as @experimental, or
+   |         2. an experimental feature is imported at the package level, or
+   |         3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/ArxivPlugin.scala:10:10 
+10 |      read <- settings.text(ArxivPlugin.urlKey)
+   |          ^
+   |       object Settings is marked @experimental: Added by -experimental
+   |
+   |       Experimental definition may only be used under experimental mode:
+   |         1. in a definition marked as @experimental, or
+   |         2. an experimental feature is imported at the package level, or
+   |         3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/ArxivPlugin.scala:11:19 
+11 |      base <- read.toRight(Plugin.Failure.Invalid(Plugin.Failure.Field.of("acquire.arxiv.url")))
+   |              ^^^^^^^^^^^^
+   |       object Plugin is marked @experimental: Added by -experimental
+   |
+   |       Experimental definition may only be used under experimental mode:
+   |         1. in a definition marked as @experimental, or
+   |         2. an experimental feature is imported at the package level, or
+   |         3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/ArxivPlugin.scala:11:27 
+11 |      base <- read.toRight(Plugin.Failure.Invalid(Plugin.Failure.Field.of("acquire.arxiv.url")))
+   |                           ^^^^^^
+   |       object Plugin is marked @experimental: Added by -experimental
+   |
+   |       Experimental definition may only be used under experimental mode:
+   |         1. in a definition marked as @experimental, or
+   |         2. an experimental feature is imported at the package level, or
+   |         3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/ArxivPlugin.scala:11:50 
+11 |      base <- read.toRight(Plugin.Failure.Invalid(Plugin.Failure.Field.of("acquire.arxiv.url")))
+   |                                                  ^^^^^^
+   |       object Plugin is marked @experimental: Added by -experimental
+   |
+   |       Experimental definition may only be used under experimental mode:
+   |         1. in a definition marked as @experimental, or
+   |         2. an experimental feature is imported at the package level, or
+   |         3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/ArxivPlugin.scala:11:95 
+11 |      base <- read.toRight(Plugin.Failure.Invalid(Plugin.Failure.Field.of("acquire.arxiv.url")))
+   |                                                                                               ^
+   |       object Plugin is marked @experimental: Added by -experimental
+   |
+   |       Experimental definition may only be used under experimental mode:
+   |         1. in a definition marked as @experimental, or
+   |         2. an experimental feature is imported at the package level, or
+   |         3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/ArxivPlugin.scala:11:10 
+11 |      base <- read.toRight(Plugin.Failure.Invalid(Plugin.Failure.Field.of("acquire.arxiv.url")))
+   |          ^
+   |       object Settings is marked @experimental: Added by -experimental
+   |
+   |       Experimental definition may only be used under experimental mode:
+   |         1. in a definition marked as @experimental, or
+   |         2. an experimental feature is imported at the package level, or
+   |         3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/ArxivPlugin.scala:12:34 
+12 |      _ <- context.sourceFetchers.add(Registry.Id.of("arxiv"), ArxivPlugin.Preprints(base, Downloads(context.http)))
+   |           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |       trait Registry is marked @experimental: Added by -experimental
+   |
+   |       Experimental definition may only be used under experimental mode:
+   |         1. in a definition marked as @experimental, or
+   |         2. an experimental feature is imported at the package level, or
+   |         3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/ArxivPlugin.scala:12:38 
+12 |      _ <- context.sourceFetchers.add(Registry.Id.of("arxiv"), ArxivPlugin.Preprints(base, Downloads(context.http)))
+   |                                      ^^^^^^^^
+   |       object Registry is marked @experimental: Added by -experimental
+   |
+   |       Experimental definition may only be used under experimental mode:
+   |         1. in a definition marked as @experimental, or
+   |         2. an experimental feature is imported at the package level, or
+   |         3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/ArxivPlugin.scala:16:22 
+16 |  private def urlKey: Settings.Key = Settings.Key.of("acquire.arxiv.url")
+   |                      ^^^^^^^^
+   |       object Settings is marked @experimental: Added by -experimental
+   |
+   |       Experimental definition may only be used under experimental mode:
+   |         1. in a definition marked as @experimental, or
+   |         2. an experimental feature is imported at the package level, or
+   |         3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/ArxivPlugin.scala:16:37 
+16 |  private def urlKey: Settings.Key = Settings.Key.of("acquire.arxiv.url")
+   |                                     ^^^^^^^^
+   |       object Settings is marked @experimental: Added by -experimental
+   |
+   |       Experimental definition may only be used under experimental mode:
+   |         1. in a definition marked as @experimental, or
+   |         2. an experimental feature is imported at the package level, or
+   |         3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/ArxivPlugin.scala:18:30 
+18 |  final class Preprints(base: Settings.Text, downloads: Downloads) extends SourceFetcher:
+   |                              ^^^^^^^^
+   |       object Settings is marked @experimental: Added by -experimental
+   |
+   |       Experimental definition may only be used under experimental mode:
+   |         1. in a definition marked as @experimental, or
+   |         2. an experimental feature is imported at the package level, or
+   |         3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/ArxivPlugin.scala:18:75 
+18 |  final class Preprints(base: Settings.Text, downloads: Downloads) extends SourceFetcher:
+   |                                                                           ^^^^^^^^^^^^^
+   |     trait SourceFetcher is marked @experimental: Added by -experimental
+   |
+   |     Experimental definition may only be used under experimental mode:
+   |       1. in a definition marked as @experimental, or
+   |       2. an experimental feature is imported at the package level, or
+   |       3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/ArxivPlugin.scala:19:16 
+19 |    def access: SourceFetcher.Access = SourceFetcher.Access.Open
+   |                ^^^^^^^^^^^^^
+   |    object SourceFetcher is marked @experimental: Added by -experimental
+   |
+   |    Experimental definition may only be used under experimental mode:
+   |      1. in a definition marked as @experimental, or
+   |      2. an experimental feature is imported at the package level, or
+   |      3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/ArxivPlugin.scala:19:39 
+19 |    def access: SourceFetcher.Access = SourceFetcher.Access.Open
+   |                                       ^^^^^^^^^^^^^
+   |    object SourceFetcher is marked @experimental: Added by -experimental
+   |
+   |    Experimental definition may only be used under experimental mode:
+   |      1. in a definition marked as @experimental, or
+   |      2. an experimental feature is imported at the package level, or
+   |      3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/ArxivPlugin.scala:21:20 
+21 |    def fetch(work: SourceFetcher.Work, context: SourceFetcher.Context): SourceFetcher.Fetched =
+   |                    ^^^^^^^^^^^^^
+   |    object SourceFetcher is marked @experimental: Added by -experimental
+   |
+   |    Experimental definition may only be used under experimental mode:
+   |      1. in a definition marked as @experimental, or
+   |      2. an experimental feature is imported at the package level, or
+   |      3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/ArxivPlugin.scala:21:49 
+21 |    def fetch(work: SourceFetcher.Work, context: SourceFetcher.Context): SourceFetcher.Fetched =
+   |                                                 ^^^^^^^^^^^^^
+   |    object SourceFetcher is marked @experimental: Added by -experimental
+   |
+   |    Experimental definition may only be used under experimental mode:
+   |      1. in a definition marked as @experimental, or
+   |      2. an experimental feature is imported at the package level, or
+   |      3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/ArxivPlugin.scala:21:73 
+21 |    def fetch(work: SourceFetcher.Work, context: SourceFetcher.Context): SourceFetcher.Fetched =
+   |                                                                         ^^^^^^^^^^^^^
+   |    object SourceFetcher is marked @experimental: Added by -experimental
+   |
+   |    Experimental definition may only be used under experimental mode:
+   |      1. in a definition marked as @experimental, or
+   |      2. an experimental feature is imported at the package level, or
+   |      3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/ArxivPlugin.scala:23:48 
+23 |        case None     => Downloads.noIdentifier(Plugin.Failure.Field.of("arxiv"))
+   |                                                ^^^^^^
+   |       object Plugin is marked @experimental: Added by -experimental
+   |
+   |       Experimental definition may only be used under experimental mode:
+   |         1. in a definition marked as @experimental, or
+   |         2. an experimental feature is imported at the package level, or
+   |         3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/ArxivPlugin.scala:26:12 
+26 |            SourceFetcher.File.Source.of("arxiv"),
+   |            ^^^^^^^^^^^^^
+   |    object SourceFetcher is marked @experimental: Added by -experimental
+   |
+   |    Experimental definition may only be used under experimental mode:
+   |      1. in a definition marked as @experimental, or
+   |      2. an experimental feature is imported at the package level, or
+   |      3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/ArxivPlugin.scala:27:12 
+27 |            Http.Url.of(s"${base.plain.stripSuffix("/")}/pdf/${id.plain}")
+   |            ^^^^
+   |       object Http is marked @experimental: Added by -experimental
+   |
+   |       Experimental definition may only be used under experimental mode:
+   |         1. in a definition marked as @experimental, or
+   |         2. an experimental feature is imported at the package level, or
+   |         3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/ArxivPlugin.scala:27:28 
+27 |            Http.Url.of(s"${base.plain.stripSuffix("/")}/pdf/${id.plain}")
+   |                            ^
+   |       object Settings is marked @experimental: Added by -experimental
+   |
+   |       Experimental definition may only be used under experimental mode:
+   |         1. in a definition marked as @experimental, or
+   |         2. an experimental feature is imported at the package level, or
+   |         3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/Downloads.scala:5:28 
+5 |final class Downloads(http: Http):
+  |                            ^^^^
+  |         trait Http is marked @experimental: Added by -experimental
+  |
+  |         Experimental definition may only be used under experimental mode:
+  |           1. in a definition marked as @experimental, or
+  |           2. an experimental feature is imported at the package level, or
+  |           3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/Downloads.scala:6:18 
+6 |  def pdf(source: SourceFetcher.File.Source, url: Http.Url): SourceFetcher.Fetched =
+  |                  ^^^^^^^^^^^^^
+  |      object SourceFetcher is marked @experimental: Added by -experimental
+  |
+  |      Experimental definition may only be used under experimental mode:
+  |        1. in a definition marked as @experimental, or
+  |        2. an experimental feature is imported at the package level, or
+  |        3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/Downloads.scala:6:50 
+6 |  def pdf(source: SourceFetcher.File.Source, url: Http.Url): SourceFetcher.Fetched =
+  |                                                  ^^^^
+  |         object Http is marked @experimental: Added by -experimental
+  |
+  |         Experimental definition may only be used under experimental mode:
+  |           1. in a definition marked as @experimental, or
+  |           2. an experimental feature is imported at the package level, or
+  |           3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/Downloads.scala:6:61 
+6 |  def pdf(source: SourceFetcher.File.Source, url: Http.Url): SourceFetcher.Fetched =
+  |                                                             ^^^^^^^^^^^^^
+  |      object SourceFetcher is marked @experimental: Added by -experimental
+  |
+  |      Experimental definition may only be used under experimental mode:
+  |        1. in a definition marked as @experimental, or
+  |        2. an experimental feature is imported at the package level, or
+  |        3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/Downloads.scala:7:9 
+7 |    http.get(url, Vector.empty) match
+  |    ^^^^^^^^
+  |    trait Http is marked @experimental: Added by -experimental
+  |
+  |    Experimental definition may only be used under experimental mode:
+  |      1. in a definition marked as @experimental, or
+  |      2. an experimental feature is imported at the package level, or
+  |      3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/Downloads.scala:7:25 
+7 |    http.get(url, Vector.empty) match
+  |                  ^^^^^^^^^^^^
+  |         object Http is marked @experimental: Added by -experimental
+  |
+  |         Experimental definition may only be used under experimental mode:
+  |           1. in a definition marked as @experimental, or
+  |           2. an experimental feature is imported at the package level, or
+  |           3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/Downloads.scala:8:11 
+8 |      case Right(answer) =>
+  |           ^^^^^
+  |         object Plugin is marked @experimental: Added by -experimental
+  |
+  |         Experimental definition may only be used under experimental mode:
+  |           1. in a definition marked as @experimental, or
+  |           2. an experimental feature is imported at the package level, or
+  |           3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/Downloads.scala:8:17 
+8 |      case Right(answer) =>
+  |                 ^
+  |         object Http is marked @experimental: Added by -experimental
+  |
+  |         Experimental definition may only be used under experimental mode:
+  |           1. in a definition marked as @experimental, or
+  |           2. an experimental feature is imported at the package level, or
+  |           3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/Downloads.scala:8:24 
+8 |      case Right(answer) =>
+  |                        ^
+  |         object Plugin is marked @experimental: Added by -experimental
+  |
+  |         Experimental definition may only be used under experimental mode:
+  |           1. in a definition marked as @experimental, or
+  |           2. an experimental feature is imported at the package level, or
+  |           3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/Downloads.scala:9:8 
+9 |        SourceFetcher.Fetched.Found(
+  |        ^^^^^^^^^^^^^
+  |      object SourceFetcher is marked @experimental: Added by -experimental
+  |
+  |      Experimental definition may only be used under experimental mode:
+  |        1. in a definition marked as @experimental, or
+  |        2. an experimental feature is imported at the package level, or
+  |        3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/Downloads.scala:10:10 
+10 |          SourceFetcher.File(
+   |          ^^^^^^^^^^^^^
+   |    object SourceFetcher is marked @experimental: Added by -experimental
+   |
+   |    Experimental definition may only be used under experimental mode:
+   |      1. in a definition marked as @experimental, or
+   |      2. an experimental feature is imported at the package level, or
+   |      3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/Downloads.scala:12:12 
+12 |            Some(SourceFetcher.File.Url.of(url.plain)),
+   |            ^^^^
+   |    object SourceFetcher is marked @experimental: Added by -experimental
+   |
+   |    Experimental definition may only be used under experimental mode:
+   |      1. in a definition marked as @experimental, or
+   |      2. an experimental feature is imported at the package level, or
+   |      3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/Downloads.scala:12:17 
+12 |            Some(SourceFetcher.File.Url.of(url.plain)),
+   |                 ^^^^^^^^^^^^^
+   |    object SourceFetcher is marked @experimental: Added by -experimental
+   |
+   |    Experimental definition may only be used under experimental mode:
+   |      1. in a definition marked as @experimental, or
+   |      2. an experimental feature is imported at the package level, or
+   |      3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/Downloads.scala:12:43 
+12 |            Some(SourceFetcher.File.Url.of(url.plain)),
+   |                                           ^
+   |       object Http is marked @experimental: Added by -experimental
+   |
+   |       Experimental definition may only be used under experimental mode:
+   |         1. in a definition marked as @experimental, or
+   |         2. an experimental feature is imported at the package level, or
+   |         3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/Downloads.scala:13:12 
+13 |            SourceFetcher.File.Bytes.of(answer.body.plain),
+   |            ^^^^^^^^^^^^^
+   |    object SourceFetcher is marked @experimental: Added by -experimental
+   |
+   |    Experimental definition may only be used under experimental mode:
+   |      1. in a definition marked as @experimental, or
+   |      2. an experimental feature is imported at the package level, or
+   |      3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/Downloads.scala:14:12 
+14 |            SourceFetcher.File.Extension.of("pdf"),
+   |            ^^^^^^^^^^^^^
+   |    object SourceFetcher is marked @experimental: Added by -experimental
+   |
+   |    Experimental definition may only be used under experimental mode:
+   |      1. in a definition marked as @experimental, or
+   |      2. an experimental feature is imported at the package level, or
+   |      3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/Downloads.scala:17:9 
+17 |        )
+   |         ^
+   |    object SourceFetcher is marked @experimental: Added by -experimental
+   |
+   |    Experimental definition may only be used under experimental mode:
+   |      1. in a definition marked as @experimental, or
+   |      2. an experimental feature is imported at the package level, or
+   |      3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/Downloads.scala:18:11 
+18 |      case Left(failure) => Downloads.failed(failure)
+   |           ^^^^
+   |       object Plugin is marked @experimental: Added by -experimental
+   |
+   |       Experimental definition may only be used under experimental mode:
+   |         1. in a definition marked as @experimental, or
+   |         2. an experimental feature is imported at the package level, or
+   |         3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/Downloads.scala:18:16 
+18 |      case Left(failure) => Downloads.failed(failure)
+   |                ^
+   |       object Plugin is marked @experimental: Added by -experimental
+   |
+   |       Experimental definition may only be used under experimental mode:
+   |         1. in a definition marked as @experimental, or
+   |         2. an experimental feature is imported at the package level, or
+   |         3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/Downloads.scala:18:24 
+18 |      case Left(failure) => Downloads.failed(failure)
+   |                        ^
+   |       object Plugin is marked @experimental: Added by -experimental
+   |
+   |       Experimental definition may only be used under experimental mode:
+   |         1. in a definition marked as @experimental, or
+   |         2. an experimental feature is imported at the package level, or
+   |         3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/Downloads.scala:21:22 
+21 |  def failed(failure: Plugin.Failure): SourceFetcher.Fetched = failure match
+   |                      ^^^^^^
+   |       object Plugin is marked @experimental: Added by -experimental
+   |
+   |       Experimental definition may only be used under experimental mode:
+   |         1. in a definition marked as @experimental, or
+   |         2. an experimental feature is imported at the package level, or
+   |         3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/Downloads.scala:21:39 
+21 |  def failed(failure: Plugin.Failure): SourceFetcher.Fetched = failure match
+   |                                       ^^^^^^^^^^^^^
+   |    object SourceFetcher is marked @experimental: Added by -experimental
+   |
+   |    Experimental definition may only be used under experimental mode:
+   |      1. in a definition marked as @experimental, or
+   |      2. an experimental feature is imported at the package level, or
+   |      3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/Downloads.scala:22:9 
+22 |    case Plugin.Failure.NotFound       => SourceFetcher.Fetched.Miss(SourceFetcher.Absence.NotHeld, failure)
+   |         ^^^^^^
+   |       object Plugin is marked @experimental: Added by -experimental
+   |
+   |       Experimental definition may only be used under experimental mode:
+   |         1. in a definition marked as @experimental, or
+   |         2. an experimental feature is imported at the package level, or
+   |         3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/Downloads.scala:22:42 
+22 |    case Plugin.Failure.NotFound       => SourceFetcher.Fetched.Miss(SourceFetcher.Absence.NotHeld, failure)
+   |                                          ^^^^^^^^^^^^^
+   |    object SourceFetcher is marked @experimental: Added by -experimental
+   |
+   |    Experimental definition may only be used under experimental mode:
+   |      1. in a definition marked as @experimental, or
+   |      2. an experimental feature is imported at the package level, or
+   |      3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/Downloads.scala:22:69 
+22 |    case Plugin.Failure.NotFound       => SourceFetcher.Fetched.Miss(SourceFetcher.Absence.NotHeld, failure)
+   |                                                                     ^^^^^^^^^^^^^
+   |    object SourceFetcher is marked @experimental: Added by -experimental
+   |
+   |    Experimental definition may only be used under experimental mode:
+   |      1. in a definition marked as @experimental, or
+   |      2. an experimental feature is imported at the package level, or
+   |      3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/Downloads.scala:22:108 
+22 |    case Plugin.Failure.NotFound       => SourceFetcher.Fetched.Miss(SourceFetcher.Absence.NotHeld, failure)
+   |                                                                                                            ^
+   |    object SourceFetcher is marked @experimental: Added by -experimental
+   |
+   |    Experimental definition may only be used under experimental mode:
+   |      1. in a definition marked as @experimental, or
+   |      2. an experimental feature is imported at the package level, or
+   |      3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/Downloads.scala:23:9 
+23 |    case Plugin.Failure.RateLimited(_) => SourceFetcher.Fetched.Miss(SourceFetcher.Absence.RateLimited, failure)
+   |         ^^^^^^
+   |       object Plugin is marked @experimental: Added by -experimental
+   |
+   |       Experimental definition may only be used under experimental mode:
+   |         1. in a definition marked as @experimental, or
+   |         2. an experimental feature is imported at the package level, or
+   |         3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/Downloads.scala:23:42 
+23 |    case Plugin.Failure.RateLimited(_) => SourceFetcher.Fetched.Miss(SourceFetcher.Absence.RateLimited, failure)
+   |                                          ^^^^^^^^^^^^^
+   |    object SourceFetcher is marked @experimental: Added by -experimental
+   |
+   |    Experimental definition may only be used under experimental mode:
+   |      1. in a definition marked as @experimental, or
+   |      2. an experimental feature is imported at the package level, or
+   |      3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/Downloads.scala:23:69 
+23 |    case Plugin.Failure.RateLimited(_) => SourceFetcher.Fetched.Miss(SourceFetcher.Absence.RateLimited, failure)
+   |                                                                     ^^^^^^^^^^^^^
+   |    object SourceFetcher is marked @experimental: Added by -experimental
+   |
+   |    Experimental definition may only be used under experimental mode:
+   |      1. in a definition marked as @experimental, or
+   |      2. an experimental feature is imported at the package level, or
+   |      3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/Downloads.scala:23:112 
+23 |    case Plugin.Failure.RateLimited(_) => SourceFetcher.Fetched.Miss(SourceFetcher.Absence.RateLimited, failure)
+   |                                                                                                                ^
+   |    object SourceFetcher is marked @experimental: Added by -experimental
+   |
+   |    Experimental definition may only be used under experimental mode:
+   |      1. in a definition marked as @experimental, or
+   |      2. an experimental feature is imported at the package level, or
+   |      3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/Downloads.scala:24:9 
+24 |    case Plugin.Failure.Unreachable    => SourceFetcher.Fetched.Miss(SourceFetcher.Absence.Unanswered, failure)
+   |         ^^^^^^
+   |       object Plugin is marked @experimental: Added by -experimental
+   |
+   |       Experimental definition may only be used under experimental mode:
+   |         1. in a definition marked as @experimental, or
+   |         2. an experimental feature is imported at the package level, or
+   |         3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/Downloads.scala:24:42 
+24 |    case Plugin.Failure.Unreachable    => SourceFetcher.Fetched.Miss(SourceFetcher.Absence.Unanswered, failure)
+   |                                          ^^^^^^^^^^^^^
+   |    object SourceFetcher is marked @experimental: Added by -experimental
+   |
+   |    Experimental definition may only be used under experimental mode:
+   |      1. in a definition marked as @experimental, or
+   |      2. an experimental feature is imported at the package level, or
+   |      3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/Downloads.scala:24:69 
+24 |    case Plugin.Failure.Unreachable    => SourceFetcher.Fetched.Miss(SourceFetcher.Absence.Unanswered, failure)
+   |                                                                     ^^^^^^^^^^^^^
+   |    object SourceFetcher is marked @experimental: Added by -experimental
+   |
+   |    Experimental definition may only be used under experimental mode:
+   |      1. in a definition marked as @experimental, or
+   |      2. an experimental feature is imported at the package level, or
+   |      3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/Downloads.scala:24:111 
+24 |    case Plugin.Failure.Unreachable    => SourceFetcher.Fetched.Miss(SourceFetcher.Absence.Unanswered, failure)
+   |                                                                                                               ^
+   |    object SourceFetcher is marked @experimental: Added by -experimental
+   |
+   |    Experimental definition may only be used under experimental mode:
+   |      1. in a definition marked as @experimental, or
+   |      2. an experimental feature is imported at the package level, or
+   |      3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/Downloads.scala:25:9 
+25 |    case Plugin.Failure.Refused(_)     => SourceFetcher.Fetched.Refused(SourceFetcher.Refusal.BotChallenge, failure)
+   |         ^^^^^^
+   |       object Plugin is marked @experimental: Added by -experimental
+   |
+   |       Experimental definition may only be used under experimental mode:
+   |         1. in a definition marked as @experimental, or
+   |         2. an experimental feature is imported at the package level, or
+   |         3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/Downloads.scala:25:42 
+25 |    case Plugin.Failure.Refused(_)     => SourceFetcher.Fetched.Refused(SourceFetcher.Refusal.BotChallenge, failure)
+   |                                          ^^^^^^^^^^^^^
+   |    object SourceFetcher is marked @experimental: Added by -experimental
+   |
+   |    Experimental definition may only be used under experimental mode:
+   |      1. in a definition marked as @experimental, or
+   |      2. an experimental feature is imported at the package level, or
+   |      3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/Downloads.scala:25:72 
+25 |    case Plugin.Failure.Refused(_)     => SourceFetcher.Fetched.Refused(SourceFetcher.Refusal.BotChallenge, failure)
+   |                                                                        ^^^^^^^^^^^^^
+   |    object SourceFetcher is marked @experimental: Added by -experimental
+   |
+   |    Experimental definition may only be used under experimental mode:
+   |      1. in a definition marked as @experimental, or
+   |      2. an experimental feature is imported at the package level, or
+   |      3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/Downloads.scala:25:116 
+25 |    case Plugin.Failure.Refused(_)     => SourceFetcher.Fetched.Refused(SourceFetcher.Refusal.BotChallenge, failure)
+   |                                                                                                                    ^
+   |    object SourceFetcher is marked @experimental: Added by -experimental
+   |
+   |    Experimental definition may only be used under experimental mode:
+   |      1. in a definition marked as @experimental, or
+   |      2. an experimental feature is imported at the package level, or
+   |      3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/Downloads.scala:26:9 
+26 |    case Plugin.Failure.Invalid(_)     => SourceFetcher.Fetched.Miss(SourceFetcher.Absence.Unconfigured, failure)
+   |         ^^^^^^
+   |       object Plugin is marked @experimental: Added by -experimental
+   |
+   |       Experimental definition may only be used under experimental mode:
+   |         1. in a definition marked as @experimental, or
+   |         2. an experimental feature is imported at the package level, or
+   |         3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/Downloads.scala:26:42 
+26 |    case Plugin.Failure.Invalid(_)     => SourceFetcher.Fetched.Miss(SourceFetcher.Absence.Unconfigured, failure)
+   |                                          ^^^^^^^^^^^^^
+   |    object SourceFetcher is marked @experimental: Added by -experimental
+   |
+   |    Experimental definition may only be used under experimental mode:
+   |      1. in a definition marked as @experimental, or
+   |      2. an experimental feature is imported at the package level, or
+   |      3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/Downloads.scala:26:69 
+26 |    case Plugin.Failure.Invalid(_)     => SourceFetcher.Fetched.Miss(SourceFetcher.Absence.Unconfigured, failure)
+   |                                                                     ^^^^^^^^^^^^^
+   |    object SourceFetcher is marked @experimental: Added by -experimental
+   |
+   |    Experimental definition may only be used under experimental mode:
+   |      1. in a definition marked as @experimental, or
+   |      2. an experimental feature is imported at the package level, or
+   |      3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/Downloads.scala:26:113 
+26 |    case Plugin.Failure.Invalid(_)     => SourceFetcher.Fetched.Miss(SourceFetcher.Absence.Unconfigured, failure)
+   |                                                                                                                 ^
+   |    object SourceFetcher is marked @experimental: Added by -experimental
+   |
+   |    Experimental definition may only be used under experimental mode:
+   |      1. in a definition marked as @experimental, or
+   |      2. an experimental feature is imported at the package level, or
+   |      3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/Downloads.scala:27:9 
+27 |    case Plugin.Failure.Broken(_)      => SourceFetcher.Fetched.Miss(SourceFetcher.Absence.Unanswered, failure)
+   |         ^^^^^^
+   |       object Plugin is marked @experimental: Added by -experimental
+   |
+   |       Experimental definition may only be used under experimental mode:
+   |         1. in a definition marked as @experimental, or
+   |         2. an experimental feature is imported at the package level, or
+   |         3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/Downloads.scala:27:42 
+27 |    case Plugin.Failure.Broken(_)      => SourceFetcher.Fetched.Miss(SourceFetcher.Absence.Unanswered, failure)
+   |                                          ^^^^^^^^^^^^^
+   |    object SourceFetcher is marked @experimental: Added by -experimental
+   |
+   |    Experimental definition may only be used under experimental mode:
+   |      1. in a definition marked as @experimental, or
+   |      2. an experimental feature is imported at the package level, or
+   |      3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/Downloads.scala:27:69 
+27 |    case Plugin.Failure.Broken(_)      => SourceFetcher.Fetched.Miss(SourceFetcher.Absence.Unanswered, failure)
+   |                                                                     ^^^^^^^^^^^^^
+   |    object SourceFetcher is marked @experimental: Added by -experimental
+   |
+   |    Experimental definition may only be used under experimental mode:
+   |      1. in a definition marked as @experimental, or
+   |      2. an experimental feature is imported at the package level, or
+   |      3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/Downloads.scala:27:111 
+27 |    case Plugin.Failure.Broken(_)      => SourceFetcher.Fetched.Miss(SourceFetcher.Absence.Unanswered, failure)
+   |                                                                                                               ^
+   |    object SourceFetcher is marked @experimental: Added by -experimental
+   |
+   |    Experimental definition may only be used under experimental mode:
+   |      1. in a definition marked as @experimental, or
+   |      2. an experimental feature is imported at the package level, or
+   |      3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/Downloads.scala:29:26 
+29 |  def noIdentifier(field: Plugin.Failure.Field): SourceFetcher.Fetched =
+   |                          ^^^^^^
+   |       object Plugin is marked @experimental: Added by -experimental
+   |
+   |       Experimental definition may only be used under experimental mode:
+   |         1. in a definition marked as @experimental, or
+   |         2. an experimental feature is imported at the package level, or
+   |         3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/Downloads.scala:29:49 
+29 |  def noIdentifier(field: Plugin.Failure.Field): SourceFetcher.Fetched =
+   |                                                 ^^^^^^^^^^^^^
+   |    object SourceFetcher is marked @experimental: Added by -experimental
+   |
+   |    Experimental definition may only be used under experimental mode:
+   |      1. in a definition marked as @experimental, or
+   |      2. an experimental feature is imported at the package level, or
+   |      3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/Downloads.scala:30:4 
+30 |    SourceFetcher.Fetched.Miss(SourceFetcher.Absence.NoIdentifier, Plugin.Failure.Invalid(field))
+   |    ^^^^^^^^^^^^^
+   |    object SourceFetcher is marked @experimental: Added by -experimental
+   |
+   |    Experimental definition may only be used under experimental mode:
+   |      1. in a definition marked as @experimental, or
+   |      2. an experimental feature is imported at the package level, or
+   |      3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/Downloads.scala:30:31 
+30 |    SourceFetcher.Fetched.Miss(SourceFetcher.Absence.NoIdentifier, Plugin.Failure.Invalid(field))
+   |                               ^^^^^^^^^^^^^
+   |    object SourceFetcher is marked @experimental: Added by -experimental
+   |
+   |    Experimental definition may only be used under experimental mode:
+   |      1. in a definition marked as @experimental, or
+   |      2. an experimental feature is imported at the package level, or
+   |      3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/Downloads.scala:30:67 
+30 |    SourceFetcher.Fetched.Miss(SourceFetcher.Absence.NoIdentifier, Plugin.Failure.Invalid(field))
+   |                                                                   ^^^^^^
+   |       object Plugin is marked @experimental: Added by -experimental
+   |
+   |       Experimental definition may only be used under experimental mode:
+   |         1. in a definition marked as @experimental, or
+   |         2. an experimental feature is imported at the package level, or
+   |         3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/Downloads.scala:30:96 
+30 |    SourceFetcher.Fetched.Miss(SourceFetcher.Absence.NoIdentifier, Plugin.Failure.Invalid(field))
+   |                                                                                                ^
+   |       object Plugin is marked @experimental: Added by -experimental
+   |
+   |       Experimental definition may only be used under experimental mode:
+   |         1. in a definition marked as @experimental, or
+   |         2. an experimental feature is imported at the package level, or
+   |         3. compiling with the -experimental compiler flag.
+-- Error: spikes/safety/plugins/arxiv-of/Downloads.scala:30:97 
+30 |    SourceFetcher.Fetched.Miss(SourceFetcher.Absence.NoIdentifier, Plugin.Failure.Invalid(field))
+   |                                                                                                 ^
+   |    object SourceFetcher is marked @experimental: Added by -experimental
+   |
+   |    Experimental definition may only be used under experimental mode:
+   |      1. in a definition marked as @experimental, or
+   |      2. an experimental feature is imported at the package level, or
+   |      3. compiling with the -experimental compiler flag.
+84 errors found
+Compilation failed
+
+exit=1 seconds=1.54

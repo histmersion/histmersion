@@ -1,0 +1,7 @@
+{
+  "name": "library-trusted-bridge",
+  "scala": "3.10.2-RC2",
+  "command": "scala-cli compile --server=false --scala 3.10.2-RC2 --workspace spikes/safety/target/library-trusted-bridge spikes/safety/libraries/trust -O -language:experimental.captureChecking -O -Werror --dependency com.kubuszok::kindlings-tapir-schema-derivation:0.4.1 --dependency com.kubuszok::kindlings-jsoniter-derivation:0.4.1 -d spikes/safety/target/library-bridge.jar",
+  "exit": 0,
+  "seconds": 1.22
+}

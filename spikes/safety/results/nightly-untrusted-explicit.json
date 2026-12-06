@@ -1,0 +1,7 @@
+{
+  "name": "nightly-untrusted-explicit",
+  "scala": "3.11.0-RC1-bin-20261205-def595b-NIGHTLY",
+  "command": "scala-cli compile --server=false --scala 3.11.0-RC1-bin-20261205-def595b-NIGHTLY --workspace spikes/safety/target/nightly-untrusted-explicit spikes/safety/safe-consumer/Explicit.scala -O -language:experimental.safe -O -Werror --jar spikes/safety/target/effect.jar",
+  "exit": 1,
+  "seconds": 1.51
+}

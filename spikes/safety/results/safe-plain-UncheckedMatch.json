@@ -1,0 +1,7 @@
+{
+  "name": "safe-plain-UncheckedMatch",
+  "scala": "3.10.2-RC2",
+  "command": "scala-cli compile --server=false --scala 3.10.2-RC2 --workspace spikes/safety/target/safe-plain-UncheckedMatch spikes/safety/safe/UncheckedMatch.scala -O -Werror -O -unchecked",
+  "exit": 1,
+  "seconds": 1.42
+}

@@ -1,0 +1,13 @@
+$ scala-cli compile --server=false --scala 3.10.2-RC2 --workspace spikes/safety/target/ecast-expanded-werror spikes/safety/casts/use/Expanded.scala -O -unchecked -O -Werror -O -Xplugin:spikes/safety/target/cast-plugin.jar -O -Xplugin-require:safety-cast --jar spikes/safety/target/cast-macro.jar
+-- [E092] Pattern Match Unchecked Warning: spikes/safety/casts/macro/Macro.scala:11:11 
+11 |      case _: List[String] => true
+   |           ^
+   |the type test for List[String] cannot be checked at runtime because its type arguments can't be determined from Matchable
+   |
+   | longer explanation available when compiling with `-explain`
+No warnings can be incurred under -Werror
+1 warning found
+1 error found
+Compilation failed
+
+exit=1 seconds=2.15

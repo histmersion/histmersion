@@ -1,0 +1,9 @@
+$ scala-cli compile --server=false --scala 3.10.2-RC2 --workspace spikes/safety/target/safe-safe-Environment spikes/safety/safe/Environment.scala -O -Werror -O -unchecked -O -language:experimental.safe
+-- Error: spikes/safety/safe/Environment.scala:4:41 
+4 |  def get(name: String): String = System.getenv(name)
+  |                                  ^^^^^^^^^^^^^
+  |Cannot refer to method getenv in object System from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+1 error found
+Compilation failed
+
+exit=1 seconds=0.96

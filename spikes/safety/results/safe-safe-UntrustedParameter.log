@@ -1,0 +1,3 @@
+$ scala-cli compile --server=false --scala 3.10.2-RC2 --workspace spikes/safety/target/safe-safe-UntrustedParameter spikes/safety/safe/UntrustedParameter.scala -O -Werror -O -unchecked -O -language:experimental.safe
+
+exit=0 seconds=1.13

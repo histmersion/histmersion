@@ -1,0 +1,9 @@
+$ scala-cli compile --server=false --scala 3.10.2-RC2 --workspace spikes/safety/target/safe-safe-Socket spikes/safety/safe/Socket.scala -O -Werror -O -unchecked -O -language:experimental.safe
+-- Error: spikes/safety/safe/Socket.scala:6:50 
+6 |  def make(host: String, port: Int): Socket = new Socket(host, port)
+  |                                                  ^^^^^^
+  |Cannot refer to class Socket in package java.net from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+1 error found
+Compilation failed
+
+exit=1 seconds=0.97

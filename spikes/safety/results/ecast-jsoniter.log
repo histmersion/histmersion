@@ -1,0 +1,5 @@
+$ scala-cli compile --server=false --scala 3.10.2-RC2 --workspace spikes/safety/target/ecast-jsoniter spikes/safety/libraries/jsoniter.scala -O -unchecked -O -Xplugin:spikes/safety/target/cast-plugin.jar -O -Xplugin-require:safety-cast -O -Werror --dependency com.github.plokhotnyuk.jsoniter-scala::jsoniter-scala-core:2.43.0 --dependency com.kubuszok::kindlings-jsoniter-derivation:0.4.1 --jar spikes/safety/target/cast-macro.jar
+[hint]  "jsoniter-scala-core is outdated, update to 2.45.0"
+     jsoniter-scala-core 2.43.0 -> com.github.plokhotnyuk.jsoniter-scala::jsoniter-scala-core:2.45.0
+
+exit=0 seconds=3.05

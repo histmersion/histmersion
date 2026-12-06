@@ -1,0 +1,7 @@
+{
+  "name": "mutation-capture-Valid",
+  "scala": "3.10.2-RC2",
+  "command": "scala-cli compile --server=false --scala 3.10.2-RC2 --workspace spikes/safety/target/mutation-capture-Valid spikes/safety/mutation/Ref.scala spikes/safety/mutation/Valid.scala -O -Werror -O -language:experimental.captureChecking",
+  "exit": 0,
+  "seconds": 1.43
+}

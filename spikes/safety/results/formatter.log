@@ -1,0 +1,9 @@
+$ cs launch org.scalameta:scalafmt-cli_2.13:3.11.5 -- --non-interactive --stdout --config .scalafmt.conf spikes/safety/mutation/Ref.scala spikes/safety/mutation/Valid.scala
+spikes/safety/mutation/Ref.scala:8: error: [dialect scala3 [with overrides]] `;` expected but `def` found
+  update def set(value: Int): Unit = current = value
+         ^
+spikes/safety/mutation/Valid.scala:9: error: [dialect scala3 [with overrides]] `identifier` expected but `:` found
+  def transfer(consume ref: Ref^): Ref^ = ref
+                          ^
+
+exit=2 seconds=0.8

@@ -1,0 +1,3 @@
+$ scala-cli compile --server=false --scala 3.10.2-RC2 --workspace spikes/safety/target/safe-plain-TypeTest spikes/safety/safe/TypeTest.scala -O -Werror -O -unchecked
+
+exit=0 seconds=1.1

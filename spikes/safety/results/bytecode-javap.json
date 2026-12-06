@@ -1,0 +1,7 @@
+{
+  "name": "bytecode-javap",
+  "scala": "3.10.2-RC2",
+  "command": "javap -c -p -classpath spikes/safety/target/bytecode.jar 'safety.bytecode.Casts$' safety.bytecode.Row",
+  "exit": 0,
+  "seconds": 0.15
+}

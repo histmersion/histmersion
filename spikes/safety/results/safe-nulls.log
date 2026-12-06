@@ -1,0 +1,14 @@
+$ scala-cli compile --server=false --scala 3.10.2-RC2 --workspace spikes/safety/target/safe-nulls spikes/safety/safe/Null.scala -O -language:experimental.safe -O -Werror -O -Yexplicit-nulls
+-- [E007] Type Mismatch Error: spikes/safety/safe/Null.scala:4:21 
+4 |  def text: String = null
+  |                     ^^^^
+  |Found:    Null
+  |Required: String
+  |Note that implicit conversions were not tried because the result of an implicit conversion
+  |must be more specific than String
+  |
+  | longer explanation available when compiling with `-explain`
+1 error found
+Compilation failed
+
+exit=1 seconds=1.16

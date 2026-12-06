@@ -1,0 +1,22 @@
+$ scala-cli compile --server=false --scala 3.10.2-RC2 --workspace spikes/safety/target/mutation-separation-Aliased spikes/safety/mutation/Ref.scala spikes/safety/mutation/Aliased.scala -O -Werror -O -language:experimental.separationChecking
+Warning: setting spikes/safety/mutation as the project root directory for this run.
+-- Error: spikes/safety/mutation/Aliased.scala:7:14 
+7 |    overwrite(ref, ref)
+  |              ^^^
+  |Separation failure: argument of type  safety.mutation.Ref^{ref.rd}
+  |to method overwrite: (input: safety.mutation.Ref^{any.rd}, output: safety.mutation.Ref^): Unit
+  |corresponds to capture-polymorphic formal parameter input of type  safety.mutation.Ref^{any.rd}
+  |and hides capabilities  {ref.rd}.
+  |Some of these overlap with the captures of the second argument with type  (ref : safety.mutation.Ref^).
+  |
+  |  Hidden set of current argument        : {ref.rd}
+  |  Hidden footprint of current argument  : {ref.rd}
+  |  Capture set of second argument        : {ref}
+  |  Footprint set of second argument      : {ref}
+  |  The two sets overlap at               : {ref}
+  |
+  |where:    any is a root capability classified as Unscoped created in method forbidden when checking argument to parameter input of method overwrite
+1 error found
+Compilation failed
+
+exit=1 seconds=1.23
