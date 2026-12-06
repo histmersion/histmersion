@@ -6,7 +6,8 @@ import sbt.Keys.*
 object Stylesheet {
   val ruleId: String = "E-STYLESHEET"
   val path: String = "modules/web-kernel/src/main/css/style.css"
-  val generatedPackage: String = "com.histmersion.web.kernel.style"
+  val webPackage: String = "com.histmersion.web.kernel.style"
+  val wirePackage: String = "com.histmersion.api.kernel.style"
   val users: Seq[String] = Seq("modules/web-kernel", "modules/web")
 
   final case class Parsed(classes: Seq[String], tokens: Seq[String], referencedTokens: Set[String])
@@ -64,10 +65,10 @@ object Stylesheet {
       .toSeq
       .sorted
 
-  def source(typeName: String, names: Seq[String]): String = {
+  def source(packageName: String, typeName: String, names: Seq[String]): String = {
     val cases = names.map(name => s"""  case ${caseName(name)} extends $typeName("$name")""")
     (Seq(
-      s"package $generatedPackage",
+      s"package $packageName",
       "",
       s"enum $typeName(val name: String) derives CanEqual:"
     ) ++ cases).mkString("", "\n", "\n")
@@ -111,7 +112,7 @@ object Stylesheet {
       collisions(parsed.classes) ++ collisions(parsed.tokens) ++ undefined(parsed) ++ unused(parsed, sources)
     }
 
-  val generator: Seq[Setting[?]] = Seq(
+  def generator(packageName: String): Seq[Setting[?]] = Seq(
     Compile / sourceGenerators += Def.task {
       val root = (ThisBuild / baseDirectory).value
       val out = (Compile / sourceManaged).value / "histmersion" / "style"
@@ -119,7 +120,7 @@ object Stylesheet {
         Seq("Class" -> parsed.classes, "Token" -> parsed.tokens).collect {
           case (typeName, names) if names.nonEmpty =>
             val file = out / s"$typeName.scala"
-            IO.write(file, source(typeName, names))
+            IO.write(file, source(packageName, typeName, names))
             file
         }
       }

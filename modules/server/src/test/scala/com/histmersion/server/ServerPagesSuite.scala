@@ -1,0 +1,166 @@
+package com.histmersion.server
+
+import com.histmersion.api.kernel.Html.html
+import com.histmersion.domain.kernel.creator.Creator
+import com.histmersion.domain.kernel.entity.Id
+import com.histmersion.domain.kernel.time.Year
+import com.histmersion.domain.library.{Citekey, LibraryState}
+import com.histmersion.domain.library.page.SourcePage
+import com.histmersion.domain.library.sources.Source
+import com.histmersion.kernel.Newtype
+import com.histmersion.util.identity.Record
+import com.histmersion.util.runtime.Scope
+import com.histmersion.util.settings.{Access, Roles}
+import io.github.iltotore.iron.constraint.any.Pure
+import java.time.{Instant, LocalDate}
+import munit.FunSuite
+import sttp.client4.{basicRequest, DefaultSyncBackend, UriContext}
+import sttp.model.HeaderNames
+import sttp.tapir.server.netty.sync.NettySyncServer
+
+final class ServerPagesSuite extends FunSuite:
+  import ServerPagesSuite.*
+
+  private val reference = "histmersion { server { port = 8000 } }"
+
+  private def loopback: Access.Network = Access.Written("127.0.0.0/8").network.getOrElse(fail("no network"))
+
+  private def asked(paths: Vector[String], trustedAs: Roles.Name): Vector[Answered] =
+    val test = TestComposition(reference, Vector(loopback), trustedAs)
+    test.library.set(
+      LibraryState(
+        sources = Map(tell.citekey -> tell),
+        renamed = Map(Citekey("zqalpha1989_tell") -> tell.citekey),
+        bodies = Map.empty,
+        scans = Map.empty,
+        edges = Vector.empty,
+        unresolved = Vector.empty,
+        findings = Vector.empty
+      )
+    )
+    val composition = test.composition
+    Scope.supervised {
+      val server = NettySyncServer(composition.options).host("127.0.0.1").port(0)
+      val binding = summon[Scope].lending(server.addEndpoints(composition.pages.endpoints).start())
+      val backend = DefaultSyncBackend()
+      try
+        paths.map { path =>
+          val answer = basicRequest
+            .get(uri"http://127.0.0.1:${binding.port}".withWholePath(path.takeWhile(_ != '?')).withParams(query(path)))
+            .followRedirects(false)
+            .send(backend)
+          Answered(
+            answer.code.code,
+            answer.header(HeaderNames.Location),
+            answer.header(WebPage.policyHeader),
+            answer.body.fold(identity, identity)
+          )
+        }
+      finally backend.close()
+    }
+
+  private def query(path: String): Map[String, String] =
+    path
+      .dropWhile(_ != '?')
+      .drop(1)
+      .split('&')
+      .toVector
+      .filter(_.nonEmpty)
+      .map(pair => pair.takeWhile(_ != '=') -> java.net.URLDecoder.decode(pair.dropWhile(_ != '=').drop(1), "UTF-8"))
+      .toMap
+
+  test("a source's page is served in its shell, under the pages' policy; a fragment is the page alone"):
+    val found =
+      asked(Vector("/source/zqalpha1990_tell", "/source/zqalpha1990_tell?fragment=true"), TestComposition.owner)
+    val (page, fragment) = (found(0), found(1))
+    assertEquals((page.status, page.policy), (200, Some(WebPage.policy)))
+    assert(
+      page.body.startsWith(
+        "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">\n<meta name=\"viewport\" " +
+          "content=\"width=device-width,initial-scale=1\"><title>The walls of Zqtell · Histmersion</title>\n" +
+          "<link rel=\"stylesheet\" href=\"/web/style.css?v=0123456789abcdef0123456789abcdef\"></head>" +
+          "<body class=\"article-page\" data-page=\"source\">\n<div class=\"nav\"><a href=\"/\">← Histmersion</a></div>\n" +
+          "<main id=\"page-content\"><h1>The walls of Zqtell</h1>"
+      ),
+      page.body
+    )
+    assert(page.body.endsWith("</main>\n</body></html>"), page.body)
+    assertEquals(fragment.status, 200)
+    assert(fragment.body.startsWith("<h1>The walls of Zqtell</h1>"), fragment.body)
+
+  test("a former citekey moves, its address keeping what was asked; an unknown or malformed one is not found"):
+    val found = asked(
+      Vector(
+        "/source/zqalpha1989_tell?full=true&q=sea%20%26%20x",
+        "/source/zqnone1999_x",
+        "/source/Not One",
+        "/source/zqnone1999_x?fragment=true"
+      ),
+      TestComposition.owner
+    )
+    val (moved, missing, malformed, bare) = (found(0), found(1), found(2), found(3))
+    assertEquals(
+      (moved.status, moved.location, moved.body),
+      (
+        301,
+        Some("/source/zqalpha1990_tell?full=true&q=sea+%26+x"),
+        """<p>Moved to <a href="/source/zqalpha1990_tell?full=true&amp;q=sea+%26+x">zqalpha1990_tell</a>.</p>"""
+      )
+    )
+    assertEquals(missing.status, 404)
+    assert(missing.body.contains("<title>Not found · Histmersion</title>"), missing.body)
+    assert(missing.body.contains("<main id=\"page-content\"><p>No source <code>zqnone1999_x</code>.</p></main>"))
+    assertEquals((malformed.status, malformed.body.contains("<code>Not One</code>")), (404, true))
+    assertEquals((bare.status, bare.body), (404, "<p>No source <code>zqnone1999_x</code>.</p>"))
+
+  test("a caller without library.read is refused the page"):
+    val refused = asked(Vector("/source/zqalpha1990_tell"), TestComposition.reader)(0)
+    assertEquals(refused.status, 403)
+    assert(refused.body.contains("<title>Not shown · Histmersion</title>"), refused.body)
+    assert(!refused.body.contains("Zqtell"), refused.body)
+
+  test("the shell is master's page shell less its theme script, favicon and web bundle, the stylesheet versioned"):
+    assertEquals(
+      ServerPages.framed("A & <b>", html"<p>x</p>", SourcePage.Shell.Page, TestComposition.build).markup,
+      "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">\n<meta name=\"viewport\" " +
+        "content=\"width=device-width,initial-scale=1\"><title>A &amp; &lt;b&gt; · Histmersion</title>\n" +
+        "<link rel=\"stylesheet\" href=\"/web/style.css?v=0123456789abcdef0123456789abcdef\"></head>" +
+        "<body class=\"article-page\" data-page=\"source\">\n<div class=\"nav\"><a href=\"/\">← Histmersion</a></div>\n" +
+        "<main id=\"page-content\"><p>x</p></main>\n</body></html>"
+    )
+
+object ServerPagesSuite:
+  final case class Answered(status: Int, location: Option[String], policy: Option[String], body: String)
+
+  object Moment extends Newtype[Instant, Pure]:
+    def at(text: String): T = carry(Instant.parse(text))
+
+  object Day extends Newtype[LocalDate, Pure]:
+    def of(text: String): T = carry(LocalDate.parse(text))
+
+  def tell: Source = Source(
+    citekey = Citekey("zqalpha1990_tell"),
+    uid = Id.v7[Record](Instant.parse("2026-12-05T09:00:01Z"), Id.Random(high = 3L, low = 4L)),
+    title = Source.Title("The walls of Zqtell"),
+    authors = Vector(Source.Author("Ann Zqalpha")),
+    doi = None,
+    year = Some(Year(1990L)),
+    venue = None,
+    status = Source.Status.Contested,
+    topics = Vector.empty,
+    regions = Vector.empty,
+    tags = Vector.empty,
+    period = None,
+    citedBy = None,
+    influential = None,
+    summary = Some(Source.Summary("Zqtell's walls fell twice.")),
+    notes = None,
+    provenance = None,
+    calibre = None,
+    sha256 = None,
+    licence = None,
+    added = Source.Added.lift.carried(Day.of("2026-11-30")),
+    updated = Source.Time.lift.carried(Moment.at("2026-12-01T10:15:30Z")),
+    creator = Creator.Unattributed(Creator.Surface.Rest),
+    origin = TestComposition.origin
+  )

@@ -3,6 +3,7 @@ package com.histmersion.server
 import com.histmersion.api.kernel.problem.Problem as WireProblem
 import com.histmersion.kernel.Newtype
 import com.histmersion.operations.registry.Undecodable
+import com.histmersion.util.database.Schema
 import io.github.iltotore.iron.constraint.any.Pure
 
 type Sentence = Sentence.T
@@ -20,6 +21,11 @@ object Sentence extends Newtype[String, Pure]:
       case Undecodable.Failure.Above(sent, greatest) => s"$named ${text(sent)} is above ${text(greatest)}"
       case Undecodable.Failure.Malformed(sent, rule) => s"'${text(sent)}' is not a $named: ${text(rule)}"
     WireProblem.Text.lift.carried(carry(said))
+
+  def unreadable(table: Schema.Table, column: Schema.Column): WireProblem.Text =
+    WireProblem.Text.lift.carried(
+      carry(s"a value stored in ${text(table)}.${text(column)} cannot be read; the data needs a repair")
+    )
 
   private def oneOf(known: Vector[Undecodable.Sent]): String =
     if known.isEmpty then "" else known.map(text).mkString(" (one of: ", ", ", ")")
