@@ -196,6 +196,8 @@ own, `boundary-http` (M4). `EntityLawSuite`, `SecretSuite` and the capture canar
 - Codecs, schemas, `DbCodec`s and `ConfigReader`s are requested in `derives` clauses (G18); Kindlings' derivation
   policy is `opt-in` with allowed scopes `com.histmersion.api` (wire), `com.histmersion.domain.*.stored` (infra) and
   `com.histmersion.config` (config) — deriving one anywhere else is a compile error (`../enforcement.md` E-DERIVE).
+  The plugin testkit (M4, lane 2) adds one scope of its own, `com.histmersion.plugin.testkit.recorded`: the JSON of a
+  recorded HTTP exchange, which a plugin's test writes and replays (`plugins.md` §1, the testkit).
 - One `JsoniterConfig` for codecs and schemas (ADR 0026), given in the wire kernel.
 
 **As built (M0, `wire-kernel`, first slice).** `WireConfig.json` is the one `JsoniterConfig` (circe-like objects, enums
