@@ -5,6 +5,7 @@ import com.histmersion.api.kernel.BuildId
 import com.histmersion.api.settings.instance.{About, Info}
 import com.histmersion.config.settings.{LayeredSettings, Layers, ReferenceConf, Ui}
 import com.histmersion.domain.catalogue.periods.{HistoricalPeriod, PeriodoDataset, PeriodService, PeriodsSources}
+import com.histmersion.domain.catalogue.places.{CatalogueState, PlacesControllers, PlaceService}
 import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.domain.kernel.paging.Paging
 import com.histmersion.domain.kernel.time.Year
@@ -30,6 +31,8 @@ final case class TestComposition(
     mcpLimits: Mcp.Limits = TestComposition.mcpLimits
 ):
   def composition: Composition^ = composition(
+    PlaceService.InMemory(AtomicReference(CatalogueState.empty)),
+    TestComposition.placesLimits,
     PeriodService.InMemory(AtomicReference(PeriodService.State(Vector.empty, Map.empty))),
     PeriodsSources(
       seedDocument = () => Right(PeriodsOperations.DatasetBody("""{"authorities":{}}""")),
@@ -39,6 +42,19 @@ final case class TestComposition(
   )
 
   def composition(periods: PeriodService, periodsSources: PeriodsSources): Composition^ =
+    composition(
+      PlaceService.InMemory(AtomicReference(CatalogueState.empty)),
+      TestComposition.placesLimits,
+      periods,
+      periodsSources
+    )
+
+  def composition(
+      places: PlaceService,
+      placesLimits: PlacesControllers.Limits,
+      periods: PeriodService,
+      periodsSources: PeriodsSources
+  ): Composition^ =
     val layers = Layers
       .of(reference, Layers.UserFile.none, Map.empty)
       .fold(problem => throw AssertionError(problem.toString), identity)
@@ -89,6 +105,8 @@ final case class TestComposition(
       periods = periods,
       periodsSources = periodsSources,
       periodsBounds = TestComposition.periodsBounds,
+      places = places,
+      placesLimits = placesLimits,
       listLimit = Live.fixed(Paging.Size(200)),
       mcpLimits = Live.fixed(mcpLimits),
       reloading = Reloading(Graph[Layers, Http^{}](layers, TestComposition.clock), settings, Reload.Drain(0L))(using
@@ -116,6 +134,15 @@ object TestComposition:
   def offline: Http = Http.scripted(request => Left(NonEmptyVector.one(HttpProblem.Malformed(request.url))))
 
   def mcpLimits: Mcp.Limits = Mcp.Limits(Mcp.ResultMaxChars(100000), Mcp.ArgumentsMaxChars(67108864))
+
+  def placesLimits: PlacesControllers.Limits = PlacesControllers.Limits(
+    search = PlacesControllers.Limits.Search(20),
+    children = PlacesControllers.Limits.Children(200),
+    tree = PlacesControllers.Limits.Tree(500),
+    treeDepth = PlacesControllers.Limits.TreeDepth(6),
+    geoMax = PlacesControllers.Limits.GeoMax(2000),
+    maxPage = PlacesControllers.Limits.MaxPage(500)
+  )
 
   def owner: Roles.Name = Roles.Name("owner")
   def reader: Roles.Name = Roles.Name("reader")

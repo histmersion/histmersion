@@ -1,5 +1,6 @@
 package com.histmersion.config.catalogue
 
+import com.histmersion.domain.kernel.time.Year
 import com.histmersion.kernel.Newtype
 import com.histmersion.kernel.boundary.config.NewtypeConfig.given
 import hearth.kindlings.sconfigderivation.{ConfigDecodingError, ConfigReader}
@@ -17,7 +18,7 @@ final case class PlacesConfig(
     geocodePlaceholderMin: PlacesConfig.GeocodePlaceholderMin,
     geocodeRepairKm: PlacesConfig.GeocodeRepairKm,
     placeholderAreaShare: PlacesConfig.PlaceholderAreaShare,
-    modernFrom: PlacesConfig.ModernFrom,
+    modernFrom: Year,
     geoMaxLimit: PlacesConfig.GeoMaxLimit,
     fetchTimeoutSeconds: PlacesConfig.FetchTimeoutSeconds,
     fetchConnectTimeoutSeconds: PlacesConfig.FetchConnectTimeoutSeconds,
@@ -74,9 +75,6 @@ object PlacesConfig:
 
   type PlaceholderAreaShare = PlaceholderAreaShare.T
   object PlaceholderAreaShare extends Newtype[Double, Pure]
-
-  type ModernFrom = ModernFrom.T
-  object ModernFrom extends Newtype[Long, Pure]
 
   type GeoMaxLimit = GeoMaxLimit.T
   object GeoMaxLimit extends Newtype[Int, Pure]
