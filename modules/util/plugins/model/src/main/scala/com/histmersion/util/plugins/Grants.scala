@@ -30,6 +30,7 @@ object Grants:
   type Extension = Extension.T
   object Extension extends Newtype[String, Pure]:
     val SecretVaults: Extension = Extension("secret-vaults")
+    val SourceFetchers: Extension = Extension("source-fetchers")
 
   enum Lent derives CanEqual:
     case Granted, Withheld
