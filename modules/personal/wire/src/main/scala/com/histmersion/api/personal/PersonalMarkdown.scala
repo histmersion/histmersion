@@ -14,6 +14,33 @@ object PersonalMarkdown:
     case PersonalOperations.AddNote        => Markdown.lines(Vector(s"written: ${noteLine(answer)}"))
     case PersonalOperations.EditNote       => Markdown.lines(Vector(s"changed: ${noteLine(answer)}"))
     case PersonalOperations.RemoveNote     => Markdown.lines(Vector(s"removed: ${noteLine(answer)}"))
+    case PersonalOperations.Reading        => Markdown.lines(reading(answer))
+    case PersonalOperations.MarkRead       => Markdown.lines(Vector(readLine(answer)))
+    case PersonalOperations.MarkOpened     => Markdown.lines(Vector(readLine(answer)))
+    case PersonalOperations.Unread         => Markdown.lines(unread(answer))
+
+  private def reading(found: Vector[ReadMark]): Vector[String] =
+    if found.isEmpty then Vector("_Nothing marked._") else found.map(found => s"- ${readLine(found)}")
+
+  private def readLine(found: ReadMark): String =
+    val state =
+      if found.read == ReadMark.Read(true) then s"read ${found.readAt.fold("")(at => minute(at.shown))}"
+      else "not read yet"
+    val opened = found.openedAt.fold("")(at => s" · opened ${minute(at.shown)}")
+    s"**${found.title.shown}** — ${kind(found.kind)} `${found.id.shown}` · $state$opened"
+
+  private def unread(page: UnreadPage): Vector[String] =
+    if page.rows.isEmpty then Vector(s"_Nothing unread here; ${page.total.shown} in all._")
+    else
+      val skipped = if page.offset == UnreadPage.Offset(0) then "" else s", after the first ${page.offset.shown}"
+      Vector(s"**Unread** — ${page.rows.size.toString} of ${page.total.shown}$skipped", "") ++
+        page.rows.map(unreadLine)
+
+  private def unreadLine(row: UnreadPage.Row): String =
+    val authors = Option.when(row.authors.nonEmpty)(row.authors.map(_.shown).mkString(", "))
+    val year = row.year.map(_.shown)
+    val details = (Vector(s"${kind(row.kind)} `${row.id.shown}`") ++ authors.toVector ++ year.toVector).mkString(" · ")
+    s"- **${row.title.shown}** — $details"
 
   private def bookmarks(found: Vector[Bookmark]): Vector[String] =
     if found.isEmpty then Vector("_No bookmarks._")

@@ -48,8 +48,17 @@ object TestDatabase:
       .open(settings, application)(use)
       .fold(problems => fail(s"the test database did not open: ${problems.toString}"), a => a)
 
+  private def scratchName(suite: String): String = s"util_database_${suite.toLowerCase(Locale.ROOT)}_test"
+
+  def scripted(suite: String, script: String): Unit =
+    val connection =
+      DriverManager.getConnection(withDatabase(url = adminUrl, database = scratchName(suite)), setting("login"), "")
+    try
+      val _ = connection.createStatement().execute(script)
+    finally connection.close()
+
   def scratch[A](suite: String)(use: DatabaseSettings => A): A =
-    val name = s"util_database_${suite.toLowerCase(Locale.ROOT)}_test"
+    val name = scratchName(suite)
     execute(s"DROP DATABASE IF EXISTS $name WITH (FORCE)")
     execute(s"CREATE DATABASE $name")
     try

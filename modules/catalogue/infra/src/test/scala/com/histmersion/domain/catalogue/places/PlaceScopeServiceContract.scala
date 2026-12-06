@@ -1,0 +1,132 @@
+package com.histmersion.domain.catalogue.places
+
+import com.histmersion.domain.catalogue.CatalogueState
+import com.histmersion.domain.kernel.time.{Period, Year}
+import munit.FunSuite
+
+abstract class PlaceScopeServiceContract extends FunSuite:
+  protected def withService[A](seeded: CatalogueState)(use: PlaceScopeService => A): A
+
+  private val levant = Place.Id("zq-levant")
+  private val canaan = Place.Id("zq-canaan")
+  private val ugarit = Place.Id("zq-ugarit")
+  private val byblos = Place.Id("zq-byblos")
+  private val imported = Place.Id("zq-imported")
+  private val belowImported = Place.Id("zq-below-imported")
+  private val formerLevant = Place.Id("zq-old-levant")
+
+  private def curated(id: Place.Id, label: Place.Label): (Place.Id, Place) =
+    id -> Place(id = id, label = label, provenance = Place.Provenance.Curated)
+
+  private val always = Place.Span(start = None, end = None)
+  private val lateBronze = Place.Span(start = Some(Year(-1550L)), end = Some(Year(-1200L)))
+  private val ironAge = Place.Span(start = Some(Year(-1000L)), end = None)
+
+  private def relation(child: Place.Id, parent: Place.Id, span: Place.Span): Place.Relation =
+    Place.Relation(child = child, parent = parent, span = span)
+
+  private val catalogue = CatalogueState(
+    places = Map(
+      curated(levant, Place.Label("Levant")),
+      curated(canaan, Place.Label("Canaan")),
+      curated(ugarit, Place.Label("Ugarit")),
+      curated(byblos, Place.Label("Byblos")),
+      imported -> Place(id = imported, label = Place.Label("Imported"), provenance = Place.Provenance.Imported),
+      curated(belowImported, Place.Label("Below an imported place"))
+    ),
+    renamed = Map(formerLevant -> levant),
+    relations = Vector(
+      relation(child = canaan, parent = levant, span = always),
+      relation(child = ugarit, parent = canaan, span = lateBronze),
+      relation(child = byblos, parent = canaan, span = ironAge),
+      relation(child = levant, parent = byblos, span = ironAge),
+      relation(child = imported, parent = levant, span = always),
+      relation(child = belowImported, parent = imported, span = always)
+    ),
+    names = Map(
+      levant -> Vector(Place.Name("Levant"), Place.Name("Eastern Mediterranean coast")),
+      ugarit -> Vector(Place.Name("Ugarit"), Place.Name("Ras Shamra")),
+      byblos -> Vector(Place.Name("Byblos"), Place.Name("Gebal")),
+      canaan -> Vector(Place.Name("Canaan"))
+    )
+  )
+
+  test("a name part finds every place with a name holding it, ignoring case, and a wildcard is literal"):
+    withService(catalogue) { places =>
+      assertEquals(
+        places.named(Vector(Place.Name("RAS"), Place.Name("a"), Place.Name("50%"), Place.Name("ras"))),
+        Right(
+          Map(
+            Place.Name("RAS") -> Vector(ugarit),
+            Place.Name("ras") -> Vector(ugarit),
+            Place.Name("a") -> Vector(byblos, canaan, levant, ugarit),
+            Place.Name("50%") -> Vector.empty
+          )
+        )
+      )
+      assertEquals(places.named(Vector.empty), Right(Map.empty))
+    }
+
+  test("places are labelled in label order, unknown ids left out"):
+    withService(catalogue) { places =>
+      assertEquals(
+        places.labelled(Vector(ugarit, levant, Place.Id("zq-none"), byblos, ugarit)).map(_.map(_.label)),
+        Right(Vector(Place.Label("Byblos"), Place.Label("Levant"), Place.Label("Ugarit")))
+      )
+    }
+
+  private def bronzeAgeCollapse: Period =
+    Period.from(start = Year(-1250L), end = Year(-1150L)).getOrElse(fail("a period that ends after it starts"))
+
+  test("a place reaches itself and every curated place below it, through cycles, in id order"):
+    withService(catalogue) { places =>
+      assertEquals(
+        places.scopeOf(Vector(levant), None),
+        Right(
+          Place.Scope(
+            Map(
+              levant -> Place.Scope.Reach(
+                place = levant,
+                label = Place.Label("Levant"),
+                within = Vector(byblos, canaan, levant, ugarit)
+              )
+            )
+          )
+        )
+      )
+    }
+
+  test("a period follows only the relations it meets"):
+    withService(catalogue) { places =>
+      assertEquals(
+        places.scopeOf(Vector(levant), Some(bronzeAgeCollapse)).map(_.within(levant)),
+        Right(Some(Vector(canaan, levant, ugarit)))
+      )
+    }
+
+  test("an old id stands for the place it was renamed to, and keeps its own key"):
+    withService(catalogue) { places =>
+      assertEquals(
+        places
+          .scopeOf(Vector(formerLevant), Some(bronzeAgeCollapse))
+          .map(scope => (scope.labelOf(formerLevant), scope.within(formerLevant))),
+        Right((Some(Place.Label("Levant")), Some(Vector(canaan, levant, ugarit))))
+      )
+    }
+
+  test("an imported place asked for reaches the curated places below it; no other scope descends into it"):
+    withService(catalogue) { places =>
+      assertEquals(
+        places.scopeOf(Vector(imported, ugarit), None).map(scope => (scope.within(imported), scope.within(ugarit))),
+        Right((Some(Vector(belowImported, imported)), Some(Vector(ugarit))))
+      )
+    }
+
+  test("a word that is no place has no scope, and asking twice is asking once"):
+    withService(catalogue) { places =>
+      assertEquals(
+        places.scopeOf(Vector(Place.Id("Mycenae"), ugarit, ugarit), None).map(_.reaches.keySet),
+        Right(Set(ugarit))
+      )
+      assertEquals(places.scopeOf(Vector.empty, None), Right(Place.Scope.empty))
+    }
