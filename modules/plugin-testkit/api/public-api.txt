@@ -294,7 +294,7 @@ method com/histmersion/plugin/testkit/PluginHarness$Request$ 1 fromProduct (Lsca
 method com/histmersion/plugin/testkit/PluginHarness$Request$ 1 toString ()Ljava/lang/String;
 method com/histmersion/plugin/testkit/PluginHarness$Request$ 1 unapply (Lcom/histmersion/plugin/testkit/PluginHarness$Request;)Lcom/histmersion/plugin/testkit/PluginHarness$Request;
 method com/histmersion/plugin/testkit/PluginHarness$Request$ 4161 fromProduct (Lscala/Product;)Ljava/lang/Object;
-method com/histmersion/plugin/testkit/PluginHarness$Site 1 <init> (Lscala/collection/immutable/Map;Ljava/time/Clock;Ljava/time/Duration;Ljava/lang/ClassLoader;Ljava/lang/String;JLcom/histmersion/plugin/api/UpstreamBudget$Lender;)V signature=(Lscala/collection/immutable/Map<Ljava/lang/String;Ljava/lang/String;>;Ljava/time/Clock;Ljava/time/Duration;Ljava/lang/ClassLoader;Ljava/lang/String;JLcom/histmersion/plugin/api/UpstreamBudget$Lender;)V
+method com/histmersion/plugin/testkit/PluginHarness$Site 1 <init> (Lscala/collection/immutable/Map;Ljava/time/Clock;Ljava/time/Duration;Ljava/lang/ClassLoader;Ljava/lang/String;JLcom/histmersion/plugin/api/UpstreamBudget$Lender;Lcom/histmersion/util/process/Processes;)V signature=(Lscala/collection/immutable/Map<Ljava/lang/String;Ljava/lang/String;>;Ljava/time/Clock;Ljava/time/Duration;Ljava/lang/ClassLoader;Ljava/lang/String;JLcom/histmersion/plugin/api/UpstreamBudget$Lender;Lcom/histmersion/util/process/Processes;)V
 method com/histmersion/plugin/testkit/PluginHarness$Site 1 _1 ()Lscala/collection/immutable/Map; signature=()Lscala/collection/immutable/Map<Ljava/lang/String;Ljava/lang/String;>;
 method com/histmersion/plugin/testkit/PluginHarness$Site 1 _2 ()Ljava/time/Clock;
 method com/histmersion/plugin/testkit/PluginHarness$Site 1 _3 ()Ljava/time/Duration;
@@ -302,11 +302,12 @@ method com/histmersion/plugin/testkit/PluginHarness$Site 1 _4 ()Ljava/lang/Class
 method com/histmersion/plugin/testkit/PluginHarness$Site 1 _5 ()Ljava/lang/String;
 method com/histmersion/plugin/testkit/PluginHarness$Site 1 _6 ()J
 method com/histmersion/plugin/testkit/PluginHarness$Site 1 _7 ()Lcom/histmersion/plugin/api/UpstreamBudget$Lender;
+method com/histmersion/plugin/testkit/PluginHarness$Site 1 _8 ()Lcom/histmersion/util/process/Processes;
 method com/histmersion/plugin/testkit/PluginHarness$Site 1 budget ()Ljava/time/Duration;
 method com/histmersion/plugin/testkit/PluginHarness$Site 1 budgets ()Lcom/histmersion/plugin/api/UpstreamBudget$Lender;
 method com/histmersion/plugin/testkit/PluginHarness$Site 1 canEqual (Ljava/lang/Object;)Z
 method com/histmersion/plugin/testkit/PluginHarness$Site 1 clock ()Ljava/time/Clock;
-method com/histmersion/plugin/testkit/PluginHarness$Site 1 copy (Lscala/collection/immutable/Map;Ljava/time/Clock;Ljava/time/Duration;Ljava/lang/ClassLoader;Ljava/lang/String;JLcom/histmersion/plugin/api/UpstreamBudget$Lender;)Lcom/histmersion/plugin/testkit/PluginHarness$Site; signature=(Lscala/collection/immutable/Map<Ljava/lang/String;Ljava/lang/String;>;Ljava/time/Clock;Ljava/time/Duration;Ljava/lang/ClassLoader;Ljava/lang/String;JLcom/histmersion/plugin/api/UpstreamBudget$Lender;)Lcom/histmersion/plugin/testkit/PluginHarness$Site;
+method com/histmersion/plugin/testkit/PluginHarness$Site 1 copy (Lscala/collection/immutable/Map;Ljava/time/Clock;Ljava/time/Duration;Ljava/lang/ClassLoader;Ljava/lang/String;JLcom/histmersion/plugin/api/UpstreamBudget$Lender;Lcom/histmersion/util/process/Processes;)Lcom/histmersion/plugin/testkit/PluginHarness$Site; signature=(Lscala/collection/immutable/Map<Ljava/lang/String;Ljava/lang/String;>;Ljava/time/Clock;Ljava/time/Duration;Ljava/lang/ClassLoader;Ljava/lang/String;JLcom/histmersion/plugin/api/UpstreamBudget$Lender;Lcom/histmersion/util/process/Processes;)Lcom/histmersion/plugin/testkit/PluginHarness$Site;
 method com/histmersion/plugin/testkit/PluginHarness$Site 1 copy$default$1 ()Lscala/collection/immutable/Map; signature=()Lscala/collection/immutable/Map<Ljava/lang/String;Ljava/lang/String;>;
 method com/histmersion/plugin/testkit/PluginHarness$Site 1 copy$default$2 ()Ljava/time/Clock;
 method com/histmersion/plugin/testkit/PluginHarness$Site 1 copy$default$3 ()Ljava/time/Duration;
@@ -314,12 +315,14 @@ method com/histmersion/plugin/testkit/PluginHarness$Site 1 copy$default$4 ()Ljav
 method com/histmersion/plugin/testkit/PluginHarness$Site 1 copy$default$5 ()Ljava/lang/String;
 method com/histmersion/plugin/testkit/PluginHarness$Site 1 copy$default$6 ()J
 method com/histmersion/plugin/testkit/PluginHarness$Site 1 copy$default$7 ()Lcom/histmersion/plugin/api/UpstreamBudget$Lender;
+method com/histmersion/plugin/testkit/PluginHarness$Site 1 copy$default$8 ()Lcom/histmersion/util/process/Processes;
 method com/histmersion/plugin/testkit/PluginHarness$Site 1 environment ()Lscala/collection/immutable/Map; signature=()Lscala/collection/immutable/Map<Ljava/lang/String;Ljava/lang/String;>;
 method com/histmersion/plugin/testkit/PluginHarness$Site 1 equals (Ljava/lang/Object;)Z
 method com/histmersion/plugin/testkit/PluginHarness$Site 1 hashCode ()I
 method com/histmersion/plugin/testkit/PluginHarness$Site 1 host ()Ljava/lang/String;
 method com/histmersion/plugin/testkit/PluginHarness$Site 1 largest ()J
 method com/histmersion/plugin/testkit/PluginHarness$Site 1 loader ()Ljava/lang/ClassLoader;
+method com/histmersion/plugin/testkit/PluginHarness$Site 1 processes ()Lcom/histmersion/util/process/Processes;
 method com/histmersion/plugin/testkit/PluginHarness$Site 1 productArity ()I
 method com/histmersion/plugin/testkit/PluginHarness$Site 1 productElement (I)Ljava/lang/Object;
 method com/histmersion/plugin/testkit/PluginHarness$Site 1 productElementName (I)Ljava/lang/String;
@@ -328,12 +331,14 @@ method com/histmersion/plugin/testkit/PluginHarness$Site 1 productIterator ()Lsc
 method com/histmersion/plugin/testkit/PluginHarness$Site 1 productPrefix ()Ljava/lang/String;
 method com/histmersion/plugin/testkit/PluginHarness$Site 1 toString ()Ljava/lang/String;
 method com/histmersion/plugin/testkit/PluginHarness$Site 9 $lessinit$greater$default$7 ()Lcom/histmersion/plugin/api/UpstreamBudget$Lender;
-method com/histmersion/plugin/testkit/PluginHarness$Site 9 apply (Lscala/collection/immutable/Map;Ljava/time/Clock;Ljava/time/Duration;Ljava/lang/ClassLoader;Ljava/lang/String;JLcom/histmersion/plugin/api/UpstreamBudget$Lender;)Lcom/histmersion/plugin/testkit/PluginHarness$Site; signature=(Lscala/collection/immutable/Map<Ljava/lang/String;Ljava/lang/String;>;Ljava/time/Clock;Ljava/time/Duration;Ljava/lang/ClassLoader;Ljava/lang/String;JLcom/histmersion/plugin/api/UpstreamBudget$Lender;)Lcom/histmersion/plugin/testkit/PluginHarness$Site;
+method com/histmersion/plugin/testkit/PluginHarness$Site 9 $lessinit$greater$default$8 ()Lcom/histmersion/util/process/Processes;
+method com/histmersion/plugin/testkit/PluginHarness$Site 9 apply (Lscala/collection/immutable/Map;Ljava/time/Clock;Ljava/time/Duration;Ljava/lang/ClassLoader;Ljava/lang/String;JLcom/histmersion/plugin/api/UpstreamBudget$Lender;Lcom/histmersion/util/process/Processes;)Lcom/histmersion/plugin/testkit/PluginHarness$Site; signature=(Lscala/collection/immutable/Map<Ljava/lang/String;Ljava/lang/String;>;Ljava/time/Clock;Ljava/time/Duration;Ljava/lang/ClassLoader;Ljava/lang/String;JLcom/histmersion/plugin/api/UpstreamBudget$Lender;Lcom/histmersion/util/process/Processes;)Lcom/histmersion/plugin/testkit/PluginHarness$Site;
 method com/histmersion/plugin/testkit/PluginHarness$Site 9 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/testkit/PluginHarness$Site;
 method com/histmersion/plugin/testkit/PluginHarness$Site 9 unapply (Lcom/histmersion/plugin/testkit/PluginHarness$Site;)Lcom/histmersion/plugin/testkit/PluginHarness$Site;
 method com/histmersion/plugin/testkit/PluginHarness$Site$ 1 $lessinit$greater$default$7 ()Lcom/histmersion/plugin/api/UpstreamBudget$Lender;
+method com/histmersion/plugin/testkit/PluginHarness$Site$ 1 $lessinit$greater$default$8 ()Lcom/histmersion/util/process/Processes;
 method com/histmersion/plugin/testkit/PluginHarness$Site$ 1 <init> ()V
-method com/histmersion/plugin/testkit/PluginHarness$Site$ 1 apply (Lscala/collection/immutable/Map;Ljava/time/Clock;Ljava/time/Duration;Ljava/lang/ClassLoader;Ljava/lang/String;JLcom/histmersion/plugin/api/UpstreamBudget$Lender;)Lcom/histmersion/plugin/testkit/PluginHarness$Site; signature=(Lscala/collection/immutable/Map<Ljava/lang/String;Ljava/lang/String;>;Ljava/time/Clock;Ljava/time/Duration;Ljava/lang/ClassLoader;Ljava/lang/String;JLcom/histmersion/plugin/api/UpstreamBudget$Lender;)Lcom/histmersion/plugin/testkit/PluginHarness$Site;
+method com/histmersion/plugin/testkit/PluginHarness$Site$ 1 apply (Lscala/collection/immutable/Map;Ljava/time/Clock;Ljava/time/Duration;Ljava/lang/ClassLoader;Ljava/lang/String;JLcom/histmersion/plugin/api/UpstreamBudget$Lender;Lcom/histmersion/util/process/Processes;)Lcom/histmersion/plugin/testkit/PluginHarness$Site; signature=(Lscala/collection/immutable/Map<Ljava/lang/String;Ljava/lang/String;>;Ljava/time/Clock;Ljava/time/Duration;Ljava/lang/ClassLoader;Ljava/lang/String;JLcom/histmersion/plugin/api/UpstreamBudget$Lender;Lcom/histmersion/util/process/Processes;)Lcom/histmersion/plugin/testkit/PluginHarness$Site;
 method com/histmersion/plugin/testkit/PluginHarness$Site$ 1 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/testkit/PluginHarness$Site;
 method com/histmersion/plugin/testkit/PluginHarness$Site$ 1 toString ()Ljava/lang/String;
 method com/histmersion/plugin/testkit/PluginHarness$Site$ 1 unapply (Lcom/histmersion/plugin/testkit/PluginHarness$Site;)Lcom/histmersion/plugin/testkit/PluginHarness$Site;

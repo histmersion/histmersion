@@ -29,7 +29,7 @@ final class PluginBoot(loader: ClassLoader, settings: PluginHostConfig, environm
 
   def generation(resolved: Config, previous: PluginSet, rebuild: PluginSet.Rebuild)(using outbound: Http^): PluginSet =
     val guarded = Guarded(settings.callSeconds.period, clock, ProviderCalled.Journal.none)
-    val host = PluginHost(guarded, PluginLog(_, PluginBoot.Logged), outbound, Processes.launching(Map.empty))
+    val host = PluginHost(guarded, PluginLog(_, PluginBoot.Logged), outbound, Processes.launching(settings.bounds))
     val set = host.generation(guarded.discover(loader), PluginsConfig.of(resolved, environment), previous, rebuild)
     Logger.root.info(s"plugins: ${set.registered.size.toString} registered of ${set.plugins.size.toString} found")
     set.plugins.foreach(entry =>

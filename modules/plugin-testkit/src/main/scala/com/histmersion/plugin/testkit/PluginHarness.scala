@@ -142,7 +142,8 @@ object PluginHarness:
       loader: ClassLoader,
       host: Host,
       largest: CopyLimit,
-      budgets: UpstreamBudget.Lender = UpstreamBudget.Lender.withheld
+      budgets: UpstreamBudget.Lender = UpstreamBudget.Lender.withheld,
+      processes: Processes = Processes.launching(Map.empty)
   )
 
   /** A request as it reached the wire. */
@@ -161,7 +162,7 @@ object PluginHarness:
         NonEmptyVector.one[Problem](TestkitProblem.Missing(plugin))
       )
       configuration <- configured(plugin, settings, site)
-      host = PluginHost(guarded, PluginLog(_, sink(lines)), wire.outbound, Processes.launching(Map.empty))
+      host = PluginHost(guarded, PluginLog(_, sink(lines)), wire.outbound, site.processes)
       set = host.generation(discovered, configuration, PluginSet.empty, PluginSet.Rebuild.Everything)
       answer = use(
         PluginHarness(plugin, set, lines, wire, guarded, HostDownload(wire.outbound, site.largest), site.budgets)
