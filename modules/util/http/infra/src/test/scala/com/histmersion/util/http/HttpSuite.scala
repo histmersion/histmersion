@@ -5,6 +5,7 @@ import com.histmersion.kernel.Secret
 import com.histmersion.util.storage.Content
 import com.sun.net.httpserver.HttpServer
 import java.net.{InetAddress, InetSocketAddress}
+import java.util.concurrent.{CountDownLatch, TimeUnit}
 import munit.FunSuite
 
 final class HttpSuite extends FunSuite:
@@ -67,3 +68,24 @@ final class HttpSuite extends FunSuite:
   test("a scripted twin answers from its script"):
     val scripted = Http.scripted(request => Right(Response(Status(204), request.headers, Content.utf8(""))))
     assertEquals(scripted.send(Request.get(Url("https://example.org"))).map(_.status), Right(Status(204)))
+
+  test("a request's shorter timeout is enforced and names its budget"):
+    val release = CountDownLatch(1)
+    val started = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress, 0), 0)
+    started.createContext(
+      "/",
+      exchange =>
+        val _ = release.await(5L, TimeUnit.SECONDS)
+        exchange.close()
+    )
+    started.start()
+    val url = Url.of(s"http://127.0.0.1:${started.getAddress.getPort.toString}/")
+    try
+      val result =
+        Http.open(client)(
+          summon[Http].send(Request(Method.Get, url, Vector.empty, Vector.empty, None, Some(Client.Seconds(1L))))
+        )
+      assertEquals(result.left.toOption.map(_.head), Some(HttpProblem.TimedOut(url, Client.Seconds(1L))))
+    finally
+      release.countDown()
+      started.stop(0)
