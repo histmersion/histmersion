@@ -1,14 +1,17 @@
 package com.histmersion.util.database
 
 import com.augustnagro.magnum.sql
+import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.domain.kernel.time.{Period, Year}
 import com.histmersion.kernel.boundary.db.NewtypeDb.given
 import com.histmersion.kernel.boundary.db.PeriodDb.given
 import com.histmersion.kernel.boundary.db.TextArrayDb.given
+import com.histmersion.kernel.boundary.db.UuidArrayDb.given
 import com.histmersion.util.database.Sql.{rows, streamed, written}
 import com.histmersion.util.database.StoredValues.{Count, Label, Tag}
 import com.histmersion.util.nonempty.NonEmptyVector
+import java.time.Instant
 import munit.FunSuite
 
 final class ColumnSuite extends FunSuite:
@@ -118,6 +121,26 @@ final class ColumnSuite extends FunSuite:
       assertEquals(
         database.transactor.read(sql"SELECT tags FROM stored WHERE id = 2".query[Vector[Tag]].rows),
         Right(Vector(Vector.empty))
+      )
+    }
+
+  test("uuid[] crosses as an array, in order, and back, and a NULL element is refused"):
+    withTable { database =>
+      final class Stored
+      val ids = Vector(2L, 1L, 2L).map(low => Id.v7[Stored](Instant.parse("2026-12-05T10:00:00Z"), Id.Random(1L, low)))
+      assertEquals(
+        database.transactor.read(sql"SELECT $ids::uuid[]".query[Vector[Id[Stored]]].rows),
+        Right(Vector(ids))
+      )
+      assertEquals(
+        database.transactor.read(
+          sql"SELECT count(*)::int FROM unnest($ids::uuid[]) AS asked(id) WHERE id = ANY($ids::uuid[])".query[Int].rows
+        ),
+        Right(Vector(3))
+      )
+      assertEquals(
+        database.transactor.read(sql"SELECT ARRAY[NULL]::uuid[]".query[Vector[Id[Stored]]].rows).isLeft,
+        true
       )
     }
 

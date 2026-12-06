@@ -4,6 +4,7 @@ import com.histmersion.api.kernel.BuildId
 import com.histmersion.api.settings.instance.{About, Info}
 import com.histmersion.config.database.DatabaseConfig
 import com.histmersion.config.http.HttpConfig
+import com.histmersion.config.library.LibraryConfig
 import com.histmersion.config.plugins.PluginHostConfig
 import com.histmersion.config.settings.{
   AccessConfig,
@@ -14,17 +15,30 @@ import com.histmersion.config.settings.{
   RolesConfig,
   Ui
 }
+import com.histmersion.domain.library.citations.{Articles, CitationService, PostgresEdgeRepository}
+import com.histmersion.domain.catalogue.places.{PlaceScopeService, PostgresPlaceScopeRepository}
+import com.histmersion.domain.library.findings.{FindingService, PostgresFindingRepository}
+import com.histmersion.domain.library.search.{PostgresSearchRepository, SearchService}
+import com.histmersion.domain.library.sources.{ArticleMentions, PostgresSourceRepository, SourceService}
 import com.histmersion.domain.personal.{
   BookmarkService,
   NoteService,
   PostgresBookmarkRepository,
   PostgresNoteRepository,
-  Referables
+  PostgresReadMarkRepository,
+  ReadingService
 }
 import com.histmersion.kernel.boundary.config.NewtypeConfig.given
-import com.histmersion.util.database.{Database, Instance}
+import com.histmersion.domain.library.query.QueryService
+import com.histmersion.util.database.{Database, Instance, QueryAccess}
 import com.histmersion.util.http.Http
-import com.histmersion.util.identity.{Ids, OriginService, PostgresOriginRepository}
+import com.histmersion.util.identity.{
+  Ids,
+  OriginService,
+  PostgresOriginRepository,
+  PostgresRecordRepository,
+  RecordService
+}
 import com.histmersion.util.jobs.{JobService, PostgresJobRepository}
 import com.histmersion.util.runtime.{Graph, Scope}
 import com.histmersion.util.settings.{Page, Reload}
@@ -90,128 +104,203 @@ import sttp.tapir.server.netty.sync.NettySyncServer
       build <- built.toRight(s"the web page's build id (${WebPage.buildResource}) is missing or no build id")
       client <- HttpConfig.settings(layers.resolved).left.map(_.toString)
       pluginHost <- PluginHostConfig.settings(layers.resolved).left.map(_.toString)
+      library <- LibraryConfig.settings(layers.resolved).left.map(_.toString)
+      timeline <- LibraryConfig.timeline(layers.resolved).left.map(_.toString)
     yield Database.open(database, Instance.Holder("histmersion-server")) { opened =>
       opened.holding {
+        val sources = SourceService(
+          transactor = opened.transactor,
+          repository = PostgresSourceRepository(),
+          site = SourceService.Site(
+            clock = clock,
+            passages = library.limits,
+            fullText = library.fullTextChars,
+            mentions = ArticleMentions.none
+          )
+        )
         opened
           .migrate()
           .flatMap(schema =>
             OriginService(opened.transactor, PostgresOriginRepository()).here().map(origin => (schema, origin))
+          )
+          .flatMap((schema, origin) =>
+            PersonalOwners
+              .of(sources, RecordService(opened.transactor, PostgresRecordRepository()))
+              .map(owners => (schema, origin, owners))
           ) match
           case Left(problems) =>
-            Logger.root.error(s"the database could not be migrated or names no origin: ${problems.toString}")
+            Logger.root.error(
+              s"the database could not be migrated, names no origin, or an item kind has two owners: ${problems.toString}"
+            )
             ServerExit.Failed
-          case Right((schema, origin)) =>
-            val held = summon[Database.Held]
-            Scope.supervised {
-              Http.open(client) {
-                val hot =
-                  for
-                    listLimit <- Composition.listLimit(graph)
-                    mcpLimits <- Composition.mcpLimits(graph)
-                    plugins <- PluginBoot(loader, pluginHost, environment, clock).node(graph)
-                  yield (listLimit, mcpLimits, plugins)
-                hot match
-                  case Left(problems) =>
-                    Logger.root.error(s"the hot settings could not be built: ${problems.toString}")
-                    ServerExit.Failed
-                  case Right((listLimit, mcpLimits, _)) =>
-                    val settings = LayeredSettings(layers, catalogue, stored)
-                    val underService =
-                      environment.get("XPC_SERVICE_NAME").exists(_.contains("histmersion")) ||
-                        environment.contains("INVOCATION_ID")
-                    val stop =
-                      ServerStop(if underService then Page.Restart.Restartable else Page.Restart.Manual, restartCode)
-                    val composition = Composition(
-                      settings = settings,
-                      access = access,
-                      roles = roles,
-                      info = Info(Info.Name("Histmersion"), Info.Version("next")),
-                      build = About.Build(
-                        version = Info.Version("next"),
-                        gitCommit = None,
-                        commitDate = None,
-                        dirty = About.Build.Dirty(false),
-                        licence = Some(About.Build.Licence("AGPL-3.0-or-later")),
-                        sourceUrl = Some(source)
-                      ),
-                      schema = schema,
-                      jobs = JobService(opened.transactor, PostgresJobRepository(), clock, Ids(clock, SecureRandom())),
-                      ui = ui,
-                      webBuild = build,
-                      sessions = SessionKey.random(SecureRandom()),
-                      bookmarks = BookmarkService(
-                        transactor = opened.transactor,
-                        repository = PostgresBookmarkRepository(),
-                        site = BookmarkService.Site(
-                          clock = clock,
-                          ids = Ids(clock, SecureRandom()),
-                          origin = origin.id,
-                          referables = Referables.none
-                        )
-                      ),
-                      notes = NoteService(
-                        transactor = opened.transactor,
-                        repository = PostgresNoteRepository(),
-                        site = NoteService.Site(
-                          clock = clock,
-                          ids = Ids(clock, SecureRandom()),
-                          origin = origin.id,
-                          referables = Referables.none
-                        )
-                      ),
-                      listLimit = listLimit,
-                      mcpLimits = mcpLimits,
-                      reloading = Reloading(graph, settings, reload.drain),
-                      restarter = stop
-                    )
-                    val hosts = layers.resolved.getStringList("histmersion.server.host").asScala.toList
-                    val port = layers.resolved.getInt("histmersion.server.port")
-                    Logger.root.info(s"Histmersion listening on ${hosts.mkString(", ")}, port ${port.toString}")
-                    Scope.every(database.lockCheck.every)(
-                      held
-                        .check()
-                        .left
-                        .foreach(problems => Logger.root.error(s"the database is no longer held: ${problems.toString}"))
-                    )
-                    reload.watching match
-                      case Reload.Watching.Off          => ()
-                      case Reload.Watching.On(debounce) =>
-                        Files.mount(Location.UserConfig, root) match
-                          case Left(problems) =>
-                            Logger.root.error(s"the settings file cannot be watched: ${problems.toString}")
-                          case Right(watched) =>
-                            Watcher(watched, Key("histmersion.conf")).watch(debounce.period) { () =>
-                              val reloaded = composition.reloading.reload()
-                              reloaded.result match
-                                case Reload.Result.Refused(problems) =>
-                                  Logger.root.error(s"the changed settings were not applied: ${problems.toString}")
-                                case Reload.Result.Unchanged =>
-                                  Logger.root.info(
-                                    s"the settings file changed; nothing applies in place, " +
-                                      s"restart for ${reloaded.changes.restartOnly.mkString(", ")}"
-                                  )
-                                case Reload.Result.Published(rebuilt, _, _) =>
-                                  Logger.root.info(
-                                    s"the settings were reloaded: generation ${reloaded.generation.toString}, " +
-                                      s"rebuilt ${rebuilt.mkString(", ")}"
-                                  )
-                            }
-                    val options = composition.options
-                    val endpoints =
-                      composition.served.toList ++ WebPage(index, loader, build, composition.authentication).endpoints
-                    val binding = summon[Scope].lending(
-                      NettySyncServer(options, NettyConfig.default.eventLoopConfig(NettyConfig.EventLoopConfig.nio))
-                        .host(hosts.headOption.getOrElse("127.0.0.1"))
-                        .port(port)
-                        .addEndpoints(endpoints)
-                        .start()
-                    )
-                    val asked = stop.awaited()
-                    Logger.root.info(
-                      s"restarting: exit ${asked.code.toString}, for the service to start the server again"
-                    )
-                    binding.stop()
-                    asked
+          case Right((schema, origin, owners)) =>
+            opened.queryAccess { reader =>
+              reader.role match
+                case QueryAccess.Role.Dedicated(None)           => ()
+                case QueryAccess.Role.Dedicated(Some(problems)) =>
+                  Logger.root.warn(s"the query role could not be provisioned: ${problems.toString}")
+                case QueryAccess.Role.Application(refused) =>
+                  Logger.root.warn(
+                    s"the query role cannot log in; queries run on the application's pool, read-only: ${refused.toString}"
+                  )
+              val held = summon[Database.Held]
+              Scope.supervised {
+                Http.open(client) {
+                  val hot =
+                    for
+                      listLimit <- Composition.listLimit(graph)
+                      noteLength <- Composition.noteLength(graph)
+                      mcpLimits <- Composition.mcpLimits(graph)
+                      plugins <- PluginBoot(loader, pluginHost, environment, clock).node(graph)
+                    yield (listLimit, noteLength, mcpLimits, plugins)
+                  hot match
+                    case Left(problems) =>
+                      Logger.root.error(s"the hot settings could not be built: ${problems.toString}")
+                      ServerExit.Failed
+                    case Right((listLimit, noteLength, mcpLimits, _)) =>
+                      val settings = LayeredSettings(layers, catalogue, stored)
+                      val underService =
+                        environment.get("XPC_SERVICE_NAME").exists(_.contains("histmersion")) ||
+                          environment.contains("INVOCATION_ID")
+                      val stop =
+                        ServerStop(if underService then Page.Restart.Restartable else Page.Restart.Manual, restartCode)
+                      val composition = Composition(
+                        settings = settings,
+                        access = access,
+                        roles = roles,
+                        info = Info(Info.Name("Histmersion"), Info.Version("next")),
+                        build = About.Build(
+                          version = Info.Version("next"),
+                          gitCommit = None,
+                          commitDate = None,
+                          dirty = About.Build.Dirty(false),
+                          licence = Some(About.Build.Licence("AGPL-3.0-or-later")),
+                          sourceUrl = Some(source)
+                        ),
+                        schema = schema,
+                        jobs =
+                          JobService(opened.transactor, PostgresJobRepository(), clock, Ids(clock, SecureRandom())),
+                        ui = ui,
+                        webBuild = build,
+                        sessions = SessionKey.random(SecureRandom()),
+                        bookmarks = BookmarkService(
+                          transactor = opened.transactor,
+                          repository = PostgresBookmarkRepository(),
+                          site = BookmarkService.Site(
+                            clock = clock,
+                            ids = Ids(clock, SecureRandom()),
+                            origin = origin.id,
+                            referables = owners.referables
+                          )
+                        ),
+                        notes = NoteService(
+                          transactor = opened.transactor,
+                          repository = PostgresNoteRepository(),
+                          site = NoteService.Site(
+                            clock = clock,
+                            ids = Ids(clock, SecureRandom()),
+                            origin = origin.id,
+                            referables = owners.referables
+                          )
+                        ),
+                        reading = ReadingService(
+                          transactor = opened.transactor,
+                          repository = PostgresReadMarkRepository(),
+                          site = ReadingService.Site(
+                            clock = clock,
+                            ids = Ids(clock, SecureRandom()),
+                            origin = origin.id,
+                            referables = owners.referables,
+                            readables = owners.readables
+                          )
+                        ),
+                        listLimit = listLimit,
+                        noteLength = noteLength,
+                        mcpLimits = mcpLimits,
+                        sources = sources,
+                        findings = FindingService(
+                          transactor = opened.transactor,
+                          repository = PostgresFindingRepository(),
+                          sources = sources
+                        ),
+                        search = SearchService(
+                          transactor = opened.transactor,
+                          repository = PostgresSearchRepository(),
+                          site = SearchService.Site(
+                            places = PlaceScopeService(
+                              transactor = opened.transactor,
+                              repository = PostgresPlaceScopeRepository()
+                            ),
+                            snippet = library.searching.snippet.words
+                          )
+                        ),
+                        searching = library.searching,
+                        timeline = timeline,
+                        query = QueryService(reader, clock),
+                        citations = CitationService(
+                          transactor = opened.transactor,
+                          repository = PostgresEdgeRepository(),
+                          site = CitationService.Site(
+                            sources = sources,
+                            articles = Articles.none,
+                            depth = library.graph.depth,
+                            deepest = library.graph.maxDepth
+                          )
+                        ),
+                        reloading = Reloading(graph, settings, reload.drain),
+                        restarter = stop
+                      )
+                      val hosts = layers.resolved.getStringList("histmersion.server.host").asScala.toList
+                      val port = layers.resolved.getInt("histmersion.server.port")
+                      Logger.root.info(s"Histmersion listening on ${hosts.mkString(", ")}, port ${port.toString}")
+                      Scope.every(database.lockCheck.every)(
+                        held
+                          .check()
+                          .left
+                          .foreach(problems =>
+                            Logger.root.error(s"the database is no longer held: ${problems.toString}")
+                          )
+                      )
+                      reload.watching match
+                        case Reload.Watching.Off          => ()
+                        case Reload.Watching.On(debounce) =>
+                          Files.mount(Location.UserConfig, root) match
+                            case Left(problems) =>
+                              Logger.root.error(s"the settings file cannot be watched: ${problems.toString}")
+                            case Right(watched) =>
+                              Watcher(watched, Key("histmersion.conf")).watch(debounce.period) { () =>
+                                val reloaded = composition.reloading.reload()
+                                reloaded.result match
+                                  case Reload.Result.Refused(problems) =>
+                                    Logger.root.error(s"the changed settings were not applied: ${problems.toString}")
+                                  case Reload.Result.Unchanged =>
+                                    Logger.root.info(
+                                      s"the settings file changed; nothing applies in place, " +
+                                        s"restart for ${reloaded.changes.restartOnly.mkString(", ")}"
+                                    )
+                                  case Reload.Result.Published(rebuilt, _, _) =>
+                                    Logger.root.info(
+                                      s"the settings were reloaded: generation ${reloaded.generation.toString}, " +
+                                        s"rebuilt ${rebuilt.mkString(", ")}"
+                                    )
+                              }
+                      val options = composition.options
+                      val endpoints =
+                        composition.served.toList ++ WebPage(index, loader, build, composition.authentication).endpoints
+                      val binding = summon[Scope].lending(
+                        NettySyncServer(options, NettyConfig.default.eventLoopConfig(NettyConfig.EventLoopConfig.nio))
+                          .host(hosts.headOption.getOrElse("127.0.0.1"))
+                          .port(port)
+                          .addEndpoints(endpoints)
+                          .start()
+                      )
+                      val asked = stop.awaited()
+                      Logger.root.info(
+                        s"restarting: exit ${asked.code.toString}, for the service to start the server again"
+                      )
+                      binding.stop()
+                      asked
+                }
               }
             }
       }

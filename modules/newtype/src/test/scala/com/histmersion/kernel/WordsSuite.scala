@@ -17,6 +17,13 @@ final class WordsSuite extends FunSuite:
     assertEquals(matching(Title("the")), Vector(Title("Hattusa and the Hittites"), Title("The Sea Peoples")))
     assertEquals(matching(Title("troy sea")), Vector.empty)
 
+  test("a text begins with a prefix ignoring case, its surrounding spaces, and an underscore read as a space"):
+    assert(Words.begins(Citekey("the_sea_peoples"), Title("  THE SEA")))
+    assert(Words.begins(Title("bronze_age"), Title("BRONZE A")))
+    assert(Words.begins(Title("bronze age"), Title("bronze_")))
+    assert(Words.begins(Title("Troy"), Title("")))
+    assert(!Words.begins(Title("The Sea Peoples"), Title("sea")))
+
   test("the words may be spread over several texts of different types"):
     val kept = Vector((Title("Hattusa"), Citekey("bittel_1970")))
     val found =

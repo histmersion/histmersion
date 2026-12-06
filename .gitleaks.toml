@@ -10,3 +10,14 @@ condition = "AND"
 paths = ['''^modules/[^/]+/src/test/resources/oracle/''']
 regexTarget = "match"
 regexes = ['''^citekey"\s*:\s*"[a-z][a-z0-9_-]*"$''']
+
+[[allowlists]]
+description = "A citekey or a UUID in a part's test oracle (the library oracle's fixture and answers) is a name, not a key"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^modules/[^/]+/[^/]+/src/test/resources/oracle/''']
+regexTarget = "match"
+regexes = [
+  '''^(?:other|last)?[cC]itekey"\s*:\s*"[a-z][a-z0-9_-]*"$''',
+  '''^key"\s?:\s*"(?:[a-z][a-z0-9_-]*|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})"$''',
+]

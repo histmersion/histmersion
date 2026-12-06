@@ -67,7 +67,18 @@ final class McpSuite extends FunSuite:
         "server_restart",
         "bookmarks",
         "notes",
-        "note"
+        "note",
+        "get_source",
+        "passages",
+        "neighbors",
+        "graph",
+        "contradictions",
+        "search",
+        "geo_when",
+        "facets",
+        "histogram",
+        "query",
+        "schema"
       )
     )
 

@@ -41,6 +41,19 @@ object Migrator:
                       NULL;
                     END
                     $$$$""".update.run()
+      val _ = sql"""DO $$$$
+                    BEGIN
+                      IF NOT EXISTS (SELECT 1 FROM pg_db_role_setting s JOIN pg_roles r ON r.oid = s.setrole
+                                     WHERE r.rolname = 'histmersion_query' AND s.setdatabase = 0
+                                       AND 'default_transaction_read_only=on' = ANY (s.setconfig)
+                                       AND 'search_path=public' = ANY (s.setconfig)) THEN
+                        ALTER ROLE histmersion_query SET default_transaction_read_only = on;
+                        ALTER ROLE histmersion_query SET search_path = public;
+                      END IF;
+                    EXCEPTION WHEN undefined_object OR unique_violation OR insufficient_privilege OR internal_error THEN
+                      NULL;
+                    END
+                    $$$$""".update.run()
     }
 
   private[database] def configured(pool: DataSource): Flyway =
