@@ -16,7 +16,12 @@ import com.histmersion.config.settings.{
   RolesConfig,
   Ui
 }
-import com.histmersion.domain.catalogue.periods.{PeriodService, PeriodsSources, PostgresPeriodRepository}
+import com.histmersion.domain.catalogue.periods.{
+  PeriodoDataset,
+  PeriodService,
+  PeriodsSources,
+  PostgresPeriodRepository
+}
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.domain.personal.{
   BookmarkService,
@@ -76,10 +81,6 @@ import sttp.tapir.server.netty.sync.NettySyncServer
               .of(failure, None)
               .map(cause => Undecodable(Undecodable.Input("body"), cause))
           )
-    def collection(raw: String): Option[PeriodsOperations.Collection] =
-      summon[Codec[String, PeriodsOperations.Collection, CodecFormat.TextPlain]].decode(raw) match
-        case DecodeResult.Value(found) => Some(found)
-        case _                         => None
     def fetch(http: Http)(url: Url): Either[Problems, PeriodsOperations.DatasetBody] =
       http.send(Request.get(url)).flatMap(response => document(response.body.text))
     val environment = System.getenv().asScala.toMap
@@ -105,12 +106,7 @@ import sttp.tapir.server.netty.sync.NettySyncServer
         .map(_.toString)
       reload <- ReloadConfig.settings(layers.resolved).left.map(_.toString)
       periodsConf <- PeriodsConfig.settings(layers.resolved).left.map(_.toString)
-      seedKey <- ConfigReader[Key].from(layers.resolved.getValue("histmersion.periods.seed-file")).left.map(_.toString)
       dataRoot <- ConfigReader[Root].from(layers.resolved.getValue("histmersion.init.data-dir")).left.map(_.toString)
-      periodoUrl <- ConfigReader[Url]
-        .from(layers.resolved.getValue("histmersion.periods.periodo-url"))
-        .left
-        .map(_.toString)
       restartCode <- ConfigReader[ServerExit.Code]
         .from(layers.resolved.getValue("histmersion.server.restart-exit-code"))
         .left
@@ -183,11 +179,14 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                         seedDocument = () =>
                           Files
                             .mount(Location.DataDirectory, dataRoot)
-                            .flatMap(_.read(seedKey))
+                            .flatMap(_.read(periodsConf.seedFile))
                             .flatMap(content => document(content.text)),
-                        download = _ => Http.open(client)(http ?=> fetch(http)(periodoUrl)),
-                        collections = PeriodsConfig.collections(periodsConf).flatMap(collection)
+                        download = _ => Http.open(client)(http ?=> fetch(http)(periodsConf.periodoUrl)),
+                        collections =
+                          periodsConf.periodoCollections.map(id => PeriodsOperations.Collection.lift.carried(id))
                       ),
+                      periodsBounds =
+                        PeriodoDataset.Bounds(minYear = periodsConf.minYear, maxYear = periodsConf.maxYear),
                       notes = NoteService(
                         transactor = opened.transactor,
                         repository = PostgresNoteRepository(),

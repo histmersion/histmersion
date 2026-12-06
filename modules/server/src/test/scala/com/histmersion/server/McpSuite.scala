@@ -94,7 +94,7 @@ final class McpSuite extends FunSuite:
       """"reload":false}}"""
     val found = called(Vector(listing, call(tool = "settings_write", arguments = write)), TestComposition.reader)
     val names = """"name":"([a-z_]+)"""".r.findAllMatchIn(found(0)._2).flatMap(found => Option(found.group(1))).toVector
-    assertEquals(names, Vector("version", "health", "session", "about", "settings"))
+    assertEquals(names, Vector("version", "health", "session", "about", "settings", "periods", "period"))
     assertEquals(found(1)._1, 200, found(1)._2)
     assert(found(1)._2.contains("Unknown tool: settings_write"), found(1)._2)
 

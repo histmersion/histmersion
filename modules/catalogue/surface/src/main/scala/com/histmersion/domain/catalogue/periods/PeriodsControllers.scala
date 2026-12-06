@@ -8,6 +8,8 @@ import com.histmersion.api.catalogue.periods.{
 }
 import com.histmersion.api.kernel.time.Year as WireYear
 import com.histmersion.domain.kernel.creator.Creator
+import com.histmersion.domain.kernel.grant.Granted
+import com.histmersion.domain.kernel.principal.Principal
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.domain.kernel.time.Year
 import com.histmersion.kernel.boundary.text.Show.shown
@@ -15,7 +17,11 @@ import com.histmersion.util.nonempty.NonEmptyVector
 import hearth.kindlings.optics.syntax.*
 import java.util.Locale
 
-final class PeriodsControllers(periods: PeriodService, sources: PeriodsSources):
+final class PeriodsControllers(
+    periods: PeriodService,
+    sources: PeriodsSources,
+    bounds: PeriodoDataset.Bounds
+):
   import PeriodsControllers.*
 
   def search(
@@ -23,27 +29,35 @@ final class PeriodsControllers(periods: PeriodService, sources: PeriodsSources):
       region: Option[PeriodsOperations.Region],
       from: Option[WireYear],
       to: Option[WireYear]
-  ): Either[Problems, Vector[WirePeriod]] =
-    val asked = PeriodSearch(
-      text = query.map(value => PeriodSearch.Text.lift.carried(value)),
-      region = region.map(value => PeriodSearch.Region.lift.carried(value)),
-      from = from.flatMap(value => Year.lift.parsed(value).toOption),
-      to = to.flatMap(value => Year.lift.parsed(value).toOption)
-    )
-    periods.search(asked).map(_.map(wire))
+  )(using granted: Granted.CatalogueRead): Either[Problems, Vector[WirePeriod]] =
+    for
+      fromYear <- bound("from", from)
+      toYear <- bound("to", to)
+      asked = PeriodSearch(
+        text = query.map(value => PeriodSearch.Text.lift.carried(value)),
+        region = region.map(value => PeriodSearch.Region.lift.carried(value)),
+        from = fromYear,
+        to = toYear
+      )
+      found <- periods.search(asked)
+    yield found.map(wire)
 
-  def show(id: WirePeriod.Id): Either[Problems, WirePeriod.Detail] =
+  def show(id: WirePeriod.Id)(using granted: Granted.CatalogueRead): Either[Problems, WirePeriod.Detail] =
     val asked = HistoricalPeriod.Id.lift.carried(id)
     for
       found <- periods.get(asked)
-      parent = found.parentId.flatMap(parentId => periods.get(parentId).toOption)
+      parent <- found.parentId match
+        case Some(parentId) => periods.get(parentId).map(Some(_))
+        case None           => Right(None)
       children <- periods.children(asked)
     yield WirePeriod.Detail(wire(found), parent.map(wire), children.map(wire))
 
-  def applySeed(replace: Option[PeriodsOperations.Replace]): Either[Problems, WirePeriod.ImportResult] =
+  def applySeed(replace: Option[PeriodsOperations.Replace])(using
+      granted: Granted.CatalogueWrite
+  ): Either[Problems, WirePeriod.ImportResult] =
     for
       document <- sources.seedDocument()
-      dataset <- PeriodoDataset.parse(document)
+      dataset <- PeriodoDataset.parse(document, bounds)
       written <- write(dataset, Dataset.Seed)
       _ <- periods.retainPresets(dataset.presets.keys.toVector.map(key => HistoricalPeriod.Id.lifted(key.shown)))
       removed <-
@@ -65,9 +79,9 @@ final class PeriodsControllers(periods: PeriodService, sources: PeriodsSources):
       collections: Vector[PeriodsOperations.Collection],
       dataset: Option[WireDataset],
       body: PeriodsOperations.DatasetBody
-  ): Either[Problems, WirePeriod.ImportResult] =
+  )(using granted: Granted.CatalogueWrite): Either[Problems, WirePeriod.ImportResult] =
     for
-      parsed <- PeriodoDataset.parse(body)
+      parsed <- PeriodoDataset.parse(body, bounds)
       filtered = PeriodoDataset.only(
         parsed,
         collections.map(value => HistoricalPeriod.Id.lifted(value.shown.trim)).toSet
@@ -78,7 +92,7 @@ final class PeriodsControllers(periods: PeriodService, sources: PeriodsSources):
   def fetch(
       source: PeriodsOperations.Source,
       collections: Vector[PeriodsOperations.Collection]
-  ): Either[Problems, WirePeriod.ImportResult] =
+  )(using granted: Granted.CatalogueWrite): Either[Problems, WirePeriod.ImportResult] =
     if source.shown.trim.toLowerCase(Locale.ROOT) != "periodo" then
       Left(NonEmptyVector.one(HistoricalPeriod.Problem.UnknownSource))
     else
@@ -87,13 +101,14 @@ final class PeriodsControllers(periods: PeriodService, sources: PeriodsSources):
         case asked    => asked
       for
         raw <- sources.download(source)
-        parsed <- PeriodoDataset.parse(raw)
+        parsed <- PeriodoDataset.parse(raw, bounds)
         filtered = PeriodoDataset.only(parsed, wanted.map(HistoricalPeriod.Id.lifted(_)).toSet)
         _ <-
           if filtered.authorities.isEmpty then
             Left(
               NonEmptyVector.one(
-                HistoricalPeriod.Problem.UnreadableJson(
+                HistoricalPeriod.Problem.NoCollection(
+                  wanted.map(HistoricalPeriod.Id.lifted(_)).toVector,
                   HistoricalPeriod.Malformed.lifted(s"no PeriodO collection ${wanted.mkString(", ")} in the dump")
                 )
               )
@@ -102,13 +117,15 @@ final class PeriodsControllers(periods: PeriodService, sources: PeriodsSources):
         written <- write(filtered, Dataset.Seed)
       yield written
 
-  private def write(dataset: PeriodoDataset, kind: Dataset): Either[Problems, WirePeriod.ImportResult] =
+  private def write(dataset: PeriodoDataset, kind: Dataset)(using
+      granted: Granted.CatalogueWrite
+  ): Either[Problems, WirePeriod.ImportResult] =
     val roots = !PeriodoDataset.curated(dataset)
     val ids = dataset.authorities.flatMap(authority => authority.id +: authority.periods.map(_.id))
     for
       placement <- periods.placement(ids)
       rows = PeriodoDataset.toPeriods(dataset, placement, roots)
-      written <- periods.write(rows, kind)(using manual)
+      written <- periods.write(rows, kind)(using creator(granted.principal))
       presets <- periods.presetCount
     yield WirePeriod.ImportResult(
       periods = WirePeriod.ImportResult.Periods.lift.carried(written),
@@ -122,7 +139,23 @@ final class PeriodsControllers(periods: PeriodService, sources: PeriodsSources):
     )
 
 object PeriodsControllers:
-  private def manual: Creator = Creator.Manual(Creator.Part.Unrecorded)
+  private def creator(principal: Principal): Creator = principal match
+    case Principal.Anonymous => Creator.Unattributed(Creator.Surface.Internal)
+    case Principal.Person(_) => Creator.Manual(Creator.Part.Unrecorded)
+    case Principal.Local     => Creator.Manual(Creator.Part.Unrecorded)
+
+  private def bound(name: String, value: Option[WireYear]): Either[Problems, Option[Year]] =
+    value match
+      case None       => Right(None)
+      case Some(read) =>
+        Year.lift.parsed(read).map(Some(_)).left.map { refusal =>
+          NonEmptyVector.one(
+            HistoricalPeriod.Problem.NotAYear(
+              HistoricalPeriod.Bound.lifted(name),
+              HistoricalPeriod.Malformed.lifted(s"${read.shown}: ${refusal.reason.text}")
+            )
+          )
+        }
 
   private def datasetKind(dataset: Option[WireDataset]): Dataset =
     dataset match

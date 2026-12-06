@@ -4,9 +4,10 @@ import com.histmersion.api.catalogue.periods.PeriodsOperations
 import com.histmersion.api.kernel.BuildId
 import com.histmersion.api.settings.instance.{About, Info}
 import com.histmersion.config.settings.{LayeredSettings, Layers, ReferenceConf, Ui}
-import com.histmersion.domain.catalogue.periods.{HistoricalPeriod, PeriodService, PeriodsSources}
+import com.histmersion.domain.catalogue.periods.{HistoricalPeriod, PeriodoDataset, PeriodService, PeriodsSources}
 import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.domain.kernel.paging.Paging
+import com.histmersion.domain.kernel.time.Year
 import com.histmersion.domain.personal.{Bookmark, BookmarkService, Note, NoteService, Referables}
 import com.histmersion.kernel.Secret
 import com.histmersion.operations.registry.Mcp
@@ -15,7 +16,6 @@ import com.histmersion.util.http.{Http, HttpProblem}
 import com.histmersion.util.nonempty.NonEmptyVector
 import com.histmersion.util.identity.{Ids, Origin}
 import com.histmersion.util.jobs.{Job, JobService}
-import com.histmersion.util.nonempty.NonEmptyVector
 import com.histmersion.util.runtime.{Graph, Live}
 import com.histmersion.util.settings.{Access, Reload, Restarter, Roles, SettingsFile}
 import java.time.{Clock, Instant, ZoneOffset}
@@ -88,6 +88,7 @@ final case class TestComposition(
       ),
       periods = periods,
       periodsSources = periodsSources,
+      periodsBounds = TestComposition.periodsBounds,
       listLimit = Live.fixed(Paging.Size(200)),
       mcpLimits = Live.fixed(mcpLimits),
       reloading = Reloading(Graph[Layers, Http^{}](layers, TestComposition.clock), settings, Reload.Drain(0L))(using
@@ -108,6 +109,9 @@ final case class TestComposition(
 
 object TestComposition:
   final case class Keyed(networks: Vector[Access.Network], key: Option[Secret[Access.Written]])
+
+  def periodsBounds: PeriodoDataset.Bounds =
+    PeriodoDataset.Bounds(minYear = Year(-3000000L), maxYear = Year(2100L))
 
   def offline: Http = Http.scripted(request => Left(NonEmptyVector.one(HttpProblem.Malformed(request.url))))
 

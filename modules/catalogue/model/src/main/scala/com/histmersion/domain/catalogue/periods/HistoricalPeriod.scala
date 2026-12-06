@@ -36,16 +36,24 @@ object HistoricalPeriod:
   object Malformed extends Newtype[String, Pure]:
     private[periods] def lifted(raw: String): Malformed = carry(raw)
 
+  type Bound = Bound.T
+  object Bound extends Newtype[String, Pure]:
+    private[periods] def lifted(raw: String): Bound = carry(raw)
+
   enum Problem extends KernelProblem derives CanEqual:
     case Missing(id: Id)
     case Orphaned(id: Id, parent: Id)
     case UnknownSource
     case UnreadableJson(detail: Malformed)
     case UnknownPreset(region: PresetRegion.Wire)
+    case NotAYear(bound: Bound, reason: Malformed)
+    case NoCollection(collections: Vector[Id], detail: Malformed)
 
     def outcome: Outcome = this match
-      case Missing(_)        => Outcome.NotFound
-      case Orphaned(_, _)    => Outcome.Usage
-      case UnknownSource     => Outcome.Usage
-      case UnreadableJson(_) => Outcome.Usage
-      case UnknownPreset(_)  => Outcome.Usage
+      case Missing(_)         => Outcome.NotFound
+      case Orphaned(_, _)     => Outcome.Usage
+      case UnknownSource      => Outcome.Usage
+      case UnreadableJson(_)  => Outcome.Usage
+      case UnknownPreset(_)   => Outcome.Usage
+      case NotAYear(_, _)     => Outcome.Usage
+      case NoCollection(_, _) => Outcome.Usage

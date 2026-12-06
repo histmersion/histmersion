@@ -4,11 +4,14 @@ import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString
 import com.histmersion.api.catalogue.periods.PeriodsOperations
 import com.histmersion.domain.catalogue.periods.{
   HistoricalPeriod,
+  PeriodoDataset,
   PeriodService,
   PeriodsSources,
-  PostgresPeriodRepository
+  PostgresPeriodRepository,
+  SkippedPeriod
 }
 import com.histmersion.kernel.boundary.json.NewtypeJson.given
+import com.histmersion.kernel.boundary.text.Show.shown
 import com.histmersion.util.database.{Instance, TestDatabase}
 import com.histmersion.util.nonempty.NonEmptyVector
 import com.histmersion.util.runtime.Scope
@@ -91,9 +94,11 @@ final class PeriodsOracleSuite extends FunSuite:
         )
         val composition =
           TestComposition(reference, Vector(loopback), TestComposition.owner).composition(periods, sources)
+        val options = composition.options
+        val served = composition.served.toList
         Scope.supervised {
-          val server = NettySyncServer(composition.options).host("127.0.0.1").port(0)
-          val binding = summon[Scope].lending(server.addEndpoints(composition.served.toList).start())
+          val server = NettySyncServer(options).host("127.0.0.1").port(0)
+          val binding = summon[Scope].lending(server.addEndpoints(served).start())
           val backend = DefaultSyncBackend()
           try
             val seeded = basicRequest.post(uri"http://127.0.0.1:${binding.port}/api/periods/seed").send(backend)
@@ -144,4 +149,29 @@ final class PeriodsOracleSuite extends FunSuite:
           finally backend.close()
         }
       }
+    }
+
+  test("the bundled seed reads cleanly: only the two Palaeolithic data errors are skipped, every parent is in it"):
+    val body =
+      summon[Codec[String, PeriodsOperations.DatasetBody, CodecFormat.TextPlain]]
+        .decode(resource("periodo-seed.json")) match
+        case DecodeResult.Value(found) => found
+        case _: DecodeResult.Failure   => fail("the bundled seed did not decode")
+    val dataset =
+      PeriodoDataset.parse(body, TestComposition.periodsBounds).fold(problems => fail(problems.toString), identity)
+    assertEquals(
+      dataset.skipped.map(skipped => skipped.id.shown -> skipped.reason),
+      Vector(
+        "p0m64tdgpvd" -> SkippedPeriod.Reason.NoSpan,
+        "p0m64tdp282" -> SkippedPeriod.Reason.NoSpan
+      )
+    )
+    assert(dataset.version.exists(_.shown.toInt >= 2), dataset.version.toString)
+    val ids = dataset.authorities.flatMap(authority => authority.id.shown +: authority.periods.map(_.id.shown)).toSet
+    assert(ids.size > 150, ids.size.toString)
+    assert(dataset.presets.size >= 100, dataset.presets.size.toString)
+    val skippedIds = dataset.skipped.map(_.id.shown).toSet
+    dataset.parents.foreach { (child, parent) =>
+      if !skippedIds.contains(child.shown) then
+        assert(ids.contains(child.shown) && ids.contains(parent.shown), s"${child.shown} → ${parent.shown}")
     }
