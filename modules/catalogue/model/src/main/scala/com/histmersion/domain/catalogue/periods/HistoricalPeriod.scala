@@ -1,0 +1,37 @@
+package com.histmersion.domain.catalogue.periods
+
+import com.histmersion.domain.kernel.problem.{Outcome, Problem as KernelProblem}
+import com.histmersion.domain.kernel.time.Period
+import com.histmersion.kernel.Newtype
+import io.github.iltotore.iron.constraint.any.Pure
+
+final case class HistoricalPeriod(
+    id: HistoricalPeriod.Id,
+    label: HistoricalPeriod.Label,
+    authority: Option[HistoricalPeriod.Authority],
+    period: Period,
+    region: Option[HistoricalPeriod.Region],
+    parentId: Option[HistoricalPeriod.Id],
+    preset: Option[PresetRegion]
+)
+
+object HistoricalPeriod:
+  type Id = Id.T
+  object Id extends Newtype[String, Pure]
+
+  type Label = Label.T
+  object Label extends Newtype[String, Pure]
+
+  type Authority = Authority.T
+  object Authority extends Newtype[String, Pure]
+
+  type Region = Region.T
+  object Region extends Newtype[String, Pure]
+
+  enum Problem extends KernelProblem derives CanEqual:
+    case Missing(id: Id)
+    case Orphaned(id: Id, parent: Id)
+
+    def outcome: Outcome = this match
+      case Missing(_)     => Outcome.NotFound
+      case Orphaned(_, _) => Outcome.Usage
