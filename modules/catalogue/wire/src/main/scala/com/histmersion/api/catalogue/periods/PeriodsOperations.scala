@@ -89,7 +89,7 @@ object PeriodsOperations extends Catalogue[PeriodsOperations], Rendered[PeriodsO
   private def bySomeone: Surfaces =
     Surfaces.Only(
       NonEmptyVector.of(Surface.Rest, Surface.Cli),
-      Rationale("the timeline presets are read by everyone; seeding, importing and fetching are writes")
+      Rationale("the timeline presets are read with catalogue.read; seeding, importing and fetching are writes")
     )
 
   def operation[I, O](declared: PeriodsOperations[I, O]): Operation[I, O] = declared match

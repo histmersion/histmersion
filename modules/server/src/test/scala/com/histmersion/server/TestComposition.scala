@@ -109,7 +109,11 @@ object TestComposition:
 
   def roles: Map[Roles.Name, Vector[Roles.Permission]] = Map(
     owner -> Vector(Roles.Permission.every),
-    reader -> Vector(Roles.Permission("instance.read"), Roles.Permission("settings.read")),
+    reader -> Vector(
+      Roles.Permission("instance.read"),
+      Roles.Permission("settings.read"),
+      Roles.Permission("catalogue.read")
+    ),
     Roles.anonymousRole -> Vector(Roles.Permission("instance.read"))
   )
 
