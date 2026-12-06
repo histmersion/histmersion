@@ -87,3 +87,15 @@ final class HistoricalPeriodMarkdownSuite extends FunSuite:
         |- `p1` No span: missing start and end
         |- …and 1 more""".stripMargin
     assertEquals(rendered, expected)
+    val clean = HistoricalPeriod.ImportResult(
+      periods = HistoricalPeriod.ImportResult.Periods(1),
+      roots = HistoricalPeriod.ImportResult.Roots(0),
+      presets = HistoricalPeriod.ImportResult.Presets(1),
+      skipped = Vector.empty,
+      skippedCount = HistoricalPeriod.ImportResult.SkippedCount(0),
+      removed = HistoricalPeriod.ImportResult.Removed(0)
+    )
+    assert(
+      clean.markdown.shown.startsWith("imported 1 period — 1 timeline preset"),
+      clean.markdown.shown
+    )

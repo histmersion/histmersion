@@ -1,6 +1,8 @@
 package com.histmersion.domain.catalogue.periods
 
 import com.histmersion.domain.kernel.creator.Creator
+import com.histmersion.domain.kernel.grant.Granted
+import com.histmersion.domain.kernel.principal.Principal
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.domain.kernel.time.{Period, Year}
 import munit.FunSuite
@@ -74,6 +76,8 @@ abstract class PeriodServiceContract extends FunSuite:
 
   test("written rows are read back: get, children ordered by span, search, placement"):
     withService { periods =>
+      given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+      given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
       val written = periods.write(Vector(zzAuth, zzBronze, zzLba, zzIron), Dataset.Local)(using web)
       assertEquals(written.map(_.toString), Right(PeriodService.Count.of(Vector(1, 2, 3, 4)).toString))
       assertEquals(
@@ -134,6 +138,8 @@ abstract class PeriodServiceContract extends FunSuite:
 
   test("a rewrite keeps the preset the stored row has when the new row has none"):
     withService { periods =>
+      given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+      given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
       val first = period(
         HistoricalPeriod.Id("zz_p"),
         HistoricalPeriod.Label("Zzq preset"),
@@ -158,6 +164,8 @@ abstract class PeriodServiceContract extends FunSuite:
 
   test("a row whose parent is nowhere is refused"):
     withService { periods =>
+      given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+      given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
       val orphan = period(
         HistoricalPeriod.Id("zz_orphan"),
         HistoricalPeriod.Label("Zzq orphan"),
@@ -177,6 +185,8 @@ abstract class PeriodServiceContract extends FunSuite:
 
   test("retainPresets clears the presets of the ids it is not given and counts them"):
     withService { periods =>
+      given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+      given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
       val kept = period(
         HistoricalPeriod.Id("zz_kept"),
         HistoricalPeriod.Label("Zzq kept"),
@@ -203,6 +213,8 @@ abstract class PeriodServiceContract extends FunSuite:
 
   test("deleteSeedExcept removes only the seed rows it is not given, and re-parents their children"):
     withService { periods =>
+      given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+      given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
       val seedRoot =
         period(HistoricalPeriod.Id("zz_root"), HistoricalPeriod.Label("Zzq seed root"), Year(-3000L), Year(-500L))
       val seedChild = period(
@@ -229,6 +241,7 @@ abstract class PeriodServiceContract extends FunSuite:
 
   test("the seed version is kept by name and overwritten"):
     withService { periods =>
+      given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
       val name = PeriodService.SeedName("periods")
       assertEquals(periods.seedVersion(name), Right(None))
       assertEquals(periods.setSeedVersion(name, PeriodService.SeedVersion(3)), Right(()))
@@ -239,6 +252,8 @@ abstract class PeriodServiceContract extends FunSuite:
 
   test("periods alike in start and label come by id, whatever order they were written in"):
     withService { periods =>
+      given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+      given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
       def tie(id: HistoricalPeriod.Id, label: HistoricalPeriod.Label) =
         period(id, label, Year(-3101L), Year(-1200L))
       val _ = periods.write(
@@ -302,6 +317,8 @@ abstract class PeriodServiceContract extends FunSuite:
 
   test("the label search treats `_` and `%` as literal characters"):
     withService { periods =>
+      given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+      given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
       val root =
         period(HistoricalPeriod.Id("zzr_root"), HistoricalPeriod.Label("Zzq_root"), Year(-3000L), Year(-1000L))
       val other =
@@ -329,6 +346,8 @@ abstract class PeriodServiceContract extends FunSuite:
 
   test("placement names every stored id with its parent; a re-run is idempotent and a re-parent sticks"):
     withService { periods =>
+      given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+      given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
       val _ = periods.write(Vector(zzAuth, zzBronze, zzLba, zzIron), Dataset.Local)(using web)
       assertEquals(
         periods.placement(
@@ -361,6 +380,8 @@ abstract class PeriodServiceContract extends FunSuite:
 
   test("a batch that puts a child before its parent is refused; parents first is written"):
     withService { periods =>
+      given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+      given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
       val parent =
         period(HistoricalPeriod.Id("zz_parent"), HistoricalPeriod.Label("Zzq parent"), Year(-3000L), Year(-500L))
       val child = period(

@@ -43,8 +43,8 @@ object PeriodoDataset:
   object IsoYear extends Newtype[Long, Pure]:
     private[periods] def lifted(raw: Long): IsoYear = carry(raw)
 
-  private def minYear: Year = Year(-3000000L)
-  private def maxYear: Year = Year(2100L)
+  final case class Bounds(minYear: Year, maxYear: Year)
+
   private def spanFactor: Long = 3L
   private def minImplausibleSpan: Long = 1000L
   private def minSiblings: Int = 3
@@ -62,7 +62,7 @@ object PeriodoDataset:
         version = dataset.version
       )
 
-  def parse(body: PeriodsOperations.DatasetBody): Either[Problems, PeriodoDataset] =
+  def parse(body: PeriodsOperations.DatasetBody, bounds: Bounds): Either[Problems, PeriodoDataset] =
     val document =
       try Right(readFromString[Json](body.shown)(using jsonValueCodec))
       catch
@@ -101,7 +101,7 @@ object PeriodoDataset:
           NonEmptyVector.from(presetProblems) match
             case Some(problems) => Left(problems)
             case None           =>
-              val read = authorities.fields.map((id, value) => authority(HistoricalPeriod.Id.lifted(id), value))
+              val read = authorities.fields.map((id, value) => authority(HistoricalPeriod.Id.lifted(id), value, bounds))
               Right(
                 PeriodoDataset(
                   authorities = read.map(_._1),
@@ -119,7 +119,11 @@ object PeriodoDataset:
               )
     }
 
-  private def authority(id: HistoricalPeriod.Id, value: Json): (PeriodoDataset.Authority, Vector[SkippedPeriod]) =
+  private def authority(
+      id: HistoricalPeriod.Id,
+      value: Json,
+      bounds: Bounds
+  ): (PeriodoDataset.Authority, Vector[SkippedPeriod]) =
     val source = value.asObject.flatMap(_("source")).flatMap(_.asObject)
     def textAt(fields: Option[JsonObject], key: String): Option[String] =
       fields.flatMap(_(key)).flatMap(_.asString)
@@ -136,7 +140,7 @@ object PeriodoDataset:
     val definitions = value.asObject
       .flatMap(_("periods"))
       .flatMap(_.asObject)
-      .map(_.fields.map((pid, node) => definition(HistoricalPeriod.Id.lifted(pid), node)))
+      .map(_.fields.map((pid, node) => definition(HistoricalPeriod.Id.lifted(pid), node, bounds)))
       .getOrElse(Vector.empty)
     val (implausible, kept) = implausibleSpans(definitions.flatMap(_.toOption))
     (
@@ -173,7 +177,11 @@ object PeriodoDataset:
     }
     (verdicts.flatMap(_.left.toOption), verdicts.flatMap(_.toOption))
 
-  private def definition(id: HistoricalPeriod.Id, value: Json): Either[SkippedPeriod, PeriodoDataset.Definition] =
+  private def definition(
+      id: HistoricalPeriod.Id,
+      value: Json,
+      bounds: Bounds
+  ): Either[SkippedPeriod, PeriodoDataset.Definition] =
     val fields = value.asObject
     def textAt(key: String): Option[String] = fields.flatMap(_(key)).flatMap(_.asString)
     val own = textAt("label").map(_.trim).filter(_.nonEmpty)
@@ -219,10 +227,10 @@ object PeriodoDataset:
           SkippedPeriod.Detail.lifted(detail)
         )
       )
-    def outside(year: Year): Boolean = year.follows(maxYear) || minYear.follows(year)
+    def outside(year: Year): Boolean = year.follows(bounds.maxYear) || bounds.minYear.follows(year)
     (start, stop) match
       case (Some(from), Some(to)) if outside(from) || outside(to) =>
-        skip(SkippedPeriod.Reason.OutOfRange, s"$from → $to lies outside $minYear..$maxYear")
+        skip(SkippedPeriod.Reason.OutOfRange, s"$from → $to lies outside ${bounds.minYear}..${bounds.maxYear}")
       case (Some(from), Some(to)) =>
         if from.follows(to) then skip(SkippedPeriod.Reason.EndsBeforeStart, s"starts after it ends ($from > $to)")
         else
@@ -244,7 +252,7 @@ object PeriodoDataset:
       case _ =>
         skip(SkippedPeriod.Reason.NoSpan, "no readable start or stop year")
 
-  private def isoYear(raw: String): Option[Year] =
+  private[periods] def isoYear(raw: String): Option[Year] =
     raw.trim.toLongOption.flatMap(number =>
       Year.lift.parsed(IsoYear.lifted(if number <= 0L then number - 1L else number)).toOption
     )
@@ -296,7 +304,7 @@ object PeriodoDataset:
     }
     parentsFirst(authorityRoots ++ rows)
 
-  private def parentsFirst(rows: Vector[HistoricalPeriod]): Vector[HistoricalPeriod] =
+  private[periods] def parentsFirst(rows: Vector[HistoricalPeriod]): Vector[HistoricalPeriod] =
     val byId = rows.map(row => row.id -> row).toMap
     def visit(
         row: HistoricalPeriod,

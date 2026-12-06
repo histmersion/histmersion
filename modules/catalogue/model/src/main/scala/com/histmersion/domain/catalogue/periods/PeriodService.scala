@@ -2,6 +2,7 @@ package com.histmersion.domain.catalogue.periods
 
 import com.histmersion.domain.kernel.creator.Creator
 import com.histmersion.domain.kernel.database.{ReadTx, Transactor, WriteTx}
+import com.histmersion.domain.kernel.grant.Granted
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.kernel.Newtype
 import com.histmersion.util.nonempty.NonEmptyVector
@@ -12,18 +13,26 @@ import java.util.concurrent.atomic.AtomicReference
 import scala.annotation.tailrec
 
 trait PeriodService:
-  def get(id: HistoricalPeriod.Id): Either[Problems, HistoricalPeriod]
-  def children(id: HistoricalPeriod.Id): Either[Problems, Vector[HistoricalPeriod]]
-  def search(asked: PeriodSearch): Either[Problems, Vector[HistoricalPeriod]]
+  def get(id: HistoricalPeriod.Id)(using Granted.CatalogueRead): Either[Problems, HistoricalPeriod]
+  def children(id: HistoricalPeriod.Id)(using Granted.CatalogueRead): Either[Problems, Vector[HistoricalPeriod]]
+  def search(asked: PeriodSearch)(using Granted.CatalogueRead): Either[Problems, Vector[HistoricalPeriod]]
   def placement(
       ids: Vector[HistoricalPeriod.Id]
   ): Either[Problems, Map[HistoricalPeriod.Id, Option[HistoricalPeriod.Id]]]
   def presetCount: Either[Problems, PeriodService.Count]
-  def write(rows: Vector[HistoricalPeriod], dataset: Dataset)(using Creator): Either[Problems, PeriodService.Count]
-  def retainPresets(ids: Vector[HistoricalPeriod.Id]): Either[Problems, PeriodService.Count]
-  def deleteSeedExcept(ids: Vector[HistoricalPeriod.Id]): Either[Problems, PeriodService.Count]
+  def write(rows: Vector[HistoricalPeriod], dataset: Dataset)(using
+      Creator
+  )(using Granted.CatalogueWrite): Either[Problems, PeriodService.Count]
+  def retainPresets(ids: Vector[HistoricalPeriod.Id])(using
+      Granted.CatalogueWrite
+  ): Either[Problems, PeriodService.Count]
+  def deleteSeedExcept(ids: Vector[HistoricalPeriod.Id])(using
+      Granted.CatalogueWrite
+  ): Either[Problems, PeriodService.Count]
   def seedVersion(name: PeriodService.SeedName): Either[Problems, Option[PeriodService.SeedVersion]]
-  def setSeedVersion(name: PeriodService.SeedName, version: PeriodService.SeedVersion): Either[Problems, Unit]
+  def setSeedVersion(name: PeriodService.SeedName, version: PeriodService.SeedVersion)(using
+      Granted.CatalogueWrite
+  ): Either[Problems, Unit]
 
 object PeriodService:
   type Count = Count.T
@@ -81,13 +90,15 @@ object PeriodService:
     periods.sortBy(period => (period.period.start, period.label, period.id))
 
   final private class Implementation(transactor: Transactor, repository: Repository, site: Site) extends PeriodService:
-    def get(id: HistoricalPeriod.Id): Either[Problems, HistoricalPeriod] =
+    def get(id: HistoricalPeriod.Id)(using grant: Granted.CatalogueRead): Either[Problems, HistoricalPeriod] =
       transactor.read(repository.get(id)).flatMap(found => present(id, found))
 
-    def children(id: HistoricalPeriod.Id): Either[Problems, Vector[HistoricalPeriod]] =
+    def children(id: HistoricalPeriod.Id)(using
+        grant: Granted.CatalogueRead
+    ): Either[Problems, Vector[HistoricalPeriod]] =
       transactor.read(repository.children(id))
 
-    def search(asked: PeriodSearch): Either[Problems, Vector[HistoricalPeriod]] =
+    def search(asked: PeriodSearch)(using grant: Granted.CatalogueRead): Either[Problems, Vector[HistoricalPeriod]] =
       transactor.read(repository.search(asked))
 
     def placement(
@@ -98,7 +109,9 @@ object PeriodService:
     def presetCount: Either[Problems, Count] =
       transactor.read(repository.presetCount)
 
-    def write(rows: Vector[HistoricalPeriod], dataset: Dataset)(using creator: Creator): Either[Problems, Count] =
+    def write(rows: Vector[HistoricalPeriod], dataset: Dataset)(using
+        creator: Creator
+    )(using grant: Granted.CatalogueWrite): Either[Problems, Count] =
       val at = Time.of(site.clock)
       transactor.write:
         val parents = rows.flatMap(_.parentId).distinct
@@ -108,16 +121,22 @@ object PeriodService:
             case None           => repository.write(rows.map(StoredPeriod(_, dataset)), at)
         }
 
-    def retainPresets(ids: Vector[HistoricalPeriod.Id]): Either[Problems, Count] =
+    def retainPresets(ids: Vector[HistoricalPeriod.Id])(using
+        grant: Granted.CatalogueWrite
+    ): Either[Problems, Count] =
       transactor.write(repository.retainPresets(ids))
 
-    def deleteSeedExcept(ids: Vector[HistoricalPeriod.Id]): Either[Problems, Count] =
+    def deleteSeedExcept(ids: Vector[HistoricalPeriod.Id])(using
+        grant: Granted.CatalogueWrite
+    ): Either[Problems, Count] =
       transactor.write(repository.deleteSeedExcept(ids))
 
     def seedVersion(name: SeedName): Either[Problems, Option[SeedVersion]] =
       transactor.read(repository.seedVersion(name))
 
-    def setSeedVersion(name: SeedName, version: SeedVersion): Either[Problems, Unit] =
+    def setSeedVersion(name: SeedName, version: SeedVersion)(using
+        grant: Granted.CatalogueWrite
+    ): Either[Problems, Unit] =
       transactor.write(repository.setSeedVersion(name, version))
 
   final class InMemory(state: AtomicReference[State]) extends PeriodService:
@@ -125,13 +144,15 @@ object PeriodService:
 
     private def periods: Vector[HistoricalPeriod] = all.map(_.period)
 
-    def get(id: HistoricalPeriod.Id): Either[Problems, HistoricalPeriod] =
+    def get(id: HistoricalPeriod.Id)(using grant: Granted.CatalogueRead): Either[Problems, HistoricalPeriod] =
       present(id, periods.find(_.id == id))
 
-    def children(id: HistoricalPeriod.Id): Either[Problems, Vector[HistoricalPeriod]] =
+    def children(id: HistoricalPeriod.Id)(using
+        grant: Granted.CatalogueRead
+    ): Either[Problems, Vector[HistoricalPeriod]] =
       Right(ordered(periods.filter(_.parentId.contains(id))))
 
-    def search(asked: PeriodSearch): Either[Problems, Vector[HistoricalPeriod]] =
+    def search(asked: PeriodSearch)(using grant: Granted.CatalogueRead): Either[Problems, Vector[HistoricalPeriod]] =
       Right(ordered(periods.filter(period => PeriodSearch.matches(asked, period))))
 
     def placement(
@@ -147,19 +168,25 @@ object PeriodService:
     def presetCount: Either[Problems, Count] =
       Right(Count.of(all.filter(_.period.preset.isDefined)))
 
-    def write(rows: Vector[HistoricalPeriod], dataset: Dataset)(using creator: Creator): Either[Problems, Count] =
+    def write(rows: Vector[HistoricalPeriod], dataset: Dataset)(using
+        creator: Creator
+    )(using grant: Granted.CatalogueWrite): Either[Problems, Count] =
       NonEmptyVector.from(orphans(rows, periods.map(_.id).toSet)) match
         case Some(problems) => Left(problems)
         case None           =>
           val _ = state.updateAndGet(current => written(current, rows, dataset))
           Right(Count.of(rows))
 
-    def retainPresets(ids: Vector[HistoricalPeriod.Id]): Either[Problems, Count] =
+    def retainPresets(ids: Vector[HistoricalPeriod.Id])(using
+        grant: Granted.CatalogueWrite
+    ): Either[Problems, Count] =
       val lost = all.filter(stored => stored.period.preset.isDefined && !ids.contains(stored.period.id))
       val _ = state.updateAndGet(current => presetsKept(current, ids))
       Right(Count.of(lost))
 
-    def deleteSeedExcept(ids: Vector[HistoricalPeriod.Id]): Either[Problems, Count] =
+    def deleteSeedExcept(ids: Vector[HistoricalPeriod.Id])(using
+        grant: Granted.CatalogueWrite
+    ): Either[Problems, Count] =
       val gone = all.filter(stored => stored.dataset == Dataset.Seed && !ids.contains(stored.period.id))
       val goneIds = gone.map(_.period.id).toSet
       val _ = state.updateAndGet(current => seedKept(current, goneIds))
@@ -168,7 +195,9 @@ object PeriodService:
     def seedVersion(name: SeedName): Either[Problems, Option[SeedVersion]] =
       Right(state.get().seedVersions.get(name))
 
-    def setSeedVersion(name: SeedName, version: SeedVersion): Either[Problems, Unit] =
+    def setSeedVersion(name: SeedName, version: SeedVersion)(using
+        grant: Granted.CatalogueWrite
+    ): Either[Problems, Unit] =
       val _ = state.updateAndGet(current => versioned(current, name, version))
       Right(())
 

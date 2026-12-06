@@ -3,7 +3,9 @@ package com.histmersion.domain.catalogue.periods
 import com.histmersion.api.catalogue.periods.{HistoricalPeriod as WirePeriod, PeriodsOperations}
 import com.histmersion.api.kernel.time.Year as WireYear
 import com.histmersion.domain.kernel.entity.Id
+import com.histmersion.domain.kernel.time.Year
 import com.histmersion.domain.kernel.principal.{Principal, User}
+import com.histmersion.domain.kernel.problem.Outcome
 import com.histmersion.operations.grant.{Authorizer, Grant}
 import com.histmersion.kernel.boundary.text.Show.shown
 import java.time.Instant
@@ -11,6 +13,9 @@ import java.util.concurrent.atomic.AtomicReference
 import munit.FunSuite
 
 final class PeriodsHandlersSuite extends FunSuite:
+  private val bounds: PeriodoDataset.Bounds =
+    PeriodoDataset.Bounds(minYear = Year(-3000000L), maxYear = Year(2100L))
+
   private val person = Principal.Person(Id.v7[User](Instant.EPOCH, Id.Random(high = 1L, low = 2L)))
 
   private val everyone = new Authorizer.Policy:
@@ -19,6 +24,9 @@ final class PeriodsHandlersSuite extends FunSuite:
 
   private val readers = new Authorizer.Policy:
     def permits(principal: Principal): Set[Grant.Name] = Set(Grant.CatalogueRead.name)
+
+  private val nobody = new Authorizer.Policy:
+    def permits(principal: Principal): Set[Grant.Name] = Set.empty
 
   private def document: PeriodsOperations.DatasetBody = PeriodsOperations.DatasetBody(
     """{"authorities":{"p0test":{"source":{"title":"Test authority","yearPublished":"2020"},"periods":{"p0testroot":{"label":"All of it","start":{"in":{"year":"-3000"}},"stop":{"in":{"year":"-500"}}},"p0test1":{"label":"Old Kingdom","start":{"in":{"year":"-2700"}},"stop":{"in":{"year":"-2200"}},"spatialCoverageDescription":"Egypt","broader":"p0testroot"}}}},"histmersion":{"presets":{"p0test1":"egypt"},"parents":{"p0test1":"p0testroot"},"version":3}}"""
@@ -33,7 +41,8 @@ final class PeriodsHandlersSuite extends FunSuite:
           seedDocument = () => Right(document),
           download = _ => Right(document),
           collections = Vector(PeriodsOperations.Collection("p0test"))
-        )
+        ),
+        bounds = bounds
       ),
       Authorizer(policy)
     )
@@ -109,3 +118,57 @@ final class PeriodsHandlersSuite extends FunSuite:
     val seeded = tested.answer(PeriodsOperations.Seed, None, person)
     assert(seeded.isLeft)
     assert(seeded.left.toOption.get.exists(_.isInstanceOf[Grant.Problem.NotPermitted]))
+
+  test("a reader may not import or fetch either"):
+    val tested = handlers(readers)
+    val imported = tested.answer(PeriodsOperations.Import, (Vector.empty, None, document), person)
+    assert(imported.isLeft)
+    assert(imported.left.toOption.get.exists(_.isInstanceOf[Grant.Problem.NotPermitted]))
+    val fetched = tested.answer(PeriodsOperations.Fetch, (PeriodsOperations.Source.Periodo, Vector.empty), person)
+    assert(fetched.isLeft)
+    assert(fetched.left.toOption.get.exists(_.isInstanceOf[Grant.Problem.NotPermitted]))
+
+  test("no grants at all: search and show are refused"):
+    val tested = handlers(nobody)
+    val searched = tested.answer(PeriodsOperations.Search, (None, None, None, None), person)
+    assert(searched.isLeft)
+    assert(searched.left.toOption.get.exists(_.isInstanceOf[Grant.Problem.NotPermitted]))
+    val shown = tested.answer(PeriodsOperations.Show, WirePeriod.Id("p0test1"), person)
+    assert(shown.isLeft)
+    assert(shown.left.toOption.get.exists(_.isInstanceOf[Grant.Problem.NotPermitted]))
+
+  test("an invalid from or to bound answers NotAYear with the reason, never silently ignored"):
+    val tested = handlers(everyone)
+    val zero = tested.answer(PeriodsOperations.Search, (None, None, Some(WireYear(0L)), None), person)
+    assert(zero.isLeft)
+    assert(
+      zero.left.toOption.get.exists {
+        case HistoricalPeriod.Problem.NotAYear(bound, reason) =>
+          bound.shown == "from" && reason.shown.contains("0") &&
+          HistoricalPeriod.Problem.NotAYear(bound, reason).outcome == Outcome.Usage
+        case _ => false
+      }
+    )
+    val tooFar = tested.answer(PeriodsOperations.Search, (None, None, None, Some(WireYear(2_000_000L))), person)
+    assert(tooFar.isLeft)
+    assert(
+      tooFar.left.toOption.get.exists {
+        case HistoricalPeriod.Problem.NotAYear(bound, _) => bound.shown == "to"
+        case _                                           => false
+      }
+    )
+
+  test("fetch naming a collection the dump does not have answers NoCollection"):
+    val answer = handlers(everyone).answer(
+      PeriodsOperations.Fetch,
+      (PeriodsOperations.Source.Periodo, Vector(PeriodsOperations.Collection("p0other"))),
+      person
+    )
+    assert(answer.isLeft)
+    assert(
+      answer.left.toOption.get.exists {
+        case HistoricalPeriod.Problem.NoCollection(collections, _) =>
+          collections == Vector(HistoricalPeriod.Id.lifted("p0other"))
+        case _ => false
+      }
+    )

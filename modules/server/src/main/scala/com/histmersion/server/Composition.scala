@@ -11,7 +11,13 @@ import com.histmersion.api.personal.PersonalOperations
 import com.histmersion.api.settings.SettingsOperations
 import com.histmersion.api.settings.instance.{About, Info, InstanceOperations, UiConfig}
 import com.histmersion.config.settings.Ui
-import com.histmersion.domain.catalogue.periods.{PeriodsControllers, PeriodService, PeriodsHandlers, PeriodsSources}
+import com.histmersion.domain.catalogue.periods.{
+  PeriodoDataset,
+  PeriodsControllers,
+  PeriodService,
+  PeriodsHandlers,
+  PeriodsSources
+}
 import com.histmersion.domain.kernel.paging.Paging
 import com.histmersion.domain.personal.{BookmarkService, MarksControllers, MarksHandlers, NoteService}
 import com.histmersion.operations.grant.Authorizer
@@ -58,6 +64,7 @@ final class Composition(
     val notes: NoteService,
     val periods: PeriodService,
     val periodsSources: PeriodsSources,
+    val periodsBounds: PeriodoDataset.Bounds,
     val listLimit: Live[Paging.Size],
     val mcpLimits: Live[Mcp.Limits],
     val reloading: Reloading^,
@@ -135,7 +142,7 @@ final class Composition(
   lazy val instanceHandlers: InstanceHandlers = DI.wire[InstanceHandlers]
   lazy val marksControllers: MarksControllers = DI.wire[MarksControllers]
   lazy val marksHandlers: MarksHandlers = DI.wire[MarksHandlers]
-  lazy val periodsControllers: PeriodsControllers = PeriodsControllers(periods, periodsSources)
+  lazy val periodsControllers: PeriodsControllers = PeriodsControllers(periods, periodsSources, periodsBounds)
   lazy val periodsHandlers: PeriodsHandlers = PeriodsHandlers(periodsControllers, authorizer)
 
   def options: NettySyncServerOptions =

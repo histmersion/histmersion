@@ -82,6 +82,36 @@ final class ShellSuite extends FunSuite:
     val down = Transport.scripted(request => Left(Transport.Unreachable(request.url, "refused")))
     assertEquals(ran(down, Vector("--server", "http://127.0.0.1:1", "version"), nowhere)._1, Exit.Unreachable)
 
+  private def textListing: String =
+    """{"commands":[{"words":["periods","import"],"summary":"import a dataset","permission":"catalogue.write","method":"POST","path":[{"role":"fixed","text":"api"},{"role":"fixed","text":"periods"},{"role":"fixed","text":"import"}],"parameters":[],"body":"text"}]}"""
+
+  test("a text body is sent with the text content type"):
+    val requests = ArrayBuffer.empty[Transport.Request]
+    val transport = Transport.scripted { request =>
+      requests += request
+      request.url.toString match
+        case "http://127.0.0.1:1/api/commands"       => Right(Transport.Answer(200, textListing))
+        case "http://127.0.0.1:1/api/periods/import" => Right(Transport.Answer(200, "{}"))
+        case other                                   => Right(Transport.Answer(404, s"no $other"))
+    }
+    val (exit, _, problems) =
+      ran(transport, Vector("--server", "http://127.0.0.1:1", "periods", "import", "--body", "{}"), nowhere)
+    assertEquals(exit, Exit.Done, problems.toString)
+    assertEquals(requests.last.body, Some("{}"))
+    assertEquals(requests.last.contentType, Some("text/plain"))
+
+  test("a json body is sent with the json content type"):
+    val requests = ArrayBuffer.empty[Transport.Request]
+    val transport = Transport.scripted { request =>
+      requests += request
+      request.url.toString match
+        case "http://127.0.0.1:1/api/commands" => Right(Transport.Answer(200, listing))
+        case _                                 => Right(Transport.Answer(200, "{}"))
+    }
+    val (exit, _, _) = ran(transport, Vector("--server", "http://127.0.0.1:1", "version"), nowhere)
+    assertEquals(exit, Exit.Done)
+    assertEquals(requests.last.contentType, None)
+
   test("the self-check says hello without a server"):
     val (exit, lines, _) = ran(answering, Vector("--self-check"), nowhere)
     assertEquals(exit, Exit.Done)

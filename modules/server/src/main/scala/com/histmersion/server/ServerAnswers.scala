@@ -246,6 +246,20 @@ object ServerAnswers:
         WireProblem.Case("UnknownPreset"),
         ServerAnswers.text(s"unknown timeline preset `${region.shown}`")
       )
+    case HistoricalPeriod.Problem.NotAYear(bound, reason) =>
+      entry(
+        WireProblem.Group("period"),
+        WireProblem.Case("NotAYear"),
+        ServerAnswers.text(s"the ${bound.shown} search bound is no historical year: ${reason.shown}")
+      )
+    case HistoricalPeriod.Problem.NoCollection(collections, detail) =>
+      entry(
+        WireProblem.Group("period"),
+        WireProblem.Case("NoCollection"),
+        ServerAnswers.text(
+          s"no PeriodO collection ${collections.map(_.shown).mkString(", ")} in the dump: ${detail.shown}"
+        )
+      )
 
   private def setting(problem: Setting.Problem): WireProblem =
     val group = WireProblem.Group("settings")
