@@ -27,9 +27,20 @@ object LoadCheck {
 
   private def projects(structure: sbt.internal.BuildStructure): Seq[String] = {
     val expected =
-      Architecture.parts.map(p => p.id -> (p.dependsOn ++ Architecture.providedEdges(p)).toSet).toMap +
-        (HistmersionBuild.rootId -> Set.empty[String])
-    val actual = structure.allProjects.map(p => p.id -> p.dependencies.map(_.project.project).toSet).toMap
+      Architecture.parts
+        .map(p =>
+          p.id -> (
+            p.dependsOn.map(_ -> Option.empty[String]) ++
+              Architecture.providedEdges(p).map(_ -> Some("provided")) ++
+              Architecture.runtimeEdges(p).map(_ -> Some("runtime->compile")) ++
+              Architecture.testEdges(p).map(_ -> Some("test->compile"))
+          ).toSet
+        )
+        .toMap +
+        (HistmersionBuild.rootId -> Set.empty[(String, Option[String])])
+    val actual = structure.allProjects
+      .map(p => p.id -> p.dependencies.map(d => d.project.project -> d.configuration).toSet)
+      .toMap
     val unknown = (actual.keySet -- expected.keySet).toSeq.sorted.map(id =>
       s"[E-GRAPH] project $id is not in the architecture table (project/enforcement/Architecture.scala)"
     )
@@ -38,9 +49,10 @@ object LoadCheck {
     )
     val edges = expected.toSeq.sortBy(_._1).flatMap { case (id, wanted) =>
       actual.get(id).toSeq.flatMap { has =>
-        (has -- wanted).toSeq.sorted
+        (has -- wanted).toSeq
+          .sortBy(_.toString)
           .map(extra => s"[E-GRAPH] $id depends on $extra, which the architecture table does not allow") ++
-          (wanted -- has).toSeq.sorted.map(lost => s"[E-GRAPH] $id lost its generated edge to $lost")
+          (wanted -- has).toSeq.sortBy(_.toString).map(lost => s"[E-GRAPH] $id lost its generated edge to $lost")
       }
     }
     unknown ++ missing ++ edges

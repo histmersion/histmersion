@@ -5,15 +5,26 @@ import com.histmersion.plugin.api.{Credential, Plugin, Settings}
 import com.histmersion.util.http.Url
 import java.util.concurrent.atomic.AtomicReference
 
-final class ProbeConfiguration(listed: Vector[Plugin.Info.Id], blocks: Map[Plugin.Info.Id, ProbeConfiguration.Written])
-    extends PluginSet.Configuration:
+final class ProbeConfiguration(
+    listed: Vector[Plugin.Info.Id],
+    blocks: Map[Plugin.Info.Id, ProbeConfiguration.Written],
+    extensions: Vector[Grants.Extension] =
+      Vector(Grants.Extension.SecretVaults, Grants.Extension.SourceFetchers, Grants.Extension.SourceCollections)
+) extends PluginSet.Configuration:
   def order: Either[Problems, Vector[Plugin.Info.Id]] = Right(listed)
 
   def block(plugin: Plugin.Info, loader: ClassLoader): Either[Problems, PluginSet.Block] =
     Right(ProbeConfiguration.Probe(blocks.getOrElse(plugin.id, ProbeConfiguration.Written.off)))
 
   def grants(plugin: Plugin.Info, loader: ClassLoader): Either[Problems, Grants] =
-    Right(Grants(Vector(Url.Host("api.zq.example")), Vector.empty, Vector.empty, Vector(Grants.Extension.SecretVaults)))
+    Right(
+      Grants(
+        Vector(Url.Host("api.zq.example")),
+        Vector.empty,
+        Vector.empty,
+        extensions
+      )
+    )
 
 object ProbeConfiguration:
   final case class Written(

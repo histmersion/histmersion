@@ -5,6 +5,7 @@ import com.histmersion.kernel.Newtype
 import com.histmersion.plugin.api.Plugin
 import io.github.iltotore.iron.constraint.any.Pure
 import java.time.Duration
+import java.util.Locale
 import java.util.concurrent.atomic.AtomicReference
 
 final case class ProviderCalled(
@@ -20,6 +21,13 @@ object ProviderCalled:
     def describe: Operation = Operation("info")
     def register: Operation = Operation("register")
     def resolve: Operation = Operation("resolve")
+    def fetch: Operation = Operation("fetch")
+    def collection(member: Collection): Operation = carry(
+      s"collection.${member.toString.toLowerCase(Locale.ROOT)}"
+    )
+
+  enum Collection derives CanEqual:
+    case Options, Reach, Search, Item, Original, Cover, Add, Replace, Update, Set
 
   trait Journal:
     def called(call: ProviderCalled): Unit

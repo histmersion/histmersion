@@ -6,6 +6,8 @@ import com.histmersion.util.http.Http
 import com.histmersion.util.plugins.PluginSet
 import com.histmersion.util.runtime.{Graph, Plan}
 import java.time.Duration
+import java.net.URL
+import java.util.{Collections, Enumeration}
 import munit.FunSuite
 
 final class PluginBootSuite extends FunSuite:
@@ -30,11 +32,15 @@ final class PluginBootSuite extends FunSuite:
     Layers.of(reference, Layers.UserFile.none, Map.empty).fold(problem => fail(problem.toString), identity)
 
   private def boot: PluginBoot =
+    val empty = new ClassLoader(getClass.getClassLoader):
+      override def getResources(name: String): Enumeration[URL] =
+        if name == "META-INF/services/com.histmersion.plugin.api.Plugin" then Collections.emptyEnumeration[URL]()
+        else super.getResources(name)
     PluginHostConfig
       .settings(layers.resolved)
       .fold(
         problems => fail(problems.toString),
-        settings => PluginBoot(getClass.getClassLoader, settings, Map.empty, TestComposition.clock)
+        settings => PluginBoot(empty, settings, Map.empty, TestComposition.clock)
       )
 
   test("the server's first plugin generation is built from its settings; none on the class path is no failure"):
