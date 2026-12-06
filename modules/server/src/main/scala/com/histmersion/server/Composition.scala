@@ -47,6 +47,7 @@ import com.histmersion.config.settings.{Layers, McpConfig}
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.util.nonempty.NonEmptyVector
 import com.histmersion.util.runtime.{Graph, Hot, Live, Plan, Scope}
+import com.histmersion.util.ocr.ConverterSupervisor
 import com.histmersion.domain.library.ingest.Worker
 import com.histmersion.config.library.OcrConfig
 import scribe.Logger
@@ -96,9 +97,11 @@ final class Composition(
     val doiResolver: Source.Doi.Resolver,
     val reloading: Reloading^,
     val restarter: Restarter,
+    val converterSupervisor: ConverterSupervisor = ConverterSupervisor.none,
     val ocrParallelism: OcrConfig.Parallelism = OcrConfig.Parallelism(1)
 ) extends SharedCapability:
   def startOcr()(using Scope): Unit =
+    converterSupervisor.start()
     ingestQueue
       .recover()
       .fold(

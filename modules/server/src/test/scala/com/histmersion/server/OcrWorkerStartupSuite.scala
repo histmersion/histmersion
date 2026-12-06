@@ -12,6 +12,7 @@ import com.histmersion.kernel.Newtype
 import com.histmersion.util.jobs.{Job, JobService}
 import com.histmersion.util.jobs.verified.Stage
 import com.histmersion.util.runtime.Scope
+import com.histmersion.util.ocr.ConverterSupervisor
 import io.github.iltotore.iron.constraint.any.Pure
 import java.time.Duration
 import java.util.concurrent.atomic.AtomicInteger
@@ -19,6 +20,18 @@ import munit.FunSuite
 import scala.collection.immutable.ArraySeq
 
 final class OcrWorkerStartupSuite extends FunSuite:
+  test("production startup starts the configured converter supervisor in the server scope"):
+    val starts = AtomicInteger(0)
+    val supervisor = new ConverterSupervisor:
+      def start()(using Scope): Unit =
+        val _ = starts.incrementAndGet()
+    val composition = TestComposition(LibraryOracleServer.bundled, Vector.empty, TestComposition.owner)
+      .supervising(supervisor)
+    Scope.supervisedWith(composition) {
+      composition.startOcr()
+      assertEquals(starts.get(), 1)
+    }
+
   private object Bytes extends Newtype[ArraySeq[Byte], Pure]:
     def upload: Upload.Bytes =
       val bytes: T = carry(ArraySeq.unsafeWrapArray("fixture".getBytes("UTF-8")))

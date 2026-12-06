@@ -33,6 +33,7 @@ import com.histmersion.util.nonempty.NonEmptyVector
 import com.histmersion.util.identity.{Ids, Origin, Readables, Referables, Reference}
 import com.histmersion.util.jobs.{Job, JobService}
 import com.histmersion.util.runtime.{Graph, Live}
+import com.histmersion.util.ocr.ConverterSupervisor
 import com.histmersion.util.settings.{Access, Reload, Restarter, Roles, SettingsFile}
 import java.time.{Clock, Instant, ZoneOffset}
 import org.ekrich.config.ConfigFactory
@@ -53,7 +54,12 @@ final case class TestComposition(
 
   def converting(converter: Converter): Composition^ = memory(converter)
 
-  private def memory(converter: Converter): Composition^ =
+  def supervising(supervisor: ConverterSupervisor): Composition^ = memory(TestComposition.noConverter, supervisor)
+
+  private def memory(
+      converter: Converter,
+      supervisor: ConverterSupervisor = ConverterSupervisor.none
+  ): Composition^ =
     val originals =
       StoredOriginals(originals = Files.inMemory(Location.IngestOriginals), acquired = Files.inMemory(Location.Spool))
     val sources = SourceService.InMemory(
@@ -82,7 +88,8 @@ final case class TestComposition(
       ),
       originals = originals,
       items = ingestItems,
-      converter = converter
+      converter = converter,
+      supervisor = supervisor
     )
 
   def serving(
@@ -94,7 +101,8 @@ final case class TestComposition(
         acquired = Files.inMemory(Location.Spool)
       ),
       items: Ingest.Queue.Items = TestComposition.noItems,
-      converter: Converter = TestComposition.noConverter
+      converter: Converter = TestComposition.noConverter,
+      supervisor: ConverterSupervisor = ConverterSupervisor.none
   ): Composition^ =
     val layers = Layers
       .of(reference, Layers.UserFile.none, Map.empty)
@@ -174,7 +182,8 @@ final case class TestComposition(
       reloading = Reloading(Graph[Layers, Http^{}](layers, TestComposition.clock), settings, Reload.Drain(0L))(using
         TestComposition.offline
       ),
-      restarter = Restarter.manual
+      restarter = Restarter.manual,
+      converterSupervisor = supervisor
     )
 
   def bundledUi: Ui =
