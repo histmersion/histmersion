@@ -11,7 +11,10 @@ final class SettingsContractSuite extends FunSuite:
   private val added: List[String] = List(
     "histmersion.db.instance-lock-space",
     "histmersion.db.instance-lock-server",
+    "histmersion.limits.graph.depth",
+    "histmersion.limits.graph.max-depth",
     "histmersion.personal.list-limit",
+    "histmersion.personal.note-length",
     "histmersion.people.roles.owner",
     "histmersion.people.roles.reader",
     "histmersion.people.roles.anonymous",

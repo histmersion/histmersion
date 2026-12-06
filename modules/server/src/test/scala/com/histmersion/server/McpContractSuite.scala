@@ -41,15 +41,30 @@ final class McpContractSuite extends FunSuite:
     try readFromString(String(stream.readAllBytes(), "UTF-8"))(using JsonCodec.jsonValueCodec)
     finally stream.close()
 
-  test("tools/list differs from master's for the instance, settings and personal tools only where named"):
+  test("tools/list differs from master's for the instance, settings, personal and library tools only where named"):
     assertEquals(differences(master = tools(master), next = tools(listed)).sorted, differs.keys.toVector.sorted)
 
-  test("a tool master offered opens with master's description, up to its first dash"):
+  test("a tool master offered opens with master's description, up to its first dash, unless named as reworded"):
     val before = descriptions(master)
     val after = descriptions(listed)
     val common = before.keys.filter(after.contains).toVector.sorted
-    assertEquals(common, Vector("bookmarks", "notes"))
-    common.foreach { name =>
+    assertEquals(
+      common,
+      Vector(
+        "bookmarks",
+        "contradictions",
+        "facets",
+        "geo_when",
+        "get_source",
+        "graph",
+        "histogram",
+        "neighbors",
+        "notes",
+        "passages",
+        "search"
+      )
+    )
+    common.filterNot(reworded.contains).foreach { name =>
       val opening = before(name).takeWhile(_ != '—')
       assert(after(name).startsWith(opening), s"$name: ${after(name)}")
     }
@@ -95,6 +110,9 @@ object McpContractSuite:
     }
     onlyMaster ++ onlyNext ++ both
 
+  private def grouping: String =
+    "grouping by time or region is the histogram tool's by, depth, asOf and samples: one operation per endpoint"
+
   def differs: Map[String, String] = Map(
     "ping: only master offers it" -> "liveness is the tool health, the same operation as GET /api/health",
     "config: only master offers it" ->
@@ -113,5 +131,86 @@ object McpContractSuite:
     "bookmarks: argument q only on next" -> "the REST query parameter's name, q, is the argument's",
     "notes: argument query only on master" -> "the REST query parameter's name, q, is the argument's",
     "notes: argument q only on next" -> "the REST query parameter's name, q, is the argument's",
-    "notes: argument item only on master" -> "the REST query parameter id is the item's key (master's item); beware: master's id was one note's, now the tool note"
+    "notes: argument item only on master" -> "the REST query parameter id is the item's key (master's item); beware: master's id was one note's, now the tool note",
+    "passages: argument query only on master" -> "the REST query parameter's name, q, is the argument's",
+    "passages: argument q only on next" -> "the REST query parameter's name, q, is the argument's",
+    "passages: q required only on next" -> "the REST query parameter's name, q, is the argument's",
+    "passages: query required only on master" -> "the REST query parameter's name, q, is the argument's",
+    "neighbors: argument kinds only on master" -> "the REST query parameter's name, kind (repeated), is the argument's",
+    "neighbors: argument kind only on next" -> "the REST query parameter's name, kind (repeated), is the argument's",
+    "search: argument query only on master" -> "the REST query parameter's name, q, is the argument's",
+    "search: argument q only on next" -> "the REST query parameter's name, q, is the argument's",
+    "search: argument tags only on master" -> "the REST query parameter's name, tag (repeated), is the argument's",
+    "search: argument tag only on next" -> "the REST query parameter's name, tag (repeated), is the argument's",
+    "search: argument authors only on master" -> "the REST query parameter's name, author (repeated), is the argument's",
+    "search: argument author only on next" -> "the REST query parameter's name, author (repeated), is the argument's",
+    "search: argument places only on master" -> "the REST query parameter's name, place (repeated), is the argument's",
+    "search: argument place only on next" -> "the REST query parameter's name, place (repeated), is the argument's",
+    "search: argument topics only on master" -> "the REST query parameter's name, topic (repeated), is the argument's",
+    "search: argument topic only on next" -> "the REST query parameter's name, topic (repeated), is the argument's",
+    "search: argument groupBy only on master" -> grouping,
+    "search: argument depth only on master" -> grouping,
+    "search: argument asOf only on master" -> grouping,
+    "search: argument samples only on master" -> grouping,
+    "search: argument verbose only on master" -> "the brief listing reads the input asked: the renderer's input (#335)",
+    "geo_when: argument query only on master" -> "the REST query parameter's name, q, is the argument's",
+    "geo_when: argument q only on next" -> "the REST query parameter's name, q, is the argument's",
+    "geo_when: argument tags only on master" -> "the REST query parameter's name, tag (repeated), is the argument's",
+    "geo_when: argument tag only on next" -> "the REST query parameter's name, tag (repeated), is the argument's",
+    "geo_when: argument authors only on master" -> "the REST query parameter's name, author (repeated), is the argument's",
+    "geo_when: argument author only on next" -> "the REST query parameter's name, author (repeated), is the argument's",
+    "geo_when: argument places only on master" -> "the REST query parameter's name, place (repeated), is the argument's",
+    "geo_when: argument place only on next" -> "the REST query parameter's name, place (repeated), is the argument's",
+    "geo_when: argument topics only on master" -> "the REST query parameter's name, topic (repeated), is the argument's",
+    "geo_when: argument topic only on next" -> "the REST query parameter's name, topic (repeated), is the argument's",
+    "facets: argument query only on master" -> "the REST query parameter's name, q, is the argument's",
+    "facets: argument q only on next" -> "the REST query parameter's name, q, is the argument's",
+    "facets: argument tags only on master" -> "the REST query parameter's name, tag (repeated), is the argument's",
+    "facets: argument tag only on next" -> "the REST query parameter's name, tag (repeated), is the argument's",
+    "facets: argument authors only on master" -> "the REST query parameter's name, author (repeated), is the argument's",
+    "facets: argument author only on next" -> "the REST query parameter's name, author (repeated), is the argument's",
+    "facets: argument places only on master" -> "the REST query parameter's name, place (repeated), is the argument's",
+    "facets: argument place only on next" -> "the REST query parameter's name, place (repeated), is the argument's",
+    "facets: argument topics only on master" -> "the REST query parameter's name, topic (repeated), is the argument's",
+    "facets: argument topic only on next" -> "the REST query parameter's name, topic (repeated), is the argument's",
+    "facets: argument sort only on next" -> "the tool takes the REST filter whole, as master's /api/facets did",
+    "facets: argument offset only on next" -> "the tool takes the REST filter whole, as master's /api/facets did",
+    "facets: argument title only on next" -> "the tool takes the REST filter whole, as master's /api/facets did",
+    "histogram: argument query only on master" -> "the REST query parameter's name, q, is the argument's",
+    "histogram: argument q only on next" -> "the REST query parameter's name, q, is the argument's",
+    "histogram: argument tags only on master" -> "the REST query parameter's name, tag (repeated), is the argument's",
+    "histogram: argument tag only on next" -> "the REST query parameter's name, tag (repeated), is the argument's",
+    "histogram: argument authors only on master" ->
+      "the REST query parameter's name, author (repeated), is the argument's",
+    "histogram: argument author only on next" -> "the REST query parameter's name, author (repeated), is the argument's",
+    "histogram: argument places only on master" -> "the REST query parameter's name, place (repeated), is the argument's",
+    "histogram: argument place only on next" -> "the REST query parameter's name, place (repeated), is the argument's",
+    "histogram: argument topics only on master" -> "the REST query parameter's name, topic (repeated), is the argument's",
+    "histogram: argument topic only on next" -> "the REST query parameter's name, topic (repeated), is the argument's",
+    "histogram: argument periodStart only on master" -> "a deprecated alias of from, dropped",
+    "histogram: argument periodEnd only on master" -> "a deprecated alias of to, dropped",
+    "histogram: argument region only on master" -> "a deprecated alias of a place entry, dropped",
+    "histogram: argument offset only on next" -> "the tool takes master's /api/aggregate parameters whole",
+    "histogram: argument title only on next" -> "the tool takes master's /api/aggregate parameters whole",
+    "histogram: argument by only on next" -> "the tool takes master's /api/aggregate parameters whole",
+    "histogram: argument depth only on next" -> "the tool takes master's /api/aggregate parameters whole",
+    "histogram: argument asOf only on next" -> "the tool takes master's /api/aggregate parameters whole",
+    "histogram: argument samples only on next" -> "the tool takes master's /api/aggregate parameters whole",
+    "histogram: argument size only on next" -> "the tool takes master's /api/aggregate parameters whole",
+    "geo_when: argument periodStart only on master" -> "a deprecated alias of from, dropped",
+    "geo_when: argument periodEnd only on master" -> "a deprecated alias of to, dropped",
+    "geo_when: argument title only on next" -> "master's REST feed read title too; the tool takes the feed's parameters",
+    "geo_when: argument sort only on next" ->
+      "the feed's parameters are search's; the findings come earliest first whatever the sort, as on master's REST"
+  )
+
+  def reworded: Map[String, String] = Map(
+    "neighbors" -> "master's description named two sections, Sources and Topics, its answer never had",
+    "search" ->
+      "the arguments are the REST query parameters (q, tag, author, place, topic), named as such; grouping is histogram's",
+    "geo_when" -> "the arguments are the REST query parameters, named as such; region is one more place, not deprecated",
+    "histogram" -> (
+      "the arguments are /api/aggregate's query parameters (q, tag, author, place, topic), named as such; it groups " +
+        "by region too, as master's search did"
+    )
   )

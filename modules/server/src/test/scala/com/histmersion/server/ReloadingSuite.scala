@@ -24,6 +24,8 @@ final class ReloadingSuite extends FunSuite:
       |    # How many a list shows.
       |    list-limit = 200
       |    list-limit = ${?HISTMERSION_PERSONAL_LIST_LIMIT}
+      |    # The longest note.
+      |    note-length = 50000
       |  }
       |  ui {
       |    # The page's title.
