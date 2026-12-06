@@ -27,7 +27,9 @@ import com.histmersion.util.http.Http
 import com.histmersion.util.identity.{Ids, OriginService, PostgresOriginRepository}
 import com.histmersion.util.jobs.{JobService, PostgresJobRepository}
 import com.histmersion.util.runtime.{Graph, Scope}
-import com.histmersion.util.settings.{Page, Reload}
+import com.histmersion.domain.library.acquisition.{PostgresUpstreamQuotaRepository, UpstreamQuotaService}
+import com.histmersion.util.runtime.Serial
+import com.histmersion.util.settings.{Page, Reload, Setting}
 import com.histmersion.util.storage.{Files, Key, Location, Root, Watcher}
 import hearth.kindlings.sconfigderivation.ConfigReader
 import java.security.SecureRandom
@@ -53,11 +55,18 @@ import sttp.tapir.server.netty.sync.NettySyncServer
     finally buildStream.close()
   }
 
-  def selfCheck(): Unit =
+  def selfCheck(): ServerExit =
     val catalogue = ReferenceConf.of(reference).catalogue
-    Logger.root.info(
-      s"hello from the capture-checked native server: reference.conf read, ${catalogue.settings.size.toString} settings"
-    )
+    catalogue.setting(Setting.Key("histmersion.db.url")) match
+      case Some(url) if url.default.isEmpty && url.variable.isDefined =>
+        Logger.root.info(
+          s"hello from the capture-checked native server: reference.conf read, " +
+            s"${catalogue.settings.size.toString} settings, no default database"
+        )
+        ServerExit.Stopped
+      case _ =>
+        Logger.root.error("reference.conf must declare histmersion.db.url by its variable alone, with no default")
+        ServerExit.Failed
 
   def serve(): ServerExit =
     val environment = System.getenv().asScala.toMap
@@ -71,8 +80,11 @@ import sttp.tapir.server.netty.sync.NettySyncServer
       written <- stored.read.left.map(_.toString)
       included <- LayeredSettings.included(written, stored).left.map(_.toString)
       userFile = Layers.UserFile.of(Some(s"$configDirectory/histmersion.conf"), written, included)
-      layers <- Layers.of(reference, userFile, environment).left.map(_.toString)
-      database <- DatabaseConfig.settings(layers.resolved).left.map(_.toString)
+      layers <- Layers.of(reference, userFile, environment).left.map {
+        case unreadable: Setting.Problem.Unreadable => unreadable.toString
+        case refused                                => refused.sentence.toString
+      }
+      database <- DatabaseConfig.settings(layers.resolved).left.map(_.sentence)
       access <- AccessConfig.access(layers.resolved).left.map(_.toString)
       catalogue = ReferenceConf.of(reference).catalogue
       roles <- RolesConfig.roles(layers, catalogue, ServerPolicy.known).left.map(_.toString)
@@ -109,12 +121,15 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                     listLimit <- Composition.listLimit(graph)
                     mcpLimits <- Composition.mcpLimits(graph)
                     plugins <- PluginBoot(loader, pluginHost, environment, clock).node(graph)
-                  yield (listLimit, mcpLimits, plugins)
+                    coreLimits <- CoreBudgetBoot.limits(graph)
+                  yield (listLimit, mcpLimits, plugins, coreLimits)
                 hot match
                   case Left(problems) =>
                     Logger.root.error(s"the hot settings could not be built: ${problems.toString}")
                     ServerExit.Failed
-                  case Right((listLimit, mcpLimits, _)) =>
+                  case Right((listLimit, mcpLimits, _, coreLimits)) =>
+                    val quotas = UpstreamQuotaService(opened.transactor, PostgresUpstreamQuotaRepository(), clock)
+                    val budgets = CoreBudget.Lender(quotas, coreLimits, clock, Serial.Pause.waiting)
                     val settings = LayeredSettings(layers, catalogue, stored)
                     val underService =
                       environment.get("XPC_SERVICE_NAME").exists(_.contains("histmersion")) ||
@@ -162,7 +177,9 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                       listLimit = listLimit,
                       mcpLimits = mcpLimits,
                       reloading = Reloading(graph, settings, reload.drain),
-                      restarter = stop
+                      restarter = stop,
+                      upstreamQuotas = quotas,
+                      upstreamBudgets = budgets
                     )
                     val hosts = layers.resolved.getStringList("histmersion.server.host").asScala.toList
                     val port = layers.resolved.getInt("histmersion.server.port")
@@ -229,11 +246,9 @@ import sttp.tapir.server.netty.sync.NettySyncServer
     }.merge
 
   val exit = arguments match
-    case Seq("--self-check") =>
-      selfCheck()
-      ServerExit.Stopped
-    case Seq() => serve()
-    case _     =>
+    case Seq("--self-check") => selfCheck()
+    case Seq()               => serve()
+    case _                   =>
       Logger.root.error(s"unknown arguments: ${arguments.mkString(" ")}; only --self-check")
       ServerExit.Usage
   if exit != ServerExit.Stopped then System.exit(exit.code)

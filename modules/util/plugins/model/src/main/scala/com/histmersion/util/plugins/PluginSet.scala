@@ -2,12 +2,13 @@ package com.histmersion.util.plugins
 
 import com.histmersion.domain.kernel.problem.{Fault, Outcome, Problem as KernelProblem, Problems}
 import com.histmersion.kernel.{Newtype, Secret}
-import com.histmersion.plugin.api.{Credential, Plugin, Registry, SecretVault, Settings}
+import com.histmersion.plugin.api.{Credential, Plugin, Registry, SecretVault, Settings, SourceFetcher}
 import io.github.iltotore.iron.constraint.any.Pure
 
 final case class PluginSet(
     plugins: Vector[PluginSet.Entry],
     vaults: Vector[Staged.Contribution[SecretVault]],
+    fetchers: Vector[Staged.Contribution[SourceFetcher]],
     credentials: Map[PluginSet.Held, Secret[SecretVault.Revealed]],
     notes: Vector[KernelProblem]
 ):
@@ -20,7 +21,7 @@ final case class PluginSet(
     credentials.get(PluginSet.Held(plugin, setting))
 
 object PluginSet:
-  def empty: PluginSet = PluginSet(Vector.empty, Vector.empty, Map.empty, Vector.empty)
+  def empty: PluginSet = PluginSet(Vector.empty, Vector.empty, Vector.empty, Map.empty, Vector.empty)
 
   final case class Entry(info: Plugin.Info, status: Status) derives CanEqual
 

@@ -93,9 +93,144 @@ takes it when it is built.
   `histmersion.plugins`, `server.PluginBoot.node`): the graph lends the build the server's `Http` as a context parameter
   (`runtime.md` §1), the first build registers everything, and a reload rebuilds only the plugins its changed keys name
   (`PluginsConfig.rebuild`: every key under `histmersion.plugins.<id>` → `Rebuild.Only(ids)`; the order, the whole block
-  or any other key → `Everything`), carrying the others from the previous set. Not yet: the first-party settings paths
-  (`histmersion.acquire.*`, `histmersion.events.<catalogue>.*`) as the plugins' keys, which come with the first-party
-  plugins (P2); a plugin set's release (the SPI has no close).
+  or any other key → `Everything`), carrying the others from the previous set. Not yet: a plugin set's release (the
+  SPI has no close).
+- As built (M4 P2, first-party settings): `config.plugins.FirstPartySettings` is master's table of the host paths a
+  first-party plugin reads (the fetchers: `histmersion.acquire`; `oa-landing` also
+  `histmersion.plugins.oa-unpaywall.contact-email`). Its block reads them under their own keys without the
+  `histmersion.` prefix (`acquire.arxiv.url`), below its defaults and the user's block, and they are never unknown
+  keys. The plugins node declares them as its keys (`PluginsConfig.keys`), and a change under one rebuilds only the
+  plugins that read it (with those a `histmersion.plugins.<id>` key names); a change of a parent of them, or of any
+  other key, rebuilds every plugin. The events', media's and AI providers' paths join the table with their plugins.
+- As built (M4 P2, the first fetcher): `plugins-fetchers` holds `arxiv` (`ArxivPlugin`: the fetcher `arxiv`, open
+  access, `<acquire.arxiv.url>/pdf/<id>`; no arXiv id is `Miss(NoIdentifier)`; without the host's URL the plugin does
+  not register) and `Downloads`, the fetchers' shared GET of a copy and the mapping of the SPI's failures to a fetch's
+  answer (not found → `Miss(NotHeld)`, rate-limited → `Miss(RateLimited)`, unreachable or broken →
+  `Miss(Unanswered)`, refused → `Refused(BotChallenge)`, invalid → `Miss(Unconfigured)`). Its grants name
+  `arxiv.org` and `export.arxiv.org`, so `acquire.arxiv.url` pointed at a mirror is refused as ungranted until the
+  grants follow the setting. Its suite runs it through the testkit (`FetcherPluginsKitSuite`, stubbed answers);
+  `PluginHarness.Site.host` gives a first-party plugin the server's own settings. Not yet: the server's run-time class
+  path (a run-time edge from `server` to the plugin parts), the other six fetchers and their upstreams.
+- As built (M4 P2, recording mode): a first-party plugin's tests read no environment (E-GLOBAL), so the build writes
+  `HISTMERSION_PLUGIN_HTTP` and `HISTMERSION_PLUGIN_LIVE`, and nothing else, into the test resource
+  `histmersion/plugin-http.tsv` of every `plugins-<kind>` part (`project/enforcement/PluginRecordings.scala`, as
+  `TestDatabase` passes the test database's URL), and the suites hand that table to `HttpMode.chosen`. Recording is
+  a fresh sbt server started with `HISTMERSION_PLUGIN_HTTP=record` running the suite (`plugins-fetchers/testOnly
+  *ArchiveOrgKitSuite`); CI replays the committed recordings offline.
+- As built (M4 P2, redirects): util.http's client never follows a redirect itself (`followRedirects(false)`);
+  `Response.redirect` reads a 301, 302, 303, 307 or 308's `Location` resolved against the URL it answered
+  (`Url.resolved`: http or https only). `GrantedHttp` follows it as a new GET, judging every hop by the plugin's grants
+  again (a hop outside them is `Broken(Ungranted)` and never sent), keeps the plugin's credential headers only on a hop
+  to the same host, and answers `Unreachable` after five hops. A host download (`Elsewhere`, next) judges each hop by
+  the host's policy instead.
+- As built (M4 P2, host downloads; coordinator's option (c), the owner may veto): plugins keep fixed-host grants; a
+  fetcher whose copy is on the open web answers `Fetched.Elsewhere(copies)` (SPI generation 3), each `Copy` a source,
+  URL, extension and licence. The host downloads them itself (`guard.HostDownload`, called by `FetchChain` and the
+  testkit's `fetch` after the guarded call): in order, the first copy wins; only `https`, only a host every address of
+  which is public (`util.http.Address.reach`: loopback, private, link-local, CGNAT, multicast, reserved and
+  documentation ranges, IPv4-mapped and NAT64 by their IPv4 address, are internal), resolved through util.http
+  (`Http.addresses`) before each hop; every redirect judged alike, five at most; no credential; a copy larger than
+  `histmersion.acquire.download.max-bytes` (`CopyLimit`), or named a PDF and none, is `Miss(NotHeld, Garbled)`; a
+  refused URL `Miss(NotHeld, Ungranted)`; the HTTP answers mapped as `Downloads` maps them. The legal gate applies to
+  the fetcher as before.
+- As built (M4 P2, bounded downloads): `Http.download` reads the body as a stream and stops at `Response.Largest` + 1
+  bytes (`HttpProblem.Oversized`, never the whole body read; a `Content-Length` over the limit is refused unread); the
+  scripted twin holds its answers to the same limit. `HostDownload` downloads every hop through it with
+  `acquire.download.max-bytes`.
+- As built (M4 P2, pinned downloads): `Http.download(request, at, largest)` connects to the address it is given
+  (`util.http.Pinned`: HTTP/1.1 over a socket to that address, TLS with the URL's host as SNI and checked against the
+  certificate, `Host` the URL's authority, `Connection: close`, `Content-Length`, chunked or read to close, interim
+  answers skipped, the head bounded by the same limit; a header that would break the head is `Malformed`). It never
+  resolves the name itself, so `HostDownload` resolves each hop once, checks every address public, and connects to
+  the first of them: a DNS answer that changes after the check (public, then private) cannot redirect the
+  connection. A plugin's own requests (`GrantedHttp`) keep sttp's client: their hosts are the fixed grants.
+- As built (M4 P2, archive.org): `upstreams-archiveorg` (`ArchiveOrg`: `<acquire.archive-org.url>/metadata/<id>` read
+  into an `Item` through the JSON AST, `Item.preferred` an EPUB, then a `_text.pdf`, then any PDF; the download, below
+  the plugin's `smallest-copy` bytes `Broken(Garbled)`) and the `archive-org` plugin (fetcher `archive-org`, open
+  access; a lending-only or dark item is `Refused(LendingOnly)` and never downloaded; an item without an EPUB or PDF,
+  or an identifier archive.org does not hold — it answers `{}` — is `Miss(NotHeld)`). Master's `format` preference is
+  gone with `Work.format`; master's archive.org collection waits for the collection kind. Its grants name
+  `archive.org` and `*.archive.org`: a download is redirected to a storage host (`dnNNN.eu.archive.org`), a hop the
+  guard judges by those grants. The suites replay real answers recorded from arXiv and archive.org
+  (`src/test/recordings`, with `ATTRIBUTION.txt`; e-mail addresses in text answers redacted), the redirect among them.
+- As built (M4 P2, pmc): `upstreams-europepmc` (`EuropePmc.hit`: `<acquire.europepmc.url>/search` by DOI, the result
+  with the work's DOI read into a `Hit`: its PMCID and its free `OA`/`F` PDF links), `upstreams-pmc` (`PmcDataset`:
+  the bucket's listing gives the latest metadata version, the record (`Record`) its licence and its PDF and XML copies
+  as S3 keys inside the article's folder with their MD5; `download` refuses a copy whose MD5 differs as
+  `Broken(Garbled)`), `upstreams-jats` (`Jats.article`: master's prolog check). The `pmc` plugin registers two
+  fetchers, both open access: `pmc` answers the dataset's PDF (with the record's licence), else Europe PMC's free PDF
+  links as `Elsewhere` (the host downloads them; master tried those links first), else `Miss(NotHeld)`; `pmc-text`
+  answers the dataset's JATS XML when it is a JATS article. A work's own PMCID serves when Europe PMC names none or the
+  work has no DOI. Its grants are fixed: `www.ebi.ac.uk` and `pmc-oa-opendata.s3.amazonaws.com`. Its requests carry
+  the server's `http.user-agent`; `acquire.public-user-agent` is read by nothing. Without an SPI `memo`, the two
+  fetchers each search and read the record once per chain run. The suites replay real answers recorded from Europe
+  PMC and the dataset (a CC BY PLoS ONE correction, PMC6936844).
+- As built (M4 P2, oa-openalex and oa-unpaywall): `upstreams-openalex` (`OpenAlex.locations`:
+  `<acquire.openalex.url>/works/doi:<doi>`, `select` of the three open-access fields, `mailto` only with a non-blank
+  `acquire.contact-email`; the best location's PDF, the open-access URL, every location's, once each, with its
+  licence) and `upstreams-unpaywall` (`Unpaywall.locations`: `<acquire.unpaywall.url>/<doi>?email=…`; the best
+  location's `url_for_pdf`, then the others'). Plugins `oa-openalex` (fetcher `openalex`) and `oa-unpaywall` (fetcher
+  `unpaywall`, its own `contact-email` over `acquire.contact-email`; with neither it registers, asks nothing, and
+  misses as `Unconfigured`) answer the locations as `Elsewhere` (`Downloads.elsewhere`: images and media dropped, no
+  location a miss); the host downloads them. Grants: `api.openalex.org`, `api.unpaywall.org`. Unpaywall is tested on
+  stubs only (no contact address in a recording); OpenAlex's recording is a real host download from PLOS through the
+  pinned client.
+- As built (M4 P2, HTTP/1.1): util.http's client speaks HTTP/1.1; the JDK's HTTP/2 fails against Europe PMC (`EOF
+  reached while reading`), and on a cleartext URL it asked to upgrade to h2c.
+- As built (M4 P2, budget SPI; owner decision): the fetch context lends `budgets.budget(upstream)` (SPI generation 4), an
+  `UpstreamBudget` owned by the host. A plugin reserves `Lookup`, `Search` or `Download` before sending its metered
+  request and reports its `Either[Plugin.Failure, Http.Answer]` exactly once afterwards. A refused reservation sends
+  nothing; a failed request still spends its reservation because the upstream may have received it. Successful
+  replies retain their rate headers; throttled failures retain the HTTP SPI's `Retry-After`. A missing budget is
+  `Broken(Ungranted)`, never unlimited. The context extends `SharedCapability`, as the registration context does, so
+  the capture-checked host can lend it. `FetchChain` takes the host's `UpstreamBudget.Lender`, reused across runs;
+  `PluginHarness.Site.budgets` supplies the same facility in tests. No budget is constructed by a plugin generation
+  or a chain run. CORE's per-minute pace, daily and search token caps, persistence in `upstream_quota`, and sharing
+  with candidate search are host responsibilities: their implementation and the oa-core port follow this SPI slice.
+- Implemented on the M4 lane (host CORE budget; Postgres execution pending): `library.acquisition.UpstreamQuotaService`
+  has Postgres and in-memory implementations and one contract suite for both. The server keeps one instance in
+  `Composition`, lends it as `CoreBudget.Lender`, and gives every chain it constructs that lender. Its hot limits come
+  from `acquire.core`; reservations commit before a call may be sent, and pacing waits outside the transaction.
+  The existing `upstream_quota` row keeps UTC spending and upstream backoff across restarts. Recent minute slots
+  remain process-local, as on master. Candidate search must use the same service when that caller is implemented.
+  SPI generation 5 preserves raw retry and rate headers on throttled failures and adds `Http.Header.Value.Bearer`:
+  the host adds the scheme to the hidden credential, dropping it on a cross-host redirect. `upstreams-core` meters
+  DOI lookup and API output downloads; its sanitized keyless response replays offline. The oa-core plugin preserves
+  master's ordinary-copy-first order with `Fetched.AfterCopies`: the host tries its copies, then the guard calls its
+  fallback once under the same identity and context. A nested fallback is rejected. The host resolves the plugin's
+  own key reference, or its legacy host key, without exposing either to the plugin (ADR 0044).
+- As built (M4 P1, the testkit; `plugin-testkit`): `PluginHarness.run(plugin, block, mode, site)(use)` loads a plugin
+  from the test's class path and registers it through the real host (`Guarded`, `PluginsConfig` over the block and the
+  jar's defaults, the manifest's grants), lends the harness to `use` and answers its result: `status`, `notes`, `log`
+  (`LogLine`), `requests` (what reached the wire), `resolve` (a vault it registered). `HttpMode`: `Live` and `Record`
+  open util.http's client for the call (`Record` writes `NNN.json`, an `Exchange` record with derived codecs, and
+  `NNN.body`; only the answer's status, ten kept headers and body, never the request's headers), `Replay` answers
+  from them offline (in order, the last again; an unrecorded request reaches the plugin as unreachable and the run
+  answers `TestkitProblem.Unrecorded`), `Stub` by URL (404 otherwise); `HttpMode.chosen` picks one from the environment
+  the test passes (`HISTMERSION_PLUGIN_HTTP`, a recording present, `HISTMERSION_PLUGIN_LIVE`). Files go through
+  util.storage (`Location.Recordings`), the environment and clock come from the test (`PluginHarness.Site`). The
+  testkit's own suites load `plugin-fixtures-testkit-probe`, a fixture on its test class path only. Not yet: the
+  fetcher, catalogue, media, gazetteer and AI runs (they come with their SPI kinds, P2 on), the public-API listing
+  master kept (`TestkitApiSuite`), publishing it to the install's `maven/`.
+- As built (M4 P2, first slice: the fetcher kind): plugin-api `SourceFetcher` (`access`, `fetch(work, context)` →
+  `Fetched.Found(file) | Miss(absence, failure) | Refused(refusal, failure)`, ADR 0018's typed answers over the SPI's
+  own `Plugin.Failure`; `Work` is master's `WorkKey` without `format`; `Context` holds only the log), registered through
+  `Plugin.Context.sourceFetchers` under the grant `source-fetchers`; SPI generation 2. The host stages, carries and
+  withdraws fetchers as it does vaults (`PluginSet.fetchers`), calls them through `Guarded.fetch`/`access`, and the
+  testkit runs one (`PluginHarness.fetch`).
+- As built (M4 P2, second slice: the chain): `FetchOrder.of(fetchers, chain)` (model) puts the fetchers
+  `histmersion.acquire.chain` names first, in its order, then the other registered ones as registered, and names the
+  ids the chain lists that no plugin registered; `FetchOrder.gate` is the legal gate (open and subscription fetchers
+  always asked; an unauthorised one only when `histmersion.acquire.allow-unauthorised` is on and the fetch is not
+  legal-only). `FetchChain.fetch(order, work, path, allowance)` (infra) asks each in turn through the guard and stops
+  at the first `Found`, answering `FetchOutcome.Found(by, file, before)` or `Missing(answers)`, each answer the
+  fetcher's `Missed`/`Refused`, `Withheld` by the gate, or `Failed` (the guard's problems: a throw, an overrun); an
+  unauthorised fetcher asked is logged at WARN. The guard itself turns a copy named a PDF whose first KiB holds no
+  `%PDF` (or is no longer than that) into `Miss(NotHeld, Broken(Garbled))`, logged, as master's chain did: the check
+  reads the plugin's bytes, so it lives where E-PLUGINCALL allows that. `FetchChainConfig` (config) reads the two
+  settings. Not yet: the quotas (CORE's daily tokens, `upstream_quota`, with A1), `memo` and `registered` in the fetch
+  context (with the `oa-*` fetchers that share a lookup), the upstreams and the first-party fetchers, the chain's
+  caller (A2's ingest by identifier).
 - The legacy `oa-index` mapping (#10) and the legacy installer flags (#9) are not carried.
 - Plugin operations (from #135 and the design review): a plugin may contribute **operations** to the registry
   (`features.md` §4) — they get authorisation, the session descriptor, MCP and CLI for free. The web shows plugin

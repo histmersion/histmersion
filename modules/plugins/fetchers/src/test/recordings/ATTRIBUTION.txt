@@ -1,0 +1,38 @@
+Recorded upstream answers replayed by the fetcher suites (HttpMode.Replay). Request headers are never recorded.
+
+arxiv-found/001.body
+  arXiv:2401.06701v1, https://arxiv.org/abs/2401.06701
+  Licensed CC BY 4.0, https://creativecommons.org/licenses/by/4.0/ ; kept unmodified.
+
+archive-org-found/003.body
+  Su Shi (1037-1101), 水調歌頭, Project Gutenberg eBook #27123, as served by archive.org
+  (pgcommunitytexts27123gut). Public domain in the USA; distributed under the Project Gutenberg
+  License included in the file.
+
+archive-org-found/001.body
+  archive.org's metadata record of that item; the uploader's e-mail address replaced by "redacted".
+
+arxiv-missing/001.body
+  arXiv's 404 page; its help-desk e-mail address replaced by words.
+
+pmc-found/004.body, pmc-text-found/004.body
+  Correction: On the trail of Scandinavia's early metallurgy: Provenance, transfer and mixing.
+  PLoS ONE 14(12): e0227504 (2019), doi:10.1371/journal.pone.0227504, PMC6936844, as served by the
+  PMC Article Datasets (pmc-oa-opendata). Licensed CC BY 4.0,
+  https://creativecommons.org/licenses/by/4.0/ ; kept unmodified.
+
+openalex-found/002.body
+  The same article's PDF as PLOS serves it (byte for byte pmc-found/004.body). Licensed CC BY 4.0,
+  https://creativecommons.org/licenses/by/4.0/ ; kept unmodified.
+
+openalex-found/001.body
+  OpenAlex's record of that article's open-access locations (CC0 metadata); no personal data.
+
+pmc-found/001-003, pmc-text-found/001-003, pmc-missing/001.body
+  Europe PMC's search answers and the PMC Article Datasets' listing and metadata record for that
+  article; no personal data.
+
+core-lookup/001.body
+  Keyless CORE API response recorded 2026-12-05 for doi:10.1371/journal.pone.0227504.
+  Only pagination, downloadUrl and outputs retained; all other fields removed, including
+  names, titles, abstract and affiliations. No personal data or credentials.

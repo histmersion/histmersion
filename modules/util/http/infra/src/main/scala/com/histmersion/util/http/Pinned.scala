@@ -1,0 +1,230 @@
+package com.histmersion.util.http
+
+import com.histmersion.domain.kernel.problem.Problems
+import com.histmersion.kernel.boundary.faults.Faults
+import com.histmersion.kernel.boundary.http.SecretHeader
+import com.histmersion.util.nonempty.NonEmptyVector
+import com.histmersion.util.storage.Content
+import java.io.{BufferedInputStream, ByteArrayOutputStream, EOFException, InputStream}
+import java.lang.Long as JavaLong
+import java.net.{InetAddress, InetSocketAddress, ProtocolException, Socket, URI, URISyntaxException}
+import java.nio.charset.StandardCharsets
+import java.util.{List as JavaList, Locale}
+import javax.net.ssl.{SNIHostName, SSLException, SSLSocket, SSLSocketFactory}
+import scala.annotation.tailrec
+import scala.util.Using
+
+final private[http] class Pinned(client: Client, tls: SSLSocketFactory):
+  def exchange(request: Request, at: Address, largest: Response.Largest): Either[Problems, Response] =
+    Pinned.Target.of(request.url).flatMap(target => Pinned.head(request, target, client).map(target -> _)) match
+      case None                 => Left(NonEmptyVector.one(HttpProblem.Malformed(request.url)))
+      case Some((target, head)) =>
+        try
+          Using.resource(Socket()) { plain =>
+            plain.connect(
+              InetSocketAddress(InetAddress.getByAddress(target.host, at.octets), target.port),
+              Pinned.millis(client.connectTimeout)
+            )
+            plain.setSoTimeout(Pinned.millis(client.readTimeout))
+            val answer = target.transport match
+              case Url.Transport.Http  => Pinned.exchanged(plain, head, request, largest.bytes)
+              case Url.Transport.Https =>
+                Using.resource(secured(plain, target))(Pinned.exchanged(_, head, request, largest.bytes))
+            answer.toRight(NonEmptyVector.one(HttpProblem.Oversized(request.url)))
+          }
+        catch case Faults.Caught(fault) => Left(NonEmptyVector.one(HttpProblem.Unreachable(request.url, fault)))
+
+  private def secured(plain: Socket, target: Pinned.Target): SSLSocket =
+    tls.createSocket(plain, target.host, target.port, true) match
+      case secure: SSLSocket =>
+        val parameters = secure.getSSLParameters
+        parameters.setEndpointIdentificationAlgorithm("HTTPS")
+        if !Pinned.literal(target.host) then parameters.setServerNames(JavaList.of(SNIHostName(target.host)))
+        secure.setSSLParameters(parameters)
+        secure.startHandshake()
+        secure
+      case other =>
+        other.close()
+        throw SSLException("the TLS socket factory answered a plain socket")
+
+object Pinned:
+  final private case class Target(
+      transport: Url.Transport,
+      host: String,
+      port: Int,
+      authority: String,
+      path: String
+  )
+
+  private object Target:
+    def of(url: Url): Option[Target] =
+      try
+        val uri = URI(url.text)
+        for
+          transport <- url.transport
+          host <- Option(uri.getHost).filter(_.nonEmpty)
+        yield
+          val explicit = Option.when(uri.getPort >= 0)(uri.getPort)
+          val port = explicit.getOrElse(transport match
+            case Url.Transport.Https => 443
+            case Url.Transport.Http  => 80)
+          val path = Option(uri.getRawPath).filter(_.nonEmpty).getOrElse("/") +
+            Option(uri.getRawQuery).fold("")(query => s"?$query")
+          Target(transport, host, port, explicit.fold(host)(number => s"$host:${number.toString}"), path)
+      catch case _: URISyntaxException => None
+
+  private def reserved: Vector[Header.Name] =
+    Vector(
+      Header.Name("Host"),
+      Header.Name("Content-Length"),
+      Header.Name("Transfer-Encoding"),
+      Header.Name("Connection")
+    )
+
+  private def head(request: Request, target: Target, client: Client): Option[Array[Byte]] =
+    val own = request.headers.map(_.name) ++ request.hidden.map(_.name)
+    val fields =
+      Vector(
+        "Host" -> target.authority,
+        "User-Agent" -> client.agent.text,
+        "Accept-Encoding" -> "identity",
+        "Connection" -> "close"
+      ) ++
+        request.headers.map(header => header.name.text -> header.value.text) ++
+        request.hidden
+          .map(hidden => SecretHeader.revealed(hidden.name, hidden.value))
+          .map(wire => wire.name -> wire.value) ++
+        request.body.map(content => "Content-Length" -> content.size.toString)
+    val clashing = own.exists(name => reserved.exists(_.sameAs(name) == Header.Match.Same))
+    val broken = fields.exists((name, value) => !token(name) || value.exists(lineBreak))
+    Option.unless(clashing || broken)(
+      (s"${verb(request.method)} ${target.path} HTTP/1.1\r\n" +
+        fields.map((name, value) => s"$name: $value\r\n").mkString + "\r\n").getBytes(StandardCharsets.UTF_8)
+    )
+
+  private def token(name: String): Boolean =
+    name.nonEmpty && name.forall(character => !lineBreak(character) && !character.isWhitespace && character != ':')
+
+  private def lineBreak(character: Char): Boolean = character == '\r' || character == '\n'
+
+  private def verb(method: Method): String = method match
+    case Method.Get    => "GET"
+    case Method.Head   => "HEAD"
+    case Method.Post   => "POST"
+    case Method.Put    => "PUT"
+    case Method.Patch  => "PATCH"
+    case Method.Delete => "DELETE"
+
+  private def literal(host: String): Boolean = host.contains(':') || host.forall(c => c.isDigit || c == '.')
+
+  private def millis(seconds: Client.Seconds): Int = (seconds.count * 1000L).min(Int.MaxValue.toLong).toInt
+
+  private def exchanged(socket: Socket, head: Array[Byte], request: Request, room: Long): Option[Response] =
+    val output = socket.getOutputStream
+    output.write(head)
+    request.body.foreach(content => output.write(Array.from(content.toBytes)))
+    output.flush()
+    answer(BufferedInputStream(socket.getInputStream), request.method, room)
+
+  private[http] def answer(input: InputStream, method: Method, room: Long): Option[Response] =
+    finalHead(input, room).flatMap((status, headers) =>
+      body(input, method, status, headers, room).map(bytes =>
+        Response(status, headers, Content.of(IArray.unsafeFromArray(bytes)))
+      )
+    )
+
+  @tailrec private def finalHead(input: InputStream, room: Long): Option[(Status, Vector[Header])] =
+    lines(input, Vector.empty, room) match
+      case None                => None
+      case Some((found, left)) =>
+        val status = statusOf(found.headOption.getOrElse(throw ProtocolException("the answer has no status line")))
+        if status.family == Status.Family.Informational && status != Status(101) then finalHead(input, left)
+        else Some((status, found.drop(1).flatMap(header)))
+
+  @tailrec private def lines(input: InputStream, kept: Vector[String], room: Long): Option[(Vector[String], Long)] =
+    line(input, ByteArrayOutputStream(), room) match
+      case None               => None
+      case Some(("", left))   => Some((kept, left))
+      case Some((text, left)) => lines(input, kept :+ text, left)
+
+  @tailrec private def line(input: InputStream, kept: ByteArrayOutputStream, room: Long): Option[(String, Long)] =
+    if room <= 0L then None
+    else
+      val next = input.read()
+      if next < 0 then throw EOFException("the answer ended inside its head")
+      else if next == '\n'.toInt then
+        Some((String(kept.toByteArray, StandardCharsets.ISO_8859_1).stripSuffix("\r"), room - 1L))
+      else
+        kept.write(next)
+        line(input, kept, room - 1L)
+
+  private def statusOf(line: String): Status =
+    line.split(' ').toVector match
+      case version +: code +: _ if version.startsWith("HTTP/1.") && code.length == 3 && code.forall(_.isDigit) =>
+        Status.of(code.toInt)
+      case _ => throw ProtocolException("the answer's status line is malformed")
+
+  private def header(line: String): Option[Header] =
+    val colon = line.indexOf(':')
+    Option.when(colon > 0 && !line.head.isWhitespace)(
+      Header(Header.Name.of(line.take(colon).trim), Header.Value.of(line.drop(colon + 1).trim))
+    )
+
+  private def field(headers: Vector[Header], name: String): Vector[String] =
+    headers.filter(_.name.sameAs(Header.Name.of(name)) == Header.Match.Same).map(_.value.text)
+
+  private def body(
+      input: InputStream,
+      method: Method,
+      status: Status,
+      headers: Vector[Header],
+      room: Long
+  ): Option[Array[Byte]] =
+    val bodiless = method == Method.Head || status == Status(204) || status == Status(304) ||
+      status.family == Status.Family.Informational
+    val codings = field(headers, "Transfer-Encoding").flatMap(_.split(',')).map(_.trim.toLowerCase(Locale.ROOT))
+    if bodiless then Some(Array.emptyByteArray)
+    else if codings.lastOption.contains("chunked") then chunks(input, ByteArrayOutputStream(), room)
+    else if codings.nonEmpty then upToClose(input, room)
+    else
+      field(headers, "Content-Length").distinct match
+        case Vector()     => upToClose(input, room)
+        case Vector(text) => sized(input, size = length(text), room = room)
+        case _            => throw ProtocolException("the answer names two lengths")
+
+  private def length(text: String): Long =
+    text.toLongOption.filter(_ >= 0L).getOrElse(throw ProtocolException("the answer's length is malformed"))
+
+  private def sized(input: InputStream, size: Long, room: Long): Option[Array[Byte]] =
+    if size > room then None
+    else
+      val bytes = input.readNBytes(size.toInt)
+      if bytes.length.toLong < size then throw EOFException("the answer ended before its length") else Some(bytes)
+
+  private def upToClose(input: InputStream, room: Long): Option[Array[Byte]] =
+    val bytes = input.readNBytes((room.min(Int.MaxValue.toLong - 1L) + 1L).toInt)
+    Option.when(bytes.length.toLong <= room)(bytes)
+
+  @tailrec private def chunks(input: InputStream, kept: ByteArrayOutputStream, room: Long): Option[Array[Byte]] =
+    line(input, ByteArrayOutputStream(), room) match
+      case None               => None
+      case Some((text, left)) =>
+        val size = chunkSize(text)
+        if size == 0L then lines(input, Vector.empty, left).map(_ => kept.toByteArray)
+        else if size > left then None
+        else
+          val bytes = input.readNBytes(size.toInt)
+          if bytes.length.toLong < size then throw EOFException("the answer ended inside a chunk")
+          kept.write(bytes)
+          line(input, ByteArrayOutputStream(), left - size) match
+            case None              => None
+            case Some(("", after)) => chunks(input, kept, after)
+            case Some((_, _))      => throw ProtocolException("a chunk runs past its size")
+
+  private def chunkSize(line: String): Long =
+    val digits = line.takeWhile(_ != ';').trim
+    val size =
+      if digits.nonEmpty && digits.forall(Character.digit(_, 16) >= 0) && digits.length <= 15 then
+        JavaLong.parseLong(digits, 16)
+      else -1L
+    if size < 0L then throw ProtocolException("a chunk's size is malformed") else size
