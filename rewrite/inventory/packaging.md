@@ -24,7 +24,9 @@ Sources: `scripts/bundle/`, `scripts/ci/`, `scripts/dev/`, `justfile`, `.github/
 - [ ] the OCR converter: a relocatable python-build-standalone CPython with docling and pymupdf4llm, a stateless
       sidecar (`POST /convert`, `/thumbnail`, `/inspect`, `GET /health`, ADR 0013)
 - [ ] installers: `install-macos.sh` (LaunchAgent `com.histmersion.server`, keeps the user's environment entries,
-      ADR 0006), `install-linux.sh` (systemd user unit), uninstallers, `user-config.sh`, `histmersion.conf.template`
+      ADR 0006), `install-linux.sh` (systemd user unit), uninstallers, `user-config.sh`, `histmersion.conf.template`;
+      next has no default `db.url` (`../migration.md` §6), so an installer writes it into the user file (the bundled
+      cluster's address) when the file sets none, and keeps an existing one
 - [ ] scripts in Bash 3.2, their tests isolated from the machine (ADR 0007)
 - [ ] macOS local signing identity, untrusted by default (ADR 0002); optional GPG provenance checked at every start
       (ADR 0003)

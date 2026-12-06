@@ -23,18 +23,11 @@ object Page:
 
   object File:
     enum Unknown derives CanEqual:
-      case Undeclared(key: Setting.Key)
       case OutsideRoot(key: Setting.Key)
 
       def sentence: Sentence = this match
-        case Undeclared(key)  => Sentence.lift.carried(key).followedBy(" is no setting: it is ignored")
         case OutsideRoot(key) =>
           Sentence.lift.carried(key).followedBy(" is no setting: it is ignored (settings go under histmersion { … })")
-
-    object Unknown:
-      def of(key: Setting.Key): Unknown = key.under(Setting.Key("histmersion")) match
-        case Setting.Placement.Inside  => Undeclared(key)
-        case Setting.Placement.Outside => OutsideRoot(key)
 
     type Path = Path.T
     object Path extends Newtype[String, Pure]
@@ -61,6 +54,8 @@ object Page:
   object Sentence extends Newtype[String, Pure]:
     extension (sentence: Sentence)
       private[settings] def followedBy(rest: String): Sentence = carry(unwrap(sentence) + rest)
+      private[settings] def joined(separator: String, next: Sentence): Sentence =
+        carry(unwrap(sentence) + separator + unwrap(next))
 
   enum Setup derives CanEqual:
     case Due, Done

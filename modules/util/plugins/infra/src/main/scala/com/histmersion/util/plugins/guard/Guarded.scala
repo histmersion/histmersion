@@ -2,8 +2,9 @@ package com.histmersion.util.plugins.guard
 
 import com.histmersion.domain.kernel.problem.{Problem as KernelProblem, Problems}
 import com.histmersion.kernel.boundary.faults.Faults
-import com.histmersion.plugin.api.{Plugin, SecretVault, Settings}
+import com.histmersion.plugin.api.{Log, Plugin, SecretVault, Settings, SourceFetcher}
 import com.histmersion.util.plugins.{PluginSet, ProviderCalled, Staged}
+import java.nio.charset.StandardCharsets
 import java.time.{Clock, Duration}
 import java.util.ServiceLoader
 import scala.annotation.tailrec
@@ -35,6 +36,18 @@ final class Guarded(limit: Duration, clock: Clock, journal: ProviderCalled.Journ
   ): Either[Problems, SecretVault.Revealed] =
     call(vault.plugin).guarded(ProviderCalled.Operation.resolve)(vault.value.resolve(reference))
 
+  def access(fetcher: Staged.Contribution[SourceFetcher]): Either[Problems, SourceFetcher.Access] =
+    call(fetcher.plugin).guarded(ProviderCalled.Operation.describe)(Right(fetcher.value.access))
+
+  def fetch(
+      fetcher: Staged.Contribution[SourceFetcher],
+      work: SourceFetcher.Work,
+      context: SourceFetcher.Context
+  ): Either[Problems, SourceFetcher.Fetched] =
+    call(fetcher.plugin).guarded(ProviderCalled.Operation.fetch)(
+      Right(Guarded.checked(fetcher.value.fetch(work, context), context))
+    )
+
   private def described(service: Plugin): Either[Problems, Plugin.Info] =
     call(Guarded.unidentified).guarded(ProviderCalled.Operation.describe)(Right(service.info))
 
@@ -46,3 +59,22 @@ object Guarded:
   final case class Discovered(loader: ClassLoader, found: Vector[Found], problems: Vector[KernelProblem])
 
   private def unidentified: Plugin.Info.Id = Plugin.Info.Id("unidentified")
+
+  private def checked(fetched: SourceFetcher.Fetched, context: SourceFetcher.Context): SourceFetcher.Fetched =
+    fetched match
+      case SourceFetcher.Fetched.Found(file)
+          if file.extension.plain.equalsIgnoreCase("pdf") && !pdf(file.bytes.plain) =>
+        context.log.info(Log.Line("its copy is named a PDF and is none: no copy"))
+        SourceFetcher.Fetched.Miss(
+          SourceFetcher.Absence.NotHeld,
+          Plugin.Failure.Broken(Plugin.Failure.Breakage.Garbled)
+        )
+      case SourceFetcher.Fetched.Found(file)              => SourceFetcher.Fetched.Found(file)
+      case SourceFetcher.Fetched.Miss(absence, failure)   => SourceFetcher.Fetched.Miss(absence, failure)
+      case SourceFetcher.Fetched.Refused(refusal, reason) => SourceFetcher.Fetched.Refused(refusal, reason)
+
+  private def pdf(bytes: IArray[Byte]): Boolean =
+    bytes.length > PdfProbe && String(bytes.iterator.take(PdfProbe).toArray, StandardCharsets.ISO_8859_1)
+      .contains("%PDF")
+
+  private def PdfProbe = 1024
