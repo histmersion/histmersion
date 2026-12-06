@@ -97,6 +97,7 @@ object HistmersionBuild extends AutoPlugin {
       .settings(settings(part))
       .dependsOn((part.dependsOn ++ Canary.extraEdges(part)).map(id => ClasspathDependency(LocalProject(id), None))*)
       .dependsOn(Architecture.providedEdges(part).map(id => ClasspathDependency(LocalProject(id), Some("provided")))*)
+      .dependsOn(Architecture.testEdges(part).map(id => ClasspathDependency(LocalProject(id), Some("test->compile")))*)
     part.platform match {
       case Target.JS  => base.enablePlugins(ScalaJSPlugin)
       case Target.JVM => base
