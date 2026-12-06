@@ -16,7 +16,7 @@ final class InstanceControllersSuite extends FunSuite:
       presence = Page.File.Presence.Exists,
       version = Page.File.Version("ab"),
       unknown = Vector(
-        Page.File.Unknown.Undeclared(Setting.Key("histmersion.ui.titel")),
+        Page.File.Unknown.OutsideRoot(Setting.Key("port")),
         Page.File.Unknown.OutsideRoot(Setting.Key("server.port"))
       )
     )
@@ -25,7 +25,7 @@ final class InstanceControllersSuite extends FunSuite:
       About.ConfigFile(
         path = Some(About.ConfigFile.Path("/home/a/.config/histmersion/histmersion.conf")),
         loaded = About.ConfigFile.Loaded(literal = true),
-        unknownKeys = Vector(Field.Key("histmersion.ui.titel"), Field.Key("server.port"))
+        unknownKeys = Vector(Field.Key("port"), Field.Key("server.port"))
       )
     )
 

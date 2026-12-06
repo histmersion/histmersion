@@ -23,6 +23,10 @@ import com.histmersion.config.settings.{Layers, McpConfig}
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.util.nonempty.NonEmptyVector
 import com.histmersion.util.runtime.{Graph, Hot, Live, Plan}
+import com.histmersion.domain.library.acquisition.UpstreamQuotaService
+import com.histmersion.plugin.api.UpstreamBudget
+import com.histmersion.util.plugins.{FetchChain, PluginSet}
+import com.histmersion.util.plugins.guard.{Guarded, HostDownload, PluginLog}
 import com.histmersion.util.settings.Setting
 import com.histmersion.util.settings.instance.{InstanceControllers, InstanceHandlers}
 import com.histmersion.util.settings.{
@@ -57,8 +61,18 @@ final class Composition(
     val listLimit: Live[Paging.Size],
     val mcpLimits: Live[Mcp.Limits],
     val reloading: Reloading^,
-    val restarter: Restarter
+    val restarter: Restarter,
+    val upstreamQuotas: UpstreamQuotaService,
+    val upstreamBudgets: UpstreamBudget.Lender
 ):
+  def fetchChain(
+      guarded: Guarded,
+      sink: PluginLog.Sink,
+      download: HostDownload^,
+      plugins: PluginSet
+  ): FetchChain^{download, upstreamBudgets} =
+    FetchChain(guarded, sink, download, upstreamBudgets, plugins.registered.toSet)
+
   lazy val page: UiConfig = UiConfig(
     tiles = UiConfig.Tiles.lift.rewrapped(ui.tiles),
     tilesMaxZoom = UiConfig.Zoom.lift.rewrapped(ui.tilesMaxZoom),

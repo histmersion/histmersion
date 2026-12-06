@@ -1,0 +1,1 @@
+{"verb":"GET","url":"https://api.core.ac.uk/v3/search/works/?q=doi%3A%2210.1371%2Fjournal.pone.0227504%22&limit=1","status":200,"headers":[{"name":"content-type","value":"application/json"},{"name":"x-ratelimit-limit","value":"10"},{"name":"x-ratelimit-remaining","value":"10"}]}
