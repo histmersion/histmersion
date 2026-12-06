@@ -3,8 +3,19 @@ package com.histmersion.util.runtime
 import java.util.concurrent.{CountDownLatch, TimeUnit}
 import java.util.concurrent.atomic.AtomicReference
 import munit.FunSuite
+import scala.caps.SharedCapability
 
 final class RuntimeSuite extends FunSuite:
+  final private class Resource extends SharedCapability:
+    def read: Int = 42
+
+  test("a scope and a library callback may capture the resource they explicitly name"):
+    val resource = Resource()
+    val read = Scope.supervisedWith(resource) {
+      summon[Scope].lendingWith(resource)(resource.read)
+    }
+    assertEquals(read, 42)
+
   test("a fork runs beside its parent and is joined inside its scope"):
     assertEquals(Scope.supervised(Scope.fork(21 * 2).join()), 42)
 

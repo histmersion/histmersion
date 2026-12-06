@@ -23,9 +23,9 @@ final case class JobRow(
     params: String,
     detail: Option[String],
     result: Option[String],
-    citekey: Option[String],
-    sha256: Option[String],
-    acquireItem: Option[Int]
+    citekey: Option[Job.Context.Citekey],
+    sha256: Option[Job.Context.Sha256],
+    acquireItem: Option[Job.Context.AcquireItem]
 ) derives DbCodec:
   def errorReadable: JobRow.Error = error match
     case None                                                      => JobRow.Error.Absent
@@ -49,6 +49,7 @@ final case class JobRow(
     for
       stored <- stage
       by <- recordedCreator
+      errors <- StoredEntry.errors(error)
     yield Job(
       id = id,
       kind = kind,
@@ -56,7 +57,9 @@ final case class JobRow(
       progress = progress,
       creator = by,
       created = created,
-      updated = updated
+      updated = updated,
+      context = Job.Context(citekey, sha256, acquireItem),
+      errors = errors
     )
 
 object JobRow:

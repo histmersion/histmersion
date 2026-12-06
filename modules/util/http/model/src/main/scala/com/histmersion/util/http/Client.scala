@@ -8,6 +8,9 @@ final case class Client(agent: Client.Agent, connectTimeout: Client.Seconds, rea
     derives CanEqual
 
 object Client:
+  enum Protocol derives CanEqual:
+    case Automatic, Http1
+
   type Agent = Agent.T
   object Agent extends Newtype[String, Pure]:
     extension (agent: Agent) private[http] def text: String = unwrap(agent)
