@@ -7,7 +7,7 @@ import com.histmersion.domain.personal.{Bookmark, Note, Personal, ReadMark, Targ
 import com.histmersion.kernel.boundary.db.NewtypeDb.given
 import com.histmersion.util.database.{Instance, Sql, TestDatabase}
 import com.histmersion.util.database.Sql.{rows, written}
-import com.histmersion.util.identity.Origin
+import com.histmersion.util.identity.{Origin, Reference}
 import java.time.{Clock, Instant, ZoneOffset}
 import munit.FunSuite
 
@@ -18,6 +18,7 @@ final class PersonalTablesSuite extends FunSuite:
   private val halved = Id.v7[Bookmark](Instant.parse("2026-12-04T10:00:03Z"), Id.Random(high = 7L, low = 8L))
   private val stranger = Id.v7[Bookmark](Instant.parse("2026-12-04T10:00:04Z"), Id.Random(high = 9L, low = 10L))
   private val noted = Id.v7[Note](Instant.parse("2026-12-04T10:00:05Z"), Id.Random(high = 11L, low = 12L))
+  private val untidy = Id.v7[Note](Instant.parse("2026-12-04T10:00:07Z"), Id.Random(high = 15L, low = 16L))
   private val marked = Id.v7[ReadMark](Instant.parse("2026-12-04T10:00:06Z"), Id.Random(high = 13L, low = 14L))
   private val at = Personal.Time.of(Clock.fixed(Instant.parse("2026-12-04T10:15:30Z"), ZoneOffset.UTC))
   private val manual = """{"kind": "manual", "surface": "web"}"""
@@ -43,12 +44,14 @@ final class PersonalTablesSuite extends FunSuite:
                     VALUES ($stranger, 'event', 'e1', $origin, $at, $at, $robot::jsonb)""".update.written,
               sql"""INSERT INTO notes (id, target_kind, target_id, body, origin, created_at, updated_at, creator)
                     VALUES ($noted, 'article', 'troy', 'compare with Korfmann', $origin, $at, $at, $manual::jsonb)""".update.written,
+              sql"""INSERT INTO notes (id, target_kind, target_id, body, origin, created_at, updated_at, creator)
+                    VALUES ($untidy, 'article', 'troy', 'ends in a blank ', $origin, $at, $at, $manual::jsonb)""".update.written,
               sql"""INSERT INTO read_marks (id, target_kind, target_id, read_at, origin, created_at, updated_at)
                     VALUES ($marked, 'source', 'hittite2003', $at, $origin, $at, $at)""".update.written
             ).sum
           )
         )
-        assertEquals(seeded, Right(6))
+        assertEquals(seeded, Right(7))
         val report = database.transactor.read(PersonalTables().check(Sql.FetchSize(2)))
         assertEquals(
           report,
@@ -59,7 +62,7 @@ final class PersonalTablesSuite extends FunSuite:
                 removed = 1L,
                 malformed = Map(Malformed.HalfPeriod -> 1L, Malformed.UnreadableCreator -> 1L)
               ),
-              notes = PersonalTables.Count(read = 1L, removed = 0L, malformed = Map.empty),
+              notes = PersonalTables.Count(read = 1L, removed = 0L, malformed = Map(Malformed.UntidyBody -> 1L)),
               readMarks = PersonalTables.Count(read = 1L, removed = 0L, malformed = Map.empty)
             )
           )
@@ -67,7 +70,7 @@ final class PersonalTablesSuite extends FunSuite:
         val read = database.transactor.read(
           (
             sql"${BookmarkRow.selected} WHERE id = $kept".query[BookmarkRow].rows.map(_.map(_.bookmark)),
-            sql"${NoteRow.selected}".query[NoteRow].rows.map(_.map(_.note)),
+            sql"${NoteRow.selected} ORDER BY id".query[NoteRow].rows.map(_.map(_.note)),
             sql"${ReadMarkRow.selected}".query[ReadMarkRow].rows.map(_.map(_.readMark))
           )
         )
@@ -82,7 +85,7 @@ final class PersonalTablesSuite extends FunSuite:
                   Bookmark(
                     id = kept,
                     owner = owner,
-                    target = Target.Item(Target.Kind.Source, Target.Key("hittite2003"), None),
+                    target = Target.Item(Reference.Kind.Source, Target.Key("hittite2003"), None),
                     label = Some(Bookmark.Label("read first")),
                     shown = Some(Target.Label("Hittite texts")),
                     creator = web,
@@ -99,7 +102,7 @@ final class PersonalTablesSuite extends FunSuite:
                   Note(
                     id = noted,
                     owner = owner,
-                    target = Target.Item(Target.Kind.Article, Target.Key("troy"), None),
+                    target = Target.Item(Reference.Kind.Article, Target.Key("troy"), None),
                     body = Note.Body("compare with Korfmann"),
                     shown = None,
                     creator = web,
@@ -107,7 +110,8 @@ final class PersonalTablesSuite extends FunSuite:
                     created = at,
                     updated = at
                   )
-                )
+                ),
+                Left(Malformed.UntidyBody)
               )
             ),
             Right(
@@ -116,7 +120,7 @@ final class PersonalTablesSuite extends FunSuite:
                   ReadMark(
                     id = marked,
                     owner = owner,
-                    item = Target.Item(Target.Kind.Source, Target.Key("hittite2003"), None),
+                    item = Target.Item(Reference.Kind.Source, Target.Key("hittite2003"), None),
                     shown = None,
                     read = Some(at),
                     opened = None,
