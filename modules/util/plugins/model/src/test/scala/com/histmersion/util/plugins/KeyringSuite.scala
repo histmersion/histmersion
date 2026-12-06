@@ -15,6 +15,7 @@ final class KeyringSuite extends FunSuite:
     PluginSet(
       Vector.empty,
       Vector.empty,
+      Vector.empty,
       holders.map((plugin, value) => PluginSet.Held(plugin, setting) -> Secret(value)).toMap,
       Vector.empty
     )
