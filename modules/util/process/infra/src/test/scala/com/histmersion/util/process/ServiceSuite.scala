@@ -1,6 +1,7 @@
 package com.histmersion.util.process
 
 import com.histmersion.util.runtime.Scope
+import com.histmersion.util.storage.{Content, Directory, Files, Key, Location, Root}
 import java.util.concurrent.{CountDownLatch, TimeUnit}
 import java.util.concurrent.atomic.AtomicReference
 import munit.FunSuite
@@ -71,3 +72,25 @@ final class ServiceSuite extends FunSuite:
     service.stop()
     service.stop()
     assertEquals(service.await(), ExitCode(7))
+
+  test("a service runs in the directory granted by storage"):
+    val store: Files = Files.mount(Location.Scratch, Root("target/service-directory")).getOrElse(fail("no root"))
+    val result = store.temporary {
+      val lent = summon[Files]
+      assertEquals(lent.write(Key("marker"), Content.utf8("granted directory")), Right(()))
+      Scope.supervisedWith(lent) {
+        val output = AtomicReference("")
+        val exit = lent.directory(Key.Root) {
+          Processes
+            .launching(Map.empty)
+            .service(
+              launch(Argument("cat marker")),
+              content => { val _ = output.updateAndGet(_ + content.text) },
+              summon[Directory]
+            )(summon[Service].await())
+        }
+        assertEquals(exit, Right(Right(ExitCode(0))))
+        assertEquals(output.get(), "granted directory")
+      }
+    }
+    assertEquals(result, Right(()))

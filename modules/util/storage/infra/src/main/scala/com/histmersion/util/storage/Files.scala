@@ -4,15 +4,18 @@ import com.histmersion.domain.kernel.capability.Io
 import com.histmersion.domain.kernel.problem.{Problem, Problems}
 import com.histmersion.kernel.boundary.faults.Faults
 import com.histmersion.util.nonempty.NonEmptyVector
-import java.nio.file.{Files as Disk, LinkOption, Path, StandardCopyOption}
+import java.nio.file.{Files as Disk, LinkOption, Path, StandardCopyOption, StandardOpenOption}
 import java.util.concurrent.atomic.{AtomicLong, AtomicReference}
 import scala.jdk.CollectionConverters.*
 
 sealed trait Files extends Io:
   def location: Location
   def path(key: Key): Root
+  def directory[A](key: Key)(work: Directory^ ?=> A): Either[Problems, A]
   def read(key: Key): Either[Problems, Content]
   def write(key: Key, content: Content): Either[Problems, Unit]
+  def append(key: Key, content: Content): Either[Problems, Unit]
+  def executable(key: Key): Boolean
   def plain(key: Key): Boolean
   def deleteEmpty(key: Key): Either[Problems, Unit]
   def exists(key: Key): Boolean
@@ -23,7 +26,7 @@ sealed trait Files extends Io:
 
 object Files:
   def mount(location: Location, root: Root): Either[Problems, Files] =
-    try Right(Mounted(location, Disk.createDirectories(Path.of(root.text)).toAbsolutePath.normalize))
+    try Right(Mounted(location, Disk.createDirectories(Path.of(root.text)).toRealPath()))
     catch case Faults.Caught(fault) => Left(NonEmptyVector.one(StorageProblem.Unmounted(location, root, fault)))
 
   def existing(location: Location, root: Root): Either[Problems, Files] =
@@ -40,6 +43,14 @@ object Files:
 
   final private class Mounted(val location: Location, root: Path) extends Files:
     def path(key: Key): Root = Root.of(at(key).toString)
+
+    def directory[A](key: Key)(work: Directory^ ?=> A): Either[Problems, A] = guarded(key):
+      val path = at(key)
+      if !Disk.isDirectory(path) then refused(StorageProblem.NotADirectory(location, key))
+      else
+        val real = path.toRealPath()
+        if !real.startsWith(root) then refused(StorageProblem.OutsideRoot(location, key))
+        else Right(work(using Directory(real.toFile)))
 
     private def at(key: Key): Path = if key.isRoot then root else root.resolve(key.text)
 
@@ -65,6 +76,16 @@ object Files:
           Right(())
         finally
           val _ = Disk.deleteIfExists(staged)
+
+    def append(key: Key, content: Content): Either[Problems, Unit] = guarded(key):
+      val path = at(key)
+      if key.isRoot || Disk.isDirectory(path) then refused(StorageProblem.NotAFile(location, key))
+      else
+        val _ = Disk.createDirectories(path.getParent)
+        val _ = Disk.write(path, Array.from(content.toBytes), StandardOpenOption.CREATE, StandardOpenOption.APPEND)
+        Right(())
+
+    def executable(key: Key): Boolean = Disk.isRegularFile(at(key)) && Disk.isExecutable(at(key))
 
     def plain(key: Key): Boolean = Disk.isRegularFile(at(key), LinkOption.NOFOLLOW_LINKS)
 
@@ -118,6 +139,9 @@ object Files:
   ) extends Files:
     def path(key: Key): Root = Root.of(s"memory:${location.toString}/${at(key).text}")
 
+    def directory[A](key: Key)(work: Directory^ ?=> A): Either[Problems, A] =
+      refused(StorageProblem.NotADirectory(location, key))
+
     private def at(key: Key): Key = base / key
 
     private def isDirectory(key: Key): Boolean =
@@ -135,6 +159,17 @@ object Files:
       else
         val _ = entries.updateAndGet(_.updated(at(key), content))
         Right(())
+
+    def append(key: Key, content: Content): Either[Problems, Unit] =
+      if key.isRoot || isDirectory(key) then refused(StorageProblem.NotAFile(location, key))
+      else
+        val _ = entries.updateAndGet { current =>
+          val prior = current.get(at(key)).toVector.flatMap(bytes => Array.from(bytes.toBytes))
+          current.updated(at(key), Content.of(IArray.unsafeFromArray((prior ++ Array.from(content.toBytes)).toArray)))
+        }
+        Right(())
+
+    def executable(key: Key): Boolean = plain(key)
 
     def plain(key: Key): Boolean = entries.get.contains(at(key))
 
