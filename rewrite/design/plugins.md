@@ -39,13 +39,45 @@ exceptions/linkage failures and disabled registrations. Host tests cover withhol
 credential withdrawal and targeted reloads. This prerequisite does not provide the Calibre implementation, batch
 sync/audit operations, or a library ingest caller.
 
-Calibre is blocked pending a separate enforcement prerequisite: `plugins-calibre` currently has only the Scala,
-Iron and sttp library allowance and no upstream dependency. Its machine JSON and sqlite JSON replies need the
-Kindlings JSON AST already used by the other first-party parsers. Add jsoniter core and `kindlings-jsoniter-json`
-(AST only, no derivation) to that part in an enforcement-only change before implementing the parser; do not introduce
-a replacement JSON parser to avoid that change. The port will also need explicit bounded host launchers for the fixed
-`calibredb`/`sqlite3` tools (both server and testkit currently withhold all process bounds), and crafted on-disk fixture
-tests for reads, fallback and write-back. No personal Calibre library is a test fixture.
+### Calibre collection (M4, SPI generation 8)
+
+The owner-approved 2026-12-06 allowance gives `plugins-calibre` jsoniter core and `kindlings-jsoniter-json`
+(AST only, no derivation). `Calibre.Plugin` registers `calibre` when `library-path` names an explicit absolute
+folder. The default is unset: there is no HOME expansion, library discovery or executable-path setting. The
+manifest grants only the `library-path` file root, `calibredb` and `sqlite3` tools, and `source-collections`.
+`write-back` retains master's true default; setting it false withholds Add, Replace, Update and Set. No collection
+exists until a library folder is configured explicitly.
+
+Reads use `calibredb list --for-machine`; unavailable, busy or malformed answers fall back to `sqlite3 -readonly
+-json` over the same library's `metadata.db`. A withheld tool does not trigger a fallback. Search defaults to
+`search-limit = 20`; an unfiltered enumeration defaults to `all-limit = 1000000`; explicit positive query limits
+win. The sqlite query quotes search literals and admits only numeric ids. Metadata includes publication date,
+publisher, description, tags, identifiers, formats and cover availability. Original and cover reads resolve the id
+again, strip only the exact configured root from machine paths, and read relative paths through the granted files.
+Original preference is the requested format, then PDF, then EPUB; unsupported-only entries have no default original.
+
+Every write requires the advertised write-back capability and a successful machine read without a sqlite fallback.
+Calibre's own local-library refusal while its GUI is running stops the write; no `--enable-local-write` or extra
+process probe is used. Writes use only `calibredb add`, `add_format` and `set_metadata`. Updates retain existing nonblank publisher
+and description, preserve an existing ISBN and unrelated identifiers, and replace a changed DOI. Explicit Set
+accepts only the declared Calibre fields and refuses blank titles/authors. Batch sync/audit and an ingest caller
+remain outside this collection slice.
+
+SPI generation 8 adds `Files.readable` and `Files.staged`. Readability opens and reads at most one byte, so checking
+`metadata.db` never copies the database into memory. Staging validates the root and a single relative filename,
+writes into a unique folder beneath that root, lends the input path to the process call, and cleans up on success,
+failure or exception. Rooted storage refuses symlink leaves and ancestors for reads, writes, probes and lists;
+move checks both paths. These path checks do not claim protection against concurrent filesystem replacement.
+
+The server's typed `histmersion.plugin-host.tools` settings bound the two fixed tools: calibredb 20 seconds, sqlite3
+10 seconds, each with a 16 MiB output ceiling and 250 ms termination grace by default (`time` and `grace` are
+milliseconds, `output` is bytes).
+Missing tool settings withhold all process execution. The settings cannot add tool names; every other tool remains
+unbounded and refused. The testkit's `Site.processes` defaults to withholding every tool; tests can lend controlled
+launchers. Calibre's suite crafts
+small SQLite libraries under this worktree's `target/`, uses a bounded fixture calibredb process and real read-only
+sqlite3, and exercises reads, fallback, write-back, busy/read-only refusal and unsafe paths. No personal library
+is a fixture.
 
 ## 2. Authority: a plugin gets only what it declares (G120, E35)
 
@@ -115,7 +147,7 @@ takes it when it is built.
 - As built (M4 P1, the server): the server opens util.http's `Http` once for its whole run (`histmersion.http.*`,
   set once) and builds the first plugin generation at start (`server.PluginBoot`: the guard's budget is
   `histmersion.plugin-host.call-seconds`, the plugins' log lines go to the server's log through `guard.PluginLog`,
-  processes run with no tool bounds yet, so every tool is `Ungranted`, and `ProviderCalled` goes to
+  processes use the host's typed bounds for the fixed `calibredb` and `sqlite3` tools (every other tool is `Ungranted`), and `ProviderCalled` goes to
   `Journal.none` until the structured log's writer exists).
 - As built (M4 P1, the rebuild; coordinator's option (a)): the plugin set is a hot node (`plugins`, key
   `histmersion.plugins`, `server.PluginBoot.node`): the graph lends the build the server's `Http` as a context parameter
