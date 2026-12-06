@@ -5,7 +5,18 @@ import com.histmersion.api.settings.instance.{About, Info}
 import com.histmersion.config.settings.{LayeredSettings, Layers, ReferenceConf, Ui}
 import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.domain.kernel.paging.Paging
-import com.histmersion.domain.personal.{Bookmark, BookmarkService, Note, NoteService, Referables}
+import com.histmersion.domain.personal.{
+  Bookmark,
+  BookmarkService,
+  Note,
+  NoteService,
+  Personal,
+  Readables,
+  ReadingService,
+  ReadMark,
+  Referables,
+  Target
+}
 import com.histmersion.kernel.Secret
 import com.histmersion.operations.registry.Mcp
 import com.histmersion.util.database.Schema
@@ -74,7 +85,18 @@ final case class TestComposition(
           referables = Referables.none
         )
       ),
+      reading = ReadingService.InMemory(
+        AtomicReference(Map.empty[(Personal.Owner, Target.Kind, Target.Key), ReadMark]),
+        ReadingService.Site(
+          clock = TestComposition.clock,
+          ids = Ids(TestComposition.clock, Random(29)),
+          origin = TestComposition.origin,
+          referables = Referables.none,
+          readables = Readables.none
+        )
+      ),
       listLimit = Live.fixed(Paging.Size(200)),
+      noteLength = Live.fixed(Note.Length(50000)),
       mcpLimits = Live.fixed(mcpLimits),
       reloading = Reloading(Graph[Layers, Http^{}](layers, TestComposition.clock), settings, Reload.Drain(0L))(using
         TestComposition.offline

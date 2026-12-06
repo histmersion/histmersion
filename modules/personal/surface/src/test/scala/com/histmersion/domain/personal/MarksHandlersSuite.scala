@@ -6,7 +6,10 @@ import com.histmersion.api.personal.{
   Bookmark as WireBookmark,
   Note as WireNote,
   PersonalOperations,
-  Target as WireTarget
+  ReadMark as WireReadMark,
+  ReadOpened as WireReadOpened,
+  Target as WireTarget,
+  UnreadPage as WireUnreadPage
 }
 import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.domain.kernel.paging.Paging
@@ -29,7 +32,26 @@ final class MarksHandlersSuite extends FunSuite:
   private val readers = new Authorizer.Policy:
     def permits(principal: Principal): Set[Grant.Name] = Set(Grant.PersonalRead.name)
 
+  private def unread(key: Target.Key, title: Target.Label): Readable.Unread =
+    Readable.Unread(
+      item = Target.Item(Target.Kind.Source, key, None),
+      title = title,
+      authors = Vector.empty,
+      year = None,
+      status = None,
+      period = None
+    )
+
   private def handlers(policy: Authorizer.Policy, limit: Paging.Size): MarksHandlers =
+    val sources = Readable.InMemory(
+      Target.Kind.Source,
+      AtomicReference(
+        Vector(
+          unread(Target.Key("beckman2003"), Target.Label("Hittite Diplomatic Texts")),
+          unread(Target.Key("bryce2005"), Target.Label("The Kingdom of the Hittites"))
+        )
+      )
+    )
     val clock = Clock.fixed(Instant.parse("2026-12-05T10:15:30Z"), ZoneOffset.UTC)
     val site = BookmarkService.Site(
       clock = clock,
@@ -47,7 +69,18 @@ final class MarksHandlersSuite extends FunSuite:
       MarksControllers(
         bookmarks = BookmarkService.InMemory(AtomicReference(Map.empty[Id[Bookmark], Bookmark]), site),
         notes = NoteService.InMemory(AtomicReference(Map.empty[Id[Note], Note]), noteSite),
-        listLimit = Live.fixed(limit)
+        reading = ReadingService.InMemory(
+          AtomicReference(Map.empty[(Personal.Owner, Target.Kind, Target.Key), ReadMark]),
+          ReadingService.Site(
+            clock = noteSite.clock,
+            ids = Ids(clock, Random(29)),
+            origin = site.origin,
+            referables = Referables.none,
+            readables = Readables.of(Vector(sources)).getOrElse(fail("one owner per kind"))
+          )
+        ),
+        listLimit = Live.fixed(limit),
+        noteLength = Live.fixed(Note.Length(40))
       ),
       Authorizer(policy)
     )
@@ -206,7 +239,69 @@ final class MarksHandlersSuite extends FunSuite:
     refusedFor(PersonalOperations.EditNote, (note.id, WireNote.Edit(WireNote.Text("y"), None)))
     refusedFor(PersonalOperations.RemoveNote, note.id)
 
+  test("a note's text is tidied as written: line ends to LF, trailing blanks dropped; blank or too long, refused"):
+    val marks = handlers(everyone, Paging.Size(200))
+    val tidied = noted(marks, beckman, WireNote.Text("first\r\nsecond  \r\n\t \n"))
+    assertEquals(tidied.map(_.text), Right(WireNote.Text("first\nsecond")))
+    val blank = noted(marks, beckman, WireNote.Text(" \r\n\t"))
+    assertEquals(blank.left.map(_.toVector), Left(Vector(Note.Problem.Blank)))
+    val long = noted(marks, beckman, WireNote.Text("forty-one characters, one more than fits!"))
+    assertEquals(long.left.map(_.toVector), Left(Vector(Note.Problem.TooLong(Note.Length(40)))))
+    val fits = noted(marks, beckman, WireNote.Text("forty characters exactly, and blanks too    \n"))
+    assertEquals(fits.map(_.text), Right(WireNote.Text("forty characters exactly, and blanks too")))
+    val note = tidied.fold(problems => fail(problems.toString), identity)
+    val edit = WireNote.Edit(WireNote.Text("   "), Some(note.updatedAt))
+    assertEquals(
+      marks.answer(PersonalOperations.EditNote, (note.id, edit), person).left.map(_.toVector),
+      Left(Vector(Note.Problem.Blank))
+    )
+
   test("a note on a period is refused as the caller's mistake"):
     val marks = handlers(everyone, Paging.Size(200))
     val refused = noted(marks, lateBronze, WireNote.Text("collapse"))
     assertEquals(refused.left.map(_.toVector.map(_.outcome)), Left(Vector(Outcome.Usage)))
+
+  test("a source marked read leaves the unread page and is listed as read; opened, it is listed as opened"):
+    val marks = handlers(everyone, Paging.Size(200))
+    val set = WireReadMark.Set(
+      kind = WireTarget.Kind.Source,
+      id = WireTarget.Key("beckman2003"),
+      read = WireReadMark.Read(true),
+      title = None
+    )
+    val read =
+      marks.answer(PersonalOperations.MarkRead, set, person).fold(problems => fail(problems.toString), identity)
+    assertEquals(
+      (read.id, read.title, read.read),
+      (WireTarget.Key("beckman2003"), WireTarget.Title("beckman2003"), WireReadMark.Read(true))
+    )
+    assert(read.readAt.isDefined)
+    val left = marks.answer(PersonalOperations.Unread, (None, None, None), person)
+    assertEquals(
+      left.map(page => (page.rows.map(_.id), page.total)),
+      Right((Vector(WireTarget.Key("bryce2005")), WireUnreadPage.Total(1)))
+    )
+    assertEquals(left.map(_.rows.map(_.title)), Right(Vector(WireTarget.Title("The Kingdom of the Hittites"))))
+    val opened = WireReadOpened(kind = WireTarget.Kind.Source, id = WireTarget.Key("bryce2005"), title = None)
+    val seen =
+      marks.answer(PersonalOperations.MarkOpened, opened, person).fold(problems => fail(problems.toString), identity)
+    assertEquals((seen.read, seen.openedAt.isDefined), (WireReadMark.Read(false), true))
+    val listed = marks.answer(PersonalOperations.Reading, (None, Some(WireReadMark.Show.Opened), None), person)
+    assertEquals(listed.map(_.map(_.id)), Right(Vector(WireTarget.Key("bryce2005"))))
+    assertEquals(
+      marks.answer(PersonalOperations.Reading, (None, None, None), person).map(_.map(_.id)),
+      Right(Vector(WireTarget.Key("beckman2003")))
+    )
+
+  test("only sources and articles are read; a period is no item"):
+    val marks = handlers(everyone, Paging.Size(200))
+    val place = WireReadOpened(kind = WireTarget.Kind.Place, id = WireTarget.Key("troy"), title = None)
+    assertEquals(
+      marks.answer(PersonalOperations.MarkOpened, place, person).left.map(_.toVector),
+      Left(Vector(ReadMark.Problem.Unreadable(Target.Kind.Place)))
+    )
+    val period = WireReadOpened(kind = WireTarget.Kind.Period, id = WireTarget.Key("x"), title = None)
+    assertEquals(
+      marks.answer(PersonalOperations.MarkOpened, period, person).left.map(_.toVector),
+      Left(Vector(Target.Problem.NotAnItem))
+    )

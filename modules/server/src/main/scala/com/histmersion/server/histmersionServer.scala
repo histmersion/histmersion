@@ -19,6 +19,9 @@ import com.histmersion.domain.personal.{
   NoteService,
   PostgresBookmarkRepository,
   PostgresNoteRepository,
+  PostgresReadMarkRepository,
+  Readables,
+  ReadingService,
   Referables
 }
 import com.histmersion.kernel.boundary.config.NewtypeConfig.given
@@ -107,14 +110,15 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                 val hot =
                   for
                     listLimit <- Composition.listLimit(graph)
+                    noteLength <- Composition.noteLength(graph)
                     mcpLimits <- Composition.mcpLimits(graph)
                     plugins <- PluginBoot(loader, pluginHost, environment, clock).node(graph)
-                  yield (listLimit, mcpLimits, plugins)
+                  yield (listLimit, noteLength, mcpLimits, plugins)
                 hot match
                   case Left(problems) =>
                     Logger.root.error(s"the hot settings could not be built: ${problems.toString}")
                     ServerExit.Failed
-                  case Right((listLimit, mcpLimits, _)) =>
+                  case Right((listLimit, noteLength, mcpLimits, _)) =>
                     val settings = LayeredSettings(layers, catalogue, stored)
                     val underService =
                       environment.get("XPC_SERVICE_NAME").exists(_.contains("histmersion")) ||
@@ -159,7 +163,19 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                           referables = Referables.none
                         )
                       ),
+                      reading = ReadingService(
+                        transactor = opened.transactor,
+                        repository = PostgresReadMarkRepository(),
+                        site = ReadingService.Site(
+                          clock = clock,
+                          ids = Ids(clock, SecureRandom()),
+                          origin = origin.id,
+                          referables = Referables.none,
+                          readables = Readables.none
+                        )
+                      ),
                       listLimit = listLimit,
+                      noteLength = noteLength,
                       mcpLimits = mcpLimits,
                       reloading = Reloading(graph, settings, reload.drain),
                       restarter = stop
