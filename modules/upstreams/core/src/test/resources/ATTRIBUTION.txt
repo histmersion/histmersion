@@ -1,0 +1,6 @@
+core-keyless.json
+  Keyless CORE API response, recorded 2026-12-05 from
+  https://api.core.ac.uk/v3/search/works/?q=doi%3A%2210.1371%2Fjournal.pone.0227504%22&limit=1
+  HTTP 200; X-RateLimit-Limit: 10, X-RateLimit-Remaining: 10.
+  Only pagination, downloadUrl and outputs are retained. Author names, titles, abstracts,
+  affiliations and every other field were removed. No request headers or credentials were recorded.

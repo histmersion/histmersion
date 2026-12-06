@@ -19,6 +19,7 @@ object Header:
 
   type Value = Value.T
   object Value extends Newtype[String, Pure]:
+    def bearer(token: Value): Value = carry(s"Bearer ${unwrap(token)}")
     extension (value: Value) private[http] def text: String = unwrap(value)
     private[http] def of(text: String): Value = carry(text)
 

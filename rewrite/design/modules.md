@@ -107,6 +107,9 @@ settings the plugin does not own (a module's description, its resources). A hand
 | config | the model set + sconfig and its Kindlings derivation |
 | cli | wire set + scallop (in `boundary-cli` and `cli` only), sttp client; what `util-storage-infra` and `util-settings-config` bring (no JDBC driver, pool or Flyway: `util.storage` sees no `util.database`) |
 | web | wire set (JS) + Laminar, scala-js-dom |
+| upstreams, and the plugins that read upstream answers (fetchers, events, media, gazetteers) | `org.scala-lang`, iron, sttp client core, jsoniter-scala core with `kindlings-jsoniter-json` (the AST only, no derivation: an upstream's answer is JSON no record of ours describes; owner, 2026-12-05) |
+| plugins-calibre | `org.scala-lang`, iron, sttp client core, jsoniter-scala core with `kindlings-jsoniter-json` (AST only, no derivation, for calibredb machine JSON and sqlite3 JSON; owner, 2026-12-06) |
+| the other plugins (ai-http, ai-cli, vaults), plugin-api, plugin fixtures | `org.scala-lang`, iron (and sttp client core, the plugins) |
 | server | everything above + tapir netty-sync, Chimp, scribe with its SLF4J 2 provider `scribe-slf4j2`, `kindlings-di`; test scope: `tapir-openapi-docs` (without quicklens) and `kindlings-tapir-openapi-jsoniter`, the OpenAPI document compared with master's (sttp-apispec 0.12 evicts Chimp's 0.11, as on master) |
 | every part, test scope | munit, scalacheck, `kindlings-scalacheck-derivation`, `kindlings-diff-derivation`, `kindlings-fast-show-pretty` |
 
@@ -120,11 +123,17 @@ one listed (`dependencies.md`); a known alternative on any class path is E-ALTER
 |---|---|---|
 | `plugin-api` | `newtype` (its own `Pure` newtypes), the Scala library | every area, the kernel's problems, JSON, the database |
 | `plugin-host` (= `util.plugins` model + infra) | plugin-api, `util.runtime`, `util.http`, `util.storage`, `util.process`, `util.settings` | domains |
-| `upstreams-<service>` (openalex, crossref, archiveorg, core, pmc, europepmc, wikidata, jats, landing, dating, media, unpaywall) | plugin-api, sttp core | the host, every area |
-| `plugins-<kind>` (fetchers, events, media, gazetteers, ai-http, ai-cli, calibre, vaults) | plugin-api, their upstreams | the host, every area |
+| `upstreams-<service>` (openalex, crossref, archiveorg, core, pmc, europepmc, wikidata, jats, landing, dating, media, unpaywall) | plugin-api, sttp core, the JSON AST (`kindlings-jsoniter-json`) | the host, every area |
+| `plugins-<kind>` (fetchers, events, media, gazetteers, ai-http, ai-cli, calibre, vaults) | plugin-api, their upstreams; `plugin-testkit` on their test class path only (`Architecture.testEdges`), as a plugin author's tests have it | the host, every area |
 | `plugin-testkit` | plugin-host | areas |
-| `plugin-fixtures/*` | plugin-api only; never on the server's class path | everything else |
+| `plugin-fixtures/*` | plugin-api only; never on the server's class path (`testkit-probe` is on `plugin-testkit`'s test class path only: `Architecture.testEdges`, a `test->compile` edge) | everything else |
 | `plugin-resolver` | console, coursier | everything else |
+
+`Architecture.runtimeEdges` adds every first-party `Plugin` part to `server` with `runtime->compile` mappings.
+They and their upstreams are absent from the server's compile class path. No other part gets a runtime edge;
+fixtures and the testkit stay off the server's runtime class path. `LoadCheck` checks the configuration mapping
+as well as each target, so changing a runtime edge to a compile edge fails E-GRAPH. The architecture suite checks
+the runtime targets and the server's transitive compile graph.
 
 ## 7. What this costs and why it is worth it
 

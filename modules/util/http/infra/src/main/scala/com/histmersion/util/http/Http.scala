@@ -6,31 +6,74 @@ import com.histmersion.kernel.boundary.faults.Faults
 import com.histmersion.kernel.boundary.http.SecretHeader
 import com.histmersion.util.nonempty.NonEmptyVector
 import com.histmersion.util.storage.Content
+import java.net.InetAddress
+import java.net.http.HttpClient
+import java.time.Duration
 import java.util.concurrent.TimeUnit
+import javax.net.ssl.{SSLContext, SSLSocketFactory}
 import scala.concurrent.duration.FiniteDuration
-import sttp.client4.{asByteArrayAlways, basicRequest, BackendOptions, DefaultSyncBackend, SyncBackend}
+import sttp.client4.{asByteArrayAlways, basicRequest, SyncBackend}
+import sttp.client4.httpclient.HttpClientSyncBackend
 import sttp.model.{Header as WireHeader, Method as WireMethod, Uri}
 
 sealed trait Http extends Io:
   def send(request: Request): Either[Problems, Response]
+  def download(request: Request, at: Address, largest: Response.Largest): Either[Problems, Response]
+  def addresses(host: Url.Host): Either[Problems, Vector[Address]]
 
 object Http:
-  def open[A](client: Client)(work: Http^ ?=> A): A =
-    val backend = DefaultSyncBackend(BackendOptions.connectionTimeout(seconds(client.connectTimeout)))
-    try work(using Sending(backend, client))
-    finally backend.close()
+  def open[A](client: Client)(work: Http^ ?=> A): A = open(client, SSLContext.getDefault.getSocketFactory)(work)
 
-  def scripted(answer: Request -> Either[Problems, Response]): Http = Scripted(answer)
+  private[http] def open[A](client: Client, tls: SSLSocketFactory)(work: Http^ ?=> A): A =
+    val wire = HttpClient
+      .newBuilder()
+      .version(HttpClient.Version.HTTP_1_1)
+      .connectTimeout(Duration.ofSeconds(client.connectTimeout.count))
+      .build()
+    val backend = HttpClientSyncBackend.usingClient(wire)
+    try work(using Sending(backend, client, Pinned(client, tls)))
+    finally
+      backend.close()
+      wire.close()
+
+  def scripted(answer: Request -> Either[Problems, Response]): Http =
+    Scripted(answer, _ => Right(Vector(Address.of(IArray[Byte](93, -72, -40, 34)))), (request, _, _) => answer(request))
+
+  def scripted(
+      answer: Request -> Either[Problems, Response],
+      resolve: Url.Host -> Either[Problems, Vector[Address]]
+  ): Http = Scripted(answer, resolve, (request, _, _) => answer(request))
+
+  def scripted(
+      answer: Request -> Either[Problems, Response],
+      resolve: Url.Host -> Either[Problems, Vector[Address]],
+      download: (Request, Address, Response.Largest) -> Either[Problems, Response]
+  ): Http = Scripted(answer, resolve, download)
 
   private def seconds(count: Client.Seconds): FiniteDuration = FiniteDuration(count.count, TimeUnit.SECONDS)
 
-  final private class Sending(backend: SyncBackend, client: Client) extends Http:
+  final private class Sending(backend: SyncBackend, client: Client, pinned: Pinned) extends Http:
     def send(request: Request): Either[Problems, Response] =
       Uri.parse(request.url.text).toOption.filter(absolute) match
         case None      => Left(NonEmptyVector.one(HttpProblem.Malformed(request.url)))
         case Some(uri) =>
           try Right(sent(request, uri))
           catch case Faults.Caught(fault) => Left(NonEmptyVector.one(HttpProblem.Unreachable(request.url, fault)))
+
+    def download(request: Request, at: Address, largest: Response.Largest): Either[Problems, Response] =
+      pinned.exchange(request, at, largest)
+
+    def addresses(host: Url.Host): Either[Problems, Vector[Address]] =
+      try
+        Right(
+          InetAddress
+            .getAllByName(host.name)
+            .toVector
+            .map(found => Address.of(IArray.unsafeFromArray(found.getAddress)))
+        )
+      catch
+        case Faults.Caught(fault) =>
+          Left(NonEmptyVector.one(HttpProblem.Unresolved(host, fault)))
 
     private def absolute(uri: Uri): Boolean =
       uri.scheme.exists(scheme => scheme == "http" || scheme == "https") && uri.host.exists(_.nonEmpty)
@@ -43,6 +86,7 @@ object Http:
         .method(wire(request.method), uri)
         .headers(headers*)
         .readTimeout(seconds(client.readTimeout))
+        .followRedirects(false)
         .response(asByteArrayAlways)
       val answer = request.body.fold(prepared)(content => prepared.body(Array.from(content.toBytes))).send(backend)
       Response(
@@ -59,5 +103,17 @@ object Http:
       case Method.Patch  => WireMethod.PATCH
       case Method.Delete => WireMethod.DELETE
 
-  final private class Scripted(answer: Request -> Either[Problems, Response]) extends Http:
+  final private class Scripted(
+      answer: Request -> Either[Problems, Response],
+      resolve: Url.Host -> Either[Problems, Vector[Address]],
+      fetched: (Request, Address, Response.Largest) -> Either[Problems, Response]
+  ) extends Http:
     def send(request: Request): Either[Problems, Response] = answer(request)
+
+    def download(request: Request, at: Address, largest: Response.Largest): Either[Problems, Response] =
+      fetched(request, at, largest).flatMap(response =>
+        if largest.admits(response.body.size) then Right(response)
+        else Left(NonEmptyVector.one(HttpProblem.Oversized(request.url)))
+      )
+
+    def addresses(host: Url.Host): Either[Problems, Vector[Address]] = resolve(host)

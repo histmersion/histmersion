@@ -15,7 +15,7 @@ import scribe.Logger
 final class PluginBoot(loader: ClassLoader, settings: PluginHostConfig, environment: Map[String, String], clock: Clock):
   def node(graph: Graph[Layers, Http^{}])(using outbound: Http^): Either[Problems, Live[PluginSet]] =
     graph
-      .node[PluginSet](PluginBoot.name, Vector.empty, Vector(PluginBoot.key))(building =>
+      .node[PluginSet](PluginBoot.name, Vector.empty, PluginsConfig.keys)(building =>
         lent ?=>
           Right(
             generation(
@@ -29,7 +29,7 @@ final class PluginBoot(loader: ClassLoader, settings: PluginHostConfig, environm
 
   def generation(resolved: Config, previous: PluginSet, rebuild: PluginSet.Rebuild)(using outbound: Http^): PluginSet =
     val guarded = Guarded(settings.callSeconds.period, clock, ProviderCalled.Journal.none)
-    val host = PluginHost(guarded, PluginLog(_, PluginBoot.Logged), outbound, Processes.launching(Map.empty))
+    val host = PluginHost(guarded, PluginLog(_, PluginBoot.Logged), outbound, Processes.launching(settings.bounds))
     val set = host.generation(guarded.discover(loader), PluginsConfig.of(resolved, environment), previous, rebuild)
     Logger.root.info(s"plugins: ${set.registered.size.toString} registered of ${set.plugins.size.toString} found")
     set.plugins.foreach(entry =>
@@ -42,7 +42,6 @@ final class PluginBoot(loader: ClassLoader, settings: PluginHostConfig, environm
 
 object PluginBoot:
   def name: Plan.Name = Plan.Name("plugins")
-  def key: Plan.Key = Plan.Key("histmersion.plugins")
 
   object Logged extends PluginLog.Sink:
     def written(level: PluginLog.Level, text: PluginLog.Text): Unit = level match
