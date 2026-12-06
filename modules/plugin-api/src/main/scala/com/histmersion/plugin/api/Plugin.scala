@@ -43,7 +43,7 @@ object Plugin:
   type Spi = Spi.T
   object Spi extends Value[Int]:
     /** The generation this `plugin-api` defines; a change to its public surface moves it. */
-    def current: Spi = Spi(1)
+    def current: Spi = Spi(4)
 
   /** What the host lends a plugin while it registers, attenuated to the plugin's manifest grants: `http` reaches only
     * the hosts the manifest names, `files` only its roots, `processes` only its tools, and a registry the manifest does
@@ -55,6 +55,7 @@ object Plugin:
     def files: Files
     def processes: Processes
     def secretVaults: Registry[SecretVault]
+    def sourceFetchers: Registry[SourceFetcher]
 
   /** Why a plugin gives no answer. The host turns each case into its area's problem: a plugin never throws to say it,
     * and an exception, a `null` or a linkage error out of a plugin is the host's guard's to report, not a failure the

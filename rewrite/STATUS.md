@@ -246,6 +246,18 @@ Results in `spikes/`, sources on the branch `m0-spikes` (`spikes/<name>/`). What
 - **One grants manifest per plugin** (#357): `META-INF/histmersion/grants/<id>.conf`, since a jar may hold several
   plugins; the user's settings never widen it.
 
+## Decided on 2026-12-05 (M4 lane 2; the owner)
+
+- **CORE's budget belongs to the host**: per-minute pacing, daily and search tokens survive reloads and restarts and
+  are shared with candidate search. The fetch context lends it as `UpstreamBudget` through a host-owned `Lender`
+  (SPI generation 4); the plugin only reserves requests and reports their answers. This SPI change precedes the
+  oa-core port. Without a supplied budget, calls are withheld.
+- **oa-landing gets `registered` and `memo` through its fetch context**: that SPI change precedes its port.
+- **Upstreams read JSON through the Kindlings AST** (owner-approved 2026-12-05): the upstream parts and the plugins
+  that read upstream answers (fetchers, events, media, gazetteers) may use jsoniter-scala core and
+  `kindlings-jsoniter-json`, the AST only, with no derivation (`design/modules.md` §5). The other plugins keep scala,
+  iron and sttp client core.
+
 ## Next
 
 1. The owner decides D1–D25 (`README.md`).
