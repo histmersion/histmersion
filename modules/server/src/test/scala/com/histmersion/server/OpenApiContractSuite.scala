@@ -33,7 +33,7 @@ final class OpenApiContractSuite extends FunSuite:
     try readFromString(String(stream.readAllBytes(), "UTF-8"))(using JsonCodec.jsonValueCodec)
     finally stream.close()
 
-  test("the instance, settings, bookmark and note operations differ from master's only where listed"):
+  test("the instance, settings, personal, periods and places operations differ from master's only where listed"):
     val found = OpenApiComparison(master = master, next = document).differences(compared)
     assertEquals(found.sorted, (intended ++ notYet).sorted)
 
@@ -59,11 +59,96 @@ object OpenApiContractSuite:
       "/api/bookmarks",
       "/api/bookmarks/{id}",
       "/api/notes",
-      "/api/notes/{id}"
+      "/api/notes/{id}",
+      "/api/periods",
+      "/api/periods/{id}",
+      "/api/periods/seed",
+      "/api/periods/import",
+      "/api/periods/fetch",
+      "/api/places",
+      "/api/places/geo",
+      "/api/places/names",
+      "/api/places/overrides",
+      "/api/places/{id}",
+      "/api/places/{id}/children",
+      "/api/places/{id}/footprints",
+      "/api/places/{id}/links",
+      "/api/places/{id}/tree"
     )
 
   def intended: Vector[String] =
-    errorOutcome ++ session ++ statedFields ++ enumerations ++ titles ++ bookmarks ++ notes
+    errorOutcome ++ session ++ statedFields ++ enumerations ++ titles ++ bookmarks ++ notes ++ periods ++ places
+
+  def places: Vector[String] = Vector(
+    "/api/places.get.parameters[0]: only next has description = label or name substring, case-insensitive; under 3 chars matches the folded key",
+    "/api/places.get.parameters[1]: only next has description = signed year the gazetteer is read at (BCE negative)",
+    "/api/places.get.parameters[2]: only next has description = how many hits to return",
+    "/api/places/geo.get.parameters[0]: only next has description = only places of this kind, e.g. region or site",
+    "/api/places/geo.get.parameters[1]: only next has description = signed year the shapes are shown at (BCE negative)",
+    "/api/places/geo.get.parameters[2]: only next has description = how many features to return",
+    "/api/places/geo.get.parameters[3]: only next has description = signed window start (BCE negative)",
+    "/api/places/geo.get.parameters[4]: only next has description = signed window end (BCE negative)",
+    "/api/places/geo.get.parameters[5]: only next has description = which moment of the window to show: mid, start, end, earliest, latest",
+    "/api/places/names.get.parameters[0]: only next has description = only this place's names added by hand",
+    "/api/places/overrides.get.parameters[0]: only next has description = only this place's override",
+    "/api/places/{id}.get.parameters[1]: only next has description = signed year the hierarchy is read at (BCE negative)",
+    "/api/places/{id}.get.parameters[2]: only next has description = also answer what the corpus holds for the place and its descendants",
+    "/api/places/{id}/children.get.parameters[1]: only next has description = signed year the hierarchy is read at (BCE negative)",
+    "/api/places/{id}/footprints.get.parameters[1]: only next has description = only footprints covering this signed year (BCE negative)",
+    "/api/places/{id}/tree.get.parameters[1]: only next has description = signed year the hierarchy is read at (BCE negative)",
+    "/api/places/{id}/tree.get.parameters[2]: only next has description = how many levels of descendants to include",
+    "schema Creation (next: Creator).properties.agent: only master has anyOf = [{\"$ref\":\"#/components/schemas/Agent\"},{\"type\":\"null\"}]",
+    "schema Creation (next: Creator).properties.agent: only next has type = [\"string\",\"null\"]",
+    "schema Creation (next: Creator).title: master Creation, next Creator",
+    "schema Hit1 (next: Hit).properties.dating: master states {\"type\":\"string\",\"enum\":[\"stated\",\"end-only\",\"unknown\"]}, next refers to Dating",
+    "schema Hit1 (next: Hit).required: only next lists contested, dating",
+    "schema ManualPlaceName (next: ManualName).title: master ManualPlaceName, next ManualName",
+    "schema MediaThumb (next: Media).title: master MediaThumb, next Media",
+    "schema MediaThumb (next: Media): only master has properties = {\"uid\":{\"type\":\"string\"},\"role\":{\"type\":\"string\"},\"url\":{\"type\":\"string\"},\"credit\":{\"type\":\"string\"},\"license\":{\"type\":[\"string\",\"null\"]},\"licenseUrl\":{\"type\":[\"string\",\"null\"]},\"sourceUrl\":{\"type\":[\"string\",\"null\"]},\"width\":{\"type\":[\"integer\",\"null\"],\"format\":\"int32\"},\"height\":{\"type\":[\"integer\",\"null\"],\"format\":\"int32\"}}",
+    "schema MediaThumb (next: Media): only master has required = [\"uid\",\"role\",\"url\",\"credit\"]",
+    "schema PlaceDetail (next: Detail1).properties.locationPrecision: master states {\"type\":\"string\",\"enum\":[\"stated\",\"grid-cell\"]}, next refers to LocationPrecision",
+    "schema PlaceDetail (next: Detail1).properties.timeBasis: master states {\"type\":\"string\",\"enum\":[\"dated\",\"timeless\",\"modern\",\"grouping\",\"findings\"]}, next refers to TimeBasis",
+    "schema PlaceDetail (next: Detail1).required: only next lists contested, footprints, links, types, hasBoundary, descriptions, timeBasis, locationPrecision, media, record",
+    "schema PlaceDetail (next: Detail1).title: master PlaceDetail, next Detail",
+    "schema Record: only next has required = [\"designations\",\"periods\",\"registers\"]",
+    "schema Summary1 (next: Summary).properties.dating: master states {\"type\":\"string\",\"enum\":[\"stated\",\"end-only\",\"unknown\"]}, next refers to Dating",
+    "schema Summary1 (next: Summary).required: only next lists contested, dating",
+    "schema Description.required: only next lists lang, source",
+    "schema Footprint.properties.accuracyM.format: master float, next double",
+    "schema Footprint.properties.period: master states {\"anyOf\":[{\"$ref\":\"#/components/schemas/Period\"},{\"type\":\"null\"}]}, next refers to Period",
+    "schema Footprint.required: only next lists role, period",
+    "schema Link.required: only next lists relation",
+    "schema Period.properties.end.type: master integer, next [\"integer\",\"null\"]",
+    "schema Period.properties.start.type: master integer, next [\"integer\",\"null\"]",
+    "schema Period: only master has required = [\"start\",\"end\"]",
+    "schema Record.properties.periods.items: master states {\"type\":\"string\"}, next refers to RecordPeriod",
+    "schema TreeRow.required: only next lists contested"
+  )
+
+  def periods: Vector[String] = Vector(
+    """/api/periods.get.parameters[0]: only next has description = label substring, case-insensitive, e.g. Minoan""",
+    """/api/periods.get.parameters[1]: only next has description = exact region, case-insensitive, e.g. Crete""",
+    """/api/periods.get.parameters[2]: only next has description = signed year the period must reach (BCE negative)""",
+    """/api/periods.get.parameters[3]: only next has description = signed year the period must start by""",
+    """/api/periods/fetch.post.parameters[0]: only next has description = the source to fetch: periodo""",
+    """/api/periods/fetch.post.parameters[1]: only next has description = a PeriodO authority id, e.g. p0ds9qj (repeatable; default: the configured collections)""",
+    """/api/periods/import.post.parameters[0]: only next has description = keep only this PeriodO authority id (repeatable)""",
+    """/api/periods/import.post.parameters[1].schema: only master has type = ["string","null"]""",
+    """/api/periods/import.post.parameters[1].schema: only next has anyOf = [{"$ref":"#/components/schemas/Dataset"},{"type":"null"}]""",
+    """/api/periods/import.post.parameters[1]: only next has description = seed or local (default local)""",
+    """/api/periods/import.post.responses: only next has 400 = {"description":"Invalid value for: query parameter dataset","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}""",
+    """/api/periods/seed.post.parameters[0].schema: only master has default = false""",
+    """/api/periods/seed.post.parameters[0].schema: only master has type = boolean""",
+    """/api/periods/seed.post.parameters[0].schema: only next has anyOf = [{"$ref":"#/components/schemas/Replace"},{"type":"null"}]""",
+    """/api/periods/seed.post.parameters[0]: only next has description = also delete the seed periods the bundled seed no longer has""",
+    """schema Detail1 (next: Detail).required: only next lists children""",
+    """schema HistoricalPeriod.properties.preset: only master has enum = ["aegean","anatolia","britain-ireland","central-asia","central-europe","china","cyprus","eastern-europe","egypt","iberia","iran","italy","levant-mesopotamia","scandinavia","south-asia","southeast-europe","broad"]""",
+    """schema HistoricalPeriod.properties.preset: only master has type = ["string","null"]""",
+    """schema HistoricalPeriod.properties.preset: only next has anyOf = [{"$ref":"#/components/schemas/PresetRegion"},{"type":"null"}]""",
+    """schema ImportResult2 (next: ImportResult).required: only next lists roots, presets, skipped, skippedCount, removed""",
+    """schema Period (next: Span).title: master Period, next Span""",
+    """schema SkippedPeriod.properties.reason: master states {"type":"string","enum":["no_span","ends_before_start","out_of_range","implausible_span"]}, next refers to Skip"""
+  )
 
   private def noteById(method: String): Vector[String] =
     Vector(
