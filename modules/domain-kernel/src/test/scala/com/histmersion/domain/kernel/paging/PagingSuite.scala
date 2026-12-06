@@ -30,6 +30,18 @@ final class PagingSuite extends FunSuite:
       Paging.Paged(Vector.empty[String], Paging.Total(5))
     )
 
+  test("the next page follows while rows remain; the last page starts on a boundary and is never empty"):
+    val paging = Paging(size = Paging.Size(2), from = Paging.Offset(0))
+    val total = paging.of(rows).total
+    assertEquals(paging.next(total), Some(Paging(size = Paging.Size(2), from = Paging.Offset(2))))
+    assertEquals(Paging(size = Paging.Size(2), from = Paging.Offset(4)).next(total), None)
+    assertEquals(Paging.last(total, Paging.Size(2)), Paging.Offset(4))
+    assertEquals(Paging.last(total, Paging.Size(5)), Paging.Offset(0))
+    assertEquals(
+      Paging.last(Paging.first(Paging.Size(3)).of(Vector.empty[String]).total, Paging.Size(3)),
+      Paging.Offset(0)
+    )
+
   test("the first page starts at the first row"):
     assertEquals(Paging.first(Paging.Size(3)).of(rows).items, Vector("a", "b", "c"))
     assertEquals(Paging.Size(1).first(rows), Vector("a"))
