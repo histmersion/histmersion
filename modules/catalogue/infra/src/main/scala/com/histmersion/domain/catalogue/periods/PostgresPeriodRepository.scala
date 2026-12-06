@@ -1,0 +1,109 @@
+package com.histmersion.domain.catalogue.periods
+
+import com.augustnagro.magnum.sql
+import com.histmersion.domain.catalogue.periods.stored.{MalformedPeriodRow, PeriodRow}
+import com.histmersion.domain.kernel.creator.Creator
+import com.histmersion.domain.kernel.database.{ReadTx, WriteTx}
+import com.histmersion.domain.kernel.problem.Problems
+import com.histmersion.kernel.boundary.db.NewtypeDb.given
+import com.histmersion.kernel.boundary.db.PeriodDb.given
+import com.histmersion.kernel.boundary.db.TextArrayDb.given
+import com.histmersion.util.database.Schema
+import com.histmersion.util.database.Sql.{rows, written}
+import com.histmersion.util.database.stored.StoredCreator
+
+final class PostgresPeriodRepository extends PeriodService.Repository:
+  private val table = Schema.Table("periods")
+
+  private def decoded(found: Vector[PeriodRow]): Either[Problems, Vector[StoredPeriod]] =
+    MalformedPeriodRow.decoded(table, found.map(_.stored))
+
+  def get(id: HistoricalPeriod.Id)(using ReadTx): Either[Problems, Option[HistoricalPeriod]] =
+    sql"${PeriodRow.selected} WHERE id = $id"
+      .query[PeriodRow]
+      .rows
+      .flatMap(decoded)
+      .map(_.headOption.map(_.period))
+
+  def children(id: HistoricalPeriod.Id)(using ReadTx): Either[Problems, Vector[HistoricalPeriod]] =
+    sql"${PeriodRow.selected} WHERE parent_id = $id ORDER BY lower(period), label, id"
+      .query[PeriodRow]
+      .rows
+      .flatMap(decoded)
+      .map(_.map(_.period))
+
+  def search(asked: PeriodSearch)(using ReadTx): Either[Problems, Vector[HistoricalPeriod]] =
+    val text = asked.text.flatMap(PeriodSearch.Text.like)
+    val region = asked.region.flatMap(PeriodSearch.Region.trimmed)
+    sql"""${PeriodRow.selected}
+          WHERE ($text::text IS NULL OR label ILIKE $text ESCAPE '\\')
+            AND ($region::text IS NULL OR lower(region) = lower($region))
+            AND ((${asked.from}::bigint IS NULL AND ${asked.to}::bigint IS NULL)
+                 OR period && int8range(${asked.from}::bigint, ${asked.to}::bigint, '[]'))
+          ORDER BY lower(period), label, id"""
+      .query[PeriodRow]
+      .rows
+      .flatMap(decoded)
+      .map(_.map(_.period))
+
+  def placement(ids: Vector[HistoricalPeriod.Id])(using
+      ReadTx
+  ): Either[Problems, Map[HistoricalPeriod.Id, Option[HistoricalPeriod.Id]]] =
+    if ids.isEmpty then Right(Map.empty)
+    else
+      sql"SELECT id, parent_id FROM periods WHERE id = ANY($ids::text[])"
+        .query[(HistoricalPeriod.Id, Option[HistoricalPeriod.Id])]
+        .rows
+        .map(_.toMap)
+
+  def presetCount(using ReadTx): Either[Problems, PeriodService.Count] =
+    sql"SELECT count(*)::int FROM periods WHERE preset IS NOT NULL"
+      .query[Int]
+      .rows
+      .map(counted => PeriodService.Count.counted(counted.headOption.getOrElse(0)))
+
+  def write(rows: Vector[StoredPeriod], at: PeriodService.Time)(using
+      WriteTx
+  )(using creator: Creator): Either[Problems, PeriodService.Count] =
+    val _ = rows.map { row =>
+      sql"""INSERT INTO periods (id, label, authority, period, region, parent_id, dataset, preset, creator, created_at)
+            VALUES (${row.period.id}, ${row.period.label}, ${row.period.authority}, ${row.period.period}::int8range,
+                    ${row.period.region}, ${row.period.parentId}, ${Dataset.wire(row.dataset)},
+                    ${row.period.preset.map(_.wire)}, ${StoredCreator.written(creator)}::jsonb, $at::timestamptz)
+            ON CONFLICT (id) DO UPDATE SET
+              label = EXCLUDED.label, authority = EXCLUDED.authority, period = EXCLUDED.period,
+              region = EXCLUDED.region, parent_id = EXCLUDED.parent_id, dataset = EXCLUDED.dataset,
+              preset = coalesce(EXCLUDED.preset, periods.preset)""".update.written
+    }
+    Right(PeriodService.Count.of(rows))
+
+  def retainPresets(ids: Vector[HistoricalPeriod.Id])(using WriteTx): Either[Problems, PeriodService.Count] =
+    val updated =
+      sql"UPDATE periods SET preset = NULL WHERE preset IS NOT NULL AND NOT (id = ANY($ids::text[]))".update.written
+    Right(PeriodService.Count.counted(updated))
+
+  def deleteSeedExcept(ids: Vector[HistoricalPeriod.Id])(using WriteTx): Either[Problems, PeriodService.Count] =
+    val seed = Dataset.wire(Dataset.Seed)
+    val gone =
+      sql"SELECT id FROM periods WHERE dataset = $seed AND NOT (id = ANY($ids::text[]))"
+        .query[HistoricalPeriod.Id]
+        .rows
+    gone match
+      case Left(problems) => Left(problems)
+      case Right(goneIds) =>
+        val _ = sql"UPDATE periods SET parent_id = NULL WHERE parent_id = ANY($goneIds::text[])".update.written
+        val _ = sql"DELETE FROM periods WHERE dataset = $seed AND NOT (id = ANY($ids::text[]))".update.written
+        Right(PeriodService.Count.of(goneIds))
+
+  def seedVersion(name: PeriodService.SeedName)(using ReadTx): Either[Problems, Option[PeriodService.SeedVersion]] =
+    sql"SELECT version FROM seed_versions WHERE name = $name"
+      .query[PeriodService.SeedVersion]
+      .rows
+      .map(_.headOption)
+
+  def setSeedVersion(name: PeriodService.SeedName, version: PeriodService.SeedVersion)(using
+      WriteTx
+  ): Either[Problems, Unit] =
+    val _ = sql"""INSERT INTO seed_versions (name, version) VALUES ($name, $version)
+                  ON CONFLICT (name) DO UPDATE SET version = EXCLUDED.version, applied_at = now()""".update.written
+    Right(())

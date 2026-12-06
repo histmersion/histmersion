@@ -9,7 +9,13 @@ trait Transport:
   def send(request: Transport.Request): Either[Transport.Unreachable, Transport.Answer]
 
 object Transport:
-  final case class Request(method: Command.Method, url: Uri, body: Option[String], key: Option[String])
+  final case class Request(
+      method: Command.Method,
+      url: Uri,
+      body: Option[String],
+      key: Option[String],
+      contentType: Option[String] = None
+  )
 
   final case class Answer(status: Int, body: String) derives CanEqual:
     def succeeded: Answer.Kind = if status >= 200 && status < 300 then Answer.Kind.Success else Answer.Kind.Failure
@@ -31,7 +37,9 @@ object Transport:
     def send(request: Request): Either[Unreachable, Answer] =
       val prepared = basicRequest.method(Command.sent(request.method), request.url)
       val keyed = request.key.fold(prepared)(key => prepared.header(HeaderNames.Authorization, s"Bearer $key"))
-      val bodied = request.body.fold(keyed)(body => keyed.contentType("application/json").body(body))
+      val bodied = request.body.fold(keyed)(body =>
+        keyed.contentType(request.contentType.getOrElse("application/json")).body(body)
+      )
       try
         val answer = bodied.send(backend)
         Right(Answer(answer.code.code, answer.body.merge))

@@ -7,7 +7,7 @@ import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.jsoniterderivation.annotations.named
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema
 import io.github.iltotore.iron.constraint.any.Pure
-import sttp.model.Method as WireMethod
+import sttp.model.{MediaType, Method as WireMethod}
 import sttp.tapir.{EndpointInput, EndpointIO}
 
 final case class Command(
@@ -80,6 +80,7 @@ object Command:
   enum Body derives CanEqual, KindlingsJsonValueCodec, KindlingsSchema:
     @named("none") case Empty
     @named("json") case Json
+    @named("text") case Text
 
   def of[I, O](operation: Operation[I, O], words: Vector[Word], permission: Permission.Name): Command =
     val inputs = basics(operation.endpoint.input)
@@ -100,7 +101,7 @@ object Command:
           about = info.description.map(Parameter.About.of)
         )
       },
-      body = if inputs.exists(Command.body) then Body.Json else Body.Empty
+      body = inputs.collectFirst { case body: EndpointIO.Body[?, ?] => Command.body(body) }.getOrElse(Body.Empty)
     )
 
   private def basics(input: EndpointInput[?]): Vector[EndpointInput.Basic[?]] = input match
@@ -111,6 +112,5 @@ object Command:
     case basic: EndpointInput.Basic[?]         => Vector(basic)
     case _                                     => Vector.empty
 
-  private def body(input: EndpointInput.Basic[?]): Boolean = input match
-    case _: EndpointIO.Body[?, ?] => true
-    case _                        => false
+  private def body(input: EndpointIO.Body[?, ?]): Body =
+    if input.codec.format.mediaType.equals(MediaType.ApplicationJson) then Body.Json else Body.Text

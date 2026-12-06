@@ -1,0 +1,35 @@
+package com.histmersion.domain.catalogue.places
+
+import com.histmersion.api.catalogue.places.PlacesOperations
+import com.histmersion.domain.kernel.principal.Principal
+import com.histmersion.domain.kernel.problem.Problems
+import com.histmersion.operations.grant.{Authorizer, Grant}
+import com.histmersion.operations.registry.Handlers
+
+final class PlacesHandlers(controllers: PlacesControllers, authorizer: Authorizer) extends Handlers[PlacesOperations]:
+  def answer[I, O](operation: PlacesOperations[I, O], input: I, principal: Principal): Either[Problems, O] =
+    operation match
+      case PlacesOperations.Search =>
+        authorizer
+          .lend(Grant.CatalogueRead, principal)(controllers.search(input._1, input._2, input._3))
+          .flatten
+      case PlacesOperations.Geo =>
+        authorizer
+          .lend(Grant.CatalogueRead, principal)(
+            controllers.geo(input._1, input._2, input._3, input._4, input._5, input._6)
+          )
+          .flatten
+      case PlacesOperations.Names =>
+        authorizer.lend(Grant.CatalogueRead, principal)(controllers.names(input)).flatten
+      case PlacesOperations.Overrides =>
+        authorizer.lend(Grant.CatalogueRead, principal)(controllers.overrides(input)).flatten
+      case PlacesOperations.Show =>
+        authorizer.lend(Grant.CatalogueRead, principal)(controllers.show(input._1, input._2, input._3)).flatten
+      case PlacesOperations.Children =>
+        authorizer.lend(Grant.CatalogueRead, principal)(controllers.children(input._1, input._2)).flatten
+      case PlacesOperations.Tree =>
+        authorizer.lend(Grant.CatalogueRead, principal)(controllers.tree(input._1, input._2, input._3)).flatten
+      case PlacesOperations.Footprints =>
+        authorizer.lend(Grant.CatalogueRead, principal)(controllers.footprints(input._1, input._2)).flatten
+      case PlacesOperations.Links =>
+        authorizer.lend(Grant.CatalogueRead, principal)(controllers.links(input)).flatten
