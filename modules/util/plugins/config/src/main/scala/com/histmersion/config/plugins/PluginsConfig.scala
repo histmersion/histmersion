@@ -29,10 +29,11 @@ final class PluginsConfig private (root: Config, environment: Map[String, String
       val defaults = PluginsConfig.resolved(defaults = PluginsConfig.defaults(loader, id), variables = variables)
       val path = ConfigUtil.joinPath("histmersion", "plugins", id)
       val user = if root.hasPath(path) then root.getConfig(path) else ConfigFactory.empty
+      val host = FirstPartySettings.of(plugin.id).fold(ConfigFactory.empty)(_.fallback(root))
       Right(
         PluginBlock(
           plugin.id,
-          user.withFallback(defaults),
+          user.withFallback(defaults).withFallback(host),
           PluginsConfig.unknown(user = user, defaults = defaults),
           environment
         )
@@ -64,9 +65,11 @@ final class PluginsConfig private (root: Config, environment: Map[String, String
 object PluginsConfig:
   def of(root: Config, environment: Map[String, String]): PluginsConfig = PluginsConfig(root, environment)
 
+  def keys: Vector[Plan.Key] = Plan.Key("histmersion.plugins") +: FirstPartySettings.keys
+
   def rebuild(changed: Set[Plan.Key]): PluginSet.Rebuild =
-    val concerned = changed.toVector.map(plugin)
-    if concerned.nonEmpty && concerned.forall(_.isDefined) then PluginSet.Rebuild.Only(concerned.flatten.toSet)
+    val concerned = changed.toVector.map(key => plugin(key).toSet ++ FirstPartySettings.readers(key))
+    if concerned.nonEmpty && concerned.forall(_.nonEmpty) then PluginSet.Rebuild.Only(concerned.flatten.toSet)
     else PluginSet.Rebuild.Everything
 
   private def plugin(key: Plan.Key): Option[Plugin.Info.Id] =
