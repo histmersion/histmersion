@@ -3,7 +3,7 @@ package com.histmersion.api.kernel.operation
 import com.histmersion.api.kernel.problem.Error
 import sttp.model.StatusCode
 import sttp.tapir.internal.{Params, ParamsAsAny}
-import sttp.tapir.{Codec, DecodeResult, EndpointIO, EndpointOutput, Mapping}
+import sttp.tapir.{DecodeResult, EndpointIO, EndpointOutput, Mapping, RawBodyType}
 
 enum Answer[+O] derives CanEqual:
   case Answered(value: O)
@@ -34,11 +34,11 @@ object Answer:
       decode(pair, status, body).flatMap(params =>
         mapping.asInstanceOf[Mapping[Any, Any]].decode(params.asAny).map(ParamsAsAny(_))
       )
-    case EndpointIO.Body(_, codec, _) =>
-      codec.asInstanceOf[Codec[String, Any, ?]].decode(body).map(ParamsAsAny(_))
-    case EndpointIO.Empty(codec, _) => codec.asInstanceOf[Codec[Unit, Any, ?]].decode(()).map(ParamsAsAny(_))
+    case EndpointIO.Body(RawBodyType.StringBody(_), codec, _) =>
+      codec.decode(body).map(ParamsAsAny(_))
+    case EndpointIO.Empty(codec, _)             => codec.decode(()).map(ParamsAsAny(_))
     case EndpointOutput.StatusCode(_, codec, _) =>
-      codec.asInstanceOf[Codec[StatusCode, Any, ?]].decode(StatusCode(status)).map(ParamsAsAny(_))
+      codec.decode(StatusCode(status)).map(ParamsAsAny(_))
     case EndpointOutput.FixedStatusCode(_, codec, _) =>
-      codec.asInstanceOf[Codec[Unit, Any, ?]].decode(()).map(ParamsAsAny(_))
+      codec.decode(()).map(ParamsAsAny(_))
     case _ => DecodeResult.Mismatch("a body, a status or nothing", "another output")
