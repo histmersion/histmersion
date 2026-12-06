@@ -68,11 +68,14 @@ object PeriodService:
 
   private def orphans(
       rows: Vector[HistoricalPeriod],
-      known: Set[HistoricalPeriod.Id]
+      stored: Set[HistoricalPeriod.Id]
   ): Vector[HistoricalPeriod.Problem] =
-    rows.flatMap(row => row.parentId.map(parent => (row.id, parent))).collect {
-      case (id, parent) if !known.contains(parent) => HistoricalPeriod.Problem.Orphaned(id, parent)
+    val (_, problems) = rows.foldLeft((stored, Vector.empty[HistoricalPeriod.Problem])) { case ((known, found), row) =>
+      val refused =
+        row.parentId.filterNot(known.contains).map(parent => HistoricalPeriod.Problem.Orphaned(row.id, parent)).toVector
+      (known + row.id, found ++ refused)
     }
+    problems
 
   private def ordered(periods: Vector[HistoricalPeriod]): Vector[HistoricalPeriod] =
     periods.sortBy(period => (period.period.start, period.label, period.id))
@@ -100,8 +103,7 @@ object PeriodService:
       transactor.write:
         val parents = rows.flatMap(_.parentId).distinct
         repository.placement(parents).flatMap { existing =>
-          val known = rows.map(_.id).toSet ++ existing.keySet
-          NonEmptyVector.from(orphans(rows, known)) match
+          NonEmptyVector.from(orphans(rows, existing.keySet)) match
             case Some(problems) => Left(problems)
             case None           => repository.write(rows.map(StoredPeriod(_, dataset)), at)
         }
@@ -146,8 +148,7 @@ object PeriodService:
       Right(Count.of(all.filter(_.period.preset.isDefined)))
 
     def write(rows: Vector[HistoricalPeriod], dataset: Dataset)(using creator: Creator): Either[Problems, Count] =
-      val known = rows.map(_.id).toSet ++ periods.map(_.id).toSet
-      NonEmptyVector.from(orphans(rows, known)) match
+      NonEmptyVector.from(orphans(rows, periods.map(_.id).toSet)) match
         case Some(problems) => Left(problems)
         case None           =>
           val _ = state.updateAndGet(current => written(current, rows, dataset))

@@ -236,3 +236,152 @@ abstract class PeriodServiceContract extends FunSuite:
       assertEquals(periods.setSeedVersion(name, PeriodService.SeedVersion(4)), Right(()))
       assertEquals(periods.seedVersion(name), Right(Some(PeriodService.SeedVersion(4))))
     }
+
+  test("periods alike in start and label come by id, whatever order they were written in"):
+    withService { periods =>
+      def tie(id: HistoricalPeriod.Id, label: HistoricalPeriod.Label) =
+        period(id, label, Year(-3101L), Year(-1200L))
+      val _ = periods.write(
+        Vector(
+          tie(HistoricalPeriod.Id("zzt_b"), HistoricalPeriod.Label("Zzt Bronze Age")),
+          tie(HistoricalPeriod.Id("zzt_a"), HistoricalPeriod.Label("Zzt Bronze Age"))
+        ),
+        Dataset.Seed
+      )(using web)
+      val _ = periods.write(
+        Vector(
+          tie(HistoricalPeriod.Id("zzt_d"), HistoricalPeriod.Label("Zzt Bronze Age 2")),
+          tie(HistoricalPeriod.Id("zzt_c"), HistoricalPeriod.Label("Zzt Bronze Age 2"))
+        ),
+        Dataset.Seed
+      )(using web)
+      val read = ids(periods.search(search(text = Some(PeriodSearch.Text("Zzt")))))
+      assertEquals(
+        read,
+        Right(
+          Vector(
+            HistoricalPeriod.Id("zzt_a"),
+            HistoricalPeriod.Id("zzt_b"),
+            HistoricalPeriod.Id("zzt_c"),
+            HistoricalPeriod.Id("zzt_d")
+          )
+        )
+      )
+      assertEquals(
+        ids(periods.search(search(text = Some(PeriodSearch.Text("Zzt"))))),
+        read,
+        "the same order on every read"
+      )
+      val root =
+        period(HistoricalPeriod.Id("zzt_root"), HistoricalPeriod.Label("Zzt root"), Year(-4000L), Year(-1000L))
+      val _ = periods.write(Vector(root), Dataset.Seed)(using web)
+      val _ = periods.write(
+        Vector(
+          period(
+            HistoricalPeriod.Id("zzt_y"),
+            HistoricalPeriod.Label("Zzt part"),
+            Year(-3101L),
+            Year(-1200L),
+            parent = Some(HistoricalPeriod.Id("zzt_root"))
+          ),
+          period(
+            HistoricalPeriod.Id("zzt_x"),
+            HistoricalPeriod.Label("Zzt part"),
+            Year(-3101L),
+            Year(-1200L),
+            parent = Some(HistoricalPeriod.Id("zzt_root"))
+          )
+        ),
+        Dataset.Seed
+      )(using web)
+      assertEquals(
+        ids(periods.children(HistoricalPeriod.Id("zzt_root"))),
+        Right(Vector(HistoricalPeriod.Id("zzt_x"), HistoricalPeriod.Id("zzt_y")))
+      )
+    }
+
+  test("the label search treats `_` and `%` as literal characters"):
+    withService { periods =>
+      val root =
+        period(HistoricalPeriod.Id("zzr_root"), HistoricalPeriod.Label("Zzq_root"), Year(-3000L), Year(-1000L))
+      val other =
+        period(HistoricalPeriod.Id("zzr_other"), HistoricalPeriod.Label("Zzq_other"), Year(100L), Year(200L))
+      val percent = period(HistoricalPeriod.Id("zz%r"), HistoricalPeriod.Label("Zz%r"), Year(1L), Year(2L))
+      val _ = periods.write(Vector(root, other, percent), Dataset.Seed)(using web)
+      assertEquals(
+        ids(periods.search(search(text = Some(PeriodSearch.Text("ZZQ_"))))),
+        Right(Vector(HistoricalPeriod.Id("zzr_root"), HistoricalPeriod.Id("zzr_other")))
+      )
+      assertEquals(
+        ids(periods.search(search(text = Some(PeriodSearch.Text("zzq_oth"))))),
+        Right(Vector(HistoricalPeriod.Id("zzr_other")))
+      )
+      assertEquals(ids(periods.search(search(text = Some(PeriodSearch.Text("ZZ_R"))))), Right(Vector.empty))
+      assertEquals(
+        ids(periods.search(search(text = Some(PeriodSearch.Text("%"))))),
+        Right(Vector(HistoricalPeriod.Id("zz%r")))
+      )
+      assertEquals(
+        ids(periods.search(search(text = Some(PeriodSearch.Text("  "))))),
+        Right(Vector(HistoricalPeriod.Id("zzr_root"), HistoricalPeriod.Id("zz%r"), HistoricalPeriod.Id("zzr_other")))
+      )
+    }
+
+  test("placement names every stored id with its parent; a re-run is idempotent and a re-parent sticks"):
+    withService { periods =>
+      val _ = periods.write(Vector(zzAuth, zzBronze, zzLba, zzIron), Dataset.Local)(using web)
+      assertEquals(
+        periods.placement(
+          Vector(HistoricalPeriod.Id("zz_lba"), HistoricalPeriod.Id("zz_auth"), HistoricalPeriod.Id("zz_none"))
+        ),
+        Right(
+          Map(
+            HistoricalPeriod.Id("zz_lba") -> Some(HistoricalPeriod.Id("zz_bronze")),
+            HistoricalPeriod.Id("zz_auth") -> None
+          )
+        )
+      )
+      assertEquals(periods.placement(Vector.empty), Right(Map.empty))
+      val before = ids(periods.search(search()))
+      val reparented =
+        period(
+          HistoricalPeriod.Id("zz_lba"),
+          HistoricalPeriod.Label("Zzq Late Bronze Age"),
+          Year(-1600L),
+          Year(-1200L),
+          parent = Some(HistoricalPeriod.Id("zz_auth"))
+        )
+      val _ = periods.write(Vector(reparented), Dataset.Local)(using web)
+      assertEquals(ids(periods.search(search())), before, "the re-run added no row")
+      assertEquals(
+        periods.get(HistoricalPeriod.Id("zz_lba")).map(_.parentId),
+        Right(Some(HistoricalPeriod.Id("zz_auth")))
+      )
+    }
+
+  test("a batch that puts a child before its parent is refused; parents first is written"):
+    withService { periods =>
+      val parent =
+        period(HistoricalPeriod.Id("zz_parent"), HistoricalPeriod.Label("Zzq parent"), Year(-3000L), Year(-500L))
+      val child = period(
+        HistoricalPeriod.Id("zz_child"),
+        HistoricalPeriod.Label("Zzq child"),
+        Year(-2000L),
+        Year(-1000L),
+        parent = Some(HistoricalPeriod.Id("zz_parent"))
+      )
+      val refused = periods.write(Vector(child, parent), Dataset.Local)(using web)
+      assertEquals(
+        refused.left.toOption.map(_.toVector),
+        Some(
+          Vector(HistoricalPeriod.Problem.Orphaned(HistoricalPeriod.Id("zz_child"), HistoricalPeriod.Id("zz_parent")))
+        )
+      )
+      assertEquals(ids(periods.search(search())), Right(Vector.empty))
+      val written = periods.write(Vector(parent, child), Dataset.Local)(using web)
+      assertEquals(written.map(_.toString), Right(PeriodService.Count.of(Vector(1, 2)).toString))
+      assertEquals(
+        periods.get(HistoricalPeriod.Id("zz_child")).map(_.parentId),
+        Right(Some(HistoricalPeriod.Id("zz_parent")))
+      )
+    }
