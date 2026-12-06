@@ -39,10 +39,21 @@ DEPS = {
 }
 
 
+def materialized(name, source):
+    path = (ROOT / source).resolve()
+    sample = path.with_name(path.name + ".sample")
+    if path.exists() or not sample.exists():
+        return str(path)
+    copy = ROOT / "target" / name / "samples" / path.relative_to(ROOT)
+    copy.parent.mkdir(parents=True, exist_ok=True)
+    copy.write_text(sample.read_text())
+    return str(copy)
+
+
 def command(name, sources, flags, deps=(), extra=(), action="compile"):
     args = ["scala-cli", action, "--server=false", "--scala", SCALA,
             "--workspace", str(ROOT / "target" / name)]
-    args += [str((ROOT / source).resolve()) for source in sources]
+    args += [materialized(name, source) for source in sources]
     for flag in flags:
         args += ["-O", flag]
     for dep in deps:

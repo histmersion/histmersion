@@ -167,7 +167,8 @@ def nightly():
 def formatting():
     observed.append(execute("formatter", ["cs", "launch", "org.scalameta:scalafmt-cli_2.13:3.11.5", "--",
                                           "--non-interactive", "--stdout", "--config", str(ROOT.parent.parent / ".scalafmt.conf"),
-                                          str(ROOT / "mutation/Ref.scala"), str(ROOT / "mutation/Valid.scala")]))
+                                          probe.materialized("formatter", "mutation/Ref.scala"),
+                                          probe.materialized("formatter", "mutation/Valid.scala")]))
 
 
 def verify(records):

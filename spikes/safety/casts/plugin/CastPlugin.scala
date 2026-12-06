@@ -11,7 +11,8 @@ import dotty.tools.dotc.transform.{PatternMatcher, Pickler, Staging, TypeTestsCa
 class CastPlugin extends StandardPlugin:
   val name = "safety-cast"
   val description = "Written cast experiment"
-  override def initialize(options: List[String])(using Context): List[PluginPhase] = List(new CastPhase, new PatternPhase)
+  override def initialize(options: List[String])(using Context): List[PluginPhase] =
+    List(new CastPhase, new PatternPhase)
 
 class CastPhase extends PluginPhase:
   val phaseName = "safety-cast"
@@ -37,7 +38,7 @@ class CastPhase extends PluginPhase:
               case _ => ()
           tree match
             case inlined: Inlined => WrittenCode.traverseInline(inlined)(traverse)
-            case _ => traverseChildren(tree)
+            case _                => traverseChildren(tree)
         finally if entered then synthetic -= 1
     walker.traverse(tree)
     tree
@@ -60,6 +61,6 @@ class PatternPhase extends PluginPhase:
             case _ => ()
         tree match
           case inlined: Inlined => WrittenCode.traverseInline(inlined)(traverse)
-          case _ => traverseChildren(tree)
+          case _                => traverseChildren(tree)
     walker.traverse(tree)
     tree

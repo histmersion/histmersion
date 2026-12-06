@@ -8,4 +8,4 @@ object Casts:
   def typeTest(value: Matchable): Boolean = value.isInstanceOf[String]
   def checked(value: Matchable): Option[String] = value match
     case text: String => Some(text)
-    case _ => None
+    case _            => None
