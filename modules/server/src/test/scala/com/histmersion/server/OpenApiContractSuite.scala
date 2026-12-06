@@ -33,7 +33,7 @@ final class OpenApiContractSuite extends FunSuite:
     try readFromString(String(stream.readAllBytes(), "UTF-8"))(using JsonCodec.jsonValueCodec)
     finally stream.close()
 
-  test("the instance, settings, bookmark and note operations differ from master's only where listed"):
+  test("the instance, settings, personal and periods operations differ from master's only where listed"):
     val found = OpenApiComparison(master = master, next = document).differences(compared)
     assertEquals(found.sorted, (intended ++ notYet).sorted)
 
@@ -59,11 +59,41 @@ object OpenApiContractSuite:
       "/api/bookmarks",
       "/api/bookmarks/{id}",
       "/api/notes",
-      "/api/notes/{id}"
+      "/api/notes/{id}",
+      "/api/periods",
+      "/api/periods/{id}",
+      "/api/periods/seed",
+      "/api/periods/import",
+      "/api/periods/fetch"
     )
 
   def intended: Vector[String] =
-    errorOutcome ++ session ++ statedFields ++ enumerations ++ titles ++ bookmarks ++ notes
+    errorOutcome ++ session ++ statedFields ++ enumerations ++ titles ++ bookmarks ++ notes ++ periods
+
+  def periods: Vector[String] = Vector(
+    """/api/periods.get.parameters[0]: only next has description = label substring, case-insensitive, e.g. Minoan""",
+    """/api/periods.get.parameters[1]: only next has description = exact region, case-insensitive, e.g. Crete""",
+    """/api/periods.get.parameters[2]: only next has description = signed year the period must reach (BCE negative)""",
+    """/api/periods.get.parameters[3]: only next has description = signed year the period must start by""",
+    """/api/periods/fetch.post.parameters[0]: only next has description = the source to fetch: periodo""",
+    """/api/periods/fetch.post.parameters[1]: only next has description = a PeriodO authority id, e.g. p0ds9qj (repeatable; default: the configured collections)""",
+    """/api/periods/import.post.parameters[0]: only next has description = keep only this PeriodO authority id (repeatable)""",
+    """/api/periods/import.post.parameters[1].schema: only master has type = ["string","null"]""",
+    """/api/periods/import.post.parameters[1].schema: only next has anyOf = [{"$ref":"#/components/schemas/Dataset"},{"type":"null"}]""",
+    """/api/periods/import.post.parameters[1]: only next has description = seed or local (default local)""",
+    """/api/periods/import.post.responses: only next has 400 = {"description":"Invalid value for: query parameter dataset","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}""",
+    """/api/periods/seed.post.parameters[0].schema: only master has default = false""",
+    """/api/periods/seed.post.parameters[0].schema: only master has type = boolean""",
+    """/api/periods/seed.post.parameters[0].schema: only next has anyOf = [{"$ref":"#/components/schemas/Replace"},{"type":"null"}]""",
+    """/api/periods/seed.post.parameters[0]: only next has description = also delete the seed periods the bundled seed no longer has""",
+    """schema Detail1 (next: Detail).required: only next lists children""",
+    """schema HistoricalPeriod.properties.preset: only master has enum = ["aegean","anatolia","britain-ireland","central-asia","central-europe","china","cyprus","eastern-europe","egypt","iberia","iran","italy","levant-mesopotamia","scandinavia","south-asia","southeast-europe","broad"]""",
+    """schema HistoricalPeriod.properties.preset: only master has type = ["string","null"]""",
+    """schema HistoricalPeriod.properties.preset: only next has anyOf = [{"$ref":"#/components/schemas/PresetRegion"},{"type":"null"}]""",
+    """schema ImportResult2 (next: ImportResult).required: only next lists roots, presets, skipped, skippedCount, removed""",
+    """schema Period (next: Span).title: master Period, next Span""",
+    """schema SkippedPeriod.properties.reason: master states {"type":"string","enum":["no_span","ends_before_start","out_of_range","implausible_span"]}, next refers to Skip"""
+  )
 
   private def noteById(method: String): Vector[String] =
     Vector(
