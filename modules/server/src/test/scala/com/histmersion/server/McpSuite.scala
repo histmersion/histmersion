@@ -84,7 +84,17 @@ final class McpSuite extends FunSuite:
         "place_name_remove",
         "place_override",
         "places_sources",
-        "job"
+        "job",
+        "acquire_list",
+        "acquire_add",
+        "acquire_edit",
+        "acquire_remove",
+        "acquire_export",
+        "candidates",
+        "candidates_mark",
+        "candidate_watches",
+        "research_state",
+        "acquire_why"
       )
     )
 

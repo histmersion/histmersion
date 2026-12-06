@@ -10,7 +10,18 @@ import sttp.model.Header
 import sttp.tapir.model.ServerRequest
 import sttp.tapir.server.interceptor.{RequestInterceptor, RequestResult}
 import sttp.tapir.server.interceptor.RequestInterceptor.RequestResultTransform
+import com.histmersion.api.library.acquisition.AcquisitionOperations
 import com.histmersion.api.personal.PersonalOperations
+import com.histmersion.domain.library.acquisition.{
+  AcquisitionControllers,
+  AcquisitionHandlers,
+  Attempt,
+  AttemptService,
+  CandidateService,
+  Verdict,
+  WorklistService
+}
+import com.histmersion.config.library.{AcquisitionConfig, CandidateLimitsConfig}
 import com.histmersion.api.settings.SettingsOperations
 import com.histmersion.api.settings.instance.{About, Info, InstanceOperations, UiConfig}
 import com.histmersion.config.settings.Ui
@@ -89,7 +100,14 @@ final class Composition(
     val restarter: Restarter,
     val plugins: Live[PluginSet],
     val upstreamQuotas: UpstreamQuotaService,
-    val upstreamBudgets: UpstreamBudget.Lender
+    val upstreamBudgets: UpstreamBudget.Lender,
+    val worklist: WorklistService,
+    val candidates: CandidateService,
+    val attempts: AttemptService,
+    val acquisitionClock: Clock,
+    val verdictSettings: Live[Verdict.Settings],
+    val acquisitionGeneration: Live[Option[Attempt.Generation]],
+    val candidateLimits: Live[CandidateService.Limits]
 ):
   def fetchChain(
       guarded: Guarded,
@@ -161,14 +179,16 @@ final class Composition(
       registry.commands[PeriodsOperations](PeriodsOperations) ++
       registry.commands[PlacesOperations](PlacesOperations) ++
       registry.commands[GazetteerOperations](GazetteerOperations) ++
-      registry.commands[JobsOperations](JobsOperations)
+      registry.commands[JobsOperations](JobsOperations) ++
+      registry.commands[AcquisitionOperations](AcquisitionOperations)
   )
   lazy val requirements: Operation.Requirements = Operation.Requirements(
     InstanceOperations.requirements ++ SettingsOperations.requirements ++ PersonalOperations.requirements ++
       PeriodsOperations.requirements ++
       PlacesOperations.requirements ++
       GazetteerOperations.requirements ++
-      JobsOperations.requirements
+      JobsOperations.requirements ++
+      AcquisitionOperations.requirements
   )
   lazy val settingsService: SettingsService^{reloading} = SettingsService(settings, reloading, restarter)
   lazy val settingsControllers: SettingsControllers^{reloading} = SettingsControllers(settingsService, answers)
@@ -198,6 +218,18 @@ final class Composition(
   lazy val gazetteerHandlers: GazetteerHandlers^{gazetteerControllers} =
     new GazetteerHandlers(gazetteerControllers, authorizer)
 
+  lazy val acquisitionControllers: AcquisitionControllers =
+    AcquisitionControllers(
+      worklist,
+      candidates,
+      attempts,
+      acquisitionClock,
+      verdictSettings,
+      acquisitionGeneration,
+      candidateLimits
+    )
+  lazy val acquisitionHandlers: AcquisitionHandlers = AcquisitionHandlers(acquisitionControllers, authorizer)
+
   def options: NettySyncServerOptions =
     NettySyncServerOptions.customiseInterceptors
       .decodeFailureHandler(registry.decodeFailures)
@@ -211,7 +243,8 @@ final class Composition(
       registry.documented[PeriodsOperations](PeriodsOperations) ++
       registry.documented[PlacesOperations](PlacesOperations) ++
       registry.documented[GazetteerOperations](GazetteerOperations) ++
-      registry.documented[JobsOperations](JobsOperations)
+      registry.documented[JobsOperations](JobsOperations) ++
+      registry.documented[AcquisitionOperations](AcquisitionOperations)
 
   def endpoints: Vector[ServerEndpoint[Any, Identity]] =
     registry.rest[InstanceOperations](InstanceOperations, instanceHandlers) ++
@@ -220,7 +253,8 @@ final class Composition(
       registry.rest[PeriodsOperations](PeriodsOperations, periodsHandlers) ++
       registry.rest[GazetteerOperations](GazetteerOperations, gazetteerHandlers) ++
       registry.rest[PlacesOperations](PlacesOperations, placesHandlers) ++
-      registry.rest[JobsOperations](JobsOperations, jobsHandlers)
+      registry.rest[JobsOperations](JobsOperations, jobsHandlers) ++
+      registry.rest[AcquisitionOperations](AcquisitionOperations, acquisitionHandlers)
 
   def tools: Vector[Tool] =
     registry.tools[InstanceOperations](InstanceOperations, Tool.Rendering.of(InstanceOperations)) ++
@@ -229,7 +263,8 @@ final class Composition(
       registry.tools[PeriodsOperations](PeriodsOperations, Tool.Rendering.of(PeriodsOperations)) ++
       registry.tools[PlacesOperations](PlacesOperations, Tool.Rendering.of(PlacesOperations)) ++
       registry.tools[GazetteerOperations](GazetteerOperations, Tool.Rendering.of(GazetteerOperations)) ++
-      registry.tools[JobsOperations](JobsOperations, Tool.Rendering.of(JobsOperations))
+      registry.tools[JobsOperations](JobsOperations, Tool.Rendering.of(JobsOperations)) ++
+      registry.tools[AcquisitionOperations](AcquisitionOperations, Tool.Rendering.of(AcquisitionOperations))
 
   def served: Vector[ServerEndpoint[Any, Identity]] =
     val rest = endpoints
@@ -276,5 +311,37 @@ object Composition:
           )
           .left
           .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.mcp"))))
+      )(using Hot.Release.nothing, outbound)
+      .map(hot => Live.of(graph, hot))
+
+  def verdictSettings(graph: Graph[Layers, Http^{}])(using outbound: Http^): Either[Problems, Live[Verdict.Settings]] =
+    graph
+      .node[Verdict.Settings](
+        Plan.Name("acquire.verdicts"),
+        Vector.empty,
+        Vector(Plan.Key("histmersion.acquire.recheck"))
+      )(building =>
+        AcquisitionConfig
+          .settings(building.config.resolved)
+          .map(_.verdicts)
+          .left
+          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.acquire.recheck"))))
+      )(using Hot.Release.nothing, outbound)
+      .map(hot => Live.of(graph, hot))
+
+  def candidateLimits(
+      graph: Graph[Layers, Http^{}]
+  )(using outbound: Http^): Either[Problems, Live[CandidateService.Limits]] =
+    graph
+      .node[CandidateService.Limits](
+        Plan.Name("acquire.candidate-limits"),
+        Vector.empty,
+        Vector(Plan.Key("histmersion.limits"))
+      )(building =>
+        CandidateLimitsConfig
+          .settings(building.config.resolved)
+          .map(_.limits)
+          .left
+          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.limits"))))
       )(using Hot.Release.nothing, outbound)
       .map(hot => Live.of(graph, hot))
