@@ -139,8 +139,10 @@ final class TypedRules(placement: Placement, testSources: Boolean, entryPoint: B
           s"${symbol.owner.name.toString}.copy rebuilds a record: update the field through a lens",
           tree.srcPos
         )
-      if symbol.name.toString == "derived" && tree.isInstanceOf[Select] then
-        error(Rule.Derive, s"$name is requested outside a derives clause: write `derives` on the type", tree.srcPos)
+      tree match
+        case _: Select if symbol.name.toString == "derived" =>
+          error(Rule.Derive, s"$name is requested outside a derives clause: write `derives` on the type", tree.srcPos)
+        case _ => ()
       if symbol.name.toString == "synchronized" then
         error(Rule.Mutable, "synchronized shares mutable state: keep state immutable or in util.runtime", tree.srcPos)
       if callsIntoPlugin(symbol) && !pluginCallsAllowed then

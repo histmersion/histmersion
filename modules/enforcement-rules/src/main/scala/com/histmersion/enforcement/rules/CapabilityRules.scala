@@ -89,7 +89,10 @@ final class CapabilityRules(placement: Placement, testSources: Boolean):
   private def impureFunction(parameter: ValDef)(using Context): Unit =
     val tpt = parameter.tpt
     val written = tpt.span.exists && !tpt.span.isSynthetic
-    if written && !parameter.symbol.info.isInstanceOf[ExprType] &&
+    def byName: Boolean = parameter.symbol.info match
+      case _: ExprType => true
+      case _           => false
+    if written && !byName &&
       defn.isFunctionType(tpt.tpe.widenDealias.stripAnnots)
     then
       val text = ctx.source.textContent.slice(tpt.span.start, tpt.span.end)
