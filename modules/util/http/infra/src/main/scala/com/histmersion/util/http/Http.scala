@@ -6,10 +6,12 @@ import com.histmersion.kernel.boundary.faults.Faults
 import com.histmersion.kernel.boundary.http.SecretHeader
 import com.histmersion.util.nonempty.NonEmptyVector
 import com.histmersion.util.storage.Content
+import java.net.SocketTimeoutException
+import java.net.http.HttpTimeoutException
 import java.util.concurrent.TimeUnit
 import scala.concurrent.duration.FiniteDuration
 import sttp.client4.{asByteArrayAlways, basicRequest, BackendOptions, DefaultSyncBackend, SyncBackend}
-import sttp.model.{Header as WireHeader, Method as WireMethod, Uri}
+import sttp.model.{Header as WireHeader, HttpVersion, Method as WireMethod, Uri}
 
 sealed trait Http extends Io:
   def send(request: Request): Either[Problems, Response]
@@ -30,7 +32,14 @@ object Http:
         case None      => Left(NonEmptyVector.one(HttpProblem.Malformed(request.url)))
         case Some(uri) =>
           try Right(sent(request, uri))
-          catch case Faults.Caught(fault) => Left(NonEmptyVector.one(HttpProblem.Unreachable(request.url, fault)))
+          catch
+            case failure: Exception if timedOut(failure) =>
+              Left(NonEmptyVector.one(HttpProblem.TimedOut(request.url, request.timeout.getOrElse(client.readTimeout))))
+            case Faults.Caught(fault) => Left(NonEmptyVector.one(HttpProblem.Unreachable(request.url, fault)))
+
+    private def timedOut(failure: Throwable): Boolean = failure match
+      case _: HttpTimeoutException | _: SocketTimeoutException => true
+      case _                                                   => Option(failure.getCause).exists(timedOut)
 
     private def absolute(uri: Uri): Boolean =
       uri.scheme.exists(scheme => scheme == "http" || scheme == "https") && uri.host.exists(_.nonEmpty)
@@ -42,9 +51,12 @@ object Http:
       val prepared = basicRequest
         .method(wire(request.method), uri)
         .headers(headers*)
-        .readTimeout(seconds(client.readTimeout))
+        .readTimeout(seconds(request.timeout.getOrElse(client.readTimeout)))
         .response(asByteArrayAlways)
-      val answer = request.body.fold(prepared)(content => prepared.body(Array.from(content.toBytes))).send(backend)
+      val versioned = request.protocol match
+        case Client.Protocol.Automatic => prepared
+        case Client.Protocol.Http1     => prepared.httpVersion(HttpVersion.HTTP_1_1)
+      val answer = request.body.fold(versioned)(content => versioned.body(Array.from(content.toBytes))).send(backend)
       Response(
         Status.of(answer.code.code),
         answer.headers.map(header => Header(Header.Name.of(header.name), Header.Value.of(header.value))).toVector,

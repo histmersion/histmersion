@@ -227,6 +227,7 @@ object Architecture {
         Seq(area.modelRoot),
         Seq(model.id, "boundary-db", "boundary-json", "boundary-faults") ++
           (if area.name == "util.http" then Seq("boundary-http") else Seq.empty) ++ mechanisms ++
+          (if area.name == "library" then Seq("boundary-converter") else Seq.empty) ++
           (if yamlWriters.contains(area.name) then Seq("boundary-yaml") else Seq.empty),
         infraLibraries ++ area.infraLibraries,
         infraAllowed ++ area.infraLibraries,
@@ -477,6 +478,15 @@ object Architecture {
           Seq("newtype", "wire-kernel"),
           Seq(L.flexmark),
           wireAllowed :+ L.flexmark
+        ),
+        single(
+          "boundary-converter",
+          Boundary,
+          Seq("com.histmersion.kernel.boundary.converter"),
+          Seq("newtype", "domain-kernel", "boundary-json", "util-http-infra"),
+          Seq(L.iron, L.jsoniter, L.jsonDerivation, L.ironIntegration, L.jsonAst),
+          Seq(L.scala, L.iron, L.optics, L.jsoniter, L.jsonDerivation, L.ironIntegration, L.jsonAst, L.sttpClient),
+          scopes = Seq("com.histmersion.kernel.boundary.converter")
         ),
         single(
           "boundary-yaml",
