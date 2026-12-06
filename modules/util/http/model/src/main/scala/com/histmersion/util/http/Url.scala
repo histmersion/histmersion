@@ -13,6 +13,24 @@ object Url extends Newtype[String, Pure]:
     def host: Option[Host] =
       try Option(URI(unwrap(url)).getHost).map(found => Host.lowered(found))
       catch case _: URISyntaxException => None
+
+    def transport: Option[Transport] =
+      try
+        Option(URI(unwrap(url)).getScheme).map(_.toLowerCase(Locale.ROOT)).collect {
+          case "https" => Transport.Https
+          case "http"  => Transport.Http
+        }
+      catch case _: URISyntaxException => None
+
+    def resolved(location: Header.Value): Option[Url] =
+      try
+        val target = URI(unwrap(url)).resolve(location.text.trim)
+        Option(target.getScheme)
+          .map(_.toLowerCase(Locale.ROOT))
+          .filter(scheme => scheme == "http" || scheme == "https")
+          .flatMap(_ => Option(target.getHost))
+          .map(_ => carry(target.toString))
+      catch case _: (URISyntaxException | IllegalArgumentException) => None
   private[http] def of(text: String): Url = carry(text)
 
   type Host = Host.T
@@ -20,6 +38,8 @@ object Url extends Newtype[String, Pure]:
     private[Url] def lowered(text: String): Host = carry(text.toLowerCase(Locale.ROOT))
 
     extension (host: Host)
+      private[http] def name: String = unwrap(host)
+
       def within(granted: Host): Coverage =
         val name = unwrap(host)
         val grant = unwrap(granted).toLowerCase(Locale.ROOT)
@@ -29,3 +49,6 @@ object Url extends Newtype[String, Pure]:
 
   enum Coverage derives CanEqual:
     case Within, Outside
+
+  enum Transport derives CanEqual:
+    case Https, Http

@@ -1,0 +1,162 @@
+package com.histmersion.util.plugins
+
+import com.histmersion.plugin.api.{Plugin, Registry, SourceFetcher}
+import com.histmersion.util.http.{Http as Outbound, Response, Status, Url}
+import com.histmersion.util.plugins.guard.{Guarded, HostDownload, PluginLog}
+import com.histmersion.util.storage.Content
+import com.histmersion.util.plugins.guard.probe.ChainProbe
+import java.time.{Clock, Duration, Instant, ZoneOffset}
+import java.util.concurrent.atomic.AtomicReference
+import munit.FunSuite
+
+final class FetchChainSuite extends FunSuite:
+  private val clock = Clock.fixed(Instant.parse("2026-12-05T12:00:00Z"), ZoneOffset.UTC)
+  private val plugin = Plugin.Info.Id("zq-chain")
+  private val work = SourceFetcher.Work(None, None, None, None, None, None, None, Vector.empty, None)
+
+  private def step(id: Registry.Id, fetcher: SourceFetcher): Staged.Contribution[SourceFetcher] =
+    Staged.Contribution(plugin, id, fetcher)
+
+  private def run(
+      steps: Vector[Staged.Contribution[SourceFetcher]],
+      path: FetchOrder.Path,
+      unauthorised: FetchOrder.Unauthorised,
+      web: Map[Url, Response] = Map.empty
+  ): (FetchOutcome, Vector[PluginLog.Level]) =
+    val levels = AtomicReference(Vector.empty[PluginLog.Level])
+    val sink = new PluginLog.Sink:
+      def written(level: PluginLog.Level, text: PluginLog.Text): Unit =
+        val _ = levels.updateAndGet(_ :+ level)
+    val outbound = Outbound.scripted(request =>
+      Right(web.getOrElse(request.url, Response(Status(404), Vector.empty, Content.utf8(""))))
+    )
+    val chain = FetchChain(
+      Guarded(Duration.ofSeconds(5L), clock, ProviderCalled.Journal.none),
+      sink,
+      HostDownload(outbound, CopyLimit(1048576L))
+    )
+    (chain.fetch(FetchOrder(steps, Vector.empty), work, path, unauthorised), levels.get)
+
+  private def foundBy(outcome: FetchOutcome): Option[Registry.Id] = outcome match
+    case FetchOutcome.Found(by, _, _) => Some(by)
+    case FetchOutcome.Missing(_)      => None
+
+  private def said(outcome: FetchOutcome): Vector[FetchOutcome.Answer] = outcome match
+    case FetchOutcome.Found(_, _, before) => before
+    case FetchOutcome.Missing(answers)    => answers
+
+  private def missed: FetchOutcome.Said =
+    FetchOutcome.Said.Missed(SourceFetcher.Absence.NotHeld, Plugin.Failure.NotFound)
+
+  private def refused: FetchOutcome.Said =
+    FetchOutcome.Said.Refused(
+      SourceFetcher.Refusal.BotChallenge,
+      Plugin.Failure.Refused(Plugin.Failure.Reason("a challenge page"))
+    )
+
+  test("the first fetcher that finds a copy answers, with what the ones before it said; the rest are not asked"):
+    val (outcome, _) = run(
+      Vector(
+        step(Registry.Id("miss"), ChainProbe.open(ChainProbe.missing)),
+        step(Registry.Id("refuse"), ChainProbe.open(ChainProbe.refusing)),
+        step(Registry.Id("find"), ChainProbe.open(SourceFetcher.Fetched.Found(ChainProbe.pdf))),
+        step(Registry.Id("later"), ChainProbe.open(SourceFetcher.Fetched.Found(ChainProbe.pdf)))
+      ),
+      FetchOrder.Path.AnyAllowed,
+      FetchOrder.Unauthorised.Withheld
+    )
+    assertEquals(foundBy(outcome), Some(Registry.Id("find")))
+    assertEquals(
+      said(outcome),
+      Vector(FetchOutcome.Answer(Registry.Id("miss"), missed), FetchOutcome.Answer(Registry.Id("refuse"), refused))
+    )
+
+  test("a copy named a PDF that is none is no copy: the chain goes on"):
+    val (outcome, levels) = run(
+      Vector(
+        step(Registry.Id("fake"), ChainProbe.open(SourceFetcher.Fetched.Found(ChainProbe.notPdf))),
+        step(Registry.Id("real"), ChainProbe.open(SourceFetcher.Fetched.Found(ChainProbe.pdf)))
+      ),
+      FetchOrder.Path.LegalOnly,
+      FetchOrder.Unauthorised.Withheld
+    )
+    assertEquals(foundBy(outcome), Some(Registry.Id("real")))
+    assertEquals(
+      said(outcome).map(_.said),
+      Vector(
+        FetchOutcome.Said.Missed(SourceFetcher.Absence.NotHeld, Plugin.Failure.Broken(Plugin.Failure.Breakage.Garbled))
+      )
+    )
+    assertEquals(levels, Vector(PluginLog.Level.Info))
+
+  test("an unauthorised fetcher is withheld on the legal path, and unless allowed; asked, with a warning, otherwise"):
+    val unauthorised =
+      Vector(step(Registry.Id("shadow"), ChainProbe.unauthorised(SourceFetcher.Fetched.Found(ChainProbe.pdf))))
+    List(
+      (FetchOrder.Path.LegalOnly, FetchOrder.Unauthorised.Allowed),
+      (FetchOrder.Path.LegalOnly, FetchOrder.Unauthorised.Withheld),
+      (FetchOrder.Path.AnyAllowed, FetchOrder.Unauthorised.Withheld)
+    ).foreach { (path, allowance) =>
+      val (outcome, levels) = run(unauthorised, path, allowance)
+      assertEquals(
+        said(outcome),
+        Vector(
+          FetchOutcome.Answer(Registry.Id("shadow"), FetchOutcome.Said.Withheld(SourceFetcher.Access.Unauthorised))
+        ),
+        (path, allowance).toString
+      )
+      assertEquals(levels, Vector.empty)
+    }
+    val (asked, levels) = run(unauthorised, FetchOrder.Path.AnyAllowed, FetchOrder.Unauthorised.Allowed)
+    assertEquals(foundBy(asked), Some(Registry.Id("shadow")))
+    assertEquals(levels, Vector(PluginLog.Level.Warn))
+
+  test("no fetcher finds a copy: every answer, in the chain's order"):
+    val (outcome, _) = run(
+      Vector(
+        step(Registry.Id("a"), ChainProbe.open(ChainProbe.missing)),
+        step(Registry.Id("b"), ChainProbe.open(ChainProbe.refusing))
+      ),
+      FetchOrder.Path.AnyAllowed,
+      FetchOrder.Unauthorised.Allowed
+    )
+    assertEquals(foundBy(outcome), None)
+    assertEquals(
+      said(outcome),
+      Vector(FetchOutcome.Answer(Registry.Id("a"), missed), FetchOutcome.Answer(Registry.Id("b"), refused))
+    )
+
+  test("a fetcher that names its copies elsewhere: the host downloads them, plain http never, the first copy wins"):
+    def copy(url: String): SourceFetcher.Copy = ChainProbe.copy(url)
+    val pdf = Content.of(ChainProbe.pdfBytes)
+    val (outcome, _) = run(
+      Vector(
+        step(
+          Registry.Id("open"),
+          ChainProbe.open(
+            SourceFetcher.Fetched.Elsewhere(
+              Vector(copy("http://repo.zq.example/a.pdf"), copy("https://repo.zq.example/b.pdf"))
+            )
+          )
+        )
+      ),
+      FetchOrder.Path.AnyAllowed,
+      FetchOrder.Unauthorised.Withheld,
+      Map(
+        Url("http://repo.zq.example/a.pdf") -> Response(Status(200), Vector.empty, pdf),
+        Url("https://repo.zq.example/b.pdf") -> Response(Status(200), Vector.empty, pdf)
+      )
+    )
+    outcome match
+      case FetchOutcome.Found(by, file, _) =>
+        assertEquals(by, Registry.Id("open"))
+        assertEquals(file.url, Some(SourceFetcher.File.Url("https://repo.zq.example/b.pdf")))
+      case FetchOutcome.Missing(answers) => fail(answers.toString)
+
+  test("a fetcher that names no copies elsewhere has missed"):
+    val (outcome, _) = run(
+      Vector(step(Registry.Id("open"), ChainProbe.open(SourceFetcher.Fetched.Elsewhere(Vector.empty)))),
+      FetchOrder.Path.AnyAllowed,
+      FetchOrder.Unauthorised.Withheld
+    )
+    assertEquals(said(outcome), Vector(FetchOutcome.Answer(Registry.Id("open"), missed)))
