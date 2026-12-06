@@ -193,6 +193,14 @@ object Libraries {
       Allowed("org.slf4j", "slf4j-api")
     )
   )
+  val flexmark: Library = Library(
+    "flexmark",
+    Seq(
+      "com.vladsch.flexmark" % "flexmark" % Versions.flexmark,
+      "com.vladsch.flexmark" % "flexmark-ext-tables" % Versions.flexmark
+    ),
+    Seq(Allowed("com.vladsch.flexmark", "flexmark.*"), Allowed("org.jetbrains", "annotations"))
+  )
   val di: Library = kubuszok("kindlings-di")
   val openApiForTests: Library = Library(
     "tapir-openapi-docs + kindlings-tapir-openapi-jsoniter (test)",
