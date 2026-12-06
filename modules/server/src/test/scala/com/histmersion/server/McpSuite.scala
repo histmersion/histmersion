@@ -67,7 +67,17 @@ final class McpSuite extends FunSuite:
         "server_restart",
         "bookmarks",
         "notes",
-        "note"
+        "note",
+        "acquire_list",
+        "acquire_add",
+        "acquire_edit",
+        "acquire_remove",
+        "acquire_export",
+        "candidates",
+        "candidates_mark",
+        "candidate_watches",
+        "research_state",
+        "acquire_why"
       )
     )
 

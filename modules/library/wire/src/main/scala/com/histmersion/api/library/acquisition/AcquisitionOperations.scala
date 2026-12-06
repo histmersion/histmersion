@@ -1,0 +1,175 @@
+package com.histmersion.api.library.acquisition
+
+import com.histmersion.api.kernel.Markdown
+import com.histmersion.api.kernel.operation.{Catalogue, Command, Operation, Permission, Rendered, Requires, Surfaces}
+import com.histmersion.api.kernel.WireConfig.given
+import com.histmersion.kernel.boundary.json.NewtypeJson.given
+import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
+import hearth.kindlings.tapirschemaderivation.KindlingsSchema
+import sttp.tapir.{path, plainBody, query, stringToPath}
+
+sealed trait AcquisitionOperations[I, O]
+
+object AcquisitionOperations extends Catalogue[AcquisitionOperations], Rendered[AcquisitionOperations]:
+  def markdown[I, O](declared: AcquisitionOperations[I, O], asked: I, answer: O): Markdown =
+    AcquisitionMarkdown.of(declared, answer)
+
+  case object List
+      extends AcquisitionOperations[Option[Worklist.All], Worklist.Listed]
+      with Requires[Permission.LibraryRead]
+  case object Add extends AcquisitionOperations[Worklist.New, Worklist] with Requires[Permission.LibraryWrite]
+  case object Edit
+      extends AcquisitionOperations[(Worklist.Id, Worklist.Edit), Worklist]
+      with Requires[Permission.LibraryWrite]
+  case object Remove extends AcquisitionOperations[Worklist.Id, Worklist] with Requires[Permission.LibraryWrite]
+  case object Export extends AcquisitionOperations[Unit, Worklist.Document] with Requires[Permission.LibraryRead]
+  case object Candidates
+      extends AcquisitionOperations[
+        (Option[Worklist.Goal], Option[Candidate.State], Option[Candidate.Limit], Option[Candidate.Offset]),
+        Candidate.Listed
+      ]
+      with Requires[Permission.LibraryRead]
+  case object Mark
+      extends AcquisitionOperations[Candidate.Mark, Candidate.Marked]
+      with Requires[Permission.LibraryWrite]
+  case object Watches
+      extends AcquisitionOperations[Worklist.Goal, Vector[Candidate.Watch]]
+      with Requires[Permission.LibraryRead]
+  case object State
+      extends AcquisitionOperations[
+        (Option[Research.Who], Option[Worklist.Goal], Option[Research.Kind]),
+        Research.State
+      ]
+      with Requires[Permission.LibraryRead]
+  case object Why extends AcquisitionOperations[Worklist.Id, Research.History] with Requires[Permission.LibraryRead]
+
+  override def words[I, O](declared: AcquisitionOperations[I, O]): Vector[Command.Word] = declared match
+    case List       => Vector(Command.Word("acquire"), Command.Word("list"))
+    case Add        => Vector(Command.Word("acquire"), Command.Word("add"))
+    case Edit       => Vector(Command.Word("acquire"), Command.Word("done"))
+    case Remove     => Vector(Command.Word("acquire"), Command.Word("rm"))
+    case Export     => Vector(Command.Word("acquire"), Command.Word("export"))
+    case Candidates => Vector(Command.Word("candidates"), Command.Word("list"))
+    case Mark       => Vector(Command.Word("candidates"), Command.Word("mark"))
+    case Watches    => Vector(Command.Word("candidates"), Command.Word("watches"))
+    case State      => Vector(Command.Word("state"))
+    case Why        => Vector(Command.Word("acquire"), Command.Word("why"))
+
+  def operations: Vector[Catalogue.Declared[AcquisitionOperations, ?, ?]] =
+    val list: Catalogue.Declared[AcquisitionOperations, ?, ?] = declare(List)
+    val add: Catalogue.Declared[AcquisitionOperations, ?, ?] = declare(Add)
+    val edit: Catalogue.Declared[AcquisitionOperations, ?, ?] = declare(Edit)
+    val remove: Catalogue.Declared[AcquisitionOperations, ?, ?] = declare(Remove)
+    val exported: Catalogue.Declared[AcquisitionOperations, ?, ?] = declare(Export)
+    val candidates: Catalogue.Declared[AcquisitionOperations, ?, ?] = declare(Candidates)
+    val mark: Catalogue.Declared[AcquisitionOperations, ?, ?] = declare(Mark)
+    val watches: Catalogue.Declared[AcquisitionOperations, ?, ?] = declare(Watches)
+    val state: Catalogue.Declared[AcquisitionOperations, ?, ?] = declare(State)
+    val why: Catalogue.Declared[AcquisitionOperations, ?, ?] = declare(Why)
+    Vector(list, add, edit, remove, exported, candidates, mark, watches, state, why)
+
+  def operation[I, O](declared: AcquisitionOperations[I, O]): Operation[I, O] = declared match
+    case List =>
+      Operation(
+        id = Operation.Id("acquire_list"),
+        summary = Operation.Summary("the acquisition list, with its stored checks"),
+        surfaces = Surfaces.All,
+        endpoint = Operation.answering.get
+          .in("api" / "queue" / "acquire")
+          .in(query[Option[Worklist.All]]("all"))
+          .out(Operation.json[Worklist.Listed])
+      )
+    case Add =>
+      Operation(
+        id = Operation.Id("acquire_add"),
+        summary = Operation.Summary("add an item to the acquisition list"),
+        surfaces = Surfaces.All,
+        endpoint = Operation.answering.post
+          .in("api" / "queue" / "acquire")
+          .in(Operation.json[Worklist.New])
+          .out(Operation.json[Worklist])
+      )
+    case Edit =>
+      Operation(
+        id = Operation.Id("acquire_edit"),
+        summary = Operation.Summary("change an acquisition item or mark it done"),
+        surfaces = Surfaces.All,
+        endpoint = Operation.answering.patch
+          .in("api" / "queue" / path[Worklist.Id]("id"))
+          .in(Operation.json[Worklist.Edit])
+          .out(Operation.json[Worklist])
+      )
+    case Remove =>
+      Operation(
+        id = Operation.Id("acquire_remove"),
+        summary = Operation.Summary("remove an acquisition item"),
+        surfaces = Surfaces.All,
+        endpoint =
+          Operation.answering.delete.in("api" / "queue" / path[Worklist.Id]("id")).out(Operation.json[Worklist])
+      )
+    case Export =>
+      Operation(
+        id = Operation.Id("acquire_export"),
+        summary = Operation.Summary("export the acquisition list as Markdown"),
+        surfaces = Surfaces.All,
+        endpoint = Operation.answering.get.in("api" / "queue" / "acquire" / "export").out(plainBody[Worklist.Document])
+      )
+    case Candidates =>
+      Operation(
+        id = Operation.Id("candidates"),
+        summary = Operation.Summary("a goal's or every goal's candidates in one state"),
+        surfaces = Surfaces.All,
+        endpoint = Operation.answering.get
+          .in("api" / "acquire" / "candidates")
+          .in(query[Option[Worklist.Goal]]("goal"))
+          .in(query[Option[Candidate.State]]("state"))
+          .in(query[Option[Candidate.Limit]]("limit"))
+          .in(query[Option[Candidate.Offset]]("offset"))
+          .out(Operation.json[Candidate.Listed])
+      )
+    case Mark =>
+      Operation(
+        id = Operation.Id("candidates_mark"),
+        summary = Operation.Summary("mark candidates new, seen, queued or dismissed"),
+        surfaces = Surfaces.All,
+        endpoint = Operation.answering.post
+          .in("api" / "acquire" / "candidates" / "mark")
+          .in(Operation.json[Candidate.Mark])
+          .out(Operation.json[Candidate.Marked])
+      )
+    case Watches =>
+      Operation(
+        id = Operation.Id("candidate_watches"),
+        summary = Operation.Summary("the saved watermarks and last results for a goal's watches"),
+        surfaces = Surfaces.All,
+        endpoint = Operation.answering.get
+          .in("api" / "acquire" / "candidates" / "watches")
+          .in(query[Worklist.Goal]("goal"))
+          .out(
+            Operation.json[Vector[Candidate.Watch]](using
+              summon[KindlingsJsonValueCodec[Vector[Candidate.Watch]]],
+              summon[KindlingsSchema[Vector[Candidate.Watch]]]
+            )
+          )
+      )
+    case State =>
+      Operation(
+        id = Operation.Id("research_state"),
+        summary = Operation.Summary("The research state: every open acquisition and who acts next"),
+        surfaces = Surfaces.All,
+        endpoint = Operation.answering.get
+          .in("api" / "research" / "state")
+          .in(query[Option[Research.Who]]("who"))
+          .in(query[Option[Worklist.Goal]]("goal"))
+          .in(query[Option[Research.Kind]]("kind"))
+          .out(Operation.json[Research.State])
+      )
+    case Why =>
+      Operation(
+        id = Operation.Id("acquire_why"),
+        summary = Operation.Summary("Why one acquisition-list item is where it is: its verdict and its kept attempts"),
+        surfaces = Surfaces.All,
+        endpoint = Operation.answering.get
+          .in("api" / "research" / "state" / "acquisitions" / path[Worklist.Id]("id"))
+          .out(Operation.json[Research.History])
+      )
