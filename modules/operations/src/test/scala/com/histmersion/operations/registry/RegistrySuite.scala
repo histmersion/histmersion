@@ -1,6 +1,17 @@
 package com.histmersion.operations.registry
 
-import com.histmersion.api.kernel.operation.{Catalogue, Command, Operation, Permission, Rationale, Surface, Surfaces}
+import com.histmersion.api.kernel.operation.{
+  Catalogue,
+  Command,
+  Exchange,
+  Input,
+  Operation,
+  Output,
+  Permission,
+  Rationale,
+  Surface,
+  Surfaces
+}
 import com.histmersion.operations.grant.{Authorizer, Grant}
 import com.histmersion.api.kernel.problem.Problem as WireProblem
 import com.histmersion.domain.kernel.principal.Principal
@@ -9,7 +20,7 @@ import com.histmersion.util.nonempty.NonEmptyVector
 import munit.FunSuite
 import scala.caps.SharedCapability
 import sttp.tapir.model.ServerRequest
-import sttp.tapir.{stringToPath, EndpointIO}
+import sttp.tapir.EndpointIO
 
 final class RegistrySuite extends FunSuite, SharedCapability:
   private val catalogue = new Catalogue[Probe]:
@@ -22,14 +33,14 @@ final class RegistrySuite extends FunSuite, SharedCapability:
           id = Operation.Id("everywhere"),
           summary = Operation.Summary("offered on every surface"),
           surfaces = Surfaces.All,
-          endpoint = Operation.answering.get.in("api" / "everywhere")
+          exchange = Exchange.get(Input.empty.at("api", "everywhere"), Output.empty)
         )
       case Probe.McpOnly =>
         Operation(
           id = Operation.Id("mcp_only"),
           summary = Operation.Summary("offered to MCP only"),
           surfaces = Surfaces.Only(NonEmptyVector.one(Surface.Mcp), Rationale("a probe")),
-          endpoint = Operation.answering.get.in("api" / "mcp-only")
+          exchange = Exchange.get(Input.empty.at("api", "mcp-only"), Output.empty)
         )
 
   private val handlers: Handlers[Probe] = new Handlers[Probe]:

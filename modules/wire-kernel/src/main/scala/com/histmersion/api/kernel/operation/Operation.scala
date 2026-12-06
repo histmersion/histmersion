@@ -13,8 +13,9 @@ final case class Operation[I, O](
     id: Operation.Id,
     summary: Operation.Summary,
     surfaces: Surfaces,
-    endpoint: PublicEndpoint[I, (StatusCode, Error), O, Any]
-)
+    exchange: Exchange[I, O]
+):
+  def endpoint: PublicEndpoint[I, (StatusCode, Error), O, Any] = exchange.endpoint
 
 object Operation:
   type Id = Id.T

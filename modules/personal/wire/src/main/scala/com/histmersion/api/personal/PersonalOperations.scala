@@ -6,7 +6,10 @@ import com.histmersion.api.kernel.WireConfig.given
 import com.histmersion.api.kernel.operation.{
   Catalogue,
   Command,
+  Exchange,
+  Input,
   Operation,
+  Output,
   Permission,
   Rationale,
   Rendered,
@@ -18,7 +21,7 @@ import com.histmersion.kernel.boundary.json.NewtypeJson.given
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema
 import com.histmersion.util.nonempty.NonEmptyVector
-import sttp.tapir.{path, query, stringToPath, Codec, CodecFormat}
+import sttp.tapir.{path, query, Codec, CodecFormat}
 
 sealed trait PersonalOperations[I, O]
 
@@ -161,92 +164,100 @@ object PersonalOperations extends Catalogue[PersonalOperations], Rendered[Person
         id = Operation.Id("bookmarks"),
         summary = Operation.Summary("the person's bookmarks, newest first"),
         surfaces = Surfaces.All,
-        endpoint = Operation.answering.get
-          .in("api" / "bookmarks")
-          .in(kindQuery)
-          .in(query[Option[Bookmark.Words]]("q").description(wordsHeld))
-          .in(query[Option[Bookmark.Limit]]("limit").description(howMany))
-          .out(Operation.json[Vector[Bookmark]](using listed, listedShape))
+        exchange = Exchange.get(
+          Input
+            .triple(
+              Input.query(kindQuery),
+              Input.query(query[Option[Bookmark.Words]]("q").description(wordsHeld)),
+              Input.query(query[Option[Bookmark.Limit]]("limit").description(howMany))
+            )
+            .at("api", "bookmarks"),
+          Output.body(Operation.json[Vector[Bookmark]](using listed, listedShape))
+        )
       )
     case AddBookmark =>
       Operation(
         id = Operation.Id("bookmark_add"),
         summary = Operation.Summary("bookmark an item, a place on the map, a map view or a period"),
         surfaces = bySomeone,
-        endpoint = Operation.answering.post
-          .in("api" / "bookmarks")
-          .in(Operation.json[Bookmark.New])
-          .out(Operation.json[Bookmark])
+        exchange = Exchange.post(
+          Input.body(Operation.json[Bookmark.New]).at("api", "bookmarks"),
+          Output.body(Operation.json[Bookmark])
+        )
       )
     case EditBookmark =>
       Operation(
         id = Operation.Id("bookmark_edit"),
         summary = Operation.Summary("change a bookmark's label"),
         surfaces = bySomeone,
-        endpoint = Operation.answering.patch
-          .in("api" / "bookmarks" / path[Bookmark.Id]("id"))
-          .in(Operation.json[Bookmark.Edit])
-          .out(Operation.json[Bookmark])
+        exchange = Exchange.patch(
+          Input.pair(
+            Input.capture(path[Bookmark.Id]("id")).at("api", "bookmarks"),
+            Input.body(Operation.json[Bookmark.Edit])
+          ),
+          Output.body(Operation.json[Bookmark])
+        )
       )
     case RemoveBookmark =>
       Operation(
         id = Operation.Id("bookmark_remove"),
         summary = Operation.Summary("remove a bookmark; it is answered as it was"),
         surfaces = bySomeone,
-        endpoint = Operation.answering.delete
-          .in("api" / "bookmarks" / path[Bookmark.Id]("id"))
-          .out(Operation.json[Bookmark])
+        exchange = Exchange.delete(
+          Input.capture(path[Bookmark.Id]("id")).at("api", "bookmarks"),
+          Output.body(Operation.json[Bookmark])
+        )
       )
     case Notes =>
       Operation(
         id = Operation.Id("notes"),
         summary = Operation.Summary("the person's notes, the latest edited first"),
         surfaces = Surfaces.All,
-        endpoint = Operation.answering.get
-          .in("api" / "notes")
-          .in(kindQuery)
-          .in(query[Option[Target.Key]]("id").description("the item's key"))
-          .in(query[Option[Note.Words]]("q").description(wordsHeld))
-          .in(query[Option[Note.Limit]]("limit").description(howMany))
-          .out(Operation.json[Vector[Note]](using notesListed, notesShape))
+        exchange = Exchange.get(
+          Input
+            .quadruple(
+              Input.query(kindQuery),
+              Input.query(query[Option[Target.Key]]("id").description("the item's key")),
+              Input.query(query[Option[Note.Words]]("q").description(wordsHeld)),
+              Input.query(query[Option[Note.Limit]]("limit").description(howMany))
+            )
+            .at("api", "notes"),
+          Output.body(Operation.json[Vector[Note]](using notesListed, notesShape))
+        )
       )
     case ShowNote =>
       Operation(
         id = Operation.Id("note"),
         summary = Operation.Summary("one of the person's notes"),
         surfaces = Surfaces.All,
-        endpoint = Operation.answering.get
-          .in("api" / "notes" / path[Note.Id]("id"))
-          .out(Operation.json[Note])
+        exchange =
+          Exchange.get(Input.capture(path[Note.Id]("id")).at("api", "notes"), Output.body(Operation.json[Note]))
       )
     case AddNote =>
       Operation(
         id = Operation.Id("note_add"),
         summary = Operation.Summary("write a note on an item or a place on the map"),
         surfaces = bySomeone,
-        endpoint = Operation.answering.post
-          .in("api" / "notes")
-          .in(Operation.json[Note.New])
-          .out(Operation.json[Note])
+        exchange =
+          Exchange.post(Input.body(Operation.json[Note.New]).at("api", "notes"), Output.body(Operation.json[Note]))
       )
     case EditNote =>
       Operation(
         id = Operation.Id("note_edit"),
         summary = Operation.Summary("replace a note's text; refused if it changed since ifUpdatedAt"),
         surfaces = bySomeone,
-        endpoint = Operation.answering.patch
-          .in("api" / "notes" / path[Note.Id]("id"))
-          .in(Operation.json[Note.Edit])
-          .out(Operation.json[Note])
+        exchange = Exchange.patch(
+          Input.pair(Input.capture(path[Note.Id]("id")).at("api", "notes"), Input.body(Operation.json[Note.Edit])),
+          Output.body(Operation.json[Note])
+        )
       )
     case RemoveNote =>
       Operation(
         id = Operation.Id("note_remove"),
         summary = Operation.Summary("remove a note; it is answered as it was"),
         surfaces = bySomeone,
-        endpoint = Operation.answering.delete
-          .in("api" / "notes" / path[Note.Id]("id"))
-          .out(Operation.json[Note])
+        exchange =
+          Exchange.delete(Input.capture(path[Note.Id]("id")).at("api", "notes"), Output.body(Operation.json[Note]))
       )
     case Reading =>
       Operation(

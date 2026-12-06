@@ -3,7 +3,10 @@ package com.histmersion.api.settings.instance
 import com.histmersion.api.kernel.operation.{
   Catalogue,
   Command,
+  Exchange,
+  Input,
   Operation,
+  Output,
   Permission,
   Rationale,
   Rendered,
@@ -13,7 +16,6 @@ import com.histmersion.api.kernel.operation.{
 }
 import com.histmersion.api.kernel.Markdown
 import com.histmersion.util.nonempty.NonEmptyVector
-import sttp.tapir.stringToPath
 
 sealed trait InstanceOperations[I, O]
 
@@ -57,28 +59,28 @@ object InstanceOperations extends Catalogue[InstanceOperations], Rendered[Instan
         id = Operation.Id("version"),
         summary = Operation.Summary("the server's name and version"),
         surfaces = Surfaces.All,
-        endpoint = Operation.answering.get.in("api" / "version").out(Operation.json[Info])
+        exchange = Exchange.get(Input.empty.at("api", "version"), Output.body(Operation.json[Info]))
       )
     case Health =>
       Operation(
         id = Operation.Id("health"),
         summary = Operation.Summary("whether the server and its database answer, and the schema version"),
         surfaces = Surfaces.All,
-        endpoint = Operation.answering.get.in("api" / "health").out(Operation.json[Health])
+        exchange = Exchange.get(Input.empty.at("api", "health"), Output.body(Operation.json[Health]))
       )
     case Session =>
       Operation(
         id = Operation.Id("session"),
         summary = Operation.Summary("who the request acts as and which permissions it holds"),
         surfaces = Surfaces.All,
-        endpoint = Operation.answering.get.in("api" / "session").out(Operation.json[Session])
+        exchange = Exchange.get(Input.empty.at("api", "session"), Output.body(Operation.json[Session]))
       )
     case About =>
       Operation(
         id = Operation.Id("about"),
         summary = Operation.Summary("the server's build, health, jobs and configuration file, with what went wrong"),
         surfaces = Surfaces.All,
-        endpoint = Operation.answering.get.in("api" / "about").out(Operation.json[About])
+        exchange = Exchange.get(Input.empty.at("api", "about"), Output.body(Operation.json[About]))
       )
     case Config =>
       Operation(
@@ -91,7 +93,7 @@ object InstanceOperations extends Catalogue[InstanceOperations], Rendered[Instan
               "which the tools settings, settings_write, config_reload and server_restart are"
           )
         ),
-        endpoint = Operation.answering.get.in("api" / "config").out(Operation.json[UiConfig])
+        exchange = Exchange.get(Input.empty.at("api", "config"), Output.body(Operation.json[UiConfig]))
       )
     case Commands =>
       Operation(
@@ -101,5 +103,5 @@ object InstanceOperations extends Catalogue[InstanceOperations], Rendered[Instan
           NonEmptyVector.one(Surface.Rest),
           Rationale("the command line builds its commands from this answer; MCP lists its tools itself")
         ),
-        endpoint = Operation.answering.get.in("api" / "commands").out(Operation.json[Command.Listing])
+        exchange = Exchange.get(Input.empty.at("api", "commands"), Output.body(Operation.json[Command.Listing]))
       )

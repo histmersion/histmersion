@@ -1,13 +1,24 @@
 package com.histmersion.web.kernel.request
 
 import com.histmersion.api.kernel.ApiKey
-import com.histmersion.api.kernel.operation.{Answer, Catalogue, Command, Operation, Permission, Requires, Surfaces}
+import com.histmersion.api.kernel.operation.{
+  Answer,
+  Catalogue,
+  Command,
+  Exchange,
+  Input,
+  Operation,
+  Output,
+  Permission,
+  Requires,
+  Surfaces
+}
 import com.histmersion.api.kernel.problem.{Error, Outcome, Problem}
 import com.histmersion.util.nonempty.NonEmptyVector
 import com.histmersion.web.kernel.entitlement.{Allowed, Entitlements}
 import com.raquo.laminar.api.L.{EventBus, Owner}
 import munit.FunSuite
-import sttp.tapir.{path, query, stringBody, stringToPath}
+import sttp.tapir.{path, query, stringBody}
 
 final class RequestSuite extends FunSuite:
   sealed trait Probes[I, O]
@@ -27,18 +38,21 @@ final class RequestSuite extends FunSuite:
           id = Operation.Id("echo"),
           summary = Operation.Summary("echoes"),
           surfaces = Surfaces.All,
-          endpoint = Operation.answering.post
-            .in("api" / "echo" / path[String]("name"))
-            .in(query[Option[String]]("note"))
-            .in(stringBody)
-            .out(stringBody)
+          exchange = Exchange.post(
+            Input.triple(
+              Input.capture(path[String]("name")).at("api", "echo"),
+              Input.query(query[Option[String]]("note")),
+              Input.body(stringBody)
+            ),
+            Output.body(stringBody)
+          )
         )
       case Look =>
         Operation(
           id = Operation.Id("look"),
           summary = Operation.Summary("looks"),
           surfaces = Surfaces.All,
-          endpoint = Operation.answering.get.in("api" / "look").out(stringBody)
+          exchange = Exchange.get(Input.empty.at("api", "look"), Output.body(stringBody))
         )
 
   private val refusal =

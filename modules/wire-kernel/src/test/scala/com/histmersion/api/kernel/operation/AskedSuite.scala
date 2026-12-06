@@ -1,7 +1,7 @@
 package com.histmersion.api.kernel.operation
 
 import munit.FunSuite
-import sttp.tapir.{path, query, stringBody, stringToPath}
+import sttp.tapir.{path, query, stringBody}
 
 final class AskedSuite extends FunSuite:
   final private case class Span(from: Int, to: Int)
@@ -11,10 +11,14 @@ final class AskedSuite extends FunSuite:
       id = Operation.Id("note_edit"),
       summary = Operation.Summary("edit a note"),
       surfaces = Surfaces.All,
-      endpoint = Operation.answering.patch
-        .in("api" / "notes" / path[String]("id"))
-        .in(query[Option[Int]]("limit"))
-        .in(stringBody)
+      exchange = Exchange.patch(
+        Input.triple(
+          Input.capture(path[String]("id")).at("api", "notes"),
+          Input.query(query[Option[Int]]("limit")),
+          Input.body(stringBody)
+        ),
+        Output.empty
+      )
     )
 
   private def span: Operation[(String, Span), Unit] =
@@ -22,13 +26,24 @@ final class AskedSuite extends FunSuite:
       id = Operation.Id("span"),
       summary = Operation.Summary("a span"),
       surfaces = Surfaces.All,
-      endpoint = Operation.answering.get
-        .in("api" / path[String]("place") / "span")
-        .in(query[Int]("from").and(query[Int]("to")).mapTo[Span])
+      exchange = Exchange.get(
+        Input.pair(
+          Input.capture(path[String]("place")).at("api").followedBy("span"),
+          Input
+            .pair(Input.query(query[Int]("from")), Input.query(query[Int]("to")))
+            .map((from, to) => Span(from, to))(span => (span.from, span.to))
+        ),
+        Output.empty
+      )
     )
 
   private def version: Operation[Unit, Unit] =
-    Operation(Operation.Id("version"), Operation.Summary("v"), Surfaces.All, Operation.answering.get.in("api"))
+    Operation(
+      Operation.Id("version"),
+      Operation.Summary("v"),
+      Surfaces.All,
+      Exchange.get(Input.empty.at("api"), Output.empty)
+    )
 
   test("what a caller asked reads back as the operation's input, in the endpoint's order"):
     assertEquals(
