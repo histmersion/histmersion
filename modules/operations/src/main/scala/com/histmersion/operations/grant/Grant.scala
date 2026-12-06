@@ -40,4 +40,13 @@ object Grant:
     type Case = Granted.PersonalWrite
     private[grant] def minted(principal: Principal): Granted.PersonalWrite = Granted.PersonalWrite(principal)
 
-  def all: Vector[Grant[?]] = Vector(InstanceRead, SettingsRead, SettingsWrite, PersonalRead, PersonalWrite)
+  object CatalogueRead extends Grant[Permission.CatalogueRead](Name("catalogue.read")):
+    type Case = Granted.CatalogueRead
+    private[grant] def minted(principal: Principal): Granted.CatalogueRead = Granted.CatalogueRead(principal)
+
+  object CatalogueWrite extends Grant[Permission.CatalogueWrite](Name("catalogue.write")):
+    type Case = Granted.CatalogueWrite
+    private[grant] def minted(principal: Principal): Granted.CatalogueWrite = Granted.CatalogueWrite(principal)
+
+  def all: Vector[Grant[?]] =
+    Vector(InstanceRead, SettingsRead, SettingsWrite, PersonalRead, PersonalWrite, CatalogueRead, CatalogueWrite)
