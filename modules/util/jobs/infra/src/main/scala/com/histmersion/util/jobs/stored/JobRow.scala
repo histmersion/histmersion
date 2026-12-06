@@ -49,6 +49,7 @@ final case class JobRow(
     for
       stored <- stage
       by <- recordedCreator
+      errors <- StoredEntry.errors(error)
     yield Job(
       id = id,
       kind = kind,
@@ -57,7 +58,8 @@ final case class JobRow(
       creator = by,
       created = created,
       updated = updated,
-      context = Job.Context(citekey, sha256, acquireItem)
+      context = Job.Context(citekey, sha256, acquireItem),
+      errors = errors
     )
 
 object JobRow:

@@ -47,11 +47,17 @@ final class Worker(
       val work = waiting.take()
       val _ = process(work.job)(using work.grant)
 
+  def recover(): Either[Problems, Job.Count] =
+    for
+      ingests <- jobs.interrupted(Job.Kind("ingest"))
+      reocrs <- jobs.interrupted(Job.Kind("reocr"))
+    yield Job.Count.total(Vector(ingests, reocrs))
+
   def process(job: Id[Job])(using Granted.LibraryWrite): Either[Problems, Job] =
     jobs.transition(job, expected = Stage.Queued, to = Stage.Running, note = Some(Job.Progress("converting"))).flatMap {
       _ =>
         val result = try converted(job)
-        catch case Faults.Caught(_) => Left(NonEmptyVector.one(Converter.Problem.Refused))
+        catch case Faults.Caught(fault) => Left(NonEmptyVector.one(fault))
         result match
           case Right(document) =>
             jobs.transition(
@@ -65,7 +71,8 @@ final class Worker(
               job,
               expected = Stage.Running,
               to = Stage.Failed,
-              note = Some(Job.Progress.lift.carried(Report.failed(problems)))
+              note = Some(Job.Progress.lift.carried(Report.failed(problems))),
+              errors = WorkerErrors.of(problems)
             )
     }
 
