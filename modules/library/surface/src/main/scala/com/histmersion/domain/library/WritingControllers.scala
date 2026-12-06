@@ -1,0 +1,153 @@
+package com.histmersion.domain.library
+
+import com.histmersion.api.kernel.time.Year as WireYear
+import com.histmersion.api.library.Citekey as WireCitekey
+import com.histmersion.api.library.sources.Source as WireSource
+import com.histmersion.domain.kernel.creator.Creator
+import com.histmersion.domain.kernel.grant.Granted
+import com.histmersion.domain.kernel.problem.Problems
+import com.histmersion.domain.kernel.time.{Period, Year}
+import com.histmersion.domain.library.sources.{Patch, Put, Source, SourceService}
+import com.histmersion.kernel.Refusal
+import com.histmersion.util.nonempty.NonEmptyVector
+
+final class WritingControllers(sources: SourceService, reads: LibraryControllers):
+  import WritingControllers.*
+
+  def put(citekey: WireCitekey, asked: WireSource.Put)(using
+      Granted.LibraryWrite
+  ): Either[Problems, WireSource.Shown] =
+    for
+      key <- parsed(citekey)
+      put <- domain(asked)
+      written <- sources.put(key, put, manual)
+      shown <- reads.source(WireCitekey.lift.carried(written.citekey), WireSource.WithBody(true))
+    yield shown
+
+  def patch(citekey: WireCitekey, asked: WireSource.Patch)(using
+      Granted.LibraryWrite
+  ): Either[Problems, WireSource.Shown] =
+    for
+      key <- parsed(citekey)
+      patch <- domain(asked)
+      written <- sources.patch(key, patch)
+      shown <- reads.source(WireCitekey.lift.carried(written.citekey), WireSource.WithBody(true))
+    yield shown
+
+object WritingControllers:
+  private def manual: Creator = Creator.Manual(Creator.Part.Unrecorded)
+
+  private def refused[T](refusal: Refusal[T]): Problems =
+    NonEmptyVector.one(LibraryControllers.Problem.Malformed(refusal.newtype))
+
+  private def parsed(citekey: WireCitekey): Either[Problems, Citekey] =
+    Citekey.lift.parsed(citekey).left.map(refused)
+
+  private def year(asked: Option[WireYear]): Either[Problems, Option[Year]] =
+    asked.fold[Either[Problems, Option[Year]]](Right(None))(written =>
+      Year.lift.parsed(written).map(Some(_)).left.map(refused)
+    )
+
+  private def span(start: Option[WireYear], end: Option[WireYear]): Either[Problems, Option[Period]] =
+    for
+      from <- year(start)
+      to <- year(end)
+      period <- (from, to) match
+        case (Some(first), Some(last)) => Period.from(start = first, end = last).map(Some(_))
+        case (None, None)              => Right(None)
+        case _                         => Left(NonEmptyVector.one(LibraryControllers.Problem.HalfPeriod))
+    yield period
+
+  def domain(asked: WireSource.Put): Either[Problems, Put] =
+    for
+      published <- year(asked.year)
+      period <- span(asked.periodStart, asked.periodEnd)
+    yield Put(
+      title = Source.Title.lift.carried(asked.title),
+      authors = asked.authors.getOrElse(Vector.empty).map(Source.Author.lift.carried(_)),
+      doi = asked.doi.map(Source.Doi.lift.carried(_)),
+      year = published,
+      venue = asked.venue.map(Source.Venue.lift.carried(_)),
+      status = asked.status.map(status),
+      topics = asked.topics.getOrElse(Vector.empty).map(Source.Topic.lift.carried(_)),
+      regions = asked.regions.getOrElse(Vector.empty).map(Source.Region.lift.carried(_)),
+      tags = asked.tags.getOrElse(Vector.empty).map(Source.Tag.lift.carried(_)),
+      period = period,
+      summary = asked.summary.map(Source.Summary.lift.carried(_)),
+      notes = asked.notes.map(Source.Notes.lift.carried(_)),
+      citedBy = asked.citedByCount.map(Source.Count.lift.carried(_)),
+      influential = asked.influentialCitations.map(Source.Count.lift.carried(_)),
+      provenance = asked.provenance.map(Source.Provenance.lift.carried(_)),
+      calibre = asked.calibreId.map(Source.CalibreId.lift.carried(_))
+    )
+
+  def domain(asked: WireSource.Patch): Either[Problems, Patch] =
+    val edit = asked.metadata
+    val nulled = Vector(
+      cleared(edit.flatMap(_.year), Patch.Field.Year),
+      cleared(edit.flatMap(_.venue), Patch.Field.Venue),
+      cleared(edit.flatMap(_.doi), Patch.Field.Doi),
+      cleared(edit.flatMap(_.provenance), Patch.Field.Provenance),
+      cleared(edit.flatMap(_.calibreId), Patch.Field.Calibre)
+    ).flatten
+    for
+      title <- required(edit.flatMap(_.title), LibraryControllers.Problem.Required.Title)
+      authors <- required(edit.flatMap(_.authors), LibraryControllers.Problem.Required.Authors)
+      kept <- required(edit.flatMap(_.status), LibraryControllers.Problem.Required.Status)
+      published <- year(edit.flatMap(_.year).flatten)
+      period <- asked.period.fold[Either[Problems, Option[Period]]](Right(None))(written =>
+        span(Some(written.start), Some(written.end))
+      )
+    yield Patch(
+      metadata = Patch.Metadata(
+        title = title.map(Source.Title.lift.carried(_)),
+        authors = authors.map(_.map(Source.Author.lift.carried(_))),
+        year = published,
+        venue = edit.flatMap(_.venue).flatten.map(Source.Venue.lift.carried(_)),
+        doi = edit.flatMap(_.doi).flatten.map(Source.Doi.lift.carried(_)),
+        status = kept.map(status),
+        provenance = edit.flatMap(_.provenance).flatten.map(Source.Provenance.lift.carried(_)),
+        calibre = edit.flatMap(_.calibreId).flatten.map(Source.CalibreId.lift.carried(_)),
+        clear = (edit.flatMap(_.clear).getOrElse(Vector.empty).map(field) ++ nulled).toSet
+      ),
+      summary = asked.summary.map(Source.Summary.lift.carried(_)),
+      notes = asked.notes.map(Source.Notes.lift.carried(_)),
+      topics = asked.topics.map(_.map(Source.Topic.lift.carried(_))),
+      regions = asked.regions.map(_.map(Source.Region.lift.carried(_))),
+      period = period,
+      tags = asked.tags.map(tags =>
+        Patch.Tags(
+          add = tags.add.getOrElse(Vector.empty).map(Source.Tag.lift.carried(_)),
+          remove = tags.remove.getOrElse(Vector.empty).map(Source.Tag.lift.carried(_)),
+          replace = tags.replace.map(_.map(Source.Tag.lift.carried(_)))
+        )
+      ),
+      expected = asked.ifUpdatedAt.map(Source.Time.lift.carried(_))
+    )
+
+  private def required[W](
+      asked: Option[Option[W]],
+      field: LibraryControllers.Problem.Required
+  ): Either[Problems, Option[W]] = asked match
+    case Some(None) => Left(NonEmptyVector.one(LibraryControllers.Problem.NotClearable(field)))
+    case _          => Right(asked.flatten)
+
+  private def cleared[W](asked: Option[Option[W]], field: Patch.Field): Option[Patch.Field] = asked match
+    case Some(None) => Some(field)
+    case _          => None
+
+  private def field(wire: WireSource.Patch.Field): Patch.Field = wire match
+    case WireSource.Patch.Field.Year       => Patch.Field.Year
+    case WireSource.Patch.Field.Venue      => Patch.Field.Venue
+    case WireSource.Patch.Field.Doi        => Patch.Field.Doi
+    case WireSource.Patch.Field.Provenance => Patch.Field.Provenance
+    case WireSource.Patch.Field.CalibreId  => Patch.Field.Calibre
+
+  private def status(wire: WireSource.Status): Source.Status = wire match
+    case WireSource.Status.Foundational => Source.Status.Foundational
+    case WireSource.Status.Current      => Source.Status.Current
+    case WireSource.Status.Contested    => Source.Status.Contested
+    case WireSource.Status.Superseded   => Source.Status.Superseded
+    case WireSource.Status.Debunked     => Source.Status.Debunked
+    case WireSource.Status.Retracted    => Source.Status.Retracted
+    case WireSource.Status.Unassessed   => Source.Status.Unassessed

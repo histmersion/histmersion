@@ -1,0 +1,208 @@
+package com.histmersion.domain.library.sources
+
+import com.histmersion.domain.kernel.creator.Creator
+import com.histmersion.domain.kernel.database.{ReadTx, WriteTx}
+import com.histmersion.domain.library.citations.Edge
+import com.histmersion.domain.kernel.entity.Id
+import com.histmersion.domain.kernel.paging.Paging
+import com.histmersion.domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
+import com.histmersion.domain.kernel.time.{Period, Year}
+import com.histmersion.domain.library.Citekey
+import com.histmersion.kernel.Newtype
+import com.histmersion.util.identity.{Origin, Readable as Unreads, Record, Referable as References, Reference}
+import io.github.iltotore.iron.constraint.any.Pure
+import java.time.{Clock, Instant, LocalDate, ZoneOffset}
+import java.time.temporal.ChronoUnit
+
+final case class Source(
+    citekey: Citekey,
+    uid: Id[Record],
+    title: Source.Title,
+    authors: Vector[Source.Author],
+    doi: Option[Source.Doi],
+    year: Option[Year],
+    venue: Option[Source.Venue],
+    status: Source.Status,
+    topics: Vector[Source.Topic],
+    regions: Vector[Source.Region],
+    tags: Vector[Source.Tag],
+    period: Option[Period],
+    citedBy: Option[Source.Count],
+    influential: Option[Source.Count],
+    summary: Option[Source.Summary],
+    notes: Option[Source.Notes],
+    provenance: Option[Source.Provenance],
+    calibre: Option[Source.CalibreId],
+    sha256: Option[Source.Sha256],
+    licence: Option[Source.Licence],
+    added: Source.Added,
+    updated: Source.Time,
+    creator: Creator,
+    origin: Id[Origin]
+)
+
+object Source:
+  type Title = Title.T
+  object Title extends Newtype[String, Pure]:
+    extension (title: Title) private[sources] def plain: String = unwrap(title)
+
+  type Author = Author.T
+  object Author extends Newtype[String, Pure]
+
+  type Doi = Doi.T
+  object Doi extends Newtype[String, Pure]:
+    type Resolver = Resolver.T
+    object Resolver extends Newtype[String, Pure]
+
+    extension (doi: Doi) def present: Option[Doi] = Option.when(unwrap(doi).trim.nonEmpty)(doi)
+
+  type Venue = Venue.T
+  object Venue extends Newtype[String, Pure]:
+    extension (venue: Venue) def present: Option[Venue] = Option.when(unwrap(venue).trim.nonEmpty)(venue)
+
+  type Topic = Topic.T
+  object Topic extends Newtype[String, Pure]
+
+  type Region = Region.T
+  object Region extends Newtype[String, Pure]
+
+  type Tag = Tag.T
+  object Tag extends Newtype[String, Pure]
+
+  type Count = Count.T
+  object Count extends Newtype[Int, Pure]
+
+  type Summary = Summary.T
+  object Summary extends Newtype[String, Pure]
+
+  type Notes = Notes.T
+  object Notes extends Newtype[String, Pure]:
+    extension (notes: Notes) def trimmed: Option[Notes] = Some(unwrap(notes).trim).filter(_.nonEmpty).map(carry)
+
+  type Provenance = Provenance.T
+  object Provenance extends Newtype[String, Pure]
+
+  type CalibreId = CalibreId.T
+  object CalibreId extends Newtype[String, Pure]:
+    extension (calibre: CalibreId)
+      def numeric: Option[CalibreId] =
+        Some(unwrap(calibre).trim).filter(text => text.nonEmpty && text.forall(_.isDigit)).map(carry)
+
+  type Sha256 = Sha256.T
+  object Sha256 extends Newtype[String, Pure]
+
+  type Licence = Licence.T
+  object Licence extends Newtype[String, Pure]
+
+  type Added = Added.T
+  object Added extends Newtype[LocalDate, Pure]:
+    def of(clock: Clock): Added = carry(LocalDate.ofInstant(clock.instant(), ZoneOffset.UTC))
+
+  type Time = Time.T
+  object Time extends Newtype[Instant, Pure]:
+    def of(clock: Clock): Time = carry(clock.instant().truncatedTo(ChronoUnit.MICROS))
+
+  enum Status derives CanEqual:
+    case Foundational, Current, Contested, Superseded, Debunked, Retracted, Unassessed
+
+  enum Problem extends KernelProblem derives CanEqual:
+    case Missing(citekey: Citekey)
+
+    def outcome: Outcome = this match
+      case Missing(_) => Outcome.NotFound
+
+  final case class Alias(former: Citekey, current: Citekey)
+
+  final case class Link(name: Citekey, citekey: Citekey, rank: Link.Rank)
+
+  object Link:
+    enum Rank derives CanEqual:
+      case Exact, Former, Prefix
+
+    def chosen(links: Vector[Link]): Map[Citekey, Citekey] =
+      links
+        .groupBy(_.name)
+        .flatMap { (name, found) =>
+          found.map(_.rank.ordinal).minOption.flatMap { best =>
+            found.filter(_.rank.ordinal == best).map(_.citekey).distinct match
+              case Vector(one) => Some(name -> one)
+              case _           => None
+          }
+        }
+
+  final case class Read(citekeys: Set[Citekey], uids: Set[Id[Record]])
+
+  final case class Known(sources: Vector[Source], renamed: Map[Citekey, Citekey])
+
+  final class Readable(sources: SourceService) extends Unreads:
+    def kinds: Set[Reference.Kind] = Set(Reference.Kind.Source)
+
+    def unread(
+        kind: Reference.Kind,
+        read: Set[Reference],
+        page: Paging
+    ): Either[Problems, Paging.Paged[Unreads.Unread]] =
+      val marked = Read(
+        citekeys = read.flatMap(reference => Citekey.lift.parsed(reference.key).toOption),
+        uids = read.flatMap(_.uid)
+      )
+      sources.unread(marked, page).map(paged => Paging.Paged(paged.items.map(Readable.unread), paged.total))
+
+  object Readable:
+    def unread(source: Source): Unreads.Unread =
+      Unreads.Unread(
+        reference = Referable.reference(source),
+        title = Reference.Label.lift.carried(source.title),
+        authors = source.authors.map(Unreads.Author.lift.carried(_)),
+        year = source.year,
+        status = Some(status(source.status)),
+        period = source.period
+      )
+
+    def status(status: Status): Unreads.Status = status match
+      case Status.Foundational => Unreads.Status("foundational")
+      case Status.Current      => Unreads.Status("current")
+      case Status.Contested    => Unreads.Status("contested")
+      case Status.Superseded   => Unreads.Status("superseded")
+      case Status.Debunked     => Unreads.Status("debunked")
+      case Status.Retracted    => Unreads.Status("retracted")
+      case Status.Unassessed   => Unreads.Status("unassessed")
+
+  final class Referable(sources: SourceService) extends References.Owner:
+    def kind: Reference.Kind = Reference.Kind.Source
+
+    def known(keys: Set[Reference.Key], uids: Set[Id[Record]]): Either[Problems, References.Known] =
+      sources
+        .known(keys.flatMap(key => Citekey.lift.parsed(key).toOption), uids)
+        .map(found =>
+          References.Known(
+            live = found.sources
+              .map(source =>
+                Referable.key(source.citekey) -> References.Kept(
+                  uid = Some(source.uid),
+                  title = Reference.Label.lift.carried(source.title)
+                )
+              )
+              .toMap,
+            aliases = found.renamed.map((former, current) => Referable.key(former) -> Referable.key(current))
+          )
+        )
+
+  object Referable:
+    def key(citekey: Citekey): Reference.Key = Reference.Key.lift.carried(citekey)
+
+    def reference(source: Source): Reference = Reference(Reference.Kind.Source, key(source.citekey), Some(source.uid))
+
+  trait Repository:
+    def unread(read: Read, page: Paging)(using ReadTx): Either[Problems, Paging.Paged[Source]]
+    def known(citekeys: Set[Citekey], uids: Set[Id[Record]])(using ReadTx): Either[Problems, Known]
+    def find(citekey: Citekey)(using ReadTx): Either[Problems, Option[Source]]
+    def renamed(former: Citekey)(using ReadTx): Either[Problems, Option[Citekey]]
+    def body(citekey: Citekey)(using ReadTx): Either[Problems, Body]
+    def scan(citekey: Citekey)(using ReadTx): Either[Problems, Option[Body.Text]]
+    def citekeys(using ReadTx): Either[Problems, Vector[Citekey]]
+    def aliases(using ReadTx): Either[Problems, Vector[Alias]]
+    def linked(names: Set[Citekey])(using ReadTx): Either[Problems, Vector[Link]]
+    def outgoing(citekey: Citekey)(using ReadTx): Either[Problems, Set[Edge.Kind]]
+    def insert(source: Source)(using WriteTx): Either[Problems, Source]
+    def rewrite(source: Source, stored: Time)(using WriteTx): Either[Problems, Source]

@@ -4,6 +4,7 @@ import com.histmersion.api.kernel.BuildId
 import com.histmersion.api.settings.instance.{About, Info}
 import com.histmersion.config.database.DatabaseConfig
 import com.histmersion.config.http.HttpConfig
+import com.histmersion.config.library.LibraryConfig
 import com.histmersion.config.plugins.PluginHostConfig
 import com.histmersion.config.settings.{
   AccessConfig,
@@ -14,17 +15,30 @@ import com.histmersion.config.settings.{
   RolesConfig,
   Ui
 }
+import com.histmersion.domain.library.citations.{Articles, CitationService, PostgresEdgeRepository}
+import com.histmersion.domain.library.findings.{FindingService, PostgresFindingRepository}
+import com.histmersion.domain.library.notes.stored.NoteYaml
+import com.histmersion.domain.library.sources.{ArticleMentions, PostgresSourceRepository, SourceService}
 import com.histmersion.domain.personal.{
   BookmarkService,
   NoteService,
   PostgresBookmarkRepository,
   PostgresNoteRepository,
-  Referables
+  PostgresReadMarkRepository,
+  ReadingService
 }
 import com.histmersion.kernel.boundary.config.NewtypeConfig.given
 import com.histmersion.util.database.{Database, Instance}
+import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.util.http.Http
-import com.histmersion.util.identity.{Ids, OriginService, PostgresOriginRepository}
+import com.histmersion.util.identity.{
+  Ids,
+  Origin,
+  OriginService,
+  PostgresOriginRepository,
+  PostgresRecordRepository,
+  RecordService
+}
 import com.histmersion.util.jobs.{JobService, PostgresJobRepository}
 import com.histmersion.util.runtime.{Graph, Scope}
 import com.histmersion.util.settings.{Page, Reload}
@@ -90,31 +104,54 @@ import sttp.tapir.server.netty.sync.NettySyncServer
       build <- built.toRight(s"the web page's build id (${WebPage.buildResource}) is missing or no build id")
       client <- HttpConfig.settings(layers.resolved).left.map(_.toString)
       pluginHost <- PluginHostConfig.settings(layers.resolved).left.map(_.toString)
+      library <- LibraryConfig.settings(layers.resolved).left.map(_.toString)
+      shown <- LibraryConfig.pages(layers.resolved).left.map(_.toString)
     yield Database.open(database, Instance.Holder("histmersion-server")) { opened =>
       opened.holding {
+        def sourcesOf(origin: Id[Origin]): SourceService = SourceService(
+          transactor = opened.transactor,
+          repository = PostgresSourceRepository(),
+          site = SourceService.Site(
+            clock = clock,
+            passages = library.limits,
+            fullText = library.fullTextChars,
+            mentions = ArticleMentions.none,
+            ids = Ids(clock, SecureRandom()),
+            origin = origin
+          )
+        )
         opened
           .migrate()
           .flatMap(schema =>
             OriginService(opened.transactor, PostgresOriginRepository()).here().map(origin => (schema, origin))
+          )
+          .flatMap((schema, origin) =>
+            val sources = sourcesOf(origin.id)
+            PersonalOwners
+              .of(sources, RecordService(opened.transactor, PostgresRecordRepository()))
+              .map(owners => (schema, origin, owners, sources))
           ) match
           case Left(problems) =>
-            Logger.root.error(s"the database could not be migrated or names no origin: ${problems.toString}")
+            Logger.root.error(
+              s"the database could not be migrated, names no origin, or an item kind has two owners: ${problems.toString}"
+            )
             ServerExit.Failed
-          case Right((schema, origin)) =>
+          case Right((schema, origin, owners, sources)) =>
             val held = summon[Database.Held]
             Scope.supervised {
               Http.open(client) {
                 val hot =
                   for
                     listLimit <- Composition.listLimit(graph)
+                    noteLength <- Composition.noteLength(graph)
                     mcpLimits <- Composition.mcpLimits(graph)
                     plugins <- PluginBoot(loader, pluginHost, environment, clock).node(graph)
-                  yield (listLimit, mcpLimits, plugins)
+                  yield (listLimit, noteLength, mcpLimits, plugins)
                 hot match
                   case Left(problems) =>
                     Logger.root.error(s"the hot settings could not be built: ${problems.toString}")
                     ServerExit.Failed
-                  case Right((listLimit, mcpLimits, _)) =>
+                  case Right((listLimit, noteLength, mcpLimits, _)) =>
                     val settings = LayeredSettings(layers, catalogue, stored)
                     val underService =
                       environment.get("XPC_SERVICE_NAME").exists(_.contains("histmersion")) ||
@@ -146,7 +183,7 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                           clock = clock,
                           ids = Ids(clock, SecureRandom()),
                           origin = origin.id,
-                          referables = Referables.none
+                          referables = owners.referables
                         )
                       ),
                       notes = NoteService(
@@ -156,11 +193,41 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                           clock = clock,
                           ids = Ids(clock, SecureRandom()),
                           origin = origin.id,
-                          referables = Referables.none
+                          referables = owners.referables
+                        )
+                      ),
+                      reading = ReadingService(
+                        transactor = opened.transactor,
+                        repository = PostgresReadMarkRepository(),
+                        site = ReadingService.Site(
+                          clock = clock,
+                          ids = Ids(clock, SecureRandom()),
+                          origin = origin.id,
+                          referables = owners.referables,
+                          readables = owners.readables
                         )
                       ),
                       listLimit = listLimit,
+                      noteLength = noteLength,
                       mcpLimits = mcpLimits,
+                      sources = sources,
+                      findings = FindingService(
+                        transactor = opened.transactor,
+                        repository = PostgresFindingRepository(),
+                        sources = sources
+                      ),
+                      citations = CitationService(
+                        transactor = opened.transactor,
+                        repository = PostgresEdgeRepository(),
+                        site = CitationService.Site(
+                          sources = sources,
+                          articles = Articles.none,
+                          depth = library.graph.depth,
+                          deepest = library.graph.maxDepth
+                        )
+                      ),
+                      sourceNotes = NoteYaml(),
+                      doiResolver = shown.doiResolver,
                       reloading = Reloading(graph, settings, reload.drain),
                       restarter = stop
                     )
@@ -198,7 +265,8 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                             }
                     val options = composition.options
                     val endpoints =
-                      composition.served.toList ++ WebPage(index, loader, build, composition.authentication).endpoints
+                      composition.served.toList ++ composition.pages.endpoints ++
+                        WebPage(index, loader, build, composition.authentication).endpoints
                     val binding = summon[Scope].lending(
                       NettySyncServer(options, NettyConfig.default.eventLoopConfig(NettyConfig.EventLoopConfig.nio))
                         .host(hosts.headOption.getOrElse("127.0.0.1"))

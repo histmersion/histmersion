@@ -489,6 +489,7 @@ The settings of backups and portable bundles are listed with them, in
 | `basemap.map-max-zoom` | `HISTMERSION_BASEMAP_MAP_MAX_ZOOM` | `16` | how far the map zooms in on Readable and Physical (their relief drawn larger beyond the deepest tile, contours to 10 m); the online maps keep `ui.tiles-max-zoom` |
 | `ui.job-poll-ms` | `HISTMERSION_UI_JOB_POLL_MS` | `1000` | how often a window following a background job (About › Map regions: a size check or a download) asks for its progress |
 | `ui.docs-url` | `HISTMERSION_UI_DOCS_URL` | this guide on GitHub | the user guide's root; the web page links into it (the base map's notice) |
+| `ui.doi-resolver` | `HISTMERSION_UI_DOI_RESOLVER` | `https://doi.org/` | where a source page's DOI link points: the DOI is appended to this address |
 | `setup.completed` | `HISTMERSION_SETUP_COMPLETED` | `false` | the first-run setup was finished or skipped (it writes this); while false and the settings file sets nothing, the web UI opens on the setup |
 | `config.watch` | `HISTMERSION_CONFIG_WATCH` | `false` | reload the config by itself when the file changes (see [Reloading the config](#reloading-the-config-no-restart)) |
 | `config.watch-debounce-ms` | `HISTMERSION_CONFIG_WATCH_DEBOUNCE_MS` | `500` | …this long after its last change (an editor writes in steps) |
