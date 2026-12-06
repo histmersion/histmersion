@@ -171,9 +171,9 @@ object Place:
       private[places] def rawOf(value: Certainty.T): String = unwrap(value)
 
     type AccuracyM = AccuracyM.T
-    object AccuracyM extends Newtype[Float, Pure]:
-      private[places] def lifted(raw: Float): AccuracyM = carry(raw)
-      private[places] def rawOf(value: AccuracyM.T): Float = unwrap(value)
+    object AccuracyM extends Newtype[Double, Pure]:
+      private[places] def lifted(raw: Double): AccuracyM = carry(raw)
+      private[places] def rawOf(value: AccuracyM.T): Double = unwrap(value)
 
     type Citekey = Citekey.T
     object Citekey extends Newtype[String, Pure]:
