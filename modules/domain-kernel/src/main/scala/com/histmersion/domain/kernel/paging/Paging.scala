@@ -9,6 +9,8 @@ final case class Paging(size: Paging.Size, from: Paging.Offset)
 object Paging:
   type Size = Size.T
   object Size extends Newtype[Int, Interval.Closed[1, 1000]]:
+    def capped(size: Size, maximum: Size): Size = if unwrap(size) <= unwrap(maximum) then size else maximum
+
     extension (size: Size) def first[A](all: Vector[A]): Vector[A] = all.take(unwrap(size))
 
   type Asked = Asked.T
