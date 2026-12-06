@@ -4,16 +4,43 @@ import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.plugin.api.{Files, Plugin, Settings}
 import com.histmersion.util.plugins.Grants
 import com.histmersion.util.storage.{Content, Files as Storage, Key, Location, Root, StorageProblem}
+import java.util.UUID
 
 final class GrantedFiles(grants: Grants, settings: Settings) extends Files:
   def read(root: Files.Root, path: Files.Path): Either[Plugin.Failure, Files.Content] =
     within(root, path)((folder, key) => folder.read(key)).map(content => Files.Content.of(content.toBytes))
+
+  def readable(root: Files.Root, path: Files.Path): Either[Plugin.Failure, Unit] =
+    within(root, path)((folder, key) => folder.readable(key))
 
   def write(root: Files.Root, path: Files.Path, content: Files.Content): Either[Plugin.Failure, Unit] =
     within(root, path)((folder, key) => folder.write(key, Content.of(content.plain)))
 
   def list(root: Files.Root, path: Files.Path): Either[Plugin.Failure, Vector[Files.Path]] =
     within(root, path)((folder, key) => folder.list(key)).map(_.map(Files.Path.lift.carried(_)))
+
+  def staged[A](root: Files.Root, name: Files.Path, content: Files.Content)(
+      use: Files.Staged => Either[Plugin.Failure, A]
+  ): Either[Plugin.Failure, A] =
+    for
+      leaf <- GrantedFiles.key(name)
+      _ <- Either.cond(leaf.segments.size == 1, (), GrantedFiles.invalidPath)
+      directory <- located(root)
+      folder <- Storage.existing(Location.PluginRoot, directory).left.map(GrantedFiles.unmounted(root, _))
+      temporary <- GrantedFiles.key(Files.Path.of(s".histmersion-${UUID.randomUUID().toString}"))
+      key = temporary / leaf
+      answer <-
+        try
+          val base = Files.Staged.lift.rewrapped(directory).plain.stripSuffix("/")
+          val relative = Files.Path.lift.carried(key).plain
+          folder
+            .write(key, Content.of(content.plain))
+            .left
+            .map(GrantedFiles.failure)
+            .flatMap(_ => use(Files.Staged.of(s"$base/$relative")))
+        finally
+          val _ = folder.delete(temporary)
+    yield answer
 
   private def within[A](root: Files.Root, path: Files.Path)(
       work: (Storage^, Key) => Either[Problems, A]
@@ -50,6 +77,6 @@ object GrantedFiles:
   private def failure(problems: Problems): Plugin.Failure =
     problems.head match
       case StorageProblem.Missing(_, _)                                       => Plugin.Failure.NotFound
-      case StorageProblem.NotAFile(_, _)                                      => invalidPath
+      case StorageProblem.NotAFile(_, _) | StorageProblem.Linked(_, _)        => invalidPath
       case StorageProblem.Unmounted(_, _, _) | StorageProblem.Failed(_, _, _) => Plugin.Failure.Unreachable
       case _ => Plugin.Failure.Broken(Plugin.Failure.Breakage.Garbled)

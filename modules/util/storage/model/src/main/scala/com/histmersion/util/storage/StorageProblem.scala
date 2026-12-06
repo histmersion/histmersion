@@ -9,6 +9,7 @@ enum StorageProblem extends Problem derives CanEqual:
   case Absent(location: Location, root: Root)
   case Failed(location: Location, key: Key, fault: Fault)
   case Unlisted(location: Location, key: Key)
+  case Linked(location: Location, key: Key)
 
   def outcome: Outcome = this match
     case Missing(_, _)      => Outcome.NotFound
@@ -17,3 +18,4 @@ enum StorageProblem extends Problem derives CanEqual:
     case Unmounted(_, _, _) => Outcome.Unavailable
     case Failed(_, _, _)    => Outcome.Fault
     case Unlisted(_, _)     => Outcome.Fault
+    case Linked(_, _)       => Outcome.Refused
