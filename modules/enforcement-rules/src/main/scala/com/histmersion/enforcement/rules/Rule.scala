@@ -54,5 +54,6 @@ enum Rule(val id: String, val section: String):
   case Style extends Rule("E-STYLE", "rewrite/design/web.md §4")
   case Markup extends Rule("E-HTML", "rewrite/design/web.md §3")
   case PluginCall extends Rule("E-PLUGINCALL", "rewrite/design/plugins.md §3")
+  case ClassText extends Rule("E-CLASSTEXT", "rewrite/design/web.md §7")
 
   def message(text: String): String = s"[$id] $text ($section)"

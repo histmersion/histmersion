@@ -237,9 +237,43 @@ final class TypedRules(placement: Placement, testSources: Boolean, entryPoint: B
   private def constantsBanned: Boolean =
     !testSources && !placement.isPart("config", "verified")
 
+  private def classText(apply: Apply)(using Context): Unit =
+    val method = apply.fun.symbol
+    if method.exists && TypedRules.classTextChecked(placement, testSources) then
+      apply.fun match
+        case Apply(_, _) | TypeApply(_, _) => ()
+        case _                             =>
+          if Names.qualified(method) == TypedRules.htmlInterpolator then
+            apply.args.headOption.foreach { context =>
+              if stringLiterals(context).exists(TypedRules.writesClass) then
+                error(
+                  Rule.ClassText,
+                  "an html literal writes class= as text: splice Html.classes with cases of the generated Class",
+                  apply.srcPos
+                )
+            }
+      apply.fun match
+        case Select(key, _) if TypedRules.classKeys.contains(Names.qualified(key.symbol)) =>
+          if apply.args.exists(argument => stringLiterals(argument).nonEmpty) then
+            error(
+              Rule.ClassText,
+              "the class attribute is given literal text: pass the generated Class cases' names",
+              apply.srcPos
+            )
+        case _ => ()
+
+  private def stringLiterals(tree: Tree)(using Context): List[String] =
+    tree
+      .filterSubTrees {
+        case Literal(constant) => constant.tag == Constants.StringTag
+        case _                 => false
+      }
+      .collect { case Literal(constant) => constant.stringValue }
+
   private def call(apply: Apply)(using Context): Unit =
     ArgumentRules.check(apply)
     kernel.call(apply)
+    classText(apply)
     val method = apply.fun.symbol
     if method.exists then
       val name = method.name.toString
@@ -576,3 +610,19 @@ object TypedRules:
   def colour(text: String): Boolean =
     val trimmed = text.trim
     hexColour.matches(trimmed) || functionColour.matches(trimmed)
+
+  private val classAttribute = """(?i)(?<![A-Za-z0-9_:-])class\s*=""".r
+
+  def writesClass(literalPart: String): Boolean = classAttribute.findFirstIn(literalPart).isDefined
+
+  val htmlInterpolator: String = "com.histmersion.api.kernel.Html.html"
+
+  val classKeys: Set[String] = Set(
+    "com.raquo.laminar.defs.complex.ComplexHtmlKeys.cls",
+    "com.raquo.laminar.defs.complex.ComplexHtmlKeys.className",
+    "com.raquo.laminar.defs.complex.ComplexSvgKeys.cls",
+    "com.raquo.laminar.defs.complex.ComplexSvgKeys.className"
+  )
+
+  def classTextChecked(placement: Placement, testSources: Boolean): Boolean =
+    !testSources || placement.inArea("web") || placement.inArea("web-kernel")
