@@ -30,13 +30,14 @@ object Service:
   object Value extends Newtype[String, Pure]:
     extension (value: Value) private[process] def text: String = unwrap(value)
 
-  private[process] def open[A](launch: Launch, output: Content => Unit)(
+  private[process] def open[A](launch: Launch, output: Content => Unit, prepare: ProcessBuilder => Unit)(
       work: Service^ ?=> A
   )(using
       Scope
   ): Either[Problems, A] =
     val started = try
       val builder = ProcessBuilder((launch.tool.text +: launch.arguments.map(_.text)).asJava).redirectErrorStream(true)
+      prepare(builder)
       launch.environment.foreach((name, value) =>
         val _ = builder.environment().put(name.text, value.text)
       )
