@@ -48,10 +48,12 @@ final class FirstPartyPluginsSuite extends FunSuite:
         Plugin.Info.Id("oa-openalex"),
         Plugin.Info.Id("oa-unpaywall"),
         Plugin.Info.Id("oa-core"),
-        Plugin.Info.Id("oa-landing")
+        Plugin.Info.Id("oa-landing"),
+        Plugin.Info.Id("calibre")
       )
     )
-    assertEquals(set.plugins.size, 7)
+    assertEquals(set.plugins.size, 8)
+    assertEquals(set.collections, Vector.empty)
     assertEquals(
       set.fetchers.map(_.id).toSet,
       Set(
