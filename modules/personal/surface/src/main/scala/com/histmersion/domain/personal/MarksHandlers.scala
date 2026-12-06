@@ -31,3 +31,11 @@ final class MarksHandlers(controllers: MarksControllers, authorizer: Authorizer)
         authorizer.lend(Grant.PersonalWrite, principal)(controllers.editNote(input._1, input._2)).flatten
       case PersonalOperations.RemoveNote =>
         authorizer.lend(Grant.PersonalWrite, principal)(controllers.removeNote(input)).flatten
+      case PersonalOperations.Reading =>
+        authorizer.lend(Grant.PersonalRead, principal)(controllers.reading(input._1, input._2, input._3)).flatten
+      case PersonalOperations.MarkRead =>
+        authorizer.lend(Grant.PersonalWrite, principal)(controllers.markRead(input)).flatten
+      case PersonalOperations.MarkOpened =>
+        authorizer.lend(Grant.PersonalWrite, principal)(controllers.markOpened(input)).flatten
+      case PersonalOperations.Unread =>
+        authorizer.lend(Grant.PersonalRead, principal)(controllers.unread(input._1, input._2, input._3)).flatten

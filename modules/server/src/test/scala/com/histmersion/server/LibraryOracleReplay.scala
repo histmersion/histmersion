@@ -1,0 +1,90 @@
+package com.histmersion.server
+
+object LibraryOracleReplay:
+  enum Expected:
+    case Same
+    case Without(fields: Set[String], reason: String)
+    case SameStatus(reason: String)
+    case NotYet(reason: String)
+    case Reworded(adjusted: String -> String, reason: String)
+    case Refused(reason: String)
+
+  final case class Call(tool: String, arguments: String)
+
+  def call(step: String): Option[Call] = step.split(" ", 3).toVector match
+    case Vector("tool", tool, arguments) if arguments.startsWith("{") =>
+      Some(
+        Call(
+          tool = tool,
+          arguments = arguments.replace("\"query\":", "\"q\":").replace("\"kinds\":", "\"kind\":")
+        )
+      )
+    case _ => None
+
+  private def unnamed(header: String): String -> String = text =>
+    text.linesIterator
+      .map(line => if line.startsWith(header) then line.replaceFirst(" · [a-z0-9_]+$", "") else line)
+      .mkString("\n")
+      .replaceFirst("^_No references recorded for \\*\\*[a-z0-9_]+\\*\\*\\._", "_No references recorded._")
+
+  private def tool(call: Call): Expected = call.tool match
+    case "graph"                                        => Expected.Same
+    case "passages" if call.arguments.contains("regex") =>
+      Expected.Refused("a refusal's text is next's problem (migration.md §6)")
+    case "passages" if call.arguments.contains("zqnone") =>
+      Expected.Refused("a refusal's text is next's problem (migration.md §6)")
+    case "passages"       => Expected.Same
+    case "neighbors"      => Expected.Reworded(unnamed("### Sources"), renderedFromAnswer)
+    case "contradictions" => Expected.Reworded(unnamed("### "), renderedFromAnswer)
+    case "get_source" if call.arguments.contains("zqnone") =>
+      Expected.Refused("a refusal's text is next's problem (migration.md §6)")
+    case "get_source"                                         => Expected.Same
+    case "export_source" if call.arguments.contains("zqnone") =>
+      Expected.Refused("a refusal's text is next's problem (migration.md §6)")
+    case "export_source" => Expected.Same
+    case _               => Expected.NotYet("the writes and the checks: M4")
+
+  private def renderedFromAnswer: String =
+    "a tool's Markdown is rendered from the answer alone, which does not name the citekey asked (migration.md §6)"
+
+  def counted: Map[String, Int] =
+    Map("same" -> 41, "without" -> 2, "status" -> 5, "reworded" -> 6, "refused" -> 4, "not yet" -> 120)
+
+  def path(step: String): Option[String] = step match
+    case "neighbors after resolve"      => Some("/api/neighbors/zqalpha1990_tell")
+    case get if get.startsWith("GET /") => Some(get.stripPrefix("GET "))
+    case _                              => None
+
+  private def refused: Set[String] = Set(
+    "/api/sources/zqalpha1990_tell/passages?q=%5B&regex=true",
+    "/api/sources/zqalpha1990_tell/passages?q=",
+    "/api/sources/zqnone2000_x/passages?q=x"
+  )
+
+  private def sourceRead(path: String): Expected =
+    val citekey = path.stripPrefix("/api/sources/").takeWhile(character => character != '/' && character != '?')
+    path.stripPrefix(s"/api/sources/$citekey") match
+      case passages if passages.startsWith("/passages") && refused.contains(path) =>
+        Expected.SameStatus("a refusal's body is next's problem: outcome, group, case, text (migration.md §6)")
+      case passages if passages.startsWith("/passages") => Expected.Same
+      case "/articles"              => Expected.NotYet("the articles that cite a source: research, M5")
+      case "/lint"                  => Expected.NotYet("a source's lint: the checks, M4")
+      case "/export"                => Expected.Same
+      case "/view?section=nonsense" =>
+        Expected.SameStatus("a refusal's body is next's problem: outcome, group, case, text (migration.md §6)")
+      case view if view.startsWith("/view") => Expected.Same
+      case _ if citekey == "zqnone2000_x"   =>
+        Expected.SameStatus("a refusal's body is next's problem: outcome, group, case, text (migration.md §6)")
+      case _ =>
+        Expected.Without(deferred, "formatting (checks, M4) and illustration (media, M7) come with their owners")
+
+  def deferred: Set[String] = Set("formatting", "illustration")
+
+  def expected(file: String, step: String): Expected =
+    (file, path(step)) match
+      case ("search", _) => Expected.NotYet("search and its aggregates: lane 2, S5–S7")
+      case (_, None)     => call(step).fold(Expected.NotYet("the writes and the checks: M4"))(tool)
+      case (_, Some(source)) if source.startsWith("/api/sources/")   => sourceRead(source)
+      case (_, Some(resolve)) if resolve.startsWith("/api/resolve/") =>
+        Expected.NotYet("the resolve view joins every domain's names")
+      case _ => Expected.Same

@@ -2,6 +2,7 @@ package com.histmersion.domain.personal
 
 import com.histmersion.domain.kernel.geo.{Latitude, LatLon, Longitude}
 import com.histmersion.domain.kernel.time.{Period, Year}
+import com.histmersion.util.identity.Reference
 import com.histmersion.util.nonempty.NonEmptyVector
 import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
@@ -25,11 +26,11 @@ final class TargetSuite extends FunSuite:
     bare(shape).modify(_.latitude).setTo(Some(Latitude(40.02))).modify(_.longitude).setTo(Some(Longitude(34.62)))
 
   test("an item needs its key"):
-    val source = bare(Target.Shape.Item(Target.Kind.Source))
+    val source = bare(Target.Shape.Item(Reference.Kind.Source))
     assertEquals(Target.of(source), Left(NonEmptyVector.one(Target.Problem.MissingKey)))
     assertEquals(
       Target.of(source.modify(_.key).setTo(Some(Target.Key("bittel1970")))),
-      Right(Target.Item(Target.Kind.Source, Target.Key("bittel1970"), None))
+      Right(Target.Item(Reference.Kind.Source, Target.Key("bittel1970"), None))
     )
 
   test("a point needs both coordinates, and keeps its period"):
