@@ -5,13 +5,26 @@ import com.histmersion.api.settings.instance.{About, Info}
 import com.histmersion.config.settings.{LayeredSettings, Layers, ReferenceConf, Ui}
 import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.domain.kernel.paging.Paging
-import com.histmersion.domain.personal.{Bookmark, BookmarkService, Note, NoteService, Referables}
+import com.histmersion.domain.library.LibraryState
+import com.histmersion.domain.library.citations.{Articles, CitationService, Cited}
+import com.histmersion.domain.library.findings.FindingService
+import com.histmersion.domain.library.sources.{Body, Passages, SourceService}
+import com.histmersion.domain.personal.{
+  Bookmark,
+  BookmarkService,
+  Note,
+  NoteService,
+  Personal,
+  ReadingService,
+  ReadMark,
+  Target
+}
 import com.histmersion.kernel.Secret
 import com.histmersion.operations.registry.Mcp
 import com.histmersion.util.database.Schema
 import com.histmersion.util.http.{Http, HttpProblem}
 import com.histmersion.util.nonempty.NonEmptyVector
-import com.histmersion.util.identity.{Ids, Origin}
+import com.histmersion.util.identity.{Ids, Origin, Readables, Referables, Reference}
 import com.histmersion.util.jobs.{Job, JobService}
 import com.histmersion.util.runtime.{Graph, Live}
 import com.histmersion.util.settings.{Access, Reload, Restarter, Roles, SettingsFile}
@@ -26,7 +39,25 @@ final case class TestComposition(
     keyed: TestComposition.Keyed = TestComposition.Keyed(Vector.empty, None),
     mcpLimits: Mcp.Limits = TestComposition.mcpLimits
 ):
+  val library: AtomicReference[LibraryState] = AtomicReference(LibraryState.empty)
+
   def composition: Composition^ =
+    val sources = SourceService.InMemory(library, SourceService.Site(TestComposition.clock, TestComposition.passages))
+    serving(
+      sources = sources,
+      findings = FindingService.InMemory(library, sources),
+      citations = CitationService.InMemory(
+        library,
+        CitationService.Site(
+          sources = sources,
+          articles = Articles.none,
+          depth = Cited.Graph.Depth(2),
+          deepest = Cited.Graph.Depth(4)
+        )
+      )
+    )
+
+  def serving(sources: SourceService, findings: FindingService, citations: CitationService): Composition^ =
     val layers = Layers
       .of(reference, Layers.UserFile.none, Map.empty)
       .fold(problem => throw AssertionError(problem.toString), identity)
@@ -74,8 +105,22 @@ final case class TestComposition(
           referables = Referables.none
         )
       ),
+      reading = ReadingService.InMemory(
+        AtomicReference(Map.empty[(Personal.Owner, Reference.Kind, Target.Key), ReadMark]),
+        ReadingService.Site(
+          clock = TestComposition.clock,
+          ids = Ids(TestComposition.clock, Random(29)),
+          origin = TestComposition.origin,
+          referables = Referables.none,
+          readables = Readables.none
+        )
+      ),
       listLimit = Live.fixed(Paging.Size(200)),
+      noteLength = Live.fixed(Note.Length(50000)),
       mcpLimits = Live.fixed(mcpLimits),
+      sources = sources,
+      findings = findings,
+      citations = citations,
       reloading = Reloading(Graph[Layers, Http^{}](layers, TestComposition.clock), settings, Reload.Drain(0L))(using
         TestComposition.offline
       ),
@@ -114,6 +159,16 @@ object TestComposition:
   )
 
   def clock: Clock = Clock.fixed(Instant.parse("2026-12-05T10:15:30Z"), ZoneOffset.UTC)
+
+  def passages: Passages.Limits =
+    Passages.Limits(
+      shown = Passages.Count(10),
+      maxShown = Passages.Count(50),
+      context = Body.Length(600),
+      maxContext = Body.Length(3000),
+      maxMatches = Passages.Count(10000),
+      time = Passages.Millis(2000L)
+    )
 
   def origin: Id[Origin] = Id.v7[Origin](Instant.parse("2026-12-05T10:00:00Z"), Id.Random(high = 1L, low = 2L))
 

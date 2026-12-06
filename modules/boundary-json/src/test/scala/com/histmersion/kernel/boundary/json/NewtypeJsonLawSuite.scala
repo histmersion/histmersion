@@ -2,7 +2,8 @@ package com.histmersion.kernel.boundary.json
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString, JsonKeyCodec, JsonReaderException}
 import com.histmersion.kernel.boundary.json.NewtypeJson.given
-import com.histmersion.kernel.boundary.json.Specimens.{Copies, Shelfmark}
+import com.histmersion.kernel.boundary.json.Specimens.{Catalogued, Copies, Shelfmark}
+import java.time.LocalDate
 import munit.FunSuite
 import org.scalacheck.{Arbitrary, Gen, Prop, Test}
 import scala.util.Try
@@ -23,6 +24,17 @@ final class NewtypeJsonLawSuite extends FunSuite:
         json == writeToString(raw) && readFromString[Shelfmark](json) == shelfmark
       }
     })
+
+  test("a day newtype is written as its ISO date and every day reads back as written"):
+    holds(Prop.forAll(Gen.choose(-200000L, 200000L)) { epochDay =>
+      Catalogued.parse(LocalDate.ofEpochDay(epochDay)).toOption.forall { day =>
+        readFromString[Catalogued](writeToString[Catalogued](day)) == day
+      }
+    })
+    assertEquals(
+      Catalogued.parse(LocalDate.of(2026, 1, 2)).map(day => writeToString[Catalogued](day)),
+      Right("\"2026-01-02\"")
+    )
 
   test("a constrained newtype reads exactly the values its constraint admits, through parse"):
     holds(Prop.forAll(anyLong) { raw =>

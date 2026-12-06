@@ -246,6 +246,19 @@ Results in `spikes/`, sources on the branch `m0-spikes` (`spikes/<name>/`). What
 - **One grants manifest per plugin** (#357): `META-INF/histmersion/grants/<id>.conf`, since a jar may hold several
   plugins; the user's settings never widen it.
 
+## Decided on 2026-12-05 (coordinator on #179, the owner may veto; recorded by M3 lane 1)
+
+- **The item ports live in `util.identity`**, which both personal and every domain already see: `Reference` (an item's
+  kind, key and uid), `Reference.Kind` (the closed vocabulary of item kinds: source, article, event, place, picture,
+  goal — the identity area's, as master's `AliasKinds` was), `Readable`/`Readables` (what is unread) and
+  `Referable`/`Referables` (how a kept item is resolved and described). Personal consumes them; a domain implements them
+  in its model part (`Source.Readable`, `Source.Referable` in library-model) and the composition registers them
+  (`server/PersonalOwners`). No new edge, no canary change. `Referable.Recorded` joins an owner's live records and
+  former keys (`Referable.Owner`) with the identity's merges and deletions (`RecordService.fates` over `uid_aliases`
+  and `tombstones`), so every domain describes a renamed, merged or deleted item the same way.
+- Personal's `Target.Kind` is gone: personal names `Reference.Kind` (an `export` of the enum is refused by E-ALIAS;
+  the newtypes `Target.Key` and `Target.Label` are exported from `Reference`).
+
 ## Next
 
 1. The owner decides D1–D25 (`README.md`).
