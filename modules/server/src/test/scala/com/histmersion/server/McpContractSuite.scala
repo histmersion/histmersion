@@ -41,15 +41,15 @@ final class McpContractSuite extends FunSuite:
     try readFromString(String(stream.readAllBytes(), "UTF-8"))(using JsonCodec.jsonValueCodec)
     finally stream.close()
 
-  test("tools/list differs from master's for the instance, settings and personal tools only where named"):
+  test("tools/list differs from master's for the instance, settings, personal and periods tools only where named"):
     assertEquals(differences(master = tools(master), next = tools(listed)).sorted, differs.keys.toVector.sorted)
 
   test("a tool master offered opens with master's description, up to its first dash"):
     val before = descriptions(master)
     val after = descriptions(listed)
     val common = before.keys.filter(after.contains).toVector.sorted
-    assertEquals(common, Vector("bookmarks", "notes"))
-    common.foreach { name =>
+    assertEquals(common, Vector("bookmarks", "notes", "periods"))
+    common.filterNot(_ == "periods").foreach { name =>
       val opening = before(name).takeWhile(_ != '—')
       assert(after(name).startsWith(opening), s"$name: ${after(name)}")
     }
@@ -114,6 +114,8 @@ object McpContractSuite:
     "notes: argument query only on master" -> "the REST query parameter's name, q, is the argument's",
     "notes: argument q only on next" -> "the REST query parameter's name, q, is the argument's",
     "notes: argument item only on master" -> "the REST query parameter id is the item's key (master's item); beware: master's id was one note's, now the tool note",
-    "periods: only next offers it" -> "the catalogue's search: master exposed it through the web page only, next as an operation",
+    "periods: argument query only on master" -> "the REST query parameter's name, q, is the argument's",
+    "periods: argument q only on next" -> "the REST query parameter's name, q, is the argument's",
+    "periods: argument id only on master" -> "one period by id is the tool period",
     "period: only next offers it" -> "one period by id: master's periods tool with id, now the operation of its own (GET /api/periods/{id})"
   )

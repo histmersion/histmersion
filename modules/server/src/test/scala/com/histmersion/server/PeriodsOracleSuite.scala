@@ -120,7 +120,16 @@ final class PeriodsOracleSuite extends FunSuite:
                   val expectedStatus = block.body.takeWhile(_ != ' ')
                   val expectedBody = block.body.drop(expectedStatus.length).trim
                   assertEquals(answer.code.code, expectedStatus.toInt, s"$path answered $actual")
-                  if expectedStatus == "404" then assert(actual.contains("Missing"), actual)
+                  if expectedStatus == "404" then
+                    val error =
+                      parsed(actual).asObject.getOrElse(fail(s"$path did not answer an error object: $actual"))
+                    assertEquals(error("outcome").flatMap(_.asString), Some("NotFound"), actual)
+                    val problems = error("problems").flatMap(_.asArray).toVector.flatten
+                    assertEquals(problems.size, 1, actual)
+                    val problem =
+                      problems.head.asObject.getOrElse(fail(s"$path did not answer a problem object: $actual"))
+                    assertEquals(problem("group").flatMap(_.asString), Some("period"), actual)
+                    assertEquals(problem("case").flatMap(_.asString), Some("Missing"), actual)
                   else assertEquals(canonical(parsed(actual)), canonical(parsed(expectedBody)), path)
                 case s"tool periods $args" =>
                   val obj = parsed(args).asObject.getOrElse(fail(s"tool arguments are not an object: $args"))
