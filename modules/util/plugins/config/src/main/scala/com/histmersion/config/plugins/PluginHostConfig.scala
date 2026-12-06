@@ -2,14 +2,25 @@ package com.histmersion.config.plugins
 
 import com.histmersion.kernel.Newtype
 import com.histmersion.kernel.boundary.config.NewtypeConfig.given
+import com.histmersion.util.process.{Run, Tool}
 import hearth.kindlings.sconfigderivation.{ConfigDecodingError, ConfigReader}
+import hearth.kindlings.sconfigderivation.annotations.configKey
 import io.github.iltotore.iron.constraint.numeric.Positive
 import java.time.Duration
 import org.ekrich.config.Config
 
-final case class PluginHostConfig(callSeconds: PluginHostConfig.CallSeconds) derives ConfigReader
+final case class PluginHostConfig(callSeconds: PluginHostConfig.CallSeconds, tools: Option[PluginHostConfig.Tools])
+    derives ConfigReader:
+  def bounds: Map[Tool, Run.Limits] = tools.fold(Map.empty[Tool, Run.Limits]) { tools =>
+    Map(Tool("calibredb") -> tools.calibredb.limits, Tool("sqlite3") -> tools.sqlite3.limits)
+  }
 
 object PluginHostConfig:
+  final case class Tools(calibredb: Bounds, @configKey("sqlite3") sqlite3: Bounds) derives ConfigReader
+
+  final case class Bounds(time: Run.Time, output: Run.Output, grace: Run.Grace) derives ConfigReader:
+    def limits: Run.Limits = Run.Limits(time, output, grace)
+
   type CallSeconds = CallSeconds.T
   object CallSeconds extends Newtype[Long, Positive]:
     extension (seconds: CallSeconds) def period: Duration = Duration.ofSeconds(unwrap(seconds))

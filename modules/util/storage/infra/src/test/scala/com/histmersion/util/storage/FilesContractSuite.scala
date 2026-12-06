@@ -24,6 +24,7 @@ abstract class FilesContractSuite(twin: String) extends FunSuite:
     assertEquals(store.write(Key("a/b.txt"), Content.utf8("one")), Right(()))
     assertEquals(store.write(Key("a/b.txt"), Content.utf8("two")), Right(()))
     assertEquals(store.read(Key("a/b.txt")).map(_.text), Right("two"))
+    assertEquals(store.readable(Key("a/b.txt")), Right(()))
 
   test(s"$twin: append creates a log, preserves earlier bytes and refuses directories"):
     val store = files()
@@ -35,8 +36,13 @@ abstract class FilesContractSuite(twin: String) extends FunSuite:
   test(s"$twin: a missing key is Missing, a directory is not a file"):
     val store = files()
     assertEquals(problemOf(store.read(Key("nothing"))), Some(StorageProblem.Missing(store.location, Key("nothing"))))
+    assertEquals(
+      problemOf(store.readable(Key("nothing"))),
+      Some(StorageProblem.Missing(store.location, Key("nothing")))
+    )
     assertEquals(store.write(Key("dir/inside"), Content.utf8("x")), Right(()))
     assertEquals(problemOf(store.read(Key("dir"))), Some(StorageProblem.NotAFile(store.location, Key("dir"))))
+    assertEquals(problemOf(store.readable(Key("dir"))), Some(StorageProblem.NotAFile(store.location, Key("dir"))))
     assertEquals(
       problemOf(store.write(Key("dir"), Content.utf8("x"))),
       Some(StorageProblem.NotAFile(store.location, Key("dir")))

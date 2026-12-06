@@ -13,6 +13,7 @@ sealed trait Files extends Io:
   def path(key: Key): Root
   def directory[A](key: Key)(work: Directory^ ?=> A): Either[Problems, A]
   def read(key: Key): Either[Problems, Content]
+  def readable(key: Key): Either[Problems, Unit]
   def write(key: Key, content: Content): Either[Problems, Unit]
   def append(key: Key, content: Content): Either[Problems, Unit]
   def executable(key: Key): Boolean
@@ -44,7 +45,7 @@ object Files:
   final private class Mounted(val location: Location, root: Path) extends Files:
     def path(key: Key): Root = Root.of(at(key).toString)
 
-    def directory[A](key: Key)(work: Directory^ ?=> A): Either[Problems, A] = guarded(key):
+    def directory[A](key: Key)(work: Directory^ ?=> A): Either[Problems, A] = attempted(key):
       val path = at(key)
       if !Disk.isDirectory(path) then refused(StorageProblem.NotADirectory(location, key))
       else
@@ -55,14 +56,33 @@ object Files:
     private def at(key: Key): Path = if key.isRoot then root else root.resolve(key.text)
 
     private def guarded[A](key: Key)(body: => Either[Problems, A]): Either[Problems, A] =
+      attempted(key):
+        if linked(key) then refused(StorageProblem.Linked(location, key))
+        else body
+
+    private def attempted[A](key: Key)(body: => Either[Problems, A]): Either[Problems, A] =
       try body
       catch case Faults.Caught(fault) => refused(StorageProblem.Failed(location, key, fault))
+
+    private def linked(key: Key): Boolean =
+      key.segments.scanLeft(Key.Root)(_ / _).exists(part => Disk.isSymbolicLink(at(part)))
 
     def read(key: Key): Either[Problems, Content] = guarded(key):
       val path = at(key)
       if !Disk.exists(path) then refused(StorageProblem.Missing(location, key))
       else if Disk.isDirectory(path) then refused(StorageProblem.NotAFile(location, key))
       else Right(Content.of(IArray.unsafeFromArray(Disk.readAllBytes(path))))
+
+    def readable(key: Key): Either[Problems, Unit] = guarded(key):
+      val path = at(key)
+      if !Disk.exists(path) then refused(StorageProblem.Missing(location, key))
+      else if Disk.isDirectory(path) then refused(StorageProblem.NotAFile(location, key))
+      else
+        val input = Disk.newInputStream(path)
+        try
+          val _ = input.read()
+          Right(())
+        finally input.close()
 
     def write(key: Key, content: Content): Either[Problems, Unit] = guarded(key):
       val path = at(key)
@@ -93,7 +113,7 @@ object Files:
       val _ = Disk.deleteIfExists(at(key))
       Right(())
 
-    def exists(key: Key): Boolean = Disk.exists(at(key), LinkOption.NOFOLLOW_LINKS)
+    def exists(key: Key): Boolean = !linked(key) && Disk.exists(at(key), LinkOption.NOFOLLOW_LINKS)
 
     def list(prefix: Key): Either[Problems, Vector[Key]] = guarded(prefix):
       val path = at(prefix)
@@ -118,13 +138,14 @@ object Files:
       val _ = Disk.deleteIfExists(path)
 
     def move(from: Key, to: Key): Either[Problems, Unit] = guarded(from):
-      val source = at(from)
-      if !Disk.exists(source, LinkOption.NOFOLLOW_LINKS) then refused(StorageProblem.Missing(location, from))
-      else
-        val target = at(to)
-        val _ = Disk.createDirectories(target.getParent)
-        val _ = Disk.move(source, target, StandardCopyOption.ATOMIC_MOVE)
-        Right(())
+      guarded(to):
+        val source = at(from)
+        if !Disk.exists(source, LinkOption.NOFOLLOW_LINKS) then refused(StorageProblem.Missing(location, from))
+        else
+          val target = at(to)
+          val _ = Disk.createDirectories(target.getParent)
+          val _ = Disk.move(source, target, StandardCopyOption.ATOMIC_MOVE)
+          Right(())
 
     def temporary[A](work: Files^ ?=> A): Either[Problems, A] = guarded(Key.Root):
       val directory = Disk.createTempDirectory(root, ".temporary-")
@@ -153,6 +174,8 @@ object Files:
         case Some(content)            => Right(content)
         case None if isDirectory(key) => refused(StorageProblem.NotAFile(location, key))
         case None                     => refused(StorageProblem.Missing(location, key))
+
+    def readable(key: Key): Either[Problems, Unit] = read(key).map(_ => ())
 
     def write(key: Key, content: Content): Either[Problems, Unit] =
       if key.isRoot || isDirectory(key) then refused(StorageProblem.NotAFile(location, key))

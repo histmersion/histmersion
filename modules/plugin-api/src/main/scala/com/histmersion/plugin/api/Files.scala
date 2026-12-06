@@ -11,11 +11,17 @@ trait Files extends SharedCapability:
   /** The whole file; a path that names nothing is `NotFound`, a folder `Invalid("path")`. */
   def read(root: Files.Root, path: Files.Path): Either[Plugin.Failure, Files.Content]
 
+  def readable(root: Files.Root, path: Files.Path): Either[Plugin.Failure, Unit]
+
   /** Replaces the file at once (written beside it, then moved), creating the folders above it. */
   def write(root: Files.Root, path: Files.Path, content: Files.Content): Either[Plugin.Failure, Unit]
 
   /** The entries directly inside a folder, as paths from the root, sorted; a folder that does not exist is empty. */
   def list(root: Files.Root, path: Files.Path): Either[Plugin.Failure, Vector[Files.Path]]
+
+  def staged[A](root: Files.Root, name: Files.Path, content: Files.Content)(
+      use: Files.Staged => Either[Plugin.Failure, A]
+  ): Either[Plugin.Failure, A]
 
 object Files:
   /** The settings key of a granted root, as the manifest names it: `library-path`. */
@@ -28,3 +34,6 @@ object Files:
 
   type Content = Content.T
   object Content extends Plugin.Value[IArray[Byte]]
+
+  type Staged = Staged.T
+  object Staged extends Plugin.Value[String]
