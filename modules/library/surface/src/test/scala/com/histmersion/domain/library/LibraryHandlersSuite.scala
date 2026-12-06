@@ -1,0 +1,291 @@
+package com.histmersion.domain.library
+
+import com.histmersion.api.kernel.creator.Creation
+import com.histmersion.api.kernel.operation.Requires
+import com.histmersion.api.kernel.time.Year as WireYear
+import com.histmersion.api.library.{Citekey as WireCitekey, LibraryOperations}
+import com.histmersion.api.library.citations.{Edge as WireEdge, Graph as WireGraph, Neighbor as WireNeighbor}
+import com.histmersion.api.library.sources.{Alias as WireAlias, Passages as WirePassages, Source as WireSource}
+import com.histmersion.domain.kernel.creator.Creator
+import com.histmersion.domain.kernel.entity.Id
+import com.histmersion.domain.kernel.principal.Principal
+import com.histmersion.domain.kernel.problem.{Outcome, Problems}
+import com.histmersion.domain.kernel.time.Year
+import com.histmersion.domain.library.citations.{Articles, CitationService, Cited, Edge}
+import com.histmersion.domain.library.sources.{Body, Passages, Source, SourceService}
+import com.histmersion.kernel.Newtype
+import com.histmersion.operations.grant.{Authorizer, Grant}
+import com.histmersion.util.identity.{Origin, Record}
+import io.github.iltotore.iron.constraint.any.Pure
+import java.time.{Clock, Instant, LocalDate, ZoneOffset}
+import java.util.concurrent.atomic.AtomicReference
+import munit.FunSuite
+
+final class LibraryHandlersSuite extends FunSuite:
+  import LibraryHandlersSuite.*
+
+  private val readers = new Authorizer.Policy:
+    def permits(principal: Principal): Set[Grant.Name] = Set(Grant.LibraryRead.name)
+
+  private val nobody = new Authorizer.Policy:
+    def permits(principal: Principal): Set[Grant.Name] = Set.empty
+
+  private def handlers(policy: Authorizer.Policy): LibraryHandlers =
+    val state = AtomicReference(
+      LibraryState(
+        sources = Map(tell.citekey -> tell, cove.citekey -> cove),
+        renamed = Map(Citekey("zqalpha1989_tell") -> tell.citekey),
+        bodies = Map(tell.citekey -> Body.whole(Body.Text("The walls of Zqtell fell twice."))),
+        edges = Vector(
+          Edge(
+            from = cove.citekey,
+            to = tell.citekey,
+            kind = Edge.Kind.Refutes,
+            creator = Creator.Unattributed(Creator.Surface.Rest),
+            created = None
+          )
+        ),
+        unresolved = Vector(
+          Edge.Unresolved(
+            from = tell.citekey,
+            to = Edge.Name("zq_article"),
+            kind = Edge.Kind.References,
+            creator = Creator.Unattributed(Creator.Surface.Rest)
+          )
+        )
+      )
+    )
+    val sources = SourceService.InMemory(state, SourceService.Site(clock, limits))
+    LibraryHandlers(
+      LibraryControllers(
+        sources = sources,
+        citations = CitationService.InMemory(
+          state,
+          CitationService.Site(
+            sources = sources,
+            articles = Articles.none,
+            depth = Cited.Graph.Depth(2),
+            deepest = Cited.Graph.Depth(4)
+          )
+        )
+      ),
+      Authorizer(policy)
+    )
+
+  private def outcome(answer: Either[Problems, ?]): Option[Outcome] = answer.left.toOption.map(_.head.outcome)
+
+  test("the neighbors list a source citing this one, then a name it cites that no source or article holds"):
+    assertEquals(
+      handlers(readers).answer(LibraryOperations.Neighbors, (WireCitekey("zqalpha1990_tell"), Nil), Principal.Local),
+      Right(
+        Vector(
+          WireNeighbor(
+            direction = WireEdge.Direction.In,
+            kind = WireEdge.Kind.Refutes,
+            citekey = WireEdge.Name("zqbeta2001_cove"),
+            title = Some(WireNeighbor.Title("The Harbour at Zqcove")),
+            status = Some(WireSource.Status.Current),
+            target = WireNeighbor.Target.Source,
+            creator = Some(unattributed),
+            createdAt = None
+          ),
+          WireNeighbor(
+            direction = WireEdge.Direction.Out,
+            kind = WireEdge.Kind.References,
+            citekey = WireEdge.Name("zq_article"),
+            title = None,
+            status = None,
+            target = WireNeighbor.Target.Unresolved,
+            creator = Some(unattributed),
+            createdAt = None
+          )
+        )
+      )
+    )
+
+  test("the neighbors of a former citekey are those of the source under its current one, filtered by kind"):
+    assertEquals(
+      handlers(readers)
+        .answer(
+          LibraryOperations.Neighbors,
+          (WireCitekey("zqalpha1989_tell"), List(WireEdge.Kind.References)),
+          Principal.Local
+        )
+        .map(_.map(_.citekey)),
+      Right(Vector(WireEdge.Name("zq_article")))
+    )
+
+  test("the graph walks the setting's depth when none is asked and links the two sources"):
+    assertEquals(
+      handlers(readers).answer(LibraryOperations.ShowGraph, (WireCitekey("zqalpha1990_tell"), None), Principal.Local),
+      Right(
+        WireGraph(
+          root = WireCitekey("zqalpha1990_tell"),
+          depth = WireGraph.Depth(2),
+          nodes = Vector(
+            WireGraph.Node(
+              id = WireCitekey("zqalpha1990_tell"),
+              title = Some(WireSource.Title("The walls of Zqtell")),
+              year = Some(WireYear(1990L)),
+              status = Some(WireSource.Status.Contested),
+              depth = WireGraph.Depth(0)
+            ),
+            WireGraph.Node(
+              id = WireCitekey("zqbeta2001_cove"),
+              title = Some(WireSource.Title("The Harbour at Zqcove")),
+              year = Some(WireYear(2001L)),
+              status = Some(WireSource.Status.Current),
+              depth = WireGraph.Depth(1)
+            )
+          ),
+          links = Vector(
+            WireGraph.Link(
+              source = WireCitekey("zqbeta2001_cove"),
+              target = WireCitekey("zqalpha1990_tell"),
+              kind = WireEdge.Kind.Refutes
+            )
+          )
+        )
+      )
+    )
+
+  test("the contradictions count their rows; each disagreeing edge is listed from both of its sources"):
+    val answered =
+      handlers(readers).answer(LibraryOperations.ShowContradictions, (None, None), Principal.Local).toOption.get
+    assertEquals(answered.total.toString, answered.rows.size.toString)
+    assertEquals(
+      answered.rows.map(row => (row.citekey, row.direction, row.otherCitekey)).toSet,
+      Set[(WireCitekey, Option[WireEdge.Direction], Option[WireCitekey])](
+        (WireCitekey("zqalpha1990_tell"), Some(WireEdge.Direction.In), Some(WireCitekey("zqbeta2001_cove"))),
+        (WireCitekey("zqbeta2001_cove"), Some(WireEdge.Direction.Out), Some(WireCitekey("zqalpha1990_tell")))
+      )
+    )
+
+  test("every operation is refused for the permission its wire declaration requires"):
+    def refusedFor[I, O](declared: LibraryOperations[I, O] & Requires[?], input: I): Unit =
+      assertEquals(
+        handlers(nobody).answer(declared, input, Principal.Anonymous).left.map(_.toVector),
+        Left(Vector(Grant.Problem.NotPermitted(Principal.Anonymous, Grant.Name.lift.rewrapped(declared.permission))))
+      )
+    val tellKey = WireCitekey("zqalpha1990_tell")
+    refusedFor(
+      LibraryOperations.ShowPassages,
+      (tellKey, WirePassages.Query("walls"), WirePassages.Regex(false), None, None)
+    )
+    refusedFor(LibraryOperations.Citekeys, ())
+    refusedFor(LibraryOperations.Aliases, ())
+    refusedFor(LibraryOperations.Neighbors, (tellKey, Nil))
+    refusedFor(LibraryOperations.ShowGraph, (tellKey, None))
+    refusedFor(LibraryOperations.ShowContradictions, (None, None))
+
+  test("a passage is found in the body, its match spanned, a literal query answered as no regex"):
+    val answered = handlers(readers)
+      .answer(
+        LibraryOperations.ShowPassages,
+        (WireCitekey("zqalpha1990_tell"), WirePassages.Query("walls"), WirePassages.Regex(false), None, None),
+        Principal.Local
+      )
+      .toOption
+      .get
+    assertEquals(
+      (answered.regex, answered.capped, answered.passages.map(_.matches)),
+      (
+        WirePassages.Regex(false),
+        WirePassages.Capped(false),
+        Vector(Vector(WirePassages.Span(WirePassages.Units(4), WirePassages.Units(9))))
+      )
+    )
+
+  test("the citekeys are listed in byte order and the aliases name their current citekey"):
+    val answering = handlers(readers)
+    assertEquals(
+      answering.answer(LibraryOperations.Citekeys, (), Principal.Local),
+      Right(Vector(WireCitekey("zqalpha1990_tell"), WireCitekey("zqbeta2001_cove")))
+    )
+    assertEquals(
+      answering.answer(LibraryOperations.Aliases, (), Principal.Local),
+      Right(Vector(WireAlias(alias = WireCitekey("zqalpha1989_tell"), citekey = WireCitekey("zqalpha1990_tell"))))
+    )
+
+  test("a citekey no source holds draws an empty graph and has no passages; one the library cannot hold is usage"):
+    val answering = handlers(readers)
+    assertEquals(
+      outcome(answering.answer(LibraryOperations.ShowGraph, (WireCitekey("zqnone2000_gone"), None), Principal.Local)),
+      None
+    )
+    assertEquals(
+      outcome(
+        answering.answer(
+          LibraryOperations.ShowPassages,
+          (WireCitekey("zqnone2000_gone"), WirePassages.Query("walls"), WirePassages.Regex(false), None, None),
+          Principal.Local
+        )
+      ),
+      Some(Outcome.NotFound)
+    )
+    assertEquals(
+      outcome(answering.answer(LibraryOperations.Neighbors, (WireCitekey("Not A Key"), Nil), Principal.Local)),
+      Some(Outcome.Usage)
+    )
+
+  test("a principal without library.read is refused every library read"):
+    assertEquals(
+      outcome(handlers(nobody).answer(LibraryOperations.Citekeys, (), Principal.Local)),
+      Some(Outcome.Refused)
+    )
+
+object LibraryHandlersSuite:
+  object Moment extends Newtype[Instant, Pure]:
+    def at(text: String): T = carry(Instant.parse(text))
+
+  object Day extends Newtype[LocalDate, Pure]:
+    def of(text: String): T = carry(LocalDate.parse(text))
+
+  def clock: Clock = Clock.fixed(Instant.parse("2026-12-05T10:00:00Z"), ZoneOffset.UTC)
+
+  def limits: Passages.Limits = Passages.Limits(
+    shown = Passages.Count(10),
+    maxShown = Passages.Count(50),
+    context = Body.Length(600),
+    maxContext = Body.Length(3000),
+    maxMatches = Passages.Count(10000),
+    time = Passages.Millis(2000L)
+  )
+
+  def unattributed: Creation =
+    Creation(Creation.Kind.Unattributed, Some(Creation.Surface.Rest), None, None, None, None)
+
+  def origin: Id[Origin] = Id.v7[Origin](Instant.parse("2026-12-05T09:00:00Z"), Id.Random(high = 1L, low = 2L))
+
+  def source(citekey: Citekey, title: Source.Title, year: Year, status: Source.Status, low: Long): Source = Source(
+    citekey = citekey,
+    uid = Id.v7[Record](Instant.parse("2026-12-05T09:00:01Z"), Id.Random(high = 3L, low = low)),
+    title = title,
+    authors = Vector.empty,
+    doi = None,
+    year = Some(year),
+    venue = None,
+    status = status,
+    topics = Vector.empty,
+    regions = Vector.empty,
+    tags = Vector.empty,
+    period = None,
+    citedBy = None,
+    influential = None,
+    summary = None,
+    notes = None,
+    provenance = None,
+    calibre = None,
+    sha256 = None,
+    licence = None,
+    added = Source.Added.lift.carried(Day.of("2026-11-30")),
+    updated = Source.Time.lift.carried(Moment.at("2026-12-01T10:15:30Z")),
+    creator = Creator.Manual(Creator.Part.Known(Creator.Surface.Cli)),
+    origin = origin
+  )
+
+  def tell: Source =
+    source(Citekey("zqalpha1990_tell"), Source.Title("The walls of Zqtell"), Year(1990L), Source.Status.Contested, 4L)
+
+  def cove: Source =
+    source(Citekey("zqbeta2001_cove"), Source.Title("The Harbour at Zqcove"), Year(2001L), Source.Status.Current, 5L)
