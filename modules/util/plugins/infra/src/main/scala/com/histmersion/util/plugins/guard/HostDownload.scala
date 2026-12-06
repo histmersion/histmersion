@@ -1,0 +1,89 @@
+package com.histmersion.util.plugins.guard
+
+import com.histmersion.plugin.api.{Log, Plugin, SourceFetcher}
+import com.histmersion.util.http.{Address, Http as Outbound, Request, Response, Status, Url}
+import com.histmersion.util.plugins.CopyLimit
+import scala.annotation.tailrec
+
+final class HostDownload(outbound: Outbound, largest: CopyLimit):
+  def settled(fetched: SourceFetcher.Fetched, log: Log): SourceFetcher.Fetched = fetched match
+    case SourceFetcher.Fetched.Elsewhere(copies)       => fetch(copies, log)
+    case found @ SourceFetcher.Fetched.Found(_)        => found
+    case missed @ SourceFetcher.Fetched.Miss(_, _)     => missed
+    case refused @ SourceFetcher.Fetched.Refused(_, _) => refused
+
+  def fetch(copies: Vector[SourceFetcher.Copy], log: Log): SourceFetcher.Fetched =
+    @tailrec def next(rest: List[SourceFetcher.Copy], last: SourceFetcher.Fetched): SourceFetcher.Fetched =
+      rest match
+        case Nil           => last
+        case copy :: later =>
+          one(copy, log) match
+            case found @ SourceFetcher.Fetched.Found(_) => found
+            case missed @ (SourceFetcher.Fetched.Miss(_, _) | SourceFetcher.Fetched.Refused(_, _) |
+                SourceFetcher.Fetched.Elsewhere(_)) =>
+              next(later, missed)
+    next(copies.toList, SourceFetcher.Fetched.Miss(SourceFetcher.Absence.NotHeld, Plugin.Failure.NotFound))
+
+  private def one(copy: SourceFetcher.Copy, log: Log): SourceFetcher.Fetched =
+    followed(Url.lift.rewrapped(copy.url), 0) match
+      case Left(failure) =>
+        log.info(Log.Line.of(s"the host could not download ${copy.url.plain}: no copy"))
+        HostDownload.answer(failure)
+      case Right(response) =>
+        val bytes = response.body.toBytes
+        if largest.admits(bytes) == CopyLimit.Fit.Larger then
+          log.info(Log.Line.of(s"${copy.url.plain} is larger than acquire.download.max-bytes: no copy"))
+          HostDownload.garbled
+        else if copy.extension.plain.equalsIgnoreCase("pdf") && !Guarded.pdf(bytes) then
+          log.info(Log.Line.of(s"${copy.url.plain} is named a PDF and is none: no copy"))
+          HostDownload.garbled
+        else
+          SourceFetcher.Fetched.Found(
+            SourceFetcher.File(
+              copy.source,
+              Some(copy.url),
+              SourceFetcher.File.Bytes.of(bytes),
+              copy.extension,
+              copy.licence
+            )
+          )
+
+  @tailrec private def followed(url: Url, hops: Int): Either[Plugin.Failure, Response] =
+    admitted(url) match
+      case Some(refused) => Left(refused)
+      case None          =>
+        outbound.send(Request.get(url)) match
+          case Left(_)       => Left(Plugin.Failure.Unreachable)
+          case Right(answer) =>
+            answer.redirect(url) match
+              case Some(_) if hops >= GrantedHttp.hopLimit => Left(Plugin.Failure.Unreachable)
+              case Some(location)                          => followed(location, hops + 1)
+              case None                                    =>
+                if answer.status.family == Status.Family.Success then Right(answer)
+                else Left(GrantedHttp.failure(answer))
+
+  private def admitted(url: Url): Option[Plugin.Failure] =
+    (url.transport, url.host) match
+      case (Some(Url.Transport.Https), Some(host)) =>
+        outbound.addresses(host) match
+          case Left(_)                                                            => Some(Plugin.Failure.Unreachable)
+          case Right(addresses) if addresses.forall(public) && addresses.nonEmpty => None
+          case Right(_)                                                           => Some(HostDownload.outsidePolicy)
+      case (Some(Url.Transport.Https), None) | (Some(Url.Transport.Http), _) | (None, _) =>
+        Some(HostDownload.outsidePolicy)
+
+  private def public(address: Address): Boolean = address.reach == Address.Reach.Public
+
+object HostDownload:
+  private def outsidePolicy: Plugin.Failure = Plugin.Failure.Broken(Plugin.Failure.Breakage.Ungranted)
+
+  private def garbled: SourceFetcher.Fetched =
+    SourceFetcher.Fetched.Miss(SourceFetcher.Absence.NotHeld, Plugin.Failure.Broken(Plugin.Failure.Breakage.Garbled))
+
+  private def answer(failure: Plugin.Failure): SourceFetcher.Fetched = failure match
+    case Plugin.Failure.NotFound       => SourceFetcher.Fetched.Miss(SourceFetcher.Absence.NotHeld, failure)
+    case Plugin.Failure.RateLimited(_) => SourceFetcher.Fetched.Miss(SourceFetcher.Absence.RateLimited, failure)
+    case Plugin.Failure.Unreachable    => SourceFetcher.Fetched.Miss(SourceFetcher.Absence.Unanswered, failure)
+    case Plugin.Failure.Refused(_)     => SourceFetcher.Fetched.Refused(SourceFetcher.Refusal.BotChallenge, failure)
+    case Plugin.Failure.Invalid(_)     => SourceFetcher.Fetched.Miss(SourceFetcher.Absence.Unconfigured, failure)
+    case Plugin.Failure.Broken(_)      => SourceFetcher.Fetched.Miss(SourceFetcher.Absence.NotHeld, failure)

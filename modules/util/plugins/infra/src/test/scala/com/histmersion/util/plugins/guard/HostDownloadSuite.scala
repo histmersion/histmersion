@@ -1,0 +1,135 @@
+package com.histmersion.util.plugins.guard
+
+import com.histmersion.domain.kernel.problem.Fault
+import com.histmersion.plugin.api.{Log, Plugin, SourceFetcher}
+import com.histmersion.util.http.{Address, Header, Http as Outbound, HttpProblem, Response, Status, Url}
+import com.histmersion.util.nonempty.NonEmptyVector
+import com.histmersion.util.plugins.CopyLimit
+import com.histmersion.util.plugins.guard.probe.ChainProbe
+import com.histmersion.util.storage.Content
+import java.util.concurrent.atomic.AtomicReference
+import munit.FunSuite
+
+final class HostDownloadSuite extends FunSuite:
+  private val pdf = Response(Status(200), Vector.empty, Content.of(ChainProbe.pdfBytes))
+  private val page = Response(Status(200), Vector.empty, Content.utf8("<html>" + "x" * 2048))
+  private val silent = new Log:
+    def info(line: Log.Line): Unit = ()
+    def warn(line: Log.Line): Unit = ()
+
+  private def moved(location: Header.Value): Response =
+    Response(Status(302), Vector(Header(Header.Name("Location"), location)), Content.utf8(""))
+
+  private def downloading(
+      web: Map[Url, Response],
+      limit: CopyLimit = CopyLimit(1048576L)
+  ): (HostDownload^, AtomicReference[Vector[Url]]) =
+    val sent = AtomicReference(Vector.empty[Url])
+    val outbound = Outbound.scripted(
+      request =>
+        val _ = sent.updateAndGet(_ :+ request.url)
+        Right(web.getOrElse(request.url, Response(Status(404), Vector.empty, Content.utf8(""))))
+      ,
+      host =>
+        if host == Url.Host("intranet.zq.example") then Right(Vector(Address.of(IArray[Byte](10, 0, 0, 7))))
+        else if host == Url.Host("mixed.zq.example") then
+          Right(Vector(Address.of(IArray[Byte](93, 1, 2, 3)), Address.of(IArray[Byte](127, 0, 0, 1))))
+        else if host == Url.Host("nowhere.zq.example") then
+          Left(
+            NonEmptyVector.one(
+              HttpProblem.Unreachable(Url("https://nowhere.zq.example/"), Fault(Fault.Failure("zq"), None))
+            )
+          )
+        else Right(Vector(Address.of(IArray[Byte](93, 1, 2, 3))))
+    )
+    (HostDownload(outbound, limit), sent)
+
+  private def fetched(download: HostDownload^, urls: String*): SourceFetcher.Fetched =
+    download.fetch(urls.toVector.map(ChainProbe.copy), silent)
+
+  private val notHeld = SourceFetcher.Fetched.Miss(SourceFetcher.Absence.NotHeld, Plugin.Failure.NotFound)
+  private val outside =
+    SourceFetcher.Fetched.Miss(SourceFetcher.Absence.NotHeld, Plugin.Failure.Broken(Plugin.Failure.Breakage.Ungranted))
+  private val garbled =
+    SourceFetcher.Fetched.Miss(SourceFetcher.Absence.NotHeld, Plugin.Failure.Broken(Plugin.Failure.Breakage.Garbled))
+
+  private def foundAt(fetched: SourceFetcher.Fetched): Option[Option[SourceFetcher.File.Url]] = fetched match
+    case SourceFetcher.Fetched.Found(file) => Some(file.url)
+    case SourceFetcher.Fetched.Miss(_, _) | SourceFetcher.Fetched.Refused(_, _) | SourceFetcher.Fetched.Elsewhere(_) =>
+      None
+
+  test("a public https copy is downloaded; no copies is a miss"):
+    val (download, sent) = downloading(Map(Url("https://repo.zq.example/a.pdf") -> pdf))
+    assertEquals(
+      foundAt(fetched(download, "https://repo.zq.example/a.pdf")),
+      Some(Some(SourceFetcher.File.Url("https://repo.zq.example/a.pdf")))
+    )
+    assertEquals(fetched(download), notHeld)
+    assertEquals(sent.get(), Vector(Url("https://repo.zq.example/a.pdf")))
+
+  test("plain http, a host with any private, loopback or link-local address: refused and never sent"):
+    val (download, sent) = downloading(Map.empty)
+    assertEquals(fetched(download, "http://repo.zq.example/a.pdf"), outside)
+    assertEquals(fetched(download, "https://intranet.zq.example/a.pdf"), outside)
+    assertEquals(fetched(download, "https://mixed.zq.example/a.pdf"), outside)
+    assertEquals(fetched(download, "file:///etc/passwd"), outside)
+    assertEquals(sent.get(), Vector.empty)
+
+  test("a redirect to a private host is refused; the first hop alone was sent"):
+    val (download, sent) = downloading(
+      Map(Url("https://repo.zq.example/a.pdf") -> moved(Header.Value("https://intranet.zq.example/a.pdf")))
+    )
+    assertEquals(fetched(download, "https://repo.zq.example/a.pdf"), outside)
+    assertEquals(sent.get(), Vector(Url("https://repo.zq.example/a.pdf")))
+
+  test("a redirect to plain http is refused"):
+    val (download, sent) =
+      downloading(Map(Url("https://repo.zq.example/a.pdf") -> moved(Header.Value("http://repo.zq.example/a.pdf"))))
+    assertEquals(fetched(download, "https://repo.zq.example/a.pdf"), outside)
+    assertEquals(sent.get().size, 1)
+
+  test("public redirects are followed, five at most"):
+    val chain = Map(
+      Url("https://repo.zq.example/0") -> moved(Header.Value("/1")),
+      Url("https://repo.zq.example/1") -> moved(Header.Value("https://cdn.zq.example/2")),
+      Url("https://cdn.zq.example/2") -> pdf
+    )
+    val (download, _) = downloading(chain)
+    assertEquals(
+      foundAt(fetched(download, "https://repo.zq.example/0")),
+      Some(Some(SourceFetcher.File.Url("https://repo.zq.example/0")))
+    )
+    val (looping, sent) = downloading(Map(Url("https://repo.zq.example/x") -> moved(Header.Value("/x"))))
+    assertEquals(
+      fetched(looping, "https://repo.zq.example/x"),
+      SourceFetcher.Fetched.Miss(SourceFetcher.Absence.Unanswered, Plugin.Failure.Unreachable)
+    )
+    assertEquals(sent.get().size, 6)
+
+  test("a copy named a PDF that is none, or larger than the limit, is no copy; the next copy is tried"):
+    val (download, _) = downloading(
+      Map(Url("https://repo.zq.example/page") -> page, Url("https://repo.zq.example/a.pdf") -> pdf)
+    )
+    assertEquals(fetched(download, "https://repo.zq.example/page"), garbled)
+    assertEquals(
+      foundAt(fetched(download, "https://repo.zq.example/page", "https://repo.zq.example/a.pdf")),
+      Some(Some(SourceFetcher.File.Url("https://repo.zq.example/a.pdf")))
+    )
+    val (small, _) = downloading(Map(Url("https://repo.zq.example/a.pdf") -> pdf), CopyLimit(1024L))
+    assertEquals(fetched(small, "https://repo.zq.example/a.pdf"), garbled)
+
+  test("a host that does not resolve is unanswered; a refusal is a bot challenge"):
+    val (download, _) = downloading(
+      Map(Url("https://repo.zq.example/403") -> Response(Status(403), Vector.empty, Content.utf8("")))
+    )
+    assertEquals(
+      fetched(download, "https://nowhere.zq.example/a.pdf"),
+      SourceFetcher.Fetched.Miss(SourceFetcher.Absence.Unanswered, Plugin.Failure.Unreachable)
+    )
+    assertEquals(
+      fetched(download, "https://repo.zq.example/403"),
+      SourceFetcher.Fetched.Refused(
+        SourceFetcher.Refusal.BotChallenge,
+        Plugin.Failure.Refused(Plugin.Failure.Reason("the upstream refused the request"))
+      )
+    )
