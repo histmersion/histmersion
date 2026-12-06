@@ -116,7 +116,8 @@ settings the plugin does not own (a module's description, its resources). A hand
 | web | wire set (JS) + Laminar, scala-js-dom |
 | server | everything above (flexmark included) + tapir netty-sync, Chimp, scribe with its SLF4J 2 provider `scribe-slf4j2`, `kindlings-di`; test scope: `tapir-openapi-docs` (without quicklens) and `kindlings-tapir-openapi-jsoniter`, the OpenAPI document compared with master's (sttp-apispec 0.12 evicts Chimp's 0.11, as on master) |
 | upstreams, and the plugins that read upstream answers (fetchers, events, media, gazetteers) | `org.scala-lang`, iron, sttp client core, jsoniter-scala core with `kindlings-jsoniter-json` (the AST only, no derivation: an upstream's answer is JSON no record of ours describes; owner, 2026-12-05) |
-| the other plugins (ai-http, ai-cli, calibre, vaults), plugin-api, plugin fixtures | `org.scala-lang`, iron (and sttp client core, the plugins) |
+| plugins-calibre | `org.scala-lang`, iron, sttp client core, jsoniter-scala core with `kindlings-jsoniter-json` (AST only, no derivation, for calibredb machine JSON and sqlite3 JSON; owner, 2026-12-06) |
+| the other plugins (ai-http, ai-cli, vaults), plugin-api, plugin fixtures | `org.scala-lang`, iron (and sttp client core, the plugins) |
 | every part, test scope | munit, scalacheck, `kindlings-scalacheck-derivation`, `kindlings-diff-derivation`, `kindlings-fast-show-pretty` |
 
 A library a part does not list fails dependency resolution of that part (`../enforcement.md` E-LIB). Adding one is an
