@@ -92,8 +92,10 @@ a reload or `stop()` by construction, and the shutdown test of §1 stays as its 
   settings page's contract (`settings.json`) and the reload plan. A component that keeps a config value beyond its
   build is a compile error: components receive `Setting[A]` handles or values of their own generation, never the
   `AppConfig` (G121).
-- An unknown key is an error at load where it could turn a protection off (`auth.*`, `acquire.allow-unauthorised`,
-  `query.*`), a warning elsewhere (B7).
+- An unknown key under `histmersion` is an error at load and at reload, naming it (owner 2026-12-05, stricter than
+  B7, which asked it only where it could turn a protection off); a key outside the root is a warning; an unknown
+  key in a plugin's block fails that plugin. `db.url` has no default: the server starts only on a database it is
+  told to use.
 - Every port, URL, limit and UI default is a key; the literal check for `:8000|5432|8100|unpkg` and the like is a
   compile-time rule (E-CONST).
 

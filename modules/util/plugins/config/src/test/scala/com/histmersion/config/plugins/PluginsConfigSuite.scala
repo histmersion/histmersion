@@ -47,6 +47,45 @@ final class PluginsConfigSuite extends FunSuite:
       PluginSet.Rebuild.Only(Set(Plugin.Info.Id("zq-c")))
     )
 
+  test("a host setting a first-party plugin reads rebuilds the plugins that read it, with any plugin block named"):
+    assertEquals(
+      PluginsConfig.rebuild(Set(Plan.Key("histmersion.acquire.arxiv.url"))),
+      PluginSet.Rebuild.Only(
+        Set(
+          Plugin.Info.Id("archive-org"),
+          Plugin.Info.Id("oa-unpaywall"),
+          Plugin.Info.Id("oa-core"),
+          Plugin.Info.Id("oa-openalex"),
+          Plugin.Info.Id("pmc"),
+          Plugin.Info.Id("arxiv"),
+          Plugin.Info.Id("oa-landing")
+        )
+      )
+    )
+    assertEquals(
+      PluginsConfig.rebuild(Set(Plan.Key("histmersion.plugins.oa-unpaywall.contact-email"))),
+      PluginSet.Rebuild.Only(Set(Plugin.Info.Id("oa-unpaywall"), Plugin.Info.Id("oa-landing")))
+    )
+    assertEquals(
+      PluginsConfig.rebuild(Set(Plan.Key("histmersion.acquire.chain"), Plan.Key("histmersion.limits.search"))),
+      PluginSet.Rebuild.Everything
+    )
+    assert(PluginsConfig.keys.contains(Plan.Key("histmersion.acquire")))
+    assert(PluginsConfig.keys.contains(Plan.Key("histmersion.plugins")))
+
+  test("a first-party plugin reads the host's settings it is given under their own keys; its block wins"):
+    val arxiv = Plugin.Info(Plugin.Info.Id("arxiv"), Plugin.Info.Version("0.1.0"), Plugin.Spi.current)
+    val root = "histmersion.acquire.arxiv.url = \"https://arxiv.example\"\nhistmersion.limits.search = 7"
+    val read = PluginsConfig.of(ConfigFactory.parseString(root), Map.empty).block(arxiv, loader)
+    assertEquals(
+      read.map(_.text(Settings.Key("acquire.arxiv.url"))),
+      Right(Right(Some(Settings.Text("https://arxiv.example"))))
+    )
+    assertEquals(read.map(_.text(Settings.Key("limits.search"))), Right(Right(None)))
+    assertEquals(read.map(_.unknown), Right(Vector.empty))
+    val other = PluginsConfig.of(ConfigFactory.parseString(root), Map.empty).block(probe, loader)
+    assertEquals(other.map(_.text(Settings.Key("acquire.arxiv.url"))), Right(Right(None)))
+
   test("the user's block wins over the plugin's defaults, which read the environment"):
     val read = block(
       "histmersion.plugins.zq-probe { per-host = 5 }",

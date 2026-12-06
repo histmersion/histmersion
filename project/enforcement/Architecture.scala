@@ -329,9 +329,17 @@ object Architecture {
     case Target.JS  => jsId(id)
   }
 
+  def testEdges(part: Part): Seq[String] =
+    if part.id == "plugin-testkit" then Seq("plugin-fixtures-testkit-probe")
+    else if part.kind == PartKind.Plugin then Seq("plugin-testkit")
+    else Seq.empty
+
   def providedEdges(part: Part): Seq[String] =
     (if part.libraries.contains(L.chimney) then Seq(chimneyIron) else Seq.empty) ++
       (if derivesCodecsOrSchemas(part) then Seq(onPlatform(nonEmptyDerivation, part.platform)) else Seq.empty)
+
+  def runtimeEdges(part: Part): Seq[String] =
+    if part.id == "server" then plugins.filter(_.kind == Plugin).map(_.id) else Seq.empty
 
   val kernel: Seq[Part] =
     crossBuilt(
@@ -605,6 +613,13 @@ object Architecture {
 
   private val pluginAllowed = Seq(L.scala, L.iron)
 
+  private val upstreamJson = Seq(L.jsoniter, L.jsonAst)
+
+  private val upstreamJsonKinds: Set[String] = Set("fetchers", "events", "media", "gazetteers", "calibre")
+
+  private def pluginLibraries(kind: String): Seq[Library] =
+    if upstreamJsonKinds.contains(kind) then L.sttpClient +: upstreamJson else Seq(L.sttpClient)
+
   val plugins: Seq[Part] =
     Seq(
       single(
@@ -622,8 +637,8 @@ object Architecture {
         Upstream,
         Seq(s"com.histmersion.upstreams.$service"),
         Seq("plugin-api"),
-        Seq(L.sttpClient),
-        pluginAllowed :+ L.sttpClient,
+        L.sttpClient +: upstreamJson,
+        (pluginAllowed :+ L.sttpClient) ++ upstreamJson,
         captureChecked = false,
         directory = Some(s"modules/upstreams/$service")
       )
@@ -633,8 +648,8 @@ object Architecture {
         Plugin,
         Seq(s"com.histmersion.plugins.${kind.replace("-", "")}"),
         "plugin-api" +: upstreams.map(u => s"upstreams-$u"),
-        Seq(L.sttpClient),
-        pluginAllowed :+ L.sttpClient,
+        pluginLibraries(kind),
+        pluginAllowed ++ pluginLibraries(kind),
         captureChecked = false,
         directory = Some(s"modules/plugins/$kind")
       )
@@ -643,10 +658,11 @@ object Architecture {
         "plugin-testkit",
         PluginTestkit,
         Seq("com.histmersion.plugin.testkit"),
-        Seq("plugin-api", "util-plugins-infra"),
-        Seq.empty,
-        infraAllowed ++ Seq(L.sttpClient),
-        captureChecked = false
+        Seq("plugin-api", "util-plugins-infra", "util-plugins-config"),
+        Seq(L.jsonDerivation),
+        infraAllowed ++ configLibraries ++ Seq(L.sttpClient),
+        captureChecked = false,
+        scopes = Seq("com.histmersion.plugin.testkit.recorded")
       ),
       single(
         "plugin-resolver",
@@ -657,7 +673,7 @@ object Architecture {
         Seq(L.scala, L.coursierInterface),
         captureChecked = false
       )
-    ) ++ Seq("hello", "hello-ai", "hello-lib", "hello-deps").map { fixture =>
+    ) ++ Seq("hello", "hello-ai", "hello-lib", "hello-deps", "testkit-probe").map { fixture =>
       single(
         s"plugin-fixtures-$fixture",
         PluginFixture,
