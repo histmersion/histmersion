@@ -1,18 +1,22 @@
 package com.histmersion.server
 
+import com.histmersion.api.catalogue.periods.PeriodsOperations
 import com.histmersion.api.kernel.BuildId
 import com.histmersion.api.settings.instance.{About, Info}
 import com.histmersion.config.settings.{LayeredSettings, Layers, ReferenceConf, Ui}
+import com.histmersion.domain.catalogue.periods.{HistoricalPeriod, PeriodoDataset, PeriodService, PeriodsSources}
+import com.histmersion.domain.catalogue.places.{CatalogueState, PlacesControllers, PlaceService}
 import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.domain.kernel.paging.Paging
+import com.histmersion.domain.kernel.time.Year
 import com.histmersion.domain.personal.{Bookmark, BookmarkService, Note, NoteService, Referables}
 import com.histmersion.kernel.Secret
 import com.histmersion.operations.registry.Mcp
 import com.histmersion.util.database.Schema
 import com.histmersion.util.http.{Http, HttpProblem}
-import com.histmersion.util.nonempty.NonEmptyVector
 import com.histmersion.util.identity.{Ids, Origin}
 import com.histmersion.util.jobs.{Job, JobService}
+import com.histmersion.util.nonempty.NonEmptyVector
 import com.histmersion.util.runtime.{Graph, Live}
 import com.histmersion.util.settings.{Access, Reload, Restarter, Roles, SettingsFile}
 import java.time.{Clock, Instant, ZoneOffset}
@@ -26,7 +30,31 @@ final case class TestComposition(
     keyed: TestComposition.Keyed = TestComposition.Keyed(Vector.empty, None),
     mcpLimits: Mcp.Limits = TestComposition.mcpLimits
 ):
-  def composition: Composition^ =
+  def composition: Composition^ = composition(
+    PlaceService.InMemory(AtomicReference(CatalogueState.empty)),
+    TestComposition.placesLimits,
+    PeriodService.InMemory(AtomicReference(PeriodService.State(Vector.empty, Map.empty))),
+    PeriodsSources(
+      seedDocument = () => Right(PeriodsOperations.DatasetBody("""{"authorities":{}}""")),
+      download = _ => Left(NonEmptyVector.one(HistoricalPeriod.Problem.UnknownSource)),
+      collections = Vector.empty
+    )
+  )
+
+  def composition(periods: PeriodService, periodsSources: PeriodsSources): Composition^ =
+    composition(
+      PlaceService.InMemory(AtomicReference(CatalogueState.empty)),
+      TestComposition.placesLimits,
+      periods,
+      periodsSources
+    )
+
+  def composition(
+      places: PlaceService,
+      placesLimits: PlacesControllers.Limits,
+      periods: PeriodService,
+      periodsSources: PeriodsSources
+  ): Composition^ =
     val layers = Layers
       .of(reference, Layers.UserFile.none, Map.empty)
       .fold(problem => throw AssertionError(problem.toString), identity)
@@ -74,6 +102,11 @@ final case class TestComposition(
           referables = Referables.none
         )
       ),
+      periods = periods,
+      periodsSources = periodsSources,
+      periodsBounds = TestComposition.periodsBounds,
+      places = places,
+      placesLimits = placesLimits,
       listLimit = Live.fixed(Paging.Size(200)),
       mcpLimits = Live.fixed(mcpLimits),
       reloading = Reloading(Graph[Layers, Http^{}](layers, TestComposition.clock), settings, Reload.Drain(0L))(using
@@ -95,9 +128,21 @@ final case class TestComposition(
 object TestComposition:
   final case class Keyed(networks: Vector[Access.Network], key: Option[Secret[Access.Written]])
 
+  def periodsBounds: PeriodoDataset.Bounds =
+    PeriodoDataset.Bounds(minYear = Year(-3000000L), maxYear = Year(2100L))
+
   def offline: Http = Http.scripted(request => Left(NonEmptyVector.one(HttpProblem.Malformed(request.url))))
 
   def mcpLimits: Mcp.Limits = Mcp.Limits(Mcp.ResultMaxChars(100000), Mcp.ArgumentsMaxChars(67108864))
+
+  def placesLimits: PlacesControllers.Limits = PlacesControllers.Limits(
+    search = PlacesControllers.Limits.Search(20),
+    children = PlacesControllers.Limits.Children(200),
+    tree = PlacesControllers.Limits.Tree(500),
+    treeDepth = PlacesControllers.Limits.TreeDepth(6),
+    geoMax = PlacesControllers.Limits.GeoMax(2000),
+    maxPage = PlacesControllers.Limits.MaxPage(500)
+  )
 
   def owner: Roles.Name = Roles.Name("owner")
   def reader: Roles.Name = Roles.Name("reader")
@@ -109,7 +154,11 @@ object TestComposition:
 
   def roles: Map[Roles.Name, Vector[Roles.Permission]] = Map(
     owner -> Vector(Roles.Permission.every),
-    reader -> Vector(Roles.Permission("instance.read"), Roles.Permission("settings.read")),
+    reader -> Vector(
+      Roles.Permission("instance.read"),
+      Roles.Permission("settings.read"),
+      Roles.Permission("catalogue.read")
+    ),
     Roles.anonymousRole -> Vector(Roles.Permission("instance.read"))
   )
 

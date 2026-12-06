@@ -1,0 +1,158 @@
+--- a/modules/server/src/test/scala/com/histmersion/server/CatalogueOracleSuite.scala
++++ b/modules/server/src/test/scala/com/histmersion/server/CatalogueOracleSuite.scala
+@@ -71,7 +71,147 @@
+   private lazy val base = AppConfig.load()
+   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
+   private lazy val scratch = ScratchDatabases("histmersion_s8o", base.db.modify(_.url).setTo(DbConfig.Url(testDb.get)))
++
++  private val fixtureDir = sys.env.get("HISTMERSION_ORACLE_FIXTURE_DIR").map(Path.of(_))
++
++  private val catalogueTables = Vector(
++    "places",
++    "place_names",
++    "place_descriptions",
++    "place_overrides",
++    "place_relations",
++    "place_links",
++    "place_footprints",
++    "place_removals",
++    "place_types",
++    "place_aliases",
++    "gazetteer_sources",
++    "sources",
++    "findings",
++    "finding_places",
++    "land",
++    "seed_versions",
++    "periods",
++    "events",
++    "event_aliases",
++    "event_catalogue",
++    "event_datings",
++    "event_edges",
++    "event_import_parts",
++    "event_participants",
++    "event_link_candidates",
++    "event_link_checks",
++    "corrections",
++    "attestations"
++  )
++
++  private val volatileColumns = Map(
++    "places" -> Vector("uid", "origin", "updated_at", "created_at", "site_type_checked_at"),
++    "periods" -> Vector("uid", "origin", "updated_at", "created_at"),
++    "events" -> Vector("uid", "origin", "updated_at", "created_at"),
++    "attestations" -> Vector("uid", "origin", "updated_at", "created_at"),
++    "corrections" -> Vector("created_at", "updated_at", "checked_at"),
++    "place_overrides" -> Vector("created_at", "updated_at"),
++    "place_removals" -> Vector("removed_at"),
++    "place_aliases" -> Vector("created_at"),
++    "event_aliases" -> Vector("created_at"),
++    "event_catalogue" -> Vector("retrieved_at"),
++    "event_import_parts" -> Vector("done_at"),
++    "event_link_candidates" -> Vector("computed_at"),
++    "event_link_checks" -> Vector("checked_at"),
++    "gazetteer_sources" -> Vector("imported_at"),
++    "sources" -> Vector("uid", "origin", "updated_at", "added_date"),
++    "findings" -> Vector("uid", "origin", "updated_at"),
++    "seed_versions" -> Vector("applied_at")
++  )
++
++  private def pgDump(name: String, database: String): Path =
++    val url = scratch.urlOf(database).value.stripPrefix("jdbc:")
++    val pgDump = Path.of(sys.env.getOrElse("HISTMERSION_PG_BIN", ""), "pg_dump").toString
++    val out = tmp.resolve(s"$name.sql")
++    val args = Vector(
++      pgDump,
++      "--data-only",
++      "--column-inserts",
++      "--on-conflict-do-nothing",
++      "--no-owner",
++      "--no-privileges",
++      "--dbname",
++      url,
++      "--file",
++      out.toString
++    ) ++ catalogueTables.flatMap(table => Vector(s"--table=public.$table"))
++    val process = new ProcessBuilder(args*).inheritIO().start()
++    assertEquals(process.waitFor(), 0, s"pg_dump of $database")
++    out
++
++  private def statementsOf(dump: Path): (Vector[String], Vector[String]) =
++    val lines = Files
++      .readString(dump, UTF_8)
++      .linesIterator
++      .filterNot(line =>
++        line.startsWith("--") || line.startsWith("SET ") || line.startsWith("\\") || line.startsWith(
++          "SELECT pg_catalog.set_config"
++        ) || line.isBlank
++      )
++      .toVector
++    val inserts = Vector.newBuilder[String]
++    val others = Vector.newBuilder[String]
++    var current = new StringBuilder
++    lines.foreach { line =>
++      if line.startsWith("INSERT INTO public.") then
++        if current.nonEmpty then inserts += current.toString
++        current = new StringBuilder(line)
++      else if line.startsWith("SELECT pg_catalog.setval") then
++        if current.nonEmpty then { inserts += current.toString; current = new StringBuilder }
++        others += line
++      else if current.nonEmpty then current.append('\n').append(line)
++    }
++    if current.nonEmpty then inserts += current.toString
++    (inserts.result(), others.result())
+ 
++  private def dropVolatile(ds: DataSource): Unit =
++    val connection = ds.getConnection
++    try
++      val statement = connection.createStatement()
++      try
++        volatileColumns.foreach { (table, columns) =>
++          columns.foreach { column =>
++            val _ = statement.execute(s"ALTER TABLE public.$table DROP COLUMN IF EXISTS $column CASCADE")
++          }
++        }
++      finally statement.close()
++    finally connection.close()
++
++  private def loadScript(ds: DataSource, script: String): Unit =
++    val connection = ds.getConnection
++    try
++      val _ = connection
++        .createStatement()
++        .execute(
++          "SET session_replication_role = replica;\n" + script.linesIterator.filterNot(_.startsWith("\\")).mkString("\n")
++        )
++    finally connection.close()
++
++  private def writeCatalogueFixture(): Unit =
++    fixtureDir.foreach { dir =>
++      val raw = pgDump("cat", "histmersion_s8o_cat_test")
++      val fcat = scratch("fcat")
++      val ftemplate = scratch("ftemplate")
++      loadScript(fcat, Files.readString(raw, UTF_8))
++      dropVolatile(fcat)
++      dropVolatile(ftemplate)
++      val (crafted, sequences) = statementsOf(pgDump("fcat", "histmersion_s8o_fcat_test"))
++      val (seeded, _) = statementsOf(pgDump("ftemplate", "histmersion_s8o_ftemplate_test"))
++      val template = seeded.toSet
++      val kept = crafted.filterNot(template.contains)
++      val fixture = ("SET session_replication_role = replica;" +: sequences ++: kept).mkString("", "\n", "\n")
++      val _ = Files.createDirectories(dir)
++      val _ = Files.writeString(dir.resolve("fixture.sql"), fixture, UTF_8)
++      val check = scratch("fcheck")
++      loadScript(check, fixture)
++    }
++
+   override def afterSuite(): Unit =
+     if testDb.isDefined then scratch.dropAll()
+ 
+@@ -978,6 +1113,7 @@
+           bytes(s"$url/api/bundle")
+         )
+       }
++    writeCatalogueFixture()
+     // the bundle into an empty collection; home takes it, cat goes on, home plans cat's next bundle
+     val homeImport = withServer("home")(url => postBytes(s"$url/api/bundle/import", bundle))
+     val next = withServer("cat") { url =>

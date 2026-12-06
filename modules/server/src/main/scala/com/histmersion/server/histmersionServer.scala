@@ -1,7 +1,9 @@
 package com.histmersion.server
 
+import com.histmersion.api.catalogue.periods.PeriodsOperations
 import com.histmersion.api.kernel.BuildId
 import com.histmersion.api.settings.instance.{About, Info}
+import com.histmersion.config.catalogue.{PeriodsConfig, PlacesConfig}
 import com.histmersion.config.database.DatabaseConfig
 import com.histmersion.config.http.HttpConfig
 import com.histmersion.config.plugins.PluginHostConfig
@@ -14,6 +16,14 @@ import com.histmersion.config.settings.{
   RolesConfig,
   Ui
 }
+import com.histmersion.domain.catalogue.periods.{
+  PeriodoDataset,
+  PeriodService,
+  PeriodsSources,
+  PostgresPeriodRepository
+}
+import com.histmersion.domain.catalogue.places.{PlacesControllers, PlaceService, PostgresPlaceRepository}
+import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.domain.personal.{
   BookmarkService,
   NoteService,
@@ -22,8 +32,10 @@ import com.histmersion.domain.personal.{
   Referables
 }
 import com.histmersion.kernel.boundary.config.NewtypeConfig.given
+import com.histmersion.kernel.boundary.json.NewtypeJson.given
+import com.histmersion.operations.registry.Undecodable
 import com.histmersion.util.database.{Database, Instance}
-import com.histmersion.util.http.Http
+import com.histmersion.util.http.{Http, Request, Url}
 import com.histmersion.util.identity.{Ids, OriginService, PostgresOriginRepository}
 import com.histmersion.util.jobs.{JobService, PostgresJobRepository}
 import com.histmersion.util.runtime.{Graph, Scope}
@@ -35,6 +47,7 @@ import java.time.Clock
 import org.ekrich.config.ConfigValueFactory
 import scala.jdk.CollectionConverters.*
 import scribe.Logger
+import sttp.tapir.{Codec, CodecFormat, DecodeResult}
 import sttp.tapir.server.netty.NettyConfig
 import sttp.tapir.server.netty.sync.NettySyncServer
 
@@ -60,6 +73,17 @@ import sttp.tapir.server.netty.sync.NettySyncServer
     )
 
   def serve(): ServerExit =
+    def document(raw: String): Either[Problems, PeriodsOperations.DatasetBody] =
+      summon[Codec[String, PeriodsOperations.DatasetBody, CodecFormat.TextPlain]].decode(raw) match
+        case DecodeResult.Value(body)      => Right(body)
+        case failure: DecodeResult.Failure =>
+          Left(
+            Undecodable.Failure
+              .of(failure, None)
+              .map(cause => Undecodable(Undecodable.Input("body"), cause))
+          )
+    def fetch(http: Http)(url: Url): Either[Problems, PeriodsOperations.DatasetBody] =
+      http.send(Request.get(url)).flatMap(response => document(response.body.text))
     val environment = System.getenv().asScala.toMap
     val configDirectory = environment
       .get("HISTMERSION_CONFIG_DIR")
@@ -82,6 +106,13 @@ import sttp.tapir.server.netty.sync.NettySyncServer
         .left
         .map(_.toString)
       reload <- ReloadConfig.settings(layers.resolved).left.map(_.toString)
+      periodsConf <- PeriodsConfig.settings(layers.resolved).left.map(_.toString)
+      placesConf <- PlacesConfig.settings(layers.resolved).left.map(_.toString)
+      maxPage <- ConfigReader[PlacesControllers.Limits.MaxPage]
+        .from(layers.resolved.getValue("histmersion.limits.max-page"))
+        .left
+        .map(_.toString)
+      dataRoot <- ConfigReader[Root].from(layers.resolved.getValue("histmersion.init.data-dir")).left.map(_.toString)
       restartCode <- ConfigReader[ServerExit.Code]
         .from(layers.resolved.getValue("histmersion.server.restart-exit-code"))
         .left
@@ -148,6 +179,32 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                           origin = origin.id,
                           referables = Referables.none
                         )
+                      ),
+                      periods = PeriodService(opened.transactor, PostgresPeriodRepository(), PeriodService.Site(clock)),
+                      periodsSources = PeriodsSources(
+                        seedDocument = () =>
+                          Files
+                            .mount(Location.DataDirectory, dataRoot)
+                            .flatMap(_.read(periodsConf.seedFile))
+                            .flatMap(content => document(content.text)),
+                        download = _ => Http.open(client)(http ?=> fetch(http)(periodsConf.periodoUrl)),
+                        collections =
+                          periodsConf.periodoCollections.map(id => PeriodsOperations.Collection.lift.carried(id))
+                      ),
+                      periodsBounds =
+                        PeriodoDataset.Bounds(minYear = periodsConf.minYear, maxYear = periodsConf.maxYear),
+                      places = PlaceService(
+                        opened.transactor,
+                        PostgresPlaceRepository(),
+                        PlaceService.Site(modernFrom = placesConf.modernFrom)
+                      ),
+                      placesLimits = PlacesControllers.Limits(
+                        search = PlacesControllers.Limits.Search.lift.carried(placesConf.searchLimit),
+                        children = PlacesControllers.Limits.Children.lift.carried(placesConf.childrenLimit),
+                        tree = PlacesControllers.Limits.Tree.lift.carried(placesConf.treeLimit),
+                        treeDepth = PlacesControllers.Limits.TreeDepth.lift.carried(placesConf.treeDepth),
+                        geoMax = PlacesControllers.Limits.GeoMax.lift.carried(placesConf.geoMaxLimit),
+                        maxPage = maxPage
                       ),
                       notes = NoteService(
                         transactor = opened.transactor,

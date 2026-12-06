@@ -11,6 +11,8 @@ object Permission:
   sealed trait SettingsWrite extends Permission
   sealed trait PersonalRead extends Permission
   sealed trait PersonalWrite extends Permission
+  sealed trait CatalogueRead extends Permission
+  sealed trait CatalogueWrite extends Permission
 
   type Name = Name.T
   object Name extends Newtype[String, Pure]
@@ -23,6 +25,9 @@ object Permission:
     given settingsWrite: Named[SettingsWrite] = Named(Name("settings.write"))
     given personalRead: Named[PersonalRead] = Named(Name("personal.read"))
     given personalWrite: Named[PersonalWrite] = Named(Name("personal.write"))
+    given catalogueRead: Named[CatalogueRead] = Named(Name("catalogue.read"))
+    given catalogueWrite: Named[CatalogueWrite] = Named(Name("catalogue.write"))
 
     def all: Vector[Name] =
-      Vector(instanceRead, settingsRead, settingsWrite, personalRead, personalWrite).map(_.name)
+      Vector(instanceRead, settingsRead, settingsWrite, personalRead, personalWrite, catalogueRead, catalogueWrite)
+        .map(_.name)

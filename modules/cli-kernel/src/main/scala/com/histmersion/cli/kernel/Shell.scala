@@ -12,7 +12,9 @@ import sttp.model.Uri
 
 final class Shell(transport: Transport, reach: Shell.Reach, rendering: Shell.Rendering):
   def run(arguments: Vector[String])(using console: Console): Exit =
-    val options = Shell.Options.of(arguments)
+    run(Shell.Options.of(arguments))
+
+  def run(options: Shell.Options)(using console: Console): Exit =
     if options.selfCheck == Shell.Asked.Yes then Shell.selfCheck
     else
       options.server.orElse(reach.server) match
@@ -56,7 +58,11 @@ final class Shell(transport: Transport, reach: Shell.Reach, rendering: Shell.Ren
               method = invocation.command.method,
               url = invocation.url(server),
               body = invocation.body,
-              key = key
+              key = key,
+              contentType = invocation.command.body match
+                case Command.Body.Text  => Some("text/plain")
+                case Command.Body.Json  => None
+                case Command.Body.Empty => None
             )
           ) match
             case Left(unreachable)                                                  => Shell.unreachable(unreachable)
@@ -120,6 +126,7 @@ object Shell:
     }
     val body = command.body match
       case Command.Body.Json  => Vector("[--body <json>]")
+      case Command.Body.Text  => Vector("[--body <text>]")
       case Command.Body.Empty => Vector.empty
     val line = (command.words.map(_.spelled) ++ captures ++ parameters ++ body).mkString(" ")
     s"$line\n    ${command.summary.spelled}"

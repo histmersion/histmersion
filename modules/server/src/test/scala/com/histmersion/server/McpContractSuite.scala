@@ -41,15 +41,17 @@ final class McpContractSuite extends FunSuite:
     try readFromString(String(stream.readAllBytes(), "UTF-8"))(using JsonCodec.jsonValueCodec)
     finally stream.close()
 
-  test("tools/list differs from master's for the instance, settings and personal tools only where named"):
+  test(
+    "tools/list differs from master's for the instance, settings, personal, periods and places tools only where named"
+  ):
     assertEquals(differences(master = tools(master), next = tools(listed)).sorted, differs.keys.toVector.sorted)
 
   test("a tool master offered opens with master's description, up to its first dash"):
     val before = descriptions(master)
     val after = descriptions(listed)
     val common = before.keys.filter(after.contains).toVector.sorted
-    assertEquals(common, Vector("bookmarks", "notes"))
-    common.foreach { name =>
+    assertEquals(common, Vector("bookmarks", "notes", "periods", "place_names", "places"))
+    common.filterNot(name => name == "periods" || name == "places").foreach { name =>
       val opening = before(name).takeWhile(_ != '—')
       assert(after(name).startsWith(opening), s"$name: ${after(name)}")
     }
@@ -113,5 +115,30 @@ object McpContractSuite:
     "bookmarks: argument q only on next" -> "the REST query parameter's name, q, is the argument's",
     "notes: argument query only on master" -> "the REST query parameter's name, q, is the argument's",
     "notes: argument q only on next" -> "the REST query parameter's name, q, is the argument's",
-    "notes: argument item only on master" -> "the REST query parameter id is the item's key (master's item); beware: master's id was one note's, now the tool note"
+    "notes: argument item only on master" -> "the REST query parameter id is the item's key (master's item); beware: master's id was one note's, now the tool note",
+    "periods: argument query only on master" -> "the REST query parameter's name, q, is the argument's",
+    "periods: argument q only on next" -> "the REST query parameter's name, q, is the argument's",
+    "periods: argument id only on master" -> "one period by id is the tool period",
+    "period: only next offers it" -> "one period by id: master's periods tool with id, now the operation of its own (GET /api/periods/{id})",
+    "places: argument query only on master" -> "the REST query parameter's name, q, is the argument's",
+    "places: argument name only on master" -> "master's name was an alias of query; next's search takes q only",
+    "places: argument id only on master" -> "one place by id is the tool place",
+    "places: argument q only on next" -> "the REST query parameter's name, q, is the argument's",
+    "place: only next offers it" ->
+      "one place by id: master's places tool with id, now the operation of its own (GET /api/places/{id})",
+    "places_geo: only next offers it" -> "the map's shapes as GeoJSON (GET /api/places/geo), an operation of its own",
+    "place_children: only next offers it" -> "the places directly under one (GET /api/places/{id}/children), an operation of its own",
+    "place_tree: only next offers it" -> "one place's descendants as a tree (GET /api/places/{id}/tree), an operation of its own",
+    "place_footprints: only next offers it" -> "the dated footprints of one place (GET /api/places/{id}/footprints), an operation of its own",
+    "place_links: only next offers it" -> "the external links of one place (GET /api/places/{id}/links), an operation of its own",
+    "place_names: argument placeId only on master" -> "the REST query parameter place is the place's id (master's placeId)",
+    "place_names: argument place only on next" -> "the REST query parameter place is the place's id (master's placeId)",
+    "place_names: argument name only on master" ->
+      "read-only until the place writes (S3): next lists the names added by hand; master's tool also added a name (name, lang)",
+    "place_names: argument lang only on master" -> "adding a name with its lang is a write, served in S3",
+    "place_names: argument remove only on master" -> "removing a hand-added name is a write, served in S3",
+    "place_override: only master offers it" -> "master's one override tool listed and wrote; the writes come in S3",
+    "place_overrides: only next offers it" ->
+      "the overrides listed read-only (GET /api/places/overrides); master's place_override also set, reset, merged and removed a place",
+    "add_place: only master offers it" -> "adding a place is a write, served in S3"
   )
