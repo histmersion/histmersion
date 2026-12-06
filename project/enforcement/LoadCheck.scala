@@ -27,7 +27,9 @@ object LoadCheck {
 
   private def projects(structure: sbt.internal.BuildStructure): Seq[String] = {
     val expected =
-      Architecture.parts.map(p => p.id -> (p.dependsOn ++ Architecture.providedEdges(p)).toSet).toMap +
+      Architecture.parts
+        .map(p => p.id -> (p.dependsOn ++ Architecture.providedEdges(p) ++ Architecture.testEdges(p)).toSet)
+        .toMap +
         (HistmersionBuild.rootId -> Set.empty[String])
     val actual = structure.allProjects.map(p => p.id -> p.dependencies.map(_.project.project).toSet).toMap
     val unknown = (actual.keySet -- expected.keySet).toSeq.sorted.map(id =>

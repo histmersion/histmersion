@@ -4,7 +4,7 @@ import com.histmersion.kernel.Secret
 import com.histmersion.kernel.boundary.config.NewtypeConfig.given
 import com.histmersion.util.database.{DatabaseSettings, Instance}
 import hearth.kindlings.sconfigderivation.{ConfigDecodingError, ConfigReader}
-import org.ekrich.config.Config
+import org.ekrich.config.{Config, ConfigValueType}
 
 final case class DatabaseConfig(
     url: DatabaseSettings.Url,
@@ -32,5 +32,23 @@ object DatabaseConfig:
 
   final case class Root(histmersion: Block) derives ConfigReader
 
-  def settings(root: Config): Either[ConfigDecodingError, DatabaseSettings] =
-    ConfigReader[Root].from(root.root).map(_.histmersion.db.settings)
+  enum Refusal:
+    case Unset
+    case Unreadable(refused: ConfigDecodingError)
+
+    def sentence: String = this match
+      case Unset =>
+        "histmersion.db.url is not set: the server uses only a database it is told to use " +
+          "(histmersion.db.url in histmersion.conf, or HISTMERSION_DB_URL); there is no default"
+      case Unreadable(refused) => refused.toString
+
+  def settings(root: Config): Either[Refusal, DatabaseSettings] =
+    if !root.hasPath(urlPath) || blank(root) then Left(Refusal.Unset)
+    else ConfigReader[Root].from(root.root).map(_.histmersion.db.settings).left.map(Refusal.Unreadable(_))
+
+  private def urlPath = "histmersion.db.url"
+
+  private def blank(root: Config): Boolean =
+    root.getValue(urlPath).valueType match
+      case ConfigValueType.STRING => root.getString(urlPath).isBlank
+      case _                      => false

@@ -51,7 +51,7 @@ final class SettingsHandlersSuite extends FunSuite:
         Some(Page.File.Path("/home/a/histmersion.conf")),
         Page.File.Presence.Exists,
         Page.File.Version("ab"),
-        Vector(Page.File.Unknown.Undeclared(Setting.Key("histmersion.ui.titel")))
+        Vector(Page.File.Unknown.OutsideRoot(Setting.Key("ui.titel")))
       ),
       Page.Setup.Due,
       Page.Restart.Manual
@@ -139,7 +139,7 @@ final class SettingsHandlersSuite extends FunSuite:
         Some(WirePage.Path("/home/a/histmersion.conf")),
         WirePage.Exists(literal = true),
         WirePage.Version("ab"),
-        Vector(WirePage.Problem("histmersion.ui.titel is no setting: it is ignored")),
+        Vector(WirePage.Problem("ui.titel is no setting: it is ignored (settings go under histmersion { … })")),
         WirePage.Restartable(literal = false),
         WirePage.SetupDue(literal = true)
       )

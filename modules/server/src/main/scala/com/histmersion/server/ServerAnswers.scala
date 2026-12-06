@@ -222,3 +222,9 @@ object ServerAnswers:
         )
       case Setting.Problem.Malformed(_) =>
         entry(group, WireProblem.Case("Malformed"), WireProblem.Text("a setting's value does not parse"))
+      case Setting.Problem.Undeclared(_) =>
+        entry(
+          group,
+          WireProblem.Case("Undeclared"),
+          WireProblem.Text("the settings file names a key under histmersion that is no setting")
+        )

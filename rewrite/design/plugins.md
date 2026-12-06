@@ -96,6 +96,38 @@ takes it when it is built.
   or any other key → `Everything`), carrying the others from the previous set. Not yet: the first-party settings paths
   (`histmersion.acquire.*`, `histmersion.events.<catalogue>.*`) as the plugins' keys, which come with the first-party
   plugins (P2); a plugin set's release (the SPI has no close).
+- As built (M4 P1, the testkit; `plugin-testkit`): `PluginHarness.run(plugin, block, mode, site)(use)` loads a plugin
+  from the test's class path and registers it through the real host (`Guarded`, `PluginsConfig` over the block and the
+  jar's defaults, the manifest's grants), lends the harness to `use` and answers its result: `status`, `notes`, `log`
+  (`LogLine`), `requests` (what reached the wire), `resolve` (a vault it registered). `HttpMode`: `Live` and `Record`
+  open util.http's client for the call (`Record` writes `NNN.json`, an `Exchange` record with derived codecs, and
+  `NNN.body`; only the answer's status, seven kept headers and body, never the request's headers), `Replay` answers
+  from them offline (in order, the last again; an unrecorded request reaches the plugin as unreachable and the run
+  answers `TestkitProblem.Unrecorded`), `Stub` by URL (404 otherwise); `HttpMode.chosen` picks one from the environment
+  the test passes (`HISTMERSION_PLUGIN_HTTP`, a recording present, `HISTMERSION_PLUGIN_LIVE`). Files go through
+  util.storage (`Location.Recordings`), the environment and clock come from the test (`PluginHarness.Site`). The
+  testkit's own suites load `plugin-fixtures-testkit-probe`, a fixture on its test class path only. Not yet: the
+  fetcher, catalogue, media, gazetteer and AI runs (they come with their SPI kinds, P2 on), the public-API listing
+  master kept (`TestkitApiSuite`), publishing it to the install's `maven/`.
+- As built (M4 P2, first slice: the fetcher kind): plugin-api `SourceFetcher` (`access`, `fetch(work, context)` →
+  `Fetched.Found(file) | Miss(absence, failure) | Refused(refusal, failure)`, ADR 0018's typed answers over the SPI's
+  own `Plugin.Failure`; `Work` is master's `WorkKey` without `format`; `Context` holds only the log), registered through
+  `Plugin.Context.sourceFetchers` under the grant `source-fetchers`; SPI generation 2. The host stages, carries and
+  withdraws fetchers as it does vaults (`PluginSet.fetchers`), calls them through `Guarded.fetch`/`access`, and the
+  testkit runs one (`PluginHarness.fetch`).
+- As built (M4 P2, second slice: the chain): `FetchOrder.of(fetchers, chain)` (model) puts the fetchers
+  `histmersion.acquire.chain` names first, in its order, then the other registered ones as registered, and names the
+  ids the chain lists that no plugin registered; `FetchOrder.gate` is the legal gate (open and subscription fetchers
+  always asked; an unauthorised one only when `histmersion.acquire.allow-unauthorised` is on and the fetch is not
+  legal-only). `FetchChain.fetch(order, work, path, allowance)` (infra) asks each in turn through the guard and stops
+  at the first `Found`, answering `FetchOutcome.Found(by, file, before)` or `Missing(answers)`, each answer the
+  fetcher's `Missed`/`Refused`, `Withheld` by the gate, or `Failed` (the guard's problems: a throw, an overrun); an
+  unauthorised fetcher asked is logged at WARN. The guard itself turns a copy named a PDF whose first KiB holds no
+  `%PDF` (or is no longer than that) into `Miss(NotHeld, Broken(Garbled))`, logged, as master's chain did: the check
+  reads the plugin's bytes, so it lives where E-PLUGINCALL allows that. `FetchChainConfig` (config) reads the two
+  settings. Not yet: the quotas (CORE's daily tokens, `upstream_quota`, with A1), `memo` and `registered` in the fetch
+  context (with the `oa-*` fetchers that share a lookup), the upstreams and the first-party fetchers, the chain's
+  caller (A2's ingest by identifier).
 - The legacy `oa-index` mapping (#10) and the legacy installer flags (#9) are not carried.
 - Plugin operations (from #135 and the design review): a plugin may contribute **operations** to the registry
   (`features.md` §4) — they get authorisation, the session descriptor, MCP and CLI for free. The web shows plugin
