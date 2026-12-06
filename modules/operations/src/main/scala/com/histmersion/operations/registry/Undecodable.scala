@@ -2,6 +2,7 @@ package com.histmersion.operations.registry
 
 import com.histmersion.domain.kernel.problem.{Outcome, Problem, Problems}
 import com.histmersion.kernel.Newtype
+import com.histmersion.kernel.boundary.json.Undeclared
 import com.histmersion.util.nonempty.NonEmptyVector
 import io.github.iltotore.iron.constraint.any.Pure
 import sttp.capabilities.StreamMaxLengthExceededException
@@ -56,6 +57,7 @@ object Undecodable:
     case Below(sent: Sent, least: Sent)
     case Above(sent: Sent, greatest: Sent)
     case Malformed(sent: Sent, rule: Rule)
+    case Stray(keys: Undeclared)
 
   object Failure:
     def of(failure: DecodeResult.Failure, request: Option[Sent]): NonEmptyVector[Failure] = failure match
@@ -84,4 +86,11 @@ object Undecodable:
 
   def of(context: DecodeFailureContext): Problems =
     val input = Input.of(context.failingInput)
-    Failure.of(context.failure, Sent.from(context)).map(failure => Undecodable(input = input, failure = failure))
+    val failures = stray(context).fold(Failure.of(context.failure, Sent.from(context)))(NonEmptyVector.one)
+    failures.map(failure => Undecodable(input = input, failure = failure))
+
+  private def stray(context: DecodeFailureContext): Option[Failure] = (context.failingInput, context.failure) match
+    case (body: EndpointIO.Body[?, ?], DecodeResult.Error(original, json: JsonDecodeException))
+        if json.errors.exists(_.msg.startsWith("unexpected field")) =>
+      Undeclared.in(original, body.codec.schema).map(Failure.Stray(_))
+    case _ => None

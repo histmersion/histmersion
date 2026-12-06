@@ -1,0 +1,202 @@
+package com.histmersion.server
+
+import com.histmersion.domain.kernel.creator.Creator
+import com.histmersion.domain.kernel.grant.Granted
+import com.histmersion.domain.kernel.paging.Paging
+import com.histmersion.domain.kernel.principal.Principal
+import com.histmersion.domain.library.Citekey
+import com.histmersion.domain.library.sources.{
+  ArticleMentions,
+  Body,
+  Deletion,
+  PostgresSourceRepository,
+  Put,
+  Source,
+  SourceService
+}
+import com.histmersion.domain.personal.{
+  BookmarkService,
+  Personal,
+  PostgresBookmarkRepository,
+  PostgresReadMarkRepository,
+  ReadingService,
+  ReadMark,
+  Target
+}
+import com.histmersion.kernel.Words
+import com.histmersion.util.database.{Database, Instance, TestDatabase}
+import com.histmersion.util.identity.{
+  Ids,
+  Origin,
+  OriginService,
+  PostgresOriginRepository,
+  PostgresRecordRepository,
+  RecordService,
+  Referable,
+  Reference
+}
+import com.histmersion.domain.kernel.entity.Id
+import java.util.Random
+import munit.FunSuite
+import scala.concurrent.duration.Duration
+
+final class ReferrerSuite extends FunSuite:
+  import ReferrerSuite.*
+
+  override val munitTimeout: Duration = Duration(5, "min")
+
+  private def sources(database: Database, origin: Id[Origin]): SourceService =
+    SourceService(
+      transactor = database.transactor,
+      repository = PostgresSourceRepository(),
+      site = SourceService.Site(
+        clock = TestComposition.clock,
+        passages = TestComposition.passages,
+        fullText = Body.Length(60000),
+        chunk = Body.Length(4000),
+        mentions = ArticleMentions.none,
+        ids = Ids(TestComposition.clock, Random(41)),
+        origin = origin
+      ),
+      referrers = Source.Referrer.Registry.none
+    )
+
+  private def changed(library: SourceService)(using
+      Granted.LibraryWrite
+  ): Map[Reference.Kind, Vector[Either[String, Unit]]] =
+    Map(
+      Reference.Kind.Source -> Vector(
+        library
+          .rename(citekey = Moved.citekey, to = MovedTo.citekey, creator = manual)
+          .map(_ => ())
+          .left
+          .map(_.toString),
+        library
+          .delete(citekey = Gone.citekey, mode = Deletion.Mode.Apply, creator = manual)
+          .map(_ => ())
+          .left
+          .map(_.toString)
+      )
+    )
+
+  private def shown(listed: Vector[(Target, Referable.State)]): Map[Target.Key, Referable.State] =
+    listed.flatMap((target, state) => Target.item(target).map(found => found.key -> state)).toMap
+
+  private def asked: BookmarkService.Asked =
+    BookmarkService.Asked(shape = None, words = Words.everything, size = Paging.Size(100))
+
+  test("a deleted or renamed item of every referable kind leaves no bookmark or read mark dangling (G102)"):
+    given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
+    TestDatabase.scratch("referrers") { settings =>
+      TestDatabase.opened(settings, Instance.Holder("library-referrers")) { database =>
+        val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
+        val here = OriginService(database.transactor, PostgresOriginRepository())
+          .here()
+          .fold(problems => fail(problems.toString), _.id)
+        val library = sources(database, here)
+        val owners = PersonalOwners
+          .of(library, RecordService(database.transactor, PostgresRecordRepository()))
+          .fold(problems => fail(problems.toString), identity)
+        val bookmarks = BookmarkService(
+          transactor = database.transactor,
+          repository = PostgresBookmarkRepository(),
+          site = BookmarkService.Site(
+            clock = TestComposition.clock,
+            ids = Ids(TestComposition.clock, Random(43)),
+            origin = here,
+            referables = owners.referables
+          )
+        )
+        val reading = ReadingService(
+          transactor = database.transactor,
+          repository = PostgresReadMarkRepository(),
+          site = ReadingService.Site(
+            clock = TestComposition.clock,
+            ids = Ids(TestComposition.clock, Random(47)),
+            origin = here,
+            referables = owners.referables,
+            readables = owners.readables
+          )
+        )
+        Vector(Kept, Moved, Gone).foreach { sample =>
+          library.put(sample.citekey, written(sample.title), manual).fold(problems => fail(problems.toString), _ => ())
+          bookmarks
+            .add(Personal.Owner.Local, BookmarkService.Added(target = sample.item, label = None, shown = None), manual)
+            .fold(problems => fail(problems.toString), _ => ())
+          reading
+            .mark(Personal.Owner.Local, ReadingService.Marked(sample.item, ReadMark.Change.Read, None))
+            .fold(problems => fail(problems.toString), _ => ())
+        }
+        val changes = changed(library)
+        assertEquals(changes.keySet, owners.referables.kinds)
+        assertEquals(changes.values.flatten.collect { case Left(problem) => problem }.toVector, Vector.empty)
+        val stored = bookmarks
+          .list(Personal.Owner.Local, asked)
+          .fold(problems => fail(problems.toString), _.flatMap(found => Target.item(found.record.target)))
+        val described = owners.referables
+          .describe(stored.map(_.reference).toSet)
+          .fold(problems => fail(problems.toString), identity)
+        assertEquals(stored.size, 3)
+        assertEquals(stored.filterNot(found => described.contains(found.reference)), Vector.empty)
+        val listed = bookmarks
+          .list(Personal.Owner.Local, asked)
+          .fold(problems => fail(problems.toString), _.map(found => (found.shown.target, found.shown.state)))
+        val marked = reading
+          .marks(
+            Personal.Owner.Local,
+            ReadingService.Asked(kind = None, show = ReadMark.Show.All, size = Paging.Size(100))
+          )
+          .fold(problems => fail(problems.toString), _.map(found => (found.shown.target, found.shown.state)))
+        Vector(shown(listed), shown(marked)).foreach { states =>
+          assertEquals(states.get(Kept.key), Some(Referable.State.Live))
+          assertEquals(states.get(MovedTo.key), Some(Referable.State.Renamed(MovedTo.key)))
+          assert(
+            states.get(Gone.key).exists {
+              case Referable.State.Deleted(_) => true
+              case _                          => false
+            },
+            states.toString
+          )
+        }
+      }
+    }
+
+object ReferrerSuite:
+  private def manual: Creator = Creator.Manual(Creator.Part.Unrecorded)
+
+  final private case class Sample(citekey: Citekey, key: Target.Key, title: Source.Title):
+    def item: Target.Item = Target.Item(Reference.Kind.Source, key, None)
+
+  private def Kept: Sample =
+    Sample(Citekey("zqkept2000_walls"), Target.Key("zqkept2000_walls"), Source.Title("The Walls"))
+
+  private def Gone: Sample =
+    Sample(Citekey("zqgone2003_report"), Target.Key("zqgone2003_report"), Source.Title("A Lost Report"))
+
+  private def Moved: Sample =
+    Sample(Citekey("zqmoved2001_harbour"), Target.Key("zqmoved2001_harbour"), Source.Title("The Harbour"))
+
+  private def MovedTo: Sample =
+    Sample(Citekey("zqmoved2002_harbour"), Target.Key("zqmoved2002_harbour"), Source.Title("The Harbour"))
+
+  private def written(title: Source.Title): Put = Put(
+    title = title,
+    authors = Vector.empty,
+    doi = None,
+    year = None,
+    venue = None,
+    status = None,
+    topics = Vector.empty,
+    regions = Vector.empty,
+    tags = Vector.empty,
+    period = None,
+    summary = None,
+    body = None,
+    notes = None,
+    citedBy = None,
+    influential = None,
+    provenance = None,
+    calibre = None,
+    findings = Vector.empty,
+    edges = Vector.empty
+  )

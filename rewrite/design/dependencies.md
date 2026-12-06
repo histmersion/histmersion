@@ -46,7 +46,7 @@ already part of the build.
 | Structural diffs in test failures | `kindlings-diff-derivation` (`Diff.assertNoDiff`) in contract, oracle and law suites | no | new, test scope |
 | Rendering values in test and diagnostic output | `kindlings-fast-show-pretty` | no | new, test scope; a record holding a `Secret` has no instance and does not compile (the `Secret` rule holds) |
 | The composition's object graph | `kindlings-di` (`autowire`) in `server` | no (hand-wired `ServerWiring`) | new: the M1 spike wires the server shell with it; the start-up order with side effects (config → data source → migrate → graph → bind) stays explicit code; adopted if capability parameters and the `Store` facades wire cleanly, otherwise a Kindlings issue (§1.2) |
-| YAML: front matter of the source and article notes and the mirror, the merge resolution file, the agent definitions' front matter | `kindlings-yaml-derivation` over scala-yaml | no (snakeyaml, mapped by hand) | proposed: decision D21 |
+| YAML: front matter of the source and article notes and the mirror, the merge resolution file, the agent definitions' front matter | snakeyaml, mapped by hand, until a fix of the gaps below | no (snakeyaml, mapped by hand) | D21 (b), on the spike of 2026-12-05 (`../STATUS.md`): `kindlings-yaml-derivation` 0.4.1 over scala-yaml read 1,345 of the 1,350 live source notes as snakeyaml does and wrote none of them byte for byte; the two upstream issues are drafted in lane 1's handoff |
 | Grammar-shaped text inputs | `kindlings-parser` | no (hand-written parsers: cron expressions, the media catalogues' free-text dates, the catalogue datings) | new: each is ported as a grammar in its slice, the current parser's tests as the oracle |
 | circe for Chimp and sttp-ai | their adapters only (G62); any circe codec derived with `kindlings-circe-derivation` | adapter | never circe-generic |
 | Mocks | none | none | `kindlings-mock` exists, but the design has no mocks at all (rule 13: `InMemory` twins) |
@@ -63,8 +63,9 @@ already part of the build.
 | sconfig | configuration parsing | Kindlings derives its readers |
 | Laminar, scala-js-dom, MapLibre | the web page | no Kindlings module |
 | scribe (+ scribe-slf4j2, the SLF4J 2 provider in the server, so Flyway's, HikariCP's and netty's logs reach scribe) | diagnostic logging | no Kindlings module |
-| flexmark | Markdown parsing | `kindlings-parser` is LALR(1)/LL(1); CommonMark is not a context-free grammar it is meant for |
+| flexmark (+ `flexmark-ext-tables`, in `boundary-markdown` only; the coordinator, 2026-12-05) | Markdown parsing and its HTML, always through `Html.sanitised` | `kindlings-parser` is LALR(1)/LL(1); CommonMark is not a context-free grammar it is meant for |
 | scallop | command-line parsing | no Kindlings module |
+| snakeyaml (in `boundary-yaml` only; `library-infra` writes the source note's front matter through it) | YAML, written and read by hand | D21's own fallback (b), named by the decision itself, while `kindlings-yaml-derivation` cannot write the notes as they are (field order, nulls, quoting); it goes when a Kindlings release writes them byte for byte |
 | coursier interface | plugin dependency resolution | no Kindlings module |
 | munit, scalacheck | test frameworks | Kindlings derives generators and diffs for them |
 | scala-java-time (JS) | time on Scala.js | no Kindlings module |
