@@ -41,15 +41,29 @@ final class McpContractSuite extends FunSuite:
     try readFromString(String(stream.readAllBytes(), "UTF-8"))(using JsonCodec.jsonValueCodec)
     finally stream.close()
 
-  test("tools/list differs from master's for the instance, settings and personal tools only where named"):
+  test("tools/list differs from master's for the instance, settings, personal and library tools only where named"):
     assertEquals(differences(master = tools(master), next = tools(listed)).sorted, differs.keys.toVector.sorted)
 
-  test("a tool master offered opens with master's description, up to its first dash"):
+  test("a tool master offered opens with master's description, up to its first dash, unless named as reworded"):
     val before = descriptions(master)
     val after = descriptions(listed)
     val common = before.keys.filter(after.contains).toVector.sorted
-    assertEquals(common, Vector("bookmarks", "notes"))
-    common.foreach { name =>
+    assertEquals(
+      common,
+      Vector(
+        "bookmarks",
+        "contradictions",
+        "export_source",
+        "get_source",
+        "graph",
+        "neighbors",
+        "notes",
+        "passages",
+        "patch_source",
+        "put_source"
+      )
+    )
+    common.filterNot(reworded.contains).foreach { name =>
       val opening = before(name).takeWhile(_ != '—')
       assert(after(name).startsWith(opening), s"$name: ${after(name)}")
     }
@@ -113,5 +127,35 @@ object McpContractSuite:
     "bookmarks: argument q only on next" -> "the REST query parameter's name, q, is the argument's",
     "notes: argument query only on master" -> "the REST query parameter's name, q, is the argument's",
     "notes: argument q only on next" -> "the REST query parameter's name, q, is the argument's",
-    "notes: argument item only on master" -> "the REST query parameter id is the item's key (master's item); beware: master's id was one note's, now the tool note"
+    "notes: argument item only on master" -> "the REST query parameter id is the item's key (master's item); beware: master's id was one note's, now the tool note",
+    "passages: argument query only on master" -> "the REST query parameter's name, q, is the argument's",
+    "passages: argument q only on next" -> "the REST query parameter's name, q, is the argument's",
+    "passages: q required only on next" -> "the REST query parameter's name, q, is the argument's",
+    "passages: query required only on master" -> "the REST query parameter's name, q, is the argument's",
+    "neighbors: argument kinds only on master" -> "the REST query parameter's name, kind (repeated), is the argument's",
+    "neighbors: argument kind only on next" -> "the REST query parameter's name, kind (repeated), is the argument's",
+    "put_source: argument source only on master" -> body,
+    "put_source: source required only on master" -> body,
+    "put_source: argument body only on next" -> body,
+    "put_source: body required only on next" -> body,
+    "put_source: argument strict only on master" -> strict,
+    "put_source: argument createdBy only on master" -> attribution,
+    "patch_source: argument patch only on master" -> body,
+    "patch_source: patch required only on master" -> body,
+    "patch_source: argument body only on next" -> body,
+    "patch_source: body required only on next" -> body,
+    "patch_source: argument strict only on master" -> strict,
+    "patch_source: argument createdBy only on master" -> attribution
+  )
+
+  private def body: String =
+    "the registry carries an operation's JSON body as the argument body (M1's MCP projection); master named it " +
+      "source or patch: an agent's call changes (migration.md §6)"
+
+  private def strict: String = "the strict formatting gate arrives with the formatting rules (M4 W4)"
+
+  private def attribution: String = "an agent's attribution arrives with automation's runs (M9)"
+
+  def reworded: Map[String, String] = Map(
+    "neighbors" -> "master's description named two sections, Sources and Topics, its answer never had"
   )

@@ -91,3 +91,78 @@ Long lists are virtualised (#102), the map's points are tiled and drawn on a can
 - Not yet: a `Person` in the session (accounts), the hash state (`WindowKey`: no
   window exists yet: M10 builds it with the first window), offline states, budgets (no browser harness in the build
   yet: M10, with the browser tests at live density).
+
+## 7. The server-rendered pages' classes (proposal, lane 1, 2026-12-05; needs the owner)
+
+### 7.1 The gap
+
+The `/source` page (M3 S9, `library-surface` `page.SourcePage`) and, later, `/article` (M5) and the item pages are
+HTML the server writes with `html"…"`. They link the one stylesheet (`/web/style.css`, `server/ServerPages`) and write
+master's classes as literal text: `chip chip-topic`, `src-chips`, `lbl`, `status-badge st-current`, `conf-badge
+conf-high`, `finding`, `claim`, `src-ref`, `toggle`, … (32 distinct names, five of them built from a vocabulary:
+`chip-<field>`, `st-<status>`, `conf-<confidence>`). Two things are wrong with that today:
+
+1. **Their rules cannot enter `style.css`.** E-STYLESHEET counts a class as used only when a word of a Scala source of
+   `modules/web` or `modules/web-kernel` is its case name (`Stylesheet.users`); a page class is named by
+   `library-surface` alone, so copying master's `.chip`, `.src-chips`, … rules into the stylesheet fails `web/compile`.
+   The page is served on next with the shell's rules only.
+2. **Nothing checks the class text the server writes.** A `class="src-chps"` typo, or a class the stylesheet lost,
+   renders unstyled with every check green. The same holds for the web's own `cls("…")` with a string (the shell
+   writes `cls(Class.Btn.name)`, but nothing requires it).
+
+A third, smaller looseness of today's check: "used" is a word match, so a class is counted as used when its case name
+appears anywhere in a web or web-kernel source as an identifier or a string, of any type (a `Route.Panel` case would
+count for `.panel` with no `Class.Panel` written anywhere), or in a test.
+
+### 7.2 Proposal: one generated vocabulary, named by every page that writes markup, checked by reference
+
+- **The generated names move to the part both sides already see.** `Stylesheet.generator` writes `Class` and `Token`
+  into `wire-kernel` (cross-built, JVM + JS), package `com.histmersion.api.kernel.style`, instead of `web-kernel`.
+  `web-kernel`, `web` and every `<area>-surface` that renders a page already depend on `wire-kernel`: no new edge.
+- **Markup names a class only through `Class`.** `Html` gains the one way to write the attribute,
+  `Html.classes(Class*)` (a splice the interpolator writes as `class="a b"`), and Laminar's `cls` takes `Class` values
+  through `web-kernel` (`Classes.of(Class*)`). A class built from a vocabulary is a total match from the enum to its
+  case (`Chip.Topic => Class.ChipTopic`, `Status.Current => Class.StCurrent`), so a new enum case without a rule fails
+  the match's exhaustiveness and a removed rule fails the reference: both at compile time.
+- **A new compile-time rule, E-CLASSTEXT** (enforcement-rules, a tightening): a `class=` with literal text inside an
+  `html"…"` literal part, `cls`/`className` applied to a `String`, and a `Class.fromOrdinal`/`valueOf` call are
+  refused everywhere. Canaries: one per form.
+- **"Used" becomes a reference, not a word.** E-STYLESHEET's unused check reads the generated cases referenced by
+  **main** code of any part (the compiler plugin records each `Class`/`Token` case a compilation unit selects into the
+  part's `target/…/histmersion/style-uses.txt`; the build check takes the union over the parts that depend on
+  `wire-kernel` and compares it with `style.css`). A matching word, a string, a test or a case name of
+  another type no longer counts. Tokens keep their second way to be used, a `var()` in the stylesheet itself.
+- **Hook classes** master's page writes without a rule (`src-summary`, `src-body`, `conf-text`, `match-nav`,
+  `next-match`) are not styling and have no `Class` case: they leave the markup at step 4 (next has no page script
+  that reads them; M10's script finds its elements by `data-` attributes), a `migration.md` §6 line. Every other
+  class the page writes has a rule in master's `style.css`, copied with it, so S9's byte equality holds but for those
+  five.
+
+What stays as strict as today: a class or token the stylesheet defines and no main code names fails the build; a
+`var()` naming no token fails; two names one case stands for fail; the canary that adds an unused class still fails.
+What becomes stricter: every class written into markup, on the server or in the page, is a case of the stylesheet
+(today: unchecked), and use is a compiled reference (today: a word anywhere in two modules).
+
+### 7.3 Why it needs the owner
+
+The proposal widens **who may use** a class: a class whose only reference is in `library-surface` passes the new check
+and fails today's (`Stylesheet.users` reads `web` and `web-kernel` only). `integrity-base-rules` runs the base
+branch's E-STYLESHEET against the pull request's code, so the first pull request that adds a page-only rule to
+`style.css` fails it, as it must for anything a base rule refuses. Under `AGENTS.md` ("a rule can be added or
+tightened, never removed or loosened") that is the owner's call, even though no class becomes unchecked. The parts
+that need no decision can land first, as enforcement-only pull requests that pass both integrity jobs:
+
+1. the generator writes both packages (`web-kernel`'s and `wire-kernel`'s), the check unchanged;
+2. E-CLASSTEXT with its canaries, the shell's `cls` moved to `Class` values (the server pages keep their literal
+   classes until step 4, so E-CLASSTEXT covers `web` and `web-kernel` first and the surfaces with step 4);
+3. the reference-based "used" alongside the word match (both must hold: stricter than either).
+
+The owner's step: 4. `Stylesheet.users` replaced by the referenced cases over every part that sees `wire-kernel`,
+E-CLASSTEXT extended to the surfaces, `web-kernel`'s copy of the generated enums removed, master's page rules copied
+into `style.css`, `SourcePage` writing `Class` values (`PagesOracleSuite` and §6 of `../m3/acceptance.md` re-run: the
+bytes stay master's).
+
+Rejected: a second stylesheet for the server pages with its own generator (two looks, two token sets, against §4's
+"the only look"); listing `library-surface` in `Stylesheet.users` (the same widening as step 4 with the word match's
+looseness kept, and one more list to extend per area); naming the page classes from the web's sources to make them
+"used" (a fake use the check cannot tell from a real one).

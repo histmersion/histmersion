@@ -1,0 +1,678 @@
+package com.histmersion.domain.library.sources
+
+import com.histmersion.domain.kernel.creator.Creator
+import com.histmersion.domain.kernel.entity.Id
+import com.histmersion.domain.kernel.grant.Granted
+import com.histmersion.domain.kernel.principal.Principal
+import com.histmersion.domain.kernel.time.Year
+import com.histmersion.domain.library.citations.Edge
+import com.histmersion.domain.library.findings.Finding
+import com.histmersion.domain.kernel.paging.Paging
+import com.histmersion.domain.kernel.problem.{Problem, Problems}
+import com.histmersion.domain.library.{Citekey, LibraryState}
+import com.histmersion.util.identity.{Readable, Record, RecordService, Referable, Reference}
+import hearth.kindlings.optics.syntax.*
+import java.util.concurrent.atomic.AtomicReference
+import munit.FunSuite
+
+abstract class SourceServiceContract extends FunSuite:
+  protected def withService[A](seeded: LibraryState)(use: SourceService => A): A
+
+  private val library = LibraryState(
+    sources = Map(Samples.tell.citekey -> Samples.tell, Samples.bare.citekey -> Samples.bare),
+    renamed = Map(Citekey("zqalpha1989_walls") -> Samples.tell.citekey),
+    bodies = Map(Samples.tell.citekey -> Samples.tellBody),
+    scans = Map(Samples.tell.citekey -> Samples.tellScan),
+    edges = Vector.empty,
+    unresolved = Vector.empty,
+    findings = Vector.empty
+  )
+
+  test("a source's body is its chunks in order, under its current citekey too"):
+    withService(library) { sources =>
+      assertEquals(sources.body(Samples.tell.citekey), Right(Samples.tellBody))
+      assertEquals(sources.body(Citekey("zqalpha1989_walls")), Right(Samples.tellBody))
+    }
+
+  test("a source without chunks has an empty body; a citekey no source has is missing"):
+    withService(library) { sources =>
+      assertEquals(sources.body(Samples.bare.citekey), Right(Body.empty))
+      assertEquals(
+        sources.body(Citekey("zqnobody1900_y")).left.map(_.toVector),
+        Left(Vector[Problem](Source.Problem.Missing(Citekey("zqnobody1900_y"))))
+      )
+    }
+
+  test("a source's stored scan is read under its current citekey; a source without one has none"):
+    withService(library) { sources =>
+      assertEquals(sources.scan(Samples.tell.citekey), Right(Some(Samples.tellScan)))
+      assertEquals(sources.scan(Citekey("zqalpha1989_walls")), Right(Some(Samples.tellScan)))
+      assertEquals(sources.scan(Samples.bare.citekey), Right(None))
+      assertEquals(
+        sources.scan(Citekey("zqnobody1900_y")).left.map(_.toVector),
+        Left(Vector[Problem](Source.Problem.Missing(Citekey("zqnobody1900_y"))))
+      )
+    }
+
+  private def literally(text: Passages.Query): Passages.Asked =
+    Passages.Asked(query = text, form = Passages.Form.Literal, shown = None, context = None)
+
+  test("passages are found in the body under the current citekey, at the offsets its text has"):
+    withService(library) { sources =>
+      val found = sources.passages(Citekey("zqalpha1989_walls"), literally(Passages.Query("FELL")))
+      assertEquals(found.map(_.citekey), Right(Samples.tell.citekey))
+      assertEquals(
+        found.map(_.shown.map(passage => (passage.from, passage.heading, passage.spans))),
+        Right(
+          Vector(
+            (
+              Body.Offset(0),
+              Some(Body.Heading("Zqtell > The walls")),
+              Vector(Passages.Span(Body.Offset(49), Body.Offset(53)))
+            )
+          )
+        )
+      )
+    }
+
+  test("a source without a body has no passages; a blank query and a missing source are refused"):
+    withService(library) { sources =>
+      assertEquals(
+        sources
+          .passages(Samples.bare.citekey, literally(Passages.Query("x")))
+          .map(found => (found.matches, found.searched)),
+        Right((Passages.Count(0), Body.Length(0)))
+      )
+      assertEquals(
+        sources.passages(Samples.tell.citekey, literally(Passages.Query(" "))).left.map(_.toVector),
+        Left(Vector[Problem](Passages.Problem.Unasked))
+      )
+      assertEquals(
+        sources.passages(Citekey("zqnobody1900_y"), literally(Passages.Query("x"))).left.map(_.toVector),
+        Left(Vector[Problem](Source.Problem.Missing(Citekey("zqnobody1900_y"))))
+      )
+    }
+
+  test("a read slices the current source's body under a heading from an offset, at most the site's cap"):
+    withService(library) { sources =>
+      val walls =
+        Body.Asked(heading = Some(Body.Heading("zqtell > the walls")), from = Some(Body.Offset(4)), size = None)
+      val read = sources.read(Citekey("zqalpha1989_walls"), walls)
+      assertEquals(
+        read.map(slice => (slice.text, slice.next, slice.more)),
+        Right((Body.Text("walls of Ḫattuša 𐎀.\n\nThey fell twice."), Body.Offset(42), None))
+      )
+      val whole = sources.read(Samples.tell.citekey, Body.Asked(heading = None, from = None, size = None))
+      assertEquals(whole.map(slice => (slice.next, slice.more)), Right((Body.Offset(40), Some(Body.Length(36)))))
+      assertEquals(
+        sources.read(Samples.bare.citekey, Body.Asked(heading = None, from = None, size = None)).map(_.text),
+        Right(Body.Text(""))
+      )
+      assertEquals(
+        sources.read(Citekey("zqnobody1900_y"), walls).left.map(_.toVector),
+        Left(Vector[Problem](Source.Problem.Missing(Citekey("zqnobody1900_y"))))
+      )
+    }
+
+  test("the articles that mention a source are the port's, under the source's current citekey"):
+    withService(library) { sources =>
+      assertEquals(sources.mentions(Citekey("zqalpha1989_walls")), Right(Samples.mentions))
+      assertEquals(sources.mentions(Samples.bare.citekey), Right(Vector.empty))
+      assertEquals(
+        sources.mentions(Citekey("zqnobody1900_y")).left.map(_.toVector),
+        Left(Vector[Problem](Source.Problem.Missing(Citekey("zqnobody1900_y"))))
+      )
+    }
+
+  test("the citekeys are every source's, in byte order; the aliases every former citekey with its current one"):
+    withService(library) { sources =>
+      assertEquals(sources.citekeys, Right(Vector(Samples.tell.citekey, Samples.bare.citekey)))
+      assertEquals(
+        sources.aliases,
+        Right(Vector(Source.Alias(former = Citekey("zqalpha1989_walls"), current = Samples.tell.citekey)))
+      )
+    }
+
+  test("a source is read whole by its citekey, every field as it was stored"):
+    withService(library) { sources =>
+      assertEquals(sources.get(Samples.tell.citekey), Right(Samples.tell))
+      assertEquals(sources.get(Samples.bare.citekey), Right(Samples.bare))
+    }
+
+  test("a former citekey reads the source under its current one"):
+    withService(library) { sources =>
+      assertEquals(sources.get(Citekey("zqalpha1989_walls")).map(_.citekey), Right(Samples.tell.citekey))
+    }
+
+  test("a link's name is a citekey, a former one, or the one citekey it begins; else nothing"):
+    withService(library) { sources =>
+      assertEquals(
+        sources.linked(
+          Set(
+            Citekey("zqalpha1990_tell"),
+            Citekey("zqalpha1989_walls"),
+            Citekey("zqalpha1990"),
+            Citekey("zqnone2000"),
+            Citekey("zqalpha1990_t"),
+            Citekey("zqmissing1900")
+          )
+        ),
+        Right(
+          Map(
+            Citekey("zqalpha1990_tell") -> Samples.tell.citekey,
+            Citekey("zqalpha1989_walls") -> Samples.tell.citekey,
+            Citekey("zqalpha1990") -> Samples.tell.citekey,
+            Citekey("zqnone2000") -> Samples.bare.citekey
+          )
+        )
+      )
+    }
+
+  test("a citekey no source has, now or before, is missing"):
+    withService(library) { sources =>
+      assertEquals(
+        sources.get(Citekey("zqnobody1900_y")).left.map(_.toVector),
+        Left(Vector[Problem](Source.Problem.Missing(Citekey("zqnobody1900_y"))))
+      )
+    }
+
+  private def shelved: LibraryState = LibraryState(
+    sources = Map(
+      Samples.tell.citekey -> Samples.tell,
+      Samples.bare.citekey -> Samples.bare,
+      Samples.cove.citekey -> Samples.cove
+    ),
+    renamed = Map(Citekey("zqalpha1989_walls") -> Samples.tell.citekey),
+    bodies = Map.empty,
+    scans = Map.empty,
+    edges = Vector.empty,
+    unresolved = Vector.empty,
+    findings = Vector.empty
+  )
+
+  private def nothingRead: Source.Read = Source.Read(citekeys = Set.empty, uids = Set.empty)
+
+  test("the unread are the sources not read by citekey or uid, ordered by title, paged with their total"):
+    withService(shelved) { sources =>
+      val all = sources.unread(nothingRead, Paging.first(Paging.Size(10)))
+      assertEquals(
+        all.map(paged => (paged.items.map(_.citekey), paged.total)),
+        Right((Vector(Samples.cove.citekey, Samples.tell.citekey, Samples.bare.citekey), Paging.Total(3)))
+      )
+      assertEquals(all.map(_.items.headOption), Right(Some(Samples.cove)))
+      assertEquals(
+        sources
+          .unread(
+            Source.Read(citekeys = Set(Samples.tell.citekey), uids = Set(Samples.cove.uid)),
+            Paging.first(Paging.Size(10))
+          )
+          .map(paged => (paged.items.map(_.citekey), paged.total)),
+        Right((Vector(Samples.bare.citekey), Paging.Total(1)))
+      )
+      assertEquals(
+        sources
+          .unread(nothingRead, Paging(size = Paging.Size(1), from = Paging.Offset(1)))
+          .map(paged => (paged.items.map(_.citekey), paged.total)),
+        Right((Vector(Samples.tell.citekey), Paging.Total(3)))
+      )
+    }
+
+  test("the sources known are those asked by citekey or uid and the current ones of former citekeys"):
+    withService(shelved) { sources =>
+      assertEquals(
+        sources.known(Set(Citekey("zqalpha1989_walls"), Citekey("zqnobody1900_y")), Set(Samples.bare.uid)),
+        Right(
+          Source.Known(
+            sources = Vector(Samples.tell, Samples.bare),
+            renamed = Map(Citekey("zqalpha1989_walls") -> Samples.tell.citekey)
+          )
+        )
+      )
+      assertEquals(sources.known(Set.empty, Set.empty), Right(Source.Known(Vector.empty, Map.empty)))
+    }
+
+  private def source(key: Reference.Key, uid: Option[Id[Record]]): Reference =
+    Reference(Reference.Kind.Source, key, uid)
+
+  test("personal's unread sources are those not read, each with its reference, title and status word"):
+    withService(shelved) { sources =>
+      val unread = Source
+        .Readable(sources)
+        .unread(
+          Reference.Kind.Source,
+          Set(
+            source(Reference.Key("zqalpha1990_tell"), None),
+            Reference(Reference.Kind.Source, Reference.Key("Not a citekey"), Some(Samples.cove.uid))
+          ),
+          Paging.first(Paging.Size(10))
+        )
+      assertEquals(
+        unread.map(_.items.map(item => (item.reference, item.title, item.status))),
+        Right(
+          Vector(
+            (
+              source(Reference.Key("zqnone2000_x"), Some(Samples.bare.uid)),
+              Reference.Label("Untitled"),
+              Some(Readable.Status("unassessed"))
+            )
+          )
+        )
+      )
+      assertEquals(unread.map(_.total), Right(Paging.Total(1)))
+    }
+
+  test("personal's sources resolve and are described by citekey, former citekey or uid"):
+    withService(shelved) { sources =>
+      val referable =
+        Referable.Recorded(Source.Referable(sources), RecordService.InMemory(AtomicReference(Record.Fates.none)))
+      val walls = source(Reference.Key("zqalpha1989_walls"), None)
+      val tell = source(Reference.Key("zqalpha1990_tell"), Some(Samples.tell.uid))
+      val bare = source(Reference.Key("zqnone2000_x"), Some(Samples.bare.uid))
+      assertEquals(
+        referable.resolve(Reference.Kind.Source, walls.key),
+        Right(Some(Reference(Reference.Kind.Source, walls.key, Some(Samples.tell.uid))))
+      )
+      assertEquals(referable.resolve(Reference.Kind.Source, Reference.Key("zqnobody1900_y")), Right(None))
+      assertEquals(
+        referable.describe(Set(walls, bare, source(Reference.Key("zqnobody1900_y"), None))),
+        Right(
+          Map(
+            walls -> Referable
+              .Described(tell.key, Some(Reference.Label("The walls of Zqtell")), Referable.State.Renamed(tell.key)),
+            bare -> Referable.Described(bare.key, Some(Reference.Label("Untitled")), Referable.State.Live)
+          )
+        )
+      )
+    }
+
+  private def written: Put = Put(
+    title = Source.Title("Tin roads of Zqland"),
+    authors = Vector(Source.Author("Zqauthor, Ann")),
+    doi = Some(Source.Doi("10.5555/zq.open")),
+    year = Some(Year(2019L)),
+    venue = Some(Source.Venue("Journal of Zq Studies")),
+    status = Some(Source.Status.Current),
+    topics = Vector(Source.Topic("tin")),
+    regions = Vector(Source.Region("Zqland")),
+    tags = Vector(Source.Tag("roads")),
+    period = Samples.lateBronze,
+    summary = Some(Source.Summary("Roads of tin.")),
+    body = Some(Body.Text("# Roads\n\nTin went by road.\n\n## Ports\n\nAnd then by sea.")),
+    notes = Some(Source.Notes("Read once.")),
+    citedBy = Some(Source.Count(120)),
+    influential = Some(Source.Count(4)),
+    provenance = Some(Source.Provenance("unpaywall")),
+    calibre = Some(Source.CalibreId("77")),
+    findings = Vector(
+      Finding.Input(
+        claim = Finding.Claim("Tin went by road."),
+        region = Some(Finding.Region("Zqland")),
+        point = None,
+        period = Samples.lateBronze,
+        periodName = None,
+        tags = Vector(Finding.Tag("roads")),
+        confidence = Some(Finding.Confidence.High),
+        significance = None
+      ),
+      Finding.Input(
+        claim = Finding.Claim("And then by sea."),
+        region = None,
+        point = None,
+        period = None,
+        periodName = None,
+        tags = Vector.empty,
+        confidence = None,
+        significance = Some(Finding.Significance.Mention)
+      )
+    ),
+    edges = Vector.empty
+  )
+
+  private def manual: Creator = Creator.Manual(Creator.Part.Unrecorded)
+
+  private def writer: Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
+
+  private def now: Source.Time = Source.Time.of(Samples.site.clock)
+
+  private def unchanged: Patch = Patch(
+    metadata = Patch.Metadata.unchanged,
+    summary = None,
+    body = None,
+    notes = None,
+    topics = None,
+    regions = None,
+    period = None,
+    tags = None,
+    findings = None,
+    edges = None,
+    expected = None
+  )
+
+  test("a put under a new citekey stores a new source, read back as written"):
+    withService(library) { sources =>
+      val citekey = Citekey("zqauthor2019_roads")
+      val stored = sources.put(citekey, written, manual)(using writer)
+      assertEquals(stored.map(_.status), Right(Source.Status.Current))
+      assertEquals(stored.map(_.updated), Right(now))
+      assertEquals(stored.map(_.origin), Right(Samples.origin))
+      assertEquals(sources.get(citekey), stored)
+      assertEquals(sources.citekeys.map(_.contains(citekey)), Right(true))
+    }
+
+  test("a put's body is stored as its scan and cut into chunks by heading; a put without one clears both"):
+    withService(library) { sources =>
+      val citekey = Citekey("zqauthor2019_roads")
+      val _ = sources.put(citekey, written, manual)(using writer)
+      assertEquals(sources.scan(citekey), Right(written.body))
+      assertEquals(
+        sources.body(citekey).map(_.chunks.map(chunk => (chunk.heading, chunk.text))),
+        Right(
+          Vector(
+            Some(Body.Heading("Roads")) -> Body.Text("Tin went by road."),
+            Some(Body.Heading("Roads > Ports")) -> Body.Text("And then by sea.")
+          )
+        )
+      )
+      val _ = sources.put(Samples.tell.citekey, written.modify(_.body).setTo(None), manual)(using writer)
+      assertEquals(sources.scan(Samples.tell.citekey), Right(None))
+      assertEquals(sources.body(Samples.tell.citekey), Right(Body.empty))
+    }
+
+  test("a put's findings are numbered from #0 under the source; a later put keeps an id's uid and drops the rest"):
+    withService(library) { sources =>
+      val citekey = Citekey("zqauthor2019_roads")
+      val _ = sources.put(citekey, written, manual)(using writer)
+      val first = sources.findings(citekey)
+      assertEquals(
+        first.map(_.map(finding => (finding.id, finding.claim, finding.confidence, finding.significance))),
+        Right(
+          Vector(
+            (
+              Finding.Id("zqauthor2019_roads#0"),
+              Finding.Claim("Tin went by road."),
+              Some(Finding.Confidence.High),
+              None
+            ),
+            (
+              Finding.Id("zqauthor2019_roads#1"),
+              Finding.Claim("And then by sea."),
+              None,
+              Some(Finding.Significance.Mention)
+            )
+          )
+        )
+      )
+      assertEquals(first.map(_.map(_.period)), Right(Vector(Samples.lateBronze, None)))
+      assertEquals(first.map(_.map(_.creator).distinct), Right(Vector(manual)))
+      assertEquals(first.map(_.map(_.origin).distinct), Right(Vector(Samples.origin)))
+      val _ = sources.put(citekey, written.modify(_.findings).using(_.take(1)), manual)(using writer)
+      val second = sources.findings(citekey)
+      assertEquals(second.map(_.map(_.id)), Right(Vector(Finding.Id("zqauthor2019_roads#0"))))
+      assertEquals(second.map(_.map(_.uid)), first.map(_.take(1).map(_.uid)))
+    }
+
+  test("a patch removes findings by id, adds at the smallest free number, or replaces them all"):
+    withService(library) { sources =>
+      val citekey = Citekey("zqauthor2019_roads")
+      val _ = sources.put(citekey, written, manual)(using writer)
+      val claims = written.findings
+      val removed = unchanged
+        .modify(_.findings)
+        .setTo(
+          Some(
+            Patch.Findings(
+              add = claims.take(1),
+              remove = Vector(Finding.Id("zqauthor2019_roads#0")),
+              replace = None
+            )
+          )
+        )
+      val _ = sources.patch(citekey, removed, manual)(using writer)
+      assertEquals(
+        sources.findings(citekey).map(_.map(finding => finding.id -> finding.claim)),
+        Right(
+          Vector(
+            Finding.Id("zqauthor2019_roads#0") -> Finding.Claim("Tin went by road."),
+            Finding.Id("zqauthor2019_roads#1") -> Finding.Claim("And then by sea.")
+          )
+        )
+      )
+      val replaced = unchanged
+        .modify(_.findings)
+        .setTo(Some(Patch.Findings(add = Vector.empty, remove = Vector.empty, replace = Some(claims.drop(1)))))
+      val _ = sources.patch(citekey, replaced, manual)(using writer)
+      assertEquals(
+        sources.findings(citekey).map(_.map(finding => finding.id -> finding.claim)),
+        Right(Vector(Finding.Id("zqauthor2019_roads#0") -> Finding.Claim("And then by sea.")))
+      )
+    }
+
+  test("a patch's body replaces the scan and its chunks; a patch without one keeps them"):
+    withService(library) { sources =>
+      val kept = sources.patch(Samples.tell.citekey, unchanged, manual)(using writer)
+      assertEquals(kept.map(_.citekey), Right(Samples.tell.citekey))
+      assertEquals(sources.body(Samples.tell.citekey), Right(Samples.tellBody))
+      val rescanned = unchanged.modify(_.body).setTo(Some(Body.Text("Only this.")))
+      val _ = sources.patch(Samples.tell.citekey, rescanned, manual)(using writer)
+      assertEquals(sources.scan(Samples.tell.citekey), Right(Some(Body.Text("Only this."))))
+      assertEquals(sources.body(Samples.tell.citekey).map(_.text), Right(Body.Text("Only this.")))
+    }
+
+  test("a put under a former citekey replaces the current source, keeping its uid, creator and date added"):
+    withService(library) { sources =>
+      val replaced = sources.put(Citekey("zqalpha1989_walls"), written, manual)(using writer)
+      assertEquals(replaced.map(_.citekey), Right(Samples.tell.citekey))
+      assertEquals(replaced.map(_.uid), Right(Samples.tell.uid))
+      assertEquals(replaced.map(_.creator), Right(Samples.tell.creator))
+      assertEquals(replaced.map(_.added), Right(Samples.tell.added))
+      assertEquals(replaced.map(_.sha256), Right(Samples.tell.sha256))
+      assertEquals(replaced.map(_.title), Right(written.title))
+      assertEquals(sources.get(Samples.tell.citekey), replaced)
+    }
+
+  test("a patch asked against the stored time applies and is read back; a second one against the old time is stale"):
+    withService(library) { sources =>
+      val first = Patch(
+        metadata = Patch.Metadata.unchanged,
+        summary = Some(Source.Summary("Walls, again.")),
+        body = None,
+        notes = None,
+        topics = None,
+        regions = None,
+        period = None,
+        tags = Some(Patch.Tags(add = Vector(Source.Tag("walls")), remove = Vector(Source.Tag("zq-oracle")), None)),
+        findings = None,
+        edges = None,
+        expected = Some(Samples.tell.updated)
+      )
+      val patched = sources.patch(Citekey("zqalpha1989_walls"), first, manual)(using writer)
+      assertEquals(patched.map(_.summary), Right(Some(Source.Summary("Walls, again."))))
+      assertEquals(patched.map(_.tags), Right(Vector(Source.Tag("zq-trade"), Source.Tag("walls"))))
+      assertEquals(sources.get(Samples.tell.citekey), patched)
+      assertEquals(
+        sources.patch(Samples.tell.citekey, first, manual)(using writer).left.map(_.toVector),
+        Left(Vector[Problem](Patch.Problem.Stale(Samples.tell.citekey, Samples.tell.updated)))
+      )
+    }
+
+  test("a patch of a citekey no source has is missing"):
+    withService(library) { sources =>
+      assertEquals(
+        sources.patch(Citekey("zqnobody1900_y"), unchanged, manual)(using writer).left.map(_.toVector),
+        Left(Vector[Problem](Source.Problem.Missing(Citekey("zqnobody1900_y"))))
+      )
+    }
+
+  test("superseded is written only with a superseded_by edge from the source, stored or parked"):
+    val superseded = Patch(
+      metadata = Patch.Metadata(
+        title = None,
+        authors = None,
+        year = None,
+        venue = None,
+        doi = None,
+        status = Some(Source.Status.Superseded),
+        provenance = None,
+        calibre = None,
+        clear = Set.empty
+      ),
+      summary = None,
+      body = None,
+      notes = None,
+      topics = None,
+      regions = None,
+      period = None,
+      tags = None,
+      findings = None,
+      edges = None,
+      expected = None
+    )
+    val linked = LibraryState(
+      sources = library.sources,
+      renamed = library.renamed,
+      bodies = library.bodies,
+      scans = library.scans,
+      edges = Vector(
+        Edge(
+          from = Samples.bare.citekey,
+          to = Samples.tell.citekey,
+          kind = Edge.Kind.SupersededBy,
+          creator = manual,
+          created = None
+        )
+      ),
+      unresolved = Vector(
+        Edge.Unresolved(
+          from = Samples.tell.citekey,
+          to = Edge.Name("zqlater2024"),
+          kind = Edge.Kind.Cites,
+          creator = manual
+        )
+      ),
+      findings = Vector.empty
+    )
+    withService(linked) { sources =>
+      assertEquals(
+        sources.patch(Samples.bare.citekey, superseded, manual)(using writer).map(_.status),
+        Right(Source.Status.Superseded)
+      )
+      assertEquals(
+        sources.patch(Samples.tell.citekey, superseded, manual)(using writer).left.map(_.toVector),
+        Left(Vector[Problem](Patch.Problem.SupersededUnlinked(Samples.tell.citekey)))
+      )
+    }
+
+  private def roads: Citekey = Citekey("zqauthor2019_roads")
+
+  private def sea: Citekey = Citekey("zqlater2024_sea")
+
+  private def input(to: Edge.Name, kind: Edge.Kind, from: Option[Citekey]): Edge.Input =
+    Edge.Input(to = to, kind = kind, from = from.map(Edge.Name.of))
+
+  private def resolvedOf(sources: SourceService, citekey: Citekey): Either[Problems, Set[(Citekey, Edge.Kind)]] =
+    sources.edges(citekey).map(_.resolved.map(edge => edge.to -> edge.kind).toSet)
+
+  private def parkedOf(sources: SourceService, citekey: Citekey): Either[Problems, Set[(Edge.Name, Edge.Kind)]] =
+    sources.edges(citekey).map(_.parked.map(edge => edge.to -> edge.kind).toSet)
+
+  test("a put's edge to a source or a former citekey is stored to the source; one to an unknown name is parked"):
+    withService(library) { sources =>
+      val edged = written
+        .modify(_.edges)
+        .setTo(
+          Vector(
+            input(Edge.Name("zqalpha1989_walls"), Edge.Kind.References, None),
+            input(Edge.Name("zqnone2000_x"), Edge.Kind.Cites, Some(roads)),
+            input(Edge.Name("zqlater2024_sea"), Edge.Kind.Updates, None)
+          )
+        )
+      val stored = sources.put(roads, edged, manual)(using writer)
+      assertEquals(
+        resolvedOf(sources, roads),
+        Right(Set(Samples.tell.citekey -> Edge.Kind.References, Samples.bare.citekey -> Edge.Kind.Cites))
+      )
+      assertEquals(parkedOf(sources, roads), Right(Set(Edge.Name("zqlater2024_sea") -> Edge.Kind.Updates)))
+      assertEquals(sources.edges(roads).map(_.resolved.map(_.creator).distinct), Right(Vector(manual)))
+      assertEquals(sources.get(roads), stored)
+    }
+
+  test("a put of the source a parked edge names promotes it, and the citing source is touched"):
+    withService(library) { sources =>
+      val parked = written.modify(_.edges).setTo(Vector(input(Edge.Name("zqlater2024_sea"), Edge.Kind.Updates, None)))
+      val _ = sources.put(roads, parked, manual)(using writer)
+      val _ = sources.put(sea, written, manual)(using writer)
+      assertEquals(resolvedOf(sources, roads), Right(Set(sea -> Edge.Kind.Updates)))
+      assertEquals(parkedOf(sources, roads), Right(Set.empty))
+      assertEquals(sources.get(roads).map(_.updated), Right(now))
+    }
+
+  test("a put whose edge names another source as src, or leads to the source itself, is refused and writes nothing"):
+    withService(library) { sources =>
+      val other = written.modify(_.edges).setTo(Vector(input(Edge.Name("zqbeta2001_cove"), Edge.Kind.Cites, Some(sea))))
+      assertEquals(
+        sources.put(roads, other, manual)(using writer).left.map(_.toVector),
+        Left(
+          Vector[Problem](
+            Edge.Problem.StoredOn(
+              from = Edge.Name.of(sea),
+              to = Edge.Name("zqbeta2001_cove"),
+              kind = Edge.Kind.Cites,
+              part = Edge.Part.Written
+            )
+          )
+        )
+      )
+      assertEquals(sources.citekeys.map(_.contains(roads)), Right(false))
+      val itself = written.modify(_.edges).setTo(Vector(input(Edge.Name("zqalpha1989_walls"), Edge.Kind.Cites, None)))
+      assertEquals(
+        sources.put(Samples.tell.citekey, itself, manual)(using writer).left.map(_.toVector),
+        Left(Vector[Problem](Edge.Problem.ToItself(Samples.tell.citekey)))
+      )
+    }
+
+  test("a patch's edges are added and removed; a superseded_by edge added with the status lets it be written"):
+    withService(library) { sources =>
+      val _ = sources.put(
+        roads,
+        written.modify(_.edges).setTo(Vector(input(Edge.Name("zqbeta2001_cove"), Edge.Kind.Cites, None))),
+        manual
+      )(using writer)
+      val superseding = unchanged
+        .modify(_.metadata)
+        .setTo(Patch.Metadata.unchanged.modify(_.status).setTo(Some(Source.Status.Superseded)))
+        .modify(_.edges)
+        .setTo(
+          Some(
+            Patch.Edges(
+              add = Vector(input(Edge.Name("zqalpha1990_tell"), Edge.Kind.SupersededBy, Some(roads))),
+              remove = Vector(input(Edge.Name("zqbeta2001_cove"), Edge.Kind.Cites, None))
+            )
+          )
+        )
+      assertEquals(
+        sources.patch(roads, superseding, manual)(using writer).map(_.status),
+        Right(Source.Status.Superseded)
+      )
+      assertEquals(resolvedOf(sources, roads), Right(Set(Samples.tell.citekey -> Edge.Kind.SupersededBy)))
+    }
+
+  test("resolving moves each parked edge whose target names one source, by its short form too, but not to itself"):
+    withService(library) { sources =>
+      val parked = written
+        .modify(_.edges)
+        .setTo(
+          Vector(
+            input(Edge.Name("ZqAlpha1990"), Edge.Kind.Challenges, None),
+            input(Edge.Name("zqauthor2019"), Edge.Kind.Cites, None),
+            input(Edge.Name("zqnobody1900"), Edge.Kind.Cites, None)
+          )
+        )
+      val _ = sources.put(roads, parked, manual)(using writer)
+      assertEquals(sources.resolve(manual)(using writer), Right(Edge.Count(1)))
+      assertEquals(resolvedOf(sources, roads), Right(Set(Samples.tell.citekey -> Edge.Kind.Challenges)))
+      assertEquals(
+        parkedOf(sources, roads),
+        Right(Set(Edge.Name("zqauthor2019") -> Edge.Kind.Cites, Edge.Name("zqnobody1900") -> Edge.Kind.Cites))
+      )
+      assertEquals(sources.resolve(manual)(using writer), Right(Edge.Count(0)))
+    }

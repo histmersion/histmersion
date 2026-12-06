@@ -8,7 +8,74 @@ import scala.util.matching.Regex
 final case class Html private (markup: String) derives CanEqual:
   def ++(next: Html): Html = new Html(markup + next.markup)
 
+  def marked(pattern: Regex): Html.Marked =
+    val out = new StringBuilder(markup.length + 32)
+    @tailrec def loop(at: Int, count: Int): Int =
+      if at >= markup.length then count
+      else if markup.charAt(at) == '<' then
+        val end = Html.verbatimEnd(markup, at)
+        val _ = out.append(markup, at, end)
+        loop(at = end, count = count)
+      else
+        val end = markup.indexOf('<', at) match
+          case -1    => markup.length
+          case found => found
+        loop(at = end, count = Html.marks(markup.substring(at, end), pattern, out, before = count))
+    val count = loop(at = 0, count = 0)
+    Html.Marked(new Html(out.toString), Html.Marks(count))
+
 object Html:
+  final case class Marked(html: Html, marks: Marks)
+
+  final case class Marks(count: Int) derives CanEqual
+
+  private def marks(text: String, pattern: Regex, out: StringBuilder, before: Int): Int =
+    @tailrec def loop(at: Int, count: Int): Int =
+      if at >= text.length then count
+      else
+        textEntity.findPrefixMatchOf(text.substring(at)) match
+          case Some(entity) =>
+            val _ = out.append(entity.matched)
+            loop(at = at + entity.matched.length, count = count)
+          case None =>
+            val end = textEntity.findFirstMatchIn(text.substring(at)).fold(text.length)(found => at + found.start)
+            loop(at = end, count = plainMarks(text.substring(at, end), pattern, out, before = count))
+    loop(at = 0, count = before)
+
+  private def plainMarks(plain: String, pattern: Regex, out: StringBuilder, before: Int): Int =
+    @tailrec def loop(found: List[Regex.Match], last: Int, count: Int): Int = found match
+      case Nil =>
+        val _ = out.append(plain, last, plain.length)
+        count
+      case first :: rest if first.start >= last =>
+        val _ = out
+          .append(plain, last, first.start)
+          .append("<mark id=\"hl")
+          .append(count + 1)
+          .append("\">")
+          .append(plain, first.start, first.end)
+          .append("</mark>")
+        loop(rest, last = first.end, count = count + 1)
+      case _ :: rest => loop(rest, last = last, count = count)
+    loop(pattern.findAllMatchIn(plain).toList, last = 0, count = before)
+
+  private def textEntity: Regex = """&(?:#\d+|#[xX][0-9a-fA-F]+|[A-Za-z][A-Za-z0-9]{1,31});""".r
+
+  private def verbatimEnd(markup: String, at: Int): Int =
+    val close =
+      if markup.regionMatches(true, at, "<script", 0, 7) then Some("</script>")
+      else if markup.regionMatches(true, at, "<style", 0, 6) then Some("</style>")
+      else None
+    close match
+      case Some(tag) =>
+        markup.toLowerCase(Locale.ROOT).indexOf(tag, at) match
+          case -1    => markup.length
+          case found => found + tag.length
+      case None =>
+        markup.indexOf('>', at) match
+          case -1    => markup.length
+          case found => found + 1
+
   type Splice = String | Html
 
   val empty: Html = new Html("")
