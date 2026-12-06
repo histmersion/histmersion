@@ -2,7 +2,16 @@ package com.histmersion.util.plugins
 
 import com.histmersion.domain.kernel.problem.{Problem as KernelProblem, Problems}
 import com.histmersion.kernel.Secret
-import com.histmersion.plugin.api.{Credential, Log, Plugin, SecretVault, Settings}
+import com.histmersion.plugin.api.{
+  Credential,
+  Log,
+  Plugin,
+  Registry,
+  SecretVault,
+  Settings,
+  SourceCollection,
+  SourceFetcher
+}
 import com.histmersion.util.nonempty.NonEmptyVector
 import com.histmersion.util.http.Http as Outbound
 import com.histmersion.util.plugins.guard.{GrantedFiles, GrantedHttp, GrantedProcesses, Guarded}
@@ -41,12 +50,14 @@ final class PluginHost(guarded: Guarded, logs: Plugin.Info.Id => Log, outbound: 
         val advanced = configuration.block(found.info, loader) match
           case Left(problems) => progress.entered(found.info, PluginSet.Status.Failed(problems))
           case Right(block)   =>
-            val noted = progress.noted(block.unknown.map(PluginSet.Problem.UnknownSetting(found.info.id, _)))
-            block.enabled match
-              case Left(problems) => noted.entered(found.info, PluginSet.Status.Failed(problems))
-              case Right(false)   => noted.entered(found.info, PluginSet.Status.Disabled)
-              case Right(true) if rebuild.keeps(found.info.id, previous) => noted.carried(found.info, previous)
-              case Right(true) => registered(found, block, configuration.grants(found.info, loader), noted)
+            NonEmptyVector.from(block.unknown.map(PluginSet.Problem.UnknownSetting(found.info.id, _))) match
+              case Some(unknown) => progress.entered(found.info, PluginSet.Status.Failed(unknown))
+              case None          =>
+                block.enabled match
+                  case Left(problems) => progress.entered(found.info, PluginSet.Status.Failed(problems))
+                  case Right(false)   => progress.entered(found.info, PluginSet.Status.Disabled)
+                  case Right(true) if rebuild.keeps(found.info.id, previous) => progress.carried(found.info, previous)
+                  case Right(true) => registered(found, block, configuration.grants(found.info, loader), progress)
         admit(later, loader, configuration, previous, rebuild, advanced)
 
   private def registered(
@@ -56,6 +67,8 @@ final class PluginHost(guarded: Guarded, logs: Plugin.Info.Id => Log, outbound: 
       progress: PluginHost.Progress
   ): PluginHost.Progress =
     val vaults = Staged.over[SecretVault](found.info.id, progress.vaults)
+    val fetchers = Staged.over[SourceFetcher](found.info.id, progress.fetchers)
+    val collections = Staged.over[SourceCollection](found.info.id, progress.collections)
     val keyring = Keyring(found.info.id)
     val outcome =
       for
@@ -65,16 +78,17 @@ final class PluginHost(guarded: Guarded, logs: Plugin.Info.Id => Log, outbound: 
           GrantedHttp(granted, keyring, outbound),
           GrantedFiles(granted, block.settings),
           GrantedProcesses(granted, launcher),
-          granted.admits(Grants.Extension.SecretVaults) match
-            case Grants.Lent.Granted  => vaults
-            case Grants.Lent.Withheld => Withheld[SecretVault]()
+          PluginHost.lent(granted, Grants.Extension.SecretVaults, vaults),
+          PluginHost.lent(granted, Grants.Extension.SourceFetchers, fetchers),
+          PluginHost.lent(granted, Grants.Extension.SourceCollections, collections)
         )
         _ <- guarded.register(found, block.settings, context)
         asked <- block.asked
       yield asked
     outcome match
       case Left(problems) => progress.entered(found.info, PluginSet.Status.Failed(problems))
-      case Right(asked)   => progress.added(found.info, vaults.staged, asked, keyring)
+      case Right(asked)   =>
+        progress.added(found.info, PluginHost.Added(vaults.staged, fetchers.staged, collections.staged), asked, keyring)
 
   private def resolved(
       progress: PluginHost.Progress,
@@ -91,7 +105,9 @@ final class PluginHost(guarded: Guarded, logs: Plugin.Info.Id => Log, outbound: 
           .fold(entry)(problems => PluginSet.Entry(entry.info, PluginSet.Status.Failed(problems)))
       ),
       vaults = progress.vaults.filterNot(contribution => failed.contains(contribution.plugin)),
+      fetchers = progress.fetchers.filterNot(contribution => failed.contains(contribution.plugin)),
       credentials = held.filterNot((key, _) => failed.contains(key.plugin)),
+      collections = progress.collections.filterNot(contribution => failed.contains(contribution.plugin)),
       notes = notes ++ progress.notes
     )
 
@@ -145,45 +161,85 @@ object PluginHost:
       .find(_.info.id == plugin)
       .map(found => PluginSet.Entry(found.info, PluginSet.Status.Failed(NonEmptyVector.one(problem))))
 
+  private def lent[A](granted: Grants, extension: Grants.Extension, staged: Staged[A]): Registry[A] =
+    granted.admits(extension) match
+      case Grants.Lent.Granted  => staged
+      case Grants.Lent.Withheld => Withheld[A]()
+
+  final private case class Added(
+      vaults: Vector[Staged.Contribution[SecretVault]],
+      fetchers: Vector[Staged.Contribution[SourceFetcher]],
+      collections: Vector[Staged.Contribution[SourceCollection]]
+  )
+
   final private case class Progress(
       entries: Vector[PluginSet.Entry],
       vaults: Vector[Staged.Contribution[SecretVault]],
+      fetchers: Vector[Staged.Contribution[SourceFetcher]],
       asked: Vector[(Plugin.Info.Id, Map[Credential.Setting, PluginSet.Reference])],
       credentials: Map[PluginSet.Held, Secret[SecretVault.Revealed]],
       notes: Vector[KernelProblem],
-      keyrings: Vector[Keyring]
+      keyrings: Vector[Keyring],
+      collections: Vector[Staged.Contribution[SourceCollection]]
   ):
     def entered(info: Plugin.Info, status: PluginSet.Status): Progress =
-      Progress(entries :+ PluginSet.Entry(info, status), vaults, asked, credentials, notes, keyrings)
-
-    def noted(more: Vector[KernelProblem]): Progress =
-      Progress(entries, vaults, asked, credentials, notes ++ more, keyrings)
+      Progress(
+        entries :+ PluginSet.Entry(info, status),
+        vaults,
+        fetchers,
+        asked,
+        credentials,
+        notes,
+        keyrings,
+        collections
+      )
 
     def added(
         info: Plugin.Info,
-        contributed: Vector[Staged.Contribution[SecretVault]],
+        contributed: Added,
         references: Map[Credential.Setting, PluginSet.Reference],
         keyring: Keyring
     ): Progress =
       Progress(
         entries :+ PluginSet.Entry(info, PluginSet.Status.Registered),
-        vaults ++ contributed,
+        vaults ++ contributed.vaults,
+        fetchers ++ contributed.fetchers,
         asked :+ (info.id -> references),
         credentials,
         notes,
-        keyrings :+ keyring
+        keyrings :+ keyring,
+        collections ++ contributed.collections
       )
 
     def carried(info: Plugin.Info, previous: PluginSet): Progress =
-      val taken = vaults.map(_.id).toSet
       Progress(
         entries :+ PluginSet.Entry(info, previous.status(info.id).getOrElse(PluginSet.Status.Disabled)),
-        vaults ++ previous.vaults.filter(vault => vault.plugin == info.id && !taken.contains(vault.id)),
+        vaults ++ Progress.kept(info, previous = previous.vaults, current = vaults),
+        fetchers ++ Progress.kept(info, previous = previous.fetchers, current = fetchers),
         asked,
         credentials ++ previous.credentials.filter((held, _) => held.plugin == info.id),
         notes,
-        keyrings
+        keyrings,
+        collections ++ Progress.kept(info, previous = previous.collections, current = collections)
       )
 
   private object Progress:
-    def start: Progress = Progress(Vector.empty, Vector.empty, Vector.empty, Map.empty, Vector.empty, Vector.empty)
+    def start: Progress =
+      Progress(
+        Vector.empty,
+        Vector.empty,
+        Vector.empty,
+        Vector.empty,
+        Map.empty,
+        Vector.empty,
+        Vector.empty,
+        Vector.empty
+      )
+
+    def kept[A](
+        info: Plugin.Info,
+        previous: Vector[Staged.Contribution[A]],
+        current: Vector[Staged.Contribution[A]]
+    ): Vector[Staged.Contribution[A]] =
+      val taken = current.map(_.id).toSet
+      previous.filter(contribution => contribution.plugin == info.id && !taken.contains(contribution.id))

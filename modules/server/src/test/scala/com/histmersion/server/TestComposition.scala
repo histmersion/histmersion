@@ -14,6 +14,9 @@ import com.histmersion.util.nonempty.NonEmptyVector
 import com.histmersion.util.identity.{Ids, Origin}
 import com.histmersion.util.jobs.{Job, JobService}
 import com.histmersion.util.runtime.{Graph, Live}
+import com.histmersion.util.plugins.PluginSet
+import com.histmersion.domain.library.acquisition.{CoreQuota, UpstreamQuotaService}
+import com.histmersion.plugin.api.UpstreamBudget
 import com.histmersion.util.settings.{Access, Reload, Restarter, Roles, SettingsFile}
 import java.time.{Clock, Instant, ZoneOffset}
 import java.util.Random
@@ -24,7 +27,8 @@ final case class TestComposition(
     trusted: Vector[Access.Network],
     trustedAs: Roles.Name,
     keyed: TestComposition.Keyed = TestComposition.Keyed(Vector.empty, None),
-    mcpLimits: Mcp.Limits = TestComposition.mcpLimits
+    mcpLimits: Mcp.Limits = TestComposition.mcpLimits,
+    plugins: Live[PluginSet] = Live.fixed(PluginSet.empty)
 ):
   def composition: Composition^ =
     val layers = Layers
@@ -79,7 +83,11 @@ final case class TestComposition(
       reloading = Reloading(Graph[Layers, Http^{}](layers, TestComposition.clock), settings, Reload.Drain(0L))(using
         TestComposition.offline
       ),
-      restarter = Restarter.manual
+      restarter = Restarter.manual,
+      plugins = plugins,
+      upstreamQuotas =
+        UpstreamQuotaService.InMemory(AtomicReference(Option.empty[CoreQuota.State]), TestComposition.clock),
+      upstreamBudgets = UpstreamBudget.Lender.withheld
     )
 
   def bundledUi: Ui =
