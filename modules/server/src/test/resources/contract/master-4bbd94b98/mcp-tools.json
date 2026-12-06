@@ -93,6 +93,39 @@
             }
           }
         }
+      },
+      {
+        "name": "periods",
+        "description": "NAMED PERIODS: PeriodO definitions of historical/archaeological periods (Bronze Age, Late Minoan IB, Old Babylonian, Yamnaya…), each with its span in signed years (BCE negative), its region and the published authority that states the range. Without `id` it SEARCHES by label (`query`), exact `region`, and/or overlap with `from`..`to`; with `id` it SHOWS one period with what it is part of and how it is divided. Use it to turn a period name in a question into the years to pass as `from`/`to` to `search`/`geo_when` — and cite the authority, since two authorities date the same name differently.",
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "title": "PeriodsInput",
+          "type": "object",
+          "properties": {
+            "query": {
+              "description": "Label substring (case-insensitive), e.g. 'Minoan'",
+              "type": "string"
+            },
+            "id": {
+              "description": "Period id (a PeriodO id such as p0ds9qjq7b2) to show",
+              "type": "string"
+            },
+            "region": {
+              "description": "Exact region, case-insensitive (e.g. 'Crete', 'Levant')",
+              "type": "string"
+            },
+            "from": {
+              "description": "Signed year (BCE negative): periods overlapping from..to",
+              "type": "integer",
+              "format": "int64"
+            },
+            "to": {
+              "description": "Signed year (BCE negative): periods overlapping from..to",
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        }
       }
     ]
   }

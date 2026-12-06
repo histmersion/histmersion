@@ -1,0 +1,567 @@
+package com.histmersion.domain.catalogue.places
+
+import com.histmersion.domain.kernel.creator.Creator
+import com.histmersion.domain.kernel.problem.{Outcome, Problem as KernelProblem}
+import com.histmersion.domain.kernel.time.Year
+import com.histmersion.kernel.Newtype
+import io.github.iltotore.iron.constraint.any.Pure
+import java.util.Locale
+
+final case class Place(
+    id: Place.Id,
+    label: Place.Label,
+    kind: Place.Kind,
+    geometry: Option[Place.Geometry],
+    period: Place.Period,
+    source: Option[Place.Source],
+    properties: Option[Place.Properties],
+    importSource: Option[Place.ImportSource]
+)
+
+object Place:
+  type Id = Id.T
+  object Id extends Newtype[String, Pure]:
+    private[places] def lifted(raw: String): Id = carry(raw)
+    private[places] def rawOf(value: Id.T): String = unwrap(value)
+
+  type Label = Label.T
+  object Label extends Newtype[String, Pure]:
+    private[places] def lifted(raw: String): Label = carry(raw)
+    private[places] def rawOf(value: Label.T): String = unwrap(value)
+
+  type Kind = Kind.T
+  object Kind extends Newtype[String, Pure]:
+    private[places] def lifted(raw: String): Kind = carry(raw)
+    private[places] def rawOf(value: Kind.T): String = unwrap(value)
+
+  type Geometry = Geometry.T
+  object Geometry extends Newtype[String, Pure]:
+    private[places] def lifted(raw: String): Geometry = carry(raw)
+    private[places] def rawOf(value: Geometry.T): String = unwrap(value)
+
+  type Source = Source.T
+  object Source extends Newtype[String, Pure]:
+    private[places] def lifted(raw: String): Source = carry(raw)
+    private[places] def rawOf(value: Source.T): String = unwrap(value)
+
+  type Properties = Properties.T
+  object Properties extends Newtype[String, Pure]:
+    private[places] def lifted(raw: String): Properties = carry(raw)
+    private[places] def rawOf(value: Properties.T): String = unwrap(value)
+
+  type ImportSource = ImportSource.T
+  object ImportSource extends Newtype[String, Pure]:
+    private[places] def lifted(raw: String): ImportSource = carry(raw)
+    private[places] def rawOf(value: ImportSource.T): String = unwrap(value)
+
+  type Malformed = Malformed.T
+  object Malformed extends Newtype[String, Pure]:
+    private[places] def lifted(raw: String): Malformed = carry(raw)
+    private[places] def rawOf(value: Malformed.T): String = unwrap(value)
+
+  type Lat = Lat.T
+  object Lat extends Newtype[Double, Pure]:
+    private[places] def lifted(raw: Double): Lat = carry(raw)
+    private[places] def rawOf(value: Lat.T): Double = unwrap(value)
+
+  type Lon = Lon.T
+  object Lon extends Newtype[Double, Pure]:
+    private[places] def lifted(raw: Double): Lon = carry(raw)
+    private[places] def rawOf(value: Lon.T): Double = unwrap(value)
+
+  final case class Period(start: Option[Year], end: Option[Year]) derives CanEqual:
+    private[places] def contains(year: Year): Boolean =
+      start.forall(s => !s.follows(year)) && end.forall(e => !year.follows(e))
+
+    private[places] def overlaps(other: Period): Boolean =
+      start.forall(s => other.end.forall(e => !s.follows(e))) &&
+        end.forall(e => other.start.forall(s => !s.follows(e)))
+
+  enum Contested derives CanEqual:
+    case Contested, Settled
+
+  enum HasBoundary derives CanEqual:
+    case Bounded, Unbounded
+
+  final case class Name(
+      placeId: Id,
+      name: Name.Value,
+      lang: Name.Lang,
+      period: Period,
+      manual: Name.Manual,
+      importSource: Name.ImportSource,
+      importRef: Name.ImportRef,
+      importVersion: Option[Name.ImportVersion],
+      citation: Option[Name.Citation]
+  )
+
+  object Name:
+    type Value = Value.T
+    object Value extends Newtype[String, Pure]:
+      private[places] def lifted(raw: String): Value = carry(raw)
+      private[places] def rawOf(value: Value.T): String = unwrap(value)
+
+    type Lang = Lang.T
+    object Lang extends Newtype[String, Pure]:
+      private[places] def lifted(raw: String): Lang = carry(raw)
+      private[places] def rawOf(value: Lang.T): String = unwrap(value)
+
+    type Manual = Manual.T
+    object Manual extends Newtype[Boolean, Pure]:
+      private[places] def lifted(raw: Boolean): Manual = carry(raw)
+      private[places] def rawOf(value: Manual.T): Boolean = unwrap(value)
+
+    type ImportSource = ImportSource.T
+    object ImportSource extends Newtype[String, Pure]:
+      private[places] def lifted(raw: String): ImportSource = carry(raw)
+      private[places] def rawOf(value: ImportSource.T): String = unwrap(value)
+
+    type ImportRef = ImportRef.T
+    object ImportRef extends Newtype[String, Pure]:
+      private[places] def lifted(raw: String): ImportRef = carry(raw)
+      private[places] def rawOf(value: ImportRef.T): String = unwrap(value)
+
+    type ImportVersion = ImportVersion.T
+    object ImportVersion extends Newtype[String, Pure]:
+      private[places] def lifted(raw: String): ImportVersion = carry(raw)
+      private[places] def rawOf(value: ImportVersion.T): String = unwrap(value)
+
+    type Citation = Citation.T
+    object Citation extends Newtype[String, Pure]:
+      private[places] def lifted(raw: String): Citation = carry(raw)
+      private[places] def rawOf(value: Citation.T): String = unwrap(value)
+
+  final case class Relation(childId: Id, parentId: Id, kind: Relation.Kind, period: Period)
+
+  object Relation:
+    type Kind = Kind.T
+    object Kind extends Newtype[String, Pure]:
+      private[places] def lifted(raw: String): Kind = carry(raw)
+      private[places] def rawOf(value: Kind.T): String = unwrap(value)
+
+  final case class Footprint(
+      id: Footprint.Id,
+      placeId: Id,
+      role: Footprint.Role,
+      geometry: Option[Geometry],
+      period: Period,
+      certainty: Option[Footprint.Certainty],
+      accuracyM: Option[Footprint.AccuracyM],
+      citekey: Option[Footprint.Citekey]
+  )
+
+  object Footprint:
+    type Id = Id.T
+    object Id extends Newtype[Int, Pure]:
+      private[places] def lifted(raw: Int): Id = carry(raw)
+      private[places] def rawOf(value: Id.T): Int = unwrap(value)
+
+    type Role = Role.T
+    object Role extends Newtype[String, Pure]:
+      private[places] def lifted(raw: String): Role = carry(raw)
+      private[places] def rawOf(value: Role.T): String = unwrap(value)
+
+    type Certainty = Certainty.T
+    object Certainty extends Newtype[String, Pure]:
+      private[places] def lifted(raw: String): Certainty = carry(raw)
+      private[places] def rawOf(value: Certainty.T): String = unwrap(value)
+
+    type AccuracyM = AccuracyM.T
+    object AccuracyM extends Newtype[Float, Pure]:
+      private[places] def lifted(raw: Float): AccuracyM = carry(raw)
+      private[places] def rawOf(value: AccuracyM.T): Float = unwrap(value)
+
+    type Citekey = Citekey.T
+    object Citekey extends Newtype[String, Pure]:
+      private[places] def lifted(raw: String): Citekey = carry(raw)
+      private[places] def rawOf(value: Citekey.T): String = unwrap(value)
+
+  final case class Link(
+      placeId: Id,
+      scheme: Link.Scheme,
+      externalId: Link.ExternalId,
+      relation: Link.Relation,
+      importSource: Link.ImportSource,
+      importRef: Link.ImportRef,
+      importVersion: Option[Link.ImportVersion]
+  )
+
+  object Link:
+    type Scheme = Scheme.T
+    object Scheme extends Newtype[String, Pure]:
+      private[places] def lifted(raw: String): Scheme = carry(raw)
+      private[places] def rawOf(value: Scheme.T): String = unwrap(value)
+
+    type ExternalId = ExternalId.T
+    object ExternalId extends Newtype[String, Pure]:
+      private[places] def lifted(raw: String): ExternalId = carry(raw)
+      private[places] def rawOf(value: ExternalId.T): String = unwrap(value)
+
+    type Relation = Relation.T
+    object Relation extends Newtype[String, Pure]:
+      private[places] def lifted(raw: String): Relation = carry(raw)
+      private[places] def rawOf(value: Relation.T): String = unwrap(value)
+
+    type ImportSource = ImportSource.T
+    object ImportSource extends Newtype[String, Pure]:
+      private[places] def lifted(raw: String): ImportSource = carry(raw)
+      private[places] def rawOf(value: ImportSource.T): String = unwrap(value)
+
+    type ImportRef = ImportRef.T
+    object ImportRef extends Newtype[String, Pure]:
+      private[places] def lifted(raw: String): ImportRef = carry(raw)
+      private[places] def rawOf(value: ImportRef.T): String = unwrap(value)
+
+    type ImportVersion = ImportVersion.T
+    object ImportVersion extends Newtype[String, Pure]:
+      private[places] def lifted(raw: String): ImportVersion = carry(raw)
+      private[places] def rawOf(value: ImportVersion.T): String = unwrap(value)
+
+  final case class Override(
+      placeId: Id,
+      kind: Option[Kind],
+      period: Option[Period],
+      reason: Option[Override.Reason],
+      sourceKind: Kind,
+      sourcePeriod: Period,
+      sourceStartUnknown: Override.SourceStartUnknown,
+      point: Option[Geometry],
+      sourceGeom: Option[Geometry]
+  )
+
+  object Override:
+    type Reason = Reason.T
+    object Reason extends Newtype[String, Pure]:
+      private[places] def lifted(raw: String): Reason = carry(raw)
+      private[places] def rawOf(value: Reason.T): String = unwrap(value)
+
+    type SourceStartUnknown = SourceStartUnknown.T
+    object SourceStartUnknown extends Newtype[Boolean, Pure]:
+      private[places] def lifted(raw: Boolean): SourceStartUnknown = carry(raw)
+      private[places] def rawOf(value: SourceStartUnknown.T): Boolean = unwrap(value)
+
+  final case class Alias(alias: Alias.Alias, placeId: Id)
+
+  object Alias:
+    type Alias = Alias.T
+    object Alias extends Newtype[String, Pure]:
+      private[places] def lifted(raw: String): Alias = carry(raw)
+      private[places] def rawOf(value: Alias.T): String = unwrap(value)
+
+  final case class Summary(
+      id: Id,
+      label: Label,
+      kind: Kind,
+      periodStart: Option[Year],
+      periodEnd: Option[Year],
+      source: Option[Source],
+      names: Summary.Names,
+      contested: Contested,
+      dating: Summary.Dating,
+      importSource: Option[ImportSource]
+  )
+
+  object Summary:
+    type Names = Names.T
+    object Names extends Newtype[String, Pure]:
+      private[places] def lifted(raw: String): Names = carry(raw)
+      private[places] def rawOf(value: Names.T): String = unwrap(value)
+
+    enum Dating derives CanEqual:
+      case Stated, EndOnly, Unknown
+
+  final case class Hit(summary: Summary, matchedName: Option[Hit.MatchedName], findings: Hit.Findings)
+
+  object Hit:
+    type MatchedName = MatchedName.T
+    object MatchedName extends Newtype[String, Pure]:
+      private[places] def lifted(raw: String): MatchedName = carry(raw)
+      private[places] def rawOf(value: MatchedName.T): String = unwrap(value)
+
+    type Findings = Findings.T
+    object Findings extends Newtype[Int, Pure]:
+      private[places] def lifted(raw: Int): Findings = carry(raw)
+      private[places] def rawOf(value: Findings.T): Int = unwrap(value)
+
+  final case class TreeRow(
+      id: Id,
+      label: Label,
+      kind: Kind,
+      depth: TreeRow.Depth,
+      findings: Hit.Findings,
+      contested: Contested
+  )
+
+  object TreeRow:
+    type Depth = Depth.T
+    object Depth extends Newtype[Int, Pure]:
+      private[places] def lifted(raw: Int): Depth = carry(raw)
+      private[places] def rawOf(value: Depth.T): Int = unwrap(value)
+
+  final case class Entry(
+      place: Summary,
+      geometry: Option[Geometry],
+      parents: Vector[Summary],
+      children: Vector[Summary],
+      findings: Hit.Findings,
+      asOf: Option[Year],
+      contested: Contested,
+      footprints: Vector[Footprint],
+      links: Vector[Link],
+      types: Vector[Type],
+      counts: Option[Entry.Counts],
+      hasBoundary: HasBoundary,
+      descriptions: Vector[Description],
+      timeBasis: Entry.TimeBasis,
+      locationPrecision: Entry.LocationPrecision,
+      siteType: Option[Entry.SiteType],
+      record: Record,
+      creator: Option[Creator],
+      createdAt: Option[Entry.CreatedAt]
+  )
+
+  object Entry:
+    final case class Counts(
+        findings: Hit.Findings,
+        events: Counts.Events,
+        articles: Counts.Articles,
+        sources: Counts.Sources
+    )
+
+    object Counts:
+      type Events = Events.T
+      object Events extends Newtype[Int, Pure]:
+        private[places] def lifted(raw: Int): Events = carry(raw)
+        private[places] def rawOf(value: Events.T): Int = unwrap(value)
+
+      type Articles = Articles.T
+      object Articles extends Newtype[Int, Pure]:
+        private[places] def lifted(raw: Int): Articles = carry(raw)
+        private[places] def rawOf(value: Articles.T): Int = unwrap(value)
+
+      type Sources = Sources.T
+      object Sources extends Newtype[Int, Pure]:
+        private[places] def lifted(raw: Int): Sources = carry(raw)
+        private[places] def rawOf(value: Sources.T): Int = unwrap(value)
+
+    enum TimeBasis derives CanEqual:
+      case Dated, Findings, Timeless, Modern, Grouping
+
+    object TimeBasis:
+      private[places] def wireOf(basis: TimeBasis): String = basis match
+        case TimeBasis.Dated    => "dated"
+        case TimeBasis.Findings => "findings"
+        case TimeBasis.Timeless => "timeless"
+        case TimeBasis.Modern   => "modern"
+        case TimeBasis.Grouping => "grouping"
+
+      private[places] def parse(raw: String): Option[TimeBasis] =
+        values.find(basis => wireOf(basis) == raw)
+
+    enum LocationPrecision derives CanEqual:
+      case Stated, GridCell
+
+    type SiteType = SiteType.T
+    object SiteType extends Newtype[String, Pure]:
+      private[places] def lifted(raw: String): SiteType = carry(raw)
+      private[places] def rawOf(value: SiteType.T): String = unwrap(value)
+
+    type CreatedAt = CreatedAt.T
+    object CreatedAt extends Newtype[String, Pure]:
+      private[places] def lifted(raw: String): CreatedAt = carry(raw)
+      private[places] def rawOf(value: CreatedAt.T): String = unwrap(value)
+
+  final case class Type(placeId: Id, typeLabel: Type.TypeLabel, period: Period, citekey: Option[Footprint.Citekey])
+
+  object Type:
+    type TypeLabel = TypeLabel.T
+    object TypeLabel extends Newtype[String, Pure]:
+      private[places] def lifted(raw: String): TypeLabel = carry(raw)
+      private[places] def rawOf(value: TypeLabel.T): String = unwrap(value)
+
+  final case class Description(
+      placeId: Id,
+      lang: Name.Lang,
+      text: Description.Text,
+      importSource: Name.ImportSource,
+      importRef: Name.ImportRef,
+      importVersion: Option[Name.ImportVersion]
+  )
+
+  object Description:
+    type Text = Text.T
+    object Text extends Newtype[String, Pure]:
+      private[places] def lifted(raw: String): Text = carry(raw)
+      private[places] def rawOf(value: Text.T): String = unwrap(value)
+
+  final case class Record(
+      dateSource: Option[Record.DateSource],
+      designations: Vector[Record.Designation],
+      periods: Vector[Record.Period],
+      registers: Vector[Record.Register]
+  )
+
+  object Record:
+    type DateSource = DateSource.T
+    object DateSource extends Newtype[String, Pure]:
+      private[places] def lifted(raw: String): DateSource = carry(raw)
+      private[places] def rawOf(value: DateSource.T): String = unwrap(value)
+
+    final case class Designation(
+        id: Designation.Id,
+        label: Option[Designation.Label],
+        start: Option[Designation.Start],
+        end: Option[Designation.End]
+    )
+
+    object Designation:
+      type Id = Id.T
+      object Id extends Newtype[String, Pure]:
+        private[places] def lifted(raw: String): Id = carry(raw)
+        private[places] def rawOf(value: Id.T): String = unwrap(value)
+
+      type Label = Label.T
+      object Label extends Newtype[String, Pure]:
+        private[places] def lifted(raw: String): Label = carry(raw)
+        private[places] def rawOf(value: Label.T): String = unwrap(value)
+
+      type Start = Start.T
+      object Start extends Newtype[String, Pure]:
+        private[places] def lifted(raw: String): Start = carry(raw)
+        private[places] def rawOf(value: Start.T): String = unwrap(value)
+
+      type End = End.T
+      object End extends Newtype[String, Pure]:
+        private[places] def lifted(raw: String): End = carry(raw)
+        private[places] def rawOf(value: End.T): String = unwrap(value)
+
+    final case class Period(label: Option[Period.Label], start: Option[Period.Start], end: Option[Period.End])
+
+    object Period:
+      type Label = Label.T
+      object Label extends Newtype[String, Pure]:
+        private[places] def lifted(raw: String): Label = carry(raw)
+        private[places] def rawOf(value: Label.T): String = unwrap(value)
+
+      type Start = Start.T
+      object Start extends Newtype[String, Pure]:
+        private[places] def lifted(raw: String): Start = carry(raw)
+        private[places] def rawOf(value: Start.T): String = unwrap(value)
+
+      type End = End.T
+      object End extends Newtype[String, Pure]:
+        private[places] def lifted(raw: String): End = carry(raw)
+        private[places] def rawOf(value: End.T): String = unwrap(value)
+
+    final case class Register(key: Register.Key, value: Register.Value)
+
+    object Register:
+      type Key = Key.T
+      object Key extends Newtype[String, Pure]:
+        private[places] def lifted(raw: String): Key = carry(raw)
+        private[places] def rawOf(value: Key.T): String = unwrap(value)
+
+      type Value = Value.T
+      object Value extends Newtype[String, Pure]:
+        private[places] def lifted(raw: String): Value = carry(raw)
+        private[places] def rawOf(value: Value.T): String = unwrap(value)
+
+    def empty: Record = Record(None, Vector.empty, Vector.empty, Vector.empty)
+
+  final case class Search(text: Option[Search.Text], asOf: Option[Year], limit: Option[Search.Limit])
+
+  object Search:
+    type Text = Text.T
+    object Text extends Newtype[String, Pure]:
+      private[places] def lifted(raw: String): Text = carry(raw)
+      private[places] def rawOf(value: Text.T): String = unwrap(value)
+
+    type Limit = Limit.T
+    object Limit extends Newtype[Int, Pure]:
+      private[places] def lifted(raw: Int): Limit = carry(raw)
+      private[places] def rawOf(value: Limit.T): Int = unwrap(value)
+
+  final case class Geo(kind: Option[Kind], time: Geo.Time, limit: Option[Geo.Limit])
+
+  object Geo:
+    type Limit = Limit.T
+    object Limit extends Newtype[Int, Pure]:
+      private[places] def lifted(raw: Int): Limit = carry(raw)
+      private[places] def rawOf(value: Limit.T): Int = unwrap(value)
+
+    enum Time derives CanEqual:
+      case Always
+      case At(year: Year)
+      case Within(from: Year, to: Year, latest: Time.Latest)
+
+    object Time:
+      type Latest = Latest.T
+      object Latest extends Newtype[Boolean, Pure]:
+        private[places] def lifted(raw: Boolean): Latest = carry(raw)
+        private[places] def rawOf(value: Latest.T): Boolean = unwrap(value)
+
+    type RawYear = RawYear.T
+    object RawYear extends Newtype[Long, Pure]:
+      private[places] def lifted(raw: Long): RawYear = carry(raw)
+      private[places] def rawOf(value: RawYear.T): Long = unwrap(value)
+
+    enum Pick derives CanEqual:
+      case Mid, Start, End, Earliest, Latest
+
+    object Pick:
+      type Wire = Wire.T
+      object Wire extends Newtype[String, Pure]:
+        private[places] def lifted(raw: String): Wire = carry(raw)
+        private[places] def rawOf(value: Wire.T): String = unwrap(value)
+
+      private[places] def wireOf(pick: Pick): Wire = pick match
+        case Pick.Mid      => Wire.lifted("mid")
+        case Pick.Start    => Wire.lifted("start")
+        case Pick.End      => Wire.lifted("end")
+        case Pick.Earliest => Wire.lifted("earliest")
+        case Pick.Latest   => Wire.lifted("latest")
+
+      private[places] def parse(raw: String): Option[Pick] =
+        val asked = raw.trim.toLowerCase(Locale.ROOT)
+        values.find(pick => Wire.rawOf(wireOf(pick)) == asked)
+
+      private[places] def known: Vector[Wire] = values.toVector.map(wireOf)
+
+      private def snapshot(pick: Pick): Boolean = pick match
+        case Pick.Mid | Pick.Start | Pick.End => true
+        case Pick.Earliest | Pick.Latest      => false
+
+      private def yearOf(pick: Pick, lo: Year, hi: Year): Year =
+        pick match
+          case Pick.Start    => lo
+          case Pick.End      => hi
+          case Pick.Mid      => midOf(lo = lo, hi = hi)
+          case Pick.Earliest => midOf(lo = lo, hi = hi)
+          case Pick.Latest   => midOf(lo = lo, hi = hi)
+
+      private def midOf(lo: Year, hi: Year): Year =
+        val mid = (RawYear.rawOf(RawYear.lift.carried(lo)) + RawYear.rawOf(RawYear.lift.carried(hi))) / 2L
+        Year.lift.parsed(RawYear.lifted(mid)).getOrElse(lo)
+
+      private[places] def resolve(asOf: Option[Year], from: Option[Year], to: Option[Year], pick: Pick): Time =
+        val span = (from, to) match
+          case (Some(a), Some(b)) =>
+            Some(if Ordering[Year].gt(a, b) then (b, a) else (a, b))
+          case (Some(a), None) => Some((a, a))
+          case (None, Some(b)) => Some((b, b))
+          case (None, None)    => None
+        span match
+          case None           => asOf.fold[Time](Time.Always)(Time.At(_))
+          case Some((lo, hi)) =>
+            if snapshot(pick) || lo == hi then Time.At(yearOf(pick, lo = lo, hi = hi))
+            else Time.Within(from = lo, to = hi, latest = Time.Latest.lifted(pick == Pick.Latest))
+
+  enum Problem extends KernelProblem derives CanEqual:
+    case Missing(id: Id)
+    case UnknownPick(raw: Malformed, known: Vector[Malformed])
+    case NotAYear(bound: Malformed, reason: Malformed)
+
+    def outcome: Outcome = this match
+      case Missing(_)        => Outcome.NotFound
+      case UnknownPick(_, _) => Outcome.Usage
+      case NotAYear(_, _)    => Outcome.Usage

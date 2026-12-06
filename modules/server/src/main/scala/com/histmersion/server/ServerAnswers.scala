@@ -1,11 +1,15 @@
 package com.histmersion.server
 
 import com.histmersion.api.kernel.problem.Problem as WireProblem
+import com.histmersion.domain.catalogue.periods.HistoricalPeriod
 import com.histmersion.domain.kernel.problem.Problem
 import com.histmersion.domain.kernel.time.Period
 import com.histmersion.domain.personal.{Bookmark, Note, Personal, Target}
 import com.histmersion.operations.grant.Grant
+import com.histmersion.kernel.boundary.json.NewtypeJson.given
+import com.histmersion.kernel.boundary.text.Show.shown
 import com.histmersion.operations.registry.{Answers, Undecodable}
+import sttp.tapir.{Codec, CodecFormat, DecodeResult}
 import com.histmersion.util.runtime.Graph
 import com.histmersion.util.settings.{Access, Restarter, Setting, Write}
 
@@ -33,12 +37,13 @@ final class ServerAnswers extends Answers:
         WireProblem.Case("Closed"),
         WireProblem.Text("the server is stopping and takes no new settings")
       )
-    case owner: Personal.Problem   => ServerAnswers.owner(owner)
-    case target: Target.Problem    => ServerAnswers.target(target)
-    case missing: Bookmark.Problem => ServerAnswers.bookmark(missing)
-    case note: Note.Problem        => ServerAnswers.note(note)
-    case period: Period.Problem    => ServerAnswers.period(period)
-    case _                         =>
+    case owner: Personal.Problem           => ServerAnswers.owner(owner)
+    case target: Target.Problem            => ServerAnswers.target(target)
+    case missing: Bookmark.Problem         => ServerAnswers.bookmark(missing)
+    case note: Note.Problem                => ServerAnswers.note(note)
+    case period: Period.Problem            => ServerAnswers.period(period)
+    case problem: HistoricalPeriod.Problem => ServerAnswers.cataloguePeriod(problem)
+    case _                                 =>
       ServerAnswers.entry(
         WireProblem.Group("server"),
         WireProblem.Case("Unclassified"),
@@ -46,6 +51,11 @@ final class ServerAnswers extends Answers:
       )
 
 object ServerAnswers:
+  private def text(raw: String): WireProblem.Text =
+    summon[Codec[String, WireProblem.Text, CodecFormat.TextPlain]].decode(raw) match
+      case DecodeResult.Value(found) => found
+      case _                         => WireProblem.Text("unreadable")
+
   private def entry(group: WireProblem.Group, problemCase: WireProblem.Case, text: WireProblem.Text): WireProblem =
     WireProblem(group, problemCase, text)
 
@@ -207,6 +217,48 @@ object ServerAnswers:
         WireProblem.Group("period"),
         WireProblem.Case("EndsBeforeStart"),
         WireProblem.Text("the period ends before it starts")
+      )
+
+  private def cataloguePeriod(problem: HistoricalPeriod.Problem): WireProblem = problem match
+    case HistoricalPeriod.Problem.Missing(id) =>
+      entry(
+        WireProblem.Group("period"),
+        WireProblem.Case("Missing"),
+        ServerAnswers.text(s"no period has this id `${id.shown}`")
+      )
+    case HistoricalPeriod.Problem.Orphaned(id, parent) =>
+      entry(
+        WireProblem.Group("period"),
+        WireProblem.Case("Orphaned"),
+        ServerAnswers.text(s"period `${id.shown}` names `${parent.shown}` as its parent, but no such period is stored")
+      )
+    case HistoricalPeriod.Problem.UnknownSource =>
+      entry(
+        WireProblem.Group("period"),
+        WireProblem.Case("UnknownSource"),
+        WireProblem.Text("the period source is unknown (available: periodo)")
+      )
+    case HistoricalPeriod.Problem.UnreadableJson(detail) =>
+      entry(WireProblem.Group("period"), WireProblem.Case("UnreadableJson"), ServerAnswers.text(detail.shown))
+    case HistoricalPeriod.Problem.UnknownPreset(region) =>
+      entry(
+        WireProblem.Group("period"),
+        WireProblem.Case("UnknownPreset"),
+        ServerAnswers.text(s"unknown timeline preset `${region.shown}`")
+      )
+    case HistoricalPeriod.Problem.NotAYear(bound, reason) =>
+      entry(
+        WireProblem.Group("period"),
+        WireProblem.Case("NotAYear"),
+        ServerAnswers.text(s"the ${bound.shown} search bound is no historical year: ${reason.shown}")
+      )
+    case HistoricalPeriod.Problem.NoCollection(collections, detail) =>
+      entry(
+        WireProblem.Group("period"),
+        WireProblem.Case("NoCollection"),
+        ServerAnswers.text(
+          s"no PeriodO collection ${collections.map(_.shown).mkString(", ")} in the dump: ${detail.shown}"
+        )
       )
 
   private def setting(problem: Setting.Problem): WireProblem =
