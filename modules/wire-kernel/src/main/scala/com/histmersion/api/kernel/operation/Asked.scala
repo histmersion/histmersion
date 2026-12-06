@@ -1,7 +1,7 @@
 package com.histmersion.api.kernel.operation
 
 import sttp.tapir.internal.{Params, ParamsAsAny}
-import sttp.tapir.{Codec, DecodeResult, EndpointInput, EndpointIO, Mapping}
+import sttp.tapir.{DecodeResult, EndpointInput, EndpointIO, Mapping, RawBodyType}
 
 final case class Asked(captures: Vector[String], parameters: Vector[(String, String)], body: Option[String]):
   def input[I, O](operation: Operation[I, O]): Option[I] =
@@ -19,20 +19,18 @@ object Asked:
       paired(left = left, right = right, combine = combine, asked = asked, captures = captures)
     case EndpointInput.MappedPair(pair, mapping) => mapped(pair, mapping, asked, captures)
     case EndpointIO.MappedPair(pair, mapping)    => mapped(pair, mapping, asked, captures)
-    case EndpointInput.FixedMethod(_, codec, _)  => value(codec.asInstanceOf[Codec[Unit, Any, ?]].decode(()), captures)
-    case EndpointInput.FixedPath(_, codec, _)    => value(codec.asInstanceOf[Codec[Unit, Any, ?]].decode(()), captures)
+    case EndpointInput.FixedMethod(_, codec, _)  => value(codec.decode(()), captures)
+    case EndpointInput.FixedPath(_, codec, _)    => value(codec.decode(()), captures)
     case EndpointInput.PathCapture(_, codec, _)  =>
       captures match
-        case text :: rest => value(codec.asInstanceOf[Codec[String, Any, ?]].decode(text), rest)
+        case text :: rest => value(codec.decode(text), rest)
         case Nil          => DecodeResult.Missing
     case EndpointInput.Query(name, _, codec, _) =>
       val written = asked.parameters.collect { case (`name`, text) => text }.toList
-      value(codec.asInstanceOf[Codec[List[String], Any, ?]].decode(written), captures)
-    case EndpointIO.Body(_, codec, _) =>
-      asked.body.fold[Decoded](DecodeResult.Missing)(text =>
-        value(codec.asInstanceOf[Codec[String, Any, ?]].decode(text), captures)
-      )
-    case EndpointIO.Empty(codec, _) => value(codec.asInstanceOf[Codec[Unit, Any, ?]].decode(()), captures)
+      value(codec.decode(written), captures)
+    case EndpointIO.Body(RawBodyType.StringBody(_), codec, _) =>
+      asked.body.fold[Decoded](DecodeResult.Missing)(text => value(codec.decode(text), captures))
+    case EndpointIO.Empty(codec, _) => value(codec.decode(()), captures)
     case _                          => DecodeResult.Mismatch("a path, a query parameter or a body", "another input")
 
   private def paired(
