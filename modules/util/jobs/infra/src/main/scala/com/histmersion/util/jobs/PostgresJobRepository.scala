@@ -18,9 +18,10 @@ final class PostgresJobRepository extends Job.Repository:
   def insert(job: Job)(using WriteTx): Either[Problems, Job] =
     counted(
       job,
-      sql"""INSERT INTO jobs (id, kind, status, progress, created_at, updated_at, creator)
+      sql"""INSERT INTO jobs (id, kind, status, progress, created_at, updated_at, creator, citekey, sha256, acquire_item)
             VALUES (${job.id}::text, ${job.kind}, ${wire(job.stage)}, ${job.progress}, ${job.created}, ${job.updated},
-                    ${StoredCreator.written(job.creator)}::jsonb)""".update.written
+                    ${StoredCreator.written(job.creator)}::jsonb, ${job.context.citekey}, ${job.context.sha256},
+                    ${job.context.acquireItem})""".update.written
     )
 
   def find(job: Id[Job])(using ReadTx): Either[Problems, Option[Job]] =
