@@ -1,0 +1,85 @@
+diff --git a/modules/server/src/test/scala/com/histmersion/server/LibraryOracleSuite.scala b/modules/server/src/test/scala/com/histmersion/server/LibraryOracleSuite.scala
+index e913309d2..26fd746be 100644
+--- a/modules/server/src/test/scala/com/histmersion/server/LibraryOracleSuite.scala
++++ b/modules/server/src/test/scala/com/histmersion/server/LibraryOracleSuite.scala
+@@ -150,6 +150,64 @@ class LibraryOracleSuite extends DbSuite:
+       .flatMap(_.cursor.downField("result").downField("content").downArray.downField("text").as[String].toOption)
+       .getOrElse(s"${r.statusCode} $text")
+
++  private val fixtureDir = sys.env.get("HISTMERSION_ORACLE_FIXTURE_DIR").map(Path.of(_))
++
++  private def fixture(database: String, name: String): Unit =
++    fixtureDir.foreach { _ =>
++      val url = scratch.urlOf(s"histmersion_s10o_${database}_test").value.stripPrefix("jdbc:")
++      val pgDump = Path.of(sys.env.getOrElse("HISTMERSION_PG_BIN", ""), "pg_dump").toString
++      val process = new ProcessBuilder(
++        pgDump,
++        "--data-only",
++        "--column-inserts",
++        "--on-conflict-do-nothing",
++        "--no-owner",
++        "--no-privileges",
++        "--dbname",
++        url,
++        "--file",
++        tmp.resolve(s"$name.sql").toString
++      ).inheritIO().start()
++      assertEquals(process.waitFor(), 0, s"pg_dump of $database")
++    }
++
++  private def dumpBlocks(name: String): Vector[(String, String)] =
++    val header = "^-- (Data for )?Name: .*".r
++    val lines = Files
++      .readString(tmp.resolve(s"$name.sql"), UTF_8)
++      .linesIterator
++      .filterNot(line => line.startsWith("\\restrict ") || line.startsWith("\\unrestrict "))
++      .toVector
++    lines
++      .foldLeft(Vector(("", Vector.empty[String]))) { (blocks, line) =>
++        if header.matches(line) then blocks :+ (line, Vector(line))
++        else blocks.init :+ (blocks.last._1, blocks.last._2 :+ line)
++      }
++      .map((key, block) => (key, block.mkString("", "\n", "\n")))
++
++  private def writeFixtures(names: Map[String, String]): Unit =
++    fixtureDir.foreach { dir =>
++      fixture("template", "template")
++      val template = dumpBlocks("template").toMap
++      List("crafted", "resolved").foreach { name =>
++        val changed = dumpBlocks(name).collect {
++          case (key, block) if key.isEmpty || !template.get(key).contains(block) => block
++        }
++        val replica = Vector("SET session_replication_role = replica;")
++        val (statements, _) = changed.mkString.linesIterator.foldLeft((replica, false)) {
++          case ((kept, quoted), line) =>
++            val after = quoted ^ (line.count(_ == '\'') % 2 == 1)
++            if !quoted && (line.startsWith("--") || line.isBlank) then (kept, after) else (kept :+ line, after)
++        }
++        val _ = Files.writeString(dir.resolve(s"fixture-$name.sql"), statements.mkString("", "\n", "\n"), UTF_8)
++      }
++      val _ = Files.writeString(
++        dir.resolve("names.tsv"),
++        names.toList.sorted.map((uid, name) => s"$uid\t$name").mkString("", "\n", "\n"),
++        UTF_8
++      )
++    }
++
+   private def exec(ds: DataSource, statement: Frag): Unit =
+     connect(ds)(statement.update.run(): Unit)
+
+@@ -1553,12 +1611,15 @@ class LibraryOracleSuite extends DbSuite:
+     val (written, sourcesText, citationsText, searchText, referrersText) =
+       withServer("lib") { url =>
+         val w = craft(url, ds)
++        fixture("lib", "crafted")
+         val c = citations(url)
++        fixture("lib", "resolved")
+         val s = search(url)
+         val so = sources(url)
+         (w, so, c, s, referrers(url, ds, () => names(ds)))
+       }
+     val n = names(ds)
++    writeFixtures(n)
+     compare("written.txt", answers(written, n))
+     compare("sources.txt", answers(sourcesText, n))
+     compare("citations.txt", answers(citationsText, n))
