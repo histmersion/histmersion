@@ -615,7 +615,7 @@ object Architecture {
 
   private val upstreamJson = Seq(L.jsoniter, L.jsonAst)
 
-  private val upstreamJsonKinds: Set[String] = Set("fetchers", "events", "media", "gazetteers")
+  private val upstreamJsonKinds: Set[String] = Set("fetchers", "events", "media", "gazetteers", "calibre")
 
   private def pluginLibraries(kind: String): Seq[Library] =
     if upstreamJsonKinds.contains(kind) then L.sttpClient +: upstreamJson else Seq(L.sttpClient)
