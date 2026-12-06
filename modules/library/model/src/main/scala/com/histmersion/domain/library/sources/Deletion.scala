@@ -1,6 +1,11 @@
 package com.histmersion.domain.library.sources
 
 import com.histmersion.domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
+import com.histmersion.domain.kernel.creator.Creator
+import com.histmersion.domain.kernel.grant.Granted
+import scala.caps.SharedCapability
+import hearth.kindlings.optics.syntax.*
+import com.histmersion.domain.library.ingest.Originals
 import com.histmersion.domain.library.Citekey
 import com.histmersion.domain.library.citations.Edge
 import com.histmersion.kernel.Newtype
@@ -12,7 +17,10 @@ final case class Deletion(
     mode: Deletion.Mode,
     aliases: Vector[Citekey],
     edgesIn: Vector[Edge],
-    report: Deletion.Report
+    report: Deletion.Report,
+    files: Vector[Originals.File] = Vector.empty,
+    filesFailed: Vector[Originals.Failed] = Vector.empty,
+    sharing: Deletion.Sharing = Deletion.Sharing.Unshared
 ):
   def refusal: Option[Problems] =
     NonEmptyVector.from(
@@ -24,6 +32,54 @@ final case class Deletion(
     )
 
 object Deletion:
+  enum Sharing derives CanEqual:
+    case Unshared, Shared
+
+  final case class Expected(source: Source, aliases: Set[Citekey]):
+    private[sources] def checked(current: Source, formers: Set[Citekey]): Either[Problems, Unit] =
+      if current.citekey == source.citekey && current.updated == source.updated && current.sha256 == source.sha256 && formers == aliases
+      then Right(())
+      else Left(NonEmptyVector.one(Patch.Problem.Stale(source.citekey, source.updated)))
+
+  trait Service extends SharedCapability:
+    def delete(citekey: Citekey, mode: Mode, creator: Creator)(using Granted.LibraryWrite): Either[Problems, Deletion]
+
+  object Service:
+    def apply(sources: SourceService, originals: Originals): Service = Implementation(sources, originals)
+
+    final private class Implementation(sources: SourceService, originals: Originals) extends Service:
+      def delete(citekey: Citekey, mode: Mode, creator: Creator)(using
+          Granted.LibraryWrite
+      ): Either[Problems, Deletion] =
+        deleting(sources, originals, citekey, mode, creator)
+
+    final class InMemory(sources: SourceService, originals: Originals) extends Service:
+      def delete(citekey: Citekey, mode: Mode, creator: Creator)(using
+          Granted.LibraryWrite
+      ): Either[Problems, Deletion] =
+        deleting(sources, originals, citekey, mode, creator)
+
+    private def deleting(sources: SourceService, originals: Originals, citekey: Citekey, mode: Mode, creator: Creator)(
+        using Granted.LibraryWrite
+    ): Either[Problems, Deletion] =
+      for
+        source <- sources.get(citekey)
+        aliases <- sources.aliases.map(_.collect {
+          case alias if alias.current == source.citekey => alias.former
+        }.toSet)
+        holders <- source.sha256.fold[Either[Problems, Vector[Citekey]]](Right(Vector.empty))(sources.holders)
+        files <- originals.files(
+          source.sha256.filterNot(_ => holders.exists(_ != source.citekey)),
+          source.citekey +: aliases.toVector.sorted
+        )
+        done <- sources.delete(citekey, mode, creator, Some(Expected(source, aliases)))
+      yield
+        val kept = if done.sharing == Sharing.Shared then files.filterNot(_.area == Originals.Area.Original) else files
+        val planned = done.modify(_.files).setTo(kept)
+        mode match
+          case Mode.DryRun => planned
+          case Mode.Apply  => planned.modify(_.filesFailed).setTo(originals.remove(kept))
+
   enum Mode derives CanEqual:
     case DryRun, Apply
 

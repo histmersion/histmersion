@@ -200,6 +200,7 @@ object Source:
     def reference(source: Source): Reference = Reference(Reference.Kind.Source, key(source.citekey), Some(source.uid))
 
   trait Repository:
+    def holders(sha256: Sha256)(using ReadTx): Either[Problems, Vector[Citekey]]
     def unread(read: Read, page: Paging)(using ReadTx): Either[Problems, Paging.Paged[Source]]
     def known(citekeys: Set[Citekey], uids: Set[Id[Record]])(using ReadTx): Either[Problems, Known]
     def find(citekey: Citekey)(using ReadTx): Either[Problems, Option[Source]]

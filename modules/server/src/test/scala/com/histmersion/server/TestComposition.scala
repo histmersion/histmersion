@@ -3,8 +3,12 @@ package com.histmersion.server
 import com.histmersion.api.kernel.BuildId
 import com.histmersion.api.settings.instance.{About, Info}
 import com.histmersion.config.settings.{LayeredSettings, Layers, ReferenceConf, Ui}
+import com.histmersion.domain.kernel.problem.Problems
+import com.histmersion.util.nonempty.NonEmptyVector
 import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.domain.kernel.paging.Paging
+import com.histmersion.domain.library.ingest.{Ingest, Originals, StoredOriginals, Upload}
+import com.histmersion.util.storage.{Files, Location}
 import com.histmersion.domain.library.LibraryState
 import com.histmersion.domain.library.citations.{Articles, CitationService, Cited}
 import com.histmersion.domain.library.findings.FindingService
@@ -38,11 +42,14 @@ final case class TestComposition(
     trusted: Vector[Access.Network],
     trustedAs: Roles.Name,
     keyed: TestComposition.Keyed = TestComposition.Keyed(Vector.empty, None),
-    mcpLimits: Mcp.Limits = TestComposition.mcpLimits
+    mcpLimits: Mcp.Limits = TestComposition.mcpLimits,
+    ingestItems: Ingest.Queue.Items = TestComposition.noItems
 ):
   val library: AtomicReference[LibraryState] = AtomicReference(LibraryState.empty)
 
   def composition: Composition^ =
+    val originals =
+      StoredOriginals(originals = Files.inMemory(Location.IngestOriginals), acquired = Files.inMemory(Location.Spool))
     val sources = SourceService.InMemory(
       library,
       SourceService.Site(
@@ -66,15 +73,31 @@ final case class TestComposition(
           depth = Cited.Graph.Depth(2),
           deepest = Cited.Graph.Depth(4)
         )
-      )
+      ),
+      originals = originals,
+      items = ingestItems
     )
 
-  def serving(sources: SourceService, findings: FindingService, citations: CitationService): Composition^ =
+  def serving(
+      sources: SourceService,
+      findings: FindingService,
+      citations: CitationService,
+      originals: Originals = StoredOriginals(
+        originals = Files.inMemory(Location.IngestOriginals),
+        acquired = Files.inMemory(Location.Spool)
+      ),
+      items: Ingest.Queue.Items = TestComposition.noItems
+  ): Composition^ =
     val layers = Layers
       .of(reference, Layers.UserFile.none, Map.empty)
       .fold(problem => throw AssertionError(problem.toString), identity)
     val file = SettingsFile.InMemory(AtomicReference(None))
     val settings = LayeredSettings(layers, ReferenceConf.of(reference).catalogue, file)
+    val jobs = JobService.InMemory(
+      AtomicReference(Map.empty[Id[Job], Job]),
+      TestComposition.clock,
+      Ids(TestComposition.clock, Random(5))
+    )
     Composition(
       settings = settings,
       access = Access(
@@ -99,11 +122,7 @@ final case class TestComposition(
         sourceUrl = Some(About.Build.Source("https://github.com/histmersion/histmersion"))
       ),
       schema = Schema.Version("116"),
-      jobs = JobService.InMemory(
-        AtomicReference(Map.empty[Id[Job], Job]),
-        TestComposition.clock,
-        Ids(TestComposition.clock, Random(5))
-      ),
+      jobs = jobs,
       ui = bundledUi,
       webBuild = TestComposition.build,
       sessions = TestComposition.sessions,
@@ -131,6 +150,8 @@ final case class TestComposition(
       noteLength = Live.fixed(Note.Length(50000)),
       mcpLimits = Live.fixed(mcpLimits),
       sources = sources,
+      originals = originals,
+      ingestQueue = Ingest.Queue(sources, originals, jobs, items, Upload.Size(268435456L)),
       findings = findings,
       citations = citations,
       sourceNotes = NoteYaml(),
@@ -152,6 +173,10 @@ final case class TestComposition(
       .fold(problem => throw AssertionError(problem.toString), identity)
 
 object TestComposition:
+  def noItems: Ingest.Queue.Items = new Ingest.Queue.Items:
+    def check(item: Ingest.Item): Either[Problems, Unit] =
+      Left(NonEmptyVector.one(Ingest.Problem.MissingItem(item)))
+
   final case class Keyed(networks: Vector[Access.Network], key: Option[Secret[Access.Written]])
 
   def offline: Http = Http.scripted(request => Left(NonEmptyVector.one(HttpProblem.Malformed(request.url))))

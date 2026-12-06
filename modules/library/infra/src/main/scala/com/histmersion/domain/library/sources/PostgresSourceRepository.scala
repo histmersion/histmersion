@@ -24,6 +24,9 @@ import com.histmersion.util.identity.Record
 import com.histmersion.util.database.Sql.rows
 
 final class PostgresSourceRepository extends Source.Repository:
+  def holders(sha256: Source.Sha256)(using ReadTx): Either[Problems, Vector[Citekey]] =
+    sql"""SELECT citekey FROM sources WHERE sha256 = $sha256 ORDER BY citekey COLLATE "C"""".query[Citekey].rows
+
   def find(citekey: Citekey)(using ReadTx): Either[Problems, Option[Source]] =
     sql"${SourceRow.selected} WHERE citekey = $citekey"
       .query[SourceRow]

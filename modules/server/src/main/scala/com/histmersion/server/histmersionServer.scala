@@ -4,7 +4,8 @@ import com.histmersion.api.kernel.BuildId
 import com.histmersion.api.settings.instance.{About, Info}
 import com.histmersion.config.database.DatabaseConfig
 import com.histmersion.config.http.HttpConfig
-import com.histmersion.config.library.LibraryConfig
+import com.histmersion.config.library.{IngestConfig, LibraryConfig}
+import com.histmersion.domain.library.ingest.{AcquisitionItems, Ingest, StoredOriginals}
 import com.histmersion.config.plugins.PluginHostConfig
 import com.histmersion.config.settings.{
   AccessConfig,
@@ -105,6 +106,14 @@ import sttp.tapir.server.netty.sync.NettySyncServer
       client <- HttpConfig.settings(layers.resolved).left.map(_.toString)
       pluginHost <- PluginHostConfig.settings(layers.resolved).left.map(_.toString)
       library <- LibraryConfig.settings(layers.resolved).left.map(_.toString)
+      ingest <- IngestConfig.settings(layers.resolved).left.map(_.toString)
+      fallbackSpool <- ConfigReader[Root]
+        .from(ConfigValueFactory.fromAnyRef(s"${System.getProperty("java.io.tmpdir")}/histmersion-acquire"))
+        .left
+        .map(_.toString)
+      originalFiles <- Files.mount(Location.IngestOriginals, ingest.converter.spoolDir).left.map(_.toString)
+      acquiredFiles <- Files.mount(Location.Spool, ingest.acquire.spoolDir.orElse(fallbackSpool)).left.map(_.toString)
+      originals = StoredOriginals(originals = originalFiles, acquired = acquiredFiles)
       shown <- LibraryConfig.pages(layers.resolved).left.map(_.toString)
     yield Database.open(database, Instance.Holder("histmersion-server")) { opened =>
       opened.holding {
@@ -154,6 +163,15 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                     Logger.root.error(s"the hot settings could not be built: ${problems.toString}")
                     ServerExit.Failed
                   case Right((listLimit, noteLength, mcpLimits, _)) =>
+                    val jobs = JobService(opened.transactor, PostgresJobRepository(), clock, Ids(clock, SecureRandom()))
+                    val ingestQueue =
+                      Ingest.Queue(
+                        sources,
+                        originals,
+                        jobs,
+                        AcquisitionItems(opened.transactor),
+                        ingest.limits.uploadBytes
+                      )
                     val settings = LayeredSettings(layers, catalogue, stored)
                     val underService =
                       environment.get("XPC_SERVICE_NAME").exists(_.contains("histmersion")) ||
@@ -174,7 +192,7 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                         sourceUrl = Some(source)
                       ),
                       schema = schema,
-                      jobs = JobService(opened.transactor, PostgresJobRepository(), clock, Ids(clock, SecureRandom())),
+                      jobs = jobs,
                       ui = ui,
                       webBuild = build,
                       sessions = SessionKey.random(SecureRandom()),
@@ -213,6 +231,8 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                       noteLength = noteLength,
                       mcpLimits = mcpLimits,
                       sources = sources,
+                      originals = originals,
+                      ingestQueue = ingestQueue,
                       findings = FindingService(
                         transactor = opened.transactor,
                         repository = PostgresFindingRepository(),
