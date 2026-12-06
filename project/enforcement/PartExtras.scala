@@ -105,6 +105,7 @@ object PartExtras {
           Seq(out, rules, inputs)
         }.taskValue
       ) ++ Verification.canarySettings
+    case _ if part.kind == PartKind.Plugin           => PluginScan.settings ++ PluginRecordings.settings
     case _ if PluginScan.scanned.contains(part.kind) => PluginScan.settings
     case _                                           => Seq.empty
   }
