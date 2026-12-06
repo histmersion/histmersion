@@ -72,8 +72,17 @@ import com.histmersion.util.identity.{
   RecordService
 }
 import com.histmersion.util.jobs.{JobService, PostgresJobRepository}
-import com.histmersion.domain.library.acquisition.{PostgresUpstreamQuotaRepository, UpstreamQuotaService}
-import com.histmersion.util.runtime.{Graph, Scope, Serial}
+import com.histmersion.domain.library.acquisition.{
+  AttemptService,
+  CandidateService,
+  PostgresAttemptRepository,
+  PostgresCandidateRepository,
+  PostgresUpstreamQuotaRepository,
+  PostgresWorklistRepository,
+  UpstreamQuotaService,
+  WorklistService
+}
+import com.histmersion.util.runtime.{Graph, Live, Scope, Serial}
 import com.histmersion.util.settings.{Page, Reload, Setting}
 import com.histmersion.util.storage.{Files, Key, Location, Root, Watcher}
 import com.histmersion.operations.grant.Grant
@@ -247,12 +256,14 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                   mcpLimits <- Composition.mcpLimits(graph)
                   plugins <- PluginBoot(loader, pluginHost, environment, clock).node(graph)
                   coreLimits <- CoreBudgetBoot.limits(graph)
-                yield (listLimit, noteLength, mcpLimits, plugins, coreLimits)
+                  verdicts <- Composition.verdictSettings(graph)
+                  candidateLimits <- Composition.candidateLimits(graph)
+                yield (listLimit, noteLength, mcpLimits, plugins, coreLimits, verdicts, candidateLimits)
               hot match
                 case Left(problems) =>
                   Logger.root.error(s"the hot settings could not be built: ${problems.toString}")
                   ServerExit.Failed
-                case Right((listLimit, noteLength, mcpLimits, plugins, coreLimits)) =>
+                case Right((listLimit, noteLength, mcpLimits, plugins, coreLimits, verdicts, candidateLimits)) =>
                   GazetteerMounts.of(
                     environment,
                     System.getProperty("user.home"),
@@ -315,6 +326,7 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                           if underService then Page.Restart.Restartable else Page.Restart.Manual,
                           restartCode
                         )
+                      val worklist = WorklistService(opened.transactor, PostgresWorklistRepository(), clock)
                       val composition = Composition(
                         settings = settings,
                         access = access,
@@ -444,6 +456,13 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                         plugins = plugins,
                         upstreamQuotas = quotas,
                         upstreamBudgets = budgets,
+                        worklist = worklist,
+                        candidates = CandidateService(opened.transactor, PostgresCandidateRepository(), clock),
+                        attempts = AttemptService(opened.transactor, PostgresAttemptRepository(), worklist),
+                        acquisitionClock = clock,
+                        verdictSettings = verdicts,
+                        acquisitionGeneration = Live.fixed(None),
+                        candidateLimits = candidateLimits,
                         converterSupervisor = supervisor,
                         ocrParallelism = ocr.converter.parallelism
                       )

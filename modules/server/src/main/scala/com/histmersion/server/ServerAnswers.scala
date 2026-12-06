@@ -17,6 +17,7 @@ import com.histmersion.domain.library.citations.Edge
 import com.histmersion.domain.library.notes.SourceNote
 import com.histmersion.domain.library.sources.{Deletion, Passages, Patch, Rename, Source}
 import com.histmersion.domain.personal.{Bookmark, Note, Personal, ReadMark, Target}
+import com.histmersion.domain.library.acquisition.Worklist
 import com.histmersion.operations.grant.Grant
 import com.histmersion.kernel.boundary.json.NewtypeJson.given
 import com.histmersion.kernel.boundary.text.Show.shown
@@ -50,6 +51,7 @@ final class ServerAnswers extends Answers:
         WireProblem.Case("Closed"),
         WireProblem.Text("the server is stopping and takes no new settings")
       )
+    case problem: Worklist.Problem                 => ServerAnswers.worklist(problem)
     case owner: Personal.Problem                   => ServerAnswers.owner(owner)
     case target: Target.Problem                    => ServerAnswers.target(target)
     case missing: Bookmark.Problem                 => ServerAnswers.bookmark(missing)
@@ -633,3 +635,19 @@ object ServerAnswers:
           WireProblem.Case("Undeclared"),
           WireProblem.Text("the settings file names a key under histmersion that is no setting")
         )
+
+  private def worklist(problem: Worklist.Problem): WireProblem =
+    val (kind, text) = problem match
+      case Worklist.Problem.BlankText  => (WireProblem.Case("BlankText"), WireProblem.Text("queue item text is empty"))
+      case Worklist.Problem.Missing(_) =>
+        (WireProblem.Case("Missing"), WireProblem.Text("no acquisition item has this id"))
+      case Worklist.Problem.NotOpen(_) =>
+        (WireProblem.Case("NotOpen"), WireProblem.Text("the acquisition item is not open"))
+      case Worklist.Problem.Unknown(_) =>
+        (WireProblem.Case("Unknown"), WireProblem.Text("the request names an unknown state or filter"))
+      case Worklist.Problem.Unavailable =>
+        (
+          WireProblem.Case("Unavailable"),
+          WireProblem.Text("acquisition verdicts need the fetch-generation host, which is not connected yet")
+        )
+    entry(WireProblem.Group("acquire"), kind, text)

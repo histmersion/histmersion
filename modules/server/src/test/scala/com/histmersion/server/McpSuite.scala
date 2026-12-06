@@ -93,7 +93,17 @@ final class McpSuite extends FunSuite:
         "contradictions",
         "put_source",
         "patch_source",
-        "rename_source"
+        "rename_source",
+        "acquire_list",
+        "acquire_add",
+        "acquire_edit",
+        "acquire_remove",
+        "acquire_export",
+        "candidates",
+        "candidates_mark",
+        "candidate_watches",
+        "research_state",
+        "acquire_why"
       )
     )
 

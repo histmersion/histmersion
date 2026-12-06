@@ -5,6 +5,7 @@ import com.histmersion.api.catalogue.places.PlacesOperations
 import com.histmersion.api.kernel.Markdown
 import com.histmersion.api.kernel.operation.{Answer, Asked, Catalogue, Command, Rendered}
 import com.histmersion.api.library.LibraryOperations
+import com.histmersion.api.library.acquisition.AcquisitionOperations
 import com.histmersion.api.personal.PersonalOperations
 import com.histmersion.api.settings.SettingsOperations
 import com.histmersion.api.settings.instance.InstanceOperations
@@ -36,5 +37,5 @@ object CatalogueRendering:
     CatalogueRendering(
       of(InstanceOperations) ++ of(SettingsOperations) ++ of(PersonalOperations) ++ of(PeriodsOperations) ++ of(
         PlacesOperations
-      ) ++ of(LibraryOperations)
+      ) ++ of(LibraryOperations) ++ of(AcquisitionOperations)
     )
