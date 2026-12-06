@@ -1,5 +1,7 @@
 package com.histmersion.domain.catalogue.places
 
+import com.histmersion.domain.kernel.creator.Creator
+import com.histmersion.domain.kernel.database.{ReadTx, WriteTx}
 import com.histmersion.domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
 import com.histmersion.domain.kernel.time.{Period as KernelPeriod, Year}
 import com.histmersion.kernel.Newtype
@@ -73,10 +75,10 @@ object Place:
 
   final case class Period(start: Option[Year], end: Option[Year]) derives CanEqual:
     private[places] def contains(year: Year): Boolean =
-      start.forall(!year.follows(_)) && end.forall(!_.follows(year))
+      start.forall(s => !s.follows(year)) && end.forall(e => !year.follows(e))
 
     private[places] def overlaps(other: Period): Boolean =
-      start.forall(s => other.end.forall(e => !e.follows(s))) &&
+      start.forall(s => other.end.forall(e => !s.follows(e))) &&
         end.forall(e => other.start.forall(s => !s.follows(e)))
 
   enum Contested derives CanEqual:
@@ -145,7 +147,7 @@ object Place:
       id: Footprint.Id,
       placeId: Id,
       role: Footprint.Role,
-      geometry: Geometry,
+      geometry: Option[Geometry],
       period: Period,
       certainty: Option[Footprint.Certainty],
       accuracyM: Option[Footprint.AccuracyM],
@@ -318,7 +320,7 @@ object Place:
       locationPrecision: Entry.LocationPrecision,
       siteType: Option[Entry.SiteType],
       record: Record,
-      creator: Option[Entry.Creator],
+      creator: Option[Creator],
       createdAt: Option[Entry.CreatedAt]
   )
 
@@ -347,7 +349,18 @@ object Place:
         private[places] def rawOf(value: Sources.T): Int = unwrap(value)
 
     enum TimeBasis derives CanEqual:
-      case Dated, Undated
+      case Dated, Findings, Timeless, Modern, Grouping
+
+    object TimeBasis:
+      private[places] def wireOf(basis: TimeBasis): String = basis match
+        case TimeBasis.Dated    => "dated"
+        case TimeBasis.Findings => "findings"
+        case TimeBasis.Timeless => "timeless"
+        case TimeBasis.Modern   => "modern"
+        case TimeBasis.Grouping => "grouping"
+
+      private[places] def parse(raw: String): Option[TimeBasis] =
+        values.find(basis => wireOf(basis) == raw)
 
     enum LocationPrecision derives CanEqual:
       case Stated, GridCell
@@ -356,11 +369,6 @@ object Place:
     object SiteType extends Newtype[String, Pure]:
       private[places] def lifted(raw: String): SiteType = carry(raw)
       private[places] def rawOf(value: SiteType.T): String = unwrap(value)
-
-    type Creator = Creator.T
-    object Creator extends Newtype[String, Pure]:
-      private[places] def lifted(raw: String): Creator = carry(raw)
-      private[places] def rawOf(value: Creator.T): String = unwrap(value)
 
     type CreatedAt = CreatedAt.T
     object CreatedAt extends Newtype[String, Pure]:
