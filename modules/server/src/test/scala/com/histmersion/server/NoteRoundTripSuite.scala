@@ -2,6 +2,10 @@ package com.histmersion.server
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
 import com.histmersion.domain.library.oracle.LibraryOracle
+import com.histmersion.domain.library.sources.{Body, Source}
+import com.histmersion.kernel.Newtype
+import com.histmersion.kernel.boundary.text.Show.shown
+import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.util.database.{Instance, TestDatabase}
 import hearth.kindlings.jsoniterjson.{Json, JsonObject}
 import hearth.kindlings.jsoniterjson.codec.JsonCodec
@@ -16,6 +20,29 @@ final class NoteRoundTripSuite extends FunSuite:
   private def parsed(text: String): Json = readFromString(text)(using JsonCodec.jsonValueCodec)
 
   private def laidOut(text: String): String = OracleAnswer.laidOut(OracleAnswer.sorted(unstamped(parsed(text))))
+
+  private object Normalized extends Newtype[String, Pure]:
+    def body(raw: String, title: String): Json =
+      val text: T = carry(raw)
+      val heading: T = carry(title)
+      val normalized = Body.Text.lift.carried(text).normalized(Source.Title.lift.carried(heading))
+      Json.Str(normalized.shown)
+
+  private def normalized(shown: Json): Json = shown match
+    case Json.Obj(fields) =>
+      Json.Obj(JsonObject(fields.fields.map {
+        case ("source", Json.Obj(source)) =>
+          val title = source("title").flatMap(_.asString).getOrElse(fail("no source title"))
+          "source" -> Json.Obj(JsonObject(source.fields.map {
+            case ("ocrMarkdown", Json.Str(body)) => "ocrMarkdown" -> Normalized.body(raw = body, title = title)
+            case other                           => other
+          }))
+        case other => other
+      }))
+    case other => other
+
+  private def expected(text: String): String =
+    OracleAnswer.laidOut(OracleAnswer.sorted(unstamped(normalized(parsed(text)))))
 
   private def unstamped(shown: Json): Json = shown match
     case Json.Obj(fields) =>
@@ -60,7 +87,7 @@ final class NoteRoundTripSuite extends FunSuite:
             val note = got(client, port, s"/api/sources/$citekey/export")
             val answer = imported(client, port, note, scanOf(parsed(before)))
             val after = got(client, port, s"/api/sources/$citekey")
-            Option.when(!answer.startsWith("200 ") || laidOut(before) != laidOut(after))(
+            Option.when(!answer.startsWith("200 ") || expected(before) != laidOut(after))(
               s"$citekey: $answer\n--- before\n$before\n--- after\n$after"
             )
           }
@@ -68,5 +95,5 @@ final class NoteRoundTripSuite extends FunSuite:
       }
     }
 
-  test("every source's exported note imports back into the same source, its findings with it, only stamped anew"):
+  test("exported notes preserve source metadata and findings and normalize the supplied OCR on import"):
     assertEquals(roundTrips.mkString("\n\n"), "")

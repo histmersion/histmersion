@@ -73,30 +73,30 @@ object SourceNote:
         found <- Read.all(findings.map(_.input))
       yield
         val linked = Linked.of(key, Some(Source.Notes.lift.carried(text)), topics, supersededBy)
+        val heading = title.getOrElse(Source.Title.lift.carried(asked.getOrElse(Read.Name(""))))
         Import(
           citekey = key,
-          put =
-            Put(
-              title = title.getOrElse(Source.Title.lift.carried(asked.getOrElse(Read.Name("")))),
-              authors = authors,
-              doi = doi,
-              year = published,
-              venue = venue,
-              status = status,
-              topics = linked.topics,
-              regions = regions,
-              tags = tags,
-              period = span,
-              summary = summary,
-              body = scan,
-              notes = body,
-              citedBy = citedBy,
-              influential = influential,
-              provenance = provenance,
-              calibre = calibre,
-              findings = found,
-              edges = linked.edges
-            ),
+          put = Put(
+            title = heading,
+            authors = authors,
+            doi = doi,
+            year = published,
+            venue = venue,
+            status = status,
+            topics = linked.topics,
+            regions = regions,
+            tags = tags,
+            period = span,
+            summary = summary,
+            body = scan.map(_.normalized(heading)),
+            notes = body,
+            citedBy = citedBy,
+            influential = influential,
+            provenance = provenance,
+            calibre = calibre,
+            findings = found,
+            edges = linked.edges
+          ),
           edited = edited
         )
 

@@ -144,3 +144,8 @@ final class ReadSuite extends FunSuite:
       found.map(done => (done.put.body, done.put.notes, done.edited)),
       Right((Some(Body.Text("# Walls")), Some(Source.Notes("A note.")), Some(Import.Edited(1L))))
     )
+
+  test("imported OCR normalizes headings, figure names and trailing line breaks"):
+    val scan = Body.Text("# Article\n# zqnote2020_walls\n![figure](figures/a%20b.png)\n")
+    val result = read(citekey = walls).imported(text, asked = walls, scan = Some(scan), edited = None)
+    assertEquals(result.map(_.put.body), Right(Some(Body.Text("![figure](assets/a-b.png)"))))
