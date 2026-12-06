@@ -18,8 +18,14 @@ final class ReferenceDocs private (lines: IndexedSeq[String]):
       .filter(_.nonEmpty)
 
   def variable(line: Int, leaf: String): Option[String] =
-    envLines(line - 1, leaf)
-      .flatMap(at => EnvLine.findFirstMatchIn(content(lines(at))).flatMap(found => Option(found.group(2))))
+    ((line - 1) :: envLines(line - 1, leaf))
+      .filter(at => at >= 0 && at < lines.size)
+      .flatMap(at =>
+        EnvLine
+          .findFirstMatchIn(content(lines(at)))
+          .filter(found => Option(found.group(1)).contains(leaf))
+          .flatMap(found => Option(found.group(2)))
+      )
       .headOption
 
   private def envLines(index: Int, leaf: String): List[Int] =

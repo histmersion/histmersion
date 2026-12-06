@@ -1,0 +1,726 @@
+class com/histmersion/plugin/testkit/HttpMode 17441 extends java/lang/Object interfaces=scala/reflect/Enum signature=Ljava/lang/Object;Lscala/reflect/Enum;
+class com/histmersion/plugin/testkit/HttpMode$ 49 extends java/lang/Object interfaces=java/io/Serializable,scala/deriving/Mirror$Sum signature=Ljava/lang/Object;Lscala/deriving/Mirror$Sum;
+class com/histmersion/plugin/testkit/HttpMode$Live 16433 extends com/histmersion/plugin/testkit/HttpMode interfaces= nested=16409 signature=Lcom/histmersion/plugin/testkit/HttpMode;
+class com/histmersion/plugin/testkit/HttpMode$Live$ 49 extends java/lang/Object interfaces=java/io/Serializable,scala/deriving/Mirror$Product nested=25 signature=Ljava/lang/Object;Lscala/deriving/Mirror$Product;
+class com/histmersion/plugin/testkit/HttpMode$Record 16433 extends com/histmersion/plugin/testkit/HttpMode interfaces= nested=16409 signature=Lcom/histmersion/plugin/testkit/HttpMode;
+class com/histmersion/plugin/testkit/HttpMode$Record$ 49 extends java/lang/Object interfaces=java/io/Serializable,scala/deriving/Mirror$Product nested=25 signature=Ljava/lang/Object;Lscala/deriving/Mirror$Product;
+class com/histmersion/plugin/testkit/HttpMode$Replay 16433 extends com/histmersion/plugin/testkit/HttpMode interfaces= nested=16409 signature=Lcom/histmersion/plugin/testkit/HttpMode;
+class com/histmersion/plugin/testkit/HttpMode$Replay$ 49 extends java/lang/Object interfaces=java/io/Serializable,scala/deriving/Mirror$Product nested=25 signature=Ljava/lang/Object;Lscala/deriving/Mirror$Product;
+class com/histmersion/plugin/testkit/HttpMode$Stub 16433 extends com/histmersion/plugin/testkit/HttpMode interfaces= nested=16409 signature=Lcom/histmersion/plugin/testkit/HttpMode;
+class com/histmersion/plugin/testkit/HttpMode$Stub$ 49 extends java/lang/Object interfaces=java/io/Serializable,scala/deriving/Mirror$Product nested=25 signature=Ljava/lang/Object;Lscala/deriving/Mirror$Product;
+class com/histmersion/plugin/testkit/LogLine 49 extends java/lang/Object interfaces=java/io/Serializable,scala/Product signature=Ljava/lang/Object;Lscala/Product;Ljava/io/Serializable;
+class com/histmersion/plugin/testkit/LogLine$ 49 extends java/lang/Object interfaces=java/io/Serializable,scala/deriving/Mirror$Product signature=Ljava/lang/Object;Lscala/deriving/Mirror$Product;
+class com/histmersion/plugin/testkit/PluginHarness 49 extends java/lang/Object interfaces= signature=Ljava/lang/Object;
+class com/histmersion/plugin/testkit/PluginHarness$ 49 extends java/lang/Object interfaces=java/io/Serializable signature=Ljava/lang/Object;
+class com/histmersion/plugin/testkit/PluginHarness$Block$ 49 extends java/lang/Object interfaces=com/histmersion/kernel/Newtype,java/io/Serializable nested=25 signature=Ljava/lang/Object;Lcom/histmersion/kernel/Newtype<Ljava/lang/String;Lio/github/iltotore/iron/constraint/any$True;>;
+class com/histmersion/plugin/testkit/PluginHarness$Host$ 49 extends java/lang/Object interfaces=com/histmersion/kernel/Newtype,java/io/Serializable nested=25 signature=Ljava/lang/Object;Lcom/histmersion/kernel/Newtype<Ljava/lang/String;Lio/github/iltotore/iron/constraint/any$True;>;
+class com/histmersion/plugin/testkit/PluginHarness$Request 49 extends java/lang/Object interfaces=java/io/Serializable,scala/Product nested=25 signature=Ljava/lang/Object;Lscala/Product;Ljava/io/Serializable;
+class com/histmersion/plugin/testkit/PluginHarness$Request$ 49 extends java/lang/Object interfaces=java/io/Serializable,scala/deriving/Mirror$Product nested=25 signature=Ljava/lang/Object;Lscala/deriving/Mirror$Product;
+class com/histmersion/plugin/testkit/PluginHarness$Site 49 extends java/lang/Object interfaces=java/io/Serializable,scala/Product nested=25 signature=Ljava/lang/Object;Lscala/Product;Ljava/io/Serializable;
+class com/histmersion/plugin/testkit/PluginHarness$Site$ 49 extends java/lang/Object interfaces=java/io/Serializable,scala/deriving/Mirror$Product nested=25 signature=Ljava/lang/Object;Lscala/deriving/Mirror$Product;
+class com/histmersion/plugin/testkit/Recordings 49 extends java/lang/Object interfaces= signature=Ljava/lang/Object;
+class com/histmersion/plugin/testkit/Recordings$ 49 extends java/lang/Object interfaces=java/io/Serializable signature=Ljava/lang/Object;
+class com/histmersion/plugin/testkit/Recordings$Entry 49 extends java/lang/Object interfaces=java/io/Serializable,scala/Product nested=25 signature=Ljava/lang/Object;Lscala/Product;Ljava/io/Serializable;
+class com/histmersion/plugin/testkit/Recordings$Entry$ 49 extends java/lang/Object interfaces=java/io/Serializable,scala/deriving/Mirror$Product nested=25 signature=Ljava/lang/Object;Lscala/deriving/Mirror$Product;
+class com/histmersion/plugin/testkit/Recordings$Name$ 49 extends java/lang/Object interfaces=com/histmersion/kernel/Newtype,java/io/Serializable nested=25 signature=Ljava/lang/Object;Lcom/histmersion/kernel/Newtype<Ljava/lang/String;Lio/github/iltotore/iron/constraint/any$True;>;
+class com/histmersion/plugin/testkit/Recordings$Number$ 49 extends java/lang/Object interfaces=com/histmersion/kernel/Newtype,java/io/Serializable nested=25 signature=Ljava/lang/Object;Lcom/histmersion/kernel/Newtype<Ljava/lang/Integer;Lio/github/iltotore/iron/constraint/any$True;>;
+class com/histmersion/plugin/testkit/TestkitProblem 17441 extends java/lang/Object interfaces=com/histmersion/domain/kernel/problem/Problem,scala/reflect/Enum signature=Ljava/lang/Object;Lcom/histmersion/domain/kernel/problem/Problem;Lscala/reflect/Enum;
+class com/histmersion/plugin/testkit/TestkitProblem$ 49 extends java/lang/Object interfaces=java/io/Serializable,scala/deriving/Mirror$Sum signature=Ljava/lang/Object;Lscala/deriving/Mirror$Sum;
+class com/histmersion/plugin/testkit/TestkitProblem$Missing 16433 extends com/histmersion/plugin/testkit/TestkitProblem interfaces= nested=16409 signature=Lcom/histmersion/plugin/testkit/TestkitProblem;
+class com/histmersion/plugin/testkit/TestkitProblem$Missing$ 49 extends java/lang/Object interfaces=java/io/Serializable,scala/deriving/Mirror$Product nested=25 signature=Ljava/lang/Object;Lscala/deriving/Mirror$Product;
+class com/histmersion/plugin/testkit/TestkitProblem$NoFetcher 16433 extends com/histmersion/plugin/testkit/TestkitProblem interfaces= nested=16409 signature=Lcom/histmersion/plugin/testkit/TestkitProblem;
+class com/histmersion/plugin/testkit/TestkitProblem$NoFetcher$ 49 extends java/lang/Object interfaces=java/io/Serializable,scala/deriving/Mirror$Product nested=25 signature=Ljava/lang/Object;Lscala/deriving/Mirror$Product;
+class com/histmersion/plugin/testkit/TestkitProblem$NoVault 16433 extends com/histmersion/plugin/testkit/TestkitProblem interfaces= nested=16409 signature=Lcom/histmersion/plugin/testkit/TestkitProblem;
+class com/histmersion/plugin/testkit/TestkitProblem$NoVault$ 49 extends java/lang/Object interfaces=java/io/Serializable,scala/deriving/Mirror$Product nested=25 signature=Ljava/lang/Object;Lscala/deriving/Mirror$Product;
+class com/histmersion/plugin/testkit/TestkitProblem$NothingRecorded 16433 extends com/histmersion/plugin/testkit/TestkitProblem interfaces= nested=16409 signature=Lcom/histmersion/plugin/testkit/TestkitProblem;
+class com/histmersion/plugin/testkit/TestkitProblem$NothingRecorded$ 49 extends java/lang/Object interfaces=java/io/Serializable,scala/deriving/Mirror$Product nested=25 signature=Ljava/lang/Object;Lscala/deriving/Mirror$Product;
+class com/histmersion/plugin/testkit/TestkitProblem$Unanswered 16433 extends com/histmersion/plugin/testkit/TestkitProblem interfaces= nested=16409 signature=Lcom/histmersion/plugin/testkit/TestkitProblem;
+class com/histmersion/plugin/testkit/TestkitProblem$Unanswered$ 49 extends java/lang/Object interfaces=java/io/Serializable,scala/deriving/Mirror$Product nested=25 signature=Ljava/lang/Object;Lscala/deriving/Mirror$Product;
+class com/histmersion/plugin/testkit/TestkitProblem$Unparsed 16433 extends com/histmersion/plugin/testkit/TestkitProblem interfaces= nested=16409 signature=Lcom/histmersion/plugin/testkit/TestkitProblem;
+class com/histmersion/plugin/testkit/TestkitProblem$Unparsed$ 49 extends java/lang/Object interfaces=java/io/Serializable,scala/deriving/Mirror$Product nested=25 signature=Ljava/lang/Object;Lscala/deriving/Mirror$Product;
+class com/histmersion/plugin/testkit/TestkitProblem$Unreadable 16433 extends com/histmersion/plugin/testkit/TestkitProblem interfaces= nested=16409 signature=Lcom/histmersion/plugin/testkit/TestkitProblem;
+class com/histmersion/plugin/testkit/TestkitProblem$Unreadable$ 49 extends java/lang/Object interfaces=java/io/Serializable,scala/deriving/Mirror$Product nested=25 signature=Ljava/lang/Object;Lscala/deriving/Mirror$Product;
+class com/histmersion/plugin/testkit/TestkitProblem$Unrecorded 16433 extends com/histmersion/plugin/testkit/TestkitProblem interfaces= nested=16409 signature=Lcom/histmersion/plugin/testkit/TestkitProblem;
+class com/histmersion/plugin/testkit/TestkitProblem$Unrecorded$ 49 extends java/lang/Object interfaces=java/io/Serializable,scala/deriving/Mirror$Product nested=25 signature=Ljava/lang/Object;Lscala/deriving/Mirror$Product;
+class com/histmersion/plugin/testkit/Wire 49 extends java/lang/Object interfaces= signature=Ljava/lang/Object;
+class com/histmersion/plugin/testkit/Wire$ 49 extends java/lang/Object interfaces=java/io/Serializable signature=Ljava/lang/Object;
+class com/histmersion/plugin/testkit/Wire$Network 49 extends java/lang/Object interfaces=java/io/Serializable,scala/Product nested=25 signature=Ljava/lang/Object;Lscala/Product;Ljava/io/Serializable;
+class com/histmersion/plugin/testkit/Wire$Network$ 49 extends java/lang/Object interfaces=java/io/Serializable,scala/deriving/Mirror$Product nested=25 signature=Ljava/lang/Object;Lscala/deriving/Mirror$Product;
+class com/histmersion/plugin/testkit/recorded/Exchange 49 extends java/lang/Object interfaces=java/io/Serializable,scala/Product signature=Ljava/lang/Object;Lscala/Product;Ljava/io/Serializable;
+class com/histmersion/plugin/testkit/recorded/Exchange$ 49 extends java/lang/Object interfaces=java/io/Serializable,scala/deriving/Mirror$Product signature=Ljava/lang/Object;Lscala/deriving/Mirror$Product;
+class com/histmersion/plugin/testkit/recorded/Exchange$Kept 49 extends java/lang/Object interfaces=java/io/Serializable,scala/Product nested=25 signature=Ljava/lang/Object;Lscala/Product;Ljava/io/Serializable;
+class com/histmersion/plugin/testkit/recorded/Exchange$Kept$ 49 extends java/lang/Object interfaces=java/io/Serializable,scala/deriving/Mirror$Product nested=25 signature=Ljava/lang/Object;Lscala/deriving/Mirror$Product;
+class com/histmersion/plugin/testkit/recorded/Exchange$Verb$ 49 extends java/lang/Object interfaces=com/histmersion/kernel/Newtype,java/io/Serializable nested=25 signature=Ljava/lang/Object;Lcom/histmersion/kernel/Newtype<Ljava/lang/String;Lio/github/iltotore/iron/constraint/any$True;>;
+field com/histmersion/plugin/testkit/HttpMode$ 25 MODULE$ Lcom/histmersion/plugin/testkit/HttpMode$;
+field com/histmersion/plugin/testkit/HttpMode$Live$ 25 MODULE$ Lcom/histmersion/plugin/testkit/HttpMode$Live$;
+field com/histmersion/plugin/testkit/HttpMode$Record$ 25 MODULE$ Lcom/histmersion/plugin/testkit/HttpMode$Record$;
+field com/histmersion/plugin/testkit/HttpMode$Replay$ 25 MODULE$ Lcom/histmersion/plugin/testkit/HttpMode$Replay$;
+field com/histmersion/plugin/testkit/HttpMode$Stub$ 25 MODULE$ Lcom/histmersion/plugin/testkit/HttpMode$Stub$;
+field com/histmersion/plugin/testkit/LogLine$ 25 MODULE$ Lcom/histmersion/plugin/testkit/LogLine$;
+field com/histmersion/plugin/testkit/PluginHarness$ 25 MODULE$ Lcom/histmersion/plugin/testkit/PluginHarness$;
+field com/histmersion/plugin/testkit/PluginHarness$Block$ 25 MODULE$ Lcom/histmersion/plugin/testkit/PluginHarness$Block$;
+field com/histmersion/plugin/testkit/PluginHarness$Host$ 25 MODULE$ Lcom/histmersion/plugin/testkit/PluginHarness$Host$;
+field com/histmersion/plugin/testkit/PluginHarness$Request$ 25 MODULE$ Lcom/histmersion/plugin/testkit/PluginHarness$Request$;
+field com/histmersion/plugin/testkit/PluginHarness$Site$ 25 MODULE$ Lcom/histmersion/plugin/testkit/PluginHarness$Site$;
+field com/histmersion/plugin/testkit/Recordings$ 25 MODULE$ Lcom/histmersion/plugin/testkit/Recordings$;
+field com/histmersion/plugin/testkit/Recordings$Entry$ 25 MODULE$ Lcom/histmersion/plugin/testkit/Recordings$Entry$;
+field com/histmersion/plugin/testkit/Recordings$Name$ 25 MODULE$ Lcom/histmersion/plugin/testkit/Recordings$Name$;
+field com/histmersion/plugin/testkit/Recordings$Number$ 25 MODULE$ Lcom/histmersion/plugin/testkit/Recordings$Number$;
+field com/histmersion/plugin/testkit/TestkitProblem$ 16409 UnknownMode Lcom/histmersion/plugin/testkit/TestkitProblem;
+field com/histmersion/plugin/testkit/TestkitProblem$ 25 MODULE$ Lcom/histmersion/plugin/testkit/TestkitProblem$;
+field com/histmersion/plugin/testkit/TestkitProblem$Missing$ 25 MODULE$ Lcom/histmersion/plugin/testkit/TestkitProblem$Missing$;
+field com/histmersion/plugin/testkit/TestkitProblem$NoFetcher$ 25 MODULE$ Lcom/histmersion/plugin/testkit/TestkitProblem$NoFetcher$;
+field com/histmersion/plugin/testkit/TestkitProblem$NoVault$ 25 MODULE$ Lcom/histmersion/plugin/testkit/TestkitProblem$NoVault$;
+field com/histmersion/plugin/testkit/TestkitProblem$NothingRecorded$ 25 MODULE$ Lcom/histmersion/plugin/testkit/TestkitProblem$NothingRecorded$;
+field com/histmersion/plugin/testkit/TestkitProblem$Unanswered$ 25 MODULE$ Lcom/histmersion/plugin/testkit/TestkitProblem$Unanswered$;
+field com/histmersion/plugin/testkit/TestkitProblem$Unparsed$ 25 MODULE$ Lcom/histmersion/plugin/testkit/TestkitProblem$Unparsed$;
+field com/histmersion/plugin/testkit/TestkitProblem$Unreadable$ 25 MODULE$ Lcom/histmersion/plugin/testkit/TestkitProblem$Unreadable$;
+field com/histmersion/plugin/testkit/TestkitProblem$Unrecorded$ 25 MODULE$ Lcom/histmersion/plugin/testkit/TestkitProblem$Unrecorded$;
+field com/histmersion/plugin/testkit/Wire$ 25 MODULE$ Lcom/histmersion/plugin/testkit/Wire$;
+field com/histmersion/plugin/testkit/Wire$Network$ 25 MODULE$ Lcom/histmersion/plugin/testkit/Wire$Network$;
+field com/histmersion/plugin/testkit/recorded/Exchange$ 25 MODULE$ Lcom/histmersion/plugin/testkit/recorded/Exchange$;
+field com/histmersion/plugin/testkit/recorded/Exchange$Kept$ 25 MODULE$ Lcom/histmersion/plugin/testkit/recorded/Exchange$Kept$;
+field com/histmersion/plugin/testkit/recorded/Exchange$Verb$ 25 MODULE$ Lcom/histmersion/plugin/testkit/recorded/Exchange$Verb$;
+method com/histmersion/plugin/testkit/HttpMode 1 <init> ()V
+method com/histmersion/plugin/testkit/HttpMode 1 productElementName (I)Ljava/lang/String;
+method com/histmersion/plugin/testkit/HttpMode 1 productElementNames ()Lscala/collection/Iterator; signature=()Lscala/collection/Iterator<Ljava/lang/String;>;
+method com/histmersion/plugin/testkit/HttpMode 1 productIterator ()Lscala/collection/Iterator; signature=()Lscala/collection/Iterator<Ljava/lang/Object;>;
+method com/histmersion/plugin/testkit/HttpMode 1 productPrefix ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/HttpMode 9 chosen (Ljava/lang/String;Lcom/histmersion/util/http/Client;Lscala/collection/immutable/Map;)Lscala/util/Either; signature=(Ljava/lang/String;Lcom/histmersion/util/http/Client;Lscala/collection/immutable/Map<Ljava/lang/String;Ljava/lang/String;>;)Lscala/util/Either<Lcom/histmersion/util/nonempty/NonEmptyVector<Lcom/histmersion/domain/kernel/problem/Problem;>;Lcom/histmersion/plugin/testkit/HttpMode;>;
+method com/histmersion/plugin/testkit/HttpMode 9 fromOrdinal (I)Lcom/histmersion/plugin/testkit/HttpMode;
+method com/histmersion/plugin/testkit/HttpMode 9 offline ()Lcom/histmersion/plugin/testkit/HttpMode;
+method com/histmersion/plugin/testkit/HttpMode$ 1 chosen (Ljava/lang/String;Lcom/histmersion/util/http/Client;Lscala/collection/immutable/Map;)Lscala/util/Either; signature=(Ljava/lang/String;Lcom/histmersion/util/http/Client;Lscala/collection/immutable/Map<Ljava/lang/String;Ljava/lang/String;>;)Lscala/util/Either<Lcom/histmersion/util/nonempty/NonEmptyVector<Lcom/histmersion/domain/kernel/problem/Problem;>;Lcom/histmersion/plugin/testkit/HttpMode;>;
+method com/histmersion/plugin/testkit/HttpMode$ 1 fromOrdinal (I)Lcom/histmersion/plugin/testkit/HttpMode;
+method com/histmersion/plugin/testkit/HttpMode$ 1 offline ()Lcom/histmersion/plugin/testkit/HttpMode;
+method com/histmersion/plugin/testkit/HttpMode$ 1 ordinal (Lcom/histmersion/plugin/testkit/HttpMode;)I
+method com/histmersion/plugin/testkit/HttpMode$ 4161 ordinal (Ljava/lang/Object;)I
+method com/histmersion/plugin/testkit/HttpMode$ 9 <clinit> ()V
+method com/histmersion/plugin/testkit/HttpMode$Live 1 <init> (Lcom/histmersion/util/http/Client;)V
+method com/histmersion/plugin/testkit/HttpMode$Live 1 _1 ()Lcom/histmersion/util/http/Client;
+method com/histmersion/plugin/testkit/HttpMode$Live 1 canEqual (Ljava/lang/Object;)Z
+method com/histmersion/plugin/testkit/HttpMode$Live 1 client ()Lcom/histmersion/util/http/Client;
+method com/histmersion/plugin/testkit/HttpMode$Live 1 copy (Lcom/histmersion/util/http/Client;)Lcom/histmersion/plugin/testkit/HttpMode$Live;
+method com/histmersion/plugin/testkit/HttpMode$Live 1 copy$default$1 ()Lcom/histmersion/util/http/Client;
+method com/histmersion/plugin/testkit/HttpMode$Live 1 equals (Ljava/lang/Object;)Z
+method com/histmersion/plugin/testkit/HttpMode$Live 1 hashCode ()I
+method com/histmersion/plugin/testkit/HttpMode$Live 1 ordinal ()I
+method com/histmersion/plugin/testkit/HttpMode$Live 1 productArity ()I
+method com/histmersion/plugin/testkit/HttpMode$Live 1 productElement (I)Ljava/lang/Object;
+method com/histmersion/plugin/testkit/HttpMode$Live 1 productElementName (I)Ljava/lang/String;
+method com/histmersion/plugin/testkit/HttpMode$Live 1 productPrefix ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/HttpMode$Live 1 toString ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/HttpMode$Live 9 apply (Lcom/histmersion/util/http/Client;)Lcom/histmersion/plugin/testkit/HttpMode$Live;
+method com/histmersion/plugin/testkit/HttpMode$Live 9 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/testkit/HttpMode$Live;
+method com/histmersion/plugin/testkit/HttpMode$Live 9 unapply (Lcom/histmersion/plugin/testkit/HttpMode$Live;)Lcom/histmersion/plugin/testkit/HttpMode$Live;
+method com/histmersion/plugin/testkit/HttpMode$Live$ 1 <init> ()V
+method com/histmersion/plugin/testkit/HttpMode$Live$ 1 apply (Lcom/histmersion/util/http/Client;)Lcom/histmersion/plugin/testkit/HttpMode$Live;
+method com/histmersion/plugin/testkit/HttpMode$Live$ 1 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/testkit/HttpMode$Live;
+method com/histmersion/plugin/testkit/HttpMode$Live$ 1 toString ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/HttpMode$Live$ 1 unapply (Lcom/histmersion/plugin/testkit/HttpMode$Live;)Lcom/histmersion/plugin/testkit/HttpMode$Live;
+method com/histmersion/plugin/testkit/HttpMode$Live$ 4161 fromProduct (Lscala/Product;)Ljava/lang/Object;
+method com/histmersion/plugin/testkit/HttpMode$Live$ 9 <clinit> ()V
+method com/histmersion/plugin/testkit/HttpMode$Record 1 <init> (Ljava/lang/String;Lcom/histmersion/util/http/Client;)V
+method com/histmersion/plugin/testkit/HttpMode$Record 1 _1 ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/HttpMode$Record 1 _2 ()Lcom/histmersion/util/http/Client;
+method com/histmersion/plugin/testkit/HttpMode$Record 1 canEqual (Ljava/lang/Object;)Z
+method com/histmersion/plugin/testkit/HttpMode$Record 1 client ()Lcom/histmersion/util/http/Client;
+method com/histmersion/plugin/testkit/HttpMode$Record 1 copy (Ljava/lang/String;Lcom/histmersion/util/http/Client;)Lcom/histmersion/plugin/testkit/HttpMode$Record;
+method com/histmersion/plugin/testkit/HttpMode$Record 1 copy$default$1 ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/HttpMode$Record 1 copy$default$2 ()Lcom/histmersion/util/http/Client;
+method com/histmersion/plugin/testkit/HttpMode$Record 1 directory ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/HttpMode$Record 1 equals (Ljava/lang/Object;)Z
+method com/histmersion/plugin/testkit/HttpMode$Record 1 hashCode ()I
+method com/histmersion/plugin/testkit/HttpMode$Record 1 ordinal ()I
+method com/histmersion/plugin/testkit/HttpMode$Record 1 productArity ()I
+method com/histmersion/plugin/testkit/HttpMode$Record 1 productElement (I)Ljava/lang/Object;
+method com/histmersion/plugin/testkit/HttpMode$Record 1 productElementName (I)Ljava/lang/String;
+method com/histmersion/plugin/testkit/HttpMode$Record 1 productPrefix ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/HttpMode$Record 1 toString ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/HttpMode$Record 9 apply (Ljava/lang/String;Lcom/histmersion/util/http/Client;)Lcom/histmersion/plugin/testkit/HttpMode$Record;
+method com/histmersion/plugin/testkit/HttpMode$Record 9 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/testkit/HttpMode$Record;
+method com/histmersion/plugin/testkit/HttpMode$Record 9 unapply (Lcom/histmersion/plugin/testkit/HttpMode$Record;)Lcom/histmersion/plugin/testkit/HttpMode$Record;
+method com/histmersion/plugin/testkit/HttpMode$Record$ 1 <init> ()V
+method com/histmersion/plugin/testkit/HttpMode$Record$ 1 apply (Ljava/lang/String;Lcom/histmersion/util/http/Client;)Lcom/histmersion/plugin/testkit/HttpMode$Record;
+method com/histmersion/plugin/testkit/HttpMode$Record$ 1 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/testkit/HttpMode$Record;
+method com/histmersion/plugin/testkit/HttpMode$Record$ 1 toString ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/HttpMode$Record$ 1 unapply (Lcom/histmersion/plugin/testkit/HttpMode$Record;)Lcom/histmersion/plugin/testkit/HttpMode$Record;
+method com/histmersion/plugin/testkit/HttpMode$Record$ 4161 fromProduct (Lscala/Product;)Ljava/lang/Object;
+method com/histmersion/plugin/testkit/HttpMode$Record$ 9 <clinit> ()V
+method com/histmersion/plugin/testkit/HttpMode$Replay 1 <init> (Ljava/lang/String;)V
+method com/histmersion/plugin/testkit/HttpMode$Replay 1 _1 ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/HttpMode$Replay 1 canEqual (Ljava/lang/Object;)Z
+method com/histmersion/plugin/testkit/HttpMode$Replay 1 copy (Ljava/lang/String;)Lcom/histmersion/plugin/testkit/HttpMode$Replay;
+method com/histmersion/plugin/testkit/HttpMode$Replay 1 copy$default$1 ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/HttpMode$Replay 1 directory ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/HttpMode$Replay 1 equals (Ljava/lang/Object;)Z
+method com/histmersion/plugin/testkit/HttpMode$Replay 1 hashCode ()I
+method com/histmersion/plugin/testkit/HttpMode$Replay 1 ordinal ()I
+method com/histmersion/plugin/testkit/HttpMode$Replay 1 productArity ()I
+method com/histmersion/plugin/testkit/HttpMode$Replay 1 productElement (I)Ljava/lang/Object;
+method com/histmersion/plugin/testkit/HttpMode$Replay 1 productElementName (I)Ljava/lang/String;
+method com/histmersion/plugin/testkit/HttpMode$Replay 1 productPrefix ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/HttpMode$Replay 1 toString ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/HttpMode$Replay 9 apply (Ljava/lang/String;)Lcom/histmersion/plugin/testkit/HttpMode$Replay;
+method com/histmersion/plugin/testkit/HttpMode$Replay 9 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/testkit/HttpMode$Replay;
+method com/histmersion/plugin/testkit/HttpMode$Replay 9 unapply (Lcom/histmersion/plugin/testkit/HttpMode$Replay;)Lcom/histmersion/plugin/testkit/HttpMode$Replay;
+method com/histmersion/plugin/testkit/HttpMode$Replay$ 1 <init> ()V
+method com/histmersion/plugin/testkit/HttpMode$Replay$ 1 apply (Ljava/lang/String;)Lcom/histmersion/plugin/testkit/HttpMode$Replay;
+method com/histmersion/plugin/testkit/HttpMode$Replay$ 1 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/testkit/HttpMode$Replay;
+method com/histmersion/plugin/testkit/HttpMode$Replay$ 1 toString ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/HttpMode$Replay$ 1 unapply (Lcom/histmersion/plugin/testkit/HttpMode$Replay;)Lcom/histmersion/plugin/testkit/HttpMode$Replay;
+method com/histmersion/plugin/testkit/HttpMode$Replay$ 4161 fromProduct (Lscala/Product;)Ljava/lang/Object;
+method com/histmersion/plugin/testkit/HttpMode$Replay$ 9 <clinit> ()V
+method com/histmersion/plugin/testkit/HttpMode$Stub 1 <init> (Lscala/collection/immutable/Map;)V signature=(Lscala/collection/immutable/Map<Ljava/lang/String;Lcom/histmersion/util/http/Response;>;)V
+method com/histmersion/plugin/testkit/HttpMode$Stub 1 _1 ()Lscala/collection/immutable/Map; signature=()Lscala/collection/immutable/Map<Ljava/lang/String;Lcom/histmersion/util/http/Response;>;
+method com/histmersion/plugin/testkit/HttpMode$Stub 1 answers ()Lscala/collection/immutable/Map; signature=()Lscala/collection/immutable/Map<Ljava/lang/String;Lcom/histmersion/util/http/Response;>;
+method com/histmersion/plugin/testkit/HttpMode$Stub 1 canEqual (Ljava/lang/Object;)Z
+method com/histmersion/plugin/testkit/HttpMode$Stub 1 copy (Lscala/collection/immutable/Map;)Lcom/histmersion/plugin/testkit/HttpMode$Stub; signature=(Lscala/collection/immutable/Map<Ljava/lang/String;Lcom/histmersion/util/http/Response;>;)Lcom/histmersion/plugin/testkit/HttpMode$Stub;
+method com/histmersion/plugin/testkit/HttpMode$Stub 1 copy$default$1 ()Lscala/collection/immutable/Map; signature=()Lscala/collection/immutable/Map<Ljava/lang/String;Lcom/histmersion/util/http/Response;>;
+method com/histmersion/plugin/testkit/HttpMode$Stub 1 equals (Ljava/lang/Object;)Z
+method com/histmersion/plugin/testkit/HttpMode$Stub 1 hashCode ()I
+method com/histmersion/plugin/testkit/HttpMode$Stub 1 ordinal ()I
+method com/histmersion/plugin/testkit/HttpMode$Stub 1 productArity ()I
+method com/histmersion/plugin/testkit/HttpMode$Stub 1 productElement (I)Ljava/lang/Object;
+method com/histmersion/plugin/testkit/HttpMode$Stub 1 productElementName (I)Ljava/lang/String;
+method com/histmersion/plugin/testkit/HttpMode$Stub 1 productPrefix ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/HttpMode$Stub 1 toString ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/HttpMode$Stub 9 apply (Lscala/collection/immutable/Map;)Lcom/histmersion/plugin/testkit/HttpMode$Stub; signature=(Lscala/collection/immutable/Map<Ljava/lang/String;Lcom/histmersion/util/http/Response;>;)Lcom/histmersion/plugin/testkit/HttpMode$Stub;
+method com/histmersion/plugin/testkit/HttpMode$Stub 9 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/testkit/HttpMode$Stub;
+method com/histmersion/plugin/testkit/HttpMode$Stub 9 unapply (Lcom/histmersion/plugin/testkit/HttpMode$Stub;)Lcom/histmersion/plugin/testkit/HttpMode$Stub;
+method com/histmersion/plugin/testkit/HttpMode$Stub$ 1 <init> ()V
+method com/histmersion/plugin/testkit/HttpMode$Stub$ 1 apply (Lscala/collection/immutable/Map;)Lcom/histmersion/plugin/testkit/HttpMode$Stub; signature=(Lscala/collection/immutable/Map<Ljava/lang/String;Lcom/histmersion/util/http/Response;>;)Lcom/histmersion/plugin/testkit/HttpMode$Stub;
+method com/histmersion/plugin/testkit/HttpMode$Stub$ 1 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/testkit/HttpMode$Stub;
+method com/histmersion/plugin/testkit/HttpMode$Stub$ 1 toString ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/HttpMode$Stub$ 1 unapply (Lcom/histmersion/plugin/testkit/HttpMode$Stub;)Lcom/histmersion/plugin/testkit/HttpMode$Stub;
+method com/histmersion/plugin/testkit/HttpMode$Stub$ 4161 fromProduct (Lscala/Product;)Ljava/lang/Object;
+method com/histmersion/plugin/testkit/HttpMode$Stub$ 9 <clinit> ()V
+method com/histmersion/plugin/testkit/LogLine 1 <init> (Lcom/histmersion/util/plugins/guard/PluginLog$Level;Ljava/lang/String;)V
+method com/histmersion/plugin/testkit/LogLine 1 _1 ()Lcom/histmersion/util/plugins/guard/PluginLog$Level;
+method com/histmersion/plugin/testkit/LogLine 1 _2 ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/LogLine 1 canEqual (Ljava/lang/Object;)Z
+method com/histmersion/plugin/testkit/LogLine 1 copy (Lcom/histmersion/util/plugins/guard/PluginLog$Level;Ljava/lang/String;)Lcom/histmersion/plugin/testkit/LogLine;
+method com/histmersion/plugin/testkit/LogLine 1 copy$default$1 ()Lcom/histmersion/util/plugins/guard/PluginLog$Level;
+method com/histmersion/plugin/testkit/LogLine 1 copy$default$2 ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/LogLine 1 equals (Ljava/lang/Object;)Z
+method com/histmersion/plugin/testkit/LogLine 1 hashCode ()I
+method com/histmersion/plugin/testkit/LogLine 1 level ()Lcom/histmersion/util/plugins/guard/PluginLog$Level;
+method com/histmersion/plugin/testkit/LogLine 1 productArity ()I
+method com/histmersion/plugin/testkit/LogLine 1 productElement (I)Ljava/lang/Object;
+method com/histmersion/plugin/testkit/LogLine 1 productElementName (I)Ljava/lang/String;
+method com/histmersion/plugin/testkit/LogLine 1 productElementNames ()Lscala/collection/Iterator; signature=()Lscala/collection/Iterator<Ljava/lang/String;>;
+method com/histmersion/plugin/testkit/LogLine 1 productIterator ()Lscala/collection/Iterator; signature=()Lscala/collection/Iterator<Ljava/lang/Object;>;
+method com/histmersion/plugin/testkit/LogLine 1 productPrefix ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/LogLine 1 text ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/LogLine 1 toString ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/LogLine 9 apply (Lcom/histmersion/util/plugins/guard/PluginLog$Level;Ljava/lang/String;)Lcom/histmersion/plugin/testkit/LogLine;
+method com/histmersion/plugin/testkit/LogLine 9 derived$CanEqual ()Lscala/CanEqual; signature=()Lscala/CanEqual<Lcom/histmersion/plugin/testkit/LogLine;Lcom/histmersion/plugin/testkit/LogLine;>;
+method com/histmersion/plugin/testkit/LogLine 9 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/testkit/LogLine;
+method com/histmersion/plugin/testkit/LogLine 9 unapply (Lcom/histmersion/plugin/testkit/LogLine;)Lcom/histmersion/plugin/testkit/LogLine;
+method com/histmersion/plugin/testkit/LogLine$ 1 apply (Lcom/histmersion/util/plugins/guard/PluginLog$Level;Ljava/lang/String;)Lcom/histmersion/plugin/testkit/LogLine;
+method com/histmersion/plugin/testkit/LogLine$ 1 derived$CanEqual ()Lscala/CanEqual; signature=()Lscala/CanEqual<Lcom/histmersion/plugin/testkit/LogLine;Lcom/histmersion/plugin/testkit/LogLine;>;
+method com/histmersion/plugin/testkit/LogLine$ 1 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/testkit/LogLine;
+method com/histmersion/plugin/testkit/LogLine$ 1 toString ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/LogLine$ 1 unapply (Lcom/histmersion/plugin/testkit/LogLine;)Lcom/histmersion/plugin/testkit/LogLine;
+method com/histmersion/plugin/testkit/LogLine$ 4161 fromProduct (Lscala/Product;)Ljava/lang/Object;
+method com/histmersion/plugin/testkit/PluginHarness 1 <init> (Ljava/lang/String;Lcom/histmersion/util/plugins/PluginSet;Ljava/util/concurrent/atomic/AtomicReference;Lcom/histmersion/plugin/testkit/Wire;Lcom/histmersion/util/plugins/guard/Guarded;Lcom/histmersion/util/plugins/guard/HostDownload;Lcom/histmersion/plugin/api/UpstreamBudget$Lender;)V signature=(Ljava/lang/String;Lcom/histmersion/util/plugins/PluginSet;Ljava/util/concurrent/atomic/AtomicReference<Lscala/collection/immutable/Vector<Lcom/histmersion/plugin/testkit/LogLine;>;>;Lcom/histmersion/plugin/testkit/Wire;Lcom/histmersion/util/plugins/guard/Guarded;Lcom/histmersion/util/plugins/guard/HostDownload;Lcom/histmersion/plugin/api/UpstreamBudget$Lender;)V
+method com/histmersion/plugin/testkit/PluginHarness 1 acquire (Lscala/collection/immutable/Vector;Lcom/histmersion/plugin/api/SourceFetcher$Work;)Lcom/histmersion/util/plugins/FetchOutcome; signature=(Lscala/collection/immutable/Vector<Ljava/lang/String;>;Lcom/histmersion/plugin/api/SourceFetcher$Work;)Lcom/histmersion/util/plugins/FetchOutcome;
+method com/histmersion/plugin/testkit/PluginHarness 1 fetch (Ljava/lang/String;Lcom/histmersion/plugin/api/SourceFetcher$Work;)Lscala/util/Either; signature=(Ljava/lang/String;Lcom/histmersion/plugin/api/SourceFetcher$Work;)Lscala/util/Either<Lcom/histmersion/util/nonempty/NonEmptyVector<Lcom/histmersion/domain/kernel/problem/Problem;>;Lcom/histmersion/plugin/api/SourceFetcher$Fetched;>;
+method com/histmersion/plugin/testkit/PluginHarness 1 log ()Lscala/collection/immutable/Vector; signature=()Lscala/collection/immutable/Vector<Lcom/histmersion/plugin/testkit/LogLine;>;
+method com/histmersion/plugin/testkit/PluginHarness 1 notes ()Lscala/collection/immutable/Vector; signature=()Lscala/collection/immutable/Vector<Lcom/histmersion/domain/kernel/problem/Problem;>;
+method com/histmersion/plugin/testkit/PluginHarness 1 requests ()Lscala/collection/immutable/Vector; signature=()Lscala/collection/immutable/Vector<Lcom/histmersion/plugin/testkit/PluginHarness$Request;>;
+method com/histmersion/plugin/testkit/PluginHarness 1 resolve (Ljava/lang/String;Ljava/lang/String;)Lscala/util/Either; signature=(Ljava/lang/String;Ljava/lang/String;)Lscala/util/Either<Lcom/histmersion/util/nonempty/NonEmptyVector<Lcom/histmersion/domain/kernel/problem/Problem;>;Lcom/histmersion/kernel/Secret<Ljava/lang/String;>;>;
+method com/histmersion/plugin/testkit/PluginHarness 1 status ()Lcom/histmersion/util/plugins/PluginSet$Status;
+method com/histmersion/plugin/testkit/PluginHarness 9 run (Ljava/lang/String;Ljava/lang/String;Lcom/histmersion/plugin/testkit/HttpMode;Lcom/histmersion/plugin/testkit/PluginHarness$Site;Lscala/Function1;)Lscala/util/Either; signature=<A:Ljava/lang/Object;>(Ljava/lang/String;Ljava/lang/String;Lcom/histmersion/plugin/testkit/HttpMode;Lcom/histmersion/plugin/testkit/PluginHarness$Site;Lscala/Function1<Lcom/histmersion/plugin/testkit/PluginHarness;TA;>;)Lscala/util/Either<Lcom/histmersion/util/nonempty/NonEmptyVector<Lcom/histmersion/domain/kernel/problem/Problem;>;TA;>;
+method com/histmersion/plugin/testkit/PluginHarness$ 1 com$histmersion$plugin$testkit$PluginHarness$$$sink (Ljava/util/concurrent/atomic/AtomicReference;)Lcom/histmersion/util/plugins/guard/PluginLog$Sink; signature=(Ljava/util/concurrent/atomic/AtomicReference<Lscala/collection/immutable/Vector<Lcom/histmersion/plugin/testkit/LogLine;>;>;)Lcom/histmersion/util/plugins/guard/PluginLog$Sink;
+method com/histmersion/plugin/testkit/PluginHarness$ 1 run (Ljava/lang/String;Ljava/lang/String;Lcom/histmersion/plugin/testkit/HttpMode;Lcom/histmersion/plugin/testkit/PluginHarness$Site;Lscala/Function1;)Lscala/util/Either; signature=<A:Ljava/lang/Object;>(Ljava/lang/String;Ljava/lang/String;Lcom/histmersion/plugin/testkit/HttpMode;Lcom/histmersion/plugin/testkit/PluginHarness$Site;Lscala/Function1<Lcom/histmersion/plugin/testkit/PluginHarness;TA;>;)Lscala/util/Either<Lcom/histmersion/util/nonempty/NonEmptyVector<Lcom/histmersion/domain/kernel/problem/Problem;>;TA;>;
+method com/histmersion/plugin/testkit/PluginHarness$ 4121 com$histmersion$plugin$testkit$PluginHarness$$anon$1$$_$written$$anonfun$1 (Lcom/histmersion/util/plugins/guard/PluginLog$Level;Ljava/lang/String;Lscala/collection/immutable/Vector;)Lscala/collection/immutable/Vector;
+method com/histmersion/plugin/testkit/PluginHarness$ 9 <clinit> ()V
+method com/histmersion/plugin/testkit/PluginHarness$Block$ 1 <init> ()V
+method com/histmersion/plugin/testkit/PluginHarness$Block$ 1 com$histmersion$kernel$Newtype$$constraint ()Lio/github/iltotore/iron/RuntimeConstraint;
+method com/histmersion/plugin/testkit/PluginHarness$Block$ 1 com$histmersion$kernel$Newtype$$name ()Lcom/histmersion/kernel/Newtype$Name;
+method com/histmersion/plugin/testkit/PluginHarness$Block$ 1 text (Ljava/lang/String;)Ljava/lang/String;
+method com/histmersion/plugin/testkit/PluginHarness$Block$ 17 carry (Ljava/lang/Object;Lscala/$eq$colon$eq;)Ljava/lang/Object;
+method com/histmersion/plugin/testkit/PluginHarness$Block$ 17 given_CanEqual_T_T ()Lscala/CanEqual; signature=()Lscala/CanEqual<Ljava/lang/String;Ljava/lang/String;>;
+method com/histmersion/plugin/testkit/PluginHarness$Block$ 17 given_Ordering_T (Lscala/math/Ordering;)Lscala/math/Ordering; signature=(Lscala/math/Ordering<Ljava/lang/String;>;)Lscala/math/Ordering<Ljava/lang/String;>;
+method com/histmersion/plugin/testkit/PluginHarness$Block$ 17 lift ()Lcom/histmersion/kernel/Newtype$Lift; signature=()Lcom/histmersion/kernel/Newtype$Lift<Ljava/lang/String;Ljava/lang/String;Lio/github/iltotore/iron/constraint/any$True;>;
+method com/histmersion/plugin/testkit/PluginHarness$Block$ 17 parse (Ljava/lang/Object;)Lscala/util/Either;
+method com/histmersion/plugin/testkit/PluginHarness$Block$ 17 raw (Ljava/lang/Object;)Ljava/lang/Object;
+method com/histmersion/plugin/testkit/PluginHarness$Block$ 17 refine (Ljava/lang/Object;)Lscala/util/Either;
+method com/histmersion/plugin/testkit/PluginHarness$Block$ 17 typeName ()Lcom/histmersion/kernel/Newtype$Name;
+method com/histmersion/plugin/testkit/PluginHarness$Host$ 1 <init> ()V
+method com/histmersion/plugin/testkit/PluginHarness$Host$ 1 com$histmersion$kernel$Newtype$$constraint ()Lio/github/iltotore/iron/RuntimeConstraint;
+method com/histmersion/plugin/testkit/PluginHarness$Host$ 1 com$histmersion$kernel$Newtype$$name ()Lcom/histmersion/kernel/Newtype$Name;
+method com/histmersion/plugin/testkit/PluginHarness$Host$ 1 none ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/PluginHarness$Host$ 1 of (Ljava/lang/String;)Ljava/lang/String;
+method com/histmersion/plugin/testkit/PluginHarness$Host$ 1 text (Ljava/lang/String;)Ljava/lang/String;
+method com/histmersion/plugin/testkit/PluginHarness$Host$ 17 carry (Ljava/lang/Object;Lscala/$eq$colon$eq;)Ljava/lang/Object;
+method com/histmersion/plugin/testkit/PluginHarness$Host$ 17 given_CanEqual_T_T ()Lscala/CanEqual; signature=()Lscala/CanEqual<Ljava/lang/String;Ljava/lang/String;>;
+method com/histmersion/plugin/testkit/PluginHarness$Host$ 17 given_Ordering_T (Lscala/math/Ordering;)Lscala/math/Ordering; signature=(Lscala/math/Ordering<Ljava/lang/String;>;)Lscala/math/Ordering<Ljava/lang/String;>;
+method com/histmersion/plugin/testkit/PluginHarness$Host$ 17 lift ()Lcom/histmersion/kernel/Newtype$Lift; signature=()Lcom/histmersion/kernel/Newtype$Lift<Ljava/lang/String;Ljava/lang/String;Lio/github/iltotore/iron/constraint/any$True;>;
+method com/histmersion/plugin/testkit/PluginHarness$Host$ 17 parse (Ljava/lang/Object;)Lscala/util/Either;
+method com/histmersion/plugin/testkit/PluginHarness$Host$ 17 raw (Ljava/lang/Object;)Ljava/lang/Object;
+method com/histmersion/plugin/testkit/PluginHarness$Host$ 17 refine (Ljava/lang/Object;)Lscala/util/Either;
+method com/histmersion/plugin/testkit/PluginHarness$Host$ 17 typeName ()Lcom/histmersion/kernel/Newtype$Name;
+method com/histmersion/plugin/testkit/PluginHarness$Request 1 <init> (Lcom/histmersion/util/http/Method;Ljava/lang/String;)V
+method com/histmersion/plugin/testkit/PluginHarness$Request 1 _1 ()Lcom/histmersion/util/http/Method;
+method com/histmersion/plugin/testkit/PluginHarness$Request 1 _2 ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/PluginHarness$Request 1 canEqual (Ljava/lang/Object;)Z
+method com/histmersion/plugin/testkit/PluginHarness$Request 1 copy (Lcom/histmersion/util/http/Method;Ljava/lang/String;)Lcom/histmersion/plugin/testkit/PluginHarness$Request;
+method com/histmersion/plugin/testkit/PluginHarness$Request 1 copy$default$1 ()Lcom/histmersion/util/http/Method;
+method com/histmersion/plugin/testkit/PluginHarness$Request 1 copy$default$2 ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/PluginHarness$Request 1 equals (Ljava/lang/Object;)Z
+method com/histmersion/plugin/testkit/PluginHarness$Request 1 hashCode ()I
+method com/histmersion/plugin/testkit/PluginHarness$Request 1 method ()Lcom/histmersion/util/http/Method;
+method com/histmersion/plugin/testkit/PluginHarness$Request 1 productArity ()I
+method com/histmersion/plugin/testkit/PluginHarness$Request 1 productElement (I)Ljava/lang/Object;
+method com/histmersion/plugin/testkit/PluginHarness$Request 1 productElementName (I)Ljava/lang/String;
+method com/histmersion/plugin/testkit/PluginHarness$Request 1 productElementNames ()Lscala/collection/Iterator; signature=()Lscala/collection/Iterator<Ljava/lang/String;>;
+method com/histmersion/plugin/testkit/PluginHarness$Request 1 productIterator ()Lscala/collection/Iterator; signature=()Lscala/collection/Iterator<Ljava/lang/Object;>;
+method com/histmersion/plugin/testkit/PluginHarness$Request 1 productPrefix ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/PluginHarness$Request 1 toString ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/PluginHarness$Request 1 url ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/PluginHarness$Request 9 apply (Lcom/histmersion/util/http/Method;Ljava/lang/String;)Lcom/histmersion/plugin/testkit/PluginHarness$Request;
+method com/histmersion/plugin/testkit/PluginHarness$Request 9 derived$CanEqual ()Lscala/CanEqual; signature=()Lscala/CanEqual<Lcom/histmersion/plugin/testkit/PluginHarness$Request;Lcom/histmersion/plugin/testkit/PluginHarness$Request;>;
+method com/histmersion/plugin/testkit/PluginHarness$Request 9 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/testkit/PluginHarness$Request;
+method com/histmersion/plugin/testkit/PluginHarness$Request 9 unapply (Lcom/histmersion/plugin/testkit/PluginHarness$Request;)Lcom/histmersion/plugin/testkit/PluginHarness$Request;
+method com/histmersion/plugin/testkit/PluginHarness$Request$ 1 <init> ()V
+method com/histmersion/plugin/testkit/PluginHarness$Request$ 1 apply (Lcom/histmersion/util/http/Method;Ljava/lang/String;)Lcom/histmersion/plugin/testkit/PluginHarness$Request;
+method com/histmersion/plugin/testkit/PluginHarness$Request$ 1 derived$CanEqual ()Lscala/CanEqual; signature=()Lscala/CanEqual<Lcom/histmersion/plugin/testkit/PluginHarness$Request;Lcom/histmersion/plugin/testkit/PluginHarness$Request;>;
+method com/histmersion/plugin/testkit/PluginHarness$Request$ 1 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/testkit/PluginHarness$Request;
+method com/histmersion/plugin/testkit/PluginHarness$Request$ 1 toString ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/PluginHarness$Request$ 1 unapply (Lcom/histmersion/plugin/testkit/PluginHarness$Request;)Lcom/histmersion/plugin/testkit/PluginHarness$Request;
+method com/histmersion/plugin/testkit/PluginHarness$Request$ 4161 fromProduct (Lscala/Product;)Ljava/lang/Object;
+method com/histmersion/plugin/testkit/PluginHarness$Site 1 <init> (Lscala/collection/immutable/Map;Ljava/time/Clock;Ljava/time/Duration;Ljava/lang/ClassLoader;Ljava/lang/String;JLcom/histmersion/plugin/api/UpstreamBudget$Lender;)V signature=(Lscala/collection/immutable/Map<Ljava/lang/String;Ljava/lang/String;>;Ljava/time/Clock;Ljava/time/Duration;Ljava/lang/ClassLoader;Ljava/lang/String;JLcom/histmersion/plugin/api/UpstreamBudget$Lender;)V
+method com/histmersion/plugin/testkit/PluginHarness$Site 1 _1 ()Lscala/collection/immutable/Map; signature=()Lscala/collection/immutable/Map<Ljava/lang/String;Ljava/lang/String;>;
+method com/histmersion/plugin/testkit/PluginHarness$Site 1 _2 ()Ljava/time/Clock;
+method com/histmersion/plugin/testkit/PluginHarness$Site 1 _3 ()Ljava/time/Duration;
+method com/histmersion/plugin/testkit/PluginHarness$Site 1 _4 ()Ljava/lang/ClassLoader;
+method com/histmersion/plugin/testkit/PluginHarness$Site 1 _5 ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/PluginHarness$Site 1 _6 ()J
+method com/histmersion/plugin/testkit/PluginHarness$Site 1 _7 ()Lcom/histmersion/plugin/api/UpstreamBudget$Lender;
+method com/histmersion/plugin/testkit/PluginHarness$Site 1 budget ()Ljava/time/Duration;
+method com/histmersion/plugin/testkit/PluginHarness$Site 1 budgets ()Lcom/histmersion/plugin/api/UpstreamBudget$Lender;
+method com/histmersion/plugin/testkit/PluginHarness$Site 1 canEqual (Ljava/lang/Object;)Z
+method com/histmersion/plugin/testkit/PluginHarness$Site 1 clock ()Ljava/time/Clock;
+method com/histmersion/plugin/testkit/PluginHarness$Site 1 copy (Lscala/collection/immutable/Map;Ljava/time/Clock;Ljava/time/Duration;Ljava/lang/ClassLoader;Ljava/lang/String;JLcom/histmersion/plugin/api/UpstreamBudget$Lender;)Lcom/histmersion/plugin/testkit/PluginHarness$Site; signature=(Lscala/collection/immutable/Map<Ljava/lang/String;Ljava/lang/String;>;Ljava/time/Clock;Ljava/time/Duration;Ljava/lang/ClassLoader;Ljava/lang/String;JLcom/histmersion/plugin/api/UpstreamBudget$Lender;)Lcom/histmersion/plugin/testkit/PluginHarness$Site;
+method com/histmersion/plugin/testkit/PluginHarness$Site 1 copy$default$1 ()Lscala/collection/immutable/Map; signature=()Lscala/collection/immutable/Map<Ljava/lang/String;Ljava/lang/String;>;
+method com/histmersion/plugin/testkit/PluginHarness$Site 1 copy$default$2 ()Ljava/time/Clock;
+method com/histmersion/plugin/testkit/PluginHarness$Site 1 copy$default$3 ()Ljava/time/Duration;
+method com/histmersion/plugin/testkit/PluginHarness$Site 1 copy$default$4 ()Ljava/lang/ClassLoader;
+method com/histmersion/plugin/testkit/PluginHarness$Site 1 copy$default$5 ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/PluginHarness$Site 1 copy$default$6 ()J
+method com/histmersion/plugin/testkit/PluginHarness$Site 1 copy$default$7 ()Lcom/histmersion/plugin/api/UpstreamBudget$Lender;
+method com/histmersion/plugin/testkit/PluginHarness$Site 1 environment ()Lscala/collection/immutable/Map; signature=()Lscala/collection/immutable/Map<Ljava/lang/String;Ljava/lang/String;>;
+method com/histmersion/plugin/testkit/PluginHarness$Site 1 equals (Ljava/lang/Object;)Z
+method com/histmersion/plugin/testkit/PluginHarness$Site 1 hashCode ()I
+method com/histmersion/plugin/testkit/PluginHarness$Site 1 host ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/PluginHarness$Site 1 largest ()J
+method com/histmersion/plugin/testkit/PluginHarness$Site 1 loader ()Ljava/lang/ClassLoader;
+method com/histmersion/plugin/testkit/PluginHarness$Site 1 productArity ()I
+method com/histmersion/plugin/testkit/PluginHarness$Site 1 productElement (I)Ljava/lang/Object;
+method com/histmersion/plugin/testkit/PluginHarness$Site 1 productElementName (I)Ljava/lang/String;
+method com/histmersion/plugin/testkit/PluginHarness$Site 1 productElementNames ()Lscala/collection/Iterator; signature=()Lscala/collection/Iterator<Ljava/lang/String;>;
+method com/histmersion/plugin/testkit/PluginHarness$Site 1 productIterator ()Lscala/collection/Iterator; signature=()Lscala/collection/Iterator<Ljava/lang/Object;>;
+method com/histmersion/plugin/testkit/PluginHarness$Site 1 productPrefix ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/PluginHarness$Site 1 toString ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/PluginHarness$Site 9 $lessinit$greater$default$7 ()Lcom/histmersion/plugin/api/UpstreamBudget$Lender;
+method com/histmersion/plugin/testkit/PluginHarness$Site 9 apply (Lscala/collection/immutable/Map;Ljava/time/Clock;Ljava/time/Duration;Ljava/lang/ClassLoader;Ljava/lang/String;JLcom/histmersion/plugin/api/UpstreamBudget$Lender;)Lcom/histmersion/plugin/testkit/PluginHarness$Site; signature=(Lscala/collection/immutable/Map<Ljava/lang/String;Ljava/lang/String;>;Ljava/time/Clock;Ljava/time/Duration;Ljava/lang/ClassLoader;Ljava/lang/String;JLcom/histmersion/plugin/api/UpstreamBudget$Lender;)Lcom/histmersion/plugin/testkit/PluginHarness$Site;
+method com/histmersion/plugin/testkit/PluginHarness$Site 9 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/testkit/PluginHarness$Site;
+method com/histmersion/plugin/testkit/PluginHarness$Site 9 unapply (Lcom/histmersion/plugin/testkit/PluginHarness$Site;)Lcom/histmersion/plugin/testkit/PluginHarness$Site;
+method com/histmersion/plugin/testkit/PluginHarness$Site$ 1 $lessinit$greater$default$7 ()Lcom/histmersion/plugin/api/UpstreamBudget$Lender;
+method com/histmersion/plugin/testkit/PluginHarness$Site$ 1 <init> ()V
+method com/histmersion/plugin/testkit/PluginHarness$Site$ 1 apply (Lscala/collection/immutable/Map;Ljava/time/Clock;Ljava/time/Duration;Ljava/lang/ClassLoader;Ljava/lang/String;JLcom/histmersion/plugin/api/UpstreamBudget$Lender;)Lcom/histmersion/plugin/testkit/PluginHarness$Site; signature=(Lscala/collection/immutable/Map<Ljava/lang/String;Ljava/lang/String;>;Ljava/time/Clock;Ljava/time/Duration;Ljava/lang/ClassLoader;Ljava/lang/String;JLcom/histmersion/plugin/api/UpstreamBudget$Lender;)Lcom/histmersion/plugin/testkit/PluginHarness$Site;
+method com/histmersion/plugin/testkit/PluginHarness$Site$ 1 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/testkit/PluginHarness$Site;
+method com/histmersion/plugin/testkit/PluginHarness$Site$ 1 toString ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/PluginHarness$Site$ 1 unapply (Lcom/histmersion/plugin/testkit/PluginHarness$Site;)Lcom/histmersion/plugin/testkit/PluginHarness$Site;
+method com/histmersion/plugin/testkit/PluginHarness$Site$ 4161 fromProduct (Lscala/Product;)Ljava/lang/Object;
+method com/histmersion/plugin/testkit/PluginHarness$Site$ 9 <clinit> ()V
+method com/histmersion/plugin/testkit/Recordings 1 <init> (Lcom/histmersion/util/storage/Files;Ljava/lang/String;)V
+method com/histmersion/plugin/testkit/Recordings 1 all ()Lscala/util/Either; signature=()Lscala/util/Either<Lcom/histmersion/util/nonempty/NonEmptyVector<Lcom/histmersion/domain/kernel/problem/Problem;>;Lscala/collection/immutable/Vector<Lcom/histmersion/plugin/testkit/Recordings$Entry;>;>;
+method com/histmersion/plugin/testkit/Recordings 1 cleared ()Lscala/util/Either; signature=()Lscala/util/Either<Lcom/histmersion/util/nonempty/NonEmptyVector<Lcom/histmersion/domain/kernel/problem/Problem;>;Lscala/runtime/BoxedUnit;>;
+method com/histmersion/plugin/testkit/Recordings 1 com$histmersion$plugin$testkit$Recordings$$held (I)Lscala/util/Either; signature=(I)Lscala/util/Either<Lcom/histmersion/util/nonempty/NonEmptyVector<Lcom/histmersion/domain/kernel/problem/Problem;>;Lscala/Option<Lscala/collection/immutable/Vector<Ljava/lang/String;>;>;>;
+method com/histmersion/plugin/testkit/Recordings 1 written (ILcom/histmersion/plugin/testkit/recorded/Exchange;Lcom/histmersion/util/storage/Content;)Lscala/util/Either; signature=(ILcom/histmersion/plugin/testkit/recorded/Exchange;Lcom/histmersion/util/storage/Content;)Lscala/util/Either<Lcom/histmersion/util/nonempty/NonEmptyVector<Lcom/histmersion/domain/kernel/problem/Problem;>;Lscala/runtime/BoxedUnit;>;
+method com/histmersion/plugin/testkit/Recordings 9 existing (Ljava/lang/String;)Lscala/util/Either; signature=(Ljava/lang/String;)Lscala/util/Either<Lcom/histmersion/util/nonempty/NonEmptyVector<Lcom/histmersion/domain/kernel/problem/Problem;>;Lcom/histmersion/plugin/testkit/Recordings;>;
+method com/histmersion/plugin/testkit/Recordings 9 held (Ljava/lang/String;)Z
+method com/histmersion/plugin/testkit/Recordings 9 mounted (Ljava/lang/String;)Lscala/util/Either; signature=(Ljava/lang/String;)Lscala/util/Either<Lcom/histmersion/util/nonempty/NonEmptyVector<Lcom/histmersion/domain/kernel/problem/Problem;>;Lcom/histmersion/plugin/testkit/Recordings;>;
+method com/histmersion/plugin/testkit/Recordings$ 1 existing (Ljava/lang/String;)Lscala/util/Either; signature=(Ljava/lang/String;)Lscala/util/Either<Lcom/histmersion/util/nonempty/NonEmptyVector<Lcom/histmersion/domain/kernel/problem/Problem;>;Lcom/histmersion/plugin/testkit/Recordings;>;
+method com/histmersion/plugin/testkit/Recordings$ 1 held (Ljava/lang/String;)Z
+method com/histmersion/plugin/testkit/Recordings$ 1 mounted (Ljava/lang/String;)Lscala/util/Either; signature=(Ljava/lang/String;)Lscala/util/Either<Lcom/histmersion/util/nonempty/NonEmptyVector<Lcom/histmersion/domain/kernel/problem/Problem;>;Lcom/histmersion/plugin/testkit/Recordings;>;
+method com/histmersion/plugin/testkit/Recordings$ 9 <clinit> ()V
+method com/histmersion/plugin/testkit/Recordings$Entry 1 <init> (Lcom/histmersion/plugin/testkit/recorded/Exchange;Lcom/histmersion/util/storage/Content;)V
+method com/histmersion/plugin/testkit/Recordings$Entry 1 _1 ()Lcom/histmersion/plugin/testkit/recorded/Exchange;
+method com/histmersion/plugin/testkit/Recordings$Entry 1 _2 ()Lcom/histmersion/util/storage/Content;
+method com/histmersion/plugin/testkit/Recordings$Entry 1 body ()Lcom/histmersion/util/storage/Content;
+method com/histmersion/plugin/testkit/Recordings$Entry 1 canEqual (Ljava/lang/Object;)Z
+method com/histmersion/plugin/testkit/Recordings$Entry 1 copy (Lcom/histmersion/plugin/testkit/recorded/Exchange;Lcom/histmersion/util/storage/Content;)Lcom/histmersion/plugin/testkit/Recordings$Entry;
+method com/histmersion/plugin/testkit/Recordings$Entry 1 copy$default$1 ()Lcom/histmersion/plugin/testkit/recorded/Exchange;
+method com/histmersion/plugin/testkit/Recordings$Entry 1 copy$default$2 ()Lcom/histmersion/util/storage/Content;
+method com/histmersion/plugin/testkit/Recordings$Entry 1 equals (Ljava/lang/Object;)Z
+method com/histmersion/plugin/testkit/Recordings$Entry 1 exchange ()Lcom/histmersion/plugin/testkit/recorded/Exchange;
+method com/histmersion/plugin/testkit/Recordings$Entry 1 hashCode ()I
+method com/histmersion/plugin/testkit/Recordings$Entry 1 productArity ()I
+method com/histmersion/plugin/testkit/Recordings$Entry 1 productElement (I)Ljava/lang/Object;
+method com/histmersion/plugin/testkit/Recordings$Entry 1 productElementName (I)Ljava/lang/String;
+method com/histmersion/plugin/testkit/Recordings$Entry 1 productElementNames ()Lscala/collection/Iterator; signature=()Lscala/collection/Iterator<Ljava/lang/String;>;
+method com/histmersion/plugin/testkit/Recordings$Entry 1 productIterator ()Lscala/collection/Iterator; signature=()Lscala/collection/Iterator<Ljava/lang/Object;>;
+method com/histmersion/plugin/testkit/Recordings$Entry 1 productPrefix ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/Recordings$Entry 1 toString ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/Recordings$Entry 9 apply (Lcom/histmersion/plugin/testkit/recorded/Exchange;Lcom/histmersion/util/storage/Content;)Lcom/histmersion/plugin/testkit/Recordings$Entry;
+method com/histmersion/plugin/testkit/Recordings$Entry 9 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/testkit/Recordings$Entry;
+method com/histmersion/plugin/testkit/Recordings$Entry 9 unapply (Lcom/histmersion/plugin/testkit/Recordings$Entry;)Lcom/histmersion/plugin/testkit/Recordings$Entry;
+method com/histmersion/plugin/testkit/Recordings$Entry$ 1 <init> ()V
+method com/histmersion/plugin/testkit/Recordings$Entry$ 1 apply (Lcom/histmersion/plugin/testkit/recorded/Exchange;Lcom/histmersion/util/storage/Content;)Lcom/histmersion/plugin/testkit/Recordings$Entry;
+method com/histmersion/plugin/testkit/Recordings$Entry$ 1 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/testkit/Recordings$Entry;
+method com/histmersion/plugin/testkit/Recordings$Entry$ 1 toString ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/Recordings$Entry$ 1 unapply (Lcom/histmersion/plugin/testkit/Recordings$Entry;)Lcom/histmersion/plugin/testkit/Recordings$Entry;
+method com/histmersion/plugin/testkit/Recordings$Entry$ 4161 fromProduct (Lscala/Product;)Ljava/lang/Object;
+method com/histmersion/plugin/testkit/Recordings$Entry$ 9 <clinit> ()V
+method com/histmersion/plugin/testkit/Recordings$Name$ 1 <init> ()V
+method com/histmersion/plugin/testkit/Recordings$Name$ 1 body (I)Ljava/lang/String;
+method com/histmersion/plugin/testkit/Recordings$Name$ 1 com$histmersion$kernel$Newtype$$constraint ()Lio/github/iltotore/iron/RuntimeConstraint;
+method com/histmersion/plugin/testkit/Recordings$Name$ 1 com$histmersion$kernel$Newtype$$name ()Lcom/histmersion/kernel/Newtype$Name;
+method com/histmersion/plugin/testkit/Recordings$Name$ 1 described (I)Ljava/lang/String;
+method com/histmersion/plugin/testkit/Recordings$Name$ 17 carry (Ljava/lang/Object;Lscala/$eq$colon$eq;)Ljava/lang/Object;
+method com/histmersion/plugin/testkit/Recordings$Name$ 17 given_CanEqual_T_T ()Lscala/CanEqual; signature=()Lscala/CanEqual<Ljava/lang/String;Ljava/lang/String;>;
+method com/histmersion/plugin/testkit/Recordings$Name$ 17 given_Ordering_T (Lscala/math/Ordering;)Lscala/math/Ordering; signature=(Lscala/math/Ordering<Ljava/lang/String;>;)Lscala/math/Ordering<Ljava/lang/String;>;
+method com/histmersion/plugin/testkit/Recordings$Name$ 17 lift ()Lcom/histmersion/kernel/Newtype$Lift; signature=()Lcom/histmersion/kernel/Newtype$Lift<Ljava/lang/String;Ljava/lang/String;Lio/github/iltotore/iron/constraint/any$True;>;
+method com/histmersion/plugin/testkit/Recordings$Name$ 17 parse (Ljava/lang/Object;)Lscala/util/Either;
+method com/histmersion/plugin/testkit/Recordings$Name$ 17 raw (Ljava/lang/Object;)Ljava/lang/Object;
+method com/histmersion/plugin/testkit/Recordings$Name$ 17 refine (Ljava/lang/Object;)Lscala/util/Either;
+method com/histmersion/plugin/testkit/Recordings$Name$ 17 typeName ()Lcom/histmersion/kernel/Newtype$Name;
+method com/histmersion/plugin/testkit/Recordings$Number$ 1 <init> ()V
+method com/histmersion/plugin/testkit/Recordings$Number$ 1 after (I)I
+method com/histmersion/plugin/testkit/Recordings$Number$ 1 com$histmersion$kernel$Newtype$$constraint ()Lio/github/iltotore/iron/RuntimeConstraint;
+method com/histmersion/plugin/testkit/Recordings$Number$ 1 com$histmersion$kernel$Newtype$$name ()Lcom/histmersion/kernel/Newtype$Name;
+method com/histmersion/plugin/testkit/Recordings$Number$ 1 first ()I
+method com/histmersion/plugin/testkit/Recordings$Number$ 1 padded (I)Ljava/lang/String;
+method com/histmersion/plugin/testkit/Recordings$Number$ 17 carry (Ljava/lang/Object;Lscala/$eq$colon$eq;)Ljava/lang/Object;
+method com/histmersion/plugin/testkit/Recordings$Number$ 17 given_CanEqual_T_T ()Lscala/CanEqual; signature=()Lscala/CanEqual<Ljava/lang/Integer;Ljava/lang/Integer;>;
+method com/histmersion/plugin/testkit/Recordings$Number$ 17 given_Ordering_T (Lscala/math/Ordering;)Lscala/math/Ordering; signature=(Lscala/math/Ordering<Ljava/lang/Integer;>;)Lscala/math/Ordering<Ljava/lang/Integer;>;
+method com/histmersion/plugin/testkit/Recordings$Number$ 17 lift ()Lcom/histmersion/kernel/Newtype$Lift; signature=()Lcom/histmersion/kernel/Newtype$Lift<Ljava/lang/Integer;Ljava/lang/Integer;Lio/github/iltotore/iron/constraint/any$True;>;
+method com/histmersion/plugin/testkit/Recordings$Number$ 17 parse (Ljava/lang/Object;)Lscala/util/Either;
+method com/histmersion/plugin/testkit/Recordings$Number$ 17 raw (Ljava/lang/Object;)Ljava/lang/Object;
+method com/histmersion/plugin/testkit/Recordings$Number$ 17 refine (Ljava/lang/Object;)Lscala/util/Either;
+method com/histmersion/plugin/testkit/Recordings$Number$ 17 typeName ()Lcom/histmersion/kernel/Newtype$Name;
+method com/histmersion/plugin/testkit/TestkitProblem 1 <init> ()V
+method com/histmersion/plugin/testkit/TestkitProblem 1 outcome ()Lcom/histmersion/domain/kernel/problem/Outcome;
+method com/histmersion/plugin/testkit/TestkitProblem 1 productElementName (I)Ljava/lang/String;
+method com/histmersion/plugin/testkit/TestkitProblem 1 productElementNames ()Lscala/collection/Iterator; signature=()Lscala/collection/Iterator<Ljava/lang/String;>;
+method com/histmersion/plugin/testkit/TestkitProblem 1 productIterator ()Lscala/collection/Iterator; signature=()Lscala/collection/Iterator<Ljava/lang/Object;>;
+method com/histmersion/plugin/testkit/TestkitProblem 1 productPrefix ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/TestkitProblem 9 derived$CanEqual ()Lscala/CanEqual; signature=()Lscala/CanEqual<Lcom/histmersion/plugin/testkit/TestkitProblem;Lcom/histmersion/plugin/testkit/TestkitProblem;>;
+method com/histmersion/plugin/testkit/TestkitProblem 9 fromOrdinal (I)Lcom/histmersion/plugin/testkit/TestkitProblem;
+method com/histmersion/plugin/testkit/TestkitProblem$ 1 derived$CanEqual ()Lscala/CanEqual; signature=()Lscala/CanEqual<Lcom/histmersion/plugin/testkit/TestkitProblem;Lcom/histmersion/plugin/testkit/TestkitProblem;>;
+method com/histmersion/plugin/testkit/TestkitProblem$ 1 fromOrdinal (I)Lcom/histmersion/plugin/testkit/TestkitProblem;
+method com/histmersion/plugin/testkit/TestkitProblem$ 1 ordinal (Lcom/histmersion/plugin/testkit/TestkitProblem;)I
+method com/histmersion/plugin/testkit/TestkitProblem$ 4161 ordinal (Ljava/lang/Object;)I
+method com/histmersion/plugin/testkit/TestkitProblem$Missing 1 <init> (Ljava/lang/String;)V
+method com/histmersion/plugin/testkit/TestkitProblem$Missing 1 _1 ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/TestkitProblem$Missing 1 canEqual (Ljava/lang/Object;)Z
+method com/histmersion/plugin/testkit/TestkitProblem$Missing 1 copy (Ljava/lang/String;)Lcom/histmersion/plugin/testkit/TestkitProblem$Missing;
+method com/histmersion/plugin/testkit/TestkitProblem$Missing 1 copy$default$1 ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/TestkitProblem$Missing 1 equals (Ljava/lang/Object;)Z
+method com/histmersion/plugin/testkit/TestkitProblem$Missing 1 hashCode ()I
+method com/histmersion/plugin/testkit/TestkitProblem$Missing 1 ordinal ()I
+method com/histmersion/plugin/testkit/TestkitProblem$Missing 1 plugin ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/TestkitProblem$Missing 1 productArity ()I
+method com/histmersion/plugin/testkit/TestkitProblem$Missing 1 productElement (I)Ljava/lang/Object;
+method com/histmersion/plugin/testkit/TestkitProblem$Missing 1 productElementName (I)Ljava/lang/String;
+method com/histmersion/plugin/testkit/TestkitProblem$Missing 1 productPrefix ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/TestkitProblem$Missing 1 toString ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/TestkitProblem$Missing 9 apply (Ljava/lang/String;)Lcom/histmersion/plugin/testkit/TestkitProblem$Missing;
+method com/histmersion/plugin/testkit/TestkitProblem$Missing 9 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/testkit/TestkitProblem$Missing;
+method com/histmersion/plugin/testkit/TestkitProblem$Missing 9 unapply (Lcom/histmersion/plugin/testkit/TestkitProblem$Missing;)Lcom/histmersion/plugin/testkit/TestkitProblem$Missing;
+method com/histmersion/plugin/testkit/TestkitProblem$Missing$ 1 <init> ()V
+method com/histmersion/plugin/testkit/TestkitProblem$Missing$ 1 apply (Ljava/lang/String;)Lcom/histmersion/plugin/testkit/TestkitProblem$Missing;
+method com/histmersion/plugin/testkit/TestkitProblem$Missing$ 1 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/testkit/TestkitProblem$Missing;
+method com/histmersion/plugin/testkit/TestkitProblem$Missing$ 1 toString ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/TestkitProblem$Missing$ 1 unapply (Lcom/histmersion/plugin/testkit/TestkitProblem$Missing;)Lcom/histmersion/plugin/testkit/TestkitProblem$Missing;
+method com/histmersion/plugin/testkit/TestkitProblem$Missing$ 4161 fromProduct (Lscala/Product;)Ljava/lang/Object;
+method com/histmersion/plugin/testkit/TestkitProblem$Missing$ 9 <clinit> ()V
+method com/histmersion/plugin/testkit/TestkitProblem$NoFetcher 1 <init> (Ljava/lang/String;)V
+method com/histmersion/plugin/testkit/TestkitProblem$NoFetcher 1 _1 ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/TestkitProblem$NoFetcher 1 canEqual (Ljava/lang/Object;)Z
+method com/histmersion/plugin/testkit/TestkitProblem$NoFetcher 1 copy (Ljava/lang/String;)Lcom/histmersion/plugin/testkit/TestkitProblem$NoFetcher;
+method com/histmersion/plugin/testkit/TestkitProblem$NoFetcher 1 copy$default$1 ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/TestkitProblem$NoFetcher 1 equals (Ljava/lang/Object;)Z
+method com/histmersion/plugin/testkit/TestkitProblem$NoFetcher 1 fetcher ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/TestkitProblem$NoFetcher 1 hashCode ()I
+method com/histmersion/plugin/testkit/TestkitProblem$NoFetcher 1 ordinal ()I
+method com/histmersion/plugin/testkit/TestkitProblem$NoFetcher 1 productArity ()I
+method com/histmersion/plugin/testkit/TestkitProblem$NoFetcher 1 productElement (I)Ljava/lang/Object;
+method com/histmersion/plugin/testkit/TestkitProblem$NoFetcher 1 productElementName (I)Ljava/lang/String;
+method com/histmersion/plugin/testkit/TestkitProblem$NoFetcher 1 productPrefix ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/TestkitProblem$NoFetcher 1 toString ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/TestkitProblem$NoFetcher 9 apply (Ljava/lang/String;)Lcom/histmersion/plugin/testkit/TestkitProblem$NoFetcher;
+method com/histmersion/plugin/testkit/TestkitProblem$NoFetcher 9 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/testkit/TestkitProblem$NoFetcher;
+method com/histmersion/plugin/testkit/TestkitProblem$NoFetcher 9 unapply (Lcom/histmersion/plugin/testkit/TestkitProblem$NoFetcher;)Lcom/histmersion/plugin/testkit/TestkitProblem$NoFetcher;
+method com/histmersion/plugin/testkit/TestkitProblem$NoFetcher$ 1 <init> ()V
+method com/histmersion/plugin/testkit/TestkitProblem$NoFetcher$ 1 apply (Ljava/lang/String;)Lcom/histmersion/plugin/testkit/TestkitProblem$NoFetcher;
+method com/histmersion/plugin/testkit/TestkitProblem$NoFetcher$ 1 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/testkit/TestkitProblem$NoFetcher;
+method com/histmersion/plugin/testkit/TestkitProblem$NoFetcher$ 1 toString ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/TestkitProblem$NoFetcher$ 1 unapply (Lcom/histmersion/plugin/testkit/TestkitProblem$NoFetcher;)Lcom/histmersion/plugin/testkit/TestkitProblem$NoFetcher;
+method com/histmersion/plugin/testkit/TestkitProblem$NoFetcher$ 4161 fromProduct (Lscala/Product;)Ljava/lang/Object;
+method com/histmersion/plugin/testkit/TestkitProblem$NoFetcher$ 9 <clinit> ()V
+method com/histmersion/plugin/testkit/TestkitProblem$NoVault 1 <init> (Ljava/lang/String;)V
+method com/histmersion/plugin/testkit/TestkitProblem$NoVault 1 _1 ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/TestkitProblem$NoVault 1 canEqual (Ljava/lang/Object;)Z
+method com/histmersion/plugin/testkit/TestkitProblem$NoVault 1 copy (Ljava/lang/String;)Lcom/histmersion/plugin/testkit/TestkitProblem$NoVault;
+method com/histmersion/plugin/testkit/TestkitProblem$NoVault 1 copy$default$1 ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/TestkitProblem$NoVault 1 equals (Ljava/lang/Object;)Z
+method com/histmersion/plugin/testkit/TestkitProblem$NoVault 1 hashCode ()I
+method com/histmersion/plugin/testkit/TestkitProblem$NoVault 1 ordinal ()I
+method com/histmersion/plugin/testkit/TestkitProblem$NoVault 1 productArity ()I
+method com/histmersion/plugin/testkit/TestkitProblem$NoVault 1 productElement (I)Ljava/lang/Object;
+method com/histmersion/plugin/testkit/TestkitProblem$NoVault 1 productElementName (I)Ljava/lang/String;
+method com/histmersion/plugin/testkit/TestkitProblem$NoVault 1 productPrefix ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/TestkitProblem$NoVault 1 toString ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/TestkitProblem$NoVault 1 vault ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/TestkitProblem$NoVault 9 apply (Ljava/lang/String;)Lcom/histmersion/plugin/testkit/TestkitProblem$NoVault;
+method com/histmersion/plugin/testkit/TestkitProblem$NoVault 9 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/testkit/TestkitProblem$NoVault;
+method com/histmersion/plugin/testkit/TestkitProblem$NoVault 9 unapply (Lcom/histmersion/plugin/testkit/TestkitProblem$NoVault;)Lcom/histmersion/plugin/testkit/TestkitProblem$NoVault;
+method com/histmersion/plugin/testkit/TestkitProblem$NoVault$ 1 <init> ()V
+method com/histmersion/plugin/testkit/TestkitProblem$NoVault$ 1 apply (Ljava/lang/String;)Lcom/histmersion/plugin/testkit/TestkitProblem$NoVault;
+method com/histmersion/plugin/testkit/TestkitProblem$NoVault$ 1 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/testkit/TestkitProblem$NoVault;
+method com/histmersion/plugin/testkit/TestkitProblem$NoVault$ 1 toString ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/TestkitProblem$NoVault$ 1 unapply (Lcom/histmersion/plugin/testkit/TestkitProblem$NoVault;)Lcom/histmersion/plugin/testkit/TestkitProblem$NoVault;
+method com/histmersion/plugin/testkit/TestkitProblem$NoVault$ 4161 fromProduct (Lscala/Product;)Ljava/lang/Object;
+method com/histmersion/plugin/testkit/TestkitProblem$NoVault$ 9 <clinit> ()V
+method com/histmersion/plugin/testkit/TestkitProblem$NothingRecorded 1 <init> (Ljava/lang/String;)V
+method com/histmersion/plugin/testkit/TestkitProblem$NothingRecorded 1 _1 ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/TestkitProblem$NothingRecorded 1 canEqual (Ljava/lang/Object;)Z
+method com/histmersion/plugin/testkit/TestkitProblem$NothingRecorded 1 copy (Ljava/lang/String;)Lcom/histmersion/plugin/testkit/TestkitProblem$NothingRecorded;
+method com/histmersion/plugin/testkit/TestkitProblem$NothingRecorded 1 copy$default$1 ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/TestkitProblem$NothingRecorded 1 directory ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/TestkitProblem$NothingRecorded 1 equals (Ljava/lang/Object;)Z
+method com/histmersion/plugin/testkit/TestkitProblem$NothingRecorded 1 hashCode ()I
+method com/histmersion/plugin/testkit/TestkitProblem$NothingRecorded 1 ordinal ()I
+method com/histmersion/plugin/testkit/TestkitProblem$NothingRecorded 1 productArity ()I
+method com/histmersion/plugin/testkit/TestkitProblem$NothingRecorded 1 productElement (I)Ljava/lang/Object;
+method com/histmersion/plugin/testkit/TestkitProblem$NothingRecorded 1 productElementName (I)Ljava/lang/String;
+method com/histmersion/plugin/testkit/TestkitProblem$NothingRecorded 1 productPrefix ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/TestkitProblem$NothingRecorded 1 toString ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/TestkitProblem$NothingRecorded 9 apply (Ljava/lang/String;)Lcom/histmersion/plugin/testkit/TestkitProblem$NothingRecorded;
+method com/histmersion/plugin/testkit/TestkitProblem$NothingRecorded 9 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/testkit/TestkitProblem$NothingRecorded;
+method com/histmersion/plugin/testkit/TestkitProblem$NothingRecorded 9 unapply (Lcom/histmersion/plugin/testkit/TestkitProblem$NothingRecorded;)Lcom/histmersion/plugin/testkit/TestkitProblem$NothingRecorded;
+method com/histmersion/plugin/testkit/TestkitProblem$NothingRecorded$ 1 <init> ()V
+method com/histmersion/plugin/testkit/TestkitProblem$NothingRecorded$ 1 apply (Ljava/lang/String;)Lcom/histmersion/plugin/testkit/TestkitProblem$NothingRecorded;
+method com/histmersion/plugin/testkit/TestkitProblem$NothingRecorded$ 1 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/testkit/TestkitProblem$NothingRecorded;
+method com/histmersion/plugin/testkit/TestkitProblem$NothingRecorded$ 1 toString ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/TestkitProblem$NothingRecorded$ 1 unapply (Lcom/histmersion/plugin/testkit/TestkitProblem$NothingRecorded;)Lcom/histmersion/plugin/testkit/TestkitProblem$NothingRecorded;
+method com/histmersion/plugin/testkit/TestkitProblem$NothingRecorded$ 4161 fromProduct (Lscala/Product;)Ljava/lang/Object;
+method com/histmersion/plugin/testkit/TestkitProblem$NothingRecorded$ 9 <clinit> ()V
+method com/histmersion/plugin/testkit/TestkitProblem$Unanswered 1 <init> (Ljava/lang/String;)V
+method com/histmersion/plugin/testkit/TestkitProblem$Unanswered 1 _1 ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/TestkitProblem$Unanswered 1 canEqual (Ljava/lang/Object;)Z
+method com/histmersion/plugin/testkit/TestkitProblem$Unanswered 1 copy (Ljava/lang/String;)Lcom/histmersion/plugin/testkit/TestkitProblem$Unanswered;
+method com/histmersion/plugin/testkit/TestkitProblem$Unanswered 1 copy$default$1 ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/TestkitProblem$Unanswered 1 equals (Ljava/lang/Object;)Z
+method com/histmersion/plugin/testkit/TestkitProblem$Unanswered 1 hashCode ()I
+method com/histmersion/plugin/testkit/TestkitProblem$Unanswered 1 ordinal ()I
+method com/histmersion/plugin/testkit/TestkitProblem$Unanswered 1 productArity ()I
+method com/histmersion/plugin/testkit/TestkitProblem$Unanswered 1 productElement (I)Ljava/lang/Object;
+method com/histmersion/plugin/testkit/TestkitProblem$Unanswered 1 productElementName (I)Ljava/lang/String;
+method com/histmersion/plugin/testkit/TestkitProblem$Unanswered 1 productPrefix ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/TestkitProblem$Unanswered 1 toString ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/TestkitProblem$Unanswered 1 url ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/TestkitProblem$Unanswered 9 apply (Ljava/lang/String;)Lcom/histmersion/plugin/testkit/TestkitProblem$Unanswered;
+method com/histmersion/plugin/testkit/TestkitProblem$Unanswered 9 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/testkit/TestkitProblem$Unanswered;
+method com/histmersion/plugin/testkit/TestkitProblem$Unanswered 9 unapply (Lcom/histmersion/plugin/testkit/TestkitProblem$Unanswered;)Lcom/histmersion/plugin/testkit/TestkitProblem$Unanswered;
+method com/histmersion/plugin/testkit/TestkitProblem$Unanswered$ 1 <init> ()V
+method com/histmersion/plugin/testkit/TestkitProblem$Unanswered$ 1 apply (Ljava/lang/String;)Lcom/histmersion/plugin/testkit/TestkitProblem$Unanswered;
+method com/histmersion/plugin/testkit/TestkitProblem$Unanswered$ 1 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/testkit/TestkitProblem$Unanswered;
+method com/histmersion/plugin/testkit/TestkitProblem$Unanswered$ 1 toString ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/TestkitProblem$Unanswered$ 1 unapply (Lcom/histmersion/plugin/testkit/TestkitProblem$Unanswered;)Lcom/histmersion/plugin/testkit/TestkitProblem$Unanswered;
+method com/histmersion/plugin/testkit/TestkitProblem$Unanswered$ 4161 fromProduct (Lscala/Product;)Ljava/lang/Object;
+method com/histmersion/plugin/testkit/TestkitProblem$Unanswered$ 9 <clinit> ()V
+method com/histmersion/plugin/testkit/TestkitProblem$Unparsed 1 <init> (Ljava/lang/String;)V
+method com/histmersion/plugin/testkit/TestkitProblem$Unparsed 1 _1 ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/TestkitProblem$Unparsed 1 canEqual (Ljava/lang/Object;)Z
+method com/histmersion/plugin/testkit/TestkitProblem$Unparsed 1 copy (Ljava/lang/String;)Lcom/histmersion/plugin/testkit/TestkitProblem$Unparsed;
+method com/histmersion/plugin/testkit/TestkitProblem$Unparsed 1 copy$default$1 ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/TestkitProblem$Unparsed 1 equals (Ljava/lang/Object;)Z
+method com/histmersion/plugin/testkit/TestkitProblem$Unparsed 1 hashCode ()I
+method com/histmersion/plugin/testkit/TestkitProblem$Unparsed 1 ordinal ()I
+method com/histmersion/plugin/testkit/TestkitProblem$Unparsed 1 plugin ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/TestkitProblem$Unparsed 1 productArity ()I
+method com/histmersion/plugin/testkit/TestkitProblem$Unparsed 1 productElement (I)Ljava/lang/Object;
+method com/histmersion/plugin/testkit/TestkitProblem$Unparsed 1 productElementName (I)Ljava/lang/String;
+method com/histmersion/plugin/testkit/TestkitProblem$Unparsed 1 productPrefix ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/TestkitProblem$Unparsed 1 toString ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/TestkitProblem$Unparsed 9 apply (Ljava/lang/String;)Lcom/histmersion/plugin/testkit/TestkitProblem$Unparsed;
+method com/histmersion/plugin/testkit/TestkitProblem$Unparsed 9 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/testkit/TestkitProblem$Unparsed;
+method com/histmersion/plugin/testkit/TestkitProblem$Unparsed 9 unapply (Lcom/histmersion/plugin/testkit/TestkitProblem$Unparsed;)Lcom/histmersion/plugin/testkit/TestkitProblem$Unparsed;
+method com/histmersion/plugin/testkit/TestkitProblem$Unparsed$ 1 <init> ()V
+method com/histmersion/plugin/testkit/TestkitProblem$Unparsed$ 1 apply (Ljava/lang/String;)Lcom/histmersion/plugin/testkit/TestkitProblem$Unparsed;
+method com/histmersion/plugin/testkit/TestkitProblem$Unparsed$ 1 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/testkit/TestkitProblem$Unparsed;
+method com/histmersion/plugin/testkit/TestkitProblem$Unparsed$ 1 toString ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/TestkitProblem$Unparsed$ 1 unapply (Lcom/histmersion/plugin/testkit/TestkitProblem$Unparsed;)Lcom/histmersion/plugin/testkit/TestkitProblem$Unparsed;
+method com/histmersion/plugin/testkit/TestkitProblem$Unparsed$ 4161 fromProduct (Lscala/Product;)Ljava/lang/Object;
+method com/histmersion/plugin/testkit/TestkitProblem$Unparsed$ 9 <clinit> ()V
+method com/histmersion/plugin/testkit/TestkitProblem$Unreadable 1 <init> (Ljava/lang/String;)V
+method com/histmersion/plugin/testkit/TestkitProblem$Unreadable 1 _1 ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/TestkitProblem$Unreadable 1 canEqual (Ljava/lang/Object;)Z
+method com/histmersion/plugin/testkit/TestkitProblem$Unreadable 1 copy (Ljava/lang/String;)Lcom/histmersion/plugin/testkit/TestkitProblem$Unreadable;
+method com/histmersion/plugin/testkit/TestkitProblem$Unreadable 1 copy$default$1 ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/TestkitProblem$Unreadable 1 directory ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/TestkitProblem$Unreadable 1 equals (Ljava/lang/Object;)Z
+method com/histmersion/plugin/testkit/TestkitProblem$Unreadable 1 hashCode ()I
+method com/histmersion/plugin/testkit/TestkitProblem$Unreadable 1 ordinal ()I
+method com/histmersion/plugin/testkit/TestkitProblem$Unreadable 1 productArity ()I
+method com/histmersion/plugin/testkit/TestkitProblem$Unreadable 1 productElement (I)Ljava/lang/Object;
+method com/histmersion/plugin/testkit/TestkitProblem$Unreadable 1 productElementName (I)Ljava/lang/String;
+method com/histmersion/plugin/testkit/TestkitProblem$Unreadable 1 productPrefix ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/TestkitProblem$Unreadable 1 toString ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/TestkitProblem$Unreadable 9 apply (Ljava/lang/String;)Lcom/histmersion/plugin/testkit/TestkitProblem$Unreadable;
+method com/histmersion/plugin/testkit/TestkitProblem$Unreadable 9 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/testkit/TestkitProblem$Unreadable;
+method com/histmersion/plugin/testkit/TestkitProblem$Unreadable 9 unapply (Lcom/histmersion/plugin/testkit/TestkitProblem$Unreadable;)Lcom/histmersion/plugin/testkit/TestkitProblem$Unreadable;
+method com/histmersion/plugin/testkit/TestkitProblem$Unreadable$ 1 <init> ()V
+method com/histmersion/plugin/testkit/TestkitProblem$Unreadable$ 1 apply (Ljava/lang/String;)Lcom/histmersion/plugin/testkit/TestkitProblem$Unreadable;
+method com/histmersion/plugin/testkit/TestkitProblem$Unreadable$ 1 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/testkit/TestkitProblem$Unreadable;
+method com/histmersion/plugin/testkit/TestkitProblem$Unreadable$ 1 toString ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/TestkitProblem$Unreadable$ 1 unapply (Lcom/histmersion/plugin/testkit/TestkitProblem$Unreadable;)Lcom/histmersion/plugin/testkit/TestkitProblem$Unreadable;
+method com/histmersion/plugin/testkit/TestkitProblem$Unreadable$ 4161 fromProduct (Lscala/Product;)Ljava/lang/Object;
+method com/histmersion/plugin/testkit/TestkitProblem$Unreadable$ 9 <clinit> ()V
+method com/histmersion/plugin/testkit/TestkitProblem$Unrecorded 1 <init> (Lscala/collection/immutable/Vector;)V signature=(Lscala/collection/immutable/Vector<Ljava/lang/String;>;)V
+method com/histmersion/plugin/testkit/TestkitProblem$Unrecorded 1 _1 ()Lscala/collection/immutable/Vector; signature=()Lscala/collection/immutable/Vector<Ljava/lang/String;>;
+method com/histmersion/plugin/testkit/TestkitProblem$Unrecorded 1 canEqual (Ljava/lang/Object;)Z
+method com/histmersion/plugin/testkit/TestkitProblem$Unrecorded 1 copy (Lscala/collection/immutable/Vector;)Lcom/histmersion/plugin/testkit/TestkitProblem$Unrecorded; signature=(Lscala/collection/immutable/Vector<Ljava/lang/String;>;)Lcom/histmersion/plugin/testkit/TestkitProblem$Unrecorded;
+method com/histmersion/plugin/testkit/TestkitProblem$Unrecorded 1 copy$default$1 ()Lscala/collection/immutable/Vector; signature=()Lscala/collection/immutable/Vector<Ljava/lang/String;>;
+method com/histmersion/plugin/testkit/TestkitProblem$Unrecorded 1 equals (Ljava/lang/Object;)Z
+method com/histmersion/plugin/testkit/TestkitProblem$Unrecorded 1 hashCode ()I
+method com/histmersion/plugin/testkit/TestkitProblem$Unrecorded 1 ordinal ()I
+method com/histmersion/plugin/testkit/TestkitProblem$Unrecorded 1 productArity ()I
+method com/histmersion/plugin/testkit/TestkitProblem$Unrecorded 1 productElement (I)Ljava/lang/Object;
+method com/histmersion/plugin/testkit/TestkitProblem$Unrecorded 1 productElementName (I)Ljava/lang/String;
+method com/histmersion/plugin/testkit/TestkitProblem$Unrecorded 1 productPrefix ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/TestkitProblem$Unrecorded 1 toString ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/TestkitProblem$Unrecorded 1 urls ()Lscala/collection/immutable/Vector; signature=()Lscala/collection/immutable/Vector<Ljava/lang/String;>;
+method com/histmersion/plugin/testkit/TestkitProblem$Unrecorded 9 apply (Lscala/collection/immutable/Vector;)Lcom/histmersion/plugin/testkit/TestkitProblem$Unrecorded; signature=(Lscala/collection/immutable/Vector<Ljava/lang/String;>;)Lcom/histmersion/plugin/testkit/TestkitProblem$Unrecorded;
+method com/histmersion/plugin/testkit/TestkitProblem$Unrecorded 9 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/testkit/TestkitProblem$Unrecorded;
+method com/histmersion/plugin/testkit/TestkitProblem$Unrecorded 9 unapply (Lcom/histmersion/plugin/testkit/TestkitProblem$Unrecorded;)Lcom/histmersion/plugin/testkit/TestkitProblem$Unrecorded;
+method com/histmersion/plugin/testkit/TestkitProblem$Unrecorded$ 1 <init> ()V
+method com/histmersion/plugin/testkit/TestkitProblem$Unrecorded$ 1 apply (Lscala/collection/immutable/Vector;)Lcom/histmersion/plugin/testkit/TestkitProblem$Unrecorded; signature=(Lscala/collection/immutable/Vector<Ljava/lang/String;>;)Lcom/histmersion/plugin/testkit/TestkitProblem$Unrecorded;
+method com/histmersion/plugin/testkit/TestkitProblem$Unrecorded$ 1 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/testkit/TestkitProblem$Unrecorded;
+method com/histmersion/plugin/testkit/TestkitProblem$Unrecorded$ 1 toString ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/TestkitProblem$Unrecorded$ 1 unapply (Lcom/histmersion/plugin/testkit/TestkitProblem$Unrecorded;)Lcom/histmersion/plugin/testkit/TestkitProblem$Unrecorded;
+method com/histmersion/plugin/testkit/TestkitProblem$Unrecorded$ 4161 fromProduct (Lscala/Product;)Ljava/lang/Object;
+method com/histmersion/plugin/testkit/TestkitProblem$Unrecorded$ 9 <clinit> ()V
+method com/histmersion/plugin/testkit/Wire 1 <init> (Lscala/Function1;Ljava/util/concurrent/atomic/AtomicReference;Ljava/util/concurrent/atomic/AtomicReference;Lscala/Option;)V signature=(Lscala/Function1<Lcom/histmersion/util/http/Request;Lscala/util/Either<Lcom/histmersion/util/nonempty/NonEmptyVector<Lcom/histmersion/domain/kernel/problem/Problem;>;Lcom/histmersion/util/http/Response;>;>;Ljava/util/concurrent/atomic/AtomicReference<Lscala/collection/immutable/Vector<Lcom/histmersion/plugin/testkit/PluginHarness$Request;>;>;Ljava/util/concurrent/atomic/AtomicReference<Lscala/collection/immutable/Vector<Lcom/histmersion/util/nonempty/NonEmptyVector<Lcom/histmersion/domain/kernel/problem/Problem;>;>;>;Lscala/Option<Lcom/histmersion/plugin/testkit/Wire$Network;>;)V
+method com/histmersion/plugin/testkit/Wire 1 outbound ()Lcom/histmersion/util/http/Http;
+method com/histmersion/plugin/testkit/Wire 1 problems ()Lscala/Option; signature=()Lscala/Option<Lcom/histmersion/util/nonempty/NonEmptyVector<Lcom/histmersion/domain/kernel/problem/Problem;>;>;
+method com/histmersion/plugin/testkit/Wire 1 requests ()Lscala/collection/immutable/Vector; signature=()Lscala/collection/immutable/Vector<Lcom/histmersion/plugin/testkit/PluginHarness$Request;>;
+method com/histmersion/plugin/testkit/Wire 9 live (Lcom/histmersion/util/http/Http;)Lcom/histmersion/plugin/testkit/Wire;
+method com/histmersion/plugin/testkit/Wire 9 recording (Lcom/histmersion/util/http/Http;Lcom/histmersion/plugin/testkit/Recordings;)Lcom/histmersion/plugin/testkit/Wire;
+method com/histmersion/plugin/testkit/Wire 9 replaying (Lscala/collection/immutable/Vector;)Lcom/histmersion/plugin/testkit/Wire; signature=(Lscala/collection/immutable/Vector<Lcom/histmersion/plugin/testkit/Recordings$Entry;>;)Lcom/histmersion/plugin/testkit/Wire;
+method com/histmersion/plugin/testkit/Wire 9 stubbed (Lscala/collection/immutable/Map;)Lcom/histmersion/plugin/testkit/Wire; signature=(Lscala/collection/immutable/Map<Ljava/lang/String;Lcom/histmersion/util/http/Response;>;)Lcom/histmersion/plugin/testkit/Wire;
+method com/histmersion/plugin/testkit/Wire$ 1 com$histmersion$plugin$testkit$Wire$$$kept ()Lscala/collection/immutable/Vector; signature=()Lscala/collection/immutable/Vector<Ljava/lang/String;>;
+method com/histmersion/plugin/testkit/Wire$ 1 live (Lcom/histmersion/util/http/Http;)Lcom/histmersion/plugin/testkit/Wire;
+method com/histmersion/plugin/testkit/Wire$ 1 recording (Lcom/histmersion/util/http/Http;Lcom/histmersion/plugin/testkit/Recordings;)Lcom/histmersion/plugin/testkit/Wire;
+method com/histmersion/plugin/testkit/Wire$ 1 replaying (Lscala/collection/immutable/Vector;)Lcom/histmersion/plugin/testkit/Wire; signature=(Lscala/collection/immutable/Vector<Lcom/histmersion/plugin/testkit/Recordings$Entry;>;)Lcom/histmersion/plugin/testkit/Wire;
+method com/histmersion/plugin/testkit/Wire$ 1 stubbed (Lscala/collection/immutable/Map;)Lcom/histmersion/plugin/testkit/Wire; signature=(Lscala/collection/immutable/Map<Ljava/lang/String;Lcom/histmersion/util/http/Response;>;)Lcom/histmersion/plugin/testkit/Wire;
+method com/histmersion/plugin/testkit/Wire$ 4121 com$histmersion$plugin$testkit$Wire$$anon$1$$_$applyOrElse$$anonfun$1 (Ljava/lang/String;Ljava/lang/String;)Z
+method com/histmersion/plugin/testkit/Wire$ 4121 com$histmersion$plugin$testkit$Wire$$anon$1$$_$isDefinedAt$$anonfun$1 (Ljava/lang/String;Ljava/lang/String;)Z
+method com/histmersion/plugin/testkit/Wire$ 9 <clinit> ()V
+method com/histmersion/plugin/testkit/Wire$Network 1 <init> (Lscala/Function1;Lscala/Function3;)V signature=(Lscala/Function1<Ljava/lang/String;Lscala/util/Either<Lcom/histmersion/util/nonempty/NonEmptyVector<Lcom/histmersion/domain/kernel/problem/Problem;>;Lscala/collection/immutable/Vector<[B>;>;>;Lscala/Function3<Lcom/histmersion/util/http/Request;[BLjava/lang/Long;Lscala/util/Either<Lcom/histmersion/util/nonempty/NonEmptyVector<Lcom/histmersion/domain/kernel/problem/Problem;>;Lcom/histmersion/util/http/Response;>;>;)V
+method com/histmersion/plugin/testkit/Wire$Network 1 _1 ()Lscala/Function1; signature=()Lscala/Function1<Ljava/lang/String;Lscala/util/Either<Lcom/histmersion/util/nonempty/NonEmptyVector<Lcom/histmersion/domain/kernel/problem/Problem;>;Lscala/collection/immutable/Vector<[B>;>;>;
+method com/histmersion/plugin/testkit/Wire$Network 1 _2 ()Lscala/Function3; signature=()Lscala/Function3<Lcom/histmersion/util/http/Request;[BLjava/lang/Long;Lscala/util/Either<Lcom/histmersion/util/nonempty/NonEmptyVector<Lcom/histmersion/domain/kernel/problem/Problem;>;Lcom/histmersion/util/http/Response;>;>;
+method com/histmersion/plugin/testkit/Wire$Network 1 canEqual (Ljava/lang/Object;)Z
+method com/histmersion/plugin/testkit/Wire$Network 1 copy (Lscala/Function1;Lscala/Function3;)Lcom/histmersion/plugin/testkit/Wire$Network; signature=(Lscala/Function1<Ljava/lang/String;Lscala/util/Either<Lcom/histmersion/util/nonempty/NonEmptyVector<Lcom/histmersion/domain/kernel/problem/Problem;>;Lscala/collection/immutable/Vector<[B>;>;>;Lscala/Function3<Lcom/histmersion/util/http/Request;[BLjava/lang/Long;Lscala/util/Either<Lcom/histmersion/util/nonempty/NonEmptyVector<Lcom/histmersion/domain/kernel/problem/Problem;>;Lcom/histmersion/util/http/Response;>;>;)Lcom/histmersion/plugin/testkit/Wire$Network;
+method com/histmersion/plugin/testkit/Wire$Network 1 copy$default$1 ()Lscala/Function1; signature=()Lscala/Function1<Ljava/lang/String;Lscala/util/Either<Lcom/histmersion/util/nonempty/NonEmptyVector<Lcom/histmersion/domain/kernel/problem/Problem;>;Lscala/collection/immutable/Vector<[B>;>;>;
+method com/histmersion/plugin/testkit/Wire$Network 1 copy$default$2 ()Lscala/Function3; signature=()Lscala/Function3<Lcom/histmersion/util/http/Request;[BLjava/lang/Long;Lscala/util/Either<Lcom/histmersion/util/nonempty/NonEmptyVector<Lcom/histmersion/domain/kernel/problem/Problem;>;Lcom/histmersion/util/http/Response;>;>;
+method com/histmersion/plugin/testkit/Wire$Network 1 download ()Lscala/Function3; signature=()Lscala/Function3<Lcom/histmersion/util/http/Request;[BLjava/lang/Long;Lscala/util/Either<Lcom/histmersion/util/nonempty/NonEmptyVector<Lcom/histmersion/domain/kernel/problem/Problem;>;Lcom/histmersion/util/http/Response;>;>;
+method com/histmersion/plugin/testkit/Wire$Network 1 equals (Ljava/lang/Object;)Z
+method com/histmersion/plugin/testkit/Wire$Network 1 hashCode ()I
+method com/histmersion/plugin/testkit/Wire$Network 1 productArity ()I
+method com/histmersion/plugin/testkit/Wire$Network 1 productElement (I)Ljava/lang/Object;
+method com/histmersion/plugin/testkit/Wire$Network 1 productElementName (I)Ljava/lang/String;
+method com/histmersion/plugin/testkit/Wire$Network 1 productElementNames ()Lscala/collection/Iterator; signature=()Lscala/collection/Iterator<Ljava/lang/String;>;
+method com/histmersion/plugin/testkit/Wire$Network 1 productIterator ()Lscala/collection/Iterator; signature=()Lscala/collection/Iterator<Ljava/lang/Object;>;
+method com/histmersion/plugin/testkit/Wire$Network 1 productPrefix ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/Wire$Network 1 resolve ()Lscala/Function1; signature=()Lscala/Function1<Ljava/lang/String;Lscala/util/Either<Lcom/histmersion/util/nonempty/NonEmptyVector<Lcom/histmersion/domain/kernel/problem/Problem;>;Lscala/collection/immutable/Vector<[B>;>;>;
+method com/histmersion/plugin/testkit/Wire$Network 1 toString ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/Wire$Network 9 apply (Lscala/Function1;Lscala/Function3;)Lcom/histmersion/plugin/testkit/Wire$Network; signature=(Lscala/Function1<Ljava/lang/String;Lscala/util/Either<Lcom/histmersion/util/nonempty/NonEmptyVector<Lcom/histmersion/domain/kernel/problem/Problem;>;Lscala/collection/immutable/Vector<[B>;>;>;Lscala/Function3<Lcom/histmersion/util/http/Request;[BLjava/lang/Long;Lscala/util/Either<Lcom/histmersion/util/nonempty/NonEmptyVector<Lcom/histmersion/domain/kernel/problem/Problem;>;Lcom/histmersion/util/http/Response;>;>;)Lcom/histmersion/plugin/testkit/Wire$Network;
+method com/histmersion/plugin/testkit/Wire$Network 9 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/testkit/Wire$Network;
+method com/histmersion/plugin/testkit/Wire$Network 9 unapply (Lcom/histmersion/plugin/testkit/Wire$Network;)Lcom/histmersion/plugin/testkit/Wire$Network;
+method com/histmersion/plugin/testkit/Wire$Network$ 1 <init> ()V
+method com/histmersion/plugin/testkit/Wire$Network$ 1 apply (Lscala/Function1;Lscala/Function3;)Lcom/histmersion/plugin/testkit/Wire$Network; signature=(Lscala/Function1<Ljava/lang/String;Lscala/util/Either<Lcom/histmersion/util/nonempty/NonEmptyVector<Lcom/histmersion/domain/kernel/problem/Problem;>;Lscala/collection/immutable/Vector<[B>;>;>;Lscala/Function3<Lcom/histmersion/util/http/Request;[BLjava/lang/Long;Lscala/util/Either<Lcom/histmersion/util/nonempty/NonEmptyVector<Lcom/histmersion/domain/kernel/problem/Problem;>;Lcom/histmersion/util/http/Response;>;>;)Lcom/histmersion/plugin/testkit/Wire$Network;
+method com/histmersion/plugin/testkit/Wire$Network$ 1 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/testkit/Wire$Network;
+method com/histmersion/plugin/testkit/Wire$Network$ 1 toString ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/Wire$Network$ 1 unapply (Lcom/histmersion/plugin/testkit/Wire$Network;)Lcom/histmersion/plugin/testkit/Wire$Network;
+method com/histmersion/plugin/testkit/Wire$Network$ 4161 fromProduct (Lscala/Product;)Ljava/lang/Object;
+method com/histmersion/plugin/testkit/Wire$Network$ 9 <clinit> ()V
+method com/histmersion/plugin/testkit/recorded/Exchange 1 <init> (Ljava/lang/String;Ljava/lang/String;Lscala/Option;Lscala/collection/immutable/Vector;)V signature=(Ljava/lang/String;Ljava/lang/String;Lscala/Option<Ljava/lang/Integer;>;Lscala/collection/immutable/Vector<Lcom/histmersion/plugin/testkit/recorded/Exchange$Kept;>;)V
+method com/histmersion/plugin/testkit/recorded/Exchange 1 _1 ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/recorded/Exchange 1 _2 ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/recorded/Exchange 1 _3 ()Lscala/Option; signature=()Lscala/Option<Ljava/lang/Integer;>;
+method com/histmersion/plugin/testkit/recorded/Exchange 1 _4 ()Lscala/collection/immutable/Vector; signature=()Lscala/collection/immutable/Vector<Lcom/histmersion/plugin/testkit/recorded/Exchange$Kept;>;
+method com/histmersion/plugin/testkit/recorded/Exchange 1 canEqual (Ljava/lang/Object;)Z
+method com/histmersion/plugin/testkit/recorded/Exchange 1 copy (Ljava/lang/String;Ljava/lang/String;Lscala/Option;Lscala/collection/immutable/Vector;)Lcom/histmersion/plugin/testkit/recorded/Exchange; signature=(Ljava/lang/String;Ljava/lang/String;Lscala/Option<Ljava/lang/Integer;>;Lscala/collection/immutable/Vector<Lcom/histmersion/plugin/testkit/recorded/Exchange$Kept;>;)Lcom/histmersion/plugin/testkit/recorded/Exchange;
+method com/histmersion/plugin/testkit/recorded/Exchange 1 copy$default$1 ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/recorded/Exchange 1 copy$default$2 ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/recorded/Exchange 1 copy$default$3 ()Lscala/Option; signature=()Lscala/Option<Ljava/lang/Integer;>;
+method com/histmersion/plugin/testkit/recorded/Exchange 1 copy$default$4 ()Lscala/collection/immutable/Vector; signature=()Lscala/collection/immutable/Vector<Lcom/histmersion/plugin/testkit/recorded/Exchange$Kept;>;
+method com/histmersion/plugin/testkit/recorded/Exchange 1 equals (Ljava/lang/Object;)Z
+method com/histmersion/plugin/testkit/recorded/Exchange 1 hashCode ()I
+method com/histmersion/plugin/testkit/recorded/Exchange 1 headers ()Lscala/collection/immutable/Vector; signature=()Lscala/collection/immutable/Vector<Lcom/histmersion/plugin/testkit/recorded/Exchange$Kept;>;
+method com/histmersion/plugin/testkit/recorded/Exchange 1 productArity ()I
+method com/histmersion/plugin/testkit/recorded/Exchange 1 productElement (I)Ljava/lang/Object;
+method com/histmersion/plugin/testkit/recorded/Exchange 1 productElementName (I)Ljava/lang/String;
+method com/histmersion/plugin/testkit/recorded/Exchange 1 productElementNames ()Lscala/collection/Iterator; signature=()Lscala/collection/Iterator<Ljava/lang/String;>;
+method com/histmersion/plugin/testkit/recorded/Exchange 1 productIterator ()Lscala/collection/Iterator; signature=()Lscala/collection/Iterator<Ljava/lang/Object;>;
+method com/histmersion/plugin/testkit/recorded/Exchange 1 productPrefix ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/recorded/Exchange 1 status ()Lscala/Option; signature=()Lscala/Option<Ljava/lang/Integer;>;
+method com/histmersion/plugin/testkit/recorded/Exchange 1 toString ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/recorded/Exchange 1 url ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/recorded/Exchange 1 verb ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/recorded/Exchange 9 apply (Ljava/lang/String;Ljava/lang/String;Lscala/Option;Lscala/collection/immutable/Vector;)Lcom/histmersion/plugin/testkit/recorded/Exchange; signature=(Ljava/lang/String;Ljava/lang/String;Lscala/Option<Ljava/lang/Integer;>;Lscala/collection/immutable/Vector<Lcom/histmersion/plugin/testkit/recorded/Exchange$Kept;>;)Lcom/histmersion/plugin/testkit/recorded/Exchange;
+method com/histmersion/plugin/testkit/recorded/Exchange 9 derived$KindlingsJsonValueCodec ()Lhearth/kindlings/jsoniterderivation/KindlingsJsonValueCodec; signature=()Lhearth/kindlings/jsoniterderivation/KindlingsJsonValueCodec<Lcom/histmersion/plugin/testkit/recorded/Exchange;>;
+method com/histmersion/plugin/testkit/recorded/Exchange 9 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/testkit/recorded/Exchange;
+method com/histmersion/plugin/testkit/recorded/Exchange 9 unapply (Lcom/histmersion/plugin/testkit/recorded/Exchange;)Lcom/histmersion/plugin/testkit/recorded/Exchange;
+method com/histmersion/plugin/testkit/recorded/Exchange$ 1 apply (Ljava/lang/String;Ljava/lang/String;Lscala/Option;Lscala/collection/immutable/Vector;)Lcom/histmersion/plugin/testkit/recorded/Exchange; signature=(Ljava/lang/String;Ljava/lang/String;Lscala/Option<Ljava/lang/Integer;>;Lscala/collection/immutable/Vector<Lcom/histmersion/plugin/testkit/recorded/Exchange$Kept;>;)Lcom/histmersion/plugin/testkit/recorded/Exchange;
+method com/histmersion/plugin/testkit/recorded/Exchange$ 1 derived$KindlingsJsonValueCodec ()Lhearth/kindlings/jsoniterderivation/KindlingsJsonValueCodec; signature=()Lhearth/kindlings/jsoniterderivation/KindlingsJsonValueCodec<Lcom/histmersion/plugin/testkit/recorded/Exchange;>;
+method com/histmersion/plugin/testkit/recorded/Exchange$ 1 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/testkit/recorded/Exchange;
+method com/histmersion/plugin/testkit/recorded/Exchange$ 1 unapply (Lcom/histmersion/plugin/testkit/recorded/Exchange;)Lcom/histmersion/plugin/testkit/recorded/Exchange;
+method com/histmersion/plugin/testkit/recorded/Exchange$ 4161 fromProduct (Lscala/Product;)Ljava/lang/Object;
+method com/histmersion/plugin/testkit/recorded/Exchange$Kept 1 <init> (Ljava/lang/String;Ljava/lang/String;)V
+method com/histmersion/plugin/testkit/recorded/Exchange$Kept 1 _1 ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/recorded/Exchange$Kept 1 _2 ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/recorded/Exchange$Kept 1 canEqual (Ljava/lang/Object;)Z
+method com/histmersion/plugin/testkit/recorded/Exchange$Kept 1 copy (Ljava/lang/String;Ljava/lang/String;)Lcom/histmersion/plugin/testkit/recorded/Exchange$Kept;
+method com/histmersion/plugin/testkit/recorded/Exchange$Kept 1 copy$default$1 ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/recorded/Exchange$Kept 1 copy$default$2 ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/recorded/Exchange$Kept 1 equals (Ljava/lang/Object;)Z
+method com/histmersion/plugin/testkit/recorded/Exchange$Kept 1 hashCode ()I
+method com/histmersion/plugin/testkit/recorded/Exchange$Kept 1 name ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/recorded/Exchange$Kept 1 productArity ()I
+method com/histmersion/plugin/testkit/recorded/Exchange$Kept 1 productElement (I)Ljava/lang/Object;
+method com/histmersion/plugin/testkit/recorded/Exchange$Kept 1 productElementName (I)Ljava/lang/String;
+method com/histmersion/plugin/testkit/recorded/Exchange$Kept 1 productElementNames ()Lscala/collection/Iterator; signature=()Lscala/collection/Iterator<Ljava/lang/String;>;
+method com/histmersion/plugin/testkit/recorded/Exchange$Kept 1 productIterator ()Lscala/collection/Iterator; signature=()Lscala/collection/Iterator<Ljava/lang/Object;>;
+method com/histmersion/plugin/testkit/recorded/Exchange$Kept 1 productPrefix ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/recorded/Exchange$Kept 1 toString ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/recorded/Exchange$Kept 1 value ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/recorded/Exchange$Kept 9 apply (Ljava/lang/String;Ljava/lang/String;)Lcom/histmersion/plugin/testkit/recorded/Exchange$Kept;
+method com/histmersion/plugin/testkit/recorded/Exchange$Kept 9 derived$CanEqual ()Lscala/CanEqual; signature=()Lscala/CanEqual<Lcom/histmersion/plugin/testkit/recorded/Exchange$Kept;Lcom/histmersion/plugin/testkit/recorded/Exchange$Kept;>;
+method com/histmersion/plugin/testkit/recorded/Exchange$Kept 9 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/testkit/recorded/Exchange$Kept;
+method com/histmersion/plugin/testkit/recorded/Exchange$Kept 9 unapply (Lcom/histmersion/plugin/testkit/recorded/Exchange$Kept;)Lcom/histmersion/plugin/testkit/recorded/Exchange$Kept;
+method com/histmersion/plugin/testkit/recorded/Exchange$Kept$ 1 <init> ()V
+method com/histmersion/plugin/testkit/recorded/Exchange$Kept$ 1 apply (Ljava/lang/String;Ljava/lang/String;)Lcom/histmersion/plugin/testkit/recorded/Exchange$Kept;
+method com/histmersion/plugin/testkit/recorded/Exchange$Kept$ 1 derived$CanEqual ()Lscala/CanEqual; signature=()Lscala/CanEqual<Lcom/histmersion/plugin/testkit/recorded/Exchange$Kept;Lcom/histmersion/plugin/testkit/recorded/Exchange$Kept;>;
+method com/histmersion/plugin/testkit/recorded/Exchange$Kept$ 1 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/testkit/recorded/Exchange$Kept;
+method com/histmersion/plugin/testkit/recorded/Exchange$Kept$ 1 toString ()Ljava/lang/String;
+method com/histmersion/plugin/testkit/recorded/Exchange$Kept$ 1 unapply (Lcom/histmersion/plugin/testkit/recorded/Exchange$Kept;)Lcom/histmersion/plugin/testkit/recorded/Exchange$Kept;
+method com/histmersion/plugin/testkit/recorded/Exchange$Kept$ 4161 fromProduct (Lscala/Product;)Ljava/lang/Object;
+method com/histmersion/plugin/testkit/recorded/Exchange$Verb$ 1 <init> ()V
+method com/histmersion/plugin/testkit/recorded/Exchange$Verb$ 1 com$histmersion$kernel$Newtype$$constraint ()Lio/github/iltotore/iron/RuntimeConstraint;
+method com/histmersion/plugin/testkit/recorded/Exchange$Verb$ 1 com$histmersion$kernel$Newtype$$name ()Lcom/histmersion/kernel/Newtype$Name;
+method com/histmersion/plugin/testkit/recorded/Exchange$Verb$ 1 of (Lcom/histmersion/util/http/Method;)Ljava/lang/String;
+method com/histmersion/plugin/testkit/recorded/Exchange$Verb$ 17 carry (Ljava/lang/Object;Lscala/$eq$colon$eq;)Ljava/lang/Object;
+method com/histmersion/plugin/testkit/recorded/Exchange$Verb$ 17 given_CanEqual_T_T ()Lscala/CanEqual; signature=()Lscala/CanEqual<Ljava/lang/String;Ljava/lang/String;>;
+method com/histmersion/plugin/testkit/recorded/Exchange$Verb$ 17 given_Ordering_T (Lscala/math/Ordering;)Lscala/math/Ordering; signature=(Lscala/math/Ordering<Ljava/lang/String;>;)Lscala/math/Ordering<Ljava/lang/String;>;
+method com/histmersion/plugin/testkit/recorded/Exchange$Verb$ 17 lift ()Lcom/histmersion/kernel/Newtype$Lift; signature=()Lcom/histmersion/kernel/Newtype$Lift<Ljava/lang/String;Ljava/lang/String;Lio/github/iltotore/iron/constraint/any$True;>;
+method com/histmersion/plugin/testkit/recorded/Exchange$Verb$ 17 parse (Ljava/lang/Object;)Lscala/util/Either;
+method com/histmersion/plugin/testkit/recorded/Exchange$Verb$ 17 raw (Ljava/lang/Object;)Ljava/lang/Object;
+method com/histmersion/plugin/testkit/recorded/Exchange$Verb$ 17 refine (Ljava/lang/Object;)Lscala/util/Either;
+method com/histmersion/plugin/testkit/recorded/Exchange$Verb$ 17 typeName ()Lcom/histmersion/kernel/Newtype$Name;

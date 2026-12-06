@@ -1,6 +1,7 @@
 package com.histmersion.config.settings
 
 import com.histmersion.kernel.boundary.config.NewtypeConfig.given
+import com.histmersion.util.nonempty.NonEmptyVector
 import com.histmersion.util.settings.{Catalogue, Page, Setting}
 import hearth.kindlings.sconfigderivation.{ConfigReader, ConfigWriter}
 import org.ekrich.config.{
@@ -178,24 +179,30 @@ object Layers:
       val written =
         user.text.fold(ConfigFactory.empty)(text => ConfigFactory.parseString(text, parsing(userFileName, includer)))
       val catalogue = ReferenceConf.of(reference).catalogue
-      overridden(catalogue, environment).map { overrides =>
+      val (outside, inside) =
+        unknown(written.root, prefix = None, catalogue).partition(_.under(Layers.rootKey) == Setting.Placement.Outside)
+      for
+        _ <- NonEmptyVector.from(inside).map(Setting.Problem.Undeclared(_)).toLeft(())
+        overrides <- overridden(catalogue, environment)
+      yield
         val resolved = overrides.withFallback(written).withFallback(defaults).resolve(ConfigResolveOptions.noSystem)
         Layers(
           user = written,
           environment = overrides,
           resolved = resolved,
-          file = described(user, unknown(written.root, prefix = None, catalogue)),
+          file = described(user, outside),
           origin = Origin(reference, user.path, environment, user.included)
         )
-      }
     catch case refused: ConfigException => Left(unreadable(refused))
+
+  private def rootKey: Setting.Key = Setting.Key("histmersion")
 
   private def described(user: UserFile, unknown: Vector[Setting.Key]): Page.File =
     Page.File(
       path = user.path.map(ReferenceConf.read[Page.File.Path]),
       presence = user.text.fold(Page.File.Presence.Missing)(_ => Page.File.Presence.Exists),
       version = user.text.fold(Page.File.Version.missing)(text => ReferenceConf.read[Page.File.Text](text).version),
-      unknown = unknown.map(Page.File.Unknown.of)
+      unknown = unknown.map(Page.File.Unknown.OutsideRoot(_))
     )
 
   private def unknown(block: ConfigObject, prefix: Option[String], catalogue: Catalogue): Vector[Setting.Key] =
