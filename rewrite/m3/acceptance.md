@@ -1,0 +1,38 @@
+# M3 acceptance (started 2026-12-05, lane 1)
+
+The M3 row of `../roadmap.md`, slice by slice as `plan.md` splits it: the evidence that a slice holds on `next`, what
+is in flight, and what is missing and why.
+
+## 1. Slices
+
+| slice | state | evidence |
+|---|---|---|
+| S1 sources read model | in flight (this branch) | `library-model`: `Citekey` (master's rule), `Source` with `Source.Status` and `Source.Problem.Missing`, `Source.Repository`, `SourceService.get` (a former citekey reads the source under its current one) with `Implementation` and `InMemory` over `LibraryState`; `library-infra`: `SourceRow`, `PostgresSourceRepository`, `SourceTables.check`. `SourceServiceContract` on both twins (3 each), `SourceTablesSuite` (a good row read, one row per refusal counted with its reason); `library-infra` gets the test database (enforcement-only PR first) |
+| S0, S2–S9 | not started | `plan.md` §3 |
+
+## 2. The data check on the restored copy
+
+The live backup `histmersion-20261204T204939Z.dump` restored by `scripts/dev/data-check.sh <dump> 55473 sources
+source_aliases instance` (history 109–116), read with `SourceTables.check` (fetch size 500) and every alias through
+`SourceService.get`; the copy was dropped afterwards.
+
+| table | read | refused, with the reason |
+|---|---:|---|
+| `sources` (1,344 rows; statuses: current 1,126, foundational 128, contested 48, unassessed 40, debunked 2) | 1,337 | 7 `BadPeriod`: five Pleistocene spans that start before the kernel's earliest year, −1,000,000 (`krotko2026_global` `[-2800000,2027)`, `khajehpanah2026_phylogeography` `[-2600000,0)`, `sanabriaurban2025_pleistocene` `[-2598051,-9050)`, `bird2026_analogy` `[-2580000,-11499)`, `chochishvili2026_genetic` `[-1850000,2)`), and two whose stored upper bound 1 makes the inclusive end year 0, which no historical year is (`narasimhan2019_formation` `[-6400,1)`, `baumard2015_affluence` `[-3000,1)`) |
+| `source_aliases` | 78 of 78 resolve to a source | none |
+
+No status outside the seven words was found (master read an unknown one as `unassessed`; the new model refuses it).
+
+**Decided by the owner, 2026-12-05:**
+
+- The five Pleistocene spans: the kernel's earliest year widens to −5,000,000 (`AstronomicalYear.Earliest` in
+  `kernel-verified`, re-proved: 138 verification conditions valid; `YearSpan` reaches ±6,000,000), PR #283.
+  `PeriodDbSuite` reads `[-2800000,2027)`. Expected on the next copy: these five read.
+- The two spans ending in year 0, and 11 findings like them: the kernel **keeps refusing year 0** (D5 (a)). An end of 0
+  was master's era-boundary shorthand (an int8range upper bound of 1); another agent corrects those 2 sources and 11
+  findings in the live data, so the next backup holds none. If a later copy still holds one, it is refused as
+  `BadPeriod` and listed here, never read as a default.
+
+Expected data check on the next backup: 1,344 of 1,344 `sources` rows read. Until a copy shows it, `SourceService.get`
+answers a refused row as unreadable (`DatabaseProblem.Unreadable(sources, period)`), so S2's read equivalence names
+any that remain.
