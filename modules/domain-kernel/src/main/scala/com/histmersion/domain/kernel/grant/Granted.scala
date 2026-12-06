@@ -51,6 +51,22 @@ object Granted:
       Minting.atOperations()
       new PersonalWrite(principal)
 
+  final class LibraryRead @publicInBinary private[grant] (val principal: Principal)
+      extends Granted[Permission.LibraryRead]
+
+  object LibraryRead:
+    inline def apply(principal: Principal): LibraryRead =
+      Minting.atOperations()
+      new LibraryRead(principal)
+
+  final class LibraryWrite @publicInBinary private[grant] (val principal: Principal)
+      extends Granted[Permission.LibraryWrite]
+
+  object LibraryWrite:
+    inline def apply(principal: Principal): LibraryWrite =
+      Minting.atOperations()
+      new LibraryWrite(principal)
+
   final class Minting(q: Quotes) extends MacroCommonsScala3(using q):
     private val operations = "com.histmersion.operations"
 
