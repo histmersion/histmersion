@@ -6,10 +6,11 @@ import com.histmersion.util.nonempty.NonEmptyVector
 
 enum Malformed derives CanEqual:
   case UnknownKind, MissingKey, MissingPoint, MissingPeriod, HalfPoint, HalfPeriod, EndsBeforeStart, NotAnItem,
-    UnreadableCreator, UnknownOwner
+    UnreadableCreator, UnknownOwner, UntidyBody
 
   def column: Schema.Column = this match
     case UnknownOwner                                 => Schema.Column("user_id")
+    case UntidyBody                                   => Schema.Column("body")
     case UnknownKind | NotAnItem                      => Schema.Column("target_kind")
     case MissingKey                                   => Schema.Column("target_id")
     case MissingPoint | HalfPoint                     => Schema.Column("lat")
