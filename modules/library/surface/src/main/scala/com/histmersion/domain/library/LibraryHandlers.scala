@@ -1,0 +1,28 @@
+package com.histmersion.domain.library
+
+import com.histmersion.api.library.LibraryOperations
+import com.histmersion.domain.kernel.principal.Principal
+import com.histmersion.domain.kernel.problem.Problems
+import com.histmersion.operations.grant.{Authorizer, Grant}
+import com.histmersion.operations.registry.Handlers
+
+final class LibraryHandlers(controllers: LibraryControllers, authorizer: Authorizer)
+    extends Handlers[LibraryOperations]:
+  def answer[I, O](operation: LibraryOperations[I, O], input: I, principal: Principal): Either[Problems, O] =
+    operation match
+      case LibraryOperations.ShowPassages =>
+        authorizer
+          .lend(Grant.LibraryRead, principal)(
+            controllers.passages(input._1, input._2, input._3, input._4, input._5)
+          )
+          .flatten
+      case LibraryOperations.Citekeys =>
+        authorizer.lend(Grant.LibraryRead, principal)(controllers.citekeys).flatten
+      case LibraryOperations.Aliases =>
+        authorizer.lend(Grant.LibraryRead, principal)(controllers.aliases).flatten
+      case LibraryOperations.Neighbors =>
+        authorizer.lend(Grant.LibraryRead, principal)(controllers.neighbors(input._1, input._2)).flatten
+      case LibraryOperations.ShowGraph =>
+        authorizer.lend(Grant.LibraryRead, principal)(controllers.graph(input._1, input._2)).flatten
+      case LibraryOperations.ShowContradictions =>
+        authorizer.lend(Grant.LibraryRead, principal)(controllers.contradictions(input._1, input._2)).flatten
