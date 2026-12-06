@@ -2,6 +2,7 @@ package com.histmersion.util.http
 
 import com.histmersion.domain.kernel.problem.Problem
 import com.histmersion.kernel.Secret
+import com.histmersion.util.nonempty.NonEmptyVector
 import com.histmersion.util.storage.Content
 import com.sun.net.httpserver.HttpServer
 import java.net.{InetAddress, InetSocketAddress}
@@ -52,6 +53,22 @@ final class HttpSuite extends FunSuite:
   server.test("an error status is an answer, not a problem"): base =>
     val answer = Http.open(client)(summon[Http].send(Request.get(Url.of(s"$base/missing"))))
     assertEquals(answer.map(_.status.family), Right(Status.Family.ClientError))
+
+  test("a scripted download is held to its limit as a real one is, and sees the address it was pinned to"):
+    val public = Address.of(IArray[Byte](93, 1, 2, 3))
+    val scripted = Http.scripted(
+      _ => Left(NonEmptyVector.one(HttpProblem.Malformed(Url("https://example.org")))),
+      _ => Right(Vector(public)),
+      (_, at, _) => Right(Response(Status(200), Vector.empty, Content.utf8(if at == public then "four" else "else")))
+    )
+    assertEquals(
+      scripted.download(Request.get(Url("https://example.org")), public, Response.Largest(4L)).map(_.body.text),
+      Right("four")
+    )
+    assertEquals(
+      scripted.download(Request.get(Url("https://example.org")), public, Response.Largest(3L)).left.map(_.head),
+      Left(HttpProblem.Oversized(Url("https://example.org")))
+    )
 
   test("an unreachable host and a malformed URL are problems naming the URL"):
     val outcomes = Http.open(client) {
