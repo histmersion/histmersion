@@ -68,7 +68,7 @@ object Target:
   private def refused(problem: Problem): Problems = NonEmptyVector.one(problem)
 
   enum Problem extends KernelProblem derives CanEqual:
-    case MissingKey, MissingPoint, MissingPeriod, EmptyView
+    case MissingKey, MissingPoint, MissingPeriod, EmptyView, NotAnItem
     case OutOfRange(newtype: Newtype.Name)
 
     def outcome: Outcome = Outcome.Usage
