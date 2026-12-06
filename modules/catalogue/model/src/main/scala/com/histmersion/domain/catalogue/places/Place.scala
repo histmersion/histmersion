@@ -320,7 +320,12 @@ object Place:
   )
 
   object Entry:
-    final case class Counts(findings: Hit.Findings, events: Counts.Events, attestations: Counts.Attestations)
+    final case class Counts(
+        findings: Hit.Findings,
+        events: Counts.Events,
+        articles: Counts.Articles,
+        sources: Counts.Sources
+    )
 
     object Counts:
       type Events = Events.T
@@ -328,10 +333,15 @@ object Place:
         private[places] def lifted(raw: Int): Events = carry(raw)
         private[places] def rawOf(value: Events.T): Int = unwrap(value)
 
-      type Attestations = Attestations.T
-      object Attestations extends Newtype[Int, Pure]:
-        private[places] def lifted(raw: Int): Attestations = carry(raw)
-        private[places] def rawOf(value: Attestations.T): Int = unwrap(value)
+      type Articles = Articles.T
+      object Articles extends Newtype[Int, Pure]:
+        private[places] def lifted(raw: Int): Articles = carry(raw)
+        private[places] def rawOf(value: Articles.T): Int = unwrap(value)
+
+      type Sources = Sources.T
+      object Sources extends Newtype[Int, Pure]:
+        private[places] def lifted(raw: Int): Sources = carry(raw)
+        private[places] def rawOf(value: Sources.T): Int = unwrap(value)
 
     enum TimeBasis derives CanEqual:
       case Dated, Undated
@@ -464,20 +474,29 @@ object Place:
       private[places] def lifted(raw: Int): Limit = carry(raw)
       private[places] def rawOf(value: Limit.T): Int = unwrap(value)
 
-  final case class Geo(
-      kind: Option[Kind],
-      asOf: Option[Year],
-      from: Option[Year],
-      to: Option[Year],
-      pick: Option[Geo.Pick],
-      limit: Option[Geo.Limit]
-  )
+  final case class Geo(kind: Option[Kind], time: Geo.Time, limit: Option[Geo.Limit])
 
   object Geo:
     type Limit = Limit.T
     object Limit extends Newtype[Int, Pure]:
       private[places] def lifted(raw: Int): Limit = carry(raw)
       private[places] def rawOf(value: Limit.T): Int = unwrap(value)
+
+    enum Time derives CanEqual:
+      case Always
+      case At(year: Year)
+      case Within(from: Year, to: Year, latest: Time.Latest)
+
+    object Time:
+      type Latest = Latest.T
+      object Latest extends Newtype[Boolean, Pure]:
+        private[places] def lifted(raw: Boolean): Latest = carry(raw)
+        private[places] def rawOf(value: Latest.T): Boolean = unwrap(value)
+
+    type RawYear = RawYear.T
+    object RawYear extends Newtype[Long, Pure]:
+      private[places] def lifted(raw: Long): RawYear = carry(raw)
+      private[places] def rawOf(value: RawYear.T): Long = unwrap(value)
 
     enum Pick derives CanEqual:
       case Mid, Start, End, Earliest, Latest
@@ -500,6 +519,35 @@ object Place:
         values.find(pick => Wire.rawOf(wireOf(pick)) == asked)
 
       private[places] def known: Vector[Wire] = values.toVector.map(wireOf)
+
+      private def snapshot(pick: Pick): Boolean = pick match
+        case Pick.Mid | Pick.Start | Pick.End => true
+        case Pick.Earliest | Pick.Latest      => false
+
+      private def yearOf(pick: Pick, lo: Year, hi: Year): Year =
+        pick match
+          case Pick.Start    => lo
+          case Pick.End      => hi
+          case Pick.Mid      => midOf(lo = lo, hi = hi)
+          case Pick.Earliest => midOf(lo = lo, hi = hi)
+          case Pick.Latest   => midOf(lo = lo, hi = hi)
+
+      private def midOf(lo: Year, hi: Year): Year =
+        val mid = (RawYear.rawOf(RawYear.lift.carried(lo)) + RawYear.rawOf(RawYear.lift.carried(hi))) / 2L
+        Year.lift.parsed(RawYear.lifted(mid)).getOrElse(lo)
+
+      private[places] def resolve(asOf: Option[Year], from: Option[Year], to: Option[Year], pick: Pick): Time =
+        val span = (from, to) match
+          case (Some(a), Some(b)) =>
+            Some(if Ordering[Year].gt(a, b) then (b, a) else (a, b))
+          case (Some(a), None) => Some((a, a))
+          case (None, Some(b)) => Some((b, b))
+          case (None, None)    => None
+        span match
+          case None           => asOf.fold[Time](Time.Always)(Time.At(_))
+          case Some((lo, hi)) =>
+            if snapshot(pick) || lo == hi then Time.At(yearOf(pick, lo = lo, hi = hi))
+            else Time.Within(from = lo, to = hi, latest = Time.Latest.lifted(pick == Pick.Latest))
 
   enum Problem extends KernelProblem derives CanEqual:
     case Missing(id: Id)

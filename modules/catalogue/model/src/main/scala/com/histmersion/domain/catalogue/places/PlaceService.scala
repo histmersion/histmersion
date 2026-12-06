@@ -13,6 +13,7 @@ import java.util.concurrent.atomic.AtomicReference
 trait PlaceService:
   def search(asked: Place.Search)(using Granted.CatalogueRead): Either[Problems, Vector[Place.Hit]]
   def get(id: Place.Id, asOf: Option[Year])(using Granted.CatalogueRead): Either[Problems, Place.Entry]
+  def counts(id: Place.Id)(using Granted.CatalogueRead): Either[Problems, Place.Entry.Counts]
   def children(id: Place.Id, asOf: Option[Year])(using Granted.CatalogueRead): Either[Problems, Vector[Place.Summary]]
   def tree(id: Place.Id, asOf: Option[Year], depth: Option[PlaceService.DepthLimit])(using
       Granted.CatalogueRead
@@ -40,6 +41,7 @@ object PlaceService:
   trait Repository:
     def search(asked: Place.Search)(using ReadTx): Either[Problems, Vector[Place.Hit]]
     def get(id: Place.Id, asOf: Option[Year])(using ReadTx): Either[Problems, Option[Place.Entry]]
+    def counts(id: Place.Id)(using ReadTx): Either[Problems, Place.Entry.Counts]
     def children(id: Place.Id, asOf: Option[Year])(using ReadTx): Either[Problems, Vector[Place.Summary]]
     def tree(id: Place.Id, asOf: Option[Year], depth: Option[DepthLimit])(using
         ReadTx
@@ -64,6 +66,9 @@ object PlaceService:
         case Some(entry) => Right(entry)
         case None        => Left(NonEmptyVector.one(Place.Problem.Missing(id)))
       }
+
+    def counts(id: Place.Id)(using grant: Granted.CatalogueRead): Either[Problems, Place.Entry.Counts] =
+      transactor.read(repository.counts(resolveAlias(id)))
 
     def children(id: Place.Id, asOf: Option[Year])(using
         grant: Granted.CatalogueRead
@@ -295,19 +300,34 @@ object PlaceService:
         updatedAt = OverrideView.UpdatedAt.lifted("")
       )
 
+    def counts(id: Place.Id)(using grant: Granted.CatalogueRead): Either[Problems, Place.Entry.Counts] =
+      val resolved = resolveAlias(id)
+      Right(
+        Place.Entry.Counts(
+          findings = Place.Hit.Findings.lifted(current.findingCounts.getOrElse(resolved, 0)),
+          events = Place.Entry.Counts.Events.lifted(0),
+          articles = Place.Entry.Counts.Articles.lifted(0),
+          sources = Place.Entry.Counts.Sources.lifted(0)
+        )
+      )
+
     def geo(asked: Place.Geo)(using grant: Granted.CatalogueRead): Either[Problems, GeoJson] =
-      val window = asked.from.map(f => Place.Period(Some(f), asked.to))
       Right(
         GeoJson.lifted(
-          s"""{"features":[${current.places.values.toVector
+          s"""{"type":"FeatureCollection","features":[${current.places.values.toVector
+              .filter(p => p.geometry.isDefined)
               .filter(p => asked.kind.forall(k => k == p.kind))
-              .filter(p => asked.asOf.forall(p.period.contains))
-              .filter(p => window.forall(w => p.period.overlaps(w)))
+              .filter(p =>
+                asked.time match
+                  case Place.Geo.Time.Always          => true
+                  case Place.Geo.Time.At(year)        => p.period.contains(year)
+                  case Place.Geo.Time.Within(f, t, _) => p.period.overlaps(Place.Period(Some(f), Some(t)))
+              )
               .map(p =>
-                s"""{"type":"Feature","geometry":${Place.Geometry.rawOf(
-                    p.geometry.getOrElse(Place.Geometry.lifted("null"))
-                  )},"properties":{"basis":"dated","dating":"${datingOf(p.period).toString
-                    .toLowerCase(Locale.ROOT)}","hasBoundary":${p.geometry.isDefined},"id":"${idOf(
+                s"""{"type":"Feature","geometry":${Place.Geometry
+                    .rawOf(p.geometry.get)},"properties":{"basis":"dated","dating":"${datingOf(
+                    p.period
+                  ).toString.toLowerCase(Locale.ROOT)}","hasBoundary":${p.geometry.isDefined},"id":"${idOf(
                     p
                   )}","kind":"${kindOf(p.kind)}","label":"${labelOf(p)}"}}"""
               )
