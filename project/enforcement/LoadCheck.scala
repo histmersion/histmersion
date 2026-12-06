@@ -2,11 +2,32 @@ package histmersion.enforcement
 
 import java.nio.file.{Files, Path}
 import sbt.*
+import sbt.Keys.*
+import sbt.Def.join
 import sbt.internal.util.FilePosition
 import scala.jdk.CollectionConverters.*
 
 object LoadCheck {
   val enforcementDirectory: String = "project/enforcement/"
+
+  val compilerFlags = taskKey[Seq[(String, Seq[String], Seq[String])]]("Check generated compiler flags")
+
+  val settings: Seq[Setting[?]] = Seq(
+    compilerFlags := Architecture.parts
+      .flatMap { part =>
+        Seq(Compile, Test).map { configuration =>
+          Def.task {
+            (
+              s"${part.id}/${configuration.name}",
+              HistmersionBuild.expectedFlags(part, configuration),
+              (LocalProject(part.id) / configuration / scalacOptions).value
+            )
+          }
+        }
+      }
+      .join
+      .value
+  )
 
   def verified(state: State): State = {
     val extracted = Project.extract(state)
@@ -22,7 +43,16 @@ object LoadCheck {
           .mkString("\n")
       )
     }
-    state
+    val (checkedState, flags) = extracted.runTask(LocalRootProject / compilerFlags, state)
+    val flagErrors = flags.flatMap { case (project, expected, actual) =>
+      val missing = expected.diff(actual).map(flag => s"[E-GRAPH] $project lost generated compiler flag $flag")
+      val unexpected = Option.when(
+        actual.contains(SeparationChecking.flag) && !expected.contains(SeparationChecking.flag)
+      )(s"[E-GRAPH] $project enables separation checking outside its part policy")
+      missing ++ unexpected
+    }
+    if flagErrors.nonEmpty then throw new MessageOnlyException(flagErrors.mkString("\n"))
+    checkedState
   }
 
   private def projects(structure: sbt.internal.BuildStructure): Seq[String] = {

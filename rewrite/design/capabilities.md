@@ -18,7 +18,7 @@ System", 24 Nov 2026) hardens Ox's `fork` step by step, each step a compile erro
 | 2 | `trait Ox extends SharedCapability` | returning `() => fork(…)` from `supervised`: "Capability `contextual$1` outlives its scope" | `-language:experimental.captureChecking` on Scala 3.10.0 |
 | 3 | `def fork(t: => Unit)(using ox: Ox): Fork^{ox}` | returning a `Fork` from the scope | the same |
 | 4 | `def fork(t: ->{any.except[Control]} Unit)(using ox: Ox): Fork^{ox}` | `break` inside a fork (a `Label` is a `Control` capability) | the same; `import scala.caps.{any, Control, SharedCapability}` |
-| 5 | `def fork(consume t: ->{any.except[Control]} Unit)(using ox: Ox): Fork^{ox}` | using a `var` in the parent after a fork took it | `-language:experimental.separationChecking` and a **nightly** (`3.10.2-RC1-bin-20261101-3e003af-NIGHTLY` in the post) |
+| 5 | `def fork(consume t: ->{any.except[Control]} Unit)(using ox: Ox): Fork^{ox}` | using a `var` in the parent after a fork took it | `-language:experimental.separationChecking`; the post used a nightly, but the product pin now supports it |
 
 Its key statements, quoted: capture checking "allows tracking how values of 'interesting' types are retained in the
 object graph"; it "is close to graduating from experimental status" and still "needs to be enabled with an explicit
@@ -38,16 +38,24 @@ pages read do not say how types from libraries compiled **without** capture chec
 
 ## 2. Compiler, flags, versions
 
-- **Compiler:** the build's Scala 3.10.x release line (3.10.1 today, `project/Dependencies.scala`). The blog's
-  capture-checking examples (steps 2–4) use stable 3.10.0; only separation checking needs a nightly. **No nightly
-  compiler in the product build** (decision D16).
-- **Flags** (added to M-FLAGS, `../enforcement.md` §4, set by the enforcement plugin and verified at load):
-  `-language:experimental.captureChecking` on every project listed in §6, plus `-experimental` only if the spike shows
-  a stable 3.10.x compiler requires it. The flag is the project's (verified at load), so no file in a
-  capture-checked project can opt out.
-- **Separation checking is not adopted** while it needs a nightly: shared mutable state stays confined by the
-  compiler-plugin rule E-MUTABLE and the `AtomicReference`-over-an-immutable-record design (`runtime.md` §1). It is
-  re-tested when a stable 3.10.x or 3.11 release ships it; adopting it then is an enforcement change the owner signs.
+- **Compiler:** Scala `3.10.2-RC2`, pinned in `project/enforcement/Versions.scala`. Both capture and separation
+  checking work on this pin without `-experimental`. No nightly compiler is needed or proposed (D16; owner decision
+  2026-12-06; [`../spikes/safety.md`](../spikes/safety.md) §1–§3).
+- **Flags:** `-language:experimental.captureChecking` remains in the projects of §6.
+  `-language:experimental.separationChecking` additionally applies to compatible part kinds through
+  `SeparationChecking` in `project/enforcement/Flags.scala`, to both main and test compilations. `LoadCheck` checks
+  their evaluated compiler options against the generated policy at load. There are no per-file policy imports.
+- **Separation checking is adopted where compatible.** It rejects overlapping exclusive inputs/outputs,
+  use after an ownership-consuming call, and member vars in classes without `Stateful`/`Mutable`. E-MUTABLE stays:
+  separation would allow a Stateful class's member var, while the application's rule forbids it. Keep atomic
+  publication over immutable records. Unannotated Java state and Ox fork effects remain untracked; the flag does
+  not prove race freedom, lifecycle correctness or safe publication.
+- **Ownership syntax remains blocked by tooling.** Scalafmt 3.11.5 rejects `update def` and `consume` parameters.
+  In particular `consume ref: Ref^` fails with ``identifier expected but ':' found`` (`ParseError=2`); its requested
+  negative canary cannot enter the formatted source tree yet. Consuming fork APIs also need an explicit owned/shared
+  design. Existing capture and transaction boundaries remain in force.
+- **Safe mode is separate.** It is available on the pin, but does not imply separation checking, explicit nulls or
+  fatal unchecked matches. This policy adds no safe-mode trust annotations and does not change the plugin SPI.
 - **What cannot be used:** the `caps.unsafe` module (already E-SUPPRESS) and `@assumeSafe` (the safe-mode trust
   annotation, `agents.md` §3), each a compile error outside the one part the rule's definition names.
 
@@ -145,7 +153,7 @@ request signing (TACIT's `secretHeaders`: "sent to the allowlisted host but … 
 | forks only in scopes, no fork escapes, no `break` across threads, no transaction in a fork | E-THREAD (threads only in `util.runtime`) | the step-4 `fork` signature plus `.except[Tx]` |
 | a grant only for its request | review | the escape check on `Granted[P]` |
 | a secret cannot leak | no `Show`, codec, `CanEqual` | plus pure-only `map` |
-| shared mutable state confined | E-MUTABLE | unchanged (separation checking not adopted, §2) |
+| shared mutable state confined | E-MUTABLE | E-MUTABLE plus separation checking in compatible parts (§2); keep immutable records and atomics |
 
 No rule loses its existing mechanism until a canary proves the capture-checked one catches the same code: the
 canaries are the measure, not a reading of the documentation.
@@ -186,6 +194,36 @@ capture-checked (row 2 of §6 resolves to "on": a Laminar page with Kindlings co
 | `plugin-api`, `plugin-testkit`, first-party plugins, `upstreams-*` | **off** until capture checking is stable | `plugin-api` is published to plugin authors, who would then have to compile with an experimental flag; the host's guard, grants and attenuated context (`plugins.md`) keep their authority bounded meanwhile |
 | the verified parts (`kernel-verified`, `<area>-verified`) | **on** in the product compile; their Stainless check projects off | pure code passes it trivially; the sources hold no capture syntax, so the same text compiles under Stainless's compiler (`verification.md` §4.2) |
 | `enforcement-rules`, the tool projects | off | compiler plugin and build tools |
+
+### Separation policy (owner decision 2026-12-06)
+
+The part-kind policy enables kernel, model, wire (JVM and Scala.js), surface, config, verified product compile,
+boundary, runtime and client parts, including CLI and web. Compatible infra parts also gain the flag; the server remains deferred as listed below.
+Plugin/SPI changes belong to the separate safe-plugin adoption; compiler-plugin, tool and third-party parts retain
+their current policy. Stainless still compiles the same unchanged source text with its own compiler.
+
+`SeparationChecking.deferred` records the parts whose library or byte-array boundary does not yet compile:
+
+| parts | blocker |
+|---|---|
+| `domain-kernel`, `newtype`, `newtype-js`, `util-jobs-verified`, `util-plugins-model`, `util-runtime-model`, `util-settings-model` | application/test collection inference needs explicit field or callback types; runtime validation must reduce its unused vector result to Unit; enable after the follow-up source fixes |
+| `personal-infra`, `util-identity-infra`, `util-jobs-infra` | Magnum `DbCodec` derivation: `Found: (iArrays : Seq[IArray[Int]]); Required: Seq[Array[? <: Int]^{any.rd}]` (DbCodec.scala:729), then `Found: IArray[Int]^{any}; Required: IArray[Int]` (DbCodec.scala:633) |
+| `boundary-db` | `DbCodec.cols` requires a capture-free `IArray[Int]`; the constructed value is `IArray[Int]^{any}`. JDBC `createArrayOf` also rejects `Array[AnyRef]^{elements.rd}` where its fluid argument requires no capture |
+| `wire-kernel`, `wire-kernel-js` | Kindlings decoder output: `Cannot call update method update of _seen since its capture set {_seen} is read-only` (DecoderHandleAsCaseClassRule.scala:465) |
+| `util-storage-infra` | fresh arrays passed to `String` and `Files.write`: `Found: Array[Byte]^{any.rd}; Required: Array[Byte]^{}`; content constructors require `IArray[Byte]` but receive `IArray[Byte]^{any}` |
+| `util-process-infra` | `Scope.fork` result: `Capability fresh.rd outlives its scope`, followed by the same `Content` IArray mismatch |
+| `util-http-infra` | sttp request body: `Found: Array[Byte]^{any.rd}; Required: Array[Byte]^{}`; response conversion has the same `Content` IArray mismatch |
+| `server` | Java crypto/Base64 operations require capture-free arrays but receive tracked `Material.bytes`; `SecureRandom.nextBytes` rejects `bytes.rd`; returning `Material(bytes)` retains `bytes`; asset handling through `Option.flatMap` reports `fresh.rd outlives its scope` |
+
+Magnum and Kindlings compatibility canaries compile with capture checking alone and require their specific
+separation diagnostics. If either starts to compile under separation, its test fails and prompts removal of the
+deferral. No source file, symbol or line is exempted. Library derivations need upstream fixes; the byte-content
+boundary needs a reviewed capture/ownership API before these parts can gain the flag. Existing behavior and
+capture checking remain in force in every deferred part.
+
+Compiler canaries also prove aliased mutable array input/output and an unmarked field var fail only when separation
+is added to the generated part flags. E-MUTABLE is independently retained. The use-after-`consume` canary awaits
+formatter support (§2); the spike records the compiler's refusal on this pin.
 
 ## 7. Risks the owner should know
 

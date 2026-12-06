@@ -98,6 +98,7 @@ Set for every project by the enforcement plugin and verified at load:
 -Wenum-comment-discard  -WunstableInlineAccessors  -Wwrong-arrow
 -Yexplicit-nulls  -Xcheck-macros
 -language:experimental.captureChecking          (the projects of design/capabilities.md §6)
+-language:experimental.separationChecking       (compatible part kinds, design/capabilities.md §6)
 -Wconf:id=E165:e  -Wconf:id=E235:e
 -Xmacro-settings:<kindlings derivation policy and timeouts>
 -P:histmersion:area=…  -P:histmersion:part=…  -P:histmersion:roots=…
@@ -107,11 +108,29 @@ The M0 spike confirms each flag on Scala 3.10.x with Kindlings, Iron, Chimney, T
 `-Ysafe-init-global` and `-Ycheck-all-patmat` if they hold. A flag a library's macro output cannot pass is not
 dropped: the plugin's own rule replaces it for our code, recorded in an ADR.
 
-Capture checking is on a stable 3.10.x compiler, never a nightly (decision D16): the VirtusLab post runs it on 3.10.0
-with the language flag; whether a stable compiler also needs `-experimental` is the M0 spike's first question
-(`design/capabilities.md` §5), and if it does the flag joins this list. Separation checking
-(`-language:experimental.separationChecking`) is not on: it needs a nightly. A compiler upgrade is merged only with
-every capture canary still failing with its expected error.
+Capture and separation checking run on the pinned Scala 3.10.2-RC2 compiler, without a nightly or `-experimental`
+(owner decision 2026-12-06; [`spikes/safety.md`](spikes/safety.md) §1–§3). `SeparationChecking` in
+`project/enforcement/Flags.scala` generates the additional flag per part kind for both main and test sources;
+`LoadCheck` evaluates the actual compiler options against the generated policy at load. No per-file import enables
+or bypasses the policy. Named part deferrals record the incompatible library and its diagnostic.
+
+The `separation` canaries prove aliased mutable input/output and an unmarked class field `var` fail under the
+separation flag, and pass under capture checking alone. These compiler-only probes retain the part's compiler flags
+while isolating the native checker from E-MUTABLE, which continues to reject member vars in application code.
+The `compatibility/MagnumDbCodec` canary compiles a two-field `derives DbCodec` record with capture checking, then
+requires the two inline `IArray` capture mismatches with separation checking. A successful separation compile fails
+the test: the deferral must then be revisited. A `compatibility/KindlingsDecoder` probe likewise requires the
+read-only `_seen` mutation error from Kindlings output with the application's collection decoding configuration.
+The `compatibility/ArrayBoundaries` probes similarly retain each deferred array boundary's refusal and its
+capture-only success. The full deferral table and byte-array boundary diagnostics are in
+`design/capabilities.md` §6. No hand-written
+replacement derivation or capture escape is allowed.
+
+A use-after-`consume` canary remains blocked by scalafmt 3.11.5: `consume ref: Ref^` reports
+``identifier expected but ':' found`` (`ParseError=2`), as recorded in `spikes/safety.md` §2. No formatter exemption or
+hidden ownership effect is introduced. Safe mode is separate and is not enabled by this policy; it implies neither
+separation nor explicit nulls on this pin. Existing strict flags, capture checking, E-MUTABLE, E-SUPPRESS and explicit
+null decisions remain. Compiler upgrades must preserve every existing canary and the new separation refusals.
 
 The verified parts' **check projects** (M-VERIFY) are the one place another compiler runs: Stainless's fork
 (`scalaOrganization` `ch.epfl.lara`, the exact version its release names), with the Stainless plugin, `-Werror` and

@@ -73,6 +73,15 @@ final class CanarySuite extends FunSuite:
       "PluginCalledInsideGuard"
     )
 
+  private val separationFlag = "-language:experimental.separationChecking"
+  private val separationRoot = root.resolve("separation")
+  private val separationCanaries = Map(
+    "AliasedInputOutput" -> "Separation failure",
+    "Unmarked" -> "does not extend `Stateful` or `Mutable`"
+  )
+
+  private val magnumRoot = root.resolve("compatibility").resolve("MagnumDbCodec")
+
   private lazy val captureSupport: Path =
     val output = Files.createTempDirectory("canary-capture-support")
     val errors =
@@ -98,8 +107,74 @@ final class CanarySuite extends FunSuite:
       assert(on.nonEmpty, s"$canary compiled under capture checking: the escape is not caught")
       assertEquals(on.filter(ruleId.findFirstIn(_).isDefined), Nil, "a rule fired: the canary must fail in the checker")
       assert(on.exists(captureError.findFirstIn(_).isDefined), on.mkString("\n"))
-      val off = Probe.withPlugin(plugin, classpath, flags.filterNot(_ == captureFlag)).withClasspath(captureSupport)
+      val off = Probe
+        .withPlugin(plugin, classpath, flags.filterNot(flag => flag == captureFlag || flag == separationFlag))
+        .withClasspath(captureSupport)
       assertEquals(off.errors(sources), Nil, "without capture checking the canary must compile")
+
+  private def compilerFlags(part: String): List[String] =
+    flagsByPart
+      .getOrElse(part, fail(s"$part is not a rules project"))
+      .filterNot(flag => flag.startsWith("-P:histmersion:") || flag == "-Xplugin-require:histmersion")
+
+  test("every adopted separation check has its compiler canary"):
+    assertEquals(children(separationRoot).map(name).toSet, separationCanaries.keySet)
+
+  for
+    canaryDirectory <- children(separationRoot)
+    partDirectory <- children(canaryDirectory)
+  do
+    test(s"${canaryPath(partDirectory)}: separation refuses it and capture checking alone admits it"):
+      val flags = compilerFlags(name(partDirectory))
+      assert(flags.contains(separationFlag), s"${name(partDirectory)} is not separation-checked")
+      assert(flags.contains(captureFlag), "separation must retain capture checking")
+      val sources = scalaFiles(partDirectory)
+      val errors = Probe(flags, classpath).errors(sources)
+      assert(errors.exists(_.contains(separationCanaries(name(canaryDirectory)))), errors.mkString("\n"))
+      assertEquals(Probe(flags.filterNot(_ == separationFlag), classpath).errors(sources), Nil)
+
+  test("every deferred library interaction has its compatibility canary"):
+    assertEquals(
+      children(root.resolve("compatibility")).map(name),
+      List("ArrayBoundaries", "KindlingsDecoder", "MagnumDbCodec")
+    )
+
+  for partDirectory <- children(magnumRoot)
+  do
+    test(s"${canaryPath(partDirectory)}: Magnum DbCodec derivation still blocks separation checking"):
+      val flags = compilerFlags(name(partDirectory))
+      assert(!flags.contains(separationFlag), "remove the deferral when Magnum is compatible")
+      val sources = scalaFiles(partDirectory)
+      assertEquals(Probe(flags, classpath).errors(sources), Nil)
+      val errors = Probe(flags :+ separationFlag, classpath).errors(sources).distinct
+      assertEquals(errors.size, 2, errors.mkString("\n"))
+      assert(errors.exists(_.contains("Seq[IArray[Int]]")), errors.mkString("\n"))
+      assert(errors.exists(_.contains("IArray[Int]^{any}")), errors.mkString("\n"))
+
+  for partDirectory <- children(root.resolve("compatibility").resolve("KindlingsDecoder"))
+  do
+    test(s"${canaryPath(partDirectory)}: Kindlings decoder output still blocks separation checking"):
+      val flags = compilerFlags(name(partDirectory))
+      assert(!flags.contains(separationFlag), "remove the deferral when Kindlings is compatible")
+      val sources = scalaFiles(partDirectory)
+      assertEquals(Probe(flags, classpath).errors(sources), Nil)
+      val errors = Probe(flags :+ separationFlag, classpath).errors(sources)
+      assert(errors.exists(_.contains("Cannot call update method update of _seen")), errors.mkString("\n"))
+      assert(errors.exists(_.contains("capture set {_seen} is read-only")), errors.mkString("\n"))
+
+  for partDirectory <- children(root.resolve("compatibility").resolve("ArrayBoundaries"))
+  do
+    test(s"${canaryPath(partDirectory)}: the byte-array boundary still blocks separation checking"):
+      val flags = compilerFlags(name(partDirectory))
+      assert(!flags.contains(separationFlag), "remove the deferral when the array boundary is compatible")
+      val sources = scalaFiles(partDirectory)
+      assertEquals(Probe(flags, classpath).errors(sources), Nil)
+      val errors = Probe(flags :+ separationFlag, classpath).errors(sources)
+      assert(errors.nonEmpty, "the array boundary now passes separation checking")
+      val expected =
+        if name(partDirectory) == "util-process-infra" then "outlives its scope"
+        else "cannot flow into capture set {}"
+      assert(errors.exists(_.contains(expected)), errors.mkString("\n"))
 
   private def withSupport(flags: List[String], partDirectory: Path): Probe =
     val support = scalaFiles(partDirectory.resolve("support"))

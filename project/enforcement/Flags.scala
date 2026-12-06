@@ -13,6 +13,39 @@ object CaptureChecking {
     else Seq.empty
 }
 
+object SeparationChecking {
+  val flag: String = "-language:experimental.separationChecking"
+
+  val deferred: Map[String, String] = Map(
+    "domain-kernel" -> "Source requires explicit collection types before separation checking",
+    "newtype" -> "Source requires explicit collection types before separation checking",
+    "newtype-js" -> "Source requires explicit collection types before separation checking",
+    "util-jobs-verified" -> "Source requires explicit collection types before separation checking",
+    "util-plugins-model" -> "Source requires explicit collection types before separation checking",
+    "util-runtime-model" -> "Source requires explicit collection types before separation checking",
+    "util-settings-model" -> "Source requires explicit collection types before separation checking",
+    "server" -> "SessionKey Java crypto arrays require empty captures; WebPage fresh.rd asset result escapes",
+    "util-http-infra" -> "sttp request array argument and Content IArray reject fresh byte-array captures",
+    "util-process-infra" -> "ProcessSession fork result: fresh.rd outlives its scope; Content IArray capture mismatch",
+    "util-storage-infra" -> "IArray byte captures and Java String/Files array arguments reject fresh array captures",
+    "boundary-db" -> "Magnum DbCodec.cols IArray captures and JDBC createArrayOf fluid array capture mismatch",
+    "wire-kernel" -> "Kindlings decoder: Cannot call update method update of _seen; its capture set is read-only",
+    "wire-kernel-js" -> "Kindlings decoder: Cannot call update method update of _seen; its capture set is read-only",
+    "personal-infra" -> "Magnum DbCodec derivation: IArray capture mismatch (DbCodec.scala:633,729)",
+    "util-identity-infra" -> "Magnum DbCodec derivation: IArray capture mismatch (DbCodec.scala:633,729)",
+    "util-jobs-infra" -> "Magnum DbCodec derivation: IArray capture mismatch (DbCodec.scala:633,729)"
+  )
+
+  def enabled(part: Part): Boolean = part.kind match {
+    case PartKind.Kernel | PartKind.Model | PartKind.Infra | PartKind.Wire | PartKind.Surface | PartKind.Config |
+        PartKind.Verified | PartKind.Boundary | PartKind.Runtime | PartKind.Client =>
+      !deferred.contains(part.id)
+    case _ => false
+  }
+
+  def flags(part: Part): Seq[String] = if enabled(part) then Seq(flag) else Seq.empty
+}
+
 object DerivationPolicy {
   val mainNamespaces: Seq[String] = Seq("jsoniterDerivation", "tapirSchemaDerivation", "sconfigDerivation")
   val closedNamespaces: Seq[String] = Seq(
@@ -74,7 +107,9 @@ object Flags {
   def nullsExplicit(part: Part): Boolean = part.kind != PartKind.CompilerPlugin && !derivesJsonCodecs(part)
 
   def common(part: Part): Seq[String] =
-    strict ++ (if nullsExplicit(part) then explicitNulls else Seq.empty) ++ CaptureChecking.flags(part)
+    strict ++ (if nullsExplicit(part) then explicitNulls else Seq.empty) ++ CaptureChecking.flags(
+      part
+    ) ++ SeparationChecking.flags(part)
 
   def rules(part: Part): Seq[String] =
     if part.rulesPlugin then
