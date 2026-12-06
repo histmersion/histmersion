@@ -4,6 +4,12 @@ import com.histmersion.api.kernel.BuildId
 import com.histmersion.api.settings.instance.{About, Info}
 import com.histmersion.config.database.DatabaseConfig
 import com.histmersion.config.http.HttpConfig
+import com.histmersion.config.ocr.OcrRuntimeConfig
+import com.histmersion.domain.kernel.problem.Problems
+import com.histmersion.util.ocr.ConverterSupervisor
+import com.histmersion.util.process.Processes
+import com.histmersion.config.library.{IngestConfig, LibraryConfig, OcrConfig}
+import com.histmersion.domain.library.ingest.{AcquisitionItems, HttpConversion, Ingest, StoredOriginals, Worker}
 import com.histmersion.config.plugins.PluginHostConfig
 import com.histmersion.config.settings.{
   AccessConfig,
@@ -14,24 +20,37 @@ import com.histmersion.config.settings.{
   RolesConfig,
   Ui
 }
+import com.histmersion.domain.library.citations.{Articles, CitationService, PostgresEdgeRepository}
+import com.histmersion.domain.library.findings.{FindingService, PostgresFindingRepository}
+import com.histmersion.domain.library.notes.stored.NoteYaml
+import com.histmersion.domain.library.sources.{ArticleMentions, PostgresSourceRepository, Source, SourceService}
 import com.histmersion.domain.personal.{
   BookmarkService,
   NoteService,
   PostgresBookmarkRepository,
   PostgresNoteRepository,
-  Referables
+  PostgresReadMarkRepository,
+  ReadingService
 }
 import com.histmersion.kernel.boundary.config.NewtypeConfig.given
 import com.histmersion.util.database.{Database, Instance}
+import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.util.http.Http
-import com.histmersion.util.identity.{Ids, OriginService, PostgresOriginRepository}
+import com.histmersion.util.identity.{
+  Ids,
+  Origin,
+  OriginService,
+  PostgresOriginRepository,
+  PostgresRecordRepository,
+  RecordService
+}
 import com.histmersion.util.jobs.{JobService, PostgresJobRepository}
 import com.histmersion.util.runtime.{Graph, Scope}
 import com.histmersion.util.settings.{Page, Reload}
 import com.histmersion.util.storage.{Files, Key, Location, Root, Watcher}
 import hearth.kindlings.sconfigderivation.ConfigReader
 import java.security.SecureRandom
-import java.time.Clock
+import java.time.{Clock, Duration}
 import org.ekrich.config.ConfigValueFactory
 import scala.jdk.CollectionConverters.*
 import scribe.Logger
@@ -90,31 +109,126 @@ import sttp.tapir.server.netty.sync.NettySyncServer
       build <- built.toRight(s"the web page's build id (${WebPage.buildResource}) is missing or no build id")
       client <- HttpConfig.settings(layers.resolved).left.map(_.toString)
       pluginHost <- PluginHostConfig.settings(layers.resolved).left.map(_.toString)
+      library <- LibraryConfig.settings(layers.resolved).left.map(_.toString)
+      ingest <- IngestConfig.settings(layers.resolved).left.map(_.toString)
+      ocr <- OcrConfig.settings(layers.resolved).left.map(_.toString)
+      fallbackSpool <- ConfigReader[Root]
+        .from(ConfigValueFactory.fromAnyRef(s"${System.getProperty("java.io.tmpdir")}/histmersion-acquire"))
+        .left
+        .map(_.toString)
+      runtimeConfig <- OcrRuntimeConfig.settings(layers.resolved).left.map(_.toString)
+      processes = Processes.launching(Map.empty)
+      fallbackHome = processes.executable.map(_.parent.parent).getOrElse(root)
+      fallbackData <- ConfigReader[Root]
+        .from(
+          ConfigValueFactory.fromAnyRef(
+            if System.getProperty("os.name").contains("Mac") then
+              s"${System.getProperty("user.home")}/Library/Application Support/Histmersion"
+            else
+              environment
+                .get("XDG_DATA_HOME")
+                .filter(_.nonEmpty)
+                .fold(s"${System.getProperty("user.home")}/.local/share/histmersion")(_ + "/histmersion")
+          )
+        )
+        .left
+        .map(_.toString)
+      install <- Files.mount(Location.Install, fallbackHome).left.map(_.toString)
+      detected = Option
+        .when(!environment.contains("HISTMERSION_RUNTIME") && install.executable(Key("pg/bin/pg_ctl")))(fallbackHome)
+      runtime = runtimeConfig.runtime(fallbackHome = fallbackHome, fallbackData = fallbackData, detected = detected)
+      converterSettings = runtime.fold(ocr.converter.settings)(local => ocr.converter.settings.at(local.url))
+      originalFiles <- Files
+        .mount(Location.IngestOriginals, runtime.fold(ingest.converter.spoolDir)(_.data / Key("uploads")))
+        .left
+        .map(_.toString)
+      acquiredFiles <- Files.mount(Location.Spool, ingest.acquire.spoolDir.orElse(fallbackSpool)).left.map(_.toString)
+      originals = StoredOriginals(originals = originalFiles, acquired = acquiredFiles)
+      shown <- LibraryConfig.pages(layers.resolved).left.map(_.toString)
     yield Database.open(database, Instance.Holder("histmersion-server")) { opened =>
       opened.holding {
+        def sourcesOf(origin: Id[Origin]): SourceService = SourceService(
+          transactor = opened.transactor,
+          repository = PostgresSourceRepository(),
+          site = SourceService.Site(
+            clock = clock,
+            passages = library.limits,
+            fullText = library.fullTextChars,
+            chunk = library.chunkChars,
+            mentions = ArticleMentions.none,
+            ids = Ids(clock, SecureRandom()),
+            origin = origin
+          ),
+          referrers = Source.Referrer.Registry.none
+        )
         opened
           .migrate()
           .flatMap(schema =>
             OriginService(opened.transactor, PostgresOriginRepository()).here().map(origin => (schema, origin))
+          )
+          .flatMap((schema, origin) =>
+            val sources = sourcesOf(origin.id)
+            PersonalOwners
+              .of(sources, RecordService(opened.transactor, PostgresRecordRepository()))
+              .map(owners => (schema, origin, owners, sources))
           ) match
           case Left(problems) =>
-            Logger.root.error(s"the database could not be migrated or names no origin: ${problems.toString}")
+            Logger.root.error(
+              s"the database could not be migrated, names no origin, or an item kind has two owners: ${problems.toString}"
+            )
             ServerExit.Failed
-          case Right((schema, origin)) =>
+          case Right((schema, origin, owners, sources)) =>
             val held = summon[Database.Held]
             Scope.supervised {
               Http.open(client) {
                 val hot =
                   for
                     listLimit <- Composition.listLimit(graph)
+                    noteLength <- Composition.noteLength(graph)
                     mcpLimits <- Composition.mcpLimits(graph)
                     plugins <- PluginBoot(loader, pluginHost, environment, clock).node(graph)
-                  yield (listLimit, mcpLimits, plugins)
+                  yield (listLimit, noteLength, mcpLimits, plugins)
                 hot match
                   case Left(problems) =>
                     Logger.root.error(s"the hot settings could not be built: ${problems.toString}")
                     ServerExit.Failed
-                  case Right((listLimit, mcpLimits, _)) =>
+                  case Right((listLimit, noteLength, mcpLimits, _)) =>
+                    val jobs = JobService(opened.transactor, PostgresJobRepository(), clock, Ids(clock, SecureRandom()))
+                    val converter = HttpConversion(summon[Http], converterSettings, Ids(clock, SecureRandom()))
+                    val ingestQueue =
+                      Ingest.Queue(
+                        sources,
+                        originals,
+                        jobs,
+                        AcquisitionItems(opened.transactor),
+                        ingest.limits.uploadBytes
+                      )
+                    val worker = Worker(ingestQueue, sources, originals, jobs, converter)
+                    val supervisor: ConverterSupervisor = runtime match
+                      case None        => ConverterSupervisor.none
+                      case Some(local) =>
+                        ConverterSupervisor
+                          .create(
+                            local,
+                            processes,
+                            new ConverterSupervisor.Probe:
+                              def health: Either[Problems, Unit] = converter.health
+                            ,
+                            new ConverterSupervisor.Reporter:
+                              def record(event: ConverterSupervisor.Event): Unit = event match
+                                case ConverterSupervisor.Event.Missing =>
+                                  Logger.root.warn("no converter in the bundle; OCR ingest is unavailable")
+                                case ConverterSupervisor.Event.Health(Right(_)) => ()
+                                case other => Logger.root.info(s"converter: ${other.toString}"),
+                            Duration.ofMillis(
+                              math.max(1L, layers.resolved.getLong("histmersion.converter.health-cache-ms"))
+                            )
+                          )
+                          .fold(
+                            problems =>
+                              throw IllegalStateException(s"converter supervision unavailable: ${problems.toString}"),
+                            identity
+                          )
                     val settings = LayeredSettings(layers, catalogue, stored)
                     val underService =
                       environment.get("XPC_SERVICE_NAME").exists(_.contains("histmersion")) ||
@@ -135,7 +249,7 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                         sourceUrl = Some(source)
                       ),
                       schema = schema,
-                      jobs = JobService(opened.transactor, PostgresJobRepository(), clock, Ids(clock, SecureRandom())),
+                      jobs = jobs,
                       ui = ui,
                       webBuild = build,
                       sessions = SessionKey.random(SecureRandom()),
@@ -146,7 +260,7 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                           clock = clock,
                           ids = Ids(clock, SecureRandom()),
                           origin = origin.id,
-                          referables = Referables.none
+                          referables = owners.referables
                         )
                       ),
                       notes = NoteService(
@@ -156,17 +270,53 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                           clock = clock,
                           ids = Ids(clock, SecureRandom()),
                           origin = origin.id,
-                          referables = Referables.none
+                          referables = owners.referables
+                        )
+                      ),
+                      reading = ReadingService(
+                        transactor = opened.transactor,
+                        repository = PostgresReadMarkRepository(),
+                        site = ReadingService.Site(
+                          clock = clock,
+                          ids = Ids(clock, SecureRandom()),
+                          origin = origin.id,
+                          referables = owners.referables,
+                          readables = owners.readables
                         )
                       ),
                       listLimit = listLimit,
+                      noteLength = noteLength,
                       mcpLimits = mcpLimits,
+                      sources = sources,
+                      originals = originals,
+                      ingestQueue = worker,
+                      uploadLimit = ingest.limits.uploadBytes,
+                      findings = FindingService(
+                        transactor = opened.transactor,
+                        repository = PostgresFindingRepository(),
+                        sources = sources
+                      ),
+                      citations = CitationService(
+                        transactor = opened.transactor,
+                        repository = PostgresEdgeRepository(),
+                        site = CitationService.Site(
+                          sources = sources,
+                          articles = Articles.none,
+                          depth = library.graph.depth,
+                          deepest = library.graph.maxDepth
+                        )
+                      ),
+                      sourceNotes = NoteYaml(),
+                      doiResolver = shown.doiResolver,
                       reloading = Reloading(graph, settings, reload.drain),
-                      restarter = stop
+                      restarter = stop,
+                      converterSupervisor = supervisor,
+                      ocrParallelism = ocr.converter.parallelism
                     )
                     val hosts = layers.resolved.getStringList("histmersion.server.host").asScala.toList
                     val port = layers.resolved.getInt("histmersion.server.port")
                     Logger.root.info(s"Histmersion listening on ${hosts.mkString(", ")}, port ${port.toString}")
+                    composition.startOcr()
                     Scope.every(database.lockCheck.every)(
                       held
                         .check()
@@ -198,7 +348,8 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                             }
                     val options = composition.options
                     val endpoints =
-                      composition.served.toList ++ WebPage(index, loader, build, composition.authentication).endpoints
+                      composition.served.toList ++ composition.pages.endpoints ++
+                        WebPage(index, loader, build, composition.authentication).endpoints
                     val binding = summon[Scope].lending(
                       NettySyncServer(options, NettyConfig.default.eventLoopConfig(NettyConfig.EventLoopConfig.nio))
                         .host(hosts.headOption.getOrElse("127.0.0.1"))

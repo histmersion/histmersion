@@ -102,6 +102,11 @@ def session[A](tool: Tool)(work: ProcessSession^ ?=> A)(using Processes): A     
 def temporary[A](store: Store)(work: TemporaryDirectory^ ?=> A)(using Files): A    // util.storage
 ```
 
+The implemented storage/process bridge is `files.directory(key)(work: Directory^ ?=> A)`: storage lends a native
+directory only after checking it against the granted canonical root, and a process service takes that tracked
+directory for its child lifetime. The JVM handle stays package-private inside util infra. Returning the directory
+or a closure retaining it fails capture checking; see [ADR 0044](../../docs/adr/0044-scoped-process-working-directories.md).
+
 A session, a directory handle, a stream or a closure over one returned from the bracket "outlives its scope": the
 use-after-close of today's review (G80) is the same error as a fork escaping its scope.
 

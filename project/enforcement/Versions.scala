@@ -17,6 +17,8 @@ object Versions {
   val chimney = "2.1.1"
   val chimp = "0.6.0"
   val scallop = "6.0.1"
+  val flexmark = "0.64.8"
+  val snakeyaml = "2.7"
   val laminar = "17.2.1"
   val scalaJsDom = "2.8.1"
   val scribe = "3.19.1"

@@ -18,10 +18,39 @@ final case class Job(
     progress: Option[Job.Progress],
     creator: Creator,
     created: Job.Time,
-    updated: Job.Time
+    updated: Job.Time,
+    context: Job.Context = Job.Context.empty,
+    errors: Vector[Job.Error] = Vector.empty
 )
 
 object Job:
+  final case class Error(group: Error.Group, code: Error.Code, data: Error.Data, text: Error.Text) derives CanEqual
+  object Error:
+    type Group = Group.T
+    object Group extends Newtype[String, Pure]
+    type Code = Code.T
+    object Code extends Newtype[String, Pure]
+    type Data = Data.T
+    object Data extends Newtype[String, Pure]
+    type Text = Text.T
+    object Text extends Newtype[String, Pure]
+    def interrupted: Error = Error(Group("Run"), Code("Interrupted"), Data("{}"), Text("interrupted by a restart"))
+
+  final case class Context(
+      citekey: Option[Context.Citekey],
+      sha256: Option[Context.Sha256],
+      acquireItem: Option[Context.AcquireItem]
+  ) derives CanEqual
+
+  object Context:
+    type Citekey = Citekey.T
+    object Citekey extends Newtype[String, Pure]
+    type Sha256 = Sha256.T
+    object Sha256 extends Newtype[String, Pure]
+    type AcquireItem = AcquireItem.T
+    object AcquireItem extends Newtype[Int, Pure]
+    def empty: Context = Context(None, None, None)
+
   type Kind = Kind.T
   object Kind extends Newtype[String, Pure]
 
@@ -68,17 +97,43 @@ object Job:
     def insert(job: Job)(using WriteTx): Either[Problems, Job]
     def find(job: Id[Job])(using ReadTx): Either[Problems, Option[Job]]
     def locked(job: Id[Job])(using WriteTx): Either[Problems, Option[Job]]
+    def unfinished(kind: Kind)(using WriteTx): Either[Problems, Vector[Job]]
     def transition(moved: Job, from: Stage)(using WriteTx): Either[Problems, Job]
     def progress(noted: Job)(using WriteTx): Either[Problems, Job]
     def counts(using ReadTx): Either[Problems, Vector[(Stage, Count)]]
 
-  def queued(id: Id[Job], kind: Kind, creator: Creator, at: Time): Job =
-    Job(id = id, kind = kind, stage = Stage.Queued, progress = None, creator = creator, created = at, updated = at)
+  def queued(id: Id[Job], kind: Kind, creator: Creator, at: Time, context: Context = Context.empty): Job =
+    Job(
+      id = id,
+      kind = kind,
+      stage = Stage.Queued,
+      progress = None,
+      creator = creator,
+      created = at,
+      updated = at,
+      context = context
+    )
 
   extension (job: Job)
-    def moved(expected: Stage, to: Stage, at: Time): Either[Problem, Job] =
+    def moved(
+        expected: Stage,
+        to: Stage,
+        at: Time,
+        note: Option[Progress] = None,
+        errors: Vector[Error] = Vector.empty
+    ): Either[Problem, Job] =
       if Stage.swaps(current = job.stage, expected = expected, to = to) then
-        Right(job.modify(_.stage).setTo(to).modify(_.progress).setTo(None).modify(_.updated).setTo(at))
+        Right(
+          job
+            .modify(_.stage)
+            .setTo(to)
+            .modify(_.progress)
+            .setTo(note)
+            .modify(_.updated)
+            .setTo(at)
+            .modify(_.errors)
+            .setTo(errors)
+        )
       else if Stage.same(one = job.stage, other = expected) then Left(Problem.Disallowed(job.id))
       else Left(Problem.Moved(job.id))
 
@@ -86,3 +141,7 @@ object Job:
       if Stage.same(one = job.stage, other = Stage.Running) then
         Right(job.modify(_.progress).setTo(Some(progress)).modify(_.updated).setTo(at))
       else Left(Problem.Moved(job.id))
+
+    private[jobs] def unfinished(kind: Kind): Boolean =
+      job.kind == kind && (Stage.same(one = job.stage, other = Stage.Queued) ||
+        Stage.same(one = job.stage, other = Stage.Running))
