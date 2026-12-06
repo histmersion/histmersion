@@ -53,14 +53,14 @@ object CatalogueOracle:
 
   def plan: Vector[(Step, Verdict)] =
     val periods = steps("periods").map(_ -> Verdict.Same)
-    val places = reads(file = "places", back = "S2")
+    val places = steps("places").map(_ -> Verdict.Same)
     val events = reads(file = "events", back = "S8")
     val evidence = reads(file = "evidence", back = "S9+S10")
     val passages = reads(file = "passages", back = "S10")
     val map = steps("map").map { step =>
       val verdict =
         if step.header.startsWith("tiles:") then Verdict.NotYet(back = "S11")
-        else if step.header.startsWith("GET ") || step.header.startsWith("tool ") then Verdict.NotYet(back = "S2")
+        else if step.header.startsWith("GET ") || step.header.startsWith("tool ") then Verdict.NotYet(back = "M3+S2")
         else Verdict.Written(back = "S11")
       step -> verdict
     }

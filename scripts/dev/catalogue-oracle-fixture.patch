@@ -1,6 +1,6 @@
 --- a/modules/server/src/test/scala/com/histmersion/server/CatalogueOracleSuite.scala
 +++ b/modules/server/src/test/scala/com/histmersion/server/CatalogueOracleSuite.scala
-@@ -71,7 +71,142 @@
+@@ -71,7 +71,147 @@
    private lazy val base = AppConfig.load()
    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
    private lazy val scratch = ScratchDatabases("histmersion_s8o", base.db.modify(_.url).setTo(DbConfig.Url(testDb.get)))
@@ -19,6 +19,9 @@
 +    "place_types",
 +    "place_aliases",
 +    "gazetteer_sources",
++    "sources",
++    "findings",
++    "finding_places",
 +    "land",
 +    "seed_versions",
 +    "periods",
@@ -50,6 +53,8 @@
 +    "event_link_candidates" -> Vector("computed_at"),
 +    "event_link_checks" -> Vector("checked_at"),
 +    "gazetteer_sources" -> Vector("imported_at"),
++    "sources" -> Vector("uid", "origin", "updated_at", "added_date"),
++    "findings" -> Vector("uid", "origin", "updated_at"),
 +    "seed_versions" -> Vector("applied_at")
 +  )
 +
@@ -105,7 +110,7 @@
 +      try
 +        volatileColumns.foreach { (table, columns) =>
 +          columns.foreach { column =>
-+            val _ = statement.execute(s"ALTER TABLE public.$table DROP COLUMN IF EXISTS $column")
++            val _ = statement.execute(s"ALTER TABLE public.$table DROP COLUMN IF EXISTS $column CASCADE")
 +          }
 +        }
 +      finally statement.close()

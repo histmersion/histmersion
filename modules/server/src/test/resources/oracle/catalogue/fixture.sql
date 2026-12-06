@@ -3,6 +3,16 @@ SELECT pg_catalog.setval('public.attestations_id_seq', 3, true);
 SELECT pg_catalog.setval('public.corrections_id_seq', 2, true);
 SELECT pg_catalog.setval('public.land_id_seq', 1, false);
 SELECT pg_catalog.setval('public.place_footprints_id_seq', 12, true);
+INSERT INTO public.sources (citekey, doi, title, authors, year, venue, status, topics, regions, tags, period, cited_by_count, influential_citations, summary, ocr_markdown, source, calibre_id, sha256, notes, license, creator) VALUES ('zzhill1990_battle', NULL, 'The Battle of Zzhill', '{"Doe, Jane"}', 1990, NULL, 'unassessed', '{"bronze age"}', '{Zzland}', '{zz-oracle}', NULL, NULL, NULL, NULL, '# Zzhill
+## The battle
+The battle of Zzhill was fought below the walls of Zzhill around 1300 BC; Zzport sent ships.
+Zzhill burned soon after, and the battle of Zzhill was remembered in the songs of Zzland.
+## The well
+The Zzwell was dug in the time of the Zzmarch kings.
+', NULL, NULL, NULL, NULL, NULL, '{"kind": "unattributed", "surface": "rest"}') ON CONFLICT DO NOTHING;
+INSERT INTO public.sources (citekey, doi, title, authors, year, venue, status, topics, regions, tags, period, cited_by_count, influential_citations, summary, ocr_markdown, source, calibre_id, sha256, notes, license, creator) VALUES ('zzvolc2004_ash', NULL, 'Ash over Zzport', '{"Doe, Jane"}', 2004, NULL, 'unassessed', '{"bronze age"}', '{Zzland}', '{zz-oracle}', NULL, NULL, NULL, NULL, '# Eruptions
+The eruption of Mount Zzvolc buried the fields east of Zzport in ash. Pumice from the eruption reached Zzhill.
+', NULL, NULL, NULL, NULL, NULL, '{"kind": "unattributed", "surface": "rest"}') ON CONFLICT DO NOTHING;
 INSERT INTO public.attestations (id, citekey, target_type, target_id, quote, prefix, suffix, char_start, char_end, chunk_ord, page, canvas, xywh, cts_urn, note, creator) OVERRIDING SYSTEM VALUE VALUES (1, 'zzhill1990_battle', 'place', 'zz_hill', 'The battle of Zzhill', NULL, NULL, 30, 50, NULL, NULL, NULL, NULL, NULL, NULL, '{"kind": "unattributed", "surface": "rest"}') ON CONFLICT DO NOTHING;
 INSERT INTO public.attestations (id, citekey, target_type, target_id, quote, prefix, suffix, char_start, char_end, chunk_ord, page, canvas, xywh, cts_urn, note, creator) OVERRIDING SYSTEM VALUE VALUES (2, 'zzhill1990_battle', 'event', 'zz_battle', 'fought below the walls', NULL, NULL, NULL, NULL, NULL, '12', NULL, NULL, NULL, NULL, '{"kind": "unattributed", "surface": "rest"}') ON CONFLICT DO NOTHING;
 INSERT INTO public.attestations (id, citekey, target_type, target_id, quote, prefix, suffix, char_start, char_end, chunk_ord, page, canvas, xywh, cts_urn, note, creator) OVERRIDING SYSTEM VALUE VALUES (3, 'zzvolc2004_ash', 'place', 'zz_camp_north', 'Zzport', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'patched', '{"kind": "unattributed", "surface": "rest"}') ON CONFLICT DO NOTHING;
@@ -34,6 +44,21 @@ INSERT INTO public.event_link_checks (event_id) VALUES ('zz_battle') ON CONFLICT
 INSERT INTO public.event_link_checks (event_id) VALUES ('zz_ashfall') ON CONFLICT DO NOTHING;
 INSERT INTO public.event_link_checks (event_id) VALUES ('zz_war') ON CONFLICT DO NOTHING;
 INSERT INTO public.event_participants (event_id, actor, role, citekey) VALUES ('zz_battle', 'the Zzport fleet', 'ally', NULL) ON CONFLICT DO NOTHING;
+INSERT INTO public.findings (id, citekey, claim, region_name, geom, period, period_name, tags, confidence, significance, creator, created_at) VALUES ('zzhill1990_battle#0', 'zzhill1990_battle', 'the battle of Zzhill was fought around 1300 BC', 'Zzhill', '0101000020E6100000CDCCCCCCCC4C41400000000000004440', '[-1310,-1289)', NULL, '{oracle}', 'high', NULL, '{"kind": "unattributed", "surface": "rest"}', '2026-01-02 04:04:05+01') ON CONFLICT DO NOTHING;
+INSERT INTO public.findings (id, citekey, claim, region_name, geom, period, period_name, tags, confidence, significance, creator, created_at) VALUES ('zzhill1990_battle#1', 'zzhill1990_battle', 'Zzport sent ships to Zzhill', 'Zzport', '0101000020E61000000000000000C041409A99999999994340', '[-1310,-1289)', NULL, '{oracle}', 'high', NULL, '{"kind": "unattributed", "surface": "rest"}', '2026-01-02 04:04:05+01') ON CONFLICT DO NOTHING;
+INSERT INTO public.findings (id, citekey, claim, region_name, geom, period, period_name, tags, confidence, significance, creator, created_at) VALUES ('zzhill1990_battle#2', 'zzhill1990_battle', 'the Zzwell is of the Zzmarch period', 'Zzwell', '0101000020E610000033333333337341409A99999999D94340', '[-1500,-1299)', NULL, '{oracle}', 'high', NULL, '{"kind": "unattributed", "surface": "rest"}', '2026-01-02 04:04:05+01') ON CONFLICT DO NOTHING;
+INSERT INTO public.findings (id, citekey, claim, region_name, geom, period, period_name, tags, confidence, significance, creator, created_at) VALUES ('zzvolc2004_ash#0', 'zzvolc2004_ash', 'ash from Mount Zzvolc fell east of Zzport', 'Zzland', '0101000020E610000000000000000042400000000000804340', '[-1620,-1599)', NULL, '{oracle}', 'high', NULL, '{"kind": "unattributed", "surface": "rest"}', '2026-01-02 04:04:05+01') ON CONFLICT DO NOTHING;
+INSERT INTO public.finding_places (finding_id, place_id) VALUES ('zzhill1990_battle#0', 'zz_land') ON CONFLICT DO NOTHING;
+INSERT INTO public.finding_places (finding_id, place_id) VALUES ('zzhill1990_battle#1', 'zz_land') ON CONFLICT DO NOTHING;
+INSERT INTO public.finding_places (finding_id, place_id) VALUES ('zzhill1990_battle#2', 'zz_land') ON CONFLICT DO NOTHING;
+INSERT INTO public.finding_places (finding_id, place_id) VALUES ('zzvolc2004_ash#0', 'zz_land') ON CONFLICT DO NOTHING;
+INSERT INTO public.finding_places (finding_id, place_id) VALUES ('zzhill1990_battle#0', 'zz_march') ON CONFLICT DO NOTHING;
+INSERT INTO public.finding_places (finding_id, place_id) VALUES ('zzhill1990_battle#1', 'zz_march') ON CONFLICT DO NOTHING;
+INSERT INTO public.finding_places (finding_id, place_id) VALUES ('zzhill1990_battle#2', 'zz_march') ON CONFLICT DO NOTHING;
+INSERT INTO public.finding_places (finding_id, place_id) VALUES ('zzvolc2004_ash#0', 'zz_march') ON CONFLICT DO NOTHING;
+INSERT INTO public.finding_places (finding_id, place_id) VALUES ('zzhill1990_battle#0', 'zz_hill') ON CONFLICT DO NOTHING;
+INSERT INTO public.finding_places (finding_id, place_id) VALUES ('zzhill1990_battle#2', 'zz_well') ON CONFLICT DO NOTHING;
+INSERT INTO public.finding_places (finding_id, place_id) VALUES ('zzhill1990_battle#1', 'zz_port') ON CONFLICT DO NOTHING;
 INSERT INTO public.periods (id, label, authority, period, region, parent_id, dataset, preset, creator) VALUES ('p03wskd29mn', 'Urartian Eastern Anatolia (900-600 BC)', 'PeriodO p03wskd29mn · Pleiades: A community-built gazetteer and graph of ancient places (2025)', '[-901,-600)', 'Eastern Anatolia', NULL, 'seed', 'anatolia', '{"kind": "unattributed", "surface": "rest"}') ON CONFLICT DO NOTHING;
 INSERT INTO public.periods (id, label, authority, period, region, parent_id, dataset, preset, creator) VALUES ('p03wskd2qsd', 'Late Bronze Age Anatolia (1600-1200 BC)', 'PeriodO p03wskd2qsd · Pleiades: A community-built gazetteer and graph of ancient places (2025)', '[-1600,-1199)', 'Anatolia', NULL, 'seed', NULL, '{"kind": "unattributed", "surface": "rest"}') ON CONFLICT DO NOTHING;
 INSERT INTO public.periods (id, label, authority, period, region, parent_id, dataset, preset, creator) VALUES ('p03wskd82ps', 'Middle Bronze Age Anatolia (1750-1450 BC)', 'PeriodO p03wskd82ps · Pleiades: A community-built gazetteer and graph of ancient places (2025)', '[-1751,-1450)', 'Anatolia', NULL, 'seed', NULL, '{"kind": "unattributed", "surface": "rest"}') ON CONFLICT DO NOTHING;
