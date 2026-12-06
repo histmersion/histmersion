@@ -7,6 +7,8 @@ import com.histmersion.domain.catalogue.periods.{
   PeriodsSources,
   PostgresPeriodRepository
 }
+import com.histmersion.domain.catalogue.places.{PlaceService, PostgresPlaceRepository}
+import com.histmersion.domain.kernel.time.Year
 import com.histmersion.kernel.boundary.text.Show.shown
 import com.histmersion.util.database.{Database, DatabaseSettings, Instance, TestDatabase}
 import com.histmersion.util.nonempty.NonEmptyVector
@@ -35,6 +37,25 @@ final class CatalogueOracleSuite extends FunSuite:
           case None      => writeToString(json)(using JsonCodec.jsonValueCodec)
 
   private def parsed(text: String): Json = readFromString(text)(using JsonCodec.jsonValueCodec)
+
+  private val TimeRe =
+    "\\d{4}-\\d{2}-\\d{2}[T ]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|[+-]\\d{2}(?::?\\d{2})?)?".r
+
+  private def normalised(value: Json): Json =
+    value.asString match
+      case Some(text) =>
+        if TimeRe.pattern.matcher(text).matches() then Json.fromString("TS") else value
+      case None =>
+        value.asArray match
+          case Some(arr) => Json.fromValues(arr.map(normalised))
+          case None      =>
+            value.asObject match
+              case Some(obj) =>
+                Json.fromJsonObject(JsonObject(obj.fields.map((key, inner) => key -> normalised(inner))))
+              case None => value
+
+  private def normalisedText(text: String): String =
+    TimeRe.replaceAllIn(text, "TS")
 
   private def toolCall(tool: String, arguments: Json): String =
     val args = writeToString(arguments)(using JsonCodec.jsonValueCodec)
@@ -75,6 +96,9 @@ final class CatalogueOracleSuite extends FunSuite:
           "place_relations",
           "place_footprints",
           "place_aliases",
+          "sources",
+          "findings",
+          "finding_places",
           "periods",
           "events",
           "event_catalogue",
@@ -88,10 +112,13 @@ final class CatalogueOracleSuite extends FunSuite:
       finally statement.close()
       assertEquals(CatalogueOracle.plan.map(_._1).toSet, CatalogueOracle.allSteps.toSet)
       assertEquals(CatalogueOracle.plan.map(_._1).size, CatalogueOracle.allSteps.size)
-      assertEquals(CatalogueOracle.plan.count(_._2 == CatalogueOracle.Verdict.Same), 12)
+      assertEquals(
+        CatalogueOracle.plan.count(_._2 == CatalogueOracle.Verdict.Same),
+        12 + CatalogueOracle.steps("places").size
+      )
     }
 
-  test("every read-only line next serves replays over HTTP on the fixture: the periods reads and tools"):
+  test("every read-only line next serves replays over HTTP on the fixture: the periods and places reads and tools"):
     withScratch("catalogue_oracle_reads") { (_, database, connection) =>
       val _ = connection.createStatement().execute(CatalogueOracle.resource("fixture.sql"))
       val periods =
@@ -100,19 +127,36 @@ final class CatalogueOracleSuite extends FunSuite:
           PostgresPeriodRepository(),
           PeriodService.Site(TestComposition.clock)
         )
+      val places =
+        PlaceService(
+          database.transactor,
+          PostgresPlaceRepository(),
+          PlaceService.Site(modernFrom = Year(1500L))
+        )
       val sources = PeriodsSources(
         seedDocument = () => Left(NonEmptyVector.one(HistoricalPeriod.Problem.UnknownSource)),
         download = _ => Left(NonEmptyVector.one(HistoricalPeriod.Problem.UnknownSource)),
         collections = Vector.empty
       )
       val composition =
-        TestComposition(reference, Vector(loopback), TestComposition.owner).composition(periods, sources)
+        TestComposition(reference, Vector(loopback), TestComposition.owner)
+          .composition(places, TestComposition.placesLimits, periods, sources)
       val options = composition.options
       val served = composition.served.toList
       Scope.supervised {
         val server = NettySyncServer(options).host("127.0.0.1").port(0)
         val binding = summon[Scope].lending(server.addEndpoints(served).start())
         val backend = DefaultSyncBackend()
+        def mcp(tool: String, arguments: Json): String =
+          val answer = basicRequest
+            .post(Uri.parse(s"http://127.0.0.1:${binding.port}/mcp").getOrElse(fail("bad /mcp")))
+            .header("Content-Type", "application/json")
+            .header("Accept", "application/json, text/event-stream")
+            .body(toolCall(tool, arguments))
+            .send(backend)
+          val actual = answer.body.fold(identity, identity)
+          assertEquals(answer.code.code, 200, actual)
+          normalisedText(toolAnswer(actual)).stripSuffix("\n")
         try
           CatalogueOracle.plan.collect { case (step, CatalogueOracle.Verdict.Same) => step }.foreach { step =>
             step.header match
@@ -132,9 +176,26 @@ final class CatalogueOracleSuite extends FunSuite:
                   assertEquals(problems.size, 1, actual)
                   val problem =
                     problems.head.asObject.getOrElse(fail(s"$path did not answer a problem object: $actual"))
-                  assertEquals(problem("group").flatMap(_.asString), Some("period"), actual)
+                  val group =
+                    if step.file == "places" then "place" else "period"
+                  assertEquals(problem("group").flatMap(_.asString), Some(group), actual)
                   assertEquals(problem("case").flatMap(_.asString), Some("Missing"), actual)
-                else assertEquals(canonical(parsed(actual)), canonical(parsed(expectedBody)), path)
+                else if expectedStatus == "400" then
+                  val error =
+                    parsed(actual).asObject.getOrElse(fail(s"$path did not answer an error object: $actual"))
+                  assertEquals(error("outcome").flatMap(_.asString), Some("Usage"), actual)
+                  val problems = error("problems").flatMap(_.asArray).toVector.flatten
+                  assertEquals(problems.size, 1, actual)
+                  val problem =
+                    problems.head.asObject.getOrElse(fail(s"$path did not answer a problem object: $actual"))
+                  assertEquals(problem("group").flatMap(_.asString), Some("place"), actual)
+                  assertEquals(problem("case").flatMap(_.asString), Some("UnknownPick"), actual)
+                else
+                  assertEquals(
+                    canonical(normalised(parsed(actual))),
+                    canonical(normalised(parsed(expectedBody))),
+                    path
+                  )
               case s"tool periods $args" =>
                 val obj = parsed(args).asObject.getOrElse(fail(s"tool arguments are not an object: $args"))
                 val (tool, arguments) =
@@ -148,15 +209,34 @@ final class CatalogueOracleSuite extends FunSuite:
                           case ("query", value) => "q" -> value; case kv => kv
                         }))
                       )
-                val answer = basicRequest
-                  .post(Uri.parse(s"http://127.0.0.1:${binding.port}/mcp").getOrElse(fail("bad /mcp")))
-                  .header("Content-Type", "application/json")
-                  .header("Accept", "application/json, text/event-stream")
-                  .body(toolCall(tool, arguments))
-                  .send(backend)
-                val actual = answer.body.fold(identity, identity)
-                assertEquals(answer.code.code, 200, actual)
-                assertEquals(toolAnswer(actual).stripSuffix("\n"), step.body.stripSuffix("\n"), s"tool $tool $args")
+                assertEquals(mcp(tool, arguments), step.body.stripSuffix("\n"), s"tool $tool $args")
+              case s"tool places $args" =>
+                val obj = parsed(args).asObject.getOrElse(fail(s"tool arguments are not an object: $args"))
+                val (tool, arguments) =
+                  obj("id") match
+                    case Some(id) =>
+                      ("place", Json.fromJsonObject(JsonObject(Vector("id" -> id))))
+                    case None =>
+                      (
+                        "places",
+                        Json.fromJsonObject(JsonObject(obj.fields.map {
+                          case ("query", value) => "q" -> value
+                          case ("name", value)  => "q" -> value
+                          case kv               => kv
+                        }))
+                      )
+                assertEquals(mcp(tool, arguments), step.body.stripSuffix("\n"), s"tool $tool $args")
+              case s"tool place_names $args" =>
+                val obj = parsed(args).asObject.getOrElse(fail(s"tool arguments are not an object: $args"))
+                val arguments = Json.fromJsonObject(JsonObject(obj.fields.map {
+                  case ("placeId", value) => "place" -> value
+                  case kv                 => kv
+                }))
+                assertEquals(
+                  mcp("place_names", arguments),
+                  step.body.stripSuffix("\n"),
+                  s"tool place_names $args"
+                )
               case other => fail(s"unknown same-planned block: $other")
           }
         finally backend.close()

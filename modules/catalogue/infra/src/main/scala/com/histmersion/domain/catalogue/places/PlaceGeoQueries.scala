@@ -87,7 +87,7 @@ private[places] object PlaceGeoQueries:
               Place.Label.rawOf(row.label)
             )},"kind":${PlaceService.jsonString(
               Place.Kind.rawOf(row.kind)
-            )},"hasBoundary":${row.hasBoundary},"dating":"${row.dating}","basis":"${row.basis}""" +
+            )},"hasBoundary":${row.hasBoundary},"dating":"${row.dating}","basis":"${row.basis}"""" +
             row.periodStart.map(v => s""","periodStart":${yearText(v)}""").getOrElse("") +
             row.periodEnd.map(v => s""","periodEnd":${yearText(v)}""").getOrElse("") +
             row.siteType.map(t => s""","siteType":${PlaceService.jsonString(t)}""").getOrElse("") +

@@ -2,6 +2,7 @@ package com.histmersion.server
 
 import com.histmersion.api.kernel.problem.Problem as WireProblem
 import com.histmersion.domain.catalogue.periods.HistoricalPeriod
+import com.histmersion.domain.catalogue.places.Place
 import com.histmersion.domain.kernel.problem.Problem
 import com.histmersion.domain.kernel.time.Period
 import com.histmersion.domain.personal.{Bookmark, Note, Personal, Target}
@@ -43,6 +44,7 @@ final class ServerAnswers extends Answers:
     case note: Note.Problem                => ServerAnswers.note(note)
     case period: Period.Problem            => ServerAnswers.period(period)
     case problem: HistoricalPeriod.Problem => ServerAnswers.cataloguePeriod(problem)
+    case place: Place.Problem              => ServerAnswers.cataloguePlace(place)
     case _                                 =>
       ServerAnswers.entry(
         WireProblem.Group("server"),
@@ -217,6 +219,26 @@ object ServerAnswers:
         WireProblem.Group("period"),
         WireProblem.Case("EndsBeforeStart"),
         WireProblem.Text("the period ends before it starts")
+      )
+
+  private def cataloguePlace(problem: Place.Problem): WireProblem = problem match
+    case Place.Problem.Missing(id) =>
+      entry(
+        WireProblem.Group("place"),
+        WireProblem.Case("Missing"),
+        ServerAnswers.text(s"no place has this id `${id.shown}`")
+      )
+    case Place.Problem.UnknownPick(raw, known) =>
+      entry(
+        WireProblem.Group("place"),
+        WireProblem.Case("UnknownPick"),
+        ServerAnswers.text(s"${raw.shown}: unknown geo pick (one of: ${known.map(_.shown).mkString(", ")})")
+      )
+    case Place.Problem.NotAYear(bound, reason) =>
+      entry(
+        WireProblem.Group("place"),
+        WireProblem.Case("NotAYear"),
+        ServerAnswers.text(s"the ${bound.shown} bound is no historical year: ${reason.shown}")
       )
 
   private def cataloguePeriod(problem: HistoricalPeriod.Problem): WireProblem = problem match
