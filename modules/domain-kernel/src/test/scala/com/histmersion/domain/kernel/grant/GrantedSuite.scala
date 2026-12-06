@@ -16,11 +16,10 @@ final class GrantedSuite extends FunSuite:
     assertEquals(writer(using Granted.SettingsWrite(owner)), owner)
     assertEquals(generic(using Granted.InstanceRead(Principal.Anonymous)), Principal.Anonymous)
 
-  test("a cast from another permission's grant fails where a service names the case"):
-    val read: Granted[Permission.SettingsRead] = Granted.SettingsRead(owner)
-    val forged = read.asInstanceOf[Granted[Permission.SettingsWrite]]
-    assertEquals(generic(using forged), owner)
-    intercept[ClassCastException](writer(using forged.asInstanceOf[Granted.SettingsWrite]))
+  test("a generic grant cannot stand in for the case a service requires"):
+    val errors =
+      compileErrors("val grant: Granted[Permission.SettingsWrite] = Granted.SettingsWrite(owner); writer(using grant)")
+    assert(errors.contains("Found:"), errors)
 
   test("no new kind of grant can be declared outside its file"):
     val errors = compileErrors("new Granted[Permission.SettingsWrite](owner) {}")
