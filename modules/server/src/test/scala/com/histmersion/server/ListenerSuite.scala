@@ -84,7 +84,7 @@ final class ListenerSuite extends FunSuite:
   test("a trusted request acts as trusted-as: a reader reads, its session lists only its permissions"):
     val found = answers(Vector("session", "settings"), trusted = Vector(loopback), trustedAs = TestComposition.reader)
     assertEquals(found.map(_._1), Vector(200, 200))
-    assert(found(0)._2.contains(""""permissions":["instance.read","settings.read"]"""), found(0)._2)
+    assert(found(0)._2.contains(""""permissions":["instance.read","settings.read","catalogue.read"]"""), found(0)._2)
     assert(found(0)._2.contains(""""operations":["version","health","session","about""""), found(0)._2)
     assert(!found(0)._2.contains(""""settings_write""""), found(0)._2)
     assert(!found(0)._2.contains(""""bookmarks""""), found(0)._2)

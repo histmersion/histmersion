@@ -1,5 +1,6 @@
 package com.histmersion.server
 
+import com.histmersion.api.catalogue.periods.PeriodsOperations
 import com.histmersion.api.kernel.BuildId
 import com.histmersion.api.kernel.operation.{Command, Operation}
 import sttp.model.Header
@@ -10,6 +11,13 @@ import com.histmersion.api.personal.PersonalOperations
 import com.histmersion.api.settings.SettingsOperations
 import com.histmersion.api.settings.instance.{About, Info, InstanceOperations, UiConfig}
 import com.histmersion.config.settings.Ui
+import com.histmersion.domain.catalogue.periods.{
+  PeriodoDataset,
+  PeriodsControllers,
+  PeriodService,
+  PeriodsHandlers,
+  PeriodsSources
+}
 import com.histmersion.domain.kernel.paging.Paging
 import com.histmersion.domain.personal.{BookmarkService, MarksControllers, MarksHandlers, NoteService}
 import com.histmersion.operations.grant.Authorizer
@@ -54,6 +62,9 @@ final class Composition(
     val sessions: SessionKey,
     val bookmarks: BookmarkService,
     val notes: NoteService,
+    val periods: PeriodService,
+    val periodsSources: PeriodsSources,
+    val periodsBounds: PeriodoDataset.Bounds,
     val listLimit: Live[Paging.Size],
     val mcpLimits: Live[Mcp.Limits],
     val reloading: Reloading^,
@@ -117,10 +128,12 @@ final class Composition(
   lazy val listing: Command.Listing = Command.Listing(
     registry.commands[InstanceOperations](InstanceOperations) ++
       registry.commands[SettingsOperations](SettingsOperations) ++
-      registry.commands[PersonalOperations](PersonalOperations)
+      registry.commands[PersonalOperations](PersonalOperations) ++
+      registry.commands[PeriodsOperations](PeriodsOperations)
   )
   lazy val requirements: Operation.Requirements = Operation.Requirements(
-    InstanceOperations.requirements ++ SettingsOperations.requirements ++ PersonalOperations.requirements
+    InstanceOperations.requirements ++ SettingsOperations.requirements ++ PersonalOperations.requirements ++
+      PeriodsOperations.requirements
   )
   lazy val settingsService: SettingsService^{reloading} = SettingsService(settings, reloading, restarter)
   lazy val settingsControllers: SettingsControllers^{reloading} = SettingsControllers(settingsService, answers)
@@ -129,6 +142,8 @@ final class Composition(
   lazy val instanceHandlers: InstanceHandlers = DI.wire[InstanceHandlers]
   lazy val marksControllers: MarksControllers = DI.wire[MarksControllers]
   lazy val marksHandlers: MarksHandlers = DI.wire[MarksHandlers]
+  lazy val periodsControllers: PeriodsControllers = PeriodsControllers(periods, periodsSources, periodsBounds)
+  lazy val periodsHandlers: PeriodsHandlers = PeriodsHandlers(periodsControllers, authorizer)
 
   def options: NettySyncServerOptions =
     NettySyncServerOptions.customiseInterceptors
@@ -139,17 +154,20 @@ final class Composition(
   def documented: Vector[AnyEndpoint] =
     registry.documented[InstanceOperations](InstanceOperations) ++
       registry.documented[SettingsOperations](SettingsOperations) ++
-      registry.documented[PersonalOperations](PersonalOperations)
+      registry.documented[PersonalOperations](PersonalOperations) ++
+      registry.documented[PeriodsOperations](PeriodsOperations)
 
   def endpoints: Vector[ServerEndpoint[Any, Identity]] =
     registry.rest[InstanceOperations](InstanceOperations, instanceHandlers) ++
       registry.rest[SettingsOperations](SettingsOperations, settingsHandlers) ++
-      registry.rest[PersonalOperations](PersonalOperations, marksHandlers)
+      registry.rest[PersonalOperations](PersonalOperations, marksHandlers) ++
+      registry.rest[PeriodsOperations](PeriodsOperations, periodsHandlers)
 
   def tools: Vector[Tool] =
     registry.tools[InstanceOperations](InstanceOperations, Tool.Rendering.of(InstanceOperations)) ++
       registry.tools[SettingsOperations](SettingsOperations, Tool.Rendering.of(SettingsOperations)) ++
-      registry.tools[PersonalOperations](PersonalOperations, Tool.Rendering.of(PersonalOperations))
+      registry.tools[PersonalOperations](PersonalOperations, Tool.Rendering.of(PersonalOperations)) ++
+      registry.tools[PeriodsOperations](PeriodsOperations, Tool.Rendering.of(PeriodsOperations))
 
   def served: Vector[ServerEndpoint[Any, Identity]] =
     val rest = endpoints
