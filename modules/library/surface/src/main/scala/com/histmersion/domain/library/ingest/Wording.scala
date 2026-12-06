@@ -7,7 +7,14 @@ import io.github.iltotore.iron.constraint.any.Pure
 
 object Wording:
   def problem(problem: Ingest.Problem): WireProblem = problem match
-    case Ingest.Problem.Empty                 => entry(WireProblem.Case("Empty"), Line.of("the upload is empty"))
+    case Ingest.Problem.Empty               => entry(WireProblem.Case("Empty"), Line.of("the upload is empty"))
+    case Ingest.Problem.NoOriginal(citekey) =>
+      entry(
+        WireProblem.Case("NoOriginal"),
+        Line.of(
+          s"'${citekey.shown}': no original stored — the server keeps uploads in its spool directory (converter.spool-dir); re-run `histmersion ingest <file> --citekey <citekey> --force`"
+        )
+      )
     case Ingest.Problem.TooLarge(size, limit) =>
       entry(WireProblem.Case("TooLarge"), Line.of(s"the upload is ${size.shown} bytes; the limit is ${limit.shown}"))
     case Ingest.Problem.Duplicate(sha256, holder) =>

@@ -177,14 +177,14 @@ final class PostgresSourceRepository extends Source.Repository:
       source,
       sql"""INSERT INTO sources (citekey, uid, title, authors, doi, year, venue, status, topics, regions, tags, period,
                                  cited_by_count, influential_citations, summary, notes, source, calibre_id,
-                                 added_date, updated_at, creator, origin)
+                                 added_date, updated_at, creator, origin, sha256)
             VALUES (${source.citekey}, ${source.uid}, ${source.title}, ${source.authors}, ${source.doi},
                     ${source.year}, ${source.venue}, ${SourceRow.word(source.status)}, ${source.topics},
                     ${source.regions}, ${source.tags}, ${source.period}, ${source.citedBy}, ${source.influential},
                     ${source.summary}, ${source.notes}, ${source.provenance}, ${source.calibre}, ${source.added},
                     ${source.updated}, ${StoredCreator.written(
           source.creator
-        )}::jsonb, ${source.origin})""".update.written
+        )}::jsonb, ${source.origin}, ${source.sha256})""".update.written
     )
 
   def rewrite(source: Source, stored: Source.Time)(using WriteTx): Either[Problems, Source] =
@@ -196,7 +196,7 @@ final class PostgresSourceRepository extends Source.Repository:
                    period = ${source.period}, cited_by_count = ${source.citedBy},
                    influential_citations = ${source.influential}, summary = ${source.summary},
                    notes = ${source.notes}, source = ${source.provenance}, calibre_id = ${source.calibre},
-                   updated_at = ${source.updated}
+                   sha256 = ${source.sha256}, updated_at = ${source.updated}
              WHERE citekey = ${source.citekey} AND updated_at = $stored""".update.written
     ).left.map(_ => NonEmptyVector.one(Patch.Problem.Stale(source.citekey, stored)))
 

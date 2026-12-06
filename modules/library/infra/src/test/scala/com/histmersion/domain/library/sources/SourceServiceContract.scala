@@ -878,3 +878,32 @@ abstract class SourceServiceContract extends FunSuite:
       assertEquals(resolvedOf(sources, sea), Right(Set(walls -> Edge.Kind.Cites, walls -> Edge.Kind.Updates)))
       assertEquals(parkedOf(sources, sea), Right(Set.empty))
     }
+
+  test("OCR creates a skeleton with the original hash and body chunks"):
+    withService(library) { sources =>
+      val key = Citekey("zqa_converted")
+      val scan = Body.Text("# Section\n\nRead from a synthetic document.\u0000\n")
+      val sha = Source.Sha256("abc123")
+      val source = sources.converted(key, scan, sha, manual)(using writer).getOrElse(fail("no converted source"))
+      assertEquals(source.title, Source.Title("zqa_converted"))
+      assertEquals(source.provenance, Some(Source.Provenance("ocr")))
+      assertEquals(source.status, Source.Status.Unassessed)
+      assertEquals(source.sha256, Some(sha))
+      assertEquals(sources.scan(key), Right(scan.written))
+      assertEquals(sources.body(key), Right(Samples.site.cut(scan.written)))
+    }
+
+  test("re-OCR through a former citekey preserves enrichment, findings and edges"):
+    withService(library) { sources =>
+      val before = sources.get(Samples.tell.citekey).getOrElse(fail("no source"))
+      val findings = sources.findings(before.citekey)
+      val edges = sources.edges(before.citekey)
+      val scan = Body.Text("# Replaced\n\nA new reading.")
+      val sha = Source.Sha256("def456")
+      val converted = sources.converted(Citekey("zqalpha1989_walls"), scan, sha, manual)(using writer)
+      assertEquals(converted, Right(before.modify(_.updated).setTo(now).modify(_.sha256).setTo(Some(sha))))
+      assertEquals(sources.findings(before.citekey), findings)
+      assertEquals(sources.edges(before.citekey), edges)
+      assertEquals(sources.body(before.citekey), Right(Samples.site.cut(Some(scan))))
+      assertEquals(sources.holders(sha), Right(Vector(before.citekey)))
+    }

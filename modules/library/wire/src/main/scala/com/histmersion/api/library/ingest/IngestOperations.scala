@@ -17,6 +17,10 @@ object IngestOperations extends Catalogue[IngestOperations]:
       ]
       with Requires[Permission.LibraryWrite]
 
+  case object Reocr
+      extends IngestOperations[(Citekey, Option[Ingest.Quality]), Ingest.Accepted]
+      with Requires[Permission.LibraryWrite]
+
   case object Original
       extends IngestOperations[Citekey, (Ingest.Bytes, Ingest.Disposition, Ingest.MediaType)]
       with Requires[Permission.LibraryRead]
@@ -24,7 +28,7 @@ object IngestOperations extends Catalogue[IngestOperations]:
   def operations: Vector[Catalogue.Declared[IngestOperations, ?, ?]] =
     val uploaded: Catalogue.Declared[IngestOperations, ?, ?] = declare(Upload)
     val original: Catalogue.Declared[IngestOperations, ?, ?] = declare(Original)
-    Vector(uploaded, original)
+    Vector(uploaded, original, declare(Reocr))
 
   private def rest: Surfaces = Surfaces.Only(
     NonEmptyVector.one(Surface.Rest),
@@ -59,6 +63,17 @@ object IngestOperations extends Catalogue[IngestOperations]:
               )
             )
           )
+          .out(statusCode(StatusCode.Accepted))
+          .out(Operation.json[Ingest.Accepted])
+      )
+    case Reocr =>
+      Operation(
+        id = Operation.Id("reocr_source"),
+        summary = Operation.Summary("queue OCR of a stored original"),
+        surfaces = rest,
+        endpoint = Operation.answering.post
+          .in("api" / "sources" / path[Citekey]("citekey") / "reocr")
+          .in(query[Option[Ingest.Quality]]("quality"))
           .out(statusCode(StatusCode.Accepted))
           .out(Operation.json[Ingest.Accepted])
       )

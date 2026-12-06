@@ -8,7 +8,7 @@ import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.util.nonempty.NonEmptyVector
 import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.domain.kernel.paging.Paging
-import com.histmersion.domain.library.ingest.{Ingest, Originals, StoredOriginals}
+import com.histmersion.domain.library.ingest.{Converter, Ingest, Originals, StoredOriginals, Worker}
 import com.histmersion.util.storage.{Files, Location}
 import com.histmersion.domain.library.LibraryState
 import com.histmersion.domain.library.citations.{Articles, CitationService, Cited}
@@ -49,7 +49,11 @@ final case class TestComposition(
 ):
   val library: AtomicReference[LibraryState] = AtomicReference(LibraryState.empty)
 
-  def composition: Composition^ =
+  def composition: Composition^ = memory(TestComposition.noConverter)
+
+  def converting(converter: Converter): Composition^ = memory(converter)
+
+  private def memory(converter: Converter): Composition^ =
     val originals =
       StoredOriginals(originals = Files.inMemory(Location.IngestOriginals), acquired = Files.inMemory(Location.Spool))
     val sources = SourceService.InMemory(
@@ -77,7 +81,8 @@ final case class TestComposition(
         )
       ),
       originals = originals,
-      items = ingestItems
+      items = ingestItems,
+      converter = converter
     )
 
   def serving(
@@ -88,7 +93,8 @@ final case class TestComposition(
         originals = Files.inMemory(Location.IngestOriginals),
         acquired = Files.inMemory(Location.Spool)
       ),
-      items: Ingest.Queue.Items = TestComposition.noItems
+      items: Ingest.Queue.Items = TestComposition.noItems,
+      converter: Converter = TestComposition.noConverter
   ): Composition^ =
     val layers = Layers
       .of(reference, Layers.UserFile.none, Map.empty)
@@ -104,6 +110,8 @@ final case class TestComposition(
       TestComposition.clock,
       Ids(TestComposition.clock, Random(5))
     )
+    val queued = Ingest.Queue(sources, originals, jobs, items, ingest.limits.uploadBytes)
+    val queue = Worker(queued, sources, originals, jobs, converter)
     Composition(
       settings = settings,
       access = Access(
@@ -157,7 +165,7 @@ final case class TestComposition(
       mcpLimits = Live.fixed(mcpLimits),
       sources = sources,
       originals = originals,
-      ingestQueue = Ingest.Queue(sources, originals, jobs, items, ingest.limits.uploadBytes),
+      ingestQueue = queue,
       uploadLimit = ingest.limits.uploadBytes,
       findings = findings,
       citations = citations,
@@ -180,6 +188,10 @@ final case class TestComposition(
       .fold(problem => throw AssertionError(problem.toString), identity)
 
 object TestComposition:
+  def noConverter: Converter = new Converter:
+    def convert(original: Originals.Download, quality: Converter.Quality): Either[Problems, Converter.Document] =
+      Left(NonEmptyVector.one(Converter.Problem.Refused))
+
   def noItems: Ingest.Queue.Items = new Ingest.Queue.Items:
     def check(item: Ingest.Item): Either[Problems, Unit] =
       Left(NonEmptyVector.one(Ingest.Problem.MissingItem(item)))

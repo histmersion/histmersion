@@ -13,5 +13,7 @@ final class Handlers(controllers: Controllers, authorizer: Authorizer) extends O
         authorizer
           .lend(Grant.LibraryWrite, principal)(controllers.upload(input._1, input._2, input._3, input._4, input._5))
           .flatten
+      case IngestOperations.Reocr =>
+        authorizer.lend(Grant.LibraryWrite, principal)(controllers.reocr(input._1, input._2)).flatten
       case IngestOperations.Original =>
         authorizer.lend(Grant.LibraryRead, principal)(controllers.original(input)).flatten

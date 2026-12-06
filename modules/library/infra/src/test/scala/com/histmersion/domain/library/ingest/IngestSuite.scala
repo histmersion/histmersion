@@ -8,6 +8,7 @@ import com.histmersion.domain.kernel.principal.Principal
 import com.histmersion.domain.kernel.problem.{Problem, Problems}
 import com.histmersion.domain.library.{Citekey, LibraryState}
 import com.histmersion.domain.library.sources.{
+  Body,
   Deletion,
   PostgresSourceRepository,
   Samples,
@@ -126,6 +127,73 @@ final class IngestSuite extends FunSuite:
         assertEquals(queue.pending(job.id).map(_.asked), Some(asked))
         assertEquals(files.list(Key.Root).map(_.size), Right(1))
         assert(originals.read(sha).exists(_.nonEmpty))
+        assert(sources.get(key).isLeft)
+      }
+
+    test(s"a worker stores OCR, chunks and the hash, then re-OCR preserves enrichment; postgres=$postgres"):
+      withServices(postgres, Vector.empty) { (sources, jobs, items, originals, _, _) =>
+        val qualities = AtomicReference(Vector.empty[Converter.Quality])
+        val converter = new Converter:
+          def convert(original: Originals.Download, quality: Converter.Quality): Either[Problems, Converter.Document] =
+            val _ = qualities.updateAndGet(_ :+ quality)
+            Right(
+              Converter.Document(
+                Body.Text("# Reading\n\nRead from a synthetic document."),
+                Converter.Pages(2),
+                Converter.Images(0)
+              )
+            )
+        val worker =
+          Worker(Ingest.Queue(sources, originals, jobs, items, Upload.Size(100L)), sources, originals, jobs, converter)
+        val first = worker
+          .enqueue(Ingest(key, Ingest.Force.Safe, None), upload, creator)(using writer)
+          .getOrElse(fail("no upload"))
+        val done = worker.process(first.id)(using writer).getOrElse(fail("no completed job"))
+        assert(Stage.same(one = done.stage, other = Stage.Done))
+        assertEquals(done.progress, Some(Job.Progress("2 page(s)")))
+        assertEquals(done.context, first.context)
+        assertEquals(worker.pending(first.id), None)
+        assertEquals(sources.get(key).map(_.sha256), Right(Some(sha)))
+        assert(sources.body(key).exists(_.chunks.nonEmpty))
+        val second = worker.reocr(key, Converter.Quality.High, creator)(using writer).getOrElse(fail("no reocr"))
+        val _ = worker.process(second.id)(using writer).getOrElse(fail("no completed reocr"))
+        assertEquals(second.kind, Job.Kind("reocr"))
+        assertEquals(qualities.get(), Vector(Converter.Quality.Fast, Converter.Quality.High))
+        assert(worker.process(second.id)(using writer).isLeft)
+      }
+
+    test(s"a failed converter leaves the source untouched and records a failed job; postgres=$postgres"):
+      withServices(postgres, Vector(source)) { (sources, jobs, items, originals, _, _) =>
+        val converter = new Converter:
+          def convert(original: Originals.Download, quality: Converter.Quality): Either[Problems, Converter.Document] =
+            Left(NonEmptyVector.one(Converter.Problem.Refused))
+        val worker =
+          Worker(Ingest.Queue(sources, originals, jobs, items, Upload.Size(100L)), sources, originals, jobs, converter)
+        val job = worker
+          .enqueue(Ingest(key, Ingest.Force.Safe, None), upload, creator)(using writer)
+          .getOrElse(fail("no upload"))
+        val done = worker.process(job.id)(using writer).getOrElse(fail("no failed job"))
+        assert(Stage.same(one = done.stage, other = Stage.Failed))
+        assert(done.progress.nonEmpty)
+        assertEquals(sources.get(key), Right(source))
+      }
+
+    test(s"cancelling while the converter runs prevents the source write; postgres=$postgres"):
+      withServices(postgres, Vector.empty) { (sources, jobs, items, originals, _, _) =>
+        val jobId = AtomicReference(Option.empty[Id[Job]])
+        val converter = new Converter:
+          def convert(original: Originals.Download, quality: Converter.Quality): Either[Problems, Converter.Document] =
+            val id = jobId.get().getOrElse(fail("no job id"))
+            val _ = jobs.transition(id, expected = Stage.Running, to = Stage.Cancelled).getOrElse(fail("not cancelled"))
+            Right(Converter.Document(Body.Text("Must not be written."), Converter.Pages(1), Converter.Images(0)))
+        val worker =
+          Worker(Ingest.Queue(sources, originals, jobs, items, Upload.Size(100L)), sources, originals, jobs, converter)
+        val job = worker
+          .enqueue(Ingest(key, Ingest.Force.Safe, None), upload, creator)(using writer)
+          .getOrElse(fail("no upload"))
+        jobId.set(Some(job.id))
+        assert(worker.process(job.id)(using writer).isLeft)
+        assert(jobs.find(job.id).exists(job => Stage.same(one = job.stage, other = Stage.Cancelled)))
         assert(sources.get(key).isLeft)
       }
 

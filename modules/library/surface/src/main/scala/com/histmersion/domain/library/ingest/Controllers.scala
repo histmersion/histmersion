@@ -62,6 +62,27 @@ final class Controllers(sources: SourceService, originals: Originals, queue: Ing
       sha256 = job.context.sha256.map(WireIngest.Sha256.lift.carried(_))
     )
 
+  def reocr(citekey: WireCitekey, quality: Option[WireIngest.Quality])(using
+      Granted.LibraryWrite
+  ): Either[Problems, WireIngest.Accepted] =
+    for
+      key <- Citekey.lift
+        .parsed(citekey)
+        .left
+        .map(refusal => NonEmptyVector.one(LibraryControllers.Problem.Malformed(refusal.newtype)))
+      source <- sources.get(key)
+      job <- queue.reocr(
+        source.citekey,
+        if quality.contains(WireIngest.Quality(true)) then Converter.Quality.High else Converter.Quality.Fast,
+        Creator.Manual(Creator.Part.Unrecorded)
+      )
+    yield WireIngest.Accepted(
+      WireIngest.JobId.lift.carried(job.id),
+      WireCitekey.lift.carried(source.citekey),
+      WireIngest.Status("queued"),
+      job.context.sha256.map(WireIngest.Sha256.lift.carried(_))
+    )
+
   def original(
       citekey: WireCitekey
   ): Either[Problems, (WireIngest.Bytes, WireIngest.Disposition, WireIngest.MediaType)] =

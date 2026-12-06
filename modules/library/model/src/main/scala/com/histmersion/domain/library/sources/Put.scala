@@ -106,6 +106,28 @@ final case class Put(
     )
 
 object Put:
+  private[sources] def scanned(citekey: Citekey, scan: Body.Text): Put = Put(
+    title = Source.Title.lift.carried(citekey),
+    authors = Vector.empty,
+    doi = None,
+    year = None,
+    venue = None,
+    status = Some(Source.Status.Unassessed),
+    topics = Vector.empty,
+    regions = Vector.empty,
+    tags = Vector.empty,
+    period = None,
+    summary = None,
+    body = Some(scan),
+    notes = None,
+    citedBy = None,
+    influential = None,
+    provenance = Some(Source.Provenance("ocr")),
+    calibre = None,
+    findings = Vector.empty,
+    edges = Vector.empty
+  )
+
   final case class Made(
       uid: Id[Record],
       origin: Id[Origin],
