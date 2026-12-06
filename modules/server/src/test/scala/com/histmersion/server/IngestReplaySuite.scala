@@ -16,6 +16,8 @@ import com.histmersion.util.settings.Access
 import hearth.kindlings.jsoniterjson.Json
 import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
 import hearth.kindlings.optics.syntax.*
+import java.nio.charset.StandardCharsets.US_ASCII
+import java.io.ByteArrayInputStream
 import java.util.concurrent.atomic.AtomicBoolean
 import munit.FunSuite
 import sttp.client4.{asByteArrayAlways, basicRequest, DefaultSyncBackend, SyncBackend}
@@ -28,7 +30,10 @@ final class IngestReplaySuite extends FunSuite:
     try stream.readAllBytes()
     finally stream.close()
 
-  private def served[A](use: (SyncBackend, Int, Composition, TestComposition, AtomicBoolean) -> A): A =
+  private def served[A](
+      use: (SyncBackend, Int, Composition, TestComposition, AtomicBoolean) -> A,
+      limit: Long = 268435456L
+  ): A =
     val closed = AtomicBoolean(false)
     val items = new Ingest.Queue.Items:
       def check(item: Ingest.Item): Either[Problems, Unit] =
@@ -41,7 +46,12 @@ final class IngestReplaySuite extends FunSuite:
           )
         else Right(())
     val network = Access.Written("127.0.0.0/8").network.getOrElse(fail("no network"))
-    val test = TestComposition(LibraryOracleServer.bundled, Vector(network), TestComposition.owner, ingestItems = items)
+    val test = TestComposition(
+      LibraryOracleServer.bundled + s"\nhistmersion.limits.upload-bytes=$limit\n",
+      Vector(network),
+      TestComposition.owner,
+      ingestItems = items
+    )
     val composition = test.composition
     Scope.supervisedWith(composition) {
       val binding = summon[Scope].lendingWith(composition)(
@@ -124,6 +134,8 @@ final class IngestReplaySuite extends FunSuite:
         .response(asByteArrayAlways)
         .send(client)
       assertEquals(original.body.toVector, bytes.toVector)
+      assertEquals(original.header(HeaderNames.ContentType), Some("application/pdf"))
+      assertEquals(original.header("X-Content-Type-Options"), Some("nosniff"))
       val sha = first.sha256.map(_.shown.take(16)).getOrElse(fail("no sha256"))
       val line =
         s"${original.code.code} ${original.body.length} bytes, sha256 $sha, ${original.header(HeaderNames.ContentDisposition).getOrElse(fail("no disposition"))}"
@@ -188,4 +200,45 @@ final class IngestReplaySuite extends FunSuite:
         .body(repeated)
         .send(client)
       assertEquals(refused.code.code, 400)
+    }
+
+  test("the configured cap refuses raw and multipart uploads with unknown lengths"):
+    served(
+      use = (client, port, composition, _, _) =>
+        Vector("application/octet-stream", "multipart/form-data; boundary=unfinished").foreach { contentType =>
+          val part = "--unfinished\r\nContent-Disposition: form-data; name=\"file\"; filename=\"large.pdf\"\r\n\r\n"
+          val input = ByteArrayInputStream((part + "x" * 2048).getBytes(US_ASCII))
+          val response = basicRequest
+            .post(Uri.unsafeParse(s"http://127.0.0.1:$port/api/ingest?citekey=zqa_capped"))
+            .contentType(contentType)
+            .body(input)
+            .send(client)
+          assertEquals(response.code.code, 413)
+        }
+        assertEquals(composition.jobs.counts, Right(Job.Counts.none))
+      ,
+      limit = 1024L
+    )
+
+  test("originals declare the stored kind and download protections"):
+    served { (client, port, _, test, _) =>
+      Vector("epub" -> "application/epub+zip", "unknown" -> "application/octet-stream").foreach {
+        (extension, mediaType) =>
+          val key = s"zqa_$extension"
+          val (status, body) =
+            upload(client, port, s"citekey=$key&filename=document.$extension", extension.getBytes(US_ASCII))
+          assertEquals(status, 202)
+          completed(test, readFromString[WireIngest.Accepted](body))
+          val response = basicRequest
+            .get(Uri.unsafeParse(s"http://127.0.0.1:$port/api/sources/$key/original"))
+            .response(asByteArrayAlways)
+            .send(client)
+          assertEquals(response.code.code, 200)
+          assertEquals(response.header(HeaderNames.ContentType), Some(mediaType))
+          assertEquals(
+            response.header(HeaderNames.ContentDisposition),
+            Some(s"attachment; filename=\"$key.$extension\"")
+          )
+          assertEquals(response.header("X-Content-Type-Options"), Some("nosniff"))
+      }
     }

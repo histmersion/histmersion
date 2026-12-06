@@ -50,6 +50,17 @@ object Ingest:
   object Status extends Newtype[String, Pure]
   type Disposition = Disposition.T
   object Disposition extends Newtype[String, Pure]
+  type MediaType = MediaType.T
+  object MediaType extends Newtype[String, Pure]:
+    def forExtension(extension: Name): MediaType =
+      val suffix: MediaType = lift.carried(extension)
+      unwrap(suffix) match
+        case "pdf"          => MediaType("application/pdf")
+        case "epub"         => MediaType("application/epub+zip")
+        case "txt"          => MediaType("text/plain")
+        case "md"           => MediaType("text/markdown")
+        case "html" | "htm" => MediaType("text/html")
+        case _              => MediaType("application/octet-stream")
 
   final case class Accepted(jobId: JobId, citekey: Citekey, status: Status, sha256: Option[Sha256])
       derives KindlingsJsonValueCodec,

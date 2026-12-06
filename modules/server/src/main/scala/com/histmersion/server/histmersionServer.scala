@@ -233,6 +233,7 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                       sources = sources,
                       originals = originals,
                       ingestQueue = ingestQueue,
+                      uploadLimit = ingest.limits.uploadBytes,
                       findings = FindingService(
                         transactor = opened.transactor,
                         repository = PostgresFindingRepository(),

@@ -18,7 +18,7 @@ object IngestOperations extends Catalogue[IngestOperations]:
       with Requires[Permission.LibraryWrite]
 
   case object Original
-      extends IngestOperations[Citekey, (Ingest.Bytes, Ingest.Disposition)]
+      extends IngestOperations[Citekey, (Ingest.Bytes, Ingest.Disposition, Ingest.MediaType)]
       with Requires[Permission.LibraryRead]
 
   def operations: Vector[Catalogue.Declared[IngestOperations, ?, ?]] =
@@ -71,4 +71,6 @@ object IngestOperations extends Catalogue[IngestOperations]:
           .in("api" / "sources" / path[Citekey]("citekey") / "original")
           .out(byteArrayBody.map(Ingest.Bytes.of)(Ingest.Bytes.array))
           .out(header[Ingest.Disposition](HeaderNames.ContentDisposition))
+          .out(header[Ingest.MediaType](HeaderNames.ContentType))
+          .out(header("X-Content-Type-Options", "nosniff"))
       )
