@@ -1,5 +1,6 @@
 package com.histmersion.config.catalogue
 
+import com.histmersion.domain.kernel.time.Year
 import hearth.kindlings.sconfigderivation.ConfigDecodingError
 import munit.FunSuite
 import org.ekrich.config.ConfigFactory
@@ -42,7 +43,7 @@ final class PlacesConfigSuite extends FunSuite:
     val config = read.toOption.get
     assertEquals(config.searchLimit, PlacesConfig.SearchLimit(20))
     assertEquals(config.treeDepth, PlacesConfig.TreeDepth(6))
-    assertEquals(config.modernFrom, PlacesConfig.ModernFrom(1500L))
+    assertEquals(config.modernFrom, Year(1500L))
     assertEquals(config.pointToleranceKm, PlacesConfig.PointToleranceKm(10d))
     assertEquals(config.placeholderAreaShare, PlacesConfig.PlaceholderAreaShare(0.25d))
     assertEquals(config.geoMaxLimit, PlacesConfig.GeoMaxLimit(2000))

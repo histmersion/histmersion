@@ -5,539 +5,6 @@
     "version": "contract"
   },
   "paths": {
-    "/api/config/reload": {
-      "post": {
-        "operationId": "postApiConfigReload",
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ReloadReport"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/server/restart": {
-      "post": {
-        "operationId": "postApiServerRestart",
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Restart"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/notes": {
-      "get": {
-        "operationId": "getApiNotes",
-        "parameters": [
-          {
-            "name": "kind",
-            "in": "query",
-            "description": "only these: source, article, event, place, picture, goal, view, point, period",
-            "required": false,
-            "schema": {
-              "type": [
-                "string",
-                "null"
-              ]
-            }
-          },
-          {
-            "name": "id",
-            "in": "query",
-            "description": "the item's key",
-            "required": false,
-            "schema": {
-              "type": [
-                "string",
-                "null"
-              ]
-            }
-          },
-          {
-            "name": "q",
-            "in": "query",
-            "description": "words its name, its label or its text holds",
-            "required": false,
-            "schema": {
-              "type": [
-                "string",
-                "null"
-              ]
-            }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "description": "how many (default 200, at most 1000)",
-            "required": false,
-            "schema": {
-              "type": [
-                "integer",
-                "null"
-              ],
-              "format": "int32"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/Note"
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid value for: query parameter limit",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "operationId": "postApiNotes",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/New1"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Note"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid value for: body",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/notes/{id}": {
-      "get": {
-        "operationId": "getApiNotesId",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Note"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "operationId": "deleteApiNotesId",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Note"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      },
-      "patch": {
-        "operationId": "patchApiNotesId",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Edit1"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Note"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid value for: body",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/bookmarks": {
-      "get": {
-        "operationId": "getApiBookmarks",
-        "parameters": [
-          {
-            "name": "kind",
-            "in": "query",
-            "description": "only these: source, article, event, place, picture, goal, view, point, period",
-            "required": false,
-            "schema": {
-              "type": [
-                "string",
-                "null"
-              ]
-            }
-          },
-          {
-            "name": "q",
-            "in": "query",
-            "description": "words its name, its label or its text holds",
-            "required": false,
-            "schema": {
-              "type": [
-                "string",
-                "null"
-              ]
-            }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "description": "how many (default 200, at most 1000)",
-            "required": false,
-            "schema": {
-              "type": [
-                "integer",
-                "null"
-              ],
-              "format": "int32"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/Bookmark"
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid value for: query parameter limit",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "operationId": "postApiBookmarks",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/New"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Bookmark"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid value for: body",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/bookmarks/{id}": {
-      "delete": {
-        "operationId": "deleteApiBookmarksId",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Bookmark"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      },
-      "patch": {
-        "operationId": "patchApiBookmarksId",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Edit"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Bookmark"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid value for: body",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/version": {
       "get": {
         "operationId": "getApiVersion",
@@ -592,91 +59,6 @@
         }
       }
     },
-    "/api/settings": {
-      "get": {
-        "operationId": "getApiSettings",
-        "parameters": [
-          {
-            "name": "prefix",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": [
-                "string",
-                "null"
-              ]
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Page1"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "operationId": "postApiSettings",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Write"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Written"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid value for: body",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/about": {
       "get": {
         "operationId": "getApiAbout",
@@ -714,6 +96,613 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/UiConfig"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/config/reload": {
+      "post": {
+        "operationId": "postApiConfigReload",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReloadReport"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/places": {
+      "get": {
+        "operationId": "getApiPlaces",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "asOf",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Hit1"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid value for: query parameter asOf, Invalid value for: query parameter limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/places/geo": {
+      "get": {
+        "operationId": "getApiPlacesGeo",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "asOf",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "pick",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid value for: query parameter asOf, Invalid value for: query parameter limit, Invalid value for: query parameter from, Invalid value for: query parameter to",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/places/names": {
+      "get": {
+        "operationId": "getApiPlacesNames",
+        "parameters": [
+          {
+            "name": "place",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ManualPlaceName"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/places/overrides": {
+      "get": {
+        "operationId": "getApiPlacesOverrides",
+        "parameters": [
+          {
+            "name": "place",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Override"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/places/{id}/children": {
+      "get": {
+        "operationId": "getApiPlacesIdChildren",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "asOf",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Summary1"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid value for: query parameter asOf",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/places/{id}/tree": {
+      "get": {
+        "operationId": "getApiPlacesIdTree",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "asOf",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "depth",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TreeRow"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid value for: query parameter asOf, Invalid value for: query parameter depth",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/places/{id}/footprints": {
+      "get": {
+        "operationId": "getApiPlacesIdFootprints",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "asOf",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Footprint"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid value for: query parameter asOf",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/places/{id}/links": {
+      "get": {
+        "operationId": "getApiPlacesIdLinks",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Link"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/places/{id}": {
+      "get": {
+        "operationId": "getApiPlacesId",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "asOf",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "counts",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaceDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid value for: query parameter asOf, Invalid value for: query parameter counts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -1022,234 +1011,601 @@
           }
         }
       }
+    },
+    "/api/settings": {
+      "get": {
+        "operationId": "getApiSettings",
+        "parameters": [
+          {
+            "name": "prefix",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page1"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "postApiSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Write"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Written"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid value for: body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/server/restart": {
+      "post": {
+        "operationId": "postApiServerRestart",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Restart"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/bookmarks": {
+      "get": {
+        "operationId": "getApiBookmarks",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "description": "only these: source, article, event, place, picture, goal, view, point, period",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "words its name, its label or its text holds",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "how many (default 200, at most 1000)",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Bookmark"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid value for: query parameter limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "postApiBookmarks",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/New"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Bookmark"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid value for: body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/bookmarks/{id}": {
+      "delete": {
+        "operationId": "deleteApiBookmarksId",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Bookmark"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "patchApiBookmarksId",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Edit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Bookmark"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid value for: body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/notes": {
+      "get": {
+        "operationId": "getApiNotes",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "description": "only these: source, article, event, place, picture, goal, view, point, period",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "description": "the item's key",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "words its name, its label or its text holds",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "how many (default 200, at most 1000)",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Note"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid value for: query parameter limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "postApiNotes",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/New1"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Note"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid value for: body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/notes/{id}": {
+      "get": {
+        "operationId": "getApiNotesId",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Note"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteApiNotesId",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Note"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "patchApiNotesId",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Edit1"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Note"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid value for: body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
-      "Restart": {
-        "title": "Restart",
-        "type": "object",
-        "required": [
-          "accepted",
-          "notice"
-        ],
-        "properties": {
-          "accepted": {
-            "type": "boolean"
-          },
-          "notice": {
-            "type": "string"
-          }
-        }
-      },
-      "Note": {
-        "title": "Note",
-        "type": "object",
-        "required": [
-          "id",
-          "target",
-          "text",
-          "title"
-        ],
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "target": {
-            "$ref": "#/components/schemas/Target"
-          },
-          "text": {
-            "type": "string"
-          },
-          "title": {
-            "type": "string"
-          },
-          "createdAt": {
-            "type": "string"
-          },
-          "updatedAt": {
-            "type": "string"
-          }
-        }
-      },
-      "New1": {
-        "title": "New",
-        "type": "object",
-        "required": [
-          "target",
-          "text"
-        ],
-        "properties": {
-          "target": {
-            "$ref": "#/components/schemas/Target"
-          },
-          "text": {
-            "type": "string"
-          },
-          "title": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        }
-      },
-      "Edit1": {
-        "title": "Edit",
-        "type": "object",
-        "required": [
-          "text"
-        ],
-        "properties": {
-          "text": {
-            "type": "string"
-          },
-          "ifUpdatedAt": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        }
-      },
-      "Bookmark": {
-        "title": "Bookmark",
-        "type": "object",
-        "required": [
-          "id",
-          "target",
-          "title"
-        ],
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "target": {
-            "$ref": "#/components/schemas/Target"
-          },
-          "title": {
-            "type": "string"
-          },
-          "label": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "createdAt": {
-            "type": "string"
-          },
-          "updatedAt": {
-            "type": "string"
-          }
-        }
-      },
-      "New": {
-        "title": "New",
-        "type": "object",
-        "required": [
-          "target"
-        ],
-        "properties": {
-          "target": {
-            "$ref": "#/components/schemas/Target"
-          },
-          "label": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "title": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        }
-      },
-      "Edit": {
-        "title": "Edit",
-        "type": "object",
-        "properties": {
-          "label": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        }
-      },
-      "Target": {
-        "title": "Target",
-        "type": "object",
-        "required": [
-          "kind"
-        ],
-        "properties": {
-          "kind": {
-            "type": "string",
-            "enum": [
-              "source",
-              "article",
-              "event",
-              "place",
-              "picture",
-              "goal",
-              "view",
-              "point",
-              "period"
-            ]
-          },
-          "id": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "lat": {
-            "type": [
-              "number",
-              "null"
-            ],
-            "format": "double"
-          },
-          "lon": {
-            "type": [
-              "number",
-              "null"
-            ],
-            "format": "double"
-          },
-          "zoom": {
-            "type": [
-              "number",
-              "null"
-            ],
-            "format": "double"
-          },
-          "from": {
-            "type": [
-              "integer",
-              "null"
-            ],
-            "format": "int64"
-          },
-          "to": {
-            "type": [
-              "integer",
-              "null"
-            ],
-            "format": "int64"
-          },
-          "view": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        }
-      },
       "About": {
         "title": "About",
         "type": "object",
@@ -1342,6 +1698,68 @@
           }
         }
       },
+      "Agent": {
+        "title": "Agent",
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "definition": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "provider": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "Bookmark": {
+        "title": "Bookmark",
+        "type": "object",
+        "required": [
+          "id",
+          "target",
+          "title"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "target": {
+            "$ref": "#/components/schemas/Target"
+          },
+          "title": {
+            "type": "string"
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        }
+      },
       "BuildStamp": {
         "title": "BuildStamp",
         "type": "object",
@@ -1381,6 +1799,24 @@
           }
         }
       },
+      "Change": {
+        "title": "Change",
+        "type": "object",
+        "required": [
+          "key"
+        ],
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "value": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
       "ConfigFileInfo": {
         "title": "ConfigFileInfo",
         "type": "object",
@@ -1399,6 +1835,633 @@
             "items": {
               "type": "string"
             }
+          }
+        }
+      },
+      "Counts2": {
+        "title": "Counts",
+        "type": "object",
+        "required": [
+          "sources",
+          "findings",
+          "articles",
+          "events"
+        ],
+        "properties": {
+          "sources": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "findings": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "articles": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "events": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "Creation": {
+        "title": "Creation",
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "surface": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "plugin": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workflow": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "agent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Agent"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "job": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "Credential": {
+        "title": "Credential",
+        "type": "object",
+        "required": [
+          "rule",
+          "form"
+        ],
+        "properties": {
+          "rule": {
+            "type": "string"
+          },
+          "form": {
+            "type": "string"
+          },
+          "shown": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "DebounceConfig": {
+        "title": "DebounceConfig",
+        "type": "object",
+        "required": [
+          "suggestMs",
+          "searchMs",
+          "reloadMs",
+          "previewMs"
+        ],
+        "properties": {
+          "suggestMs": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "searchMs": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reloadMs": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "previewMs": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "Description": {
+        "title": "Description",
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "lang": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          }
+        }
+      },
+      "Designation": {
+        "title": "Designation",
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "start": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "end": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "Detail1": {
+        "title": "Detail",
+        "type": "object",
+        "required": [
+          "period"
+        ],
+        "properties": {
+          "period": {
+            "$ref": "#/components/schemas/HistoricalPeriod"
+          },
+          "parent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HistoricalPeriod"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "children": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HistoricalPeriod"
+            }
+          }
+        }
+      },
+      "Edit": {
+        "title": "Edit",
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "Edit1": {
+        "title": "Edit",
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "ifUpdatedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "Error": {
+        "title": "Error",
+        "type": "object",
+        "required": [
+          "problems"
+        ],
+        "properties": {
+          "problems": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          },
+          "code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "EventsUiConfig": {
+        "title": "EventsUiConfig",
+        "type": "object",
+        "required": [
+          "localFadeSeconds",
+          "regionalFadeSeconds",
+          "mapLimit",
+          "outlineToleranceDeg"
+        ],
+        "properties": {
+          "localFadeSeconds": {
+            "type": "number",
+            "format": "double"
+          },
+          "regionalFadeSeconds": {
+            "type": "number",
+            "format": "double"
+          },
+          "mapLimit": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "outlineToleranceDeg": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "Field": {
+        "title": "Field",
+        "type": "object",
+        "required": [
+          "key",
+          "section",
+          "kind"
+        ],
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "section": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "doc": {
+            "type": "string"
+          },
+          "default": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "value": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "effective": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source": {
+            "type": "string"
+          },
+          "envVar": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "restart": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "credential": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Credential"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "locked": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "resolved": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "Footprint": {
+        "title": "Footprint",
+        "type": "object",
+        "required": [
+          "id",
+          "placeId"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "placeId": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "period": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Period"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "certainty": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "accuracyM": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "float"
+          },
+          "citekey": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "Health": {
+        "title": "Health",
+        "type": "object",
+        "required": [
+          "status",
+          "db"
+        ],
+        "properties": {
+          "status": {
+            "type": "string"
+          },
+          "db": {
+            "type": "string"
+          },
+          "schemaVersion": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "converter": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "HistoricalPeriod": {
+        "title": "HistoricalPeriod",
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "period"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "authority": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "period": {
+            "$ref": "#/components/schemas/Period"
+          },
+          "region": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "parentId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "preset": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "aegean",
+              "anatolia",
+              "britain-ireland",
+              "central-asia",
+              "central-europe",
+              "china",
+              "cyprus",
+              "eastern-europe",
+              "egypt",
+              "iberia",
+              "iran",
+              "italy",
+              "levant-mesopotamia",
+              "scandinavia",
+              "south-asia",
+              "southeast-europe",
+              "broad"
+            ]
+          }
+        }
+      },
+      "Hit1": {
+        "title": "Hit",
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "kind",
+          "names",
+          "findings"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "periodStart": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "periodEnd": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "source": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "names": {
+            "type": "string"
+          },
+          "matchedName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "findings": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "contested": {
+            "type": "boolean"
+          },
+          "dating": {
+            "type": "string",
+            "enum": [
+              "stated",
+              "end-only",
+              "unknown"
+            ]
+          },
+          "importSource": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "ImportResult2": {
+        "title": "ImportResult",
+        "type": "object",
+        "required": [
+          "periods"
+        ],
+        "properties": {
+          "periods": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "roots": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "presets": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "skipped": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SkippedPeriod"
+            }
+          },
+          "skippedCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "removed": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "Info": {
+        "title": "Info",
+        "type": "object",
+        "required": [
+          "name",
+          "version"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
           }
         }
       },
@@ -1432,59 +2495,50 @@
           }
         }
       },
-      "DebounceConfig": {
-        "title": "DebounceConfig",
+      "Link": {
+        "title": "Link",
         "type": "object",
         "required": [
-          "suggestMs",
-          "searchMs",
-          "reloadMs",
-          "previewMs"
+          "placeId",
+          "scheme",
+          "externalId"
         ],
         "properties": {
-          "suggestMs": {
-            "type": "integer",
-            "format": "int32"
+          "placeId": {
+            "type": "string"
           },
-          "searchMs": {
-            "type": "integer",
-            "format": "int32"
+          "scheme": {
+            "type": "string"
           },
-          "reloadMs": {
-            "type": "integer",
-            "format": "int32"
+          "externalId": {
+            "type": "string"
           },
-          "previewMs": {
-            "type": "integer",
-            "format": "int32"
+          "relation": {
+            "type": "string"
           }
         }
       },
-      "EventsUiConfig": {
-        "title": "EventsUiConfig",
+      "ManualPlaceName": {
+        "title": "ManualPlaceName",
         "type": "object",
         "required": [
-          "localFadeSeconds",
-          "regionalFadeSeconds",
-          "mapLimit",
-          "outlineToleranceDeg"
+          "placeId",
+          "label",
+          "name",
+          "lang"
         ],
         "properties": {
-          "localFadeSeconds": {
-            "type": "number",
-            "format": "double"
+          "placeId": {
+            "type": "string"
           },
-          "regionalFadeSeconds": {
-            "type": "number",
-            "format": "double"
+          "label": {
+            "type": "string"
           },
-          "mapLimit": {
-            "type": "integer",
-            "format": "int32"
+          "name": {
+            "type": "string"
           },
-          "outlineToleranceDeg": {
-            "type": "number",
-            "format": "double"
+          "lang": {
+            "type": "string"
           }
         }
       },
@@ -1526,6 +2580,767 @@
           }
         }
       },
+      "MediaThumb": {
+        "title": "MediaThumb",
+        "type": "object",
+        "required": [
+          "uid",
+          "role",
+          "url",
+          "credit"
+        ],
+        "properties": {
+          "uid": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "credit": {
+            "type": "string"
+          },
+          "license": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "licenseUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sourceUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "width": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "height": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "New": {
+        "title": "New",
+        "type": "object",
+        "required": [
+          "target"
+        ],
+        "properties": {
+          "target": {
+            "$ref": "#/components/schemas/Target"
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "New1": {
+        "title": "New",
+        "type": "object",
+        "required": [
+          "target",
+          "text"
+        ],
+        "properties": {
+          "target": {
+            "$ref": "#/components/schemas/Target"
+          },
+          "text": {
+            "type": "string"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "Note": {
+        "title": "Note",
+        "type": "object",
+        "required": [
+          "id",
+          "target",
+          "text",
+          "title"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "target": {
+            "$ref": "#/components/schemas/Target"
+          },
+          "text": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        }
+      },
+      "Override": {
+        "title": "Override",
+        "type": "object",
+        "required": [
+          "placeId",
+          "label",
+          "periodSet",
+          "sourceKind",
+          "updatedAt"
+        ],
+        "properties": {
+          "placeId": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "kind": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "periodStart": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "periodEnd": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "periodSet": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sourceKind": {
+            "type": "string"
+          },
+          "sourcePeriodStart": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "sourcePeriodEnd": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "lat": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "lon": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "sourceLat": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "sourceLon": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "Page1": {
+        "title": "Page",
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "exists": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "string"
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Section"
+            }
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "restartable": {
+            "type": "boolean"
+          },
+          "setupDue": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Period": {
+        "title": "Period",
+        "type": "object",
+        "required": [
+          "start",
+          "end"
+        ],
+        "properties": {
+          "start": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "end": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "PlaceDetail": {
+        "title": "PlaceDetail",
+        "type": "object",
+        "required": [
+          "place",
+          "parents",
+          "children",
+          "findings"
+        ],
+        "properties": {
+          "place": {
+            "$ref": "#/components/schemas/Summary1"
+          },
+          "geometry": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "parents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Summary1"
+            }
+          },
+          "children": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Summary1"
+            }
+          },
+          "findings": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "asOf": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "contested": {
+            "type": "boolean"
+          },
+          "footprints": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Footprint"
+            }
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Link"
+            }
+          },
+          "types": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Type"
+            }
+          },
+          "counts": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Counts2"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hasBoundary": {
+            "type": "boolean"
+          },
+          "descriptions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Description"
+            }
+          },
+          "timeBasis": {
+            "type": "string",
+            "enum": [
+              "dated",
+              "timeless",
+              "modern",
+              "grouping",
+              "findings"
+            ]
+          },
+          "locationPrecision": {
+            "type": "string",
+            "enum": [
+              "stated",
+              "grid-cell"
+            ]
+          },
+          "media": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MediaThumb"
+            }
+          },
+          "siteType": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "record": {
+            "$ref": "#/components/schemas/Record"
+          },
+          "creator": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Creation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "Problem": {
+        "title": "Problem",
+        "type": "object",
+        "required": [
+          "group",
+          "case",
+          "data",
+          "text"
+        ],
+        "properties": {
+          "group": {
+            "type": "string"
+          },
+          "case": {
+            "type": "string"
+          },
+          "data": {},
+          "text": {
+            "type": "string"
+          }
+        }
+      },
+      "Record": {
+        "title": "Record",
+        "type": "object",
+        "properties": {
+          "dateSource": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "periods": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "designations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Designation"
+            }
+          },
+          "registers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Register"
+            }
+          }
+        }
+      },
+      "Register": {
+        "title": "Register",
+        "type": "object",
+        "required": [
+          "property",
+          "id"
+        ],
+        "properties": {
+          "property": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          }
+        }
+      },
+      "ReloadReport": {
+        "title": "ReloadReport",
+        "type": "object",
+        "required": [
+          "published",
+          "generation"
+        ],
+        "properties": {
+          "published": {
+            "type": "boolean"
+          },
+          "generation": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "applied": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "restartOnly": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "rebuilt": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "plugins": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "draining": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "file": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "Restart": {
+        "title": "Restart",
+        "type": "object",
+        "required": [
+          "accepted",
+          "notice"
+        ],
+        "properties": {
+          "accepted": {
+            "type": "boolean"
+          },
+          "notice": {
+            "type": "string"
+          }
+        }
+      },
+      "RestartNote": {
+        "title": "RestartNote",
+        "type": "object",
+        "required": [
+          "key",
+          "why"
+        ],
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "why": {
+            "type": "string"
+          }
+        }
+      },
+      "Section": {
+        "title": "Section",
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "doc": {
+            "type": "string"
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Field"
+            }
+          }
+        }
+      },
+      "SkippedPeriod": {
+        "title": "SkippedPeriod",
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "reason",
+          "detail"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "no_span",
+              "ends_before_start",
+              "out_of_range",
+              "implausible_span"
+            ]
+          },
+          "detail": {
+            "type": "string"
+          }
+        }
+      },
+      "Summary1": {
+        "title": "Summary",
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "kind",
+          "names"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "periodStart": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "periodEnd": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "source": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "names": {
+            "type": "string"
+          },
+          "contested": {
+            "type": "boolean"
+          },
+          "dating": {
+            "type": "string",
+            "enum": [
+              "stated",
+              "end-only",
+              "unknown"
+            ]
+          },
+          "importSource": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "Target": {
+        "title": "Target",
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "source",
+              "article",
+              "event",
+              "place",
+              "picture",
+              "goal",
+              "view",
+              "point",
+              "period"
+            ]
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lat": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "lon": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "zoom": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "from": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "to": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "view": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
       "TimeConfig": {
         "title": "TimeConfig",
         "type": "object",
@@ -1551,6 +3366,71 @@
           "defaultTo": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "TreeRow": {
+        "title": "TreeRow",
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "kind",
+          "depth",
+          "findings"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "depth": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "findings": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "contested": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Type": {
+        "title": "Type",
+        "type": "object",
+        "required": [
+          "placeId",
+          "typeLabel"
+        ],
+        "properties": {
+          "placeId": {
+            "type": "string"
+          },
+          "typeLabel": {
+            "type": "string"
+          },
+          "period": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Period"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "citekey": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },
@@ -1674,356 +3554,6 @@
           }
         }
       },
-      "Change": {
-        "title": "Change",
-        "type": "object",
-        "required": [
-          "key"
-        ],
-        "properties": {
-          "key": {
-            "type": "string"
-          },
-          "value": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        }
-      },
-      "Credential": {
-        "title": "Credential",
-        "type": "object",
-        "required": [
-          "rule",
-          "form"
-        ],
-        "properties": {
-          "rule": {
-            "type": "string"
-          },
-          "form": {
-            "type": "string"
-          },
-          "shown": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        }
-      },
-      "Error": {
-        "title": "Error",
-        "type": "object",
-        "required": [
-          "problems"
-        ],
-        "properties": {
-          "problems": {
-            "type": "array",
-            "minItems": 1,
-            "items": {
-              "$ref": "#/components/schemas/Problem"
-            }
-          },
-          "code": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        }
-      },
-      "Field": {
-        "title": "Field",
-        "type": "object",
-        "required": [
-          "key",
-          "section",
-          "kind"
-        ],
-        "properties": {
-          "key": {
-            "type": "string"
-          },
-          "section": {
-            "type": "string"
-          },
-          "kind": {
-            "type": "string"
-          },
-          "doc": {
-            "type": "string"
-          },
-          "default": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "value": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "effective": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "source": {
-            "type": "string"
-          },
-          "envVar": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "restart": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "credential": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Credential"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "locked": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "resolved": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        }
-      },
-      "Health": {
-        "title": "Health",
-        "type": "object",
-        "required": [
-          "status",
-          "db"
-        ],
-        "properties": {
-          "status": {
-            "type": "string"
-          },
-          "db": {
-            "type": "string"
-          },
-          "schemaVersion": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "converter": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "warnings": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          }
-        }
-      },
-      "Info": {
-        "title": "Info",
-        "type": "object",
-        "required": [
-          "name",
-          "version"
-        ],
-        "properties": {
-          "name": {
-            "type": "string"
-          },
-          "version": {
-            "type": "string"
-          }
-        }
-      },
-      "Page1": {
-        "title": "Page",
-        "type": "object",
-        "properties": {
-          "file": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "exists": {
-            "type": "boolean"
-          },
-          "version": {
-            "type": "string"
-          },
-          "sections": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Section"
-            }
-          },
-          "problems": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "restartable": {
-            "type": "boolean"
-          },
-          "setupDue": {
-            "type": "boolean"
-          }
-        }
-      },
-      "Problem": {
-        "title": "Problem",
-        "type": "object",
-        "required": [
-          "group",
-          "case",
-          "data",
-          "text"
-        ],
-        "properties": {
-          "group": {
-            "type": "string"
-          },
-          "case": {
-            "type": "string"
-          },
-          "data": {},
-          "text": {
-            "type": "string"
-          }
-        }
-      },
-      "ReloadReport": {
-        "title": "ReloadReport",
-        "type": "object",
-        "required": [
-          "published",
-          "generation"
-        ],
-        "properties": {
-          "published": {
-            "type": "boolean"
-          },
-          "generation": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "applied": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "restartOnly": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "rebuilt": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "plugins": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "draining": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "errors": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "warnings": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "file": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        }
-      },
-      "RestartNote": {
-        "title": "RestartNote",
-        "type": "object",
-        "required": [
-          "key",
-          "why"
-        ],
-        "properties": {
-          "key": {
-            "type": "string"
-          },
-          "why": {
-            "type": "string"
-          }
-        }
-      },
-      "Section": {
-        "title": "Section",
-        "type": "object",
-        "required": [
-          "id"
-        ],
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "doc": {
-            "type": "string"
-          },
-          "fields": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Field"
-            }
-          }
-        }
-      },
       "Write": {
         "title": "Write",
         "type": "object",
@@ -2109,180 +3639,6 @@
           },
           "restartable": {
             "type": "boolean"
-          }
-        }
-      },
-      "Detail1": {
-        "title": "Detail",
-        "type": "object",
-        "required": [
-          "period"
-        ],
-        "properties": {
-          "period": {
-            "$ref": "#/components/schemas/HistoricalPeriod"
-          },
-          "parent": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/HistoricalPeriod"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "children": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/HistoricalPeriod"
-            }
-          }
-        }
-      },
-      "HistoricalPeriod": {
-        "title": "HistoricalPeriod",
-        "type": "object",
-        "required": [
-          "id",
-          "label",
-          "period"
-        ],
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "label": {
-            "type": "string"
-          },
-          "authority": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "period": {
-            "$ref": "#/components/schemas/Period"
-          },
-          "region": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "parentId": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "preset": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "enum": [
-              "aegean",
-              "anatolia",
-              "britain-ireland",
-              "central-asia",
-              "central-europe",
-              "china",
-              "cyprus",
-              "eastern-europe",
-              "egypt",
-              "iberia",
-              "iran",
-              "italy",
-              "levant-mesopotamia",
-              "scandinavia",
-              "south-asia",
-              "southeast-europe",
-              "broad"
-            ]
-          }
-        }
-      },
-      "ImportResult2": {
-        "title": "ImportResult",
-        "type": "object",
-        "required": [
-          "periods"
-        ],
-        "properties": {
-          "periods": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "roots": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "presets": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "skipped": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/SkippedPeriod"
-            }
-          },
-          "skippedCount": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "removed": {
-            "type": "integer",
-            "format": "int32"
-          }
-        }
-      },
-      "Period": {
-        "title": "Period",
-        "type": "object",
-        "required": [
-          "start",
-          "end"
-        ],
-        "properties": {
-          "start": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "end": {
-            "type": "integer",
-            "format": "int64"
-          }
-        }
-      },
-      "SkippedPeriod": {
-        "title": "SkippedPeriod",
-        "type": "object",
-        "required": [
-          "id",
-          "label",
-          "reason",
-          "detail"
-        ],
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "label": {
-            "type": "string"
-          },
-          "reason": {
-            "type": "string",
-            "enum": [
-              "no_span",
-              "ends_before_start",
-              "out_of_range",
-              "implausible_span"
-            ]
-          },
-          "detail": {
-            "type": "string"
           }
         }
       }
