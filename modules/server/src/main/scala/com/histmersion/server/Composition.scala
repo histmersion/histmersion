@@ -7,7 +7,8 @@ import com.histmersion.domain.library.ingest.{
   Controllers as IngestControllers,
   Handlers as IngestHandlers,
   Ingest,
-  Originals
+  Originals,
+  Upload
 }
 import com.histmersion.api.library.LibraryOperations
 import sttp.model.Header
@@ -21,6 +22,8 @@ import com.histmersion.domain.library.findings.FindingService
 import com.histmersion.domain.library.notes.SourceNote
 import com.histmersion.domain.library.page.SourcePages
 import com.histmersion.domain.library.sources.{Source, SourceService}
+import com.histmersion.kernel.Newtype
+import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.kernel.boundary.markdown.MarkdownHtml
 import com.histmersion.api.settings.SettingsOperations
 import com.histmersion.api.settings.instance.{About, Info, InstanceOperations, UiConfig}
@@ -84,6 +87,7 @@ final class Composition(
     val sources: SourceService,
     val originals: Originals,
     val ingestQueue: Ingest.Queue,
+    val uploadLimit: Upload.Size,
     val findings: FindingService,
     val citations: CitationService,
     val sourceNotes: SourceNote.Format,
@@ -201,7 +205,10 @@ final class Composition(
       registry.rest[SettingsOperations](SettingsOperations, settingsHandlers) ++
       registry.rest[PersonalOperations](PersonalOperations, marksHandlers) ++
       registry.rest[LibraryOperations](LibraryOperations, libraryHandlers) ++
-      registry.rest[IngestOperations](IngestOperations, ingestHandlers)
+      registry.rest[IngestOperations](IngestOperations, ingestHandlers).map { endpoint =>
+        val limit: Composition.BodyLimit = Composition.BodyLimit.lift.carried(uploadLimit)
+        Composition.BodyLimit.bounded(limit, endpoint)
+      }
 
   private[server] def tools: Vector[Tool] =
     registry.tools[InstanceOperations](InstanceOperations, Tool.Rendering.of(InstanceOperations)) ++
@@ -219,6 +226,12 @@ final class Composition(
     )
 
 object Composition:
+  private[server] type BodyLimit = BodyLimit.T
+  private[server] object BodyLimit extends Newtype[Long, Pure]:
+    def bounded(limit: BodyLimit, endpoint: ServerEndpoint[Any, Identity]): ServerEndpoint[Any, Identity] =
+      import sttp.tapir.server.model.EndpointExtensions.*
+      endpoint.maxRequestBodyLength(unwrap(limit))
+
   def stamped(build: BuildId): RequestInterceptor[Identity] =
     RequestInterceptor.transformResult(new RequestResultTransform[Identity]:
       def apply[B](request: ServerRequest, result: RequestResult[B]): RequestResult[B] = result match

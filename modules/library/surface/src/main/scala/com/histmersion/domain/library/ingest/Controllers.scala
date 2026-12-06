@@ -64,7 +64,7 @@ final class Controllers(sources: SourceService, originals: Originals, queue: Ing
 
   def original(
       citekey: WireCitekey
-  ): Either[Problems, (WireIngest.Bytes, WireIngest.Disposition)] =
+  ): Either[Problems, (WireIngest.Bytes, WireIngest.Disposition, WireIngest.MediaType)] =
     for
       key <- Citekey.lift
         .parsed(citekey)
@@ -78,7 +78,8 @@ final class Controllers(sources: SourceService, originals: Originals, queue: Ing
       WireIngest.Bytes.lift.carried(file.bytes),
       WireIngest.Disposition.lift.carried(
         Text.of(s"""attachment; filename="${source.citekey.shown}.${file.name.extension.shown}"""")
-      )
+      ),
+      WireIngest.MediaType.forExtension(WireIngest.Name.lift.carried(file.name.extension))
     )
 
 object Controllers:

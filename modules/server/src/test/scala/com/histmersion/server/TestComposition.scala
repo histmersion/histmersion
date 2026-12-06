@@ -3,11 +3,12 @@ package com.histmersion.server
 import com.histmersion.api.kernel.BuildId
 import com.histmersion.api.settings.instance.{About, Info}
 import com.histmersion.config.settings.{LayeredSettings, Layers, ReferenceConf, Ui}
+import com.histmersion.config.library.IngestConfig
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.util.nonempty.NonEmptyVector
 import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.domain.kernel.paging.Paging
-import com.histmersion.domain.library.ingest.{Ingest, Originals, StoredOriginals, Upload}
+import com.histmersion.domain.library.ingest.{Ingest, Originals, StoredOriginals}
 import com.histmersion.util.storage.{Files, Location}
 import com.histmersion.domain.library.LibraryState
 import com.histmersion.domain.library.citations.{Articles, CitationService, Cited}
@@ -34,6 +35,7 @@ import com.histmersion.util.jobs.{Job, JobService}
 import com.histmersion.util.runtime.{Graph, Live}
 import com.histmersion.util.settings.{Access, Reload, Restarter, Roles, SettingsFile}
 import java.time.{Clock, Instant, ZoneOffset}
+import org.ekrich.config.ConfigFactory
 import java.util.Random
 import java.util.concurrent.atomic.AtomicReference
 
@@ -91,6 +93,10 @@ final case class TestComposition(
     val layers = Layers
       .of(reference, Layers.UserFile.none, Map.empty)
       .fold(problem => throw AssertionError(problem.toString), identity)
+    val ingest =
+      IngestConfig
+        .settings(layers.resolved.withFallback(ConfigFactory.parseString(LibraryOracleServer.bundled)).resolve())
+        .fold(problem => throw AssertionError(problem.toString), identity)
     val file = SettingsFile.InMemory(AtomicReference(None))
     val settings = LayeredSettings(layers, ReferenceConf.of(reference).catalogue, file)
     val jobs = JobService.InMemory(
@@ -151,7 +157,8 @@ final case class TestComposition(
       mcpLimits = Live.fixed(mcpLimits),
       sources = sources,
       originals = originals,
-      ingestQueue = Ingest.Queue(sources, originals, jobs, items, Upload.Size(268435456L)),
+      ingestQueue = Ingest.Queue(sources, originals, jobs, items, ingest.limits.uploadBytes),
+      uploadLimit = ingest.limits.uploadBytes,
       findings = findings,
       citations = citations,
       sourceNotes = NoteYaml(),
