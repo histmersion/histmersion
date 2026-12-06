@@ -1,6 +1,7 @@
 package com.histmersion.cli
 
 import com.histmersion.cli.kernel.{Exit, Shell, Transport}
+import hearth.kindlings.optics.syntax.*
 import com.histmersion.kernel.boundary.config.NewtypeConfig.given
 import com.histmersion.util.console.Console
 import com.histmersion.util.storage.Root
@@ -26,5 +27,13 @@ import scala.jdk.CollectionConverters.*
       console.problem(unready.sentence)
       unready.exit
     case Right(reached) =>
-      Transport.live(transport => Shell(transport, reached, CatalogueRendering.every).run(arguments.toVector))
+      val options = Shell.Options.of(arguments.toVector)
+      PeriodsFiles.arguments(options.rest) match
+        case Left(sentence) =>
+          console.problem(sentence)
+          Exit.Usage
+        case Right(rest) =>
+          Transport.live(transport =>
+            Shell(transport, reached, CatalogueRendering.every).run(options.modify(_.rest).setTo(rest))
+          )
   if exit != Exit.Done then System.exit(exit.code)

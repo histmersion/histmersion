@@ -1,10 +1,14 @@
 package com.histmersion.api.kernel.operation
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
+import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
+import hearth.kindlings.tapirschemaderivation.KindlingsSchema
 import munit.FunSuite
 import sttp.tapir.{path, query, stringBody, stringToPath}
 
 final class CommandSuite extends FunSuite:
+  final case class New(text: String) derives KindlingsJsonValueCodec, KindlingsSchema
+
   private def edit: Operation[(String, Option[Int], String), Unit] =
     Operation(
       id = Operation.Id("note_edit"),
@@ -40,8 +44,26 @@ final class CommandSuite extends FunSuite:
             about = Some(Command.Parameter.About("how many"))
           )
         ),
-        body = Command.Body.Json
+        body = Command.Body.Text
       )
+    )
+
+  test("a json body is a json body, a string body a text one"):
+    val posted = Operation(
+      id = Operation.Id("note_add"),
+      summary = Operation.Summary("add a note"),
+      surfaces = Surfaces.All,
+      endpoint = Operation.answering.post
+        .in("api" / "notes")
+        .in(Operation.json[New])
+    )
+    assertEquals(
+      Command.of(posted, Vector(Command.Word("note"), Command.Word("add")), Permission.Name("personal.write")).body,
+      Command.Body.Json
+    )
+    assertEquals(
+      Command.of(edit, Vector(Command.Word("note"), Command.Word("edit")), Permission.Name("personal.write")).body,
+      Command.Body.Text
     )
 
   test("a listing reads back as it was written"):
