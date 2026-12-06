@@ -72,3 +72,14 @@ final class BodySuite extends FunSuite:
           """<details class="figtext"><summary>figure text</summary><div>A<br>B C</div></details>""" + "\nAfter."
       )
     )
+
+  test("normalization rewrites converter figure paths without media storage"):
+    val input = Body.Text(
+      "# Article\n# A title!\n![one](</scratch/figures/a%20b.png> \"caption\")\n![two](figures/%2E%2E%2Fplot.png)\n![web](https://example.org/plot.png)\n"
+    )
+    val normalized = input.normalized(Source.Title("A title"))
+    assertEquals(
+      normalized,
+      Body.Text("![one](assets/a-b.png \"caption\")\n![two](assets/plot.png)\n![web](https://example.org/plot.png)")
+    )
+    assertEquals(normalized.normalized(Source.Title("A title")), normalized)

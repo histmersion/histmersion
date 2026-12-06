@@ -139,6 +139,9 @@ object Body:
       private[sources] def isEmpty: Boolean = unwrap(text).isEmpty
       private[sources] def plain: String = unwrap(text)
 
+      def normalized(title: Source.Title): Text =
+        carry(withoutBoilerplate(raw = collapsed(figures(unwrap(text).filterNot(_ == '\u0000'))), title = title.plain))
+
       def cleaned(title: Source.Title): Text =
         carry(withoutBoilerplate(raw = collapsed(unwrap(text)), title = title.plain))
 
@@ -152,6 +155,30 @@ object Body:
           next = Offset.at(end),
           rest = Length.of(whole.length - end)
         )
+
+    private def image: Regex =
+      """!\[([^\]]*)\]\(\s*<?([^)>\s]+)>?(\s+"[^"]*")?\s*\)""".r
+
+    private def figure: Regex = """^(?:[a-z]+:)?(?:[^?#]*[/\\])?figures[/\\]([^/\\?#]+)$""".r
+
+    private def figures(raw: String): String = image.replaceAllIn(
+      raw,
+      found =>
+        val target = Option(found.group(2)).fold("")(identity)
+        val rewritten = target match
+          case figure(encoded) =>
+            val decoded = java.net.URLDecoder.decode(Option(encoded).fold("")(identity), "UTF-8")
+            val base = decoded.replace('\\', '/').split('/').lastOption.fold("")(identity)
+            val safe = base
+              .map(char => if char.isLetterOrDigit || "._-".contains(char) then char else '-')
+              .mkString
+              .replaceAll("^-+|-+$", "")
+            "assets/" + (if safe.isEmpty then "image.png" else safe)
+          case _ => target
+        val alt = Option(found.group(1)).fold("")(identity)
+        val title = Option(found.group(3)).fold("")(identity)
+        Matcher.quoteReplacement(s"![$alt]($rewritten$title)")
+    )
 
     private def pictureText: Regex =
       ("(?s)\\*\\*-+\\s*Start of picture text\\s*-+\\*\\*(?:<br\\s*/?>)?\\s*(.*?)\\s*" +
