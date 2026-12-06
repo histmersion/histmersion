@@ -34,7 +34,8 @@ final class DatabaseSuite extends FunSuite:
       password = Secret(DatabaseSettings.Password("")),
       poolSize = DatabaseSettings.PoolSize(1),
       instance = Instance.Key(Instance.Key.Space(4242), Instance.Key.Server(1)),
-      lockCheck = DatabaseSettings.LockCheck(30)
+      lockCheck = DatabaseSettings.LockCheck(30),
+      query = TestDatabase.queryRole
     )
     val opened = Database.open(unreachable, application)(_ => fail("an unreachable database was used"))
     assertEquals(refusals(opened).collect { case DatabaseProblem.Unreachable(named, _) => named }, Vector(url))
