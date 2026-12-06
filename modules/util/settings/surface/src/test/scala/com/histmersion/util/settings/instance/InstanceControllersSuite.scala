@@ -24,7 +24,7 @@ final class InstanceControllersSuite extends FunSuite:
       InstanceControllers.configFile(file),
       About.ConfigFile(
         path = Some(About.ConfigFile.Path("/home/a/.config/histmersion/histmersion.conf")),
-        loaded = About.ConfigFile.Loaded(true),
+        loaded = About.ConfigFile.Loaded(literal = true),
         unknownKeys = Vector(Field.Key("histmersion.ui.titel"), Field.Key("server.port"))
       )
     )
@@ -32,18 +32,18 @@ final class InstanceControllersSuite extends FunSuite:
   test("a configuration file that is not there is shown as not read"):
     assertEquals(
       InstanceControllers.configFile(Page.File.absent),
-      About.ConfigFile(path = None, loaded = About.ConfigFile.Loaded(false), unknownKeys = Vector.empty)
+      About.ConfigFile(path = None, loaded = About.ConfigFile.Loaded(literal = false), unknownKeys = Vector.empty)
     )
 
   test("the web page needs a key unless the request came in as the trusted local user"):
     val person = Principal.Person(Id.v7[User](Instant.EPOCH, Id.Random(high = 1L, low = 2L)))
-    assertEquals(InstanceControllers.keyRequired(Principal.Local), UiConfig.KeyRequired(false))
-    assertEquals(InstanceControllers.keyRequired(person), UiConfig.KeyRequired(true))
-    assertEquals(InstanceControllers.keyRequired(Principal.Anonymous), UiConfig.KeyRequired(true))
+    assertEquals(InstanceControllers.keyRequired(Principal.Local), UiConfig.KeyRequired(literal = false))
+    assertEquals(InstanceControllers.keyRequired(person), UiConfig.KeyRequired(literal = true))
+    assertEquals(InstanceControllers.keyRequired(Principal.Anonymous), UiConfig.KeyRequired(literal = true))
 
   test("setup is due on the web page exactly when the settings say so"):
-    assertEquals(InstanceControllers.setupDue(Page.Setup.Due), UiConfig.SetupDue(true))
-    assertEquals(InstanceControllers.setupDue(Page.Setup.Done), UiConfig.SetupDue(false))
+    assertEquals(InstanceControllers.setupDue(Page.Setup.Due), UiConfig.SetupDue(literal = true))
+    assertEquals(InstanceControllers.setupDue(Page.Setup.Done), UiConfig.SetupDue(literal = false))
 
   test("About's job counts carry every stage's count to its field"):
     val counts = Job.Counts(

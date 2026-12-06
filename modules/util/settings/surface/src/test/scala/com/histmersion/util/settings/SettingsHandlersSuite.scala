@@ -137,11 +137,11 @@ final class SettingsHandlersSuite extends FunSuite:
       (page.file, page.exists, page.version, page.problems, page.restartable, page.setupDue),
       (
         Some(WirePage.Path("/home/a/histmersion.conf")),
-        WirePage.Exists(true),
+        WirePage.Exists(literal = true),
         WirePage.Version("ab"),
         Vector(WirePage.Problem("histmersion.ui.titel is no setting: it is ignored")),
-        WirePage.Restartable(false),
-        WirePage.SetupDue(true)
+        WirePage.Restartable(literal = false),
+        WirePage.SetupDue(literal = true)
       )
     )
 
@@ -173,8 +173,8 @@ final class SettingsHandlersSuite extends FunSuite:
     WireWrite(
       changes,
       version = None,
-      literalConsent = WireWrite.LiteralConsent(false),
-      reload = WireWrite.Reload(true)
+      literalConsent = WireWrite.LiteralConsent(literal = false),
+      reload = WireWrite.Reload(literal = true)
     )
 
   test("a write answers in master's shape: the file, the keys changed, the restart sentence, the environment's note"):
@@ -188,7 +188,7 @@ final class SettingsHandlersSuite extends FunSuite:
         Vector(Field.Key("histmersion.server.port")),
         Vector.empty,
         None,
-        WireWritten.Created(false),
+        WireWritten.Created(literal = false),
         Some(unchanged)
       )
     )
@@ -197,7 +197,7 @@ final class SettingsHandlersSuite extends FunSuite:
       Vector(WireWritten.RestartNote(Field.Key("histmersion.server.port"), Field.Restart("the listener is bound once")))
     )
     assertEquals(written.warnings.size, 1)
-    assertEquals(written.restartable, WirePage.Restartable(false))
+    assertEquals(written.restartable, WirePage.Restartable(literal = false))
 
   test("a write with no change, or by a principal without settings.write, is refused"):
     assertEquals(
@@ -214,7 +214,7 @@ final class SettingsHandlersSuite extends FunSuite:
 
   private def unchanged: WireWritten.ReloadReport =
     WireWritten.ReloadReport(
-      published = WireWritten.ReloadReport.Published(false),
+      published = WireWritten.ReloadReport.Published(literal = false),
       generation = WireWritten.ReloadReport.Generation(0L),
       applied = Vector.empty,
       restartOnly = Vector.empty,
@@ -233,8 +233,8 @@ final class SettingsHandlersSuite extends FunSuite:
         WireWrite(
           Vector(Change(Field.Key("histmersion.server.port"), None)),
           version = None,
-          literalConsent = WireWrite.LiteralConsent(false),
-          reload = WireWrite.Reload(false)
+          literalConsent = WireWrite.LiteralConsent(literal = false),
+          reload = WireWrite.Reload(literal = false)
         ),
         owner
       )
@@ -283,7 +283,7 @@ final class SettingsHandlersSuite extends FunSuite:
     assertEquals(
       (published.published, published.generation, published.applied, published.restartOnly, published.file),
       (
-        WireWritten.ReloadReport.Published(true),
+        WireWritten.ReloadReport.Published(literal = true),
         WireWritten.ReloadReport.Generation(3L),
         Vector(Field.Key("histmersion.personal.list-limit")),
         Vector(Field.Key("histmersion.server.port")),
@@ -303,7 +303,7 @@ final class SettingsHandlersSuite extends FunSuite:
     assertEquals(
       (refused.published, refused.rebuilt, refused.errors, refused.warnings),
       (
-        WireWritten.ReloadReport.Published(false),
+        WireWritten.ReloadReport.Published(literal = false),
         Vector.empty,
         Vector(WireWritten.ReloadReport.Line("NothingToChange")),
         Vector.empty

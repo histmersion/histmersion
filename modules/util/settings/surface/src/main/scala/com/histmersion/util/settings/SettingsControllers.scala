@@ -28,14 +28,14 @@ final class SettingsControllers(settings: SettingsService^, answers: Answers):
             edits,
             expected = request.version.transformInto[Option[Page.File.Version]],
             consent =
-              if request.literalConsent == WireWrite.LiteralConsent(true) then Write.Consent.Given
+              if request.literalConsent == WireWrite.LiteralConsent(literal = true) then Write.Consent.Given
               else Write.Consent.Withheld
           )
         )
       )
       .map { written =>
         val reloaded =
-          Option.when(request.reload == WireWrite.Reload(true) && written.changed.nonEmpty)(settings.reload())
+          Option.when(request.reload == WireWrite.Reload(literal = true) && written.changed.nonEmpty)(settings.reload())
         SettingsControllers.written(written, reloaded.map(report))
       }
 
@@ -47,7 +47,7 @@ final class SettingsControllers(settings: SettingsService^, answers: Answers):
       .restart()
       .map { case Restarter.Asked.Restarting =>
         WireRestart(
-          accepted = WireRestart.Accepted(true),
+          accepted = WireRestart.Accepted(literal = true),
           notice = WireRestart.Notice(
             "The server is restarting. It is back in a few seconds; this page reconnects by itself."
           )
@@ -56,7 +56,7 @@ final class SettingsControllers(settings: SettingsService^, answers: Answers):
 
   private def report(report: Reload.Report): WireWritten.ReloadReport =
     val unchanged = WireWritten.ReloadReport(
-      published = WireWritten.ReloadReport.Published(false),
+      published = WireWritten.ReloadReport.Published(literal = false),
       generation = report.generation.transformInto[WireWritten.ReloadReport.Generation],
       applied = report.changes.applied.transformInto[Vector[Field.Key]],
       restartOnly = report.changes.restartOnly.transformInto[Vector[Field.Key]],
@@ -84,7 +84,7 @@ final class SettingsControllers(settings: SettingsService^, answers: Answers):
         )
       case Reload.Result.Published(rebuilt, draining, notes) =>
         WireWritten.ReloadReport(
-          published = WireWritten.ReloadReport.Published(true),
+          published = WireWritten.ReloadReport.Published(literal = true),
           generation = unchanged.generation,
           applied = unchanged.applied,
           restartOnly = unchanged.restartOnly,
@@ -112,8 +112,8 @@ object SettingsControllers:
       backup = written.backup.transformInto[Option[WireWritten.Backup]],
       version = written.file.version.transformInto[WirePage.Version],
       created = written.created match
-        case Write.Created.Created => WireWritten.Created(true)
-        case Write.Created.Updated => WireWritten.Created(false)
+        case Write.Created.Created => WireWritten.Created(literal = true)
+        case Write.Created.Updated => WireWritten.Created(literal = false)
       ,
       restart = written.restarts.map(restarted =>
         WireWritten.RestartNote(restarted.key.transformInto[Field.Key], sentence(restarted.reason))
@@ -121,8 +121,8 @@ object SettingsControllers:
       warnings = written.notes.map(warning),
       reload = reloaded,
       restartable = written.restart match
-        case Page.Restart.Restartable => WirePage.Restartable(true)
-        case Page.Restart.Manual      => WirePage.Restartable(false)
+        case Page.Restart.Restartable => WirePage.Restartable(literal = true)
+        case Page.Restart.Manual      => WirePage.Restartable(literal = false)
     )
 
   private def warning(note: Write.Note): WireWritten.Warning = note match
@@ -136,8 +136,8 @@ object SettingsControllers:
     WirePage(
       file = file.path.transformInto[Option[WirePage.Path]],
       exists = file.presence match
-        case Page.File.Presence.Exists  => WirePage.Exists(true)
-        case Page.File.Presence.Missing => WirePage.Exists(false)
+        case Page.File.Presence.Exists  => WirePage.Exists(literal = true)
+        case Page.File.Presence.Missing => WirePage.Exists(literal = false)
       ,
       version = file.version.transformInto[WirePage.Version],
       sections = page.sections.map { section =>
@@ -149,12 +149,12 @@ object SettingsControllers:
       },
       problems = file.unknown.map(unknown => WirePage.Problem.lift.carried(unknown.sentence)),
       restartable = page.header.restart match
-        case Page.Restart.Restartable => WirePage.Restartable(true)
-        case Page.Restart.Manual      => WirePage.Restartable(false)
+        case Page.Restart.Restartable => WirePage.Restartable(literal = true)
+        case Page.Restart.Manual      => WirePage.Restartable(literal = false)
       ,
       setupDue = page.header.setup match
-        case Page.Setup.Due  => WirePage.SetupDue(true)
-        case Page.Setup.Done => WirePage.SetupDue(false)
+        case Page.Setup.Due  => WirePage.SetupDue(literal = true)
+        case Page.Setup.Done => WirePage.SetupDue(literal = false)
     )
 
   def field(reading: Setting.Reading): Field =

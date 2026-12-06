@@ -63,12 +63,12 @@ final class InstanceControllers(
 
 object InstanceControllers:
   def keyRequired(principal: Principal): UiConfig.KeyRequired = principal match
-    case Principal.Local                           => UiConfig.KeyRequired(false)
-    case Principal.Person(_) | Principal.Anonymous => UiConfig.KeyRequired(true)
+    case Principal.Local                           => UiConfig.KeyRequired(literal = false)
+    case Principal.Person(_) | Principal.Anonymous => UiConfig.KeyRequired(literal = true)
 
   def setupDue(setup: Page.Setup): UiConfig.SetupDue = setup match
-    case Page.Setup.Due  => UiConfig.SetupDue(true)
-    case Page.Setup.Done => UiConfig.SetupDue(false)
+    case Page.Setup.Due  => UiConfig.SetupDue(literal = true)
+    case Page.Setup.Done => UiConfig.SetupDue(literal = false)
 
   def principal(principal: Principal): Session.Principal = principal match
     case Principal.Person(_) => Session.Principal.Person
@@ -89,8 +89,8 @@ object InstanceControllers:
     About.ConfigFile(
       path = file.path.transformInto[Option[About.ConfigFile.Path]],
       loaded = file.presence match
-        case Page.File.Presence.Exists  => About.ConfigFile.Loaded(true)
-        case Page.File.Presence.Missing => About.ConfigFile.Loaded(false)
+        case Page.File.Presence.Exists  => About.ConfigFile.Loaded(literal = true)
+        case Page.File.Presence.Missing => About.ConfigFile.Loaded(literal = false)
       ,
       unknownKeys = file.unknown
         .map {

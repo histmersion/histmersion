@@ -51,7 +51,7 @@ final case class TestComposition(
         version = Info.Version("test"),
         gitCommit = None,
         commitDate = None,
-        dirty = About.Build.Dirty(false),
+        dirty = About.Build.Dirty(literal = false),
         licence = Some(About.Build.Licence("AGPL-3.0-or-later")),
         sourceUrl = Some(About.Build.Source("https://github.com/histmersion/histmersion"))
       ),

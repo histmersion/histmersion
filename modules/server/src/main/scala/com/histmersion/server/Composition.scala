@@ -96,7 +96,7 @@ final class Composition(
     ),
     countersPollSeconds = UiConfig.Seconds.lift.rewrapped(ui.countersPollSeconds),
     jobPollMs = UiConfig.Millis.lift.rewrapped(ui.jobPollMs),
-    keyRequired = UiConfig.KeyRequired(true),
+    keyRequired = UiConfig.KeyRequired(literal = true),
     tilesTone = UiConfig.Tone.lift.rewrapped(ui.tilesTone),
     docsUrl = UiConfig.Docs.lift.rewrapped(ui.docsUrl),
     mapStart = UiConfig.MapStart(
@@ -106,7 +106,7 @@ final class Composition(
       zoom = UiConfig.MapStart.Level.lift.rewrapped(ui.mapStart.zoom),
       label = UiConfig.MapStart.Label.lift.rewrapped(ui.mapStart.label)
     ),
-    setupDue = UiConfig.SetupDue(false),
+    setupDue = UiConfig.SetupDue(literal = false),
     buildId = webBuild
   )
   lazy val policy: ServerPolicy = DI.wire[ServerPolicy]
