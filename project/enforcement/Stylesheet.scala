@@ -6,7 +6,8 @@ import sbt.Keys.*
 object Stylesheet {
   val ruleId: String = "E-STYLESHEET"
   val path: String = "modules/web-kernel/src/main/css/style.css"
-  val generatedPackage: String = "com.histmersion.web.kernel.style"
+  val webPackage: String = "com.histmersion.web.kernel.style"
+  val wirePackage: String = "com.histmersion.api.kernel.style"
   val users: Seq[String] = Seq("modules/web-kernel", "modules/web")
 
   final case class Parsed(classes: Seq[String], tokens: Seq[String], referencedTokens: Set[String])
@@ -64,10 +65,10 @@ object Stylesheet {
       .toSeq
       .sorted
 
-  def source(typeName: String, names: Seq[String]): String = {
+  def source(packageName: String, typeName: String, names: Seq[String]): String = {
     val cases = names.map(name => s"""  case ${caseName(name)} extends $typeName("$name")""")
     (Seq(
-      s"package $generatedPackage",
+      s"package $packageName",
       "",
       s"enum $typeName(val name: String) derives CanEqual:"
     ) ++ cases).mkString("", "\n", "\n")
@@ -81,6 +82,18 @@ object Stylesheet {
     val tokens = parsed.tokens
       .filterNot(name => parsed.referencedTokens.contains(name) || words.contains(caseName(name)))
       .map(name => s"the token --$name is used by no rule and no page source")
+    classes ++ tokens
+  }
+
+  def unreferenced(parsed: Parsed, uses: Set[StyleUses.Use]): Seq[String] = {
+    val classes = parsed.classes
+      .filterNot(name => uses.contains(StyleUses.Use("Class", caseName(name))))
+      .map(name => s"the class .$name is referenced by no compiled page code (Class.${caseName(name)})")
+    val tokens = parsed.tokens
+      .filterNot(name =>
+        parsed.referencedTokens.contains(name) || uses.contains(StyleUses.Use("Token", caseName(name)))
+      )
+      .map(name => s"the token --$name is used by no rule and referenced by no compiled page code")
     classes ++ tokens
   }
 
@@ -111,7 +124,7 @@ object Stylesheet {
       collisions(parsed.classes) ++ collisions(parsed.tokens) ++ undefined(parsed) ++ unused(parsed, sources)
     }
 
-  val generator: Seq[Setting[?]] = Seq(
+  def generator(packageName: String): Seq[Setting[?]] = Seq(
     Compile / sourceGenerators += Def.task {
       val root = (ThisBuild / baseDirectory).value
       val out = (Compile / sourceManaged).value / "histmersion" / "style"
@@ -119,7 +132,7 @@ object Stylesheet {
         Seq("Class" -> parsed.classes, "Token" -> parsed.tokens).collect {
           case (typeName, names) if names.nonEmpty =>
             val file = out / s"$typeName.scala"
-            IO.write(file, source(typeName, names))
+            IO.write(file, source(packageName, typeName, names))
             file
         }
       }
@@ -128,16 +141,23 @@ object Stylesheet {
 
   val check = taskKey[Unit](s"$ruleId: every class and token of style.css is used, defined once and named once")
 
+  private def refuse(found: Seq[String], section: String): Unit =
+    if found.nonEmpty then
+      throw new MessageOnlyException(
+        found.map(problem => s"[$ruleId] $problem in $path (rewrite/design/web.md $section)").mkString("\n")
+      )
+
+  val referenceUsers: Seq[String] = Seq("web-kernel")
+
   val checked: Seq[Setting[?]] = Seq(
-    check := Def.uncached {
-      val found = problems((ThisBuild / baseDirectory).value)
-      if found.nonEmpty then
-        throw new MessageOnlyException(
-          found
-            .map(problem => s"[$ruleId] $problem in $path (rewrite/design/web.md §4)")
-            .mkString("\n")
-        )
-    },
-    Compile / compile := (Compile / compile).dependsOn(check).value
+    check := Def.uncached(refuse(problems((ThisBuild / baseDirectory).value), "§4")),
+    Compile / compile := Def.uncached {
+      val analysis = (Compile / compile).dependsOn(check).value
+      val own = (Compile / classDirectory).value
+      val users = referenceUsers.map(id => LocalProject(id) / Compile / classDirectory).join.value
+      val root = (ThisBuild / baseDirectory).value
+      read(root).foreach(parsed => refuse(unreferenced(parsed, StyleUses.referenced(own +: users)), "§7"))
+      analysis
+    }
   )
 }

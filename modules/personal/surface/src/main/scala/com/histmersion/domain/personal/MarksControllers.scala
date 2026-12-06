@@ -1,7 +1,14 @@
 package com.histmersion.domain.personal
 
 import com.histmersion.api.kernel.time.Year as WireYear
-import com.histmersion.api.personal.{Bookmark as WireBookmark, Note as WireNote, Target as WireTarget}
+import com.histmersion.api.personal.{
+  Bookmark as WireBookmark,
+  Note as WireNote,
+  ReadMark as WireReadMark,
+  ReadOpened as WireReadOpened,
+  Target as WireTarget,
+  UnreadPage as WireUnreadPage
+}
 import com.histmersion.domain.kernel.creator.Creator
 import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.domain.kernel.geo.{Latitude, Longitude}
@@ -10,11 +17,77 @@ import com.histmersion.domain.kernel.paging.Paging
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.domain.kernel.time.Year
 import com.histmersion.kernel.{Newtype, Refusal, Words}
+import com.histmersion.util.identity.{Readable, Reference}
 import com.histmersion.util.nonempty.NonEmptyVector
 import com.histmersion.util.runtime.Live
 
-final class MarksControllers(bookmarks: BookmarkService, notes: NoteService, listLimit: Live[Paging.Size]):
+final class MarksControllers(
+    bookmarks: BookmarkService,
+    notes: NoteService,
+    reading: ReadingService,
+    listLimit: Live[Paging.Size],
+    noteLength: Live[Note.Length]
+):
   import MarksControllers.*
+
+  def reading(
+      kind: Option[WireTarget.Kind],
+      show: Option[WireReadMark.Show],
+      limit: Option[WireReadMark.Limit]
+  )(using granted: Granted.PersonalRead): Either[Problems, Vector[WireReadMark]] =
+    for
+      owner <- Personal.Owner.of(granted.principal)
+      itemKind <- kind.fold[Either[Problems, Option[Reference.Kind]]](Right(None))(asked => item(asked).map(Some(_)))
+      asked = ReadingService.Asked(
+        kind = itemKind,
+        show = show.fold(ReadMark.Show.Read)(shown),
+        size = Paging.Asked.size(limit.map(Paging.Asked.lift.carried(_)), listLimit.current)
+      )
+      marks <- reading.marks(owner, asked)
+    yield marks.map(wire)
+
+  def markRead(set: WireReadMark.Set)(using granted: Granted.PersonalWrite): Either[Problems, WireReadMark] =
+    val change = if set.read == WireReadMark.Read(true) then ReadMark.Change.Read else ReadMark.Change.Unread
+    marked(set.kind, set.id, set.title, change)
+
+  def markOpened(opened: WireReadOpened)(using granted: Granted.PersonalWrite): Either[Problems, WireReadMark] =
+    marked(opened.kind, opened.id, opened.title, ReadMark.Change.Opened)
+
+  private def marked(
+      kind: WireTarget.Kind,
+      key: WireTarget.Key,
+      title: Option[WireTarget.Title],
+      change: ReadMark.Change
+  )(using granted: Granted.PersonalWrite): Either[Problems, WireReadMark] =
+    for
+      owner <- Personal.Owner.of(granted.principal)
+      itemKind <- item(kind)
+      asked = ReadingService.Marked(
+        item = Target.Item(itemKind, Target.Key.lift.carried(key), None),
+        change = change,
+        shown = title.map(Target.Label.lift.carried(_))
+      )
+      mark <- reading.mark(owner, asked)
+    yield wire(mark)
+
+  def unread(
+      kind: Option[WireTarget.Kind],
+      limit: Option[WireReadMark.Limit],
+      offset: Option[WireUnreadPage.Offset]
+  )(using granted: Granted.PersonalRead): Either[Problems, WireUnreadPage] =
+    val page = Paging(
+      size = Paging.Asked.size(limit.map(Paging.Asked.lift.carried(_)), listLimit.current),
+      from = offset.flatMap(Paging.Offset.lift.parsed(_).toOption).getOrElse(Paging.Offset(0))
+    )
+    for
+      owner <- Personal.Owner.of(granted.principal)
+      itemKind <- kind.fold[Either[Problems, Reference.Kind]](Right(Reference.Kind.Source))(item)
+      paged <- reading.unread(owner, itemKind, page)
+    yield WireUnreadPage(
+      rows = paged.items.map(row),
+      total = WireUnreadPage.Total.lift.carried(paged.total),
+      offset = WireUnreadPage.Offset.lift.carried(page.from)
+    )
 
   def notes(
       kind: Option[WireTarget.Kind],
@@ -43,24 +116,22 @@ final class MarksControllers(bookmarks: BookmarkService, notes: NoteService, lis
     for
       owner <- Personal.Owner.of(granted.principal)
       target <- target(request.target)
-      added = NoteService.Added(
-        target = target,
-        body = Note.Body.lift.carried(request.text),
-        shown = request.title.map(Target.Label.lift.carried(_))
-      )
+      body <- Note.Written.lift.carried(request.text).tidied(noteLength.current)
+      added = NoteService.Added(target = target, body = body, shown = request.title.map(Target.Label.lift.carried(_)))
       note <- notes.add(owner, added, manual)
     yield wire(note, note.target, note.shown)
 
   def editNote(id: WireNote.Id, edit: WireNote.Edit)(using granted: Granted.PersonalWrite): Either[Problems, WireNote] =
-    val edited = NoteService.Edited(
-      note = Id.lift[Note].carried(id),
-      body = Note.Body.lift.carried(edit.text),
-      read = edit.ifUpdatedAt.map(Personal.Time.lift.carried(_))
-    )
-    Personal.Owner
-      .of(granted.principal)
-      .flatMap(owner => notes.edit(owner, edited))
-      .map(note => wire(note, note.target, note.shown))
+    for
+      owner <- Personal.Owner.of(granted.principal)
+      body <- Note.Written.lift.carried(edit.text).tidied(noteLength.current)
+      edited = NoteService.Edited(
+        note = Id.lift[Note].carried(id),
+        body = body,
+        read = edit.ifUpdatedAt.map(Personal.Time.lift.carried(_))
+      )
+      note <- notes.edit(owner, edited)
+    yield wire(note, note.target, note.shown)
 
   def removeNote(id: WireNote.Id)(using granted: Granted.PersonalWrite): Either[Problems, WireNote] =
     Personal.Owner
@@ -115,23 +186,23 @@ object MarksControllers:
   private def manual: Creator = Creator.Manual(Creator.Part.Unrecorded)
 
   def shape(kind: WireTarget.Kind): Target.Shape = kind match
-    case WireTarget.Kind.Source  => Target.Shape.Item(Target.Kind.Source)
-    case WireTarget.Kind.Article => Target.Shape.Item(Target.Kind.Article)
-    case WireTarget.Kind.Event   => Target.Shape.Item(Target.Kind.Event)
-    case WireTarget.Kind.Place   => Target.Shape.Item(Target.Kind.Place)
-    case WireTarget.Kind.Picture => Target.Shape.Item(Target.Kind.Picture)
-    case WireTarget.Kind.Goal    => Target.Shape.Item(Target.Kind.Goal)
+    case WireTarget.Kind.Source  => Target.Shape.Item(Reference.Kind.Source)
+    case WireTarget.Kind.Article => Target.Shape.Item(Reference.Kind.Article)
+    case WireTarget.Kind.Event   => Target.Shape.Item(Reference.Kind.Event)
+    case WireTarget.Kind.Place   => Target.Shape.Item(Reference.Kind.Place)
+    case WireTarget.Kind.Picture => Target.Shape.Item(Reference.Kind.Picture)
+    case WireTarget.Kind.Goal    => Target.Shape.Item(Reference.Kind.Goal)
     case WireTarget.Kind.View    => Target.Shape.View
     case WireTarget.Kind.Point   => Target.Shape.Point
     case WireTarget.Kind.Period  => Target.Shape.Span
 
-  private def kind(kind: Target.Kind): WireTarget.Kind = kind match
-    case Target.Kind.Source  => WireTarget.Kind.Source
-    case Target.Kind.Article => WireTarget.Kind.Article
-    case Target.Kind.Event   => WireTarget.Kind.Event
-    case Target.Kind.Place   => WireTarget.Kind.Place
-    case Target.Kind.Picture => WireTarget.Kind.Picture
-    case Target.Kind.Goal    => WireTarget.Kind.Goal
+  private def kind(kind: Reference.Kind): WireTarget.Kind = kind match
+    case Reference.Kind.Source  => WireTarget.Kind.Source
+    case Reference.Kind.Article => WireTarget.Kind.Article
+    case Reference.Kind.Event   => WireTarget.Kind.Event
+    case Reference.Kind.Place   => WireTarget.Kind.Place
+    case Reference.Kind.Picture => WireTarget.Kind.Picture
+    case Reference.Kind.Goal    => WireTarget.Kind.Goal
 
   def target(wire: WireTarget): Either[Problems, Target] =
     for
@@ -173,6 +244,40 @@ object MarksControllers:
       label = bookmark.label.map(WireBookmark.Label.lift.carried(_)),
       createdAt = WireBookmark.At.lift.carried(bookmark.created),
       updatedAt = WireBookmark.At.lift.carried(bookmark.updated)
+    )
+
+  private def item(wireKind: WireTarget.Kind): Either[Problems, Reference.Kind] = shape(wireKind) match
+    case Target.Shape.Item(itemKind)                                => Right(itemKind)
+    case Target.Shape.Point | Target.Shape.View | Target.Shape.Span =>
+      Left(NonEmptyVector.one(Target.Problem.NotAnItem))
+
+  private def shown(show: WireReadMark.Show): ReadMark.Show = show match
+    case WireReadMark.Show.Read   => ReadMark.Show.Read
+    case WireReadMark.Show.Opened => ReadMark.Show.Opened
+    case WireReadMark.Show.All    => ReadMark.Show.All
+
+  def wire(listed: Listed[ReadMark]): WireReadMark =
+    val mark = listed.record
+    val shown = Target.item(listed.shown.target).getOrElse(mark.item)
+    WireReadMark(
+      kind = kind(shown.kind),
+      id = WireTarget.Key.lift.carried(shown.key),
+      title = listed.shown.title.fold(WireTarget.Title.lift.carried(shown.key))(WireTarget.Title.lift.carried(_)),
+      read = if mark.read.isDefined then WireReadMark.Read(true) else WireReadMark.Read(false),
+      readAt = mark.read.map(WireReadMark.At.lift.carried(_)),
+      openedAt = mark.opened.map(WireReadMark.At.lift.carried(_))
+    )
+
+  private def row(unread: Readable.Unread): WireUnreadPage.Row =
+    WireUnreadPage.Row(
+      kind = kind(unread.reference.kind),
+      id = WireTarget.Key.lift.carried(unread.reference.key),
+      title = WireTarget.Title.lift.carried(unread.title),
+      authors = unread.authors.map(WireUnreadPage.Author.lift.carried(_)),
+      year = unread.year.map(WireYear.lift.carried(_)),
+      status = unread.status.map(WireUnreadPage.Status.lift.carried(_)),
+      periodStart = unread.period.map(spanned => WireYear.lift.carried(spanned.start)),
+      periodEnd = unread.period.map(spanned => WireYear.lift.carried(spanned.end))
     )
 
   def wire(note: Note, shownTarget: Target, title: Option[Target.Label]): WireNote =

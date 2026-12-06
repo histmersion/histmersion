@@ -5,6 +5,7 @@ import com.histmersion.api.kernel.problem.Error
 import com.histmersion.api.settings.instance.{Health, Info, InstanceOperations, Session}
 import com.histmersion.kernel.boundary.dom.DomValue
 import com.histmersion.web.kernel.entitlement.{Allowed, Entitlements}
+import com.histmersion.web.kernel.markup.Classes
 import com.histmersion.web.kernel.request.{Fetcher, Loaded, PageBuild, Request}
 import org.scalajs.dom.window
 import com.histmersion.web.kernel.route.Router
@@ -26,13 +27,13 @@ final class Shell(router: Router[Route], transport: Fetcher, build: PageBuild):
 
   def element: HtmlElement =
     div(
-      cls(Class.Shell.name),
+      Classes.of(Class.Shell),
       session.state --> sessionSeen.writer,
       updated,
       bar,
       navigation,
       mainTag(
-        cls(Class.ShellMain.name),
+        Classes.of(Class.ShellMain),
         child <-- router.current.combineWith(sessionSeen.signal.map(Shell.locked).distinct).map { (route, locked) =>
           if locked then gate.element else page(route)
         }
@@ -45,42 +46,42 @@ final class Shell(router: Router[Route], transport: Fetcher, build: PageBuild):
 
   private def updated: HtmlElement =
     div(
-      cls(Class.BuildUpdated.name),
-      cls(Class.IsOn.name) <-- build.updated,
+      Classes.of(Class.BuildUpdated),
+      Classes.when(build.updated, Class.IsOn),
       role := "alert",
       span("Histmersion was updated — reload to use the new version."),
-      button(cls(Class.Btn.name), "Reload", onClick --> (_ => window.location.reload()))
+      button(Classes.of(Class.Btn), "Reload", onClick --> (_ => window.location.reload()))
     )
 
   private def bar: HtmlElement =
     headerTag(
-      cls(Class.ShellBar.name),
-      span(cls(Class.ShellBrand.name), "Histmersion"),
+      Classes.of(Class.ShellBar),
+      span(Classes.of(Class.ShellBrand), "Histmersion"),
       div(
-        cls(Class.Toolbar.name),
-        div(cls(Class.BtnGroup.name), Route.Tab.values.toVector.map(tab => tabButton(tab))),
-        span(child.text <-- version.state.map(Shell.versionLine), cls <-- version.state.map(Shell.statusClasses))
+        Classes.of(Class.Toolbar),
+        div(Classes.of(Class.BtnGroup), Route.Tab.values.toVector.map(tab => tabButton(tab))),
+        span(child.text <-- version.state.map(Shell.versionLine), Classes.bound(version.state.map(Shell.statusClasses)))
       )
     )
 
   private def tabButton(tab: Route.Tab): HtmlElement =
     button(
-      cls(Class.Btn.name, Class.BtnToggle.name),
-      cls(Class.IsCurrent.name) <-- router.current.map(_.tab.contains(tab)),
+      Classes.of(Class.Btn, Class.BtnToggle),
+      Classes.when(router.current.map(_.tab.contains(tab)), Class.IsCurrent),
       tab.label,
       onClick --> (_ => router.go(tab.entry))
     )
 
   private def navigation: HtmlElement =
     navTag(
-      cls(Class.ShellNav.name),
+      Classes.of(Class.ShellNav),
       children <-- router.current.map(current => current.tab.toVector.flatMap(_.sections).map(sectionButton))
     )
 
   private def sectionButton(route: Route): HtmlElement =
     button(
-      cls(Class.Btn.name, Class.BtnToggle.name, Class.BtnBlock.name),
-      cls(Class.IsCurrent.name) <-- router.current.map(_ == route),
+      Classes.of(Class.Btn, Class.BtnToggle, Class.BtnBlock),
+      Classes.when(router.current.map(_ == route), Class.IsCurrent),
       route.label,
       onClick --> (_ => router.go(route))
     )
@@ -91,20 +92,20 @@ final class Shell(router: Router[Route], transport: Fetcher, build: PageBuild):
 
   private def placeholder(route: Route): HtmlElement =
     sectionTag(
-      cls(Class.Panel.name),
-      h2(cls(Class.PanelTitle.name), route.label),
-      p(cls(Class.Status.name), "This page is not built yet.")
+      Classes.of(Class.Panel),
+      h2(Classes.of(Class.PanelTitle), route.label),
+      p(Classes.of(Class.Status), "This page is not built yet.")
     )
 
   private def about: HtmlElement =
     sectionTag(
-      cls(Class.Panel.name),
-      h2(cls(Class.PanelTitle.name), "About"),
+      Classes.of(Class.Panel),
+      h2(Classes.of(Class.PanelTitle), "About"),
       child <-- entitlements.map(held =>
         held.allowed[Permission.InstanceRead].fold(Shell.refused)(allowed => Shell.health(allowed, transport))
       ),
       dl(
-        cls(Class.Facts.name),
+        Classes.of(Class.Facts),
         dt("Acting as"),
         dd(child.text <-- sessionSeen.signal.map(_.shown.fold("…")(Shell.principal))),
         dt("Permissions"),
@@ -139,21 +140,21 @@ object Shell:
     case Loaded.Garbled        => "the server's answer could not be read"
     case Loaded.Failed(error)  => problem(error)
 
-  def statusClasses(loaded: Loaded[Info]): Seq[String] = loaded match
-    case Loaded.Ready(_) | Loaded.Idle                             => Seq(Class.Status.name)
-    case Loaded.Loading(_)                                         => Seq(Class.Status.name, Class.StatusWaiting.name)
-    case Loaded.Unreachable(_) | Loaded.Garbled | Loaded.Failed(_) => Seq(Class.Status.name, Class.StatusFailed.name)
+  def statusClasses(loaded: Loaded[Info]): Seq[Class] = loaded match
+    case Loaded.Ready(_) | Loaded.Idle                             => Seq(Class.Status)
+    case Loaded.Loading(_)                                         => Seq(Class.Status, Class.StatusWaiting)
+    case Loaded.Unreachable(_) | Loaded.Garbled | Loaded.Failed(_) => Seq(Class.Status, Class.StatusFailed)
 
   def problem(error: Error): String = written(error.problems.head.text)
 
   def refused: HtmlElement =
-    p(cls(Class.Status.name, Class.StatusFailed.name), "Reading the server's state is not permitted.")
+    p(Classes.of(Class.Status, Class.StatusFailed), "Reading the server's state is not permitted.")
 
   def health(allowed: Allowed[Permission.InstanceRead], transport: Fetcher): HtmlElement =
     given Allowed[Permission.InstanceRead] = allowed
     val request = Request.of(InstanceOperations, InstanceOperations.Health, transport)
     p(
-      cls(Class.Status.name),
+      Classes.of(Class.Status),
       child.text <-- request.state.map(healthLine),
       onMountCallback(_ => request.run(()))
     )

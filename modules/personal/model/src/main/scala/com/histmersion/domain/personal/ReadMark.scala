@@ -3,7 +3,7 @@ package com.histmersion.domain.personal
 import com.histmersion.domain.kernel.database.{ReadTx, WriteTx}
 import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
-import com.histmersion.util.identity.Origin
+import com.histmersion.util.identity.{Origin, Reference}
 import hearth.kindlings.optics.syntax.*
 
 final case class ReadMark(
@@ -39,7 +39,7 @@ object ReadMark:
       .map((_, mark) => mark)
 
   enum Problem extends KernelProblem derives CanEqual:
-    case Unreadable(kind: Target.Kind)
+    case Unreadable(kind: Reference.Kind)
 
     def outcome: Outcome = this match
       case Unreadable(_) => Outcome.Usage
