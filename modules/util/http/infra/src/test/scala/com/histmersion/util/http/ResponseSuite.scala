@@ -17,3 +17,10 @@ final class ResponseSuite extends FunSuite:
     )
     assertEquals(answered(Header(Header.Name("Retry-After"), Header.Value.of("-1"))).retryAfter, None)
     assertEquals(answered().retryAfter, None)
+
+  test("a limit admits a body of its size and no larger; it reads as a count a stream can take"):
+    assert(Response.Largest(4L).admits(4L))
+    assert(!Response.Largest(4L).admits(5L))
+    assertEquals(Response.Largest(4L).bytes, 4L)
+    assertEquals(Response.Largest(-3L).bytes, 0L)
+    assertEquals(Response.Largest(9223372036854775807L).bytes, Int.MaxValue.toLong - 1L)

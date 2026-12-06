@@ -2,6 +2,7 @@ package com.histmersion.cli
 
 import com.histmersion.api.kernel.Markdown
 import com.histmersion.api.kernel.operation.{Answer, Asked, Catalogue, Command, Rendered}
+import com.histmersion.api.library.acquisition.AcquisitionOperations
 import com.histmersion.api.personal.PersonalOperations
 import com.histmersion.api.settings.SettingsOperations
 import com.histmersion.api.settings.instance.InstanceOperations
@@ -30,4 +31,6 @@ object CatalogueRendering:
     catalogue.operations.map(declared => entry(catalogue, declared.declared))
 
   def every: CatalogueRendering =
-    CatalogueRendering(of(InstanceOperations) ++ of(SettingsOperations) ++ of(PersonalOperations))
+    CatalogueRendering(
+      of(InstanceOperations) ++ of(SettingsOperations) ++ of(PersonalOperations) ++ of(AcquisitionOperations)
+    )

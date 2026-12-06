@@ -14,8 +14,19 @@ import com.histmersion.util.nonempty.NonEmptyVector
 import com.histmersion.util.identity.{Ids, Origin}
 import com.histmersion.util.jobs.{Job, JobService}
 import com.histmersion.util.runtime.{Graph, Live}
+import com.histmersion.util.plugins.PluginSet
+import com.histmersion.domain.library.acquisition.{
+  Attempt,
+  AttemptService,
+  CandidateService,
+  CoreQuota,
+  UpstreamQuotaService,
+  Verdict,
+  WorklistService
+}
+import com.histmersion.plugin.api.UpstreamBudget
 import com.histmersion.util.settings.{Access, Reload, Restarter, Roles, SettingsFile}
-import java.time.{Clock, Instant, ZoneOffset}
+import java.time.{Clock, Duration, Instant, ZoneOffset}
 import java.util.Random
 import java.util.concurrent.atomic.AtomicReference
 
@@ -24,7 +35,8 @@ final case class TestComposition(
     trusted: Vector[Access.Network],
     trustedAs: Roles.Name,
     keyed: TestComposition.Keyed = TestComposition.Keyed(Vector.empty, None),
-    mcpLimits: Mcp.Limits = TestComposition.mcpLimits
+    mcpLimits: Mcp.Limits = TestComposition.mcpLimits,
+    plugins: Live[PluginSet] = Live.fixed(PluginSet.empty)
 ):
   def composition: Composition^ =
     val layers = Layers
@@ -32,6 +44,7 @@ final case class TestComposition(
       .fold(problem => throw AssertionError(problem.toString), identity)
     val file = SettingsFile.InMemory(AtomicReference(None))
     val settings = LayeredSettings(layers, ReferenceConf.of(reference).catalogue, file)
+    val worklist = WorklistService.InMemory(AtomicReference(WorklistService.State.empty), TestComposition.clock)
     Composition(
       settings = settings,
       access = Access(
@@ -79,7 +92,25 @@ final case class TestComposition(
       reloading = Reloading(Graph[Layers, Http^{}](layers, TestComposition.clock), settings, Reload.Drain(0L))(using
         TestComposition.offline
       ),
-      restarter = Restarter.manual
+      restarter = Restarter.manual,
+      plugins = plugins,
+      upstreamQuotas =
+        UpstreamQuotaService.InMemory(AtomicReference(Option.empty[CoreQuota.State]), TestComposition.clock),
+      upstreamBudgets = UpstreamBudget.Lender.withheld,
+      worklist = worklist,
+      candidates = CandidateService.InMemory(AtomicReference(CandidateService.State.empty), TestComposition.clock),
+      attempts = AttemptService.InMemory(AtomicReference(Map.empty), worklist),
+      acquisitionClock = TestComposition.clock,
+      verdictSettings = Live.fixed(
+        Verdict.Settings(
+          every = Duration.ofDays(7L),
+          retry = Duration.ofHours(6L),
+          giveUpChecks = Verdict.Failures(5),
+          giveUpAfter = Duration.ofDays(14L)
+        )
+      ),
+      acquisitionGeneration = Live.fixed(Some(Attempt.Generation("fixture"))),
+      candidateLimits = Live.fixed(CandidateService.Limits(defaultSize = Paging.Size(20), maximum = Paging.Size(500)))
     )
 
   def bundledUi: Ui =

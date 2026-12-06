@@ -3,6 +3,7 @@ package com.histmersion.server
 import com.histmersion.api.kernel.problem.Problem as WireProblem
 import com.histmersion.domain.kernel.problem.Problem
 import com.histmersion.domain.kernel.time.Period
+import com.histmersion.domain.library.acquisition.Worklist
 import com.histmersion.domain.personal.{Bookmark, Note, Personal, Target}
 import com.histmersion.operations.grant.Grant
 import com.histmersion.operations.registry.{Answers, Undecodable}
@@ -33,6 +34,7 @@ final class ServerAnswers extends Answers:
         WireProblem.Case("Closed"),
         WireProblem.Text("the server is stopping and takes no new settings")
       )
+    case problem: Worklist.Problem => ServerAnswers.worklist(problem)
     case owner: Personal.Problem   => ServerAnswers.owner(owner)
     case target: Target.Problem    => ServerAnswers.target(target)
     case missing: Bookmark.Problem => ServerAnswers.bookmark(missing)
@@ -222,3 +224,25 @@ object ServerAnswers:
         )
       case Setting.Problem.Malformed(_) =>
         entry(group, WireProblem.Case("Malformed"), WireProblem.Text("a setting's value does not parse"))
+      case Setting.Problem.Undeclared(_) =>
+        entry(
+          group,
+          WireProblem.Case("Undeclared"),
+          WireProblem.Text("the settings file names a key under histmersion that is no setting")
+        )
+
+  private def worklist(problem: Worklist.Problem): WireProblem =
+    val (kind, text) = problem match
+      case Worklist.Problem.BlankText  => (WireProblem.Case("BlankText"), WireProblem.Text("queue item text is empty"))
+      case Worklist.Problem.Missing(_) =>
+        (WireProblem.Case("Missing"), WireProblem.Text("no acquisition item has this id"))
+      case Worklist.Problem.NotOpen(_) =>
+        (WireProblem.Case("NotOpen"), WireProblem.Text("the acquisition item is not open"))
+      case Worklist.Problem.Unknown(_) =>
+        (WireProblem.Case("Unknown"), WireProblem.Text("the request names an unknown state or filter"))
+      case Worklist.Problem.Unavailable =>
+        (
+          WireProblem.Case("Unavailable"),
+          WireProblem.Text("acquisition verdicts need the fetch-generation host, which is not connected yet")
+        )
+    entry(WireProblem.Group("acquire"), kind, text)

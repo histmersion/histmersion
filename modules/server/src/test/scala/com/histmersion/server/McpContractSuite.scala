@@ -96,6 +96,16 @@ object McpContractSuite:
     onlyMaster ++ onlyNext ++ both
 
   def differs: Map[String, String] = Map(
+    "acquire_list: only next offers it" -> "A4 adds this operation; the frozen M2 master contract contains no acquisition tools",
+    "acquire_add: only next offers it" -> "A4 adds this operation; the frozen M2 master contract contains no acquisition tools",
+    "acquire_edit: only next offers it" -> "A4 adds this operation; the frozen M2 master contract contains no acquisition tools",
+    "acquire_remove: only next offers it" -> "A4 adds this operation; the frozen M2 master contract contains no acquisition tools",
+    "acquire_export: only next offers it" -> "A4 adds this operation; the frozen M2 master contract contains no acquisition tools",
+    "candidates: only next offers it" -> "A4 adds this operation; the frozen M2 master contract contains no acquisition tools",
+    "candidates_mark: only next offers it" -> "A4 adds this operation; the frozen M2 master contract contains no acquisition tools",
+    "candidate_watches: only next offers it" -> "A4 adds this operation; the frozen M2 master contract contains no acquisition tools",
+    "research_state: only next offers it" -> "A4 adds this operation; the frozen M2 master contract contains no acquisition tools",
+    "acquire_why: only next offers it" -> "A4 adds this operation; the frozen M2 master contract contains no acquisition tools",
     "ping: only master offers it" -> "liveness is the tool health, the same operation as GET /api/health",
     "config: only master offers it" ->
       ("master's one tool with an action is four operations: settings (get), settings_write (set, unset), " +

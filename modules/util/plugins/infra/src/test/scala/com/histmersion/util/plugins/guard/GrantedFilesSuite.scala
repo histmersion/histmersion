@@ -3,7 +3,7 @@ package com.histmersion.util.plugins.guard
 import com.histmersion.plugin.api.{Credential, Files, Plugin, Settings}
 import com.histmersion.util.http.Url
 import com.histmersion.util.plugins.Grants
-import com.histmersion.util.storage.{Files as Storage, Location, Root, StorageProblem}
+import com.histmersion.util.storage.{Files as Storage, Key, Location, Root, StorageProblem}
 import munit.FunSuite
 
 final class GrantedFilesSuite extends FunSuite:
@@ -19,6 +19,40 @@ final class GrantedFilesSuite extends FunSuite:
     assertEquals(files.list(root, Files.Path("books")), Right(Vector(Files.Path("books/one.txt"))))
     assertEquals(files.read(root, Files.Path("books/two.txt")), Left(Plugin.Failure.NotFound))
     assertEquals(files.read(root, Files.Path("books")), Left(Plugin.Failure.Invalid(Plugin.Failure.Field("path"))))
+
+  test("staged inputs stay under a granted root and are removed after success, failure and exception"):
+    val directory = "target/granted-files/staged"
+    val storage = Storage
+      .mount(Location.PluginRoot, Root("target/granted-files/staged"))
+      .fold(problems => fail(problems.toString), identity)
+    val files = GrantedFiles(grants, GrantedFilesSuite.Folder(directory))
+    val root = Files.Root("library-path")
+    val bytes = Files.Content.of(IArray[Byte](1, 2))
+    def staged(refuse: Boolean): Either[Plugin.Failure, Unit] =
+      files.staged(root, Files.Path("input.pdf"), bytes) { path =>
+        assert(path.plain.startsWith(directory + "/.histmersion-"))
+        val key = Key.lift
+          .parsed(Files.Path.of(path.plain.stripPrefix(directory + "/")))
+          .fold(problem => fail(problem.toString), identity)
+        assertEquals(storage.read(key).map(_.toBytes.toVector), Right(Vector[Byte](1, 2)))
+        if refuse then Left(Plugin.Failure.Unreachable) else Right(())
+      }
+    assertEquals(staged(refuse = false), Right(()))
+    assertEquals(staged(refuse = true), Left(Plugin.Failure.Unreachable))
+    val _ = intercept[IllegalStateException] {
+      val _ = files.staged(root, Files.Path("input.pdf"), bytes)(_ => throw IllegalStateException("crafted"))
+    }
+    assertEquals(files.list(root, Files.Path("")), Right(Vector.empty))
+    Vector("../input.pdf", "/input.pdf", "dir/input.pdf", "").foreach { name =>
+      assertEquals(
+        files.staged(root, Files.Path.of(name), bytes)(_ => Right(())),
+        Left(Plugin.Failure.Invalid(Plugin.Failure.Field("path")))
+      )
+    }
+    assertEquals(
+      files.staged(Files.Root("home"), Files.Path("input.pdf"), bytes)(_ => Right(())),
+      Left(Plugin.Failure.Broken(Plugin.Failure.Breakage.Ungranted))
+    )
 
   test("a root whose directory is missing is refused naming its setting, and no directory is made"):
     val missing = Root("target/granted-files/never-made")
