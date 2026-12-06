@@ -7,10 +7,11 @@ import com.histmersion.domain.kernel.principal.Principal
 import com.histmersion.domain.kernel.problem.{Problem, Problems}
 import com.histmersion.util.nonempty.NonEmptyVector
 import munit.FunSuite
+import scala.caps.SharedCapability
 import sttp.tapir.model.ServerRequest
 import sttp.tapir.{stringToPath, EndpointIO}
 
-final class RegistrySuite extends FunSuite:
+final class RegistrySuite extends FunSuite, SharedCapability:
   private val catalogue = new Catalogue[Probe]:
     def operations: Vector[Catalogue.Declared[Probe, ?, ?]] =
       Vector(declare(Probe.Everywhere), declare(Probe.McpOnly))
@@ -31,7 +32,7 @@ final class RegistrySuite extends FunSuite:
           endpoint = Operation.answering.get.in("api" / "mcp-only")
         )
 
-  private val handlers = new Handlers[Probe]:
+  private val handlers: Handlers[Probe] = new Handlers[Probe]:
     def answer[I, O](operation: Probe[I, O], input: I, principal: Principal): Either[Problems, O] =
       operation match
         case Probe.Everywhere => Right(())

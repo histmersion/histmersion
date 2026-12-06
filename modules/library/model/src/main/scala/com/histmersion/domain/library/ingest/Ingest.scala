@@ -1,0 +1,136 @@
+package com.histmersion.domain.library.ingest
+
+import com.histmersion.domain.kernel.creator.Creator
+import com.histmersion.domain.kernel.entity.Id
+import com.histmersion.domain.kernel.grant.Granted
+import com.histmersion.domain.kernel.problem.Problems
+import com.histmersion.domain.library.sources.SourceService
+import com.histmersion.util.jobs.{Job, JobService}
+import com.histmersion.util.storage.Key
+import com.histmersion.util.nonempty.NonEmptyVector
+import java.util.concurrent.atomic.AtomicReference
+import com.histmersion.domain.kernel.problem.{Outcome, Problem as KernelProblem}
+import com.histmersion.domain.library.Citekey
+import com.histmersion.domain.library.sources.Source
+import com.histmersion.kernel.Newtype
+import io.github.iltotore.iron.constraint.any.Pure
+import scala.caps.SharedCapability
+
+final case class Ingest(citekey: Citekey, force: Ingest.Force, acquireItem: Option[Ingest.Item])
+
+object Ingest:
+  enum Force derives CanEqual:
+    case Safe, Replace
+
+  type Item = Item.T
+  object Item extends Newtype[Int, Pure]
+
+  type State = State.T
+  object State extends Newtype[String, Pure]
+
+  enum Problem extends KernelProblem derives CanEqual:
+    case Empty
+    case NoOriginal(citekey: Citekey)
+    case TooLarge(size: Upload.Size, limit: Upload.Size)
+    case Duplicate(sha256: Source.Sha256, holder: Citekey)
+    case MissingItem(item: Item)
+    case WrongItem(item: Item, state: State, wanted: State)
+
+    def outcome: Outcome = this match
+      case Empty | NoOriginal(_) | TooLarge(_, _) => Outcome.Usage
+      case Duplicate(_, _) | WrongItem(_, _, _)   => Outcome.Conflict
+      case MissingItem(_)                         => Outcome.NotFound
+
+  trait Queue extends SharedCapability:
+    def enqueue(asked: Ingest, upload: Upload, creator: Creator)(using Granted.LibraryWrite): Either[Problems, Job]
+    def reocr(citekey: Citekey, quality: Converter.Quality, creator: Creator)(using
+        Granted.LibraryWrite
+    ): Either[Problems, Job]
+    def pending(job: Id[Job]): Option[Queue.Pending]
+    def take(job: Id[Job]): Option[Queue.Pending]
+
+  object Queue:
+    final case class Pending(
+        asked: Ingest,
+        original: Originals.Stored,
+        creator: Creator,
+        quality: Converter.Quality = Converter.Quality.Fast
+    )
+
+    trait Items:
+      def check(item: Ingest.Item): Either[Problems, Unit]
+
+    def apply(
+        sources: SourceService,
+        originals: Originals,
+        jobs: JobService,
+        items: Items,
+        limit: Upload.Size
+    ): Queue =
+      Queued(sources, originals, jobs, items, limit, AtomicReference(Map.empty))
+
+    final private class Queued(
+        sources: SourceService,
+        originals: Originals,
+        jobs: JobService,
+        items: Items,
+        limit: Upload.Size,
+        queued: AtomicReference[Map[Id[Job], Pending]]
+    ) extends Queue:
+      def enqueue(asked: Ingest, upload: Upload, creator: Creator)(using Granted.LibraryWrite): Either[Problems, Job] =
+        for
+          _ <-
+            if upload.bytes.size.empty then Left(NonEmptyVector.one(Ingest.Problem.Empty))
+            else if upload.bytes.size.exceeds(limit) then
+              Left(NonEmptyVector.one(Ingest.Problem.TooLarge(size = upload.bytes.size, limit = limit)))
+            else Right(())
+          _ <- asked.acquireItem.fold[Either[Problems, Unit]](Right(()))(items.check)
+          sha256 <- originals.digest(upload)
+          holders <- sources.holders(sha256)
+          _ <- holders.headOption
+            .filter(_ != asked.citekey)
+            .filter(_ => asked.force == Ingest.Force.Safe)
+            .fold[Either[Problems, Unit]](Right(()))(holder =>
+              Left(NonEmptyVector.one(Ingest.Problem.Duplicate(sha256, holder)))
+            )
+          stored <- originals.store(upload, sha256)
+          job <- jobs.create(
+            kind = Job.Kind("ingest"),
+            creator = creator,
+            context = Job.Context(
+              citekey = Some(Job.Context.Citekey.lift.carried(asked.citekey)),
+              sha256 = Some(Job.Context.Sha256.lift.carried(sha256)),
+              acquireItem = asked.acquireItem.map(Job.Context.AcquireItem.lift.carried(_))
+            )
+          )
+        yield
+          val _ = queued.updateAndGet(_.updated(job.id, Pending(asked, stored, creator)))
+          job
+
+      def reocr(citekey: Citekey, quality: Converter.Quality, creator: Creator)(using
+          Granted.LibraryWrite
+      ): Either[Problems, Job] =
+        for
+          source <- sources.get(citekey)
+          sha <- source.sha256.toRight(NonEmptyVector.one(Ingest.Problem.NoOriginal(source.citekey)))
+          download <- originals.read(sha)
+          file <- download.toRight(NonEmptyVector.one(Ingest.Problem.NoOriginal(source.citekey)))
+          key <- Key.lift.parsed(file.name).left.map(_ => NonEmptyVector.one(Originals.Problem.InvalidName(file.name)))
+          job <- jobs.create(
+            kind = Job.Kind("reocr"),
+            creator = creator,
+            context = Job.Context(
+              Some(Job.Context.Citekey.lift.carried(source.citekey)),
+              Some(Job.Context.Sha256.lift.carried(sha)),
+              None
+            )
+          )
+        yield
+          val work =
+            Pending(Ingest(source.citekey, Ingest.Force.Replace, None), Originals.Stored(key, sha), creator, quality)
+          val _ = queued.updateAndGet(_.updated(job.id, work))
+          job
+
+      def pending(job: Id[Job]): Option[Pending] = queued.get().get(job)
+
+      def take(job: Id[Job]): Option[Pending] = queued.getAndUpdate(_ - job).get(job)

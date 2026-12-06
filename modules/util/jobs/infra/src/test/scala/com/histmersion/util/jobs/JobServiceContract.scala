@@ -87,6 +87,21 @@ abstract class JobServiceContract extends FunSuite:
       assertEquals(jobs.find(job.id), Right(job))
     }
 
+  test("an ingest's context survives reads, progress and transitions"):
+    service { jobs =>
+      val context = Job.Context(
+        citekey = Some(Job.Context.Citekey("zqa_upload")),
+        sha256 = Some(Job.Context.Sha256("ba3491d4b4046fe30b2af74c6b29e8ba62e88d22f6a8304104ec4c0ab53ffd87")),
+        acquireItem = Some(Job.Context.AcquireItem(2))
+      )
+      val job = jobs.create(kind = Job.Kind("ingest"), creator = scheduler, context = context).getOrElse(fail("no job"))
+      assertEquals(jobs.find(job.id).map(_.context), Right(context))
+      assertEquals(jobs.transition(job.id, expected = Stage.Queued, to = Stage.Running).map(_.context), Right(context))
+      assertEquals(jobs.progress(job.id, Job.Progress("converted")).map(_.context), Right(context))
+      assertEquals(jobs.transition(job.id, expected = Stage.Running, to = Stage.Done).map(_.context), Right(context))
+      assertEquals(jobs.find(job.id).map(_.context), Right(context))
+    }
+
   test("a job reads back with the creator it was created by, whoever that was"):
     service { jobs =>
       creators.foreach { creator =>
@@ -173,4 +188,16 @@ abstract class JobServiceContract extends FunSuite:
       val ids = Vector.fill(5)(created(jobs).id)
       assertEquals(ids.distinct.size, 5)
       assert(ids.forall(id => Id.isVersion7(id)))
+    }
+
+  test("a terminal transition keeps its final progress note through a read"):
+    service { jobs =>
+      val running = walked(jobs, Stage.Running)
+      val note = Job.Progress("2 page(s)")
+      val done = jobs
+        .transition(running.id, expected = Stage.Running, to = Stage.Done, note = Some(note))
+        .getOrElse(fail("not done"))
+      assertEquals(done.progress, Some(note))
+      assertEquals(jobs.find(done.id), Right(done))
+      assert(jobs.progress(done.id, Job.Progress("too late")).isLeft)
     }

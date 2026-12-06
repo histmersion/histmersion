@@ -8,7 +8,12 @@ final class RolesConfigSuite extends FunSuite:
     String(getClass.getClassLoader.getResourceAsStream("reference.conf").readAllBytes(), "UTF-8")
 
   private def known: Set[Roles.Permission] =
-    Set(Roles.Permission("instance.read"), Roles.Permission("settings.read"), Roles.Permission("settings.write"))
+    Set(
+      Roles.Permission("instance.read"),
+      Roles.Permission("settings.read"),
+      Roles.Permission("settings.write"),
+      Roles.Permission("library.read")
+    )
 
   private def roles(user: Option[String]): Either[Vector[Roles.Problem], Roles] =
     val layers = Layers

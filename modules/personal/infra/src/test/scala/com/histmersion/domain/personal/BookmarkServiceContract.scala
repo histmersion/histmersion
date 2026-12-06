@@ -8,7 +8,7 @@ import com.histmersion.domain.kernel.principal.User
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.kernel.Words
 import com.histmersion.domain.kernel.time.{Period, Year}
-import com.histmersion.util.identity.{Ids, Origin, Record}
+import com.histmersion.util.identity.{Ids, Origin, Record, Referable, Referables, Reference}
 import java.time.{Clock, Instant, ZoneId, ZoneOffset}
 import java.util.Random
 import java.util.concurrent.atomic.{AtomicLong, AtomicReference}
@@ -26,7 +26,7 @@ abstract class BookmarkServiceContract extends FunSuite:
   private def referring[A](use: (BookmarkService, Referable.InMemory) => A): A =
     val clock = Ticking(Instant.parse("2026-12-04T10:15:30.123456Z"))
     val origin = Id.v7[Origin](Instant.parse("2026-12-04T10:00:00Z"), Id.Random(high = 1L, low = 2L))
-    val sources = Referable.InMemory(Target.Kind.Source, AtomicReference(Referable.Records.empty))
+    val sources = Referable.InMemory(Reference.Kind.Source, AtomicReference(Referable.Records.empty))
     val referables = Referables.of(Vector(sources)).getOrElse(fail("one owner per kind"))
     withService(
       BookmarkService.Site(clock = clock, ids = Ids(clock, Random(17)), origin = origin, referables = referables)
@@ -55,7 +55,7 @@ abstract class BookmarkServiceContract extends FunSuite:
     Personal.Owner.Person(Id.v7[User](Instant.parse("2026-12-04T08:00:00Z"), Id.Random(high = 3L, low = 4L)))
   private val web = Creator.Manual(Creator.Part.Known(Creator.Surface.Web))
 
-  private def hittites: Target = Target.Item(Target.Kind.Source, Target.Key("hittite2003"), None)
+  private def hittites: Target = Target.Item(Reference.Kind.Source, Target.Key("hittite2003"), None)
 
   private def bronzeAge: Period = Period.from(start = Year(-3300L), end = Year(-1200L)).getOrElse(fail("a period"))
 
@@ -87,7 +87,7 @@ abstract class BookmarkServiceContract extends FunSuite:
     service { bookmarks =>
       val targets = Vector[Target](
         hittites,
-        Target.Item(Target.Kind.Picture, Target.Key("p7"), None),
+        Target.Item(Reference.Kind.Picture, Target.Key("p7"), None),
         Target.Point(troy, Some(Target.Zoom(7.5)), Some(bronzeAge)),
         Target.Point(troy, None, None),
         Target.View(state = Some(Target.State("layers=sites")), at = Some(troy), zoom = None, period = None),
@@ -149,9 +149,9 @@ abstract class BookmarkServiceContract extends FunSuite:
   test("an item its domain knows is kept with its uid, and listed under its current key and title"):
     referring { (bookmarks, sources) =>
       sources.put(beckman, Target.Label("Hittite Diplomatic Texts"), Some(recordOf(1L)))
-      val asked: Target = Target.Item(Target.Kind.Source, beckman, None)
-      val kept: Target = Target.Item(Target.Kind.Source, beckman, Some(recordOf(1L)))
-      val renamed: Target = Target.Item(Target.Kind.Source, Target.Key("beckman1999"), Some(recordOf(1L)))
+      val asked: Target = Target.Item(Reference.Kind.Source, beckman, None)
+      val kept: Target = Target.Item(Reference.Kind.Source, beckman, Some(recordOf(1L)))
+      val renamed: Target = Target.Item(Reference.Kind.Source, Target.Key("beckman1999"), Some(recordOf(1L)))
       val result =
         for
           bookmark <- bookmarks.add(
@@ -168,7 +168,7 @@ abstract class BookmarkServiceContract extends FunSuite:
           assertEquals(
             listed.map(_.shown),
             Vector(
-              Referable.Shown(
+              Listed.Shown(
                 renamed,
                 Some(Target.Label("Hittite Diplomatic Texts")),
                 Referable.State.Renamed(Target.Key("beckman1999"))
@@ -207,10 +207,10 @@ abstract class BookmarkServiceContract extends FunSuite:
     referring { (bookmarks, sources) =>
       val diplomaticKey = Target.Key("beckman1999")
       sources.put(diplomaticKey, Target.Label("Hittite Diplomatic Texts"), None)
-      val ofSources = Some(Target.Shape.Item(Target.Kind.Source))
+      val ofSources = Some(Target.Shape.Item(Reference.Kind.Source))
       val result =
         for
-          diplomatic <- bookmarks.add(me, added(Target.Item(Target.Kind.Source, diplomaticKey, None)), web)
+          diplomatic <- bookmarks.add(me, added(Target.Item(Reference.Kind.Source, diplomaticKey, None)), web)
           labelled <- bookmarks.add(
             me,
             BookmarkService.Added(target = hittites, label = Some(Bookmark.Label("Treaty draft")), shown = None),

@@ -14,8 +14,13 @@ final class Scope private[runtime] (ox: Ox) extends SharedCapability:
 
   def lending[A](library: Ox ?-> A): A = library(using ox)
 
+  def lendingWith[A](resource: SharedCapability)(library: (Ox ?-> A)^{resource}): A = library(using ox)
+
 object Scope:
   def supervised[A](body: Scope ?-> A): A = structured(body(using Scope(summon[Ox])))
+
+  def supervisedWith[A](resource: SharedCapability)(body: (Scope ?-> A)^{resource}): A =
+    structured(body(using Scope(summon[Ox])))
 
   def fork[A](body: => A)(using scope: Scope, outsideTransaction: NotGiven[ReadTx]): Fork[A]^{scope} =
     scope.started(body)

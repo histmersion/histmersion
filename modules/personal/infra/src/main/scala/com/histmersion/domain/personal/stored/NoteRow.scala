@@ -22,7 +22,7 @@ final case class NoteRow(
     longitude: Option[Longitude],
     start: Option[Year],
     end: Option[Year],
-    body: Note.Body,
+    body: Note.Written,
     origin: Id[Origin],
     created: Personal.Time,
     updated: Personal.Time,
@@ -47,11 +47,12 @@ final case class NoteRow(
       mine <- StoredOwner(owner, person).owner
       target <- columns.target
       by <- StoredCreator.read(creator).toRight(Malformed.UnreadableCreator)
+      text <- Note.Body.lift.parsed(body).left.map(_ => Malformed.UntidyBody)
     yield Note(
       id = id,
       owner = mine,
       target = target,
-      body = body,
+      body = text,
       shown = shown,
       creator = by,
       origin = origin,

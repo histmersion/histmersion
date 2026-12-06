@@ -2,6 +2,7 @@ package com.histmersion.server
 
 import com.histmersion.api.kernel.problem.Problem as WireProblem
 import com.histmersion.operations.registry.Undecodable
+import com.histmersion.util.database.{DatabaseProblem, Schema}
 import munit.FunSuite
 
 final class SentenceSuite extends FunSuite:
@@ -18,6 +19,17 @@ final class SentenceSuite extends FunSuite:
       known = Vector(Undecodable.Sent("all, opened, read"))
     )
     assertEquals(said(show, failure), WireProblem.Text("unknown show 'bogus' (one of: all, opened, read)"))
+
+  test("a stored value the server cannot read is answered as a fault naming its table and column"):
+    val answered = ServerAnswers().wire(DatabaseProblem.Unreadable(Schema.Table("sources"), Schema.Column("period")))
+    assertEquals(
+      answered,
+      WireProblem(
+        WireProblem.Group("database"),
+        WireProblem.Case("Unreadable"),
+        WireProblem.Text("a value stored in sources.period cannot be read; the data needs a repair")
+      )
+    )
 
   test("every other failure names its input"):
     assertEquals(said(limit, Undecodable.Failure.Missing), WireProblem.Text("limit is required"))
