@@ -3,6 +3,12 @@ package com.histmersion.server
 import com.histmersion.api.kernel.problem.Problem as WireProblem
 import com.histmersion.domain.kernel.problem.Problem
 import com.histmersion.domain.kernel.time.Period
+import com.histmersion.domain.library.ingest.{
+  Controllers as IngestControllers,
+  Ingest,
+  Originals,
+  Wording as IngestWording
+}
 import com.histmersion.domain.library.LibraryControllers
 import com.histmersion.domain.library.citations.Edge
 import com.histmersion.domain.library.notes.SourceNote
@@ -51,6 +57,9 @@ final class ServerAnswers extends Answers:
     case renamed: Rename.Problem                   => ServerAnswers.renamed(renamed)
     case deletion: Deletion.Problem                => ServerAnswers.deleted(deletion)
     case found: Passages.Problem                   => ServerAnswers.passages(found)
+    case upload: Ingest.Problem                    => IngestWording.problem(upload)
+    case stored: Originals.Problem                 => IngestWording.original(stored)
+    case request: IngestControllers.Problem        => IngestWording.request(request)
     case asked: LibraryControllers.Problem         => ServerAnswers.library(asked)
     case DatabaseProblem.Unreadable(table, column) =>
       ServerAnswers.entry(

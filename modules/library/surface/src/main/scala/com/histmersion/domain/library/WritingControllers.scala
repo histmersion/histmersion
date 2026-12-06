@@ -14,10 +14,19 @@ import com.histmersion.domain.library.citations.Edge
 import com.histmersion.domain.library.findings.Finding
 import com.histmersion.domain.library.notes.SourceNote
 import com.histmersion.domain.library.sources.{Body, Deletion, Import, Patch, Put, Rename, Source, SourceService}
-import com.histmersion.kernel.Refusal
+import com.histmersion.kernel.{Newtype, Refusal}
+import com.histmersion.domain.library.ingest.Originals
+import com.histmersion.kernel.boundary.text.Show.shown
+import io.github.iltotore.iron.constraint.any.Pure
+import scala.caps.SharedCapability
 import com.histmersion.util.nonempty.NonEmptyVector
 
-final class WritingControllers(sources: SourceService, reads: LibraryControllers, notes: SourceNote.Format):
+final class WritingControllers(
+    sources: SourceService,
+    reads: LibraryControllers,
+    notes: SourceNote.Format,
+    originals: Originals = Originals.none
+) extends SharedCapability:
   import WritingControllers.*
 
   def put(citekey: WireCitekey, asked: WireSource.Put)(using
@@ -94,10 +103,18 @@ final class WritingControllers(sources: SourceService, reads: LibraryControllers
     val mode = if asked.apply.contains(WireSource.Delete.Apply(true)) then Deletion.Mode.Apply else Deletion.Mode.DryRun
     for
       key <- parsed(citekey)
-      done <- sources.delete(citekey = key, mode = mode, creator = manual)
+      done <- Deletion.Service(sources, originals).delete(citekey = key, mode = mode, creator = manual)
     yield wire(done)
 
 object WritingControllers:
+  private object FileFailure extends Newtype[String, Pure]:
+    def of(failed: Originals.Failed): T =
+      val path = failed.file.path.shown
+      val reason =
+        if failed.file.area == Originals.Area.Acquired && failed.file.key.segments.size == 1 then path
+        else "it could not be removed"
+      carry(s"$path: $reason")
+
   private def manual: Creator = Creator.Manual(Creator.Part.Unrecorded)
 
   def wire(done: Deletion): WireSource.Deletion =
@@ -126,8 +143,8 @@ object WritingControllers:
         )
       ),
       coverage = done.report.coverage.map(WireSource.Deletion.Coverage.lift.carried(_)),
-      files = Vector.empty,
-      filesFailed = Vector.empty,
+      files = done.files.map(file => WireSource.Deletion.File.lift.carried(file.path)),
+      filesFailed = done.filesFailed.map(failed => WireSource.Deletion.File.lift.carried(FileFailure.of(failed))),
       mentions = done.report.mentions.map(WireSource.Deletion.Mention.lift.carried(_)),
       calibreId = done.source.calibre.map(WireSource.CalibreId.lift.carried(_)),
       logEntry = None

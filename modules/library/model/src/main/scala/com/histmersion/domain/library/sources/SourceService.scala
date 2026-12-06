@@ -17,6 +17,7 @@ import java.time.Clock
 import java.util.concurrent.atomic.AtomicReference
 
 trait SourceService:
+  def holders(sha256: Source.Sha256): Either[Problems, Vector[Citekey]]
   def get(citekey: Citekey): Either[Problems, Source]
   def current(citekey: Citekey): Either[Problems, Option[Citekey]]
   def body(citekey: Citekey): Either[Problems, Body]
@@ -37,7 +38,7 @@ trait SourceService:
   def resolve(creator: Creator)(using Granted.LibraryWrite): Either[Problems, Edge.Count]
   def reindexed(citekey: Citekey)(using Granted.LibraryWrite): Either[Problems, Body]
   def rename(citekey: Citekey, to: Citekey, creator: Creator)(using Granted.LibraryWrite): Either[Problems, Rename.Done]
-  def delete(citekey: Citekey, mode: Deletion.Mode, creator: Creator)(using
+  def delete(citekey: Citekey, mode: Deletion.Mode, creator: Creator, expected: Option[Deletion.Expected] = None)(using
       Granted.LibraryWrite
   ): Either[Problems, Deletion]
 
@@ -104,6 +105,8 @@ object SourceService:
       site: Site,
       referrers: Source.Referrer.Registry
   ) extends SourceService:
+    def holders(sha256: Source.Sha256): Either[Problems, Vector[Citekey]] = transactor.read(repository.holders(sha256))
+
     def get(citekey: Citekey): Either[Problems, Source] =
       transactor.read(found(citekey))
 
@@ -267,7 +270,7 @@ object SourceService:
         )
       )
 
-    def delete(citekey: Citekey, mode: Deletion.Mode, creator: Creator)(using
+    def delete(citekey: Citekey, mode: Deletion.Mode, creator: Creator, expected: Option[Deletion.Expected])(using
         Granted.LibraryWrite
     ): Either[Problems, Deletion] =
       val at = Source.Time.of(site.clock)
@@ -275,12 +278,22 @@ object SourceService:
         for
           current <- found(citekey)
           formers <- repository.formers(current.citekey)
+          _ <- expected.fold[Either[Problems, Unit]](Right(()))(_.checked(current, formers))
           aliases = formers.toVector.sorted
           keys = current.citekey +: aliases
           counted <- repository.counted(current.citekey)
           citing <- repository.citing(current.citekey)
           report <- referrers.report(Deletion.Report.counted(counted), current, keys)
-          deletion = Deletion(source = current, mode = mode, aliases = aliases, edgesIn = citing, report = report)
+          sharing <- current.sha256.fold[Either[Problems, Vector[Citekey]]](Right(Vector.empty))(repository.holders)
+          deletion = Deletion(
+            source = current,
+            mode = mode,
+            aliases = aliases,
+            edgesIn = citing,
+            report = report,
+            sharing =
+              if sharing.exists(_ != current.citekey) then Deletion.Sharing.Shared else Deletion.Sharing.Unshared
+          )
           _ <- mode match
             case Deletion.Mode.DryRun => Right(())
             case Deletion.Mode.Apply  =>
@@ -342,6 +355,9 @@ object SourceService:
         }
 
   final class InMemory(state: AtomicReference[LibraryState], site: Site) extends SourceService:
+    def holders(sha256: Source.Sha256): Either[Problems, Vector[Citekey]] =
+      Right(state.get().sources.valuesIterator.filter(_.sha256.contains(sha256)).map(_.citekey).toVector.sorted)
+
     def get(citekey: Citekey): Either[Problems, Source] =
       found(state.get(), citekey)
 
@@ -569,7 +585,7 @@ object SourceService:
           referred = Source.Referrer.Renamed.none
         )
 
-    def delete(citekey: Citekey, mode: Deletion.Mode, creator: Creator)(using
+    def delete(citekey: Citekey, mode: Deletion.Mode, creator: Creator, expected: Option[Deletion.Expected])(using
         Granted.LibraryWrite
     ): Either[Problems, Deletion] =
       val library = state.get()
@@ -594,28 +610,35 @@ object SourceService:
           edgesIn = citing,
           report = Deletion.Report.counted(counted)
         )
-        mode match
-          case Deletion.Mode.DryRun => Right(deletion)
-          case Deletion.Mode.Apply  =>
-            val parked = citing.map(edge => Edge.Unresolved(edge.from, Edge.Name.of(key), edge.kind, creator))
-            val _ = state.updateAndGet((now: LibraryState) =>
-              now
-                .modify(_.sources)
-                .using(sources => touched(sources - key, citing.map(_.from).toSet, at))
-                .modify(_.findings)
-                .using(_.filterNot(_.citekey == key))
-                .modify(_.bodies)
-                .using(_ - key)
-                .modify(_.scans)
-                .using(_ - key)
-                .modify(_.edges)
-                .using(_.filterNot(edge => edge.from == key || edge.to == key))
-                .modify(_.unresolved)
-                .using(kept => kept.filterNot(_.from == key) ++ parked.filterNot(kept.contains))
-                .modify(_.renamed)
-                .using(_.filterNot((_, now) => now == key))
-            )
-            Right(deletion)
+        val shared = library.sources.valuesIterator.exists(source =>
+          source.citekey != key && source.sha256.nonEmpty && source.sha256 == current.sha256
+        )
+        expected.fold[Either[Problems, Unit]](Right(()))(_.checked(current, deletion.aliases.toSet)).flatMap { _ =>
+          val planned =
+            deletion.modify(_.sharing).setTo(if shared then Deletion.Sharing.Shared else Deletion.Sharing.Unshared)
+          mode match
+            case Deletion.Mode.DryRun => Right(planned)
+            case Deletion.Mode.Apply  =>
+              val parked = citing.map(edge => Edge.Unresolved(edge.from, Edge.Name.of(key), edge.kind, creator))
+              val _ = state.updateAndGet((now: LibraryState) =>
+                now
+                  .modify(_.sources)
+                  .using(sources => touched(sources - key, citing.map(_.from).toSet, at))
+                  .modify(_.findings)
+                  .using(_.filterNot(_.citekey == key))
+                  .modify(_.bodies)
+                  .using(_ - key)
+                  .modify(_.scans)
+                  .using(_ - key)
+                  .modify(_.edges)
+                  .using(_.filterNot(edge => edge.from == key || edge.to == key))
+                  .modify(_.unresolved)
+                  .using(kept => kept.filterNot(_.from == key) ++ parked.filterNot(kept.contains))
+                  .modify(_.renamed)
+                  .using(_.filterNot((_, now) => now == key))
+              )
+              Right(planned)
+        }
       }
 
     private def rekeyed(library: LibraryState, rename: Rename, at: Source.Time): LibraryState =

@@ -121,7 +121,8 @@ object SourceRow:
     val unreadable: Vector[Problem] = read.collect { case Left(malformed) =>
       DatabaseProblem.Unreadable(table = Schema.Table("sources"), column = malformed.column)
     }
-    NonEmptyVector.from(unreadable).toLeft(read.collect { case Right(model) => model })
+    val decoded: Vector[Source] = read.collect { case Right(model) => model }
+    NonEmptyVector.from(unreadable).toLeft(decoded)
 
   def selected: Frag =
     sql"""SELECT citekey, uid, title, authors, doi, year, venue, status, topics, regions, tags, period::text,

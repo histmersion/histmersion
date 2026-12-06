@@ -39,9 +39,9 @@ final class ServerPagesSuite extends FunSuite:
       )
     )
     val composition = test.composition
-    Scope.supervised {
+    Scope.supervisedWith(composition) {
       val server = NettySyncServer(composition.options).host("127.0.0.1").port(0)
-      val binding = summon[Scope].lending(server.addEndpoints(composition.pages.endpoints).start())
+      val binding = summon[Scope].lendingWith(composition)(server.addEndpoints(composition.pages.endpoints).start())
       val backend = DefaultSyncBackend()
       try
         paths.map { path =>

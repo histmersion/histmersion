@@ -2,6 +2,13 @@ package com.histmersion.server
 
 import com.histmersion.api.kernel.BuildId
 import com.histmersion.api.kernel.operation.{Command, Operation}
+import com.histmersion.api.library.ingest.IngestOperations
+import com.histmersion.domain.library.ingest.{
+  Controllers as IngestControllers,
+  Handlers as IngestHandlers,
+  Ingest,
+  Originals
+}
 import com.histmersion.api.library.LibraryOperations
 import sttp.model.Header
 import sttp.tapir.model.ServerRequest
@@ -51,6 +58,7 @@ import com.histmersion.util.settings.{
 }
 import com.histmersion.api.kernel.time.Year
 import hearth.kindlings.di.DI
+import scala.caps.SharedCapability
 import sttp.shared.Identity
 import sttp.tapir.AnyEndpoint
 import sttp.tapir.server.ServerEndpoint
@@ -74,13 +82,15 @@ final class Composition(
     val noteLength: Live[Note.Length],
     val mcpLimits: Live[Mcp.Limits],
     val sources: SourceService,
+    val originals: Originals,
+    val ingestQueue: Ingest.Queue,
     val findings: FindingService,
     val citations: CitationService,
     val sourceNotes: SourceNote.Format,
     val doiResolver: Source.Doi.Resolver,
     val reloading: Reloading^,
     val restarter: Restarter
-):
+) extends SharedCapability:
   lazy val page: UiConfig = UiConfig(
     tiles = UiConfig.Tiles.lift.rewrapped(ui.tiles),
     tilesMaxZoom = UiConfig.Zoom.lift.rewrapped(ui.tilesMaxZoom),
@@ -144,7 +154,7 @@ final class Composition(
   )
   lazy val requirements: Operation.Requirements = Operation.Requirements(
     InstanceOperations.requirements ++ SettingsOperations.requirements ++ PersonalOperations.requirements ++
-      LibraryOperations.requirements
+      LibraryOperations.requirements ++ IngestOperations.requirements
   )
   lazy val settingsService: SettingsService^{reloading} = SettingsService(settings, reloading, restarter)
   lazy val settingsControllers: SettingsControllers^{reloading} = SettingsControllers(settingsService, answers)
@@ -155,6 +165,8 @@ final class Composition(
   lazy val marksHandlers: MarksHandlers = DI.wire[MarksHandlers]
   lazy val libraryControllers: LibraryControllers = DI.wire[LibraryControllers]
   lazy val writingControllers: WritingControllers = DI.wire[WritingControllers]
+  lazy val ingestControllers: IngestControllers = IngestControllers(sources, originals, ingestQueue)
+  lazy val ingestHandlers: IngestHandlers = DI.wire[IngestHandlers]
   lazy val libraryHandlers: LibraryHandlers = DI.wire[LibraryHandlers]
   lazy val sourcePages: SourcePages = SourcePages(
     sources = sources,
@@ -171,31 +183,33 @@ final class Composition(
     build = webBuild
   )
 
-  def options: NettySyncServerOptions =
+  private[server] def options: NettySyncServerOptions =
     NettySyncServerOptions.customiseInterceptors
       .decodeFailureHandler(registry.decodeFailures)
       .prependInterceptor(Composition.stamped(webBuild))
       .options
 
-  def documented: Vector[AnyEndpoint] =
+  private[server] def documented: Vector[AnyEndpoint] =
     registry.documented[InstanceOperations](InstanceOperations) ++
       registry.documented[SettingsOperations](SettingsOperations) ++
       registry.documented[PersonalOperations](PersonalOperations) ++
-      registry.documented[LibraryOperations](LibraryOperations)
+      registry.documented[LibraryOperations](LibraryOperations) ++
+      registry.documented[IngestOperations](IngestOperations)
 
-  def endpoints: Vector[ServerEndpoint[Any, Identity]] =
+  private[server] def endpoints: Vector[ServerEndpoint[Any, Identity]] =
     registry.rest[InstanceOperations](InstanceOperations, instanceHandlers) ++
       registry.rest[SettingsOperations](SettingsOperations, settingsHandlers) ++
       registry.rest[PersonalOperations](PersonalOperations, marksHandlers) ++
-      registry.rest[LibraryOperations](LibraryOperations, libraryHandlers)
+      registry.rest[LibraryOperations](LibraryOperations, libraryHandlers) ++
+      registry.rest[IngestOperations](IngestOperations, ingestHandlers)
 
-  def tools: Vector[Tool] =
+  private[server] def tools: Vector[Tool] =
     registry.tools[InstanceOperations](InstanceOperations, Tool.Rendering.of(InstanceOperations)) ++
       registry.tools[SettingsOperations](SettingsOperations, Tool.Rendering.of(SettingsOperations)) ++
       registry.tools[PersonalOperations](PersonalOperations, Tool.Rendering.of(PersonalOperations)) ++
       registry.tools[LibraryOperations](LibraryOperations, Tool.Rendering.of(LibraryOperations))
 
-  def served: Vector[ServerEndpoint[Any, Identity]] =
+  private[server] def served: Vector[ServerEndpoint[Any, Identity]] =
     val rest = endpoints
     rest :+ registry.mcp(
       tools,

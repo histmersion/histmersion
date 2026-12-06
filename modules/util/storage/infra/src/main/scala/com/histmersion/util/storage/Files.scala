@@ -10,8 +10,11 @@ import scala.jdk.CollectionConverters.*
 
 sealed trait Files extends Io:
   def location: Location
+  def path(key: Key): Root
   def read(key: Key): Either[Problems, Content]
   def write(key: Key, content: Content): Either[Problems, Unit]
+  def plain(key: Key): Boolean
+  def deleteEmpty(key: Key): Either[Problems, Unit]
   def exists(key: Key): Boolean
   def list(prefix: Key): Either[Problems, Vector[Key]]
   def delete(key: Key): Either[Problems, Unit]
@@ -36,6 +39,8 @@ object Files:
   private def refused[A](problem: Problem): Either[Problems, A] = Left(NonEmptyVector.one(problem))
 
   final private class Mounted(val location: Location, root: Path) extends Files:
+    def path(key: Key): Root = Root.of(at(key).toString)
+
     private def at(key: Key): Path = if key.isRoot then root else root.resolve(key.text)
 
     private def guarded[A](key: Key)(body: => Either[Problems, A]): Either[Problems, A] =
@@ -60,6 +65,12 @@ object Files:
           Right(())
         finally
           val _ = Disk.deleteIfExists(staged)
+
+    def plain(key: Key): Boolean = Disk.isRegularFile(at(key), LinkOption.NOFOLLOW_LINKS)
+
+    def deleteEmpty(key: Key): Either[Problems, Unit] = guarded(key):
+      val _ = Disk.deleteIfExists(at(key))
+      Right(())
 
     def exists(key: Key): Boolean = Disk.exists(at(key), LinkOption.NOFOLLOW_LINKS)
 
@@ -105,6 +116,8 @@ object Files:
       counter: AtomicLong,
       base: Key
   ) extends Files:
+    def path(key: Key): Root = Root.of(s"memory:${location.toString}/${at(key).text}")
+
     private def at(key: Key): Key = base / key
 
     private def isDirectory(key: Key): Boolean =
@@ -122,6 +135,11 @@ object Files:
       else
         val _ = entries.updateAndGet(_.updated(at(key), content))
         Right(())
+
+    def plain(key: Key): Boolean = entries.get.contains(at(key))
+
+    def deleteEmpty(key: Key): Either[Problems, Unit] =
+      if isDirectory(key) then refused(StorageProblem.NotAFile(location, key)) else delete(key)
 
     def exists(key: Key): Boolean = entries.get.contains(at(key)) || isDirectory(key)
 

@@ -59,8 +59,8 @@ object LibraryOracleServer:
     val loopback = Access.Written("127.0.0.0/8").network.getOrElse(Assertions.fail("no network"))
     val composition = TestComposition(bundled, Vector(loopback), TestComposition.owner)
       .serving(sources = sources, findings = findings, citations = citations)
-    Scope.supervised {
-      val binding = summon[Scope].lending(
+    Scope.supervisedWith(composition) {
+      val binding = summon[Scope].lendingWith(composition)(
         NettySyncServer(composition.options)
           .host("127.0.0.1")
           .port(0)
