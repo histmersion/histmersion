@@ -12,7 +12,7 @@ final case class FootprintRow(
     periodStart: Option[Year],
     periodEnd: Option[Year],
     certainty: Option[String],
-    accuracyM: Option[Float],
+    accuracyM: Option[Double],
     citekey: Option[String],
     geometry: Option[String]
 ) derives DbCodec
