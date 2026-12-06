@@ -1,6 +1,5 @@
 package com.histmersion.domain.catalogue.places
 
-import com.histmersion.domain.catalogue.CatalogueState
 import com.histmersion.domain.kernel.database.Transactor
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.domain.kernel.time.Period
@@ -42,7 +41,7 @@ object PlaceScopeService:
         reached: Set[Place.Id],
         period: Option[Period]
     ): Set[Place.Id] =
-      val children = catalogue.relations.iterator
+      val children = catalogue.scopeRelations.iterator
         .filter(relation => frontier.contains(relation.parent))
         .filter(relation => period.forall(relation.span.meets))
         .map(_.child)

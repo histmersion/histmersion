@@ -1,6 +1,5 @@
 package com.histmersion.domain.catalogue.places
 
-import com.histmersion.domain.catalogue.CatalogueState
 import com.histmersion.util.database.{Instance, TestDatabase}
 
 final class PostgresPlaceScopeServiceSuite extends PlaceScopeServiceContract:

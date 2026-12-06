@@ -1,6 +1,5 @@
 package com.histmersion.domain.catalogue.places
 
-import com.histmersion.domain.catalogue.CatalogueState
 import java.util.concurrent.atomic.AtomicReference
 
 final class InMemoryPlaceScopeServiceSuite extends PlaceScopeServiceContract:

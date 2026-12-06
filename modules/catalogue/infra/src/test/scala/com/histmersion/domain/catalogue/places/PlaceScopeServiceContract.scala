@@ -1,6 +1,5 @@
 package com.histmersion.domain.catalogue.places
 
-import com.histmersion.domain.catalogue.CatalogueState
 import com.histmersion.domain.kernel.time.{Period, Year}
 import munit.FunSuite
 
@@ -22,8 +21,8 @@ abstract class PlaceScopeServiceContract extends FunSuite:
   private val lateBronze = Place.Span(start = Some(Year(-1550L)), end = Some(Year(-1200L)))
   private val ironAge = Place.Span(start = Some(Year(-1000L)), end = None)
 
-  private def relation(child: Place.Id, parent: Place.Id, span: Place.Span): Place.Relation =
-    Place.Relation(child = child, parent = parent, span = span)
+  private def relation(child: Place.Id, parent: Place.Id, span: Place.Span): Place.ScopeRelation =
+    Place.ScopeRelation(child = child, parent = parent, span = span)
 
   private val catalogue = CatalogueState(
     places = Map(
@@ -35,7 +34,7 @@ abstract class PlaceScopeServiceContract extends FunSuite:
       curated(belowImported, Place.Label("Below an imported place"))
     ),
     renamed = Map(formerLevant -> levant),
-    relations = Vector(
+    scopeRelations = Vector(
       relation(child = canaan, parent = levant, span = always),
       relation(child = ugarit, parent = canaan, span = lateBronze),
       relation(child = byblos, parent = canaan, span = ironAge),
