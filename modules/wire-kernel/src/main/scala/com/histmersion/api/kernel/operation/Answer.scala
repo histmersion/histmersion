@@ -1,9 +1,7 @@
 package com.histmersion.api.kernel.operation
 
 import com.histmersion.api.kernel.problem.Error
-import sttp.model.StatusCode
-import sttp.tapir.internal.{Params, ParamsAsAny}
-import sttp.tapir.{DecodeResult, EndpointIO, EndpointOutput, Mapping, RawBodyType}
+import sttp.tapir.DecodeResult
 
 enum Answer[+O] derives CanEqual:
   case Answered(value: O)
@@ -13,32 +11,10 @@ enum Answer[+O] derives CanEqual:
 object Answer:
   def of[I, O](operation: Operation[I, O], status: Int, body: String): Answer[O] =
     if status >= 200 && status < 300 then
-      decode(operation.endpoint.output, status, body) match
-        case DecodeResult.Value(params) => Answered(params.asAny.asInstanceOf[O])
-        case _                          => Garbled
+      operation.exchange.output.read(status, body) match
+        case DecodeResult.Value(value) => Answered(value)
+        case _                         => Garbled
     else
-      decode(operation.endpoint.errorOutput, status, body) match
-        case DecodeResult.Value(params) => Refused(params.asAny.asInstanceOf[(StatusCode, Error)]._2)
-        case _                          => Garbled
-
-  private def decode(output: EndpointOutput[?], status: Int, body: String): DecodeResult[Params] = output match
-    case EndpointOutput.Pair(left, right, combine, _) =>
-      decode(left, status, body).flatMap(first => decode(right, status, body).map(second => combine(first, second)))
-    case EndpointIO.Pair(left, right, combine, _) =>
-      decode(left, status, body).flatMap(first => decode(right, status, body).map(second => combine(first, second)))
-    case EndpointOutput.MappedPair(pair, mapping) =>
-      decode(pair, status, body).flatMap(params =>
-        mapping.asInstanceOf[Mapping[Any, Any]].decode(params.asAny).map(ParamsAsAny(_))
-      )
-    case EndpointIO.MappedPair(pair, mapping) =>
-      decode(pair, status, body).flatMap(params =>
-        mapping.asInstanceOf[Mapping[Any, Any]].decode(params.asAny).map(ParamsAsAny(_))
-      )
-    case EndpointIO.Body(RawBodyType.StringBody(_), codec, _) =>
-      codec.decode(body).map(ParamsAsAny(_))
-    case EndpointIO.Empty(codec, _)             => codec.decode(()).map(ParamsAsAny(_))
-    case EndpointOutput.StatusCode(_, codec, _) =>
-      codec.decode(StatusCode(status)).map(ParamsAsAny(_))
-    case EndpointOutput.FixedStatusCode(_, codec, _) =>
-      codec.decode(()).map(ParamsAsAny(_))
-    case _ => DecodeResult.Mismatch("a body, a status or nothing", "another output")
+      Operation.json[Error].codec.decode(body) match
+        case DecodeResult.Value(error) => Refused(error)
+        case _                         => Garbled

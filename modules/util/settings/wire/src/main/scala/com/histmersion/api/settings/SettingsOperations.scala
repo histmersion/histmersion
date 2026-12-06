@@ -1,9 +1,20 @@
 package com.histmersion.api.settings
 
 import com.histmersion.api.kernel.Markdown
-import com.histmersion.api.kernel.operation.{Catalogue, Command, Operation, Permission, Rendered, Requires, Surfaces}
+import com.histmersion.api.kernel.operation.{
+  Catalogue,
+  Command,
+  Exchange,
+  Input,
+  Operation,
+  Output,
+  Permission,
+  Rendered,
+  Requires,
+  Surfaces
+}
 import com.histmersion.kernel.boundary.json.NewtypeJson.given
-import sttp.tapir.{query, stringToPath}
+import sttp.tapir.query
 
 sealed trait SettingsOperations[I, O]
 
@@ -35,20 +46,18 @@ object SettingsOperations extends Catalogue[SettingsOperations], Rendered[Settin
         id = Operation.Id("settings"),
         summary = Operation.Summary("every setting with its default, its value in the file and its effective value"),
         surfaces = Surfaces.All,
-        endpoint = Operation.answering.get
-          .in("api" / "settings")
-          .in(query[Option[Field.Key]]("prefix"))
-          .out(Operation.json[Page])
+        exchange = Exchange.get(
+          Input.query(query[Option[Field.Key]]("prefix")).at("api", "settings"),
+          Output.body(Operation.json[Page])
+        )
       )
     case Save =>
       Operation(
         id = Operation.Id("settings_write"),
         summary = Operation.Summary("change settings in the settings file, keeping everything else written in it"),
         surfaces = Surfaces.All,
-        endpoint = Operation.answering.post
-          .in("api" / "settings")
-          .in(Operation.json[Write])
-          .out(Operation.json[Written])
+        exchange =
+          Exchange.post(Input.body(Operation.json[Write]).at("api", "settings"), Output.body(Operation.json[Written]))
       )
     case Reload =>
       Operation(
@@ -58,9 +67,8 @@ object SettingsOperations extends Catalogue[SettingsOperations], Rendered[Settin
             "applies are listed and keep their running values"
         ),
         surfaces = Surfaces.All,
-        endpoint = Operation.answering.post
-          .in("api" / "config" / "reload")
-          .out(Operation.json[Written.ReloadReport])
+        exchange =
+          Exchange.post(Input.empty.at("api", "config", "reload"), Output.body(Operation.json[Written.ReloadReport]))
       )
     case RestartServer =>
       Operation(
@@ -69,7 +77,5 @@ object SettingsOperations extends Catalogue[SettingsOperations], Rendered[Settin
           "restart a server that runs under its service, for the settings only a restart applies"
         ),
         surfaces = Surfaces.All,
-        endpoint = Operation.answering.post
-          .in("api" / "server" / "restart")
-          .out(Operation.json[Restart])
+        exchange = Exchange.post(Input.empty.at("api", "server", "restart"), Output.body(Operation.json[Restart]))
       )

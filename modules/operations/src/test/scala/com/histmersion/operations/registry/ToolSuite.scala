@@ -1,6 +1,16 @@
 package com.histmersion.operations.registry
 
-import com.histmersion.api.kernel.operation.{Asked, Catalogue, Operation, Rationale, Surface, Surfaces}
+import com.histmersion.api.kernel.operation.{
+  Asked,
+  Catalogue,
+  Exchange,
+  Input,
+  Operation,
+  Output,
+  Rationale,
+  Surface,
+  Surfaces
+}
 import com.histmersion.api.kernel.problem.Problem as WireProblem
 import com.histmersion.domain.kernel.principal.Principal
 import com.histmersion.operations.grant.{Authorizer, Grant}
@@ -10,7 +20,7 @@ import io.circe.Json
 import munit.FunSuite
 import sttp.model.{Method, QueryParams, Uri}
 import sttp.tapir.model.{ConnectionInfo, ServerRequest}
-import sttp.tapir.{path, query, stringToPath, AttributeKey}
+import sttp.tapir.{path, query, AttributeKey}
 
 final class ToolSuite extends FunSuite:
   private val catalogue = new Catalogue[Probe]:
@@ -23,18 +33,23 @@ final class ToolSuite extends FunSuite:
           id = Operation.Id("everywhere"),
           summary = Operation.Summary("offered on every surface"),
           surfaces = Surfaces.Only(NonEmptyVector.one(Surface.Rest), Rationale("REST only")),
-          endpoint = Operation.answering.get.in("api" / "everywhere")
+          exchange = Exchange.get(Input.empty.at("api", "everywhere"), Output.empty)
         )
       case Probe.McpOnly =>
         Operation(
           id = Operation.Id("mcp_only"),
           summary = Operation.Summary("offered to MCP only"),
           surfaces = Surfaces.Only(NonEmptyVector.one(Surface.Mcp), Rationale("a probe")),
-          endpoint = Operation.answering.get
-            .in("api" / "items" / path[String]("id").description("the item"))
-            .in(query[Option[String]]("q").description("words"))
-            .in(query[Int]("limit"))
-            .mapIn(_ => ())(_ => ("", None, 0))
+          exchange = Exchange.get(
+            Input
+              .triple(
+                Input.capture(path[String]("id").description("the item")).at("api", "items"),
+                Input.query(query[Option[String]]("q").description("words")),
+                Input.query(query[Int]("limit"))
+              )
+              .map(_ => ())(_ => ("", None, 0)),
+            Output.empty
+          )
         )
 
   private val registry = Registry(

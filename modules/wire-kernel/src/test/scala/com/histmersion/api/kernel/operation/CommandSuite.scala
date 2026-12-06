@@ -4,7 +4,7 @@ import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema
 import munit.FunSuite
-import sttp.tapir.{path, query, stringBody, stringToPath}
+import sttp.tapir.{path, query, stringBody}
 
 final class CommandSuite extends FunSuite:
   final case class New(text: String) derives KindlingsJsonValueCodec, KindlingsSchema
@@ -14,10 +14,14 @@ final class CommandSuite extends FunSuite:
       id = Operation.Id("note_edit"),
       summary = Operation.Summary("edit a note"),
       surfaces = Surfaces.All,
-      endpoint = Operation.answering.patch
-        .in("api" / "notes" / path[String]("id"))
-        .in(query[Option[Int]]("limit").description("how many"))
-        .in(stringBody)
+      exchange = Exchange.patch(
+        Input.triple(
+          Input.capture(path[String]("id")).at("api", "notes"),
+          Input.query(query[Option[Int]]("limit").description("how many")),
+          Input.body(stringBody)
+        ),
+        Output.empty
+      )
     )
 
   test("an operation's id gives the command its words"):
