@@ -40,5 +40,7 @@ final class ErrorWireSuite extends FunSuite:
   test("the schema says a required array with at least one problem (minItems 1), as the reader does"):
     val problems = problemsSchema
     assert(!problems.isOptional, problems.show)
-    assert(problems.schemaType.isInstanceOf[SchemaType.SArray[?, ?]], problems.show)
+    problems.schemaType match
+      case SchemaType.SArray(_) => ()
+      case _                    => fail(problems.show)
     assertEquals(minSizes(problems.validator), List(1))

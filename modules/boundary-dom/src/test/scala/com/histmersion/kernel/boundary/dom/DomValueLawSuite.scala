@@ -18,8 +18,13 @@ final class DomValueLawSuite extends FunSuite:
     val result = Test.check(Test.Parameters.default.withMinSuccessfulTests(200), property)
     assert(result.passed, result.status.toString)
 
-  private def element(): HTMLElement = document.createElement("div").asInstanceOf[HTMLElement]
-  private def input(): HTMLInputElement = document.createElement("input").asInstanceOf[HTMLInputElement]
+  private def element(): HTMLElement = document.createElement("div") match
+    case node: HTMLElement => node
+    case _                 => fail("a div is not an HTML element")
+
+  private def input(): HTMLInputElement = document.createElement("input") match
+    case node: HTMLInputElement => node
+    case _                      => fail("an input is not an HTML input element")
 
   private val anyLong: Gen[Long] = Gen.oneOf(Arbitrary.arbitrary[Long], Gen.choose(-3L, 3L))
   private val attributeText: Gen[String] = Gen.asciiPrintableStr

@@ -57,8 +57,11 @@ final class NewtypeJsonLawSuite extends FunSuite:
     holds(Prop.forAll(anyLong) { raw =>
       val read = Try(readFromString(s"""{"$raw":1}""")(using keyed))
       Copies.parse(raw) match
-        case Right(copies) => read.toOption.contains(copies) && writeToString(copies)(using keyed) == s"""{"$raw":1}"""
-        case Left(_)       => read.isFailure
+        case Right(copies) =>
+          read.toOption.contains(Some(copies)) && writeToString(Some(copies): Option[Copies])(using
+            keyed
+          ) == s"""{"$raw":1}"""
+        case Left(_) => read.isFailure
     })
 
   test("a newtype's schema is its base type's"):
