@@ -250,6 +250,39 @@ final class ListenerSuite extends FunSuite:
     assert(found(0)._2.contains(""""text":"compare with Korfmann","title":"troy""""), found(0)._2)
     assert(found(2)._2.startsWith("""{"outcome":"Conflict","problems":[{"group":"note","case":"Changed""""))
 
+  test("a place is added over HTTP by a writer, refused to a reader, and an invalid body is the caller's mistake"):
+    val body = """{"label":"Zzhttp","kind":"site","lon":35.5,"lat":39.2,"source":"hand"}"""
+    def post(as: Roles.Name, requestBody: String): (Int, String) =
+      val composition = TestComposition(reference, Vector(loopback), as).composition
+      val options = composition.options
+      val endpoints = composition.endpoints.toList
+      Scope.supervised {
+        val server = NettySyncServer(options).host("127.0.0.1").port(0)
+        val binding = summon[Scope].lending(server.addEndpoints(endpoints).start())
+        val backend = DefaultSyncBackend()
+        try
+          val answered = basicRequest
+            .post(uri"http://127.0.0.1:${binding.port}/api/places")
+            .body(requestBody)
+            .send(backend)
+          (answered.code.code, answered.body.fold(identity, identity))
+        finally backend.close()
+      }
+    val added = post(TestComposition.owner, body)
+    assertEquals(added._1, 200, added._2)
+    assert(added._2.contains(""""id":"local_zzhttp""""), added._2)
+    assert(added._2.contains(""""kind":"site""""), added._2)
+    val refused = post(TestComposition.reader, body)
+    assertEquals(refused._1, 403, refused._2)
+    assert(refused._2.contains(""""outcome":"Refused""""), refused._2)
+    val invalid =
+      post(TestComposition.owner, """{"label":"Zzhttp","kind":"castle","lon":35.5,"lat":39.2,"source":"hand"}""")
+    assertEquals(invalid._1, 400, invalid._2)
+    assert(
+      invalid._2.startsWith("""{"outcome":"Usage","problems":[{"group":"place","case":"UnknownKind""""),
+      invalid._2
+    )
+
   test("a request whose input does not decode is answered as the caller's mistake, as an Error"):
     val composition = TestComposition(reference, Vector(loopback), TestComposition.owner).composition
     val probe = Operation.answering.get.in("api" / "probe").in(query[Int]("limit")).handleSuccess(_ => ())
