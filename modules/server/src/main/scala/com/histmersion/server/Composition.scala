@@ -17,6 +17,7 @@ import api.library.ingest.IngestOperations
 import api.library.query.QueryOperations
 import api.library.search.SearchOperations
 import api.personal.PersonalOperations
+import api.plugins.PluginsOperations
 import api.research.articles.ArticleOperations
 import api.settings.SettingsOperations
 import api.settings.instance.{About, Info, InstanceOperations, UiConfig}
@@ -76,7 +77,7 @@ import util.http.Http
 import util.jobs.{Job, JobsControllers, JobService, JobsHandlers}
 import util.nonempty.NonEmptyVector
 import util.ocr.ConverterSupervisor
-import util.plugins.{FetchChain, PluginSet}
+import util.plugins.{FetchChain, PluginsControllers, PluginSet, PluginsHandlers}
 import util.plugins.guard.{Guarded, HostDownload, PluginLog}
 import util.runtime.{Graph, Hot, Live, Plan, Scope}
 import util.settings.Setting
@@ -246,6 +247,7 @@ final class Composition(
   lazy val registry: Registry = DI.wire[Registry]
   lazy val listing: Command.Listing = Command.Listing(
     registry.commands[InstanceOperations](InstanceOperations) ++
+      registry.commands[PluginsOperations](PluginsOperations) ++
       registry.commands[SettingsOperations](SettingsOperations) ++
       registry.commands[PersonalOperations](PersonalOperations) ++
       registry.commands[PeriodsOperations](PeriodsOperations) ++
@@ -262,7 +264,7 @@ final class Composition(
       registry.commands[BasemapOperations](BasemapOperations)
   )
   lazy val requirements: Operation.Requirements = Operation.Requirements(
-    InstanceOperations.requirements ++ SettingsOperations.requirements ++ PersonalOperations.requirements ++
+    InstanceOperations.requirements ++ PluginsOperations.requirements ++ SettingsOperations.requirements ++ PersonalOperations.requirements ++
       PeriodsOperations.requirements ++
       PlacesOperations.requirements ++
       GazetteerOperations.requirements ++
@@ -276,6 +278,8 @@ final class Composition(
       AcquisitionOperations.requirements ++
       BasemapOperations.requirements
   )
+  lazy val pluginsControllers: PluginsControllers = PluginsControllers(plugins, answers)
+  lazy val pluginsHandlers: PluginsHandlers = PluginsHandlers(pluginsControllers, authorizer)
   lazy val settingsService: SettingsService = SettingsService(settings, reloading, restarter)
   lazy val settingsControllers: SettingsControllers = SettingsControllers(settingsService, answers)
   lazy val settingsHandlers: SettingsHandlers = SettingsHandlers(settingsControllers, authorizer)
@@ -357,6 +361,7 @@ final class Composition(
 
   private[server] def documented: Vector[AnyEndpoint] =
     registry.documented[InstanceOperations](InstanceOperations) ++
+      registry.documented[PluginsOperations](PluginsOperations) ++
       registry.documented[SettingsOperations](SettingsOperations) ++
       registry.documented[PersonalOperations](PersonalOperations) ++
       registry.documented[PeriodsOperations](PeriodsOperations) ++
@@ -375,6 +380,7 @@ final class Composition(
 
   private[server] def endpoints: Vector[ServerEndpoint[Any, Identity]] =
     registry.rest[InstanceOperations](InstanceOperations, instanceHandlers) ++
+      registry.rest[PluginsOperations](PluginsOperations, pluginsHandlers) ++
       registry.rest[SettingsOperations](SettingsOperations, settingsHandlers) ++
       registry.rest[PersonalOperations](PersonalOperations, marksHandlers) ++
       registry.rest[PeriodsOperations](PeriodsOperations, periodsHandlers) ++
@@ -396,6 +402,7 @@ final class Composition(
 
   private[server] def tools: Vector[Tool] =
     registry.tools[InstanceOperations](InstanceOperations, Tool.Rendering.of(InstanceOperations)) ++
+      registry.tools[PluginsOperations](PluginsOperations, Tool.Rendering.of(PluginsOperations)) ++
       registry.tools[SettingsOperations](SettingsOperations, Tool.Rendering.of(SettingsOperations)) ++
       registry.tools[PersonalOperations](PersonalOperations, Tool.Rendering.of(PersonalOperations)) ++
       registry.tools[PeriodsOperations](PeriodsOperations, Tool.Rendering.of(PeriodsOperations)) ++

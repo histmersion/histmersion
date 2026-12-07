@@ -9,6 +9,7 @@ import api.library.LibraryOperations
 import api.library.search.SearchOperations
 import api.library.sources.Source
 import api.personal.PersonalOperations
+import api.plugins.PluginsOperations
 import api.settings.SettingsOperations
 import api.settings.instance.InstanceOperations
 import cli.CatalogueRendering
@@ -221,3 +222,15 @@ final class CatalogueRenderingSuite extends FunSuite:
       body = version.body
     )
     assertEquals(rendering.markdown(plain(unnamed), 200, """{"name":"Histmersion","version":"next"}"""), None)
+
+  test("the plugin listing renders the catalogue and gazetteer kinds"):
+    assertEquals(
+      shown(
+        rendering.markdown(
+          plain(PluginsOperations.command(PluginsOperations.List)),
+          200,
+          """{"spiVersion":12,"plugins":[{"id":"fixture","version":"1.0.0","spiVersion":12,"enabled":true,"state":"registered","provides":["event-catalogue:events","gazetteer-source:places"],"errors":[]}],"warnings":[]}"""
+        )
+      ),
+      Some("SPI 12\nfixture: registered · event-catalogue:events, gazetteer-source:places")
+    )

@@ -13,6 +13,7 @@ import api.library.acquisition.AcquisitionOperations
 import api.library.query.QueryOperations
 import api.library.search.SearchOperations
 import api.personal.PersonalOperations
+import api.plugins.PluginsOperations
 import api.settings.SettingsOperations
 import api.settings.instance.InstanceOperations
 import cli.kernel.{Invocation, Shell}
@@ -41,7 +42,9 @@ object CatalogueRendering:
 
   def every: CatalogueRendering =
     CatalogueRendering(
-      of(InstanceOperations) ++ of(SettingsOperations) ++ of(PersonalOperations) ++ of(PeriodsOperations) ++ of(
+      of(InstanceOperations) ++ of(PluginsOperations) ++ of(SettingsOperations) ++ of(PersonalOperations) ++ of(
+        PeriodsOperations
+      ) ++ of(
         PlacesOperations
       ) ++ of(CreditOperations) ++ of(StorageOperations) ++ of(LibraryOperations) ++ of(SearchOperations) ++ of(
         QueryOperations

@@ -3,7 +3,18 @@ package com.histmersion.plugin.testkit
 import com.histmersion.config.plugins.PluginsConfig
 import com.histmersion.domain.kernel.problem.{Problem, Problems}
 import com.histmersion.kernel.{Newtype, Secret}
-import com.histmersion.plugin.api.{Plugin, Registry, SecretVault, SourceFetcher, UpstreamBudget}
+import com.histmersion.plugin.api.{
+  CataloguePage,
+  CatalogueQuery,
+  EventCatalogue,
+  GazetteerPlace,
+  Http as ApiHttp,
+  Plugin,
+  Registry,
+  SecretVault,
+  SourceFetcher,
+  UpstreamBudget
+}
 import com.histmersion.util.http.{Http, Method, Url}
 import com.histmersion.util.nonempty.NonEmptyVector
 import com.histmersion.util.plugins.{
@@ -12,11 +23,21 @@ import com.histmersion.util.plugins.{
   FetchContext,
   FetchOrder,
   FetchOutcome,
+  Grants,
+  Keyring,
   PluginHost,
   PluginSet,
   ProviderCalled
 }
-import com.histmersion.util.plugins.guard.{CollectionCall, Guarded, HostDownload, PluginLog}
+import com.histmersion.util.plugins.guard.{
+  CatalogueCall,
+  CollectionCall,
+  GazetteerCall,
+  GrantedHttp,
+  Guarded,
+  HostDownload,
+  PluginLog
+}
 import com.histmersion.util.process.Processes
 import io.github.iltotore.iron.constraint.any.Pure
 import java.time.{Clock, Duration}
@@ -36,7 +57,8 @@ final class PluginHarness private (
     wire: Wire,
     guarded: Guarded,
     download: HostDownload,
-    budgets: UpstreamBudget.Lender
+    budgets: UpstreamBudget.Lender,
+    grants: Map[Plugin.Info.Id, Grants]
 ):
   /** Whether the plugin registered, was disabled by its settings, or failed with the host's problems. */
   def status: PluginSet.Status = set.status(plugin).getOrElse(PluginSet.Status.Disabled)
@@ -77,6 +99,31 @@ final class PluginHarness private (
     set.collections.find(_.id == id) match
       case Some(contribution) => Right(guarded.collection(contribution))
       case None               => Left(NonEmptyVector.one(TestkitProblem.NoCollection(id)))
+
+  def catalogue(id: Registry.Id): Either[Problems, CatalogueCall] =
+    set.catalogues.find(_.id == id).map(guarded.catalogue).toRight(NonEmptyVector.one(TestkitProblem.NoCatalogue(id)))
+
+  def gazetteer(id: Registry.Id): Either[Problems, GazetteerCall] =
+    set.gazetteers.find(_.id == id).map(guarded.gazetteer).toRight(NonEmptyVector.one(TestkitProblem.NoGazetteer(id)))
+
+  def readCatalogue(
+      id: Registry.Id,
+      part: EventCatalogue.ReadPart,
+      query: CatalogueQuery
+  ): Either[Problems, CataloguePage] =
+    set.catalogues.find(_.id == id) match
+      case Some(contribution) => guarded.catalogue(contribution).read(part, query, client(contribution.plugin))
+      case None               => Left(NonEmptyVector.one(TestkitProblem.NoCatalogue(id)))
+
+  def fetchGazetteer(id: Registry.Id): Either[Problems, Vector[GazetteerPlace]] =
+    set.gazetteers.find(_.id == id) match
+      case Some(contribution) => guarded.gazetteer(contribution).fetch(client(contribution.plugin))
+      case None               => Left(NonEmptyVector.one(TestkitProblem.NoGazetteer(id)))
+
+  private def client(owner: Plugin.Info.Id): ApiHttp =
+    val keyring = Keyring(owner)
+    keyring.settle(set)
+    GrantedHttp(grants.getOrElse(owner, Grants.none), keyring, wire.outbound)
 
   def acquire(order: Vector[Registry.Id], work: SourceFetcher.Work): FetchOutcome =
     FetchChain(guarded, PluginHarness.sink(lines), download, budgets, set.registered.toSet).fetch(
@@ -162,10 +209,22 @@ object PluginHarness:
         NonEmptyVector.one[Problem](TestkitProblem.Missing(plugin))
       )
       configuration <- configured(plugin, settings, site)
+      grants = discovered.found
+        .map(found => found.info.id -> configuration.grants(found.info, site.loader).getOrElse(Grants.none))
+        .toMap
       host = PluginHost(guarded, PluginLog(_, sink(lines)), wire.outbound, site.processes)
       set = host.generation(discovered, configuration, PluginSet.empty, PluginSet.Rebuild.Everything)
       answer = use(
-        PluginHarness(plugin, set, lines, wire, guarded, HostDownload(wire.outbound, site.largest), site.budgets)
+        PluginHarness(
+          plugin,
+          set,
+          lines,
+          wire,
+          guarded,
+          HostDownload(wire.outbound, site.largest),
+          site.budgets,
+          grants
+        )
       )
       _ <- wire.problems.toLeft(())
     yield answer

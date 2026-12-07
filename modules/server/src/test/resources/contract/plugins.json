@@ -1,0 +1,15 @@
+{
+  "spiVersion": 12,
+  "plugins": [
+    {
+      "id": "fixture-catalogue",
+      "version": "1.0.0",
+      "spiVersion": 12,
+      "enabled": true,
+      "state": "registered",
+      "provides": ["event-catalogue:fixture-events", "gazetteer-source:fixture-places"],
+      "errors": []
+    }
+  ],
+  "warnings": []
+}
