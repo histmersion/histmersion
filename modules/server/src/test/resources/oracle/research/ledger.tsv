@@ -1,0 +1,428 @@
+file	line	heading	kind	owner	prerequisites	status	method	path	checkpoint
+articles	1	== put alpha	step	M4-W1+M4-W2	library source/edge writes	notYet			scenario prerequisite
+articles	50	== put beta (challenges alpha)	step	M4-W1+M4-W2	library source/edge writes	notYet			scenario prerequisite
+articles	98	== put gamma (superseded by alpha, refutes beta)	step	M4-W1+M4-W2	library source/edge writes	notYet			scenario prerequisite
+articles	145	== put delta (a filter returns it, nobody cites it)	step	M4-W1+M4-W2	library source/edge writes	notYet			scenario prerequisite
+articles	192	== put eps (to be deleted)	step	M4-W1+M4-W2	library source/edge writes	notYet			scenario prerequisite
+articles	238	== put walls (a concept with a filter, extra queries, a reason)	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
+articles	504	== put harbour (a myth linking walls)	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
+articles	550	== put index (links both)	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
+articles	605	== put kings (a timeline citing the superseded source)	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
+articles	649	== put lost (cites the source to be deleted)	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
+articles	693	== put refused: a bad slug	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
+articles	714	== put refused: a bad kind	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
+articles	741	== put refused: an unknown key	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
+articles	763	== put refused: a reason for no citekey	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
+articles	784	== put refused: an overlong reason	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
+articles	807	== put refused: strict, a formatting error	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
+articles	821	== tool put_article (a culture)	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
+articles	835	== tool put_article refused (an unknown key)	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
+articles	844	== GET /api/articles/zr_walls	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	GET	/api/articles/zr_walls	before named request
+articles	1120	== GET /api/articles/zr_walls?brief=true	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	GET	/api/articles/zr_walls?brief=true	before named request
+articles	1198	== GET /api/articles/zr_harbour	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	GET	/api/articles/zr_harbour	before named request
+articles	1249	== GET /api/articles/zr_index	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	GET	/api/articles/zr_index	before named request
+articles	1304	== GET /api/articles/ZR_WALLS	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	GET	/api/articles/ZR_WALLS	before named request
+articles	1580	== GET /api/articles/zr_nothing	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	GET	/api/articles/zr_nothing	before named request
+articles	1595	== tool get_article (all)	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	POST	/mcp	before named request
+articles	1633	== tool get_article body	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	POST	/mcp	before named request
+articles	1650	== tool get_article summary	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	POST	/mcp	before named request
+articles	1652	== tool get_article coverage	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	POST	/mcp	before named request
+articles	1660	== tool get_article cited	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	POST	/mcp	before named request
+articles	1668	== tool get_article backlinks	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	POST	/mcp	before named request
+articles	1675	== tool get_article body,cited	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	POST	/mcp	before named request
+articles	1700	== tool get_article unknown	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	POST	/mcp	before named request
+articles	1704	== GET /api/articles	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	GET	/api/articles	before named request
+articles	1883	== GET /api/articles?kind=myth	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	GET	/api/articles?kind=myth	before named request
+articles	1922	== GET /api/articles?kind=concept	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	GET	/api/articles?kind=concept	before named request
+articles	1962	== GET /api/articles?text=walls	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	GET	/api/articles?text=walls	before named request
+articles	2087	== GET /api/articles?text=hero	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	GET	/api/articles?text=hero	before named request
+articles	2126	== GET /api/articles?tag=zr-trade	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	GET	/api/articles?tag=zr-trade	before named request
+articles	2195	== GET /api/articles?tag=zr-kings	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	GET	/api/articles?tag=zr-kings	before named request
+articles	2262	== GET /api/articles?title=harbour	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	GET	/api/articles?title=harbour	before named request
+articles	2301	== GET /api/articles?status=superseded	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	GET	/api/articles?status=superseded	before named request
+articles	2368	== GET /api/articles?q=walls	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	GET	/api/articles?q=walls	before named request
+articles	2519	== GET /api/articles?from=-2000&to=-1700	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	GET	/api/articles?from=-2000&to=-1700	before named request
+articles	2670	== GET /api/articles?topic=trade	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	GET	/api/articles?topic=trade	before named request
+articles	2739	== GET /api/articles?limit=2	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	GET	/api/articles?limit=2	before named request
+articles	2823	== GET /api/articles?limit=2&offset=2	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	GET	/api/articles?limit=2&offset=2	before named request
+articles	2906	== tool list_articles {}	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	POST	/mcp	before named request
+articles	2925	== tool list_articles {"kind":"myth"}	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	POST	/mcp	before named request
+articles	2931	== tool list_articles {"query":"walls"}	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	POST	/mcp	before named request
+articles	2945	== tool list_articles {"tag":"zr-trade"}	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	POST	/mcp	before named request
+articles	2954	== tool list_articles {"title":"harbour"}	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	POST	/mcp	before named request
+articles	2960	== tool list_articles {"limit":2,"offset":1}	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	POST	/mcp	before named request
+articles	2970	== patch zr_harbour: title	step	R7	R6+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
+articles	3021	== patch zr_harbour: summary	step	R7	R6+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
+articles	3072	== patch zr_harbour: body	step	R7	R6+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
+articles	3123	== patch zr_harbour: append	step	R7	R6+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
+articles	3174	== patch zr_harbour: append to a section	step	R7	R6+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
+articles	3225	== patch zr_harbour: append to a missing section	step	R7	R6+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
+articles	3240	== patch zr_harbour: tags add	step	R7	R6+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
+articles	3292	== patch zr_harbour: tags remove	step	R7	R6+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
+articles	3343	== patch zr_harbour: tags replace	step	R7	R6+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
+articles	3395	== patch zr_harbour: regions	step	R7	R6+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
+articles	3449	== patch zr_harbour: period	step	R7	R6+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
+articles	3503	== patch zr_harbour: kind	step	R7	R6+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
+articles	3557	== patch zr_harbour: kind back	step	R7	R6+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
+articles	3611	== patch zr_harbour: filter	step	R7	R6+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
+articles	3775	== patch zr_walls: reasons	step	R7	R6+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
+articles	4051	== patch zr_walls: critique reasons	step	R7	R6+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
+articles	4327	== patch zr_harbour: refused: a stale ifUpdatedAt	step	R7	R6+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
+articles	4344	== patch zr_harbour: refused: a malformed ifUpdatedAt	step	R7	R6+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
+articles	4361	== patch zr_harbour: with the current ifUpdatedAt	step	R7	R6+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
+articles	4525	== patch zr_harbour: refused: strict, a formatting error	step	R7	R6+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
+articles	4539	== patch zr_harbour: refused: an unknown key	step	R7	R6+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
+articles	4561	== patch zr_harbour: refused: a bad kind	step	R7	R6+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
+articles	4588	== patch zr_nothing: unknown article	step	R7	R6+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
+articles	4603	== patch zr_harbour: filter cleared	step	R7	R6+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
+articles	4657	== tool patch_article (append)	step	R7	R6+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
+articles	4675	== tool patch_article refused (stale)	step	R7	R6+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
+articles	4677	== GET versions of harbour	step	R8	R1+R6+R7	notYet	GET	/api/articles/zr_harbour/versions	before named request
+articles	4800	== GET the first version	step	R8	R1+R6+R7	notYet	GET	/api/articles/zr_harbour/versions/1	before named request
+articles	4809	== GET an unknown version	step	R8	R1+R6+R7	notYet	GET	/api/articles/zr_harbour/versions/999999	before named request
+articles	4824	== GET versions of an unknown article	step	R8	R1+R6+R7	notYet	GET	/api/articles/zr_nothing/versions	before named request
+articles	4839	== tool article_versions	step	R8	R1+R6+R7	notYet	POST	/mcp	before named request
+articles	4857	== tool article_version	step	R8	R1+R6+R7	notYet	POST	/mcp	before named request
+articles	4870	== GET coverage of zr_walls	step	R3	R1+R4+library-filter/edge-reads+M6-event-leads	notYet	GET	/api/articles/zr_walls/coverage	before named request
+articles	5070	== GET coverage of zr_harbour	step	R3	R1+R4+library-filter/edge-reads+M6-event-leads	notYet	GET	/api/articles/zr_harbour/coverage	before named request
+articles	5091	== GET coverage of zr_kings	step	R3	R1+R4+library-filter/edge-reads+M6-event-leads	notYet	GET	/api/articles/zr_kings/coverage	before named request
+articles	5112	== GET coverage of zr_nothing	step	R3	R1+R4+library-filter/edge-reads+M6-event-leads	notYet	GET	/api/articles/zr_nothing/coverage	before named request
+articles	5127	== tool article_coverage	step	R3	R1+R4+library-filter/edge-reads+M6-event-leads	notYet	POST	/mcp	before named request
+articles	5157	== tool article_coverage (no filter)	step	R3	R1+R4+library-filter/edge-reads+M6-event-leads	notYet	POST	/mcp	before named request
+articles	5159	== GET review of zr_walls	step	R10b	R10a+automation-read-adapter+populated-review-fixture	notYet	GET	/api/articles/zr_walls/review	before named request
+articles	5181	== GET review of zr_nothing	step	R10b	R10a+automation-read-adapter+populated-review-fixture	notYet	GET	/api/articles/zr_nothing/review	before named request
+articles	5196	== tool article_review	step	R10b	R10a+automation-read-adapter+populated-review-fixture	notYet	POST	/mcp	before named request
+articles	5204	== check walls: edits	step	R11	R1+R4+M4-W4	notYet	POST	/api/articles/zr_walls/check	before named request
+articles	5224	== check walls: an anchor not found	step	R11	R1+R4+M4-W4	notYet	POST	/api/articles/zr_walls/check	before named request
+articles	5269	== check walls: a whole draft	step	R11	R1+R4+M4-W4	notYet	POST	/api/articles/zr_walls/check	before named request
+articles	5294	== check walls: a draft as an index	step	R11	R1+R4+M4-W4	notYet	POST	/api/articles/zr_walls/check	before named request
+articles	5307	== check walls: refused: both	step	R11	R1+R4+M4-W4	notYet	POST	/api/articles/zr_walls/check	before named request
+articles	5327	== check walls: refused: neither	step	R11	R1+R4+M4-W4	notYet	POST	/api/articles/zr_walls/check	before named request
+articles	5347	== check a new article's draft	step	R11	R1+R4+M4-W4	notYet	POST	/api/articles/zr_new/check	before named request
+articles	5360	== check an unknown article's edits	step	R11	R1+R4+M4-W4	notYet	POST	/api/articles/zr_new/check	before named request
+articles	5375	== tool check_edits	step	R11	R1+R4+M4-W4	notYet	POST	/mcp	before named request
+articles	5387	== put messy (formatting to repair)	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
+articles	5442	== lint messy	step	R12	R6+R7+M4-W4	notYet	GET	/api/articles/zr_messy/lint	before named request
+articles	5461	== lint/fix messy	step	R12	R6+R7+M4-W4	notYet			scenario prerequisite
+articles	5471	== lint messy after	step	R12	R6+R7+M4-W4	notYet	GET	/api/articles/zr_messy/lint	before named request
+articles	5480	== lint unknown	step	R12	R6+R7+M4-W4	notYet	GET	/api/articles/zr_nothing/lint	before named request
+articles	5495	== export zr_walls	step	R14	R1+R3+R4	notYet	GET	/api/articles/zr_walls/export	before named request
+articles	5543	== export zr_index	step	R14	R1+R3+R4	notYet	GET	/api/articles/zr_index/export	before named request
+articles	5560	== export zr_nothing	step	R14	R1+R3+R4	notYet	GET	/api/articles/zr_nothing/export	before named request
+articles	5575	== tool export_article	step	R14	R1+R3+R4	notYet	POST	/mcp	before named request
+articles	5623	== article slugs	step	R1	library-read-ports+personal+identity+server-views	notYet	GET	/api/article-slugs	before named request
+articles	5633	== backlinks of zralpha1990_walls	step	R1	library-read-ports+personal+identity+server-views	notYet	GET	/api/sources/zralpha1990_walls/articles	before named request
+articles	5651	== backlinks of zrdelta2010_survey	step	R1	library-read-ports+personal+identity+server-views	notYet	GET	/api/sources/zrdelta2010_survey/articles	before named request
+articles	5654	== backlinks of zrnone2000_x	step	R1	library-read-ports+personal+identity+server-views	notYet	GET	/api/sources/zrnone2000_x/articles	before named request
+articles	5669	== resolve zr_walls	step	R1	library-read-ports+personal+identity+server-views	notYet	GET	/api/resolve/zr_walls	before named request
+articles	5678	== resolve zralpha1990_walls	step	R1	library-read-ports+personal+identity+server-views	notYet	GET	/api/resolve/zralpha1990_walls	before named request
+articles	5694	== resolve zr_nothing	step	R1	library-read-ports+personal+identity+server-views	notYet	GET	/api/resolve/zr_nothing	before named request
+articles	5700	== import a note: stale (an mtime older than the row)	step	R15a	R6+R14+M4-W5	notYet			scenario prerequisite
+articles	5710	== import a note: forced	step	R15a	R6+R14+M4-W5	notYet			scenario prerequisite
+articles	5719	== import a note: new, no frontmatter	step	R15a	R6+R14+M4-W5	notYet			scenario prerequisite
+articles	5739	== import a note: a new article	step	R15a	R6+R14+M4-W5	notYet			scenario prerequisite
+articles	5748	== rows before the renames	step	R9a+R9b+R9c	R6+R7+R8+R10a+identity+M4-W3	notYet			row checkpoint
+articles	5749	## articles 8 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
+articles	5758	## article_versions 19 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
+articles	5778	## article_links 13 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
+articles	5792	## article_aliases 0 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
+articles	5793	## article_critique_reasons 1 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
+articles	5795	## review_ledgers 0 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
+articles	5796	## alias_tombstones 0 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
+articles	5797	## tombstones 0 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
+articles	5798	## uid_aliases 0 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
+articles	5799	## sources 5 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
+articles	5805	## source_aliases 0 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
+articles	5806	== rename walls	step	R9a	R6+R7+R8+R10a+identity	notYet			scenario prerequisite
+articles	5816	== rename refused: taken	step	R9a	R6+R7+R8+R10a+identity	notYet			scenario prerequisite
+articles	5831	== rename refused: invalid	step	R9a	R6+R7+R8+R10a+identity	notYet			scenario prerequisite
+articles	5852	== rename refused: unknown	step	R9a	R6+R7+R8+R10a+identity	notYet			scenario prerequisite
+articles	5867	== GET by the old slug	step	R9a	R2+R6+R7+R8+identity	notYet	GET	/api/articles/zr_walls?brief=true	before named request
+articles	5945	== patch zr_walls: by the old slug	step	R7	R6+R3+R4+R10b+R12+M4-W4+R9a	notYet			scenario prerequisite
+articles	6222	== GET the index after the rename	step	R9a	R2+R6+R7+R8+identity	notYet	GET	/api/articles/zr_index?brief=true	before named request
+articles	6257	== rename alpha (cited)	step	M4-W3+R9c	R9a+R9b+source-referrer-transaction	notYet			scenario prerequisite
+articles	6323	== GET walls after the source's rename	step	R9c	R2+M4-W3+source-referrer-transaction	notYet	GET	/api/articles/zr_city_walls?brief=true	before named request
+articles	6402	== delete eps refused (cited)	step	M4-W3+R9c	R9a+R9b+source-referrer-transaction	notYet			scenario prerequisite
+articles	6419	== delete the citing article	step	R9b	R9a+personal+identity	notYet			scenario prerequisite
+articles	6424	== delete it again	step	R9b	R9a+personal+identity	notYet			scenario prerequisite
+articles	6439	== delete eps	step	M4-W3+R9c	R9a+R9b+source-referrer-transaction	notYet			scenario prerequisite
+articles	6467	== rows after the renames and deletes	step	R9a+R9b+R9c	R6+R7+R8+R10a+identity+M4-W3	notYet			row checkpoint
+articles	6468	## articles 7 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
+articles	6476	## article_versions 26 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
+articles	6503	## article_links 12 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
+articles	6516	## article_aliases 1 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
+articles	6518	## article_critique_reasons 1 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
+articles	6520	## review_ledgers 0 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
+articles	6521	## alias_tombstones 0 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
+articles	6522	## tombstones 2 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
+articles	6525	## uid_aliases 0 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
+articles	6526	## sources 4 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
+articles	6531	## source_aliases 1 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
+articles	6533	== page article/zr_city_walls	step	R16	R1+R2+R3+R4+R9a+R9c+R10b+R12+M6	notYet	GET	/article/zr_city_walls	before named request
+articles	6554	== page article/zr_city_walls?fragment=true	step	R16	R1+R2+R3+R4+R9a+R9c+R10b+R12+M6	notYet	GET	/article/zr_city_walls?fragment=true	before named request
+articles	6569	== page article/zr_city_walls?fragment=true&q=walls	step	R16	R1+R2+R3+R4+R9a+R9c+R10b+R12+M6	notYet	GET	/article/zr_city_walls?fragment=true&q=walls	before named request
+articles	6584	== page article/zr_walls?fragment=true	step	R16	R1+R2+R3+R4+R9a+R9c+R10b+R12+M6	notYet	GET	/article/zr_walls?fragment=true	before named request
+articles	6599	== page article/zr_index?fragment=true	step	R16	R1+R2+R3+R4+R9a+R9c+R10b+R12+M6	notYet	GET	/article/zr_index?fragment=true	before named request
+articles	6606	== page article/zr_nothing	step	R16	R1+R2+R3+R4+R9a+R9c+R10b+R12+M6	notYet	GET	/article/zr_nothing	before named request
+articles	6614	== page article/zr_nothing?fragment=true	step	R16	R1+R2+R3+R4+R9a+R9c+R10b+R12+M6	notYet	GET	/article/zr_nothing?fragment=true	before named request
+articles	6616	== page articles (the redirect)	step	R16	R1+R2+R3+R4+R9a+R9c+R10b+R12+M6	notYet	GET	/articles	before named request
+articles	6618	# the rows	section	R9a+R9b+R9c	M4-W3+identity	notYet			scenario prerequisite
+articles	6619	## articles 7 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
+articles	6627	## article_versions 26 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
+articles	6654	## article_links 12 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
+articles	6667	## article_aliases 1 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
+articles	6669	## article_critique_reasons 1 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
+articles	6671	## review_ledgers 0 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
+articles	6672	## alias_tombstones 0 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
+articles	6673	## tombstones 2 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
+articles	6676	## uid_aliases 0 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
+articles	6677	## sources 4 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
+articles	6682	## source_aliases 1 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
+lint	1	== put alpha	step	M4-W1+M4-W2	library source/edge writes	notYet			scenario prerequisite
+lint	50	== put beta (challenges alpha)	step	M4-W1+M4-W2	library source/edge writes	notYet			scenario prerequisite
+lint	98	== put gamma (superseded by alpha, refutes beta)	step	M4-W1+M4-W2	library source/edge writes	notYet			scenario prerequisite
+lint	145	== put delta (a filter returns it, nobody cites it)	step	M4-W1+M4-W2	library source/edge writes	notYet			scenario prerequisite
+lint	192	== put eps (to be deleted)	step	M4-W1+M4-W2	library source/edge writes	notYet			scenario prerequisite
+lint	238	== put filler	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
+lint	283	== put escaped (escaped links, a dangling one)	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
+lint	348	== put unpaired (cites alpha without its critic beta)	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
+lint	403	== put format (markdown problems)	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
+lint	448	== lint dangling-article-links	step	R13	R4+R6+R7+M4-W4+M8-lint-runner	notYet	GET	/api/lint?rule=dangling-article-links	before named request
+lint	466	== lint article-filler	step	R13	R4+R6+R7+M4-W4+M8-lint-runner	notYet	GET	/api/lint?rule=article-filler	before named request
+lint	484	== lint article-uncited-paragraph	step	R13	R4+R6+R7+M4-W4+M8-lint-runner	notYet	GET	/api/lint?rule=article-uncited-paragraph	before named request
+lint	506	== lint article-thin-summary	step	R13	R4+R6+R7+M4-W4+M8-lint-runner	notYet	GET	/api/lint?rule=article-thin-summary	before named request
+lint	524	== lint article-critique-pairing	step	R13	R4+R6+R7+M4-W4+M8-lint-runner	notYet	GET	/api/lint?rule=article-critique-pairing	before named request
+lint	542	== lint article-markdown	step	R13	R4+R6+R7+M4-W4+M8-lint-runner	notYet	GET	/api/lint?rule=article-markdown	before named request
+lint	560	== lint	step	M8	R13+M8-lint+all safe-rule contributions	notYet	GET	/api/lint	before named request
+lint	893	== lint fix dangling-article-links	step	R13	R4+R6+R7+M4-W4+M8-lint-runner	notYet			scenario prerequisite
+lint	911	== lint dangling-article-links after	step	R13	R4+R6+R7+M4-W4+M8-lint-runner	notYet	GET	/api/lint?rule=dangling-article-links	before named request
+lint	929	== lint fix article-filler	step	R13	R4+R6+R7+M4-W4+M8-lint-runner	notYet			scenario prerequisite
+lint	947	== lint article-filler after	step	R13	R4+R6+R7+M4-W4+M8-lint-runner	notYet	GET	/api/lint?rule=article-filler	before named request
+lint	965	== lint fix article-uncited-paragraph	step	R13	R4+R6+R7+M4-W4+M8-lint-runner	notYet			scenario prerequisite
+lint	983	== lint article-uncited-paragraph after	step	R13	R4+R6+R7+M4-W4+M8-lint-runner	notYet	GET	/api/lint?rule=article-uncited-paragraph	before named request
+lint	1005	== lint fix article-thin-summary	step	R13	R4+R6+R7+M4-W4+M8-lint-runner	notYet			scenario prerequisite
+lint	1023	== lint article-thin-summary after	step	R13	R4+R6+R7+M4-W4+M8-lint-runner	notYet	GET	/api/lint?rule=article-thin-summary	before named request
+lint	1041	== lint fix article-critique-pairing	step	R13	R4+R6+R7+M4-W4+M8-lint-runner	notYet			scenario prerequisite
+lint	1060	== lint article-critique-pairing after	step	R13	R4+R6+R7+M4-W4+M8-lint-runner	notYet	GET	/api/lint?rule=article-critique-pairing	before named request
+lint	1078	== lint fix article-markdown	step	R13	R4+R6+R7+M4-W4+M8-lint-runner	notYet			scenario prerequisite
+lint	1096	== lint article-markdown after	step	R13	R4+R6+R7+M4-W4+M8-lint-runner	notYet	GET	/api/lint?rule=article-markdown	before named request
+lint	1114	== lint fix (every safe rule)	step	M8	R13+M8-lint+all safe-rule contributions	notYet			scenario prerequisite
+lint	1132	== lint after	step	M8	R13+M8-lint+all safe-rule contributions	notYet	GET	/api/lint?rule=after	before named request
+lint	1465	# the rows	section	R13	R6+M8-lint	notYet			scenario prerequisite
+lint	1466	## articles 4 rows	rows	R13	R6+R13+M8-lint	notYet			row checkpoint
+lint	1471	## article_versions 0 rows	rows	R13	R6+R13+M8-lint	notYet			row checkpoint
+lint	1472	## article_links 6 rows	rows	R13	R6+R13+M8-lint	notYet			row checkpoint
+lint	1479	## article_aliases 0 rows	rows	R13	R6+R13+M8-lint	notYet			row checkpoint
+lint	1480	## article_critique_reasons 0 rows	rows	R13	R6+R13+M8-lint	notYet			row checkpoint
+lint	1481	## review_ledgers 0 rows	rows	R13	R6+R13+M8-lint	notYet			row checkpoint
+lint	1482	## alias_tombstones 0 rows	rows	R13	R6+R13+M8-lint	notYet			row checkpoint
+lint	1483	## tombstones 0 rows	rows	R13	R6+R13+M8-lint	notYet			row checkpoint
+lint	1484	## uid_aliases 0 rows	rows	R13	R6+R13+M8-lint	notYet			row checkpoint
+lint	1485	## sources 5 rows	rows	R13	R6+R13+M8-lint	notYet			row checkpoint
+lint	1491	## source_aliases 0 rows	rows	R13	R6+R13+M8-lint	notYet			row checkpoint
+exchange	1	# lib, crafted	section	R6	M4-W1+M4-W2+R1+R3+R4	notYet			scenario prerequisite
+exchange	2	== put alpha	step	M4-W1+M4-W2	library source/edge writes	notYet			scenario prerequisite
+exchange	51	== put beta (challenges alpha)	step	M4-W1+M4-W2	library source/edge writes	notYet			scenario prerequisite
+exchange	99	== put gamma (superseded by alpha, refutes beta)	step	M4-W1+M4-W2	library source/edge writes	notYet			scenario prerequisite
+exchange	146	== put delta (a filter returns it, nobody cites it)	step	M4-W1+M4-W2	library source/edge writes	notYet			scenario prerequisite
+exchange	193	== put eps (to be deleted)	step	M4-W1+M4-W2	library source/edge writes	notYet			scenario prerequisite
+exchange	239	== put walls	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
+exchange	485	== put harbour	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
+exchange	529	== put kings	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
+exchange	573	# home and inc imported lib	section	M8	R17+M8-exchange+R14+M4	notYet			scenario prerequisite
+exchange	662	# both went on	section	R7+R9a	M8-initial-import+M4-W3	notYet			scenario prerequisite
+exchange	663	== lib: walls, the first paragraph	step	R7	R6+R3+R4+R10b+R12+M4-W4+M8-initial-import	notYet			scenario prerequisite
+exchange	914	== home: walls, the same paragraph	step	R7	R6+R3+R4+R10b+R12+M4-W4+M8-initial-import	notYet			scenario prerequisite
+exchange	985	== home: walls, another reason	step	R7	R6+R3+R4+R10b+R12+M4-W4+M8-initial-import	notYet			scenario prerequisite
+exchange	1056	== lib: harbour, another paragraph only	step	R7	R6+R3+R4+R10b+R12+M4-W4+M8-initial-import	notYet			scenario prerequisite
+exchange	1100	== lib: rename kings	step	R9a	R6+R7+R8+identity+M8-initial-import	notYet			scenario prerequisite
+exchange	1108	== home: patch kings	step	R7	R6+R3+R4+R10b+R12+M4-W4+M8-initial-import	notYet			scenario prerequisite
+exchange	1153	== lib: a new article	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
+exchange	1198	== home: a new article	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
+exchange	1243	# lib, whole	section	M8	R17+M8-exchange+R14+M4	notYet			scenario prerequisite
+exchange	1244	== entities/sources.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+exchange	1245	== entities/findings.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+exchange	1246	== entities/articles.ndjson (4 lines)	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+exchange	1251	== entities/article-versions.ndjson (2 lines)	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+exchange	1254	== entities/assets.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+exchange	1255	== entities/asset-links.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+exchange	1256	== entities/attestations.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+exchange	1257	== entities/events.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+exchange	1258	== entities/goals.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+exchange	1259	== entities/queue.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+exchange	1260	== entities/places.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+exchange	1261	== entities/periods.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+exchange	1262	== entities/edges.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+exchange	1263	== entities/unresolved-edges.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+exchange	1264	== entities/assessments.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+exchange	1265	== entities/aliases.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+exchange	1266	== entities/article-aliases.ndjson (1 lines)	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+exchange	1268	== entities/event-aliases.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+exchange	1269	== entities/goal-aliases.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+exchange	1270	== entities/place-aliases.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+exchange	1271	== entities/event-catalogue.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+exchange	1272	== entities/event-candidates.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+exchange	1273	== entities/event-checks.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+exchange	1274	== entities/corrections.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+exchange	1275	== entities/site-types.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+exchange	1276	== entities/tombstones.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+exchange	1277	# lib, since the shared history	section	M8	R17+M8-exchange+R14+M4	notYet			scenario prerequisite
+exchange	1278	== entities/sources.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+exchange	1279	== entities/findings.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+exchange	1280	== entities/articles.ndjson (3 lines)	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+exchange	1284	== entities/article-versions.ndjson (2 lines)	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+exchange	1287	== entities/assets.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+exchange	1288	== entities/asset-links.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+exchange	1289	== entities/attestations.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+exchange	1290	== entities/events.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+exchange	1291	== entities/goals.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+exchange	1292	== entities/queue.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+exchange	1293	== entities/places.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+exchange	1294	== entities/periods.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+exchange	1295	== entities/edges.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+exchange	1296	== entities/unresolved-edges.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+exchange	1297	== entities/assessments.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+exchange	1298	== entities/aliases.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+exchange	1299	== entities/article-aliases.ndjson (1 lines)	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+exchange	1301	== entities/event-aliases.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+exchange	1302	== entities/goal-aliases.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+exchange	1303	== entities/place-aliases.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+exchange	1304	== entities/event-catalogue.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+exchange	1305	== entities/event-candidates.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+exchange	1306	== entities/event-checks.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+exchange	1307	== entities/corrections.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+exchange	1308	== entities/site-types.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+exchange	1309	== entities/tombstones.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+exchange	1310	# the whole bundle imported into an empty collection	section	M8	R17+M8-exchange+R14+M4	notYet			scenario prerequisite
+exchange	1366	## articles 4 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+exchange	1371	## article_versions 2 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+exchange	1374	## article_links 7 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+exchange	1382	## article_aliases 1 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+exchange	1384	## article_critique_reasons 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+exchange	1385	## review_ledgers 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+exchange	1386	## alias_tombstones 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+exchange	1387	## tombstones 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+exchange	1388	## uid_aliases 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+exchange	1389	## sources 5 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+exchange	1395	## source_aliases 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+exchange	1396	# the part since imported into inc	section	M8	R17+M8-exchange+R14+M4	notYet			scenario prerequisite
+exchange	1441	## articles 4 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+exchange	1446	## article_versions 2 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+exchange	1449	## article_links 7 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+exchange	1457	## article_aliases 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+exchange	1458	## article_critique_reasons 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+exchange	1459	## review_ledgers 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+exchange	1460	## alias_tombstones 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+exchange	1461	## tombstones 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+exchange	1462	## uid_aliases 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+exchange	1463	## sources 5 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+exchange	1469	## source_aliases 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+exchange	1470	# home merges lib: the first plan	section	M8	R17+M8-exchange+R14+M4	notYet			scenario prerequisite
+exchange	1594	# home merges lib: the plan, every issue answered	section	M8	R17+M8-exchange+R14+M4	notYet			scenario prerequisite
+exchange	1718	# home merges lib: applied	section	M8	R17+M8-exchange+R14+M4	notYet			scenario prerequisite
+exchange	1805	# home merges lib: merges	section	M8	R17+M8-exchange+R14+M4	notYet			scenario prerequisite
+exchange	1836	# home merges lib: the merge	section	M8	R17+M8-exchange+R14+M4	notYet			scenario prerequisite
+exchange	1951	# home merges lib: the ledger	section	M8	R17+M8-exchange+R14+M4	notYet			scenario prerequisite
+exchange	2080	# home's rows	section	M8	R17+M8-exchange+R14+M4	notYet			scenario prerequisite
+exchange	2081	## articles 5 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+exchange	2087	## article_versions 5 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+exchange	2093	## article_links 8 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+exchange	2102	## article_aliases 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+exchange	2103	## article_critique_reasons 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+exchange	2104	## review_ledgers 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+exchange	2105	## alias_tombstones 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+exchange	2106	## tombstones 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+exchange	2107	## uid_aliases 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+exchange	2108	## sources 5 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+exchange	2114	## source_aliases 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+exchange	2115	# lib's rows	section	M8	R17+M8-exchange+R14+M4	notYet			scenario prerequisite
+exchange	2116	## articles 4 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+exchange	2121	## article_versions 2 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+exchange	2124	## article_links 7 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+exchange	2132	## article_aliases 1 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+exchange	2134	## article_critique_reasons 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+exchange	2135	## review_ledgers 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+exchange	2136	## alias_tombstones 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+exchange	2137	## tombstones 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+exchange	2138	## uid_aliases 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+exchange	2139	## sources 5 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+exchange	2145	## source_aliases 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+links	1	# lib, crafted	section	R6	M4-W1+M4-W2+R1+R3+R4	notYet			scenario prerequisite
+links	2	== put alpha	step	M4-W1+M4-W2	library source/edge writes	notYet			scenario prerequisite
+links	51	== put beta (challenges alpha)	step	M4-W1+M4-W2	library source/edge writes	notYet			scenario prerequisite
+links	99	== put gamma (superseded by alpha, refutes beta)	step	M4-W1+M4-W2	library source/edge writes	notYet			scenario prerequisite
+links	146	== put delta (a filter returns it, nobody cites it)	step	M4-W1+M4-W2	library source/edge writes	notYet			scenario prerequisite
+links	193	== put eps (to be deleted)	step	M4-W1+M4-W2	library source/edge writes	notYet			scenario prerequisite
+links	239	== put walls	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
+links	485	== put harbour	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
+links	529	== put kings	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
+links	573	# home imported lib	section	M8	R17+M8-exchange+R14+M4	notYet			scenario prerequisite
+links	618	# both went on	section	R6+R9c	M8-initial-import+M4-W3	notYet			scenario prerequisite
+links	619	== lib: rename delta (cited by walls' reasons)	step	M4-W3+R9c	R1+R7+R9c+M8-initial-import	notYet			scenario prerequisite
+links	676	== lib: put zeta	step	M4-W1	M8-initial-import+source writes	notYet			scenario prerequisite
+links	722	== lib: an article citing zeta and the renamed delta	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
+links	776	== home: put another zeta (another work, the same citekey)	step	M4-W1	M8-initial-import+source writes	notYet			scenario prerequisite
+links	822	== home: an article citing its zeta and delta's old name	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
+links	876	# lib, whole	section	M8	R17+M8-exchange+R14+M4	notYet			scenario prerequisite
+links	877	== entities/sources.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+links	878	== entities/findings.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+links	879	== entities/articles.ndjson (4 lines)	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+links	884	== entities/article-versions.ndjson (1 lines)	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+links	886	== entities/assets.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+links	887	== entities/asset-links.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+links	888	== entities/attestations.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+links	889	== entities/events.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+links	890	== entities/goals.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+links	891	== entities/queue.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+links	892	== entities/places.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+links	893	== entities/periods.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+links	894	== entities/edges.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+links	895	== entities/unresolved-edges.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+links	896	== entities/assessments.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+links	897	== entities/aliases.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+links	898	== entities/article-aliases.ndjson (0 lines)	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+links	899	== entities/event-aliases.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+links	900	== entities/goal-aliases.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+links	901	== entities/place-aliases.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+links	902	== entities/event-catalogue.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+links	903	== entities/event-candidates.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+links	904	== entities/event-checks.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+links	905	== entities/corrections.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+links	906	== entities/site-types.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+links	907	== entities/tombstones.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
+links	908	# home merges lib: the first plan	section	M8	R17+M8-exchange+R14+M4	notYet			scenario prerequisite
+links	1057	# home merges lib: the plan, every issue answered	section	M8	R17+M8-exchange+R14+M4	notYet			scenario prerequisite
+links	1206	# home merges lib: applied	section	M8	R17+M8-exchange+R14+M4	notYet			scenario prerequisite
+links	1292	# home merges lib: merges	section	M8	R17+M8-exchange+R14+M4	notYet			scenario prerequisite
+links	1323	# home merges lib: the merge	section	M8	R17+M8-exchange+R14+M4	notYet			scenario prerequisite
+links	1438	# home merges lib: the ledger	section	M8	R17+M8-exchange+R14+M4	notYet			scenario prerequisite
+links	1567	# home's notes	section	M8	R17+M8-exchange+R14+M4	notYet			scenario prerequisite
+links	1568	== the mirror's note of zr_copper	step	M8	R14+M8-mirror+M8-exchange	notYet			scenario prerequisite
+links	1584	== the mirror's note of zr_harbour	step	M8	R14+M8-mirror+M8-exchange	notYet			scenario prerequisite
+links	1600	== the mirror's note of zr_kings	step	M8	R14+M8-mirror+M8-exchange	notYet			scenario prerequisite
+links	1616	== the mirror's note of zr_tin	step	M8	R14+M8-mirror+M8-exchange	notYet			scenario prerequisite
+links	1636	== the mirror's note of zr_walls	step	M8	R14+M8-mirror+M8-exchange	notYet			scenario prerequisite
+links	1662	# home's rows	section	M8	R17+M8-exchange+R14+M4	notYet			scenario prerequisite
+links	1663	## articles 5 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+links	1669	## article_versions 3 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+links	1673	## article_links 12 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+links	1686	## article_aliases 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+links	1687	## article_critique_reasons 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+links	1688	## review_ledgers 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+links	1689	## alias_tombstones 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+links	1690	## tombstones 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+links	1691	## uid_aliases 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+links	1692	## sources 7 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+links	1700	## source_aliases 1 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+links	1702	# lib's rows	section	M8	R17+M8-exchange+R14+M4	notYet			scenario prerequisite
+links	1703	## articles 4 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+links	1708	## article_versions 1 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+links	1710	## article_links 10 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+links	1721	## article_aliases 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+links	1722	## article_critique_reasons 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+links	1723	## review_ledgers 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+links	1724	## alias_tombstones 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+links	1725	## tombstones 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+links	1726	## uid_aliases 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+links	1727	## sources 6 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
+links	1734	## source_aliases 1 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint

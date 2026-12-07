@@ -1,0 +1,18 @@
+{
+  "answers": {
+    "articles": "c6e69d4d2933d855c3f6477507f3aaba68adc307bab192e36041144fa1995f03",
+    "exchange": "36994a9cc3e2dcd46cdfa9c0f3c4395462ca55e9b9b6a8800aa56fe7cb3e9085",
+    "links": "8b180e837f48b2125f97404fb4734b5816cc9f78e546d86507a84e7e51c6a644",
+    "lint": "e4ffc908485088b1c1eb25d0fbd752fb1b99fd3f8202100b3cb7602e5838c78d"
+  },
+  "capture_tool": "7d5243c30cbc8d8ed7eca0921f37d90aa49b6c732e625adade3b58ede7c2c96f",
+  "captures": 246,
+  "fixtures": 85,
+  "master": "4bbd94b987cfe7c8b8ad9aaab8f1c777d3c60e21",
+  "patch": "2aa85a7e473467c94f0a7a52b88b9c6e926f4884aa6270009b7381f3ca34dcdb",
+  "port": 55473,
+  "suites": {
+    "ArticleReviewHttpSuite": 1,
+    "ResearchOracleSuite": 4
+  }
+}

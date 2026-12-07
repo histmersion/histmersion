@@ -14,6 +14,7 @@ final case class OracleAnswer(names: Map[String, String]):
   private val day: Regex = "\\b\\d{4}-\\d{2}-\\d{2}\\b".r
   private val duration: Regex = "(\"(?:durationMs|elapsedMs|tookMillis|ageSeconds)\" ?: ?)\\d+".r
   private val millis: Regex = "· \\d+ ms".r
+  private val bundle: Regex = "app\\.bundle\\.js\\?v=[0-9a-f]*".r
 
   def of(status: Int, body: String): String =
     s"$status $body".linesIterator
@@ -33,7 +34,7 @@ final case class OracleAnswer(names: Map[String, String]):
 
   private def normalised(text: String): String =
     val named = uid.replaceAllIn(
-      text,
+      bundle.replaceAllIn(text, "app.bundle.js?v=BUILD"),
       found =>
         val matched = OracleAnswer.text(found.matched)
         Regex.quoteReplacement(names.getOrElse(matched, if matched.length != 36 then matched else "UUID"))

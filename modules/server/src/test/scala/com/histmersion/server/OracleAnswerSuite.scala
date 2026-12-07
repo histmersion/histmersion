@@ -59,6 +59,12 @@ final class OracleAnswerSuite extends FunSuite:
       )
     )
 
+  test("a page build stamp is normalised without changing a link target or article content"):
+    assertEquals(
+      answer.of(200, "<script src=\"app.bundle.js?v=abc123\"></script> [[zr_walls]] 15 versions"),
+      "200 <script src=\"app.bundle.js?v=BUILD\"></script> [[zr_walls]] 15 versions"
+    )
+
   test("an answer that ends with a new line keeps it: the step's own line break separates it from the next"):
     assertEquals(
       OracleAnswer.blocks("== tool a {}\n---\nnote\n\n== tool b {}\nnote\n\n"),
