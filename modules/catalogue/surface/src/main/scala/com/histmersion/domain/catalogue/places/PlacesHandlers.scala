@@ -48,4 +48,4 @@ final class PlacesHandlers(controllers: PlacesControllers, authorizer: Authorize
       case PlacesOperations.Rename =>
         authorizer.lend(Grant.CatalogueWrite, principal)(controllers.rename(input._1, input._2)).flatten
       case PlacesOperations.SiteTypesRefine =>
-        authorizer.lend(Grant.CatalogueWrite, principal)(controllers.siteTypesRefine()).flatten
+        authorizer.lend(Grant.CatalogueWrite, principal)(controllers.siteTypesRefineStub()).flatten

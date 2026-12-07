@@ -5,7 +5,7 @@ import com.histmersion.api.kernel.time.Year as WireYear
 import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.domain.kernel.grant.Granted
 import com.histmersion.domain.kernel.principal.{Principal, User}
-import com.histmersion.domain.kernel.problem.Problems
+import com.histmersion.domain.kernel.problem.{Outcome, Problems}
 import com.histmersion.domain.kernel.time.Year
 import com.histmersion.kernel.boundary.text.Show.shown
 import com.histmersion.operations.grant.{Authorizer, Grant}
@@ -193,12 +193,22 @@ final class PlacesControllersSuite extends FunSuite:
       "children are capped at max-page too"
     )
 
-  test("a reader without catalogue.read is refused by the authorizer"):
+  private def assertRefusedByPermission[A](answer: Either[Problems, A], grant: Grant[?], what: String = ""): Unit =
+    val problem = answer.left.toOption
+      .flatMap(_.toVector.headOption)
+      .getOrElse(fail(s"$what expected a refusal, got a success"))
+    problem match
+      case Grant.Problem.NotPermitted(_, name) =>
+        assertEquals(name, grant.name, s"$what the refusal names the missing grant")
+        assertEquals(problem.outcome, Outcome.Refused, s"$what the refusal is the permission one (403 Refused)")
+      case other => fail(s"$what expected NotPermitted, got " + other.toString)
+
+  test("a reader without catalogue.read is refused by the authorizer with the permission problem"):
     val nobody = new Authorizer.Policy:
       def permits(principal: Principal): Set[Grant.Name] = Set.empty
     val refused = PlacesHandlers(controllers, Authorizer(nobody))
       .answer(PlacesOperations.Search, (None, None, None), person)
-    assert(refused.isLeft, refused.toString)
+    assertRefusedByPermission(refused, Grant.CatalogueRead)
 
   private def writer = new Authorizer.Policy:
     def permits(principal: Principal): Set[Grant.Name] =
@@ -276,39 +286,53 @@ final class PlacesControllersSuite extends FunSuite:
     reset = reset
   )
 
-  test("a reader without catalogue.write is refused by every one of the eight write operations"):
+  test(
+    "a reader without catalogue.write gets the permission problem (403 Refused) from every one of the eight write operations, on places that exist"
+  ):
     val nameBody = WirePlace.NameBody(name = WirePlace.Name("Zzhill"), lang = Some(WirePlace.Lang("en")))
-    val calls: Vector[Either[Problems, ?]] = Vector(
-      handlers.answer(PlacesOperations.AddPlace, addBody(periodStart = None, periodEnd = None), person),
-      handlers.answer(PlacesOperations.NameAdd, (WirePlace.Id("zz_hill"), nameBody), person),
-      handlers.answer(PlacesOperations.NameRemove, (WirePlace.Id("zz_hill"), nameBody), person),
-      handlers.answer(
-        PlacesOperations.Override,
-        (WirePlace.Id("zz_hill"), overrideBody(periodStart = None, periodEnd = None)),
-        person
+    val calls: Vector[(String, Either[Problems, ?])] = Vector(
+      ("add_place", handlers.answer(PlacesOperations.AddPlace, addBody(periodStart = None, periodEnd = None), person)),
+      ("place_name_add", handlers.answer(PlacesOperations.NameAdd, (WirePlace.Id("zz_hill"), nameBody), person)),
+      ("place_name_remove", handlers.answer(PlacesOperations.NameRemove, (WirePlace.Id("zz_hill"), nameBody), person)),
+      (
+        "place_override",
+        handlers.answer(
+          PlacesOperations.Override,
+          (WirePlace.Id("zz_hill"), overrideBody(periodStart = None, periodEnd = None)),
+          person
+        )
       ),
-      handlers.answer(
-        PlacesOperations.Merge,
-        (
-          WirePlace.Id("zz_hill"),
-          WirePlace.MergeBody(into = WirePlace.Id("zz_land"), reason = Some(WirePlace.Reason("same place")))
-        ),
-        person
+      (
+        "place_merge",
+        handlers.answer(
+          PlacesOperations.Merge,
+          (
+            WirePlace.Id("zz_hill"),
+            WirePlace.MergeBody(into = WirePlace.Id("zz_land"), reason = Some(WirePlace.Reason("same place")))
+          ),
+          person
+        )
       ),
-      handlers.answer(
-        PlacesOperations.Remove,
-        (WirePlace.Id("zz_hill"), WirePlace.RemoveBody(reason = Some(WirePlace.Reason("duplicate")))),
-        person
+      (
+        "place_remove",
+        handlers.answer(
+          PlacesOperations.Remove,
+          (WirePlace.Id("zz_hill"), WirePlace.RemoveBody(reason = Some(WirePlace.Reason("duplicate")))),
+          person
+        )
       ),
-      handlers.answer(
-        PlacesOperations.Rename,
-        (WirePlace.Id("zz_hill"), WirePlace.RenameBody(to = WirePlace.Id("zz_fresh"))),
-        person
+      (
+        "place_rename",
+        handlers.answer(
+          PlacesOperations.Rename,
+          (WirePlace.Id("zz_hill"), WirePlace.RenameBody(to = WirePlace.Id("zz_fresh"))),
+          person
+        )
       ),
-      handlers.answer(PlacesOperations.SiteTypesRefine, (), person)
+      ("site_types_refine", handlers.answer(PlacesOperations.SiteTypesRefine, (), person))
     )
     assertEquals(calls.size, 8)
-    calls.foreach(call => assert(call.isLeft, call.toString))
+    calls.foreach((name, call) => assertRefusedByPermission(call, Grant.CatalogueWrite, what = s"$name:"))
 
   test("a point override without a reason is refused as MissingField(reason), as master's input was"):
     given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
@@ -363,7 +387,7 @@ final class PlacesControllersSuite extends FunSuite:
 
   test("a reader without catalogue.write is refused; a writer adds a point place under a derived id"):
     val refused = handlers.answer(PlacesOperations.AddPlace, addBody(periodStart = None, periodEnd = None), person)
-    assert(refused.isLeft, refused.toString)
+    assertRefusedByPermission(refused, Grant.CatalogueWrite, what = "add_place by a reader:")
     val answered = writeHandlers.answer(
       PlacesOperations.AddPlace,
       addBody(periodStart = Some(WireYear(-1500L)), periodEnd = Some(WireYear(-1400L))),
@@ -536,7 +560,7 @@ final class PlacesControllersSuite extends FunSuite:
 
   test("site-types refine answers the not-yet-applied stub, and only for a writer"):
     val refused = handlers.answer(PlacesOperations.SiteTypesRefine, (), person)
-    assert(refused.isLeft, refused.toString)
+    assertRefusedByPermission(refused, Grant.CatalogueWrite, what = "site_types_refine by a reader:")
     val answered = writeHandlers.answer(PlacesOperations.SiteTypesRefine, (), person)
     assert(answered.isRight, answered.toString)
     val result = answered.toOption.get

@@ -205,7 +205,7 @@ final class PlacesControllers(places: PlaceService, limits: PlacesControllers.Li
       renamed <- places.rename(Place.Id.lift.carried(id), to)(using granted)
     yield wireRenamed(renamed)
 
-  def siteTypesRefine()(using granted: Granted.CatalogueWrite): Either[Problems, WirePlace.SiteTypesRefineResult] =
+  def siteTypesRefineStub()(using granted: Granted.CatalogueWrite): Either[Problems, WirePlace.SiteTypesRefineResult] =
     val _ = granted
     Right(
       WirePlace.SiteTypesRefineResult(
