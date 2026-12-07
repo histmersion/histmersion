@@ -170,8 +170,9 @@ replacement derivation or capture escape is allowed.
 
 A use-after-`consume` canary remains blocked by scalafmt 3.11.5: `consume ref: Ref^` reports
 ``identifier expected but ':' found`` (`ParseError=2`), as recorded in `spikes/safety.md` §2. No formatter exemption or
-hidden ownership effect is introduced. Safe mode is separate and is not enabled by this policy; it implies neither
-separation nor explicit nulls on this pin. Existing strict flags, capture checking, E-MUTABLE, E-SUPPRESS and explicit
+hidden ownership effect is introduced. Safe mode is separate and is not enabled by this part-kind policy; it implies
+neither separation nor explicit nulls on this pin. The safe-plugin policy above enables it, with separation checking
+and explicit nulls, for first-party plugin and used-upstream main sources. Existing strict flags, capture checking, E-MUTABLE, E-SUPPRESS and explicit
 null decisions remain. Compiler upgrades must preserve every existing canary and the new separation refusals.
 
 The verified parts' **check projects** (M-VERIFY) are the one place another compiler runs: Stainless's fork

@@ -20,71 +20,63 @@ Maven repository, plugins never shade. What changes is the authority a plugin ge
   collection, AI provider (HTTP), AI runtime (command line, SPI-9: `ai-claude-code`, `ai-codex`, `ai-opencode`, G40),
   secret vault, and reserved for after the cut-over: OCR provider (#107), notification sink (#95).
 
-### Safe plugin migration (owner decision, 2026-12-06)
+### Safe plugin migration (owner and coordinator decisions, 2026-12-06–07)
 
-D17 now requires a capture-checked SPI and first-party plugins compiled with all three of
-`-language:experimental.safe`, `-language:experimental.separationChecking` and `-Yexplicit-nulls`.
-The plugin template must use the same policy. The safety spike on `origin/spike-safety`,
-`rewrite/spikes/safety.md` §4 and §7.5, demonstrates this combination on the pinned compiler without
-`-experimental`; publishing a capture-checked API does not require that flag on an ordinary consumer.
-This replaces the publication argument for leaving the SPI unchecked in `capabilities.md` §6.
+D17 requires a capture-checked SPI with honest generation retention and a new SPI generation. First-party plugin
+main sources and the upstream parts those plugins use must compile with safe mode, separation checking and
+explicit nulls. First-party plugin and used-upstream test sources get capture checking, separation checking and
+explicit nulls, with safe mode absent so they can use the host testkit and test framework. Generate the policy in
+`project/enforcement` and verify it by LoadCheck against the effective Compile and Test options. The replacement plugin template must adopt the same policy.
 
-Registration deliberately retains authority: a fetcher, vault or collection may keep its plugin's HTTP, files or
-processes for the generation. The next capture-checked SPI must expose this in its types, including a named
-generation capture set on `Registry.add`, the registry's own authority, contribution storage and every adapter that
-carries it through the host and testkit. Unrestricted `A^` is insufficient for a retaining implementation: the
-contribution's captures must fit its generation. Retained helper parameters must carry their captures too. The current
-`SourceFetcher.Fetched.AfterCopies` fallback can retain authority and needs the same review; the arXiv spike did
-not exercise that callback. Captures must not be erased into a pure contribution, registry, fallback or result.
+The safety spike on `origin/spike-safety`, `rewrite/spikes/safety.md` §4 and §7.5, demonstrates the language flags
+on the pinned compiler without `-experimental`; a positive ordinary external consumer must preserve that publication
+property. This supersedes the publication argument for leaving the SPI unchecked in `capabilities.md` §6.
 
-Only `plugin-api` main sources form the reviewed trust category for `scala.caps.assumeSafe`. The compiler rule
-must identify that category from the generated project placement and the source configuration; a matching package
-name alone grants no trust. API tests, first-party plugins, plugin tests, upstream parts and every other part
-remain forbidden to use the annotation. All other suppression annotations and unsafe capture/null escapes remain
-forbidden in the API too. A trusted API entry point must be reviewed for the authority it obtains and retains;
-annotating a host, plugin implementation or library to make safe mode pass is outside this decision.
+Registration deliberately retains authority: fetchers, vaults and collections may keep their plugin's HTTP, files
+or processes for their generation. Registry parameters, host storage, retained helper parameters and deferred
+`AfterCopies` fallbacks must expose those captures. A successful abstract SPI compile is insufficient: the real
+retaining implementation and its adapters must compile together. The scoped generation design below replaces the
+formatter-blocked capture-set-member proposal.
 
-The build must generate the flags and verify them at load. Canaries must reject unsafe global access, written
-casts, reflection, suppressions and grant escapes in plugin sources, and `@assumeSafe` in both a plugin and API
-tests. Keep a positive ordinary external consumer to detect an accidental experimental publication requirement.
-E-CAST is the separate owner-approved written-cast rule; this migration does not replace it or PluginScan with a
-bytecode cast ban. Runtime grant checks still decide which hosts, roots, tools and registries are available.
-Source checking does not prove that an arbitrary external jar was built with these flags, nor does it prove plugin
-termination, generation shutdown or release; the SPI still has no close operation.
+Only `plugin-api` main sources form the reviewed trust category for `scala.caps.assumeSafe`. Generated placement
+and configuration identify that category; a package name grants no trust. API tests, first-party plugins, plugin
+tests, upstream parts and every other part remain forbidden to use the annotation. All other suppression
+annotations and unsafe capture/null escapes remain forbidden in the API too. API entries must be reviewed for
+the authority they obtain and retain; storage, plugin and upstream implementations gain no exemption.
 
-**Implementation status (2026-12-07):** the JSON facility moves the SPI to generation 9. `plugin-api` and
-first-party plugin parts still have `captureChecked = false`; the generation-retention migration and safe policy
-remain pending. The non-inline protected `Newtype.unwrap` prerequisite is implemented. Its five inherited JVM
-forwarders are recorded deliberately in `plugin-testkit/api/public-api.txt`; source visibility remains protected.
-E-SUPPRESS admits `assumeSafe` only when generated placement identifies both the `plugin-api` area and part,
-with `configuration=main`, and the source is not under `src/test`. Generated test configurations cannot acquire
-trust by using the API package or a main-looking source path. Positive and negative canaries cover API main,
-API tests, plugin main and plugin tests; API main still rejects `nowarn` and `unsafeNulls`. The JSON wrapper and
-its companion are the first product API entries using that trust category.
+Canaries must reject unsafe global access, written casts, reflection, suppressions and grant escapes under the
+actual generated plugin policy, including refusal of `assumeSafe` in plugins and API tests. E-CAST remains the
+written-cast rule; this migration does not replace it or PluginScan with a bytecode cast ban. Runtime grant checks
+continue to decide which hosts, roots, tools and registries are available. Source checks cannot prove the policy
+used to build an arbitrary external jar, termination, shutdown or release.
 
-The JSON library-call blocker is addressed by the reviewed facility below. The remaining migration prerequisites
-are separate:
+**Implementation status (2026-12-07):** SPI generation 11 exposes generation-scoped registration and deferred
+fetch captures. The retaining model, guarded host, testkit and first-party implementations compile together.
+The host/model/testkit suites and the first-party plugin integration suites pass. Safe main compilation covers
+first-party plugins and all used upstreams. The coordinator decision (2026-12-07) applies the same Test policy
+to both: capture checking, separation checking and explicit nulls, with safe mode absent for test infrastructure.
+LoadCheck verifies both configurations against that policy.
 
-- **Generation retention:** the token-based experiment compiles its SPI, but host storage and singleton lifetime
-  bounds still fail capture checking. The capture-set-member proposal below is blocked earlier by E-FORMAT:
-  the pinned scalafmt 3.11.5 rejects both `type Captures^` and `type Captures = {C}`. Its host implementation is
-  unvalidated. The coordinator must take formatter support to the owner in the M4 issue before this design can
-  proceed. No formatter bypass, direct internal `CapSet` encoding or storage trust annotation is introduced.
-- **Safe dependency closure:** upstream JSON readers now use the API, but the upstream parts themselves are
-  still unchecked. Safe plugins cannot call unchecked companion entry points merely because those methods now
-  delegate JSON parsing. The coordinator must settle checking the plugin-used upstream parts or moving their
-  required entry points into the API. Plugin-local `Plugin.Value` companions also still synthesize an unchecked
-  Iron `RuntimeConstraint.derived`; trusting plugins or upstream parts remains forbidden.
-- **Test policy:** first-party plugin tests call munit, the host testkit and host-side resource/process helpers.
-  The main/test applicability of safe mode needs an explicit coordinator decision; the current build has not
-  enabled a partial policy or claimed those unchecked test entry points are safe.
+The full build compiles, and all 129 enforcement canaries and all plugin/upstream tests pass. The forced whole-build
+run executes 1,329 tests; two unchanged `SettingsContractSuite` assertions fail because its expected catalog omits
+six existing Calibre/SQLite tool settings. This is a separate baseline failure, so the complete stack is not green.
 
-The plugin template generator exists on `master` at `modules/cli/.../PluginTemplate.scala`; it has not been
-re-implemented on this `next` chain. The retained bundle template-check script is not a generator. The replacement
-must adopt the same flags and checks when implemented; no Scala is copied from `master`.
+E-SUPPRESS now inspects the annotation's own written source span at the `WrittenCode` boundary. Safe mode's
+compiler-added markers are ignored; a written assumption outside API main remains refused. Safe mode itself
+refuses a written `assumeSafe` before the rules plugin runs. Positive annotation-free code and both written
+annotation controls are exercised separately.
 
-Safe/separation flags, their LoadCheck policy, the capture-checked SPI generation, host migration and full plugin safety
-canaries remain pending. The build does not claim that first-party plugins are in safe mode.
+SPI generation 10 provides URI parsing/resolution, UTF-8/Latin-1 decoding, immutable UTF-8 bytes, form encoding,
+and the upstream MD5 checksum through reviewed API entries. They operate only on supplied values in memory;
+they obtain no host authority. Upstreams no longer invoke URI constructors, encoders, charsets or digest factories
+directly. The value facade keeps its opaque type in the reviewed API, delegates validation-free wrapping and
+host conversion to Newtype, and inherits equality through its Newtype bound. Its ordering has the facade's exact
+type; calls such as `sorted[Log.Line]` avoid inference widening to that bound. The SPI declarations themselves
+are checked; only these value facilities and JSON are trusted. No plugin or upstream trust annotation is added.
+
+The template generator exists on `master` at `modules/cli/.../PluginTemplate.scala`; it has not been re-implemented
+on this `next` chain. The retained bundle template-check script is not a generator. Its replacement must adopt
+the policy when implemented; no Scala is copied from `master`.
 
 ### JSON facility (SPI generation 9)
 
@@ -101,7 +93,7 @@ returns an immutable copy. The API allow-list gains only the already approved AS
 derivation. Calibre and the OpenAlex, CORE, Unpaywall, Europe PMC, PMC, archive.org and landing readers use this
 facility. Their surrounding request, parsing and fallback behavior stays the same.
 
-### Scoped generation lifetime (coordinator design)
+### Scoped generation lifetime (SPI generation 11)
 
 The host owns each registration context and stages its grants and registries together. `Plugin.register` receives
 `Plugin.Context^`; its grants capture that context, and each registry refines `scope` to `Context.this.type`.
@@ -115,7 +107,9 @@ declaring class and charged that inaccessible root to the caller. `PluginGenerat
 `[C^] => A^{C} => B`: the capture set belongs to the callback, while `B` is data. Both this syntax and the singleton
 registry refinements parse with scalafmt 3.11.5. No abstract capture-set member, alias or internal encoding is used.
 The failed `C <: A^` method bound is absent. Cross-module host compilation, rather than a same-file probe,
-validates the boxed result and its caller.
+validates the boxed result and its caller. Capture-checking imports enable the written syntax in the implementation
+slice before the policy PR. They do not define policy coverage: the generated flags and LoadCheck enforce every
+source and configuration once the policy is activated.
 
 Every vault, fetcher and collection operation borrows its implementation through this bracket. `Fetched` and
 `Fallback` carry their retained captures. The host checks a deferred answer, tries its copies and runs its fallback
@@ -129,12 +123,14 @@ that capture checking closes a class loader, interrupts a running call or proves
 manifest grant checks and PluginScan remain necessary for external jars.
 
 The generated policy requires capture checking, safe mode, separation checking and explicit nulls for first-party
-plugin and used-upstream main sources. First-party plugin Test keeps capture checking, separation checking and
-explicit nulls, with safe mode absent for its host testkit. LoadCheck inspects the effective Compile and Test tasks.
-The isolated canaries compile the actual SPI sources and the actual host storage/lending sources: they admit
-retained registration and borrowed data results, refuse unrelated grants and contribution/closure/fallback escapes,
-and check an ordinary external consumer without `-experimental`. Unsafe globals, casts, reflection, nulls and
-written suppressions also have refusals. Upstream Test requires a decision before enabling that configuration.
+plugin and used-upstream main sources. Their Test sources keep capture checking, separation checking and
+explicit nulls, with safe mode absent for the host testkit and test framework. LoadCheck inspects the effective
+Compile and Test tasks.
+The isolated canaries compile the actual SPI and host storage/lending sources. They admit registration retaining
+a generation grant and borrowed data results. They reject unrelated grants, contribution/closure/fallback escapes
+and attempts to hide authority in a value facade. An ordinary external consumer compiles without `-experimental`.
+Unsafe globals, casts, reflection, nulls and written suppressions also have refusals. The policy canary verifies
+the generated main and Test flags for plugins and used upstreams.
 
 ### Collection prerequisite (M4, SPI generation 7)
 
