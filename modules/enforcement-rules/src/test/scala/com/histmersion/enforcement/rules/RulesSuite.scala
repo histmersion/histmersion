@@ -42,6 +42,17 @@ final class RulesSuite extends munit.FunSuite:
     refuses(Rule.Suppress, infra, file(header + "import scala.language.unsafeNulls\nfinal class A\n"))
     admits(infra, file(header + "final class A\n"))
 
+  test("E-SUPPRESS: only generated plugin-api main placement may assume safety"):
+    val source = "package com.histmersion.plugin.api\n\nimport scala.caps.assumeSafe\n\n@assumeSafe object Trusted\n"
+    val api = Placement("plugin-api", "plugin-api", List("com.histmersion.plugin.api"))
+    admits(api, file(source))
+    refuses(Rule.Suppress, api, Map("src/test/scala/Trusted.scala" -> source))
+    refuses(Rule.Suppress, api.copy(configuration = "test"), file(source))
+    refuses(Rule.Suppress, api.copy(configuration = ""), file(source))
+    refuses(Rule.Suppress, api.copy(area = "plugins-fetchers", part = "plugin"), file(source))
+    refuses(Rule.Suppress, api.copy(area = "upstreams-openalex", part = "upstream"), file(source))
+    refuses(Rule.Suppress, infra, file(header + "import scala.caps.assumeSafe\n\n@assumeSafe object Trusted\n"))
+
   test("E-COMMENT: any comment, Scaladoc outside the public API modules included"):
     refuses(Rule.Comment, infra, file(header + "final class A // why\n"))
     refuses(Rule.Comment, infra, file(header + "/** docs */\nfinal class A\n"))

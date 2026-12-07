@@ -28,6 +28,7 @@ object Probe:
   def pluginOptions(placement: Placement): List[String] = List(
     s"-P:histmersion:area=${placement.area}",
     s"-P:histmersion:part=${placement.part}",
+    s"-P:histmersion:configuration=${placement.configuration}",
     s"-P:histmersion:roots=${placement.roots.mkString(";")}"
   )
 
