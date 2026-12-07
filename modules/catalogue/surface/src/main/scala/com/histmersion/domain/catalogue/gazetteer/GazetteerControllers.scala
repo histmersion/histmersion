@@ -1,5 +1,6 @@
 package com.histmersion.domain.catalogue.gazetteer
 
+import scala.caps.SharedCapability
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
 
 import scala.util.Try
@@ -24,7 +25,7 @@ final class GazetteerControllers(
     jobs: JobService,
     runner: CatalogueJobs^,
     limits: GazetteerControllers.Limits
-):
+) extends SharedCapability:
   import GazetteerControllers.*
 
   def sources()(using granted: Granted.CatalogueRead): Either[Problems, Vector[WireGazetteer.SourceInfo]] =

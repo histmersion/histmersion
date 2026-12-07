@@ -1,9 +1,11 @@
 package com.histmersion.server
 
+import com.histmersion.domain.library.stored.StoredIngest
 import com.histmersion.api.catalogue.periods.PeriodsOperations
 import com.histmersion.api.kernel.BuildId
 import com.histmersion.api.settings.instance.{About, Info}
 import com.histmersion.config.settings.{LayeredSettings, Layers, ReferenceConf, Ui}
+import com.histmersion.config.library.IngestConfig
 import com.histmersion.domain.catalogue.gazetteer.{
   CatalogueJobs,
   Gazetteer,
@@ -14,22 +16,40 @@ import com.histmersion.domain.catalogue.gazetteer.{
 }
 import com.histmersion.domain.catalogue.periods.{HistoricalPeriod, PeriodoDataset, PeriodService, PeriodsSources}
 import com.histmersion.domain.catalogue.places.{CatalogueState, PlacesControllers, PlaceService}
+import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.domain.kernel.paging.Paging
 import com.histmersion.domain.kernel.time.Year
-import com.histmersion.domain.personal.{Bookmark, BookmarkService, Note, NoteService, Referables}
+import com.histmersion.domain.library.ingest.{Converter, Ingest, Originals, StoredOriginals, Worker}
+import com.histmersion.domain.library.LibraryState
+import com.histmersion.domain.library.citations.{Articles, CitationService, Cited}
+import com.histmersion.domain.library.findings.FindingService
+import com.histmersion.domain.library.notes.stored.NoteYaml
+import com.histmersion.domain.library.sources.{ArticleMentions, Body, Passages, Source, SourceService}
+import com.histmersion.domain.personal.{
+  Bookmark,
+  BookmarkService,
+  Note,
+  NoteService,
+  Personal,
+  ReadingService,
+  ReadMark,
+  Target
+}
 import com.histmersion.kernel.Secret
 import com.histmersion.operations.registry.Mcp
 import com.histmersion.util.database.Schema
 import com.histmersion.util.http.{Http, HttpProblem}
-import com.histmersion.util.identity.{Ids, Origin}
+import com.histmersion.util.identity.{Ids, Origin, Readables, Referables, Reference}
 import com.histmersion.util.jobs.{Job, JobService}
 import com.histmersion.util.plugins.Grants
 import com.histmersion.util.storage.{Content, Files, Key, Location}
 import com.histmersion.util.nonempty.NonEmptyVector
 import com.histmersion.util.runtime.{Graph, Live}
+import com.histmersion.util.ocr.ConverterSupervisor
 import com.histmersion.util.settings.{Access, Reload, Restarter, Roles, SettingsFile}
 import java.time.{Clock, Instant, ZoneOffset}
+import org.ekrich.config.ConfigFactory
 import java.util.Random
 import java.util.concurrent.atomic.AtomicReference
 
@@ -38,26 +58,15 @@ final case class TestComposition(
     trusted: Vector[Access.Network],
     trustedAs: Roles.Name,
     keyed: TestComposition.Keyed = TestComposition.Keyed(Vector.empty, None),
-    mcpLimits: Mcp.Limits = TestComposition.mcpLimits
+    mcpLimits: Mcp.Limits = TestComposition.mcpLimits,
+    ingestItems: Ingest.Queue.Items = TestComposition.noItems
 ):
-  def composition: Composition^ = composition(
-    PlaceService.InMemory(AtomicReference(CatalogueState.empty)),
-    TestComposition.placesLimits,
-    PeriodService.InMemory(AtomicReference(PeriodService.State(Vector.empty, Map.empty))),
-    PeriodsSources(
-      seedDocument = () => Right(PeriodsOperations.DatasetBody("""{"authorities":{}}""")),
-      download = _ => Left(NonEmptyVector.one(HistoricalPeriod.Problem.UnknownSource)),
-      collections = Vector.empty
-    )
-  )
+  val library: AtomicReference[LibraryState] = AtomicReference(LibraryState.empty)
+
+  def composition: Composition^ = memory(TestComposition.noConverter)
 
   def composition(periods: PeriodService, periodsSources: PeriodsSources): Composition^ =
-    composition(
-      PlaceService.InMemory(AtomicReference(CatalogueState.empty)),
-      TestComposition.placesLimits,
-      periods,
-      periodsSources
-    )
+    memory(TestComposition.noConverter, periods = periods, periodsSources = periodsSources)
 
   def composition(
       places: PlaceService,
@@ -65,15 +74,12 @@ final case class TestComposition(
       periods: PeriodService,
       periodsSources: PeriodsSources
   ): Composition^ =
-    composition(
-      places,
-      placesLimits,
-      periods,
-      periodsSources,
-      TestComposition.gazetteer,
-      TestComposition.gazetteerFiles,
-      TestComposition.gazetteerLimits,
-      TestComposition.gazetteerSettings
+    memory(
+      TestComposition.noConverter,
+      places = places,
+      placesLimits = placesLimits,
+      periods = periods,
+      periodsSources = periodsSources
     )
 
   def composition(
@@ -86,11 +92,110 @@ final case class TestComposition(
       gazetteerLimits: GazetteerControllers.Limits,
       gazetteerSettings: CatalogueJobs.Settings
   ): Composition^ =
+    memory(
+      TestComposition.noConverter,
+      places = places,
+      placesLimits = placesLimits,
+      periods = periods,
+      periodsSources = periodsSources,
+      gazetteer = gazetteer,
+      gazetteerFiles = gazetteerFiles,
+      gazetteerLimits = gazetteerLimits,
+      gazetteerSettings = gazetteerSettings
+    )
+
+  def converting(converter: Converter): Composition^ = memory(converter)
+
+  def supervising(supervisor: ConverterSupervisor): Composition^ = memory(TestComposition.noConverter, supervisor)
+
+  private def memory(
+      converter: Converter,
+      supervisor: ConverterSupervisor = ConverterSupervisor.none,
+      places: PlaceService = PlaceService.InMemory(AtomicReference(CatalogueState.empty)),
+      placesLimits: PlacesControllers.Limits = TestComposition.placesLimits,
+      periods: PeriodService = PeriodService.InMemory(AtomicReference(PeriodService.State(Vector.empty, Map.empty))),
+      periodsSources: PeriodsSources = TestComposition.noPeriodsSources,
+      gazetteer: GazetteerService = TestComposition.gazetteer,
+      gazetteerFiles: Gazetteer.Files^ = TestComposition.gazetteerFiles,
+      gazetteerLimits: GazetteerControllers.Limits = TestComposition.gazetteerLimits,
+      gazetteerSettings: CatalogueJobs.Settings = TestComposition.gazetteerSettings
+  ): Composition^ =
+    val originals =
+      StoredOriginals(originals = Files.inMemory(Location.IngestOriginals), acquired = Files.inMemory(Location.Spool))
+    val sources = SourceService.InMemory(
+      library,
+      SourceService.Site(
+        clock = TestComposition.clock,
+        passages = TestComposition.passages,
+        fullText = Body.Length(60000),
+        chunk = Body.Length(4000),
+        mentions = ArticleMentions.none,
+        ids = Ids(TestComposition.clock, Random(7)),
+        origin = TestComposition.origin
+      )
+    )
+    serving(
+      sources = sources,
+      findings = FindingService.InMemory(library, sources),
+      citations = CitationService.InMemory(
+        library,
+        CitationService.Site(
+          sources = sources,
+          articles = Articles.none,
+          depth = Cited.Graph.Depth(2),
+          deepest = Cited.Graph.Depth(4)
+        )
+      ),
+      originals = originals,
+      items = ingestItems,
+      converter = converter,
+      supervisor = supervisor,
+      places = places,
+      placesLimits = placesLimits,
+      periods = periods,
+      periodsSources = periodsSources,
+      gazetteer = gazetteer,
+      gazetteerFiles = gazetteerFiles,
+      gazetteerLimits = gazetteerLimits,
+      gazetteerSettings = gazetteerSettings
+    )
+
+  def serving(
+      sources: SourceService,
+      findings: FindingService,
+      citations: CitationService,
+      originals: Originals = StoredOriginals(
+        originals = Files.inMemory(Location.IngestOriginals),
+        acquired = Files.inMemory(Location.Spool)
+      ),
+      items: Ingest.Queue.Items = TestComposition.noItems,
+      converter: Converter = TestComposition.noConverter,
+      supervisor: ConverterSupervisor = ConverterSupervisor.none,
+      places: PlaceService = PlaceService.InMemory(AtomicReference(CatalogueState.empty)),
+      placesLimits: PlacesControllers.Limits = TestComposition.placesLimits,
+      periods: PeriodService = PeriodService.InMemory(AtomicReference(PeriodService.State(Vector.empty, Map.empty))),
+      periodsSources: PeriodsSources = TestComposition.noPeriodsSources,
+      gazetteer: GazetteerService = TestComposition.gazetteer,
+      gazetteerFiles: Gazetteer.Files^ = TestComposition.gazetteerFiles,
+      gazetteerLimits: GazetteerControllers.Limits = TestComposition.gazetteerLimits,
+      gazetteerSettings: CatalogueJobs.Settings = TestComposition.gazetteerSettings
+  ): Composition^ =
     val layers = Layers
       .of(reference, Layers.UserFile.none, Map.empty)
       .fold(problem => throw AssertionError(problem.toString), identity)
+    val ingest =
+      IngestConfig
+        .settings(layers.resolved.withFallback(ConfigFactory.parseString(LibraryOracleServer.bundled)).resolve())
+        .fold(problem => throw AssertionError(problem.toString), identity)
     val file = SettingsFile.InMemory(AtomicReference(None))
     val settings = LayeredSettings(layers, ReferenceConf.of(reference).catalogue, file)
+    val jobs = JobService.InMemory(
+      AtomicReference(Map.empty[Id[Job], Job]),
+      TestComposition.clock,
+      Ids(TestComposition.clock, Random(5))
+    )
+    val queued = Ingest.Queue(sources, originals, jobs, items, ingest.limits.uploadBytes, details = StoredIngest)
+    val queue = Worker(queued, sources, originals, jobs, converter)
     Composition(
       settings = settings,
       access = Access(
@@ -115,11 +220,7 @@ final case class TestComposition(
         sourceUrl = Some(About.Build.Source("https://github.com/histmersion/histmersion"))
       ),
       schema = Schema.Version("116"),
-      jobs = JobService.InMemory(
-        AtomicReference(Map.empty[Id[Job], Job]),
-        TestComposition.clock,
-        Ids(TestComposition.clock, Random(5))
-      ),
+      jobs = jobs,
       ui = bundledUi,
       webBuild = TestComposition.build,
       sessions = TestComposition.sessions,
@@ -133,6 +234,16 @@ final case class TestComposition(
           referables = Referables.none
         )
       ),
+      reading = ReadingService.InMemory(
+        AtomicReference(Map.empty[(Personal.Owner, Reference.Kind, Target.Key), ReadMark]),
+        ReadingService.Site(
+          clock = TestComposition.clock,
+          ids = Ids(TestComposition.clock, Random(29)),
+          origin = TestComposition.origin,
+          referables = Referables.none,
+          readables = Readables.none
+        )
+      ),
       periods = periods,
       periodsSources = periodsSources,
       periodsBounds = TestComposition.periodsBounds,
@@ -144,11 +255,21 @@ final case class TestComposition(
       gazetteerSettings = gazetteerSettings,
       clock = TestComposition.clock,
       listLimit = Live.fixed(Paging.Size(200)),
+      noteLength = Live.fixed(Note.Length(50000)),
       mcpLimits = Live.fixed(mcpLimits),
+      sources = sources,
+      originals = originals,
+      ingestQueue = queue,
+      uploadLimit = ingest.limits.uploadBytes,
+      findings = findings,
+      citations = citations,
+      sourceNotes = NoteYaml(),
+      doiResolver = Source.Doi.Resolver("https://doi.org/"),
       reloading = Reloading(Graph[Layers, Http^{}](layers, TestComposition.clock), settings, Reload.Drain(0L))(using
         TestComposition.offline
       ),
-      restarter = Restarter.manual
+      restarter = Restarter.manual,
+      converterSupervisor = supervisor
     )
 
   def bundledUi: Ui =
@@ -162,7 +283,22 @@ final case class TestComposition(
       .fold(problem => throw AssertionError(problem.toString), identity)
 
 object TestComposition:
+  def noConverter: Converter = new Converter:
+    def convert(original: Originals.Download, quality: Converter.Quality): Either[Problems, Converter.Document] =
+      Left(NonEmptyVector.one(Converter.Problem.Refused))
+
+  def noItems: Ingest.Queue.Items = new Ingest.Queue.Items:
+    def check(item: Ingest.Item): Either[Problems, Unit] =
+      Left(NonEmptyVector.one(Ingest.Problem.MissingItem(item)))
+
   final case class Keyed(networks: Vector[Access.Network], key: Option[Secret[Access.Written]])
+
+  def noPeriodsSources: PeriodsSources =
+    PeriodsSources(
+      seedDocument = () => Right(PeriodsOperations.DatasetBody("""{"authorities":{}}""")),
+      download = _ => Left(NonEmptyVector.one(HistoricalPeriod.Problem.UnknownSource)),
+      collections = Vector.empty
+    )
 
   def periodsBounds: PeriodoDataset.Bounds =
     PeriodoDataset.Bounds(minYear = Year(-3000000L), maxYear = Year(2100L))
@@ -236,6 +372,16 @@ object TestComposition:
   )
 
   def clock: Clock = Clock.fixed(Instant.parse("2026-12-05T10:15:30Z"), ZoneOffset.UTC)
+
+  def passages: Passages.Limits =
+    Passages.Limits(
+      shown = Passages.Count(10),
+      maxShown = Passages.Count(50),
+      context = Body.Length(600),
+      maxContext = Body.Length(3000),
+      maxMatches = Passages.Count(10000),
+      time = Passages.Millis(2000L)
+    )
 
   def origin: Id[Origin] = Id.v7[Origin](Instant.parse("2026-12-05T10:00:00Z"), Id.Random(high = 1L, low = 2L))
 

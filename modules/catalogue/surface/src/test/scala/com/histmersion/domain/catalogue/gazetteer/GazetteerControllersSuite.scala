@@ -175,7 +175,7 @@ final class GazetteerControllersSuite extends FunSuite:
       clock,
       Ids(clock, SecureRandom())
     )
-    val runner: CatalogueJobs^{files} = CatalogueJobs(
+    val runner: CatalogueJobs = CatalogueJobs(
       jobs = jobs,
       gazetteer = gazetteer,
       files = files,
@@ -209,7 +209,7 @@ final class GazetteerControllersSuite extends FunSuite:
         pointAreaKinds = Gazetteer.DefaultPointAreaKinds.toSet
       )
     )
-    val controllers: GazetteerControllers^{files} = GazetteerControllers(
+    val controllers: GazetteerControllers = GazetteerControllers(
       gazetteer = gazetteer,
       files = files,
       jobs = jobs,
@@ -219,7 +219,7 @@ final class GazetteerControllersSuite extends FunSuite:
         toleranceKm = GazetteerService.ToleranceKm(10.0)
       )
     )
-    val handlers: GazetteerHandlers^{controllers} = GazetteerHandlers(controllers, authorizer)
+    val handlers: GazetteerHandlers = GazetteerHandlers(controllers, authorizer)
 
   private def emptyRig: Rig^ =
     new Rig(Gazetteer.Manifest(Vector.empty), Map.empty, Map.empty, Vector.empty)

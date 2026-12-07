@@ -1,5 +1,6 @@
 package com.histmersion.domain.catalogue.gazetteer
 
+import scala.caps.SharedCapability
 import com.histmersion.api.catalogue.periods.HistoricalPeriod as WirePeriod
 import com.histmersion.api.jobs.{InitPlan, JobDetail, SkippedPeriod}
 import com.histmersion.domain.catalogue.periods.{
@@ -43,7 +44,7 @@ final class CatalogueJobs(
     bounds: PeriodoDataset.Bounds,
     clock: Clock,
     settings: CatalogueJobs.Settings
-):
+) extends SharedCapability:
   private val pending = new ConcurrentLinkedQueue[Id[Job]]()
 
   def enqueue(job: Id[Job]): Unit =

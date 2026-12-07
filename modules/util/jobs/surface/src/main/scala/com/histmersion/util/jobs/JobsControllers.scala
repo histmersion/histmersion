@@ -18,11 +18,12 @@ final class JobsControllers(jobs: JobService):
 
 object JobsControllers:
   def info(job: Job): JobInfo =
+    val ingest = job.detail.flatMap(raw => Try(readFromString[JobInfo.Ingest](raw.shown)).toOption)
     JobInfo(
       id = JobInfo.Id.lift.carried(Wire.lifted(job.id.shown)),
       kind = JobInfo.Kind.lift.carried(Wire.lifted(job.kind.shown)),
       status = JobInfo.Status.lift.carried(Wire.lifted(stageWire(job.stage))),
-      citekey = None,
+      citekey = ingest.map(_.citekey),
       progress = job.progress.map(note => JobInfo.Progress.lift.carried(Wire.lifted(note.shown))),
       problems = job.problems.map(entries =>
         entries.map(entry =>
@@ -33,10 +34,11 @@ object JobsControllers:
           )
         )
       ),
-      sha256 = None,
+      sha256 = ingest.map(_.sha256),
       createdAt = JobInfo.CreatedAt.lift.carried(Wire.lifted(job.created.shown)),
       updatedAt = JobInfo.UpdatedAt.lift.carried(Wire.lifted(job.updated.shown)),
-      acquireItem = None,
+      acquireItem =
+        ingest.flatMap(_.acquireItem).map(item => JobInfo.AcquireItem.lift.carried(Wire.lifted(item.shown))),
       detail = job.detail.flatMap(raw => Try(readFromString[JobDetail](raw.shown)(using detailCodec)).toOption)
     )
 

@@ -26,6 +26,13 @@ final case class JobInfo(
       CanEqual
 
 object JobInfo:
+  final case class Ingest(citekey: Citekey, sha256: Sha256, acquireItem: Option[Ingest.Item])
+      derives KindlingsJsonValueCodec
+
+  object Ingest:
+    type Item = Item.T
+    object Item extends Newtype[Int, Pure]
+
   type Id = Id.T
   object Id extends Newtype[String, Pure]
 

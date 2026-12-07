@@ -6,11 +6,28 @@ import com.histmersion.api.catalogue.places.PlacesOperations
 import com.histmersion.api.jobs.JobsOperations
 import com.histmersion.api.kernel.BuildId
 import com.histmersion.api.kernel.operation.{Command, Operation}
+import com.histmersion.api.library.ingest.IngestOperations
+import com.histmersion.domain.library.ingest.{
+  Controllers as IngestControllers,
+  Handlers as IngestHandlers,
+  Originals,
+  Upload
+}
+import com.histmersion.api.library.LibraryOperations
 import sttp.model.Header
 import sttp.tapir.model.ServerRequest
 import sttp.tapir.server.interceptor.{RequestInterceptor, RequestResult}
 import sttp.tapir.server.interceptor.RequestInterceptor.RequestResultTransform
 import com.histmersion.api.personal.PersonalOperations
+import com.histmersion.domain.library.{LibraryControllers, LibraryHandlers, WritingControllers}
+import com.histmersion.domain.library.citations.CitationService
+import com.histmersion.domain.library.findings.FindingService
+import com.histmersion.domain.library.notes.SourceNote
+import com.histmersion.domain.library.page.SourcePages
+import com.histmersion.domain.library.sources.{Source, SourceService}
+import com.histmersion.kernel.Newtype
+import io.github.iltotore.iron.constraint.any.Pure
+import com.histmersion.kernel.boundary.markdown.MarkdownHtml
 import com.histmersion.api.settings.SettingsOperations
 import com.histmersion.api.settings.instance.{About, Info, InstanceOperations, UiConfig}
 import com.histmersion.config.settings.Ui
@@ -25,7 +42,14 @@ import com.histmersion.domain.catalogue.periods.{
 }
 import com.histmersion.domain.catalogue.places.{PlacesControllers, PlaceService, PlacesHandlers}
 import com.histmersion.domain.kernel.paging.Paging
-import com.histmersion.domain.personal.{BookmarkService, MarksControllers, MarksHandlers, NoteService}
+import com.histmersion.domain.personal.{
+  BookmarkService,
+  MarksControllers,
+  MarksHandlers,
+  Note,
+  NoteService,
+  ReadingService
+}
 import com.histmersion.operations.grant.Authorizer
 import com.histmersion.kernel.boundary.text.Show.shown
 import com.histmersion.operations.registry.{Mcp, Registry, Tool}
@@ -37,7 +61,11 @@ import com.histmersion.config.personal.PersonalConfig
 import com.histmersion.config.settings.{Layers, McpConfig}
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.util.nonempty.NonEmptyVector
-import com.histmersion.util.runtime.{Graph, Hot, Live, Plan}
+import com.histmersion.util.runtime.{Graph, Hot, Live, Plan, Scope}
+import com.histmersion.util.ocr.ConverterSupervisor
+import com.histmersion.domain.library.ingest.Worker
+import com.histmersion.config.library.OcrConfig
+import scribe.Logger
 import com.histmersion.util.settings.Setting
 import com.histmersion.util.settings.instance.{InstanceControllers, InstanceHandlers}
 import com.histmersion.util.settings.{
@@ -51,6 +79,7 @@ import com.histmersion.util.settings.{
 }
 import com.histmersion.api.kernel.time.Year
 import hearth.kindlings.di.DI
+import scala.caps.SharedCapability
 import sttp.shared.Identity
 import sttp.tapir.AnyEndpoint
 import sttp.tapir.server.ServerEndpoint
@@ -69,6 +98,7 @@ final class Composition(
     val sessions: SessionKey,
     val bookmarks: BookmarkService,
     val notes: NoteService,
+    val reading: ReadingService,
     val periods: PeriodService,
     val periodsSources: PeriodsSources,
     val periodsBounds: PeriodoDataset.Bounds,
@@ -78,12 +108,35 @@ final class Composition(
     val gazetteerFiles: Gazetteer.Files^,
     val gazetteerLimits: GazetteerControllers.Limits,
     val gazetteerSettings: CatalogueJobs.Settings,
-    val clock: Clock,
+    private val clock: Clock,
     val listLimit: Live[Paging.Size],
+    val noteLength: Live[Note.Length],
     val mcpLimits: Live[Mcp.Limits],
+    val sources: SourceService,
+    val originals: Originals,
+    val ingestQueue: Worker,
+    val uploadLimit: Upload.Size,
+    val findings: FindingService,
+    val citations: CitationService,
+    val sourceNotes: SourceNote.Format,
+    val doiResolver: Source.Doi.Resolver,
     val reloading: Reloading^,
-    val restarter: Restarter
-):
+    val restarter: Restarter,
+    val converterSupervisor: ConverterSupervisor = ConverterSupervisor.none,
+    val ocrParallelism: OcrConfig.Parallelism = OcrConfig.Parallelism(1)
+) extends SharedCapability:
+  def startOcr()(using Scope): Unit =
+    converterSupervisor.start()
+    ingestQueue
+      .recover()
+      .fold(
+        problems => throw IllegalStateException(s"OCR recovery failed: ${problems.toString}"),
+        count => Logger.root.info(s"OCR recovery: $count unfinished job(s) marked failed")
+      )
+    OcrConfig.Parallelism.workers(ocrParallelism).foreach { _ =>
+      val _ = Scope.fork(ingestQueue.run())
+    }
+
   lazy val page: UiConfig = UiConfig(
     tiles = UiConfig.Tiles.lift.rewrapped(ui.tiles),
     tilesMaxZoom = UiConfig.Zoom.lift.rewrapped(ui.tilesMaxZoom),
@@ -146,18 +199,20 @@ final class Composition(
       registry.commands[PeriodsOperations](PeriodsOperations) ++
       registry.commands[PlacesOperations](PlacesOperations) ++
       registry.commands[GazetteerOperations](GazetteerOperations) ++
-      registry.commands[JobsOperations](JobsOperations)
+      registry.commands[JobsOperations](JobsOperations) ++
+      registry.commands[LibraryOperations](LibraryOperations)
   )
   lazy val requirements: Operation.Requirements = Operation.Requirements(
     InstanceOperations.requirements ++ SettingsOperations.requirements ++ PersonalOperations.requirements ++
       PeriodsOperations.requirements ++
       PlacesOperations.requirements ++
       GazetteerOperations.requirements ++
-      JobsOperations.requirements
+      JobsOperations.requirements ++
+      LibraryOperations.requirements ++ IngestOperations.requirements
   )
-  lazy val settingsService: SettingsService^{reloading} = SettingsService(settings, reloading, restarter)
-  lazy val settingsControllers: SettingsControllers^{reloading} = SettingsControllers(settingsService, answers)
-  lazy val settingsHandlers: SettingsHandlers^{reloading} = SettingsHandlers(settingsControllers, authorizer)
+  lazy val settingsService: SettingsService = SettingsService(settings, reloading, restarter)
+  lazy val settingsControllers: SettingsControllers = SettingsControllers(settingsService, answers)
+  lazy val settingsHandlers: SettingsHandlers = SettingsHandlers(settingsControllers, authorizer)
   lazy val instanceControllers: InstanceControllers = DI.wire[InstanceControllers]
   lazy val instanceHandlers: InstanceHandlers = DI.wire[InstanceHandlers]
   lazy val marksControllers: MarksControllers = DI.wire[MarksControllers]
@@ -168,7 +223,7 @@ final class Composition(
   lazy val placesHandlers: PlacesHandlers = PlacesHandlers(placesControllers, authorizer)
   lazy val jobsControllers: JobsControllers = new JobsControllers(jobs)
   lazy val jobsHandlers: JobsHandlers = new JobsHandlers(jobsControllers, authorizer)
-  lazy val runner: CatalogueJobs^{gazetteerFiles} = new CatalogueJobs(
+  lazy val runner: CatalogueJobs = new CatalogueJobs(
     jobs = jobs,
     gazetteer = gazetteer,
     files = gazetteerFiles,
@@ -178,45 +233,72 @@ final class Composition(
     clock = clock,
     settings = gazetteerSettings
   )
-  lazy val gazetteerControllers: GazetteerControllers^{gazetteerFiles} =
+  lazy val gazetteerControllers: GazetteerControllers =
     new GazetteerControllers(gazetteer, gazetteerFiles, jobs, runner, gazetteerLimits)
-  lazy val gazetteerHandlers: GazetteerHandlers^{gazetteerControllers} =
+  lazy val gazetteerHandlers: GazetteerHandlers =
     new GazetteerHandlers(gazetteerControllers, authorizer)
+  lazy val libraryControllers: LibraryControllers = DI.wire[LibraryControllers]
+  lazy val writingControllers: WritingControllers = DI.wire[WritingControllers]
+  lazy val ingestControllers: IngestControllers = IngestControllers(sources, originals, ingestQueue)
+  lazy val ingestHandlers: IngestHandlers = DI.wire[IngestHandlers]
+  lazy val libraryHandlers: LibraryHandlers = DI.wire[LibraryHandlers]
+  lazy val sourcePages: SourcePages = SourcePages(
+    sources = sources,
+    findings = findings,
+    citations = citations,
+    prose = MarkdownHtml.tables,
+    resolver = doiResolver
+  )
+  lazy val pages: ServerPages = ServerPages(
+    sources = sourcePages,
+    authentication = authentication,
+    authorizer = authorizer,
+    answers = answers,
+    build = webBuild
+  )
 
-  def options: NettySyncServerOptions =
+  private[server] def options: NettySyncServerOptions =
     NettySyncServerOptions.customiseInterceptors
       .decodeFailureHandler(registry.decodeFailures)
       .prependInterceptor(Composition.stamped(webBuild))
       .options
 
-  def documented: Vector[AnyEndpoint] =
+  private[server] def documented: Vector[AnyEndpoint] =
     registry.documented[InstanceOperations](InstanceOperations) ++
       registry.documented[SettingsOperations](SettingsOperations) ++
       registry.documented[PersonalOperations](PersonalOperations) ++
       registry.documented[PeriodsOperations](PeriodsOperations) ++
       registry.documented[PlacesOperations](PlacesOperations) ++
       registry.documented[GazetteerOperations](GazetteerOperations) ++
-      registry.documented[JobsOperations](JobsOperations)
+      registry.documented[JobsOperations](JobsOperations) ++
+      registry.documented[LibraryOperations](LibraryOperations) ++
+      registry.documented[IngestOperations](IngestOperations)
 
-  def endpoints: Vector[ServerEndpoint[Any, Identity]] =
+  private[server] def endpoints: Vector[ServerEndpoint[Any, Identity]] =
     registry.rest[InstanceOperations](InstanceOperations, instanceHandlers) ++
       registry.rest[SettingsOperations](SettingsOperations, settingsHandlers) ++
       registry.rest[PersonalOperations](PersonalOperations, marksHandlers) ++
       registry.rest[PeriodsOperations](PeriodsOperations, periodsHandlers) ++
       registry.rest[GazetteerOperations](GazetteerOperations, gazetteerHandlers) ++
       registry.rest[PlacesOperations](PlacesOperations, placesHandlers) ++
-      registry.rest[JobsOperations](JobsOperations, jobsHandlers)
+      registry.rest[JobsOperations](JobsOperations, jobsHandlers) ++
+      registry.rest[LibraryOperations](LibraryOperations, libraryHandlers) ++
+      registry.rest[IngestOperations](IngestOperations, ingestHandlers).map { endpoint =>
+        val limit: Composition.BodyLimit = Composition.BodyLimit.lift.carried(uploadLimit)
+        Composition.BodyLimit.bounded(limit, endpoint)
+      }
 
-  def tools: Vector[Tool] =
+  private[server] def tools: Vector[Tool] =
     registry.tools[InstanceOperations](InstanceOperations, Tool.Rendering.of(InstanceOperations)) ++
       registry.tools[SettingsOperations](SettingsOperations, Tool.Rendering.of(SettingsOperations)) ++
       registry.tools[PersonalOperations](PersonalOperations, Tool.Rendering.of(PersonalOperations)) ++
       registry.tools[PeriodsOperations](PeriodsOperations, Tool.Rendering.of(PeriodsOperations)) ++
       registry.tools[PlacesOperations](PlacesOperations, Tool.Rendering.of(PlacesOperations)) ++
       registry.tools[GazetteerOperations](GazetteerOperations, Tool.Rendering.of(GazetteerOperations)) ++
-      registry.tools[JobsOperations](JobsOperations, Tool.Rendering.of(JobsOperations))
+      registry.tools[JobsOperations](JobsOperations, Tool.Rendering.of(JobsOperations)) ++
+      registry.tools[LibraryOperations](LibraryOperations, Tool.Rendering.of(LibraryOperations))
 
-  def served: Vector[ServerEndpoint[Any, Identity]] =
+  private[server] def served: Vector[ServerEndpoint[Any, Identity]] =
     val rest = endpoints
     rest :+ registry.mcp(
       tools,
@@ -226,6 +308,12 @@ final class Composition(
     )
 
 object Composition:
+  private[server] type BodyLimit = BodyLimit.T
+  private[server] object BodyLimit extends Newtype[Long, Pure]:
+    def bounded(limit: BodyLimit, endpoint: ServerEndpoint[Any, Identity]): ServerEndpoint[Any, Identity] =
+      import sttp.tapir.server.model.EndpointExtensions.*
+      endpoint.maxRequestBodyLength(unwrap(limit))
+
   def stamped(build: BuildId): RequestInterceptor[Identity] =
     RequestInterceptor.transformResult(new RequestResultTransform[Identity]:
       def apply[B](request: ServerRequest, result: RequestResult[B]): RequestResult[B] = result match
@@ -237,14 +325,21 @@ object Composition:
         case failure: RequestResult.Failure => failure)
 
   def listLimit(graph: Graph[Layers, Http^{}])(using outbound: Http^): Either[Problems, Live[Paging.Size]] =
+    personal(graph, Plan.Name("personal.list-limit"), Setting.Key("histmersion.personal.list-limit"))(_.listLimit)
+
+  def noteLength(graph: Graph[Layers, Http^{}])(using outbound: Http^): Either[Problems, Live[Note.Length]] =
+    personal(graph, Plan.Name("personal.note-length"), Setting.Key("histmersion.personal.note-length"))(_.noteLength)
+
+  private def personal[A](graph: Graph[Layers, Http^{}], name: Plan.Name, key: Setting.Key)(
+      picked: PersonalConfig -> A
+  )(using outbound: Http^): Either[Problems, Live[A]] =
     graph
-      .node[Paging.Size](Plan.Name("personal.list-limit"), Vector.empty, Vector(Plan.Key("histmersion.personal")))(
-        building =>
-          PersonalConfig
-            .settings(building.config.resolved)
-            .map(_.listLimit)
-            .left
-            .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.personal.list-limit"))))
+      .node[A](name, Vector.empty, Vector(Plan.Key.lift.carried(key)))(building =>
+        PersonalConfig
+          .settings(building.config.resolved)
+          .map(picked)
+          .left
+          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(key)))
       )(using Hot.Release.nothing, outbound)
       .map(hot => Live.of(graph, hot))
 
