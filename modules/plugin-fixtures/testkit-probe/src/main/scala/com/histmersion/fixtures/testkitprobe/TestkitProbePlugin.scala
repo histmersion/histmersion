@@ -11,9 +11,10 @@ final class TestkitProbePlugin extends Plugin:
       loud <- settings.flag(Settings.Key("loud"))
       entry <- TestkitProbePlugin.url(settings, Settings.Key("entry-url"))
       other <- TestkitProbePlugin.url(settings, Settings.Key("other-url"))
+      pdf <- TestkitProbePlugin.url(settings, Settings.Key("pdf-url"))
       _ = context.log.info(if loud.contains(Settings.Flag(literal = true)) then Log.Line("LOUD") else Log.Line("quiet"))
       _ <- context.secretVaults.add(Registry.Id("probe"), TestkitProbePlugin.Fetching(entry, other, context.http))
-      _ <- context.sourceFetchers.add(Registry.Id("probe-fetcher"), TestkitProbePlugin.Copies(context.http))
+      _ <- context.sourceFetchers.add(Registry.Id("probe-fetcher"), TestkitProbePlugin.Copies(pdf, context.http))
     yield ()
 
 object TestkitProbePlugin:
@@ -23,7 +24,7 @@ object TestkitProbePlugin:
       .flatMap(_.toRight(Plugin.Failure.Invalid(Plugin.Failure.Field("url"))))
       .map(text => Http.Url.of(text.plain))
 
-  final class Copies(http: Http) extends SourceFetcher:
+  final class Copies(pdf: Http.Url, http: Http) extends SourceFetcher:
     def access: SourceFetcher.Access = SourceFetcher.Access.Open
 
     def fetch(work: SourceFetcher.Work, context: SourceFetcher.Context): SourceFetcher.Fetched =
@@ -34,15 +35,14 @@ object TestkitProbePlugin:
             Plugin.Failure.Invalid(Plugin.Failure.Field("arxiv"))
           )
         case Some(_) =>
-          val url = Http.Url("https://zq.example/pdf")
           context.log.info(Log.Line("asking"))
-          http.get(url, Vector.empty) match
+          http.get(pdf, Vector.empty) match
             case Left(failure) => SourceFetcher.Fetched.Miss(SourceFetcher.Absence.Unanswered, failure)
             case Right(answer) =>
               SourceFetcher.Fetched.Found(
                 SourceFetcher.File(
                   SourceFetcher.File.Source("probe"),
-                  Some(SourceFetcher.File.Url("https://zq.example/pdf")),
+                  Some(SourceFetcher.File.Url.of(pdf.plain)),
                   SourceFetcher.File.Bytes.of(answer.body.plain),
                   SourceFetcher.File.Extension("pdf"),
                   None
