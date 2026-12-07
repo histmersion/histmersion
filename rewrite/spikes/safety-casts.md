@@ -1,196 +1,218 @@
 # Written-cast migration inventory and handoff
 
+## Integration update, 2026-12-10
+
+The stack is rebased onto the merged library lane. PR #422's typed exchanges now cover catalogue,
+basemap, jobs, library and reading operations, including multipart uploads, byte-buffer downloads,
+binary replies, fixed response fields, PUT and six-component queries. Its tested Scalafix migration
+checks formatted expected outputs and unrelated lookalikes. Newly added enum type tests in catalogue,
+basemap and converter code use checked patterns. `Finding.Input` lives in its companion and retains
+strict JSON decoding, including nested unknown keys. The exchange decision is ADR 0046.
+
+The library lane added a fifth JSON sentinel cast in its LocalDate codec. The product commit below
+E-CAST now derives that codec with Kindlings too, after the separate approved dependency edge #424.
+No written casts remain in application code. Full-stack validation with E-CAST is being rerun.
+
+The remainder records the original 2026-12-07 inventory, ownership and validation.
+
+## Original handoff
+
 Original inventory baseline: `79aa1359cf67859a746c2da3506ce1597e3e39f6`.
-Redesign starts at `a1dce1700`, on `safety-casts-redesign`, stacked on PR #421.
-Owner decision: 2026-12-07, redesign away the remaining written casts.
+Current work starts at `3e7350079` on `safety-ecast`, stacked on PR #422.
+Owner decisions: 2026-12-06/07, remove all written casts and enforce E-CAST without exceptions;
+2026-12-07, permit Kindlings JSON derivation and its AST in boundary-json.
 
-**Current integration status (2026-12-10): typed exchanges cover the operations added by the catalogue,
-basemap and library lanes, including multipart uploads and byte-buffer downloads. New catalogue, basemap
-and converter type tests use checked patterns. The five remaining written casts are JSON sentinels
-(the original four plus the library lane's LocalDate codec). They follow the approved Kindlings
-dependency edge in PR #424 and the JSON feature commit below PR #426. E-CAST is added by #426.**
+**Status: all 32 baseline direct written calls are resolved. J1 is complete. E-CAST is implemented and the whole
+build's production and test sources compile with it enabled. The selected 60 suites passed 583 tests, with zero
+failures, errors or skips.**
 
-The remainder records the original 2026-12-07 inventory and validation; its dependency blocker has
-since received the owner's approval recorded in the handoff.
+Changes are uncommitted for the coordinator. Git was used read-only. Work stayed in the safety-casts worktree.
+The only build-enforcement edit is the expressly authorized boundary-json dependency/allow-list/scope addition in
+`project/enforcement/Architecture.scala`. No `.github/`, owner file, compiler flag, suppression, exclusion or
+exception list was changed. The three proposed commits are listed below in dependency order.
 
-Changes in this redesign are uncommitted for the coordinator. Git was used read-only. No `.github/`,
-`project/enforcement/`, canary, compiler-plugin test, owner file, dependency declaration or policy was edited.
-The only compiler-plugin edits are the two checked-pattern replacements expressly authorized for S1.
+## The three steps
 
-## Inventory
+### 1. Permit the boundary-json derivation
 
-The baseline inventory covered tracked Scala, Java, sbt, Scala script and shell sources, including module main and
-test directories, first-party plugins, upstream adapters, build sources and compiler-plugin sources. Generated
-`target/` output and library macro expansions are not written sites. The final scan includes the new Scala files.
+`boundary-json` and its JS twin now declare `L.jsonDerivation`. Their allowed libraries additionally include
+`L.jsonDerivation` and `L.jsonAst`, admitting the AST brought by Kindlings. Derivation scopes include only their own
+`com.histmersion.kernel.boundary.json` package. Existing generated platform/dependency handling is unchanged.
+`rewrite/design/modules.md` records the owner decision.
 
-| Baseline source | Direct written calls | Current replacement or blocker |
+This step was validated before changing NewtypeJson or introducing E-CAST:
+
+```sh
+sbt --client 'boundary-json/compile; boundary-json/test; boundary-json-js/compile; boundary-json-js/test; architecture/test'
+```
+
+Both JSON law suites passed eight tests each; architecture passed (its result was cached at this checkpoint).
+
+### 2. Finish J1 with Kindlings codecs
+
+`NewtypeJson` requests Kindlings-derived codecs for String, Int, Long, Double, Boolean, UUID and Instant.
+Its generic newtype instance uses Kindlings' `JsonValueCodecExtensions.mapDecode` with the existing
+`Newtype.Lift.parse` and `raw`. Refusals still name the newtype and its constraint reason. There is no handwritten
+value codec, `nullValue`, cast, alternate sentinel, local derivation or new macro in this implementation.
+The existing key, schema and plain-text boundary instances retain their behavior.
+
+Before E-CAST was added, this step compiled and passed the unchanged JVM/JS JSON laws, all wire-kernel tests and
+all server suites, including OpenAPI and MCP contracts:
+
+```sh
+sbt --client 'boundary-json/compile; boundary-json/testOnly *; boundary-json-js/compile; boundary-json-js/testOnly *; wire-kernel/testOnly *; server/testOnly *'
+```
+
+The final checks below additionally run all existing wire suites and the affected clients under E-CAST.
+No contract assertion, oracle or snapshot was changed.
+
+### 3. Enforce E-CAST
+
+The existing after-inlining/before-staging phase checks written calls against the compiler's `Any_asInstanceOf`
+and `Any_isInstanceOf` symbols. A second phase runs after pattern matching and before erasure. It asks the
+compiler's `TypeTestsCasts.whyUncheckable` about written `Any_typeTest` trees, preserving the trusted-extractor
+attachment, and about retained catch type patterns against `Throwable`. Both checks use `WrittenCode` and its
+inline traversal. Reports are deduplicated by source span per phase.
+
+There is no placement, package, production/test or first-party-plugin exemption. Checked type patterns remain
+permitted. Macro and inline implementations supplied at a call site remain expansions; written arguments remain
+checked, including strict/by-name bindings and substituted, nested, spliced and wrapped inline arguments.
+Written macro definitions are still written source. The cast-generating macro in the canaries is a separately
+compiled test fixture proving this boundary; application code does not use it.
+
+Six negative canaries cover the requested five cases plus an unchecked catch. Two admitted canaries prove a
+checked String pattern and a macro-generated cast pass with the real part flags. Expansion tests now expect
+E-CAST for written casts/type tests and check one diagnostic per site. Rule tests cover inferred/GADT/TypeTest
+patterns, opaque types, alternatives, catches, same-file inline definitions, cast-like overloads and generated
+case-class methods.
+
+The compiler plugin cannot load itself while bootstrapping. `CastSuite` therefore recompiles its own main and test
+sources with the same E-CAST checks during `test`. Negative bootstrap probes prove both the call and pattern
+checks are active. This adds enforcement for those sources without a self-dependency or a build-policy exception.
+
+## Inventory reconciliation
+
+| Baseline source | Calls | Resolution |
 |---|---:|---|
-| `modules/boundary-dom/src/test/scala/com/histmersion/kernel/boundary/dom/DomValueLawSuite.scala` | 2 | PR #421: checked `HTMLElement` and `HTMLInputElement` matches. |
-| `modules/boundary-json/src/test/scala/com/histmersion/kernel/boundary/json/Keyed.scala` | 1 | PR #421: typed `Option[K]` initialization sentinel. |
-| `modules/domain-kernel/src/test/scala/com/histmersion/domain/kernel/grant/GrantedSuite.scala` | 2 | PR #421: compile-negative grant misuse test. |
-| `modules/wire-kernel/src/test/scala/com/histmersion/api/kernel/problem/ErrorWireSuite.scala` | 1 | PR #421: checked `SchemaType.SArray` extractor. |
-| `modules/wire-kernel/src/main/scala/com/histmersion/api/kernel/operation/Asked.scala` | 8 | All resolved: typed input adapter; no erased Tapir traversal. Six leaf casts were already removed by PR #421. |
-| `modules/wire-kernel/src/main/scala/com/histmersion/api/kernel/operation/Answer.scala` | 8 | All resolved: typed output adapter and the existing JSON `Error` body codec. Four leaf casts were already removed by PR #421. |
-| `modules/web-kernel/src/main/scala/com/histmersion/web/kernel/request/Encoding.scala` | 4 | All resolved: encode the operation's typed input directly. |
-| `modules/enforcement-rules/src/main/scala/com/histmersion/enforcement/rules/CapabilityRules.scala` | 1 | Checked `ExprType` match; keep evaluation behind the original `written` short circuit. |
-| `modules/enforcement-rules/src/main/scala/com/histmersion/enforcement/rules/TypedRules.scala` | 1 | Checked `Select` match with the original `derived` name condition. |
-| `modules/boundary-json/src/main/scala/com/histmersion/kernel/boundary/json/NewtypeJson.scala` | 4 | BLOCKED J1: lines 17, 41, 66, 71 still contain the original generic, String, UUID and Instant initialization sentinels. |
-| **Total** | **32** | **28 resolved, 4 blocked.** |
+| `boundary-dom/.../DomValueLawSuite.scala` | 2 | PR #421 checked DOM patterns |
+| `boundary-json/.../Keyed.scala` | 1 | PR #421 typed Option initialization |
+| `domain-kernel/.../GrantedSuite.scala` | 2 | PR #421 compile-negative grant misuse |
+| `wire-kernel/.../ErrorWireSuite.scala` | 1 | PR #421 checked schema extractor |
+| `wire-kernel/.../Asked.scala` | 8 | PRs #421/#422 typed input adapters |
+| `wire-kernel/.../Answer.scala` | 8 | PRs #421/#422 typed outputs and JSON error body |
+| `web-kernel/.../Encoding.scala` | 4 | PR #422 direct typed input encoding |
+| `enforcement-rules/.../CapabilityRules.scala` | 1 | PR #422 checked ExprType match |
+| `enforcement-rules/.../TypedRules.scala` | 1 | PR #422 checked Select match |
+| `boundary-json/.../NewtypeJson.scala` | 4 | This slice: Kindlings-derived value codecs and validated mapping |
+| **Total** | **32** | **All resolved** |
 
-A 33rd textual occurrence is the protected expansion-test string at
-`modules/enforcement-rules/src/test/scala/com/histmersion/enforcement/rules/ExpansionSuite.scala:60`:
-`Example("cast", "(1: Any).asInstanceOf[Int]", Set.empty)`. It is unchanged. The suite injects it into written source
-and a macro body; its written-source expectation must change in the future E-CAST slice, while macro expansions
-remain permitted. This redesign does not modify rule tests or introduce E-CAST.
+A final textual scan finds cast calls only in rule-test source strings, negative canaries and the separately
+compiled macro-expansion fixture. No production source contains a written cast/type-test call. Existing
+`@unchecked` and related escapes remain refused by E-SUPPRESS; compiler warnings about generated unchecked code
+remain enabled. This rule makes no claim to recover written-source provenance from opaque third-party bytecode.
 
-The final method-name scan finds only those four J1 calls and the expansion-test string. No handwritten
-`TypeTest`, `ClassTag`, unchecked generic pattern, suppression, unsafe capability or cast-generating macro was added.
-The original checked/wildcard-pattern review still applies; strict unchecked diagnostics remain enabled.
+The inherited typed operation redesign and ADR 0046 are already committed in PR #422. They are not part of this
+uncommitted change. The earlier handoff remains available at `3e7350079:rewrite/spikes/safety-casts.md`.
 
-## T1 — resolved with typed operation shapes
+## Behavior references
 
-`Operation[I, O]` now holds `Exchange[I, O]`, which builds the public Tapir endpoint from its method, `Input[I]` and
-`Output[O]`. Every production operation and the affected test declarations use these shapes. REST serving,
-documentation, CLI discovery and MCP schema generation continue to use `operation.endpoint`.
+Read `AGENTS.md` first and the historical `rewrite/spikes/safety.md` §5 at `da1a86f6e`; that file no longer exists
+at this branch's tip. The prototype was a reference for compiler phase placement and checkability, not an
+application-code replacement.
 
-Each input adapter owns its typed Tapir leaf and uses that leaf's codec in both directions. Supported shapes cover
-empty inputs, captures, queries, string bodies, pairs, triples, quadruples and typed mappings. Fixed path segments
-feed both the endpoint and the encoded request. Output adapters cover the existing empty and string-body shapes,
-including JSON. Decoding failure remains `None` for an asked input or `Answer.Garbled` for an answer.
-
-`Asked`, `Answer` and browser `Encoding` no longer inspect Tapir's erased `Params`, `combine`, `split` or mappings.
-The registry still has one declaration per operation: its method, paths, query names, descriptions, schemas and
-codecs are not duplicated for REST/MCP/CLI/web. No new dependency or handwritten codec was introduced.
-Stored functions use pure arrows, as required by capture checking.
-
-The existing asked/command/web/registry assertions remain the same; only their declarations were migrated.
-`PersonalExchangeSuite` adds boundary assertions for the real four-field note filter, repeated/unknown query
-rejection, UUID capture, exact edit JSON, missing required body field and vector response shape.
-The design decision is recorded in `docs/adr/0046-typed-operation-inputs-and-outputs.md`.
-
-## J1 — stopped at the dependency-policy boundary
-
-The owner selected Kindlings derivation or its JSON AST to replace the handwritten codecs. Neither is currently
-available to `boundary-json`:
-
-- `project/enforcement/Architecture.scala:409–416` declares only `newtype` as a project dependency;
-  its libraries are `Seq(L.iron, L.jsoniter, L.tapirCore)` and its allowed libraries are
-  `Seq(L.scala, L.iron, L.jsoniter, L.tapirCore)`.
-- Both JVM and JS projects use that declaration. `L.jsonDerivation`, `L.ironIntegration` and `L.jsonAst` are absent.
-- `rewrite/design/dependencies.md` §1 requires a Kindlings integration gap to be fixed upstream and forbids a local
-  handwritten bridge. This task disallows an upstream wait and says to stop an item needing a dependency edge or
-  allow-list change.
-
-This is a demonstrated policy blocker, not a reported compiler failure. No forbidden dependency was imported to
-manufacture an error, and no policy was changed. The four original casts remain visible in `NewtypeJson.scala`.
-No alternate sentinel, local derivation or macro was introduced.
-
-**Decision for the owner/coordinator:** arrange the permitted Kindlings dependency and allow-list change in an
-appropriate enforcement-only slice, and select how generic validated `Newtype.Lift` values enter Kindlings
-without another handwritten `nullValue`. A dependency change alone is not proof that the generic integration
-exists. The unchanged JSON law, wire and master-contract assertions must validate the eventual implementation.
-Until then, do not report all 32 resolved or land universal E-CAST.
-
-## S1 — resolved within the explicit exception
-
-Only the two authorized main-source sites changed. `CapabilityRules` uses a local checked `ExprType` predicate;
-its evaluation stays after `written`, preserving the original short circuit. `TypedRules` matches `Select` before
-reporting the existing `derived` diagnostic. Rule ids, messages, conditions, canaries and test fixtures are unchanged.
-The coordinator must keep this pair in an enforcement-only commit/PR, separate from the operation redesign.
-
-## Behavior reference
-
-Read `AGENTS.md` first. Located master files with read-only `git ls-tree -r --name-only origin/master` and read:
+Located master files using read-only `git ls-tree -r --name-only origin/master` and read:
 
 - `modules/api/src/main/scala/com/histmersion/api/json/NewtypeCodecs.scala`.
 - `modules/core/src/test/scala/com/histmersion/util/json/NewtypeCodecsSuite.scala`.
-- `modules/server/src/test/resources/oracle/registries/routes.txt` (version, settings, bookmarks and notes; path,
-  query, status and JSON body shapes).
+- `modules/server/src/test/resources/oracle/registries/routes.txt`.
 
-The prior slice also read `modules/api/src/main/scala/com/histmersion/api/json/TapirJson.scala`.
-No master Scala implementation was copied. Contract resources and oracle assertions are unchanged.
+No master Scala implementation was copied. The existing master-snapshot OpenAPI/MCP/settings contract suites and
+personal operation wire assertions passed unchanged. There is no separate oracle-named suite in this worktree.
 
-## Validation
+## Final validation
 
-Validated with Scala `3.10.2-RC2`, sbt `2.1.0`, the repository's existing flags, compiler plugin and dependency
-policy. Explicit compile/test runs covered the affected projects; final `testOnly *` runs bypassed sbt 2's result
-cache. Every row below ran uncached successfully against the final Scala sources.
+Scala `3.10.2-RC2`, sbt `2.1.0`, existing strict flags and dependency policy. All final test selections used
+`testOnly *` to bypass sbt 2's result cache. Counts were checked against generated JUnit XML reports.
 
 | Project / selection | Suites | Tests | Result |
 |---|---:|---:|---|
-| `wire-kernel` | 10 | 43 | passed |
-| `wire-kernel-js` | 10 | 43 | passed |
-| `boundary-json` | 1 | 8 | passed |
-| `boundary-json-js` | 1 | 8 | passed |
-| `personal-wire` | 2 | 6 | passed |
-| `personal-wire-js` | 2 | 6 | passed |
-| `util-settings-wire` | 1 | 3 | passed |
-| `util-settings-wire-js` | 1 | 3 | passed |
-| `operations` | 6 | 30 | passed |
-| `web-kernel` | 4 | 11 | passed |
-| `web` | 2 | 6 | passed |
-| `server` | 12 | 54 | passed |
-| `architecture` | 1 | 5 | passed |
-| `enforcement-rules` | 2 | 179 | passed |
-| `enforcement-canaries` | 1 | 103 | passed |
-| `cli` | 2 | 8 | passed |
-| `util-settings-config` / `*SettingsContractSuite` | 1 | 6 | passed |
-| **Total** | **59** | **522** | **zero failed, zero skipped** |
+| boundary-json / boundary-json-js | 2 | 16 | passed |
+| wire-kernel / wire-kernel-js | 20 | 86 | passed |
+| personal-wire / personal-wire-js | 4 | 12 | passed |
+| util-settings-wire / util-settings-wire-js | 2 | 6 | passed |
+| operations | 6 | 30 | passed |
+| web-kernel | 4 | 11 | passed |
+| web | 2 | 6 | passed |
+| server | 12 | 54 | passed |
+| cli | 2 | 8 | passed |
+| util-settings-config / *SettingsContractSuite | 1 | 6 | passed |
+| architecture | 1 | 5 | passed |
+| enforcement-rules | 3 | 232 | passed |
+| enforcement-canaries | 1 | 111 | passed |
+| **Total** | **60** | **583** | **zero failed, errored or skipped** |
 
-The unchanged `OpenApiContractSuite`, `McpContractSuite` and settings snapshot assertions passed. The server suite
-also exercises live HTTP bookmark/note operations, refusals, malformed requests and MCP rendering. There is no
-separate oracle-named suite in this worktree; the existing master-snapshot contract suites are the oracle checks
-available for this slice. No oracle resource or contract assertion was modified.
-
-The canary task also passed all nine Stainless negative canaries. Dependencies reported 138 kernel and 201 jobs
-verification conditions valid. No database was contacted or provisioned; server HTTP tests use in-memory test
-composition and ephemeral loopback listeners. No use of ports 5432 or 55573 occurred.
-
-`bash scripts/enforcement/format-check.sh` passed its negative canary and full tracked-source check. A separate
-explicit `scalafmt --check --non-interactive` over the four new Scala files passed, because they remain untracked.
-`git diff --check` passed.
-
-The successful uncached checks were spread across these client invocations, after the affected compile/test runs:
+The successful final invocations were:
 
 ```sh
-sbt --client 'personal-wire/testOnly *; operations/testOnly *; web-kernel/compile; web-kernel/test; web/compile; web/test; server/compile; server/test; architecture/compile; architecture/test; enforcement-rules/testOnly *; enforcement-canaries/compile; enforcement-canaries/testOnly *'
-sbt --client 'wire-kernel/testOnly *; wire-kernel-js/compile; wire-kernel-js/testOnly *; boundary-json/compile; boundary-json/testOnly *; boundary-json-js/compile; boundary-json-js/testOnly *; util-settings-wire/testOnly *; personal-wire-js/testOnly *; util-settings-wire-js/testOnly *; web-kernel/testOnly *; web/testOnly *; server/testOnly *; architecture/testOnly *; util-settings-config/testOnly *SettingsContractSuite; cli/compile; cli/testOnly *'
+sbt --client 'enforcement-rules/testOnly *; enforcement-canaries/compile; enforcement-canaries/testOnly *; compile; Test/compile; architecture/testOnly *'
+sbt --client 'boundary-json/testOnly *; boundary-json-js/testOnly *; wire-kernel/testOnly *; wire-kernel-js/testOnly *; personal-wire/testOnly *; personal-wire-js/testOnly *; util-settings-wire/testOnly *; util-settings-wire-js/testOnly *; operations/testOnly *; web-kernel/testOnly *; web/testOnly *; server/testOnly *; cli/testOnly *; util-settings-config/testOnly *SettingsContractSuite'
+bash scripts/enforcement/format-check.sh
 ```
 
-Earlier implementation checks caught stored impure callbacks (`capability Input.this.read cannot flow into
-capture set {}`); the adapters now require pure callbacks. An obsolete `stringToPath` import failed `-Werror`,
-and an incorrectly migrated test capture description failed two unchanged `ToolSuite` assertions. Both were
-corrected; all final checks above passed. None is an outstanding blocker.
+The aggregate `compile` and `Test/compile` passed for the whole build, including first-party plugins and their tests.
+The canary task also passed all nine Stainless negative canaries; kernel and jobs dependencies proved 138 and 201
+verification conditions respectively. Full tracked-source formatting and its negative canary passed. An additional
+explicit `scalafmt --check --non-interactive` over every new Scala source passed, because those files are untracked.
+`git diff --check` passed.
 
-Environment: sandboxed server startup initially failed with
-`Could not create directory` under the user's sbt staging directory and
-`Operation not permitted`. Approved sbt escalation resolved it. Startup still prints
-`fatal: No names found, cannot describe anything.` from version discovery, but all final commands exited zero.
-Metals was not exposed among session tools; compiler diagnostics came from the pinned compiler through sbt.
-The only outstanding blocker is J1's explicit dependency-policy restriction described above.
+No database was contacted or provisioned. The server tests use their existing in-memory composition and ephemeral
+HTTP listeners. No use of database ports 5432 or 55573 occurred. Database integration suites outside the selections
+above were not executed; their sources compiled in the aggregate test compilation.
 
-## Proposed commits and ownership
+## Diagnostics resolved and remaining work
 
-All paths below are repository-relative. These are proposals only; the coordinator commits and opens PRs.
-PR #421 already contains the first 16 removals and its original inventory.
+No implementation or policy blocker remains, and no new owner decision is needed. The earlier J1 dependency-policy
+blocker is resolved by the explicit 2026-12-07 approval.
 
-1. **`Replace compiler rule type tests with checked patterns`** — enforcement-only commit/PR:
-   - `modules/enforcement-rules/src/main/scala/com/histmersion/enforcement/rules/CapabilityRules.scala`
-   - `modules/enforcement-rules/src/main/scala/com/histmersion/enforcement/rules/TypedRules.scala`
-2. **`Build operation endpoints from typed input and output shapes`** — product commit/PR:
-   - New `Exchange.scala`, `Input.scala`, `Output.scala` under
-     `modules/wire-kernel/src/main/scala/com/histmersion/api/kernel/operation/`.
-   - `Operation.scala`, `Asked.scala`, `Answer.scala` in that same directory.
-   - `modules/web-kernel/src/main/scala/com/histmersion/web/kernel/request/Encoding.scala`
-   - `modules/personal/wire/src/main/scala/com/histmersion/api/personal/PersonalOperations.scala`
-   - `modules/util/settings/wire/src/main/scala/com/histmersion/api/settings/SettingsOperations.scala`
-   - `modules/util/settings/wire/src/main/scala/com/histmersion/api/settings/instance/InstanceOperations.scala`
-   - `modules/wire-kernel/src/test/scala/com/histmersion/api/kernel/operation/AskedSuite.scala`
-   - `modules/wire-kernel/src/test/scala/com/histmersion/api/kernel/operation/CommandSuite.scala`
-   - `modules/web-kernel/src/test/scala/com/histmersion/web/kernel/request/RequestSuite.scala`
-   - `modules/operations/src/test/scala/com/histmersion/operations/registry/RegistrySuite.scala`
-   - `modules/operations/src/test/scala/com/histmersion/operations/registry/ToolSuite.scala`
-   - New `modules/personal/wire/src/test/scala/com/histmersion/api/personal/PersonalExchangeSuite.scala`
-   - New `docs/adr/0046-typed-operation-inputs-and-outputs.md`
-3. **`Record typed cast removal and the JSON policy blocker`** — handoff with the product slice:
-   - `rewrite/spikes/safety-casts.md`
+During implementation, strict equality refused comparing `Set[Rule]` with `==`; the assertion now uses membership
+and cardinality. Extending the compiler Driver/Compiler required the standard `adhocExtensions` feature import.
+Strict `-source:future` exposed Any selectors in pattern fixtures; their selectors now use Matchable (including
+nested Option selectors). These are fixture corrections, not relaxed flags. The catch probe exposed a retained
+catch pattern without an `Any_typeTest`; the rule now checks it explicitly using the compiler's checkability API.
+All final tests above passed after those corrections. A temporary diagnostic change to Probe was fully reverted.
+
+One sandboxed sbt startup failed with `FileSystemException` on the sbt staging directory:
+`Operation not permitted` and `failed to connect to server`. Running the approved sbt command with escalation
+resolved it. Version discovery still prints `fatal: No names found, cannot describe anything.` on startup; successful
+final invocations exited zero. Metals was not exposed among session tools, so compile diagnostics came from the
+pinned compiler through sbt. No enforcement check was bypassed.
+
+## Proposed commits and exact file ownership
+
+The coordinator should create these in order, keeping the allow-list, product and tightening slices separate.
+All paths are repository-relative; directory entries include all new Scala files below that directory.
+
+1. **`Permit Kindlings JSON derivation in boundary-json`** (enforcement-only):
+   - `project/enforcement/Architecture.scala`
+   - `rewrite/design/modules.md`
+2. **`Derive boundary JSON codecs without written casts`** (product, after step 1):
+   - `modules/boundary-json/src/main/scala/com/histmersion/kernel/boundary/json/NewtypeJson.scala`
+3. **`Reject written casts and unchecked type patterns`** (enforcement-only tightening, after step 2):
+   - `modules/enforcement-rules/src/main/scala/com/histmersion/enforcement/rules/CastRules.scala` (new)
+   - `modules/enforcement-rules/src/main/scala/com/histmersion/enforcement/rules/CastPatternPhase.scala` (new)
+   - `modules/enforcement-rules/src/main/scala/com/histmersion/enforcement/rules/HistmersionRules.scala`
+   - `modules/enforcement-rules/src/main/scala/com/histmersion/enforcement/rules/Rule.scala`
+   - `modules/enforcement-rules/src/main/scala/com/histmersion/enforcement/rules/RulesPhase.scala`
+   - `modules/enforcement-rules/src/test/scala/com/histmersion/enforcement/rules/CastSuite.scala` (new)
+   - `modules/enforcement-rules/src/test/scala/com/histmersion/enforcement/rules/ExpansionSuite.scala`
+   - `modules/enforcement-canaries/src/test/scala/com/histmersion/enforcement/canaries/CanarySuite.scala`
+   - `modules/enforcement-canaries/canaries/compile/E-CAST/` (new: cast, type-test, pattern, nested,
+     inline-argument plus its support, catch)
+   - `modules/enforcement-canaries/canaries/admitted/CheckedPattern/` (new)
+   - `modules/enforcement-canaries/canaries/admitted/CastExpansion/` (new, including support)
+   - `rewrite/enforcement.md`
+   - `rewrite/spikes/safety-casts.md` (this handoff)
+
+Each checkpoint compiled and passed before the next change was enabled; the final aggregate compile and checks
+validate the complete stack. Step 3 requires the preceding cast removal. Commits, CI integrity jobs and PR creation
+remain the coordinator's work under the read-only-git instruction.

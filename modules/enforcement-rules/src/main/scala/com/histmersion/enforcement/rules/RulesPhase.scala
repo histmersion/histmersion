@@ -14,6 +14,7 @@ final class RulesPhase(placement: Placement) extends PluginPhase:
     val source = ctx.compilationUnit.source
     val testSources = source.file.path.contains("/src/test/")
     SourceRules(placement).check(source)
+    CastRules.calls(tree)
     TypedRules(placement, testSources, entryPoint = declaresMain(tree)).check(tree)
     if placement.isPart("verified") && !testSources then VerifiedRules().check(tree)
     tree

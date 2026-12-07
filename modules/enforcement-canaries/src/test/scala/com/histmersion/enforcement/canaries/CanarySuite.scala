@@ -65,6 +65,8 @@ final class CanarySuite extends FunSuite:
   private val admittedRoot = root.resolve("admitted")
   private val admittedCases =
     Set(
+      "CheckedPattern",
+      "CastExpansion",
       "LibraryExpansion",
       "MacroExpansion",
       "FormatConstant",

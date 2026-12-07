@@ -57,7 +57,8 @@ final class ExpansionSuite extends munit.FunSuite:
     Example("process", "new ProcessBuilder(\"value\")", Set(Rule.Process)),
     Example("network", "{ import java.net.Socket; new Socket() }", Set(Rule.Network)),
     Example("constant", "8080", Set(Rule.Const)),
-    Example("cast", "(1: Any).asInstanceOf[Int]", Set.empty)
+    Example("cast", "(1: Any).asInstanceOf[Int]", Set(Rule.Cast)),
+    Example("typeTest", "(1: Any).isInstanceOf[String]", Set(Rule.Cast))
   ) ++ List("extern", "ignore", "library", "dropVCs", "pure").map { name =>
     Example(
       s"stainless_$name",
@@ -106,6 +107,7 @@ final class ExpansionSuite extends munit.FunSuite:
     val found = errors.flatMap(ruleId.findAllMatchIn(_).map(_.group(1))).toSet
     assertEquals(found, expected.map(_.id), errors.mkString("\n"))
     assertEquals(errors.filterNot(ruleId.findFirstIn(_).isDefined), Nil)
+    if expected.size == 1 && expected.contains(Rule.Cast) then assertEquals(errors.size, 1, errors.mkString("\n"))
 
   for example <- examples do
     test(s"${example.name}: written code retains its rule ids"):
@@ -121,7 +123,9 @@ final class ExpansionSuite extends munit.FunSuite:
   for
     pkg <- packages
     method <- List("strict", "byName", "substituted", "nested", "spliced", "wrapped")
-    example <- examples.filter(example => Set("unchecked", "nullLiteral", "clock").contains(example.name))
+    example <- examples.filter(example =>
+      Set("unchecked", "nullLiteral", "clock", "cast", "typeTest").contains(example.name)
+    )
   do
     test(s"${example.name}: a written argument to $pkg.$method is checked"):
       check(

@@ -1,6 +1,7 @@
 package com.histmersion.enforcement.rules
 
 enum Rule(val id: String, val section: String):
+  case Cast extends Rule("E-CAST", "rewrite/enforcement.md §1")
   case Suppress extends Rule("E-SUPPRESS", "rewrite/enforcement.md §1")
   case Comment extends Rule("E-COMMENT", "rewrite/enforcement.md §5.7")
   case Package extends Rule("E-PKG", "rewrite/enforcement.md §5.1")

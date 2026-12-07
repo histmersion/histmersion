@@ -10,7 +10,7 @@ final class HistmersionRules extends StandardPlugin:
 
   override def initialize(options: List[String])(using Context): List[PluginPhase] =
     Placement.parse(options) match
-      case Right(placement) => List(RulesPhase(placement))
+      case Right(placement) => List(RulesPhase(placement), CastPatternPhase())
       case Left(problem)    =>
         report.error(s"[E-GRAPH] histmersion-rules: $problem (rewrite/enforcement.md §3)")
         Nil

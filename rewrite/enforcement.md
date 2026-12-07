@@ -17,6 +17,10 @@ package: it applies to library expansions and our own macros and inline methods 
 sites and arguments remain checked, including arguments substituted into expansions. It is not a suppression or a
 site exception: it defines whose code the rules judge. The typed rules covered are listed in §3.
 
+- No written `asInstanceOf`, `isInstanceOf` or unchecked type pattern, including a pattern nested in an extractor
+  (E-CAST, owner decision 2026-12-06/07). Checked patterns such as `case text: String` remain permitted. The rule
+  applies to every part, test sources and first-party plugins without exceptions. Macro and inline implementations
+  supplied at a call site are expansions; a cast written in an argument remains written code and is refused.
 - No suppression: `@nowarn`, `@SuppressWarnings`, `@unchecked`, `@uncheckedVariance`, `-Wconf` entries that silence or
   demote, `scalafix:off`, `scalafmt: off`, `// format: off`, a `@tolerated`-like annotation, `import
   scala.language.unsafeNulls`, anything from the `caps.unsafe` module (it "explicitly escapes capture checking", as
@@ -44,7 +48,7 @@ site exception: it defines whose code the rules judge. The typed rules covered a
 | **M-CAPTURE** | Scala 3 **capture checking** (`-language:experimental.captureChecking`, `design/capabilities.md`): the kernel's capabilities (`Scope`, `Fork^{scope}`, `ReadTx`/`WriteTx`, `Files`/`Processes`/`Http`, `Granted[P]`, `ToolGrant[T]`, `Secret`) cannot outlive the block that lends them, and a block's capture set excludes what it must not touch (`.except[Control]`, `.except[Tx]`, `.except[Io]`) | `compile` | what every value retains |
 | **M-FLAGS** | Scala 3 compiler flags, set by the plugin and verified at load (§4) | `compile` | the compiler's own checks |
 | **M-RULES** | **`histmersion-rules`, our Scala 3 compiler plugin** (§3): typed-tree rules after `typer` and `inlining`, reported with `report.error` | `compile` of every project | the typed trees and the source text of the unit |
-| **M-DERIVE** | Kindlings' derivation policy `opt-in` with `allowedScopes` set to the wire, stored and config packages and the plugin testkit's `recorded` package (`kindlings-derivation-policy`): a derivation outside them is a compile error ("Derivation of X is enabled only in the following scopes") | `compile` | macro expansion sites |
+| **M-DERIVE** | Kindlings' derivation policy `opt-in` with `allowedScopes` set to the wire, stored, config and boundary-json packages and the plugin testkit's `recorded` package (`kindlings-derivation-policy`): a derivation outside them is a compile error ("Derivation of X is enabled only in the following scopes") | `compile` | macro expansion sites |
 | **M-CHECK** | build tasks `compile` or `test` depends on: `scalafmtCheckAll`, the non-Scala comment scan, the migration pins, the CSS class/token generator, the SPI surface, the native metadata coverage, the skills/agents tree generator | `compile` / `test` | files |
 | **M-ARCH** | the `architecture` test project: cross-project rules over the whole build's SemanticDB and over the running registries (unused public members, the operation × permission matrix, every service has a contract suite run on both twins, every stored shape has golden rows) | `test` | the whole build |
 | **M-LAW** | generated law suites (G98): codecs, rows, conversions, parsers, lifecycles, twins | `test` | values |
@@ -68,8 +72,12 @@ configuration for the plugin-API trust boundary. It changes no current rule or a
 - A project of the build (`enforcement-rules`), added to every other project as a compiler plugin by M-GRAPH, with
   `-P:histmersion:area=<area>`, `-P:histmersion:part=<part>` and `-P:histmersion:roots=<package roots>` computed from
   the architecture table. A project cannot leave it out or pass other options (M-GRAPH verifies `scalacOptions`).
-- Two phases: `histmersion-rules-typed` after `typer` (references, calls, definitions, annotations, matches) and
-  `histmersion-rules-source` over the unit's token stream (comments, literals inside `sql"…"`).
+- Two phases: `histmersion-rules` after pickling and inlining, before staging (references, calls, definitions,
+  annotations, matches and the unit's source token checks), and `histmersion-cast-patterns` after pattern matching,
+  before erasure. E-CAST resolves direct calls by the compiler's `Any_asInstanceOf` and `Any_isInstanceOf` symbols;
+  it asks `TypeTestsCasts.whyUncheckable` about written `Any_typeTest` trees, preserving the compiler's trusted
+  extractor attachment, and about retained catch type patterns against `Throwable`. It uses `WrittenCode` in both
+  phases and reports each source span once per phase.
 - Every error names its rule id and the design section: `[E-RAW] … (rewrite/design/kernel.md §1)`.
 - It has no configuration file, no annotation it honours and no list of sites. Its only inputs are the three options
   above and the application's own types (it recognises a newtype by its `Newtype` base, a repository by its port, an
@@ -84,12 +92,20 @@ configuration for the plugin-API trust boundary. It changes no current rule or a
   E-SERVICE, E-ASSUME, E-CONST, E-THREAD, E-CLOSEABLE, E-MUTABLE, E-FS, E-PROC, E-NET, E-REFLECT, E-OUT,
   E-SLEEP, E-CIRCE, E-VERIFIED, E-INIT, E-ARG, E-PREFIX, E-FQN, E-ALIAS, E-CAPABILITY-MEMBER, E-IO, E-PURE,
   E-SMART, E-PROBLEM, E-NONEMPTY, E-VOCAB, E-TEXTBRANCH, E-EXTERNAL, E-SCHEMA, E-NULL, E-TX, E-CATCH,
-  E-RAWREQ, E-STYLE and E-HTML. E-COMMENT, E-DOC and E-SUPPRESS's formatter/linter switches already scan only
-  the original source text. There is no separate ban on `asInstanceOf`; this boundary adds none.
+  E-RAWREQ, E-STYLE, E-HTML and E-CAST. E-COMMENT, E-DOC and E-SUPPRESS's formatter/linter switches already scan only
+  the original source text.
   `enforcement-rules/test` tests written refusals against macro and inline output, and
   `enforcement-canaries/testOnly *` runs every canary. `admitted/MacroExpansion` includes an enum with a wire
   value and a derived type class whose expansion emits `@unchecked`, `@nowarn` and null; the handwritten
   `compile/E-SUPPRESS` sources still fail with E-SUPPRESS.
+- E-CAST's negative canaries cover a written cast, a written type test, an unchecked pattern, a nested unchecked
+  pattern and a written cast passed to an inline method. `admitted/CheckedPattern` and `admitted/CastExpansion`
+  prove that checked patterns and a separately compiled macro emitting a cast pass under the part's strict flags.
+  Expansion tests cover strict, by-name, substituted, nested, spliced and wrapped arguments, including diagnostic
+  deduplication. Rule tests cover generic/GADT/TypeTest patterns, opaque types, alternatives, catches, same-file
+  inline definitions, cast-like overloads and generated case-class methods. `CastSuite` also recompiles the
+  bootstrap compiler plugin's own main and test sources with the same E-CAST checks during `test`, so bootstrapping
+  does not exempt its written code. Scala's own unchecked warnings still apply to expansions; none is suppressed.
 
 ## 4. Compiler flags (M-FLAGS)
 
@@ -182,7 +198,7 @@ capture checking, separation checking and every rule other than E-CONST remain e
 | No primitive for a concept that has a newtype; no Boolean in a public model or wire signature | rule 1, G1, ADR 0027 | M-RULES E-PRIMITIVE (a public def of a model, wire or surface part whose parameter or result is `String`/`Int`/`Long`/`Double`/`Boolean`/`UUID`/`Instant` raw) | compile | Primitive, BooleanParam, G44PlainDef |
 | The raw value only in the companion or a boundary instance | rule 1, G2, G44, G45 | M-VIS: no public unwrap exists; `raw`/`parse` are `private[kernel]`; E-PKG stops anyone declaring `kernel` | compile | G44, G45Boundary, G44Conversion |
 | A newtype from a runtime value only in its companion or a boundary | rule 1, G44 | M-TYPE: `apply` is a Hearth macro that refuses anything but a literal (`design/kernel.md` §1 as built); canaries `types/<case>/` fail with the type's error and no rule id, and `admitted/<case>/` compile under every rule of their part | compile | G44 construct |
-| A grant is minted only by the operations registry | `design/features.md` §5, `spikes/granted.md` (design 3) | M-TYPE: each `Granted` case is a final class with a kernel-private constructor whose inline factory is a Hearth macro refusing an expansion outside `com.histmersion.operations` and test sources; canaries `types/Grant*/` (the factory outside operations, through an inline wrapper, `new`, `fromProduct`, a subclass, a supplied evidence) and `admitted/GrantMintedByOperations/`; a cast to a case fails at run time (`GrantedSuite`) | compile | — |
+| A grant is minted only by the operations registry | `design/features.md` §5, `spikes/granted.md` (design 3) | M-TYPE: each `Granted` case is a final class with a kernel-private constructor whose inline factory is a Hearth macro refusing an expansion outside `com.histmersion.operations` and test sources; canaries `types/Grant*/` (the factory outside operations, through an inline wrapper, `new`, `fromProduct`, a subclass, a supplied evidence) and `admitted/GrantMintedByOperations/`; E-CAST refuses written cast-based forgery (`GrantedSuite`) | compile | — |
 | Client newtypes are `Pure` | rule 2, G8 | M-RULES E-CLIENT (a `Newtype[_, C]` with `C` other than `Pure` in a wire part, `plugin-api`, `cli`, `web`) | compile | ClientRefined |
 | A record with an invariant has a private constructor | rule 2, G6 | M-RULES E-SMART (a case class with a constrained field whose companion has a smart constructor but the constructor is public; a public constructor of a type whose companion returns `Either` from `from`/`parse`) | compile | smart-constructor (G59 had no check) |
 | Separate models per layer; codecs only in wire, stored and config packages | rule 3, G7, G18 | M-LIB (no codec library in model) + M-DERIVE + M-RULES E-DERIVE (a hand-written `given` — a definition, not a `using` parameter that asks for one — of `JsonValueCodec`, `Schema`, `DbCodec`, `ConfigReader` outside `boundary-*`; an upstream derivation that lives in a core artifact — `Schema.derived`, `sttp.tapir.generic.auto`, `JsonCodecMaker.make`, scala-yaml's `derives YamlCodec` — naming the Kindlings replacement) | compile | Layer, Derives |
