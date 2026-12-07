@@ -19,6 +19,67 @@ Maven repository, plugins never shade. What changes is the authority a plugin ge
   collection, AI provider (HTTP), AI runtime (command line, SPI-9: `ai-claude-code`, `ai-codex`, `ai-opencode`, G40),
   secret vault, and reserved for after the cut-over: OCR provider (#107), notification sink (#95).
 
+### Safe plugin migration (owner decision, 2026-12-06)
+
+D17 now requires a capture-checked SPI and first-party plugins compiled with all three of
+`-language:experimental.safe`, `-language:experimental.separationChecking` and `-Yexplicit-nulls`.
+The plugin template must use the same policy. The safety spike on `origin/spike-safety`,
+`rewrite/spikes/safety.md` §4 and §7.5, demonstrates this combination on the pinned compiler without
+`-experimental`; publishing a capture-checked API does not require that flag on an ordinary consumer.
+This replaces the publication argument for leaving the SPI unchecked in `capabilities.md` §6.
+
+Registration deliberately retains authority: a fetcher, vault or collection may keep its plugin's HTTP, files or
+processes for the generation. The next SPI generation must expose this in its types, including
+`Registry.add(id, contribution: A^)`, the registry's own authority, contribution storage and every adapter that
+carries it through the host and testkit. Retained helper parameters must carry their captures too. The current
+`SourceFetcher.Fetched.AfterCopies` fallback can retain authority and needs the same review; the arXiv spike did
+not exercise that callback. Captures must not be erased into a pure contribution, registry, fallback or result.
+
+Only `plugin-api` main sources form the reviewed trust category for `scala.caps.assumeSafe`. The compiler rule
+must identify that category from the generated project placement and the source configuration; a matching package
+name alone grants no trust. API tests, first-party plugins, plugin tests, upstream parts and every other part
+remain forbidden to use the annotation. All other suppression annotations and unsafe capture/null escapes remain
+forbidden in the API too. A trusted API entry point must be reviewed for the authority it obtains and retains;
+annotating a host, plugin implementation or library to make safe mode pass is outside this decision.
+
+The build must generate the flags and verify them at load. Canaries must reject unsafe global access, written
+casts, reflection, suppressions and grant escapes in plugin sources, and `@assumeSafe` in both a plugin and API
+tests. Keep a positive ordinary external consumer to detect an accidental experimental publication requirement.
+E-CAST is the separate owner-approved written-cast rule; this migration does not replace it or PluginScan with a
+bytecode cast ban. Runtime grant checks still decide which hosts, roots, tools and registries are available.
+Source checking does not prove that an arbitrary external jar was built with these flags, nor does it prove plugin
+termination, generation shutdown or release; the SPI still has no close operation.
+
+**Implementation status (2026-12-07):** SPI generation 8 remains in use, and `plugin-api` and first-party plugin
+parts still have `captureChecked = false`. The non-inline protected `Newtype.unwrap` prerequisite is implemented. Its five inherited JVM forwarders are
+recorded deliberately in `plugin-testkit/api/public-api.txt`; source visibility remains protected.
+E-SUPPRESS now admits `assumeSafe` only when generated placement identifies both the `plugin-api` area and part,
+with `configuration=main`, and the source is not under `src/test`. Generated test configurations cannot acquire
+trust by using the API package or a main-looking source path. Positive and negative canaries cover API main,
+API tests, plugin main and plugin tests; API main still rejects `nowarn` and `unsafeNulls`. No product API object
+uses `assumeSafe` yet. The trust-category change is an independent enforcement slice.
+
+The full migration is blocked on two paths not exercised by the arXiv spike:
+
+- **Retention in the host:** an experimental generation 9 API with `Registry.add(..., contribution: A^)` and
+  capturing `Fetched.AfterCopies` compiles, but its `Staged` implementation cannot retain an arbitrary scoped
+  contribution in the generation's atomic vector. The checker reports `capability contribution cannot flow into
+  capture set {}`; giving the stored record a capturing type or a `{this}` bound does not establish that its
+  capabilities live as long as the registry. Resolve the generation lifetime in the SPI and carry it through
+  `PluginSet`, the guard and testkit. Do not erase captures or add a storage escape annotation.
+- **Safe dependencies:** Calibre's `readFromArray` and Kindlings `jsonValueCodec`, and fetchers' unchecked upstream
+  companion entry points, are refused from safe code. Calibre also defines plugin-local `Plugin.Value` companions
+  whose inherited Iron `RuntimeConstraint.derived` is untrusted. Switching existing API literals to `.of` handles
+  literal construction but does not solve those library entry points. D20 requires upstream compatibility work;
+  the API trust category does not authorize local library bridges or trusting plugins/upstream parts.
+
+The plugin template generator exists on `master` at `modules/cli/.../PluginTemplate.scala`; it has not been
+re-implemented on this `next` chain. The retained bundle template-check script is not a generator. The replacement
+must adopt the same flags and checks when implemented; no Scala is copied from `master`.
+
+Safe/separation flags, their LoadCheck policy, the new SPI generation, host migration and full plugin safety
+canaries remain pending. The build does not claim that first-party plugins are in safe mode.
+
 ### Collection prerequisite (M4, SPI generation 7)
 
 `SourceCollection` is a separate extension point, registered through `Context.sourceCollections` with the fixed
