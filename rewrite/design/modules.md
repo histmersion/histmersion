@@ -111,6 +111,7 @@ settings the plugin does not own (a module's description, its resources). A hand
 | `boundary-markdown` | the wire set + `com.vladsch.flexmark` (`flexmark`, `flexmark-ext-tables` and the `flexmark-util-*` they bring), `org.jetbrains:annotations` |
 | `boundary-yaml` | iron + `org.yaml:snakeyaml` (D21 (b), its spike on 2026-12-05), mapped by hand |
 | config | the model set + sconfig and its Kindlings derivation |
+| boundary-json (JVM and JS) | iron, jsoniter-scala-core, tapir-core, `kindlings-jsoniter-derivation` and its `kindlings-jsoniter-json` AST; Kindlings derivation is permitted in `com.histmersion.kernel.boundary.json` (owner decision 2026-12-07) |
 | cli | wire set + scallop (in `boundary-cli` and `cli` only), sttp client; what `util-storage-infra` and `util-settings-config` bring (no JDBC driver, pool or Flyway: `util.storage` sees no `util.database`) |
 | web | wire set (JS) + Laminar, scala-js-dom |
 | server | everything above (flexmark included) + tapir netty-sync, Chimp, scribe with its SLF4J 2 provider `scribe-slf4j2`, `kindlings-di`; test scope: `tapir-openapi-docs` (without quicklens) and `kindlings-tapir-openapi-jsoniter`, the OpenAPI document compared with master's (sttp-apispec 0.12 evicts Chimp's 0.11, as on master) |

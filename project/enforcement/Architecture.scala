@@ -421,8 +421,9 @@ object Architecture {
           Boundary,
           Seq("com.histmersion.kernel.boundary.json"),
           Seq("newtype"),
-          Seq(L.iron, L.jsoniter, L.tapirCore),
-          Seq(L.scala, L.iron, L.jsoniter, L.tapirCore)
+          Seq(L.iron, L.jsoniter, L.jsonDerivation, L.tapirCore),
+          Seq(L.scala, L.iron, L.jsoniter, L.jsonDerivation, L.jsonAst, L.tapirCore),
+          scopes = Seq("com.histmersion.kernel.boundary.json")
         )
       ) ++
       crossBuilt(
