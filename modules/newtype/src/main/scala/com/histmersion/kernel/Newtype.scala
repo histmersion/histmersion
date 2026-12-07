@@ -14,7 +14,7 @@ trait Newtype[A, C](using constraint: RuntimeConstraint[A, C], name: Newtype.Nam
     Newtype.Macros.requireLiteral(literal)
     autoRefine[A, C](literal)
 
-  protected inline def unwrap(value: T): A = value
+  protected def unwrap(value: T): A = value
   protected inline def wrap(refined: A :| C): T = refined
   final protected def refine(raw: A): Either[Refusal[T], T] =
     raw.refineEither[C].left.map(reason => Refusal(name, Refusal.Reason(reason)))
