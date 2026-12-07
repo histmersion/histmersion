@@ -68,7 +68,7 @@ final class HttpSuite extends FunSuite:
     assertEquals(answer.map(_.status.family), Right(Status.Family.ClientError))
 
   test("a scripted download is held to its limit as a real one is, and sees the address it was pinned to"):
-    val public = Address.of(IArray[Byte](93, 1, 2, 3))
+    val public = Address.of(Vector[Byte](93, 1, 2, 3))
     val scripted = Http.scripted(
       _ => Left(NonEmptyVector.one(HttpProblem.Malformed(Url("https://example.org")))),
       _ => Right(Vector(public)),

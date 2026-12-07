@@ -11,7 +11,7 @@ import com.histmersion.util.nonempty.NonEmptyVector
 final class PostgresAttemptRepository extends Attempt.Repository:
   def of(items: Vector[Worklist.Id])(using ReadTx): Either[Problems, Map[Worklist.Id, Vector[Attempt]]] =
     val read = items.distinct.map(item => sql"""SELECT ${AttemptRow.columns} FROM acquire_attempts
-      WHERE item_id = $item ORDER BY at DESC, id DESC""".query[AttemptRow].rows)
+      WHERE item_id = $item ORDER BY at DESC, id DESC""".query[AttemptRow.Tuple].rows.map(_.map(AttemptRow.fromTuple)))
     NonEmptyVector
       .from(read.flatMap(_.left.toOption.toVector.flatMap(_.toVector)))
       .toLeft(read.flatMap(_.toOption.toVector.flatten))

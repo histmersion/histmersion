@@ -4,10 +4,10 @@ import munit.FunSuite
 
 final class AddressSuite extends FunSuite:
   private def v4(a: Int, b: Int, c: Int, d: Int): Address.Reach =
-    Address.of(IArray(a.toByte, b.toByte, c.toByte, d.toByte)).reach
+    Address.of(Vector(a.toByte, b.toByte, c.toByte, d.toByte)).reach
 
   private def v6(groups: Int*): Address.Reach =
-    Address.of(IArray.from(groups.flatMap(group => Seq((group >> 8).toByte, group.toByte)))).reach
+    Address.of(groups.toVector.flatMap(group => Vector((group >> 8).toByte, group.toByte))).reach
 
   test("IPv4: loopback, private, link-local, CGNAT, multicast, reserved and documentation ranges are internal"):
     val internal = Seq(
@@ -50,10 +50,21 @@ final class AddressSuite extends FunSuite:
     assertEquals(v6(0x0064, 0xff9b, 0, 0, 0, 0, 0x0808, 0x0808), Address.Reach.Public)
 
   test("an address of any other length is internal"):
-    assertEquals(Address.of(IArray[Byte](1, 2, 3)).reach, Address.Reach.Internal)
+    assertEquals(Address.of(Vector[Byte](1, 2, 3)).reach, Address.Reach.Internal)
 
   test("a URL's transport is https or http, nothing else"):
     assertEquals(Url("https://example.org/").transport, Some(Url.Transport.Https))
     assertEquals(Url("HTTP://example.org/").transport, Some(Url.Transport.Http))
     assertEquals(Url("ftp://example.org/").transport, None)
     assertEquals(Url("no url").transport, None)
+
+  test("an address owns its bytes and lends independent octets to the transport"):
+    val source = Array[Byte](93, 1, 2, 3)
+    val address = Address.of(source.toVector)
+    source(0) = 127
+    assertEquals(address.reach, Address.Reach.Public)
+    val octets = address.octets
+    assertEquals(octets.toVector, Vector[Byte](93, 1, 2, 3))
+    octets(0) = 10
+    assertEquals(address.reach, Address.Reach.Public)
+    assertEquals(address.octets.toVector, Vector[Byte](93, 1, 2, 3))

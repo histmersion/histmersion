@@ -8,14 +8,12 @@ import com.histmersion.util.plugins.CopyLimit
 import com.histmersion.util.plugins.guard.probe.ChainProbe
 import com.histmersion.util.storage.Content
 import java.util.concurrent.atomic.AtomicReference
-import java.util.HexFormat
-import java.security.MessageDigest
 import munit.FunSuite
 
 final class HostDownloadSuite extends FunSuite:
-  private val pdf = Response(Status(200), Vector.empty, Content.of(ChainProbe.pdfBytes))
-  private val firstPublic = Address.of(IArray[Byte](93, 1, 2, 3))
-  private val thenPrivate = Address.of(IArray[Byte](10, 0, 0, 7))
+  private val pdf = Response(Status(200), Vector.empty, ChainProbe.pdfContent)
+  private val firstPublic = Address.of(Vector[Byte](93, 1, 2, 3))
+  private val thenPrivate = Address.of(Vector[Byte](10, 0, 0, 7))
   private val page = Response(Status(200), Vector.empty, Content.utf8("<html>" + "x" * 2048))
   private val silent = new Log:
     def info(line: Log.Line): Unit = ()
@@ -32,16 +30,16 @@ final class HostDownloadSuite extends FunSuite:
     val outbound = Outbound.scripted(
       request => Left(NonEmptyVector.one(HttpProblem.Malformed(request.url))),
       host =>
-        if host == Url.Host("intranet.zq.example") then Right(Vector(Address.of(IArray[Byte](10, 0, 0, 7))))
+        if host == Url.Host("intranet.zq.example") then Right(Vector(Address.of(Vector[Byte](10, 0, 0, 7))))
         else if host == Url.Host("mixed.zq.example") then
-          Right(Vector(Address.of(IArray[Byte](93, 1, 2, 3)), Address.of(IArray[Byte](127, 0, 0, 1))))
+          Right(Vector(Address.of(Vector[Byte](93, 1, 2, 3)), Address.of(Vector[Byte](127, 0, 0, 1))))
         else if host == Url.Host("nowhere.zq.example") then
           Left(
             NonEmptyVector.one(
               HttpProblem.Unreachable(Url("https://nowhere.zq.example/"), Fault(Fault.Failure("zq"), None))
             )
           )
-        else Right(Vector(Address.of(IArray[Byte](93, 1, 2, 3)))),
+        else Right(Vector(Address.of(Vector[Byte](93, 1, 2, 3)))),
       (request, _, _) =>
         val _ = sent.updateAndGet(_ :+ request.url)
         Right(web.getOrElse(request.url, Response(Status(404), Vector.empty, Content.utf8(""))))
@@ -92,9 +90,7 @@ final class HostDownloadSuite extends FunSuite:
   test("the host verifies an advertised checksum before accepting a copy"):
     val url = Url("https://repo.zq.example/a.pdf")
     val (download, _) = downloading(Map(url -> pdf))
-    val checksum = HexFormat
-      .of()
-      .formatHex(MessageDigest.getInstance("MD5").digest(pdf.body.toBytes.iterator.toArray))
+    val checksum = "a5e8175a069c9c8233b45d30a88cbcd7"
     def checked(sum: String): SourceFetcher.Fetched =
       download.fetch(
         Vector(
@@ -222,3 +218,10 @@ final class HostDownloadSuite extends FunSuite:
         Plugin.Failure.Refused(Plugin.Failure.Reason("the upstream refused the request"))
       )
     )
+
+  test("the PDF marker must fit inside the first 1024 bytes and the body must exceed them"):
+    def probe(text: String): Boolean = Guarded.pdf(Content.utf8(text).toBytes)
+    assert(probe("x" * 1020 + "%PDF" + "x"))
+    assert(!probe("x" * 1021 + "%PDF"))
+    assert(!probe("x" * 1020 + "%PDF"))
+    assert(probe("%PDF" + "x" * 1021))

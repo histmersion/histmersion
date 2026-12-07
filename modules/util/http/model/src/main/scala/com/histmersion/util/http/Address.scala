@@ -5,11 +5,11 @@ import io.github.iltotore.iron.constraint.any.Pure
 
 type Address = Address.T
 
-object Address extends Newtype[IArray[Byte], Pure]:
-  def of(bytes: IArray[Byte]): Address = carry(bytes)
+object Address extends Newtype[Vector[Byte], Pure]:
+  def of(bytes: Vector[Byte]): Address = carry(bytes)
 
   extension (address: Address)
-    private[http] def octets: Array[Byte] = Array.from(unwrap(address))
+    private[http] def octets: Array[Byte]^ = unwrap(address).toArray
 
     def reach: Reach =
       val bytes = unwrap(address).map(_ & 0xff)
@@ -21,7 +21,7 @@ object Address extends Newtype[IArray[Byte], Pure]:
   enum Reach derives CanEqual:
     case Public, Internal
 
-  private def v4(octets: IArray[Int]): Reach =
+  private def v4(octets: Vector[Int]): Reach =
     val (a, b, c, d) = (octets(0), octets(1), octets(2), octets(3))
     val internal =
       a == 0 || a == 10 || a == 127 || a >= 224 ||
@@ -37,7 +37,7 @@ object Address extends Newtype[IArray[Byte], Pure]:
         (a == 255 && b == 255 && c == 255 && d == 255)
     if internal then Reach.Internal else Reach.Public
 
-  private def v6(bytes: IArray[Int]): Reach =
+  private def v6(bytes: Vector[Int]): Reach =
     val zeroPrefix = bytes.take(10).forall(_ == 0)
     val mapped = zeroPrefix && bytes(10) == 0xff && bytes(11) == 0xff
     val translated = bytes(0) == 0x00 && bytes(1) == 0x64 && bytes(2) == 0xff && bytes(3) == 0x9b &&

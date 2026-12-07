@@ -1,10 +1,8 @@
 package com.histmersion.domain.library.stored
 
-import com.augustnagro.magnum.DbCodec
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString, JsonReaderException}
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.domain.library.acquisition.{AcquisitionIssue, Candidate, Worklist}
-import com.histmersion.kernel.boundary.db.NewtypeDb.given
 import com.histmersion.util.database.{DatabaseProblem, Schema}
 import com.histmersion.util.database.stored.StoredCreator
 import com.histmersion.util.nonempty.NonEmptyVector
@@ -21,7 +19,7 @@ final case class WatchRow(
     lastError: Option[String],
     lastFound: Candidate.Count,
     creator: String
-) derives DbCodec:
+):
   def watch: Either[Problems, Candidate.Watch] =
     for
       kind <- Candidate.WatchKind.values.find(_.wire == kind).toRight(WatchRow.unreadable(Schema.Column("kind")))
@@ -30,6 +28,24 @@ final case class WatchRow(
     yield Candidate.Watch(Candidate.WatchKey(goal, kind, subject, index), watermark, lastRun, error, lastFound, by)
 
 object WatchRow:
+  type Tuple = (
+      (Worklist.Goal, Candidate.WatchKind.Wire, Candidate.Subject),
+      (Candidate.Index, Option[LocalDate], Option[Worklist.Time]),
+      (Option[String], Candidate.Count, String)
+  )
+  def fromTuple(tuple: Tuple): WatchRow =
+    WatchRow(
+      goal = tuple._1._1,
+      kind = tuple._1._2,
+      subject = tuple._1._3,
+      index = tuple._2._1,
+      watermark = tuple._2._2,
+      lastRun = tuple._2._3,
+      lastError = tuple._3._1,
+      lastFound = tuple._3._2,
+      creator = tuple._3._3
+    )
+
   def written(error: Option[NonEmptyVector[AcquisitionIssue]]): Option[String] =
     error.map(why =>
       writeToString(why.toVector.map(IssueRow.of))(using summon[KindlingsJsonValueCodec[Vector[IssueRow]]])

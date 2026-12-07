@@ -14,21 +14,24 @@ final class PostgresWorklistRepository extends Worklist.Repository:
     val all = scope == Worklist.Scope.All
     sql"""SELECT ${WorklistRow.columns} FROM queue_items
       WHERE list = ${WorklistRow.acquire} AND ($all OR status = ${Worklist.Status.Open.wire}) ORDER BY id"""
-      .query[WorklistRow]
+      .query[WorklistRow.Tuple]
       .rows
+      .map(_.map(WorklistRow.fromTuple))
       .flatMap(WorklistRow.decoded)
 
   def find(id: Worklist.Id)(using ReadTx): Either[Problems, Option[Worklist.Item]] =
     sql"SELECT ${WorklistRow.columns} FROM queue_items WHERE id = $id AND list = ${WorklistRow.acquire}"
-      .query[WorklistRow]
+      .query[WorklistRow.Tuple]
       .rows
+      .map(_.map(WorklistRow.fromTuple))
       .flatMap(WorklistRow.decoded)
       .map(_.headOption)
 
   def locked(id: Worklist.Id)(using WriteTx): Either[Problems, Option[Worklist.Item]] =
     sql"SELECT ${WorklistRow.columns} FROM queue_items WHERE id = $id AND list = ${WorklistRow.acquire} FOR UPDATE"
-      .query[WorklistRow]
+      .query[WorklistRow.Tuple]
       .rows
+      .map(_.map(WorklistRow.fromTuple))
       .flatMap(WorklistRow.decoded)
       .map(_.headOption)
 
@@ -39,8 +42,9 @@ final class PostgresWorklistRepository extends Worklist.Repository:
       VALUES (${WorklistRow.acquire}, ${item.text}, ${item.topic}, ${item.status.wire}, ${item.reason},
         ${item.created}, ${item.done}, ${item.goal}, ${item.createdBy}, ${StoredCreator.written(item.creator)}::jsonb,
         ${item.actor.map(_.wire)}) RETURNING ${WorklistRow.columns}"""
-      .query[WorklistRow]
+      .query[WorklistRow.Tuple]
       .rows
+      .map(_.map(WorklistRow.fromTuple))
       .flatMap(WorklistRow.decoded)
       .flatMap(_.headOption.toRight(WorklistRow.unreadable(Schema.Column("id"))))
 
@@ -49,8 +53,9 @@ final class PostgresWorklistRepository extends Worklist.Repository:
       reason = ${item.reason}, done_at = ${item.done}, goal_slug = ${item.goal}, closed_job = ${item.closedBy},
       actor = ${item.actor.map(_.wire)} WHERE id = ${item.id} AND list = ${WorklistRow.acquire}
       RETURNING ${WorklistRow.columns}"""
-      .query[WorklistRow]
+      .query[WorklistRow.Tuple]
       .rows
+      .map(_.map(WorklistRow.fromTuple))
       .flatMap(WorklistRow.decoded)
       .flatMap(_.headOption.toRight(Worklist.missing(item.id)))
 

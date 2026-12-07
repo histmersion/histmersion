@@ -1,11 +1,10 @@
 package com.histmersion.domain.library.stored
 
-import com.augustnagro.magnum.{sql, DbCodec, Frag}
+import com.augustnagro.magnum.{sql, Frag}
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString, JsonReaderException}
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.domain.library.acquisition.{Attempt, Worklist}
 import com.histmersion.kernel.Newtype
-import com.histmersion.kernel.boundary.db.NewtypeDb.given
 import com.histmersion.kernel.boundary.json.NewtypeJson.given
 import com.histmersion.util.database.{DatabaseProblem, Schema}
 import com.histmersion.util.nonempty.NonEmptyVector
@@ -25,7 +24,7 @@ final case class AttemptRow(
     oa: Option[String],
     note: Option[Attempt.LegacyNote],
     checks: Option[Attempt.Tries]
-) derives DbCodec:
+):
   def attempt: Either[Problems, Attempt] =
     for
       trigger <- Attempt.Trigger.values.find(_.wire == trigger).toRight(AttemptRow.unreadable(Schema.Column("trigger")))
@@ -44,6 +43,27 @@ final case class AttemptRow(
     yield Attempt(at, trigger, generation, outcome, answers, oa)
 
 object AttemptRow:
+  type Tuple = (
+      (Worklist.Id, Worklist.Time, Attempt.Trigger.Wire, Attempt.Generation),
+      (AttemptRow.Outcome.Wire, Option[Attempt.Citekey], Option[Attempt.Provider], String),
+      (Option[String], Option[String], Option[Attempt.LegacyNote], Option[Attempt.Tries])
+  )
+  def fromTuple(tuple: Tuple): AttemptRow =
+    AttemptRow(
+      item = tuple._1._1,
+      at = tuple._1._2,
+      trigger = tuple._1._3,
+      generation = tuple._1._4,
+      outcome = tuple._2._1,
+      citekey = tuple._2._2,
+      source = tuple._2._3,
+      answers = tuple._2._4,
+      failure = tuple._3._1,
+      oa = tuple._3._2,
+      note = tuple._3._3,
+      checks = tuple._3._4
+    )
+
   enum Outcome(val wire: Outcome.Wire) derives CanEqual:
     case Closed extends Outcome(Outcome.Wire("closed"))
     case Fetched extends Outcome(Outcome.Wire("fetched"))

@@ -15,8 +15,9 @@ import com.histmersion.util.nonempty.NonEmptyVector
 final class PostgresCandidateRepository extends Candidate.Repository:
   def all(goal: Option[Worklist.Goal])(using ReadTx): Either[Problems, Vector[Candidate]] =
     sql"SELECT ${CandidateRow.columns} FROM source_candidates WHERE ($goal::text IS NULL OR goal = $goal) ORDER BY id"
-      .query[CandidateRow]
+      .query[CandidateRow.Tuple]
       .rows
+      .map(_.map(CandidateRow.fromTuple))
       .flatMap(CandidateRow.decoded)
 
   def upsert(candidate: Candidate)(using WriteTx): Either[Problems, Candidate] =
@@ -32,8 +33,9 @@ final class PostgresCandidateRepository extends Candidate.Repository:
         found_by = ARRAY(SELECT DISTINCT found FROM unnest(source_candidates.found_by || EXCLUDED.found_by) found ORDER BY found),
         abstract = coalesce(source_candidates.abstract, EXCLUDED.abstract), is_oa = source_candidates.is_oa OR EXCLUDED.is_oa
       RETURNING ${CandidateRow.columns}"""
-      .query[CandidateRow]
+      .query[CandidateRow.Tuple]
       .rows
+      .map(_.map(CandidateRow.fromTuple))
       .flatMap(CandidateRow.decoded)
       .flatMap(_.headOption.toRight(CandidateRow.unreadable(Schema.Column("id"))))
 
@@ -51,8 +53,9 @@ final class PostgresCandidateRepository extends Candidate.Repository:
   def watches(goal: Worklist.Goal)(using ReadTx): Either[Problems, Vector[Candidate.Watch]] =
     sql"""SELECT goal, kind, subject, index_name, watermark, last_run, last_error::text, last_found, creator::text
       FROM candidate_watches WHERE goal = $goal ORDER BY kind, subject, index_name"""
-      .query[WatchRow]
+      .query[WatchRow.Tuple]
       .rows
+      .map(_.map(WatchRow.fromTuple))
       .flatMap(WatchRow.decoded)
 
   def record(watch: Candidate.Watch)(using WriteTx): Either[Problems, Candidate.Watch] =
@@ -65,7 +68,8 @@ final class PostgresCandidateRepository extends Candidate.Repository:
         watermark = coalesce(EXCLUDED.watermark, candidate_watches.watermark), last_run = EXCLUDED.last_run,
         last_error = EXCLUDED.last_error, last_found = EXCLUDED.last_found
       RETURNING goal, kind, subject, index_name, watermark, last_run, last_error::text, last_found, creator::text"""
-      .query[WatchRow]
+      .query[WatchRow.Tuple]
       .rows
+      .map(_.map(WatchRow.fromTuple))
       .flatMap(WatchRow.decoded)
       .flatMap(_.headOption.toRight(WatchRow.unreadable(Schema.Column("goal"))))

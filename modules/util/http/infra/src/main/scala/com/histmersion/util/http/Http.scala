@@ -37,7 +37,7 @@ object Http:
       wire.close()
 
   def scripted(answer: Request -> Either[Problems, Response]): Http =
-    Scripted(answer, _ => Right(Vector(Address.of(IArray[Byte](93, -72, -40, 34)))), (request, _, _) => answer(request))
+    Scripted(answer, _ => Right(Vector(Address.of(Vector[Byte](93, -72, -40, 34)))), (request, _, _) => answer(request))
 
   def scripted(
       answer: Request -> Either[Problems, Response],
@@ -69,7 +69,7 @@ object Http:
           InetAddress
             .getAllByName(host.name)
             .toVector
-            .map(found => Address.of(IArray.unsafeFromArray(found.getAddress)))
+            .map(found => Address.of(found.getAddress.toVector))
         )
       catch
         case Faults.Caught(fault) =>

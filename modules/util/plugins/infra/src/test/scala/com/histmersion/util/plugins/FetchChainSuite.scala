@@ -180,7 +180,7 @@ final class FetchChainSuite extends FunSuite:
 
   test("a fetcher that names its copies elsewhere: the host downloads them, plain http never, the first copy wins"):
     def copy(url: String): SourceFetcher.Copy = ChainProbe.copy(url)
-    val pdf = Content.of(ChainProbe.pdfBytes)
+    val pdf = ChainProbe.pdfContent
     val (outcome, _) = run(
       Vector(
         step(
