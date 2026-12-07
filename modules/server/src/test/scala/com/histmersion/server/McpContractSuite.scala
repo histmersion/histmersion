@@ -161,7 +161,6 @@ object McpContractSuite:
       "master's tool also removed a place; next serves place_remove on REST and the CLI only",
     "place_override: argument reset only on master" -> "reset is in the write's body",
     "place_overrides: only next offers it" ->
-
       "the overrides listed read-only (GET /api/places/overrides); master's place_override also listed them",
     "add_place: argument body only on next" -> "the write's fields are one JSON body argument, body",
     "add_place: body required only on next" -> "the body is required",
@@ -186,5 +185,4 @@ object McpContractSuite:
       "the gazetteer's sources (GET /api/places/sources); the gazetteer's writes are REST/CLI only (S4)",
     "job: only next offers it" ->
       "one background job by id (GET /api/jobs/{id}), an operation of its own; the gazetteer's writes that run as jobs are REST/CLI only (S4)"
-
   )

@@ -454,24 +454,27 @@ object GazetteerLoader:
       defaultSource: Option[Gazetteer.SourceInfo.Key],
       bareIds: Boolean
   ): Either[Problems, Vector[Gazetteer.GazRecord]] =
-    text.linesIterator.zipWithIndex.toVector
-      .foldLeft(Right(Vector.empty): Either[Problems, Vector[Gazetteer.GazRecord]]) { case (acc, (line, n)) =>
-        val trimmed = line.trim
-        if trimmed.isEmpty then acc
-        else
-          acc.flatMap(records =>
-            parse(trimmed).left
-              .map(problem =>
-                one(problem match
-                  case Problem.Unreadable(_, damage) =>
-                    Problem.Unreadable(where = Problem.Where.lifted(s"line ${n + 1}"), damage = damage)
-                  case other => other)
-              )
-              .flatMap(
-                fromFeature(_, dataset, n, defaultKind, defaultSource, bareIds).left.map(one).map(records :+ _)
-              )
-          )
-      }
+    val lines: Vector[(String, Int)] = text.linesIterator.zipWithIndex.toVector
+    val start: Either[Problems, Vector[Gazetteer.GazRecord]] = Right(Vector.empty)
+    lines.foldLeft(start) { (acc: Either[Problems, Vector[Gazetteer.GazRecord]], pair: (String, Int)) =>
+      val line: String = pair._1
+      val n: Int = pair._2
+      val trimmed: String = line.trim
+      if trimmed.isEmpty then acc
+      else
+        acc.flatMap((records: Vector[Gazetteer.GazRecord]) =>
+          parse(trimmed).left
+            .map(problem =>
+              one(problem match
+                case Problem.Unreadable(_, damage) =>
+                  Problem.Unreadable(where = Problem.Where.lifted(s"line ${n + 1}"), damage = damage)
+                case other => other)
+            )
+            .flatMap(
+              fromFeature(_, dataset, n, defaultKind, defaultSource, bareIds).left.map(one).map(records :+ _)
+            )
+        )
+    }
 
   private[gazetteer] def document(
       text: String,
@@ -491,11 +494,14 @@ object GazetteerLoader:
               .map(o => Vector(Json.fromJsonObject(o)))
           )
           .toRight(Problem.NotFeatures(where = Problem.Where.lifted("the document")))
-      parse(text).left.map(one).flatMap(doc => featuresOf(doc).left.map(one)).flatMap { fs =>
-        fs.zipWithIndex.foldLeft(Right(Vector.empty): Either[Problems, Vector[Gazetteer.GazRecord]]) {
-          case (acc, (f, i)) =>
-            acc.flatMap(records =>
-              fromFeature(f, dataset, i, defaultKind, defaultSource, bareIds).left.map(one).map(records :+ _)
-            )
+      parse(text).left.map(one).flatMap((doc: Json) => featuresOf(doc).left.map(one)).flatMap { (fs: Vector[Json]) =>
+        val pairs: Vector[(Json, Int)] = fs.zipWithIndex
+        val start: Either[Problems, Vector[Gazetteer.GazRecord]] = Right(Vector.empty)
+        pairs.foldLeft(start) { (acc: Either[Problems, Vector[Gazetteer.GazRecord]], pair: (Json, Int)) =>
+          val f: Json = pair._1
+          val i: Int = pair._2
+          acc.flatMap((records: Vector[Gazetteer.GazRecord]) =>
+            fromFeature(f, dataset, i, defaultKind, defaultSource, bareIds).left.map(one).map(records :+ _)
+          )
         }
       }

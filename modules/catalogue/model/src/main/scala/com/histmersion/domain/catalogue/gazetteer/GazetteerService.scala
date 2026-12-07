@@ -306,7 +306,11 @@ object GazetteerService:
         grant: Granted.CatalogueWrite
     ): Either[Problems, Gazetteer.LoadCounts] =
       if LoadApply.Applies.rawOf(apply.applies) then
-        transactor.write(repository.sweepImport(source, apply).map(_.copy(source = source, version = version)))
+        transactor.write(
+          repository
+            .sweepImport(source, apply)
+            .map(counts => counts.modify(_.source).setTo(source).modify(_.version).setTo(version))
+        )
       else
         transactor
           .write {
@@ -317,14 +321,19 @@ object GazetteerService:
             yield counts
           }
           .map(counts =>
-            counts.copy(
-              source = source,
-              version = version,
-              namesRemoved = Gazetteer.Count.lifted(0),
-              linksRemoved = Gazetteer.Count.lifted(0),
-              placesRemoved = Gazetteer.Count.lifted(0),
-              descriptionsRemoved = Gazetteer.Count.lifted(0)
-            )
+            counts
+              .modify(_.source)
+              .setTo(source)
+              .modify(_.version)
+              .setTo(version)
+              .modify(_.namesRemoved)
+              .setTo(Gazetteer.Count.lifted(0))
+              .modify(_.linksRemoved)
+              .setTo(Gazetteer.Count.lifted(0))
+              .modify(_.placesRemoved)
+              .setTo(Gazetteer.Count.lifted(0))
+              .modify(_.descriptionsRemoved)
+              .setTo(Gazetteer.Count.lifted(0))
           )
 
     def recordSource(stored: StoredSource)(using grant: Granted.CatalogueWrite): Either[Problems, Unit] =

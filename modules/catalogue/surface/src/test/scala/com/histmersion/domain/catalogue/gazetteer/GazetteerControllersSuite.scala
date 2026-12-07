@@ -23,6 +23,7 @@ import munit.FunSuite
 import scala.caps.SharedCapability
 
 final class GazetteerControllersSuite extends FunSuite:
+
   private val clock: Clock = Clock.fixed(Instant.parse("2026-12-05T10:15:30Z"), ZoneOffset.UTC)
 
   private val everyone = new Authorizer.Policy:
@@ -31,14 +32,19 @@ final class GazetteerControllersSuite extends FunSuite:
 
   private val authorizer = Authorizer(everyone)
 
-  private def sha256(bytes: Array[Byte]): String =
-    MessageDigest.getInstance("SHA-256").digest(bytes).map(b => f"${b & 0xff}%02x").mkString
+  private def sha256(text: String): String =
+    sha256Bytes(text.getBytes(StandardCharsets.UTF_8))
 
-  private def blob(bytes: Array[Byte]): Gazetteer.Files.Blob =
+  private def sha256Bytes(bytes: Array[Byte]): String =
+    val md = MessageDigest.getInstance("SHA-256")
+    bytes.foreach(byte => md.update(byte))
+    md.digest().map(b => f"${b & 0xff}%02x").mkString
+
+  private def blob(text: String): Gazetteer.Files.Blob =
     Gazetteer.Files.Blob(
-      bytes = bytes,
-      sha256 = Gazetteer.Extract.Sha256.lifted(sha256(bytes)),
-      size = Gazetteer.Count.lifted(bytes.length.toLong)
+      bytes = text.getBytes(StandardCharsets.UTF_8).toVector,
+      sha256 = Gazetteer.Extract.Sha256.lifted(sha256(text)),
+      size = Gazetteer.Count.lifted(text.getBytes(StandardCharsets.UTF_8).length.toLong)
     )
 
   private def pin(
@@ -52,7 +58,7 @@ final class GazetteerControllersSuite extends FunSuite:
     Gazetteer.Extract(
       name = Gazetteer.Extract.Name.lifted(name),
       file = Gazetteer.Extract.File.lifted(file),
-      sha256 = Gazetteer.Extract.Sha256.lifted(sha256(bytes)),
+      sha256 = Gazetteer.Extract.Sha256.lifted(sha256Bytes(bytes)),
       bytes = Gazetteer.Extract.Bytes.lifted(bytes.length.toLong),
       features = Gazetteer.Extract.Features.lifted(features),
       version = Gazetteer.Extract.Version.lifted(version),
@@ -104,7 +110,7 @@ final class GazetteerControllersSuite extends FunSuite:
   final private class FakeFiles(
       manifestValue: Gazetteer.Manifest,
       extracts: Map[String, Gazetteer.Files.Blob],
-      seeds: Map[String, Array[Byte]],
+      seeds: Map[String, Gazetteer.Files.Blob],
       drops: Vector[Gazetteer.Files.DroppedFile]
   ) extends Gazetteer.Files,
         SharedCapability:
@@ -137,7 +143,7 @@ final class GazetteerControllersSuite extends FunSuite:
       )
     def seedBytes(relative: Gazetteer.Files.Relative): Either[Problems, Gazetteer.Files.Blob] =
       seeds.get(Gazetteer.Files.Relative.rawOf(relative)) match
-        case Some(bytes) => Right(blob(bytes))
+        case Some(found) => Right(found)
         case None        =>
           Left(
             NonEmptyVector.one(
@@ -151,7 +157,7 @@ final class GazetteerControllersSuite extends FunSuite:
   final private class Rig(
       manifest: Gazetteer.Manifest,
       extracts: Map[String, Gazetteer.Files.Blob],
-      seeds: Map[String, Array[Byte]],
+      seeds: Map[String, Gazetteer.Files.Blob],
       drops: Vector[Gazetteer.Files.DroppedFile]
   ):
     val files: Gazetteer.Files^ = new FakeFiles(manifest, extracts, seeds, drops)
@@ -219,21 +225,20 @@ final class GazetteerControllersSuite extends FunSuite:
     new Rig(Gazetteer.Manifest(Vector.empty), Map.empty, Map.empty, Vector.empty)
 
   private def geonamesRig: Rig^ =
-    val bytes = geonamesNdjson.getBytes(StandardCharsets.UTF_8)
     new Rig(
       manifest = Gazetteer.Manifest(
         Vector(
           pin(
             name = "geonames",
             file = "geonames-fixture.ndjson",
-            bytes = bytes,
+            bytes = geonamesNdjson.getBytes(StandardCharsets.UTF_8),
             features = 2L,
             version = "fixture-1",
             title = "GeoNames fixture"
           )
         )
       ),
-      extracts = Map("geonames-fixture.ndjson" -> blob(bytes)),
+      extracts = Map("geonames-fixture.ndjson" -> blob(geonamesNdjson)),
       seeds = Map.empty,
       drops = Vector.empty
     )

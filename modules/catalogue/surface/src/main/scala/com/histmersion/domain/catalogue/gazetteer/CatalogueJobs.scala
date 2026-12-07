@@ -23,10 +23,12 @@ import hearth.kindlings.optics.syntax.*
 import hearth.kindlings.jsoniterjson.{Json, JsonObject}
 import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
-import java.io.ByteArrayInputStream
+import java.io.InputStream
 import java.nio.charset.StandardCharsets
 import java.time.Clock
 import java.util.Locale
+import scala.io.Codec
+import scala.io.Source
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.zip.GZIPInputStream
 
@@ -124,26 +126,27 @@ final class CatalogueJobs(
         else if name.endsWith("s") then name.dropRight(1)
         else name
       Option.when(Place.Kind.known.contains(singular))(Place.Kind.lifted(singular))
-    for
-      entries <- files.seedEntries
-      top = entries
-      directories = top.filter(entry => Gazetteer.Files.SeedEntry.Directory.rawOf(entry.directory))
-      filesAtTop = top
+    files.seedEntries.flatMap { (entries: Vector[Gazetteer.Files.SeedEntry]) =>
+      val top: Vector[Gazetteer.Files.SeedEntry] = entries
+      val directories: Vector[Gazetteer.Files.SeedEntry] =
+        top.filter(entry => Gazetteer.Files.SeedEntry.Directory.rawOf(entry.directory))
+      val filesAtTop: Vector[Gazetteer.Files.SeedEntry] = top
         .filter(entry => !Gazetteer.Files.SeedEntry.Directory.rawOf(entry.directory))
         .filter(entry => Gazetteer.Files.Relative.rawOf(entry.relative).contains("/") == false)
         .sortBy(entry => Gazetteer.Files.Relative.rawOf(entry.relative))
-      inDirs = directories
+      val inDirs: Vector[(Gazetteer.Files.Relative, Option[Place.Kind])] = directories
         .sortBy(entry => Gazetteer.Files.Relative.rawOf(entry.relative))
-        .flatMap { dir =>
-          val prefix = Gazetteer.Files.Relative.rawOf(dir.relative) + "/"
+        .flatMap { (dir: Gazetteer.Files.SeedEntry) =>
+          val prefix: String = Gazetteer.Files.Relative.rawOf(dir.relative) + "/"
           entries
             .filter(entry => Gazetteer.Files.Relative.rawOf(entry.relative).startsWith(prefix))
             .filter(entry => !Gazetteer.Files.SeedEntry.Directory.rawOf(entry.directory))
             .sortBy(entry => Gazetteer.Files.Relative.rawOf(entry.relative))
             .map(entry => (entry.relative, kindOfDir(Gazetteer.Files.Relative.rawOf(dir.relative))))
         }
-      planned = filesAtTop.map(entry => (entry.relative, None)) ++ inDirs
-      _ <-
+      val planned: Vector[(Gazetteer.Files.Relative, Option[Place.Kind])] =
+        filesAtTop.map(entry => (entry.relative, None)) ++ inDirs
+      val nonEmpty: Either[Problems, Unit] =
         if planned.isEmpty then
           Left(
             NonEmptyVector.one(
@@ -154,58 +157,76 @@ final class CatalogueJobs(
             )
           )
         else Right(())
-      first <- allOf(planned.map((relative, kind) => importSeedFile(relative, kind)))
-      retry = planned
-        .zip(first)
-        .filter((_, result) => result.failed.nonEmpty)
-        .map((planned, _) => planned)
-      _ <- allOf(retry.map((relative, kind) => importSeedFile(relative, kind)))
-      rebuilt <- gazetteer.rebuild(settings.toleranceKm)
-    yield
-      val places = first.map(result => Gazetteer.Count.rawOf(result.places)).sum
-      s"$places place(s) from ${planned.size} file(s); ${Gazetteer.Count.rawOf(rebuilt.links)} finding→place link(s)"
+      nonEmpty.flatMap { (_: Unit) =>
+        val firstAll: Either[Problems, Vector[Gazetteer.ImportResult]] =
+          allOf(
+            planned.map((relative: Gazetteer.Files.Relative, kind: Option[Place.Kind]) =>
+              importSeedFile(relative, kind)
+            )
+          )
+        firstAll.flatMap { (first: Vector[Gazetteer.ImportResult]) =>
+          val retry: Vector[(Gazetteer.Files.Relative, Option[Place.Kind])] = planned
+            .zip(first)
+            .filter((_, result) => result.failed.nonEmpty)
+            .map((plannedEntry, _) => plannedEntry)
+          val retryAll: Either[Problems, Vector[Gazetteer.ImportResult]] =
+            allOf(
+              retry.map((relative: Gazetteer.Files.Relative, kind: Option[Place.Kind]) =>
+                importSeedFile(relative, kind)
+              )
+            )
+          retryAll.flatMap { (_: Vector[Gazetteer.ImportResult]) =>
+            gazetteer.rebuild(settings.toleranceKm).map { (rebuilt: Gazetteer.RebuildResult) =>
+              val places = first.map(result => Gazetteer.Count.rawOf(result.places)).sum
+              s"$places place(s) from ${planned.size} file(s); ${Gazetteer.Count.rawOf(rebuilt.links)} finding→place link(s)"
+            }
+          }
+        }
+      }
+    }
 
   private def importSeedFile(relative: Gazetteer.Files.Relative, kind: Option[Place.Kind])(using
       Granted.CatalogueWrite
   )(using Creator): Either[Problems, Gazetteer.ImportResult] =
-    for
-      blob <- files.seedBytes(relative)
-      records <- GazetteerLoader.document(
-        text = new String(blob.bytes, StandardCharsets.UTF_8),
-        defaultKind = kind.getOrElse(Place.Kind.lifted("region")),
-        dataset = Gazetteer.DatasetName.lifted("seed"),
-        defaultSource = None,
-        bareIds = true
-      )
-      result <- records
-        .grouped(GazetteerService.BatchSize.rawOf(settings.batch))
-        .toVector
-        .foldLeft(
-          Right(
+    files.seedBytes(relative).flatMap { (blob: Gazetteer.Files.Blob) =>
+      GazetteerLoader
+        .document(
+          text = textOf(blob.bytes),
+          defaultKind = kind.getOrElse(Place.Kind.lifted("region")),
+          dataset = Gazetteer.DatasetName.lifted("seed"),
+          defaultSource = None,
+          bareIds = true
+        )
+        .flatMap { (records: Vector[Gazetteer.GazRecord]) =>
+          val groups: Vector[Vector[Gazetteer.GazRecord]] =
+            records.grouped(GazetteerService.BatchSize.rawOf(settings.batch)).toVector
+          val start: Either[Problems, Gazetteer.ImportResult] = Right(
             Gazetteer.ImportResult(
               places = Gazetteer.Count.lifted(0),
               names = Gazetteer.Count.lifted(0),
               relations = Gazetteer.Count.lifted(0),
               failed = Vector.empty
             )
-          ): Either[Problems, Gazetteer.ImportResult]
-        ) { (acc, group) =>
-          acc.flatMap(sum =>
-            gazetteer
-              .importText(None, GazetteerService.Dataset.Seed, group)
-              .map(part =>
-                Gazetteer.ImportResult(
-                  places =
-                    Gazetteer.Count.lifted(Gazetteer.Count.rawOf(sum.places) + Gazetteer.Count.rawOf(part.places)),
-                  names = Gazetteer.Count.lifted(Gazetteer.Count.rawOf(sum.names) + Gazetteer.Count.rawOf(part.names)),
-                  relations = Gazetteer.Count
-                    .lifted(Gazetteer.Count.rawOf(sum.relations) + Gazetteer.Count.rawOf(part.relations)),
-                  failed = (sum.failed ++ part.failed).distinct.take(20)
-                )
-              )
           )
+          groups.foldLeft(start) { (acc: Either[Problems, Gazetteer.ImportResult], group: Vector[Gazetteer.GazRecord]) =>
+            acc.flatMap((sum: Gazetteer.ImportResult) =>
+              gazetteer
+                .importText(None, GazetteerService.Dataset.Seed, group)
+                .map(part =>
+                  Gazetteer.ImportResult(
+                    places = Gazetteer.Count
+                      .lifted(Gazetteer.Count.rawOf(sum.places) + Gazetteer.Count.rawOf(part.places)),
+                    names =
+                      Gazetteer.Count.lifted(Gazetteer.Count.rawOf(sum.names) + Gazetteer.Count.rawOf(part.names)),
+                    relations = Gazetteer.Count
+                      .lifted(Gazetteer.Count.rawOf(sum.relations) + Gazetteer.Count.rawOf(part.relations)),
+                    failed = (sum.failed ++ part.failed).distinct.take(20)
+                  )
+                )
+            )
+          }
         }
-    yield result
+    }
 
   private def presets(job: Job)(using Granted.CatalogueWrite)(using Creator): Either[Problems, String] =
     for
@@ -493,46 +514,50 @@ final class CatalogueJobs(
                 .map(NonEmptyVector.one(_))
                 .map(record => Gazetteer.inDataset(record, meta))
             }).map(records => (meta, records))
-    for
-      parsed <- parseDocument
-      (meta, records) = parsed
-      counts <- runBatches(key, version, records, dry = dry)
-      _ <-
-        if dry then Right(())
-        else
-          val span =
-            if meta.span.start.isDefined || meta.span.end.isDefined then meta.span
-            else
-              Place.Period(
-                start = records.flatMap(r => r.span.start).minByOption(Gazetteer.YearLong.rawOf),
-                end = records.flatMap(r => r.span.end).maxByOption(Gazetteer.YearLong.rawOf)
+    parseDocument.flatMap { (parsed: (Gazetteer.LpfDataset, Vector[Gazetteer.GazRecord])) =>
+      val meta: Gazetteer.LpfDataset = parsed._1
+      val records: Vector[Gazetteer.GazRecord] = parsed._2
+      runBatches(key, version, records, dry = dry).flatMap { (counts: Gazetteer.LoadCounts) =>
+        val stored: Either[Problems, Unit] =
+          if dry then Right(())
+          else
+            val span: Place.Period =
+              if meta.span.start.isDefined || meta.span.end.isDefined then meta.span
+              else
+                Place.Period(
+                  start = records.flatMap(r => r.span.start).minByOption(Gazetteer.YearLong.rawOf),
+                  end = records.flatMap(r => r.span.end).maxByOption(Gazetteer.YearLong.rawOf)
+                )
+            gazetteer.recordSource(
+              GazetteerService.StoredSource(
+                key = key,
+                kind = Gazetteer.Kind.Lpf,
+                title = Gazetteer.SourceInfo.Title.lifted(meta.title.fold(name)(Gazetteer.LpfDataset.Title.rawOf)),
+                version = Gazetteer.SourceInfo.ImportedVersion.lifted(Gazetteer.LoadCounts.Version.rawOf(version)),
+                sha256 = drop.blob.sha256,
+                file = Gazetteer.SourceInfo.File.lifted(name),
+                url = None,
+                licence =
+                  meta.licence.map(l => Gazetteer.SourceInfo.Licence.lifted(Gazetteer.LpfDataset.Licence.rawOf(l))),
+                citation =
+                  meta.citation.map(c => Gazetteer.SourceInfo.Citation.lifted(Gazetteer.LpfDataset.Citation.rawOf(c))),
+                periodStart = span.start,
+                periodEnd = span.end,
+                places =
+                  Gazetteer.Count.lifted(Gazetteer.Count.rawOf(counts.created) + Gazetteer.Count.rawOf(counts.joined)),
+                names = counts.namesAdded,
+                links = counts.linksAdded,
+                importedAt = Gazetteer.SourceInfo.ImportedAt.lifted(clock.instant().toString)
               )
-          gazetteer.recordSource(
-            GazetteerService.StoredSource(
-              key = key,
-              kind = Gazetteer.Kind.Lpf,
-              title = Gazetteer.SourceInfo.Title.lifted(meta.title.fold(name)(Gazetteer.LpfDataset.Title.rawOf)),
-              version = Gazetteer.SourceInfo.ImportedVersion.lifted(Gazetteer.LoadCounts.Version.rawOf(version)),
-              sha256 = drop.blob.sha256,
-              file = Gazetteer.SourceInfo.File.lifted(name),
-              url = None,
-              licence =
-                meta.licence.map(l => Gazetteer.SourceInfo.Licence.lifted(Gazetteer.LpfDataset.Licence.rawOf(l))),
-              citation =
-                meta.citation.map(c => Gazetteer.SourceInfo.Citation.lifted(Gazetteer.LpfDataset.Citation.rawOf(c))),
-              periodStart = span.start,
-              periodEnd = span.end,
-              places =
-                Gazetteer.Count.lifted(Gazetteer.Count.rawOf(counts.created) + Gazetteer.Count.rawOf(counts.joined)),
-              names = counts.namesAdded,
-              links = counts.linksAdded,
-              importedAt = Gazetteer.SourceInfo.ImportedAt.lifted(clock.instant().toString)
             )
-          )
-      _ <-
-        if dry then Right(())
-        else gazetteer.rebuild(settings.toleranceKm).map(_ => ())
-    yield counts
+        stored.flatMap { (_: Unit) =>
+          val swept: Either[Problems, Unit] =
+            if dry then Right(())
+            else gazetteer.rebuild(settings.toleranceKm).map(_ => ())
+          swept.map(_ => counts)
+        }
+      }
+    }
 
   private def runBatches(
       source: Gazetteer.SourceKey,
@@ -591,14 +616,19 @@ final class CatalogueJobs(
           s"${Gazetteer.Count.rawOf(result.edgesCreated)} edges from ${Gazetteer.Count.rawOf(result.polygonPlaces)} polygons × ${Gazetteer.Count.rawOf(result.pointPlaces)} points"
         val _ = jobs.done(job = job.id, summary = Job.Progress.lift.carried(RawText.lifted(summary)))
 
-  private def gunzipIf(bytes: Array[Byte], name: String): String =
-    val raw =
-      if name.toLowerCase(Locale.ROOT).endsWith(".gz") then
-        val input = new GZIPInputStream(new ByteArrayInputStream(bytes))
-        try new String(input.readAllBytes(), StandardCharsets.UTF_8)
-        finally input.close()
-      else new String(bytes, StandardCharsets.UTF_8)
-    raw
+  private def textOf(bytes: Vector[Byte]): String =
+    Source.fromBytes(bytes.toArray)(using Codec.UTF8).mkString
+
+  final private class ByteInput(bytes: Vector[Byte]) extends InputStream:
+    private val it = bytes.iterator
+    override def read(): Int = if it.hasNext then it.next().toInt & 0xff else -1
+
+  private def gunzipIf(bytes: Vector[Byte], name: String): String =
+    if name.toLowerCase(Locale.ROOT).endsWith(".gz") then
+      val input = new GZIPInputStream(new ByteInput(bytes))
+      try new String(input.readAllBytes(), StandardCharsets.UTF_8)
+      finally input.close()
+    else textOf(bytes)
 
 object CatalogueJobs:
   final case class Settings(
