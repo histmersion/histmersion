@@ -1,7 +1,7 @@
 package com.histmersion.upstreams.pmc
 
 import com.histmersion.plugin.api.{Http, Plugin}
-import com.histmersion.plugin.api.Json
+import com.histmersion.plugin.api.{Json, Text}
 import java.util.Locale
 
 final case class Record(
@@ -42,7 +42,7 @@ object Record:
   def latest(pmcid: Pmcid, listing: Http.Answer.Body): Option[Version] =
     val key = ("<Key>metadata/" + pmcid.plain + """\.([0-9]+)\.json</Key>""").r
     key
-      .findAllMatchIn(String(Array.from(listing.plain), "UTF-8"))
+      .findAllMatchIn(Text.utf8(listing.plain))
       .flatMap(found => Option(found.group(1)).flatMap(_.toIntOption))
       .maxOption
       .map(Version.of)

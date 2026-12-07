@@ -1,14 +1,14 @@
 package com.histmersion.upstreams.core
 
+import com.histmersion.plugin.api.Text
 import com.histmersion.plugin.api.{Credential, Http, Plugin, SourceFetcher, UpstreamBudget}
-import java.nio.charset.StandardCharsets
 import java.util.concurrent.atomic.AtomicReference
 import munit.FunSuite
 import scala.io.Source
 
 final class CoreApiSuite extends FunSuite:
   private def body(text: String): Http.Answer.Body =
-    Http.Answer.Body.of(IArray.unsafeFromArray(text.getBytes(StandardCharsets.UTF_8)))
+    Http.Answer.Body.of(Text.utf8Bytes(text))
   private def answer(text: String) = Right(Http.Answer(Http.Answer.Status(200), Map.empty, body(text)))
   private val base = CoreApi.Base("https://api.core.ac.uk/v3")
   private val credential = Credential(Credential.Setting("api-key"))
